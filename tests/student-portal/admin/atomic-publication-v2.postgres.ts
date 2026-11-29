@@ -221,6 +221,7 @@ beforeAll(async () => {
     '0030_school_bells_v1.sql',
     '0031_school_bells_parada_v1.sql',
     '0032_incident_policy_v1.sql',
+    '0037_publication_prune_class_capture_trigger_v1.sql',
   ])
     await owner.unsafe(readFileSync('migrations/student-portal/' + migration, 'utf8'), [], {
       prepare: false,
@@ -602,6 +603,19 @@ it('keeps the frozen automatic edition after auto-update is turned off when prun
   await release(READ_SCHOOL_V2, 'publish-update');
   expect(await score()).toMatchObject({ value: 12 });
 });
+// BUG-002: the readers ignore a pin left on another class (the student went back to a class
+// without auto-update), so it no longer raises the targets of the pruning.
+it('keeps the released edition when the auto-approval pin belongs to another class', async () => {
+  await preparedChange(8100);
+  await release();
+  await preparedChange(8200);
+  await owner.unsafe(`INSERT INTO student_portal.publication_auto_approval_v2(academic_year,student_id,class_id,generation,revision)
+    SELECT 2026,746001,746002,generation,revision FROM student_portal.publication_source_head_v2
+    ON CONFLICT(academic_year,student_id) DO UPDATE SET class_id=EXCLUDED.class_id,
+      generation=EXCLUDED.generation,revision=EXCLUDED.revision`);
+  await prune();
+  expect(await score()).toMatchObject({ value: 8.1 });
+});
 it('lets only the Portal role run the pruning, never the Banco or client roles', async () => {
   const rows =
     await owner.unsafe(`SELECT r.rolname, has_function_privilege(r.rolname, 'student_portal.prune_publication_source_v1()', 'EXECUTE') AS allowed
@@ -646,6 +660,22 @@ it('preserves database and source atomicity on rollback and captures only the fi
   expect(head[0]!.revision).toBe(next);
   await preparedChange(13000);
   expect(await count('publication_source_v2')).toBe(oldCount + 1);
+});
+// BD-007: the reset and link counters (Coletor writes, Portal links) do not run the capture.
+it('runs the capture only when the academic revision is set', async () => {
+  const head = async () =>
+    (
+      await owner.unsafe(
+        "SELECT generation||':'||revision::text AS revision FROM student_portal.publication_source_head_v2",
+      )
+    )[0]?.revision;
+  await owner.unsafe('DELETE FROM student_portal.publication_source_head_v2');
+  await owner.unsafe(
+    'UPDATE student_portal.academic_revision SET reset_counter=reset_counter+1,portal_link_counter=portal_link_counter+1 WHERE academic_year=2026',
+  );
+  expect(await head()).toBeUndefined();
+  const next = await preparedChange(13100);
+  expect(await head()).toBe(next);
 });
 it('uses exactly the existing canonical academic engine for the prepared source', async () => {
   const revision = await currentRevisionV1(portal);

@@ -253,6 +253,9 @@ beforeAll(async () => {
   await admin.unsafe(
     readFileSync('migrations/student-portal/0035_year_coordination_exists_first_v1.sql', 'utf8'),
   );
+  await migrator.unsafe(
+    readFileSync('migrations/student-portal/0038_drop_inspect_year_reset_guard_v1.sql', 'utf8'),
+  );
   await admin.unsafe(
     readFileSync('migrations/gradebook-simplified/0016_reconciliation_year_reset_v1.sql', 'utf8'),
   );
@@ -531,17 +534,17 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
         code: '42501',
       });
       await expect(
-        sql`SELECT * FROM student_portal.inspect_year_reset_guard_v1(2026::smallint)`,
+        sql`SELECT student_portal.ensure_year_coordination_v1(2026::smallint)`,
       ).rejects.toMatchObject({ code: '42501' });
     }
   });
 
-  it('grants ADM only the narrow guard and denies Portal table access', async () => {
+  it('drops the unused reset guard and denies ADM the Portal tables', async () => {
     expect(
       (
-        await gradebook`SELECT * FROM student_portal.inspect_year_reset_guard_v1(2026::smallint)`
+        await admin`SELECT to_regprocedure('student_portal.inspect_year_reset_guard_v1(smallint)') AS guard`
       )[0],
-    ).toMatchObject({ linked_count: '1', state: 'portal-linked-accounts' });
+    ).toEqual({ guard: null });
     await expect(gradebook`SELECT * FROM student_portal.account LIMIT 0`).rejects.toMatchObject({
       code: '42501',
     });
