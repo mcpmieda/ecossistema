@@ -31,10 +31,11 @@ export type ZipPackageV1 = {
 };
 
 /**
- * The largest part inflated, well under the Worker's 128 MB: a few kilobytes of deflate can declare
- * (or hide) gigabytes, and the download limit only bounds the compressed file.
+ * The most a read inflates, well under the Worker's 128 MB: one part in this reader, all the parts
+ * together before SheetJS (it inflates every part at once, even with `sheets`). A few kilobytes of
+ * deflate can declare (or hide) gigabytes, and the download limit only bounds the compressed file.
  */
-export const MAX_PART_BYTES_V1 = 64 * 1024 * 1024;
+export const MAX_INFLATED_BYTES_V1 = 64 * 1024 * 1024;
 
 const EOCD_V1 = 0x06054b50;
 const CENTRAL_V1 = 0x02014b50;
@@ -123,7 +124,7 @@ async function deflateRawV1(input: Uint8Array): Promise<Uint8Array> {
 
 /** A part inflated into the size it declares; inflating stops as soon as it goes past it. */
 async function inflateBoundedV1(entry: ZipEntryV1): Promise<Uint8Array | null> {
-  if (entry.size > MAX_PART_BYTES_V1) throw new WorkbookTooLargeError(entry.size);
+  if (entry.size > MAX_INFLATED_BYTES_V1) throw new WorkbookTooLargeError(entry.size);
   const out = new Uint8Array(entry.size);
   const reader = new Blob([entry.data as Uint8Array<ArrayBuffer>])
     .stream()
@@ -154,9 +155,14 @@ export async function readZipEntryV1(pkg: ZipPackageV1, name: string): Promise<U
 }
 
 /**
- * Refuses, before SheetJS reads it, a workbook that declares a part over MAX_PART_BYTES_V1 (only the
- * central directory is read). shortcut: SheetJS inflates with no cap of its own, so a part that
- * understates its size still gets through, and a workbook that is not a ZIP (.xls) is left to it.
+ * Refuses, before SheetJS reads it, a workbook whose parts together declare more than
+ * MAX_INFLATED_BYTES_V1 (only the central directory is read). shortcut: SheetJS inflates with no cap
+ * and reads other fields than this check, so these still reach it unchecked: a part that understates
+ * its size, sizes in the local headers that differ from the central directory (SheetJS uses the
+ * local ones), an entry count at eocd+8 that differs from eocd+10, any package readZipPackageV1
+ * refuses (ZIP64, a count of 0xffff, a bad entry) and a workbook that is not a ZIP (.xls); improve
+ * when a read runs out of memory in the logs: give SheetJS a ZIP reader with a cap, or refuse a
+ * total far larger than the downloaded size allows.
  */
 export function refuseOversizedPartsV1(bytes: ArrayBuffer): void {
   let entries: readonly ZipEntryV1[];
@@ -165,8 +171,8 @@ export function refuseOversizedPartsV1(bytes: ArrayBuffer): void {
   } catch {
     return;
   }
-  for (const entry of entries)
-    if (entry.size > MAX_PART_BYTES_V1) throw new WorkbookTooLargeError(entry.size);
+  const declared = entries.reduce((total, entry) => total + entry.size, 0);
+  if (declared > MAX_INFLATED_BYTES_V1) throw new WorkbookTooLargeError(declared);
 }
 
 export function zipEntryNamesV1(pkg: ZipPackageV1): string[] {

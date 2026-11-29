@@ -2,6 +2,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createGradebookCanonicalImportRequestV9 } from '../../../src/features/gradebook/import/canonical-import-v9';
 import { importWorkbookBatch } from '../../../src/features/gradebook/import/import-batch';
+import { WorkbookTooLargeError } from '../../../server/gradebook/onedrive-sync/graph-drive-v1';
+import { MAX_INFLATED_BYTES_V1 } from '../../../server/gradebook/onedrive-sync/links/zip-package-v1';
 import { prepareTeacherWorkbookV1 } from '../../../server/gradebook/onedrive-sync/teacher-workbook-preparation-v1';
 import {
   loadRealSheetJsV1,
@@ -72,5 +74,20 @@ describe('server-side teacher workbook preparation', () => {
       xlsx,
     });
     expect(prepared.outcome).toBe('unreadable');
+  });
+
+  it('refuses a workbook that declares more than a read can hold, before SheetJS inflates it', async () => {
+    const bytes = new Uint8Array(caseBytes('teacher'));
+    const view = new DataView(bytes.buffer);
+    // The first part's size in the central directory (its offset is in the end record).
+    view.setUint32(view.getUint32(bytes.length - 6, true) + 24, MAX_INFLATED_BYTES_V1 + 1, true);
+    await expect(
+      prepareTeacherWorkbookV1({
+        bytes: bytes.buffer,
+        fileName: 'SINTETICO.xlsb',
+        lastModified: 0,
+        xlsx,
+      }),
+    ).rejects.toThrow(WorkbookTooLargeError);
   });
 });

@@ -5,7 +5,6 @@ import {
   WorkbookTooLargeError,
   type GraphAppEnvV1,
 } from './graph-drive-v1';
-import { refuseOversizedPartsV1 } from './links/zip-package-v1';
 import type { ReadResultV1, SyncMemoryV1 } from './sync-rules-v1';
 import { prepareTeacherWorkbookV1 } from './teacher-workbook-preparation-v1';
 import {
@@ -143,7 +142,6 @@ export async function processWorkbookV1(
       bytes = ports.download
         ? await ports.download(input)
         : await graphDownloadWorkbookV1(ports.env, input.driveId, input.itemId, input.maxBytes);
-      refuseOversizedPartsV1(bytes);
     } catch (cause) {
       return cause instanceof WorkbookTooLargeError
         ? result('too-large', 'FILE-TOO-LARGE')
@@ -156,7 +154,11 @@ export async function processWorkbookV1(
       lastModified: Date.parse(input.modifiedAt) || 0,
       xlsx: ports.xlsx,
       now: ports.now,
+    }).catch((cause: unknown) => {
+      if (cause instanceof WorkbookTooLargeError) return null;
+      throw cause;
     });
+    if (!ready) return result('too-large', 'FILE-TOO-LARGE');
     if (ready.outcome === 'unreadable') return result('unreadable', ready.code);
     workbook =
       ready.outcome === 'ready' && ready.request.operation === 'persist-relacao'

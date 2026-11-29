@@ -58,7 +58,7 @@ import {
 } from '../../../server/gradebook/onedrive-sync/links/source-values-v1';
 import {
   crc32V1,
-  MAX_PART_BYTES_V1,
+  MAX_INFLATED_BYTES_V1,
   readZipEntryV1,
   readZipPackageV1,
   refuseOversizedPartsV1,
@@ -507,7 +507,7 @@ describe('workbook package', () => {
     expect(await readZipEntryV1(readZipPackageV1(zip), name)).toEqual(content);
     const understated = readZipPackageV1(withDeclaredSize(zip, name, 10));
     await expect(readZipEntryV1(understated, name)).rejects.toThrow(ZipFormatError);
-    const oversized = withDeclaredSize(zip, name, MAX_PART_BYTES_V1 + 1);
+    const oversized = withDeclaredSize(zip, name, MAX_INFLATED_BYTES_V1 + 1);
     await expect(readZipEntryV1(readZipPackageV1(oversized), name)).rejects.toThrow(
       WorkbookTooLargeError,
     );
@@ -515,6 +515,18 @@ describe('workbook package', () => {
     expect(() => refuseOversizedPartsV1(oversized.slice().buffer)).toThrow(WorkbookTooLargeError);
     expect(() => refuseOversizedPartsV1(zip.slice().buffer)).not.toThrow();
     expect(() => refuseOversizedPartsV1(Uint8Array.of(1, 2, 3).buffer)).not.toThrow();
+  });
+
+  it('refuses before SheetJS parts each under the limit that add up over it', () => {
+    // SheetJS inflates every part at once, so the total is what a read has to hold.
+    const each = (MAX_INFLATED_BYTES_V1 / 8) * 3;
+    const names = ['xl/a.bin', 'xl/b.bin', 'xl/c.bin'];
+    const parts = storedZip(Object.fromEntries(names.map((name) => [name, Uint8Array.of(1)])));
+    // Two parts declare 6/8 of the limit (plus one byte), three declare 9/8.
+    const declared = (count: number) =>
+      names.slice(0, count).reduce((zip, name) => withDeclaredSize(zip, name, each), parts);
+    expect(() => refuseOversizedPartsV1(declared(2).slice().buffer)).not.toThrow();
+    expect(() => refuseOversizedPartsV1(declared(3).slice().buffer)).toThrow(WorkbookTooLargeError);
   });
 
   it('keeps a real SheetJS workbook readable after a rewrite', async () => {
@@ -1169,7 +1181,7 @@ describe('links refresh run', () => {
     const oversized = withDeclaredSize(
       await deflatedZip(syntheticDestination()),
       link,
-      MAX_PART_BYTES_V1 + 1,
+      MAX_INFLATED_BYTES_V1 + 1,
     );
     const destination = ports(withValues({ ...CURRENT, 'Dados!0,1': num(9) }));
     destination.download.mockImplementation(async () => oversized.slice().buffer);

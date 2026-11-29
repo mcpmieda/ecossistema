@@ -7,7 +7,7 @@ import {
   processWorkbookV1,
   type ProcessWorkbookPortsV1,
 } from '../../../server/gradebook/onedrive-sync/process-workbook-v1';
-import { MAX_PART_BYTES_V1 } from '../../../server/gradebook/onedrive-sync/links/zip-package-v1';
+import { MAX_INFLATED_BYTES_V1 } from '../../../server/gradebook/onedrive-sync/links/zip-package-v1';
 import { prepareTeacherWorkbookV1 } from '../../../server/gradebook/onedrive-sync/teacher-workbook-preparation-v1';
 import {
   loadRealSheetJsV1,
@@ -235,7 +235,7 @@ describe('one sync read', () => {
     const bomb = new Uint8Array(bytesOf(WORKBOOK_READER_EQUIVALENCE_CASES_V1[0]!.id));
     const view = new DataView(bomb.buffer);
     // The first part's size in the central directory (its offset is in the end record).
-    view.setUint32(view.getUint32(bomb.length - 6, true) + 24, MAX_PART_BYTES_V1 + 1, true);
+    view.setUint32(view.getUint32(bomb.length - 6, true) + 24, MAX_INFLATED_BYTES_V1 + 1, true);
     const inflating = portsV1({ bytes: bomb.buffer });
     expect(await processWorkbookV1(input, inflating.ports)).toMatchObject({
       outcome: 'too-large',

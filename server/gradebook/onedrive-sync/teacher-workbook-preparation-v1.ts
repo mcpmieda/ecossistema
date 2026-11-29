@@ -10,6 +10,7 @@ import {
 import type { SheetJs } from '../../../src/features/gradebook/import/spreadsheet-recognizer';
 import { createFastTeacherSheetJsV1 } from '../../../src/features/gradebook/import/workbook-fast-read-v1';
 import { gradebookSheetStudentNamesV1 } from '../../../src/features/gradebook/import/sheet-student-names-v1';
+import { refuseOversizedPartsV1 } from './links/zip-package-v1';
 import { studentKeyV1 } from './server-audit-v1';
 
 /**
@@ -54,6 +55,8 @@ export async function prepareTeacherWorkbookV1(input: {
   xlsx: SheetJs;
   now?: () => number;
 }): Promise<TeacherWorkbookPreparationV1> {
+  // Throws WorkbookTooLargeError before SheetJS inflates more than a read can hold.
+  refuseOversizedPartsV1(input.bytes);
   const now = input.now ?? (() => performance.now());
   const started = now();
   const file = new File([input.bytes], input.fileName, { lastModified: input.lastModified });
