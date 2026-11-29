@@ -76,6 +76,21 @@ it.each(['403', '503', 'network', 'invalid-json', 'invalid-identity', 'invalid-c
   },
 );
 
+it.each([
+  ['00000000-0000-4000-8000-000000000000', true],
+  ['Ligue para o suporte', false],
+])('shows only a server correlation id on the sign-in error page (%s)', async (id, shown) => {
+  window.history.replaceState(null, '', `/?authError=1&correlationId=${encodeURIComponent(id)}`);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(Response.json({ authenticated: false }, { status: 401 })),
+  );
+  render(<App />);
+  expect(await screen.findByText('Não foi possível concluir sua entrada.')).toBeTruthy();
+  expect(screen.queryByText(id) !== null).toBe(shown);
+  expect(screen.queryByText(/Correlação/u) !== null).toBe(shown);
+});
+
 it('keeps both login and protected shell hidden while the initial response is pending', () => {
   vi.stubGlobal(
     'fetch',

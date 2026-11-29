@@ -33,7 +33,11 @@ type RouteV1 = {
 export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   '/api/me': { methods: ['GET'], operation: 'read' },
   '/api/platform/bootstrap': { methods: ['GET'], operation: 'read' },
-  '/api/platform/settings/session': { methods: ['GET', 'POST'], operation: 'write' },
+  '/api/platform/settings/session': {
+    methods: ['GET', 'POST'],
+    operation: 'write',
+    bodyBytes: 256,
+  },
   '/api/platform/access': { methods: ['GET', 'PUT'], operation: 'write', bodyBytes: 2048 },
   [GROUPS_PATH_V1]: { methods: ['POST'], operation: 'write', bodyBytes: 2048 },
   '/api/platform/system-health': { methods: ['POST'], operation: 'read' },
@@ -275,9 +279,12 @@ export async function guardAdminOperationV1(
   request: Request,
   env: RuntimeEnv,
 ): Promise<Response | null> {
-  const path = new URL(request.url).pathname;
+  const raw = new URL(request.url).pathname;
+  const path = raw.toLowerCase().replace(/\/+$/u, '');
   const route = routes[path];
   if (!route) return null;
+  // Pages routes a trailing slash or other casing to the same Function: only the exact path is served.
+  if (path !== raw) return denied(path, {}, 404);
   let payload: PayloadV1 = {};
   try {
     enforceOfficialOrigin(request, env);

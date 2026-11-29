@@ -9,7 +9,7 @@ Autorização registrada na mesma data: integrar e publicar cada PR das correç�
 | D01 | Origem dos vínculos das planilhas | Manter como está | — | SEG-001 não será corrigido; risco aceito pelo responsável. |
 | D02 | Sair do Centro em computador compartilhado | Manter como está | — | SEG-003 não será corrigido; risco aceito. |
 | D03 | Ligar computador ao Coletor | Autorizar só no local do Coletor | — | SEG-004: autorização só vale na mesma rede do Coletor, com período de observação antes de recusar. |
-| D04 | Nomes reais no código público | Confirmar antes se é aluno real | — | Nomes trocados por fictícios na versão atual; o nome do teste é mostrado ao responsável em canal privado antes de decidir sobre o histórico. |
+| D04 | Nomes reais no código público | Confirmar antes se é aluno real | Confirmado depois: "Não é aluno real, troque só na versão atual." | Nomes trocados por rótulos fictícios na versão atual (inclusive na migration 0010 já aplicada); o histórico do Git não é reescrito. |
 | D05 | Fichas de matrícula de quem saiu | Manter como está | — | BD-001 e BD-010 sem mudança de retenção. |
 | D06 | Prazo de guarda dos registros de acesso | Apagar automaticamente após o prazo | "5 meses apenas." | Entradas no Portal e histórico de grupos com mais de 5 meses apagados automaticamente; passo a passo das fotos deixa de ser gravado (quem trocou e quando continua). |
 | D07 | Erros seguidos de PIN no primeiro acesso | Travar após dois bloqueios seguidos | — | Conta não ativada ou recém-redefinida fica travada até a secretaria liberar. |

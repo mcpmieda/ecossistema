@@ -39,7 +39,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     browserBoundaryV1('student'),
-    publicDemoBoundaryV1(import.meta.dirname),
+    publicDemoBoundaryV1(),
     outputHeaders,
   ],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },

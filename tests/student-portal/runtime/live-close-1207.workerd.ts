@@ -72,11 +72,14 @@ beforeAll(async () => {
           durableObjects: {
             LIVE: { className: 'PortalLiveUpdatesV1', scriptName: 'portal', useSQLite: true },
           },
-          script: `export default { fetch(request, env) {
+          script: `export default { async fetch(request, env) {
+            const url = new URL(request.url);
             const stub = env.LIVE.get(env.LIVE.idFromName('student:2026'));
+            if (url.pathname === '/presence')
+              return Response.json(await stub.presence({ kind: 'school', academicYear: 2026 }));
             return stub.fetch(new Request('https://live.internal/connect', { headers: {
               Upgrade: 'websocket', 'x-live-audience': 'student', 'x-live-purpose': 'security',
-              'x-live-expires-at': '2099-01-01T00:00:00.000Z',
+              'x-live-expires-at': url.searchParams.get('expires') || '2099-01-01T00:00:00.000Z',
               'x-live-effective-expires-at': '2099-01-01T00:00:00.000Z',
               'x-live-account-id': '11111111-1111-4111-8111-111111111111',
               'x-live-student-id': '7', 'x-live-class-id': '42' } }));
@@ -95,9 +98,11 @@ async function tail(clear = false): Promise<TailRecord> {
   return (await response.json()) as TailRecord;
 }
 
-async function open(): Promise<TestSocket> {
+async function open(expires = ''): Promise<TestSocket> {
   const caller = await runtime.getWorker('caller');
-  const response = await caller.fetch('http://caller/', { headers: { Upgrade: 'websocket' } });
+  const response = await caller.fetch(`http://caller/?expires=${encodeURIComponent(expires)}`, {
+    headers: { Upgrade: 'websocket' },
+  });
   expect(response.status).toBe(101);
   const socket = response.webSocket as unknown as TestSocket;
   const connected = new Promise<unknown>((resolve, reject) => {
@@ -185,4 +190,20 @@ it('accepts a new security connection after repeated rotations and closes', asyn
   const socket = await open();
   expect((await closeAndObserve(socket)).readyState).toBe(3);
   expect((await settledTail(4)).exceptions).toEqual([]);
+});
+
+it('presence closes a socket whose authorization expired', async () => {
+  await tail(true);
+  await open(new Date(Date.now() + 1_500).toISOString());
+  await new Promise((resolve) => setTimeout(resolve, 1_800));
+  const caller = await runtime.getWorker('caller');
+  expect((await caller.fetch('http://caller/presence')).status).toBe(200);
+  // The client answers the server's close; that answer reaches the close callback.
+  const record = await settledTail(1);
+  expect(record.exceptions).toEqual([]);
+  expect(
+    record.logs
+      .filter((line) => line.includes('student-portal-live-close-v1'))
+      .map((line) => JSON.parse(line) as Record<string, unknown>),
+  ).toEqual([expect.objectContaining({ callback: 'close', codeClass: 'auth-expired' })]);
 });

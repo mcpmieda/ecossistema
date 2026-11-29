@@ -18,6 +18,7 @@ import {
   type LinkCachesV1,
   type RecalcReportV1,
 } from '../../../server/gradebook/onedrive-sync/links/recalc/recalc-v1';
+import { readLinkUseV1 } from '../../../server/gradebook/onedrive-sync/links/formula-references-v1';
 import {
   expiredLinkResultV1,
   finishLinkRefreshV1,
@@ -124,6 +125,20 @@ async function cachesOf(bytes: Uint8Array): Promise<LinkCachesV1> {
   for (const link of links)
     caches.set(link.part, readXlsbLinkCacheV1((await readZipEntryV1(pkg, link.part))!));
   return caches;
+}
+
+/** The workbook with the last sheet of one sheet list entry (BrtExternSheet) changed. */
+async function withXtiLast(bytes: Uint8Array, index: number, last: number): Promise<Uint8Array> {
+  const pkg = readZipPackageV1(bytes);
+  const records = readBiff12RecordsV1((await readZipEntryV1(pkg, 'xl/workbook.bin'))!).map(
+    (record) => {
+      if (record.type !== 0x16a) return record;
+      const data = record.data.slice();
+      new DataView(data.buffer).setInt32(4 + index * 12 + 8, last, true);
+      return { type: record.type, data };
+    },
+  );
+  return rewriteZipPackageV1(pkg, new Map([['xl/workbook.bin', writeBiff12RecordsV1(records)]]));
 }
 
 const report = (overrides: Partial<RecalcReportV1>): RecalcReportV1 => ({
@@ -278,6 +293,23 @@ describe('recalculation of what depends on the links (#1541)', () => {
     const after = await valuesOf(outside.bytes!);
     for (const cell of ['Turma!B1', 'Turma!D1', 'Resumo!B1'])
       expect(after.get(cell), cell).toBe(before.get(cell));
+  });
+
+  it('a sheet range forged in the file only walks the sheets that exist', async () => {
+    // Entry 0 points to the link's first sheet and entry 2 to this workbook's Turma; both now
+    // claim to run up to sheet 2³¹−1.
+    const forgedLink = await withXtiLast(RECALC_DESTINO_V1, 0, 0x7fffffff);
+    const { links } = await readDestinationLinksV1(forgedLink);
+    const sheets = new Map(links.map((link) => [link.part, link.cache.sheetNames]));
+    expect(await readLinkUseV1(readZipPackageV1(forgedLink), 'xlsb', sheets)).toEqual(
+      await readLinkUseV1(readZipPackageV1(RECALC_DESTINO_V1), 'xlsb', sheets),
+    );
+
+    // Turma and Resumo are the only sheets: what reads "several sheets" is left as it is.
+    const forgedSelf = await refresh(await withXtiLast(RECALC_DESTINO_V1, 2, 0x7fffffff), true);
+    expect(forgedSelf.outcome).toBe('changed');
+    expect(forgedSelf.recalc).toMatchObject({ blocked: null, mismatches: 0 });
+    expect(forgedSelf.recalc!.reasons['reference to several sheets']).toBe(4);
   });
 
   it('a token the decoder does not know is refused, never guessed', () => {

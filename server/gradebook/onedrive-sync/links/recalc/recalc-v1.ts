@@ -367,7 +367,9 @@ function sheetReferenceV1(
   const book = xti ? model.books[xti.book] : undefined;
   if (!xti || !book || xti.first < 0) return;
   if (book.kind !== 'external') {
-    for (let s = xti.first; s <= xti.last; s++) store.push(s, token);
+    // The sheet range comes from the file: only the workbook's own sheets are recorded.
+    const last = Math.min(xti.last, model.sheets.length - 1);
+    for (let s = xti.first; s <= last; s++) store.push(s, token);
     return;
   }
   unit.external = true;

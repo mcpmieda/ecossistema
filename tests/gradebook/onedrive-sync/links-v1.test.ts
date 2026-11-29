@@ -58,10 +58,14 @@ import {
 } from '../../../server/gradebook/onedrive-sync/links/source-values-v1';
 import {
   crc32V1,
+  MAX_INFLATED_BYTES_V1,
   readZipEntryV1,
   readZipPackageV1,
+  refuseOversizedPartsV1,
   rewriteZipPackageV1,
+  ZipFormatError,
 } from '../../../server/gradebook/onedrive-sync/links/zip-package-v1';
+import { WorkbookTooLargeError } from '../../../server/gradebook/onedrive-sync/graph-drive-v1';
 import { readLinkUseV1 } from '../../../server/gradebook/onedrive-sync/links/formula-references-v1';
 import { loadRealSheetJsV1 } from '../fixtures/sheetjs-real-v1';
 
@@ -174,6 +178,32 @@ function storedZip(files: Record<string, Uint8Array>): Uint8Array {
   ev.setUint32(12, centralSize, true);
   ev.setUint32(16, offset, true);
   return join(...locals, ...centrals, end);
+}
+
+/** The package with its parts deflated (as Excel saves them) instead of stored. */
+async function deflatedZip(zip: Uint8Array): Promise<Uint8Array> {
+  const pkg = readZipPackageV1(zip);
+  const parts = await Promise.all(
+    pkg.entries.map(
+      async (entry) => [entry.name, (await readZipEntryV1(pkg, entry.name))!] as const,
+    ),
+  );
+  return rewriteZipPackageV1(pkg, new Map(parts));
+}
+
+/** The same package with the size its central directory declares for one part changed. */
+function withDeclaredSize(zip: Uint8Array, name: string, size: number): Uint8Array {
+  const out = zip.slice();
+  const view = new DataView(out.buffer);
+  let at = view.getUint32(out.length - 22 + 16, true);
+  for (;;) {
+    const nameLength = view.getUint16(at + 28, true);
+    if (new TextDecoder().decode(out.subarray(at + 46, at + 46 + nameLength)) === name) {
+      view.setUint32(at + 24, size, true);
+      return out;
+    }
+    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+  }
 }
 
 const RELS = new TextEncoder().encode(
@@ -464,6 +494,39 @@ describe('workbook package', () => {
       expect(after.entries.find((entry) => entry.name === name)!.data).toEqual(
         before.entries.find((entry) => entry.name === name)!.data,
       );
+  });
+
+  it('inflates a part only up to the size it declares, and none declared over the limit', async () => {
+    const name = 'xl/workbook.bin';
+    // 1 MiB of zeros deflates to about a kilobyte.
+    const content = new Uint8Array(1 << 20);
+    const zip = await rewriteZipPackageV1(
+      readZipPackageV1(storedZip({ [name]: new Uint8Array(1) })),
+      new Map([[name, content]]),
+    );
+    expect(await readZipEntryV1(readZipPackageV1(zip), name)).toEqual(content);
+    const understated = readZipPackageV1(withDeclaredSize(zip, name, 10));
+    await expect(readZipEntryV1(understated, name)).rejects.toThrow(ZipFormatError);
+    const oversized = withDeclaredSize(zip, name, MAX_INFLATED_BYTES_V1 + 1);
+    await expect(readZipEntryV1(readZipPackageV1(oversized), name)).rejects.toThrow(
+      WorkbookTooLargeError,
+    );
+    // Before SheetJS: only the central directory is read; a file that is not a ZIP goes on.
+    expect(() => refuseOversizedPartsV1(oversized.slice().buffer)).toThrow(WorkbookTooLargeError);
+    expect(() => refuseOversizedPartsV1(zip.slice().buffer)).not.toThrow();
+    expect(() => refuseOversizedPartsV1(Uint8Array.of(1, 2, 3).buffer)).not.toThrow();
+  });
+
+  it('refuses before SheetJS parts each under the limit that add up over it', () => {
+    // SheetJS inflates every part at once, so the total is what a read has to hold.
+    const each = (MAX_INFLATED_BYTES_V1 / 8) * 3;
+    const names = ['xl/a.bin', 'xl/b.bin', 'xl/c.bin'];
+    const parts = storedZip(Object.fromEntries(names.map((name) => [name, Uint8Array.of(1)])));
+    // Two parts declare 6/8 of the limit (plus one byte), three declare 9/8.
+    const declared = (count: number) =>
+      names.slice(0, count).reduce((zip, name) => withDeclaredSize(zip, name, each), parts);
+    expect(() => refuseOversizedPartsV1(declared(2).slice().buffer)).not.toThrow();
+    expect(() => refuseOversizedPartsV1(declared(3).slice().buffer)).toThrow(WorkbookTooLargeError);
   });
 
   it('keeps a real SheetJS workbook readable after a rewrite', async () => {
@@ -1111,6 +1174,29 @@ describe('links refresh run', () => {
       sourceHashes: {},
     });
     expect(gone.replace).not.toHaveBeenCalled();
+  });
+
+  it('a part declared over the size limit: the file is too large, a source is left alone', async () => {
+    const link = 'xl/externalLinks/externalLink1.bin';
+    const oversized = withDeclaredSize(
+      await deflatedZip(syntheticDestination()),
+      link,
+      MAX_INFLATED_BYTES_V1 + 1,
+    );
+    const destination = ports(withValues({ ...CURRENT, 'Dados!0,1': num(9) }));
+    destination.download.mockImplementation(async () => oversized.slice().buffer);
+    expect(await runLinkRefreshV1(INPUT, destination.ports)).toMatchObject({
+      outcome: 'too-large',
+      code: 'FILE-TOO-LARGE',
+    });
+    const source = ports(withValues({ ...CURRENT, 'Dados!0,1': num(9) }));
+    source.download.mockImplementation(async (_drive, itemId) =>
+      itemId === ITEM.id ? syntheticDestination().slice().buffer : oversized.slice().buffer,
+    );
+    expect(await runLinkRefreshV1(INPUT, source.ports)).toMatchObject({
+      outcome: 'unchanged',
+      unavailableLinks: 1,
+    });
   });
 
   it('turns an open file and a save in between into a later retry', async () => {

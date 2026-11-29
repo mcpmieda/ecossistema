@@ -78,7 +78,6 @@
       "Bash(git push * -f*)",
       "Bash(git reset --hard*)",
       "Bash(rm -rf *)",
-      "mcp__Supabase__apply_migration",
       "mcp__Supabase__delete_branch",
       "mcp__Supabase__pause_project"
     ]

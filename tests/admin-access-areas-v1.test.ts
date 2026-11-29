@@ -1,8 +1,15 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// No role grants platform.settings.read without write yet; a test hands one to the server.
+vi.mock('../server/auth/capabilities', async (original) => {
+  const actual = await original<typeof import('../server/auth/capabilities')>();
+  return { ...actual, capabilitiesForSession: vi.fn(actual.capabilitiesForSession) };
+});
+
 import { onRequest } from '../functions/[[path]]';
-import { ACCESS_AREA_IDS, type AccessArea } from '../shared/platform-contract';
+import { ACCESS_AREA_IDS, areaWriteAllowedV1, type AccessArea } from '../shared/platform-contract';
 import type { AccessGrantChangeViewV1 } from '../shared/platform-access-v1';
 import { setAccessPeopleForTestsV1 } from '../server/platform/access-http-v1';
 import {
@@ -24,6 +31,7 @@ import {
 } from '../server/auth/session';
 import { setSessionRevocationPortForTestsV1 } from '../server/auth/session-revocation-v1';
 import { authorizeGradebookRuntimeV1 } from '../server/gradebook/authorization-v1';
+import { verifiedPagesContextV1 } from '../server/student-portal/admin-client/pages-context-v1';
 import { filesByRecentArrivalV1 } from '../server/gradebook/onedrive-sync/sync-rules-v1';
 import { testEnv } from './fixtures';
 
@@ -158,6 +166,39 @@ describe('#1513: areas of the Centro opened to people outside the admin group', 
       undefined,
     );
     expect(memory.reads()).toBe(before);
+  });
+
+  it('a write follows the same rule on the server and in the ADM', async () => {
+    const area = ['platform.snapshot.read', 'area.painel-do-aluno'];
+    expect(areaWriteAllowedV1(area, ['painel-do-aluno'])).toBe(true);
+    expect(areaWriteAllowedV1([...area, 'platform.settings.read'], ['painel-do-aluno'])).toBe(
+      false,
+    );
+    expect(
+      areaWriteAllowedV1(capabilitiesForSession({ roles: ['ADMINISTRADOR'] }), ['saude']),
+    ).toBe(true);
+    expect(areaWriteAllowedV1(area, ['saude'])).toBe(false);
+    setAccessGrantsPortForTestsV1(memoryGrants({ [oid]: ['painel-do-aluno'] }).port);
+    const person = await cookieFor(createApplicationSession({ oid, name: 'P', roles: ['APOIO'] }));
+    const context = (write: boolean, areas: AccessArea[]) =>
+      verifiedPagesContextV1(call('/api/student-photos', person), testEnv, write, 'r', areas);
+    expect(await context(true, ['painel-do-aluno'])).toMatchObject({
+      capability: 'platform.settings.write',
+    });
+    expect(await context(false, ['saude'])).toBe('forbidden');
+    // The area with platform.settings.read and no write reads but never writes on the server.
+    vi.mocked(capabilitiesForSession).mockReturnValue([
+      'area.painel-do-aluno',
+      'platform.settings.read',
+    ]);
+    try {
+      expect(await context(true, ['painel-do-aluno'])).toBe('forbidden');
+      expect(await context(false, ['painel-do-aluno'])).toMatchObject({
+        capability: 'platform.settings.read',
+      });
+    } finally {
+      vi.mocked(capabilitiesForSession).mockReset();
+    }
   });
 
   it('never seals the areas into the cookie', () => {

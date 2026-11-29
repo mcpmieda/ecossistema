@@ -18,7 +18,7 @@ beforeAll(async () => {
   await pg.exec(`
     INSERT INTO gradebook.ano_letivo (ano,minimo_aprovacao,max_componentes_conselho) VALUES (2026,60000,2);
     INSERT INTO gradebook.professor (id,ano,nome) VALUES
-      (1,2026,'CLEBER'),(2,2026,'LURMÁRIA'),(3,2026,'EDILMA');
+      (1,2026,'PROFESSOR_A'),(2,2026,'PROFESSOR_B'),(3,2026,'PROFESSOR_C');
     INSERT INTO gradebook.disciplina (id,ano,nome) VALUES
       (1,2026,'ÉTICA'),(2,2026,'RELIGIÃO'),(3,2026,'CIÊNCIAS');
     INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno) VALUES

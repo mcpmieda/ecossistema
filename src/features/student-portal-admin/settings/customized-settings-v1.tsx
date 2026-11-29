@@ -168,7 +168,7 @@ function CustomizedSettingsScopeV1({ reader, client, canWrite, scope, onOpen }: 
                           ))}
                           {row.blocked ? (
                             <p>
-                              <strong>Bloqueio manual de acesso.</strong> Definido individualmente.
+                              <strong>Bloqueio de acesso.</strong> Definido individualmente.
                             </p>
                           ) : null}
                         </div>

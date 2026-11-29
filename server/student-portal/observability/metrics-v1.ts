@@ -102,6 +102,7 @@ export const portalOperationBurstMetricV1 = z
       'frequency-entry',
       'schedule-entry',
       'incidents-entry',
+      'diagnostic-entry',
       'admin-read',
       'admin-import',
       'admin-write',

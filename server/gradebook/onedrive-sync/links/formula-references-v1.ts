@@ -40,6 +40,10 @@ class UseCollectorV1 {
 
   constructor(private readonly sheets: LinkSheetsV1) {}
 
+  sheetCount(part: string): number {
+    return this.sheets.get(part)?.length ?? 0;
+  }
+
   /** A sheet by its index in the link's list (.xlsb) or by its name in any case (.xlsx). */
   private sheetName(part: string, sheet: number | string): string | null {
     const names = this.sheets.get(part);
@@ -279,8 +283,9 @@ function collectXlsbV1(collector: UseCollectorV1, books: XlsbBooksV1, rgce: Uint
     const xti = books.xti[ixti];
     const part = xti ? books.books[xti.book] : null;
     if (!xti || !part || xti.first < 0) continue;
-    for (let sheet = xti.first; sheet <= Math.max(xti.first, xti.last); sheet++)
-      collector.add(part, sheet, area);
+    // The sheet range comes from the file: only the sheets the link lists are walked.
+    const last = Math.min(Math.max(xti.first, xti.last), collector.sheetCount(part) - 1);
+    for (let sheet = xti.first; sheet <= last; sheet++) collector.add(part, sheet, area);
   }
 }
 

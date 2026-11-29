@@ -457,6 +457,9 @@ jobs:
           SLOT: ${{ inputs.slot }}
           APPLICATION_OBJECT_ID: ${{ steps.target.outputs.object_id }}
           GH_TOKEN: ${{ github.token }}
+          ENTRA_MAINTENANCE_CLIENT_ID: ${{ vars.ENTRA_MAINTENANCE_CLIENT_ID }}
+          WEB_APPLICATION_OBJECT_ID: ${{ vars.WEB_APPLICATION_OBJECT_ID }}
+          GRAPH_APPLICATION_OBJECT_ID: ${{ vars.GRAPH_APPLICATION_OBJECT_ID }}
         run: |
           set -euo pipefail
           token="$(cat "$RUNNER_TEMP/graph-access-token")"
@@ -515,7 +518,7 @@ jobs:
           jq -e '.status == "removed" and .remainingCertificates == 2' "$RUNNER_TEMP/repair-result.json" >/dev/null
 
           verify="$RUNNER_TEMP/entra-maintenance-after-repair.json"
-          GRAPH_ACCESS_TOKEN="$token"             ENTRA_MAINTENANCE_CLIENT_ID="${{ vars.ENTRA_MAINTENANCE_CLIENT_ID }}"             WEB_APPLICATION_OBJECT_ID="${{ vars.WEB_APPLICATION_OBJECT_ID }}"             GRAPH_APPLICATION_OBJECT_ID="${{ vars.GRAPH_APPLICATION_OBJECT_ID }}"             node --experimental-strip-types scripts/entra/maintenance-plan.ts > "$verify"
+          GRAPH_ACCESS_TOKEN="$token"             ENTRA_MAINTENANCE_CLIENT_ID="$ENTRA_MAINTENANCE_CLIENT_ID"             WEB_APPLICATION_OBJECT_ID="$WEB_APPLICATION_OBJECT_ID"             GRAPH_APPLICATION_OBJECT_ID="$GRAPH_APPLICATION_OBJECT_ID"             node --experimental-strip-types scripts/entra/maintenance-plan.ts > "$verify"
           jq -e --arg target "$TARGET" '
             (.targets[$target].keyCredentials | length) == 2 and
             .targets[$target].passwordCredentialCount == 0

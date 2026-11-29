@@ -1,5 +1,6 @@
 import { Alert, Button } from '@heroui/react';
 import { useEffect, useMemo, type ReactNode } from 'react';
+import { areaWriteAllowedV1 } from '../../../../shared/platform-contract';
 import { PortalClientErrorV1, type PortalFetchV1 } from '../../student-portal/shared/transport-v1';
 import {
   createPortalAdminReadClientV2,
@@ -108,14 +109,7 @@ export function usePanelClientsV1(
   }, [fetcher, onLost]);
 }
 
-/**
- * The administrator writes; so does a person given the area (#1513). A settings reader without
- * write is read-only.
- */
+/** The administrator writes; so does a person given the area (#1513). Same rule as the server. */
 export function panelCanWriteV1(identity: PortalAdminIdentityV1): boolean {
-  return (
-    identity.capabilities.includes('platform.settings.write') ||
-    (identity.capabilities.includes('area.painel-do-aluno') &&
-      !identity.capabilities.includes('platform.settings.read'))
-  );
+  return areaWriteAllowedV1(identity.capabilities, ['painel-do-aluno']);
 }

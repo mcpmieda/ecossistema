@@ -36,6 +36,17 @@ export const ACCESS_AREAS = [
 export type AccessArea = (typeof ACCESS_AREAS)[number]['id'];
 export const ACCESS_AREA_IDS: readonly AccessArea[] = ACCESS_AREAS.map((area) => area.id);
 export const areaCapabilityV1 = (area: AccessArea): PlatformCapability => `area.${area}`;
+/**
+ * Who may change data in one of these areas: the administrator, or a person given the area. A
+ * settings reader without write stays read-only. The ADM and the server use this same rule.
+ */
+export const areaWriteAllowedV1 = (
+  capabilities: readonly string[],
+  areas: readonly AccessArea[],
+): boolean =>
+  capabilities.includes('platform.settings.write') ||
+  (areas.some((area) => capabilities.includes(areaCapabilityV1(area))) &&
+    !capabilities.includes('platform.settings.read'));
 export type ModuleState = 'ready' | 'planned';
 
 export type CoreModuleContract = {

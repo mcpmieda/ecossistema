@@ -2,16 +2,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   isStudentReportWorkbookV1,
+  readStudentReportV1,
   readStudentReportWorkbookV1,
   STUDENT_REPORT_HEADERS_V1,
   reportClassKeyV1,
 } from '../../src/features/gradebook/import/student-report-reader-v1';
 import { classReferenceV1 } from '../../server/student-identity/reconciliation/prepare-v1';
+import { REPORT_MAX_ROWS_V1 } from '../../shared/student-identity/reconciliation-v1';
 import type {
   SheetJs,
   Workbook,
   Worksheet,
 } from '../../src/features/gradebook/import/spreadsheet-recognizer';
+import { loadRealSheetJsV1 } from '../gradebook/fixtures/sheetjs-real-v1';
 
 const reader: SheetJs = {
   version: 'synthetic',
@@ -119,6 +122,26 @@ describe('leitor do Relatório Smecel V1', () => {
     source.Sheets.Relatório!.A2 = { v: 'Pessoa Sintética', f: 'SYNTHETIC()' };
     expect(() => readStudentReportWorkbookV1(source, reader)).toThrow(
       'Conteúdo inválido na linha 2',
+    );
+  });
+  it('lê só uma linha além do limite: um relatório maior é recusado sem criar o resto', async () => {
+    const xlsx = await loadRealSheetJsV1();
+    const reportFile = (dataRows: number) => {
+      const sheet: Worksheet = { '!ref': `A1:A${dataRows + 1}`, A1: { t: 's', v: 'Coluna' } };
+      for (let row = 2; row <= dataRows + 1; row++) sheet[`A${row}`] = { t: 'n', v: row };
+      const book = { SheetNames: ['Relatório'], Sheets: { Relatório: sheet } };
+      return new File([xlsx.write(book, { type: 'array', bookType: 'xlsx' })], 'relatorio.xlsx');
+    };
+    const read = vi.fn(xlsx.read);
+    await expect(
+      readStudentReportV1(reportFile(REPORT_MAX_ROWS_V1 + 5), { ...xlsx, read }),
+    ).rejects.toThrow('Dimensões do relatório fora do limite permitido.');
+    const sheet = (read.mock.results[0]!.value as Workbook).Sheets.Relatório!;
+    expect(sheet[`A${REPORT_MAX_ROWS_V1 + 2}`]).toBeDefined();
+    expect(sheet[`A${REPORT_MAX_ROWS_V1 + 3}`]).toBeUndefined();
+    // No limite, a leitura passa das dimensões e segue para os cabeçalhos.
+    await expect(readStudentReportV1(reportFile(REPORT_MAX_ROWS_V1), xlsx)).rejects.toThrow(
+      'Colunas ausentes',
     );
   });
   it('identifica o relatório para impedir despacho como notas', () => {

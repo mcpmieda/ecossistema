@@ -65,7 +65,8 @@ https://fetch.spec.whatwg.org/#http-network-fetch (tratamento de content codings
 ## Autorização e confirmação
 
 O handler usa `verifiedPagesContextV1`: sessão selada válida, cookie único,
-capacidade `platform.settings.write`, identidade do operador no servidor.
+área da rota (#1513) e, para escrita, a regra `areaWriteAllowedV1` (a mesma do
+ADM), identidade do operador no servidor.
 Verifica origem oficial, ambiente, Host, cabeçalhos de encaminhamento, Fetch
 Metadata e cabeçalho da aplicação antes de consumir o corpo. Não altera a
 política de cookies ou cria um segredo/CSRF token novo. Origem exata e requisição

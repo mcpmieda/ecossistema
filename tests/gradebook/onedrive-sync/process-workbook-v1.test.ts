@@ -7,6 +7,7 @@ import {
   processWorkbookV1,
   type ProcessWorkbookPortsV1,
 } from '../../../server/gradebook/onedrive-sync/process-workbook-v1';
+import { MAX_INFLATED_BYTES_V1 } from '../../../server/gradebook/onedrive-sync/links/zip-package-v1';
 import { prepareTeacherWorkbookV1 } from '../../../server/gradebook/onedrive-sync/teacher-workbook-preparation-v1';
 import {
   loadRealSheetJsV1,
@@ -230,6 +231,16 @@ describe('one sync read', () => {
       },
     });
     expect((await processWorkbookV1(input, large.ports)).outcome).toBe('too-large');
+    // A part declared larger than a read can hold is refused before SheetJS inflates it.
+    const bomb = new Uint8Array(bytesOf(WORKBOOK_READER_EQUIVALENCE_CASES_V1[0]!.id));
+    const view = new DataView(bomb.buffer);
+    // The first part's size in the central directory (its offset is in the end record).
+    view.setUint32(view.getUint32(bomb.length - 6, true) + 24, MAX_INFLATED_BYTES_V1 + 1, true);
+    const inflating = portsV1({ bytes: bomb.buffer });
+    expect(await processWorkbookV1(input, inflating.ports)).toMatchObject({
+      outcome: 'too-large',
+      code: 'FILE-TOO-LARGE',
+    });
     const junk = portsV1({ bytes: new Uint8Array([1, 2, 3]).buffer });
     expect((await processWorkbookV1(input, junk.ports)).outcome).toBe('unreadable');
     // The connection is opened early (alongside the download), but nothing is written.

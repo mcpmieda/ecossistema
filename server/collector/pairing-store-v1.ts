@@ -90,10 +90,14 @@ export class CollectorPairingStoreV1 {
     return result?.allowed === true;
   }
 
+  /** client_scope: the network the pairing was admitted from (migration collector/0019); null
+   * when the pairing has none. */
   async browserView(id: string): Promise<Record<string, unknown> | null> {
+    // shortcut: to_jsonb reads client_scope even before collector/0019 adds the column (D25: the
+    // migration is applied after the deploy); select the column directly once 0019 is applied.
     const rows = await this.sql.query(
-      `SELECT id,key_thumbprint,display_code,state,expires_at
-      FROM collector_auth.pairings WHERE id=$1 AND expires_at>clock_timestamp() AND state='pending'`,
+      `SELECT id,key_thumbprint,display_code,state,expires_at,to_jsonb(p)->>'client_scope' AS client_scope
+      FROM collector_auth.pairings p WHERE id=$1 AND expires_at>clock_timestamp() AND state='pending'`,
       [uuid.parse(id)],
     );
     return rows.length === 1 ? rows[0]! : null;

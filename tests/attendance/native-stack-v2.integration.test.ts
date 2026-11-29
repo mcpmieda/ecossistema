@@ -494,6 +494,14 @@ native('frequency V2 complete native migration stack', () => {
     await expect(service.execute(input, deviceActor)).rejects.toMatchObject({
       code: 'not-authorized',
     });
+    // SEG-021: who revoked stays on the device after the 8-day receipt retention.
+    expect(
+      (
+        await exec(
+          `SELECT revoked_by::text AS revoked_by FROM collector_auth.devices WHERE id='${device}'`,
+        )
+      )[0],
+    ).toEqual({ revoked_by: actorId });
     await exec(
       `UPDATE student_portal.account SET gradebook_student_id=NULL,eligibility='unlinked',closed_at=clock_timestamp() WHERE academic_year=2026`,
     );

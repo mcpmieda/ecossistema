@@ -96,6 +96,10 @@ it("returns the student's own grid, read with its account and session only", asy
   const response = await servePortalScheduleV1(request(), env);
   expect(response.status).toBe(200);
   expect(response.headers.get('Cache-Control')).toContain('no-store');
+  expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+  expect(response.headers.get('Content-Security-Policy')).toBe(
+    "default-src 'none'; frame-ancestors 'none'",
+  );
   // No bells nor calendar marked yet: the grid without times, no day without school, no end of year.
   expect(await response.json()).toEqual({
     contractVersion: 1,

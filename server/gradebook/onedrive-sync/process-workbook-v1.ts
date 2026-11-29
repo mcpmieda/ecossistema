@@ -154,7 +154,11 @@ export async function processWorkbookV1(
       lastModified: Date.parse(input.modifiedAt) || 0,
       xlsx: ports.xlsx,
       now: ports.now,
+    }).catch((cause: unknown) => {
+      if (cause instanceof WorkbookTooLargeError) return null;
+      throw cause;
     });
+    if (!ready) return result('too-large', 'FILE-TOO-LARGE');
     if (ready.outcome === 'unreadable') return result('unreadable', ready.code);
     workbook =
       ready.outcome === 'ready' && ready.request.operation === 'persist-relacao'

@@ -6,15 +6,16 @@ import {
 export function portalFailureV1(state: FailureV1['state']): FailureV1 {
   return { contractVersion: 1, requestId: crypto.randomUUID(), state };
 }
+/** Every Portal JSON API response; the edge forwards the API without adding headers. */
+const PORTAL_API_SECURITY_HEADERS_V1 = {
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+} as const;
 export function portalJsonV1(value: unknown, status: number): Response {
   return Response.json(value, {
     status,
-    headers: {
-      'Cache-Control': 'no-store',
-      'Referrer-Policy': 'no-referrer',
-      'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
-    },
+    headers: { ...PORTAL_API_SECURITY_HEADERS_V1, 'Cache-Control': 'no-store' },
   });
 }
 /** Per-session read: never cached, and varies with the cookie or bearer that identified the student. */
@@ -22,6 +23,7 @@ export function portalSessionJsonV1(value: unknown, status = 200): Response {
   return Response.json(value, {
     status,
     headers: {
+      ...PORTAL_API_SECURITY_HEADERS_V1,
       'Cache-Control': 'no-store, no-cache, private, must-revalidate',
       Pragma: 'no-cache',
       Vary: 'Cookie, Authorization',

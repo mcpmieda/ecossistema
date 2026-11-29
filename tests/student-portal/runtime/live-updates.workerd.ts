@@ -224,4 +224,43 @@ describe('authenticated hibernating live channel', () => {
     expect(performance.now() - started).toBeLessThan(5_000);
     sockets.forEach((socket) => socket.close());
   }, 30_000);
+
+  it('keeps at most ten sockets per account, closing the oldest', async () => {
+    const caller = await runtime.getWorker('caller');
+    const account = '29999999-9999-4999-8999-999999999999';
+    const sockets: TestSocket[] = [];
+    for (let index = 0; index < 11; index++) {
+      const response = (await caller.fetch(
+        `http://caller/student?audience=student&account=${account}&student=30`,
+        { headers: { Upgrade: 'websocket' } },
+      )) as unknown as TestResponse;
+      expect(response.status).toBe(101);
+      response.webSocket!.accept();
+      sockets.push(response.webSocket!);
+    }
+    const received = sockets.map((socket) =>
+      nextMessage(socket, 300).then(
+        () => true,
+        () => false,
+      ),
+    );
+    await caller.fetch('http://caller/publish?audience=student', {
+      method: 'POST',
+      body: JSON.stringify({
+        cursor: '00000000000000000004',
+        audience: 'student',
+        domain: 'portal',
+        version: '8',
+        occurredAt: '2026-09-15T12:03:00.000Z',
+        accountId: account,
+        classId: null,
+        studentIds: [],
+      }),
+    });
+    const delivered = await Promise.all(received);
+    // Clock ties may pick any older socket, never the newest.
+    expect(delivered.filter(Boolean)).toHaveLength(10);
+    expect(delivered.at(-1)).toBe(true);
+    sockets.forEach((socket) => socket.close());
+  });
 });
