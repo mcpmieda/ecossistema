@@ -130,9 +130,9 @@ Script names and version IDs come only from validated provider metadata. The pro
 never fetches Worker source, secrets endpoints, invocation logs, or arbitrary URLs.
 It discards all bindings except `ratelimit`, and does not publish the names of other
 Workers. Output is limited to counts/states, the candidate namespace range
-3101249–3101259, and Portal binding names, namespace IDs, numeric quotas, and active
-version IDs/percentages. Provider bodies, error messages and other binding values
-are never written to logs, files or comments.
+3101249–3101259 plus every namespace bound by the Portal, and Portal binding names,
+namespace IDs, numeric quotas, and active version IDs/percentages. Provider bodies,
+error messages and other binding values are never written to logs, files or comments.
 
 The probe is bounded to 100 scripts, 2 active versions per script, 2 MiB per response,
 15 seconds per request and 120 seconds overall. These are diagnostic safety budgets,

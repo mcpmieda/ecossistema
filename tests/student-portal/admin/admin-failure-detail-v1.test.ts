@@ -5,11 +5,11 @@ import { adminFailureDetailV1 } from '../../../server/student-portal/admin/commo
 
 describe('adminFailureDetailV1', () => {
   test('a schema failure keeps only paths and codes, never the values', () => {
-    const result = z.object({ name: z.string().max(3) }).safeParse({ name: 'PERICLES COSTA' });
+    const result = z.object({ name: z.string().max(3) }).safeParse({ name: 'SYNTHETIC FULL NAME' });
     expect(result.success).toBe(false);
     const detail = adminFailureDetailV1(result.error);
     expect(detail).toEqual({ kind: 'schema', issues: ['name:too_big'] });
-    expect(JSON.stringify(detail)).not.toContain('PERICLES');
+    expect(JSON.stringify(detail)).not.toContain('SYNTHETIC');
   });
   test('a database error keeps its SQLSTATE, not its message', () => {
     const error = Object.assign(new Error('column "secret value" does not exist'), {

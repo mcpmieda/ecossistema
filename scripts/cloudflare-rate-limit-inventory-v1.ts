@@ -263,7 +263,14 @@ async function inspectScriptV1(root: string, read: MetadataReaderV1): Promise<Sc
 }
 
 function namespaceChecksV1(snapshots: SnapshotV1[]): RateLimitInventoryV1['namespaces'] {
-  return TARGETS.map((namespaceId) => {
+  // The #1249 range plus every namespace the Portal binds today, so new bindings are covered.
+  const portalIds = snapshots
+    .filter((snapshot) => snapshot.script === PORTAL)
+    .flatMap((snapshot) => snapshot.bindings.map((binding) => binding.namespaceId));
+  const targets = [...new Set([...TARGETS, ...portalIds])].sort(
+    (a, b) => a.length - b.length || a.localeCompare(b),
+  );
+  return targets.map((namespaceId) => {
     const references = snapshots.flatMap((snapshot) =>
       snapshot.bindings
         .filter((binding) => binding.namespaceId === namespaceId)
