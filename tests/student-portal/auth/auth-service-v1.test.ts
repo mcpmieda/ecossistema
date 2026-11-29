@@ -437,6 +437,64 @@ describe('auth with real schema, policies, birth service and scrypt', () => {
     expect(events.at(-1)!.detail_json).toEqual({ keepConnected: false });
   });
 
+  it('D07: two blocks in a row of wrong PINs before activation leave the account blocked until the Painel unblocks it', async () => {
+    const wrongPin = (riskToken?: string) =>
+      auth.challenge(
+        { contractVersion: 1, qr, pin: '1999', ...(riskToken ? { riskToken } : {}) },
+        id(),
+      );
+    const failures = async () =>
+      (await pg.query<{ failures: number }>('SELECT failures FROM student_portal.auth_attempt'))
+        .rows[0]?.failures;
+    for (let i = 0; i < 4; i++)
+      expect(await wrongPin(i < 3 ? undefined : 'synthetic-valid-risk')).toMatchObject({
+        state: 'unauthenticated',
+      });
+    expect(await wrongPin('synthetic-valid-risk')).toMatchObject({ state: 'rate-limited' });
+    await pg.exec(
+      "UPDATE student_portal.auth_attempt SET blocked_until=statement_timestamp()-interval '1 second',window_started_at=statement_timestamp()-interval '1 day'",
+    );
+    // Waiting out the block and the window keeps the count and the verification.
+    expect(await wrongPin()).toMatchObject({ state: 'credential-required', next: 'risk' });
+    for (let i = 0; i < 4; i++)
+      expect(await wrongPin('synthetic-valid-risk')).toMatchObject({ state: 'unauthenticated' });
+    expect(await failures()).toBe(9);
+    expect(await wrongPin('synthetic-valid-risk')).toMatchObject({ state: 'unauthenticated' });
+    expect(
+      (await pg.query('SELECT blocked FROM student_portal.account WHERE id=$1', [accountId])).rows,
+    ).toEqual([{ blocked: true }]);
+    expect(await failures()).toBe(0);
+    const blockedEvent = (
+      await pg.query<{ actor_id: string; detail_json: Record<string, unknown> }>(
+        "SELECT actor_id,detail_json FROM student_portal.audit_event WHERE kind='blocked'",
+      )
+    ).rows;
+    expect(blockedEvent).toEqual([
+      {
+        actor_id: accountId,
+        detail_json: expect.objectContaining({ reason: 'wrong-pin', failures: 10, blockAfter: 10 }),
+      },
+    ]);
+    expect(await auth.challenge({ contractVersion: 1, qr, pin: '2001' }, id())).toMatchObject({
+      state: 'unauthenticated',
+    });
+    await qrService.command(ACTOR, await command('block', { blocked: false, confirmed: true }));
+    expect(await auth.challenge({ contractVersion: 1, qr, pin: '2001' }, id())).toMatchObject({
+      state: 'password-creation',
+    });
+  });
+
+  it('a reset by the school starts the count of wrong attempts again', async () => {
+    await activate();
+    const bad = { contractVersion: 1, qr, password: '000000', keepConnected: false };
+    for (let i = 0; i < 2; i++) await auth.login(bad, id());
+    expect((await pg.query('SELECT failures FROM student_portal.auth_attempt')).rows).toEqual([
+      { failures: 2 },
+    ]);
+    await qrService.command(ACTOR, await command('password-reset', { confirmed: true }));
+    expect((await pg.query('SELECT failures FROM student_portal.auth_attempt')).rows).toEqual([]);
+  });
+
   it('birth correction/clear rejects old proofs without revoking a valid session, and unconfirmed birth cannot activate', async () => {
     const old = await proof();
     await birthWrite('set', '2002');
@@ -484,9 +542,8 @@ describe('auth with real schema, policies, birth service and scrypt', () => {
         ).rows[0]!.count,
       ),
     ).toBe(failuresBefore + 2);
-    expect((await pg.query('SELECT failures FROM student_portal.auth_attempt')).rows).toEqual([
-      { failures: 0 },
-    ]);
+    // The reset cleared the count and neither refusal started a new one.
+    expect((await pg.query('SELECT failures FROM student_portal.auth_attempt')).rows).toEqual([]);
     await expect(
       qrService.command(ACTOR, await command('password-reset', { confirmed: true })),
     ).rejects.toThrow('recovery-conflict');

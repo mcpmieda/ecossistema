@@ -29,7 +29,7 @@ export const AUDIT_REASON_LABELS_V1: Record<ReasonV1, { label: string; help: str
     help: 'O QR deste cartão foi substituído. Usar o cartão mais recente.',
   },
   'account-blocked': {
-    label: 'Conta bloqueada pela escola',
+    label: 'Conta bloqueada',
     help: 'Desbloquear a conta, se for o caso.',
   },
   'not-enrolled': {

@@ -125,6 +125,10 @@ it("returns the student's own records, read with its account and session only, i
   const response = await servePortalIncidentsV1(read(), env);
   expect(response.status).toBe(200);
   expect(response.headers.get('Cache-Control')).toContain('no-store');
+  expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+  expect(response.headers.get('Content-Security-Policy')).toBe(
+    "default-src 'none'; frame-ancestors 'none'",
+  );
   expect(await response.json()).toEqual({
     contractVersion: 1,
     state: 'ready',

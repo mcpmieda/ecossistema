@@ -26,6 +26,7 @@ const input = {
 function fixture() {
   const recordOperationalSignal = vi.fn(async (_input: unknown) => true);
   const limit = vi.fn(async () => ({ success: true }));
+  const peerLimit = vi.fn(async (_input: { key: string }) => ({ success: true }));
   const get = vi.fn(() => ({ recordOperationalSignal })),
     idFromName = vi.fn(() => 'synthetic');
   const env = {
@@ -33,8 +34,9 @@ function fixture() {
     PORTAL_ORIGIN: origin,
     PORTAL_LIVE: { get, idFromName },
     PORTAL_AUTH_GLOBAL: { limit },
+    PORTAL_AUTH_SUBJECT: { limit: peerLimit },
   } as unknown as PortalCompositionEnvV1;
-  return { env, recordOperationalSignal, limit, idFromName };
+  return { env, recordOperationalSignal, limit, peerLimit, idFromName };
 }
 const diagnostic = (body = JSON.stringify(input), headers: Record<string, string> = {}) =>
   new Request(origin + FRONTEND_DIAGNOSTIC_ROUTE_V1, {
@@ -85,6 +87,23 @@ it('honors the independent limiter and never returns private failures', async ()
   const response = await serveStudentDiagnosticV1(diagnostic(), env);
   expect(response.status).toBe(503);
   expect(await response.text()).toBe('');
+});
+it('limits each network peer before the shared key, so one client cannot spend it', async () => {
+  const { env, limit, peerLimit, recordOperationalSignal } = fixture();
+  const spent = new Set<string>();
+  peerLimit.mockImplementation(async ({ key }) => {
+    if (spent.has(key)) return { success: false };
+    spent.add(key);
+    return { success: true };
+  });
+  limit.mockResolvedValue({ success: true });
+  const from = (ip: string) => diagnostic(undefined, { 'cf-connecting-ip': ip });
+  expect((await serveStudentDiagnosticV1(from('192.0.2.10'), env)).status).toBe(204);
+  expect((await serveStudentDiagnosticV1(from('192.0.2.10'), env)).status).toBe(429);
+  expect(limit).toHaveBeenCalledTimes(1);
+  expect(recordOperationalSignal).toHaveBeenCalledTimes(1);
+  expect((await serveStudentDiagnosticV1(from('192.0.2.11'), env)).status).toBe(204);
+  expect(JSON.stringify(peerLimit.mock.calls)).not.toContain('192.0.2');
 });
 it.each([
   [200, 'ok'],

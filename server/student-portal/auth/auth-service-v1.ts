@@ -71,6 +71,9 @@ async function attempts(
     Date.parse(previous.blockedUntil) > context.now.getTime()
   )
     return previous;
+  // D07: before activation (first access or a reset by the school) waiting out a block or the
+  // window buys no new PINs; only activation or the school's reset clears them.
+  if (previous && context.account.state !== 'active') return { ...previous, blockedUntil: null };
   if (
     !previous ||
     (previous.blockedUntil !== null &&
@@ -113,32 +116,60 @@ async function failed(
   requestId: string,
   kind: 'pin' | 'password',
 ) {
+  const { blockAfter, blockSeconds } = context.policy.enforcedValue.risk;
   const failures = previous.failures + 1;
+  // D07: before activation a second block follows another blockAfter wrong PINs and lasts until
+  // the school unblocks the account in the Painel.
+  const firstAccess = context.account.state !== 'active';
+  const blockAt = firstAccess && failures > blockAfter ? 2 * blockAfter : blockAfter;
+  const locked = firstAccess && failures >= 2 * blockAfter;
   const attempt = {
     ...previous,
     failures,
     version: previous.version + 1,
     blockedUntil:
-      failures >= context.policy.enforcedValue.risk.blockAfter
-        ? new Date(
-            context.now.getTime() + context.policy.enforcedValue.risk.blockSeconds * 1000,
-          ).toISOString()
+      failures >= blockAt && !locked
+        ? new Date(context.now.getTime() + blockSeconds * 1000).toISOString()
         : null,
   };
   await store.saveAttempts(attempt);
+  const detail = {
+    reason: kind === 'pin' ? ('wrong-pin' as const) : ('wrong-password' as const),
+    step: kind,
+    failures,
+    blockAfter: blockAt,
+    ...(attempt.blockedUntil ? { blockedUntil: attempt.blockedUntil } : {}),
+  };
   await authAuditV1(store, context.account, 'login-failed', context.now, requestId, {
     actorId: context.account.id,
     result: 'denied',
-    detail: {
-      reason: kind === 'pin' ? 'wrong-pin' : 'wrong-password',
-      step: kind,
-      failures,
-      blockAfter: context.policy.enforcedValue.risk.blockAfter,
-      ...(attempt.blockedUntil ? { blockedUntil: attempt.blockedUntil } : {}),
-    },
+    detail,
   });
+  if (locked) return lockedAfterBlocksV1(store, context, attempt, requestId, detail);
   // Return, never throw: a failed credential must commit its durable counter.
   return blocked(attempt, context, requestId) ?? denied(requestId);
+}
+/** The school's own block (the one the Painel shows and unblocks), recorded as the student's. A
+ * fresh count lets the unblocked family try again; new security versions void pending proofs. */
+async function lockedAfterBlocksV1(
+  store: PortalTransactionV1,
+  context: AccessContextV1,
+  attempt: AttemptRecordV1,
+  requestId: string,
+  detail: AuditDetailV1,
+) {
+  const account = context.account;
+  const next = {
+    ...account,
+    blocked: true,
+    version: account.version + 1,
+    securityVersion: account.securityVersion + 1,
+  };
+  if (!(await store.compareAndSetAccount(next, account.version)))
+    throw new Error('student-portal-auth-conflict');
+  await clearAttempts(store, context, attempt);
+  await authAuditV1(store, next, 'blocked', context.now, requestId, { detail });
+  return denied(requestId);
 }
 async function clearAttempts(
   store: PortalTransactionV1,

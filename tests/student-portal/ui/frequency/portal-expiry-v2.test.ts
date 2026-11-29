@@ -118,6 +118,10 @@ it('checks the effective policy/session expiration with database time after read
   expect(result.status).toBe(401);
   expect(await result.text()).not.toContain('PRIVATE_SYNTHETIC_CLASS');
   expect(result.headers.get('Cache-Control')).toContain('no-store');
+  expect(result.headers.get('X-Content-Type-Options')).toBe('nosniff');
+  expect(result.headers.get('Content-Security-Policy')).toBe(
+    "default-src 'none'; frame-ancestors 'none'",
+  );
 });
 
 it('returns a private incomplete summary only while the effective session remains live', async () => {

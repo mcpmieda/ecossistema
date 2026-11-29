@@ -88,9 +88,9 @@ export function customizationResetChoicesV1(row: CustomizationRowV1): Customizat
       expectedVersion = row.accountVersion;
     choices.push({
       id: 'block',
-      label: 'Bloqueio manual de acesso',
-      current: 'Bloqueado manualmente',
-      inherited: 'Sem bloqueio manual; as regras de acesso da escola e turma continuam valendo.',
+      label: 'Bloqueio de acesso',
+      current: 'Bloqueado',
+      inherited: 'Sem bloqueio; as regras de acesso da escola e turma continuam valendo.',
       command: (idempotencyKey) => ({
         contractVersion: 1,
         operation: 'block',

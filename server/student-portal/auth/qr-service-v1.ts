@@ -223,6 +223,8 @@ async function clearPasswordV1(
     'UPDATE student_portal.password_credential SET password_verifier=NULL,updated_at=statement_timestamp() WHERE account_id=$1::uuid',
     [accountId],
   );
+  // The reset ends the account's count of wrong attempts; the next PIN starts it again (D07).
+  await tx.unsafe('DELETE FROM student_portal.auth_attempt WHERE account_id=$1::uuid', [accountId]);
 }
 
 function nextAccountStateV1(operation: Operation, account: AccountRecordV1) {

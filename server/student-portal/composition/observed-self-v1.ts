@@ -4,6 +4,11 @@ import {
 } from '../../../shared/frontend-diagnostic-v1';
 import { healthDeadlineV1, readHealthJsonV1 } from '../../../shared/health-io-v1';
 import type { PortalSignalInputV1 } from '../../../shared/portal-signals-v1';
+import {
+  checkPortalOperationV1,
+  portalAnonymousSubjectV1,
+  PortalRateLimitErrorV1,
+} from '../observability/operation-burst-v1';
 import { portalRequestOriginAllowedV1 } from '../runtime/http-v1';
 import type { PortalCompositionEnvV1 } from './config-v1';
 import { portalSignalStubV1 } from './signals-v1';
@@ -68,8 +73,16 @@ export async function serveStudentDiagnosticV1(
   }
   if (!inspectFrontendDiagnosticSubmissionV1(input) || input.area !== 'student-portal')
     return reply(400);
-  if (!env.PORTAL_AUTH_GLOBAL || !env.PORTAL_LIVE) return reply(503);
+  if (!env.PORTAL_AUTH_GLOBAL || !env.PORTAL_AUTH_SUBJECT || !env.PORTAL_LIVE) return reply(503);
   try {
+    // The low per-peer budget first, so one client cannot spend the shared key below.
+    // shortcut: one peer can still fill the buffer's browser samples of an interval; a page that
+    // failed to load has no session to key on, so only an authenticated beacon would close it.
+    await checkPortalOperationV1(
+      env.PORTAL_AUTH_SUBJECT,
+      'diagnostic-entry',
+      portalAnonymousSubjectV1(request),
+    );
     // Independent key in the existing limiter; never consumes the login limiter's key.
     const allowed = await env.PORTAL_AUTH_GLOBAL.limit({
       key: 'student-portal:frontend-diagnostic:v1',
@@ -78,8 +91,10 @@ export async function serveStudentDiagnosticV1(
     // Ignore correlation/release after validation. Only a fixed enum crosses the accumulator boundary.
     await record(env, { source: browserSources[input.category], outcome: 'failed', elapsedMs: 0 });
     return reply(204);
-  } catch {
-    return reply(503);
+  } catch (error) {
+    return reply(
+      error instanceof PortalRateLimitErrorV1 && error.state === 'rate-limited' ? 429 : 503,
+    );
   }
 }
 /** Observe only static operation/status/duration; do not clone or read response/request bodies. */
