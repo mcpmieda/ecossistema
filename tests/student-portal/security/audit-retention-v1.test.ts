@@ -129,3 +129,35 @@ it('bounds physical retention and repeats safely without deleting current audit 
   expect((await cleanupPortalV1(sql, 2)).audit).toBe(0);
   await expect(cleanupPortalV1(sql, 101)).rejects.toThrow();
 });
+
+it('removes Portal entries 5 months after the login only once they are revoked or expired', async () => {
+  const account = crypto.randomUUID();
+  await pg.query(
+    "INSERT INTO student_portal.account(id,auth_state,eligibility,closed_at) VALUES ($1,'active','unlinked',now())",
+    [account],
+  );
+  const session = async (created: string, expires: string, revoked: boolean) => {
+    const id = crypto.randomUUID();
+    await pg.query(
+      `INSERT INTO student_portal.session(id,account_id,token_hash,security_version,created_at,expires_at,revoked_at,persistent)
+      VALUES ($1,$2,$3,0,statement_timestamp()-$4::interval,statement_timestamp()+$5::interval,
+        CASE WHEN $6::boolean THEN statement_timestamp() END,true)`,
+      [id, account, crypto.randomUUID(), created, expires, revoked],
+    );
+    return id;
+  };
+  await session('6 months', '-5 months', false);
+  await session('6 months', '6 months', true);
+  const kept = [
+    await session('6 months', '6 months', false),
+    await session('4 months', '-3 months', false),
+  ].sort();
+  expect((await cleanupPortalV1(sql, 1)).sessions).toBe(1);
+  expect((await cleanupPortalV1(sql, 100)).sessions).toBe(1);
+  expect((await cleanupPortalV1(sql, 100)).sessions).toBe(0);
+  expect(
+    (await pg.query<{ id: string }>('SELECT id FROM student_portal.session ORDER BY id')).rows.map(
+      (row) => row.id,
+    ),
+  ).toEqual(kept);
+});

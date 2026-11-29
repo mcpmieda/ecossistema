@@ -254,6 +254,15 @@ beforeAll(async () => {
     readFileSync('migrations/student-portal/0035_year_coordination_exists_first_v1.sql', 'utf8'),
   );
   await admin.unsafe(
+    readFileSync(
+      'migrations/student-portal/0039_reconciliation_revision_without_reset_v1.sql',
+      'utf8',
+    ),
+  );
+  await migrator.unsafe(
+    readFileSync('migrations/student-portal/0040_drop_unused_indexes_v1.sql', 'utf8'),
+  );
+  await admin.unsafe(
     readFileSync('migrations/gradebook-simplified/0016_reconciliation_year_reset_v1.sql', 'utf8'),
   );
 });

@@ -72,7 +72,8 @@ export async function contextV1(
       [year],
     );
     const revision = await academicRevisionV1(tx, year);
-    // A Relação/account/reset write also invalidates list cursors and decisions prepared from an old screen.
+    // A Relação or account write (not a Frequência/diagnostics one) also invalidates list cursors and
+    // decisions prepared from an old screen.
     await tx.executeNative(
       `UPDATE gradebook.student_reconciliation_scope_v1 SET
       revision=revision+CASE WHEN academic_revision IS NOT NULL AND academic_revision<>$2 THEN 1 ELSE 0 END,
