@@ -693,13 +693,20 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
     row.report_schedule_json === null || row.report_schedule_json === undefined
       ? null
       : json<FrequencyReportScheduleV2>(row.report_schedule_json);
-  // Away from the agenda the Coletor asks only every 15 min: it is still online.
+  // Away from the agenda the Coletor asks only every 15 min: it is still online. A revoked computer
+  // stays listed only while its failures are kept (they show its name), then leaves the list.
   const devices = await tx.query<Row>(
     `SELECT p.device_id::text,p.revoked_at::text,p.grant_state,d.label,d.state,d.last_seen_at::text,d.class_id,d.code,d.last_collection_at::text,
     d.last_seen_at>clock_timestamp()-$3::integer*interval '1 second' AS online
     FROM collector_auth.device_public_v2 p LEFT JOIN attendance.device_status_v2 d ON d.device_id=p.device_id AND d.academic_year=$1
-    WHERE p.tenant_id=$2::uuid ORDER BY d.label,p.device_id`,
-    [year, actor.tenantId, onlineSecondsV2(schedule, reportSchedule, Date.now())],
+    WHERE p.tenant_id=$2::uuid AND (p.revoked_at IS NULL OR p.revoked_at>clock_timestamp()-make_interval(days=>$4))
+    ORDER BY d.label,p.device_id`,
+    [
+      year,
+      actor.tenantId,
+      onlineSecondsV2(schedule, reportSchedule, Date.now()),
+      FREQUENCY_FAILURE_RETENTION_DAYS_V2,
+    ],
   );
   const collected = await tx.query<Row>(
     // The class's current state already points at its newest batch (the only batch insert sets
@@ -1881,19 +1888,20 @@ async function collectIncidents(
     leave_to date,leave_days smallint,description text)`;
   const payload = JSON.stringify(rows);
   // A new record points at a placeholder version until its first one exists (deferred key).
+  // student_name and last_seen_at have no reader (audit BD-003): written only on insert while the
+  // columns are still NOT NULL (attendance 0032 drops it); a later change removes them.
   await tx.executeNative(
     `INSERT INTO attendance.incident_v2(id,academic_year,source_incident_id,source_student_id,student_name,student_uid,class_id,
       source_ids_json,observation_ids_json,current_version_id,last_seen_at)
     SELECT gen_random_uuid(),$1,x.source_incident_id,x.source_student_id,x.student_name,x.student_uid,x.class_id,
       x.source_ids_json,x.observation_ids_json,gen_random_uuid(),$3::timestamptz FROM ${recordset}
     ON CONFLICT(academic_year,source_incident_id) DO UPDATE SET source_student_id=EXCLUDED.source_student_id,
-      student_name=EXCLUDED.student_name,student_uid=EXCLUDED.student_uid,class_id=EXCLUDED.class_id,
-      source_ids_json=EXCLUDED.source_ids_json,observation_ids_json=EXCLUDED.observation_ids_json,
-      last_seen_at=EXCLUDED.last_seen_at,removed_at=NULL
+      student_uid=EXCLUDED.student_uid,class_id=EXCLUDED.class_id,
+      source_ids_json=EXCLUDED.source_ids_json,observation_ids_json=EXCLUDED.observation_ids_json,removed_at=NULL
     -- Only an incident whose identity changed, or that comes back, is written again (issue #1450, 13a).
-    WHERE (incident_v2.source_student_id,incident_v2.student_name,incident_v2.student_uid,incident_v2.class_id,
+    WHERE (incident_v2.source_student_id,incident_v2.student_uid,incident_v2.class_id,
       incident_v2.source_ids_json,incident_v2.observation_ids_json) IS DISTINCT FROM (EXCLUDED.source_student_id,
-      EXCLUDED.student_name,EXCLUDED.student_uid,EXCLUDED.class_id,EXCLUDED.source_ids_json,EXCLUDED.observation_ids_json)
+      EXCLUDED.student_uid,EXCLUDED.class_id,EXCLUDED.source_ids_json,EXCLUDED.observation_ids_json)
       OR incident_v2.removed_at IS NOT NULL`,
     [input.academicYear, payload, input.observedAt],
   );

@@ -42,7 +42,6 @@ const BY_STUDENT_UID_V1: readonly (readonly [string, string])[] = [
   ['attendance.occurrence_v2', 'student_uid'],
   ['attendance.incident_v2', 'student_uid'],
   ['attendance.source_row_v2', 'student_uid'],
-  ['attendance.pruned_origin_v2', 'student_uid'],
   ['student_photos.photo_family_v1', 'student_uid'],
   ['student_photos.asset_delivery_v1', 'student_uid'],
   ['student_photos.write_operation_v1', 'student_uid'],

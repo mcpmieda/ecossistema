@@ -62,6 +62,7 @@ beforeAll(async () => {
     '0015_session_authorization_v1.sql',
     '0018_drop_delegated_sign_in_columns_v1.sql',
     '0019_pairing_network_scope_v1.sql',
+    '0021_pairing_states_v1.sql',
   ])
     await db.exec(
       await readFile(new URL('../../migrations/collector/' + name, import.meta.url), 'utf8'),

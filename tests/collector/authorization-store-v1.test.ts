@@ -105,12 +105,37 @@ async function fixture(directoryAgeSeconds = 0) {
 
 describe('collector owner-only candidate relational authority', () => {
   it('consumes a nonce once; concurrent callers have only one winner', async () => {
-    const { store } = await fixture();
+    const { db, store } = await fixture();
     const attempts = await Promise.all(
       Array.from({ length: 8 }, () => store.consumeAndAuthorize(proof)),
     );
     expect(attempts.filter((value) => value !== null)).toHaveLength(1);
     expect(await store.consumeAndAuthorize(proof)).toBeNull();
+    // Consumed means gone: no row is rewritten and then left for the retention job.
+    expect(
+      (
+        await db.query('SELECT 1 FROM collector_auth.challenges WHERE nonce_hash=$1', [
+          proof.nonceHash,
+        ])
+      ).rows,
+    ).toEqual([]);
+  });
+  it('a challenge the previous server marked consumed is never accepted again', async () => {
+    const { db, store } = await fixture();
+    await db.query('UPDATE collector_auth.challenges SET consumed_at=clock_timestamp()');
+    expect(await store.challenge(ids.device, proof.nonceHash)).toBeNull();
+    expect(await store.consumeAndAuthorize(proof)).toBeNull();
+    expect(
+      await store.consumeAndRevoke({
+        deviceId: proof.deviceId,
+        generation: proof.generation,
+        tenantId: proof.tenantId,
+        actorId: proof.actorId,
+        clientId: proof.clientId,
+        keyThumbprint: proof.keyThumbprint,
+        nonceHash: proof.nonceHash,
+      }),
+    ).toBe(false);
   });
   it('checks local revocation on every operation, without waiting for directory cache', async () => {
     const { store } = await fixture();
