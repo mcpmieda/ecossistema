@@ -81,3 +81,24 @@ As decisões cronológicas indexadas em `docs/gradebook/DECISIONS.md` são a aut
 ## Regra de decisão técnica
 
 Quando houver duas soluções válidas, escolha a que preserve os contratos oficiais com menos duplicação, menos serviços, menos automação permanente e menor impacto no repositório. Não recrie tabelas antigas para fazer uma tela passar; registre e resolva a lacuna mínima de contrato/persistência.
+
+## Código mínimo (escada de simplicidade)
+
+Adaptado das regras do Ponytail (`DietrichGebert/ponytail`, licença MIT). Vale para toda mudança, junto com as regras acima; não reduz o escopo aprovado nem a entrega completa.
+
+Antes de escrever código, entenda o problema e leia o código afetado. Depois pare no primeiro degrau que resolve:
+
+1. Isso precisa existir? Sem pedido ou uso real, não escreva.
+2. Já existe neste repositório? Procure e reutilize contratos, componentes, serviços e utilitários antes de criar.
+3. A plataforma já faz? Biblioteca padrão, navegador, PostgreSQL, Cloudflare, HeroUI/React Aria.
+4. Uma dependência já instalada faz? Não adicione dependência nova para o que cabe em poucas linhas.
+5. Cabe numa linha ou numa alteração pequena do código existente?
+6. Só então: o mínimo que resolve a tarefa inteira, com um teste pequeno quando houver lógica nova (ramo, laço, parser, cálculo acadêmico, segurança).
+
+- Apagar vence acrescentar. Ao substituir algo, remova a versão antiga e os chamadores, testes, CSS e documentos que só existiam por ela; não deixe `-v1` e `-v2` convivendo sem motivo registrado.
+- Nada de abstração, camada, opção, flag, configuração ou código "para depois" que ninguém pediu.
+- Nunca corte validação nas fronteiras de confiança, autorização no servidor, tratamento de erro que evita perda de dados, segurança, acessibilidade nem os gates de CI.
+- Em bug, procure todos os chamadores antes de editar e corrija a causa uma vez, no código compartilhado.
+- Atalho com limite conhecido leva comentário no código: `shortcut: <limite>, <quando melhorar>`.
+- Prefira testar comportamento. Não crie teste que só compara texto de código-fonte ou de documento, salvo quando o texto é o próprio contrato (ex.: hash da CSP), nem teste ou documento por issue quando um existente cobre o caso.
+- Ao concluir, diga em uma ou duas linhas o que não foi feito ou verificado e qualquer risco que o responsável precise saber.
