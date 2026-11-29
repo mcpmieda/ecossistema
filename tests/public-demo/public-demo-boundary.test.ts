@@ -11,7 +11,9 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-function bundle(files: Record<string, string | Uint8Array>) {
+type Files = Record<string, string | Uint8Array>;
+
+function bundle(files: Files) {
   const root = mkdtempSync(path.join(tmpdir(), 'public-demo-boundary-'));
   roots.push(root);
   for (const [name, content] of Object.entries(files))
@@ -33,23 +35,45 @@ function bundle(files: Record<string, string | Uint8Array>) {
 
 const unreviewed = new Uint8Array([1, 2, 3]);
 
-it('rejects an unreviewed image imported from JS, new URL or CSS url()', async () => {
-  await expect(
-    bundle({ 'entry.js': "import img from './x.png'; export default img;", 'x.png': unreviewed }),
-  ).rejects.toThrow('Unreviewed image in public demo');
-  await expect(
-    bundle({
+it('rejects any unreviewed emitted asset: JS import, new URL or CSS url()', async () => {
+  const emitted: Files[] = [
+    { 'entry.js': "import img from './x.png'; export default img;", 'x.png': unreviewed },
+    { 'entry.js': "import img from './x.jfif'; export default img;", 'x.jfif': unreviewed },
+    {
       'entry.js': "export default new URL('./x.webp', import.meta.url).href;",
       'x.webp': unreviewed,
-    }),
-  ).rejects.toThrow('Unreviewed image in public demo');
-  await expect(
-    bundle({
+    },
+    { 'entry.js': "export default new URL('./photo', import.meta.url).href;", photo: unreviewed },
+    {
       'entry.js': "import './style.css';",
-      'style.css': '.x { background: url(./x.jpg); }',
-      'x.jpg': unreviewed,
-    }),
-  ).rejects.toThrow('Unreviewed image in public demo');
+      'style.css': '.x { background: url(./x.ico); }',
+      'x.ico': unreviewed,
+    },
+  ];
+  for (const files of emitted)
+    await expect(bundle(files)).rejects.toThrow('Unreviewed asset in public demo');
+});
+
+it('rejects images inlined by ?inline or ?raw', async () => {
+  const imported: Files[] = [
+    { 'entry.js': "import img from './x.png?inline'; export default img;", 'x.png': unreviewed },
+    { 'entry.js': "import svg from './x.svg?raw'; export default svg;", 'x.svg': '<svg/>' },
+  ];
+  for (const files of imported)
+    await expect(bundle(files)).rejects.toThrow('Inline or raw import in public demo');
+  const inlinedByUrl: Files[] = [
+    {
+      'entry.js': "import './style.css';",
+      'style.css': '.x { background: url(./x.png?inline); }',
+      'x.png': unreviewed,
+    },
+    {
+      'entry.js': "export default new URL('./x.png?inline', import.meta.url).href;",
+      'x.png': unreviewed,
+    },
+  ];
+  for (const files of inlinedByUrl)
+    await expect(bundle(files)).rejects.toThrow('Inline image data in public demo');
 });
 
 it('accepts a reviewed synthetic image', async () => {
