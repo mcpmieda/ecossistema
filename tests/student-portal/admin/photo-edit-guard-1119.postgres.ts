@@ -280,24 +280,19 @@ it('uses read-only transactions with the existing restricted database role', asy
         return result;
       }),
   });
-  const before = await db.unsafe(
-    'SELECT event FROM student_photos.write_audit_v1 WHERE request_id=$1::uuid ORDER BY id',
-    [cmd.requestId],
-  );
+  const operation = () =>
+    db.unsafe(
+      'SELECT receipt,updated_at FROM student_photos.write_operation_v1 WHERE request_id=$1::uuid',
+      [cmd.requestId],
+    );
+  const before = await operation();
   await monitored.assertInitialized(ctx);
   await monitored.assertTransfer(ctx, cmd.requestId, {
     kind: 'upload',
     variant: 'portrait',
     metadata: plan.portrait!,
   });
-  expect(
-    Array.from(
-      await db.unsafe(
-        'SELECT event FROM student_photos.write_audit_v1 WHERE request_id=$1::uuid ORDER BY id',
-        [cmd.requestId],
-      ),
-    ),
-  ).toEqual(Array.from(before));
+  expect(Array.from(await operation())).toEqual(Array.from(before));
 });
 
 it('composes preview, real journal and per-transfer guard, with no database transaction spanning storage I/O', async () => {
@@ -371,8 +366,8 @@ it('composes preview, real journal and per-transfer guard, with no database tran
   await service.save(ctx, cmd, preview.approval, input, signal);
   expect(sent).toHaveLength(2);
   const rows = await db.unsafe(
-    'SELECT event FROM student_photos.write_audit_v1 WHERE request_id=$1::uuid ORDER BY id',
+    "SELECT receipt->>'phase' AS phase FROM student_photos.write_operation_v1 WHERE request_id=$1::uuid",
     [cmd.requestId],
   );
-  expect(rows.map((row) => row.event)).toEqual(['prepared', 'committed', 'complete']);
+  expect(rows.map((row) => row.phase)).toEqual(['complete']);
 });

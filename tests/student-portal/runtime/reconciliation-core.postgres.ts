@@ -293,9 +293,21 @@ it('reordered identical content creates no extra observation or UID and accepts 
   );
   expect(p.differences).toEqual([]);
   await stage(p);
+  const classVersions = () =>
+    owner.unsafe('SELECT id,xmin::text AS xmin FROM gradebook.student_report_class_v1 ORDER BY id');
+  const classesBefore = await classVersions();
   expect((await service.execute(applyRequest(p))).state).toBe('committed');
   expect(await count('student_source_observation_v1')).toBe(before);
   expect(await count('aluno')).toBe(2);
+  // An unchanged class mapping is not rewritten, and each origin keeps its current observation.
+  expect(await classVersions()).toEqual(classesBefore);
+  const origins = await owner.unsafe(
+    `SELECT o.id IS NOT NULL AS current FROM gradebook.student_source_record_v1 r
+      LEFT JOIN gradebook.student_source_observation_v1 o ON o.id=r.current_observation_id AND o.source_id=r.id
+      WHERE r.last_batch_id=$1::uuid`,
+    [p.batchId],
+  );
+  expect(origins.map((row) => row.current)).toEqual([true, true]);
 });
 it('loads confirmed legacy birth through the private reader and blocks only a conflicting first association', async () => {
   const accountId = crypto.randomUUID();

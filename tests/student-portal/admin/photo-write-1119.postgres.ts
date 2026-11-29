@@ -99,16 +99,23 @@ async function seedFamily(ctx: PhotoWriteContextV1) {
 async function seedApprovedDelivery(ctx: PhotoWriteContextV1, revision: string) {
   await db.unsafe(
     `INSERT INTO student_photos.portal_delivery_v1
-    (student_uid,revision,source_revision,approved_source_revision,source_sha256,portrait_sha256,width,height,image_webp,
-      image_use_authorized,authorized_by,authorized_at,authorization_reference,approved_by,approved_at)
-    VALUES ($1::uuid,$2::uuid,$2::uuid,$2::uuid,$3,$3,3,4,$4,true,$5::uuid,
-      statement_timestamp(),'synthetic-private-reference',$5::uuid,statement_timestamp())`,
-    [ctx.studentUid, revision, syntheticPhotoHashV1, syntheticWebpV1(), actor],
+    (student_uid,revision,source_revision,approved_source_revision,source_sha256,portrait_sha256,width,height,storage_path,
+      byte_size,image_use_authorized,authorized_by,authorized_at,authorization_reference,approved_by,approved_at)
+    VALUES ($1::uuid,$2::uuid,$2::uuid,$2::uuid,$3,$3,3,4,$4,$5,true,$6::uuid,
+      statement_timestamp(),'synthetic-private-reference',$6::uuid,statement_timestamp())`,
+    [
+      ctx.studentUid,
+      revision,
+      syntheticPhotoHashV1,
+      `legacy/${ctx.studentUid}/${syntheticPhotoHashV1}.webp`,
+      syntheticWebpV1().length,
+      actor,
+    ],
   );
 }
 async function deliveryBytes(ctx: PhotoWriteContextV1) {
   const rows = await db.unsafe(
-    'SELECT image_webp IS NOT NULL AS available FROM student_photos.portal_delivery_v1 WHERE student_uid=$1::uuid',
+    'SELECT storage_path IS NOT NULL AS available FROM student_photos.portal_delivery_v1 WHERE student_uid=$1::uuid',
     [ctx.studentUid],
   );
   return rows[0]!.available;
@@ -129,7 +136,9 @@ beforeAll(async () => {
     END LOOP;
   END $$;
   CREATE SCHEMA gradebook;
-  CREATE TABLE gradebook.student_identity(id uuid PRIMARY KEY);`,
+  CREATE TABLE gradebook.student_identity(id uuid PRIMARY KEY);
+  CREATE SCHEMA student_portal;
+  CREATE TABLE student_portal.account(id uuid PRIMARY KEY);`,
     [],
     { prepare: false },
   );
@@ -138,7 +147,15 @@ beforeAll(async () => {
   // for the concurrency tests; the driver's unsafe-transaction guard stays on.
   const migrationConnection = await db.reserve();
   try {
-    for (const migration of ['0001_private_delivery_v1.sql', '0002_write_journal_v1.sql'])
+    for (const migration of [
+      '0001_private_delivery_v1.sql',
+      '0002_write_journal_v1.sql',
+      '0003_runtime_catalog_v1.sql',
+      '0004_resumable_payload_v1.sql',
+      '0005_supabase_storage_v1.sql',
+      '0006_drop_legacy_profile_photo_v1.sql',
+      '0007_drop_write_audit_inline_image_v1.sql',
+    ])
       await migrationConnection.unsafe(
         readFileSync('migrations/student-photos/' + migration, 'utf8'),
         [],
@@ -208,7 +225,7 @@ it('serializes two real concurrent editors and does not silently release a pendi
   ).toHaveLength(1);
 });
 
-it('coalesces concurrent identical requests into one receipt and one prepared event', async () => {
+it('coalesces concurrent identical requests into one prepared receipt', async () => {
   const ctx = await context(),
     request = command('replace');
   const [first, second] = await Promise.all([
@@ -216,11 +233,11 @@ it('coalesces concurrent identical requests into one receipt and one prepared ev
     repository.claim(ctx, request, plan),
   ]);
   expect(second).toEqual(first);
-  const audit = await db.unsafe(
-    'SELECT event FROM student_photos.write_audit_v1 WHERE request_id=$1::uuid',
-    [request.requestId],
+  const receipts = await db.unsafe(
+    "SELECT receipt->>'phase' AS phase FROM student_photos.write_operation_v1 WHERE student_uid=$1::uuid",
+    [ctx.studentUid],
   );
-  expect(audit.map((row) => row.event)).toEqual(['prepared']);
+  expect(receipts.map((row) => row.phase)).toEqual(['prepared']);
 });
 
 it('changes only the avatar without touching the principal or its approved Portal copy', async () => {
@@ -278,16 +295,13 @@ it('revokes immediately on remove, retains a tombstone, and completes only after
   await expect(
     repository.claim(ctx, command('replace', initial.request.requestId), plan),
   ).rejects.toMatchObject({ code: 'conflict' });
-  const audit = await db.unsafe(
-    'SELECT event FROM student_photos.write_audit_v1 WHERE request_id=$1::uuid ORDER BY id',
+  // Who removed the photo stays with the operation, which ends complete with no cleanup left.
+  const [operation] = await db.unsafe(
+    `SELECT actor_id::text,receipt->>'phase' AS phase,jsonb_array_length(receipt->'cleanup') AS cleanup
+      FROM student_photos.write_operation_v1 WHERE request_id=$1::uuid`,
     [request.requestId],
   );
-  expect(audit.map((row) => row.event)).toEqual([
-    'committed',
-    'cleanup-deleted',
-    'cleanup-already-absent',
-    'complete',
-  ]);
+  expect(operation).toEqual({ actor_id: actor, phase: 'complete', cleanup: 0 });
 });
 
 it('rejects reusing old files or committing the wrong validated content', async () => {
@@ -304,22 +318,15 @@ it('rejects reusing old files or committing the wrong validated content', async 
   expect((await current(ctx)).assets).toEqual(initial.uploaded);
 });
 
-it('keeps private tables and audit immutable to readers, and does not grant direct publishing to the writer', async () => {
+it('keeps private tables closed to readers, and does not grant direct publishing to the writer', async () => {
   for (const role of ['student_portal_app', 'anon', 'authenticated', 'service_role']) {
-    for (const table of ['photo_family_v1', 'write_operation_v1', 'write_audit_v1']) {
+    for (const table of ['photo_family_v1', 'write_operation_v1']) {
       const rows = await db.unsafe("SELECT has_table_privilege($1,$2,'SELECT') AS allowed", [
         role,
         'student_photos.' + table,
       ]);
       expect(rows[0]!.allowed).toBe(false);
     }
-  }
-  for (const privilege of ['UPDATE', 'DELETE', 'TRUNCATE']) {
-    const rows = await db.unsafe(
-      "SELECT has_table_privilege('gradebook_app','student_photos.write_audit_v1',$1) AS allowed",
-      [privilege],
-    );
-    expect(rows[0]!.allowed).toBe(false);
   }
   const rows =
     await db.unsafe(`SELECT has_table_privilege('gradebook_app','student_photos.portal_delivery_v1','UPDATE') AS publish,
