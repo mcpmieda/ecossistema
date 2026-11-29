@@ -1,6 +1,13 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// No role grants platform.settings.read without write yet; a test hands one to the server.
+vi.mock('../server/auth/capabilities', async (original) => {
+  const actual = await original<typeof import('../server/auth/capabilities')>();
+  return { ...actual, capabilitiesForSession: vi.fn(actual.capabilitiesForSession) };
+});
+
 import { onRequest } from '../functions/[[path]]';
 import { ACCESS_AREA_IDS, areaWriteAllowedV1, type AccessArea } from '../shared/platform-contract';
 import type { AccessGrantChangeViewV1 } from '../shared/platform-access-v1';
@@ -179,6 +186,19 @@ describe('#1513: areas of the Centro opened to people outside the admin group', 
       capability: 'platform.settings.write',
     });
     expect(await context(false, ['saude'])).toBe('forbidden');
+    // The area with platform.settings.read and no write reads but never writes on the server.
+    vi.mocked(capabilitiesForSession).mockReturnValue([
+      'area.painel-do-aluno',
+      'platform.settings.read',
+    ]);
+    try {
+      expect(await context(true, ['painel-do-aluno'])).toBe('forbidden');
+      expect(await context(false, ['painel-do-aluno'])).toMatchObject({
+        capability: 'platform.settings.read',
+      });
+    } finally {
+      vi.mocked(capabilitiesForSession).mockReset();
+    }
   });
 
   it('never seals the areas into the cookie', () => {

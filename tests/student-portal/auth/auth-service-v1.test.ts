@@ -495,6 +495,24 @@ describe('auth with real schema, policies, birth service and scrypt', () => {
     expect((await pg.query('SELECT failures FROM student_portal.auth_attempt')).rows).toEqual([]);
   });
 
+  it('migration 0036 clears once the count a reset made before D07 kept', async () => {
+    await activate();
+    const bad = { contractVersion: 1, qr, password: '000000', keepConnected: false };
+    for (let i = 0; i < 2; i++) await auth.login(bad, id());
+    const cleanup = readFileSync(
+      'migrations/student-portal/0036_pre_activation_attempt_reset_v1.sql',
+      'utf8',
+    );
+    const counts = async () =>
+      (await pg.query('SELECT failures FROM student_portal.auth_attempt')).rows;
+    await pg.exec(cleanup);
+    expect(await counts()).toEqual([{ failures: 2 }]);
+    // A reset made before D07 changed the state and kept the count.
+    await pg.exec("UPDATE student_portal.account SET auth_state='reset-required'");
+    await pg.exec(cleanup);
+    expect(await counts()).toEqual([]);
+  });
+
   it('birth correction/clear rejects old proofs without revoking a valid session, and unconfirmed birth cannot activate', async () => {
     const old = await proof();
     await birthWrite('set', '2002');
