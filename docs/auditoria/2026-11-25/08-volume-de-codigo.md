@@ -222,7 +222,7 @@ Os testes travam a limpeza: 11 arquivos de teste (1.062 linhas) leem docs/ ou Ap
 
 CONCLUSÃO: cerca de 36 mil linhas (docs/infra) e 4,5 mil (relatórios do Banco de Notas) saem sem tocar função vital. Nos testes, o ganho vem de consolidar (~3,5–4,5 mil linhas) mantendo a mesma proteção. No CSS, ~350 linhas são seguras; outras ~700 dependem de decisão visual.
 
-**Total:** 40 achados — CRÍTICA: 0 · ALTA: 0 · MÉDIA: 12 · BAIXA: 24 · INFO: 4
+**Total:** 33 achados — CRÍTICA: 0 · ALTA: 0 · MÉDIA: 11 · BAIXA: 18 · INFO: 4
 
 ## Índice desta parte
 
@@ -232,42 +232,35 @@ CONCLUSÃO: cerca de 36 mil linhas (docs/infra) e 4,5 mil (relatórios do Banco 
 | [VOL-002](08-volume-de-codigo.md#vol-002--média--relatórios-de-entrega-por-issue-e-do-d1-aposentado-em-docsgradebook-48-arquivos--diagnóstico-externo-antigo) | MÉDIA | Relatórios de entrega por issue e do D1 aposentado em docs/gradebook (48 arquivos) + diagnóstico externo antigo | [`docs/gradebook/D1_RUNTIME.md:1-215`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/D1_RUNTIME.md#L1-L215) |
 | [VOL-003](08-volume-de-codigo.md#vol-003--média--fotografia-estrutural-supabase-de-11102026-33-mil-linhas-versionada-em-docsinfra-com-workflow-próprio) | MÉDIA | Fotografia estrutural Supabase de 11/10/2026 (33 mil linhas) versionada em docs/infra com workflow próprio | [`docs/infra/supabase-current-baseline-v1/snapshot.json:1-28710`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/supabase-current-baseline-v1/snapshot.json#L1-L28710) |
 | [VOL-004](08-volume-de-codigo.md#vol-004--média--scripts-de-benchmark-e-patch-do-sheetjs-já-rejeitado-com-um-teste-de-566-linhas-que-roda-em-todo-ci) | MÉDIA | Scripts de benchmark e patch do SheetJS já rejeitado, com um teste de 566 linhas que roda em todo CI | [`scripts/gradebook/benchmark-workbook-workers-v1.mjs:1-902`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/gradebook/benchmark-workbook-workers-v1.mjs#L1-L902) |
-| [VOL-005](08-volume-de-codigo.md#vol-005--média--api-de-tratamento-da-auditoria-reconheceranotar-sem-nenhuma-tela-que-a-use-desde-a-bn-dec-046) | MÉDIA | API de 'tratamento' da Auditoria (reconhecer/anotar) sem nenhuma tela que a use desde a BN-DEC-046 | [`server/gradebook/application/audit/import-diagnostic-treatment-v1.ts:1-304`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/audit/import-diagnostic-treatment-v1.ts#L1-L304) |
-| [VOL-006](08-volume-de-codigo.md#vol-006--média--motor-próprio-de-fórmulas-excel-recálculo-das-células-dos-vínculos-recurso-opcional-em-teste-e-desligado-por-padrão) | MÉDIA | Motor próprio de fórmulas Excel (recálculo das células dos vínculos): recurso opcional, em teste e desligado por padrão | [`server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts:1-1079`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts#L1-L1079) |
-| [VOL-007](08-volume-de-codigo.md#vol-007--média--telemetria-de-tempo-da-importação-painel-diagnóstico-de-tempo-relatório-no-navegador-observador-sql-e-cabeçalho-x-gradebook-commit-diagnostics) | MÉDIA | Telemetria de tempo da importação: painel 'Diagnóstico de tempo', relatório no navegador, observador SQL e cabeçalho X-Gradebook-Commit-Diagnostics | [`src/features/gradebook/import/import-timing-report-v1.ts:1-413`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-timing-report-v1.ts#L1-L413) |
-| [VOL-008](08-volume-de-codigo.md#vol-008--média--camada-de-bootstrap-busca-do-servidor-uma-lista-estática-de-módulos-que-o-cliente-já-recalcula) | MÉDIA | Camada de bootstrap busca do servidor uma lista estática de módulos que o cliente já recalcula | [`src/platform/platform-data-v2.ts:1-242`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/platform-data-v2.ts#L1-L242) |
-| [VOL-009](08-volume-de-codigo.md#vol-009--média--testes-de-onda-checkpoint-de-documentação-e-tombstones-16-arquivos-1327-linhas-que-fixam-texto-de-docs-e-de-código) | MÉDIA | Testes de 'onda', checkpoint de documentação e tombstones (16 arquivos, 1.327 linhas) que fixam texto de docs e de código | [`tests/gradebook/integration/final-1-documentation.test.ts:1-243`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L1-L243) |
-| [VOL-010](08-volume-de-codigo.md#vol-010--média--montagem-de-banco-de-teste-repetida-à-mão-em-55-arquivos-6135-linhas-antes-do-primeiro-teste) | MÉDIA | Montagem de banco de teste repetida à mão em 55 arquivos: 6.135 linhas antes do primeiro teste | [`tests/student-portal/admin/signals-1093.postgres.ts:55-88`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/signals-1093.postgres.ts#L55-L88) |
-| [VOL-011](08-volume-de-codigo.md#vol-011--média--gravador-manual-de-ano-de-nascimento-já-aposentado-continua-vivo-como-fixture-de-teste-453-linhas-e-sustenta-1300-linhas-de-testes-e-partes-mortas-do-contrato) | MÉDIA | Gravador manual de ano de nascimento já aposentado continua vivo como fixture de teste (453 linhas) e sustenta ~1.300 linhas de testes e partes mortas do contrato | [`tests/student-portal/birth-year/legacy-birth-fixture-v1.ts:1-453`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/birth-year/legacy-birth-fixture-v1.ts#L1-L453) |
-| [VOL-012](08-volume-de-codigo.md#vol-012--média--worker-configurationdts-carrega-15-mil-linhas-de-tipos-do-runtime-já-fornecidos-por-cloudflareworkers-types) | MÉDIA | worker-configuration.d.ts carrega 15 mil linhas de tipos do runtime já fornecidos por @cloudflare/workers-types | [`worker-configuration.d.ts:30-15092`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/worker-configuration.d.ts#L30-L15092) |
-| [VOL-013](08-volume-de-codigo.md#vol-013--baixa--memória-histórica-docsgradebookhistory-exceto-decisions-aprendizados-e-bloco-historical_checkpoint_668-do-project_state) | BAIXA | Memória histórica: docs/gradebook/history (exceto DECISIONS), Aprendizados/ e bloco historical_checkpoint_668 do PROJECT_STATE | [`docs/gradebook/history/pre-final-1/CONTRACTS.md:1-498`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/history/pre-final-1/CONTRACTS.md#L1-L498) |
-| [VOL-014](08-volume-de-codigo.md#vol-014--baixa--evidência-json-e-ensaio-sintético-da-reconciliação-do-ledger-supabase-31-mil-linhas) | BAIXA | Evidência JSON e ensaio sintético da reconciliação do ledger Supabase (3,1 mil linhas) | [`docs/infra/supabase-reconciliation/migration-map.json:1-1403`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/supabase-reconciliation/migration-map.json#L1-L1403) |
-| [VOL-015](08-volume-de-codigo.md#vol-015--baixa--codemods-pontuais-do-sonar-e-script-local-de-uma-issue-antiga-continuam-versionados) | BAIXA | Codemods pontuais do Sonar e script local de uma issue antiga continuam versionados | [`scripts/sonar/`](https://github.com/mcpmieda/ecossistema/tree/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/sonar) |
-| [VOL-016](08-volume-de-codigo.md#vol-016--baixa--código-morto-pequeno-e-compatibilidade-vencida-emptystate-envelope-v1-do-sealed-wrapper-brandmark-formatador-só-de-teste) | BAIXA | Código morto pequeno e compatibilidade vencida (EmptyState, envelope v1 do sealed, wrapper BrandMark, formatador só de teste) | [`server/auth/sealed.ts:20-77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/sealed.ts#L20-L77) |
-| [VOL-017](08-volume-de-codigo.md#vol-017--baixa--mesmo-esqueleto-de-rota-origem-método-autenticação-corpo-limitado-gate-de-ambiente-503-copiado-em-8-rotas-do-banco) | BAIXA | Mesmo esqueleto de rota (origem, método, autenticação, corpo limitado, gate de ambiente, 503) copiado em 8 rotas do Banco | [`server/gradebook/http/year-reset-routes-v1.ts:44-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/year-reset-routes-v1.ts#L44-L83) |
-| [VOL-018](08-volume-de-codigo.md#vol-018--baixa--servidor-módulos-quase-idênticos-calendário-e-sinais-caches-de-monitoramento-e-caminho-legado-de-publicação-que-produção-não-usa) | BAIXA | Servidor: módulos quase idênticos (calendário e sinais, caches de monitoramento) e caminho legado de publicação que produção não usa | [`server/student-portal/admin/school-bells-v1.ts:1-100`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/school-bells-v1.ts#L1-L100) |
-| [VOL-019](08-volume-de-codigo.md#vol-019--baixa--modo-de-leitura-automática-cadência-e-eventos-do-live-refresh-está-permanentemente-desligado-no-único-consumidor) | BAIXA | Modo de leitura automática (cadência e eventos) do live-refresh está permanentemente desligado no único consumidor | [`src/App.tsx:54`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L54) |
-| [VOL-020](08-volume-de-codigo.md#vol-020--baixa--preview-local-do-adm-api-sintética-no-navegador-e-pglite-é-um-ambiente-paralelo-não-vital) | BAIXA | Preview local do ADM (API sintética no navegador e PGlite) é um ambiente paralelo não vital | [`src/adm-preview/main.tsx:1-286`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/adm-preview/main.tsx#L1-L286) |
-| [VOL-021](08-volume-de-codigo.md#vol-021--baixa--resíduos-pequenos-contrato-v5-sem-importador-funções-do-reconhecedor-sem-uso-e-helpers-usados-só-por-teste) | BAIXA | Resíduos pequenos: contrato v5 sem importador, funções do reconhecedor sem uso e helpers usados só por teste | [`src/features/gradebook/import/spreadsheet-recognizer.ts:457-988`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/spreadsheet-recognizer.ts#L457-L988) |
-| [VOL-022](08-volume-de-codigo.md#vol-022--baixa--clientes-json-do-navegador-repetem-o-mesmo-fetch-com-validação-8-arquivos-quase-idênticos) | BAIXA | Clientes JSON do navegador repetem o mesmo fetch com validação (8 arquivos quase idênticos) | [`src/features/gradebook/performance/performance-dashboard-client-v5.ts:10-41`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-dashboard-client-v5.ts#L10-L41) |
-| [VOL-023](08-volume-de-codigo.md#vol-023--baixa--arrasto-de-páginas-reimplementado-no-horário-daysliderv3-em-vez-de-reaproveitar-usedragswipev1-que-já-serve-notas-e-frequência) | BAIXA | Arrasto de páginas reimplementado no Horário (DaySliderV3) em vez de reaproveitar useDragSwipeV1, que já serve Notas e Frequência | [`src/features/student-portal/redesign/schedule-page-v3.tsx:232-370`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/schedule-page-v3.tsx#L232-L370) |
-| [VOL-024](08-volume-de-codigo.md#vol-024--baixa--css-do-aluno-dois-sistemas-de-animação-para-os-mesmos-ícones-de-disciplina-e-cadeias-de-seletores-repetidas-para-vencer-o-heroui) | BAIXA | CSS do aluno: dois sistemas de animação para os mesmos ícones de disciplina e cadeias de seletores repetidas para vencer o HeroUI | [`src/features/student-portal/workspace/student-workspace-v1.css:741-1033`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L741-L1033) |
-| [VOL-025](08-volume-de-codigo.md#vol-025--baixa--saúde-do-sistema-quatro-leitores-de-ui-e-quatro-respostas-http-com-a-mesma-lógica-copiada) | BAIXA | Saúde do sistema: quatro leitores de UI e quatro respostas HTTP com a mesma lógica copiada | [`src/platform/system-health-history-panel-v1.tsx:44-153`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-history-panel-v1.tsx#L44-L153) |
-| [VOL-026](08-volume-de-codigo.md#vol-026--baixa--previews-só-locais-login-preview-e-servidor-falso-do-adm-do-portal-somam-1344-linhas-fora-do-produto-publicado) | BAIXA | Previews só locais (login-preview e servidor falso do ADM do Portal) somam 1.344 linhas fora do produto publicado | [`src/student-portal-admin-preview/preview-fetch-v1.tsx:1-928`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal-admin-preview/preview-fetch-v1.tsx#L1-L928) |
-| [VOL-027](08-volume-de-codigo.md#vol-027--baixa--css-do-shell-do-adm-em-camadas-de-ajuste-platform-shell--v2-em-114-ocorrências-13-blocos-de-901px--seletores-mortos-e-blocos-repetidos) | BAIXA | CSS do shell do ADM em camadas de ajuste (.platform-shell--v2 em 114 ocorrências, 13 blocos de 901px) + seletores mortos e blocos repetidos | [`src/styles.css:679-2141`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L679-L2141) |
-| [VOL-028](08-volume-de-codigo.md#vol-028--baixa--setup-de-teste-copiado-entre-arquivos-irmãos-e-cenários-iguais-em-pglite-e-postgresql-nativo) | BAIXA | Setup de teste copiado entre arquivos irmãos e cenários iguais em PGlite e PostgreSQL nativo | [`tests/gradebook/council-v3/relational-council-ui-v3.test.ts:9-308`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-ui-v3.test.ts#L9-L308) |
-| [VOL-029](08-volume-de-codigo.md#vol-029--baixa--dois-testes-de-interface-do-conselho-copiam-300-linhas-de-dados-e-utilitários-de-montagem) | BAIXA | Dois testes de interface do Conselho copiam ~300 linhas de dados e utilitários de montagem | [`tests/gradebook/council-v3/relational-council-ui-v3.test.ts:14-308`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-ui-v3.test.ts#L14-L308) |
-| [VOL-030](08-volume-de-codigo.md#vol-030--baixa--testes-que-congelam-texto-de-documentos-e-de-código-fonte-mais-documentação-histórica-d1-history-que-eles-prendem) | BAIXA | Testes que congelam texto de documentos e de código-fonte, mais documentação histórica (D1, history/) que eles prendem | [`tests/gradebook/integration/final-1-documentation.test.ts:1-243`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L1-L243) |
-| [VOL-031](08-volume-de-codigo.md#vol-031--baixa--testes-de-ui-repetem-stubs-de-navegador-e-o-roteador-de-fetch-do-shell-em-cada-arquivo) | BAIXA | Testes de UI repetem stubs de navegador e o roteador de fetch do shell em cada arquivo | [`tests/platform-settings-and-navigation-1287.test.tsx:37-85`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/platform-settings-and-navigation-1287.test.tsx#L37-L85) |
-| [VOL-032](08-volume-de-codigo.md#vol-032--baixa--preparação-de-banco-postgresql-descartável-copiada-em-35-suítes-nativas-1708-linhas-e-256-leituras-avulsas-de-migrations) | BAIXA | Preparação de banco PostgreSQL descartável copiada em 35 suítes nativas (1.708 linhas) e 256 leituras avulsas de migrations | [`tests/student-portal/admin/student-photo-1119.postgres.ts:46-102`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/student-photo-1119.postgres.ts#L46-L102) |
-| [VOL-033](08-volume-de-codigo.md#vol-033--baixa--953-linhas-de-relatórios-de-entrega-em-markdown-dentro-de-tests) | BAIXA | 953 linhas de relatórios de entrega em Markdown dentro de tests/ | [`tests/student-portal/load/RECONCILIATION_FALLBACK_1269_V1.md:1-157`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/RECONCILIATION_FALLBACK_1269_V1.md#L1-L157) |
-| [VOL-034](08-volume-de-codigo.md#vol-034--baixa--camada-de-diagnóstico-do-harness-de-carga-e-o-teste-da-própria-ferramenta-713-linhas) | BAIXA | Camada de diagnóstico do harness de carga e o teste da própria ferramenta (713 linhas) | [`tests/student-portal/load/harness-diagnostics-v1.test.ts:1-527`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/harness-diagnostics-v1.test.ts#L1-L527) |
-| [VOL-035](08-volume-de-codigo.md#vol-035--baixa--testes-e-ferramentas-que-não-protegem-produção-teste-do-próprio-harness-utilitários-manuais-que-nenhum-teste-chama-e-cópia-pglite-de-um-teste-já-feito-em-postgres-real) | BAIXA | Testes e ferramentas que não protegem produção: teste do próprio harness, utilitários manuais que nenhum teste chama e cópia PGlite de um teste já feito em Postgres real | [`tests/student-portal/security/security-outbox-1102.test.ts:1-123`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/security/security-outbox-1102.test.ts#L1-L123) |
-| [VOL-036](08-volume-de-codigo.md#vol-036--baixa--relatórios-históricos-de-entrega-em-markdown-dentro-de-tests-server-e-workers-1100-linhas-a-maioria-desatualizada) | BAIXA | Relatórios históricos de entrega em Markdown dentro de tests/, server/ e workers/ (~1.100 linhas, a maioria desatualizada) | [`tests/student-portal/ui/overview/README.md:1-136`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/overview/README.md#L1-L136) |
-| [VOL-037](08-volume-de-codigo.md#vol-037--info--migrations-volume-histórico-que-não-deve-ser-cortado-só-o-teste-textual-do-esquema-legado-é-dispensável) | INFO | Migrations: volume histórico que não deve ser cortado; só o teste textual do esquema legado é dispensável | [`migrations/attendance/0007_superseded_evidence_pruning_v2.sql:1-80`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0007_superseded_evidence_pruning_v2.sql#L1-L80) |
-| [VOL-038](08-volume-de-codigo.md#vol-038--info--desempenho-transportes-v3v4-avulsos-sem-cliente-e-perspectivas-analíticas-opcionais-v6aprendizagem-que-somam-5-mil-linhas) | INFO | Desempenho: transportes V3/V4 avulsos sem cliente e perspectivas analíticas opcionais (V6/aprendizagem) que somam ~5 mil linhas | [`server/gradebook/http/performance-routes-v1.ts:154-196`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/performance-routes-v1.ts#L154-L196) |
-| [VOL-039](08-volume-de-codigo.md#vol-039--info--animações-decorativas-do-portal-do-aluno-1141-linhas-de-keyframes-e-462-de-prefers-reduced-motion) | INFO | Animações decorativas do Portal do Aluno: 1.141 linhas de @keyframes e 462 de prefers-reduced-motion | [`src/features/student-portal/workspace/student-workspace-v1.css:799-1810`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L799-L1810) |
-| [VOL-040](08-volume-de-codigo.md#vol-040--info--demo-pública-do-portal-worker-build-ci-e-controle-no-adm-somam-780-linhas-próprias-só-se-o-responsável-decidir-retirá-la) | INFO | Demo pública do Portal: worker, build, CI e controle no ADM somam ~780 linhas próprias (só se o responsável decidir retirá-la) | [`workers/public-portal-demo/index.ts:1-134`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/public-portal-demo/index.ts#L1-L134) |
+| [VOL-005](08-volume-de-codigo.md#vol-005--média--motor-próprio-de-fórmulas-excel-recálculo-das-células-dos-vínculos-recurso-opcional-em-teste-e-desligado-por-padrão) | MÉDIA | Motor próprio de fórmulas Excel (recálculo das células dos vínculos): recurso opcional, em teste e desligado por padrão | [`server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts:1-1079`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts#L1-L1079) |
+| [VOL-006](08-volume-de-codigo.md#vol-006--média--telemetria-de-tempo-da-importação-painel-diagnóstico-de-tempo-relatório-no-navegador-observador-sql-e-cabeçalho-x-gradebook-commit-diagnostics) | MÉDIA | Telemetria de tempo da importação: painel 'Diagnóstico de tempo', relatório no navegador, observador SQL e cabeçalho X-Gradebook-Commit-Diagnostics | [`src/features/gradebook/import/import-timing-report-v1.ts:1-413`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-timing-report-v1.ts#L1-L413) |
+| [VOL-007](08-volume-de-codigo.md#vol-007--média--camada-de-bootstrap-busca-do-servidor-uma-lista-estática-de-módulos-que-o-cliente-já-recalcula) | MÉDIA | Camada de bootstrap busca do servidor uma lista estática de módulos que o cliente já recalcula | [`src/platform/platform-data-v2.ts:1-242`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/platform-data-v2.ts#L1-L242) |
+| [VOL-008](08-volume-de-codigo.md#vol-008--média--testes-de-onda-checkpoint-de-documentação-e-tombstones-16-arquivos-1327-linhas-que-fixam-texto-de-docs-e-de-código) | MÉDIA | Testes de 'onda', checkpoint de documentação e tombstones (16 arquivos, 1.327 linhas) que fixam texto de docs e de código | [`tests/gradebook/integration/final-1-documentation.test.ts:1-243`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L1-L243) |
+| [VOL-009](08-volume-de-codigo.md#vol-009--média--montagem-de-banco-de-teste-repetida-à-mão-em-55-arquivos-6135-linhas-antes-do-primeiro-teste) | MÉDIA | Montagem de banco de teste repetida à mão em 55 arquivos: 6.135 linhas antes do primeiro teste | [`tests/student-portal/admin/signals-1093.postgres.ts:55-88`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/signals-1093.postgres.ts#L55-L88) |
+| [VOL-010](08-volume-de-codigo.md#vol-010--média--gravador-manual-de-ano-de-nascimento-já-aposentado-continua-vivo-como-fixture-de-teste-453-linhas-e-sustenta-1300-linhas-de-testes-e-partes-mortas-do-contrato) | MÉDIA | Gravador manual de ano de nascimento já aposentado continua vivo como fixture de teste (453 linhas) e sustenta ~1.300 linhas de testes e partes mortas do contrato | [`tests/student-portal/birth-year/legacy-birth-fixture-v1.ts:1-453`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/birth-year/legacy-birth-fixture-v1.ts#L1-L453) |
+| [VOL-011](08-volume-de-codigo.md#vol-011--média--worker-configurationdts-carrega-15-mil-linhas-de-tipos-do-runtime-já-fornecidos-por-cloudflareworkers-types) | MÉDIA | worker-configuration.d.ts carrega 15 mil linhas de tipos do runtime já fornecidos por @cloudflare/workers-types | [`worker-configuration.d.ts:30-15092`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/worker-configuration.d.ts#L30-L15092) |
+| [VOL-012](08-volume-de-codigo.md#vol-012--baixa--memória-histórica-docsgradebookhistory-exceto-decisions-aprendizados-e-bloco-historical_checkpoint_668-do-project_state) | BAIXA | Memória histórica: docs/gradebook/history (exceto DECISIONS), Aprendizados/ e bloco historical_checkpoint_668 do PROJECT_STATE | [`docs/gradebook/history/pre-final-1/CONTRACTS.md:1-498`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/history/pre-final-1/CONTRACTS.md#L1-L498) |
+| [VOL-013](08-volume-de-codigo.md#vol-013--baixa--evidência-json-e-ensaio-sintético-da-reconciliação-do-ledger-supabase-31-mil-linhas) | BAIXA | Evidência JSON e ensaio sintético da reconciliação do ledger Supabase (3,1 mil linhas) | [`docs/infra/supabase-reconciliation/migration-map.json:1-1403`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/supabase-reconciliation/migration-map.json#L1-L1403) |
+| [VOL-014](08-volume-de-codigo.md#vol-014--baixa--codemods-pontuais-do-sonar-e-script-local-de-uma-issue-antiga-continuam-versionados) | BAIXA | Codemods pontuais do Sonar e script local de uma issue antiga continuam versionados | [`scripts/sonar/`](https://github.com/mcpmieda/ecossistema/tree/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/sonar) |
+| [VOL-015](08-volume-de-codigo.md#vol-015--baixa--código-morto-pequeno-e-compatibilidade-vencida-emptystate-envelope-v1-do-sealed-wrapper-brandmark-formatador-só-de-teste) | BAIXA | Código morto pequeno e compatibilidade vencida (EmptyState, envelope v1 do sealed, wrapper BrandMark, formatador só de teste) | [`server/auth/sealed.ts:20-77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/sealed.ts#L20-L77) |
+| [VOL-016](08-volume-de-codigo.md#vol-016--baixa--mesmo-esqueleto-de-rota-origem-método-autenticação-corpo-limitado-gate-de-ambiente-503-copiado-em-8-rotas-do-banco) | BAIXA | Mesmo esqueleto de rota (origem, método, autenticação, corpo limitado, gate de ambiente, 503) copiado em 8 rotas do Banco | [`server/gradebook/http/year-reset-routes-v1.ts:44-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/year-reset-routes-v1.ts#L44-L83) |
+| [VOL-017](08-volume-de-codigo.md#vol-017--baixa--servidor-módulos-quase-idênticos-calendário-e-sinais-caches-de-monitoramento-e-caminho-legado-de-publicação-que-produção-não-usa) | BAIXA | Servidor: módulos quase idênticos (calendário e sinais, caches de monitoramento) e caminho legado de publicação que produção não usa | [`server/student-portal/admin/school-bells-v1.ts:1-100`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/school-bells-v1.ts#L1-L100) |
+| [VOL-018](08-volume-de-codigo.md#vol-018--baixa--preview-local-do-adm-api-sintética-no-navegador-e-pglite-é-um-ambiente-paralelo-não-vital) | BAIXA | Preview local do ADM (API sintética no navegador e PGlite) é um ambiente paralelo não vital | [`src/adm-preview/main.tsx:1-286`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/adm-preview/main.tsx#L1-L286) |
+| [VOL-019](08-volume-de-codigo.md#vol-019--baixa--resíduos-pequenos-contrato-v5-sem-importador-funções-do-reconhecedor-sem-uso-e-helpers-usados-só-por-teste) | BAIXA | Resíduos pequenos: contrato v5 sem importador, funções do reconhecedor sem uso e helpers usados só por teste | [`src/features/gradebook/import/spreadsheet-recognizer.ts:457-988`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/spreadsheet-recognizer.ts#L457-L988) |
+| [VOL-020](08-volume-de-codigo.md#vol-020--baixa--clientes-json-do-navegador-repetem-o-mesmo-fetch-com-validação-8-arquivos-quase-idênticos) | BAIXA | Clientes JSON do navegador repetem o mesmo fetch com validação (8 arquivos quase idênticos) | [`src/features/gradebook/performance/performance-dashboard-client-v5.ts:10-41`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-dashboard-client-v5.ts#L10-L41) |
+| [VOL-021](08-volume-de-codigo.md#vol-021--baixa--arrasto-de-páginas-reimplementado-no-horário-daysliderv3-em-vez-de-reaproveitar-usedragswipev1-que-já-serve-notas-e-frequência) | BAIXA | Arrasto de páginas reimplementado no Horário (DaySliderV3) em vez de reaproveitar useDragSwipeV1, que já serve Notas e Frequência | [`src/features/student-portal/redesign/schedule-page-v3.tsx:232-370`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/schedule-page-v3.tsx#L232-L370) |
+| [VOL-022](08-volume-de-codigo.md#vol-022--baixa--css-do-aluno-dois-sistemas-de-animação-para-os-mesmos-ícones-de-disciplina-e-cadeias-de-seletores-repetidas-para-vencer-o-heroui) | BAIXA | CSS do aluno: dois sistemas de animação para os mesmos ícones de disciplina e cadeias de seletores repetidas para vencer o HeroUI | [`src/features/student-portal/workspace/student-workspace-v1.css:741-1033`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L741-L1033) |
+| [VOL-023](08-volume-de-codigo.md#vol-023--baixa--saúde-do-sistema-quatro-leitores-de-ui-e-quatro-respostas-http-com-a-mesma-lógica-copiada) | BAIXA | Saúde do sistema: quatro leitores de UI e quatro respostas HTTP com a mesma lógica copiada | [`src/platform/system-health-history-panel-v1.tsx:44-153`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-history-panel-v1.tsx#L44-L153) |
+| [VOL-024](08-volume-de-codigo.md#vol-024--baixa--previews-só-locais-login-preview-e-servidor-falso-do-adm-do-portal-somam-1344-linhas-fora-do-produto-publicado) | BAIXA | Previews só locais (login-preview e servidor falso do ADM do Portal) somam 1.344 linhas fora do produto publicado | [`src/student-portal-admin-preview/preview-fetch-v1.tsx:1-928`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal-admin-preview/preview-fetch-v1.tsx#L1-L928) |
+| [VOL-025](08-volume-de-codigo.md#vol-025--baixa--css-do-shell-do-adm-em-camadas-de-ajuste-platform-shell--v2-em-114-ocorrências-13-blocos-de-901px--seletores-mortos-e-blocos-repetidos) | BAIXA | CSS do shell do ADM em camadas de ajuste (.platform-shell--v2 em 114 ocorrências, 13 blocos de 901px) + seletores mortos e blocos repetidos | [`src/styles.css:679-2141`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L679-L2141) |
+| [VOL-026](08-volume-de-codigo.md#vol-026--baixa--testes-de-ui-repetem-stubs-de-navegador-e-o-roteador-de-fetch-do-shell-em-cada-arquivo) | BAIXA | Testes de UI repetem stubs de navegador e o roteador de fetch do shell em cada arquivo | [`tests/platform-settings-and-navigation-1287.test.tsx:37-85`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/platform-settings-and-navigation-1287.test.tsx#L37-L85) |
+| [VOL-027](08-volume-de-codigo.md#vol-027--baixa--camada-de-diagnóstico-do-harness-de-carga-e-o-teste-da-própria-ferramenta-713-linhas) | BAIXA | Camada de diagnóstico do harness de carga e o teste da própria ferramenta (713 linhas) | [`tests/student-portal/load/harness-diagnostics-v1.test.ts:1-527`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/harness-diagnostics-v1.test.ts#L1-L527) |
+| [VOL-028](08-volume-de-codigo.md#vol-028--baixa--testes-e-ferramentas-que-não-protegem-produção-teste-do-próprio-harness-utilitários-manuais-que-nenhum-teste-chama-e-cópia-pglite-de-um-teste-já-feito-em-postgres-real) | BAIXA | Testes e ferramentas que não protegem produção: teste do próprio harness, utilitários manuais que nenhum teste chama e cópia PGlite de um teste já feito em Postgres real | [`tests/student-portal/security/security-outbox-1102.test.ts:1-123`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/security/security-outbox-1102.test.ts#L1-L123) |
+| [VOL-029](08-volume-de-codigo.md#vol-029--baixa--relatórios-históricos-de-entrega-em-markdown-dentro-de-tests-server-e-workers-1100-linhas-a-maioria-desatualizada) | BAIXA | Relatórios históricos de entrega em Markdown dentro de tests/, server/ e workers/ (~1.100 linhas, a maioria desatualizada) | [`tests/student-portal/ui/overview/README.md:1-136`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/overview/README.md#L1-L136) |
+| [VOL-030](08-volume-de-codigo.md#vol-030--info--migrations-volume-histórico-que-não-deve-ser-cortado-só-o-teste-textual-do-esquema-legado-é-dispensável) | INFO | Migrations: volume histórico que não deve ser cortado; só o teste textual do esquema legado é dispensável | [`migrations/attendance/0007_superseded_evidence_pruning_v2.sql:1-80`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0007_superseded_evidence_pruning_v2.sql#L1-L80) |
+| [VOL-031](08-volume-de-codigo.md#vol-031--info--desempenho-transportes-v3v4-avulsos-sem-cliente-e-perspectivas-analíticas-opcionais-v6aprendizagem-que-somam-5-mil-linhas) | INFO | Desempenho: transportes V3/V4 avulsos sem cliente e perspectivas analíticas opcionais (V6/aprendizagem) que somam ~5 mil linhas | [`server/gradebook/http/performance-routes-v1.ts:154-196`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/performance-routes-v1.ts#L154-L196) |
+| [VOL-032](08-volume-de-codigo.md#vol-032--info--animações-decorativas-do-portal-do-aluno-1141-linhas-de-keyframes-e-462-de-prefers-reduced-motion) | INFO | Animações decorativas do Portal do Aluno: 1.141 linhas de @keyframes e 462 de prefers-reduced-motion | [`src/features/student-portal/workspace/student-workspace-v1.css:799-1810`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L799-L1810) |
+| [VOL-033](08-volume-de-codigo.md#vol-033--info--demo-pública-do-portal-worker-build-ci-e-controle-no-adm-somam-780-linhas-próprias-só-se-o-responsável-decidir-retirá-la) | INFO | Demo pública do Portal: worker, build, CI e controle no ADM somam ~780 linhas próprias (só se o responsável decidir retirá-la) | [`workers/public-portal-demo/index.ts:1-134`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/public-portal-demo/index.ts#L1-L134) |
 
 ## Achados
 
@@ -282,7 +275,7 @@ CONCLUSÃO: cerca de 36 mil linhas (docs/infra) e 4,5 mil (relatórios do Banco 
 | Verificação | confirmado com ajustes pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 711 |
 | Impacto em função vital | avaliar com o responsável antes de cortar |
-| Lote(s) de origem | V3 |
+| Lote(s) de origem | V3, C01, X8, C05, X6 |
 | Outros locais | [`.github/workflows/supabase-reconciliation-trial.yml`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/supabase-reconciliation-trial.yml)<br>[`.github/workflows/collector-auth-trial.yml`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/collector-auth-trial.yml)<br>[`scripts/ci/supabase-current-baseline-v1/run.mjs`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/supabase-current-baseline-v1/run.mjs)<br>[`scripts/ci/supabase-reconciliation-trial/run.mjs`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/supabase-reconciliation-trial/run.mjs)<br>[`scripts/ci/collector-auth-trial/run.mjs`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/collector-auth-trial/run.mjs)<br>[`scripts/ci/collector-auth-trial/peer-fixture-v1.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/collector-auth-trial/peer-fixture-v1.ts)<br>.gitattributes:4<br>[`docs/infra/supabase-current-baseline-v1/`](https://github.com/mcpmieda/ecossistema/tree/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/supabase-current-baseline-v1)<br>[`docs/infra/supabase-reconciliation/SYNTHETIC_TRIAL.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/supabase-reconciliation/SYNTHETIC_TRIAL.md)<br>[`docs/infra/COLLECTOR_AUTH_PREPARATION.md:112`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/COLLECTOR_AUTH_PREPARATION.md#L112) |
 
 **Evidência**
@@ -345,6 +338,72 @@ São provas pontuais de um mecanismo de migration que não foi adotado, mais um 
 
 Baixo. Nenhum dos três é consultado pelo deploy (deploy-cloudflare-pages.yml:113-114). O único cuidado é um eventual required check em ruleset, que precisa de autorização para mudar.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C01** — Três workflows de ensaio sintético congelados (collector-auth-trial, supabase-reconciliation-trial, supabase-current-baseline-v1) não testam código atual ([`.github/workflows/collector-auth-trial.yml:1-51`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/collector-auth-trial.yml#L1-L51))
+
+  Correção proposta por esse lote:
+
+  Precisa de decisão do responsável: o ensaio da #1273 foi autorizado especificamente. Roteiro para retirar:
+  
+  1) Apagar .github/workflows/collector-auth-trial.yml e scripts/ci/collector-auth-trial/run.mjs. MANTER scripts/ci/collector-auth-trial/peer-fixture-v1.ts, que é ferramenta de QA citada em docs/infra/COLLECTOR_AUTH_PREPARATION.md:111-112, e a linha correspondente de .gitattributes:4.
+  
+  1b) Preservar a proteção de imutabilidade. Em tests/collector/access-service-v1.test.ts, que já lê 0001 e 0002 nas linhas 27-36, importe `createHash` de 'node:crypto' e acrescente asserções com os mesmos valores de run.mjs:14, :20 e :26:
+  ```ts
+  const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+  expect(sha(await readFile(new URL('../../migrations/collector/0001_device_authorization.sql', import.meta.url), 'utf8'))).toBe('db339aec4068487cbe8fafc84899fdd30d0918e7e631b93e5144855b042d3114');
+  // idem 0002_pending_pairings.sql → 'e6dd06affb78ae3f42d68995cea74aec9433b3cb86e73aa3afde34f7b3862db1'
+  // idem 0003_runtime_access.sql → 'fdcf306b473c81249b103510a43e780993fed7d453f97d9d305627ac310185db'
+  ```
+  
+  2) Apagar .github/workflows/supabase-reconciliation-trial.yml e scripts/ci/supabase-reconciliation-trial/{run.mjs,candidate.sql}. Em docs/infra/supabase-reconciliation/SYNTHETIC_TRIAL.md:3 e :9, troque a referência ao script/workflow por "Ensaio executado na PR #1273 e retirado em <data>; evidência nos artefatos da PR".
+  
+  3) Apagar .github/workflows/supabase-current-baseline-v1.yml e scripts/ci/supabase-current-baseline-v1/{run.mjs,incremental.sql}. Mova docs/infra/supabase-current-baseline-v1/ para uma pasta de histórico (por exemplo docs/infra/history/supabase-current-baseline-v1/) ou apague-a. No README, remova o parágrafo da linha 33 ("Workflow dedicado usa postgres:17.6…").
+  
+  4) Conferência final: `grep -rn "collector-auth-trial\|supabase-reconciliation-trial\|supabase-current-baseline-v1" --exclude-dir=node_modules --exclude-dir=.git .` deve mostrar só peer-fixture/.gitattributes e o histórico movido. deploy-cloudflare-pages.yml:113-114 só consulta validate-pull-request.yml e deploy-student-portal.yml, então o deploy não é afetado.
+  
+  5) Validação: `bash infra/validation/run-actionlint.sh`, `npx vitest run tests/collector/access-service-v1.test.ts` e `npm run verify`/CI verdes no head final.
+- **X8** — Workflows sintéticos supabase-reconciliation-trial e supabase-current-baseline-v1 só disparam quando os próprios arquivos mudam e não testam código de produção; o baseline de 1,2 MB está desatualizado ([`.github/workflows/supabase-reconciliation-trial.yml:3-8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/supabase-reconciliation-trial.yml#L3-L8))
+
+  Correção proposta por esse lote:
+
+  Avaliar com o responsável e, se concordar:
+  1. Apagar .github/workflows/supabase-reconciliation-trial.yml e .github/workflows/supabase-current-baseline-v1.yml.
+  2. Apagar scripts/ci/supabase-reconciliation-trial/ (run.mjs, candidate.sql) e scripts/ci/supabase-current-baseline-v1/ (run.mjs, incremental.sql).
+  3. Apagar docs/infra/supabase-current-baseline-v1/ (README.md, baseline.sql, snapshot.json, manifest.json, catalog-queries.json, native-results.json, test-manifest.json). Se o responsável quiser guardar o registro do estudo, mover para Aprendizados/ (memória sem autoridade operacional) só docs/infra/supabase-reconciliation/REPORT.md e APPROVAL_PLAN.md, e apagar SYNTHETIC_TRIAL.md, VALIDATION.md, migration-map.json e review-evidence.json.
+  4. Referências: `grep -rn "supabase-current-baseline-v1\|supabase-reconciliation-trial\|supabase-reconciliation/"` só encontra esses arquivos e os relatórios em docs/auditoria/2026-11-25 (que podem continuar como registro). Nenhum teste em tests/ nem script de package.json os usa.
+  5. Manter .github/workflows/collector-auth-trial.yml: ele dispara em server/collector/** e migrations/collector/** e testa código real.
+  Validação: abrir um PR de teste e confirmar que os checks restantes (validate-pull-request, deploy-student-portal, collector-auth-trial quando aplicável) continuam íntegros e que nenhuma regra de branch protection exige os jobs removidos ('Synthetic reconciliation PostgreSQL 17.6' e 'Current baseline PostgreSQL 17.6 reconstruction'). Se exigir, quem faz o ajuste é o responsável, porque o AGENTS.md proíbe agentes de alterar rulesets.
+- **C05** — Os ensaios sintéticos supabase-reconciliation-trial e supabase-current-baseline-v1 não testam nenhum artefato do produto e mantêm uma base de catálogo congelada apresentada como 'atual' ([`scripts/ci/supabase-reconciliation-trial/run.mjs:1-20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/supabase-reconciliation-trial/run.mjs#L1-L20))
+
+  Correção proposta por esse lote:
+
+  1) Confirmar, sem alterar regras, que os jobs 'Synthetic reconciliation PostgreSQL 17.6' e 'Current baseline PostgreSQL 17.6 reconstruction' não são checks obrigatórios. Pelo filtro de paths, só rodam quando os próprios arquivos mudam.
+  2) Apagar .github/workflows/supabase-reconciliation-trial.yml, .github/workflows/supabase-current-baseline-v1.yml, scripts/ci/supabase-reconciliation-trial/ (run.mjs, candidate.sql) e scripts/ci/supabase-current-baseline-v1/ (run.mjs, incremental.sql).
+  3) docs/infra/supabase-current-baseline-v1/: mover para docs/infra/history/supabase-baseline-pr1273/, preferível por rastreabilidade, ou apagar. Em qualquer caso, trocar 'É uma fotografia atual' (README.md:3) por 'Fotografia de outubro/2026 (após PR #1273), sem uso operacional; não representa o banco atual'.
+  4) docs/infra/supabase-reconciliation/SYNTHETIC_TRIAL.md:3 e :9: registrar que o ensaio e o workflow foram retirados. REPORT.md, APPROVAL_PLAN.md, VALIDATION.md, migration-map.json e review-evidence.json continuam como registro de proveniência das 54 versões e 11 lacunas.
+  5) Validar: npm run lint (os .mjs saem do lint) e Grep por 'supabase-reconciliation-trial' e 'supabase-current-baseline-v1' fora de docs/history, sem resultados. Nenhum teste referencia esses workflows (os testes que leem .github/workflows citam só deploy-cloudflare-pages, deploy-student-portal, cloudflare-on-demand e validate-pull-request).
+- **C05** — O workflow collector-auth-trial reexecuta em todo PR do coletor uma prova fixa das migrations 0001–0003, já imutáveis por hash, sem cobrir a cadeia atual ([`scripts/ci/collector-auth-trial/run.mjs:9-207`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/collector-auth-trial/run.mjs#L9-L207))
+
+  Correção proposta por esse lote:
+
+  1) Confirmar com o responsável, sem alterar regras, que o check 'Collector native PostgreSQL 17.6' não é obrigatório na proteção da main. O ruleset legível só exige revisão do Copilot, mas a proteção clássica devolveu 403. Se for obrigatório, a remoção depende de autorização (AGENTS.md:18).
+  2) Apagar .github/workflows/collector-auth-trial.yml e scripts/ci/collector-auth-trial/run.mjs. Grep confirma que só o próprio workflow os referencia, e results.json é gerado na execução.
+  3) Manter scripts/ci/collector-auth-trial/peer-fixture-v1.ts e .gitattributes:4, a menos que o responsável confirme que o QA CNG do coletor desktop não o usa mais. Se for confirmado: apagar o arquivo, remover '.gitattributes:4' (scripts/ci/collector-auth-trial/peer-fixture-v1.ts text eol=lf) e o parágrafo de docs/infra/COLLECTOR_AUTH_PREPARATION.md:112-113. Mantido o fixture, a pasta pode ir para scripts/qa/collector/, ajustando .gitattributes:4 e a documentação.
+  4) Em docs/infra/COLLECTOR_AUTH_PREPARATION.md, registrar que o ensaio 0001–0003 foi retirado e que a cobertura da cadeia está em tests/attendance/native-stack-v2.integration.test.ts e tests/collector/*.
+  5) Validar com npm run lint && npm run typecheck (os .mjs saem do lint) e, num PR que toque server/collector/**, conferir que o job não aparece mais e que o restante do CI fica verde.
+- **X6** — Workflows de ensaio sintético do Supabase só testam a si mesmos ([`.github/workflows/supabase-reconciliation-trial.yml:1-58`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/supabase-reconciliation-trial.yml#L1-L58))
+
+  Correção proposta por esse lote:
+
+  1) Apagar .github/workflows/supabase-reconciliation-trial.yml e .github/workflows/supabase-current-baseline-v1.yml.
+  2) Apagar scripts/ci/supabase-reconciliation-trial/ (run.mjs e candidate.sql) e scripts/ci/supabase-current-baseline-v1/ (run.mjs e incremental.sql).
+  3) docs/infra/supabase-reconciliation/ e docs/infra/supabase-current-baseline-v1/: mover para um diretório de histórico (por exemplo, docs/infra/history/) ou remover, conforme decisão do responsável. Em SYNTHETIC_TRIAL.md:9 e README.md, trocar o caminho do workflow pelo SHA do último commit em que ele existiu.
+  4) Referências: `git grep -n "supabase-current-baseline-v1\|supabase-reconciliation"` retorna só esses workflows, os scripts e os próprios docs.
+  5) Validação: actionlint e CI do PR.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: A soma bate: wc -l dá 1.036 no total. A parte supabase-* é removível com segurança. A parte do coletor precisa de ajuste.
@@ -371,6 +430,8 @@ Nada disso protege o deploy. Mas o item 3 é ferramenta de QA do coletor, que é
 
 ### VOL-002 · MÉDIA · Relatórios de entrega por issue e do D1 aposentado em docs/gradebook (48 arquivos) + diagnóstico externo antigo
 
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 não altera nenhum dos 24 arquivos a apagar nem cria referência nova a eles, e final-1-documentation.test.ts:206-243 continua igual. Em wave-16-final-integration.test.ts ela troca as l.57-58 (asserções do Conselho) por uma linha só, então o bloco F1 que lê D1_RUNTIME.md passa das l.61-78 para as l.60-77 (D1_RUNTIME na l.68). A correção não deve mexer na nova asserção do Conselho da l.57.
+
 | Campo | Valor |
 |---|---|
 | Local | [`docs/gradebook/D1_RUNTIME.md:1-215`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/D1_RUNTIME.md#L1-L215) |
@@ -380,6 +441,7 @@ Nada disso protege o deploy. Mas o item 3 é ferramenta de QA do coletor, que é
 | Verificação | confirmado com ajustes pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 2302 |
 | Impacto em função vital | avaliar com o responsável antes de cortar |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | V4 |
 | Outros locais | [`docs/gradebook/D1_RUNTIME.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/D1_RUNTIME.md)<br>[`docs/gradebook/LEGACY_RUNTIME_970.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/LEGACY_RUNTIME_970.md)<br>[`docs/agents/diagnostics/jules-system-diagnosis-2026-09-19.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/agents/diagnostics/jules-system-diagnosis-2026-09-19.md)<br>[`tests/gradebook/integration/final-1-documentation.test.ts:206-243`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L206-L243)<br>[`tests/gradebook/postgres-cutover/storage-runtime-boundary-v1.test.ts:29-37`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/postgres-cutover/storage-runtime-boundary-v1.test.ts#L29-L37)<br>[`tests/gradebook/integration/wave-16-final-integration.test.ts:57-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-16-final-integration.test.ts#L57-L78)<br>[`tests/live-data/live-resilience-current-state-v1.test.ts:11`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/live-data/live-resilience-current-state-v1.test.ts#L11)<br>[`docs/gradebook/DECISIONS.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/DECISIONS.md)<br>[`docs/gradebook/CONSUMER_MAP.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/CONSUMER_MAP.md)<br>[`docs/gradebook/README.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/README.md) |
 
@@ -493,7 +555,7 @@ Verificador: Conferido no commit f0b1f6c5. O wc -l dá exatamente 33.247 linhas:
 | Verificação | confirmado pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 2130 |
 | Impacto em função vital | nenhum (corte seguro) |
-| Lote(s) de origem | V2 |
+| Lote(s) de origem | V2, T2, C07, X6 |
 | Outros locais | [`scripts/gradebook/reader-comparison-v1.mjs`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/gradebook/reader-comparison-v1.mjs)<br>[`scripts/gradebook/benchmark-workbook-reader-v1.mjs`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/gradebook/benchmark-workbook-reader-v1.mjs)<br>[`scripts/gradebook/patch-sheetjs-reference-v1.mjs`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/gradebook/patch-sheetjs-reference-v1.mjs)<br>[`scripts/gradebook/patch-sheetjs-reference-v1.d.mts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/gradebook/patch-sheetjs-reference-v1.d.mts)<br>[`tests/gradebook/import/sheetjs-reference-copy-v1.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/sheetjs-reference-copy-v1.test.ts)<br>[`package.json:13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L13)<br>[`docs/gradebook/IMPORT_PERFORMANCE_V11.md:412`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/IMPORT_PERFORMANCE_V11.md#L412),481,738,918 |
 
 **Evidência**
@@ -549,6 +611,34 @@ Validação:
 
 Baixo. Perde-se só a reprodução local de um experimento já rejeitado, que pode ser recuperada pelo git. Não há efeito em build, deploy ou importação.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **T2** — Suíte de 567 linhas testa o patch do SheetJS 'escola-ref1', candidato rejeitado e nunca publicado ([`tests/gradebook/import/sheetjs-reference-copy-v1.test.ts:1-567`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/sheetjs-reference-copy-v1.test.ts#L1-L567))
+
+  Correção proposta por esse lote:
+
+  1) Apagar tests/gradebook/import/sheetjs-reference-copy-v1.test.ts, scripts/gradebook/patch-sheetjs-reference-v1.mjs e scripts/gradebook/patch-sheetjs-reference-v1.d.mts. Com grep, confirmar que não restam outras referências: hoje só existem o teste e o doc.
+  2) Em docs/gradebook/IMPORT_PERFORMANCE_V11.md:917-925, trocar 'scripts/gradebook/patch-sheetjs-reference-v1.mjs preserva a reprodução isolada' por um link para o arquivo no SHA histórico 3ed7bd1, que já guarda proveniência e amostras.
+  3) A cobertura de codec real continua em workbook-fast-read-v1.test.ts (xlsb/xlsx) e em workbook-reader-real-codecs-v1.test.ts.
+  Validar com `npm run typecheck` (tsconfig.server inclui scripts), `npm run lint` e `npx vitest run tests/gradebook/import`.
+- **C07** — Laboratório dos candidatos rejeitados S1/D1 e escola-ref1 continua na main, e o teste do patch rejeitado roda em todo npm test ([`scripts/gradebook/patch-sheetjs-reference-v1.mjs:1-67`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/gradebook/patch-sheetjs-reference-v1.mjs#L1-L67))
+
+  Correção proposta por esse lote:
+
+  1) Apagar scripts/gradebook/patch-sheetjs-reference-v1.mjs, scripts/gradebook/patch-sheetjs-reference-v1.d.mts e tests/gradebook/import/sheetjs-reference-copy-v1.test.ts. Esse teste é o único importador do patch (Grep `patch-sheetjs-reference-v1` só acha o teste e os docs). 2) Apagar scripts/gradebook/benchmark-workbook-reader-v1.mjs e scripts/gradebook/reader-comparison-v1.mjs. Os importadores de reader-comparison-v1 são apenas benchmark-workbook-reader-v1.mjs:138,145 e benchmark-workbook-workers-v1.mjs:7-13,586, este último já coberto pelo achado do comparador de Workers. 3) Em tests/gradebook/fixtures/reader-candidate-v1.ts:24, `adaptWorksheetConsumersV1` deixa de ter consumidor externo e pode perder o `export`. Mais adiante, numa tarefa [BN] própria, vale avaliar se workbook-reader-equivalence-v1.test.ts:17-20 e workbook-reader-real-codecs-v1.test.ts:20-24 devem testar o `readWorkbookData` produtivo em vez do bundle S1 rejeitado (hoje o primeiro testa só o candidato). 4) Docs: em IMPORT_PERFORMANCE_V11.md:409-413, 481-489 e 918-919, trocar os caminhos por 'disponível no commit <SHA atual> (removido da main)'. Isso também corrige a frase desatualizada 'download só quando ausente' (linha 485), que o script atual já não faz. 5) Validar: `npx vitest run tests/gradebook/import` (os testes restantes não importam os arquivos removidos), `npm run lint`, `npm run typecheck` (o .d.mts sai do tsconfig.server pelo include `scripts`) e o Grep por `reader-comparison-v1|patch-sheetjs-reference|benchmark-workbook-reader` sem ocorrências em código.
+- **X6** — Patch rejeitado da SheetJS e teste de 566 linhas mantidos no repositório e rodando em todo CI ([`scripts/gradebook/patch-sheetjs-reference-v1.mjs:5-10`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/gradebook/patch-sheetjs-reference-v1.mjs#L5-L10))
+
+  Correção proposta por esse lote:
+
+  1) Apagar scripts/gradebook/patch-sheetjs-reference-v1.mjs, scripts/gradebook/patch-sheetjs-reference-v1.d.mts e tests/gradebook/import/sheetjs-reference-copy-v1.test.ts.
+  2) Manter tests/gradebook/fixtures/sheetjs-real-v1.ts e workbook-reader-equivalence-v1.ts, que continuam usados por mais 9 testes (audit-rules-v1, canonical-partial-hold-v1, workbook-fast-read-v1, workbook-reader-equivalence-v1, workbook-reader-real-codecs-v1 e quatro de onedrive-sync).
+  3) docs/gradebook/IMPORT_PERFORMANCE_V11.md:918: trocar a referência ao caminho por 'script removido; reprodução disponível no histórico git em <SHA atual>'.
+  4) Benchmarks: manter, salvo decisão do responsável. Se ele optar por removê-los, apagar os três arquivos e ajustar IMPORT_PERFORMANCE_V11.md:412, 481 e 738 da mesma forma.
+  5) Referências: `git grep -n "patch-sheetjs-reference"` deve retornar só o documento histórico.
+  6) Validação: `npm test` e `npm run lint`.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: Medições confirmadas com wc -l: 902 + 397 + 187 + 66 + 11 + 566 (teste) = 2.129.
@@ -573,111 +663,7 @@ Duas correções menores:
 
 ---
 
-### VOL-005 · MÉDIA · API de 'tratamento' da Auditoria (reconhecer/anotar) sem nenhuma tela que a use desde a BN-DEC-046
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/application/audit/import-diagnostic-treatment-v1.ts:1-304`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/audit/import-diagnostic-treatment-v1.ts#L1-L304) |
-| Categoria | codigo-morto |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Linhas que deixam de existir (estimativa) | 1190 |
-| Impacto em função vital | nenhum (corte seguro) |
-| Lote(s) de origem | V2 |
-| Outros locais | [`server/gradebook/http/import-diagnostic-treatment-routes-v1.ts:1-106`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/import-diagnostic-treatment-routes-v1.ts#L1-L106)<br>[`functions/api/gradebook/audit-treatment.ts:1-56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/audit-treatment.ts#L1-L56)<br>[`shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts:1-196`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts#L1-L196)<br>[`server/http/admin-rate-limit-v1.ts:56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/http/admin-rate-limit-v1.ts#L56),154-158<br>[`tests/gradebook/audit-treatment/`](https://github.com/mcpmieda/ecossistema/tree/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/audit-treatment)<br>[`tests/gradebook/http/postcommit-secondary-writers-v1.test.ts:5`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/http/postcommit-secondary-writers-v1.test.ts#L5),18-20,71-83<br>[`tests/admin-rate-limit-v1.test.ts:110-116`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/admin-rate-limit-v1.test.ts#L110-L116)<br>[`docs/gradebook/RELATIONAL_AUDIT_TREATMENT_V1.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/RELATIONAL_AUDIT_TREATMENT_V1.md) |
-
-**Evidência**
-
-`````ts
-A decisão está registrada em docs/gradebook/DECISIONS.md:374 (BN-DEC-046): "Os botões Reconhecer e Adicionar anotação saem da tela; a rota e a tabela de tratamento (#674) ficam sem uso pela interface." RELATIONAL_CURRENT_AUDIT_V2.md:25 confirma: "Não há ação de correção nem tratamento humano na tela".
-
-`git grep "audit-treatment\|diagnostic-treatment" -- src build` não retorna nada.
-
-No banco de produção (db-snapshot), gradebook.importacao_diagnostico_tratamento tem 0 linhas vivas (ins 1 / del 1).
-
-Código da API (wc -l):
-- import-diagnostic-treatment-v1.ts 304;
-- server/gradebook/http/import-diagnostic-treatment-routes-v1.ts 106;
-- functions/api/gradebook/audit-treatment.ts 56;
-- shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts 196.
-Total: 662 linhas.
-
-Testes: tests/gradebook/audit-treatment/ (177 + 282 = 459), mais casos em tests/gradebook/http/postcommit-secondary-writers-v1.test.ts:5,18-20,71-83 e tests/admin-rate-limit-v1.test.ts:110-116.
-
-Configuração: server/http/admin-rate-limit-v1.ts:56 e 154-158.
-`````
-
-**Problema**
-
-Um endpoint autenticado de escrita segue publicado, com contrato, serviço SQL, limite de taxa e testes, sem nenhum consumidor. Ele aumenta a superfície de ataque e o custo de manutenção sem entregar função.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Apague os 4 arquivos de produção:
-- server/gradebook/application/audit/import-diagnostic-treatment-v1.ts
-- server/gradebook/http/import-diagnostic-treatment-routes-v1.ts
-- functions/api/gradebook/audit-treatment.ts
-- shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts (é contrato: abra antes uma issue [BN][CONTRATO], conforme o AGENTS.md)
-
-2) Em server/http/admin-rate-limit-v1.ts, remova a entrada da linha 56 e o ramo das linhas 154-158.
-
-3) Testes:
-- apague tests/gradebook/audit-treatment/ (2 arquivos);
-- em postcommit-secondary-writers-v1.test.ts, remova o import da linha 5, o vi.mock das linhas 18-20 e o caso das linhas 71-83;
-- em tests/admin-rate-limit-v1.test.ts, remova o caso das linhas 110-116.
-
-4) NÃO remova nada disto:
-- a tabela e as migrations 0006, 0007, 0008, 0011 e 0012;
-- o DELETE em import-diagnostics-snapshot-v1.ts:186;
-- as contagens em year-reset-v1.ts:52,116,234;
-- current-gradebook-schema-v1.ts:44,64 e scripts/ci/gradebook-postgres-gate-v1.ts:73;
-- a causa 'audit-treatment' usada no banco em server/student-identity/reconciliation/storage-v1.ts:146, server/student-portal/integration/year-reset/writer-v1.ts:21 e tests/student-portal/persistence/live-coverage-839.test.ts:25. Ela é um evento da função SQL, não a rota.
-
-5) Docs: marque RELATIONAL_AUDIT_TREATMENT_V1.md como retirado e ajuste CONSUMER_MAP.md:63, CONTRACTS.md, ARCHITECTURE.md, README.md:63 e LIVE_COVERAGE_AND_OPERATIONS_839.md.
-
-Validação:
-- `git grep -n "diagnostic-treatment\|ImportDiagnosticTreatment" -- src server functions shared tests` deve ficar vazio;
-- `git grep -n audit-treatment` deve listar só os pontos do item 4;
-- rode npm run verify;
-- depois do deploy, confira que a Auditoria continua abrindo e que uma importação limpa os achados.
-
-**Ganho**
-
-Cerca de 1.190 linhas a menos (662 de produção, ~490 de testes, 6 de configuração e ~40 de documentação). Some também um endpoint de escrita autenticado sem uso.
-
-**Risco / cuidados da correção**
-
-Baixo. Nenhuma tela chama a rota, e a decisão BN-DEC-046 já a declarou sem uso. Dados e histórico ficam preservados, porque a tabela e as migrations não são tocadas. Se no futuro quiserem de volta o reconhecimento e a anotação, o código pode ser recuperado pelo git.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Medições confirmadas com wc -l: 304 + 106 + 56 + 196 = 662 de produção, e 177 + 282 = 459 de testes.
-
-Nenhuma tela usa a rota. O grep de "audit-treatment\|diagnostic-treatment" em src, build e workers não encontra nada. DECISIONS.md:374 (BN-DEC-046) diz que "a rota e a tabela de tratamento (#674) ficam sem uso pela interface". No banco, o snapshot mostra importacao_diagnostico_tratamento com 0 linhas vivas (ins 1 / del 1).
-
-Os únicos consumidores fora da própria rota são:
-- server/http/admin-rate-limit-v1.ts:56 e 154-158;
-- os testes postcommit-secondary-writers-v1.test.ts:5,18-20,71-83 e admin-rate-limit-v1.test.ts:110-116.
-
-A causa 'audit-treatment' que aparece em storage-v1.ts:146, writer-v1.ts:21, live-coverage-839.test.ts:25 e na constraint do banco (docs/infra/supabase-current-baseline-v1/baseline.sql:1095,2009) é um evento de revisão do Portal, não a rota. Deve ficar, como a proposta diz.
-
-Também ficam, porque são usados por funções vitais e não pela rota:
-- a tabela e as migrations 0006 e 0008;
-- o DELETE em import-diagnostics-snapshot-v1.ts:186;
-- as contagens em year-reset-v1.ts:52,116,234;
-- server/gradebook/recovery/current-gradebook-schema-v1.ts:44,64;
-- scripts/ci/gradebook-postgres-gate-v1.ts:73.
-
-A BN-DEC-046 diz "Sem alteração de contrato HTTP", então a retirada da rota precisa de uma issue [BN][CONTRATO], como a proposta já prevê.
-
-Uma cautela: README.md:63 tem link para RELATIONAL_AUDIT_TREATMENT_V1.md, e final-1-documentation.test.ts:206-243 exige que os links resolvam. Por isso o documento deve ser marcado como retirado, não apagado.
-
-</details>
-
----
-
-### VOL-006 · MÉDIA · Motor próprio de fórmulas Excel (recálculo das células dos vínculos): recurso opcional, em teste e desligado por padrão
+### VOL-005 · MÉDIA · Motor próprio de fórmulas Excel (recálculo das células dos vínculos): recurso opcional, em teste e desligado por padrão
 
 | Campo | Valor |
 |---|---|
@@ -816,7 +802,7 @@ Três ressalvas:
 
 ---
 
-### VOL-007 · MÉDIA · Telemetria de tempo da importação: painel 'Diagnóstico de tempo', relatório no navegador, observador SQL e cabeçalho X-Gradebook-Commit-Diagnostics
+### VOL-006 · MÉDIA · Telemetria de tempo da importação: painel 'Diagnóstico de tempo', relatório no navegador, observador SQL e cabeçalho X-Gradebook-Commit-Diagnostics
 
 | Campo | Valor |
 |---|---|
@@ -827,7 +813,7 @@ Três ressalvas:
 | Verificação | confirmado com ajustes pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 2000 |
 | Impacto em função vital | avaliar com o responsável antes de cortar |
-| Lote(s) de origem | V2 |
+| Lote(s) de origem | V2, C14 |
 | Outros locais | [`src/features/gradebook/import/import-timing-report-v1.ts:1-413`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-timing-report-v1.ts#L1-L413)<br>[`src/features/gradebook/import/import-panel.tsx:197-313`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-panel.tsx#L197-L313),838-842<br>[`src/features/gradebook/import/use-import-batch.ts:39-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/use-import-batch.ts#L39-L42),110-158,369-550,1306<br>[`src/features/gradebook/import/import-batch.ts:58`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-batch.ts#L58),96,332-334,434<br>[`src/features/gradebook/import/import-persistence-client-v9.ts:9-12`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-persistence-client-v9.ts#L9-L12),42-60,87,134,144<br>[`shared/gradebook-contracts/imports/import-commit-diagnostics-v1.ts:1-132`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/imports/import-commit-diagnostics-v1.ts#L1-L132)<br>[`functions/api/gradebook/import-persistence.ts:24-27`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/import-persistence.ts#L24-L27),36-80,152-172,253-265<br>[`server/gradebook/persistence/postgres/relational-import-write-buffer-v11.ts:16-20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/relational-import-write-buffer-v11.ts#L16-L20),149,184-217,356,488-508<br>[`server/gradebook/application/import/import-service.ts:16`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/import-service.ts#L16),162,165<br>[`server/gradebook/onedrive-sync/write-prepared-v1.ts:16-18`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/write-prepared-v1.ts#L16-L18),122-128<br>[`tests/gradebook/import/import-timing-copy-v1.test.tsx`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/import-timing-copy-v1.test.tsx)<br>[`tests/gradebook/import/import-commit-diagnostics-v1.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/import-commit-diagnostics-v1.test.ts)<br>[`tests/gradebook/import/import-commit-diagnostics-http-v1.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/import-commit-diagnostics-http-v1.test.ts)<br>[`tests/gradebook/import/import-performance-observer-v1.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/import-performance-observer-v1.test.ts)<br>[`tests/gradebook/import/import-timing-report-v1.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/import-timing-report-v1.test.ts) |
 
 **Evidência**
@@ -918,6 +904,20 @@ Cerca de 1.500 linhas de produção e ~1,4 mil de testes a menos (líquido, já 
 
 A importação é vital. O corte em si é só de telemetria, mas mexe nos arquivos mais sensíveis (use-import-batch.ts e o buffer V11). Os testes do buffer e da fila dependem hoje dessa telemetria e precisam ser reescritos sem perder cobertura. Também se perde a ferramenta "Copiar diagnóstico" para investigar lentidão no futuro. Por isso a classificação é "avaliar".
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C14** — Telemetria permanente de desempenho da importação (observador SQL, cabeçalho X-Gradebook-Commit-Diagnostics e painel "Diagnóstico de tempo") é candidata a enxugamento agora que o importador está homologado ([`server/gradebook/persistence/postgres/import-performance-observer-v1.ts:166-462`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/import-performance-observer-v1.ts#L166-L462))
+
+  Correção proposta por esse lote:
+
+  Decisão do responsável. Há três níveis.
+  A) Mínimo, sem decisão funcional: em import-panel.tsx:266-269, remova o parágrafo explicativo "Tempos e contagens ficam somente em memória…" (regra #846), mantendo o título, o botão e as mensagens de estado. Em import-performance-observer-v1.ts:233-257, troque o JSON.parse de measureJsonBody pela contagem já conhecida (passe `chunk.rows` de groupedRun, relational-import-write-buffer-v11.ts:487-490, ao observador em vez de reparsear o JSON).
+  B) Manter só o log do servidor: mantenha createImportPerformanceObserverV1 e emitImportPerformanceV1 (o sync usa em write-prepared-v1.ts:122-128). Remova o cabeçalho (import-persistence.ts:36, 57-74), shared/gradebook-contracts/imports/import-commit-diagnostics-v1.ts, import-persistence-client-v9.ts:9-12, 19, 40-52 e 87, src/features/gradebook/import/import-timing-report-v1.ts, o timingReport de use-import-batch.ts (linhas 42, 373-477, 1476-1477) e TimingDiagnostics (import-panel.tsx:216-290 e 838-842).
+  C) Remoção total: além de B, apague import-performance-observer-v1.ts, o parâmetro observer de createGradebookImportService (import-service.ts:160-165), as chamadas `this.observer?.…` do buffer (relational-import-write-buffer-v11.ts:149, 184-185, 213-218, 356 e 488-497) e o uso em import-persistence.ts:152-172 e 228-263. Em write-prepared-v1.ts:122-128, chame `createGradebookImportService(database, undefined, actorId)`.
+  Em B ou C, ajuste os testes import-performance-observer-v1.test.ts, import-commit-diagnostics-v1.test.ts, import-commit-diagnostics-http-v1.test.ts, import-timing-report-v1.test.ts, import-timing-copy-v1.test.tsx, bounded-import-queue.test.ts, relational-import-performance-v11.test.ts e a fixture tests/gradebook/fixtures/relational-import-idempotency-v11.ts. Atualize também a documentação que cita o diagnóstico (docs/gradebook/IMPORT_AUDIT_551.md:102 e docs/gradebook/IMPORT_PERFORMANCE_V11.md:154 e 552), trocando a orientação por "consultar o evento nos Workers Logs". Validação: `npm run verify` e, depois do deploy, uma importação real conduzida pelo responsável, conferindo o evento no log quando B for a opção escolhida.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: Medições confirmadas:
@@ -947,7 +947,7 @@ Uma fase 1 só no navegador mantém o teste de SQL e o log do OneDrive sem reesc
 
 ---
 
-### VOL-008 · MÉDIA · Camada de bootstrap busca do servidor uma lista estática de módulos que o cliente já recalcula
+### VOL-007 · MÉDIA · Camada de bootstrap busca do servidor uma lista estática de módulos que o cliente já recalcula
 
 | Campo | Valor |
 |---|---|
@@ -958,6 +958,7 @@ Uma fase 1 só no navegador mantém o teste de SQL e o log do OneDrive sem reesc
 | Verificação | confirmado com ajustes pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 780 |
 | Impacto em função vital | avaliar com o responsável antes de cortar |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | V3 |
 | Outros locais | [`server/platform/manifest.ts:23-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/manifest.ts#L23-L43)<br>[`server/platform/snapshot.ts:6-19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/snapshot.ts#L6-L19)<br>[`functions/api/platform/bootstrap.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/platform/bootstrap.ts)<br>[`shared/platform-snapshot-v2.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/platform-snapshot-v2.ts)<br>[`src/App.tsx:328-343`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L328-L343)<br>[`src/App.tsx:600-650`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L600-L650)<br>[`src/main.tsx`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/main.tsx)<br>[`src/platform/pages.tsx:322-355`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/pages.tsx#L322-L355)<br>[`src/platform/search-model.ts:32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/search-model.ts#L32)<br>[`server/http/admin-rate-limit-v1.ts:35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/http/admin-rate-limit-v1.ts#L35)<br>[`src/styles.css:157-166`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L157-L166)<br>[`tests/platform-data-v2.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/platform-data-v2.test.ts)<br>[`tests/platform-data-resilience-v2.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/platform-data-resilience-v2.test.ts)<br>[`tests/platform-snapshot.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/platform-snapshot.test.ts)<br>[`tests/platform-snapshot-resilience-v2.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/platform-snapshot-resilience-v2.test.ts) |
 
@@ -1054,7 +1055,9 @@ Por que 'avaliar': a autorização das APIs não muda, mas a mudança altera a e
 
 ---
 
-### VOL-009 · MÉDIA · Testes de 'onda', checkpoint de documentação e tombstones (16 arquivos, 1.327 linhas) que fixam texto de docs e de código
+### VOL-008 · MÉDIA · Testes de 'onda', checkpoint de documentação e tombstones (16 arquivos, 1.327 linhas) que fixam texto de docs e de código
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. Os trechos a copiar não mudam: final-1-documentation:186-204, wave-16:12-31, wave-17:47-71 e wave-22:20 ficam idênticos. A referência current-project-state-v1.test.ts:84-297 passa a 86-301, com a nova constante da 0023 e total_table_count 24. A guarda negativa adicionada em wave-16:57 não precisa ir para o novo arquivo, porque relational-council-ui-v3.test.ts:535-539 a cobre por renderização.
 
 | Campo | Valor |
 |---|---|
@@ -1065,7 +1068,8 @@ Por que 'avaliar': a autorização das APIs não muda, mas a mudança altera a e
 | Verificação | confirmado com ajustes pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 780 |
 | Impacto em função vital | avaliar com o responsável antes de cortar |
-| Lote(s) de origem | V4 |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | V4, V2 |
 | Outros locais | [`tests/gradebook/integration/current-project-state-v1.test.ts:84-297`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/current-project-state-v1.test.ts#L84-L297)<br>[`tests/gradebook/integration/wave-16-final-integration.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-16-final-integration.test.ts)<br>[`tests/gradebook/integration/wave-17-final-integration.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-17-final-integration.test.ts)<br>[`tests/gradebook/integration/wave-19-final-integration.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-19-final-integration.test.ts)<br>[`tests/gradebook/integration/wave-22-final-integration.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-22-final-integration.test.ts)<br>[`tests/gradebook/integration/retired-d1-boundary-v1.test.ts:20-58`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/retired-d1-boundary-v1.test.ts#L20-L58)<br>[`tests/gradebook/postgres-cutover/storage-runtime-boundary-v1.test.ts:10-27`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/postgres-cutover/storage-runtime-boundary-v1.test.ts#L10-L27)<br>[`tests/gradebook/audit-workspace-ui/retired-audit-workspace-v1.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/audit-workspace-ui/retired-audit-workspace-v1.test.ts)<br>[`tests/gradebook/contracts/contract-version-map-v1.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/contracts/contract-version-map-v1.test.ts)<br>[`tests/gradebook/import/legacy-import-runtime-cleanup-v1.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/legacy-import-runtime-cleanup-v1.test.ts) |
 
 **Evidência**
@@ -1115,6 +1119,47 @@ Testes de texto ligados a ondas e checkpoints antigos travam refatorações. As 
 
 O guarda do gate de CI (hash do validate-pull-request.yml) e o texto do AGENTS.md precisam ser movidos, nunca apagados. A varredura genérica de armazenamento no navegador pode acusar usos legítimos de preferência visual: hoje src/App.tsx:103 usa localStorage para a coluna lateral recolhida, fora de src/features/gradebook. Por isso o escopo do glob deve ser só o Banco de Notas.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **V2** — Testes que congelam texto de documentos e de código-fonte, mais documentação histórica (D1, history/) que eles prendem ([`tests/gradebook/integration/final-1-documentation.test.ts:1-243`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L1-L243))
+
+  Correção proposta por esse lote:
+
+  1) Antes de apagar qualquer arquivo, crie tests/gradebook/integration/runtime-guards-v1.test.ts (~80 linhas) e mova para ele, sem afrouxar nada:
+  - uma única vez, a guarda "um bridge por endpoint e rotas retiradas fora de functions/[[path]].ts" (wave-16:12-31, wave-17:47-70, wave-15:14-21, retired-audit-workspace-v1:20-26 e legacy-import-runtime-cleanup-v1:35-41, incluindo os handlers legados de importação);
+  - a proibição de localStorage/sessionStorage/indexedDB/caches e de retry silencioso nos arquivos fora das raízes do f9: src/platform/gradebook-year-provider.tsx, gradebook-workspace-shell.tsx, gradebook-council-surface.tsx, src/platform/pages.tsx e src/features/student-portal-admin/accounts/accounts-client-v2.ts;
+  - a exigência de `authorizeGradebookRuntimeV1(session, ['desempenho'])` em performance-routes-v1.ts.
+  
+  2) Mova o teste comportamental de wave-21 (linhas 21-49) para tests/gradebook/source/synthetic-source.test.ts.
+  
+  3) Mantenha current-project-state-v1.test.ts pelo menos nos casos 84-252 (inventário de migrations aplicadas e candidatas). Pode reduzir os casos 253-297.
+  
+  4) Depois disso, apague:
+  - final-1-documentation.test.ts;
+  - wave-15, wave-16, wave-17, wave-18, wave-19, wave-21 e wave-22;
+  - historical-memory-boundary-v1;
+  - retired-unmounted-frontends-666 (preserve a lista existsSync no novo arquivo, se quiser);
+  - contract-version-map-v1;
+  - retired-audit-workspace-v1;
+  - legacy-import-runtime-cleanup-v1.
+  
+  5) performance-dashboard-v5-ui.test.ts: antes de apagar, confirme que existe teste de renderização para aria-label/aria-pressed (linhas 67-69) e role="tablist". Se não existir, mantenha essas asserções.
+  
+  6) Em performance-dashboard-v5.ts:40-42, remova o comentário e o `// NOSONAR` só depois de apagar performance-dashboard-v5-ui.test.ts:63.
+  
+  7) Mantenha f9-shell-security-hardening, retired-d1-boundary-v1 e storage-runtime-boundary-v1. Neste último, tire só a leitura de D1_RUNTIME.md (linha 31) se os documentos forem retirados.
+  
+  8) Documentação histórica: só com aval do responsável.
+  - Retire docs/gradebook/history/, D1_*.md e LEGACY_RUNTIME_970.md e deixe um índice com o SHA f0b1f6c.
+  - Atualize os links em README.md:86, ARCHITECTURE.md, CONSUMER_MAP.md, CONTRACTS.md, STORAGE_RUNTIME_MAP.md, ACADEMIC_CONTEXT.md, PRODUCTION_READINESS.md, ROADMAP.md e LEGACY_RUNTIME_RETIREMENT_1079.md.
+  - Mudar o AGENTS.md exige autorização explícita.
+  
+  Validação: `git grep -n "history/pre-final-1\|D1_RUNTIME" -- tests` deve ficar vazio; depois rode npm run verify.
+  
+  Ganho realista: ~900 linhas de teste a menos. Mais ~3.100 de docs se o responsável autorizar.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: As 1.327 linhas e os exemplos estão corretos (wave-17:22-26, wave-22:29-44, final-1:86-96 e 202-204). Mas o roteiro perde proteções que fazem parte do gate de CI:
@@ -1130,7 +1175,9 @@ Verificador: As 1.327 linhas e os exemplos estão corretos (wave-17:22-26, wave-
 
 ---
 
-### VOL-010 · MÉDIA · Montagem de banco de teste repetida à mão em 55 arquivos: 6.135 linhas antes do primeiro teste
+### VOL-009 · MÉDIA · Montagem de banco de teste repetida à mão em 55 arquivos: 6.135 linhas antes do primeiro teste
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 não toca as sete suítes de conciliação. Como applyCurrentGradebookSchemaV1 passa a aplicar a 0023, todas a recebem automaticamente, e remove-v1.ts deixa de apagar as tabelas removidas. Só mudam as referências da correção: o plano oficial GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 fica em current-gradebook-schema-v1.ts:87-93 (antes 96-102) e a chamada do gate em gradebook-postgres-gate-v1.ts:564 (antes 569).
 
 | Campo | Valor |
 |---|---|
@@ -1141,7 +1188,8 @@ Verificador: As 1.327 linhas e os exemplos estão corretos (wave-17:22-26, wave-
 | Verificação | confirmado com ajustes pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 1300 |
 | Impacto em função vital | nenhum (corte seguro) |
-| Lote(s) de origem | V1 |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | V1, T7, V4 |
 | Outros locais | [`tests/student-portal/admin/history-1091.postgres.ts:44-80`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/history-1091.postgres.ts#L44-L80)<br>[`tests/student-portal/runtime/reconciliation-reset.postgres.ts:1-123`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/reconciliation-reset.postgres.ts#L1-L123)<br>[`tests/student-portal/runtime/reconciliation-remove.postgres.ts:1-116`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/reconciliation-remove.postgres.ts#L1-L116)<br>[`tests/student-portal/runtime/reconciliation-core.postgres.ts:1-184`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/reconciliation-core.postgres.ts#L1-L184)<br>[`tests/student-portal/runtime/reconciliation-credentials.postgres.ts:1-267`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/reconciliation-credentials.postgres.ts#L1-L267)<br>[`tests/student-portal/runtime/reconciliation-pending.postgres.ts:1-258`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/reconciliation-pending.postgres.ts#L1-L258)<br>[`tests/student-portal/admin/photo-write-1119.postgres.ts:20-161`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/photo-write-1119.postgres.ts#L20-L161)<br>[`tests/student-portal/admin/photo-edit-guard-1119.postgres.ts:1-155`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/photo-edit-guard-1119.postgres.ts#L1-L155)<br>[`tests/student-portal/admin/rls-859.postgres.ts:52-136`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/rls-859.postgres.ts#L52-L136)<br>[`tests/student-portal/admin/bulk-v1.postgres.ts:1-150`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/bulk-v1.postgres.ts#L1-L150)<br>[`tests/student-portal/admin/admin-v1.test.ts:96-101`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/admin-v1.test.ts#L96-L101)<br>[`tests/student-portal/year-reset/schema-fixture.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/year-reset/schema-fixture.ts) |
 
 **Evidência**
@@ -1190,6 +1238,51 @@ Cerca de 40–50 linhas genéricas a menos em cada um dos 35 arquivos Postgres e
 
 Só código de teste muda; nenhum caso é removido e nenhum gate de CI é desligado. O risco é um helper genérico apagar uma diferença intencional entre suítes (ordem de migration, privilégios propositalmente largos). Por isso a migração deve ser arquivo por arquivo, com contagem de casos igual antes e depois.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **T7** — Bootstrap PostgreSQL copiado em sete suítes de conciliação, com listas de migrations montadas à mão e divergentes ([`tests/student-portal/runtime/reconciliation-core.postgres.ts:46-70`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/reconciliation-core.postgres.ts#L46-L70))
+
+  Correção proposta por esse lote:
+
+  1) Criar a fixture de teste tests/student-portal/runtime/reconciliation-database-v1.ts. Não é código de produção nem serviço novo:
+  ```ts
+  export async function createReconciliationDatabaseV1(prefix: string) {
+    const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
+    if (target.protocol !== 'postgres:' || target.hostname !== '127.0.0.1' || target.pathname !== '/portal705_test') throw new Error('Reconciliation tests require disposable local PostgreSQL');
+    const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
+    const name = prefix + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
+    await cluster.unsafe('CREATE DATABASE ' + name);
+    const url = new URL(target); url.pathname = '/' + name;
+    const owner = postgres(url.toString(), { max: 1, onnotice: () => undefined });
+    const schema = { unsafe: (sql: string, p: readonly unknown[] = []) => owner.unsafe(sql, [...p] as never[], { prepare: false }) };
+    await applyCurrentGradebookSchemaV1(schema, process.cwd());
+    for (const file of portalFiles((n) => n <= 24)) {
+      if (file.startsWith('0019_')) await schema.unsafe('UPDATE student_portal.publication_control_v2 SET enabled=true');
+      await schema.unsafe(readFileSync('migrations/student-portal/' + file, 'utf8'));
+    }
+    await applyReconciliationCandidateSchemaV1(schema, process.cwd()); // plano oficial :96-102
+    for (const file of portalFiles((n) => n >= 26)) await schema.unsafe(readFileSync('migrations/student-portal/' + file, 'utf8'));
+    return { owner, url, name, async close() { await owner.end({ timeout: 2 }); await cluster.unsafe('DROP DATABASE ' + name); await cluster.end({ timeout: 2 }); } };
+  }
+  ```
+  portalFiles é o mesmo filtro readdirSync(...).filter(/^\d{4}_.*\.sql$/u).sort() já usado nas suítes. A 0033 já roda hoje com o usuário do CI (credentials/pending).
+  2) Substituir o bloco de cada suíte por `const db = await createReconciliationDatabaseV1('<prefixo atual>'); owner = db.owner;` e derivar app/portal de db.url, como hoje. Blocos: core:46-70, credentials:37-68, homonyms:38-62, pending:48-87 (dentro de fixture(), chamado duas vezes), prepare-response:45-62, remove:29-51, reset:63-86. Manter só os INSERTs sintéticos de cada suíte.
+  3) Nos afterAll, encerrar app/portal e trocar o DROP manual por `await db.close()`: core:88-94, credentials:~78-85, homonyms:~75-82, pending:96-103 (para cada fixture), prepare-response:~74-80, remove:~79-85, reset:87-91. Remover as variáveis cluster/databaseName/created que ficarem sem uso.
+  4) Remover os imports ociosos nos 7 arquivos: readFileSync/readdirSync de 'node:fs' (linha 1) e applyCurrentGradebookSchemaV1/applyReconciliationCandidateSchemaV1 (linhas 4-7).
+  5) Validar com `npm run test:student-portal-postgres` (PORTAL_TEST_DATABASE_URL local) e no job 'Portal native PostgreSQL and role isolation' (deploy-student-portal.yml:53-85). Se algum caso falhar com o plano completo ou com 0026-0035, investigar e corrigir a expectativa ou abrir issue do defeito. Nunca reintroduzir a omissão da migration. Sem mudança de contrato, migration ou código de produção.
+- **V4** — Preparação de banco PostgreSQL descartável copiada em 35 suítes nativas (1.708 linhas) e 256 leituras avulsas de migrations ([`tests/student-portal/admin/student-photo-1119.postgres.ts:46-102`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/student-photo-1119.postgres.ts#L46-L102))
+
+  Correção proposta por esse lote:
+
+  1) Extrair de tests/student-portal/frontend-foundation/harness-v1.ts:4-17 a validação de URL para tests/student-portal/native-database-v1.ts, como requireDisposablePortalTargetV1(url): protocol postgres:, hostname 127.0.0.1, pathname /portal705_test, sem search nem hash. É a variante mais estrita, e localPortalDatabaseV1 passa a chamá-la. As suítes de runtime que hoje não checam search/hash passam a checar, o que aperta o guarda, não afrouxa.
+  2) No mesmo arquivo, criar createDisposableDatabaseV1(cluster, prefix): CREATE DATABASE com nome aleatório, conexão e um drop() idempotente que preserva a ordem atual (db.end antes do DROP, como em student-photo-1119.postgres.ts:98-102).
+  3) Oferecer applyMigrationDirectoryV1(exec, dir, { upTo }) só para as suítes que já aplicam diretórios inteiros por readdirSync: student-identity-1114:49, audit-entities-1102:57 e reconciliation-core/pending/prepare-response/reset (55/73/74). Manter inline o SQL próprio e as listas parciais das demais.
+  4) Migrar com um PR pequeno por pasta (admin/, runtime/, smoke/, e2e/, frontend-*), sem mudar nenhum it(). Em cada PR, anotar a contagem de testes de npm run test:student-portal-postgres antes e depois, em PostgreSQL local descartável.
+  5) Teste negativo: com PORTAL_TEST_DATABASE_URL apontando para outro host, outro banco ou com ?query, o helper deve lançar erro antes de qualquer SQL.
+  6) deploy-student-portal.yml:85 continua chamando o mesmo script. Rodar npm run verify no head final.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: A duplicação foi confirmada no commit f0b1f6c.
@@ -1212,7 +1305,7 @@ Verificador: A duplicação foi confirmada no commit f0b1f6c.
 
 ---
 
-### VOL-011 · MÉDIA · Gravador manual de ano de nascimento já aposentado continua vivo como fixture de teste (453 linhas) e sustenta ~1.300 linhas de testes e partes mortas do contrato
+### VOL-010 · MÉDIA · Gravador manual de ano de nascimento já aposentado continua vivo como fixture de teste (453 linhas) e sustenta ~1.300 linhas de testes e partes mortas do contrato
 
 | Campo | Valor |
 |---|---|
@@ -1328,7 +1421,7 @@ Login com PIN é função vital. A produção não muda, mas a troca da forma de
 
 ---
 
-### VOL-012 · MÉDIA · worker-configuration.d.ts carrega 15 mil linhas de tipos do runtime já fornecidos por @cloudflare/workers-types
+### VOL-011 · MÉDIA · worker-configuration.d.ts carrega 15 mil linhas de tipos do runtime já fornecidos por @cloudflare/workers-types
 
 | Campo | Valor |
 |---|---|
@@ -1339,7 +1432,7 @@ Login com PIN é função vital. A produção não muda, mas a troca da forma de
 | Verificação | confirmado pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 15062 |
 | Impacto em função vital | nenhum (corte seguro) |
-| Lote(s) de origem | V3 |
+| Lote(s) de origem | V3, X6 |
 | Outros locais | [`tsconfig.server.json:14`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tsconfig.server.json#L14)<br>[`tsconfig.server.json:29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tsconfig.server.json#L29)<br>[`tsconfig.notas-onedrive-sync.json:3`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tsconfig.notas-onedrive-sync.json#L3)<br>[`tsconfig.notas-onedrive-sync.json:6`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tsconfig.notas-onedrive-sync.json#L6)<br>[`package.json:52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L52)<br>.prettierignore:3<br>[`eslint.config.js:11`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/eslint.config.js#L11) |
 
 **Evidência**
@@ -1375,6 +1468,20 @@ Dois conjuntos de tipos globais do Workers são carregados ao mesmo tempo: o pac
 
 Baixo. Só afeta checagem de tipos; um tipo ausente no pacote aparece no typecheck e se resolve atualizando @cloudflare/workers-types. Nada muda no bundle publicado.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **X6** — worker-configuration.d.ts desatualizado, gerado de config temporário e com ~15 mil linhas de tipos de runtime duplicados ([`worker-configuration.d.ts:2-31`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/worker-configuration.d.ts#L2-L31))
+
+  Correção proposta por esse lote:
+
+  1) package.json: acrescentar `"types:adm": "wrangler types --config wrangler.jsonc --include-runtime=false --strict-vars=false worker-configuration.d.ts"`. O `--strict-vars=false` segue o padrão do Portal (workers/student-portal/env.d.ts:2) e evita tipos literais como `"production"`.
+  2) Rodar o script. O arquivo deve ficar com algumas dezenas de linhas, só o Env; os tipos de runtime passam a vir só de @cloudflare/workers-types, já presente em `types`.
+  3) server/env.ts:15-26. Atenção à direção do ajuste: o Env regenerado passará a declarar como obrigatórios COLLECTOR_DB (Hyperdrive), NOTAS_SYNC_SERVICE (Service), COLLECTOR_ENABLED, GROUPS_OWNER_ID, GLOBAL_ADMIN_ROLE_ID e GROUP_RULES_SITE_ID/LIST_ID/STATE_LIST_ID/LOG_LIST_ID. Como RuntimeEnv é `Omit<Cloudflare.Env, …> & {…}`, a interseção os tornaria obrigatórios com o tipo gerado e quebraria testes e ambientes que os omitem. Acrescentar esses nomes à lista do Omit e manter as redeclarações opcionais das linhas 37-48 (ou ajustar conscientemente os testes); não removê-las. 'GRADEBOOK_D1' e 'GRADEBOOK_PRODUCTION_ENABLED' no Omit já são inócuos, porque não constam do Env gerado. Remover GRADEBOOK_D1 do código é outra tarefa: a chave é usada de propósito em official-gradebook-database-v1.ts:59 e verificada por tests/gradebook/http/legacy-retirement-1079.test.ts:81/150 e f9-shell-security-hardening.test.ts:166.
+  4) Conferir tsconfig.notas-onedrive-sync.json:3, que inclui o mesmo arquivo.
+  5) Validação: `npm run typecheck` (todos os projetos) e `npm test`. Diferenças de tipo reveladas pela remoção da cópia de runtime devem ser corrigidas no código, não com casts.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: Verifiquei a proposta e ela se sustenta. Fiz um experimento só de leitura no repositório (commit f0b1f6c).
@@ -1404,7 +1511,9 @@ Correção da conta: as linhas 30–15092 somam 15.063. São 15.062 se o coment�
 
 ---
 
-### VOL-013 · BAIXA · Memória histórica: docs/gradebook/history (exceto DECISIONS), Aprendizados/ e bloco historical_checkpoint_668 do PROJECT_STATE
+### VOL-012 · BAIXA · Memória histórica: docs/gradebook/history (exceto DECISIONS), Aprendizados/ e bloco historical_checkpoint_668 do PROJECT_STATE
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. Só a numeração muda. A #1559 acrescenta 2 linhas em PROJECT_STATE.yaml (council_current_state_migration e relational_council_lifecycle), e por isso a chave da l.102 vai para a 104, o bloco das l.127-379 vai para as l.129-381 e as l.333-335 vão para as 335-337, sem mudança de conteúdo. As demais referências (README 21/86, COMECE_AQUI 11, PRODUCTION_READINESS 67, CONTRACTS 82, ROADMAP 43, CONTRACT_VERSION_MAP, CONSUMER_MAP 22/25, TEST_MATRIX 36/38, final-1 13/86-96) seguem nas mesmas linhas.
 
 | Campo | Valor |
 |---|---|
@@ -1415,6 +1524,7 @@ Correção da conta: as linhas 30–15092 somam 15.063. São 15.062 se o coment�
 | Verificação | confirmado com ajustes pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 2270 |
 | Impacto em função vital | avaliar com o responsável antes de cortar |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | V4 |
 | Outros locais | [`docs/gradebook/history/pre-final-1/`](https://github.com/mcpmieda/ecossistema/tree/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/history/pre-final-1)<br>[`Aprendizados/`](https://github.com/mcpmieda/ecossistema/tree/f0b1f6c55224595d80b9ff2590a7336d7f80581d/Aprendizados)<br>[`docs/gradebook/PROJECT_STATE.yaml:102`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/PROJECT_STATE.yaml#L102),127-379<br>[`AGENTS.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/AGENTS.md) (seção Precedência de decisões)<br>[`docs/gradebook/DECISIONS.md:7`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/DECISIONS.md#L7)<br>[`tests/gradebook/integration/final-1-documentation.test.ts:13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L13),86-96<br>[`tests/gradebook/integration/historical-memory-boundary-v1.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/historical-memory-boundary-v1.test.ts)<br>[`tests/gradebook/import/legacy-import-runtime-cleanup-v1.test.ts:28-46`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/legacy-import-runtime-cleanup-v1.test.ts#L28-L46) |
 
@@ -1469,7 +1579,7 @@ Verificador: As contagens estão certas: history/pre-final-1 soma 1.863 linhas, 
 
 ---
 
-### VOL-014 · BAIXA · Evidência JSON e ensaio sintético da reconciliação do ledger Supabase (3,1 mil linhas)
+### VOL-013 · BAIXA · Evidência JSON e ensaio sintético da reconciliação do ledger Supabase (3,1 mil linhas)
 
 | Campo | Valor |
 |---|---|
@@ -1520,7 +1630,9 @@ Verificador: As contagens batem: 1.403 + 1.356 + 66 + 11 = 2.836 linhas de docs,
 
 ---
 
-### VOL-015 · BAIXA · Codemods pontuais do Sonar e script local de uma issue antiga continuam versionados
+### VOL-014 · BAIXA · Codemods pontuais do Sonar e script local de uma issue antiga continuam versionados
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 edita scripts/sonar/css-disjoint-adm-v1.json, tirando 75 pares de seletores .council-* já removidos, mas não toca os outros arquivos de scripts/sonar, scripts/student-identity, docs/sonar-limpeza.md nem .sonarcloud.properties. A correção (apagar scripts/sonar/) não muda; basta aplicá-la depois da #1559 ou, se vier antes, resolver o conflito entre alteração e exclusão mantendo a exclusão.
 
 | Campo | Valor |
 |---|---|
@@ -1531,6 +1643,7 @@ Verificador: As contagens batem: 1.403 + 1.356 + 66 + 11 = 2.836 linhas de docs,
 | Verificação | confirmado pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 868 |
 | Impacto em função vital | nenhum (corte seguro) |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | V3 |
 | Outros locais | [`scripts/sonar/ternary-to-if.mjs`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/sonar/ternary-to-if.mjs)<br>[`scripts/sonar/css-merge-duplicates.py`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/sonar/css-merge-duplicates.py)<br>[`scripts/sonar/css-disjoint-adm-v1.json`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/sonar/css-disjoint-adm-v1.json)<br>[`scripts/student-identity/run-local-postgres-v1.ps1`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/student-identity/run-local-postgres-v1.ps1)<br>[`docs/sonar-limpeza.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/sonar-limpeza.md)<br>[`.sonarcloud.properties:8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.sonarcloud.properties#L8) |
 
@@ -1599,7 +1712,7 @@ Não há impacto em build, CI ou função vital. A remoção também reduz o que
 
 ---
 
-### VOL-016 · BAIXA · Código morto pequeno e compatibilidade vencida (EmptyState, envelope v1 do sealed, wrapper BrandMark, formatador só de teste)
+### VOL-015 · BAIXA · Código morto pequeno e compatibilidade vencida (EmptyState, envelope v1 do sealed, wrapper BrandMark, formatador só de teste)
 
 | Campo | Valor |
 |---|---|
@@ -1610,6 +1723,7 @@ Não há impacto em build, CI ou função vital. A remoção também reduz o que
 | Verificação | confirmado pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 90 |
 | Impacto em função vital | nenhum (corte seguro) |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | V3 |
 | Outros locais | [`tests/session.test.ts:49-82`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/session.test.ts#L49-L82)<br>[`src/platform/presentation.tsx:7-31`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/presentation.tsx#L7-L31)<br>[`src/styles.css:143-155`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L143-L155)<br>[`src/lib/brand-mark.tsx`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/lib/brand-mark.tsx)<br>[`shared/locale-format-v1.ts:26-29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/locale-format-v1.ts#L26-L29) |
 
@@ -1674,7 +1788,9 @@ Como o v1 já é rejeitado desde 23/11, nada muda no login ou nas sessões.
 
 ---
 
-### VOL-017 · BAIXA · Mesmo esqueleto de rota (origem, método, autenticação, corpo limitado, gate de ambiente, 503) copiado em 8 rotas do Banco
+### VOL-016 · BAIXA · Mesmo esqueleto de rota (origem, método, autenticação, corpo limitado, gate de ambiente, 503) copiado em 8 rotas do Banco
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. Em council-routes-v1.ts a #1559 mantém o mesmo esqueleto: councilSessionV1 ainda devolve 500 em falha inesperada e o safeParse continua antes do portão. Ela remove o parâmetro afterCommit e o status 409, e o arquivo cai de 133 para 117 linhas: o portão do Conselho passa de 75-83 para 65-73 e o trecho 40-90 vira cerca de 33-83. A correção vale como está, usando essas linhas; as outras rotas e as guardas textuais citadas não são tocadas.
 
 | Campo | Valor |
 |---|---|
@@ -1685,6 +1801,7 @@ Como o v1 já é rejeitado desde 23/11, nada muda no login ou nas sessões.
 | Verificação | confirmado com ajustes pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 120 |
 | Impacto em função vital | avaliar com o responsável antes de cortar |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | V2 |
 | Outros locais | [`server/gradebook/http/assessment-names-routes-v1.ts:45-80`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/assessment-names-routes-v1.ts#L45-L80)<br>[`server/gradebook/http/council-routes-v1.ts:40-90`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/council-routes-v1.ts#L40-L90)<br>[`server/gradebook/http/operational-workspace-routes-v1.ts:60-95`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/operational-workspace-routes-v1.ts#L60-L95)<br>[`server/gradebook/http/view-preferences-routes-v1.ts:45-70`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/view-preferences-routes-v1.ts#L45-L70)<br>[`server/gradebook/http/onedrive-sync-routes-v1.ts:50-84`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/onedrive-sync-routes-v1.ts#L50-L84)<br>[`server/gradebook/http/performance-routes-v1.ts:86-100`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/performance-routes-v1.ts#L86-L100),215-240<br>[`tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts:136-153`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts#L136-L153) |
 
@@ -1761,7 +1878,7 @@ O ganho de 250-300 linhas está inflado. O helper tem ~60 linhas, e cada rota ai
 
 ---
 
-### VOL-018 · BAIXA · Servidor: módulos quase idênticos (calendário e sinais, caches de monitoramento) e caminho legado de publicação que produção não usa
+### VOL-017 · BAIXA · Servidor: módulos quase idênticos (calendário e sinais, caches de monitoramento) e caminho legado de publicação que produção não usa
 
 | Campo | Valor |
 |---|---|
@@ -1842,110 +1959,9 @@ Publicação é função vital. Os itens 1 e 2 são refatorações que preservam
 
 ---
 
-### VOL-019 · BAIXA · Modo de leitura automática (cadência e eventos) do live-refresh está permanentemente desligado no único consumidor
+### VOL-018 · BAIXA · Preview local do ADM (API sintética no navegador e PGlite) é um ambiente paralelo não vital
 
-| Campo | Valor |
-|---|---|
-| Local | [`src/App.tsx:54`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L54) |
-| Categoria | simplificacao |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Linhas que deixam de existir (estimativa) | 145 |
-| Impacto em função vital | avaliar com o responsável antes de cortar |
-| Lote(s) de origem | V3 |
-| Outros locais | [`src/shared/live-data/live-refresh-scope-v1.ts:40-57`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/live-data/live-refresh-scope-v1.ts#L40-L57)<br>[`src/shared/live-data/live-refresh-v1.ts:36-38`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/live-data/live-refresh-v1.ts#L36-L38)<br>[`src/shared/live-data/use-live-refresh-v1.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/live-data/use-live-refresh-v1.ts)<br>[`tests/live-data/draft-and-cadence-839.test.tsx:107-145`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/live-data/draft-and-cadence-839.test.tsx#L107-L145)<br>[`tests/live-data/read-resilience-839.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/live-data/read-resilience-839.test.ts)<br>[`tests/live-data/live-consumer-inventory-970.test.ts:58-74`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/live-data/live-consumer-inventory-970.test.ts#L58-L74) |
-
-**Evidência**
-
-`````tsx
-- src/App.tsx:54 define `export const ADMIN_AUTOMATIC_READS_V1 = false;`, aplicado em App.tsx:681.
-- tests/live-data/administrative-shell-839.test.tsx:111 exige `expect(ADMIN_AUTOMATIC_READS_V1).toBe(false)`.
-- LiveRefreshAutomaticV1Provider (src/shared/live-data/live-refresh-scope-v1.ts:40-57) só é usado em App.tsx (grep).
-- Com automatic=false, nextCadenceAt (live-refresh-v1.ts:36-38) devolve sempre Infinity e invalidate (linha 82) nunca agenda leitura de assinante. Restam foco/retorno, retry e os changeListeners.
-- Nenhuma feature passa `automatic:` nem `intervalMs` em LiveRefreshScopeV1 (grep vazio).
-- LIVE_HEAVY_READ_INTERVAL_V1 só altera a base de backoff em accounts-read-v1.ts:58, brilliant-seals-v1.ts:253, use-relational-performance-v2.ts:323 e use-performance-analytics-v6.ts:91.
-- Testes de cadência que não pode ocorrer em produção:
-  - tests/live-data/draft-and-cadence-839.test.tsx:107-145
-  - read-resilience-839.test.ts:25-49 e 133-146
-  - live-consumer-inventory-970.test.ts:58-74
-`````
-
-**Problema**
-
-Há um interruptor constante e o código e os testes de um modo que produção nunca executa (relógio de cadência, leituras disparadas por evento, intervalos por escopo). Isso aumenta a superfície e confunde a leitura de live-refresh-v1.ts (234 linhas).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Só se o responsável confirmar que o ADM continuará sem leituras automáticas:
-1) Remover ADMIN_AUTOMATIC_READS_V1, o comentário das linhas 50-53, o import da linha 46 e o wrapper das linhas 681 e 692 em src/App.tsx. Atualizar o comentário de src/platform/platform-data-v2.ts:223, ou apagar o arquivo se o índice 2 for feito.
-2) Em src/shared/live-data/live-refresh-scope-v1.ts, remover:
-   - LiveRefreshAutomaticV1, o provider e useLiveRefreshAutomaticV1 (linhas 40-57)
-   - LiveRefreshIntervalV1, useLiveRefreshIntervalV1 e a prop intervalMs de LiveRefreshScopeV1 (linhas 4, 12, 16, 20, 24-28, 36-38)
-3) Em live-refresh-v1.ts:
-   - tirar `automatic` (linhas 16, 194, 205) e nextCadenceAt (36-38), deixando nextAt=Infinity após sucesso
-   - em invalidate (73-83), apenas notificar changeListeners
-   - trocar intervalMs por `retryBaseMs`, mantendo o padrão de 30_000 e o mínimo de 10_000 (linha 197), para não alterar o backoff (linhas 118-121)
-   - manter LIVE_HEAVY_READ_INTERVAL_V1=120_000 como base de retry das leituras pesadas
-4) Em use-live-refresh-v1.ts, retirar o encanamento das linhas 8-9, 24, 28, 30-31, 34, 43, 50 e 54.
-5) Ajustar os consumidores para retryBaseMs:
-   - accounts-read-v1.ts:15,58
-   - brilliant-seals-v1.ts:8,253
-   - use-relational-performance-v2.ts:30,323
-   - use-performance-analytics-v6.ts:12,91
-6) Testes:
-   a) remover o wrapper LiveRefreshAutomaticV1Provider dos 5 arquivos citados (imports nas linhas 5, 9, 7, 10 e 6)
-   b) remover administrative-shell-839.test.tsx:5 (import) e :111, além dos casos de cadência: draft-and-cadence-839.test.tsx:103-145, read-resilience-839.test.ts:25-49 e 133-146, live-consumer-inventory-970.test.ts:58-74
-   c) reescrever, para disparo por foco/retorno ou para checar só os changeListeners, os casos que hoje dependem de evento: live-refresh-v1.test.ts:20, read-resilience-839.test.ts:71 e 116, live-cost-v1.test.ts:26, live-refresh-readers-v1.test.tsx:95 e 158, policy-live-v1.test.tsx:129, brilliant-seals-v1.test.ts:155 e os casos de live-refresh-scope-839.test.tsx
-   d) rodar a suíte inteira (npx vitest run) para achar os demais
-7) Validar com npm run typecheck, npx vitest run e npm run verify. Depois, conferir no ADM real que Conselho, Desempenho e Contas do Portal releem ao voltar o foco e após cada gravação.
-
-**Ganho**
-
-Cerca de 145 linhas (cerca de 45 de produção, cerca de 100 de testes) e um mecanismo de atualização mais fácil de entender: só foco/retorno e retry.
-
-**Risco / cuidados da correção**
-
-Baixo em runtime, porque o comportamento atual já é esse. O risco é de decisão: o responsável pode querer manter o interruptor para religar a cadência. Mudar a base de backoff sem querer aumentaria os retries das leituras pesadas.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: O diagnóstico procede.
-- App.tsx:54 fixa ADMIN_AUTOMATIC_READS_V1 = false, aplicado em App.tsx:681-692.
-- Todos os consumidores de live-data ficam em src/features e src/platform renderizados pelo App; o Portal do Aluno e a demo pública não importam o módulo (grep vazio).
-- Por isso, em produção, nextCadenceAt (live-refresh-v1.ts:36-38) devolve sempre Infinity, e invalidate (linhas 81-82) nunca agenda leitura.
-- Nenhum LiveRefreshScopeV1 em src recebe intervalMs. Os usos estão em gradebook-workspace-shell.tsx:399, student-portal-admin-page.tsx:464/512, policy-layout-v1.tsx:235/244, student-sessions-v1.tsx:426 e account-detail-v1.tsx:572.
-
-O roteiro está incompleto em dois pontos.
-
-1) LiveRefreshAutomaticV1Provider também é importado em 5 testes, que deixariam de compilar:
-- tests/student-portal/admin/account-origin-v1.test.tsx:5,88-96
-- account-record-v1.test.tsx:9,36-45
-- tests/student-portal/ui/accounts/account-detail-v1.test.tsx:7,40-49
-- tests/live-data/admin-background-read-v1.test.tsx:10,166-199
-- tests/gradebook/audit-workspace-ui/relational-current-audit-refresh-v2.test.tsx:6,80-97
-
-2) Os testes renderizam sem o provider, onde o padrão é createContext(true). Muitos dependem de leitura disparada por evento ou por cadência, inclusive os que a proposta quer manter como 'coalescência e backoff':
-- live-refresh-v1.test.ts:20 (coalescência via notifyLiveChangeV1)
-- read-resilience-839.test.ts:71 e :116 (cooldown durante eventos)
-- live-cost-v1.test.ts:26
-- gradebook/live-refresh-readers-v1.test.tsx:95 e :158
-- live-refresh-scope-839.test.tsx
-- student-portal/ui/settings/policy-live-v1.test.tsx:129
-- student-portal/ui/accounts/brilliant-seals-v1.test.ts:155
-
-Outros pontos:
-- src/platform/platform-data-v2.ts:223 cita a flag num comentário.
-- O comentário de App.tsx:50-53 registra a intenção de manter o interruptor ('This flag turns the clock back on').
-- A base do backoff (entry.interval, live-refresh-v1.ts:118-121) vale para todas as leituras: 30 s por padrão e 120 s nas pesadas.
-
-Com os consumidores do Conselho e das Notas no meio, isso fica como 'avaliar': é decisão do responsável e pede reescrita cuidadosa de testes.
-
-</details>
-
----
-
-### VOL-020 · BAIXA · Preview local do ADM (API sintética no navegador e PGlite) é um ambiente paralelo não vital
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 amplia o preview: build/adm-preview-gradebook-v1.ts passa a guardar o PGlite em node_modules/.cache/adm-preview-gradebook e a carregar tests/student-portal/year-reset/schema-fixture.ts, e main.tsx lembra o ano no localStorage com o novo export resumeGradebookYearV1 (gradebook-year-provider.tsx:19-23), usado só pelo preview. Se o preview for apagado, remover também resumeGradebookYearV1 e a frase de CONSUMER_MAP.md que cita src/adm-preview/main.tsx. O investimento recente do responsável no preview pesa na decisão.
 
 | Campo | Valor |
 |---|---|
@@ -1956,6 +1972,7 @@ Com os consumidores do Conselho e das Notas no meio, isso fica como 'avaliar': �
 | Verificação | confirmado com ajustes pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 819 |
 | Impacto em função vital | avaliar com o responsável antes de cortar |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | V3 |
 | Outros locais | [`src/adm-preview/audit-preview-v1.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/adm-preview/audit-preview-v1.ts)<br>[`build/adm-preview-gradebook-v1.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/build/adm-preview-gradebook-v1.ts)<br>[`vite.admin-preview.config.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/vite.admin-preview.config.ts)<br>[`adm-preview.html`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/adm-preview.html)<br>[`package.json:8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L8)<br>[`tsconfig.server.json:27`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tsconfig.server.json#L27)<br>.gitignore:17-18<br>[`src/student-portal-admin-preview/preview-fetch-v1.tsx`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal-admin-preview/preview-fetch-v1.tsx) |
 
@@ -2040,7 +2057,7 @@ Por que 'avaliar': nenhuma função vital é afetada, mas tirar o ambiente visua
 
 ---
 
-### VOL-021 · BAIXA · Resíduos pequenos: contrato v5 sem importador, funções do reconhecedor sem uso e helpers usados só por teste
+### VOL-019 · BAIXA · Resíduos pequenos: contrato v5 sem importador, funções do reconhecedor sem uso e helpers usados só por teste
 
 | Campo | Valor |
 |---|---|
@@ -2051,6 +2068,7 @@ Por que 'avaliar': nenhuma função vital é afetada, mas tirar o ambiente visua
 | Verificação | confirmado com ajustes pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 105 |
 | Impacto em função vital | nenhum (corte seguro) |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | V2 |
 | Outros locais | [`shared/gradebook-contracts/source/source-values-contract-v5.ts:1-17`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/source/source-values-contract-v5.ts#L1-L17)<br>[`src/features/gradebook/import/import-batch.ts:119-143`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-batch.ts#L119-L143)<br>[`tests/gradebook/import/decimal-grades-837.test.ts:8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/decimal-grades-837.test.ts#L8),28<br>[`tests/gradebook/import/synthetic-import-batch.test.ts:5`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/synthetic-import-batch.test.ts#L5),9,190-192<br>[`tests/gradebook/import/bounded-import-queue.test.ts:36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/bounded-import-queue.test.ts#L36)<br>[`docs/gradebook/CONTRACT_VERSION_MAP.md:44`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/CONTRACT_VERSION_MAP.md#L44) |
 
@@ -2118,7 +2136,7 @@ Nada disso toca função vital: o reconhecimento (recognizeWorkbook) e o fluxo d
 
 ---
 
-### VOL-022 · BAIXA · Clientes JSON do navegador repetem o mesmo fetch com validação (8 arquivos quase idênticos)
+### VOL-020 · BAIXA · Clientes JSON do navegador repetem o mesmo fetch com validação (8 arquivos quase idênticos)
 
 | Campo | Valor |
 |---|---|
@@ -2211,7 +2229,7 @@ Um `maxBytes` obrigatório mudaria o comportamento do Conselho e do zerar ano, q
 
 ---
 
-### VOL-023 · BAIXA · Arrasto de páginas reimplementado no Horário (DaySliderV3) em vez de reaproveitar useDragSwipeV1, que já serve Notas e Frequência
+### VOL-021 · BAIXA · Arrasto de páginas reimplementado no Horário (DaySliderV3) em vez de reaproveitar useDragSwipeV1, que já serve Notas e Frequência
 
 | Campo | Valor |
 |---|---|
@@ -2283,7 +2301,7 @@ O Horário continua navegável pelos chips, então não há impacto em função 
 
 ---
 
-### VOL-024 · BAIXA · CSS do aluno: dois sistemas de animação para os mesmos ícones de disciplina e cadeias de seletores repetidas para vencer o HeroUI
+### VOL-022 · BAIXA · CSS do aluno: dois sistemas de animação para os mesmos ícones de disciplina e cadeias de seletores repetidas para vencer o HeroUI
 
 | Campo | Valor |
 |---|---|
@@ -2365,7 +2383,7 @@ Não afeta função vital. A parte 1 muda a aparência aprovada, por isso 'avali
 
 ---
 
-### VOL-025 · BAIXA · Saúde do sistema: quatro leitores de UI e quatro respostas HTTP com a mesma lógica copiada
+### VOL-023 · BAIXA · Saúde do sistema: quatro leitores de UI e quatro respostas HTTP com a mesma lógica copiada
 
 | Campo | Valor |
 |---|---|
@@ -2444,7 +2462,9 @@ O recurso é monitoramento no ADM, não auditoria exigida por segurança nem col
 
 ---
 
-### VOL-026 · BAIXA · Previews só locais (login-preview e servidor falso do ADM do Portal) somam 1.344 linhas fora do produto publicado
+### VOL-024 · BAIXA · Previews só locais (login-preview e servidor falso do ADM do Portal) somam 1.344 linhas fora do produto publicado
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A opção A (login-preview) não muda. Na opção B, a #1559 reescreve gradebookV1 em main.tsx: o desvio de operational-workspace passa a 122-125, e a constante `workspace` também alimenta a memória de ano do preview (rememberYearV1/yearRestoredV1, linhas 98-132). Remover só o `if` do Painel e manter `workspace`; reconciliationV1 vai para 162-177 e as rotas para 263-264 e 273-274.
 
 | Campo | Valor |
 |---|---|
@@ -2455,6 +2475,7 @@ O recurso é monitoramento no ADM, não auditoria exigida por segurança nem col
 | Verificação | confirmado com ajustes pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 1344 |
 | Impacto em função vital | nenhum (corte seguro) |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | V1 |
 | Outros locais | [`src/student-portal/login-preview-main.tsx:1-401`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/login-preview-main.tsx#L1-L401)<br>[`src/student-portal/login-preview.html:1-15`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/login-preview.html#L1-L15)<br>[`src/adm-preview/main.tsx:6-9`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/adm-preview/main.tsx#L6-L9)<br>[`vite.admin-preview.config.ts:9-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/vite.admin-preview.config.ts#L9-L43)<br>[`package.json:8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L8)<br>[`tests/student-portal/ui/redesign/one-preview-v3.test.ts:22-27`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/redesign/one-preview-v3.test.ts#L22-L27) |
 
@@ -2531,7 +2552,9 @@ Quem continua dependendo de src/adm-preview: groups-preview-v1 em tests/platform
 
 ---
 
-### VOL-027 · BAIXA · CSS do shell do ADM em camadas de ajuste (.platform-shell--v2 em 114 ocorrências, 13 blocos de 901px) + seletores mortos e blocos repetidos
+### VOL-025 · BAIXA · CSS do shell do ADM em camadas de ajuste (.platform-shell--v2 em 114 ocorrências, 13 blocos de 901px) + seletores mortos e blocos repetidos
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. O problema continua (114 ocorrências de .platform-shell--v2), mas a #1559 apaga 55 linhas de CSS do Conselho (446-500) e todo o intervalo recua 55 linhas: 679-2141→624-2086. Blocos min-width 901: 1275, 1492, 1552, 1606, 1618, 1658, 1761, 1825, 1915, 1949, 1955, 1976 (nunca fundir o 1479; os intermediários ficam em 1484 e 1652). Blocos max-width 900: 761, 1067, 1361, 1798, 1836, 1849, 2058. Em css-disjoint-adm-v1.json saem só pares council-*, e os pares de shell continuam.
 
 | Campo | Valor |
 |---|---|
@@ -2542,7 +2565,8 @@ Quem continua dependendo de src/adm-preview: groups-preview-v1 em tests/platform
 | Verificação | confirmado com ajustes pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 300 |
 | Impacto em função vital | nenhum (corte seguro) |
-| Lote(s) de origem | V4 |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | V4, C24 |
 | Outros locais | [`src/App.tsx:493-539`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L493-L539)<br>[`src/features/student-portal-admin/overview/student-operations-v1.css:1-6`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/overview/student-operations-v1.css#L1-L6),103-108<br>[`src/features/student-portal-admin/accounts/student-accounts-v1.css:60-63`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-accounts-v1.css#L60-L63),247-249,417<br>[`src/features/student-portal-admin/shared/admin-page-v1.css:96`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/admin-page-v1.css#L96)<br>[`src/features/student-portal-admin/credentials/student-credentials-v1.css:31`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/student-credentials-v1.css#L31)<br>[`src/features/student-portal-admin/settings/student-settings-v1.css:256`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/student-settings-v1.css#L256),335<br>[`tests/ui-hardening.test.ts:68`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/ui-hardening.test.ts#L68),86<br>[`tests/student-portal/ui-quality/layout-819.test.ts:33-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui-quality/layout-819.test.ts#L33-L35) |
 
 **Evidência**
@@ -2585,6 +2609,29 @@ Fazer em um PR separado, com comparação de screenshots.
 
 Risco só visual: uma fusão na ordem errada da cascata pode mudar o espaçamento ou a busca do topo em alguma largura. Não toca a CSP, porque não há estilo embutido novo. Fazer em PR separado, com comparação de screenshots antes e depois.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C24** — Cascata do shell v2 em camadas de sobrescrita: dezenas de declarações sempre anuladas por regras posteriores ([`src/styles.css:1330-1762`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L1330-L1762))
+
+  Correção proposta por esse lote:
+
+  1) Consolide um bloco por faixa. Para o topo em ≥901px, apague 1352-1359 (as propriedades de grid), 1554-1560, 1613-1618 (mantenha `.shell-collapse-button`), 1668-1670 e 1713-1716 (topbar), e escreva um bloco só:
+  @media (min-width: 901px) {
+    .platform-shell--v2 > .shell-topbar {
+      position: relative; top: auto; grid-row: 1; grid-column: 2;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas: 'collapse path tools';
+      gap: 0 0.5rem; min-height: 3.5rem; align-items: center;
+      padding: 0 0.6rem 0 0.25rem; border-radius: 0; background: transparent;
+    }
+  }
+  2) Faça o mesmo com a busca (fique só com width 17rem, height 2.1rem e o vidro do @supports), `.shell-path`/`.shell-path__area` (valores finais 0.8rem/0.85rem/650), o perfil (2.1rem/2rem), `.shell-main--service` (padding 0.75rem 0.4rem 0.75rem 0.6rem) e `.shell-side__status` (só o bloco 1990-2008 mais as cores de estado).
+  3) Apague 188-192 e tire `platform-topbar` de App.tsx:498. Apague 693, 1104, a declaração `padding` da linha 1338 e a linha 1343. Reduza 681-690 a display/align-items/position e 790-796 ao que `.shell-main--service` não redefine. Junte 1945-1946 numa margin só.
+  4) Teste: tests/ui-hardening.test.ts:65-73 verifica '--shell-top: 3.25rem;' e 'shell-topbar', ambos preservados.
+  5) Validação: capturas do preview do ADM antes e depois em 375, 820, 1024 e 1440px, com a coluna lateral aberta e recolhida e o menu do celular aberto; as imagens devem ser idênticas. Depois, `npm run verify`.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: Confirmado: styles.css tem 2.141 linhas e '.platform-shell--v2' aparece 114 vezes. O modificador só é aplicado em App.tsx:493; os outros platform-shell (133, 146, 245, 284, 657) são telas de login e erro, e .shell-tools/.shell-topbar só aparecem em App.tsx:498-539. Os seletores mortos .pa-operations, .pa-context-controls e .pa-account-class-filter só aparecem em CSS e em scripts/sonar/css-disjoint-adm-v1.json; não há uso em tsx, ts ou html. Correções ao roteiro:
@@ -2599,239 +2646,7 @@ O risco é só visual, no shell do ADM.
 
 ---
 
-### VOL-028 · BAIXA · Setup de teste copiado entre arquivos irmãos e cenários iguais em PGlite e PostgreSQL nativo
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/gradebook/council-v3/relational-council-ui-v3.test.ts:9-308`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-ui-v3.test.ts#L9-L308) |
-| Categoria | testes |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Linhas que deixam de existir (estimativa) | 450 |
-| Impacto em função vital | nenhum (corte seguro) |
-| Lote(s) de origem | V4 |
-| Outros locais | [`tests/gradebook/council-v3/relational-council-review-fixes-v3.test.ts:8-332`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-review-fixes-v3.test.ts#L8-L332)<br>[`tests/student-portal/admin/security-outbox-1102.postgres.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/security-outbox-1102.postgres.ts)<br>[`tests/student-portal/security/security-outbox-1102.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/security/security-outbox-1102.test.ts)<br>[`tests/student-portal/admin/audit-entities-1102.postgres.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/audit-entities-1102.postgres.ts)<br>[`tests/student-portal/security/audit-entities-1102.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/security/audit-entities-1102.test.ts)<br>[`tests/student-photos/panel-retry-v1.test.tsx`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-photos/panel-retry-v1.test.tsx)<br>[`tests/student-photos/panel-review-v1.test.tsx`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-photos/panel-review-v1.test.tsx)<br>[`tests/observability/portal-capacity-ui-v1.test.tsx`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/observability/portal-capacity-ui-v1.test.tsx)<br>[`tests/student-portal/admin/read-cases-v2.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/read-cases-v2.ts) |
-
-**Evidência**
-
-`````ts
-Duplicação medida com janelas de 8 linhas significativas: 4.894 linhas de teste repetem trechos de outro arquivo. Maiores pares:
-- council-v3/relational-council-review-fixes-v3.test.ts × relational-council-ui-v3.test.ts: 502 janelas. Comparando review-fixes 8-332 com ui 9-308, só 27 linhas diferem, ou seja, ~298 linhas idênticas de servidor falso, montagem e helpers.
-- admin/security-outbox-1102.postgres.ts × security/security-outbox-1102.test.ts: 154 janelas. É o mesmo cenário em PGlite e em nativo; comparando 30-169 com 1-123, só 37 linhas diferem.
-- import/relational-multiyear-rr-v1 × revisions/import-revisions-v1: 136.
-- council-v3/relational-council-service-v3 × revisions/council-revisions-v1: 82.
-- student-photos/panel-retry-v1 × panel-review-v1: 78.
-- portal-expiry-v2 × portal-schedule-v1 × portal-incidents-v1: 48 + 36 + 36.
-- observability/portal-capacity-ui-v1 × portal-signals-ui-v1: 46.
-- audit-entities-1102 existe nas duas camadas, como o outbox.
-O projeto já tem o modelo certo: read-cases-v2.ts é compartilhado por read-v2.test.ts (PGlite) e read-v2.postgres.ts (nativo).
-`````
-
-**Problema**
-
-O setup de testes do Conselho, do outbox de segurança e de telas irmãs está copiado em dois ou três arquivos.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Extrair de relational-council-ui-v3.test.ts:9-297 para tests/gradebook/council-v3/council-ui-fixture-v3.ts uma função createCouncilUiFixtureV3(), chamada no topo de cada arquivo de teste. Ela registra beforeEach/afterEach, cria host/root/fetchMock por instância (sem singleton exportado) e devolve mount, select, fill, click, button, openMeeting e o servidor falso. Usar nos dois arquivos (~290 linhas).
-2) Criar tests/student-portal/security/security-outbox-cases-1102.ts no formato de read-cases-v2.ts: uma função que recebe { query, exec } e registra os it(). Chamá-la em security/security-outbox-1102.test.ts (PGlite) e em admin/security-outbox-1102.postgres.ts (nativo). Parametrizar as 37 linhas que diferem, como a leitura de ACL e a criação do banco (~90 linhas). Não incluir audit-entities-1102, que diverge por completo; tratar à parte se valer a reescrita.
-3) Extrair o helper comum de revisões (relational-multiyear-rr-v1 × import-revisions-v1; relational-council-service-v3 × council-revisions-v1) para tests/gradebook/revision-fixture-v1.ts.
-4) Em panel-retry/review (fotos), portal-capacity/signals (observabilidade) e portal-expiry/schedule/incidents (Portal), extrair só o render e os helpers para um *-fixture-v1.ts por pasta. Manter vi.hoisted/vi.mock em cada arquivo de teste.
-5) Validar: npx vitest run nas pastas afetadas, com a mesma contagem de testes antes e depois; npm run test:student-portal-postgres para a suíte nativa do outbox; npm run verify.
-
-**Ganho**
-
-−~650 linhas (Conselho ~290, outbox/entidades ~150, revisões ~100, fotos/observabilidade/Portal ~110) e um único ponto de manutenção por fixture.
-
-**Risco / cuidados da correção**
-
-Baixo. Nenhum it() é removido, só o setup muda de lugar. É preciso cuidado com o estado de módulo compartilhado (variáveis let host/pg): cada arquivo deve criar o seu por fábrica, não por singleton exportado.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Conselho confirmado: comparando review-fixes 8-332 com ui 9-308, só 27 linhas de diff diferem. Outbox também: security-outbox postgres 30-169 contra PGlite 1-123 dá 37 linhas diferentes. read-cases-v2.ts é de fato compartilhado por read-v2.test.ts e read-v2.postgres.ts. Três correções:
-(1) audit-entities-1102 não está duplicado no texto: os 143 + 187 linhas das duas versões dão 330 linhas de diff, ou seja, diferem por completo. Compartilhar exigiria reescrever o cenário, não extrair.
-(2) panel-retry-v1 e panel-review-v1 usam vi.hoisted/vi.mock no topo (linhas 8-24). Essas chamadas são içadas por arquivo e não podem ir para um módulo de fixture importado, então só o render e os helpers podem ser extraídos (~40 linhas).
-(3) O Conselho usa beforeEach/afterEach com estado de módulo (let host/root/current/requests/fetchMock, linhas 89-93 e 96-246). A fixture precisa ser uma fábrica que registra os hooks no arquivo que a chama.
-Nenhum it() é removido e nenhuma função vital é afetada. A economia realista é ~450 linhas.
-
-</details>
-
----
-
-### VOL-029 · BAIXA · Dois testes de interface do Conselho copiam ~300 linhas de dados e utilitários de montagem
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/gradebook/council-v3/relational-council-ui-v3.test.ts:14-308`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-ui-v3.test.ts#L14-L308) |
-| Categoria | testes |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Linhas que deixam de existir (estimativa) | 250 |
-| Impacto em função vital | nenhum (corte seguro) |
-| Lote(s) de origem | V2 |
-| Outros locais | [`tests/gradebook/council-v3/relational-council-review-fixes-v3.test.ts:12-331`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-review-fixes-v3.test.ts#L12-L331) |
-
-**Evidência**
-
-`````ts
-O detector de janelas de 8 linhas significativas acusa 226 janelas iguais entre relational-council-review-fixes-v3.test.ts (491 linhas) e relational-council-ui-v3.test.ts (397 linhas). Esse par concentra a maior parte da duplicação dos testes do Banco (1.355 linhas duplicadas, 4,6%).
-
-Os mesmos símbolos aparecem nas mesmas posições:
-- ui-v3: grade (14), student (19), nonEligible (43), workspace() (57), reply (94), settle (252), waitFor (257), mount (264), select (273), click (285), fill (293);
-- review-fixes: as linhas 12, 17, 41, 55, 92, 250, 255, 262, 271, 283 e 291.
-
-`diff` entre as primeiras 260 linhas mostra só 2 imports a mais.
-`````
-
-**Problema**
-
-Qualquer mudança no contrato do Conselho V3 exige editar os mesmos dados de teste em dois lugares. Já existe uma divergência pequena (o predicate em waitFor).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Crie tests/gradebook/council-v3/council-ui-harness-v3.ts. Mova para lá grade, student, nonEligible, workspace(), reply, settle, waitFor, mount, select, click, fill, button, isDisabled, nativeDecision e openMeeting, que estão nas linhas 12-331 de review-fixes.
-
-2) Os dois arquivos passam a importar desse módulo e mantêm só os describe e it próprios.
-
-3) Como alternativa, una os dois arquivos em um só com dois describe.
-
-Validação: npx vitest run tests/gradebook/council-v3, com o mesmo número de testes antes e depois.
-
-**Ganho**
-
-~250 linhas de teste a menos e uma única fonte de dados sintéticos do Conselho.
-
-**Risco / cuidados da correção**
-
-Baixo. Mexe só nos testes. O Conselho e a sua cobertura ficam iguais.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Duplicação confirmada:
-- o `diff` entre as linhas 1-260 de relational-council-ui-v3.test.ts (397 linhas) e 1-258 de relational-council-review-fixes-v3.test.ts (491 linhas) mostra só 2 imports a mais no primeiro (readFileSync e requestRelationalCouncilV3);
-- os helpers settle, waitFor, mount, select, click e fill (ui 252-307 e review 250-305) são idênticos: o diff não acusa nada antes do primeiro describe;
-- grade, student, nonEligible, workspace(), reply e o beforeEach com stubs de matchMedia/ResizeObserver também se repetem;
-- button, isDisabled, nativeDecision e openMeeting (review 307-331) existem só no segundo arquivo.
-
-Uma correção: a "divergência no predicate de waitFor" não existe, porque o diff das duas versões é vazio.
-
-Uma cautela técnica: o bloco compartilhado inclui beforeEach/afterEach e estado mutável de módulo (o host montado). No harness, eles devem virar uma função de instalação chamada por cada arquivo, em vez de hooks no topo do módulo importado.
-
-Só testes mudam. O Conselho não é afetado.
-
-</details>
-
----
-
-### VOL-030 · BAIXA · Testes que congelam texto de documentos e de código-fonte, mais documentação histórica (D1, history/) que eles prendem
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/gradebook/integration/final-1-documentation.test.ts:1-243`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L1-L243) |
-| Categoria | testes |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Linhas que deixam de existir (estimativa) | 900 |
-| Impacto em função vital | avaliar com o responsável antes de cortar |
-| Lote(s) de origem | V2 |
-| Outros locais | [`tests/gradebook/integration/current-project-state-v1.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/current-project-state-v1.test.ts)<br>[`tests/gradebook/integration/wave-15-implementations.integration.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-15-implementations.integration.test.ts)<br>[`tests/gradebook/integration/wave-16-final-integration.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-16-final-integration.test.ts)<br>[`tests/gradebook/integration/wave-17-final-integration.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-17-final-integration.test.ts)<br>[`tests/gradebook/integration/wave-18-final-integration.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-18-final-integration.test.ts)<br>[`tests/gradebook/integration/wave-19-final-integration.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-19-final-integration.test.ts)<br>[`tests/gradebook/integration/wave-21-assessment-fidelity-integration.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-21-assessment-fidelity-integration.test.ts)<br>[`tests/gradebook/integration/wave-22-final-integration.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-22-final-integration.test.ts)<br>[`tests/gradebook/integration/historical-memory-boundary-v1.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/historical-memory-boundary-v1.test.ts)<br>[`tests/gradebook/integration/retired-unmounted-frontends-666.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/retired-unmounted-frontends-666.test.ts)<br>[`tests/gradebook/contracts/contract-version-map-v1.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/contracts/contract-version-map-v1.test.ts)<br>[`tests/gradebook/performance-ui/performance-dashboard-v5-ui.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance-ui/performance-dashboard-v5-ui.test.ts)<br>[`tests/gradebook/audit-workspace-ui/retired-audit-workspace-v1.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/audit-workspace-ui/retired-audit-workspace-v1.test.ts)<br>[`tests/gradebook/import/legacy-import-runtime-cleanup-v1.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/legacy-import-runtime-cleanup-v1.test.ts)<br>[`server/gradebook/application/read-models/performance/performance-dashboard-v5.ts:40-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-dashboard-v5.ts#L40-L42)<br>[`docs/gradebook/history/`](https://github.com/mcpmieda/ecossistema/tree/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/history)<br>[`docs/gradebook/D1_RUNTIME.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/D1_RUNTIME.md)<br>[`docs/gradebook/LEGACY_RUNTIME_970.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/LEGACY_RUNTIME_970.md) |
-
-**Evidência**
-
-`````ts
-Na pasta tests/gradebook/integration (1.177 linhas), a maioria dos arquivos só lê documentos ou fontes com readFileSync e confere texto com toContain:
-- final-1-documentation.test.ts:30-44 exige strings exatas em PROJECT_STATE.yaml e confere o hash git de docs/gradebook/history;
-- current-project-state-v1.test.ts (297) valida o YAML com zod;
-- wave-15 a wave-22 (431 linhas) conferem trechos de código e que arquivos removidos continuam ausentes.
-
-No mesmo padrão:
-- contracts/contract-version-map-v1.test.ts (41) lê CONTRACT_VERSION_MAP.md;
-- performance-ui/performance-dashboard-v5-ui.test.ts (97) tem 48 toContain sobre JSX e CSS, por exemplo `expect(page).toContain('className="min-w-28"')` e `expect(styles).toContain('margin-top: 0.25rem')`;
-- a produção até precisou se adaptar a isso. performance-dashboard-v5.ts:40-42 traz o comentário "// A UI test reads this exact comparison in the source." e um // NOSONAR;
-- audit-workspace-ui/retired-audit-workspace-v1 (42) e import/legacy-import-runtime-cleanup-v1 (47) só conferem existsSync(...) === false de arquivos removidos.
-Soma desses testes: ~1.301 linhas.
-
-Documentação histórica presa por eles:
-- docs/gradebook/history/ tem 11 arquivos e 1.863 linhas;
-- D1_*.md tem 951 linhas e se declara "Documento histórico" (D1_RUNTIME.md:7);
-- LEGACY_RUNTIME_970.md tem 312.
-`````
-
-**Problema**
-
-Há testes frágeis que só conferem texto de documentos e de código-fonte. Mas vários dos arquivos listados também carregam guardas de comportamento, privacidade, autorização e inventário de migrations que não existem em outro lugar.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Antes de apagar qualquer arquivo, crie tests/gradebook/integration/runtime-guards-v1.test.ts (~80 linhas) e mova para ele, sem afrouxar nada:
-- uma única vez, a guarda "um bridge por endpoint e rotas retiradas fora de functions/[[path]].ts" (wave-16:12-31, wave-17:47-70, wave-15:14-21, retired-audit-workspace-v1:20-26 e legacy-import-runtime-cleanup-v1:35-41, incluindo os handlers legados de importação);
-- a proibição de localStorage/sessionStorage/indexedDB/caches e de retry silencioso nos arquivos fora das raízes do f9: src/platform/gradebook-year-provider.tsx, gradebook-workspace-shell.tsx, gradebook-council-surface.tsx, src/platform/pages.tsx e src/features/student-portal-admin/accounts/accounts-client-v2.ts;
-- a exigência de `authorizeGradebookRuntimeV1(session, ['desempenho'])` em performance-routes-v1.ts.
-
-2) Mova o teste comportamental de wave-21 (linhas 21-49) para tests/gradebook/source/synthetic-source.test.ts.
-
-3) Mantenha current-project-state-v1.test.ts pelo menos nos casos 84-252 (inventário de migrations aplicadas e candidatas). Pode reduzir os casos 253-297.
-
-4) Depois disso, apague:
-- final-1-documentation.test.ts;
-- wave-15, wave-16, wave-17, wave-18, wave-19, wave-21 e wave-22;
-- historical-memory-boundary-v1;
-- retired-unmounted-frontends-666 (preserve a lista existsSync no novo arquivo, se quiser);
-- contract-version-map-v1;
-- retired-audit-workspace-v1;
-- legacy-import-runtime-cleanup-v1.
-
-5) performance-dashboard-v5-ui.test.ts: antes de apagar, confirme que existe teste de renderização para aria-label/aria-pressed (linhas 67-69) e role="tablist". Se não existir, mantenha essas asserções.
-
-6) Em performance-dashboard-v5.ts:40-42, remova o comentário e o `// NOSONAR` só depois de apagar performance-dashboard-v5-ui.test.ts:63.
-
-7) Mantenha f9-shell-security-hardening, retired-d1-boundary-v1 e storage-runtime-boundary-v1. Neste último, tire só a leitura de D1_RUNTIME.md (linha 31) se os documentos forem retirados.
-
-8) Documentação histórica: só com aval do responsável.
-- Retire docs/gradebook/history/, D1_*.md e LEGACY_RUNTIME_970.md e deixe um índice com o SHA f0b1f6c.
-- Atualize os links em README.md:86, ARCHITECTURE.md, CONSUMER_MAP.md, CONTRACTS.md, STORAGE_RUNTIME_MAP.md, ACADEMIC_CONTEXT.md, PRODUCTION_READINESS.md, ROADMAP.md e LEGACY_RUNTIME_RETIREMENT_1079.md.
-- Mudar o AGENTS.md exige autorização explícita.
-
-Validação: `git grep -n "history/pre-final-1\|D1_RUNTIME" -- tests` deve ficar vazio; depois rode npm run verify.
-
-Ganho realista: ~900 linhas de teste a menos. Mais ~3.100 de docs se o responsável autorizar.
-
-**Ganho**
-
-~1.301 linhas de testes frágeis e ~3.126 de documentação histórica a menos. As refatorações deixam de quebrar o CI por motivos textuais e uma acomodação artificial sai do código de produção.
-
-**Risco / cuidados da correção**
-
-Perde-se a checagem automática de que PROJECT_STATE.yaml segue o formato combinado, e isso é governança do projeto. Mexer no AGENTS.md e retirar a memória documental são decisões do responsável. Nenhuma função do sistema é afetada.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: As medidas batem: os 15 testes listados somam 1.301 linhas, history/ tem 11 arquivos e 1.863 linhas, e D1_*.md + LEGACY_RUNTIME_970.md somam 1.263. O comentário artificial também existe: performance-dashboard-v5.ts:40-42, lido por performance-dashboard-v5-ui.test.ts:63.
-
-Mas "testes puramente textuais" é falso para vários deles:
-(1) wave-21-assessment-fidelity (linhas 21-49) executa recognizeWorkbook, do reconhecedor vital, e confere a linha 5 dos alunos e os slots R..AJ. É teste de comportamento.
-(2) Há guardas de privacidade contra storage no navegador em arquivos que o f9 NÃO cobre. O f9 (f9-shell-security-hardening.test.ts:20-25) só cobre operational-workspace, audit-workspace, performance e council. Ficam de fora:
-- src/platform/gradebook-year-provider.tsx e gradebook-workspace-shell.tsx (wave-17:73-87 e wave-19:45-60);
-- src/features/student-portal-admin/accounts/accounts-client-v2.ts (wave-17 e wave-19);
-- src/platform/gradebook-council-surface.tsx (wave-18:16-27);
-- src/platform/pages.tsx (wave-22:27).
-(3) Há guardas de autorização e transporte: wave-22 exige `authorizeGradebookRuntimeV1(session, ['desempenho'])` em performance-routes, e wave-17:47-63 exige requireAuth e no-store nos handlers, além de proibir retry silencioso de escrita (linha 87).
-(4) legacy-import-runtime-cleanup-v1 automatiza a regra do AGENTS.md "Não o substituir pelo legado arquivado" (linhas 35-41).
-(5) current-project-state-v1 (84-252) confere que todo arquivo em migrations/ está classificado como aplicado ou candidato. É integridade de migrations, que o AGENTS.md manda preservar.
-
-As guardas "rota retirada não religada" se repetem 4 vezes (wave-15, wave-16, wave-17 e retired-audit-workspace). Consolidar resolve isso sem perder proteção.
-
-A retirada de history/ e dos documentos D1 é decisão do responsável (AGENTS.md, seção "Precedência de decisões").
-
-</details>
-
----
-
-### VOL-031 · BAIXA · Testes de UI repetem stubs de navegador e o roteador de fetch do shell em cada arquivo
+### VOL-026 · BAIXA · Testes de UI repetem stubs de navegador e o roteador de fetch do shell em cada arquivo
 
 | Campo | Valor |
 |---|---|
@@ -2901,113 +2716,7 @@ Só afeta testes, que continuam como gate de CI.
 
 ---
 
-### VOL-032 · BAIXA · Preparação de banco PostgreSQL descartável copiada em 35 suítes nativas (1.708 linhas) e 256 leituras avulsas de migrations
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/student-portal/admin/student-photo-1119.postgres.ts:46-102`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/student-photo-1119.postgres.ts#L46-L102) |
-| Categoria | testes |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Linhas que deixam de existir (estimativa) | 450 |
-| Impacto em função vital | avaliar com o responsável antes de cortar |
-| Lote(s) de origem | V4 |
-| Outros locais | [`tests/student-portal/admin/photo-edit-guard-1119.postgres.ts:21-29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/photo-edit-guard-1119.postgres.ts#L21-L29)<br>[`tests/student-portal/runtime/reconciliation-core.postgres.ts:46-92`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/reconciliation-core.postgres.ts#L46-L92)<br>[`tests/student-portal/smoke/monitoring-969.postgres.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/smoke/monitoring-969.postgres.ts)<br>[`tests/student-portal/admin/rls-859.postgres.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/rls-859.postgres.ts)<br>[`tests/student-portal/admin/read-cases-v2.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/read-cases-v2.ts)<br>[`tests/student-portal/year-reset/schema-fixture.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/year-reset/schema-fixture.ts)<br>[`package.json`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json) (test:student-portal-postgres) |
-
-**Evidência**
-
-`````ts
-Uma medição dos blocos de guarda da URL (PORTAL_TEST_DATABASE_URL → throw) e dos beforeAll/afterAll que fazem CREATE/DROP DATABASE e aplicam migrations, nos 35 tests/**/*.postgres.ts, soma 1.708 linhas. Maiores: monitoring-969 137, migrations.postgres 135, smoke/composition 114, rls-859 97, student-photo-1119 69.
-- O mesmo guarda de alvo descartável aparece em 33 arquivos; exemplo: photo-edit-guard-1119.postgres.ts:21-29 (`target.pathname !== '/portal705_test'`).
-- Há 29 'CREATE DATABASE'.
-- Cada suíte monta sua própria lista de migrations: reconciliation-core.postgres.ts:55-70 e student-photo-1119.postgres.ts:67.
-- Nos testes há 256 leituras de migrations; 0001_current_schema.sql é lido em 48 lugares.
-- O padrão de casos compartilhados já existe e funciona: tests/student-portal/admin/read-cases-v2.ts é usado por read-v2.test.ts (PGlite) e por read-v2.postgres.ts (nativo).
-`````
-
-**Problema**
-
-O guarda de alvo descartável e o CREATE/DROP DATABASE estão copiados em ~30 suítes nativas que formam o gate de deploy do Portal.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Extrair de tests/student-portal/frontend-foundation/harness-v1.ts:4-17 a validação de URL para tests/student-portal/native-database-v1.ts, como requireDisposablePortalTargetV1(url): protocol postgres:, hostname 127.0.0.1, pathname /portal705_test, sem search nem hash. É a variante mais estrita, e localPortalDatabaseV1 passa a chamá-la. As suítes de runtime que hoje não checam search/hash passam a checar, o que aperta o guarda, não afrouxa.
-2) No mesmo arquivo, criar createDisposableDatabaseV1(cluster, prefix): CREATE DATABASE com nome aleatório, conexão e um drop() idempotente que preserva a ordem atual (db.end antes do DROP, como em student-photo-1119.postgres.ts:98-102).
-3) Oferecer applyMigrationDirectoryV1(exec, dir, { upTo }) só para as suítes que já aplicam diretórios inteiros por readdirSync: student-identity-1114:49, audit-entities-1102:57 e reconciliation-core/pending/prepare-response/reset (55/73/74). Manter inline o SQL próprio e as listas parciais das demais.
-4) Migrar com um PR pequeno por pasta (admin/, runtime/, smoke/, e2e/, frontend-*), sem mudar nenhum it(). Em cada PR, anotar a contagem de testes de npm run test:student-portal-postgres antes e depois, em PostgreSQL local descartável.
-5) Teste negativo: com PORTAL_TEST_DATABASE_URL apontando para outro host, outro banco ou com ?query, o helper deve lançar erro antes de qualquer SQL.
-6) deploy-student-portal.yml:85 continua chamando o mesmo script. Rodar npm run verify no head final.
-
-**Ganho**
-
-−~1.000 linhas (1.708 de setup → ~120 de helper + ~15 por suíte), um único ponto para aplicar migrations novas e o guarda de segurança centralizado.
-
-**Risco / cuidados da correção**
-
-Essas suítes são gate de deploy do Portal (deploy-student-portal.yml:85). Um erro no helper pode enfraquecer o guarda que impede rodar contra um banco não descartável ou mudar a ordem das migrations. Por isso a mudança deve ser gradual, com a contagem de testes conferida e o guarda copiado literalmente. Nenhum teste é removido.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Os números conferem quase todos: há 35 arquivos *.postgres.ts; 34 leem PORTAL_TEST_DATABASE_URL, 31 citam portal705_test e há 29 'CREATE DATABASE'. As leituras de migrations divergem da proposta: 'migrations/' aparece 270 vezes e 0001_current_schema.sql 64 vezes, contra 256 e 48 informados. Essas suítes são o gate nativo de deploy do Portal (deploy-student-portal.yml:82-85 roda npm run test:student-portal-postgres). Pontos que o roteiro erra:
-(1) O guarda não é idêntico em todas as suítes. As de runtime (ex.: migrations.postgres.ts:51-58) não checam search/hash, enquanto admin/ checa (photo-edit-guard-1119.postgres.ts:21-29).
-(2) Já existe um guarda reutilizável, localPortalDatabaseV1 (tests/student-portal/frontend-foundation/harness-v1.ts:4-17), usado por e2e/quality.postgres.ts:12 e pelas suítes de composição. Criar outro duplicaria código, contra a regra do AGENTS.md de reutilizar.
-(3) Boa parte do 'setup' é SQL específico da suíte e não encolhe. Por exemplo, student-photo-1119.postgres.ts:47-62 cria um schema mínimo próprio, aplica só student-photos/0001 e faz ALTERs de teste. Centralizar a lista de migrations ali mudaria o que o teste prova.
-Com isso, a economia realista fica em ~450 linhas (guarda + CREATE/DROP), não ~1.000.
-
-</details>
-
----
-
-### VOL-033 · BAIXA · 953 linhas de relatórios de entrega em Markdown dentro de tests/
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/student-portal/load/RECONCILIATION_FALLBACK_1269_V1.md:1-157`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/RECONCILIATION_FALLBACK_1269_V1.md#L1-L157) |
-| Categoria | desnecessario |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Linhas que deixam de existir (estimativa) | 864 |
-| Impacto em função vital | nenhum (corte seguro) |
-| Lote(s) de origem | V4 |
-| Outros locais | [`tests/student-portal/ui/overview/README.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/overview/README.md)<br>[`tests/student-portal/ui/credentials/README.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/credentials/README.md)<br>[`tests/student-portal/ui/accounts/README.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/accounts/README.md)<br>[`tests/student-portal/ui/publication/README.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/publication/README.md)<br>[`tests/student-portal/ui/settings/README.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/settings/README.md)<br>[`tests/student-portal/crypto/KDF_EVIDENCE_V1.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/crypto/KDF_EVIDENCE_V1.md)<br>[`tests/student-portal/load/MEASUREMENTS_V1.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/MEASUREMENTS_V1.md)<br>[`docs/student-portal/PRODUCTION_READINESS.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/student-portal/PRODUCTION_READINESS.md) |
-
-**Evidência**
-
-`````md
-14 arquivos .md em tests/ somam 953 linhas: RECONCILIATION_FALLBACK_1269_V1.md 157, ui/overview/README.md 136, ui/credentials/README.md 124, ui/accounts/README.md 100, ui/publication/README.md 96, ui/settings/README.md 83, crypto/KDF_EVIDENCE_V1.md 72, load/MEASUREMENTS_V1.md 67, frontend-integration/README.md 26, recovery/RECOVERY_V1.md 23, ui/auth/README.md 21, load/BUDGETS_V1.md 17, admin/README-read-v2.md 17, ui/grades/README.md 14. São relatos de PR; ui/overview/README.md:1-4, por exemplo, diz '# Operação administrativa — #756 / entrega N / Base: d3def69…'. Buscando pelo caminho completo, só load/MEASUREMENTS_V1.md e recovery/RECOVERY_V1.md são citados, ambos por docs/student-portal/PRODUCTION_READINESS.md. Nenhum é lido por código ou teste. Os orçamentos de BUDGETS_V1.md estão de fato codificados em tests/student-portal/load/harness-scenarios-v1.ts:367-381 (p95 ≤ 750/1500/2000, maxRows ≤ 1500).
-`````
-
-**Problema**
-
-Relatos de entrega em Markdown dentro de tests/ envelhecem. Dois deles, porém, guardam a justificativa de parâmetros de segurança e orçamentos citada pelas decisões do Portal.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Mover, sem apagar, tests/student-portal/crypto/KDF_EVIDENCE_V1.md e tests/student-portal/load/BUDGETS_V1.md para docs/student-portal/ (89 linhas).
-2) Apagar os outros 12: RECONCILIATION_FALLBACK_1269_V1.md, ui/overview, ui/credentials, ui/accounts, ui/publication e ui/settings/README.md, load/MEASUREMENTS_V1.md, frontend-integration/README.md, recovery/RECOVERY_V1.md, ui/auth/README.md, admin/README-read-v2.md e ui/grades/README.md.
-3) Em docs/student-portal/PRODUCTION_READINESS.md, trocar :27 (code span), :73 (link MEASUREMENTS_V1) e :107 (link RECOVERY_V1) por permalinks fixados em f0b1f6c55224595d80b9ff2590a7336d7f80581d. Em docs/student-portal/DECISIONS.md:53, apontar 'tests/student-portal/load' para o novo caminho em docs/student-portal/ e para o permalink de MEASUREMENTS_V1, sem alterar o texto da decisão.
-4) Se o item 9 não for aplicado, nada mais muda. As menções a harness-diagnostics em MEASUREMENTS_V1.md:48,52 e RECONCILIATION_FALLBACK_1269_V1.md:60,76,150 somem com esses arquivos.
-5) Validar: git ls-files 'tests/**/*.md' deve voltar vazio; a busca por 'MEASUREMENTS_V1', 'RECOVERY_V1' e 'KDF_EVIDENCE' deve mostrar só permalinks ou o novo caminho; rodar npm run format:check e npm run verify.
-
-**Ganho**
-
-−953 linhas e tests/ só com código de teste.
-
-**Risco / cuidados da correção**
-
-Nenhum risco funcional. Perde-se a narrativa local das medições sintéticas, que continua no Git e nos PRs.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Contagem confirmada: git ls-files dá 14 arquivos .md em tests/, com 953 linhas. Nenhum é lido por código ou teste. O único 'README.md' lido por teste é migrations/student-portal/README.md (migration-ledger-v1.test.ts:14). Não há impacto em login: os parâmetros de KDF estão codificados e validados em server/student-portal/crypto/crypto-v1.ts:7-13, e a retenção de IP (90 dias) e de metadados (12 meses) está em docs/student-portal/MASTER_SPEC.md:57,127. O roteiro, porém, omite referências. Em docs/student-portal/PRODUCTION_READINESS.md há três: :27 (code span de MEASUREMENTS_V1), :73 (link) e :107 (link para RECOVERY_V1). E docs/student-portal/DECISIONS.md:53, um documento de decisões do Portal, diz 'Mais parâmetros/evidência em tests/student-portal/load'. Além disso, BUDGETS_V1.md só está parcialmente codificado em harness-scenarios-v1.ts:365-381 (latência, consultas e linhas). Timeouts, limites de payload, limpeza, jobs e a regra 'jamais reclassificar retrospectivamente PASS alterando só a meta' não estão. KDF_EVIDENCE_V1.md é a justificativa de segurança dos parâmetros do login. Os dois somam 89 linhas e devem ser movidos para docs/student-portal, não apagados.
-
-</details>
-
----
-
-### VOL-034 · BAIXA · Camada de diagnóstico do harness de carga e o teste da própria ferramenta (713 linhas)
+### VOL-027 · BAIXA · Camada de diagnóstico do harness de carga e o teste da própria ferramenta (713 linhas)
 
 | Campo | Valor |
 |---|---|
@@ -3062,7 +2771,7 @@ Verificador: Conferido: harness-diagnostics-v1.test.ts tem 527 linhas e harness-
 
 ---
 
-### VOL-035 · BAIXA · Testes e ferramentas que não protegem produção: teste do próprio harness, utilitários manuais que nenhum teste chama e cópia PGlite de um teste já feito em Postgres real
+### VOL-028 · BAIXA · Testes e ferramentas que não protegem produção: teste do próprio harness, utilitários manuais que nenhum teste chama e cópia PGlite de um teste já feito em Postgres real
 
 | Campo | Valor |
 |---|---|
@@ -3134,7 +2843,7 @@ Sem ele, uma mudança no diagnóstico ou nos percentis poderia aprovar um gate q
 
 ---
 
-### VOL-036 · BAIXA · Relatórios históricos de entrega em Markdown dentro de tests/, server/ e workers/ (~1.100 linhas, a maioria desatualizada)
+### VOL-029 · BAIXA · Relatórios históricos de entrega em Markdown dentro de tests/, server/ e workers/ (~1.100 linhas, a maioria desatualizada)
 
 | Campo | Valor |
 |---|---|
@@ -3145,7 +2854,7 @@ Sem ele, uma mudança no diagnóstico ou nos percentis poderia aprovar um gate q
 | Verificação | confirmado com ajustes pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 850 |
 | Impacto em função vital | nenhum (corte seguro) |
-| Lote(s) de origem | V1 |
+| Lote(s) de origem | V1, V4 |
 | Outros locais | [`tests/student-portal/ui/credentials/README.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/credentials/README.md)<br>[`tests/student-portal/ui/accounts/README.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/accounts/README.md)<br>[`tests/student-portal/ui/publication/README.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/publication/README.md)<br>[`tests/student-portal/ui/settings/README.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/settings/README.md)<br>[`tests/student-portal/ui/auth/README.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/auth/README.md)<br>[`tests/student-portal/ui/grades/README.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/grades/README.md)<br>[`tests/student-portal/admin/README-read-v2.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/README-read-v2.md)<br>[`tests/student-portal/frontend-integration/README.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/frontend-integration/README.md)<br>[`tests/student-portal/load/RECONCILIATION_FALLBACK_1269_V1.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/RECONCILIATION_FALLBACK_1269_V1.md)<br>[`tests/student-portal/load/BUDGETS_V1.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/BUDGETS_V1.md)<br>[`tests/student-portal/load/MEASUREMENTS_V1.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/MEASUREMENTS_V1.md)<br>[`tests/student-portal/recovery/RECOVERY_V1.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/recovery/RECOVERY_V1.md)<br>[`tests/student-portal/crypto/KDF_EVIDENCE_V1.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/crypto/KDF_EVIDENCE_V1.md)<br>[`server/student-portal/observability/OPERATIONS_V1.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/OPERATIONS_V1.md)<br>[`workers/student-portal/README.md:9-69`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/README.md#L9-L69)<br>[`docs/student-portal/PRODUCTION_READINESS.md:27`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/student-portal/PRODUCTION_READINESS.md#L27)<br>[`docs/student-portal/PRODUCTION_READINESS.md:73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/student-portal/PRODUCTION_READINESS.md#L73) |
 
 **Evidência**
@@ -3220,6 +2929,20 @@ Cerca de 850 linhas a menos e menos documentação falsa ao lado do código; os 
 
 Só documentação. A evidência de KDF e os orçamentos de carga devem ser movidos (não apagados), porque são referência de segurança e de gates; o histórico continua no git e nas issues.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **V4** — 953 linhas de relatórios de entrega em Markdown dentro de tests/ ([`tests/student-portal/load/RECONCILIATION_FALLBACK_1269_V1.md:1-157`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/RECONCILIATION_FALLBACK_1269_V1.md#L1-L157))
+
+  Correção proposta por esse lote:
+
+  1) Mover, sem apagar, tests/student-portal/crypto/KDF_EVIDENCE_V1.md e tests/student-portal/load/BUDGETS_V1.md para docs/student-portal/ (89 linhas).
+  2) Apagar os outros 12: RECONCILIATION_FALLBACK_1269_V1.md, ui/overview, ui/credentials, ui/accounts, ui/publication e ui/settings/README.md, load/MEASUREMENTS_V1.md, frontend-integration/README.md, recovery/RECOVERY_V1.md, ui/auth/README.md, admin/README-read-v2.md e ui/grades/README.md.
+  3) Em docs/student-portal/PRODUCTION_READINESS.md, trocar :27 (code span), :73 (link MEASUREMENTS_V1) e :107 (link RECOVERY_V1) por permalinks fixados em f0b1f6c55224595d80b9ff2590a7336d7f80581d. Em docs/student-portal/DECISIONS.md:53, apontar 'tests/student-portal/load' para o novo caminho em docs/student-portal/ e para o permalink de MEASUREMENTS_V1, sem alterar o texto da decisão.
+  4) Se o item 9 não for aplicado, nada mais muda. As menções a harness-diagnostics em MEASUREMENTS_V1.md:48,52 e RECONCILIATION_FALLBACK_1269_V1.md:60,76,150 somem com esses arquivos.
+  5) Validar: git ls-files 'tests/**/*.md' deve voltar vazio; a busca por 'MEASUREMENTS_V1', 'RECOVERY_V1' e 'KDF_EVIDENCE' deve mostrar só permalinks ou o novo caminho; rodar npm run format:check e npm run verify.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: As contagens wc -l batem: 14 arquivos .md em tests/student-portal somam 953 linhas; OPERATIONS_V1.md tem 73 e workers/student-portal/README.md tem 69.
@@ -3248,7 +2971,7 @@ KDF_EVIDENCE_V1.md:9 confere com o código (server/student-portal/crypto: SCRYPT
 
 ---
 
-### VOL-037 · INFO · Migrations: volume histórico que não deve ser cortado; só o teste textual do esquema legado é dispensável
+### VOL-030 · INFO · Migrations: volume histórico que não deve ser cortado; só o teste textual do esquema legado é dispensável
 
 | Campo | Valor |
 |---|---|
@@ -3325,7 +3048,7 @@ A recomendação central (não apagar, mover nem compactar migrations) está cor
 
 ---
 
-### VOL-038 · INFO · Desempenho: transportes V3/V4 avulsos sem cliente e perspectivas analíticas opcionais (V6/aprendizagem) que somam ~5 mil linhas
+### VOL-031 · INFO · Desempenho: transportes V3/V4 avulsos sem cliente e perspectivas analíticas opcionais (V6/aprendizagem) que somam ~5 mil linhas
 
 | Campo | Valor |
 |---|---|
@@ -3424,7 +3147,7 @@ Por isso a estimativa segura é só a da parte A (~110 linhas de produção). A 
 
 ---
 
-### VOL-039 · INFO · Animações decorativas do Portal do Aluno: 1.141 linhas de @keyframes e 462 de prefers-reduced-motion
+### VOL-032 · INFO · Animações decorativas do Portal do Aluno: 1.141 linhas de @keyframes e 462 de prefers-reduced-motion
 
 | Campo | Valor |
 |---|---|
@@ -3478,7 +3201,7 @@ Verificador: Medição refeita: 1.141 linhas de @keyframes (106 blocos) e 462 de
 
 ---
 
-### VOL-040 · INFO · Demo pública do Portal: worker, build, CI e controle no ADM somam ~780 linhas próprias (só se o responsável decidir retirá-la)
+### VOL-033 · INFO · Demo pública do Portal: worker, build, CI e controle no ADM somam ~780 linhas próprias (só se o responsável decidir retirá-la)
 
 | Campo | Valor |
 |---|---|
@@ -3489,6 +3212,7 @@ Verificador: Medição refeita: 1.141 linhas de @keyframes (106 blocos) e 462 de
 | Verificação | confirmado com ajustes pelo verificador adversarial |
 | Linhas que deixam de existir (estimativa) | 1150 |
 | Impacto em função vital | avaliar com o responsável antes de cortar |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | V1 |
 | Outros locais | [`src/public-portal-demo/main.tsx`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/public-portal-demo/main.tsx)<br>[`vite.public-demo.config.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/vite.public-demo.config.ts)<br>[`build/public-demo-boundary-v1.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/build/public-demo-boundary-v1.ts)<br>[`tests/`](https://github.com/mcpmieda/ecossistema/tree/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests)public-demo<br>[`server/platform/public-demo-http-v1.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/public-demo-http-v1.ts)<br>[`shared/public-demo-control-v1.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/public-demo-control-v1.ts)<br>[`scripts/ci/public-demo-deploy-preflight-v1.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/public-demo-deploy-preflight-v1.ts)<br>[`src/features/student-portal-admin/settings/public-demo-control-v1.tsx`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/public-demo-control-v1.tsx)<br>[`functions/[[path]].ts:448`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/%5B%5Bpath%5D%5D.ts#L448)<br>[`wrangler.jsonc:38`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/wrangler.jsonc#L38)<br>[`.github/workflows/deploy-cloudflare-pages.yml:156-249`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-cloudflare-pages.yml#L156-L249) |
 

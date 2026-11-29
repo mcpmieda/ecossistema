@@ -4,34 +4,38 @@
 
 
 
-**Total:** 22 achados — CRÍTICA: 0 · ALTA: 0 · MÉDIA: 1 · BAIXA: 19 · INFO: 2
+**Total:** 26 achados — CRÍTICA: 0 · ALTA: 0 · MÉDIA: 1 · BAIXA: 18 · INFO: 7
 
 ## Índice desta parte
 
 | ID | Sev. | Título | Local |
 |---|---|---|---|
 | [BD-001](03-banco-de-dados.md#bd-001--média--ficha-de-matrícula-com-dados-sensíveis-cpf-rg-sus-saúde-deficiência-fica-guardada-para-matrículas-que-saíram-do-relatório-e-ainda-não-tem-leitor) | MÉDIA | Ficha de matrícula com dados sensíveis (CPF, RG, SUS, saúde, deficiência) fica guardada para matrículas que saíram do relatório e ainda não tem leitor | [`server/attendance/service-v2.ts:2033-2053`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2033-L2053) |
-| [BD-002](03-banco-de-dados.md#bd-002--baixa--históricos-de-acessos-e-de-grupos-sem-regra-de-retenção-preferências-de-tela-de-quem-perdeu-acesso-nunca-apagadas) | BAIXA | Históricos de Acessos e de Grupos sem regra de retenção, preferências de tela de quem perdeu acesso nunca apagadas | [`migrations/admin-access/0005_area_grant_by_person_v1.sql:28-54`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/admin-access/0005_area_grant_by_person_v1.sql#L28-L54) |
+| [BD-002](03-banco-de-dados.md#bd-002--baixa--trilha-da-poda-índice-pruned_origin_v2_occurrence_idx-nunca-usado-e-checagem-redundante-de-pruned_origin_v2-na-exclusão-de-aluno) | BAIXA | Trilha da poda: índice pruned_origin_v2_occurrence_idx nunca usado e checagem redundante de pruned_origin_v2 na exclusão de aluno | [`migrations/attendance/0009_traceable_evidence_pruning_v2.sql:47-48`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0009_traceable_evidence_pruning_v2.sql#L47-L48) |
 | [BD-003](03-banco-de-dados.md#bd-003--baixa--colunas-só-escritas-em-attendanceincident_v2-nome-do-aluno-do-smecel-e-last_seen_at-e-contadores-sem-leitor-em-incident_state_v2) | BAIXA | Colunas só escritas em attendance.incident_v2 (nome do aluno do Smecel e last_seen_at) e contadores sem leitor em incident_state_v2 | [`migrations/attendance/0014_incidents_v2.sql:20-76`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0014_incidents_v2.sql#L20-L76) |
-| [BD-004](03-banco-de-dados.md#bd-004--baixa--tabela-conselho_anterior_historico-nunca-recebeu-linha-nem-tem-escritor-mas-continua-no-reset-na-remoção-de-aluno-e-no-catálogo) | BAIXA | Tabela conselho_anterior_historico nunca recebeu linha nem tem escritor, mas continua no reset, na remoção de aluno e no catálogo | [`migrations/gradebook-simplified/0001_current_schema.sql:30-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0001_current_schema.sql#L30-L36) |
-| [BD-005](03-banco-de-dados.md#bd-005--baixa--colunas-alunoconselho_anterior_por_em-tabela-conselho_anterior_historico-e-trigger-preparar_conselho_anterior-sem-nenhum-escritor-0-linhas) | BAIXA | Colunas aluno.conselho_anterior/_por/_em, tabela conselho_anterior_historico e trigger preparar_conselho_anterior sem nenhum escritor (0 linhas) | [`migrations/gradebook-simplified/0001_current_schema.sql:325-384`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0001_current_schema.sql#L325-L384) |
-| [BD-006](03-banco-de-dados.md#bd-006--baixa--tabelas-nota_historico-e-instrumento_historico-aposentadas-pela-bn-dec-039-seguem-no-schema-e-exigem-casos-especiais-no-código) | BAIXA | Tabelas nota_historico e instrumento_historico, aposentadas pela BN-DEC-039, seguem no schema e exigem casos especiais no código | [`migrations/gradebook-simplified/0012_current_state_cleanup_v1.sql:143-148`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0012_current_state_cleanup_v1.sql#L143-L148) |
-| [BD-007](03-banco-de-dados.md#bd-007--baixa--três-índices-da-conciliação-0015-com-idx_scan--0-e-nenhuma-consulta-que-possa-usá-los) | BAIXA | Três índices da conciliação (0015) com idx_scan = 0 e nenhuma consulta que possa usá-los | [`migrations/gradebook-simplified/0015_student_reconciliation_v1.sql:130-132`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0015_student_reconciliation_v1.sql#L130-L132) |
+| [BD-004](03-banco-de-dados.md#bd-004--baixa--colunas-alunoconselho_anterior_por_em-tabela-conselho_anterior_historico-e-gatilho-preparar_conselho_anterior-sem-nenhum-escritor-0-linhas-preservados-só-por-regra-documental) | BAIXA | Colunas aluno.conselho_anterior/_por/_em, tabela conselho_anterior_historico e gatilho preparar_conselho_anterior sem nenhum escritor (0 linhas), preservados só por regra documental | [`migrations/gradebook-simplified/0001_current_schema.sql:325-384`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0001_current_schema.sql#L325-L384) |
+| [BD-005](03-banco-de-dados.md#bd-005--baixa--tabelas-nota_historico-e-instrumento_historico-aposentadas-pela-bn-dec-039-seguem-no-schema-e-exigem-casos-especiais-no-código) | BAIXA | Tabelas nota_historico e instrumento_historico, aposentadas pela BN-DEC-039, seguem no schema e exigem casos especiais no código | [`migrations/gradebook-simplified/0012_current_state_cleanup_v1.sql:143-148`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0012_current_state_cleanup_v1.sql#L143-L148) |
+| [BD-006](03-banco-de-dados.md#bd-006--baixa--três-índices-da-conciliação-0015-com-idx_scan--0-e-nenhuma-consulta-que-possa-usá-los) | BAIXA | Três índices da conciliação (0015) com idx_scan = 0 e nenhuma consulta que possa usá-los | [`migrations/gradebook-simplified/0015_student_reconciliation_v1.sql:130-132`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0015_student_reconciliation_v1.sql#L130-L132) |
+| [BD-007](03-banco-de-dados.md#bd-007--baixa--gatilho-de-preparação-da-publicação-dispara-em-toda-atualização-de-academic_revision-inclusive-nas-14-mil-que-só-mexem-em-reset_counterportal_link_counter) | BAIXA | Gatilho de preparação da publicação dispara em toda atualização de academic_revision, inclusive nas ~14 mil que só mexem em reset_counter/portal_link_counter | [`migrations/student-portal/0008_atomic_publication_v2.sql:166-171`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0008_atomic_publication_v2.sql#L166-L171) |
 | [BD-008](03-banco-de-dados.md#bd-008--baixa--índices-nunca-usados-audit_eventsubject_class_id-e-link_closureclosed_at) | BAIXA | Índices nunca usados: audit_event(subject_class_id) e link_closure(closed_at) | [`migrations/student-portal/0016_audit_entities_v1.sql:49-50`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0016_audit_entities_v1.sql#L49-L50) |
-| [BD-009](03-banco-de-dados.md#bd-009--baixa--ficha-de-matrícula-cpf-rg-sus-endereço-raça-saúde-bolsa-família-gravada-em-attendancestudent_report_profile_v2-sem-nenhum-leitor-no-código) | BAIXA | Ficha de matrícula (CPF, RG, SUS, endereço, raça, saúde, Bolsa Família) gravada em attendance.student_report_profile_v2 sem nenhum leitor no código | [`server/attendance/service-v2.ts:2033-2053`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2033-L2053) |
-| [BD-010](03-banco-de-dados.md#bd-010--baixa--desafios-do-coletor-recebem-update-de-consumo-e-só-depois-são-apagados-123-milhão-de-updates-evitáveis) | BAIXA | Desafios do coletor recebem UPDATE de consumo e só depois são apagados: 1,23 milhão de UPDATEs evitáveis | [`server/collector/authorization-store-v1.ts:82-90`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/authorization-store-v1.ts#L82-L90) |
-| [BD-011](03-banco-de-dados.md#bd-011--baixa--decisão-do-conselho-gravada-em-dois-históricos-equivalentes-conselho_decisao_historico-não-tem-leitor) | BAIXA | Decisão do Conselho gravada em dois históricos equivalentes; conselho_decisao_historico não tem leitor | [`server/gradebook/application/council/relational-council-v3.ts:572-604`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L572-L604) |
-| [BD-012](03-banco-de-dados.md#bd-012--baixa--registros-de-vínculos-removidos-nunca-são-apagados-do-armazenamento-do-coordenador) | BAIXA | Registros de vínculos 'removidos' nunca são apagados do armazenamento do coordenador | [`server/gradebook/onedrive-sync/links/link-rules-v1.ts:373-381`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/link-rules-v1.ts#L373-L381) |
-| [BD-013](03-banco-de-dados.md#bd-013--baixa--registros-de-planilhas-removidas-fileslinks-e-linksourcehashes-nunca-são-apagados-no-sqlite-do-coordenador) | BAIXA | Registros de planilhas removidas (files/links) e linkSourceHashes nunca são apagados no SQLite do coordenador | [`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:1161-1171`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L1161-L1171) |
-| [BD-014](03-banco-de-dados.md#bd-014--baixa--tabelas-aposentadas-gradebooknota_historico-e-instrumento_historico-vazias-sem-insertupdate-continuam-no-esquema-com-guard-contagens-lock-e-deletes-inúteis-no-código) | BAIXA | Tabelas aposentadas gradebook.nota_historico e instrumento_historico (vazias, sem INSERT/UPDATE) continuam no esquema, com guard, contagens, LOCK e DELETEs inúteis no código | [`server/gradebook/persistence/postgres/relational-import-write-buffer-v11.ts:231-236`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/relational-import-write-buffer-v11.ts#L231-L236) |
-| [BD-015](03-banco-de-dados.md#bd-015--baixa--aplicação-do-relatório-regrava-todas-as-origens-duas-vezes-e-todas-as-turmas-sem-mudança) | BAIXA | Aplicação do relatório regrava todas as origens duas vezes e todas as turmas sem mudança | [`server/student-identity/reconciliation/apply-v1.ts:65-96`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/apply-v1.ts#L65-L96) |
-| [BD-016](03-banco-de-dados.md#bd-016--baixa--student_photoswrite_audit_v1-é-escrita-a-cada-passo-de-salvamento-de-foto-mas-nunca-lida-sem-tela-sem-api-e-sem-regra-de-exclusão) | BAIXA | student_photos.write_audit_v1 é escrita a cada passo de salvamento de foto, mas nunca lida (sem tela, sem API) e sem regra de exclusão | [`server/student-photos/write-repository-v1.ts:87-98`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/write-repository-v1.ts#L87-L98) |
-| [BD-017](03-banco-de-dados.md#bd-017--baixa--filtro-de-turma-da-auditoria-usa-or-com-scope_json-e-impede-o-índice-subject_class-idx_scan0-ramo-includeentitiesfalse-não-é-usado) | BAIXA | Filtro de turma da Auditoria usa OR com scope_json e impede o índice subject_class (idx_scan=0); ramo includeEntities=false não é usado | [`server/student-portal/admin/queries-v1.ts:193-201`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/queries-v1.ts#L193-L201) |
+| [BD-009](03-banco-de-dados.md#bd-009--baixa--computadores-revogados-do-coletor-ficam-para-sempre-em-collector_authdevicesoauth_grants-e-aparecem-como-revogado-no-painel-do-adm) | BAIXA | Computadores revogados do Coletor ficam para sempre em collector_auth.devices/oauth_grants e aparecem como 'Revogado' no painel do ADM | [`server/attendance/service-v2.ts:697-703`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L697-L703) |
+| [BD-010](03-banco-de-dados.md#bd-010--baixa--ficha-de-matrícula-cpf-rg-sus-endereço-raça-saúde-bolsa-família-gravada-em-attendancestudent_report_profile_v2-sem-nenhum-leitor-no-código) | BAIXA | Ficha de matrícula (CPF, RG, SUS, endereço, raça, saúde, Bolsa Família) gravada em attendance.student_report_profile_v2 sem nenhum leitor no código | [`server/attendance/service-v2.ts:2033-2053`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2033-L2053) |
+| [BD-011](03-banco-de-dados.md#bd-011--baixa--desafios-do-coletor-recebem-update-de-consumo-e-só-depois-são-apagados-123-milhão-de-updates-evitáveis) | BAIXA | Desafios do coletor recebem UPDATE de consumo e só depois são apagados: 1,23 milhão de UPDATEs evitáveis | [`server/collector/authorization-store-v1.ts:82-90`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/authorization-store-v1.ts#L82-L90) |
+| [BD-012](03-banco-de-dados.md#bd-012--baixa--decisão-do-conselho-gravada-em-dois-históricos-equivalentes-conselho_decisao_historico-não-tem-leitor) | BAIXA | Decisão do Conselho gravada em dois históricos equivalentes; conselho_decisao_historico não tem leitor | [`server/gradebook/application/council/relational-council-v3.ts:572-604`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L572-L604) |
+| [BD-013](03-banco-de-dados.md#bd-013--baixa--registros-de-planilhas-removidas-das-fontes-ativas-fileslinks-nunca-são-apagados-do-sqlite-do-coordenador) | BAIXA | Registros de planilhas removidas das fontes ativas (files/links) nunca são apagados do SQLite do coordenador | [`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:1161-1171`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L1161-L1171) |
+| [BD-014](03-banco-de-dados.md#bd-014--baixa--aplicação-do-relatório-regrava-todas-as-origens-duas-vezes-e-todas-as-turmas-sem-mudança) | BAIXA | Aplicação do relatório regrava todas as origens duas vezes e todas as turmas sem mudança | [`server/student-identity/reconciliation/apply-v1.ts:65-96`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/apply-v1.ts#L65-L96) |
+| [BD-015](03-banco-de-dados.md#bd-015--baixa--student_photoswrite_audit_v1-é-gravada-a-cada-etapa-do-salvamento-de-foto-mas-nunca-é-lida-sem-tela-sem-api-e-não-tem-regra-de-exclusão) | BAIXA | student_photos.write_audit_v1 é gravada a cada etapa do salvamento de foto, mas nunca é lida (sem tela, sem API) e não tem regra de exclusão | [`server/student-photos/write-repository-v1.ts:87-98`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/write-repository-v1.ts#L87-L98) |
+| [BD-016](03-banco-de-dados.md#bd-016--baixa--filtro-de-turma-da-auditoria-usa-or-com-scope_json-e-impede-o-índice-subject_class-idx_scan0-ramo-includeentitiesfalse-não-é-usado) | BAIXA | Filtro de turma da Auditoria usa OR com scope_json e impede o índice subject_class (idx_scan=0); ramo includeEntities=false não é usado | [`server/student-portal/admin/queries-v1.ts:193-201`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/queries-v1.ts#L193-L201) |
+| [BD-017](03-banco-de-dados.md#bd-017--baixa--live_event_outbox_v1-eventos-não-entregues-nunca-são-apagados-e-são-retentados-sem-limite-117-mil-updates-para-97-mil-eventos) | BAIXA | live_event_outbox_v1: eventos não entregues nunca são apagados e são retentados sem limite (117 mil UPDATEs para 9,7 mil eventos) | [`server/student-portal/live/live-outbox-v1.ts:62-71`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-outbox-v1.ts#L62-L71) |
 | [BD-018](03-banco-de-dados.md#bd-018--baixa--student_portalsession-sem-retenção-sessões-expiradas-nunca-são-apagadas) | BAIXA | student_portal.session sem retenção: sessões expiradas nunca são apagadas | [`server/student-portal/maintenance/retention-v1.ts:4-32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/maintenance/retention-v1.ts#L4-L32) |
-| [BD-019](03-banco-de-dados.md#bd-019--baixa--sessões-do-portal-nunca-são-apagadas-sem-regra-de-retenção) | BAIXA | Sessões do Portal nunca são apagadas (sem regra de retenção) | [`server/student-portal/maintenance/retention-v1.ts:4-32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/maintenance/retention-v1.ts#L4-L32) |
-| [BD-020](03-banco-de-dados.md#bd-020--baixa--firstobservedat-lastobservedat-e-observations-da-auditoria-são-sempre-constantes-deleteinsert-e-nenhuma-tela-os-lê) | BAIXA | firstObservedAt, lastObservedAt e observations da Auditoria são sempre constantes (DELETE+INSERT) e nenhuma tela os lê | [`shared/gradebook-contracts/imports/import-diagnostics-v1.ts:89-97`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/imports/import-diagnostics-v1.ts#L89-L97) |
-| [BD-021](03-banco-de-dados.md#bd-021--info--retenção-de-collector_authchallenges-limitada-a-500-linhas-a-cada-15-minutos-48-mil-por-dia-hoje-sem-acúmulo-mas-a-margem-depende-do-número-de-coletores) | INFO | Retenção de collector_auth.challenges limitada a 500 linhas a cada 15 minutos (48 mil por dia); hoje sem acúmulo, mas a margem depende do número de coletores | [`migrations/collector/0016_scheduled_retention_session_v2.sql:38-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0016_scheduled_retention_session_v2.sql#L38-L43) |
-| [BD-022](03-banco-de-dados.md#bd-022--info--histórico-admin_accessgroup_change_v1-guarda-e-mails-de-pessoas-sem-prazo-de-retenção-a-tela-lê-só-os-100-últimos) | INFO | Histórico `admin_access.group_change_v1` guarda e-mails de pessoas sem prazo de retenção; a tela lê só os 100 últimos | [`server/platform/groups/groups-store-v1.ts:97-164`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/groups/groups-store-v1.ts#L97-L164) |
+| [BD-019](03-banco-de-dados.md#bd-019--baixa--firstobservedat-lastobservedat-e-observations-da-auditoria-são-sempre-constantes-deleteinsert-e-nenhuma-tela-os-lê) | BAIXA | firstObservedAt, lastObservedAt e observations da Auditoria são sempre constantes (DELETE+INSERT) e nenhuma tela os lê | [`shared/gradebook-contracts/imports/import-diagnostics-v1.ts:89-97`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/imports/import-diagnostics-v1.ts#L89-L97) |
+| [BD-020](03-banco-de-dados.md#bd-020--info--extensões-uuid-ossp-e-pgcrypto-sem-nenhum-uso-em-sql-ou-código-papel-cli_login_postgres-não-referenciado-no-repositório) | INFO | Extensões uuid-ossp e pgcrypto sem nenhum uso em SQL ou código; papel cli_login_postgres não referenciado no repositório | [`docs/infra/supabase-current-baseline-v1/snapshot.json:17687-17691`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/supabase-current-baseline-v1/snapshot.json#L17687-L17691) |
+| [BD-021](03-banco-de-dados.md#bd-021--info--pg_cron-o-job-3-chama-prune_superseded_evidence_v2-corretamente-parâmetros-com-default-e-o-job-2-só-limpa-o-histórico-de-jobs-listados-por-nome) | INFO | pg_cron: o job 3 chama prune_superseded_evidence_v2() corretamente (parâmetros com DEFAULT) e o job 2 só limpa o histórico de jobs listados por nome | [`migrations/collector/0010_daily_evidence_pruning_v2.sql:8-27`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0010_daily_evidence_pruning_v2.sql#L8-L27) |
+| [BD-022](03-banco-de-dados.md#bd-022--info--retenção-de-collector_authchallenges-limitada-a-500-linhas-a-cada-15-minutos-48-mil-por-dia-hoje-sem-acúmulo-mas-a-margem-depende-do-número-de-coletores) | INFO | Retenção de collector_auth.challenges limitada a 500 linhas a cada 15 minutos (48 mil por dia); hoje sem acúmulo, mas a margem depende do número de coletores | [`migrations/collector/0016_scheduled_retention_session_v2.sql:38-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0016_scheduled_retention_session_v2.sql#L38-L43) |
+| [BD-023](03-banco-de-dados.md#bd-023--info--contadores-quentes-do-snapshot-incident_v2-collector_auth-são-em-grande-parte-históricos-ou-esperados-não-criar-índices-nem-reescrever-escritas-já-protegidas) | INFO | Contadores 'quentes' do snapshot (incident_v2, collector_auth) são em grande parte históricos ou esperados: não criar índices nem reescrever escritas já protegidas | [`server/attendance/service-v2.ts:1873-1923`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L1873-L1923) |
+| [BD-024](03-banco-de-dados.md#bd-024--info--retenção-já-existente-correction_v2-conflict_v2-incident_ack_v2-e-pruned_origin_v2-vão-embora-na-virada-de-ano-system_health-guarda-720-h-recovery_audit_v1-é-caminho-raro-mas-vivo) | INFO | Retenção já existente: correction_v2, conflict_v2, incident_ack_v2 e pruned_origin_v2 vão embora na virada de ano; system_health guarda 720 h; recovery_audit_v1 é caminho raro, mas vivo | [`server/attendance/service-v2.ts:2406-2431`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2406-L2431) |
+| [BD-025](03-banco-de-dados.md#bd-025--info--histórico-admin_accessgroup_change_v1-guarda-e-mails-de-pessoas-sem-prazo-de-retenção-a-tela-lê-só-os-100-últimos) | INFO | Histórico `admin_access.group_change_v1` guarda e-mails de pessoas sem prazo de retenção; a tela lê só os 100 últimos | [`server/platform/groups/groups-store-v1.ts:97-164`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/groups/groups-store-v1.ts#L97-L164) |
+| [BD-026](03-banco-de-dados.md#bd-026--info--storage-student-photos-713-objetos-contra-714-entregas-é-diferença-de-estimativa-n_live_tup-não-há-rotina-de-conciliação-mas-o-fluxo-não-gera-órfãos-fora-de-operações-pendentes) | INFO | Storage 'student-photos': 713 objetos contra 714 entregas é diferença de estimativa (n_live_tup); não há rotina de conciliação, mas o fluxo não gera órfãos fora de operações pendentes | [`server/student-photos/write-coordinator-v1.ts:149-172`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/write-coordinator-v1.ts#L149-L172) |
 
 ## Achados
 
@@ -91,47 +95,72 @@ Verificador: O fato técnico procede: a única operação de runtime sobre atten
 
 ---
 
-### BD-002 · BAIXA · Históricos de Acessos e de Grupos sem regra de retenção, preferências de tela de quem perdeu acesso nunca apagadas
+### BD-002 · BAIXA · Trilha da poda: índice pruned_origin_v2_occurrence_idx nunca usado e checagem redundante de pruned_origin_v2 na exclusão de aluno
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. Só a numeração muda. A #1559 não toca attendance/0009, docs/attendance/README.md nem service-v2.ts. Em remove-v1.ts ela tira 4 entradas do Conselho de BY_STUDENT_ID_V1, e a entrada ['attendance.pruned_origin_v2','student_uid'] passa da l.45 para a l.41.
 
 | Campo | Valor |
 |---|---|
-| Local | [`migrations/admin-access/0005_area_grant_by_person_v1.sql:28-54`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/admin-access/0005_area_grant_by_person_v1.sql#L28-L54) |
-| Categoria | retencao-dados |
+| Local | [`migrations/attendance/0009_traceable_evidence_pruning_v2.sql:47-48`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0009_traceable_evidence_pruning_v2.sql#L47-L48) |
+| Categoria | banco-dados |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X3 |
-| Outros locais | [`migrations/admin-access/0002_groups_v1.sql:28-39`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/admin-access/0002_groups_v1.sql#L28-L39)<br>[`migrations/admin-preferences/0001_view_preferences_v1.sql:13-19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/admin-preferences/0001_view_preferences_v1.sql#L13-L19)<br>[`server/auth/access-grants-v1.ts:137-173`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/access-grants-v1.ts#L137-L173)<br>[`server/platform/groups/groups-store-v1.ts:97-114`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/groups/groups-store-v1.ts#L97-L114) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | X2 |
+| Outros locais | [`server/student-identity/reconciliation/remove-v1.ts:42-45`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/remove-v1.ts#L42-L45)<br>[`server/attendance/service-v2.ts:2418-2419`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2418-L2419)<br>[`migrations/attendance/0004_foreign_key_indexes_v2.sql:8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0004_foreign_key_indexes_v2.sql#L8) |
 
 **Evidência**
 
 `````sql
-migrations/admin-access/0005_area_grant_by_person_v1.sql:28-37 (area_grant_change_v1) e :52-53  -- The history is only appended to and read.  GRANT SELECT, INSERT ... TO gradebook_app;
-migrations/admin-access/0002_groups_v1.sql:28-39 (group_change_v1) e comentário 'The history is only appended and read.'
-migrations/admin-preferences/0001_view_preferences_v1.sql:13-19 (view_state_v1 por actor_id); server/auth/access-grants-v1.ts:139-142 apaga a concessão mas não as preferências da pessoa.
-Snapshot: admin_access.group_change_v1 7 linhas, area_grant_change_v1 sem DELETE; admin_preferences.view_state_v1 15 linhas; nenhum job de retenção para admin_access.*_change_v1.
+0009:48: `CREATE INDEX pruned_origin_v2_occurrence_idx ON attendance.pruned_origin_v2(occurrence_id);`. O snapshot mostra idx_scan = 0 (272 KB).
+0009:57-59: `-- The runtime reads the last run (the Banco's frequency panel) ...` e `GRANT SELECT ON attendance.prune_run_v2 TO gradebook_app;`. Grep de 'prune_run_v2' fora de migrations e docs: só tests/attendance/postgres-v2.test.ts:848; nenhum leitor em server, src ou functions.
+Consultas reais a pruned_origin_v2: a virada de ano (service-v2.ts:2419 + yearPredicate 'academic_year=$1', atendida por pruned_origin_v2_student_idx) e remove-v1.ts:45 `['attendance.pruned_origin_v2', 'student_uid']`. Nenhuma filtra por occurrence_id.
+remove-v1.ts:42 já verifica `['attendance.occurrence_v2', 'student_uid']` (índice frequency_occurrence_identity_v2, 0004:8). A poda nunca apaga occurrence_v2 (0009:23: 'The official marks (occurrence_v2) are never touched'), e nenhum código executa DELETE em occurrence_v2 ou pruned_origin_v2 fora da virada de ano, que apaga os dois juntos.
 `````
 
 **Problema**
 
-As trilhas guardam nome e e-mail de quem agiu e de quem recebeu acesso (dado pessoal) para sempre, sem prazo definido; o papel da aplicação nem tem DELETE nelas, então não há como aplicar retenção sem migration. As preferências de tela ficam para pessoas cujo acesso foi removido. O volume é pequeno hoje, mas é exatamente o tipo de 'auditoria sem regra de delete' que cresce sem fim.
+(a) migrations/attendance/0009_traceable_evidence_pruning_v2.sql:48 cria `CREATE INDEX pruned_origin_v2_occurrence_idx ON attendance.pruned_origin_v2(occurrence_id);`. O snapshot de produção mostra idx_scan = 0 (272 KB). occurrence_id não é FK (0009:41 não tem REFERENCES), e as únicas consultas a pruned_origin_v2 são a contagem e o DELETE da virada de ano (service-v2.ts:2419 com yearPredicate 'academic_year=$1', atendidos por pruned_origin_v2_student_idx) e a checagem de exclusão de aluno. O índice é mantido a cada inserção noturna da poda (0028:85-88) sem nenhum leitor.
+(b) server/student-identity/reconciliation/remove-v1.ts:45 (`['attendance.pruned_origin_v2', 'student_uid'],`) nunca muda o resultado de removableStudentV1. Cada linha de pruned_origin_v2 copia o student_uid de uma occurrence_v2 (0028:45-48). occurrence_v2 só é apagada na virada de ano, no mesmo comando que apaga pruned_origin_v2 (service-v2.ts:2459-2463). O student_uid de occurrence_v2 nunca é atualizado (os únicos UPDATEs, em service-v2.ts:868 e :1624, mexem só em mark/revision). Assim, a linha 42 (`['attendance.occurrence_v2', 'student_uid']`, com índice frequency_occurrence_identity_v2) já cobre o caso. A subconsulta extra, `EXISTS(SELECT 1 FROM attendance.pruned_origin_v2 WHERE student_uid=$2::uuid)`, filtra só por student_uid, que não é a primeira coluna de pruned_origin_v2_student_idx(academic_year,student_uid,date). No PG 17 isso vira varredura completa da tabela (cerca de 6,2 mil linhas, 2,6 MB) a cada avaliação de removableStudentV1, ou seja, em cada detalhe da Conciliação (queries-v1.ts:264-268) e nos dois passos da exclusão (remove-v1.ts:163 e :228).
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Definir com o responsável o prazo (ex.: 24 meses) — decisão de negócio.
-2) Migration migrations/admin-access/0006_history_retention_v1.sql: GRANT DELETE ON admin_access.area_grant_change_v1, admin_access.group_change_v1 TO gradebook_app; (índices *_at DESC já existem).
-3) Código, sem novo serviço/cron: em access-grants-v1.ts, dentro da transação de change (após o INSERT do histórico, ~linha 173) executar DELETE FROM admin_access.area_grant_change_v1 WHERE at < statement_timestamp() - interval '24 months'; em groups-store-v1.ts:97-114 (record), após o INSERT, DELETE FROM admin_access.group_change_v1 WHERE at < statement_timestamp() - interval '24 months'.
-4) Preferências: em access-grants-v1.ts:137-142, quando areas.length === 0 (remoção da concessão), também DELETE FROM admin_preferences.view_state_v1 WHERE actor_id = $1::uuid (exige GRANT DELETE já existente? conferir a migration 0001 de admin-preferences, que concede ao gradebook_app; se não tiver DELETE, incluir na migration do passo 2).
-5) Testes: estender os testes de acessos/grupos com portas falsas para conferir que a limpeza é chamada; validar a migration em ambiente de teste.
-6) Validação: após o deploy, SELECT min(at) FROM admin_access.group_change_v1 respeita o prazo.
+1) Criar migrations/attendance/0031_drop_pruned_origin_occurrence_index_v2.sql (ajustar o número à sequência):
+   BEGIN;
+   SET LOCAL lock_timeout='5s';
+   -- No query reads pruned_origin_v2 by occurrence_id (not a foreign key); only the year reset and the student removal read it, by year/student.
+   DROP INDEX attendance.pruned_origin_v2_occurrence_idx;
+   COMMIT;
+   O DROP pega um lock curto numa tabela que só recebe escrita às 03:00 UTC. Não editar a 0009, que é histórico.
+2) server/student-identity/reconciliation/remove-v1.ts:45: remover a linha.
+   ANTES (:42-46):
+     ['attendance.occurrence_v2', 'student_uid'],
+     ['attendance.incident_v2', 'student_uid'],
+     ['attendance.source_row_v2', 'student_uid'],
+     ['attendance.pruned_origin_v2', 'student_uid'],
+   DEPOIS:
+     ['attendance.occurrence_v2', 'student_uid'],
+     ['attendance.incident_v2', 'student_uid'],
+     ['attendance.source_row_v2', 'student_uid'],
+   Referências confirmadas por Grep. pruned_origin_v2 em server/ aparece só em remove-v1.ts:45 e em service-v2.ts:2419 (yearlyTables, que fica). pruned_origin_v2_occurrence_idx aparece só em 0009:48.
+3) Não revogar SELECT em prune_run_v2: a tabela não tem dado pessoal e o ganho é nulo.
+4) Testes: em tests/attendance/synthetic-fixture-v2.ts, acrescentar a nova migration depois da linha 46. native-stack-v2.integration.test.ts lê a pasta com readdirSync e não muda. Rodar `npx vitest run tests/attendance/postgres-v2.test.ts` (poda e reset, :740-887) e `npx vitest run tests/student-portal/runtime/reconciliation-remove.postgres.ts`.
+5) Validar em produção, só com leitura: `SELECT indexrelname FROM pg_stat_user_indexes WHERE schemaname='attendance' AND relname='pruned_origin_v2';` deve listar só a PK e pruned_origin_v2_student_idx.
 
 **Ganho**
 
-Trilha administrativa com prazo de retenção definido e sem dados pessoais guardados indefinidamente.
+Um índice morto a menos, sem custo de escrita na poda noturna, privilégio mínimo correto e uma subconsulta a menos por leitura de detalhe da Conciliação.
 
 **Risco / cuidados da correção**
 
-Baixo; apaga histórico antigo de forma irreversível — por isso o prazo precisa ser decidido pelo responsável.
+Baixo. O DROP INDEX pega um lock curto numa tabela que só é escrita às 03:00 UTC.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: (a) Confirmado: pruned_origin_v2_occurrence_idx (0009:48) tem idx_scan 0. occurrence_id não é FK (0009:41), e nenhuma consulta filtra por ele. Grep: o índice só aparece na 0009. (c) Confirmado e reforçado. Toda linha de pruned_origin_v2 copia o student_uid de occurrence_v2 (0028:45-48, CTE base). occurrence_v2 só é apagada na virada de ano, no mesmo comando que apaga pruned_origin_v2 (service-v2.ts:2459-2463), e o student_uid de occurrence_v2 nunca é alterado (os únicos UPDATEs estão em :868 e :1624 e mexem só em mark/revision). Além disso, o EXISTS só por student_uid não aproveita bem o índice (academic_year,student_uid,date) no PG 17, que não tem skip scan, e vira varredura completa. (b) Retirado: prune_run_v2 guarda só contagens, sem dado pessoal (0009:12). O SELECT concedido é inofensivo, e uma migration de REVOKE não traz ganho real. O comentário desatualizado da 0009:57 é histórico de migration.
+
+</details>
 
 ---
 
@@ -194,63 +223,9 @@ Verificador: Verificado: incident_v2.student_name (0014:25) e last_seen_at (0014
 
 ---
 
-### BD-004 · BAIXA · Tabela conselho_anterior_historico nunca recebeu linha nem tem escritor, mas continua no reset, na remoção de aluno e no catálogo
+### BD-004 · BAIXA · Colunas aluno.conselho_anterior/_por/_em, tabela conselho_anterior_historico e gatilho preparar_conselho_anterior sem nenhum escritor (0 linhas), preservados só por regra documental
 
-| Campo | Valor |
-|---|---|
-| Local | [`migrations/gradebook-simplified/0001_current_schema.sql:30-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0001_current_schema.sql#L30-L36) |
-| Categoria | banco-dados |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C03 |
-| Outros locais | [`migrations/gradebook-simplified/0001_current_schema.sql:180`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0001_current_schema.sql#L180)<br>[`migrations/gradebook-simplified/0001_current_schema.sql:213`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0001_current_schema.sql#L213)<br>[`migrations/gradebook-simplified/0001_current_schema.sql:270`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0001_current_schema.sql#L270)<br>[`server/gradebook/application/settings/year-reset-v1.ts:61`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L61)<br>[`server/gradebook/application/settings/year-reset-v1.ts:126`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L126)<br>[`server/gradebook/application/settings/year-reset-v1.ts:254`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L254)<br>[`server/student-identity/reconciliation/remove-v1.ts:30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/remove-v1.ts#L30)<br>[`server/gradebook/recovery/current-gradebook-schema-v1.ts:28`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/recovery/current-gradebook-schema-v1.ts#L28)<br>[`docs/gradebook/CONTRACTS.md:148`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/CONTRACTS.md#L148) |
-
-**Evidência**
-
-`````sql
-0001:30-36: `CREATE TABLE gradebook.conselho_anterior_historico ( aluno_id integer NOT NULL, valor_anterior boolean, valor_novo boolean, alterado_por uuid NOT NULL, alterado_em timestamp with time zone DEFAULT now() NOT NULL );`, mais PK (0001:180), check (0001:213) e FK (0001:270). Não há INSERT em lugar nenhum: `grep -rn conselho_anterior_historico migrations/ server/ scripts/ functions/ workers/` só encontra year-reset-v1.ts:61,126,254, remove-v1.ts:30 e listas de recovery. A função de trigger preparar_conselho_anterior (0001:325-357) também não grava nela. Produção: `gradebook.conselho_anterior_historico: 0 linhas, NUNCA inserida (ins 0)`. CONTRACTS.md:148: 'Conselho anterior foi retirado do caminho ativo, sem apagar colunas históricas.'
-`````
-
-**Problema**
-
-gradebook.conselho_anterior_historico (0001:30-36, com PK em 0001:180, check em 0001:213 e FK para aluno em 0001:270) nunca teve escritor no modelo relacional. Não há INSERT em código ou migration, e a trigger preparar_conselho_anterior (0001:325-357, 384) só carimba as colunas de gradebook.aluno. Em produção a tabela tem 0 linhas e nunca recebeu inserção. O Conselho anterior saiu do caminho ativo (CONTRACTS.md:148; RELATIONAL_COUNCIL_V3.md:17), e a decisão protege só as colunas históricas aluno.conselho_anterior*, não esta tabela vazia. Mesmo assim ela aparece em RESET_TABLES_V1 e no LOCK TABLE do reset (year-reset-v1.ts:61, 314), numa subconsulta com JOIN (l.126), num DELETE (l.254), na exclusão de aluno lançado por engano (remove-v1.ts:30) e no catálogo de recovery (current-gradebook-schema-v1.ts:28). É uma tabela sem consumidor e sem dado.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Passo 1, código (deploy antes da migration, por causa do LOCK TABLE da l.314):
-- server/gradebook/application/settings/year-reset-v1.ts: tirar 'conselho_anterior_historico' de RESET_TABLES_V1 (l.61). Na l.126, ANTES `((SELECT count(*) FROM gradebook.conselho_anterior_historico h JOIN gradebook.aluno a ON a.id=h.aluno_id,y WHERE a.ano=y.ano)` seguido de `+(SELECT count(*) FROM gradebook.conselho_decisao_historico ...`, DEPOIS `((SELECT count(*) FROM gradebook.conselho_decisao_historico ...`. Tirar a entrada do laço da l.254.
-- server/student-identity/reconciliation/remove-v1.ts:30: tirar 'gradebook.conselho_anterior_historico'. A leitura de aluno.conselho_anterior nas l.71-78 continua.
-- server/gradebook/recovery/current-gradebook-schema-v1.ts:28: tirar da lista e recalcular GRADEBOOK_CURRENT_CATALOG_V1 pelo replay (esperado: tables 28→27, columns −5, constraints −3, indexes −1, foreignKeys −1). Ajustar tests/gradebook/recovery/current-gradebook-schema-v1.test.ts:30-31.
-- tests/gradebook/settings/year-reset-service-v1.test.ts:35: apagar o INSERT na tabela.
-Passo 2, migration (pode ser a mesma do drop de importacao_diagnostico_tratamento, se aprovado), no padrão da 0017:
-```
-BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s';
-DO $$ BEGIN IF EXISTS (SELECT 1 FROM gradebook.conselho_anterior_historico) THEN RAISE EXCEPTION 'conselho-anterior-historico-not-empty'; END IF; END $$;
-DROP TABLE gradebook.conselho_anterior_historico;
-COMMIT;
-```
-Colocar em GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 depois de 0022 e antes de current_cross_schema_indexes_v1.sql (testes de :39 e :95). Nenhuma migration do Portal referencia a tabela (grep), então ela pode ficar nesse plano. A RLS da 0011 e o resto da linhagem rodam antes.
-Passo 3: manter as colunas aluno.conselho_anterior*, a função e a trigger, usadas por function-execute-1128.test.ts e migrations.postgres.ts. Manter LOGICAL_BACKUP_TABLE_ORDER_V2 (logical-backup-recovery-v2.ts:53), como a 0017 fez com ano_letivo_historico. Registrar no README da pasta e na issue [BN].
-Validação: `npm run verify`; postflight read-only `SELECT to_regclass('gradebook.conselho_anterior_historico')` deve voltar nulo e o Advisor de segurança deve ficar limpo.
-
-**Ganho**
-
-Uma tabela, uma PK e uma FK a menos, e uma subconsulta e um DELETE a menos em cada reset, sem tocar em dado histórico.
-
-**Risco / cuidados da correção**
-
-Baixo. A tabela nunca teve linha e a migration aborta se tiver.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Confirmado: nenhum INSERT em gradebook.conselho_anterior_historico em migrations/server/scripts/functions/workers, a trigger preparar_conselho_anterior (0001:325-357) não grava nela, produção nunca recebeu linha e CONTRACTS.md:148 diz que o Conselho anterior saiu do caminho ativo. A correção estava incompleta: (1) tests/gradebook/settings/year-reset-service-v1.test.ts:35 insere uma linha, e com o código novo a FK de 0001:270 bloquearia o DELETE de aluno no reset; (2) tests/gradebook/recovery/current-gradebook-schema-v1.test.ts:30-31 fixa 28 tabelas; (3) a migration deve entrar antes de current_cross_schema_indexes_v1.sql (teste de :39) e em ordem crescente (:95); (4) LOGICAL_BACKUP_TABLE_ORDER_V2 (logical-backup-recovery-v2.ts:53) deve ficar como está, seguindo o precedente da 0017.
-
-</details>
-
----
-
-### BD-005 · BAIXA · Colunas aluno.conselho_anterior/_por/_em, tabela conselho_anterior_historico e trigger preparar_conselho_anterior sem nenhum escritor (0 linhas)
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A 0023 da #1559 remove seis tabelas do Conselho, mas mantém aluno.conselho_anterior*, conselho_anterior_historico e o gatilho, e a regra de preservação continua em RELATIONAL_COUNCIL_V3.md:46-47 (antes 17-18). Ajustar a correção: a migration nova precisa ser 0024 ou posterior, porque a 0023 já está ocupada. Atualizar as linhas citadas: remove-v1.ts:29/67/73-74 (antes 30/71/77-78) e year-reset-v1.ts:56/115/231. Os totais de GRADEBOOK_CURRENT_CATALOG_V1 devem partir dos novos valores (22 tabelas, 167 colunas).
 
 | Campo | Valor |
 |---|---|
@@ -258,8 +233,9 @@ Verificador: Confirmado: nenhum INSERT em gradebook.conselho_anterior_historico 
 | Categoria | banco-dados |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X8 |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | X8, X1, C03 |
 | Outros locais | [`migrations/gradebook-simplified/0001_current_schema.sql:12-14`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0001_current_schema.sql#L12-L14),30-36,180,205,213,270<br>[`server/student-identity/reconciliation/remove-v1.ts:30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/remove-v1.ts#L30),71,77-78<br>[`server/gradebook/application/settings/year-reset-v1.ts:61`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L61),126,254<br>[`server/gradebook/recovery/current-gradebook-schema-v1.ts:14-23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/recovery/current-gradebook-schema-v1.ts#L14-L23),28<br>[`server/gradebook/recovery/logical-backup-recovery-v2.ts:53`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/recovery/logical-backup-recovery-v2.ts#L53),462,466<br>[`tests/gradebook/settings/year-reset-service-v1.test.ts:35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/settings/year-reset-service-v1.test.ts#L35)<br>[`tests/gradebook/relational-schema/function-execute-1128.test.ts:10`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/relational-schema/function-execute-1128.test.ts#L10)<br>[`tests/student-portal/runtime/migrations.postgres.ts:314`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/migrations.postgres.ts#L314) |
 
 **Evidência**
@@ -270,11 +246,12 @@ Verificador: Confirmado: nenhum INSERT em gradebook.conselho_anterior_historico 
 
 **Problema**
 
-São 3 colunas, 1 tabela com PK/CHECK/FK, 1 função e 1 trigger por linha (dispara em todo INSERT de aluno, inclusive nas importações) que nunca receberam dado e não têm tela nem escritor — mesmo caso de gradebook.ano_letivo_historico, já removida pela migration 0017 com a justificativa 'nunca teve linha'. Mantê-los obriga listas fixas em remove-v1, year-reset, plano de schema e testes a carregá-los, e a regra de exclusão de aluno (remove-v1.ts:78) depende de uma coluna que é sempre nula.
+gradebook.aluno tem três colunas (conselho_anterior, conselho_anterior_por e conselho_anterior_em, em 0001:12-14) com o CHECK aluno_conselho_anterior_auditoria_ck (:205). Existem ainda a tabela gradebook.conselho_anterior_historico, com PK, CHECK e FK (:30-36, :180, :213, :270), a função gradebook.preparar_conselho_anterior() (:325-357) e o gatilho BEFORE INSERT OR UPDATE por linha (:384), que dispara em todo INSERT de aluno, inclusive nas importações. Nenhum código de produção grava esses campos; a única leitura é remove-v1.ts:71/78, e as demais menções são listas fixas de reset, plano de schema e recuperação lógica. Em produção a tabela nunca recebeu linha. O caso é igual ao de gradebook.ano_letivo_historico, já removida pela 0017. A permanência se apoia apenas na regra de docs/gradebook/RELATIONAL_COUNCIL_V3.md:17-18 ('colunas históricas existentes são preservadas fisicamente') e num teste de contrato que exige a coluna. Isso obriga listas fixas, testes e a regra de exclusão de aluno (remove-v1.ts:77-78) a carregar uma coluna sempre nula.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1. Nova migration migrations/gradebook-simplified/0023_drop_conselho_anterior_v1.sql (padrão da 0017):
+Pré-requisito: decisão do responsável e uma issue [BN][CONTRATO] que substitua expressamente a regra de RELATIONAL_COUNCIL_V3.md:17-18 (AGENTS.md: a documentação canônica é a autoridade). Sem isso, não aplicar.
+1. Nova migration migrations/gradebook-simplified/00NN_drop_conselho_anterior_v1.sql, com o próximo número livre (coordenar com outras retiradas), no padrão da 0017:
 ```sql
 BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s';
 DO $$ BEGIN
@@ -289,13 +266,13 @@ ALTER TABLE gradebook.aluno DROP CONSTRAINT aluno_conselho_anterior_auditoria_ck
   DROP COLUMN conselho_anterior, DROP COLUMN conselho_anterior_por, DROP COLUMN conselho_anterior_em;
 COMMIT;
 ```
-Aplicar DEPOIS do deploy do código abaixo (o código atual lê a coluna em remove-v1).
-2. server/student-identity/reconciliation/remove-v1.ts: :30 remover `'gradebook.conselho_anterior_historico',`; :71 ANTES `SELECT a.id,a.nome,a.conselho_anterior,t.codigo,v.numero` → DEPOIS `SELECT a.id,a.nome,t.codigo,v.numero`; :77-78 ANTES `// No student, or a previous year's council decision (a real student).\n  if (student?.conselho_anterior !== null) return null;` → DEPOIS `if (!student) return null;`.
-3. server/gradebook/application/settings/year-reset-v1.ts: :61 remover `'conselho_anterior_historico',`; :126 remover a parcela `(SELECT count(*) FROM gradebook.conselho_anterior_historico h JOIN gradebook.aluno a ON a.id=h.aluno_id,y WHERE a.ano=y.ano)+` mantendo o parêntese de abertura de `histories`; :254 remover a tabela do array.
-4. server/gradebook/recovery/current-gradebook-schema-v1.ts:28 remover a tabela da lista, acrescentar '0023_drop_conselho_anterior_v1.sql' à lista de migrations (:80-92) e recalcular GRADEBOOK_CURRENT_CATALOG_V1 (:14-23): tables −1, columns −8, foreignKeys −1, functions −1, triggers −1, constraints −4 (PK, CHECK delta, FK do histórico e CHECK de auditoria do aluno) — confirmar com migrations/gradebook-simplified/inspect_current_schema.sql. As listas fixas em server/gradebook/recovery/logical-backup-recovery-v2.ts:53,462,466 também citam a tabela/trigger e precisam perder essas entradas para o código continuar compilando/rodando (ajuste mecânico, sem mudança de comportamento).
-5. Testes: tests/gradebook/settings/year-reset-service-v1.test.ts:35 (INSERT no histórico), tests/gradebook/relational-schema/function-execute-1128.test.ts:10 e tests/student-portal/runtime/migrations.postgres.ts:314 (lista de funções), tests/gradebook/integration/current-project-state-v1.test.ts (candidato de limpeza).
-6. Não editar as migrations históricas 0011/0014 (já aplicadas).
-Validação: replay de migrations no CI PostgreSQL, testes de year-reset e remove-v1, e `SELECT count(*) FROM pg_trigger WHERE tgrelid='gradebook.aluno'::regclass` após aplicar.
+Aplicar DEPOIS do deploy do código abaixo, porque o código atual lê a coluna em remove-v1.ts:71.
+2. server/student-identity/reconciliation/remove-v1.ts: remover `'gradebook.conselho_anterior_historico',` (:30); em :71, trocar `SELECT a.id,a.nome,a.conselho_anterior,t.codigo,v.numero` por `SELECT a.id,a.nome,t.codigo,v.numero`; em :77-78, trocar `// No student, or a previous year's council decision (a real student).\n  if (student?.conselho_anterior !== null) return null;` por `if (!student) return null;`. O comportamento é o mesmo, já que a coluna é sempre nula.
+3. server/gradebook/application/settings/year-reset-v1.ts: remover `'conselho_anterior_historico',` (:61); em :126, remover a parcela `(SELECT count(*) FROM gradebook.conselho_anterior_historico h JOIN gradebook.aluno a ON a.id=h.aluno_id,y WHERE a.ano=y.ano)+`, mantendo o parêntese de abertura de `histories`; tirar a tabela do array de DELETE (:254).
+4. server/gradebook/recovery/current-gradebook-schema-v1.ts: tirar a tabela da lista (:28), acrescentar a migration nova à lista (após :91) e recalcular GRADEBOOK_CURRENT_CATALOG_V1 (:14-23): tables −1, columns −8, foreignKeys −1, functions −1, triggers −1 e constraints conforme inspect_current_schema.sql. Em server/gradebook/recovery/logical-backup-recovery-v2.ts:53, :462 e :466, retirar a tabela e as instruções DISABLE/ENABLE TRIGGER do gatilho removido; é ajuste mecânico, sem mudança de comportamento.
+5. Testes: tests/gradebook/council-v3/relational-council-contract-schema-v3.test.ts:86-92 (passa a esperar 0 colunas); tests/gradebook/settings/year-reset-service-v1.test.ts:35 (INSERT no histórico); tests/gradebook/relational-schema/function-execute-1128.test.ts:10 e :131-148; tests/student-portal/runtime/migrations.postgres.ts:314 e :392-416; tests/gradebook/relational-schema/current-schema-v1.test.ts:152; tests/gradebook/operational-workspace/relational-council-flag-v2.test.ts:18 e tests/gradebook/performance/relational-performance-v2.test.ts:125 (INSERT com as colunas, que passam a ser omitidas).
+6. Não editar as migrations históricas 0001/0011/0014. Atualizar RELATIONAL_COUNCIL_V3.md:17-18 e marcar FUNCTION_EXECUTE_1128.md:36 como histórico.
+Validação: replay das migrations no CI PostgreSQL, testes de year-reset, remove-v1 e council-v3; após aplicar, `SELECT tgname FROM pg_trigger WHERE tgrelid='gradebook.aluno'::regclass AND NOT tgisinternal` não deve listar o gatilho.
 
 **Ganho**
 
@@ -305,9 +282,71 @@ Remove 1 tabela, 3 colunas, 1 função e 1 trigger por linha executado em toda i
 
 Baixo: guarda na migration aborta se existir qualquer valor; exige ordem código → migration.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **X1** — aluno.conselho_anterior/_por/_em, a tabela conselho_anterior_historico e o gatilho preparar_conselho_anterior não têm escritor; a remoção depende de mudar o contrato do Conselho V3 ([`migrations/gradebook-simplified/0001_current_schema.sql:325-384`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0001_current_schema.sql#L325-L384))
+
+  Correção proposta por esse lote:
+
+  0) Abrir uma issue [BN][CONTRATO] com aceite do responsável e atualizar docs/gradebook/RELATIONAL_COUNCIL_V3.md:17-18 (e DECISIONS.md, se for o caso) antes do código.
+  1) Código, publicado antes da migration:
+  - server/student-identity/reconciliation/remove-v1.ts:30: remover 'gradebook.conselho_anterior_historico'.
+  - remove-v1.ts:71: ANTES `SELECT a.id,a.nome,a.conselho_anterior,t.codigo,v.numero` → DEPOIS `SELECT a.id,a.nome,t.codigo,v.numero`.
+  - remove-v1.ts:77-78: ANTES `if (student?.conselho_anterior !== null) return null;` → DEPOIS `if (!student) return null;`.
+  - server/gradebook/application/settings/year-reset-v1.ts: remover a entrada de :61; em :126, remover a parcela `(SELECT count(*) FROM gradebook.conselho_anterior_historico h JOIN gradebook.aluno a ON a.id=h.aluno_id,y WHERE a.ano=y.ano)+`, mantendo o parêntese de abertura; remover o item do array em :254.
+  - NÃO alterar server/gradebook/recovery/logical-backup-recovery-v2.ts:53 nem :462-466. Essa restauração aplica o schema histórico RECOVERY_SCHEMA_PLAN_V2 (:94-100), em que o gatilho existe, e o DISABLE impede que ele reescreva conselho_anterior_em nas linhas históricas.
+  2) Migration migrations/gradebook-simplified/0023_drop_conselho_anterior_v1.sql:
+  BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s'; SELECT pg_advisory_xact_lock(613,0);
+  DO $$ BEGIN IF EXISTS (SELECT 1 FROM gradebook.conselho_anterior_historico) OR EXISTS (SELECT 1 FROM gradebook.aluno WHERE conselho_anterior IS NOT NULL OR conselho_anterior_por IS NOT NULL) THEN RAISE EXCEPTION 'conselho-anterior-in-use'; END IF; END $$;
+  DROP TRIGGER aluno_preparar_conselho_anterior_trg ON gradebook.aluno;
+  DROP FUNCTION gradebook.preparar_conselho_anterior();
+  DROP TABLE gradebook.conselho_anterior_historico;
+  ALTER TABLE gradebook.aluno DROP CONSTRAINT aluno_conselho_anterior_auditoria_ck, DROP COLUMN conselho_anterior, DROP COLUMN conselho_anterior_por, DROP COLUMN conselho_anterior_em;
+  COMMIT;
+  3) Catálogo e registro: incluir a migration em GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 (server/gradebook/recovery/current-gradebook-schema-v1.ts:73-93). Recontar GRADEBOOK_CURRENT_CATALOG_V1 (:14-23): tables 28→27, columns −8, functions 4→3, triggers 3→2, e constraints/foreignKeys conforme a tabela removida. Remover 'conselho_anterior_historico' de GRADEBOOK_CURRENT_TABLES_V1 (:28). Declarar a candidata no conjunto de exclusões do Banco em tests/gradebook/integration/current-project-state-v1.test.ts:88-97.
+  4) Testes e documentos que fixam as colunas, a função ou o gatilho:
+  - tests/gradebook/relational-schema/function-execute-1128.test.ts:10 e :131-148;
+  - tests/gradebook/relational-schema/current-schema-v1.test.ts:152;
+  - tests/student-portal/runtime/migrations.postgres.ts:314 e :392-416;
+  - tests/gradebook/performance/relational-performance-v2.test.ts:125;
+  - tests/gradebook/operational-workspace/relational-council-flag-v2.test.ts:18;
+  - tests/gradebook/settings/year-reset-service-v1.test.ts:35;
+  - tests/gradebook/council-v3/relational-council-contract-schema-v3.test.ts:86-92;
+  - docs/gradebook/FUNCTION_EXECUTE_1128.md:36, :106 e :126.
+  Validação: npm run verify; no postflight, `SELECT to_regclass('gradebook.conselho_anterior_historico')` deve voltar nulo.
+- **C03** — Tabela conselho_anterior_historico nunca recebeu linha nem tem escritor, mas continua no reset, na remoção de aluno e no catálogo ([`migrations/gradebook-simplified/0001_current_schema.sql:30-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0001_current_schema.sql#L30-L36))
+
+  Correção proposta por esse lote:
+
+  Passo 1, código (deploy antes da migration, por causa do LOCK TABLE da l.314):
+  - server/gradebook/application/settings/year-reset-v1.ts: tirar 'conselho_anterior_historico' de RESET_TABLES_V1 (l.61). Na l.126, ANTES `((SELECT count(*) FROM gradebook.conselho_anterior_historico h JOIN gradebook.aluno a ON a.id=h.aluno_id,y WHERE a.ano=y.ano)` seguido de `+(SELECT count(*) FROM gradebook.conselho_decisao_historico ...`, DEPOIS `((SELECT count(*) FROM gradebook.conselho_decisao_historico ...`. Tirar a entrada do laço da l.254.
+  - server/student-identity/reconciliation/remove-v1.ts:30: tirar 'gradebook.conselho_anterior_historico'. A leitura de aluno.conselho_anterior nas l.71-78 continua.
+  - server/gradebook/recovery/current-gradebook-schema-v1.ts:28: tirar da lista e recalcular GRADEBOOK_CURRENT_CATALOG_V1 pelo replay (esperado: tables 28→27, columns −5, constraints −3, indexes −1, foreignKeys −1). Ajustar tests/gradebook/recovery/current-gradebook-schema-v1.test.ts:30-31.
+  - tests/gradebook/settings/year-reset-service-v1.test.ts:35: apagar o INSERT na tabela.
+  Passo 2, migration (pode ser a mesma do drop de importacao_diagnostico_tratamento, se aprovado), no padrão da 0017:
+  ```
+  BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s';
+  DO $$ BEGIN IF EXISTS (SELECT 1 FROM gradebook.conselho_anterior_historico) THEN RAISE EXCEPTION 'conselho-anterior-historico-not-empty'; END IF; END $$;
+  DROP TABLE gradebook.conselho_anterior_historico;
+  COMMIT;
+  ```
+  Colocar em GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 depois de 0022 e antes de current_cross_schema_indexes_v1.sql (testes de :39 e :95). Nenhuma migration do Portal referencia a tabela (grep), então ela pode ficar nesse plano. A RLS da 0011 e o resto da linhagem rodam antes.
+  Passo 3: manter as colunas aluno.conselho_anterior*, a função e a trigger, usadas por function-execute-1128.test.ts e migrations.postgres.ts. Manter LOGICAL_BACKUP_TABLE_ORDER_V2 (logical-backup-recovery-v2.ts:53), como a 0017 fez com ano_letivo_historico. Registrar no README da pasta e na issue [BN].
+  Validação: `npm run verify`; postflight read-only `SELECT to_regclass('gradebook.conselho_anterior_historico')` deve voltar nulo e o Advisor de segurança deve ficar limpo.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Os fatos estão corretos. As colunas estão em 0001:12-14, a tabela em :30-36, a função em :325-357 e o gatilho em :384, que dispara em todo INSERT de aluno. Não há escritor em server/src/shared/workers/functions, e o snapshot confirma que conselho_anterior_historico nunca recebeu linha. O achado, porém, omite que a preservação física dessas colunas é uma regra documentada e testada: docs/gradebook/RELATIONAL_COUNCIL_V3.md:17-18 diz 'conselho_anterior não participa da elegibilidade nem da interface ativa. As colunas históricas existentes são preservadas fisicamente, sem backfill', e tests/gradebook/council-v3/relational-council-contract-schema-v3.test.ts:86-92 exige que a coluna exista. Remover exige decisão do responsável e uma issue [BN][CONTRATO], não só uma migration. A lista de testes afetados também estava incompleta: faltavam os que inserem ou atualizam conselho_anterior. O ganho é pequeno (o gatilho é barato), então a severidade baixa se mantém.
+
+</details>
+
 ---
 
-### BD-006 · BAIXA · Tabelas nota_historico e instrumento_historico, aposentadas pela BN-DEC-039, seguem no schema e exigem casos especiais no código
+### BD-005 · BAIXA · Tabelas nota_historico e instrumento_historico, aposentadas pela BN-DEC-039, seguem no schema e exigem casos especiais no código
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. O problema continua: a #1559 mantém nota_historico e instrumento_historico em todos os pontos. Ela edita as mesmas listas de year-reset-v1.ts para tirar as tabelas do Conselho, então os números mudam: RESET_TABLES_V1 vai para as l.48/52, a soma histories para as l.117-118, os DELETE para as l.216-217/224-225 e o LOCK TABLE para a l.288; no gate, o ramo da l.82 vai para a 77 (a l.64 fica); no recovery, as l.46/48 viram 40/42; remove-v1.ts:25 não muda. O número 0023 já é da 0023_council_current_state_only_v1.sql: use 0024 depois dela no plano e recalcule o catálogo a partir da base da #1559 (22 tabelas, 167 colunas, 152 constraints, 47 índices, 38 FKs, 9 sequências).
 
 | Campo | Valor |
 |---|---|
@@ -316,7 +355,8 @@ Baixo: guarda na migration aborta se existir qualquer valor; exige ordem código
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C03 |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | C03, X1, C14 |
 | Outros locais | [`migrations/gradebook-simplified/0012_current_state_cleanup_v1.sql:39-41`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0012_current_state_cleanup_v1.sql#L39-L41)<br>[`migrations/gradebook-simplified/application_role_grants.sql:11-16`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/application_role_grants.sql#L11-L16)<br>[`migrations/gradebook-simplified/current_cross_schema_indexes_v1.sql:10-13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/current_cross_schema_indexes_v1.sql#L10-L13)<br>[`server/gradebook/application/settings/year-reset-v1.ts:53`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L53)<br>[`server/gradebook/application/settings/year-reset-v1.ts:57`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L57)<br>[`server/gradebook/application/settings/year-reset-v1.ts:129-130`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L129-L130)<br>[`server/gradebook/application/settings/year-reset-v1.ts:238-247`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L238-L247)<br>[`server/student-identity/reconciliation/remove-v1.ts:25`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/remove-v1.ts#L25)<br>[`server/gradebook/persistence/postgres/import-performance-observer-v1.ts:147-148`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/import-performance-observer-v1.ts#L147-L148)<br>[`server/gradebook/persistence/postgres/relational-import-write-buffer-v11.ts:231-236`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/relational-import-write-buffer-v11.ts#L231-L236)<br>[`scripts/ci/gradebook-postgres-gate-v1.ts:64`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/gradebook-postgres-gate-v1.ts#L64)<br>[`server/gradebook/recovery/current-gradebook-schema-v1.ts:46-48`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/recovery/current-gradebook-schema-v1.ts#L46-L48)<br>[`migrations/student-portal/0010_incremental_publication_v3.sql:144-145`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0010_incremental_publication_v3.sql#L144-L145) |
 
 **Evidência**
@@ -384,6 +424,69 @@ Duas tabelas e quatro índices a menos (2 PKs e 2 secundários), quatro consulta
 
 Baixo, se a ordem código antes de migration for respeitada. O reset anual falharia se a migration entrasse antes do deploy.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **X1** — nota_historico e instrumento_historico, aposentadas pela BN-DEC-039, seguem no schema (vazias e sem escrita) com índices, LOCK e DELETEs no reset e casos especiais em código e testes ([`migrations/gradebook-simplified/0012_current_state_cleanup_v1.sql:143-148`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0012_current_state_cleanup_v1.sql#L143-L148))
+
+  Correção proposta por esse lote:
+
+  1) Código, publicado ANTES da migration (o reset faz LOCK TABLE de RESET_TABLES_V1):
+  - server/gradebook/application/settings/year-reset-v1.ts: remover 'nota_historico' (:53) e 'instrumento_historico' (:57), as parcelas de :129-130 e os DELETEs de :238-239 e :246-247.
+  - server/student-identity/reconciliation/remove-v1.ts:25: remover 'gradebook.nota_historico'. É opcional quanto à ordem, porque relação ausente já é tratada em :80-88.
+  - server/gradebook/persistence/postgres/import-performance-observer-v1.ts:147-148: remover as duas entradas.
+  - server/gradebook/persistence/postgres/relational-import-write-buffer-v11.ts:231-236: remover a guarda e ajustar tests/gradebook/import/relational-import-write-buffer-v11.test.ts.
+  - scripts/ci/gradebook-postgres-gate-v1.ts:64: remover READ_DELETE_ONLY_TABLES_V1 e o ramo que o usa.
+  - NÃO alterar server/gradebook/recovery/logical-backup-recovery-v2.ts:57-58. Ali estão descritos artefatos históricos, restaurados no schema RECOVERY_SCHEMA_PLAN_V2 (:94-100); é o mesmo motivo pelo qual ano_letivo_historico continua lá depois da 0017.
+  2) Migration migrations/gradebook-simplified/0024_drop_granular_history_v1.sql (combinar a numeração):
+  BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s'; SELECT pg_advisory_xact_lock(613,0);
+  DO $$ BEGIN IF EXISTS (SELECT 1 FROM gradebook.nota_historico) OR EXISTS (SELECT 1 FROM gradebook.instrumento_historico) THEN RAISE EXCEPTION 'granular-history-not-empty'; END IF; END $$;
+  DROP TABLE gradebook.nota_historico, gradebook.instrumento_historico;
+  COMMIT;
+  Os índices *_v3 caem junto. A Portal 0010:144-145 recria esses índices com CREATE INDEX IF NOT EXISTS; por isso a migration não pode entrar no plano base GRADEBOOK_CURRENT_SCHEMA_PLAN_V1, sob pena de quebrar as pilhas de teste que reaplicam o Portal depois. Ela deve entrar depois da Portal 0010: no fim de GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 (current-gradebook-schema-v1.ts:96-102, com a lista exata em tests/gradebook/recovery/current-gradebook-schema-v1.test.ts:77), em tests/student-portal/runtime/migrations.postgres.ts e em tests/attendance/native-stack-v2.integration.test.ts. Declarar a candidata no conjunto de exclusões do Banco em tests/gradebook/integration/current-project-state-v1.test.ts:88-97. O catálogo base (GRADEBOOK_CURRENT_CATALOG_V1, :14-23) não muda.
+  3) Testes que criam ou leem as tabelas e precisam de ajuste:
+  - tests/gradebook/settings/year-reset-service-v1.test.ts:39-40;
+  - tests/gradebook/relational-schema/current-state-cleanup-863.test.ts;
+  - tests/gradebook/relational-schema/current-schema-v1.test.ts;
+  - tests/gradebook/operational-workspace/relational-workspace-v2.test.ts;
+  - tests/gradebook/import/qualitative-corrections-855-migration.test.ts;
+  - tests/gradebook/import/authoritative-snapshot-862-postgres.test.ts;
+  - tests/gradebook/import/relational-import-idempotency-v11.test.ts;
+  - tests/gradebook/import/relational-import-read-set-v11.test.ts;
+  - tests/gradebook/student-experience/decimal-persistence-837.test.ts;
+  - tests/gradebook/student-experience/observations-names-v1.test.ts;
+  - tests/student-portal/admin/import-auto-update.postgres.ts.
+  Só atualizar PROJECT_STATE.yaml ao publicar, como manda o AGENTS.md, e registrar a remoção na issue [BN], citando a BN-DEC-039.
+  Validação: npm run verify; no postflight, to_regclass deve voltar nulo para as duas tabelas.
+- **C14** — Tabelas aposentadas gradebook.nota_historico e instrumento_historico (vazias, sem INSERT/UPDATE) continuam no esquema, com guard, contagens, LOCK e DELETEs inúteis no código ([`server/gradebook/persistence/postgres/relational-import-write-buffer-v11.ts:231-236`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/relational-import-write-buffer-v11.ts#L231-L236))
+
+  Correção proposta por esse lote:
+
+  Uma PR com código, migration e catálogo juntos, porque o gate de CI recria o banco pelo plano e precisa do catálogo coerente. Ordem obrigatória: publicar o código primeiro e só depois aplicar a migration em produção, com autorização explícita, como foi feito com a 0017.
+  1) Nova migration migrations/gradebook-simplified/0023_drop_retired_granular_history_v1.sql, no padrão da 0017:
+    BEGIN;
+    SET LOCAL lock_timeout = '5s';
+    SET LOCAL statement_timeout = '30s';
+    DO $$ BEGIN
+      IF EXISTS (SELECT 1 FROM gradebook.nota_historico) OR EXISTS (SELECT 1 FROM gradebook.instrumento_historico) THEN
+        RAISE EXCEPTION 'retired-granular-history-not-empty';
+      END IF;
+    END $$;
+    DROP TABLE gradebook.nota_historico;
+    DROP TABLE gradebook.instrumento_historico;
+    COMMIT;
+  2) Código, que deixa de depender das tabelas e funciona com ou sem elas:
+  - relational-import-write-buffer-v11.ts:231-236: remova o guard. Sem grant de INSERT, uma escrita acidental continua falhando com 42501.
+  - import-performance-observer-v1.ts:147-148: tire os dois nomes.
+  - year-reset-v1.ts: tire 'nota_historico' (linha 53) e 'instrumento_historico' (linha 57) de RESET_TABLES_V1, as duas parcelas das linhas 129-130 e os DELETEs das linhas 238-239 e 246-247.
+  - remove-v1.ts:25: tire 'gradebook.nota_historico' de BY_STUDENT_ID_V1.
+  3) current-gradebook-schema-v1.ts: tire as linhas 46 e 48, acrescente '0023_drop_retired_granular_history_v1.sql' a GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 (depois de '0022_drop_boletim_snapshot_v1.sql') e recalcule GRADEBOOK_CURRENT_CATALOG_V1 (tables 26 e as novas contagens de columns, constraints, indexes e foreignKeys, conferidas pelo gate). scripts/ci/gradebook-postgres-gate-v1.ts:64 e 82: remova READ_DELETE_ONLY_TABLES_V1 e o ramo que o usa.
+  4) Não altere logical-backup-recovery-v2.ts. O plano dele (RECOVERY_SCHEMA_PLAN_V2) para na 0005 e recria a estrutura antiga no alvo descartável.
+  5) Registre a 0023 em migrations/gradebook-simplified/README.md, com a mesma observação de ordem da 0017.
+  6) Testes: ajuste os que citam as tabelas (`grep -rln nota_historico tests`), entre eles relational-import-write-buffer-v11.test.ts:71-76, authoritative-snapshot-862-postgres.test.ts (contagens nas tabelas aposentadas), year-reset-service-v1.test.ts e current-schema-v1.test.ts.
+  7) Validação: gate PostgreSQL do CI e `npm run verify`. Depois do deploy, aplique a migration e confira se as tabelas sumiram e se o Advisor de segurança está limpo. Em seguida, faça um smoke de "Excluir aluno" num caso sintético e da tela de reset sem executá-lo.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: A existência das tabelas aposentadas e os pontos de código citados estão corretos. A correção, porém, quebraria todos os replays. A Portal 0010 (migrations/student-portal/0010_incremental_publication_v3.sql:144-145) cria índices em gradebook.nota_historico e é reaplicada depois do plano do Banco: no CI gate (completePortalBaseline, scripts/ci/gradebook-postgres-gate-v1.ts:526-541), em tests/attendance/native-stack-v2.integration.test.ts:121-131 e em cerca de dez testes postgres. Por isso o DROP não pode entrar em GRADEBOOK_CURRENT_SCHEMA_PLAN_V1. Além disso, current-gradebook-schema-v1.test.ts:39 exige current_cross_schema_indexes_v1.sql como último item, e o bloco de :95-110 exige que ele mantenha os índices de nota_historico. A correção também omitiu que year-reset-service-v1.test.ts:39-40 insere linhas com FK para instrumento/aluno, o que faria o reset falhar quando o código deixar de apagá-las. O ganho é menor do que o descrito: o reset é anual e as quatro consultas são sobre tabelas vazias.
@@ -392,7 +495,9 @@ Verificador: A existência das tabelas aposentadas e os pontos de código citado
 
 ---
 
-### BD-007 · BAIXA · Três índices da conciliação (0015) com idx_scan = 0 e nenhuma consulta que possa usá-los
+### BD-006 · BAIXA · Três índices da conciliação (0015) com idx_scan = 0 e nenhuma consulta que possa usá-los
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. Os índices e as consultas citados não são tocados pela #1559, mas o número 0023 já é dela; use 0024 ou o próximo livre. GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 passa para as l.87-93 de current-gradebook-schema-v1.ts. As l.77-83 de tests/gradebook/recovery/current-gradebook-schema-v1.test.ts continuam iguais: a #1559 só altera as l.21-33, sem deslocar linhas.
 
 | Campo | Valor |
 |---|---|
@@ -401,6 +506,7 @@ Verificador: A existência das tabelas aposentadas e os pontos de código citado
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | C03 |
 | Outros locais | [`server/student-identity/reconciliation/resolve-source-batch-v2.ts:52-60`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/resolve-source-batch-v2.ts#L52-L60)<br>[`server/student-identity/reconciliation/storage-v1.ts:197-204`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/storage-v1.ts#L197-L204)<br>[`server/gradebook/application/import/relational-import-writer.ts:345-353`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/relational-import-writer.ts#L345-L353)<br>[`server/gradebook/recovery/current-gradebook-schema-v1.ts:96-102`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/recovery/current-gradebook-schema-v1.ts#L96-L102) |
 
@@ -442,6 +548,48 @@ Muito baixo.
 <details><summary>Notas da verificação</summary>
 
 Verificador: Confirmado: nenhuma consulta em server/ ou migrations/ filtra por enrollment_hash ou começa por inep_key. A busca de identidade entra por name_key, e as condições de nascimento, filiação e INEP são OR com IS NULL, que não viram condição de índice (resolve-source-batch-v2.ts:55-60). O índice person_v1 é parcial (filiation1_key IS NOT NULL) e nenhuma consulta implica esse predicado. A correção, porém, colocava a migration em GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 sem atualizar a lista exata exigida por tests/gradebook/recovery/current-gradebook-schema-v1.test.ts:77-83 e sem combinar a numeração 0023 com as outras propostas. O ganho é pequeno: são 428 linhas e uma escrita por relatório.
+
+</details>
+
+---
+
+### BD-007 · BAIXA · Gatilho de preparação da publicação dispara em toda atualização de academic_revision, inclusive nas ~14 mil que só mexem em reset_counter/portal_link_counter
+
+| Campo | Valor |
+|---|---|
+| Local | [`migrations/student-portal/0008_atomic_publication_v2.sql:166-171`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0008_atomic_publication_v2.sql#L166-L171) |
+| Categoria | banco-dados |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | X7 |
+| Outros locais | [`migrations/attendance/0002_runtime_bridges_v2.sql:28-31`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0002_runtime_bridges_v2.sql#L28-L31)<br>[`server/attendance/service-v2.ts:2292`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2292)<br>[`server/student-portal/persistence/postgres-persistence-v1.ts:196-206`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/persistence/postgres-persistence-v1.ts#L196-L206)<br>[`migrations/student-portal/0019_remove_legacy_projection_v1.sql:71-72`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0019_remove_legacy_projection_v1.sql#L71-L72)<br>[`migrations/student-portal/0010_incremental_publication_v3.sql:79-84`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0010_incremental_publication_v3.sql#L79-L84) |
+
+**Evidência**
+
+`````sql
+0008:168-171: `CREATE CONSTRAINT TRIGGER student_portal_prepare_publication_v2 AFTER INSERT OR UPDATE ON student_portal.academic_revision DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION student_portal.prepare_publication_after_commit_v2();` (sem lista de colunas). Atualizações que não mudam o estado acadêmico: attendance.record_reset_write_v2 (migrations/attendance/0002_runtime_bridges_v2.sql:29, `UPDATE student_portal.academic_revision SET reset_counter=reset_counter+1,updated_at=clock_timestamp()`), chamada em toda mutação do Coletor fora de heartbeat/lease/release (server/attendance/service-v2.ts:2292, `if (!UNLEASED.has(input.operation)) await recordFrequencyResetWriteV2(...)`), incluindo collect-unchanged e student-report-unchanged; bumpPortalLinkRevision (server/student-portal/persistence/postgres-persistence-v1.ts:202-206); fechamento de vínculos (0019_remove_legacy_projection_v1.sql:71-72). A captura só depende de academic_generation/academic_counter e retorna logo quando nada mudou (0010_incremental_publication_v3.sql:79-84). Snapshot: academic_revision com 16.290 UPDATEs contra 1.794 UPDATEs em publication_source_head_v2 (capturas efetivas).
+`````
+
+**Problema**
+
+0008:168-171: `CREATE CONSTRAINT TRIGGER student_portal_prepare_publication_v2 AFTER INSERT OR UPDATE ON student_portal.academic_revision DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION student_portal.prepare_publication_after_commit_v2();` não tem lista de colunas. Ele dispara no commit em cada UPDATE da linha, mesmo os que não tocam o estado acadêmico: (a) attendance.record_reset_write_v2 (migrations/attendance/0002_runtime_bridges_v2.sql:29, `UPDATE student_portal.academic_revision SET reset_counter=reset_counter+1,updated_at=clock_timestamp()`), chamada em toda mutação do Coletor fora de heartbeat/lease/release (server/attendance/service-v2.ts:137 e 2292) e no primeiro status de um dispositivo (service-v2.ts:2248); (b) bumpPortalLinkRevision (server/student-portal/persistence/postgres-persistence-v1.ts:202-206); (c) o fechamento de vínculos (0019_remove_legacy_projection_v1.sql:71-72). Em cada disparo, a função capture_publication_source_v2 (plpgsql SECURITY DEFINER) lê academic_revision e publication_source_head_v2 e retorna porque nada acadêmico mudou (0010_incremental_publication_v3.sql:79-84). Snapshot: academic_revision com 16.290 UPDATEs, contra 1.794 capturas efetivas (UPDATEs de publication_source_head_v2) e ~2,2 mil revision_event. A maior parte dos disparos (≈85-89%) vem dos escritores não acadêmicos. É trabalho inútil acoplado a cada escrita do Coletor e a cada mudança de vínculo do Portal, embora barato em valor absoluto.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) Criar migrations/student-portal/0036_prepare_publication_on_academic_change_v1.sql (ou o próximo número livre): `BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s'; DROP TRIGGER student_portal_prepare_publication_v2 ON student_portal.academic_revision; CREATE CONSTRAINT TRIGGER student_portal_prepare_publication_v2 AFTER INSERT OR UPDATE OF academic_generation,academic_counter ON student_portal.academic_revision DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION student_portal.prepare_publication_after_commit_v2(); COMMIT;`. ANTES `AFTER INSERT OR UPDATE ON` → DEPOIS `AFTER INSERT OR UPDATE OF academic_generation,academic_counter ON`. A função não muda, então dono e grants ficam iguais. 2) Conferência dos escritores com as definições vigentes. record_gradebook_change_v1 (0006_gradebook_revision_year_range_v1.sql:41-45) sempre põe academic_counter no SET e continua disparando, inclusive com affects_academic=false, caso em que soma 0. complete_year_reset_v1 vigente (0014_year_reset_full_cleanup_v1.sql:112-171) apaga a linha (0014:154). A próxima ensure_year_coordination_v1 (0035_year_coordination_exists_first_v1.sql:19-23) faz INSERT, e o INSERT continua no evento. record_reset_write_v2, bumpPortalLinkRevision e o fechamento de vínculos (0019:71-72) deixam de disparar. Nenhum código TypeScript muda. 3) Testes: os que avançam academic_counter (por exemplo advanceSource em tests/student-portal/admin/shift-policies-v1.test.ts:104-115, atomic-publication-v2.postgres.ts, import-auto-update.postgres.ts) continuam capturando. Acrescentar um teste PGlite pequeno que, depois da migration, execute `UPDATE student_portal.academic_revision SET reset_counter=reset_counter+1 WHERE academic_year=2026` e confirme que publication_preparation_metrics_v3.prepared_at e publication_source_head_v2.prepared_at não mudam. Em seguida, `UPDATE ... SET academic_counter=academic_counter+1` deve avançar a cabeça. 4) Atualizar docs/infra/supabase-current-baseline-v1/baseline.sql (definição do gatilho), se a baseline for mantida. 5) Validação em produção: comparar, numa janela de agenda, o delta de n_tup_upd de student_portal.academic_revision com o delta de calls de capture_publication_source_v2 em pg_stat_user_functions (se track_functions estiver ativo) ou em pg_stat_statements.
+
+**Ganho**
+
+Evita ~89% das execuções do trigger, uma função plpgsql com 2 consultas no commit de cada mutação do Coletor e de cada mudança de vínculo. O ganho absoluto é pequeno, mas a mudança é de uma linha e sem risco semântico.
+
+**Risco / cuidados da correção**
+
+Baixo. Se no futuro outra coluna passar a influenciar a captura, ela precisa entrar na lista do UPDATE OF.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O problema e a correção estão certos: CREATE CONSTRAINT TRIGGER aceita `UPDATE OF col` e a captura só lê academic_generation e academic_counter (0010:79-84). Mas a conferência dos escritores no achado cita uma definição superada. complete_year_reset_v1 vigente é a de 0014_year_reset_full_cleanup_v1.sql:112-171, que APAGA a linha de academic_revision (0014:154) em vez de atualizar academic_generation (0005:150-154). O gatilho volta a disparar no INSERT de ensure_year_coordination_v1 (0035:19-23). A proporção também é aproximada: dos 16.290 UPDATEs, os sem academic_counter no SET são os do Coletor (record_reset_write_v2), bumpPortalLinkRevision e fechamentos. Os UPDATEs via record_gradebook_change_v1 com affects_academic=false, e os vários no mesmo commit, continuam disparando (a coluna está no SET). Por isso a redução fica em torno de 85-89%, não exatamente 89%. Ganho absoluto pequeno e severidade baixa adequada.
 
 </details>
 
@@ -499,7 +647,79 @@ Verificador: Os dois índices existem (0016:49-50 e 0003:74-75), têm idx_scan 0
 
 ---
 
-### BD-009 · BAIXA · Ficha de matrícula (CPF, RG, SUS, endereço, raça, saúde, Bolsa Família) gravada em attendance.student_report_profile_v2 sem nenhum leitor no código
+### BD-009 · BAIXA · Computadores revogados do Coletor ficam para sempre em collector_auth.devices/oauth_grants e aparecem como 'Revogado' no painel do ADM
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 não mexe em BY_STUDENT_UID_V1, mas remove 4 entradas do Conselho de BY_STUDENT_ID_V1 logo acima, e o problema continua. As linhas da correção sobem 4: bloco 37-51→33-47, entradas a apagar 45 e 47-50→41 e 43-46, 'ANTES (42-50)'→38-46, verificação de SELECT 81-86→77-82.
+
+| Campo | Valor |
+|---|---|
+| Local | [`server/attendance/service-v2.ts:697-703`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L697-L703) |
+| Categoria | retencao-dados |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | X2 |
+| Outros locais | [`server/collector/pairing-store-v1.ts:117-131`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/pairing-store-v1.ts#L117-L131)<br>[`migrations/collector/0016_scheduled_retention_session_v2.sql:12-50`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0016_scheduled_retention_session_v2.sql#L12-L50)<br>[`migrations/collector/0004_frequency_bridge_v2.sql:13-15`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0004_frequency_bridge_v2.sql#L13-L15)<br>[`src/features/gradebook/import/frequency-panel-v2.tsx:45`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/frequency-panel-v2.tsx#L45)<br>[`src/features/gradebook/import/frequency-panel-v2.tsx:156`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/frequency-panel-v2.tsx#L156) |
+
+**Evidência**
+
+`````ts
+service-v2.ts:697-703 (status):
+  `FROM collector_auth.device_public_v2 p LEFT JOIN attendance.device_status_v2 d ON d.device_id=p.device_id AND d.academic_year=$1
+    WHERE p.tenant_id=$2::uuid ORDER BY d.label,p.device_id`
+service-v2.ts:584: `if (d.revoked_at !== null) return 'revoked';`; frequency-panel-v2.tsx:45 `revoked: 'Revogado'` e :156 desabilita os botões, sem ação para remover da lista.
+pairing-store-v1.ts:117: `const deviceId = crypto.randomUUID();`. Cada autorização cria um device e um grant novos (:125-131), inclusive quando o mesmo computador é pareado de novo.
+O job collector-frequency-retention-v2 (migrations/collector/0016:18-22) só marca `revoked_at` e apaga pairings cancelados e challenges (:38-50). Nenhum job ou código apaga linhas de collector_auth.devices ou oauth_grants. A view device_public_v2 (0004:13-15) não filtra revogados.
+`````
+
+**Problema**
+
+Cada autorização cria um device e um grant novos (server/collector/pairing-store-v1.ts:117 `const deviceId = crypto.randomUUID();` e :119-131), inclusive quando o mesmo computador é pareado de novo. O job collector-frequency-retention-v2 (migrations/collector/0016:12-50) só marca revoked_at nos devices de pareamentos expirados sem claim e o state 'revoked' nos grants. Ele apaga apenas challenges, pairings cancelados sem device, recibos, falhas e janelas de rate limit. Nenhum código ou job apaga linhas de collector_auth.devices ou collector_auth.oauth_grants. A view collector_auth.device_public_v2 (collector/0004:13-15) não filtra revogados, e status a lista inteira (service-v2.ts:697-702):
+  FROM collector_auth.device_public_v2 p LEFT JOIN attendance.device_status_v2 d ON d.device_id=p.device_id AND d.academic_year=$1
+  WHERE p.tenant_id=$2::uuid ORDER BY d.label,p.device_id
+O painel desenha um cartão por device (frequency-panel-v2.tsx:641), com o chip 'Revogado' (:45, :131) e os botões desabilitados (:156, :224, :235), sem ação para tirar o cartão da lista. Cada autorização abandonada, revogação pelo ADM ou retirada pelo Coletor acrescenta um cartão 'Revogado' permanente, e as tabelas de autorização crescem sem regra de retenção. Hoje o volume é pequeno (5 devices no snapshot), mas o crescimento é contínuo e a lista do ADM só piora.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+Opção mínima, só código (recomendada):
+1) server/attendance/service-v2.ts:697-703: acrescentar o filtro e um quarto parâmetro com a mesma janela das falhas, para que o rótulo de um computador revogado continue disponível para as falhas dele (deviceName em frequency-panel-v2.tsx:558-559; FREQUENCY_FAILURE_RETENTION_DAYS_V2 = 7, já importado e usado em :662).
+   ANTES:
+     WHERE p.tenant_id=$2::uuid ORDER BY d.label,p.device_id`,
+     [year, actor.tenantId, onlineSecondsV2(schedule, reportSchedule, Date.now())],
+   DEPOIS:
+     WHERE p.tenant_id=$2::uuid AND (p.revoked_at IS NULL OR p.revoked_at>clock_timestamp()-make_interval(days=>$4))
+     ORDER BY d.label,p.device_id`,
+     [year, actor.tenantId, onlineSecondsV2(schedule, reportSchedule, Date.now()), FREQUENCY_FAILURE_RETENTION_DAYS_V2],
+   A view já expõe revoked_at (collector/0004:14). changeDevice e setPreferredDevice continuam lendo a view sem filtro. O painel já exclui revogados da escolha do preferido (frequency-panel-v2.tsx:612-613) e não muda.
+2) Teste em tests/attendance/postgres-v2.test.ts, caso 'settings CAS, device naming/revocation…' (:1703-1728): depois da asserção de :1725-1727, executar
+   await pg.exec(`UPDATE collector_auth.frequency_test_device SET revoked_at=clock_timestamp()-interval '8 days' WHERE device_id='${actor.deviceId}'`);
+   expect((await status()).devices.some((d) => d.deviceId === actor.deviceId)).toBe(false);
+   A fixture não tem collector_auth.devices. A view device_public_v2 da fixture lê collector_auth.frequency_test_device (synthetic-fixture-v2.ts:19-20). Rodar `npx vitest run tests/attendance/postgres-v2.test.ts`.
+Opção de retenção no banco (opcional, só se o responsável aprovar): nova migration migrations/collector/0019_revoked_device_retention_v2.sql que reagenda 'collector-frequency-retention-v2' com o texto integral da 0016 mais as CTEs:
+   old_devices AS MATERIALIZED (SELECT d.id,d.grant_id FROM collector_auth.devices d WHERE d.revoked_at<now()-interval '30 days' AND NOT EXISTS(SELECT 1 FROM collector_auth.challenges c WHERE c.device_id=d.id) ORDER BY d.revoked_at LIMIT 50 FOR UPDATE SKIP LOCKED),
+   old_pairings AS (DELETE FROM collector_auth.pairings p USING old_devices o WHERE p.device_id=o.id RETURNING 1),
+   device_cleanup AS (DELETE FROM collector_auth.devices d USING old_devices o WHERE d.id=o.id RETURNING 1),
+   grant_cleanup AS (DELETE FROM collector_auth.oauth_grants g WHERE g.state='revoked' AND g.id IN(SELECT grant_id FROM old_devices) AND NOT EXISTS(SELECT 1 FROM collector_auth.devices x WHERE x.grant_id=g.id AND x.id NOT IN(SELECT id FROM old_devices)) RETURNING 1)
+   As FKs envolvidas (collector/0001:30, :43 e 0002:18) são NO ACTION e são conferidas no fim do comando. Nenhuma tabela de attendance tem FK para devices (Grep 'REFERENCES collector_auth'). Somar os novos contadores no SELECT final e conferir o diff contra a 0016.
+
+**Ganho**
+
+A lista de computadores do ADM fica só com o que importa, e as tabelas de autorização do Coletor (com a opção completa) passam a ter limite de crescimento.
+
+**Risco / cuidados da correção**
+
+Baixo na opção mínima (só filtra a exibição). Médio-baixo na opção completa: o job reagenda o texto inteiro da 0016, então é preciso conferir o diff com cuidado e confirmar que nenhum pareamento 'completed' reivindicado aponta para um device revogado há mais de 30 dias que ainda esteja em uso.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O problema existe. pairing-store-v1.ts:117 gera um device_id novo a cada autorização. Os jobs só marcam revoked_at (collector/0016:18-22) e nada apaga collector_auth.devices nem oauth_grants. status lista device_public_v2 sem filtro (service-v2.ts:697-702), e o painel desenha todos os cartões (frequency-panel-v2.tsx:641), inclusive os 'Revogado' (:45, :156). Corrigi o teste: a fixture de attendance não tem collector_auth.devices. Ela usa a tabela stub collector_auth.frequency_test_device e a view device_public_v2 sobre ela (synthetic-fixture-v2.ts:19-20), então o UPDATE proposto falharia. Sugeri também usar FREQUENCY_FAILURE_RETENTION_DAYS_V2 (7) como janela. Assim o rótulo de um computador revogado continua disponível para as falhas dele, que ficam 7 dias (deviceName, frequency-panel-v2.tsx:558-559). A opção de retenção no banco fica como opcional e de menor prioridade: o volume é pequeno (5 devices no snapshot).
+
+</details>
+
+---
+
+### BD-010 · BAIXA · Ficha de matrícula (CPF, RG, SUS, endereço, raça, saúde, Bolsa Família) gravada em attendance.student_report_profile_v2 sem nenhum leitor no código
 
 | Campo | Valor |
 |---|---|
@@ -561,7 +781,7 @@ Verificador: O fato central se confirma: um Grep em todo o repositório por stud
 
 ---
 
-### BD-010 · BAIXA · Desafios do coletor recebem UPDATE de consumo e só depois são apagados: 1,23 milhão de UPDATEs evitáveis
+### BD-011 · BAIXA · Desafios do coletor recebem UPDATE de consumo e só depois são apagados: 1,23 milhão de UPDATEs evitáveis
 
 | Campo | Valor |
 |---|---|
@@ -628,7 +848,9 @@ Verificador: Confirmado no código e no banco. A tabela collector_auth.challenge
 
 ---
 
-### BD-011 · BAIXA · Decisão do Conselho gravada em dois históricos equivalentes; conselho_decisao_historico não tem leitor
+### BD-012 · BAIXA · Decisão do Conselho gravada em dois históricos equivalentes; conselho_decisao_historico não tem leitor
+
+> **PR #1559 (Conselho, rascunho):** esta PR já remove ou corrige este trecho. Não aplicar esta correção se a #1559 for integrada. A #1559 retira a gravação de decisão do serviço, e a migration 0023 derruba conselho_decisao_historico e conselho_decisao_comando. As referências saem de year-reset-v1.ts, remove-v1.ts e current-gradebook-schema-v1.ts. Só logical-backup-recovery-v2.ts, que é histórico e imutável, ainda as lista.
 
 | Campo | Valor |
 |---|---|
@@ -636,7 +858,8 @@ Verificador: Confirmado no código e no banco. A tabela collector_auth.challenge
 | Categoria | banco-dados |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | resolvido/removido pela #1559 |
 | Lote(s) de origem | C10 |
 | Outros locais | [`migrations/gradebook-simplified/0001_current_schema.sql:44-52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0001_current_schema.sql#L44-L52)<br>[`migrations/gradebook-simplified/0003_council_session_v3.sql:126-150`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0003_council_session_v3.sql#L126-L150)<br>[`server/gradebook/application/settings/year-reset-v1.ts:62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L62)<br>[`server/student-identity/reconciliation/remove-v1.ts:29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/remove-v1.ts#L29) |
 
@@ -653,13 +876,15 @@ Leitura: só conselho_decisao_comando é lido (timeline, linhas 246-249). consel
 
 **Problema**
 
-Cada alteração de decisão grava a mesma mudança em duas tabelas: a legada conselho_decisao_historico, sem ano/turma/versão e com PK (aluno_id, alterado_em), e a atual conselho_decisao_comando, que é a única consultada. Há escrita duplicada dentro da transação SERIALIZABLE com lock do ano, mais uma tabela que reset e remoção precisam limpar, e risco de as duas divergirem.
+Cada alteração de decisão grava a mesma mudança duas vezes na transação SERIALIZABLE com lock exclusivo do ano. A primeira vai para a tabela legada gradebook.conselho_decisao_historico (relational-council-v3.ts:572-584; schema em migrations/gradebook-simplified/0001_current_schema.sql:44-52, PK (aluno_id, alterado_em), sem ano, turma ou versão). A segunda vai para gradebook.conselho_decisao_comando (590-604; 0003_council_session_v3.sql:126-150), que guarda os mesmos campos (decisão e justificativa anterior e nova, autor, data) mais ano, turma, versão e chave de idempotência. Só o comando é lido: a timeline do Conselho (246-249) e a versão por aluno (227-228). A tabela legada aparece apenas em limpeza, reset e listas de tabelas (year-reset-v1.ts:62,127,255; remove-v1.ts:29; current-gradebook-schema-v1.ts:31; logical-backup-recovery-v2.ts:55). O preview do reset anual ainda conta a mesma mudança duas vezes: o comando em 'council' (year-reset-v1.ts:123) e o histórico legado em 'histories' (127). O resultado é um INSERT redundante por decisão, uma tabela a mais para manter e o risco de os dois históricos divergirem.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) relational-council-v3.ts:572-584: remover o bloco `if (previous) { INSERT INTO gradebook.conselho_decisao_historico ... }`, mantendo a leitura de `previous` (567-571), que ainda alimenta decisao_anterior/justificativa_anterior do comando.
-2) Manter a tabela legada só para leitura das linhas antigas ou, com decisão e migration autorizada, removê-la; nesse caso, retirar também year-reset-v1.ts:62,127,255, remove-v1.ts:29 e recovery/current-gradebook-schema-v1.ts:31. Registrar em DECISIONS.md que conselho_decisao_comando é o histórico oficial (AGENTS: histórico humano preservado, sem duplicar).
-3) Testes: tests/gradebook/council-v3/relational-council-service-v3.test.ts:350-356 espera count 1 em conselho_decisao_historico; trocar para assert sobre conselho_decisao_comando (decisao_anterior não nula). tests/gradebook/settings/year-reset-service-v1.test.ts:37 continua válido enquanto a tabela existir.
+1) server/gradebook/application/council/relational-council-v3.ts:572-584: remover o bloco `if (previous) { await db.executeNative(`INSERT INTO gradebook.conselho_decisao_historico (...) VALUES (...)`, [...]); }`. Manter o SELECT de `previous` (567-571), que alimenta decisao_anterior e justificativa_anterior do comando (596-597), ou, se o achado 8 for aplicado, usar student.decision do workspace.
+2) Tabela legada: mantê-la, porque as linhas antigas continuam válidas e são limpas pelo reset. Remoção física só com decisão registrada e migration autorizada (DROP TABLE gradebook.conselho_decisao_historico). Nesse caso, retirar também: server/gradebook/application/settings/year-reset-v1.ts:62, a parcela da linha 127 na contagem 'histories' e a 255; server/student-identity/reconciliation/remove-v1.ts:29; server/gradebook/recovery/current-gradebook-schema-v1.ts:31; server/gradebook/recovery/logical-backup-recovery-v2.ts:55; tests/gradebook/settings/year-reset-service-v1.test.ts:37. A migration 0011_gradebook_rls_v1.sql:15 é histórica e não deve ser editada.
+3) Registrar em DECISIONS.md que conselho_decisao_comando é o histórico oficial da decisão humana (preservado, sem duplicação).
+4) Testes: tests/gradebook/council-v3/relational-council-service-v3.test.ts:350-356 espera count 1 em conselho_decisao_historico. Trocar por `SELECT count(*)::integer AS count FROM gradebook.conselho_decisao_comando WHERE decisao_anterior IS NOT NULL`, com o mesmo valor esperado (1). tests/gradebook/settings/year-reset-service-v1.test.ts continua válido enquanto a tabela existir.
+5) Validar com npm run verify. No ambiente real, alterar uma decisão: a timeline deve mostrar 'decision-recorded' e conselho_decisao_historico não deve receber linha nova.
 
 **Ganho**
 
@@ -669,64 +894,15 @@ Um INSERT a menos por alteração de decisão e um único histórico oficial par
 
 Baixo. Nenhum leitor depende da tabela legada para exibição.
 
----
-
-### BD-012 · BAIXA · Registros de vínculos 'removidos' nunca são apagados do armazenamento do coordenador
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/onedrive-sync/links/link-rules-v1.ts:373-381`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/link-rules-v1.ts#L373-L381) |
-| Categoria | retencao-dados |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C13 |
-| Outros locais | [`server/gradebook/onedrive-sync/links/link-rules-v1.ts:285-295`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/link-rules-v1.ts#L285-L295)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:276-294`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L276-L294)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:553-562`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L553-L562)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:612-623`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L612-L623)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:660-666`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L660-L666)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:746-750`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L746-L750) |
-
-**Evidência**
-
-`````ts
-link-rules-v1.ts:373-381 (arquivo apagado ou movido) e 285-295 (desfecho 'gone') só marcam `removed: true`. O coordenador grava com upsert (sync-coordinator-v1.ts:288-294), e o único DELETE da tabela `links` fica em 'links-remove-target' (560), que não apaga quem está em 'working' (559). Nada é lido dos registros removidos: o painel filtra `!file.removed` (916), linkFilesToStartV1 e nextLinkWakeV1 também filtram, e observedLinkFileV1 (382) trata `current.removed` igual a registro inexistente. Mesmo assim, linkFiles() (276-281) lê e faz JSON.parse de todos os registros várias vezes por volta do alarme (951, 1398, 680, 640). O meta `linkSourceHashes` (666, 746-750) só recebe chaves novas.
-`````
-
-**Problema**
-
-Cada planilha que sai das pastas, é apagada ou é renomeada para fora deixa uma linha permanente no SQLite do Durable Object, com o último `pendingLinks` (até 2.000 células, PENDING_MAX_CELLS_V1) e as listas de origens. Isso cresce sem regra de exclusão e é relido e desserializado a cada volta do alarme. O mesmo padrão se repete na tabela `files` (sync-coordinator-v1.ts:1161-1168), que está fora deste lote.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) sync-coordinator-v1.ts:288-294. Fazer saveLinkFile apagar em vez de gravar quando o registro removido não está em andamento:
-```ts
-private saveLinkFile(file: LinkFileV1): void {
-  if (file.removed && file.state !== 'working') {
-    this.ctx.storage.sql.exec('DELETE FROM links WHERE id = ?', file.id);
-    return;
-  }
-  this.ctx.storage.sql.exec('INSERT INTO links …', file.id, JSON.stringify(file));
-}
-```
-Isso cobre observeLinks (645), applyLinkListing (617), 'links-remove-target' (559, que pode voltar a chamar só saveLinkFile) e finishLinkRefresh (745), em que um arquivo removido que termina uma tentativa sai do armazenamento.
-2) sync-coordinator-v1.ts:666 e 746-750. Ao gravar `linkSourceHashes`, manter só as ids que aparecem em `sources` de algum arquivo vivo: `Object.fromEntries(Object.entries(next).filter(([id]) => used.has(id)))`.
-3) link-rules-v1.ts fica igual: a regra pura continua devolvendo `removed: true`, e a decisão de apagar é do armazenamento.
-4) Teste do coordenador (tests/gradebook/onedrive-sync/notas-sync-worker-v1.test.ts ou equivalente): depois de um delta com `deleted: true`, `SELECT count(*) FROM links` diminui. Validar com vitest desses testes.
-
-**Ganho**
-
-O armazenamento do coordenador fica limitado aos vínculos vivos, com menos leitura e JSON.parse a cada volta do alarme.
-
-**Risco / cuidados da correção**
-
-Baixo. Ao apagar um destino removido que também seja origem de outro vínculo, o `ownHash` da última gravação dele se perde, e isso no máximo causa uma atualização a mais.
-
 <details><summary>Notas da verificação</summary>
 
-Verificador: Confirmado. observedLinkFileV1 (link-rules-v1.ts:373-381), o desfecho 'gone' (285-295) e applyLinkListing (sync-coordinator-v1.ts:617-622) só marcam `removed`. O único DELETE da tabela links está em 'links-remove-target' (560). Nenhum leitor usa as linhas removidas, a não ser expiredLinkLeasesV1 para as que estão em 'working', e a correção preserva essas. O efeito colateral sobre ownHash já está descrito no fix_risk. O crescimento é lento, vindo de planilhas que saem das pastas ao longo dos anos, por isso a severidade baixa é justa.
+Verificador: A escrita dupla existe. writeDecisionV3 grava em conselho_decisao_historico (572-584) e em conselho_decisao_comando (590-604) com os mesmos campos. Só o comando é lido (timeline, 246-249), e a tabela legada aparece apenas em reset, remoção e listas de recuperação. Ajustei a lista de referências da remoção física, que estava incompleta: faltava server/gradebook/recovery/logical-backup-recovery-v2.ts:55 (lista de tabelas) e a contagem 'histories' de year-reset-v1.ts:127. Essa contagem soma o histórico legado enquanto a contagem 'council' soma o comando, o que mostra a mesma mudança duas vezes no preview do reset. Severidade baixa mantida.
 
 </details>
 
 ---
 
-### BD-013 · BAIXA · Registros de planilhas removidas (files/links) e linkSourceHashes nunca são apagados no SQLite do coordenador
+### BD-013 · BAIXA · Registros de planilhas removidas das fontes ativas (files/links) nunca são apagados do SQLite do coordenador
 
 | Campo | Valor |
 |---|---|
@@ -734,8 +910,8 @@ Verificador: Confirmado. observedLinkFileV1 (link-rules-v1.ts:373-381), o desfec
 | Categoria | retencao-dados |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C12 |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C12, C13 |
 | Outros locais | [`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:612-623`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L612-L623)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:660-666`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L660-L666)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:746-750`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L746-L750)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:883-897`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L883-L897)<br>[`server/gradebook/onedrive-sync/sync-rules-v1.ts:158-167`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-rules-v1.ts#L158-L167) |
 
 **Evidência**
@@ -750,16 +926,18 @@ sync-rules-v1.ts:158-167 observeFileV1 marca removed sem data.
 
 **Problema**
 
-Toda planilha que um dia passou por uma fonte (cópias, 'Cópia de conflito', renomeações, arquivos apagados ou movidos, anos anteriores) fica para sempre na tabela files/links do Durable Object, ao contrário do Histórico, que tem limite de 500 itens e 30 dias. O custo cresce ano a ano: this.files()/this.linkFiles() fazem JSON.parse de todas as linhas a cada volta do alarme (2 s durante leituras), em startReads, scheduleNext e status(), e o status enviado ao painel em polling carrega todas as linhas removidas. linkSourceHashes guarda o hash de toda origem já vista num único valor JSON regravado a cada observação.
+Quando uma planilha sai de uma fonte que continua cadastrada (apagada, movida para outra pasta, 'Cópia de conflito' depois descartada etc.), o registro só é marcado `removed: true`: resyncSources em sync-coordinator-v1.ts:1162-1168, observeFileV1 em sync-rules-v1.ts:158-167 e, para vínculos, applyLinkListing em sync-coordinator-v1.ts:616-622. Os únicos DELETE são `DELETE FROM files` em removeSource (:803) e `DELETE FROM links` em links-remove-target (:560). Assim, enquanto a fonte existir, as linhas removidas se acumulam sem limite, ao contrário do Histórico, que tem limite de 500 itens e 30 dias (:308). Essas linhas entram em this.files()/this.linkFiles(), que fazem JSON.parse de todas as linhas em startReads (a cada 2 s durante leituras, :959-965), em scheduleNext (:1386) e em status() (:883-897), e são enviadas ao painel no polling de 10–60 s (onedrive-sync-page-v1.tsx:44-45). Os arquivos de fontes removidas (por exemplo, o ano anterior) já são apagados por removeSource, e a memória dos removidos já é limpa à noite (:1170), então o volume é pequeno. O custo é limitado, mas cresce sem regra.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) sync-rules-v1.ts: acrescentar `removedAt?: number | null` em SyncFileV1 (:21-55); em observeFileV1 (:158-167) gravar `removedAt: now` ao marcar removido e `removedAt: null` quando o arquivo reaparece (:169-176).
-2) sync-coordinator-v1.ts:1163-1168 e :802 — gravar removedAt ao marcar removido.
-3) Na conferência noturna (resyncSources com nightly, :1161-1171): `if (nightly && file.removed && file.state !== 'reading' && (file.removedAt ?? 0) < now - EVENT_MAX_AGE_MS_V1) this.ctx.storage.sql.exec('DELETE FROM files WHERE id = ?', file.id);` (registros antigos sem removedAt: gravar removedAt = now na primeira noite e apagar 30 dias depois). Mesma regra para links em applyLinkListing (:612-623), com removedAt em LinkFileV1 (links/link-rules-v1.ts).
-4) Podar linkSourceHashes em :666 e :747-750 às origens ainda usadas: `const used = new Set(this.linkFiles().filter((f) => !f.removed).flatMap((f) => f.sources));` e gravar só as entradas com id em `used`.
-Alternativa mais simples (sem campo novo): apagar removidos ociosos na própria conferência noturna, aceitando que 'Removido da pasta' apareça só até as 03:00.
-Sem mudança de contrato (status mantém o formato). Testes: sync-rules-v1.test.ts para removedAt em observeFileV1; validar o painel após o deploy (contagem de planilhas e lista).
+Opção simples, sem campo novo nem mudança de contrato:
+1) sync-rules-v1.ts:21-55 — acrescentar `readonly removedAt?: number | null` em SyncFileV1. Em observeFileV1 (:158-167), gravar `removedAt: now` ao marcar removido e `removedAt: null` no objeto `updated` (:169-176), quando o arquivo reaparece.
+2) sync-coordinator-v1.ts:1163-1168 — incluir `removedAt: now` no saveFile que marca removido.
+3) Ainda em resyncSources (:1161-1171), só com `nightly`: `if (nightly && file.removed && file.state !== 'reading') { if (file.removedAt == null) this.saveFile({ ...file, removedAt: now }); else if (file.removedAt < now - EVENT_MAX_AGE_MS_V1) this.ctx.storage.sql.exec('DELETE FROM files WHERE id = ?', file.id); }`. Os registros antigos sem removedAt recebem a data na primeira noite e saem 30 dias depois, e a linha 'Removido da pasta' continua visível no painel nesse período, como hoje.
+4) Mesma regra para vínculos: `removedAt` em LinkFileV1 (links/link-rules-v1.ts:46 e onde `removed: true` é gravado, :291 e :377) e em applyLinkListing (sync-coordinator-v1.ts:616-622), apagando com `DELETE FROM links WHERE id = ?` na listagem noturna (`everything`).
+5) Opcional, ganho mínimo: em :666 e :747-750, gravar em linkSourceHashes só os ids presentes em `new Set(this.linkFiles().filter((f) => !f.removed).flatMap((f) => f.sources))`.
+A resposta de status mantém o formato. Apagar o registro de um arquivo removido não toca em notas, porque o banco é a autoridade. Se o arquivo voltar, é recriado e lido inteiro.
+Testes: sync-rules-v1.test.ts — observeFileV1 com `deleted: true` grava removedAt e, ao reaparecer, zera. Validar com `npx vitest run tests/gradebook/onedrive-sync/sync-rules-v1.test.ts` e, depois do deploy, conferir a contagem e a lista de Planilhas no painel.
 
 **Ganho**
 
@@ -769,83 +947,38 @@ Armazenamento e custo de parse do coordenador ficam limitados ao conjunto atual 
 
 Baixo: apagar o registro de um arquivo removido não toca em notas (o banco é a autoridade); se o arquivo voltar, é recriado e lido inteiro.
 
----
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
 
-### BD-014 · BAIXA · Tabelas aposentadas gradebook.nota_historico e instrumento_historico (vazias, sem INSERT/UPDATE) continuam no esquema, com guard, contagens, LOCK e DELETEs inúteis no código
+- **C13** — Registros de vínculos 'removidos' nunca são apagados do armazenamento do coordenador ([`server/gradebook/onedrive-sync/links/link-rules-v1.ts:373-381`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/link-rules-v1.ts#L373-L381))
 
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/persistence/postgres/relational-import-write-buffer-v11.ts:231-236`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/relational-import-write-buffer-v11.ts#L231-L236) |
-| Categoria | banco-dados |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C14 |
-| Outros locais | [`server/gradebook/persistence/postgres/import-performance-observer-v1.ts:147-148`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/import-performance-observer-v1.ts#L147-L148)<br>[`server/gradebook/application/settings/year-reset-v1.ts:53-57`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L53-L57),129-130,238-247<br>[`server/student-identity/reconciliation/remove-v1.ts:25`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/remove-v1.ts#L25)<br>[`server/gradebook/recovery/current-gradebook-schema-v1.ts:15-23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/recovery/current-gradebook-schema-v1.ts#L15-L23),46,48<br>[`scripts/ci/gradebook-postgres-gate-v1.ts:64`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/gradebook-postgres-gate-v1.ts#L64) |
+  Correção proposta por esse lote:
 
-**Evidência**
-
-`````ts
-relational-import-write-buffer-v11.ts:231-236
-  if (sql.startsWith('insert into gradebook.nota_historico ') || sql.startsWith('insert into gradebook.instrumento_historico ')) {
-    throw new Error('gradebook-import-granular-history-retired');
+  1) sync-coordinator-v1.ts:288-294. Fazer saveLinkFile apagar em vez de gravar quando o registro removido não está em andamento:
+  ```ts
+  private saveLinkFile(file: LinkFileV1): void {
+    if (file.removed && file.state !== 'working') {
+      this.ctx.storage.sql.exec('DELETE FROM links WHERE id = ?', file.id);
+      return;
+    }
+    this.ctx.storage.sql.exec('INSERT INTO links …', file.id, JSON.stringify(file));
   }
-migrations/gradebook-simplified/0012_current_state_cleanup_v1.sql:39-41 ("These two histories are intentionally retired") apaga as duas tabelas, e as linhas 144-148 revogam INSERT/UPDATE de gradebook_app. Snapshot de produção: nota_historico 0 linhas vivas (ins 171508/del 157998), instrumento_historico 0 (ins 2928/del 2928). Outras referências: import-performance-observer-v1.ts:147-148; year-reset-v1.ts:53,57,129-130,238-239,246-247; student-identity/reconciliation/remove-v1.ts:25; current-gradebook-schema-v1.ts:46,48 (+ contagens 15-23); scripts/ci/gradebook-postgres-gate-v1.ts:64.
-`````
+  ```
+  Isso cobre observeLinks (645), applyLinkListing (617), 'links-remove-target' (559, que pode voltar a chamar só saveLinkFile) e finishLinkRefresh (745), em que um arquivo removido que termina uma tentativa sai do armazenamento.
+  2) sync-coordinator-v1.ts:666 e 746-750. Ao gravar `linkSourceHashes`, manter só as ids que aparecem em `sources` de algum arquivo vivo: `Object.fromEntries(Object.entries(next).filter(([id]) => used.has(id)))`.
+  3) link-rules-v1.ts fica igual: a regra pura continua devolvendo `removed: true`, e a decisão de apagar é do armazenamento.
+  4) Teste do coordenador (tests/gradebook/onedrive-sync/notas-sync-worker-v1.test.ts ou equivalente): depois de um delta com `deleted: true`, `SELECT count(*) FROM links` diminui. Validar com vitest desses testes.
 
-**Problema**
-
-migrations/gradebook-simplified/0012_current_state_cleanup_v1.sql:38-40 esvaziou as duas tabelas ("These two histories are intentionally retired"), e as linhas 144-148 revogam INSERT/UPDATE de gradebook_app. No snapshot de produção, as duas têm 0 linhas vivas (nota_historico: ins 171508/del 157998; instrumento_historico: ins 2928/del 2928). Mesmo assim, as tabelas continuam com RLS, grants e FK (instrumento_historico(instrumento) aparece entre as FKs sem índice), e o código ainda as referencia:
-- guard no buffer de importação (relational-import-write-buffer-v11.ts:231-236);
-- import-performance-observer-v1.ts:147-148;
-- year-reset-v1.ts: RESET_TABLES_V1 (linhas 53 e 57), usado no `LOCK TABLE` da linha 314, contagens das linhas 129-130 e DELETEs com JOIN das linhas 238-239 e 246-247, que nunca encontram linha;
-- student-identity/reconciliation/remove-v1.ts:25, verificação de "Excluir aluno" numa tabela sempre vazia;
-- catálogo atual (current-gradebook-schema-v1.ts:46 e 48, mais as contagens das linhas 15-23);
-- gate de CI (scripts/ci/gradebook-postgres-gate-v1.ts:64).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Uma PR com código, migration e catálogo juntos, porque o gate de CI recria o banco pelo plano e precisa do catálogo coerente. Ordem obrigatória: publicar o código primeiro e só depois aplicar a migration em produção, com autorização explícita, como foi feito com a 0017.
-1) Nova migration migrations/gradebook-simplified/0023_drop_retired_granular_history_v1.sql, no padrão da 0017:
-  BEGIN;
-  SET LOCAL lock_timeout = '5s';
-  SET LOCAL statement_timeout = '30s';
-  DO $$ BEGIN
-    IF EXISTS (SELECT 1 FROM gradebook.nota_historico) OR EXISTS (SELECT 1 FROM gradebook.instrumento_historico) THEN
-      RAISE EXCEPTION 'retired-granular-history-not-empty';
-    END IF;
-  END $$;
-  DROP TABLE gradebook.nota_historico;
-  DROP TABLE gradebook.instrumento_historico;
-  COMMIT;
-2) Código, que deixa de depender das tabelas e funciona com ou sem elas:
-- relational-import-write-buffer-v11.ts:231-236: remova o guard. Sem grant de INSERT, uma escrita acidental continua falhando com 42501.
-- import-performance-observer-v1.ts:147-148: tire os dois nomes.
-- year-reset-v1.ts: tire 'nota_historico' (linha 53) e 'instrumento_historico' (linha 57) de RESET_TABLES_V1, as duas parcelas das linhas 129-130 e os DELETEs das linhas 238-239 e 246-247.
-- remove-v1.ts:25: tire 'gradebook.nota_historico' de BY_STUDENT_ID_V1.
-3) current-gradebook-schema-v1.ts: tire as linhas 46 e 48, acrescente '0023_drop_retired_granular_history_v1.sql' a GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 (depois de '0022_drop_boletim_snapshot_v1.sql') e recalcule GRADEBOOK_CURRENT_CATALOG_V1 (tables 26 e as novas contagens de columns, constraints, indexes e foreignKeys, conferidas pelo gate). scripts/ci/gradebook-postgres-gate-v1.ts:64 e 82: remova READ_DELETE_ONLY_TABLES_V1 e o ramo que o usa.
-4) Não altere logical-backup-recovery-v2.ts. O plano dele (RECOVERY_SCHEMA_PLAN_V2) para na 0005 e recria a estrutura antiga no alvo descartável.
-5) Registre a 0023 em migrations/gradebook-simplified/README.md, com a mesma observação de ordem da 0017.
-6) Testes: ajuste os que citam as tabelas (`grep -rln nota_historico tests`), entre eles relational-import-write-buffer-v11.test.ts:71-76, authoritative-snapshot-862-postgres.test.ts (contagens nas tabelas aposentadas), year-reset-service-v1.test.ts e current-schema-v1.test.ts.
-7) Validação: gate PostgreSQL do CI e `npm run verify`. Depois do deploy, aplique a migration e confira se as tabelas sumiram e se o Advisor de segurança está limpo. Em seguida, faça um smoke de "Excluir aluno" num caso sintético e da tela de reset sem executá-lo.
-
-**Ganho**
-
-Duas tabelas, RLS, grants e FKs a menos, cerca de 15 linhas de código morto removidas e reset de ano e exclusão de aluno um pouco mais simples.
-
-**Risco / cuidados da correção**
-
-Baixo; a migration falha sozinha se encontrar dados.
+</details>
 
 <details><summary>Notas da verificação</summary>
 
-Verificador: O achado é real: tabelas vazias no snapshot (0 linhas vivas), escrita revogada em 0012:144-148, e o precedente já existe (0017 e 0022 removeram tabelas aposentadas). Falta, porém, uma condição de segurança: a ordem de publicação. RESET_TABLES_V1 (year-reset-v1.ts:41-70, com nota_historico na linha 53 e instrumento_historico na 57) entra num `LOCK TABLE` (linha 314), e remove-v1.ts:25 consulta nota_historico. Se a migration rodar antes do deploy do código, o reset de ano e o "Excluir aluno" falham com relação inexistente. O README das migrations registra exatamente essa ordem para a 0017 ("depois do deploy do código que deixou de usar a tabela"). A migration proposta também deve seguir o padrão das anteriores (lock_timeout/statement_timeout e abortar se houver linhas) e ganhar entrada no README.
+Verificador: O núcleo procede. observeFileV1 (sync-rules-v1.ts:158-167) e resyncSources (sync-coordinator-v1.ts:1161-1168) só marcam `removed`, applyLinkListing (:612-623) também, e os únicos DELETE ficam em removeSource (:803) e links-remove-target (:560). status() devolve todas as linhas (:883-897) para o painel, que faz polling. Há imprecisões, porém. 'Anos anteriores' não entra no problema: os arquivos da fonte de um ano anterior continuam presentes (não removidos) enquanto a fonte existir e são apagados quando ela é removida (removeSource :795-807), que é o procedimento documentado (NOTAS_ONEDRIVE_SYNC.md:31). O painel mostra de propósito as linhas 'Removido da pasta' (onedrive-sync-page-v1.tsx:172), então a limpeza precisa manter um período de exibição. A memória dos removidos já é apagada na conferência noturna (ramo else-if de :1170). linkSourceHashes cresce só com as origens já vistas (hoje 4), o que é desprezível. O ganho é pequeno, por isso a severidade baixa se mantém. Problema e correção foram ajustados.
 
 </details>
 
 ---
 
-### BD-015 · BAIXA · Aplicação do relatório regrava todas as origens duas vezes e todas as turmas sem mudança
+### BD-014 · BAIXA · Aplicação do relatório regrava todas as origens duas vezes e todas as turmas sem mudança
 
 | Campo | Valor |
 |---|---|
@@ -903,7 +1036,9 @@ Verificador: Conferi no código. apply-v1.ts:65-71 faz `ON CONFLICT ... DO UPDAT
 
 ---
 
-### BD-016 · BAIXA · student_photos.write_audit_v1 é escrita a cada passo de salvamento de foto, mas nunca lida (sem tela, sem API) e sem regra de exclusão
+### BD-015 · BAIXA · student_photos.write_audit_v1 é gravada a cada etapa do salvamento de foto, mas nunca é lida (sem tela, sem API) e não tem regra de exclusão
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 tira quatro tabelas de histórico do Conselho de BY_STUDENT_ID_V1 em remove-v1.ts, mas mantém ['student_photos.write_audit_v1', 'student_uid']. Essa entrada passa da linha 49 para a 45, e o bloco das fotos vai de 46-50 para 42-46. write-repository-v1.ts e as migrations de student-photos não são tocados.
 
 | Campo | Valor |
 |---|---|
@@ -911,7 +1046,8 @@ Verificador: Conferi no código. apply-v1.ts:65-71 faz `ON CONFLICT ... DO UPDAT
 | Categoria | retencao-dados |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | X8, C17 |
 | Outros locais | [`migrations/student-photos/0002_write_journal_v1.sql:31-39`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0002_write_journal_v1.sql#L31-L39),44-45,61,67-68<br>[`server/student-identity/reconciliation/remove-v1.ts:48-49`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/remove-v1.ts#L48-L49) |
 
@@ -923,14 +1059,18 @@ write-repository-v1.ts:87-98 `private async audit(...) { await tx.query(\`INSERT
 
 **Problema**
 
-É uma trilha de auditoria append-only que ninguém consulta: não existe tela no Centro, endpoint ou relatório que a leia, e não há job de retenção. Cresce ~3 linhas por foto salva para sempre e, por constar em remove-v1.ts:49, uma única linha impede para sempre a exclusão de um aluno lançado por engano que tenha tido uma foto salva. O usuário pediu explicitamente para apontar auditorias sem tela e sem regra de delete.
+O método privado audit() (write-repository-v1.ts:87-98) insere uma linha em student_photos.write_audit_v1 em cada etapa do salvamento de foto: prepared/committed (:181), committed (:224), cleanup-* (:255) e complete (:280). Nenhuma tela, endpoint ou relatório lê essa tabela; os únicos SELECTs estão em tests/student-portal/admin/photo-write-1119.postgres.ts e photo-edit-guard-1119.postgres.ts. A 0002:31-39 cria a tabela com FK RESTRICT para write_operation_v1, e a :61 concede só SELECT,INSERT a gradebook_app, sem DELETE nem job de retenção. Em produção são 1.039 linhas sem nenhuma exclusão. É uma trilha append-only que só cresce, cerca de 3 linhas por foto salva. O estado útil da operação já fica em write_operation_v1.receipt (fase prepared/committed/complete), então a auditoria não acrescenta informação consultada por ninguém. Remover a tabela NÃO libera a exclusão de aluno lançado por engano: remove-v1.ts:46-50 também bloqueia por photo_family_v1, asset_delivery_v1, write_operation_v1 e recovery_audit_v1, e a família é criada ao abrir o editor (catalog-service-v1.ts:27-32).
 
 **Correção necessária (passo a passo, linha a linha)**
 
-Decidir com o responsável entre (a) remover ou (b) dar prazo.
-(a) Remover: write-repository-v1.ts:87-98 apagar o método audit() e as 4 chamadas (:181, :224, :255, :280); remove-v1.ts:49 remover `['student_photos.write_audit_v1', 'student_uid'],`; migration migrations/student-photos/0007_drop_write_audit_v1.sql `BEGIN; DROP TABLE student_photos.write_audit_v1; COMMIT;` aplicada depois do deploy; ajustar testes de tests/student-photos que contam eventos de auditoria.
-(b) Prazo: acrescentar ao job agendado existente do Centro/Portal (sem criar serviço novo) uma exclusão limitada, ex.: `DELETE FROM student_photos.write_audit_v1 WHERE id IN (SELECT id FROM student_photos.write_audit_v1 WHERE created_at < now() - interval '90 days' LIMIT 500)`, conceder DELETE a gradebook_app na migration e, se quiser que alunos excluíveis não fiquem presos, também apagar write_operation_v1 com fase 'complete' mais antiga que o prazo (após as auditorias, por causa da FK RESTRICT; recovery_audit_v1 e write_payload_v1 também referenciam write_operation_v1).
-Validação: salvar uma foto e conferir que o fluxo prepared→committed→complete continua funcionando; em (b), executar o job e verificar o número de linhas restantes.
+Decidir com o responsável entre (a) remover, a opção mais simples, já que ninguém lê a tabela, e (b) dar prazo.
+(a) Remover:
+1. server/student-photos/write-repository-v1.ts: apagar o método audit() (:87-98) e as quatro chamadas (`await this.audit(tx, receipt, removing ? 'committed' : 'prepared');` :181, `await this.audit(tx, committed, 'committed');` :224, `await this.audit(tx, updated, 'cleanup-' + outcome, key);` :255 e `await this.audit(tx, completed, 'complete');` :280). Conferir se o import de PhotoWriteReceiptV1 continua usado.
+2. server/student-identity/reconciliation/remove-v1.ts:49: remover `['student_photos.write_audit_v1', 'student_uid'],`.
+3. Migration migrations/student-photos/00NN_drop_write_audit_v1.sql, com o próximo número livre e coordenada com outras retiradas em student-photos, aplicada DEPOIS do deploy porque o código atual insere na tabela: `BEGIN; SET LOCAL lock_timeout='5s'; DROP TABLE student_photos.write_audit_v1; COMMIT;`. A sequência write_audit_v1_id_seq é GENERATED ALWAYS e cai junto.
+4. Testes: tests/student-portal/admin/photo-write-1119.postgres.ts (:220, :282, :309 e :319) e photo-edit-guard-1119.postgres.ts (:284, :296 e :374) passam a verificar a fase em write_operation_v1.receipt em vez dos eventos de auditoria.
+(b) Prazo, sem criar serviço novo: uma migration que conceda `GRANT DELETE ON student_photos.write_audit_v1 TO gradebook_app` e uma policy FOR DELETE, mais uma exclusão limitada no mecanismo agendado já existente do banco (pg_cron, que já tem 3 jobs), por exemplo `DELETE FROM student_photos.write_audit_v1 WHERE id IN (SELECT id FROM student_photos.write_audit_v1 WHERE created_at < now() - interval '90 days' ORDER BY id LIMIT 500)`. Liberar a exclusão de aluno lançado por engano exige uma decisão separada sobre write_operation_v1 e photo_family_v1; não faz parte desta correção.
+Validação: salvar, substituir e remover uma foto, conferindo que o fluxo prepared→committed→complete termina e que o retrato aparece no Portal; em (b), rodar o job e verificar a contagem restante.
 
 **Ganho**
 
@@ -953,9 +1093,15 @@ Baixo; (a) perde um histórico que hoje ninguém lê — confirmar com o respons
 
 </details>
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O núcleo é real. write-repository-v1.ts:87-98 insere em write_audit_v1 a cada etapa (:181, :224, :255, :280). Não há SELECT dessa tabela em server/src/shared; só os testes leem. A 0002:61 concede apenas SELECT,INSERT, sem retenção, e o snapshot mostra 1.039 linhas, del 0 e idx_scan 0. A afirmação de que remover a tabela 'desbloqueia a exclusão de aluno lançado por engano que tenha foto', porém, é falsa. remove-v1.ts:46-50 também bloqueia por photo_family_v1, asset_delivery_v1, write_operation_v1 e recovery_audit_v1. A família é criada só de abrir o editor de foto (catalog-service-v1.ts:27-32 chama initialize), e write_operation_v1 nunca é apagada. Tirar só write_audit_v1 não muda nada para esse aluno. A opção (b) também apontava um 'job agendado existente do Centro' que não usa gradebook_app com permissão em student_photos. O crescimento é pequeno (cerca de 3 linhas por foto salva), e a severidade baixa é justa.
+
+</details>
+
 ---
 
-### BD-017 · BAIXA · Filtro de turma da Auditoria usa OR com scope_json e impede o índice subject_class (idx_scan=0); ramo includeEntities=false não é usado
+### BD-016 · BAIXA · Filtro de turma da Auditoria usa OR com scope_json e impede o índice subject_class (idx_scan=0); ramo includeEntities=false não é usado
 
 | Campo | Valor |
 |---|---|
@@ -1007,6 +1153,74 @@ Verificador: Confirmei: queries-v1.ts:196-200 monta `((e.scope_json->>'kind'='cl
 
 ---
 
+### BD-017 · BAIXA · live_event_outbox_v1: eventos não entregues nunca são apagados e são retentados sem limite (117 mil UPDATEs para 9,7 mil eventos)
+
+| Campo | Valor |
+|---|---|
+| Local | [`server/student-portal/live/live-outbox-v1.ts:62-71`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-outbox-v1.ts#L62-L71) |
+| Categoria | retencao-dados |
+| Severidade | BAIXA |
+| Confiança do auditor | media |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | X1, C19 |
+| Outros locais | [`server/student-portal/live/live-outbox-v1.ts:27-44`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-outbox-v1.ts#L27-L44)<br>[`server/student-portal/live/live-outbox-v1.ts:117-125`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-outbox-v1.ts#L117-L125)<br>[`migrations/student-portal/0011_live_event_outbox_v1.sql:5-37`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0011_live_event_outbox_v1.sql#L5-L37)<br>[`migrations/student-portal/0017_security_event_priority_v1.sql:1-3`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0017_security_event_priority_v1.sql#L1-L3)<br>[`server/student-portal/composition/scheduled-v1.ts:38`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/scheduled-v1.ts#L38) |
+
+**Evidência**
+
+`````ts
+live-outbox-v1.ts:62-71: a limpeza só apaga `WHERE delivered_at<statement_timestamp()-interval '7 days'`.
+:27-44: cada reivindicação faz UPDATE (lease_token, lease_until, attempts=attempts+1), sem teto de tentativas no WHERE.
+:117-125: uma falha reagenda com backoff de até 300 s, para sempre.
+0011:5-37: attempts sem limite superior; o índice de pendentes cobre delivered_at IS NULL.
+Snapshot: 2.233 vivas, 9.714 inserções, 117.251 UPDATEs (~12 por evento) e 7.481 exclusões. Já registrado como BUG-075 na auditoria de 25/11 (e ENX-002 sobre a falta de consumidor); reconfirmado.
+`````
+
+**Problema**
+
+A limpeza da outbox só apaga eventos `WHERE delivered_at<statement_timestamp()-interval '7 days'` (live-outbox-v1.ts:64-67). Cada reivindicação faz UPDATE de lease_token, lease_until e attempts=attempts+1 sem teto no WHERE (:30-38). Cada falha reagenda com backoff de no máximo 300 s, indefinidamente (:117-125). Um evento que nunca é entregue, seja por destino indisponível ou por linha rejeitada na validação de eventFromRowV1 (:46-59), é reivindicado de novo a cada até 5 minutos: dois UPDATEs por tentativa, centenas por dia, e ele nunca sai da tabela. Além disso, qualquer falha no lote faz dispatchPortalLiveEventsV1 abortar os lotes seguintes daquela passagem (:197-198), o que atrasa os demais eventos quando há fila. Os eventos são só avisos de releitura. A 0017 (comentário em :1-3) registra que toda nova conexão reautoriza e não depende de reproduzir avisos antigos, então um aviso pendente há mais de um dia não tem valor. Snapshot: 2.233 linhas vivas, 9.714 inserções, 117.251 UPDATEs (~12 por evento, contra 2 numa entrega normal) e 7.481 exclusões.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) live-outbox-v1.ts:64-67, na limpeza:
+ANTES: WHERE delivered_at<statement_timestamp()-interval '7 days'
+    ORDER BY delivered_at,id LIMIT 100
+DEPOIS: WHERE delivered_at<statement_timestamp()-interval '7 days'
+       OR (delivered_at IS NULL AND (lease_until IS NULL OR lease_until<statement_timestamp())
+           AND (attempts>=20 OR occurred_at<statement_timestamp()-interval '1 day'))
+    ORDER BY id LIMIT 100
+O ORDER BY delivered_at atual põe os nulos por último.
+2) live-outbox-v1.ts:31-33, na reivindicação: acrescentar `AND attempts<20`, para parar de tentar um evento preso antes da próxima limpeza (a cada 10 min, scheduled-v1.ts:38). O ramo 'deferred' (:126-133) já devolve a tentativa e não é afetado.
+3) Saúde (server/student-portal/observability/maintenance-health-v1.ts:50-60): acrescentar `AND attempts<20` em live_backlog (:50-52) e em oldest_live_due_ms (:57-60). Sem isso, um evento que atingiu o teto aciona 'attention' (:28) até a limpeza remover. live_pending e live_retrying (:53-56) podem continuar contando, porque são só informativos.
+4) Sem migration: student_portal_app já tem UPDATE e DELETE (0011:99). A tabela é pequena; um índice parcial em (occurred_at) WHERE delivered_at IS NULL só se justificaria se ela crescer.
+5) Testes: tests/student-portal/persistence/live-outbox-v1.test.ts e tests/student-portal/runtime/live-delivery-839.postgres.ts devem cobrir três casos: um evento pendente com occurred_at de 2 dias some na limpeza; um com attempts=20 não é reivindicado e some na limpeza; um entregue há 3 dias permanece. Em tests/student-portal/observability/maintenance-health-v1.test.ts, um evento com attempts=20 e next_attempt_at antigo não deve marcar live_backlog.
+Validação: depois da publicação, `SELECT count(*) FROM student_portal.live_event_outbox_v1 WHERE delivered_at IS NULL AND occurred_at<now()-interval '1 day'` chega a 0, e n_tup_upd passa a crescer em proporção às inserções. Rodar npm run verify.
+
+**Ganho**
+
+A outbox passa a ter tamanho e escrita limitados, sem retentativas eternas de notificações sem valor.
+
+**Risco / cuidados da correção**
+
+Baixo: um aviso perdido só atrasa uma releitura, que a reconexão já cobre. Se o destino ficar fora do ar por mais de um dia, os avisos antigos são descartados, o que é intencional.
+
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C19** — Outbox ao vivo sem limite de tentativas nem descarte: um evento rejeitado é retentado para sempre e linhas não entregues nunca são apagadas ([`server/student-portal/live/live-outbox-v1.ts:62-125`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-outbox-v1.ts#L62-L125))
+
+  Correção proposta por esse lote:
+
+  1) live-outbox-v1.ts:62-71, inclua pendências velhas na retenção. ANTES: `WHERE delivered_at<statement_timestamp()-interval '7 days'`. DEPOIS: `WHERE (delivered_at<statement_timestamp()-interval '7 days') OR (delivered_at IS NULL AND occurred_at<statement_timestamp()-interval '1 day' AND (lease_until IS NULL OR lease_until<statement_timestamp()))`. O índice parcial `student_portal_live_event_pending_v1` já cobre as pendentes; a tabela é pequena. 2) live-outbox-v1.ts:117-125, no UPDATE de `failed`, pare de reagendar depois de N tentativas (por exemplo, 12): `next_attempt_at=CASE WHEN attempts>=12 THEN 'infinity'::timestamptz ELSE statement_timestamp()+make_interval(...) END` (a limpeza do item 1 remove depois). 3) live-outbox-v1.ts:20 e 46-58, alinhe o contrato ao banco sem perder o aviso: quando `student_ids.length > 1000`, publique como difusão (`studentIds: []`, que em `matches()` já significa todos). Isso é seguro para reautorização. Por exemplo: `student_ids: z.array(...).transform((ids) => (ids.length > 1000 ? [] : ids))`. 4) Testes: em tests/student-portal (testes de outbox postgres/workerd existentes), acrescente uma linha com 1001 ids que deve ser entregue como difusão e uma pendência com occurred_at de 2 dias que deve ser apagada pela limpeza. Validação: `npm run verify`. Depois do deploy, acompanhe `live_retrying` no painel de saúde e a razão upd/ins da tabela.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O comportamento procede: a limpeza só apaga entregues há mais de 7 dias (live-outbox-v1.ts:62-71), e a reivindicação (:27-44) e o backoff de até 300 s (:117-125) não têm teto, o que dá até ~576 UPDATEs por dia por evento preso. A correção, porém, esquece a saúde: um evento com attempts>=20 deixa de ser reivindicado e fica com next_attempt_at no passado. Com isso, live_backlog (maintenance-health-v1.ts:50-52) fica verdadeiro depois de 5 minutos e o status vira 'attention' (:28) até a limpeza. A limpeza também deve remover esses eventos imediatamente, não só após um dia. Vale ainda registrar que um evento que sempre falha aborta o despacho depois do primeiro lote (:197-198), atrasando os demais quando há fila.
+
+</details>
+
+---
+
 ### BD-018 · BAIXA · student_portal.session sem retenção: sessões expiradas nunca são apagadas
 
 | Campo | Valor |
@@ -1016,7 +1230,7 @@ Verificador: Confirmei: queries-v1.ts:196-200 monta `((e.scope_json->>'kind'='cl
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C04 |
+| Lote(s) de origem | C04, C19, X4, X1 |
 | Outros locais | [`server/student-portal/maintenance/retention-v1.ts:8-32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/maintenance/retention-v1.ts#L8-L32)<br>[`server/student-portal/admin/sessions-read-v2.ts:174-180`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/sessions-read-v2.ts#L174-L180)<br>[`migrations/student-portal/0002_policy_publication_revision_v1.sql:143-166`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0002_policy_publication_revision_v1.sql#L143-L166)<br>[`migrations/student-portal/0014_year_reset_full_cleanup_v1.sql:148-149`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0014_year_reset_full_cleanup_v1.sql#L148-L149) |
 
 **Evidência**
@@ -1050,6 +1264,53 @@ Crescimento limitado da tabela de sessões, histórico do ADM sem lixo e retenç
 
 Baixo: só remove sessões expiradas ou revogadas há mais de 12 meses. As funções de frequência (attendance 0003/0008/0012/0020) só aceitam sessões ativas.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C19** — Sessões do Portal nunca são apagadas: a retenção cobre auditoria, desafios e recibos, mas não student_portal.session ([`server/student-portal/maintenance/retention-v1.ts:4-32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/maintenance/retention-v1.ts#L4-L32))
+
+  Correção proposta por esse lote:
+
+  1) server/student-portal/maintenance/retention-v1.ts:8-32: acrescente a família `sessions: \`WITH expired AS (SELECT id FROM student_portal.session WHERE expires_at<=statement_timestamp()-interval '12 months' ORDER BY expires_at,id LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM student_portal.session a USING expired e WHERE a.id=e.id RETURNING 1\``. Ela inclui sessões revogadas cujo prazo terminou há mais de 12 meses. Depois de vencida, a revogação não altera nenhuma decisão de acesso, e o registro da revogação fica em audit_event ('session-revoked'), com a mesma retenção de 12 meses. Nenhuma FK aponta para student_portal.session (0001:127-138; só session→account ON DELETE CASCADE), e as funções de attendance só a leem por id. O papel student_portal_app já tem DELETE (0001:176-184) e a política RLS FOR ALL (0015:74).
+  2) Reescreva o comentário das linhas 4-5 ('No account, revocation or revision-ledger deletion') para: 'Sem exclusão de contas nem do ledger de revisões; sessões, inclusive revogadas, saem 12 meses depois do vencimento.' Isso muda uma regra explícita do módulo: registre a decisão na issue.
+  3) Corrija docs/student-portal/ATOMIC_PUBLICATION_V2.md:25 e documente a política (12 meses após expires_at) junto à da auditoria.
+  4) Índice: student_portal_session_expiry_idx_v1 é parcial (WHERE revoked_at IS NULL, 0001:141-142) e não cobre as revogadas. Com o volume atual, não é necessário. Se crescer, crie numa migration um índice em session(expires_at,id).
+  5) Testes: em tests/student-portal/security/audit-retention-v1.test.ts, uma sessão com expires_at de 13 meses atrás (revogada ou não) deve ser removida, e uma de 11 meses deve permanecer. tests/student-portal/runtime/migrations.postgres.ts:2255-2256 continua válido, porque todas as famílias respeitam o limite.
+  Validação: npm run verify. Depois do deploy, n_tup_del de student_portal.session passa a ficar acima de 0 quando houver sessões vencidas há mais de 12 meses.
+- **X4** — Sessões do Portal encerradas nunca são apagadas (sem regra de retenção) ([`server/student-portal/maintenance/retention-v1.ts:4-32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/maintenance/retention-v1.ts#L4-L32))
+
+  Correção proposta por esse lote:
+
+  1) Registrar na issue a proposta de prazo (por exemplo 90 dias após o fim da sessão, igual ao prazo de IP bruto em retention-v1.ts:10) e obter a concordância do responsável, porque isso revê o comentário 4-5.
+  2) server/student-portal/maintenance/retention-v1.ts: acrescentar ao objeto statements, depois de challenges (linha 21):
+  ```ts
+  sessions: `WITH expired AS (SELECT id FROM student_portal.session
+    WHERE COALESCE(revoked_at,expires_at)<=statement_timestamp()-interval '90 days'
+    ORDER BY COALESCE(revoked_at,expires_at),id LIMIT $1 FOR UPDATE SKIP LOCKED)
+    DELETE FROM student_portal.session s USING expired e WHERE s.id=e.id RETURNING 1`,
+  ```
+  Atualizar o comentário 4-5 para: 'Sem exclusão de contas nem do ledger de revisões; sessões encerradas há mais de 90 dias são apagadas'. O retorno ganha a chave sessions automaticamente (linhas 33-44).
+  3) Chamadores: composition/scheduled-v1.ts:39 só repassa o resultado, sem mudança. tests/student-portal/runtime/migrations.postgres.ts:2255-2256 usa Object.values e continua válido. tests/student-portal/security/audit-retention-v1.test.ts:120-130 lê só rawIp/audit e continua válido.
+  4) Teste novo em tests/student-portal/security/audit-retention-v1.test.ts (ou no teste de manutenção): sessão revogada há 91 dias (apagada), sessão expirada há 91 dias sem revogação (apagada), sessão encerrada há 10 dias (mantida) e sessão ativa (mantida), conferindo `result.sessions`.
+  5) Atualizar server/student-portal/observability/OPERATIONS_V1.md:41 para listar a família de sessões.
+  6) Validação: depois de alguns ciclos, `SELECT count(*) FROM student_portal.session WHERE COALESCE(revoked_at,expires_at) < now()-interval '90 days'` tende a 0.
+- **X1** — student_portal.session sem retenção: sessões expiradas ou revogadas nunca são apagadas (1.724 linhas, 0 exclusões) ([`server/student-portal/maintenance/retention-v1.ts:6-32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/maintenance/retention-v1.ts#L6-L32))
+
+  Correção proposta por esse lote:
+
+  1) Decisão do responsável sobre o prazo (proposta: 90 dias depois da expiração ou revogação, coerente com o IP).
+  2) retention-v1.ts:8-32: acrescentar a família
+    sessions: `WITH expired AS (SELECT id FROM student_portal.session
+        WHERE (revoked_at IS NOT NULL AND revoked_at<=statement_timestamp()-interval '90 days')
+           OR expires_at<=statement_timestamp()-interval '90 days'
+        ORDER BY expires_at,id LIMIT $1 FOR UPDATE SKIP LOCKED)
+        DELETE FROM student_portal.session s USING expired e WHERE s.id=e.id RETURNING 1`,
+    student_portal_app já tem DELETE (0001:176-184); sem migration. O agendamento existe (scheduled-v1.ts:39, a cada 10 min).
+  3) Atualizar o comentário de :4-5 e OPERATIONS_V1.md:41 (incluir sessões na limpeza).
+  4) Testes: tests/student-portal/security/audit-retention-v1.test.ts e tests/student-portal/admin/admin-v1.test.ts (o objeto de retorno ganha a chave sessions); em tests/student-portal/runtime/migrations.postgres.ts, uma sessão expirada há 91 dias some e uma válida fica.
+  Validação: `SELECT min(expires_at) FROM student_portal.session WHERE revoked_at IS NULL` respeita o prazo depois de algumas passagens; npm run verify.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: O problema é real: student_portal.session não tem nenhuma família em retention-v1.ts:8-32, não existe DELETE no código, e o snapshot mostra 1.724 inserções e 0 deleções. Mas o problema e o ganho estavam exagerados, e a parte opcional estava errada. (1) Uma retenção de 12 meses não remove nada dentro do ano letivo corrente. Ela não melhora o histórico do ADM nem a contagem de 'revogáveis' (sessions-read-v2.ts:176), que é outro problema. (2) O critério COALESCE(revoked_at,expires_at) poderia apagar uma sessão revogada ainda não expirada. Usar só expires_at é mais simples e seguro. (3) O passo opcional de revision_event falharia: o student_portal_app só tem SELECT e INSERT nessa tabela (0002:234), e o comentário de retention-v1.ts:4-5 exclui por desenho a deleção do ledger de revisões. A falha marcaria a limpeza agendada como falhada (scheduled-v1.ts:36-45).
@@ -1058,64 +1319,7 @@ Verificador: O problema é real: student_portal.session não tem nenhuma famíli
 
 ---
 
-### BD-019 · BAIXA · Sessões do Portal nunca são apagadas (sem regra de retenção)
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/student-portal/maintenance/retention-v1.ts:4-32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/maintenance/retention-v1.ts#L4-L32) |
-| Categoria | retencao-dados |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X4, C19 |
-| Outros locais | [`server/student-portal/composition/scheduled-v1.ts:20-61`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/scheduled-v1.ts#L20-L61)<br>[`server/student-portal/admin/sessions-read-v2.ts:47-71`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/sessions-read-v2.ts#L47-L71) |
-
-**Evidência**
-
-`````ts
-retention-v1.ts:4-5: 'No account, revocation or revision-ledger deletion.' A lista `statements` (8-32) limpa rawIp, audit (12 meses), receipts, challenges, linkPreviews, resetPreviews e jobs, mas não student_portal.session. Não existe nenhum `DELETE FROM student_portal.session` no código (grep). Snapshot: session tem 1724 linhas e del 0. Produção (contagem agregada): 1084 sessões terminadas há mais de 30 dias (revogadas ou expiradas). O papel já tem DELETE na tabela (migrations/student-portal/0001_identity_credentials_acl_v1.sql:176-184).
-`````
-
-**Problema**
-
-A tabela cresce indefinidamente, com hash de token, horários e vínculo de conta de sessões que não servem mais para autenticar. O histórico de sessões do Painel (sessions-read-v2) passa a varrer cada vez mais linhas mortas, porque os filtros de 'history'/'active' leem janelas de até 500 linhas.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) retention-v1.ts: acrescentar ao objeto `statements` (depois da linha 21):
-```ts
-sessions: `WITH expired AS (SELECT id FROM student_portal.session
-  WHERE COALESCE(revoked_at,expires_at)<=statement_timestamp()-interval '90 days'
-  ORDER BY COALESCE(revoked_at,expires_at),id LIMIT $1 FOR UPDATE SKIP LOCKED)
-  DELETE FROM student_portal.session s USING expired e WHERE s.id=e.id RETURNING 1`,
-```
-Com 90 dias, o prazo fica igual à retenção de IP bruto (linha 10). Atualizar o comentário 4-5.
-2) Nenhum outro dado depende do id de sessões antigas: as funções attendance.read_portal_* só validam a sessão viva (migrations/attendance/0016:33-38), e incident_ack_v2 guarda account_id.
-3) maintenance-health-v1.ts: não precisa mudar. Para observar o atraso da limpeza, dá para acrescentar uma contagem como em expired_ip (68-73).
-4) Testes: no teste de retention (tests/student-portal/maintenance), incluir uma sessão terminada há 91 dias (apagada) e outra há 10 dias (mantida). Conferir o retorno `sessions` no objeto de contagens.
-5) Validação: depois de alguns ciclos de 10 minutos, `SELECT count(*) FROM student_portal.session WHERE COALESCE(revoked_at,expires_at) < now()-interval '90 days'` tende a 0.
-
-**Ganho**
-
-Limita o crescimento da tabela de sessões e o volume de metadados guardados sem finalidade.
-
-**Risco / cuidados da correção**
-
-Baixo: o histórico de Sessões do Painel passa a mostrar apenas os últimos 90 dias de sessões encerradas.
-
-<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
-
-- **C19** — Sessões do Portal nunca são apagadas: a retenção cobre auditoria, desafios e recibos, mas não student_portal.session ([`server/student-portal/maintenance/retention-v1.ts:4-32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/maintenance/retention-v1.ts#L4-L32))
-
-  Correção proposta por esse lote:
-
-  1) retention-v1.ts:8-32, acrescente uma família alinhada aos 12 meses da auditoria: `sessions: \`WITH expired AS (SELECT id FROM student_portal.session WHERE expires_at<=statement_timestamp()-interval '12 months' ORDER BY expires_at,id LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM student_portal.session a USING expired e WHERE a.id=e.id RETURNING 1\``. O papel student_portal_app já tem DELETE (0001:176-184) e a política RLS FOR ALL (0015:74). 2) Ajuste o comentário das linhas 4-5: sessões vencidas há mais de 12 meses deixam de ser guardadas, e as revogadas e válidas continuam. 3) Se o volume crescer, crie numa migration um índice em `session(expires_at)` sem o filtro `revoked_at IS NULL`, porque o índice atual `student_portal_session_expiry_idx_v1` é parcial. Com o tamanho atual não é necessário. 4) Teste: em tests/student-portal/security/audit-retention-v1.test.ts (ou no teste postgres de retenção existente), uma sessão com expires_at de 13 meses atrás é removida e uma de 11 meses permanece. Registre a política na issue/documentação. Validação: `npm run verify` e, depois do deploy, `n_tup_del` de student_portal.session acima de 0 a partir do 12º mês.
-
-</details>
-
----
-
-### BD-020 · BAIXA · firstObservedAt, lastObservedAt e observations da Auditoria são sempre constantes (DELETE+INSERT) e nenhuma tela os lê
+### BD-019 · BAIXA · firstObservedAt, lastObservedAt e observations da Auditoria são sempre constantes (DELETE+INSERT) e nenhuma tela os lê
 
 | Campo | Valor |
 |---|---|
@@ -1123,7 +1327,7 @@ Baixo: o histórico de Sessões do Painel passa a mostrar apenas os últimos 90 
 | Categoria | banco-dados |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C21 |
 | Outros locais | [`functions/api/gradebook/import-diagnostics.ts:89`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/import-diagnostics.ts#L89)<br>[`functions/api/gradebook/import-diagnostics.ts:112`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/import-diagnostics.ts#L112)<br>[`server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:207`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/import-diagnostics-snapshot-v1.ts#L207)<br>[`migrations/gradebook-simplified/0002_import_diagnostics_audit_v1.sql:22`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0002_import_diagnostics_audit_v1.sql#L22)<br>[`src/adm-preview/audit-preview-v1.ts:146`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/adm-preview/audit-preview-v1.ts#L146) |
 
@@ -1144,18 +1348,19 @@ Leitura: functions/api/gradebook/import-diagnostics.ts:89-92 (firstObservedAt/la
 
 **Problema**
 
-O contrato de leitura promete histórico de observação: primeira vez vista, última vez vista e número de ocorrências. Como cada fotografia faz DELETE e INSERT da fonte, `ocorrencias` é sempre 1 e `primeiro_em` é sempre igual a `ultimo_em`, ambos com o instante da última gravação. Os três campos trafegam e são validados (linhas 222-224) sem informação e sem consumidor. `ultimo_em` continua necessário apenas para o DISTINCT ON da listagem (import-diagnostics.ts: `ORDER BY ... x.ultimo_em DESC`).
+O contrato de leitura (linhas 94-96) promete histórico de observação: primeira vez vista, última vez vista e número de ocorrências. Ele valida esses campos em isAuditRecord (linhas 222-224). Porém o escritor apaga e reinsere a fotografia da fonte (import-diagnostics-snapshot-v1.ts:206-231) sem informar essas colunas, e uma fotografia igual não reescreve nada (linha 169). Resultado: `ocorrencias` é sempre 1, e `primeiro_em` = `ultimo_em` = instante da última mudança da fonte. Não há UPDATE dessas colunas no código atual. A Pages Function lê e envia os três campos (functions/api/gradebook/import-diagnostics.ts:90-92 e 112), mas nenhum componente em src/features/gradebook/audit-workspace os usa. Só src/adm-preview/audit-preview-v1.ts:146-148 preenche valores fictícios. `ultimo_em` continua necessário para o DISTINCT ON e para a ordenação da listagem (import-diagnostics.ts:118 e 123).
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) shared/gradebook-contracts/imports/import-diagnostics-v1.ts:94-96: remova `firstObservedAt`, `lastObservedAt` e `observations` da interface. Remova também as linhas 222-224 de `isAuditRecord`. ANTES:
+1) shared/gradebook-contracts/imports/import-diagnostics-v1.ts:94-96: remova `firstObservedAt`, `lastObservedAt` e `observations` da interface. Nas linhas 222-224, remova as duas verificações de isAuditRecord:
   if (!stringWithin(value.firstObservedAt, 64) || !stringWithin(value.lastObservedAt, 64)) return false;
   if (!safeIntegerWithin(value.observations, 1, Number.MAX_SAFE_INTEGER)) return false;
-DEPOIS: (removidas).
-2) functions/api/gradebook/import-diagnostics.ts:89-92: remova as três propriedades de `auditRecord`. Na linha 112, tire `d.primeiro_em,d.ultimo_em,d.ocorrencias` do SELECT externo e mantenha `x.ultimo_em` no ORDER BY interno.
+2) functions/api/gradebook/import-diagnostics.ts:90-92: remova as três propriedades de auditRecord. Na linha 112, tire `d.primeiro_em,d.ultimo_em,d.ocorrencias` da lista do SELECT externo. O `ORDER BY x.ultimo_em` interno (linha 118) e o `ORDER BY d.ultimo_em` externo (linha 123) continuam válidos, porque o PostgreSQL ordena por coluna da subconsulta mesmo fora da lista.
 3) src/adm-preview/audit-preview-v1.ts:146-148: remova os valores fictícios.
-4) Opcional, mesma issue [BN][CONTRATO]: migration que remove as colunas `primeiro_em` e `ocorrencias` (e a constraint importacao_diagnostico_ocorrencias_ck). Atualize o catálogo de server/gradebook/recovery/current-gradebook-schema-v1.ts e o gate de CI, se eles contam colunas.
-5) Validar: testes de import-diagnostics (tests/gradebook/import/import-diagnostics-snapshot-v1.test.ts:144 lê as colunas e deve ser ajustado se a migration for feita) e `npm run verify`.
+4) Testes: remova os campos das fixtures de tests/gradebook/audit-workspace-ui/relational-current-audit-refresh-v2.test.tsx.
+5) Ordem de publicação: ou entregue em dois PRs (primeiro deixar os três campos opcionais em isAuditRecord e publicar; depois parar de enviá-los), ou aceite que uma aba aberta com o bundle anterior mostre a Auditoria indisponível até recarregar.
+6) Opcional, na mesma issue [BN][CONTRATO]: uma migration que remove `primeiro_em`, `ocorrencias` e a constraint importacao_diagnostico_ocorrencias_ck, mantendo `ultimo_em`. Nesse caso, simplifique a subtração jsonb em import-diagnostics-snapshot-v1.ts:155 (`-'primeiro_em'-'ocorrencias'`), ajuste tests/gradebook/import/import-diagnostics-snapshot-v1.test.ts:144 e 439 e confira se server/gradebook/recovery/current-gradebook-schema-v1.ts e scripts/ci/gradebook-postgres-gate-v1.ts verificam colunas.
+7) Validar com `npx vitest run tests/gradebook/audit-workspace-ui tests/gradebook/import/import-diagnostics-snapshot-v1.test.ts` e com `npm run verify`.
 
 **Ganho**
 
@@ -1165,9 +1370,105 @@ Contrato honesto, sem campos de histórico falsos. Menos validação e tráfego 
 
 Baixo para o contrato. Médio se incluir a migration, que mexe em catálogo e gate de CI.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: É real. O escritor faz DELETE+INSERT sem preencher primeiro_em, ultimo_em e ocorrencias (import-diagnostics-snapshot-v1.ts:206-231), e uma fotografia igual não reescreve nada (linha 169). Portanto ocorrencias é sempre 1 e primeiro_em = ultimo_em = instante da última mudança. O contador upd=4704 do snapshot do banco vem de código anterior: não há UPDATE no código atual. Nenhuma tela lê os três campos; só o preview fictício e um teste. Há dois ajustes na correção. (1) Falta o teste tests/gradebook/audit-workspace-ui/relational-current-audit-refresh-v2.test.tsx, que usa os campos. (2) Falta a ordem de publicação: uma aba do ADM aberta com o bundle antigo valida com o isAuditRecord antigo e passaria a ver a Auditoria como 'unavailable' até recarregar. Também cabe registrar que ultimo_em continua necessário (linhas 118 e 123).
+
+</details>
+
 ---
 
-### BD-021 · INFO · Retenção de collector_auth.challenges limitada a 500 linhas a cada 15 minutos (48 mil por dia); hoje sem acúmulo, mas a margem depende do número de coletores
+### BD-020 · INFO · Extensões uuid-ossp e pgcrypto sem nenhum uso em SQL ou código; papel cli_login_postgres não referenciado no repositório
+
+| Campo | Valor |
+|---|---|
+| Local | [`docs/infra/supabase-current-baseline-v1/snapshot.json:17687-17691`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/supabase-current-baseline-v1/snapshot.json#L17687-L17691) |
+| Categoria | banco-dados |
+| Severidade | INFO |
+| Confiança do auditor | media |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | X2 |
+| Outros locais | [`docs/infra/supabase-current-baseline-v1/README.md:25`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/supabase-current-baseline-v1/README.md#L25) |
+
+**Evidência**
+
+`````json
+snapshot.json:17687-17691: `"extname": "uuid-ossp", "extversion": "1.1", "schema_name": "extensions"`.
+Grep 'uuid_generate_v|uuid-ossp|uuid_nil|uuid_ns_' fora da documentação: nenhum uso. Todas as migrations e o código usam gen_random_uuid(), nativo do PG13+ (ex.: service-v2.ts:818, 0001:10).
+Grep 'digest(|crypt(|gen_salt(|hmac(|gen_random_bytes(|pgp_sym' em migrations: nenhum. Os hashes SQL usam sha256() do núcleo (student-photos 0003:37, 0004:40).
+db-snapshot: 'cli_login_postgres (login, sem limites — papel temporário criado pelo Supabase CLI)'. Grep 'cli_login_postgres' no repositório: nenhuma ocorrência.
+`````
+
+**Problema**
+
+uuid-ossp e pgcrypto são instaladas por padrão pelo Supabase no schema extensions. O Ecossistema não as usa, mas removê-las sem conferir dependências pode afetar objetos gerenciados pelo Supabase, e o ganho é praticamente nulo. O papel cli_login_postgres é criado pelo Supabase CLI para sessões de linha de comando e não faz parte do desenho do sistema. Se tiver senha sem validade, é uma credencial de login a mais, com privilégios de postgres, fora do controle do repositório.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) Extensões: não remover sem antes verificar, com leitura, `SELECT classid::regclass,objid,deptype FROM pg_depend WHERE refobjid=(SELECT oid FROM pg_extension WHERE extname='uuid-ossp') AND deptype<>'e';` (o mesmo para pgcrypto). Só com resultado vazio e autorização do responsável: `DROP EXTENSION "uuid-ossp";` (fora do escopo de mudança automática: recurso Supabase).
+2) cli_login_postgres: verificar com leitura `SELECT rolname,rolcanlogin,rolvaliduntil,rolconnlimit FROM pg_roles WHERE rolname='cli_login_postgres';` e `SELECT r.rolname FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.roleid WHERE m.member=(SELECT oid FROM pg_roles WHERE rolname='cli_login_postgres');`. Se rolvaliduntil for nulo ou estiver no futuro sem uso planejado, o responsável decide se aplica `ALTER ROLE cli_login_postgres VALID UNTIL 'now';`. O AGENTS.md proíbe alterar papéis e credenciais sem autorização explícita.
+
+**Ganho**
+
+Inventário fechado: nenhum código depende dessas extensões, e o papel temporário fica conferido.
+
+**Risco / cuidados da correção**
+
+Nenhum para as consultas. Remover a extensão ou mexer no papel exige autorização e conferência de dependências.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferido. snapshot.json:17687-17691 registra uuid-ossp, e :17673 registra pgcrypto, ambos no schema extensions. Grep em migrations, server, functions, workers, shared e scripts não acha nenhum uso de uuid_generate_v*, gen_random_bytes, crypt(, hmac(, pgp_sym, digest( nem referência a extensions.. O código usa gen_random_uuid() e sha256() nativos. cli_login_postgres não aparece em nenhum arquivo do repositório. A recomendação respeita o AGENTS.md: só consultas de leitura, e qualquer DROP EXTENSION ou ALTER ROLE fica para decisão explícita do responsável. Severidade info adequada, e o próprio achado reconhece que o ganho de remover as extensões é praticamente nulo.
+
+</details>
+
+---
+
+### BD-021 · INFO · pg_cron: o job 3 chama prune_superseded_evidence_v2() corretamente (parâmetros com DEFAULT) e o job 2 só limpa o histórico de jobs listados por nome
+
+| Campo | Valor |
+|---|---|
+| Local | [`migrations/collector/0010_daily_evidence_pruning_v2.sql:8-27`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0010_daily_evidence_pruning_v2.sql#L8-L27) |
+| Categoria | banco-dados |
+| Severidade | INFO |
+| Confiança do auditor | alta |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | X2 |
+| Outros locais | [`migrations/attendance/0028_evidence_check_stored_absences_v2.sql:12`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0028_evidence_check_stored_absences_v2.sql#L12)<br>[`migrations/collector/0008_cron_history_retention_v2.sql:6-18`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0008_cron_history_retention_v2.sql#L6-L18) |
+
+**Evidência**
+
+`````sql
+0010:11: `$task$ SELECT attendance.prune_superseded_evidence_v2(); $task$`.
+Versão vigente, 0028:12: `CREATE OR REPLACE FUNCTION attendance.prune_superseded_evidence_v2(p_dry_run boolean DEFAULT false, p_note text DEFAULT NULL)`. A versão sem argumentos foi removida na 0009:62 (`DROP FUNCTION attendance.prune_superseded_evidence_v2();`), e os testes chamam assim (tests/attendance/postgres-v2.test.ts:745, :899).
+0010:20-22 (job 2): `WHERE j.jobname IN ('collector-frequency-retention-v2','collector-frequency-cron-history-v2','attendance-evidence-pruning-v2') AND d.end_time<clock_timestamp()-interval '7 days'`. Snapshot: só esses 3 jobs existem; job_run_details com 686 linhas (≈ 96 execuções/dia × 7 + 14), estável.
+`````
+
+**Problema**
+
+Não há defeito. A chamada sem argumentos resolve para (false, NULL), ou seja, poda real sem nota, como pretendido. O job 2 cobre hoje todos os jobs. O único risco é futuro: qualquer novo job pg_cron (por exemplo, de retenção, que outros achados sugerem) não terá o histórico limpo se não for acrescentado à lista do job 2, e cron.job_run_details voltaria a crescer sem limite.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+Nenhuma ação agora. Quando uma migration criar outro job pg_cron, ela deve reagendar 'collector-frequency-cron-history-v2' com o novo nome em `j.jobname IN (...)`, como já fez a 0010:13-27. A alternativa é trocar o filtro por `j.jobname LIKE ANY (ARRAY['collector-%','attendance-%', ...])`. Validar com leitura: `SELECT j.jobname,count(*) FROM cron.job_run_details d JOIN cron.job j USING(jobid) GROUP BY 1;`.
+
+**Ganho**
+
+Evita uma correção desnecessária no job 3 e deixa registrado o ponto exato a atualizar quando surgir um job novo.
+
+**Risco / cuidados da correção**
+
+Nenhum.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferido. 0010:11 agenda `SELECT attendance.prune_superseded_evidence_v2();`. A versão vigente (0028:12) tem os dois parâmetros com DEFAULT, e a versão sem argumentos foi removida em 0009:62. Os testes chamam sem argumentos (postgres-v2.test.ts:899). O job 2 (0010:13-27) filtra os três jobs por nome, e o snapshot confirma que só esses três existem (686 linhas ≈ 96×7 + 7 + 7). O escopo por nome é deliberado (0008:3, 'do not touch other applications'), e a 0010 já mostrou o padrão de atualizar a lista ao criar um job. É uma observação informativa correta, que evita uma 'correção' indevida no job 3. Severidade info adequada.
+
+</details>
+
+---
+
+### BD-022 · INFO · Retenção de collector_auth.challenges limitada a 500 linhas a cada 15 minutos (48 mil por dia); hoje sem acúmulo, mas a margem depende do número de coletores
 
 | Campo | Valor |
 |---|---|
@@ -1224,7 +1525,100 @@ Verificador: O teto existe: LIMIT 500 por execução a cada 15 minutos, cerca de
 
 ---
 
-### BD-022 · INFO · Histórico `admin_access.group_change_v1` guarda e-mails de pessoas sem prazo de retenção; a tela lê só os 100 últimos
+### BD-023 · INFO · Contadores 'quentes' do snapshot (incident_v2, collector_auth) são em grande parte históricos ou esperados: não criar índices nem reescrever escritas já protegidas
+
+| Campo | Valor |
+|---|---|
+| Local | [`server/attendance/service-v2.ts:1873-1923`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L1873-L1923) |
+| Categoria | banco-dados |
+| Severidade | INFO |
+| Confiança do auditor | media |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | X2 |
+| Outros locais | [`server/collector/runtime-v1.ts:71-116`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/runtime-v1.ts#L71-L116)<br>[`server/collector/pairing-store-v1.ts:209-239`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/pairing-store-v1.ts#L209-L239)<br>[`migrations/collector/0005_retention_v2.sql:5`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0005_retention_v2.sql#L5)<br>[`migrations/collector/0004_frequency_bridge_v2.sql:6`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0004_frequency_bridge_v2.sql#L6) |
+
+**Evidência**
+
+`````ts
+incident_v2 (121.818 UPDATEs para 422 linhas). Todas as escritas atuais estão protegidas: o upsert em :1893-1897 tem `WHERE (incident_v2.source_student_id,...) IS DISTINCT FROM (EXCLUDED....) OR incident_v2.removed_at IS NOT NULL`, a troca de versão em :1911 exige `AND i.current_version_id<>v.id`, a remoção em :1918 exige `AND removed_at IS NULL`, e um relatório igual só grava incident_state_v2 (:1873-1878, que cita o custo antigo de ~400 UPDATEs por relatório). O git log mostra essas proteções já presentes antes de 16/11/2026, e o contador é cumulativo.
+collector_auth (seq_scan de 4,4 mi em challenges e pairing_rate_v1, 12,9 mi em pairings): runtime-v1.ts:71-78 e :116 `if (options.pairingRoute === true) await pairings.purgeFinished();`, e pairing-store-v1.ts:212-214 ('a volatile clock_timestamp() kept the expiry indexes unused (7.9 billion rows read in challenges in 67 days)'). A limpeza saiu do caminho de cada pedido. Os índices challenges_expiry_v2 (0005:5) e collector_pairings_device_v2 (0004:6) existem.
+school_state_v2 (1 linha), class_state_v2 (15) e device_status_v2 (5): todas as consultas usam igualdade na PK (ex.: :178, :191, :943, :2215). Numa tabela de 1 página, o seq scan é o plano ótimo.
+FKs sem índice apontadas pelo advisor: incident_ack_v2 e incident_version_v2(academic_year) → school_state_v2, que nunca é apagada (o reset faz UPDATE, :2465-2468); write_audit_v1 e recovery_audit_v1(request_id) → write_operation_v1, que não tem DELETE concedido (0002:60).
+`````
+
+**Problema**
+
+Criar índices ou 'otimizar' esses pontos não traria ganho e aumentaria o custo de escrita. Os números altos refletem execuções anteriores às correções (são contadores cumulativos) ou tabelas minúsculas, em que o seq scan lê uma única página. A retirada de pareamentos a cada pedido (DES-002) e o UPDATE→DELETE dos desafios (BD-010) já estão registrados na auditoria anterior.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+Nenhuma mudança de schema. Para confirmar com dados novos, sem escrita, tirar duas leituras com uma semana de intervalo e comparar as diferenças:
+  SELECT schemaname,relname,n_tup_upd,n_tup_hot_upd,seq_scan,idx_scan FROM pg_stat_user_tables
+  WHERE (schemaname,relname) IN (('attendance','incident_v2'),('attendance','device_status_v2'),('attendance','school_state_v2'),('attendance','class_state_v2'),('collector_auth','challenges'),('collector_auth','pairings'),('collector_auth','pairing_rate_v1'),('collector_auth','oauth_grants'));
+Esperado: incident_v2 com Δn_tup_upd próximo do número de ocorrências realmente editadas no Smecel, pairing_rate_v1 com Δseq_scan próximo de 96/dia (cron) mais os pareamentos, e device_status_v2 com n_tup_hot_upd ≈ n_tup_upd (atualizações HOT, sem índice em last_seen_at).
+
+**Ganho**
+
+Evita trabalho e índices inúteis e mostra como medir o efeito real das correções já publicadas.
+
+**Risco / cuidados da correção**
+
+Nenhum.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: As proteções de escrita existem nas linhas citadas: o upsert com IS DISTINCT FROM ... OR removed_at IS NOT NULL (service-v2.ts:1893-1897), `i.current_version_id<>v.id` (:1911), `removed_at IS NULL` (:1918) e o atalho do relatório igual (:1873-1878). A limpeza do Coletor saiu do caminho de cada pedido (collector/runtime-v1.ts:71-78 e :116; pairing-store-v1.ts:212-214). school_state_v2, class_state_v2 e device_status_v2 são tabelas mínimas acessadas pela PK, e device_status_v2 só tem a PK (0001:17-23), o que permite UPDATE HOT. Uma imprecisão sem efeito na conclusão: pelo git log, a proteção do upsert de incident_v2 entrou em 16/11/2026 (commit 6eaab69), não antes. Os contadores do snapshot são cumulativos e incluem o período anterior. A recomendação de não criar índices e de medir por diferença entre duas leituras é correta e só usa leitura.
+
+</details>
+
+---
+
+### BD-024 · INFO · Retenção já existente: correction_v2, conflict_v2, incident_ack_v2 e pruned_origin_v2 vão embora na virada de ano; system_health guarda 720 h; recovery_audit_v1 é caminho raro, mas vivo
+
+| Campo | Valor |
+|---|---|
+| Local | [`server/attendance/service-v2.ts:2406-2431`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2406-L2431) |
+| Categoria | retencao-dados |
+| Severidade | INFO |
+| Confiança do auditor | alta |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | X2 |
+| Outros locais | [`server/student-portal/observability/health-history-v1.ts:25-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/health-history-v1.ts#L25-L35)<br>[`server/student-portal/observability/signal-store-v1.ts:26-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/signal-store-v1.ts#L26-L36)<br>[`migrations/student-photos/0004_resumable_payload_v1.sql:54-70`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0004_resumable_payload_v1.sql#L54-L70)<br>[`server/student-photos/runtime-service-v1.ts:148-162`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/runtime-service-v1.ts#L148-L162) |
+
+**Evidência**
+
+`````ts
+service-v2.ts:2406-2431 (yearlyTables, apagadas numa única instrução em resetFrequencyYearV2, :2454-2464): 'incident_ack_v2','incident_state_v2','incident_v2','incident_version_v2','correction_v2','conflict_v2','origin_v2','pruned_origin_v2',... Fora da lista ficam só prune_run_v2 (guardada 'para sempre' por decisão do responsável, docs/attendance/README.md:44) e retired_request_v2.
+docs/attendance/README.md:45: 'o conflito fecha com uma linha de correção ... (decisões do dono em 20/10 e 23/10/2026)'. Snapshot: 8.472 conflitos e 8.471 correções, ou seja, praticamente todos fechados automaticamente por FOLLOW_LATEST_READING_SQL (:855-877).
+system_health: health-history-v1.ts:29-33 `DELETE ... WHERE observed_at <= statement_timestamp() - interval '720 hours' ... LIMIT 500`, e signal-store-v1.ts:30-34 faz o mesmo para portal_signal_v1. As leituras também filtram por 720 h (:91 e :93). Snapshot: 8.587 amostras ≈ 30 dias × 288.
+recovery_audit_v1: gravada por takeover_write_v1 (student-photos 0004:67-68), chamada em runtime-service-v1.ts:148-161 só quando outro administrador retoma a operação pendente de alguém (`if (receipt.actorId !== context.actorId)`).
+`````
+
+**Problema**
+
+Não há defeito. O snapshot classificava essas tabelas como 'sem retenção', mas a de attendance é a virada de ano, a de system_health é feita pelo Worker, e as trilhas de correção e de 'Estou ciente' (incident_ack_v2, confirmação da família) existem por decisão do responsável e não devem ser podadas antes. recovery_audit_v1 tem 0 linhas porque essa retomada cruzada nunca aconteceu, não porque o código esteja morto.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+Nenhuma ação. Se o responsável quiser reduzir a escrita, uma decisão dele (não do agente) poderia deixar de gravar correção para as mudanças automáticas do Smecel, já que o pruned_origin_v2 guarda o histórico das evidências. Isso alteraria FOLLOW_LATEST_READING_SQL (:873-877) e o README de attendance. Não remover recovery_audit_v1 nem takeover_write_v1.
+
+**Ganho**
+
+Evita propor podas que contrariam decisões registradas, ou remover um caminho de recuperação que existe, ainda que raro.
+
+**Risco / cuidados da correção**
+
+Nenhum.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferido. yearlyTables (service-v2.ts:2406-2431) inclui incident_ack_v2, correction_v2, conflict_v2, origin_v2 e pruned_origin_v2, apagadas num único comando em resetFrequencyYearV2 (:2454-2464). prune_run_v2 é guardada para sempre por decisão registrada (docs/attendance/README.md:44), e o fechamento automático de conflito com correção também (README.md:45). system_health tem retenção de 720 h feita pelo próprio código (health-history-v1.ts:25-35; signal-store-v1.ts:26-36), e as leituras filtram a mesma janela (:91). recovery_audit_v1 é gravada por takeover_write_v1, chamado em runtime-service-v1.ts:148-161 só quando outro administrador retoma a operação. É um caminho raro, mas vivo. Como observação informativa, evita podas contrárias a decisões registradas.
+
+</details>
+
+---
+
+### BD-025 · INFO · Histórico `admin_access.group_change_v1` guarda e-mails de pessoas sem prazo de retenção; a tela lê só os 100 últimos
 
 | Campo | Valor |
 |---|---|
@@ -1261,6 +1655,62 @@ Baixo; a escolha do prazo é do responsável.
 <details><summary>Notas da verificação</summary>
 
 Verificador: Confirmado. `record` (groups-store-v1.ts:97-114) grava `target` (e-mail da pessoa, até 320 caracteres), `actor_name` e `group_name` a cada mudança. `history` lê no máximo 100 linhas (groups-http-v1.ts:230), e a migration avisa "The history is only appended and read." com `GRANT SELECT, INSERT` (0002_groups_v1.sql:60-61). Nenhuma migration posterior (0003-0005) concede DELETE ou cria retenção, e o snapshot do banco registra 'Nenhum job de retenção para ... admin_access.*_change_v1' (7 linhas hoje). O pg_cron já é usado no projeto (migrations/collector/0007, 0008, 0010, 0013, 0016), então a sugestão não cria serviço novo, e o índice `group_change_v1_at` (0002:40) atende o DELETE por data. Não é backup nem tier, portanto está dentro do escopo (G2). Severidade info, com a escolha do prazo deixada ao responsável. Detalhe menor para quem implementar: a limpeza de `cron.job_run_details` (migrations/collector/0008_cron_history_retention_v2.sql) filtra por nome de job, então um job novo deve ser incluído nela ou rodar com baixa frequência.
+
+</details>
+
+---
+
+### BD-026 · INFO · Storage 'student-photos': 713 objetos contra 714 entregas é diferença de estimativa (n_live_tup); não há rotina de conciliação, mas o fluxo não gera órfãos fora de operações pendentes
+
+| Campo | Valor |
+|---|---|
+| Local | [`server/student-photos/write-coordinator-v1.ts:149-172`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/write-coordinator-v1.ts#L149-L172) |
+| Categoria | banco-dados |
+| Severidade | INFO |
+| Confiança do auditor | media |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | X2 |
+| Outros locais | [`server/student-photos/storage-v1.ts:172-203`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/storage-v1.ts#L172-L203)<br>[`server/student-photos/write-repository-v1.ts:259-283`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/write-repository-v1.ts#L259-L283)<br>[`migrations/student-photos/0005_supabase_storage_v1.sql:74-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0005_supabase_storage_v1.sql#L74-L83)<br>[`migrations/student-photos/0003_runtime_catalog_v1.sql:133-141`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0003_runtime_catalog_v1.sql#L133-L141) |
+
+**Evidência**
+
+`````ts
+Snapshot (linha 184): 'bucket student-photos ... 713 objetos ... asset_delivery_v1 tem 714 linhas vivas'. O 714 é n_live_tup, uma estimativa estatística, e não count(*).
+Upload antes do commit: write-coordinator-v1.ts:149-168 (claim → uploadAll → commit). storage-v1.ts:172 grava o objeto em um caminho determinístico, `write/${context.studentUid}/${requestId}/${variant}-${metadata.sha256}.webp`, e a retomada reaproveita o objeto existente (checkExisting, :180-193).
+Remoção de antigos: cleanup (write-coordinator-v1.ts:220-249) apaga cada asset de receipt.cleanup, e o pedido só fica 'complete' depois disso (write-repository-v1.ts:269-270).
+A entrega é invalidada pelo gatilho invalidate_asset_delivery_v1 (0003:133-141), e os caminhos aceitos são só 'legacy/<uid>/<sha>.webp' ou 'write/<uid>/<revisão>/<variante>-<sha>.webp' (0005:77-78).
+Grep por 'object/list' ou 'storage.objects' no código: nenhum. Não existe conciliação Storage × banco. write_payload_v1 tem 0 linhas vivas, ou seja, nenhuma operação preparada está pendente.
+`````
+
+**Problema**
+
+Pelo código, só ficam objetos sem referência quando uma operação pendente nunca é concluída (o upload veio antes do commit). Isso hoje não acontece, porque não há payload pendente. Uma entrega sem objeto só surgiria por apagamento manual no Storage. Como 714 é estimativa, a diferença de 1 não prova órfão nem referência quebrada, e o repositório não tem como detectar esses casos se acontecerem.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+Rodar uma vez, como leitura, no SQL Editor do Supabase (o responsável executa e só a contagem sai do banco):
+  SELECT
+   (SELECT count(*) FROM storage.objects WHERE bucket_id='student-photos') AS objetos,
+   (SELECT count(*) FROM student_photos.asset_delivery_v1) AS entregas,
+   (SELECT count(*) FROM storage.objects o WHERE o.bucket_id='student-photos'
+      AND NOT EXISTS(SELECT 1 FROM student_photos.asset_delivery_v1 d WHERE d.storage_path=o.name)
+      AND NOT EXISTS(SELECT 1 FROM student_photos.photo_family_v1 f WHERE f.assets->'portrait'->>'itemId'=o.name OR f.assets->'avatar'->>'itemId'=o.name)
+      AND NOT EXISTS(SELECT 1 FROM student_photos.photo_family_v1 f WHERE f.pending_request IS NOT NULL AND o.name LIKE 'write/'||f.student_uid||'/'||f.pending_request||'/%')) AS objetos_sem_referencia,
+   (SELECT count(*) FROM student_photos.asset_delivery_v1 d WHERE d.storage_path IS NOT NULL
+      AND NOT EXISTS(SELECT 1 FROM storage.objects o WHERE o.bucket_id='student-photos' AND o.name=d.storage_path)) AS entregas_sem_objeto;
+Se objetos_sem_referencia > 0, apagar esses objetos pela API do Storage (como faz storage-v1.ts:223-237), em operação manual autorizada. Se entregas_sem_objeto > 0, abrir o painel de foto do aluno no ADM, que republica a partir de photo_family_v1 (catalog-service-v1.ts:34-44), ou refazer a foto. Não criar serviço permanente de conciliação.
+
+**Ganho**
+
+Fecha a dúvida do snapshot com uma contagem exata e indica a correção mínima, se ela for necessária.
+
+**Risco / cuidados da correção**
+
+Nenhum para a consulta, que só lê. A eventual limpeza deve ser manual e conferida.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferido. O upload acontece antes do commit (write-coordinator-v1.ts:149-168), em caminho determinístico e reaproveitável (storage-v1.ts:172 e :180-193). A limpeza dos antigos é concluída antes de 'complete' (write-repository-v1.ts:259-283). O código não tem nenhuma conciliação Storage × banco. As chaves usadas na consulta proposta existem: o objeto fica em assets->variant->>'itemId' (storage-v1.ts:176; 0005:71), o caminho de escrita usa o requestId, que é o pending_request, e asset_delivery_v1.storage_path veio na 0005:14. 714 é n_live_tup, uma estimativa, então a diferença de 1 não prova órfão. A recomendação é uma contagem só de leitura e uma eventual limpeza manual, sem serviço permanente. Coerente com o AGENTS.md e dentro do escopo, porque não trata de backup.
 
 </details>
 

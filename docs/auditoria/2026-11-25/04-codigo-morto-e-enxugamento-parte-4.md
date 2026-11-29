@@ -4,7 +4,7 @@
 
 
 
-**Total:** 311 achados — CRÍTICA: 0 · ALTA: 0 · MÉDIA: 11 · BAIXA: 295 · INFO: 5
+**Total:** 246 achados — CRÍTICA: 0 · ALTA: 0 · MÉDIA: 7 · BAIXA: 237 · INFO: 2
 
 Parte 4 de 4.
 
@@ -12,171 +12,69 @@ Parte 4 de 4.
 
 | ID | Sev. | Título | Local |
 |---|---|---|---|
-| [ENX-234](04-codigo-morto-e-enxugamento-parte-4.md#enx-234--baixa--transporte-http-duplicado-incidentsclient-v1ts-e-scheduleclient-v1ts-reimplementam-frequencyjsonv2-com-leitura-do-corpo-inteiro-antes-do-limite) | BAIXA | Transporte HTTP duplicado: incidents/client-v1.ts (e schedule/client-v1.ts) reimplementam frequencyJsonV2 com leitura do corpo inteiro antes do limite | [`src/features/student-portal/incidents/client-v1.ts:45-89`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/incidents/client-v1.ts#L45-L89) |
-| [ENX-235](04-codigo-morto-e-enxugamento-parte-4.md#enx-235--baixa--agrupamento-de-aulas-e-marcas-por-dia-duplicado-na-página-de-frequência-com-mesclagem-de-turno-lido-duas-vezes-inalcançável-e-reordenações-redundantes) | BAIXA | Agrupamento de aulas e marcas por dia duplicado na página de Frequência, com mesclagem de "turno lido duas vezes" inalcançável e reordenações redundantes | [`src/features/student-portal/redesign/frequency-page-v3.tsx:132-959`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/frequency-page-v3.tsx#L132-L959) |
-| [ENX-236](04-codigo-morto-e-enxugamento-parte-4.md#enx-236--baixa--abas-boletimdisciplina-do-workspace-são-sempre-renderizadas-e-sempre-ocultadas-por-redesign-v3css-navegação-testada-só-em-jsdom) | BAIXA | Abas 'Boletim/Disciplina' do workspace são sempre renderizadas e sempre ocultadas por redesign-v3.css (navegação testada só em jsdom) | [`src/features/student-portal/redesign/redesign-v3.css:102-105`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/redesign-v3.css#L102-L105) |
-| [ENX-237](04-codigo-morto-e-enxugamento-parte-4.md#enx-237--baixa--declarações-e-marcações-mortasredundantes-no-css-do-portal-cover-sempre-presente-fundo-nunca-visível-gap-sobrescrito-separador-escondido-classe-sem-regra) | BAIXA | Declarações e marcações mortas/redundantes no CSS do Portal (cover sempre presente, fundo nunca visível, gap sobrescrito, separador escondido, classe sem regra) | [`src/features/student-portal/redesign/redesign-v3.css:159-1850`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/redesign-v3.css#L159-L1850) |
-| [ENX-238](04-codigo-morto-e-enxugamento-parte-4.md#enx-238--baixa--blocos-duplicados-do-relógio-compacto-pa3-now-e-pa3-countdown-em-redesign-v3css) | BAIXA | Blocos duplicados do relógio compacto (.pa3-now e .pa3-countdown) em redesign-v3.css | [`src/features/student-portal/redesign/redesign-v3.css:1025-1220`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/redesign-v3.css#L1025-L1220) |
-| [ENX-239](04-codigo-morto-e-enxugamento-parte-4.md#enx-239--baixa--campo-today-da-resposta-do-horário-é-calculado-no-sql-validado-e-devolvido-mas-nunca-usado) | BAIXA | Campo `today` da resposta do Horário é calculado no SQL, validado e devolvido, mas nunca usado | [`src/features/student-portal/schedule/client-v1.ts:43-89`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/schedule/client-v1.ts#L43-L89) |
-| [ENX-240](04-codigo-morto-e-enxugamento-parte-4.md#enx-240--baixa--cliente-do-horário-duplica-o-requestv1-do-cliente-de-ocorrências-e-o-prazo-de-15-s-fica-pendurado-após-cada-resposta) | BAIXA | Cliente do Horário duplica o requestV1 do cliente de Ocorrências (e o prazo de 15 s fica pendurado após cada resposta) | [`src/features/student-portal/schedule/client-v1.ts:51-91`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/schedule/client-v1.ts#L51-L91) |
-| [ENX-241](04-codigo-morto-e-enxugamento-parte-4.md#enx-241--baixa--avisos-do-portal-ajuste-de-relógio-duplicado-e-estado-entendi-sincronizado-por-efeito) | BAIXA | Avisos do Portal: ajuste de relógio duplicado e estado "Entendi" sincronizado por efeito | [`src/features/student-portal/shell/portal-notices-v1.tsx:27-306`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/portal-notices-v1.tsx#L27-L306) |
-| [ENX-242](04-codigo-morto-e-enxugamento-parte-4.md#enx-242--baixa--declarações-base-do-herói-e-da-folha-sempre-sobrescritas-pelas-três-faixas-de-media-query-css-morto-e-lacuna-767768px) | BAIXA | Declarações-base do herói e da folha sempre sobrescritas pelas três faixas de media query (CSS morto e lacuna 767–768px) | [`src/features/student-portal/shell/student-shell-v1.css:129-553`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.css#L129-L553) |
-| [ENX-243](04-codigo-morto-e-enxugamento-parte-4.md#enx-243--baixa--prop-logo-nunca-é-passada-e-as-regras-css--div-para-ela-não-se-aplicam-a-nada) | BAIXA | Prop `logo` nunca é passada e as regras CSS `> div` para ela não se aplicam a nada | [`src/features/student-portal/shell/student-shell-v1.tsx:50-456`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.tsx#L50-L456) |
-| [ENX-244](04-codigo-morto-e-enxugamento-parte-4.md#enx-244--baixa--ramos-de-studentportalpagev1-que-a-produção-nunca-alcança-esqueleto-de-carregamento-estado-maintenance-e-hero-no-ramo-de-erro) | BAIXA | Ramos de StudentPortalPageV1 que a produção nunca alcança: esqueleto de carregamento, estado 'maintenance' e hero no ramo de erro | [`src/features/student-portal/shell/student-shell-v1.tsx:383-541`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.tsx#L383-L541) |
-| [ENX-245](04-codigo-morto-e-enxugamento-parte-4.md#enx-245--baixa--estilos-e-espaço-inferior-reservados-para-a-barra-flutuante-boletimdisciplina-que-está-sempre-oculta-em-produção) | BAIXA | Estilos e espaço inferior reservados para a barra flutuante Boletim/Disciplina, que está sempre oculta em produção | [`src/features/student-portal/workspace/student-workspace-v1.css:1-707`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1-L707) |
-| [ENX-246](04-codigo-morto-e-enxugamento-parte-4.md#enx-246--baixa--seletor-que-nunca-casa-declarações-base-sempre-sobrescritas-e-bloco-de-movimento-reduzido-duplicado) | BAIXA | Seletor que nunca casa, declarações-base sempre sobrescritas e bloco de movimento reduzido duplicado | [`src/features/student-portal/workspace/student-workspace-v1.css:8-2639`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L8-L2639) |
-| [ENX-247](04-codigo-morto-e-enxugamento-parte-4.md#enx-247--baixa--escadas-de-nth-child-para-os-atrasos-da-lista-do-boletim-podem-virar-uma-variável-por-linha) | BAIXA | Escadas de :nth-child para os atrasos da lista do Boletim podem virar uma variável por linha | [`src/features/student-portal/workspace/student-workspace-v1.css:143-1220`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L143-L1220) |
-| [ENX-248](04-codigo-morto-e-enxugamento-parte-4.md#enx-248--baixa--variáveis-css-definidas-e-nunca-lidas---pa-score--parte-de-data-band-e-var--pa-band-ink-que-sempre-cai-no-fallback) | BAIXA | Variáveis CSS definidas e nunca lidas (--pa-score-*, parte de [data-band]) e var(--pa-band-ink) que sempre cai no fallback | [`src/features/student-portal/workspace/student-workspace-v1.css:247-303`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L247-L303) |
-| [ENX-249](04-codigo-morto-e-enxugamento-parte-4.md#enx-249--baixa--regras-dos-cartões-de-período-pa-period-tab-sobrescritas-ou-repetidas-sem-efeito) | BAIXA | Regras dos cartões de período (.pa-period-tab) sobrescritas ou repetidas sem efeito | [`src/features/student-portal/workspace/student-workspace-v1.css:1035-1477`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1035-L1477) |
-| [ENX-250](04-codigo-morto-e-enxugamento-parte-4.md#enx-250--baixa--halo-pulsante-e-demais-estilos-base-do-chip-brilhante-e-parte-do-excelente-nunca-são-aplicados) | BAIXA | Halo pulsante e demais estilos-base do chip 'Brilhante' (e parte do 'Excelente') nunca são aplicados | [`src/features/student-portal/workspace/student-workspace-v1.css:1627-1768`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1627-L1768) |
-| [ENX-251](04-codigo-morto-e-enxugamento-parte-4.md#enx-251--baixa--prop-profile-do-workspace-é-sempre-null-em-produção-código-usado-só-por-teste) | BAIXA | Prop `profile` do workspace é sempre null em produção (código usado só por teste) | [`src/features/student-portal/workspace/student-workspace-v1.tsx:408-465`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L408-L465) |
-| [ENX-252](04-codigo-morto-e-enxugamento-parte-4.md#enx-252--baixa--fallback-para-o-campo-legado-closingsummary-nunca-é-usado-com-o-servidor-atual) | BAIXA | Fallback para o campo legado `closingSummary` nunca é usado com o servidor atual | [`src/features/student-portal/workspace/student-workspace-v1.tsx:458-461`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L458-L461) |
-| [ENX-253](04-codigo-morto-e-enxugamento-parte-4.md#enx-253--baixa--markbandv1-duplica-a-regra-de-brilhante--90-que-já-existe-em-isbrilliantmarkv1) | BAIXA | markBandV1 duplica a regra de 'Brilhante' (≥ 90%) que já existe em isBrilliantMarkV1 | [`src/features/student-portal/workspace/student-workspace-v1.tsx:709-719`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L709-L719) |
-| [ENX-254](04-codigo-morto-e-enxugamento-parte-4.md#enx-254--baixa--scoreheadv1-recalcula-periodstatusv1-seis-vezes-e-a-nota-de-referência-duas-vezes-por-render) | BAIXA | ScoreHeadV1 recalcula periodStatusV1 seis vezes e a nota de referência duas vezes por render | [`src/features/student-portal/workspace/student-workspace-v1.tsx:1497-1562`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L1497-L1562) |
-| [ENX-255](04-codigo-morto-e-enxugamento-parte-4.md#enx-255--baixa--condição-redundante-na-composição-do-quantitativo-com-a-para) | BAIXA | Condição redundante na composição do quantitativo com a PARA | [`src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts:213-219`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts#L213-L219) |
-| [ENX-256](04-codigo-morto-e-enxugamento-parte-4.md#enx-256--baixa--avisos-calculados-pelo-motor-viajam-em-warningcodes-mas-nenhuma-tela-os-lê) | BAIXA | Avisos calculados pelo motor viajam em `warningCodes` mas nenhuma tela os lê | [`src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts:222-256`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts#L222-L256) |
-| [ENX-257](04-codigo-morto-e-enxugamento-parte-4.md#enx-257--baixa--motor-tem-ramos-inalcançáveis-desde-que-a-cobertura-passou-a-ser-sempre-completa-bn-dec-042) | BAIXA | Motor tem ramos inalcançáveis desde que a cobertura passou a ser sempre completa (BN-DEC-042) | [`src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts:342-395`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts#L342-L395) |
-| [ENX-258](04-codigo-morto-e-enxugamento-parte-4.md#enx-258--baixa--máximo-anual-e-fórmula-de-atinge-o-mínimo-reimplementados-fora-do-helper-único-do-núcleo) | BAIXA | Máximo anual e fórmula de 'atinge o mínimo' reimplementados fora do helper único do núcleo | [`src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts:7-22`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts#L7-L22) |
-| [ENX-259](04-codigo-morto-e-enxugamento-parte-4.md#enx-259--baixa--auditpendingsnapshotv1-é-export-de-produção-usado-só-pelo-teste) | BAIXA | `auditPendingSnapshotV1` é export de produção usado só pelo teste | [`src/platform/audit-pending-v1.ts:35-37`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/audit-pending-v1.ts#L35-L37) |
-| [ENX-260](04-codigo-morto-e-enxugamento-parte-4.md#enx-260--baixa--três-arquivos-de-repasse-sem-lógica-brand-marktsx-gradebook-council-surfacetsx-e-gradebook-workspace-pagetsx) | BAIXA | Três arquivos de repasse sem lógica: brand-mark.tsx, gradebook-council-surface.tsx e gradebook-workspace-page.tsx | [`src/platform/gradebook-workspace-page.tsx:1-5`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-page.tsx#L1-L5) |
-| [ENX-261](04-codigo-morto-e-enxugamento-parte-4.md#enx-261--baixa--mapa-de-áreas-do-banco-repetido-em-quatro-estruturas-e-pré-carga-de-áreas-que-a-pessoa-não-pode-abrir) | BAIXA | Mapa de áreas do Banco repetido em quatro estruturas e pré-carga de áreas que a pessoa não pode abrir | [`src/platform/gradebook-workspace-shell.tsx:131-160`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L131-L160) |
-| [ENX-262](04-codigo-morto-e-enxugamento-parte-4.md#enx-262--baixa--abas-internas-do-banco-tablist-teclado-refs-ficam-ocultas-por-css-em-produção-e-só-os-testes-as-usam) | BAIXA | Abas internas do Banco (tablist, teclado, refs) ficam ocultas por CSS em produção e só os testes as usam | [`src/platform/gradebook-workspace-shell.tsx:223-351`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L223-L351) |
-| [ENX-263](04-codigo-morto-e-enxugamento-parte-4.md#enx-263--baixa--exports-sem-consumidor-externo-ou-usados-só-por-testes-nos-módulos-do-lote) | BAIXA | Exports sem consumidor externo ou usados só por testes nos módulos do lote | [`src/platform/groups-client-v1.ts:10-79`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/groups-client-v1.ts#L10-L79) |
-| [ENX-264](04-codigo-morto-e-enxugamento-parte-4.md#enx-264--baixa--validação-de-e-mail-aviso-noticev1-e-normalização-de-texto-duplicados-nas-telas-de-acessosgrupos) | BAIXA | Validação de e-mail, aviso (NoticeV1) e normalização de texto duplicados nas telas de Acessos/Grupos | [`src/platform/groups-setting-v1.tsx:50-93`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/groups-setting-v1.tsx#L50-L93) |
-| [ENX-265](04-codigo-morto-e-enxugamento-parte-4.md#enx-265--baixa--guarddraft-na-lateral-é-redundante-e-bloqueia-ctrlcmdclique-para-abrir-área-em-nova-aba) | BAIXA | guardDraft na lateral é redundante e bloqueia Ctrl/Cmd+clique para abrir área em nova aba | [`src/platform/navigation.tsx:141-143`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/navigation.tsx#L141-L143) |
-| [ENX-266](04-codigo-morto-e-enxugamento-parte-4.md#enx-266--baixa--duas-barreiras-de-erro-empilhadas-no-banco-a-externa-areaerrorboundaryv1-nunca-recebe-erros) | BAIXA | Duas barreiras de erro empilhadas no Banco: a externa (AreaErrorBoundaryV1) nunca recebe erros | [`src/platform/pages.tsx:313-318`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/pages.tsx#L313-L318) |
-| [ENX-267](04-codigo-morto-e-enxugamento-parte-4.md#enx-267--baixa--correlationid-do-estado-de-erro-da-plataforma-nunca-é-preenchido-o-chip-correlação-do-app-é-inalcançável) | BAIXA | correlationId do estado de erro da plataforma nunca é preenchido; o chip 'Correlação' do App é inalcançável | [`src/platform/platform-data-v2.ts:7-10`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/platform-data-v2.ts#L7-L10) |
-| [ENX-268](04-codigo-morto-e-enxugamento-parte-4.md#enx-268--baixa--componente-emptystate-e-seu-css-não-são-usados-em-lugar-nenhum) | BAIXA | Componente EmptyState e seu CSS não são usados em lugar nenhum | [`src/platform/presentation.tsx:7-31`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/presentation.tsx#L7-L31) |
-| [ENX-269](04-codigo-morto-e-enxugamento-parte-4.md#enx-269--baixa--categoria-configuração-e-ícone-configuration-da-busca-nunca-são-produzidos-ramo-morto) | BAIXA | Categoria 'Configuração' e ícone 'configuration' da busca nunca são produzidos (ramo morto) | [`src/platform/search-model.ts:10-22`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/search-model.ts#L10-L22) |
-| [ENX-270](04-codigo-morto-e-enxugamento-parte-4.md#enx-270--baixa--estilo-do-contador-de-pendências-duplicado-entre-a-coluna-lateral-e-as-abas-de-seção) | BAIXA | Estilo do contador de pendências duplicado entre a coluna lateral e as abas de seção | [`src/platform/section-links-v1.css:7-22`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/section-links-v1.css#L7-L22) |
-| [ENX-271](04-codigo-morto-e-enxugamento-parte-4.md#enx-271--baixa--três-implementações-do-mesmo-leitor-periódico-da-coluna-lateral-saúde-conciliação-auditoria) | BAIXA | Três implementações do mesmo leitor periódico da coluna lateral (saúde, Conciliação, Auditoria) | [`src/platform/sidebar-health-v1.ts:16-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/sidebar-health-v1.ts#L16-L83) |
-| [ENX-272](04-codigo-morto-e-enxugamento-parte-4.md#enx-272--baixa--aliases-birthpublication-em-studentportalhref-e-no-tipo-studentportalsection-só-são-exercitados-por-testes) | BAIXA | Aliases 'birth'/'publication' em studentPortalHref e no tipo StudentPortalSection só são exercitados por testes | [`src/platform/student-portal-module.ts:37-52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/student-portal-module.ts#L37-L52) |
-| [ENX-273](04-codigo-morto-e-enxugamento-parte-4.md#enx-273--baixa--seções-legadas-birth-e-publication-em-studentportalsection-só-são-exercitadas-pelo-teste-reconstruction-1101) | BAIXA | Seções legadas 'birth' e 'publication' em StudentPortalSection só são exercitadas pelo teste reconstruction-1101 | [`src/platform/student-portal-module.ts:37-51`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/student-portal-module.ts#L37-L51) |
-| [ENX-274](04-codigo-morto-e-enxugamento-parte-4.md#enx-274--baixa--withstudentportalmodule-repete-no-cliente-o-filtro-que-o-servidor-já-aplica-ao-painel-do-aluno) | BAIXA | withStudentPortalModule repete no cliente o filtro que o servidor já aplica ao Painel do Aluno | [`src/platform/student-portal-module.ts:53-61`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/student-portal-module.ts#L53-L61) |
-| [ENX-275](04-codigo-morto-e-enxugamento-parte-4.md#enx-275--baixa--dupla-ativação-nas-análises-da-saúde-aba-selecionada-e-dentro-dela-botão-ver) | BAIXA | Dupla ativação nas análises da Saúde: aba selecionada e, dentro dela, botão 'Ver …' | [`src/platform/system-health-analysis-v1.tsx:16-40`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-analysis-v1.tsx#L16-L40) |
-| [ENX-276](04-codigo-morto-e-enxugamento-parte-4.md#enx-276--baixa--prop-intervalms-e-o-contexto-liverefreshintervalv1-de-liverefreshscopev1-são-usados-só-por-testes) | BAIXA | Prop `intervalMs` e o contexto LiveRefreshIntervalV1 de LiveRefreshScopeV1 são usados só por testes | [`src/shared/live-data/live-refresh-scope-v1.ts:3-38`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/live-data/live-refresh-scope-v1.ts#L3-L38) |
-| [ENX-277](04-codigo-morto-e-enxugamento-parte-4.md#enx-277--baixa--campos-requested-e-settledat-do-agendador-são-gravados-e-nunca-lidos) | BAIXA | Campos `requested` e `settledAt` do agendador são gravados e nunca lidos | [`src/shared/live-data/live-refresh-v1.ts:10-216`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/live-data/live-refresh-v1.ts#L10-L216) |
-| [ENX-278](04-codigo-morto-e-enxugamento-parte-4.md#enx-278--baixa--banco-de-notas-tem-dois-boundaries-de-erro-aninhados-com-comportamentos-opostos-o-areaerrorboundaryv1-externo-nunca-atua-e-seu-comentário-contradiz-o-interno) | BAIXA | Banco de notas tem dois boundaries de erro aninhados com comportamentos opostos; o AreaErrorBoundaryV1 externo nunca atua e seu comentário contradiz o interno | [`src/shared/ui/area-error-boundary-v1.tsx:18-48`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/ui/area-error-boundary-v1.tsx#L18-L48) |
-| [ENX-279](04-codigo-morto-e-enxugamento-parte-4.md#enx-279--baixa--exports-sem-consumidor-externo-pushstepv1-e-last_address_key_v1) | BAIXA | Exports sem consumidor externo: pushStepV1 e LAST_ADDRESS_KEY_V1 | [`src/shared/ui/history-step-v1.ts:73-81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/ui/history-step-v1.ts#L73-L81) |
-| [ENX-280](04-codigo-morto-e-enxugamento-parte-4.md#enx-280--baixa--código-morto-e-duplicado-em-preview-fetch-v1-rota-apime-inalcançável-export-sem-uso-tipo-e-comentário-repetidos-ramo-null-impossível) | BAIXA | Código morto e duplicado em preview-fetch-v1: rota /api/me inalcançável, export sem uso, tipo e comentário repetidos, ramo null impossível | [`src/student-portal-admin-preview/preview-fetch-v1.tsx:262-268`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal-admin-preview/preview-fetch-v1.tsx#L262-L268) |
-| [ENX-281](04-codigo-morto-e-enxugamento-parte-4.md#enx-281--baixa--regra-do-percentual-de-frequência-arredondado-a-1-casa-reescrita-na-demonstração-em-vez-de-vir-de-um-único-núcleo) | BAIXA | Regra do percentual de frequência (arredondado a 1 casa) reescrita na demonstração em vez de vir de um único núcleo | [`src/student-portal/demo-data-v3.ts:189-214`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/demo-data-v3.ts#L189-L214) |
-| [ENX-282](04-codigo-morto-e-enxugamento-parte-4.md#enx-282--baixa--demonstração-reimplementa-duas-vezes-o-helper-later-espera--abort-e-não-remove-o-listener-de-abort) | BAIXA | Demonstração reimplementa duas vezes o helper `later` (espera + abort) e não remove o listener de abort | [`src/student-portal/demo-data-v3.ts:274-478`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/demo-data-v3.ts#L274-L478) |
-| [ENX-283](04-codigo-morto-e-enxugamento-parte-4.md#enx-283--baixa--lista-de-abas-própria-do-banco-de-notas-é-montada-com-teclado-e-refs-mas-sempre-escondida-pelo-shell) | BAIXA | Lista de abas própria do Banco de notas é montada, com teclado e refs, mas sempre escondida pelo shell | [`src/styles.css:264-327`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L264-L327) |
-| [ENX-284](04-codigo-morto-e-enxugamento-parte-4.md#enx-284--baixa--cascata-do-shell-v2-em-camadas-de-sobrescrita-dezenas-de-declarações-sempre-anuladas-por-regras-posteriores) | BAIXA | Cascata do shell v2 em camadas de sobrescrita: dezenas de declarações sempre anuladas por regras posteriores | [`src/styles.css:1330-1762`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L1330-L1762) |
-| [ENX-285](04-codigo-morto-e-enxugamento-parte-4.md#enx-285--baixa--elementos-sempre-renderizados-e-sempre-ocultos-pelo-css-do-shell-atalho-ctrl-k-e-selotítulo-do-pageheader) | BAIXA | Elementos sempre renderizados e sempre ocultos pelo CSS do shell: atalho 'Ctrl K' e selo/título do PageHeader | [`src/styles.css:1695-1698`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L1695-L1698) |
-| [ENX-286](04-codigo-morto-e-enxugamento-parte-4.md#enx-286--baixa--gancho-de-depuração-morto-no-teste-de-rotas-do-coletor-collector_render_qa-grava-htmlcss-em-disco) | BAIXA | Gancho de depuração morto no teste de rotas do Coletor (COLLECTOR_RENDER_QA) grava HTML/CSS em disco | [`tests/collector/routes-v1.test.ts:203-212`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/collector/routes-v1.test.ts#L203-L212) |
-| [ENX-287](04-codigo-morto-e-enxugamento-parte-4.md#enx-287--baixa--testes-lápide-e-asserções-duplicadas-sobre-superfícies-aposentadas-audit-workspace-v1-centrais-clientes-legados-do-conselho) | BAIXA | Testes 'lápide' e asserções duplicadas sobre superfícies aposentadas (Audit Workspace V1, Centrais, clientes legados do Conselho) | [`tests/gradebook/audit-workspace-ui/retired-audit-workspace-v1.test.ts:12-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/audit-workspace-ui/retired-audit-workspace-v1.test.ts#L12-L42) |
-| [ENX-288](04-codigo-morto-e-enxugamento-parte-4.md#enx-288--baixa--teste-do-mapa-de-versões-fixa-um-documento-desatualizado-exige-que-import-persistence-transport-v7-inexistente-continue-historicalmemory) | BAIXA | Teste do mapa de versões fixa um documento desatualizado: exige que import-persistence-transport-v7 (inexistente) continue 'HISTORICAL/MEMORY' | [`tests/gradebook/contracts/contract-version-map-v1.test.ts:10-16`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/contracts/contract-version-map-v1.test.ts#L10-L16) |
-| [ENX-289](04-codigo-morto-e-enxugamento-parte-4.md#enx-289--baixa--contratos-de-entidades-acadêmicas-sem-consumidor-o-único-uso-é-um-teste-que-verifica-valores-que-ele-mesmo-escreveu) | BAIXA | Contratos de entidades acadêmicas sem consumidor: o único 'uso' é um teste que verifica valores que ele mesmo escreveu | [`tests/gradebook/entity-contracts/entities.test.ts:1-187`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/entity-contracts/entities.test.ts#L1-L187) |
-| [ENX-290](04-codigo-morto-e-enxugamento-parte-4.md#enx-290--baixa--funções-de-produção-do-import-batch-usadas-só-por-testes-mais-um-mock-morto-countworkbookoperationalclassesv1-workbookclasscomponentsv1-formatnote) | BAIXA | Funções de produção do import-batch usadas só por testes, mais um mock morto (countWorkbookOperationalClassesV1, workbookClassComponentsV1, formatNote) | [`tests/gradebook/import/synthetic-import-batch.test.ts:163-195`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/synthetic-import-batch.test.ts#L163-L195) |
-| [ENX-291](04-codigo-morto-e-enxugamento-parte-4.md#enx-291--baixa--compatibilidade-com-clientes-antigos-no-analytics-v6-includelearning-e-includestudentdimensions-opcionais-só-é-exercitada-por-testes) | BAIXA | Compatibilidade com 'clientes antigos' no Analytics V6 (includeLearning e includeStudentDimensions opcionais) só é exercitada por testes | [`tests/gradebook/performance/performance-learning-opt-in-v1.test.ts:11-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/performance-learning-opt-in-v1.test.ts#L11-L36) |
-| [ENX-292](04-codigo-morto-e-enxugamento-parte-4.md#enx-292--baixa--binding-gradebook_d1-e-provider-d1-mantidos-no-env-só-para-os-testes-montarem-mocks-que-nunca-podem-ser-chamados) | BAIXA | Binding GRADEBOOK_D1 e provider 'd1' mantidos no env só para os testes montarem mocks que nunca podem ser chamados | [`tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts:116-216`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts#L116-L216) |
-| [ENX-293](04-codigo-morto-e-enxugamento-parte-4.md#enx-293--baixa--production-releasetestts-repete-asserts-de-platform-contract-e-platform-snapshot) | BAIXA | production-release.test.ts repete asserts de platform-contract e platform-snapshot | [`tests/production-release.test.ts:16-33`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/production-release.test.ts#L16-L33) |
-| [ENX-294](04-codigo-morto-e-enxugamento-parte-4.md#enx-294--baixa--ramo-de-upgrade-websocket-status-101-em-withsecurityheaders-e-seu-teste-não-têm-mais-rota-no-adm) | BAIXA | Ramo de upgrade WebSocket (status 101) em withSecurityHeaders e seu teste não têm mais rota no ADM | [`tests/security.test.ts:94-98`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/security.test.ts#L94-L98) |
-| [ENX-295](04-codigo-morto-e-enxugamento-parte-4.md#enx-295--baixa--janela-de-compatibilidade-de-selo-sem-propósito-v1-expirou-em-23112026-o-teste-só-exercita-ramo-morto) | BAIXA | Janela de compatibilidade de selo sem propósito (v1) expirou em 23/11/2026; o teste só exercita ramo morto | [`tests/session.test.ts:49-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/session.test.ts#L49-L83) |
-| [ENX-296](04-codigo-morto-e-enxugamento-parte-4.md#enx-296--baixa--pt_br_up_to_3_decimals_v1-existe-só-para-o-teste-equivalências-comparam-intl-com-intl) | BAIXA | PT_BR_UP_TO_3_DECIMALS_V1 existe só para o teste; equivalências comparam Intl com Intl | [`tests/shared/locale-format-v1.test.ts:61-73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/shared/locale-format-v1.test.ts#L61-L73) |
-| [ENX-297](04-codigo-morto-e-enxugamento-parte-4.md#enx-297--baixa--iteach-de-um-único-caso-com-ramos-mortos-e-aftereachcleanup-redundante-em-reconciliation-ui) | BAIXA | it.each de um único caso com ramos mortos e afterEach(cleanup) redundante em reconciliation-ui | [`tests/student-identity/reconciliation-ui-v1.test.tsx:284-386`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-identity/reconciliation-ui-v1.test.tsx#L284-L386) |
-| [ENX-298](04-codigo-morto-e-enxugamento-parte-4.md#enx-298--baixa--leitor-de-identidade-compartilhado-existe-só-em-tests-contrato-de-produção-exporta-schema-usado-apenas-por-ele-e-a-doc-aponta-arquivo-inexistente) | BAIXA | Leitor de identidade 'compartilhado' existe só em tests/; contrato de produção exporta schema usado apenas por ele e a doc aponta arquivo inexistente | [`tests/student-identity/resolve-student-identity-helper.ts:12-66`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-identity/resolve-student-identity-helper.ts#L12-L66) |
-| [ENX-299](04-codigo-morto-e-enxugamento-parte-4.md#enx-299--baixa--teste-mantém-o-fallback-servidor-sem-leitura-conjunta-404405-do-photo-memory-compatibilidade-com-servidor-publicado-antes-da-leitura-em-lote) | BAIXA | Teste mantém o fallback 'servidor sem leitura conjunta' (404/405) do photo-memory, compatibilidade com servidor publicado antes da leitura em lote | [`tests/student-photos/photo-memory-v1.test.tsx:243-268`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-photos/photo-memory-v1.test.tsx#L243-L268) |
-| [ENX-300](04-codigo-morto-e-enxugamento-parte-4.md#enx-300--baixa--mesma-bateria-de-guarda-de-origemsessão-do-adm-testada-duas-vezes-porque-allowed-está-copiado-em-dois-handlers) | BAIXA | Mesma bateria de guarda de origem/sessão do ADM testada duas vezes porque allowed() está copiado em dois handlers | [`tests/student-portal/admin/http-v1.test.ts:206-286`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/http-v1.test.ts#L206-L286) |
-| [ENX-301](04-codigo-morto-e-enxugamento-parte-4.md#enx-301--baixa--preview-local-v1ts-é-helper-manual-sem-script-que-depende-de-esbuild-transitivo-e-mantém-readme-divergente) | BAIXA | preview-local-v1.ts é helper manual sem script, que depende de esbuild transitivo e mantém README divergente | [`tests/student-portal/frontend-integration/preview-local-v1.ts:1-147`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/frontend-integration/preview-local-v1.ts#L1-L147) |
-| [ENX-302](04-codigo-morto-e-enxugamento-parte-4.md#enx-302--baixa--reconciliation_fallback_1269_v1md-manda-executar-arquivos-de-preview-que-não-existem) | BAIXA | RECONCILIATION_FALLBACK_1269_V1.md manda executar arquivos de preview que não existem | [`tests/student-portal/load/RECONCILIATION_FALLBACK_1269_V1.md:19-128`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/RECONCILIATION_FALLBACK_1269_V1.md#L19-L128) |
-| [ENX-303](04-codigo-morto-e-enxugamento-parte-4.md#enx-303--baixa--turnstile-provider-proofts-nunca-é-executado-por-nenhum-config-script-ou-workflow) | BAIXA | turnstile-provider-proof.ts nunca é executado por nenhum config, script ou workflow | [`tests/student-portal/security/turnstile-provider-proof.ts:1-38`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/security/turnstile-provider-proof.ts#L1-L38) |
-| [ENX-304](04-codigo-morto-e-enxugamento-parte-4.md#enx-304--baixa--fixture-de-nascimento-simula-escritas-birth-writebirth-batch-que-o-servidor-já-recusa-85-linhas-mortas-e-o-teste-duplica-a-validação-de-um-schema-aposentado) | BAIXA | Fixture de nascimento simula escritas birth-write/birth-batch que o servidor já recusa (≈85 linhas mortas) e o teste duplica a validação de um schema aposentado | [`tests/student-portal/ui/birth-year/fixtures-v1.ts:66-152`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/birth-year/fixtures-v1.ts#L66-L152) |
-| [ENX-305](04-codigo-morto-e-enxugamento-parte-4.md#enx-305--baixa--ramos-e-opções-mortos-em-fixtures-e-helpers-de-teste-credenciais-publicação-personalizações) | BAIXA | Ramos e opções mortos em fixtures e helpers de teste (credenciais, publicação, personalizações) | [`tests/student-portal/ui/credentials/fixtures-v1.ts:83-195`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/credentials/fixtures-v1.ts#L83-L195) |
-| [ENX-306](04-codigo-morto-e-enxugamento-parte-4.md#enx-306--baixa--mesma-classificação-de-falha-repetívelretry-after-implementada-em-5-controladores-e-testada-de-novo-em-4-arquivos) | BAIXA | Mesma classificação de falha repetível/Retry-After implementada em 5 controladores e testada de novo em 4 arquivos | [`tests/student-portal/ui/sessions/session-mutation-v1.test.ts:46-86`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/sessions/session-mutation-v1.test.ts#L46-L86) |
-| [ENX-307](04-codigo-morto-e-enxugamento-parte-4.md#enx-307--info--restos-do-runtime-d1-aposentado-1079-e-documentação-atual-descrevendo-rotas-que-não-existem-mais) | INFO | Restos do runtime D1 aposentado (#1079) e documentação 'atual' descrevendo rotas que não existem mais | [`server/env.ts:17-73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/env.ts#L17-L73) |
-| [ENX-308](04-codigo-morto-e-enxugamento-parte-4.md#enx-308--info--telemetria-permanente-de-desempenho-da-importação-observador-sql-cabeçalho-x-gradebook-commit-diagnostics-e-painel-diagnóstico-de-tempo-é-candidata-a-enxugamento-agora-que-o-importador-está-homologado) | INFO | Telemetria permanente de desempenho da importação (observador SQL, cabeçalho X-Gradebook-Commit-Diagnostics e painel "Diagnóstico de tempo") é candidata a enxugamento agora que o importador está homologado | [`server/gradebook/persistence/postgres/import-performance-observer-v1.ts:166-462`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/import-performance-observer-v1.ts#L166-L462) |
-| [ENX-309](04-codigo-morto-e-enxugamento-parte-4.md#enx-309--info--prop-renderartifact-de-studentcredentialsv1-existe-só-para-os-testes-e-faz-a-ui-nunca-exercitar-o-renderizador-real) | INFO | Prop renderArtifact de StudentCredentialsV1 existe só para os testes e faz a UI nunca exercitar o renderizador real | [`src/features/student-portal-admin/credentials/student-credentials-v1.tsx:19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/student-credentials-v1.tsx#L19) |
-| [ENX-310](04-codigo-morto-e-enxugamento-parte-4.md#enx-310--info--com-admin_automatic_reads_v1--false-a-cadência-e-a-invalidação-por-evento-do-agendador-ao-vivo-são-inalcançáveis-em-produção) | INFO | Com ADMIN_AUTOMATIC_READS_V1 = false, a cadência e a invalidação por evento do agendador ao vivo são inalcançáveis em produção | [`src/shared/live-data/live-refresh-v1.ts:36-84`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/live-data/live-refresh-v1.ts#L36-L84) |
-| [ENX-311](04-codigo-morto-e-enxugamento-parte-4.md#enx-311--info--parametrizações-que-não-variam-nada-iteach-com-largura-ignorada-pelo-jsdom-e-iteach-de-um-único-caso) | INFO | Parametrizações que não variam nada: it.each com largura ignorada pelo JSDOM e it.each de um único caso | [`tests/live-data/stable-read-status-v1.test.tsx:8-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/live-data/stable-read-status-v1.test.tsx#L8-L35) |
+| [ENX-188](04-codigo-morto-e-enxugamento-parte-4.md#enx-188--baixa--agrupamento-de-aulas-e-marcas-por-dia-duplicado-na-página-de-frequência-com-mesclagem-de-turno-lido-duas-vezes-inalcançável-e-reordenações-redundantes) | BAIXA | Agrupamento de aulas e marcas por dia duplicado na página de Frequência, com mesclagem de "turno lido duas vezes" inalcançável e reordenações redundantes | [`src/features/student-portal/redesign/frequency-page-v3.tsx:132-959`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/frequency-page-v3.tsx#L132-L959) |
+| [ENX-189](04-codigo-morto-e-enxugamento-parte-4.md#enx-189--baixa--abas-boletimdisciplina-do-workspace-são-sempre-renderizadas-e-sempre-ocultadas-com-css-de-barra-flutuante-morto) | BAIXA | Abas 'Boletim/Disciplina' do workspace são sempre renderizadas e sempre ocultadas, com CSS de barra flutuante morto | [`src/features/student-portal/redesign/redesign-v3.css:102-105`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/redesign-v3.css#L102-L105) |
+| [ENX-190](04-codigo-morto-e-enxugamento-parte-4.md#enx-190--baixa--declarações-e-marcações-mortas-no-css-do-portal-modificador-cover-sempre-presente-fundo-verde-nunca-visível-gap-sobrescrito-classe-pa-flip__flap-sem-regra) | BAIXA | Declarações e marcações mortas no CSS do Portal (modificador cover sempre presente, fundo verde nunca visível, gap sobrescrito, classe pa-flip__flap sem regra) | [`src/features/student-portal/redesign/redesign-v3.css:159-456`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/redesign-v3.css#L159-L456) |
+| [ENX-191](04-codigo-morto-e-enxugamento-parte-4.md#enx-191--baixa--blocos-duplicados-do-relógio-compacto-pa3-now-e-pa3-countdown-em-redesign-v3css) | BAIXA | Blocos duplicados do relógio compacto (.pa3-now e .pa3-countdown) em redesign-v3.css | [`src/features/student-portal/redesign/redesign-v3.css:1025-1220`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/redesign-v3.css#L1025-L1220) |
+| [ENX-192](04-codigo-morto-e-enxugamento-parte-4.md#enx-192--baixa--campo-today-da-resposta-do-horário-é-calculado-no-sql-validado-e-devolvido-mas-nunca-usado) | BAIXA | Campo `today` da resposta do Horário é calculado no SQL, validado e devolvido, mas nunca usado | [`src/features/student-portal/schedule/client-v1.ts:43-89`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/schedule/client-v1.ts#L43-L89) |
+| [ENX-193](04-codigo-morto-e-enxugamento-parte-4.md#enx-193--baixa--avisos-do-portal-ajuste-de-relógio-duplicado-e-estado-entendi-sincronizado-por-efeito) | BAIXA | Avisos do Portal: ajuste de relógio duplicado e estado "Entendi" sincronizado por efeito | [`src/features/student-portal/shell/portal-notices-v1.tsx:27-306`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/portal-notices-v1.tsx#L27-L306) |
+| [ENX-194](04-codigo-morto-e-enxugamento-parte-4.md#enx-194--baixa--declarações-base-do-herói-sempre-sobrescritas-pelas-três-faixas-de-media-query-css-morto-e-lacunas-fracionárias-em-767768px-e-11991200px) | BAIXA | Declarações-base do herói sempre sobrescritas pelas três faixas de media query (CSS morto) e lacunas fracionárias em 767–768px e 1199–1200px | [`src/features/student-portal/shell/student-shell-v1.css:129-546`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.css#L129-L546) |
+| [ENX-195](04-codigo-morto-e-enxugamento-parte-4.md#enx-195--baixa--prop-logo-nunca-é-passada-e-as-regras-css--div-para-ela-não-se-aplicam-a-nada) | BAIXA | Prop `logo` nunca é passada e as regras CSS `> div` para ela não se aplicam a nada | [`src/features/student-portal/shell/student-shell-v1.tsx:50-456`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.tsx#L50-L456) |
+| [ENX-196](04-codigo-morto-e-enxugamento-parte-4.md#enx-196--baixa--ramos-de-studentportalpagev1-que-a-produção-nunca-alcança-esqueleto-de-carregamento-estado-maintenance-e-hero-no-ramo-de-erro) | BAIXA | Ramos de StudentPortalPageV1 que a produção nunca alcança: esqueleto de carregamento, estado 'maintenance' e hero no ramo de erro | [`src/features/student-portal/shell/student-shell-v1.tsx:383-541`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.tsx#L383-L541) |
+| [ENX-197](04-codigo-morto-e-enxugamento-parte-4.md#enx-197--baixa--seletor-que-nunca-casa-declarações-base-sempre-sobrescritas-e-bloco-de-movimento-reduzido-duplicado) | BAIXA | Seletor que nunca casa, declarações-base sempre sobrescritas e bloco de movimento reduzido duplicado | [`src/features/student-portal/workspace/student-workspace-v1.css:8-2639`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L8-L2639) |
+| [ENX-198](04-codigo-morto-e-enxugamento-parte-4.md#enx-198--baixa--escadas-de-nth-child-para-os-atrasos-da-lista-do-boletim-podem-virar-uma-variável-por-linha) | BAIXA | Escadas de :nth-child para os atrasos da lista do Boletim podem virar uma variável por linha | [`src/features/student-portal/workspace/student-workspace-v1.css:143-1220`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L143-L1220) |
+| [ENX-199](04-codigo-morto-e-enxugamento-parte-4.md#enx-199--baixa--variáveis-css-definidas-e-nunca-lidas---pa-score--parte-de-data-band-e-var--pa-band-ink-que-sempre-cai-no-fallback) | BAIXA | Variáveis CSS definidas e nunca lidas (--pa-score-*, parte de [data-band]) e var(--pa-band-ink) que sempre cai no fallback | [`src/features/student-portal/workspace/student-workspace-v1.css:247-303`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L247-L303) |
+| [ENX-200](04-codigo-morto-e-enxugamento-parte-4.md#enx-200--baixa--regras-dos-cartões-de-período-pa-period-tab-sobrescritas-ou-repetidas-sem-efeito) | BAIXA | Regras dos cartões de período (.pa-period-tab) sobrescritas ou repetidas sem efeito | [`src/features/student-portal/workspace/student-workspace-v1.css:1035-1477`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1035-L1477) |
+| [ENX-201](04-codigo-morto-e-enxugamento-parte-4.md#enx-201--baixa--halo-pulsante-e-demais-estilos-base-do-chip-brilhante-e-parte-do-excelente-nunca-são-aplicados) | BAIXA | Halo pulsante e demais estilos-base do chip 'Brilhante' (e parte do 'Excelente') nunca são aplicados | [`src/features/student-portal/workspace/student-workspace-v1.css:1627-1768`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1627-L1768) |
+| [ENX-202](04-codigo-morto-e-enxugamento-parte-4.md#enx-202--baixa--prop-profile-do-workspace-é-sempre-null-em-produção-código-usado-só-por-teste) | BAIXA | Prop `profile` do workspace é sempre null em produção (código usado só por teste) | [`src/features/student-portal/workspace/student-workspace-v1.tsx:408-465`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L408-L465) |
+| [ENX-203](04-codigo-morto-e-enxugamento-parte-4.md#enx-203--baixa--limiar-brilhante--90-recalculado-em-markbandv1-do-portal-em-vez-de-reutilizar-isbrilliantmarkv1) | BAIXA | Limiar 'Brilhante' (≥ 90%) recalculado em markBandV1 do Portal em vez de reutilizar isBrilliantMarkV1 | [`src/features/student-portal/workspace/student-workspace-v1.tsx:709-718`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L709-L718) |
+| [ENX-204](04-codigo-morto-e-enxugamento-parte-4.md#enx-204--baixa--scoreheadv1-recalcula-periodstatusv1-seis-vezes-e-a-nota-de-referência-duas-vezes-por-render) | BAIXA | ScoreHeadV1 recalcula periodStatusV1 seis vezes e a nota de referência duas vezes por render | [`src/features/student-portal/workspace/student-workspace-v1.tsx:1497-1562`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L1497-L1562) |
+| [ENX-205](04-codigo-morto-e-enxugamento-parte-4.md#enx-205--baixa--condição-redundante-na-composição-do-quantitativo-com-a-para) | BAIXA | Condição redundante na composição do quantitativo com a PARA | [`src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts:213-219`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts#L213-L219) |
+| [ENX-206](04-codigo-morto-e-enxugamento-parte-4.md#enx-206--baixa--avisos-calculados-pelo-motor-viajam-em-warningcodes-mas-nenhuma-tela-os-lê) | BAIXA | Avisos calculados pelo motor viajam em `warningCodes` mas nenhuma tela os lê | [`src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts:222-256`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts#L222-L256) |
+| [ENX-207](04-codigo-morto-e-enxugamento-parte-4.md#enx-207--baixa--motor-tem-ramos-inalcançáveis-desde-que-a-cobertura-passou-a-ser-sempre-completa-bn-dec-042) | BAIXA | Motor tem ramos inalcançáveis desde que a cobertura passou a ser sempre completa (BN-DEC-042) | [`src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts:342-395`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts#L342-L395) |
+| [ENX-208](04-codigo-morto-e-enxugamento-parte-4.md#enx-208--baixa--auditpendingsnapshotv1-é-export-de-produção-usado-só-pelo-teste) | BAIXA | `auditPendingSnapshotV1` é export de produção usado só pelo teste | [`src/platform/audit-pending-v1.ts:35-37`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/audit-pending-v1.ts#L35-L37) |
+| [ENX-209](04-codigo-morto-e-enxugamento-parte-4.md#enx-209--baixa--três-arquivos-de-repasse-sem-lógica-brand-marktsx-gradebook-council-surfacetsx-e-gradebook-workspace-pagetsx) | BAIXA | Três arquivos de repasse sem lógica: brand-mark.tsx, gradebook-council-surface.tsx e gradebook-workspace-page.tsx | [`src/platform/gradebook-workspace-page.tsx:1-5`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-page.tsx#L1-L5) |
+| [ENX-210](04-codigo-morto-e-enxugamento-parte-4.md#enx-210--baixa--mapa-de-áreas-do-banco-repetido-em-quatro-estruturas-e-pré-carga-de-áreas-que-a-pessoa-não-pode-abrir) | BAIXA | Mapa de áreas do Banco repetido em quatro estruturas e pré-carga de áreas que a pessoa não pode abrir | [`src/platform/gradebook-workspace-shell.tsx:131-160`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L131-L160) |
+| [ENX-211](04-codigo-morto-e-enxugamento-parte-4.md#enx-211--baixa--abas-internas-do-banco-tablist-teclado-refs-e-css-ficam-ocultas-por-css-em-produção-e-só-os-testes-as-usam) | BAIXA | Abas internas do Banco (tablist, teclado, refs e CSS) ficam ocultas por CSS em produção e só os testes as usam | [`src/platform/gradebook-workspace-shell.tsx:223-351`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L223-L351) |
+| [ENX-212](04-codigo-morto-e-enxugamento-parte-4.md#enx-212--baixa--exports-sem-consumidor-externo-e-re-export-usado-só-por-teste-nos-módulos-da-plataforma) | BAIXA | Exports sem consumidor externo e re-export usado só por teste nos módulos da plataforma | [`src/platform/groups-client-v1.ts:57-79`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/groups-client-v1.ts#L57-L79) |
+| [ENX-213](04-codigo-morto-e-enxugamento-parte-4.md#enx-213--baixa--validação-de-e-mail-aviso-noticev1-e-normalização-de-texto-duplicados-nas-telas-de-acessosgrupos) | BAIXA | Validação de e-mail, aviso (NoticeV1) e normalização de texto duplicados nas telas de Acessos/Grupos | [`src/platform/groups-setting-v1.tsx:50-93`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/groups-setting-v1.tsx#L50-L93) |
+| [ENX-214](04-codigo-morto-e-enxugamento-parte-4.md#enx-214--baixa--correlationid-do-estado-de-erro-da-plataforma-nunca-é-preenchido-o-chip-correlação-do-app-é-inalcançável) | BAIXA | correlationId do estado de erro da plataforma nunca é preenchido; o chip 'Correlação' do App é inalcançável | [`src/platform/platform-data-v2.ts:7-10`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/platform-data-v2.ts#L7-L10) |
+| [ENX-215](04-codigo-morto-e-enxugamento-parte-4.md#enx-215--baixa--componente-emptystate-e-seu-css-não-são-usados-em-lugar-nenhum) | BAIXA | Componente EmptyState e seu CSS não são usados em lugar nenhum | [`src/platform/presentation.tsx:7-31`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/presentation.tsx#L7-L31) |
+| [ENX-216](04-codigo-morto-e-enxugamento-parte-4.md#enx-216--baixa--categoria-configuração-e-ícone-configuration-da-busca-nunca-são-produzidos-ramo-morto) | BAIXA | Categoria 'Configuração' e ícone 'configuration' da busca nunca são produzidos (ramo morto) | [`src/platform/search-model.ts:10-22`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/search-model.ts#L10-L22) |
+| [ENX-217](04-codigo-morto-e-enxugamento-parte-4.md#enx-217--baixa--estilo-do-contador-de-pendências-duplicado-entre-a-coluna-lateral-e-as-abas-de-seção) | BAIXA | Estilo do contador de pendências duplicado entre a coluna lateral e as abas de seção | [`src/platform/section-links-v1.css:7-22`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/section-links-v1.css#L7-L22) |
+| [ENX-218](04-codigo-morto-e-enxugamento-parte-4.md#enx-218--baixa--dois-leitores-periódicos-quase-idênticos-na-coluna-lateral-saúde-e-conciliação) | BAIXA | Dois leitores periódicos quase idênticos na coluna lateral (saúde e Conciliação) | [`src/platform/sidebar-health-v1.ts:16-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/sidebar-health-v1.ts#L16-L83) |
+| [ENX-219](04-codigo-morto-e-enxugamento-parte-4.md#enx-219--baixa--seções-legadas-birth-e-publication-em-studentportalsection-só-existem-para-um-teste-e-a-descrição-da-área-qr-ainda-anuncia-nascimento) | BAIXA | Seções legadas 'birth' e 'publication' em StudentPortalSection só existem para um teste, e a descrição da área QR ainda anuncia 'Nascimento' | [`src/platform/student-portal-module.ts:15-52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/student-portal-module.ts#L15-L52) |
+| [ENX-220](04-codigo-morto-e-enxugamento-parte-4.md#enx-220--baixa--withstudentportalmodule-repete-no-cliente-o-filtro-que-o-servidor-já-aplica-ao-painel-do-aluno) | BAIXA | withStudentPortalModule repete no cliente o filtro que o servidor já aplica ao Painel do Aluno | [`src/platform/student-portal-module.ts:53-61`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/student-portal-module.ts#L53-L61) |
+| [ENX-221](04-codigo-morto-e-enxugamento-parte-4.md#enx-221--baixa--dupla-ativação-nas-análises-da-saúde-aba-selecionada-e-dentro-dela-botão-ver) | BAIXA | Dupla ativação nas análises da Saúde: aba selecionada e, dentro dela, botão 'Ver …' | [`src/platform/system-health-analysis-v1.tsx:16-40`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-analysis-v1.tsx#L16-L40) |
+| [ENX-222](04-codigo-morto-e-enxugamento-parte-4.md#enx-222--baixa--prop-intervalms-e-o-contexto-liverefreshintervalv1-de-liverefreshscopev1-são-usados-só-por-testes) | BAIXA | Prop `intervalMs` e o contexto LiveRefreshIntervalV1 de LiveRefreshScopeV1 são usados só por testes | [`src/shared/live-data/live-refresh-scope-v1.ts:3-38`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/live-data/live-refresh-scope-v1.ts#L3-L38) |
+| [ENX-223](04-codigo-morto-e-enxugamento-parte-4.md#enx-223--baixa--campos-requested-e-settledat-do-agendador-são-gravados-e-nunca-lidos) | BAIXA | Campos `requested` e `settledAt` do agendador são gravados e nunca lidos | [`src/shared/live-data/live-refresh-v1.ts:10-216`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/live-data/live-refresh-v1.ts#L10-L216) |
+| [ENX-224](04-codigo-morto-e-enxugamento-parte-4.md#enx-224--baixa--banco-de-notas-tem-dois-boundaries-de-erro-aninhados-com-comportamentos-opostos-o-areaerrorboundaryv1-externo-nunca-atua-e-seu-comentário-contradiz-o-interno) | BAIXA | Banco de notas tem dois boundaries de erro aninhados com comportamentos opostos; o AreaErrorBoundaryV1 externo nunca atua e seu comentário contradiz o interno | [`src/shared/ui/area-error-boundary-v1.tsx:18-48`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/ui/area-error-boundary-v1.tsx#L18-L48) |
+| [ENX-225](04-codigo-morto-e-enxugamento-parte-4.md#enx-225--baixa--exports-sem-consumidor-externo-pushstepv1-e-last_address_key_v1) | BAIXA | Exports sem consumidor externo: pushStepV1 e LAST_ADDRESS_KEY_V1 | [`src/shared/ui/history-step-v1.ts:73-81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/ui/history-step-v1.ts#L73-L81) |
+| [ENX-226](04-codigo-morto-e-enxugamento-parte-4.md#enx-226--baixa--código-morto-e-duplicado-em-preview-fetch-v1-rota-apime-inalcançável-export-sem-uso-tipo-e-comentário-repetidos-ramo-null-impossível) | BAIXA | Código morto e duplicado em preview-fetch-v1: rota /api/me inalcançável, export sem uso, tipo e comentário repetidos, ramo null impossível | [`src/student-portal-admin-preview/preview-fetch-v1.tsx:262-268`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal-admin-preview/preview-fetch-v1.tsx#L262-L268) |
+| [ENX-227](04-codigo-morto-e-enxugamento-parte-4.md#enx-227--baixa--regra-do-percentual-de-frequência-arredondado-a-1-casa-reescrita-na-demonstração-em-vez-de-vir-de-um-único-núcleo) | BAIXA | Regra do percentual de frequência (arredondado a 1 casa) reescrita na demonstração em vez de vir de um único núcleo | [`src/student-portal/demo-data-v3.ts:189-214`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/demo-data-v3.ts#L189-L214) |
+| [ENX-228](04-codigo-morto-e-enxugamento-parte-4.md#enx-228--baixa--demonstração-reimplementa-duas-vezes-o-helper-later-espera--abort-e-não-remove-o-listener-de-abort) | BAIXA | Demonstração reimplementa duas vezes o helper `later` (espera + abort) e não remove o listener de abort | [`src/student-portal/demo-data-v3.ts:274-478`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/demo-data-v3.ts#L274-L478) |
+| [ENX-229](04-codigo-morto-e-enxugamento-parte-4.md#enx-229--baixa--elementos-sempre-renderizados-e-sempre-ocultos-pelo-css-do-shell-atalho-ctrl-k-da-busca-e-selotítulo-visual-do-pageheader) | BAIXA | Elementos sempre renderizados e sempre ocultos pelo CSS do shell: atalho 'Ctrl K' da busca e selo/título visual do PageHeader | [`src/styles.css:1695-1698`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L1695-L1698) |
+| [ENX-230](04-codigo-morto-e-enxugamento-parte-4.md#enx-230--baixa--gancho-de-depuração-morto-no-teste-de-rotas-do-coletor-collector_render_qa-grava-htmlcss-em-disco) | BAIXA | Gancho de depuração morto no teste de rotas do Coletor (COLLECTOR_RENDER_QA) grava HTML/CSS em disco | [`tests/collector/routes-v1.test.ts:203-212`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/collector/routes-v1.test.ts#L203-L212) |
+| [ENX-231](04-codigo-morto-e-enxugamento-parte-4.md#enx-231--baixa--testes-lápide-que-guardam-nomes-e-caminhos-já-removidos-audit-workspace-v1-centrais-clientes-legados-do-conselho-com-asserções-duplicadas) | BAIXA | Testes 'lápide' que guardam nomes e caminhos já removidos (Audit Workspace V1, Centrais, clientes legados do Conselho), com asserções duplicadas | [`tests/gradebook/audit-workspace-ui/retired-audit-workspace-v1.test.ts:12-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/audit-workspace-ui/retired-audit-workspace-v1.test.ts#L12-L42) |
+| [ENX-232](04-codigo-morto-e-enxugamento-parte-4.md#enx-232--baixa--compatibilidade-com-clientes-antigos-no-analytics-v6-includelearning-e-includestudentdimensions-opcionais-só-é-exercitada-por-testes) | BAIXA | Compatibilidade com 'clientes antigos' no Analytics V6 (includeLearning e includeStudentDimensions opcionais) só é exercitada por testes | [`tests/gradebook/performance/performance-learning-opt-in-v1.test.ts:11-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/performance-learning-opt-in-v1.test.ts#L11-L36) |
+| [ENX-233](04-codigo-morto-e-enxugamento-parte-4.md#enx-233--baixa--production-releasetestts-repete-asserts-de-platform-contract-e-platform-snapshot) | BAIXA | production-release.test.ts repete asserts de platform-contract e platform-snapshot | [`tests/production-release.test.ts:16-33`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/production-release.test.ts#L16-L33) |
+| [ENX-234](04-codigo-morto-e-enxugamento-parte-4.md#enx-234--baixa--ramo-de-upgrade-websocket-status-101-em-withsecurityheaders-e-seu-teste-não-têm-mais-rota-no-adm) | BAIXA | Ramo de upgrade WebSocket (status 101) em withSecurityHeaders e seu teste não têm mais rota no ADM | [`tests/security.test.ts:94-98`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/security.test.ts#L94-L98) |
+| [ENX-235](04-codigo-morto-e-enxugamento-parte-4.md#enx-235--baixa--pt_br_up_to_3_decimals_v1-existe-só-para-o-teste-equivalências-comparam-intl-com-intl) | BAIXA | PT_BR_UP_TO_3_DECIMALS_V1 existe só para o teste; equivalências comparam Intl com Intl | [`tests/shared/locale-format-v1.test.ts:61-73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/shared/locale-format-v1.test.ts#L61-L73) |
+| [ENX-236](04-codigo-morto-e-enxugamento-parte-4.md#enx-236--baixa--iteach-de-um-único-caso-com-ramos-mortos-e-aftereachcleanup-redundante-em-reconciliation-ui) | BAIXA | it.each de um único caso com ramos mortos e afterEach(cleanup) redundante em reconciliation-ui | [`tests/student-identity/reconciliation-ui-v1.test.tsx:284-386`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-identity/reconciliation-ui-v1.test.tsx#L284-L386) |
+| [ENX-237](04-codigo-morto-e-enxugamento-parte-4.md#enx-237--baixa--preview-local-v1ts-é-helper-manual-sem-script-que-depende-de-esbuild-transitivo-e-mantém-readme-divergente) | BAIXA | preview-local-v1.ts é helper manual sem script, que depende de esbuild transitivo e mantém README divergente | [`tests/student-portal/frontend-integration/preview-local-v1.ts:1-147`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/frontend-integration/preview-local-v1.ts#L1-L147) |
+| [ENX-238](04-codigo-morto-e-enxugamento-parte-4.md#enx-238--baixa--reconciliation_fallback_1269_v1md-manda-executar-arquivos-de-preview-que-não-existem) | BAIXA | RECONCILIATION_FALLBACK_1269_V1.md manda executar arquivos de preview que não existem | [`tests/student-portal/load/RECONCILIATION_FALLBACK_1269_V1.md:19-128`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/RECONCILIATION_FALLBACK_1269_V1.md#L19-L128) |
+| [ENX-239](04-codigo-morto-e-enxugamento-parte-4.md#enx-239--baixa--turnstile-provider-proofts-nunca-é-executado-por-nenhum-config-script-ou-workflow) | BAIXA | turnstile-provider-proof.ts nunca é executado por nenhum config, script ou workflow | [`tests/student-portal/security/turnstile-provider-proof.ts:1-38`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/security/turnstile-provider-proof.ts#L1-L38) |
+| [ENX-240](04-codigo-morto-e-enxugamento-parte-4.md#enx-240--baixa--fixture-de-nascimento-mantém-um-simulador-de-birth-writebirth-batch-cerca-de-85-linhas-que-nenhum-teste-usa-e-que-o-servidor-já-recusa) | BAIXA | Fixture de nascimento mantém um simulador de birth-write/birth-batch (cerca de 85 linhas) que nenhum teste usa e que o servidor já recusa | [`tests/student-portal/ui/birth-year/fixtures-v1.ts:66-152`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/birth-year/fixtures-v1.ts#L66-L152) |
+| [ENX-241](04-codigo-morto-e-enxugamento-parte-4.md#enx-241--baixa--ramos-e-opções-mortos-em-fixtures-e-helpers-de-teste-credenciais-publicação-personalizações) | BAIXA | Ramos e opções mortos em fixtures e helpers de teste (credenciais, publicação, personalizações) | [`tests/student-portal/ui/credentials/fixtures-v1.ts:83-195`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/credentials/fixtures-v1.ts#L83-L195) |
+| [ENX-242](04-codigo-morto-e-enxugamento-parte-4.md#enx-242--baixa--o-ramo-de-assets-do-edge-do-portal-é-inalcançável-em-produção-o-_routesjson-exclui-assets-e-os-testes-validam-um-roteamento-diferente-do-real) | BAIXA | O ramo de assets do edge do Portal é inalcançável em produção (o _routes.json exclui /assets/*), e os testes validam um roteamento diferente do real | [`workers/student-portal/edge/[[path]].ts:21-133`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/edge/%5B%5Bpath%5D%5D.ts#L21-L133) |
+| [ENX-243](04-codigo-morto-e-enxugamento-parte-4.md#enx-243--baixa--o-fetch-padrão-do-worker-do-portal-duplica-o-portalselfentrypointfetch-e-só-testes-o-alcançam) | BAIXA | O fetch padrão do Worker do Portal duplica o PortalSelfEntrypoint.fetch, e só testes o alcançam | [`workers/student-portal/index.ts:60-200`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/index.ts#L60-L200) |
+| [ENX-244](04-codigo-morto-e-enxugamento-parte-4.md#enx-244--baixa--ferramenta-de-prova-temporária-do-hyperdrive-705-ainda-mantida-com-job-manual-que-publica-worker-com-o-token-de-deploy-usada-pela-última-vez-em-12092026) | BAIXA | Ferramenta de prova temporária do Hyperdrive (#705) ainda mantida, com job manual que publica Worker com o token de deploy; usada pela última vez em 12/09/2026 | [`workers/student-portal/prove-runtime.mjs:1-86`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/prove-runtime.mjs#L1-L86) |
+| [ENX-245](04-codigo-morto-e-enxugamento-parte-4.md#enx-245--info--fixtures-sintéticas-de-teste-moram-em-shared-árvore-de-contratos-de-produção) | INFO | Fixtures sintéticas de teste moram em shared/ (árvore de contratos de produção) | [`shared/student-portal-contracts/fixtures-v1.ts:1-51`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/fixtures-v1.ts#L1-L51) |
+| [ENX-246](04-codigo-morto-e-enxugamento-parte-4.md#enx-246--info--parametrizações-que-não-variam-nada-iteach-com-largura-ignorada-pelo-jsdom-e-iteach-de-um-único-caso) | INFO | Parametrizações que não variam nada: it.each com largura ignorada pelo JSDOM e it.each de um único caso | [`tests/live-data/stable-read-status-v1.test.tsx:8-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/live-data/stable-read-status-v1.test.tsx#L8-L35) |
 
 ## Achados
 
-### ENX-234 · BAIXA · Transporte HTTP duplicado: incidents/client-v1.ts (e schedule/client-v1.ts) reimplementam frequencyJsonV2 com leitura do corpo inteiro antes do limite
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal/incidents/client-v1.ts:45-89`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/incidents/client-v1.ts#L45-L89) |
-| Categoria | desnecessario |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C37 |
-| Outros locais | [`src/features/student-portal/schedule/client-v1.ts:51-89`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/schedule/client-v1.ts#L51-L89)<br>[`src/features/student-portal/frequency/client-v2.ts:36-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/frequency/client-v2.ts#L36-L83)<br>[`src/features/student-portal/redesign/use-cached-read-v3.ts:2`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/use-cached-read-v3.ts#L2) |
-
-**Evidência**
-
-`````ts
-58 async function requestV1<T>(…): Promise<T> {
-64   const response = await fetcher(path, { ...init, credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: requestSignalV1(init.signal) });
-71   if (response.status === 401) throw new FrequencyClientErrorV2('unauthenticated');
-72   if (response.status === 403) throw new FrequencyClientErrorV2('forbidden');
-73   if (!response.headers.get('content-type')?.toLowerCase().startsWith('application/json'))
-75   const text = await response.text();
-77   if (text.length > 2_000_000) throw new FrequencyClientErrorV2('unavailable');
-80     body = JSON.parse(text);
-85   if (failed.success) throw new FrequencyClientErrorV2(failed.data.state);
-87   if (!response.ok || !parsed.success) throw new FrequencyClientErrorV2('unavailable');
-50   .passthrough();
-
-Cópia quase literal em src/features/student-portal/schedule/client-v1.ts:65-89 (limite 200_000). Versão com leitura limitada por bytes em src/features/student-portal/frequency/client-v2.ts:36-83 (frequencyJsonV2: reader.read() com `size > 2_000_000`).
-`````
-
-**Problema**
-
-Três implementações do mesmo transporte privado (status 401/403 → estado, exigência de JSON, limite de tamanho, JSON.parse, falha tipada) precisam ser mantidas em sincronia. As duas cópias são mais fracas que a original: `response.text()` baixa e decodifica a resposta inteira antes de checar o limite, e `text.length` conta unidades UTF-16, não bytes. Além disso, o erro de Ocorrências e de Horário se chama `FrequencyClientErrorV2`, importado de frequency/client-v2.ts, o que dá a falsa impressão de que essas páginas dependem da Frequência. `.passthrough()` está obsoleto no Zod 4 (o projeto usa ^4.6.7), que recomenda `z.looseObject`.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Em frequency/client-v2.ts, extrair das linhas 36-78 uma função de leitura sem regra de falha:
-```ts
-export async function portalJsonBodyV2(fetcher: typeof fetch, path: string, init: RequestInit, maxBytes = 2_000_000) {
-  const response = await fetcher(path, { ...init, credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: requestSignalV1(init.signal) });
-  // linhas 48-78 atuais, trocando 2_000_000 por maxBytes
-  return { response, body };
-}
-export async function frequencyJsonV2(fetcher: typeof fetch, path: string, init: RequestInit) {
-  const { response, body } = await portalJsonBodyV2(fetcher, path, init);
-  const failure = failureV2.safeParse(body);
-  if (failure.success) throw new FrequencyClientErrorV2(failure.data.state);
-  if (!response.ok) throw new FrequencyClientErrorV2('unavailable');
-  return body;
-}
-```
-2) incidents/client-v1.ts:58-89: ANTES as 32 linhas de requestV1. DEPOIS:
-```ts
-async function requestV1<T>(fetcher: typeof fetch, path: string, init: RequestInit, schema: z.ZodType<T>) {
-  const { response, body } = await portalJsonBodyV2(fetcher, path, init);
-  const failed = failure.safeParse(body);
-  if (failed.success) throw new FrequencyClientErrorV2(failed.data.state);
-  const parsed = schema.safeParse(body);
-  if (!response.ok || !parsed.success) throw new FrequencyClientErrorV2('unavailable');
-  return parsed.data;
-}
-```
-e linhas 45-50: `const failure = z.looseObject({ contractVersion: z.literal(1), state: z.enum([...]) });`.
-3) schedule/client-v1.ts:65-87: mesmo padrão com `portalJsonBodyV2(fetcher, '/api/student/schedule', { signal }, 200_000)` e `z.looseObject` nas linhas 51-56.
-4) Opcional, mudança mecânica ampla: renomear `FrequencyClientErrorV2` para um nome neutro (ex.: `PortalReadErrorV2`) num módulo compartilhado (src/features/student-portal/shared/), mantendo `export { PortalReadErrorV2 as FrequencyClientErrorV2 }` até migrar os imports (use-cached-read-v3.ts:2, incidents-page-v3.tsx:18, gradebook/import/frequency-client-v2.ts:9 e os testes listados pelo Grep).
-5) Validar com `npx vitest run tests/student-portal/ui/incidents tests/student-portal/ui/redesign/incidents-page-v3.test.tsx tests/student-portal/ui/redesign/schedule-page-v3.test.tsx tests/student-portal/ui/frequency` e `npm run verify`.
-
-**Ganho**
-
-Cerca de 45 linhas duplicadas a menos, um único ponto para regras de transporte do Portal e limite de tamanho aplicado antes de bufferizar o corpo.
-
-**Risco / cuidados da correção**
-
-Baixo. Os mesmos estados de erro são preservados. A diferença é que o limite passa a ser aplicado em bytes durante o download.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Verificado. incidents/client-v1.ts:58-89 e schedule/client-v1.ts:65-89 reimplementam quase literalmente o transporte de frequencyJsonV2 (client-v2.ts:36-83): 401/403 viram estado, exige-se content-type JSON, há limite de tamanho, JSON.parse e erro tipado. As duas cópias usam `response.text()` antes de checar o limite e medem `text.length` em unidades UTF-16, enquanto a original lê em fluxo e conta bytes. Ambas lançam FrequencyClientErrorV2, importado da pasta de Frequência. `.passthrough()` está marcado como @deprecated no Zod 4 instalado (node_modules/zod/v4/classic/schemas.d.ts:494, "Use z.looseObject() or .loose()"). A proposta separa corretamente o leitor de corpo da regra de falha, o que é necessário porque frequency usa contractVersion 2 com `.strict()` e incidents/schedule usam versão 1 com loose. Os estados de erro são preservados e use-cached-read-v3 continua recebendo FrequencyClientErrorV2. Severidade baixa adequada. Melhoria possível ao aplicar: colocar o leitor em src/features/student-portal/shared/, ao lado de request-signal-v1, em vez de frequency/client-v2.ts, para não manter o acoplamento com a Frequência.
-
-</details>
-
----
-
-### ENX-235 · BAIXA · Agrupamento de aulas e marcas por dia duplicado na página de Frequência, com mesclagem de "turno lido duas vezes" inalcançável e reordenações redundantes
+### ENX-188 · BAIXA · Agrupamento de aulas e marcas por dia duplicado na página de Frequência, com mesclagem de "turno lido duas vezes" inalcançável e reordenações redundantes
 
 | Campo | Valor |
 |---|---|
@@ -265,7 +163,7 @@ Verificador: A duplicação existe: ringTotalsOf (322-331) e useMonthDaysV3 (941
 
 ---
 
-### ENX-236 · BAIXA · Abas 'Boletim/Disciplina' do workspace são sempre renderizadas e sempre ocultadas por redesign-v3.css (navegação testada só em jsdom)
+### ENX-189 · BAIXA · Abas 'Boletim/Disciplina' do workspace são sempre renderizadas e sempre ocultadas, com CSS de barra flutuante morto
 
 | Campo | Valor |
 |---|---|
@@ -273,8 +171,8 @@ Verificador: A duplicação existe: ringTotalsOf (322-331) e useMonthDaysV3 (941
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C38 |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C38, C40 |
 | Outros locais | [`src/features/student-portal/workspace/student-workspace-v1.tsx:2013-2027`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L2013-L2027)<br>[`src/features/student-portal/workspace/student-workspace-v1.css:563-584`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L563-L584)<br>[`src/features/student-portal/workspace/student-workspace-v1.css:679-681`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L679-L681)<br>[`src/features/student-portal/workspace/student-workspace-v1.css:705-707`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L705-L707)<br>[`tests/student-portal/ui/workspace/student-workspace-v1.test.tsx:34-56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/workspace/student-workspace-v1.test.tsx#L34-L56)<br>[`src/features/student-portal/redesign/portal-pages-v3.tsx:359-362`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/portal-pages-v3.tsx#L359-L362) |
 
 **Evidência**
@@ -290,13 +188,16 @@ portal-pages-v3.tsx:391 sempre aplica `pa3-panel pa3-panel--${id}` e PortalPages
 
 **Problema**
 
-Código de produção renderizado e escondido incondicionalmente: um tablist inteiro com ícones, mais ~30 linhas de CSS de posicionamento, existem só para serem ocultados; os testes validam uma navegação que o usuário real nunca vê, dando falsa cobertura. Para leitores de tela, os tabpanels ficam rotulados por abas inexistentes na árvore de acessibilidade (display:none).
+O workspace de Notas renderiza sempre `<Surface className="pa-workspace-nav-surface"><Tabs.ListContainer><Tabs.List aria-label="Áreas do Portal do Aluno">… Boletim … Disciplina …` (student-workspace-v1.tsx:2013-2027). O único caminho de renderização (student-shell-v1.tsx:484 → PortalPagesV3 → PortalMenuPagesV3, portal-pages-v3.tsx:243-255 e 391) sempre aplica `pa3-panel--grades`, e `.pa3-panel--grades .pa-workspace-nav-surface { display: none; }` (redesign-v3.css:102-105) a esconde em qualquer largura. Por isso, o CSS de posicionamento da barra flutuante em student-workspace-v1.css:563-584 (`position: fixed`, `bottom`, `width`, `box-shadow`, `.tabs__tab`), 679-681 e 705-707 nunca tem efeito visual. A navegação real entre as áreas é feita por `goArea` (abrir disciplina no boletim e `onBack`, 2064) e pelo histórico (popstate, 1987-1999). Os testes em tests/student-portal/ui/workspace/student-workspace-v1.test.tsx:34-56 e 528 clicam nessa tablist no jsdom, sem CSS, e cobrem uma navegação que o usuário nunca vê.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-Opção mínima (sem mudar comportamento): remover o CSS morto em src/features/student-portal/workspace/student-workspace-v1.css:563-584 (`.pa-workspace-nav-surface`, `> *`, `.tabs__tab`), 679-681 e 705-707, mantendo a regra de ocultação em redesign-v3.css:102-105.
-Opção completa (recomendada): em student-workspace-v1.tsx:2004-2027 substituir `<Tabs ...>` + `<Surface className="pa-workspace-nav-surface">...</Surface>` por renderização condicional por `area` (a troca de área já é feita por `goArea`/histórico nas linhas ~1960-2001), removendo `Tabs.Panel` em favor de `<div role="region">` com o mesmo conteúdo; então remover redesign-v3.css:102-105, o CSS citado acima e os imports `LayoutDashboard`/`BookOpenCheck`/`Surface` se ficarem sem uso (conferir com Grep). Atualizar tests/student-portal/ui/workspace/student-workspace-v1.test.tsx:34-56 para navegar pela ação real (abrir uma disciplina no boletim e voltar), não pela tablist.
-Validação: `npx vitest run tests/student-portal/ui/workspace/student-workspace-v1.test.tsx` e conferência no preview de que abrir/voltar de uma disciplina continua igual (inclusive botão Voltar do navegador).
+Opção mínima (recomendada, resultado visual idêntico):
+1. src/features/student-portal/workspace/student-workspace-v1.css: remover 563-576 (`.pa-workspace-nav-surface { position: fixed; … backdrop-filter: blur(14px); }`), 578-580 (`.pa-workspace-nav-surface > * { max-width: 100%; }`), 582-584 (`.pa-workspace-nav-surface .tabs__tab { gap: 0.42rem; }`), 679-681 (`.pa-workspace-nav-surface { width: 22rem; }` dentro de `@media (min-width: 760px)`) e 705-707 (`.pa-workspace-nav-surface { width: calc(100% - 1rem); }` dentro de `@media (max-width: 420px)`).
+2. Manter redesign-v3.css:102-105, que continua escondendo o Surface.
+3. Conferir com Grep que `pa-workspace-nav-surface` só reste em student-workspace-v1.tsx:2013 e redesign-v3.css:103.
+Opção completa (opcional, risco médio-baixo): em student-workspace-v1.tsx:2004-2027, deixar de renderizar o `<Surface className="pa-workspace-nav-surface">…</Surface>` e trocar `<Tabs>`/`<Tabs.Panel>` por renderização condicional por `area`, preservando o foco que hoje é levado ao h2 de `[data-area-live]` (useLayoutEffect 1965-1977, que procura `:scope > [role="tabpanel"]`; ajustar esse seletor). Depois, remover redesign-v3.css:102-105 e os imports `LayoutDashboard`, `BookOpenCheck` e `Surface` que ficarem sem uso (conferir com Grep). Atualizar tests/student-portal/ui/workspace/student-workspace-v1.test.tsx:34-56 e 528 para navegar pela ação real (abrir a disciplina pelo boletim e usar Voltar/popstate) em vez da tablist.
+Validação: `npx vitest run tests/student-portal/ui/workspace/student-workspace-v1.test.tsx` e conferência no preview de que abrir uma disciplina e voltar (inclusive pelo botão Voltar do navegador) continua igual.
 
 **Ganho**
 
@@ -306,17 +207,39 @@ Menos DOM e CSS no Portal, testes que refletem a navegação real e árvore de a
 
 Opção mínima: nulo. Opção completa: médio-baixo — React Aria Tabs também cuida do foco/seleção; é preciso preservar o foco ao trocar de área.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C40** — Estilos e espaço inferior reservados para a barra flutuante Boletim/Disciplina, que está sempre oculta em produção ([`src/features/student-portal/workspace/student-workspace-v1.css:1-707`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1-L707))
+
+  Correção proposta por esse lote:
+
+  1) Linha 5: apagar `padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));`.
+  2) Apagar 563–584 (`.pa-workspace-nav-surface`, `> *` e `.tabs__tab`).
+  3) No @media (min-width: 760px), 674–686: apagar as regras `.pa-student-workspace { padding-bottom ... }` (675–677) e `.pa-workspace-nav-surface { width: 22rem }` (679–681). Veja o achado de declarações redundantes sobre o `.pa-boletim-section` que sobra nesse bloco.
+  4) No @media (max-width: 420px): apagar 705–707.
+  5) Manter no TSX o Surface com o Tabs.List (student-workspace-v1.tsx:2013–2028), porque o RAC Tabs precisa da TabList para os painéis, e manter o display:none em redesign-v3.css:103 (ou movê-lo para cá como a única regra de `.pa-workspace-nav-surface`, já que o workspace só existe nesse painel).
+  Grep confirma que nenhum teste referencia `pa-workspace-nav-surface` nem `5.75rem`.
+  Validação: em 360 px e 1280 px, o fim da página Notas deve ter o mesmo respiro inferior da Frequência, o último cartão não pode ficar sob o menu fixo e a navegação por Tab até o último controle continua visível (scroll-padding-bottom de redesign-v3.css:432).
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O achado procede. StudentPortalWorkspaceV1 só é renderizado em student-shell-v1.tsx:484, sempre dentro de PortalPagesV3. Esse caminho usa sempre PortalMenuPagesV3, com a classe `pa3-panel pa3-panel--grades` (portal-pages-v3.tsx:391), e `.pa3-panel--grades .pa-workspace-nav-surface { display: none }` tem especificidade maior que as regras da barra flutuante. Ajustes necessários: (1) a afirmação sobre acessibilidade era imprecisa, porque aria-labelledby apontando para elementos com display:none ainda produz o nome do tabpanel; o problema real é a falsa cobertura dos testes e um tablist sem uso. (2) Os testes que usam a tablist incluem também a linha 528 de student-workspace-v1.test.tsx, além de 34-56. (3) A volta do Disciplina para o Boletim já existe sem a tablist (`onBack`, student-workspace-v1.tsx:2064). Recomendo a opção mínima, sem risco; a completa fica como etapa opcional.
+
+</details>
+
 ---
 
-### ENX-237 · BAIXA · Declarações e marcações mortas/redundantes no CSS do Portal (cover sempre presente, fundo nunca visível, gap sobrescrito, separador escondido, classe sem regra)
+### ENX-190 · BAIXA · Declarações e marcações mortas no CSS do Portal (modificador cover sempre presente, fundo verde nunca visível, gap sobrescrito, classe pa-flip__flap sem regra)
 
 | Campo | Valor |
 |---|---|
-| Local | [`src/features/student-portal/redesign/redesign-v3.css:159-1850`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/redesign-v3.css#L159-L1850) |
+| Local | [`src/features/student-portal/redesign/redesign-v3.css:159-456`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/redesign-v3.css#L159-L456) |
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C38 |
 | Outros locais | [`src/features/student-portal/redesign/portal-pages-v3.tsx:374`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/portal-pages-v3.tsx#L374)<br>[`src/features/student-portal/redesign/frequency-page-v3.tsx:1117-1122`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/frequency-page-v3.tsx#L1117-L1122)<br>[`src/features/student-portal/redesign/incidents-page-v3.tsx:95`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/incidents-page-v3.tsx#L95)<br>[`tests/student-portal/ui/redesign/incidents-page-v3.test.tsx:73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/redesign/incidents-page-v3.test.tsx#L73)<br>[`src/features/student-portal/shell/portal-notices-v1.tsx:103-114`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/portal-notices-v1.tsx#L103-L114) |
 
@@ -332,16 +255,16 @@ Opção mínima: nulo. Opção completa: médio-baixo — React Aria Tabs també
 
 **Problema**
 
-Regras e classes que não produzem efeito aumentam o CSS, confundem a manutenção (o comentário de 301 descreve um layout com barra superior que não existe mais) e mantêm marcação apenas para satisfazer testes (o separador ' · ' que o usuário nunca vê).
+(a) redesign-v3.css:301-311: o comentário fala em 'side bar under the top bar' e `.pa3-nav { top: 3.6rem; }` (311), mas portal-pages-v3.tsx:374, único uso, sempre aplica `className="pa3-app pa3-app--cover"`. Assim, `.pa3-app--cover .pa3-nav { top: 0; }` (304-306) sempre vence e o modificador é constante; o mesmo vale para `.pa3-app--cover .pa-shell--with-hero .pa-shell-content` (428). (b) `.pa3-day { … background: var(--pa3-green-soft); }` (199-212, linha 206): todos os estados emitidos por frequency-page-v3.tsx:1117-1122 sobrescrevem o fundo. clear → `.pa3-kind--clear` transparent (452-453); missed → gradientes (474-485); pending → `#fff` (404-405); off/unknown/future → transparent (214-217); holiday → `#eef2f7` (1236-1237). O verde nunca aparece. As três declarações de `.pa3-kind--clear` (452-456) são inúteis: o fundo repete a mesma anulação, e `color`/`cursor` são sempre sobrescritos por `.pa3-day.pa3-kind--clear` (459-462), já que `pa3-kind--clear` só é aplicado a botões `.pa3-day`. (c) `.pa3-legend { … gap: 0.7rem; … column-gap: 1.1rem; row-gap: 0.3rem; }` (159-170): o `gap` da linha 161 é integralmente anulado. (e) src/features/student-portal/shell/portal-notices-v1.tsx:103-106 emite `pa-flip__flap` (`${flap ? ' pa-flip__flap' : ''}`), mas nenhuma folha de estilo nem teste usa essa classe. São regras e marcações sem efeito, que aumentam o CSS e confundem a manutenção: o comentário de 301 descreve um layout com barra superior que não existe mais.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-(a) redesign-v3.css: apagar 304-306 (`.pa3-app--cover .pa3-nav { top: 0; }`) e, em 311, trocar `top: 3.6rem;` por `top: 0;` (atualizar o comentário de 301 e 303); em 428 trocar `.pa3-app--cover .pa-shell--with-hero .pa-shell-content` por `.pa3-app .pa-shell--with-hero .pa-shell-content`; em portal-pages-v3.tsx:374 usar `className="pa3-app"`. Conferir com Grep que `pa3-app--cover` não resta em lugar algum.
-(b) Em 206 trocar `background: var(--pa3-green-soft);` por `background: transparent;` e apagar `background: transparent;` de 215-217 e de 453; apagar 454-455 (`color`/`cursor` de `.pa3-kind--clear`, sempre sobrescritos). Resultado visual idêntico.
-(c) Apagar a linha 161 (`gap: 0.7rem;`).
-(d) Apagar 1848-1850 e, em incidents-page-v3.tsx:95, remover o span do separador (o período e os dias já ficam em células distintas da grade `.pa3-incident-leave`); ajustar tests/student-portal/ui/redesign/incidents-page-v3.test.tsx:73 e 82 para verificar os dois textos separadamente (ex.: 'De 22/10/2026 a 28/10/2026' e '3 dias').
-(e) portal-notices-v1.tsx:103-106: remover o parâmetro `flap` de `half(...)` e o trecho `${flap ? ' pa-flip__flap' : ''}`, e os argumentos `true` em 112-113.
-Validação: conferência visual de Frequência (calendário e legenda), Ocorrências (afastamento) e do menu lateral em ≥900 px; `npx vitest run tests/student-portal/ui/redesign/incidents-page-v3.test.tsx`.
+(a) redesign-v3.css: apagar 303-306 (o comentário 'On Notas there is no top bar…' e `.pa3-app--cover .pa3-nav { top: 0; }`), trocar em 311 `top: 3.6rem;` por `top: 0;` e reescrever o comentário de 301 como 'Computer: the menu becomes a side bar.'. Em 428, trocar `.pa3-app--cover .pa-shell--with-hero .pa-shell-content` por `.pa3-app .pa-shell--with-hero .pa-shell-content` (mesma especificidade, 0,3,0). Em portal-pages-v3.tsx:374, usar `className="pa3-app"`. Conferir com Grep que `pa3-app--cover` não reste em src/ nem em tests/ (hoje só aparece nesses três pontos).
+(b) redesign-v3.css:206: trocar `background: var(--pa3-green-soft);` por `background: transparent;`, apagar `background: transparent;` da linha 217 e apagar a regra inteira 452-456 (`.pa3-kind--clear { background: transparent; color: #b6c0cf; cursor: default; }`). Manter `.pa3-day.pa3-kind--clear` (459-462) e o `:hover` (463-465). O resultado visual é idêntico. A variável `--pa3-green-soft` continua usada na linha 253.
+(c) redesign-v3.css:161: apagar `gap: 0.7rem;`.
+(e) src/features/student-portal/shell/portal-notices-v1.tsx:103-106: remover o parâmetro `flap` de `half` (`const half = (part: 'top' | 'bottom', text: string) => (<span className={`pa-flip__half pa-flip__half--${part}`}>…`) e o terceiro argumento `true` nas chamadas das linhas 112-113.
+Não remover o separador ' · ' de incidents-page-v3.tsx:95 nem a regra `.pa3-incident-leave-dot` (1848-1850): sem CSS, ele evita que o período e os dias fiquem colados.
+Validação: conferência visual no preview da Frequência (calendário com dias sem falta, faltas, pendentes, feriados e futuros, e legenda em duas colunas), do menu lateral em ≥900 px e da barra inferior abaixo de 900 px, e das contagens com o flip (Frequência e Horário). Depois, `npx vitest run tests/student-portal/ui/redesign/schedule-page-v3.test.tsx` e `npm run verify` no head final.
 
 **Ganho**
 
@@ -351,9 +274,15 @@ CSS e marcação mais enxutos e coerentes com o layout real; menos regras para r
 
 Baixo: todas as mudanças preservam o resultado visual atual (verificado pela cascata e por Grep dos usos).
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Os itens (a), (b), (c) e (e) foram verificados. (a) `pa3-app--cover` aparece só em portal-pages-v3.tsx:374 e é sempre aplicado, então `top: 3.6rem` (311) é sempre sobrescrito por `.pa3-app--cover .pa3-nav { top: 0 }` (304-306). (b) Todos os estados de dia emitidos (clear, missed, pending, off, holiday, unknown, future; frequency-page-v3.tsx:1117-1122) sobrescrevem o fundo verde da linha 206, e `.pa3-kind--clear` só existe nos botões `.pa3-day` (a legenda usa `pa3-dot--clear`). (c) O `gap` da linha 161 é anulado por column-gap/row-gap na mesma regra. (e) `pa-flip__flap` não tem regra em nenhum CSS nem uso em testes. O item (d) foi refutado: o span ' · ' (incidents-page-v3.tsx:95) não existe só para o teste. Sem CSS (modo leitura do navegador, falha no carregamento da folha, cópia de texto), removê-lo colaria o período aos dias ('28/10/20263 dias'). Com display:none ele não custa nada visualmente. Por isso saiu da correção.
+
+</details>
+
 ---
 
-### ENX-238 · BAIXA · Blocos duplicados do relógio compacto (.pa3-now e .pa3-countdown) em redesign-v3.css
+### ENX-191 · BAIXA · Blocos duplicados do relógio compacto (.pa3-now e .pa3-countdown) em redesign-v3.css
 
 | Campo | Valor |
 |---|---|
@@ -361,7 +290,7 @@ Baixo: todas as mudanças preservam o resultado visual atual (verificado pela ca
 | Categoria | desnecessario |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C38 |
 | Outros locais | [`src/features/student-portal/shell/portal-notices-v1.css:32-92`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/portal-notices-v1.css#L32-L92) |
 
@@ -403,9 +332,15 @@ Validação: conferência visual do cartão 'Agora' (Horário) e da contagem do 
 
 Baixo (somente CSS; mesma especificidade).
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Os blocos 1045-1068 (`.pa3-now`) e 1195-1220 (`.pa3-countdown`) são idênticos declaração a declaração (unit, small, .pa-flip, ::after, metades superior e inferior); 1025-1033 e 1173-1182 diferem só em `padding` (0.45rem vs 0.5rem) e `width: 100%`. Entre as linhas 1069 e 1195 não há regra que atinja `.pa-flip` ou `.pa-countdown__unit`, então mover as regras de `.pa3-countdown` para junto de 1045 não altera a cascata dentro do arquivo, e a ordem relativa a portal-notices-v1.css (outro arquivo) não muda. `:is(.pa3-now, .pa3-countdown) .pa-flip` mantém a especificidade (0,2,0). Usos conferidos: `.pa3-now` em schedule-page-v3.tsx:721/731 e `.pa3-countdown` em frequency-page-v3.tsx:814/829. Ganho pequeno; severidade baixa adequada. Se o achado 7 também for aplicado, o bloco unificado precisa ficar no arquivo compartilhado.
+
+</details>
+
 ---
 
-### ENX-239 · BAIXA · Campo `today` da resposta do Horário é calculado no SQL, validado e devolvido, mas nunca usado
+### ENX-192 · BAIXA · Campo `today` da resposta do Horário é calculado no SQL, validado e devolvido, mas nunca usado
 
 | Campo | Valor |
 |---|---|
@@ -413,7 +348,7 @@ Baixo (somente CSS; mesma especificidade).
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C38 |
 | Outros locais | [`server/student-portal/composition/schedule-v1.ts:124`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/schedule-v1.ts#L124)<br>[`server/student-portal/composition/schedule-v1.ts:141`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/schedule-v1.ts#L141)<br>[`src/student-portal/demo-data-v3.ts:391`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/demo-data-v3.ts#L391)<br>[`tests/student-portal/ui/schedule/portal-schedule-v1.test.ts:89`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/schedule/portal-schedule-v1.test.ts#L89)<br>[`tests/student-portal/ui/schedule/portal-schedule-v1.test.ts:108`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/schedule/portal-schedule-v1.test.ts#L108) |
 
@@ -432,16 +367,19 @@ Servidor: server/student-portal/composition/schedule-v1.ts:124 `(clock_timestamp
 
 **Problema**
 
-O servidor calcula a data escolar no SQL, serializa, o cliente valida com zod (schema `.strict()` obrigatório) e repassa, mas a página do Horário deriva 'hoje' do relógio sincronizado (`now`). É contrato e processamento sem consumidor; além disso cria duas fontes para a mesma informação, convidando a divergências futuras.
+O servidor calcula a data escolar no SQL (`(clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today`, server/student-portal/composition/schedule-v1.ts:124) e a serializa (`today: String(clock[0]!.today),`, 141). O cliente a exige no schema `.strict()` (`today: z.iso.date(),`, client-v1.ts:44) e a repassa (88-89). A página do Horário, único consumidor, nunca lê `today`: deriva a data do relógio sincronizado (`syncPortalClockV1(value.now)`, schedule-page-v3.tsx:386, e `schoolClockAt(portalNowV1())`, 91-98/1029). Isso é contrato e processamento sem consumidor, além de uma segunda fonte para a mesma informação, sujeita a divergir no futuro (o comentário da linha 43 sugere que `today` alimenta o 'Agora', o que não é verdade).
 
 **Correção necessária (passo a passo, linha a linha)**
 
-Remover em duas etapas (o schema é `.strict()` e o campo é obrigatório):
-1. Cliente primeiro — src/features/student-portal/schedule/client-v1.ts: remover as linhas 43-44 (`// The school's today...` e `today: z.iso.date(),`) e trocar 88-89 por `const { classes, now, daysOff, schoolYear } = parsed.data; return { classes, now, daysOff, schoolYear };`. Como o schema é `.strict()`, enquanto o servidor ainda enviar `today` o parse falharia: por isso, na mesma entrega, ajustar o servidor; se a publicação de cliente e servidor não for atômica, usar temporariamente `today: z.iso.date().optional()`.
-2. Servidor — server/student-portal/composition/schedule-v1.ts:124: retirar `,(clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today` da consulta e a linha 141 `today: String(clock[0]!.today),`. Manter `active` e `now`.
-3. Demo — src/student-portal/demo-data-v3.ts:391 remover `today: previewTodayV3(),` (verificar com Grep se `previewTodayV3` continua usado pela demo de Frequência; se não, remover também).
-4. Testes — tests/student-portal/ui/schedule/portal-schedule-v1.test.ts:89 e 108 (remover `today` do mock e da expectativa) e tests/student-portal/ui/redesign/portal-read-recovery.test.tsx (conferir as respostas do Horário que incluem `today`).
-Validação: `npx vitest run tests/student-portal/ui/schedule/portal-schedule-v1.test.ts tests/student-portal/ui/redesign/schedule-page-v3.test.tsx` (um por vez) e `npm run verify` no head final.
+Fazer em duas publicações, porque o schema é `.strict()` e há abas abertas com o bundle anterior.
+Publicação A (só cliente):
+1. src/features/student-portal/schedule/client-v1.ts:43-44: trocar `today: z.iso.date(),` por `today: z.iso.date().optional(),` e corrigir o comentário para mencionar só `now`.
+2. client-v1.ts:88-89, ANTES: `const { classes, today, now, daysOff, schoolYear } = parsed.data; return { classes, today, now, daysOff, schoolYear };`. DEPOIS: `const { classes, now, daysOff, schoolYear } = parsed.data; return { classes, now, daysOff, schoolYear };`. O tipo StudentScheduleV1 (57) passa a ter `today?`. Ajustar o demo em src/student-portal/demo-data-v3.ts:391, removendo `today: previewTodayV3(),` (manter `previewTodayV3`, usado em 341 e 374).
+Publicação B (depois que as abas antigas tiverem sido recarregadas):
+3. server/student-portal/composition/schedule-v1.ts:124: retirar `,(clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today` da consulta, mantendo `active` e `now`. Remover a linha 141 (`today: String(clock[0]!.today),`). Se `SCHOOL_TIME_ZONE_V1` ficar sem uso no arquivo, remover o import (conferir com Grep).
+4. client-v1.ts: remover a linha `today: z.iso.date().optional(),`. O servidor já não envia o campo, e as abas da publicação A aceitam a ausência.
+5. Testes: tests/student-portal/ui/schedule/portal-schedule-v1.test.ts:108, remover `today: '2026-10-22',` da expectativa (obrigatório quando o servidor deixar de enviar); na linha 89, remover `today` do mock `clock` (opcional, por limpeza).
+Validação: `npx vitest run tests/student-portal/ui/schedule/portal-schedule-v1.test.ts`, depois `npx vitest run tests/student-portal/ui/redesign/schedule-page-v3.test.tsx`, e `npm run verify` no head final de cada publicação.
 
 **Ganho**
 
@@ -451,71 +389,15 @@ Menos contrato a manter, uma expressão a menos por leitura no banco e uma únic
 
 Baixo, desde que cliente e servidor sejam publicados juntos (ou o campo fique opcional durante a transição).
 
----
+<details><summary>Notas da verificação</summary>
 
-### ENX-240 · BAIXA · Cliente do Horário duplica o requestV1 do cliente de Ocorrências (e o prazo de 15 s fica pendurado após cada resposta)
+Verificador: O campo é de fato morto. SchedulePageV3 (380-400) usa só `value.now` (syncPortalClockV1) e `classes/daysOff/schoolYear`, e o 'hoje' do Horário vem de `schoolClockAt(portalNowV1())`. Não há outro consumidor de StudentScheduleClientV1 (student-shell-v1.tsx:47 e demo). O roteiro de publicação proposto, porém, quebra em qualquer ordem. O schema do cliente é `.strict()`: um cliente novo sem `today` rejeita a resposta do servidor antigo, e um cliente antigo (aba aberta com o bundle anterior) rejeita a resposta nova sem `today`. Publicar tudo junto não evita o problema nas abas abertas, então a transição exige duas publicações. Outras imprecisões: tests/student-portal/ui/redesign/portal-read-recovery.test.tsx não tem respostas do Horário com `today` (só chama o cliente com corpo '{}'), e `previewTodayV3` continua usado em demo-data-v3.ts:341 e 374, então não deve ser removido.
 
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal/schedule/client-v1.ts:51-91`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/schedule/client-v1.ts#L51-L91) |
-| Categoria | desnecessario |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C38 |
-| Outros locais | [`src/features/student-portal/incidents/client-v1.ts:45-89`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/incidents/client-v1.ts#L45-L89)<br>[`src/features/student-portal/shared/request-signal-v1.ts:6-20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shared/request-signal-v1.ts#L6-L20)<br>[`src/features/student-portal/frequency/client-v2.ts:10-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/frequency/client-v2.ts#L10-L83)<br>[`src/features/student-portal/redesign/use-cached-read-v3.ts:2`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/use-cached-read-v3.ts#L2) |
-
-**Evidência**
-
-`````ts
-schedule/client-v1.ts:65-87
-      const response = await fetcher('/api/student/schedule', {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        redirect: 'error',
-        signal: requestSignalV1(signal),
-      });
-      if (response.status === 401) throw new FrequencyClientErrorV2('unauthenticated');
-      if (response.status === 403) throw new FrequencyClientErrorV2('forbidden');
-      if (!response.headers.get('content-type')?.toLowerCase().startsWith('application/json'))
-        throw new FrequencyClientErrorV2('unavailable');
-      const text = await response.text();
-      if (text.length > 200_000) throw new FrequencyClientErrorV2('unavailable');
-      ... JSON.parse ... failure.safeParse ... answer.safeParse ...
-incidents/client-v1.ts:58-89 (`async function requestV1<T>(fetcher, path, init, schema)`) contém exatamente a mesma sequência; os schemas `failure` também se repetem (schedule 51-56 e incidents 45-50, mesmo `contractVersion: 1`, `.passthrough()`).
-request-signal-v1.ts:8-12 — o timer só é limpo quando o sinal é abortado: `controller.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });`; numa resposta bem-sucedida o timer de 15 s e o listener no sinal pai continuam vivos até disparar.
-Além disso, `text.length > 200_000` (linha 77) só é verificado depois de o corpo inteiro ter sido lido, ao contrário de frequency/client-v2.ts:52-63, que limita durante a leitura.
-`````
-
-**Problema**
-
-Duas cópias da mesma rotina de requisição/validação (≈30 linhas cada) para rotas do mesmo contrato v1 do Portal, com divergências só em caminho e limite de tamanho. Qualquer correção (por exemplo, checar `Cache-Control: no-store` como transport-v1 faz, ou limitar o corpo durante a leitura) precisa ser feita em dois lugares. O erro genérico usado por ambos ainda se chama `FrequencyClientErrorV2` e mora no cliente de Frequência. Secundariamente, cada leitura deixa um timer de 15 s e um listener pendentes após terminar.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1. Mover o helper para um módulo já existente e compartilhado pelos três clientes: em src/features/student-portal/frequency/client-v2.ts (onde já estão `FrequencyClientErrorV2` e `frequencyJsonV2`, importados por ambos), exportar:
-   export async function studentJsonV1<T>(fetcher: typeof fetch, path: string, init: RequestInit, schema: z.ZodType<T>, maxBytes: number): Promise<T>
-   com o corpo de incidents/client-v1.ts:63-88 e o schema `failure` de incidents/client-v1.ts:45-50 (estados 'unauthenticated' | 'forbidden' | 'invalid-request' | 'unavailable' | 'changed'). Opcional: ler o corpo com o mesmo laço com limite de frequency/client-v2.ts:52-66 em vez de `response.text()`.
-2. schedule/client-v1.ts: remover 51-56 (`const failure = ...`) e substituir o corpo de `read` (65-89) por:
-   const { classes, today, now, daysOff, schoolYear } = await studentJsonV1(fetcher, '/api/student/schedule', { signal }, answer, 200_000);
-   return { classes, today, now, daysOff, schoolYear };
-   (retirar `today` se o achado sobre o campo for aplicado) e remover os imports agora sem uso (`requestSignalV1`).
-3. incidents/client-v1.ts: remover 45-50 e 57-89 e trocar as chamadas `requestV1(...)` (96 e 100) por `studentJsonV1(..., 2_000_000)`.
-4. Timer: em request-signal-v1.ts, aceitar que o helper limpe o prazo ao terminar — por exemplo, devolver `{ signal, done }` (`done = () => clearTimeout(timer)`) e chamar `done()` num `finally` dentro de `studentJsonV1` e de `frequencyJsonV2` (únicos chamadores restantes, conferido por Grep: frequency/client-v2.ts:46, incidents/client-v1.ts:69, schedule/client-v1.ts:69).
-5. Opcional (manutenção): renomear `FrequencyClientErrorV2` para um nome neutro (ex.: `PortalReadErrorV1`) mantendo um alias exportado, já que é usado por use-cached-read-v3.ts:2,51 e pelos três clientes.
-Testes: tests/student-portal/ui/redesign/portal-read-recovery.test.tsx (usa createStudentScheduleClientV1 com fetcher simulado) e os testes de incidentes devem continuar verdes sem alteração de comportamento. Validação: `npx vitest run tests/student-portal/ui/redesign/portal-read-recovery.test.tsx`.
-
-**Ganho**
-
-≈30 linhas a menos, um único ponto para regras de transporte das leituras do Portal e fim dos timers pendentes após cada leitura.
-
-**Risco / cuidados da correção**
-
-Baixo: comportamento externo idêntico; atenção apenas ao limite de tamanho diferente de cada rota (200 000 vs 2 000 000).
+</details>
 
 ---
 
-### ENX-241 · BAIXA · Avisos do Portal: ajuste de relógio duplicado e estado "Entendi" sincronizado por efeito
+### ENX-193 · BAIXA · Avisos do Portal: ajuste de relógio duplicado e estado "Entendi" sincronizado por efeito
 
 | Campo | Valor |
 |---|---|
@@ -523,7 +405,7 @@ Baixo: comportamento externo idêntico; atenção apenas ao limite de tamanho di
 | Categoria | simplificacao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C39 |
 | Outros locais | [`src/features/student-portal/redesign/frequency-page-v3.tsx`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/frequency-page-v3.tsx)<br>[`src/features/student-portal/redesign/schedule-page-v3.tsx`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/schedule-page-v3.tsx)<br>[`tests/student-portal/ui/notices/portal-notices-v1.test.tsx:84`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/notices/portal-notices-v1.test.tsx#L84) |
 
@@ -542,13 +424,22 @@ Baixo: comportamento externo idêntico; atenção apenas ao limite de tamanho di
 
 **Problema**
 
-A linha 42 repete à mão o que `syncPortalClockV1`, exportada no mesmo arquivo, já faz, só que sem a proteção `Number.isFinite`. Hoje a proteção não faz falta porque `serverNow` é validado como datetime ISO, mas são duas implementações da mesma regra. O estado `dismissed` é lido do localStorage duas vezes na montagem (inicializador e efeito) e mantido em sincronia por `useEffect`. Quando `key` muda, há uma pintura com o valor da chave anterior antes de o efeito corrigir, que é o padrão de estado derivado via efeito que o React desaconselha.
+A linha 42 (`clockOffsetMsV1 = Date.parse(response.serverNow) - Date.now();`) repete à mão o que `syncPortalClockV1`, exportada no mesmo arquivo (l.27-30) e já usada por frequency-page-v3.tsx:692 e schedule-page-v3.tsx:384, faz, só que sem a proteção `Number.isFinite`. Hoje a proteção não faz falta porque `serverNow` é validado pelo contrato, mas são duas implementações da mesma regra. Nas linhas 272-273, `dismissed` é lido do localStorage duas vezes na montagem (inicializador do useState e useEffect) e mantido em sincronia com `key` por efeito. Quando `key` muda (novo `disclosureEnded`), o componente pinta um quadro com o valor da chave anterior antes de o efeito corrigir. É o padrão de estado derivado via efeito que o React desaconselha, e pode mostrar ou esconder o aviso 'Lançamento de notas encerrado' por um quadro.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Linha 42: ANTES `clockOffsetMsV1 = Date.parse(response.serverNow) - Date.now();` → DEPOIS `syncPortalClockV1(response.serverNow);`.
-2) Linhas 272-273: ANTES `const [dismissed, setDismissed] = useState(() => (key ? dismissedV1(key) : true)); useEffect(() => setDismissed(key ? dismissedV1(key) : true), [key]);` → DEPOIS `const [closedKey, setClosedKey] = useState<string | null>(null); const dismissed = key === null || closedKey === key || dismissedV1(key);`. Na linha 306: ANTES `setDismissed(true);` → DEPOIS `setClosedKey(key);`. Os imports continuam necessários (useEffect segue usado em usePortalNoticesV1, useNowV1 e FlipCardV1).
-3) Validar rodando só tests/student-portal/ui/notices/portal-notices-v1.test.tsx (casos 'remembers "Entendi" on this device…' e 'counts down on the server clock…').
+1) portal-notices-v1.tsx:42: ANTES `clockOffsetMsV1 = Date.parse(response.serverNow) - Date.now();` → DEPOIS `syncPortalClockV1(response.serverNow);`.
+2) l.2: ANTES `import { useEffect, useRef, useState } from 'react';` → DEPOIS `import { useEffect, useMemo, useRef, useState } from 'react';`. O useEffect continua usado em usePortalNoticesV1, useNowV1 e FlipCardV1.
+3) l.272-273: ANTES
+`const [dismissed, setDismissed] = useState(() => (key ? dismissedV1(key) : true));`
+`useEffect(() => setDismissed(key ? dismissedV1(key) : true), [key]);`
+→ DEPOIS
+`const [closedKey, setClosedKey] = useState<string | null>(null);`
+`const stored = useMemo(() => (key ? dismissedV1(key) : true), [key]);`
+`const dismissed = stored || closedKey === key;`
+O localStorage é lido uma vez por chave, e não há quadro com estado obsoleto.
+4) l.306: ANTES `setDismissed(true);` → DEPOIS `setClosedKey(key);`. `key` já é string nesse ponto, porque o botão só aparece com `ended && key && !dismissed`. Sem storage, o aviso continua fechando nesta visita.
+5) Validar rodando só tests/student-portal/ui/notices/portal-notices-v1.test.tsx. Os casos 'remembers "Entendi" on this device for that closing only' (l.84-103) e 'counts down on the server clock, not on a wrong phone clock' (l.106) cobrem as duas mudanças. Depois, `npm run verify` no head final.
 
 **Ganho**
 
@@ -558,17 +449,23 @@ Uma única função para o relógio do servidor, um efeito e uma leitura de loca
 
 Muito baixo: comportamento equivalente, coberto pelo teste existente.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: As duas observações conferem. A linha 42 repete à mão `syncPortalClockV1` (l.27-30), que frequency-page-v3.tsx:692 e schedule-page-v3.tsx:384 já usam. As linhas 272-273 leem o localStorage no inicializador e de novo no efeito, e mantêm `dismissed` sincronizado por useEffect, o que deixa um quadro com o valor da chave anterior quando `key` muda. A correção proposta funciona, mas o ganho anunciado ('uma leitura de localStorage a menos') não se confirma. Calcular `dismissedV1(key)` direto no corpo lê o localStorage a cada renderização, e o componente re-renderiza sempre que StudentPortalApp re-renderiza, porque app.tsx:98-109 cria o elemento a cada render sem memo. O roteiro foi ajustado com useMemo por chave, para ler uma vez por chave.
+
+</details>
+
 ---
 
-### ENX-242 · BAIXA · Declarações-base do herói e da folha sempre sobrescritas pelas três faixas de media query (CSS morto e lacuna 767–768px)
+### ENX-194 · BAIXA · Declarações-base do herói sempre sobrescritas pelas três faixas de media query (CSS morto) e lacunas fracionárias em 767–768px e 1199–1200px
 
 | Campo | Valor |
 |---|---|
-| Local | [`src/features/student-portal/shell/student-shell-v1.css:129-553`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.css#L129-L553) |
+| Local | [`src/features/student-portal/shell/student-shell-v1.css:129-546`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.css#L129-L546) |
 | Categoria | simplificacao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C39 |
 | Outros locais | [`src/features/student-portal/shell/student-shell-v1.css:676`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.css#L676)<br>[`src/features/student-portal/shell/student-shell-v1.css:768`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.css#L768)<br>[`src/features/student-portal/shell/student-shell-v1.css:841`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.css#L841)<br>[`src/features/student-portal/shell/student-shell-v1.css:964`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.css#L964)<br>[`src/features/student-portal/shell/student-shell-v1.css:1018`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.css#L1018) |
 
@@ -584,11 +481,28 @@ Muito baixo: comportamento equivalente, coberto pelo teste existente.
 
 **Problema**
 
-As três faixas `(max-width: 767px)`, `(min-width: 768px) and (max-width: 1199px)` e `(min-width: 1200px)` cobrem toda largura inteira de viewport, e cada uma redefine as mesmas propriedades. As declarações-base listadas, umas 20, nunca valem em larguras inteiras. Só valem na lacuna fracionária entre 767 e 768px (zoom ou DPR fracionário), e aí o herói recebe um layout de duas colunas que não foi desenhado para nenhuma faixa. Além disso, `place-items: end center` aparece quatro vezes e `max-width: 14ch` é repetido em 879. É CSS morto que confunde quem mexe no herói, porque alterar a base não tem efeito visível.
+As faixas `@media (max-width: 767px)` (l.676), `(min-width: 768px) and (max-width: 1199px)` (l.768) e `(min-width: 1200px)` (l.841) cobrem toda largura inteira de viewport, e cada uma redefine as mesmas propriedades. Por isso estas declarações-base nunca valem em larguras inteiras:
+- .pa-student-hero: l.134 width, l.135 min-height, l.140 border-radius, l.143 background-position, l.144 background-size;
+- .pa-hero-inner: l.185 padding;
+- .pa-hero-brand-copy h1: l.228 font-size; .pa-hero-brand-school: l.237 font-size;
+- .pa-hero-body: l.260 grid-template-columns, l.262 gap, l.263 min-height (no celular é display:block);
+- .pa-hero-copy: l.268 align-self (sem efeito com o pai em block no celular) e l.270 padding;
+- .pa-hero-greeting: l.276 font-size; .pa-student-name: l.283 font-size e l.285 line-height;
+- .pa-hero-details: l.295 gap e l.296 margin-top; .pa-hero-details p: l.304 font-size;
+- .pa-hero-portrait: l.524 position e l.527 min-height;
+- .pa-shell--with-hero .pa-shell-content: l.540 width, l.542 margin-top e l.546 border-radius.
+As faixas também repetem valores iguais aos da base: `place-items: end center` (l.757, 830, 902, igual à l.529), `margin-bottom: 0.2rem` (l.727, 802, 875, igual a `margin: 0 0 0.2rem` da l.274) e `max-width: 14ch` (l.879, igual à l.281). Quem altera a base não vê efeito, o que confunde a manutenção do herói. Essas declarações só valem nas lacunas fracionárias entre 767 e 768px e entre 1199 e 1200px (zoom ou DPR fracionário). Nesses pontos o herói recebe a base, que não foi desenhada para nenhuma faixa: grade de duas colunas com retrato em position:relative e min-height de 15.8rem.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-Reescrever esses seletores em mobile-first, sem mudar o resultado nas larguras inteiras: 1) passar para as regras-base (129-150, 257-272, 279-292, 293-312, 523-530, 537-553) os valores do bloco `@media (max-width: 767px)` das linhas 676-766 e apagar esse bloco. Fazer o mesmo com os blocos 964-974 e 1018-1032, juntando-os às regras-base de `.pa-student-hero--arch .pa-hero-copy`, `.pa-hero-portrait--arch` e `.pa-student-name--long/--xlong`. Exemplo: ANTES `.pa-hero-portrait { position: relative; z-index: 2; display: grid; min-height: 15.8rem; align-self: stretch; place-items: end center; }` mais o bloco mobile com `position: absolute; right: -0.6rem; bottom: -1.2rem; width: 60%; min-height: 0; place-items: end center; pointer-events: none;` → DEPOIS `.pa-hero-portrait { position: absolute; z-index: 2; display: grid; right: -0.6rem; bottom: -1.2rem; width: 60%; place-items: end center; pointer-events: none; }`, e nas faixas de tablet/desktop apenas `right`, `bottom` e `width`. 2) Apagar as repetições de `place-items`, `min-height: 0` e `position: absolute` nas faixas 768-1199 e >=1200, e `max-width: 14ch` em 879. 3) Com isso a lacuna 767-768px passa a usar o layout de celular. Validar comparando capturas em 375px, 800px e 1280px antes e depois (preview do Portal) e rodar tests/student-portal/ui/shell/student-shell-v1.test.ts.
+Correção sem mudança visual em larguras inteiras:
+1) Fechar as lacunas: em student-shell-v1.css, l.676, 964 e 1018, ANTES `@media (max-width: 767px) {` → DEPOIS `@media (max-width: 767.98px) {`. Em l.768, 975 e 1033, ANTES `@media (min-width: 768px) and (max-width: 1199px) {` → DEPOIS `@media (min-width: 768px) and (max-width: 1199.98px) {`. A sintaxe de intervalo `(width < 768px)` também resolveria, mas o build usa `target: 'es2022'` sem lightningcss (vite.student-portal.config.ts:17), então os limites .98 são a opção mais segura. Este passo é obrigatório antes do passo 2, porque sem a base a lacuna ficaria sem nenhum valor.
+2) Apagar as declarações-base mortas: l.134, 135, 140, 143 e 144 (.pa-student-hero); l.185 (.pa-hero-inner); l.228 (.pa-hero-brand-copy h1); l.237 (.pa-hero-brand-school); l.260, 262 e 263 (.pa-hero-body); l.268 e 270 (.pa-hero-copy); l.276 (.pa-hero-greeting); l.283 e 285 (.pa-student-name); l.295 e 296 (.pa-hero-details); l.304 (.pa-hero-details p); l.524 e 527 (.pa-hero-portrait); l.540, 542 e 546 (.pa-shell--with-hero .pa-shell-content).
+   Manter na base: l.136 `margin: 0.5rem auto 0`, porque o `auto` lateral é usado; l.269 e 281 (max-width, que valem no celular); l.529 place-items; l.543 padding, porque o tablet só redefine padding-inline e usa o topo e o fundo da base.
+   Exemplo: ANTES `.pa-hero-portrait { position: relative; z-index: 2; display: grid; min-height: 15.8rem; align-self: stretch; place-items: end center; }` → DEPOIS `.pa-hero-portrait { z-index: 2; display: grid; align-self: stretch; place-items: end center; }`.
+3) Apagar as repetições nas faixas: `place-items: end center` (l.757, 830, 902); `min-height: 0` (l.756, 829, 901), que fica redundante porque, num elemento absoluto, min-height auto já vale 0 quando a base não define min-height; `margin-bottom: 0.2rem` (l.727, 802, 875); `max-width: 14ch` (l.879). Blocos que ficarem vazios devem ser apagados.
+4) Não mover o bloco mobile para a base nem juntar os blocos 964-974 e 1018-1032 com a base. Isso exigiria resets novos no tablet e no desktop (`width`, `display`, `background-image`, `top`, `max-width`) e aumentaria o risco.
+5) Validar comparando capturas do Portal (preview com dados sintéticos) em 375, 800 e 1280px, com e sem retrato e com nomes longos (--long/--xlong), antes e depois. O resultado deve ser idêntico. Rodar tests/student-portal/ui/shell/student-shell-v1.test.ts e `npm run verify` no head final.
 
 **Ganho**
 
@@ -598,9 +512,15 @@ Cerca de 40 linhas de CSS a menos, uma única fonte de verdade por faixa e o fim
 
 Médio-baixo: é refatoração visual e exige conferência de capturas nas três faixas.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O problema é real. As três faixas (`max-width: 767px`, `768px–1199px`, `min-width: 1200px`) redefinem cerca de 24 declarações-base, como width/min-height/border-radius/background-* do herói (l.134-144), o grid/gap/min-height de .pa-hero-body (l.260-263), o padding de .pa-hero-copy e .pa-hero-inner, os font-size de nome, saudação, detalhes e marca, position/min-height do retrato e width/margin-top/border-radius da folha. Há ainda repetições: `place-items: end center` em 757/830/902, `margin-bottom: 0.2rem` em 727/802/875 e `max-width: 14ch` em 879. Faltou apontar que existe também a lacuna fracionária entre 1199 e 1200px. O roteiro proposto (mobile-first, passando o bloco de celular para a base e apagando-o) está errado em grande parte. Muitas propriedades do bloco mobile não são redefinidas nas faixas de tablet e desktop, por exemplo `.pa-hero-copy { width: 51% }`, `.pa-hero-body { display: block }`, `background-image` mobile, `top: 0.35rem`, `.pa-header-title h1`, `.pa-hero-brand-mark` e `.pa-hero-details p { max-width: 100% }`. Movê-las para a base mudaria o tablet e o desktop, e o mesmo vale para os blocos 964-974 e 1018-1032. Sem resets extras, a refatoração quebra o layout, e o ganho de 'cerca de 40 linhas' não se sustenta. A correção segura é apagar só o que está morto e fechar as lacunas.
+
+</details>
+
 ---
 
-### ENX-243 · BAIXA · Prop `logo` nunca é passada e as regras CSS `> div` para ela não se aplicam a nada
+### ENX-195 · BAIXA · Prop `logo` nunca é passada e as regras CSS `> div` para ela não se aplicam a nada
 
 | Campo | Valor |
 |---|---|
@@ -608,7 +528,7 @@ Médio-baixo: é refatoração visual e exige conferência de capturas nas três
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C39 |
 | Outros locais | [`src/features/student-portal/shell/student-shell-v1.css:46`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.css#L46)<br>[`src/features/student-portal/shell/student-shell-v1.css:211`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.css#L211)<br>[`src/features/student-portal/redesign/portal-pages-v3.tsx:231`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/portal-pages-v3.tsx#L231)<br>[`tests/student-portal/ui/redesign/portal-read-recovery.test.tsx:30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/redesign/portal-read-recovery.test.tsx#L30) |
 
@@ -644,9 +564,15 @@ Menos API sem uso no shell e cerca de 25 linhas de CSS morto a menos.
 
 Muito baixo: muda só código sem chamador.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O Grep por `logo=`/`logo:` em src e tests acha só o repasse interno da linha 456. PortalPagesV3 recebe `Omit<StudentShellPropsV1, 'children' | 'hero' | 'busy'>` (portal-pages-v3.tsx:231 e :267), e nenhum chamador (app.tsx, demo, testes) passa `logo`. Por isso o filho de `.pa-school-mark` e de `.pa-hero-brand-mark` é sempre o `<span class="pa-school-logo-image">`, e os blocos `.pa-school-mark > div` (css:46-59) e `.pa-hero-brand-mark > div` (css:211-219) nunca casam. `STUDENT_SCHOOL_NAME_V1` (l.50) é só um apelido de SCHOOL_NAME_V1, e `schoolName` é passado apenas pelo teste portal-read-recovery.test.tsx:30. As linhas citadas (62, 73, 98, 196, 204, 239, 456) estão corretas. A remoção é segura: nada fora do arquivo referencia `logo`, e o teste da `.pa-school-logo-image` continua válido. O ganho é pequeno, então a severidade baixa é justa.
+
+</details>
+
 ---
 
-### ENX-244 · BAIXA · Ramos de StudentPortalPageV1 que a produção nunca alcança: esqueleto de carregamento, estado 'maintenance' e hero no ramo de erro
+### ENX-196 · BAIXA · Ramos de StudentPortalPageV1 que a produção nunca alcança: esqueleto de carregamento, estado 'maintenance' e hero no ramo de erro
 
 | Campo | Valor |
 |---|---|
@@ -654,7 +580,7 @@ Muito baixo: muda só código sem chamador.
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C39 |
 | Outros locais | [`src/student-portal/app.tsx:167`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/app.tsx#L167)<br>[`src/student-portal/app.tsx:289`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/app.tsx#L289)<br>[`src/features/student-portal/shell/student-shell-v1.css:611`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.css#L611)<br>[`src/features/student-portal/shell/student-shell-v1.css:924`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.css#L924)<br>[`tests/student-portal/ui/shell/student-shell-v1.test.ts:146`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/shell/student-shell-v1.test.ts#L146)<br>[`tests/student-portal/ui/shell/student-shell-v1.test.ts:173`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/shell/student-shell-v1.test.ts#L173) |
 
@@ -674,14 +600,19 @@ portal-demo-app-v1.tsx:1222: load={{ state: 'ready', data }}
 
 **Problema**
 
-Os três chamadores de produção de StudentPortalPageV1 nunca passam `idle`/`loading`: app.tsx:179 e app.tsx:291 só chegam ali depois de `stillLoadingV1` devolver o splash, e a demo sempre passa `ready`. Por isso StudentPageSkeletonV1 (383-411) e `busy=true` só aparecem nos testes. O estado `{ state: 'maintenance' }` (413, 314, 335-340, 528-529) não é produzido por nenhum código: `PortalLoadStateV1` não o inclui e `failureV1` (core-v1.ts:96) não tem esse estado. Só tests/student-portal/ui/shell/student-shell-v1.test.ts:173 o cria. `hero` (450-461) só é definido quando `load.state === 'ready'`, e esse ramo retorna na linha 469, então `hero={hero}` na linha 539 é sempre undefined. Os estilos do esqueleto também estão mortos: student-shell-v1.css:611-659 (.pa-page-skeleton, .pa-profile-card, .pa-profile-content, .pa-profile-identity, .pa-skeleton-*), o seletor .pa-grades-title (587) e as linhas 924-925.
+Os três chamadores de StudentPortalPageV1 nunca passam `idle`/`loading`. app.tsx:179 (cardWhileSignedInV1) e app.tsx:291 só chegam ali depois de `stillLoadingV1` devolver o splash (app.tsx:167 e :289), e a demo sempre passa `{ state: 'ready', data }` (portal-demo-app-v1.tsx:1222). Por isso StudentPageSkeletonV1 (l.383-411, com o import do Skeleton da l.6) e `busy=true` (l.540) só aparecem nos testes. O estado `{ state: 'maintenance' }` (l.413, a chave em `StudentMessageKindV1` na l.314 e a mensagem nas l.335-340, o ramo nas l.528-529) não é produzido por nenhum código: `PortalLoadStateV1` (latest-request-v1.ts:3-6) não o inclui, e só tests/student-portal/ui/shell/student-shell-v1.test.ts:173 o cria. `hero` (l.450-461) só é definido quando `load.state === 'ready'`, e esse ramo retorna na l.469, então `hero={hero}` na l.539 é sempre undefined. Também ficam mortos os estilos student-shell-v1.css:611-659 (.pa-page-skeleton .pa-profile-card/.pa-profile-content/.pa-profile-identity e .pa-skeleton-*), o seletor .pa-grades-title (l.587) e as l.924-925 do bloco de reduced-motion.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) student-shell-v1.tsx: apagar StudentPageSkeletonV1 (383-411), a entrada `maintenance` de `messages` (335-340) e de `StudentMessageKindV1` (314). Trocar a linha 413 por `export type StudentPageStateV1 = PortalLoadStateV1<SelfResponseV1>;` (o tipo só é usado no próprio arquivo, então o `export` pode sair). Nas linhas 527-541: ANTES `let content: ReactNode = <StudentPageSkeletonV1 />; if (load.state === 'maintenance') … else if (load.state === 'error') {…} return (<StudentPortalShellV1 {...shell} hero={hero} busy={…}>` → DEPOIS `const kind = load.state === 'error' ? errorMessageKindV1(load.error.state) : null; return (<StudentPortalShellV1 {...shell} busy={kind === null}>{kind ? <StudentPortalMessageV1 kind={kind} onAction={kind === 'expired' ? onLogin : onRetry} /> : null}</StudentPortalShellV1>);`. Mover o cálculo de `hero` (450-461) para dentro do `if (load.state === 'ready')`. Isso mantém a garantia de nunca reter perfil ou notas durante carregamento ou erro.
-2) student-shell-v1.css: apagar 611-659, tirar `.pa-grades-title` do seletor 586-587 (fica só `.pa-grades-section`) e tirar `.pa-page-skeleton .skeleton, .pa-page-skeleton .skeleton::after,` do bloco 923-929, mantendo `.pa-hero-copy`.
-3) Testes em tests/student-portal/ui/shell/student-shell-v1.test.ts: nas linhas 146-150, trocar a busca pelo status 'Carregando perfil e notas' por `expect(screen.getByRole('main').getAttribute('aria-busy')).toBe('true')` mais as ausências que já existem. Remover as linhas 173-174 (maintenance).
-4) Confirmar com Grep que não restam referências a 'maintenance' em src/features/student-portal e rodar esse arquivo de teste e `npm run verify`.
+1) student-shell-v1.tsx:
+   - Apagar a l.6 `import { Skeleton } from '@heroui/react/skeleton';`, que ficaria sem uso e quebraria o ESLint (`no-unused-vars: error`).
+   - Apagar StudentPageSkeletonV1 (l.383-411), a entrada `maintenance` de `messages` (l.335-340) e `'maintenance'` do tipo StudentMessageKindV1 (l.314).
+   - l.413: ANTES `export type StudentPageStateV1 = PortalLoadStateV1<SelfResponseV1> | { state: 'maintenance' };` → DEPOIS `type StudentPageStateV1 = PortalLoadStateV1<SelfResponseV1>;`. O Grep confirma que o tipo só é usado no próprio arquivo.
+   - Mover o cálculo de `hero` (l.450-461) para dentro do `if (load.state === 'ready')`, usando `<StudentProfileV1 …/>` direto no `hero=` de PortalPagesV3.
+   - l.527-544: ANTES `let content: ReactNode = <StudentPageSkeletonV1 />; if (load.state === 'maintenance') … else if (load.state === 'error') {…} return (<StudentPortalShellV1 {...shell} hero={hero} busy={load.state === 'idle' || load.state === 'loading'}>{content}</StudentPortalShellV1>);` → DEPOIS `const kind = load.state === 'error' ? errorMessageKindV1(load.error.state) : null; return (<StudentPortalShellV1 {...shell} busy={kind === null}>{kind ? <StudentPortalMessageV1 kind={kind} onAction={kind === 'expired' ? onLogin : onRetry} /> : null}</StudentPortalShellV1>);`. Assim continua sem reter perfil ou notas fora do estado ready. `Card`, `ReactNode` e `useId` continuam em uso.
+2) student-shell-v1.css: apagar as l.611-659. Nas l.586-587, tirar `.pa-grades-title` do seletor (fica só `.pa-grades-section {`). Nas l.923-927, tirar `.pa-page-skeleton .skeleton,` e `.pa-page-skeleton .skeleton::after,` e manter `.pa-hero-copy { animation: none; }`.
+3) tests/student-portal/ui/shell/student-shell-v1.test.ts: na l.147, trocar `expect(screen.getByRole('status', { name: 'Carregando perfil e notas' })).toBeTruthy();` por nada, porque a l.150 já confere `aria-busy='true'` e as ausências das l.148-149 continuam valendo. Remover as l.173-174 (maintenance) e ajustar o nome do teste da l.162 para 'keeps no publication and generic unavailability distinct'.
+4) Validar: `grep -rn "maintenance\|pa-skeleton\|pa-page-skeleton" src/features/student-portal tests/student-portal` não deve achar nada. Rodar só tests/student-portal/ui/shell/student-shell-v1.test.ts durante o trabalho e `npm run verify` no head final.
 
 **Ganho**
 
@@ -691,71 +622,15 @@ Remove cerca de 45 linhas de TSX e 50 de CSS que só os testes exercitam, e o co
 
 Baixo. Se um dia um chamador voltar a passar `loading`, a tela fica vazia com aria-busy em vez do esqueleto, sem expor dados.
 
----
+<details><summary>Notas da verificação</summary>
 
-### ENX-245 · BAIXA · Estilos e espaço inferior reservados para a barra flutuante Boletim/Disciplina, que está sempre oculta em produção
+Verificador: Os fatos conferem. app.tsx:167 e app.tsx:289 devolvem o splash quando `stillLoadingV1` (idle/loading), então app.tsx:179 e :291 só recebem 'ready' ou 'error'. A demo passa sempre 'ready' (portal-demo-app-v1.tsx:1222). `PortalLoadStateV1` (latest-request-v1.ts:3-6) não tem 'maintenance', e só tests/student-portal/ui/shell/student-shell-v1.test.ts:173 o produz. `hero` só existe quando ready, e esse ramo retorna na linha 469, então `hero={hero}` na l.539 é sempre undefined. Os seletores CSS citados só aparecem no esqueleto. A correção, porém, estava incompleta: ao apagar StudentPageSkeletonV1, o `import { Skeleton } from '@heroui/react/skeleton'` da linha 6 fica sem uso, e o ESLint do projeto (`no-unused-vars: error`) quebra o `npm run verify`. O roteiro corrigido inclui essa remoção.
 
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal/workspace/student-workspace-v1.css:1-707`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1-L707) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C40 |
-| Outros locais | [`src/features/student-portal/redesign/redesign-v3.css:102-105`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/redesign-v3.css#L102-L105)<br>[`src/features/student-portal/redesign/redesign-v3.css:426-433`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/redesign-v3.css#L426-L433)<br>[`src/features/student-portal/redesign/portal-pages-v3.tsx:360-363`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/portal-pages-v3.tsx#L360-L363)<br>[`src/features/student-portal/redesign/portal-pages-v3.tsx:391`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/portal-pages-v3.tsx#L391)<br>[`src/features/student-portal/shell/student-shell-v1.tsx:470-484`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.tsx#L470-L484)<br>[`src/features/student-portal/workspace/student-workspace-v1.tsx:2013-2028`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L2013-L2028) |
-
-**Evidência**
-
-`````css
-1 .pa-student-workspace {
-...
-5   padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
-...
-563 .pa-workspace-nav-surface {
-564   position: fixed;
-...
-568   bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
-...
-674 @media (min-width: 760px) {
-675   .pa-student-workspace {
-676     padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
-...
-679   .pa-workspace-nav-surface {
-680     width: 22rem;
-...
-705   .pa-workspace-nav-surface {
-706     width: calc(100% - 1rem);
-
-redesign-v3.css:103  .pa3-panel--grades .pa-workspace-nav-surface { display: none; }
-redesign-v3.css:429  padding-bottom: calc(var(--pa3-nav-height) + env(safe-area-inset-bottom, 0px) + 1.75rem);
-`````
-
-**Problema**
-
-StudentPortalWorkspaceV1 só é renderizado por StudentPortalPageV1 → PortalPagesV3 (student-shell-v1.tsx:470–484), dentro de `<section className="pa3-panel pa3-panel--grades">` (portal-pages-v3.tsx:391), tanto no app quanto na demo pública (src/student-portal/app.tsx e portal-demo-app-v1.tsx). Ali, redesign-v3.css:103 esconde `.pa-workspace-nav-surface`, e o comentário em portal-pages-v3.tsx:362 confirma ("its floating Boletim/Disciplina switch hidden: the menu replaces it"). Por isso as ~30 linhas de estilo da barra flutuante (563–584, 679–681, 705–707) nunca aparecem. O `padding-bottom: calc(5.75rem + safe-area)` da linha 5 (repetido idêntico em 676) servia para afastar o conteúdo dessa barra fixa. Com ela oculta, só acrescenta ~92 px mais a safe-area em branco no fim da página Notas, somados à reserva que o shell já faz para o menu pa3 (redesign-v3.css:429). Isso acontece inclusive em ≥ 900 px, onde o menu vira barra lateral. As outras páginas (Frequência, Horário) não têm esse vazio.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Linha 5: apagar `padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));`.
-2) Apagar 563–584 (`.pa-workspace-nav-surface`, `> *` e `.tabs__tab`).
-3) No @media (min-width: 760px), 674–686: apagar as regras `.pa-student-workspace { padding-bottom ... }` (675–677) e `.pa-workspace-nav-surface { width: 22rem }` (679–681). Veja o achado de declarações redundantes sobre o `.pa-boletim-section` que sobra nesse bloco.
-4) No @media (max-width: 420px): apagar 705–707.
-5) Manter no TSX o Surface com o Tabs.List (student-workspace-v1.tsx:2013–2028), porque o RAC Tabs precisa da TabList para os painéis, e manter o display:none em redesign-v3.css:103 (ou movê-lo para cá como a única regra de `.pa-workspace-nav-surface`, já que o workspace só existe nesse painel).
-Grep confirma que nenhum teste referencia `pa-workspace-nav-surface` nem `5.75rem`.
-Validação: em 360 px e 1280 px, o fim da página Notas deve ter o mesmo respiro inferior da Frequência, o último cartão não pode ficar sob o menu fixo e a navegação por Tab até o último controle continua visível (scroll-padding-bottom de redesign-v3.css:432).
-
-**Ganho**
-
-~30 linhas de CSS morto a menos e sem o vazio extra no fim da página Notas no celular e no computador.
-
-**Risco / cuidados da correção**
-
-Baixo: muda só o espaço inferior da página Notas. Conferir em aparelho com safe-area (iPhone instalado como app).
+</details>
 
 ---
 
-### ENX-246 · BAIXA · Seletor que nunca casa, declarações-base sempre sobrescritas e bloco de movimento reduzido duplicado
+### ENX-197 · BAIXA · Seletor que nunca casa, declarações-base sempre sobrescritas e bloco de movimento reduzido duplicado
 
 | Campo | Valor |
 |---|---|
@@ -763,7 +638,7 @@ Baixo: muda só o espaço inferior da página Notas. Conferir em aparelho com sa
 | Categoria | desnecessario |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C40 |
 | Outros locais | [`src/features/student-portal/workspace/student-workspace-v1.css:521-523`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L521-L523)<br>[`src/features/student-portal/workspace/student-workspace-v1.css:1049-1059`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1049-L1059)<br>[`src/features/student-portal/workspace/student-workspace-v1.css:1082-1084`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1082-L1084)<br>[`src/features/student-portal/workspace/student-workspace-v1.css:2267-2269`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L2267-L2269)<br>[`src/features/student-portal/workspace/student-workspace-v1.css:2534-2544`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L2534-L2544)<br>[`src/features/student-portal/workspace/student-workspace-v1.tsx:2030-2048`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L2030-L2048) |
 
@@ -823,9 +698,15 @@ Menos ~45 linhas e menos regras competindo pelo mesmo elemento, o que torna mais
 
 Nenhum visual, se cada substituição usar o valor que hoje vence.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Verifiquei cada item. 8–10: os Tabs.Panel ficam dentro de `.pa-slide-stage` (TSX 2030–2048), e os filhos diretos de `.pa-student-workspace` são só o Surface e o stage. 128: `.pa-workspace-eyebrow` só existe em TSX 384, dentro de `.pa-final-result`, onde 521–523 troca a cor. 238: BulletinListV1 (512/523) sempre fica sob `.pa-boletim-section .pa-slide-stage`, e 2536–2538 ((0,3,0)) vence. O comentário 2534–2535 cita rótulos de coluna removidos (TSX 491). 310–311: margin-bottom duplicado. 349–351, 363 e 1826 perdem para 1049–1059 e 1082–1084, porque PartialLabelV1 e a segunda chance só existem dentro de `.pa-partials-list`. 1689–1691 perde para 2267–2269 (mesma especificidade, posterior), e a estrela do cabeçalho só aparece com `.pa-score-head--brilliant` (TSX 788 e 1505, mesma condição de faixa). 2622–2635 são redundantes com 1031 ((0,2,1), posterior a 750–796), porque `SUBJECT_MOTION_V1` é `Record<SubjectKindV3, ...>` com fallback 'pop' e data-motion está sempre presente (TSX 326 e 351). 73/683–685 são equivalentes a um único 56rem. As regex de layout-964.test.ts continuam satisfeitas.
+
+</details>
+
 ---
 
-### ENX-247 · BAIXA · Escadas de :nth-child para os atrasos da lista do Boletim podem virar uma variável por linha
+### ENX-198 · BAIXA · Escadas de :nth-child para os atrasos da lista do Boletim podem virar uma variável por linha
 
 | Campo | Valor |
 |---|---|
@@ -833,7 +714,7 @@ Nenhum visual, se cada substituição usar o valor que hoje vence.
 | Categoria | simplificacao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C40 |
 | Outros locais | [`src/features/student-portal/workspace/student-workspace-v1.tsx:574-587`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L574-L587)<br>[`src/features/student-portal/workspace/student-workspace-v1.tsx:352`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L352) |
 
@@ -882,9 +763,15 @@ Conferência: row 0 → 60/390 ms; row 1 → 95/465 ms; row 11 → 445/1215 ms, 
 
 Baixo: exige uma linha no TSX. Se ListBox.Item não repassar `style`, aplicar a variável no `<span className="pa-list-band">` e ajustar o seletor da entrada para o item pai com :has().
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: As duas escadas são progressões aritméticas com teto no índice 11 (base 0). Na entrada, 60 + 35×(n−1) até 445 ms: nth-child(12) e n+13 valem 445 (147–182). Na seta, 390 + 75×(n−1) até 1215 ms (1185–1220). Conferi: linha 11 (base 0) = 445/1215 ms, iguais aos valores atuais. A ListBox só tem itens `role=option` como filhos (TSX 574–643), então o índice do map equivale a nth-child − 1. O ListBox.Item do HeroUI 3.2.4 repassa `...props` ao ListBoxItem do RAC, que aceita `style`. O padrão de variável CSS via objeto `style` (CSSOM, compatível com a CSP sem 'unsafe-inline') já é usado em TSX 352, 835 e 841, e `--row` herdado chega à seta. O achado registra que o TSX está fora do lote. Ganho real de simplificação (~65 linhas e teto único), severidade baixa adequada.
+
+</details>
+
 ---
 
-### ENX-248 · BAIXA · Variáveis CSS definidas e nunca lidas (--pa-score-*, parte de [data-band]) e var(--pa-band-ink) que sempre cai no fallback
+### ENX-199 · BAIXA · Variáveis CSS definidas e nunca lidas (--pa-score-*, parte de [data-band]) e var(--pa-band-ink) que sempre cai no fallback
 
 | Campo | Valor |
 |---|---|
@@ -892,7 +779,7 @@ Baixo: exige uma linha no TSX. Se ListBox.Item não repassar `style`, aplicar a 
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C40 |
 | Outros locais | [`src/features/student-portal/workspace/student-workspace-v1.css:1849-1878`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1849-L1878)<br>[`src/features/student-portal/workspace/student-workspace-v1.css:2006-2013`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L2006-L2013)<br>[`src/features/student-portal/workspace/student-workspace-v1.tsx:1537-1541`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L1537-L1541) |
 
@@ -923,18 +810,20 @@ Baixo: exige uma linha no TSX. Se ListBox.Item não repassar `style`, aplicar a 
 
 **Problema**
 
-Grep no repositório: `var(--pa-score-accent`, `var(--pa-score-surface`, `var(--pa-score-maximum`, `var(--pa-score-status-surface` e `var(--pa-score-status-border` têm 0 leituras. São 13 declarações (248, 249, 251, 252, 269–273, 285–289, 298) que sobraram do cabeçalho antigo. Os comentários 266–267 e 282–283 descrevem cores e contrastes dessas variáveis mortas ("Stronger amber header"), enquanto o cabeçalho real (`--pa-head-*`) abaixo do mínimo é vermelho (#fcefef/#791f1f). Na paleta global `[data-band]` (1849–1878):
-(a) `[data-band='brilliant']` inteiro é morto. Os chips Brilhante são excluídos em 1880–1883, e `.pa-score-head-status[data-band='brilliant']` só existe dentro de `.pa-score-head--brilliant`, cuja cor (2264–2266) vence `--pa-band-ink`.
-(b) Em `excellent` e `needs-work`, `--pa-band-surface/text/line` (1856–1858 e 1874–1876) nunca são lidas: o chip Excelente é excluído em 1880–1883, e o chip Precisa melhorar recebe fundo, sombra e cor de `.pa-partials-list > li .pa-partial-feedback[data-band='needs-work']` (1069–1074, especificidade (0,3,1) > (0,3,0)), e PartialFeedbackV1 só aparece dentro de `.pa-partials-list`.
-(c) `.pa-score-meter-fill` (2010) não tem ancestral com `data-band` (o atributo está no irmão `.pa-score-head-status`, TSX 1537–1541), então `var(--pa-band-ink, ...)` sempre cai em `--pa-head-soft`.
+Grep em todo o repositório (src, tests e scripts): `var(--pa-score-accent`, `var(--pa-score-surface`, `var(--pa-score-maximum`, `var(--pa-score-status-surface` e `var(--pa-score-status-border` têm 0 leituras, e nenhum TS/TSX lê essas variáveis. São 15 declarações mortas que sobraram do cabeçalho antigo: 248, 249, 251, 252, 269–273, 285–289 e 298. Só `--pa-score-border` (250) é lida, em 259 e 1897. Os comentários 266–267 e 282–283 descrevem cores e contrastes dessas variáveis mortas ('Stronger amber header'), mas o cabeçalho real (`--pa-head-*`, 290–294) abaixo do mínimo é vermelho (#fcefef/#791f1f).
+Na paleta global `[data-band]` (1849–1878), os únicos leitores são 1884–1886 (`.pa-partial-feedback[data-band]:not(--brilliant, --excellent)`), 1952 (`.pa-score-head-status`, só `--pa-band-ink`) e 2010:
+(a) `[data-band='brilliant']` (1849–1854) inteiro é morto. Os chips Brilhante são excluídos em 1880–1883. `.pa-score-head-status[data-band='brilliant']` só existe com o cabeçalho `.pa-score-head--brilliant` (TSX 1505 e 1540, mesma condição), cuja cor (2264–2266, (0,2,0)) vence a de 1952. O pill `.pa-mark-band[data-band='brilliant']` (TSX 1643) usa só `--pa-pill-*`.
+(b) Em `excellent` e `needs-work`, `--pa-band-surface/text/line` (1856–1858 e 1874–1876) nunca são lidas. O chip Excelente é excluído em 1880–1883 (PartialFeedbackV1 sempre adiciona `pa-partial-feedback--${band}`, TSX 757–762). O chip Precisa melhorar recebe fundo, sombra e cor de `.pa-partials-list > li .pa-partial-feedback[data-band='needs-work']` (1069–1074, (0,3,1) > (0,3,0)), e PartialFeedbackV1 só aparece dentro de `.pa-partials-list > li` (TSX 1591–1627).
+(c) `.pa-score-meter-fill` (2010) não tem ancestral com `data-band`: o atributo está no irmão `.pa-score-head-status` (TSX 1537–1554), e o medidor é renderizado em 1555, fora dele. Por isso `var(--pa-band-ink, ...)` sempre cai em `--pa-head-soft`.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Apagar as linhas 248, 249, 251, 252, 269–273, 285–289 e 298. Manter `--pa-score-border` (250, lida em 259 e 1897) e todas as `--pa-head-*`.
-2) Reescrever ou remover os comentários 266–267 e 282–283 para descrever as `--pa-head-*` (o cabeçalho abaixo do mínimo é vermelho).
-3) Apagar 1849–1854 (`[data-band='brilliant']`). Em `[data-band='excellent']` e `[data-band='needs-work']`, apagar surface/text/line (1856–1858 e 1874–1876) e manter só `--pa-band-ink`. Ajustar o comentário 1846–1848, que fala de "stronger shade" que nunca aparece.
+1) Apagar as declarações 248, 249, 251, 252, 269, 270, 271, 272, 273, 285, 286, 287, 288, 289 e 298 (15 linhas). Manter `--pa-score-border` (250) e todas as `--pa-head-*`.
+2) Reescrever os comentários 266–267 e 282–283 para descrever as `--pa-head-*`, deixando claro que o cabeçalho abaixo do mínimo é vermelho, ou removê-los.
+3) Apagar 1849–1854 (`[data-band='brilliant']`). Em `[data-band='excellent']` (1855–1860) e `[data-band='needs-work']` (1873–1878), apagar surface/text/line (1856–1858 e 1874–1876) e manter só `--pa-band-ink`. Manter `good` e `below` inteiros, porque são lidos por 1884–1886, inclusive pelos chips 'Não fez/Tirou zero' com `data-band="below"` (TSX 738–746). Ajustar o comentário 1846–1848, que fala de uma 'stronger shade' que nunca aparece.
 4) Linha 2010. ANTES: `background: var(--pa-band-ink, var(--pa-head-soft));` DEPOIS: `background: var(--pa-head-soft);`.
-Validação: o Grep de cada variável removida deve retornar só as definições restantes, e a comparação visual da tela Disciplina nas faixas (Precisa melhorar, Não foi muito bem, Foi bem, Excelente, Brilhante) não deve ter diferença. Não há contratos nem testes afetados (layout-964.test.ts só exige `.pa-score-card { width: 100%; min-width: 0 }`).
+Chamadores, contratos e migrations: nenhum. O teste tests/student-portal/ui-quality/layout-964.test.ts só exige `.pa-score-card { ... width: 100%; ... min-width: 0 }`, que continua satisfeito depois de remover 248, 249, 251 e 252.
+Validação: o Grep de cada variável removida deve retornar apenas as definições restantes, e a comparação visual da tela Disciplina nas faixas Precisa melhorar, Não foi muito bem, Foi bem, Excelente e Brilhante (cabeçalho, medidor, chips e pills) não deve ter diferença. Rodar `npx vitest run tests/student-portal/ui-quality/layout-964.test.ts`.
 
 **Ganho**
 
@@ -944,9 +833,15 @@ Cerca de 25 declarações e comentários enganosos a menos, e uma paleta que ref
 
 Nenhum visual, se a remoção for exatamente a listada.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O achado procede: o Grep confirma 0 leituras de `var(--pa-score-accent|surface|maximum|status-surface|status-border`, `[data-band='brilliant']` nunca é lido (o chip é excluído em 1880–1883 e o status do cabeçalho tem a cor de 2264–2266), surface/text/line de `excellent` e `needs-work` nunca são lidos (exclusão e regra 1069–1074 com (0,3,1) > (0,3,0)), e `.pa-score-meter-fill` não tem ancestral com data-band (TSX 1537–1555: o medidor é irmão do status). Mas a contagem está errada: as linhas listadas (248, 249, 251, 252, 269–273, 285–289 e 298) somam 15 declarações, não 13. Corrigi o texto e mantive a correção.
+
+</details>
+
 ---
 
-### ENX-249 · BAIXA · Regras dos cartões de período (.pa-period-tab) sobrescritas ou repetidas sem efeito
+### ENX-200 · BAIXA · Regras dos cartões de período (.pa-period-tab) sobrescritas ou repetidas sem efeito
 
 | Campo | Valor |
 |---|---|
@@ -954,7 +849,7 @@ Nenhum visual, se a remoção for exatamente a listada.
 | Categoria | simplificacao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C40 |
 | Outros locais | [`src/features/student-portal/workspace/student-workspace-v1.css:438-450`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L438-L450)<br>[`src/features/student-portal/workspace/student-workspace-v1.css:1420-1477`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1420-L1477)<br>[`src/features/student-portal/workspace/student-workspace-v1.tsx:1726-1747`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L1726-L1747) |
 
@@ -1003,9 +898,15 @@ Validação: comparar capturas da tela Disciplina em 360 px e 1280 px com cartõ
 
 Nenhum visual, se as remoções forem só as listadas.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferi as especificidades. 1036–1039 (`.pa-student-workspace .pa-period-tab`, (0,2,0)) é sobrescrita por 1306–1330 ((0,9,0): `min-width: 0` e `padding`). `.pa-period-tab` só existe em TSX 1729, sempre dentro desse caminho. Em 438–450 ((0,8,0)), height, min-height, gap e padding-block perdem para 1306, e só flex-direction e line-height valem. 1420–1435 e o `background` de 1449 repetem valores que 1347–1379 ((0,10,0), posteriores a 1331) já aplicam ao cartão selecionado. O gradiente com background-size de 1462–1472 repete 1387–1397. A única diferença é que o shorthand zera background-position, sem efeito visual com `background-size: 400% 100%`, e a animação controla o eixo horizontal. A remoção preserva o comportamento atual. Também procede a observação sobre a contradição entre o comentário do TSX (1733–1734, 'the row scrolls sideways') e o CSS efetivo (1516, 'wrap ... instead of scrolling'). Nenhum teste depende dessas regras.
+
+</details>
+
 ---
 
-### ENX-250 · BAIXA · Halo pulsante e demais estilos-base do chip 'Brilhante' (e parte do 'Excelente') nunca são aplicados
+### ENX-201 · BAIXA · Halo pulsante e demais estilos-base do chip 'Brilhante' (e parte do 'Excelente') nunca são aplicados
 
 | Campo | Valor |
 |---|---|
@@ -1013,7 +914,7 @@ Nenhum visual, se as remoções forem só as listadas.
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C40 |
 | Outros locais | [`src/features/student-portal/workspace/student-workspace-v1.css:1075-1081`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1075-L1081)<br>[`src/features/student-portal/workspace/student-workspace-v1.css:395-402`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L395-L402)<br>[`src/features/student-portal/workspace/student-workspace-v1.css:1577-1592`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1577-L1592)<br>[`src/features/student-portal/workspace/student-workspace-v1.css:1805-1818`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1805-L1818)<br>[`src/features/student-portal/workspace/student-workspace-v1.tsx:1591-1600`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L1591-L1600) |
 
@@ -1044,16 +945,28 @@ Nenhum visual, se as remoções forem só as listadas.
 
 **Problema**
 
-PartialFeedbackV1 (TSX 729–779) só é renderizado por PartialRowV1, dentro de `<ul className="pa-partials-list">` (TSX 1591–1600). Por isso `.pa-partials-list .pa-partial-feedback--brilliant` (0,2,0) sempre vence `.pa-partial-feedback--brilliant` (0,1,0) em animation, box-shadow e font-weight, e `.pa-partials-list .pa-partial-feedback` (395–402, (0,2,0)) vence o `gap`. Consequências: `@keyframes pa-brilliant-halo` (1756–1768) nunca roda, o comentário 1647–1648 ("the halo breathes slowly") é falso e font-weight 800, box-shadow forte e gap 0,25rem nunca aparecem. O mesmo vale para `.pa-partial-feedback--excellent`: `gap: 0.25rem` (1580) e `font-size: 0.7rem` (1589) perdem para 398 e 400 (0,18rem e 0,6rem). E a entrada `.pa-partial-feedback--brilliant` do movimento reduzido (1808) também perde, o que obrigou a duplicar em 2636.
+PartialFeedbackV1 (TSX 729–779) só é renderizado por PartialRowV1, dentro de `<ul className="pa-partials-list">` (TSX 1591–1627). Assim, `.pa-partials-list .pa-partial-feedback--brilliant` (1075–1081, especificidade (0,2,0)) sempre vence `.pa-partial-feedback--brilliant` (1627–1654, (0,1,0)) em `animation`, `box-shadow` e `font-weight`, e `.pa-partials-list .pa-partial-feedback` (395–402, (0,2,0)) vence o `gap`.
+Consequências:
+• `@keyframes pa-brilliant-halo` (1756–1768) nunca roda (só é citado em 1653).
+• Os comentários 1626 ('and a warm halo pulses') e 1647–1648 ('the halo breathes slowly') são falsos.
+• `font-weight: 800`, `box-shadow: 0 2px 12px -4px ...` e `gap: 0.25rem` (1645, 1646 e 1631) nunca aparecem. Valem 700, `0 1px 5px -2px rgb(186 117 23 / 0.7)` e 0,18rem.
+• O mesmo vale para `.pa-partial-feedback--excellent`: `gap: 0.25rem` (1580) e `font-size: 0.7rem` (1589) perdem para 398 e 400 (0,18rem e 0,6rem).
+• A entrada `.pa-partial-feedback--brilliant` (0,1,0) do bloco de movimento reduzido (1808) também perde para 1075, o que obrigou a repetir `.pa-partials-list .pa-partial-feedback--brilliant` em 2636.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Fundir a variante da lista na regra-base, em 1627–1654: trocar `font-weight: 800;` por `font-weight: 700;`, `box-shadow: 0 2px 12px -4px rgb(186 117 23 / 0.9);` por `box-shadow: 0 1px 5px -2px rgb(186 117 23 / 0.7);`, e o animation de 3 itens pelos 2 itens efetivos (`pa-brilliant-rise ... 250ms both, pa-gold-drift 14s ease-in-out infinite alternate`). Apagar `gap: 0.25rem;` (1631) e o comentário 1647–1648.
-2) Apagar 1075–1081 (`.pa-partials-list .pa-partial-feedback--brilliant`) e o comentário 1066–1068.
-3) Apagar `@keyframes pa-brilliant-halo` (1756–1768). Grep confirma que só este arquivo o cita.
-4) Em 1577–1592, apagar `gap: 0.25rem;` (1580) e `font-size: 0.7rem;` (1589).
-5) Com a fusão, a regra 1808 passa a vencer (mesma especificidade e vem depois), então dá para remover `.pa-partials-list .pa-partial-feedback--brilliant` de 2636 (veja o achado de blocos duplicados).
-Validação: comparar a captura de uma atividade Brilhante e de uma Excelente antes e depois (devem ser idênticas) e conferir com prefers-reduced-motion. Não há testes nem contratos afetados.
+1) Fundir a variante da lista na regra-base, em 1627–1654:
+• `font-weight: 800;` (1645) → `font-weight: 700;`
+• `box-shadow: 0 2px 12px -4px rgb(186 117 23 / 0.9);` (1646) → `box-shadow: 0 1px 5px -2px rgb(186 117 23 / 0.7);`
+• animation (1650–1653), ANTES: `pa-brilliant-rise 1.1s cubic-bezier(0.34, 1.56, 0.64, 1) 250ms both, pa-gold-drift 14s ease-in-out infinite alternate, pa-brilliant-halo 7s ease-in-out 1.2s infinite;` DEPOIS: `pa-brilliant-rise 1.1s cubic-bezier(0.34, 1.56, 0.64, 1) 250ms both, pa-gold-drift 14s ease-in-out infinite alternate;`
+• Apagar `gap: 0.25rem;` (1631).
+• Reescrever o comentário 1647–1648 sem a frase do halo e, no comentário 1624–1626, remover 'and a warm halo pulses'.
+2) Apagar a regra 1075–1081 (`.pa-partials-list .pa-partial-feedback--brilliant`). No comentário 1066–1068, que também documenta a regra 1069–1074 (que permanece), manter só a parte sobre 'Precisa melhorar' e remover a frase sobre o Brilhante perder o halo.
+3) Apagar `@keyframes pa-brilliant-halo` (1756–1768). O Grep confirma que o único outro ponto é 1653, removido no passo 1.
+4) Em 1577–1592, apagar `gap: 0.25rem;` (1580) e `font-size: 0.7rem;` (1589). Os valores efetivos continuam vindo de 395–402.
+5) Com a fusão, a regra 1808 passa a vencer (mesma especificidade (0,1,0) e vem depois de 1627). Assim, `.pa-partials-list .pa-partial-feedback--brilliant` pode sair de 2636 (veja o achado de blocos duplicados do lote).
+Chamadores, contratos, migrations e testes: nenhuma mudança. Os testes em tests/student-portal/ui/workspace/student-workspace-v1.test.tsx só consultam a classe `.pa-partial-feedback` no DOM, sem depender de CSS.
+Validação: comparar capturas de uma atividade Brilhante e de uma Excelente antes e depois, com dados de demonstração. Devem ser idênticas, inclusive a entrada (rise) e o pan dourado. Emular prefers-reduced-motion e conferir que o chip Brilhante fica parado.
 
 **Ganho**
 
@@ -1063,9 +976,15 @@ Remove ~25 linhas e uma animação "fantasma", e alinha o CSS ao que o aluno rea
 
 Nenhum visual: só se removem valores que nunca vencem a cascata.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Os fatos estão corretos. `.pa-partials-list .pa-partial-feedback--brilliant` (0,2,0, 1075–1081) sempre vence `.pa-partial-feedback--brilliant` (0,1,0, 1627–1654) em animation, box-shadow e font-weight. `.pa-partials-list .pa-partial-feedback` (395–402) vence o gap. PartialFeedbackV1 só existe dentro de `.pa-partials-list > li` (TSX 1591–1627). `@keyframes pa-brilliant-halo` só é citado em 1653 e nunca roda. Com o Excelente, gap e font-size de 1580/1589 perdem para 398/400. A entrada 1808 do movimento reduzido perde, por isso existe 2636. Ajustei a correção em dois pontos: o comentário 1066–1068 documenta também a regra 'Precisa melhorar' (1069–1074), que permanece, e por isso deve ser reescrito, não apagado; e o comentário de cabeçalho 1624–1626 ('a warm halo pulses') também fica falso e precisa ser corrigido.
+
+</details>
+
 ---
 
-### ENX-251 · BAIXA · Prop `profile` do workspace é sempre null em produção (código usado só por teste)
+### ENX-202 · BAIXA · Prop `profile` do workspace é sempre null em produção (código usado só por teste)
 
 | Campo | Valor |
 |---|---|
@@ -1073,7 +992,7 @@ Nenhum visual: só se removem valores que nunca vencem a cascata.
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C41 |
 
 **Evidência**
@@ -1111,97 +1030,95 @@ Menos uma prop e um nó vazio por render, uma ordenação a menos por render do 
 
 Nenhum funcional; é limpeza de assinatura.
 
----
+<details><summary>Notas da verificação</summary>
 
-### ENX-252 · BAIXA · Fallback para o campo legado `closingSummary` nunca é usado com o servidor atual
+Verificador: Conferido. O único chamador de produção é src/features/student-portal/shell/student-shell-v1.tsx:484, que passa `profile={null}`. O perfil vem pelo `hero` (450-460). A prop atravessa StudentPortalWorkspaceV1 (1851/1854) e SummaryV1 (410/416) só para renderizar `{null}` na linha 465. O nó sintético de tests/student-portal/ui/workspace/student-workspace-v1.test.tsx:25 não é consultado por nenhum teste: não há outra ocorrência de "synthetic-profile" nos testes de UI. As contagens de `profile=` estão corretas: 25, 3, 2 e 1, total 31. A segunda ordenação em SummaryV1 (421-424) repete a de 1856-1859. A correção é segura, o tsc acusa qualquer chamador esquecido, e a severidade baixa é justa.
 
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal/workspace/student-workspace-v1.tsx:458-461`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L458-L461) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C41 |
-| Outros locais | [`server/student-portal/publication/term-closing-self-v1.ts:101-104`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/publication/term-closing-self-v1.ts#L101-L104)<br>[`server/student-portal/publication/term-closing-self-v1.ts:145`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/publication/term-closing-self-v1.ts#L145)<br>[`shared/student-portal-contracts/self-v1.ts:122-125`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/self-v1.ts#L122-L125) |
-
-**Evidência**
-
-`````tsx
-458:   // Each trimester tab shows its own summary, never another trimester's.
-459:   const activeSummary =
-460:     data.closingSummaries?.find((summary) => summary.period === active) ??
-461:     (data.closingSummary?.period === active ? data.closingSummary : undefined);
-Servidor (server/student-portal/publication/term-closing-self-v1.ts:101-104,145-146):
-  const summaries = periods.map(...).filter(...);
-  return { closings, summary: summaries.at(-1), summaries };
-    ...(summary ? { closingSummary: summary } : {}),
-    ...(summaries.length ? { closingSummaries: summaries } : {}),
-`````
-
-**Problema**
-
-`summary` é sempre `summaries.at(-1)`, então o servidor nunca envia `closingSummary` sem `closingSummaries`, e a segunda metade da expressão (461) é inalcançável. O campo singular só foi mantido para "pages that only know the single field" durante a transição de 24/09/2026 (self-v1.ts:123-125). Dois meses depois, nenhuma página antiga sobrevive (as sessões expiram) e a UI atual não depende dele.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) student-workspace-v1.tsx:459-461: ANTES (3 linhas acima), DEPOIS `const activeSummary = data.closingSummaries?.find((summary) => summary.period === active);`.
-2) tests/student-portal/ui/workspace/student-workspace-v1.test.tsx:582-588 ('shows a trimester summary only on its own tab'): trocar `closingSummary: summary('T2')` por `closingSummaries: [summary('T2')]`.
-3) Opcional, em issue de contrato do Portal: deixar de emitir `closingSummary` em term-closing-self-v1.ts:101-104 e 145 e retirá-lo de shared/student-portal-contracts/self-v1.ts:122. Ajustar tests/student-portal/academic/term-closing-v1.test.ts:478-482 e 522 e tests/student-portal/admin/atomic-publication-v2.postgres.ts:514 e 526.
-Validação: npm run verify.
-
-**Ganho**
-
-Remove um caminho legado e mais um ponto de divergência entre os dois formatos de resumo. Com o item 3, a resposta /api/student/me deixa de duplicar o último resumo.
-
-**Risco / cuidados da correção**
-
-Nenhum para a UI. O item 3 muda o contrato do self e deve ser feito à parte.
+</details>
 
 ---
 
-### ENX-253 · BAIXA · markBandV1 duplica a regra de 'Brilhante' (≥ 90%) que já existe em isBrilliantMarkV1
+### ENX-203 · BAIXA · Limiar 'Brilhante' (≥ 90%) recalculado em markBandV1 do Portal em vez de reutilizar isBrilliantMarkV1
 
 | Campo | Valor |
 |---|---|
-| Local | [`src/features/student-portal/workspace/student-workspace-v1.tsx:709-719`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L709-L719) |
+| Local | [`src/features/student-portal/workspace/student-workspace-v1.tsx:709-718`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L709-L718) |
 | Categoria | desnecessario |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C41 |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C23, C41 |
+| Outros locais | [`src/features/student-portal/workspace/student-workspace-v1.tsx:709-723`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L709-L723)<br>[`src/features/student-portal/workspace/student-workspace-v1.tsx:870`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L870) |
 
 **Evidência**
 
 `````tsx
-713:   const milli = (amount: number) => Math.round(amount * 1000);
-714:   // ≥ 90% ⇔ 10·value ≥ 9·maximum; ≥ 80% ⇔ 5·value ≥ 4·maximum; < 40% ⇔ 5·value < 2·maximum.
-715:   if (meetsMinimum && brilliantAllowed && milli(value) * 10 >= milli(maximum) * 9)
-716:     return 'brilliant';
-shared/student-portal-contracts/brilliant-seal-v1.ts:31-35:
-export function isBrilliantMarkV1(mark: MarkV1 | undefined): boolean {
-  if (mark?.kind !== 'score' || mark.meetsMinimum !== true || !mark.maximum) return false;
-  return Math.round(mark.value * 1000) * 10 >= Math.round(mark.maximum * 1000) * 9;
+brilliant-seal-v1.ts:31-35
+  export function isBrilliantMarkV1(mark: MarkV1 | undefined): boolean {
+    if (mark?.kind !== 'score' || mark.meetsMinimum !== true || !mark.maximum) return false;
+    // ≥ 90% ⇔ 10·value ≥ 9·maximum, in milli units to stay exact.
+    return Math.round(mark.value * 1000) * 10 >= Math.round(mark.maximum * 1000) * 9;
+  }
+src/features/student-portal/workspace/student-workspace-v1.tsx:713-716
+  const milli = (amount: number) => Math.round(amount * 1000);
+  // ≥ 90% ⇔ 10·value ≥ 9·maximum; ...
+  if (meetsMinimum && brilliantAllowed && milli(value) * 10 >= milli(maximum) * 9)
+    return 'brilliant';
+Grep: isBrilliantMarkV1 não é importado por nenhum arquivo fora de brilliant-seal-v1.ts (0 em produção, 0 em testes).
 `````
 
 **Problema**
 
-A faixa Brilhante do cabeçalho e das AV e a regra que concede o selo (isBrilliantMarkV1, usada por earnsSealV1/earnsAssessmentSealV1, que este arquivo já importa nas linhas 37-40) são a mesma conta escrita duas vezes. O comentário de brilliant-seal-v1.ts:9 diz explicitamente "The same rule as the Brilhante band of the trimester header". Se o limiar mudar em um lugar só, a etiqueta "Brilhante" e o selo passam a discordar.
+A etiqueta 'Brilhante' das AV1/AV2 e do trimestre vem de markBandV1, usada por partialBandV1 (linha 722) e por periodStatusV1 (linha 870). Essa função recalcula o limiar de 90% por conta própria: 'if (meetsMinimum && brilliantAllowed && milli(value) * 10 >= milli(maximum) * 9) return "brilliant";' (linhas 715-716). Não chama isBrilliantMarkV1 (shared/student-portal-contracts/brilliant-seal-v1.ts:31-35), o núcleo que decide o selo e cujo comentário (linhas 7-9) diz seguir 'the same rule as the Brilhante band'. O arquivo já importa earnsSealV1/earnsAssessmentSealV1 desse módulo (linhas 37-40), mas não importa isBrilliantMarkV1. Hoje as duas contas dão o mesmo resultado. Um ajuste futuro de limiar, de arredondamento ou do tratamento de maximum feito em só um dos lugares faria o aluno ver 'Brilhante' sem o selo, ou o contrário. Isso contraria a regra do AGENTS.md de manter cada regra em um único núcleo, sem cálculo concorrente na interface.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Linhas 37-40: acrescentar `isBrilliantMarkV1` ao import de '../../../../shared/student-portal-contracts/brilliant-seal-v1'.
-2) Linhas 715-716: ANTES `if (meetsMinimum && brilliantAllowed && milli(value) * 10 >= milli(maximum) * 9) return 'brilliant';`, DEPOIS `if (brilliantAllowed && isBrilliantMarkV1(mark)) return 'brilliant';`. É equivalente: a linha 712 já garantiu `meetsMinimum !== null` e `maximum` verdadeiro, e isBrilliantMarkV1 exige `meetsMinimum === true`.
-3) Ajustar o comentário 714 para citar só os limiares de 80% e 40%.
-Validação: os testes de Brilhante em tests/student-portal/ui/workspace/student-workspace-v1.test.tsx e os de selo em tests/student-portal/admin/seals-read-v1.test.ts.
+1) src/features/student-portal/workspace/student-workspace-v1.tsx:37-40: acrescentar isBrilliantMarkV1 ao import já existente:
+   ANTES: import { earnsAssessmentSealV1, earnsSealV1 } from '../../../../shared/student-portal-contracts/brilliant-seal-v1';
+   DEPOIS: import { earnsAssessmentSealV1, earnsSealV1, isBrilliantMarkV1 } from '../../../../shared/student-portal-contracts/brilliant-seal-v1';
+2) Mesmo arquivo, linhas 713-716 (markBandV1):
+   ANTES:
+     // ≥ 90% ⇔ 10·value ≥ 9·maximum; ≥ 80% ⇔ 5·value ≥ 4·maximum; < 40% ⇔ 5·value < 2·maximum.
+     if (meetsMinimum && brilliantAllowed && milli(value) * 10 >= milli(maximum) * 9)
+       return 'brilliant';
+   DEPOIS:
+     // Brilhante: the seal's own rule (isBrilliantMarkV1); ≥ 80% ⇔ 5·value ≥ 4·maximum; < 40% ⇔ 5·value < 2·maximum.
+     if (brilliantAllowed && isBrilliantMarkV1(mark)) return 'brilliant';
+   O retorno antecipado da linha 712 ('meetsMinimum === null || !maximum') continua antes. As faixas de 80% e 40% ficam locais, porque são só apresentação.
+3) Não há outros chamadores: markBandV1 e partialBandV1 não são exportados (Grep: só as linhas 722, 748, 870 e 1643 do próprio arquivo).
+4) Teste pontual em tests/student-portal/ui/grades/brilliant-seal-v1.test.ts, ou no teste de UI do workspace: uma AV com 9,0/10 e meetsMinimum true deve mostrar a etiqueta 'Brilhante' e contar como selo (earnsAssessmentSealV1 true num trimestre encerrado). Uma AV com 8,99/10 não deve ter nenhum dos dois.
+5) Validar com npm run verify no head final.
 
 **Ganho**
 
-Uma única definição de Brilhante para etiqueta, faixa e selo, sem risco de a tela mostrar "Brilhante" sem o selo correspondente por divergência de regra.
+Uma única definição do limiar Brilhante para selo e etiqueta, conforme a regra do projeto; elimina o risco de divergência visível ao aluno.
+
+**Risco / cuidados da correção**
+
+Muito baixo: substituição por função equivalente já exportada.
+
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C41** — markBandV1 duplica a regra de 'Brilhante' (≥ 90%) que já existe em isBrilliantMarkV1 ([`src/features/student-portal/workspace/student-workspace-v1.tsx:709-719`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L709-L719))
+
+  Correção proposta por esse lote:
+
+  1) Linhas 37-40: acrescentar `isBrilliantMarkV1` ao import de '../../../../shared/student-portal-contracts/brilliant-seal-v1'.
+  2) Linhas 715-716: ANTES `if (meetsMinimum && brilliantAllowed && milli(value) * 10 >= milli(maximum) * 9) return 'brilliant';`, DEPOIS `if (brilliantAllowed && isBrilliantMarkV1(mark)) return 'brilliant';`. É equivalente: a linha 712 já garantiu `meetsMinimum !== null` e `maximum` verdadeiro, e isBrilliantMarkV1 exige `meetsMinimum === true`.
+  3) Ajustar o comentário 714 para citar só os limiares de 80% e 40%.
+  Validação: os testes de Brilhante em tests/student-portal/ui/workspace/student-workspace-v1.test.tsx e os de selo em tests/student-portal/admin/seals-read-v1.test.ts.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: A duplicação existe e as fórmulas coincidem hoje: markBandV1 usa 'meetsMinimum && brilliantAllowed && milli(value)*10 >= milli(maximum)*9', e isBrilliantMarkV1 exige meetsMinimum === true, maximum truthy e a mesma conta. Os tipos são compatíveis: PeriodV1 = SubjectV1['periods'][number] (student-workspace-v1.tsx:48-49), o mesmo MarkV1 do núcleo, e partial.mark já é passado a isBrilliantMarkV1 em brilliant-seal-v1.ts:78. Mas não há bug atual, só risco de divergência futura num trecho de uma linha dentro do mesmo módulo do Portal. Por isso a severidade cai para baixa, e a categoria correta é duplicação (desnecessario), não lógica. O arquivo a corrigir é o da interface, não o núcleo.
+
+</details>
 
 ---
 
-### ENX-254 · BAIXA · ScoreHeadV1 recalcula periodStatusV1 seis vezes e a nota de referência duas vezes por render
+### ENX-204 · BAIXA · ScoreHeadV1 recalcula periodStatusV1 seis vezes e a nota de referência duas vezes por render
 
 | Campo | Valor |
 |---|---|
@@ -1209,7 +1126,7 @@ Uma única definição de Brilhante para etiqueta, faixa e selo, sem risco de a 
 | Categoria | simplificacao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C41 |
 
 **Evidência**
@@ -1254,9 +1171,15 @@ Validação: tests/student-portal/ui/workspace/student-workspace-v1.test.tsx e n
 
 Cerca de 10 chamadas a menos por render do cabeçalho e um componente mais legível, com uma única fonte do status exibido.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferido em student-workspace-v1.tsx:1474-1567. periodStatusV1(period) é chamado seis vezes (1498, 1505, 1508, 1540, 1542, 1552). sealed(active) é chamado duas vezes (1546, 1551); ele é `earnsSealV1(subjects, selectedSubject, period)` (2080) e varre todas as disciplinas em hasRedMarkV1. A nota de referência é buscada duas vezes (1561-1562), além da busca em SubjectV1View (1700-1702). Guardar esses valores em constantes locais no início do componente não altera a ordem dos hooks (useCaptionFitV1/useFitLineV1), porque periodStatusV1 não é hook. O ganho é real, ainda que pequeno: legibilidade e uma única fonte do status exibido. Não é só estilo, e a severidade baixa é adequada.
+
+</details>
+
 ---
 
-### ENX-255 · BAIXA · Condição redundante na composição do quantitativo com a PARA
+### ENX-205 · BAIXA · Condição redundante na composição do quantitativo com a PARA
 
 | Campo | Valor |
 |---|---|
@@ -1264,7 +1187,7 @@ Cerca de 10 chamadas a menos por render do cabeçalho e um componente mais legí
 | Categoria | simplificacao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C41 |
 
 **Evidência**
@@ -1300,9 +1223,15 @@ Validação: tests/gradebook/engine/simplified/parallel-recovery-844.test.ts, te
 
 A fórmula homologada fica visível em uma linha e deixa de haver uma condição enganosa no núcleo acadêmico.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferido em resolve-simplified-academic-engine-v1.ts:213-219. Como `parallelApplicable = parallelEligible || parallel !== null` (215), o termo `parallelApplicable &&` (217) é sempre verdadeiro quando `parallel !== null`, então não muda o resultado. assertMilli (157) garante valores não negativos, e o quantitativo original é a soma de AV1 e AV2, também não negativa. Logo `Math.max(quantitativeOriginal, parallel ?? 0)` é equivalente em todos os casos, inclusive com PARA ausente ou zero. Isso coincide com a regra da BN-DEC-035/#850 (máximo entre Q e P). Não afeta tipos, chamadores nem contratos. `parallelApplicable` continua sendo usado em 264 e 282. O ganho é pequeno, mas real: tira do núcleo uma condição enganosa sem risco.
+
+</details>
+
 ---
 
-### ENX-256 · BAIXA · Avisos calculados pelo motor viajam em `warningCodes` mas nenhuma tela os lê
+### ENX-206 · BAIXA · Avisos calculados pelo motor viajam em `warningCodes` mas nenhuma tela os lê
 
 | Campo | Valor |
 |---|---|
@@ -1310,7 +1239,7 @@ A fórmula homologada fica visível em uma linha e deixa de haver uma condição
 | Categoria | desnecessario |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C41 |
 | Outros locais | [`server/gradebook/application/results/relational-performance-facts-v2.ts:93-105`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/results/relational-performance-facts-v2.ts#L93-L105)<br>[`server/gradebook/application/results/relational-performance-facts-v2.ts:209`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/results/relational-performance-facts-v2.ts#L209)<br>[`shared/gradebook-contracts/performance/relational-performance-v2.ts:124`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/relational-performance-v2.ts#L124)<br>[`src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts:316-340`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts#L316-L340) |
 
@@ -1348,9 +1277,15 @@ Respostas do Desempenho menores, menos validação zod por célula, menos códig
 
 É mudança de contrato de transporte. Uma aba aberta com o bundle anterior valida com o schema antigo, risco que já foi aceito em casos análogos (BN-DEC-042).
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferido: `warningCodes` é produzido só em relational-performance-facts-v2.ts:209 (via cellWarningsV2, 91-106) e declarado em shared/gradebook-contracts/performance/relational-performance-v2.ts:124. Não há leitura em src/; o único campo da célula lido pela UI é `recoveryApplicable` (performance-result-matrix-v2.tsx:72). Os códigos de aviso do motor não aparecem fora do arquivo do engine. `term.warnings` e `recovery.warnings` também não têm outro consumidor de produção. O comentário das linhas 228-229 confirma que 'parallel-present-when-not-applicable' não é mais emitido. A Auditoria de importação tem diagnóstico próprio, 'recovery-above-maximum' (audit-rules-v1.ts:395). Os números de linha dos testes citados diferem em uma ou duas linhas (69, 89, 152 e 79 em vez de 71, 90, 153 e 80), sem prejuízo para a correção. As opções (a)/(b) com issue [BN][CONTRATO] estão corretas e a severidade baixa é justa.
+
+</details>
+
 ---
 
-### ENX-257 · BAIXA · Motor tem ramos inalcançáveis desde que a cobertura passou a ser sempre completa (BN-DEC-042)
+### ENX-207 · BAIXA · Motor tem ramos inalcançáveis desde que a cobertura passou a ser sempre completa (BN-DEC-042)
 
 | Campo | Valor |
 |---|---|
@@ -1358,7 +1293,7 @@ Respostas do Desempenho menores, menos validação zod por célula, menos códig
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C41 |
 | Outros locais | [`src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1.ts:127-141`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1.ts#L127-L141)<br>[`src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts:85-114`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts#L85-L114)<br>[`server/student-portal/academic/term-closing-v1.ts:80`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/term-closing-v1.ts#L80)<br>[`server/student-portal/academic/academic-reader-v1.ts:490`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/academic-reader-v1.ts#L490)<br>[`tests/gradebook/engine/simplified/resolve-simplified-annual-outcome-v1.test.ts:13-63`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/engine/simplified/resolve-simplified-annual-outcome-v1.test.ts#L13-L63) |
 
@@ -1407,58 +1342,15 @@ Remove cerca de 10 linhas de ramos mortos e dois estados null impossíveis. Os t
 
 A troca do tipo exportado exige rodar tsc em servidor e testes. Manter `coverage.complete` no transporte, conforme a BN-DEC-042 ("nenhum campo de transporte foi acrescentado ou removido").
 
----
+<details><summary>Notas da verificação</summary>
 
-### ENX-258 · BAIXA · Máximo anual e fórmula de 'atinge o mínimo' reimplementados fora do helper único do núcleo
+Verificador: Conferido no código atual. resolveSimplifiedTermV1 sempre devolve `coverage.complete: true` (engine:287-290, BN-DEC-042 em DECISIONS.md:284). Os dois únicos produtores de termos para resolveSimplifiedComponentRecoveryV1 passam por essa função: relational-performance-facts-v2.ts:73 e academic-reader-v1.ts:381-392, este via officialEditionTermV1:143, que preserva `complete`. Logo `originalComplete` (380-381) é sempre true e `recoveryRequired` (382) nunca é null. Daí `applicable` (392-395) nunca é null, a linha 350 nunca executa e 'in-progress' (365) nunca é produzido. Em resolve-simplified-annual-outcome-v1.ts:127-129, só `components.length === 0` leva a EM CURSO. 'in-progress' só aparece montado à mão em tests/gradebook/engine/simplified/resolve-simplified-annual-outcome-v1.test.ts:15-17 e 57-63. subjectSituationV1 recebe `classification: string` (academic-reader-v1.ts:230), então tirar o valor do enum não quebra tipos ali. A correção é correta e a severidade baixa é justa. Pedir uma issue [BN][CONTRATO] é adequado porque os tipos do núcleo são compartilhados.
 
-| Campo | Valor |
-|---|---|
-| Local | [`src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts:7-22`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts#L7-L22) |
-| Categoria | desnecessario |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C41 |
-| Outros locais | [`server/gradebook/application/read-models/performance/performance-analysis-v3.ts:30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analysis-v3.ts#L30)<br>[`server/gradebook/application/read-models/performance/performance-analysis-v3.ts:131-133`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analysis-v3.ts#L131-L133)<br>[`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L32)<br>[`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:376-377`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L376-L377)<br>[`server/gradebook/application/results/relational-performance-facts-v2.ts:56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/results/relational-performance-facts-v2.ts#L56)<br>[`server/student-portal/academic/term-closing-v1.ts:23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/term-closing-v1.ts#L23)<br>[`src/features/student-portal/workspace/annual-goal-v1.tsx:15`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/annual-goal-v1.tsx#L15) |
-
-**Evidência**
-
-`````ts
-7: const annualMaximum = BigInt(
-8:   ([1, 2, 3] as const).reduce((sum, term) => sum + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term], 0),
-22:   return BigInt(valueMilli) * annualMaximum >= BigInt(maximumMilli) * BigInt(minimumApprovalMilli);
-Cópias:
-server/gradebook/application/read-models/performance/performance-analysis-v3.ts:30: const ANNUAL_MAXIMUM = TERMS.reduce((sum, term) => sum + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term], 0);
-performance-analysis-v3.ts:131-133:  BigInt(raw.valueMilli!) * BigInt(ANNUAL_MAXIMUM) >= BigInt(raw.maximumMilli!) * BigInt(minimum)
-performance-analytics-v6.ts:32 (mesma soma) e :376-377: BigInt(fact.valueMilli!) * BigInt(ANNUAL_MAXIMUM) < BigInt(effectiveMaximum) * BigInt(minimum)
-relational-performance-facts-v2.ts:56 (mesma soma)
-server/student-portal/academic/term-closing-v1.ts:23: const ANNUAL_MAXIMUM_MILLI = 100_000;
-`````
-
-**Problema**
-
-O máximo anual (30+30+40) é recalculado em quatro módulos e escrito literalmente como 100_000 em um quinto. A classificação de apresentação `valor * máximoAnual >= máximo * mínimo`, que o CONSUMER_MAP e o CONTRACTS.md:49 atribuem só a este helper, é reescrita inline no Desempenho (performance-analysis-v3:131 e performance-analytics-v6:376). Isso contraria a regra do AGENTS de que uma regra acadêmica existe em um único núcleo. Se os máximos dos trimestres mudarem, server/student-portal/academic/term-closing-v1.ts:23 fica divergente sem aviso, e qualquer ajuste do limiar precisa ser replicado à mão em três lugares.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) resolve-simplified-academic-engine-v1.ts, após a linha 7: exportar `export const SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1 = SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[1] + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[2] + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[3];`.
-2) resolve-student-mark-presentation-v1.ts:7-9: ANTES `const annualMaximum = BigInt(([1, 2, 3] as const).reduce(...))`, DEPOIS `const annualMaximum = BigInt(SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1);`.
-3) Trocar as somas locais por esse import em performance-analysis-v3.ts:30, performance-analytics-v6.ts:32 e relational-performance-facts-v2.ts:56, e o literal em server/student-portal/academic/term-closing-v1.ts:23.
-4) Em issue própria do Desempenho (CONTRACTS.md:53 pediu para não mexer nisso na #747): em performance-analysis-v3.ts:130-133, ANTES `} else if (BigInt(raw.valueMilli!) * BigInt(ANNUAL_MAXIMUM) >= BigInt(raw.maximumMilli!) * BigInt(minimum)) {`, DEPOIS `} else if (resolveStudentMarkPresentationV1({ valueMilli: raw.valueMilli, maximumMilli: raw.maximumMilli, minimumApprovalMilli: minimum }) === true) {`. Em performance-analytics-v6.ts:374-377, usar `=== false` no filtro `below`. O cálculo de `gapMilli` (452-458) é outra conta e só passa a usar a constante exportada.
-5) annual-goal-v1.tsx:15 (UI, que não importa o núcleo) fica coberto pelo achado do mínimo de 60%.
-Validação: npm run verify, mais tests/gradebook/performance/* e tests/student-portal/academic/term-closing-v1.test.ts.
-
-**Ganho**
-
-Uma única definição do máximo anual e da classificação de apresentação, cumprindo AGENTS e CONTRACTS.md. Fica impossível que Portal e Desempenho classifiquem a mesma nota de formas diferentes depois de uma mudança.
-
-**Risco / cuidados da correção**
-
-O helper valida a entrada com zod: `minimumApprovalMilli` precisa ser positivo, enquanto o CHECK do banco aceita 0. Com mínimo 0, as chamadas no Desempenho passariam a lançar erro. Tratar mínimo 0 antes da chamada ou confirmar que ele nunca ocorre (academic-reader-v1 já o rejeita).
+</details>
 
 ---
 
-### ENX-259 · BAIXA · `auditPendingSnapshotV1` é export de produção usado só pelo teste
+### ENX-208 · BAIXA · `auditPendingSnapshotV1` é export de produção usado só pelo teste
 
 | Campo | Valor |
 |---|---|
@@ -1466,7 +1358,7 @@ O helper valida a entrada com zod: `minimumApprovalMilli` precisa ser positivo, 
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T1 |
 | Outros locais | [`tests/gradebook/audit-workspace-ui/audit-pending-badge-v1.test.ts:3-8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/audit-workspace-ui/audit-pending-badge-v1.test.ts#L3-L8),18-30 |
 
@@ -1500,9 +1392,17 @@ Remove um export morto e o teste passa a cobrir o contrato que a navegação usa
 
 Baixo.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado: `auditPendingSnapshotV1` (src/platform/audit-pending-v1.ts:35-37) só é referenciada pelo teste tests/gradebook/audit-workspace-ui/audit-pending-badge-v1.test.ts (linhas 5, 21, 23, 25, 27 e 29). O próprio módulo lê `state` direto nos `useSyncExternalStore` (49-55 e 61-66). O @testing-library/react 16.3.3 (devDependency) oferece `renderHook`, então reescrever o teste com `useAuditPendingCountV1` em jsdom é viável e cobre o mesmo comportamento: a contagem continua 5 depois de `publishAuditPendingV1(2091, 9)` e fica null depois de `publishAuditYearV1(2091)`. A severidade baixa é adequada.
+
+</details>
+
 ---
 
-### ENX-260 · BAIXA · Três arquivos de repasse sem lógica: brand-mark.tsx, gradebook-council-surface.tsx e gradebook-workspace-page.tsx
+### ENX-209 · BAIXA · Três arquivos de repasse sem lógica: brand-mark.tsx, gradebook-council-surface.tsx e gradebook-workspace-page.tsx
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 não mexe em gradebook-council-surface.tsx, gradebook-workspace-page.tsx nem brand-mark.tsx, e os repasses continuam. Como ela reescreve relational-council-ui-v3.test.ts, a leitura de 'src/platform/gradebook-council-surface.tsx' passa da l.391 para a l.1068; é essa linha que a correção deve atualizar. As demais referências de teste seguem nas mesmas linhas.
 
 | Campo | Valor |
 |---|---|
@@ -1510,7 +1410,8 @@ Baixo.
 | Categoria | desnecessario |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | C42 |
 | Outros locais | [`src/platform/gradebook-council-surface.tsx:1-5`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-council-surface.tsx#L1-L5)<br>[`src/lib/brand-mark.tsx:1-9`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/lib/brand-mark.tsx#L1-L9)<br>[`src/platform/presentation.tsx:5`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/presentation.tsx#L5)<br>[`src/platform/notes-page.tsx:11-13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/notes-page.tsx#L11-L13)<br>[`src/platform/gradebook-workspace-shell.tsx:109-111`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L109-L111) |
 
@@ -1559,9 +1460,15 @@ Três arquivos e uma pasta a menos, imports dinâmicos apontando direto para o c
 
 Baixo em produção; o trabalho está em ajustar cerca de 8 testes de leitura de código.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. gradebook-workspace-page.tsx e gradebook-council-surface.tsx só renderizam outro componente, e src/lib contém apenas brand-mark.tsx, re-exportado por presentation.tsx:5 e usado só pelo App, apesar do comentário 'shared by the browser applications'. Nenhum outro módulo importa gradebook-workspace-shell de forma estática; o único é o próprio repasse. Por isso, apontar o import dinâmico de notes-page.tsx direto para o shell mantém o chunk separado. A lista de testes de string a ajustar bate com o grep: f9 (40-50, incluindo o `not.toContain('gradebook-workspace-shell')` da linha 45), import-structure (83-86), wave-16 (37-50), wave-17 (33-37), wave-18 (20), relational-council-ui-v3 (391), retired-unmounted-frontends-666 (40) e o mock de notes-route-resilience-839 (11). Ganho pequeno, risco baixo.
+
+</details>
+
 ---
 
-### ENX-261 · BAIXA · Mapa de áreas do Banco repetido em quatro estruturas e pré-carga de áreas que a pessoa não pode abrir
+### ENX-210 · BAIXA · Mapa de áreas do Banco repetido em quatro estruturas e pré-carga de áreas que a pessoa não pode abrir
 
 | Campo | Valor |
 |---|---|
@@ -1569,7 +1476,7 @@ Baixo em produção; o trabalho está em ajustar cerca de 8 testes de leitura de
 | Categoria | simplificacao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C42 |
 | Outros locais | [`src/platform/pages.tsx:20-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/pages.tsx#L20-L35)<br>[`src/platform/pages.tsx:283`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/pages.tsx#L283)<br>[`src/platform/notes-module.ts:89-94`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/notes-module.ts#L89-L94)<br>[`src/shared/ui/preloaded-section-v1.tsx:30-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/ui/preloaded-section-v1.tsx#L30-L43) |
 
@@ -1629,9 +1536,17 @@ Um único lugar para registrar uma área, menos código, e nenhum download de bu
 
 Baixo. O cuidado é memoizar a lista filtrada para não repetir a pré-carga a cada render.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. A correspondência id → seção aparece na cadeia if/else (gradebook-workspace-shell.tsx:134-139), em WORKSPACE_SECTIONS_V1 (142-149) e em SURFACE_COMPONENTS (150-160), que tipa como `ComponentType` e perde o `.preload`. `usePreloadedSectionsV1` (preloaded-section-v1.tsx:30-43) baixa em ocioso os bundles de todas as áreas sem olhar capacidades, o mesmo vale para pages.tsx:28/283, e `usePlatformCapabilitiesV1` mais `notesSectionCapabilityV1` (notes-module.ts:89-94) já existem. A correção é coerente: um mapa único, a lista filtrada memoizada porque o efeito depende da identidade do array, e capabilities null preserva o comportamento atual nos testes. Ganho pequeno, severidade baixa adequada.
+
+</details>
+
 ---
 
-### ENX-262 · BAIXA · Abas internas do Banco (tablist, teclado, refs) ficam ocultas por CSS em produção e só os testes as usam
+### ENX-211 · BAIXA · Abas internas do Banco (tablist, teclado, refs e CSS) ficam ocultas por CSS em produção e só os testes as usam
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. O problema continua: a #1559 não toca gradebook-workspace-shell.tsx, App.tsx nem os testes citados, e as regras 272-330 do styles.css continuam iguais. Mas ela apaga 55 linhas de CSS do Conselho (council-kpi/queue-card/timeline, antigas 446-500), e o seletor `.platform-shell--v2 .gradebook-area-tabs { display: none }` passa de 802-806 para 747-751. No passo 3 da correção, trocar '803-804' por '748-749'.
 
 | Campo | Valor |
 |---|---|
@@ -1639,8 +1554,9 @@ Baixo. O cuidado é memoizar a lista filtrada para não repetir a pré-carga a c
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C42 |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | C42, C24 |
 | Outros locais | [`src/styles.css:272-330`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L272-L330)<br>[`src/styles.css:802-806`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L802-L806)<br>[`src/App.tsx:493`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L493)<br>[`tests/gradebook/centers-retirement-v1.test.tsx:91-140`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/centers-retirement-v1.test.tsx#L91-L140)<br>[`tests/gradebook/workspace-epoch-refresh-v1.test.tsx:76-101`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/workspace-epoch-refresh-v1.test.tsx#L76-L101)<br>[`tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts:68-81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts#L68-L81) |
 
 **Evidência**
@@ -1672,19 +1588,24 @@ src/App.tsx:493: className="platform-shell platform-shell--v2 min-h-svh"
 
 **Problema**
 
-A classe `platform-shell--v2` é aplicada sempre (App.tsx:493), e styles.css:803-806 esconde `.gradebook-area-tabs` com display:none. Em produção, os seis botões role="tab" nunca aparecem e não recebem foco, então o tratamento de setas/Home/End (nextSurfaceFromKey, handleTabKeyDown), o Map de refs e o laço de renderização nunca rodam para o usuário. A navegação real é feita pelas abas da barra superior (navigation.tsx ShellSectionTabsV1 → SectionLinksV1). Esse código só continua vivo porque testes em jsdom, que ignora CSS, clicam nessas abas ou leem o texto do arquivo (centers-retirement-v1.test.tsx:91-140, workspace-epoch-refresh-v1.test.tsx:80 e 101, f9-shell-security-hardening.test.ts:73-81, wave-17-final-integration.test.ts:43, performance-dashboard-v5-ui.test.ts:45).
+O App sempre renderiza `className="platform-shell platform-shell--v2 min-h-svh"` (App.tsx:493), e o adm-preview (src/adm-preview/main.tsx:3) usa o mesmo App. Em styles.css:803-806 existe `.platform-shell--v2 .gradebook-area-tabs { display: none; }`. Por isso o bloco `role="tablist"` com seis botões `role="tab"` (gradebook-workspace-shell.tsx:321-351) nunca aparece nem recebe foco. NOTES_TABS_V1 (66), nextSurfaceFromKey (223-235), tabRefs (266), handleTabKeyDown (301-310) e o laço de botões nunca servem ao usuário. A navegação real entre áreas é feita por SectionLinksV1 na barra superior (navigation.tsx:292-315). O código só continua vivo porque testes em jsdom, que ignora CSS, clicam nessas abas ou fixam o texto do arquivo. As regras CSS .gradebook-area-tabs/.gradebook-area-tab* (styles.css:272-330) também são mortas.
 
-Há também um efeito colateral de acessibilidade: cada painel é role="tabpanel" com aria-labelledby apontando para um tab invisível, justamente a "relação tab-panel pendurada" que o comentário de ShellSectionTabsV1 (navigation.tsx:291) diz evitar. O CSS .gradebook-area-tab* (styles.css:272-330) também é morto.
+Na acessibilidade, cada painel é `role="tabpanel"` com `aria-labelledby` apontando para um tab com display:none (linhas 394-395). O nome acessível ainda é calculado, porque a especificação aceita nós ocultos referenciados. Mesmo assim, um tabpanel sem tablist visível e focável é semântica errada, exatamente a relação tab/painel que o comentário de ShellSectionTabsV1 (navigation.tsx:291) diz evitar.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) gradebook-workspace-shell.tsx: remover NOTES_TABS_V1 (66), nextSurfaceFromKey (223-235), tabRefs (266), handleTabKeyDown (301-310) e o bloco `{activeSurface !== 'importacao' && (<div role="tablist" ...>...</div>)}` (321-351). Manter dentro de `.gradebook-area-nav` só `{activeSurface === 'performance' ? null : <GradebookYearContextBanner failureOnly />}`. Tirar do import da linha 3-14 `type KeyboardEvent` e `useRef` (que ficam sem uso).
+1) src/platform/gradebook-workspace-shell.tsx: remover NOTES_TABS_V1 (66), nextSurfaceFromKey (223-235), tabRefs (266), handleTabKeyDown (301-310) e o bloco `{activeSurface !== 'importacao' && (<div role="tablist" ...>...</div>)}` (321-351). Dentro de `.gradebook-area-nav` fica só `{activeSurface === 'performance' ? null : <GradebookYearContextBanner failureOnly />}`. Retirar do import (linhas 3-14) `type KeyboardEvent` e `useRef`, que ficam sem uso. `allowDraftNavigationV1` continua usado em activateSurface/leaveSurface.
 2) WorkspaceSurfaceV1 (392-398):
-ANTES: role={surface.id === 'importacao' ? undefined : 'tabpanel'} aria-labelledby={... `gradebook-tab-${surface.id}`}
+ANTES: role={surface.id === 'importacao' ? undefined : 'tabpanel'} aria-labelledby={surface.id === 'importacao' ? undefined : `gradebook-tab-${surface.id}`}
 DEPOIS: role={surface.id === 'importacao' ? undefined : 'region'} aria-label={surface.id === 'importacao' ? undefined : surface.label}
-3) src/styles.css: apagar as regras 272-330 (.gradebook-area-tabs, ::-webkit-scrollbar, .gradebook-area-tab, :hover, --selected, ::after, :focus-visible) e, em 803-804, retirar `.platform-shell--v2 .gradebook-area-tabs` do seletor (manter `.pa-area-tabs`).
-4) Testes: workspace-epoch-refresh-v1.test.tsx:80 e 101 → trocar o clique na aba por `window.location.hash = '#/banco-de-notas?area=performance'` + `dispatchEvent(new HashChangeEvent('hashchange'))` (o padrão já usado na linha 72-75); getByRole('tabpanel', …) → getByRole('region', …). centers-retirement-v1.test.tsx:91-96 → conferir a região visível em vez de aria-selected; apagar o caso 'preserva o teclado…' (122-140). f9-shell-security-hardening.test.ts:73-81, wave-17-final-integration.test.ts:43 e performance-dashboard-v5-ui.test.ts:45 → remover as asserções de 'role="tablist"', 'role="tab"', tabIndex e teclas.
-Validação: rodar só os 5 arquivos de teste citados. No navegador, abrir #/banco-de-notas?area=audit e conferir no inspetor de acessibilidade a região "Auditoria" sem referência a elemento oculto.
+3) src/styles.css: apagar as regras 272-330 (.gradebook-area-tabs, ::-webkit-scrollbar, .gradebook-area-tab, :hover, --selected, --selected::after, :focus-visible). Em 803-804, tirar `.platform-shell--v2 .gradebook-area-tabs` do seletor e manter só `.platform-shell--v2 .pa-area-tabs`.
+4) Testes (lista completa):
+- tests/gradebook/workspace-epoch-refresh-v1.test.tsx: linha 77 `getByRole('tabpanel', { name: 'Auditoria' })` → `getByRole('region', { name: 'Auditoria' })`. Nas linhas 80 e 101, trocar `fireEvent.click(screen.getByRole('tab', …))` por `await act(async () => { window.location.hash = '#/banco-de-notas?area=performance'; window.dispatchEvent(new HashChangeEvent('hashchange')); })` (padrão já usado nas linhas 72-75) e equivalente para area=audit. As linhas 71 e 111 continuam válidas.
+- tests/gradebook/centers-retirement-v1.test.tsx:91-96: trocar a leitura de aria-selected por `expect(screen.getByRole('region', { name: area === 'performance' ? 'Desempenho' : 'Auditoria' })).toBeTruthy()`. Apagar o caso 'preserva o teclado entre as áreas restantes sem foco órfão' (122-140).
+- tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts:73-84: remover as asserções 'role="tablist"' (73), 'role="tab"' (74), "activeSurface !== 'importacao'" (76), tabIndex (77), teclas (78-81) e 'overflow-x-auto' (84). A da linha 75 passa a conferir a nova string com 'region'. Manter visitedSurfaces, hidden, aria-live e aria-busy.
+- tests/gradebook/integration/wave-17-final-integration.test.ts:43-44: remover 'role="tablist"' e 'aria-selected={selected}'.
+- tests/gradebook/performance-ui/performance-dashboard-v5-ui.test.ts:44-45: remover 'gradebook-area-tabs max-w-full overflow-x-auto' e 'role="tablist"'.
+Validação: `npx tsc --noEmit`, `npm run lint` e os 5 arquivos de teste citados. No navegador, abrir #/banco-de-notas?area=audit e conferir no inspetor de acessibilidade a região "Auditoria", sem referência a elemento oculto, e a aparência idêntica à atual.
 
 **Ganho**
 
@@ -1694,17 +1615,41 @@ Cerca de 60 linhas de TSX e 60 de CSS a menos, sem mudar nada visível. Remove a
 
 Baixo para o usuário, porque o elemento já é invisível. O risco fica nos testes, que precisam ser reescritos para navegar por hash.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C24** — Lista de abas própria do Banco de notas é montada, com teclado e refs, mas sempre escondida pelo shell ([`src/styles.css:264-327`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L264-L327))
+
+  Correção proposta por esse lote:
+
+  1) src/platform/gradebook-workspace-shell.tsx: apague o bloco 321-351 (`{activeSurface !== 'importacao' && (<div role="tablist" …>…</div>)}`), `tabRefs` (265), `handleTabKeyDown` (299-308), `nextSurfaceFromKey` (223-235), `NOTES_TABS_V1` (66, sem outro uso) e o import de `KeyboardEvent` (8) e de `useRef` (12), se ficarem sem uso. Em WorkspaceSurfaceV1 (393-396), tire `role="tabpanel"` e `aria-labelledby`; o painel vira uma região simples sob o h2 sr-only da linha 317-319.
+  2) src/styles.css: apague 272-327 (`.gradebook-area-tabs`, `::-webkit-scrollbar`, `.gradebook-area-tab` e variantes) e tire `.platform-shell--v2 .gradebook-area-tabs` da lista 803-806 (fica só `.platform-shell--v2 .pa-area-tabs`). Junte 264-270 com 807-815 numa regra efetiva de `.gradebook-area-nav` (display flex, align-items center, gap 0.75rem, min-height 0, justify-content flex-end, sem borda, oculta sem `.gradebook-year-current`) e apague 512-517.
+  3) Testes a ajustar:
+  - tests/gradebook/performance-ui/performance-dashboard-v5-ui.test.ts:44-45: troque por `expect(shell).not.toContain('role="tablist"')`.
+  - tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts:73-81: apague as asserções de 'role="tablist"', 'role="tab"', o role tabpanel, 'tabIndex={selected ? 0 : -1}' e as teclas; mantenha 'visitedSurfaces', 'hidden={!active}', "activeSurface !== 'importacao'" (se ainda existir em outro uso; senão tire também) e 'aria-live="polite"'. Revise 'overflow-x-auto' (linha 84), que só existia no tablist.
+  - tests/gradebook/workspace-epoch-refresh-v1.test.tsx:77: troque getByRole('tabpanel', {name:'Auditoria'}) por uma consulta ao painel visível (por exemplo, o `data-testid` da superfície sintética); 80 e 101: troque `fireEvent.click(getByRole('tab', …))` por mudança de hash + `HashChangeEvent`, como já é feito nas linhas 72-75. As linhas 71 e 111 (tablist nulo) continuam passando.
+  - tests/gradebook/centers-retirement-v1.test.tsx:92-96: troque a checagem de aria-selected por `window.location.hash`/painel visível; 124-139: apague o teste 'preserva o teclado entre as áreas restantes' (a navegação por teclado entre áreas passa a ser das abas do topo, já cobertas pelos testes do shell).
+  4) Grep `gradebook-area-tab`, `gradebook-tab-`, `gradebook-panel-` e `NOTES_TABS_V1` para confirmar que não sobra referência.
+  5) Validação: no preview do ADM, a troca entre Desempenho, Conselho, Auditoria e Configurações pelas abas do topo e pelo endereço continua funcionando, e o aviso de ano ilegível continua aparecendo. Feche com `npm run verify`.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O ponto central se confirma. A classe `platform-shell--v2` é fixa no App (App.tsx:493), e o adm-preview usa o mesmo App. A regra styles.css:803-806 esconde `.gradebook-area-tabs`, então o tablist, o teclado e os refs só rodam em jsdom. A lista de testes a ajustar estava incompleta: também quebram performance-dashboard-v5-ui.test.ts:44 ('gradebook-area-tabs max-w-full overflow-x-auto'), wave-17-final-integration.test.ts:44 ('aria-selected={selected}') e f9-shell-security-hardening.test.ts:76 e :84 ("activeSurface !== 'importacao'" e 'overflow-x-auto'). A questão de acessibilidade também foi corrigida: o nome via aria-labelledby continua sendo calculado mesmo com o tab oculto. O defeito é semântico, um tabpanel sem tablist visível.
+
+</details>
+
 ---
 
-### ENX-263 · BAIXA · Exports sem consumidor externo ou usados só por testes nos módulos do lote
+### ENX-212 · BAIXA · Exports sem consumidor externo e re-export usado só por teste nos módulos da plataforma
 
 | Campo | Valor |
 |---|---|
-| Local | [`src/platform/groups-client-v1.ts:10-79`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/groups-client-v1.ts#L10-L79) |
+| Local | [`src/platform/groups-client-v1.ts:57-79`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/groups-client-v1.ts#L57-L79) |
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C42 |
 | Outros locais | [`src/platform/back-closes-overlay-v1.ts:45`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/back-closes-overlay-v1.ts#L45)<br>[`src/platform/navigation.tsx:82`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/navigation.tsx#L82)<br>[`src/platform/audit-pending-v1.ts:35-37`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/audit-pending-v1.ts#L35-L37)<br>[`src/platform/gradebook-workspace-shell.tsx:22`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L22)<br>[`tests/gradebook/settings/stale-chunk-recovery-v1.test.ts:3`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/settings/stale-chunk-recovery-v1.test.ts#L3)<br>[`tests/gradebook/audit-workspace-ui/audit-pending-badge-v1.test.ts:5`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/audit-workspace-ui/audit-pending-badge-v1.test.ts#L5) |
 
@@ -1722,16 +1667,18 @@ gradebook-workspace-shell.tsx:22: export { shouldReloadFailedModuleV1 };
 
 **Problema**
 
-Um grep no repositório confirma: GroupsCallV1, GroupsClientStateV1, GROUPS_FAILURE_TEXT_V1, BACK_STEP_ATTRIBUTE_V1 e importPendingLabelV1 só são usados dentro do próprio arquivo, e o `export` é desnecessário (deadcode-unused.txt:206-210). auditPendingSnapshotV1 só é importado por tests/gradebook/audit-workspace-ui/audit-pending-badge-v1.test.ts. O re-export `export { shouldReloadFailedModuleV1 }` de gradebook-workspace-shell existe só para tests/gradebook/settings/stale-chunk-recovery-v1.test.ts:3, porque a função mora em src/shared/live-data/route-load-failure-v1.ts. Isso amplia a superfície pública dos módulos, dificulta detectar código morto e faz o teste depender do shell do Banco (que importa HeroUI e o painel de importação) para testar uma função pura.
+Um grep no repositório confirma quatro exports desnecessários. (1) `GROUPS_FAILURE_TEXT_V1` (groups-client-v1.ts:57) só é lido por `failureTextV1` no mesmo arquivo (78-79). (2) `BACK_STEP_ATTRIBUTE_V1` (back-closes-overlay-v1.ts:45) só é usado no próprio arquivo (46, 78, 86, 251); o único consumidor externo do atributo, relational-performance-page-v2.tsx:909, escreve o literal `data-back-step`. (3) `importPendingLabelV1` (navigation.tsx:82) só é chamado na linha 224 do mesmo arquivo, sem teste. (4) `export { shouldReloadFailedModuleV1 };` (gradebook-workspace-shell.tsx:22) existe só para tests/gradebook/settings/stale-chunk-recovery-v1.test.ts:3. A função mora em src/shared/live-data/route-load-failure-v1.ts:17, e o teste de uma função pura acaba carregando o shell do Banco, com HeroUI, NotesImportPanel e as superfícies lazy. Esses exports ampliam a superfície pública e atrapalham a detecção de código morto (deadcode-unused.txt:206-210). Ficam fora do enxugamento: `GroupsCallV1` (linha 10) e `GroupsClientStateV1` (linha 17), que aparecem em assinaturas exportadas (requestGroupsV1, linha 31; GroupsClientErrorV1.state, linha 20). `auditPendingSnapshotV1` (audit-pending-v1.ts:35-37) é código usado só por teste (critério C2), mas funciona como ponto de teste simples.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) groups-client-v1.ts:10, 17 e 57: remover a palavra `export`. Os tipos continuam usados internamente; GROUPS_FAILURE_TEXT_V1 só por failureTextV1.
-2) back-closes-overlay-v1.ts:45: `export const BACK_STEP_ATTRIBUTE_V1` → `const BACK_STEP_ATTRIBUTE_V1`.
-3) navigation.tsx:82: `export function importPendingLabelV1` → `function importPendingLabelV1`.
-4) gradebook-workspace-shell.tsx:22: apagar `export { shouldReloadFailedModuleV1 };` e, em tests/gradebook/settings/stale-chunk-recovery-v1.test.ts:3, importar de '../../../src/shared/live-data/route-load-failure-v1'.
-5) audit-pending-v1.ts:35-37: apagar auditPendingSnapshotV1. Em audit-pending-badge-v1.test.ts, verificar a contagem com `renderHook(() => useAuditPendingCountV1())` (ambiente jsdom) e o ano pelo efeito de publishAuditPendingV1 ignorando outro ano (count inalterado).
-Validação: `npx tsc --noEmit`, `npm run lint` e os dois testes citados.
+1) src/platform/groups-client-v1.ts:57: `export const GROUPS_FAILURE_TEXT_V1` → `const GROUPS_FAILURE_TEXT_V1`. Manter `export` em `GroupsCallV1` (10) e `GroupsClientStateV1` (17), que tipam assinaturas públicas.
+2) src/platform/back-closes-overlay-v1.ts:45: `export const BACK_STEP_ATTRIBUTE_V1` → `const BACK_STEP_ATTRIBUTE_V1`.
+3) src/platform/navigation.tsx:82: `export function importPendingLabelV1(` → `function importPendingLabelV1(`.
+4) src/platform/gradebook-workspace-shell.tsx:22: apagar `export { shouldReloadFailedModuleV1 };`; o import da linha 20 continua, usado na linha 179. Em tests/gradebook/settings/stale-chunk-recovery-v1.test.ts:3:
+ANTES: import { shouldReloadFailedModuleV1 } from '../../../src/platform/gradebook-workspace-shell';
+DEPOIS: import { shouldReloadFailedModuleV1 } from '../../../src/shared/live-data/route-load-failure-v1';
+5) (Opcional) src/platform/audit-pending-v1.ts:35-37: apagar `auditPendingSnapshotV1` só se o teste tests/gradebook/audit-workspace-ui/audit-pending-badge-v1.test.ts for migrado para jsdom com `renderHook(() => useAuditPendingCountV1())`. A regra do ano passa a ser verificada pelo efeito na contagem: `publishAuditPendingV1(2091, 9)` com o ano 2090 escolhido não muda a contagem 5.
+Validação: `npx tsc --noEmit`, `npm run lint`, stale-chunk-recovery-v1.test.ts e, se aplicar o passo 5, audit-pending-badge-v1.test.ts.
 
 **Ganho**
 
@@ -1741,9 +1688,15 @@ Superfície pública menor e mais fácil de auditar, e o teste da recarga de mó
 
 Nenhum em produção; só ajustes nos dois testes indicados.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Os usos conferem, mas o escopo foi corrigido. `GroupsCallV1` restringe o genérico da função exportada `requestGroupsV1` (groups-client-v1.ts:31), e `GroupsClientStateV1` tipa o campo público da classe exportada `GroupsClientErrorV1` (linha 20). Os dois fazem parte da API pública do módulo, e tirar o `export` só esconde tipos de assinaturas visíveis, sem ganho; devem continuar exportados. `auditPendingSnapshotV1` é um ponto de teste de 3 linhas: removê-lo obriga a trocar um teste node por jsdom e perde a verificação direta do ano, então fica como opcional. Os ganhos claros são o re-export de `shouldReloadFailedModuleV1` (faz um teste de função pura carregar o shell do Banco), `BACK_STEP_ATTRIBUTE_V1`, `importPendingLabelV1` e `GROUPS_FAILURE_TEXT_V1`.
+
+</details>
+
 ---
 
-### ENX-264 · BAIXA · Validação de e-mail, aviso (NoticeV1) e normalização de texto duplicados nas telas de Acessos/Grupos
+### ENX-213 · BAIXA · Validação de e-mail, aviso (NoticeV1) e normalização de texto duplicados nas telas de Acessos/Grupos
 
 | Campo | Valor |
 |---|---|
@@ -1751,7 +1704,7 @@ Nenhum em produção; só ajustes nos dois testes indicados.
 | Categoria | desnecessario |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C42 |
 | Outros locais | [`src/platform/access-grants-setting-v1.tsx:31`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/access-grants-setting-v1.tsx#L31)<br>[`src/platform/group-rules-setting-v1.tsx:54-82`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/group-rules-setting-v1.tsx#L54-L82)<br>[`server/auth/access-grants-v1.ts:17`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/access-grants-v1.ts#L17)<br>[`server/platform/groups/groups-http-v1.ts:74`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/groups/groups-http-v1.ts#L74)<br>[`src/platform/search-model.ts:24-29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/search-model.ts#L24-L29) |
 
@@ -1789,127 +1742,15 @@ Uma única definição da regra de e-mail compartilhada entre cliente e servidor
 
 Baixo; as expressões e o JSX são idênticos.
 
----
+<details><summary>Notas da verificação</summary>
 
-### ENX-265 · BAIXA · guardDraft na lateral é redundante e bloqueia Ctrl/Cmd+clique para abrir área em nova aba
+Verificador: Confirmado. A regex `/^[^\s@]{1,64}@[^\s@]{1,255}$/u` aparece em access-grants-setting-v1.tsx:31, groups-setting-v1.tsx:50, server/auth/access-grants-v1.ts:17 (consumida em server/platform/access-http-v1.ts:9,130) e server/platform/groups/groups-http-v1.ts:74. shared/platform-access-v1.ts já existe e já é importado pelo cliente e pelo servidor. NoticeV1 é idêntico em group-rules-setting-v1.tsx:72-82 e groups-setting-v1.tsx:83-93, com uniões de tom compatíveis. normalizedV1 (groups-setting-v1.tsx:51) repete normalizeSearch (search-model.ts:24-29); a diferença de `\p{Diacritic}` é irrelevante para filtrar nome ou e-mail. A correção é segura.
 
-| Campo | Valor |
-|---|---|
-| Local | [`src/platform/navigation.tsx:141-143`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/navigation.tsx#L141-L143) |
-| Categoria | desnecessario |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C42 |
-| Outros locais | [`src/shared/forms/draft-navigation-v1.ts:125-163`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/forms/draft-navigation-v1.ts#L125-L163) |
-
-**Evidência**
-
-`````tsx
-141: const guardDraft = (event: MouseEvent<HTMLAnchorElement>) => {
-142:   if (!allowDraftNavigationV1()) event.preventDefault();
-143: };
-...
-249:                         onClick={guardDraft}
-
-src/shared/forms/draft-navigation-v1.ts:141-155 (registrado junto com o mesmo guard):
-    const link = (event: MouseEvent) => {
-      ...
-      if (anchor && anchor.href !== window.location.href && !event.ctrlKey && !event.metaKey && anchor.target !== '_blank') {
-        event.preventDefault();
-      }
-    };
-    window.addEventListener(EVENT, prevent);
-    ...
-    document.addEventListener('click', link, true);
-`````
-
-**Problema**
-
-allowDraftNavigationV1() só devolve false quando algum useDraftNavigationGuardV1 está ativo. Esse mesmo efeito registra, em captura no document, o listener `link`, que já cancela qualquer clique em <a href> que mudaria o endereço. Como o listener de captura no document roda antes do onClick delegado do React, `event.defaultPrevented` já é true quando guardDraft executa, e seu preventDefault não tem efeito. A única diferença real piora o comportamento: `link` deixa passar Ctrl/Cmd+clique (abrir em nova aba não destrói o rascunho), mas guardDraft cancela esse clique. Com uma edição pendente, o usuário não consegue abrir outra área do Centro em nova aba pela lateral.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) src/platform/navigation.tsx: apagar guardDraft (141-143) e o atributo `onClick={guardDraft}` (249).
-2) Linha 2: `import type { MouseEvent, ReactNode } from 'react';` → `import type { ReactNode } from 'react';`.
-3) Linha 19: o import de allowDraftNavigationV1 fica sem uso; remover.
-4) Teste (tests/platform-navigation-v2.test.ts ou novo): renderizar ShellSidebarV3 com renderHook(() => useDraftNavigationGuardV1(true)); um clique simples no link de área deve terminar com defaultPrevented=true (bloqueado pelo guard central) e um clique com ctrlKey deve terminar com defaultPrevented=false.
-Validação: com uma edição pendente em Banco › Configurações (nomes de avaliações), Ctrl+clique em 'Painel do Aluno' na lateral abre nova aba, e um clique simples continua sem navegar.
-
-**Ganho**
-
-Um único ponto de proteção de rascunho, como já ocorre em toda a aplicação, e o Ctrl/Cmd+clique volta a funcionar.
-
-**Risco / cuidados da correção**
-
-Muito baixo: a proteção continua garantida pelo listener central de draft-navigation-v1.
+</details>
 
 ---
 
-### ENX-266 · BAIXA · Duas barreiras de erro empilhadas no Banco: a externa (AreaErrorBoundaryV1) nunca recebe erros
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/platform/pages.tsx:313-318`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/pages.tsx#L313-L318) |
-| Categoria | desnecessario |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C42 |
-| Outros locais | [`src/platform/notes-page.tsx:21-102`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/notes-page.tsx#L21-L102)<br>[`src/shared/ui/area-error-boundary-v1.tsx:16-21`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/ui/area-error-boundary-v1.tsx#L16-L21)<br>[`src/App.tsx:631`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L631) |
-
-**Evidência**
-
-`````tsx
-313:     default:
-314:       return (
-315:         <AreaErrorBoundaryV1 key="banco-de-notas" label="Banco de notas">
-316:           <NotesPage />
-317:         </AreaErrorBoundaryV1>
-318:       );
-
-src/platform/notes-page.tsx:79-82:
-export function NotesPage() {
-  return (
-    <GradebookRouteBoundary>
-      <Suspense
-
-src/shared/ui/area-error-boundary-v1.tsx:19-21:
- * ... A missing file reloads the page once by itself, as the Banco de notas does.
-`````
-
-**Problema**
-
-NotesPage tem como primeiro elemento a sua própria barreira GradebookRouteBoundary (notes-page.tsx:23-77), que captura qualquer erro de carga ou de render do Banco e mostra 'Banco de notas indisponível' com os códigos BN-CARGA/BN-TELA (decisão do incidente #839). Por isso, o AreaErrorBoundaryV1 que pages.tsx coloca em volta nunca é acionado para o Banco: nem a mensagem dele nem a recarga automática única de módulo velho (componentDidCatch) se aplicam. A `key="banco-de-notas"` também é redundante, porque App.tsx:631 já remonta tudo com `<div key={route}>`. O comentário de area-error-boundary-v1.tsx ('as the Banco de notas does') sugere comportamento igual, mas a barreira do Banco, por decisão, não recarrega sozinha.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) src/platform/pages.tsx:313-318:
-ANTES:
-    default:
-      return (
-        <AreaErrorBoundaryV1 key="banco-de-notas" label="Banco de notas">
-          <NotesPage />
-        </AreaErrorBoundaryV1>
-      );
-DEPOIS:
-    default:
-      // NotesPage owns its boundary (BN-CARGA/BN-TELA, #839).
-      return <NotesPage />;
-2) src/shared/ui/area-error-boundary-v1.tsx:19-21: ajustar o comentário para não afirmar que o Banco recarrega sozinho.
-3) Testes: tests/adm-shell-review-followups-v1.test.tsx:83-86 ('a failure in the Banco de notas page stays in its area') continua passando, porque o título vem de GradebookRouteBoundary. Rodar também tests/live-data/notes-route-resilience-839.test.tsx.
-
-**Ganho**
-
-Uma camada a menos e o comportamento de erro do Banco fica explícito num único lugar.
-
-**Risco / cuidados da correção**
-
-Muito baixo. Só um erro lançado pela própria renderização de fallback de GradebookRouteBoundary deixaria de ser contido, e então cairia no AreaErrorBoundaryV1 'whole' do App.
-
----
-
-### ENX-267 · BAIXA · correlationId do estado de erro da plataforma nunca é preenchido; o chip 'Correlação' do App é inalcançável
+### ENX-214 · BAIXA · correlationId do estado de erro da plataforma nunca é preenchido; o chip 'Correlação' do App é inalcançável
 
 | Campo | Valor |
 |---|---|
@@ -1917,7 +1758,7 @@ Muito baixo. Só um erro lançado pela própria renderização de fallback de Gr
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C42 |
 | Outros locais | [`src/App.tsx:622-626`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L622-L626) |
 
@@ -1963,9 +1804,15 @@ Remove um ramo morto e um campo de tipo enganoso.
 
 Nenhum.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. Os únicos `publish` de erro em platform-data-v2.ts (147-150 e 200-203) nunca preenchem `correlationId`, e não há outro produtor de PlatformLoadStateV2 (`publish` só nas linhas 91, 147, 185 e 200). O bloco de App.tsx:622-626 é inalcançável. Os `correlationId` dos testes (platform-data-v2.test.ts, adm-shell-review-followups-v1.test.tsx etc.) pertencem ao snapshot, não ao estado de erro. `Chip` continua importado e usado no App (154, 197, 250, 289), e a tela de erro de autenticação (App.tsx:273) não é afetada.
+
+</details>
+
 ---
 
-### ENX-268 · BAIXA · Componente EmptyState e seu CSS não são usados em lugar nenhum
+### ENX-215 · BAIXA · Componente EmptyState e seu CSS não são usados em lugar nenhum
 
 | Campo | Valor |
 |---|---|
@@ -1973,7 +1820,8 @@ Nenhum.
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C42 |
 | Outros locais | [`src/styles.css:143-155`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L143-L155) |
 
@@ -2014,9 +1862,15 @@ Cerca de 40 linhas de TSX/CSS mortas a menos e um texto de interface sem funçã
 
 Nenhum.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. Um grep em src, tests e shared só encontra a definição de `EmptyState` (presentation.tsx:7-31); as outras ocorrências são a prop `renderEmptyState` do HeroUI. deadcode-unused.txt:211 o lista sem import. As classes .platform-empty-state e .platform-icon (styles.css:143-155) não aparecem em nenhum outro TSX, CSS ou HTML do repositório. `Boxes` e `LucideIcon` só servem a esse componente; `Chip` e `Surface` continuam usados por PageHeader. O chip 'Estado disponível' também não tem função.
+
+</details>
+
 ---
 
-### ENX-269 · BAIXA · Categoria 'Configuração' e ícone 'configuration' da busca nunca são produzidos (ramo morto)
+### ENX-216 · BAIXA · Categoria 'Configuração' e ícone 'configuration' da busca nunca são produzidos (ramo morto)
 
 | Campo | Valor |
 |---|---|
@@ -2024,7 +1878,7 @@ Nenhum.
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C43 |
 | Outros locais | [`src/platform/search.tsx:3`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/search.tsx#L3)<br>[`src/platform/search.tsx:33-38`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/search.tsx#L33-L38) |
 
@@ -2052,9 +1906,17 @@ Menos código e tipagem mais precisa: o ícone fica sempre ligado à rota real d
 
 Nenhum: os valores removidos nunca são produzidos.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. Grep em src/, tests/ e shared/ mostra 'iconKind' só em search-model.ts (20, 44, 64, 82) e search.tsx:34. Todos os itens são gerados com `iconKind: 'route'` e `route` definido. A categoria 'Configuração' nunca é produzida. Settings2 só é usado em search.tsx:35, e a rota 'configuracoes' já tem esse ícone em routes.ts:8. routeIcons é `Record<PlatformRoute, LucideIcon>` (routes.ts:4), então `routeIcons[item.route]` com route obrigatório tipa corretamente. Os testes de busca (platform-search.test.ts e admin-entry.test.tsx:293-299) usam toMatchObject e ids e não dependem de iconKind. A remoção é segura.
+
+</details>
+
 ---
 
-### ENX-270 · BAIXA · Estilo do contador de pendências duplicado entre a coluna lateral e as abas de seção
+### ENX-217 · BAIXA · Estilo do contador de pendências duplicado entre a coluna lateral e as abas de seção
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A duplicação continua: section-links-v1.css não é tocado e `.shell-side__count` mantém os mesmos valores. Mas a #1559 apaga 55 linhas de CSS do Conselho em styles.css, e a regra passa de 2016-2030 para 1961-1975 (o bloco recolhido vai para 1976). A correção é a mesma, só com as linhas novas.
 
 | Campo | Valor |
 |---|---|
@@ -2062,7 +1924,8 @@ Nenhum: os valores removidos nunca são produzidos.
 | Categoria | desnecessario |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | C43 |
 | Outros locais | [`src/styles.css:2016-2030`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L2016-L2030) |
 
@@ -2074,13 +1937,13 @@ section-links-v1.css:7 `/* Pending count beside a section name (the Auditoria): 
 
 **Problema**
 
-O próprio comentário declara que é o mesmo selo da coluna lateral, mas cores, raio, tamanho e tipografia estão copiados com valores fixos em dois arquivos. Mudar a cor ou o tamanho do selo, por exemplo para tokens de tema, exige editar os dois lugares, e eles já diferem em font-size (0.7rem contra 0.68rem) e line-height.
+O comentário de section-links-v1.css:7 diz 'same badge as the side column', mas `.shell-sections__count` (linhas 8-22) copia com valores fixos o que `.shell-side__count` já define em src/styles.css:2016-2030: min-width 1.35rem, height 1.25rem, padding 0 0.4rem, border-radius 999px, background #f59e0b, color #451a03, font-weight 700 e font-variant-numeric tabular-nums. Mudar a cor ou o tamanho do selo, por exemplo para tokens de tema, exige editar dois arquivos, e as cópias já diferem em font-size (0.7rem contra 0.68rem) e line-height (1 contra 1.25rem).
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) src/styles.css:2016: trocar o seletor por `.shell-side__count,\n.shell-sections__count {` com as propriedades comuns (min-width, height, padding, border-radius, background, color, font-weight, font-variant-numeric, text-align). Manter em `.shell-side__count` só `flex: none; margin-left: auto; line-height: 1.25rem; font-size: 0.68rem;`.
-2) src/platform/section-links-v1.css:7-22 → manter só `.shell-sections__count { display: inline-grid; place-items: center; margin-left: 0.4rem; line-height: 1; }`.
-3) Validar visualmente a coluna lateral (normal e recolhida) e a aba Importação › Auditoria/Conciliação com pendências. Conferir tests/platform-section-links-styles.d.ts e `npm run build`.
+1) src/styles.css:2016-2030 → separar o comum e o específico. DEPOIS: `.shell-side__count,\n.shell-sections__count {\n  min-width: 1.35rem;\n  height: 1.25rem;\n  padding: 0 0.4rem;\n  border-radius: 999px;\n  background: #f59e0b;\n  color: #451a03;\n  font-variant-numeric: tabular-nums;\n  font-weight: 700;\n  text-align: center;\n}\n.shell-side__count {\n  flex: none;\n  margin-left: auto;\n  font-size: 0.68rem;\n  line-height: 1.25rem;\n}`. A regra do modo recolhido (styles.css:2032 em diante) continua só para `.shell-side__count`.
+2) src/platform/section-links-v1.css:7-22 → `.shell-sections__count {\n  display: inline-grid;\n  place-items: center;\n  margin-left: 0.4rem;\n  font-size: 0.7rem;\n  line-height: 1;\n}`. É obrigatório manter `font-size`, senão o selo herda o tamanho do texto da aba. Para unificar de vez, usar o mesmo tamanho (por exemplo 0.68rem) nos dois e movê-lo para o bloco comum.
+3) As propriedades das duas regras não se sobrepõem, então a ordem de carga entre styles.css e section-links-v1.css não altera o resultado. Validar com `npm run build` e conferência visual da coluna lateral (normal e recolhida) e das abas Importação › Auditoria/Conciliação com pendências.
 
 **Ganho**
 
@@ -2090,9 +1953,15 @@ Uma única definição visual do selo de pendências.
 
 Baixo: só CSS. Requer conferência visual.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: A duplicação é real: section-links-v1.css:8-22 e styles.css:2016-2030 repetem min-width, height, padding, raio, cores, peso e tabular-nums, e o próprio comentário (linha 7) declara que é o mesmo selo. A correção proposta, porém, introduz uma regressão visual. O passo 1 move para o seletor comum só as propriedades comuns, sem font-size, e o passo 2 deixa `.shell-sections__count` apenas com display, place-items, margin-left e line-height. O selo da aba perderia o `font-size: 0.7rem` e herdaria o tamanho do texto da aba, bem maior. O fix foi corrigido para manter o tamanho, ou unificá-lo de forma explícita. O ganho é pequeno e a severidade baixa se mantém.
+
+</details>
+
 ---
 
-### ENX-271 · BAIXA · Três implementações do mesmo leitor periódico da coluna lateral (saúde, Conciliação, Auditoria)
+### ENX-218 · BAIXA · Dois leitores periódicos quase idênticos na coluna lateral (saúde e Conciliação)
 
 | Campo | Valor |
 |---|---|
@@ -2100,7 +1969,7 @@ Baixo: só CSS. Requer conferência visual.
 | Categoria | desnecessario |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C43 |
 | Outros locais | [`src/platform/reconciliation-pending-v1.ts:43-101`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/reconciliation-pending-v1.ts#L43-L101)<br>[`src/platform/audit-pending-v1.ts:61-102`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/audit-pending-v1.ts#L61-L102) |
 
@@ -2112,16 +1981,15 @@ sidebar-health-v1.ts:21-31 `let active: AbortController | undefined; let last = 
 
 **Problema**
 
-O padrão 'ler a cada 5 min enquanto visível, na volta da visibilidade e um pouco depois da abertura, abortando no desmonte' existe três vezes, com regras diferentes. A saúde e a Conciliação limitam a leitura na volta da visibilidade a uma a cada 5 min. A Auditoria (audit-pending-v1.ts:91 `const visible = () => void read();`) lê a cada alternância de aba do navegador, sem intervalo mínimo. Cada correção, como a da leitura abortada na Conciliação, precisa ser repetida nas três. Na página Saúde, a bolinha da coluna e a página leem o mesmo endpoint sem compartilhar o resultado, então a bolinha pode mostrar outro estado por até 5 min depois de um 'Atualizar'.
+useSidebarHealthV1 (sidebar-health-v1.ts:16-83) e useReconciliationPendingReaderV1 (reconciliation-pending-v1.ts:43-101), ambos chamados pela coluna lateral em navigation.tsx:215 e 221, repetem a mesma estrutura: `let stopped`, `let active: AbortController`, marca da última leitura, guarda por visibilidade e intervalo, setInterval de 5 min, ouvinte de visibilitychange, setTimeout inicial de 3 s e limpeza que aborta. O comentário 'After the page itself has its data…' se repete (sidebar:72 / reconciliation:86). As cópias já divergem: só a Conciliação relê ao trocar de área (intervalo de 30 s) e só ela tem o defeito da leitura abortada que consome a janela (achado 5). Na página Saúde, a bolinha lateral e a página leem o mesmo endpoint sem compartilhar o resultado, então a bolinha pode mostrar outro estado por até 5 min depois de um 'Atualizar'. A Auditoria (audit-pending-v1.ts:61-102) tem semântica própria e documentada (por ano, live-refresh, leitura a cada troca de área) e não deve ser forçada no mesmo molde. A única observação sobre ela é que relê a cada retorno de visibilidade sem intervalo mínimo (linha 91).
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Extrair para src/platform/reconciliation-pending-v1.ts, ou para um arquivo já existente de src/shared/live-data/, um único hook `useVisibleReaderV1(read: (signal: AbortSignal) => Promise<void>, { enabled, everyMs, firstMs, gapOnVisitMs, visit })` com o corpo de reconciliation-pending-v1.ts:46-100, já com a correção do abort.
-2) sidebar-health-v1.ts:16-83 → `useVisibleReaderV1(async (signal) => setState(systemHealthStateV1(await postHealthV1('/api/platform/system-health', {}, SYSTEM_HEALTH_BODY_BYTES_V1, isSystemHealthSnapshotV1, signal), Date.now())), { enabled, everyMs: 5*60_000, firstMs: 3_000 })`, mais o reset para null em falha.
-3) reconciliation-pending-v1.ts:43-101 → chamada ao hook com `gapOnVisitMs: 30_000`.
-4) audit-pending-v1.ts:87-99 → chamada ao hook. Isso aplica o mesmo intervalo mínimo de 5 min na volta da visibilidade e elimina a leitura a cada Alt+Tab.
-5) Opcional: na página Saúde, publicar o estado calculado por systemHealthStateV1 num store simples, como o de reconciliation-pending-v1.ts:12-24, que a bolinha lê.
-Testes: os casos existentes da coluna lateral (tests/platform-navigation-v2.test.ts e tests/live-data/administrative-shell-839.test.tsx) devem continuar verdes. Validar com `npx vitest run tests/platform-navigation-v2.test.ts tests/live-data`.
+1) Em src/platform/sidebar-health-v1.ts (arquivo existente; os dois consumidores são da coluna lateral), exportar `export function useSideColumnReaderV1(read: (signal: AbortSignal) => Promise<void>, onFail: () => void, { enabled, visit = '', visitGapMs = Infinity }: { enabled: boolean; visit?: string; visitGapMs?: number }): void`. O corpo vem de reconciliation-pending-v1.ts:45-100: `last` em useRef, `setInterval(() => run(5*60_000), 5*60_000)`, visibilitychange com `run(5*60_000)` e primeiro `setTimeout(() => run(visitGapMs), last.current === -Infinity ? 3_000 : 0)`. Já deve incluir a correção do achado 5: guardar `previous = last.current` antes de marcar e restaurá-lo quando `controller.signal.aborted` ou `stopped`. Chamar `onFail()` só quando `!stopped`. Guardar `read` e `onFail` em refs (`const readRef = useRef(read); readRef.current = read;`) para que as deps do efeito sejam só `[enabled, visit, visitGapMs]`.
+2) useSidebarHealthV1 (16-83) → manter o `useState`. Em `useEffect(() => { if (!enabled) setState(null); }, [enabled])`, chamar `useSideColumnReaderV1(async (signal) => { const snapshot = await healthDeadlineV1(async (s) => { …mesmo fetch e validação das linhas 38-53… }, 12_000, signal); setState(systemHealthStateV1(snapshot, Date.now())); }, () => setState(null), { enabled })`. Sem `visit`, o comportamento atual (não reler ao trocar de área) fica igual. Se o achado 0 for aplicado, o fetch passa a ser `postHealthV1(...)`, mas este item não depende dele.
+3) useReconciliationPendingReaderV1 (43-101) → `const [client] = useState(...)`; `useEffect(() => { if (!enabled) publish(null); }, [enabled])`; `useSideColumnReaderV1(async (signal) => { const result = await client.request({ contractVersion: 1, academicYear: 2026, operation: 'pending-count' }, signal); publish(result.state === 'ready' && result.operation === 'pending-count' ? result.pending : null); }, () => publish(null), { enabled, visit, visitGapMs: 30_000 })`. Manter `academicYear: 2026` como está (trava do ano corrente, fora de escopo).
+4) audit-pending-v1.ts: manter o leitor próprio. Opcional: limitar a releitura por visibilidade (linha 91) com um ref de 30 s, para não consultar os diagnósticos a cada retorno à aba, sem mudar a leitura por visita, por ano e por live-refresh.
+5) Testes: tests/platform-navigation-v2.test.ts e tests/live-data/administrative-shell-839.test.tsx continuam verdes. Acrescentar um teste do hook com fake timers: primeira leitura aos 3 s; nenhuma segunda leitura por visibilidade antes de 5 min; trocar `visit` durante uma leitura pendente faz a nova instância ler de imediato. Validar com `npx vitest run tests/platform-navigation-v2.test.ts` e `npm run verify` no head final.
 
 **Ganho**
 
@@ -2131,58 +1999,24 @@ Remove cerca de 80 linhas duplicadas, unifica o intervalo mínimo (a Auditoria d
 
 Baixo e médio: a Auditoria também publica por ano e escuta o live-refresh. O hook comum deve aceitar o `read` específico sem mudar essa semântica.
 
----
+<details><summary>Notas da verificação</summary>
 
-### ENX-272 · BAIXA · Aliases 'birth'/'publication' em studentPortalHref e no tipo StudentPortalSection só são exercitados por testes
+Verificador: A duplicação é real entre sidebar-health-v1.ts:16-83 e reconciliation-pending-v1.ts:43-101: mesma estrutura de intervalo de 5 min, visibilitychange, primeira leitura atrasada, abort na limpeza e até o mesmo comentário (sidebar:72 / reconciliation:86). A justificativa principal, porém, está errada. O defeito da leitura abortada (achado 5) existe só na Conciliação. Na sidebar, `last` é local ao efeito (linha 22) e o efeito só reinicia com `enabled`. A Auditoria não tem intervalo mínimo nenhum. Não é verdade que cada correção precisaria ser repetida nas três. A Auditoria tem semântica própria e documentada (audit-pending-v1.ts:5-10): lê a cada troca de área, por ano (deps com current.year na linha 99) e com useLiveRefreshV1 (101). Forçá-la no mesmo hook com 5 min muda o comportamento pretendido. A correção original também depende do postHealthV1 do achado 0 e coloca um hook genérico em reconciliation-pending-v1.ts. O escopo foi reduzido aos dois leitores quase idênticos da coluna lateral, num arquivo existente.
 
-| Campo | Valor |
-|---|---|
-| Local | [`src/platform/student-portal-module.ts:37-52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/student-portal-module.ts#L37-L52) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C43 |
-| Outros locais | [`tests/student-portal/ui/reconstruction-1101.test.tsx:66-67`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/reconstruction-1101.test.tsx#L66-L67)<br>[`src/features/student-portal-admin/student-portal-admin-page.tsx:221`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/student-portal-admin-page.tsx#L221) |
-
-**Evidência**
-
-`````ts
-student-portal-module.ts:37-38 `export type StudentPortalSection =\n  (typeof studentPortalSections)[number]['id'] | 'birth' | 'publication';` e 47-52 `let area: string = section;\n  if (section === 'birth') area = 'credentials';\n  else if (section === 'publication') area = 'audit';`. portalSectionFromHash (42-43) já converte esses valores e nunca os retorna. Os chamadores de produção (navigation.tsx:99, search-model.ts:74, student-portal-admin-page.tsx:425 e 545) passam só ids de studentPortalSections. O único uso é tests/student-portal/ui/reconstruction-1101.test.tsx:66-67.
-`````
-
-**Problema**
-
-Os ramos 'birth'/'publication' de studentPortalHref e os membros extras da união são inalcançáveis em produção (C2/C3): nenhum código gera esses valores. Eles alargam o tipo usado pela página do Painel (student-portal-admin-page.tsx:221) com estados que nunca ocorrem. O redirecionamento de endereços antigos (?area=birth, ?area=publication) é feito por portalSectionFromHash e pode continuar.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) student-portal-module.ts:37-38 → `export type StudentPortalSection = (typeof studentPortalSections)[number]['id'];`.
-2) Linhas 46-52 → `export const studentPortalHref = (section: StudentPortalSection) => '#/painel-do-aluno?area=' + section;` (remover também o comentário da linha 46 ou movê-lo para portalSectionFromHash).
-3) Manter as linhas 42-43 (compatibilidade com links antigos).
-4) tests/student-portal/ui/reconstruction-1101.test.tsx:66-67: remover as duas asserções de studentPortalHref('birth'/'publication') e manter as de portalSectionFromHash (64-65).
-5) Validar com `npx tsc --noEmit` e `npx vitest run tests/student-portal/ui/reconstruction-1101.test.tsx`.
-
-**Ganho**
-
-Tipo e função menores, sem ramos que só existem para teste.
-
-**Risco / cuidados da correção**
-
-Nenhum em produção: nenhum chamador passa esses valores.
+</details>
 
 ---
 
-### ENX-273 · BAIXA · Seções legadas 'birth' e 'publication' em StudentPortalSection só são exercitadas pelo teste reconstruction-1101
+### ENX-219 · BAIXA · Seções legadas 'birth' e 'publication' em StudentPortalSection só existem para um teste, e a descrição da área QR ainda anuncia 'Nascimento'
 
 | Campo | Valor |
 |---|---|
-| Local | [`src/platform/student-portal-module.ts:37-51`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/student-portal-module.ts#L37-L51) |
+| Local | [`src/platform/student-portal-module.ts:15-52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/student-portal-module.ts#L15-L52) |
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T8 |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | T8, C43 |
 | Outros locais | [`tests/student-portal/ui/reconstruction-1101.test.tsx:63-68`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/reconstruction-1101.test.tsx#L63-L68)<br>[`src/platform/navigation.tsx:99`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/navigation.tsx#L99)<br>[`src/platform/search-model.ts:74`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/search-model.ts#L74)<br>[`src/features/student-portal-admin/student-portal-admin-page.tsx:425`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/student-portal-admin-page.tsx#L425) |
 
 **Evidência**
@@ -2203,19 +2037,18 @@ Além disso, o ano de nascimento não fica mais em credentials: student-credenti
 
 **Problema**
 
-O tipo e os ramos existem só para o teste. O redirecionamento `area=birth → credentials` (linha 42) aponta para uma área que já não mostra nascimento, então o comentário da linha 46 está errado.
+O tipo `StudentPortalSection` (37-38) inclui `'birth' | 'publication'`, e `studentPortalHref` (47-52) tem ramos para converter esses valores, mas nenhum chamador de produção os passa. navigation.tsx:99 e search-model.ts:74 usam `section.id` de `studentPortalSections`. student-portal-admin-page.tsx:425 passa 'accounts' e a linha 545 passa `next.id`. `portalSectionFromHash` nunca devolve esses valores. Só reconstruction-1101.test.tsx:66-67 chama `studentPortalHref('birth')` e `studentPortalHref('publication')`. O comentário da linha 46 ('Birth dates live in the credentials area') e a descrição da seção na linha 18 ('Nascimento, QR de acesso e PDF por turma.') estão desatualizados. Desde 10/11/2026 o nascimento é uma linha da ficha do aluno (accounts/record-birth-v1), e a área de QR não consulta nem mostra nascimento (class-qr-v1.tsx:15; student-credentials-v1.test.ts:43-56). A descrição desatualizada aparece para o operador na pesquisa global (search-model.ts:72) e entra no texto pesquisável (linha 79). Uma busca por 'nascimento' leva à área errada. Os redirecionamentos de links antigos em `portalSectionFromHash` (42-43) são compatibilidade intencional e não são código morto.
 
 **Correção necessária (passo a passo, linha a linha)**
 
 1) src/platform/student-portal-module.ts:
-   ANTES (37-38): `export type StudentPortalSection = (typeof studentPortalSections)[number]['id'] | 'birth' | 'publication';`
-   DEPOIS: `export type StudentPortalSection = (typeof studentPortalSections)[number]['id'];`
-   ANTES (46-52): comentário, mais `let area…; if (section === 'birth') …; else if (section === 'publication') …; return '#/painel-do-aluno?area=' + area;`
-   DEPOIS: `export const studentPortalHref = (section: StudentPortalSection) => '#/painel-do-aluno?area=' + section;`
-   Linha 42 (`if (selected === 'birth') return 'credentials';`): remover. Sem ela, `area=birth` cai em 'overview' pela linha 44. Manter a linha 43 (publication → audit) só se o responsável quiser preservar links antigos.
-2) tests/student-portal/ui/reconstruction-1101.test.tsx:63-68: apagar as linhas 66-67. Ajustar ou remover a 64 conforme a decisão sobre a linha 42, e renomear o teste para o que ainda verifica.
-3) Nenhum chamador muda: navigation.tsx:99,120, search-model.ts:74 e student-portal-admin-page.tsx:98,221,289,319,425,545 já usam ids válidos.
-Validação: `npm run typecheck` e `npx vitest run tests/student-portal/ui/reconstruction-1101.test.tsx tests/platform-settings-and-navigation-1287.test.tsx`.
+   - Linha 18. ANTES: `description: 'Nascimento, QR de acesso e PDF por turma.',`. DEPOIS: `description: 'QR de acesso e PDF por turma.',`.
+   - Linhas 37-38. ANTES: `export type StudentPortalSection = (typeof studentPortalSections)[number]['id'] | 'birth' | 'publication';`. DEPOIS: `export type StudentPortalSection = (typeof studentPortalSections)[number]['id'];`.
+   - Linhas 46-52. ANTES: o comentário e a função com `let area…`, `if (section === 'birth') …` e `else if (section === 'publication') …`. DEPOIS: `export const studentPortalHref = (section: StudentPortalSection) => '#/painel-do-aluno?area=' + section;`.
+   - Linhas 42-43 (`portalSectionFromHash`): manter, porque preservam favoritos e links antigos. Se o responsável quiser, trocar o destino de `area=birth` de 'credentials' para 'accounts', onde a ficha mostra o nascimento. É decisão de produto, não limpeza.
+2) tests/student-portal/ui/reconstruction-1101.test.tsx:63-68: apagar as linhas 66-67. Manter 64-65, que testam o redirecionamento de links antigos.
+3) Chamadores: nenhum muda. navigation.tsx:99 e 120, search-model.ts:74 e student-portal-admin-page.tsx:98, 221, 289, 319, 425 e 545 já usam ids válidos. O tipo mais estreito faz o compilador apontar qualquer uso esquecido.
+Validação: `npm run typecheck` e `npx vitest run tests/student-portal/ui/reconstruction-1101.test.tsx tests/platform-navigation-v2.test.ts tests/student-portal/frontend-integration/admin-entry.test.tsx tests/platform-settings-and-navigation-1287.test.tsx`.
 
 **Ganho**
 
@@ -2225,9 +2058,29 @@ Remove um tipo e ramos mortos e um redirecionamento semanticamente errado, e o t
 
 Baixo: links antigos com area=birth passam a abrir a Visão geral em vez de Credenciais, que de todo modo não mostra mais nascimento.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C43** — Aliases 'birth'/'publication' em studentPortalHref e no tipo StudentPortalSection só são exercitados por testes ([`src/platform/student-portal-module.ts:37-52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/student-portal-module.ts#L37-L52))
+
+  Correção proposta por esse lote:
+
+  1) student-portal-module.ts:37-38 → `export type StudentPortalSection = (typeof studentPortalSections)[number]['id'];`.
+  2) Linhas 46-52 → `export const studentPortalHref = (section: StudentPortalSection) => '#/painel-do-aluno?area=' + section;` (remover também o comentário da linha 46 ou movê-lo para portalSectionFromHash).
+  3) Manter as linhas 42-43 (compatibilidade com links antigos).
+  4) tests/student-portal/ui/reconstruction-1101.test.tsx:66-67: remover as duas asserções de studentPortalHref('birth'/'publication') e manter as de portalSectionFromHash (64-65).
+  5) Validar com `npx tsc --noEmit` e `npx vitest run tests/student-portal/ui/reconstruction-1101.test.tsx`.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado que os membros `'birth' | 'publication'` de `StudentPortalSection` (37-38) e os ramos de `studentPortalHref` (48-50) só são exercitados por reconstruction-1101.test.tsx:66-67. Todos os chamadores de produção (navigation.tsx:99, search-model.ts:74, student-portal-admin-page.tsx:425 e 545) passam ids reais. As linhas 42-43 de `portalSectionFromHash` não são código morto: redirecionam links antigos com `?area=birth|publication`, e o teste da linha 63 as descreve assim ('redirects the existing … routes'). Mudar o destino é decisão de produto. O achado deixou de fora um problema mais visível: a descrição da seção QR code na linha 18 ('Nascimento, QR de acesso e PDF por turma.') aparece na pesquisa global (search-model.ts:72 e 79), embora a área não mostre mais nascimento (class-qr-v1.tsx:15, student-credentials-v1.test.ts:43-56). Nenhum teste depende desse texto.
+
+</details>
+
 ---
 
-### ENX-274 · BAIXA · withStudentPortalModule repete no cliente o filtro que o servidor já aplica ao Painel do Aluno
+### ENX-220 · BAIXA · withStudentPortalModule repete no cliente o filtro que o servidor já aplica ao Painel do Aluno
 
 | Campo | Valor |
 |---|---|
@@ -2235,7 +2088,7 @@ Baixo: links antigos com area=birth passam a abrir a Visão geral em vez de Cred
 | Categoria | desnecessario |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C43 |
 | Outros locais | [`src/App.tsx:39`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L39)<br>[`src/App.tsx:335-338`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L335-L338)<br>[`server/platform/manifest.ts:23-24`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/manifest.ts#L23-L24)<br>[`server/platform/snapshot.ts:15-17`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/snapshot.ts#L15-L17) |
 
@@ -2264,9 +2117,15 @@ Uma única fonte (servidor) decide se o Painel do Aluno aparece, e somem uma fun
 
 Baixo: o servidor aplica o mesmo filtro com a mesma sessão.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. O servidor inclui STUDENT_PORTAL_MODULE em manifest.ts:23-24 e filtra pelas capabilities da sessão em snapshot.ts:15-17. /api/me usa o mesmo capabilitiesForSession (functions/[[path]].ts, em serveMeV1). O AdminShell é remontado quando as capabilities mudam (App.tsx:687), o que relê o snapshot (platform-data-v2.ts:217-236). withStudentPortalModule (student-portal-module.ts:53-61) só remove e recoloca o mesmo módulo com a mesma decisão. Diferente de withNotesAccessV1, o manifest já contém esse módulo. Efeito colateral inofensivo da remoção: o módulo passa a vir primeiro em coreModules, na ordem do servidor, e não mais por último. A navegação reordena por TOP_ORDER_V2 (navigation.tsx:135-138); na busca, o item 'core:student-portal.admin' sobe na lista para consultas como 'portal'. Os ajustes de teste citados (admin-entry.test.tsx:286-288 e platform-navigation-v2.test.ts:14,103-106) estão corretos.
+
+</details>
+
 ---
 
-### ENX-275 · BAIXA · Dupla ativação nas análises da Saúde: aba selecionada e, dentro dela, botão 'Ver …'
+### ENX-221 · BAIXA · Dupla ativação nas análises da Saúde: aba selecionada e, dentro dela, botão 'Ver …'
 
 | Campo | Valor |
 |---|---|
@@ -2274,7 +2133,7 @@ Baixo: o servidor aplica o mesmo filtro com a mesma sessão.
 | Categoria | simplificacao |
 | Severidade | BAIXA |
 | Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C43 |
 | Outros locais | [`src/platform/system-health-capacity-panel-v1.tsx:168-195`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-capacity-panel-v1.tsx#L168-L195)<br>[`src/platform/system-health-history-panel-v1.tsx:269-296`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-history-panel-v1.tsx#L269-L296)<br>[`src/platform/system-health-signals-panel-v1.tsx:227-254`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-signals-panel-v1.tsx#L227-L254)<br>[`src/platform/system-health-on-demand-v1.tsx:128-153`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-on-demand-v1.tsx#L128-L153) |
 
@@ -2286,13 +2145,13 @@ analysis:25 `const Panel = panels[selected - 1]!;` e 36 `<Panel key={selected} o
 
 **Problema**
 
-Escolher a aba já é a demanda explícita da pessoa, mas o conteúdo só aparece depois de um segundo clique no botão interno ('Ver histórico', 'Ver ocorrências', 'Ver banco e conexões', 'Consultar fornecedores'). Os cinco painéis repetem o mesmo estado `open` e o mesmo cabeçalho com botão, cerca de 15 linhas cada. Esse arranjo vem de quando os painéis ficavam empilhados na página (docs/observability/PORTAL_CAPACITY_1095.md:3 descreve o caminho sem abas). Nas abas 2 a 5 a etapa extra não evita nenhuma leitura.
+Só o painel da aba escolhida é montado (analysis:25 `const Panel = panels[selected - 1]!;` e 36 `<Panel key={selected} … />`), e trocar de aba já desmonta e cancela o anterior. Mesmo assim, cada um dos cinco painéis mantém seu próprio estado `open` e um botão de abrir/fechar (capacity:169-192, history:270-293, signals:228-252 e on-demand:129-151, este usado por Resumo e Fornecedores). Escolher uma aba já é a demanda explícita da pessoa, mas o conteúdo das abas 2 a 5 só aparece depois de um segundo clique ('Ver histórico', 'Ver ocorrências', 'Ver banco e conexões', 'Consultar fornecedores'). Nessas abas, a etapa extra não evita nenhuma leitura. O arranjo vem de quando os painéis ficavam empilhados na página (docs/observability/PORTAL_CAPACITY_1095.md:3). São cinco cópias do mesmo estado e do mesmo cabeçalho com botão, cerca de 12 linhas cada.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Nas abas 2 a 5, montar o leitor diretamente. system-health-history-panel-v1.tsx:269-296: remover `open`/`setOpen` e o Button (276-283) e renderizar `<Card.Content className="p-0"><HistoryReader onDenied={onDenied} /></Card.Content>` sempre. Fazer o mesmo em system-health-signals-panel-v1.tsx:227-254, system-health-capacity-panel-v1.tsx:168-195 e system-health-on-demand-v1.tsx:128-153, removendo a prop `openLabel` do tipo Props (12) e dos chamadores (review:131, providers:24).
-2) Para não acrescentar uma leitura automática ao abrir a Saúde, iniciar SystemHealthAnalysisV1 sem aba selecionada (`useState<number | null>(null)` na linha 17, renderizando o Panel só quando `selected !== null`) ou manter o botão apenas na aba 1. Confirmar a preferência com o responsável.
-3) Testes: remover os cliques em 'Ver histórico' (system-health-history-pagination-v1.test.tsx:26, system-health-history-ui-v1.test.tsx), 'Ver ocorrências' (portal-signals-ui-v1.test.tsx:72, 88, 107, 118), 'Ver banco e conexões' (portal-capacity-ui-v1.test.tsx) e os de health-consolidated-ui-v1.test.tsx, selecionando a aba no lugar. Validar com `npx vitest run tests/observability`.
+1) src/platform/system-health-analysis-v1.tsx:16-40: acrescentar `const [open, setOpen] = useState(false);`. Com `!open`, renderizar só `<Button size="sm" variant="secondary" onPress={() => setOpen(true)}>Ver análises</Button>` (importar Button de '@heroui/react'). Com `open`, renderizar o ClassTabsV1 atual, que monta o painel da aba 1 já lendo. Opcionalmente, um 'Fechar análises' que volta a `open=false` e desmonta o painel, cancelando a leitura pendente como hoje. Não usar `selectedId` null: sem `allLabel`, ClassTabsV1 controlaria `selectedKey='all'` inexistente (class-tabs-v1.tsx:21,25), e o react-stately não escolhe uma aba padrão quando selectedKey não é nulo.
+2) Remover o estado de abertura de cada painel e renderizar o leitor sempre: system-health-history-panel-v1.tsx:269-296 (remover `open`/`setOpen` e o Button das linhas 276-283; manter Card.Title, Card.Description e `<Card.Content className="p-0"><HistoryReader onDenied={onDenied} /></Card.Content>`); system-health-signals-panel-v1.tsx:227-254 (idem, com SignalReader); system-health-capacity-panel-v1.tsx:168-195 (idem, com CapacityReader); system-health-on-demand-v1.tsx:128-153 (idem, com Reader). Remover `openLabel` do tipo Props (linha 12) e dos chamadores system-health-review-panel-v1.tsx:131 e system-health-providers-panel-v1.tsx:24. Button e useState continuam importados, porque os leitores os usam.
+3) Testes: substituir os cliques em 'Ver histórico', 'Ver ocorrências', 'Ver banco e conexões', 'Ver resumo', 'Consultar fornecedores' e 'Fechar …' por render direto do painel, que lê ao montar, em tests/observability/system-health-history-pagination-v1.test.tsx, system-health-history-ui-v1.test.tsx, portal-signals-ui-v1.test.tsx, portal-capacity-ui-v1.test.tsx e health-consolidated-ui-v1.test.tsx. Nos testes da página, clicar em 'Ver análises' e selecionar a aba. O caso 'cancels on close…' (portal-capacity-ui-v1.test.tsx:107-121) vira 'cancela ao desmontar' (`view.unmount()`). Validar com `npx vitest run tests/observability/portal-capacity-ui-v1.test.tsx` e `npm run verify` no head final. Resultado: as leituras continuam só sob demanda (um clique abre as análises), o clique extra por aba desaparece e saem cerca de 50 linhas de estado e botões repetidos.
 
 **Ganho**
 
@@ -2302,9 +2161,15 @@ Um clique a menos por consulta e cerca de 60 linhas a menos (estado e botões re
 
 Médio e baixo: muda um fluxo de uso que os testes descrevem. Exige decidir o comportamento da aba inicial.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: A dupla ativação existe. SystemHealthAnalysisV1 monta só o painel da aba escolhida (linhas 25 e 36), e cada painel exige mais um clique ('Ver histórico' em history:276-283, 'Ver ocorrências' em signals:234-241, 'Ver banco e conexões' em capacity:175-182, e o openLabel do on-demand em 135-142, usado por resumo e fornecedores). Isso vem de quando os painéis eram empilhados (docs/observability/PORTAL_CAPACITY_1095.md:3). A correção proposta tem uma falha técnica. Com `useState<number | null>(null)` e sem `allLabel`, ClassTabsV1 controla `selectedKey='all'` (class-tabs-v1.tsx:21,25), uma chave que não existe na lista. O react-stately não corrige isso, porque só escolhe uma aba padrão quando `props.selectedKey == null` (useTabListState.js). Ficariam um tablist sem aba selecionada, um Tabs.Panel com id 'all' sem aba correspondente e a chave de foco apontando para um item inexistente, um problema de acessibilidade e de teclado. A alternativa 'manter o botão só na aba 1' exige uma prop extra por painel. A forma mais simples que preserva a leitura sob demanda é um único estado de abertura no nível das análises, no lugar dos cinco.
+
+</details>
+
 ---
 
-### ENX-276 · BAIXA · Prop `intervalMs` e o contexto LiveRefreshIntervalV1 de LiveRefreshScopeV1 são usados só por testes
+### ENX-222 · BAIXA · Prop `intervalMs` e o contexto LiveRefreshIntervalV1 de LiveRefreshScopeV1 são usados só por testes
 
 | Campo | Valor |
 |---|---|
@@ -2312,7 +2177,7 @@ Médio e baixo: muda um fluxo de uso que os testes descrevem. Exige decidir o co
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C44 |
 | Outros locais | [`src/shared/live-data/use-live-refresh-v1.ts:9`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/live-data/use-live-refresh-v1.ts#L9)<br>[`src/shared/live-data/use-live-refresh-v1.ts:30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/live-data/use-live-refresh-v1.ts#L30)<br>[`src/shared/live-data/use-live-refresh-v1.ts:43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/live-data/use-live-refresh-v1.ts#L43)<br>[`tests/live-data/draft-and-cadence-839.test.tsx:107-135`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/live-data/draft-and-cadence-839.test.tsx#L107-L135) |
 
@@ -2346,9 +2211,15 @@ Um contexto e um provider a menos por escopo, e menos API sem uso.
 
 Nulo em produção. Só os testes mudam.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. Os 7 usos de LiveRefreshScopeV1 em src (gradebook-workspace-shell.tsx:399; student-portal-admin-page.tsx:464 e 512; policy-layout-v1.tsx:235 e 244; student-sessions-v1.tsx:426; account-detail-v1.tsx:572) passam só `active`. useLiveRefreshIntervalV1 e LiveRefreshIntervalV1 têm como único consumidor use-live-refresh-v1.ts:9, 30 e 43. Apenas tests/live-data/draft-and-cadence-839.test.tsx:111 e 126 passam intervalMs ao escopo. O intervalMs próprio de useLiveRefreshV1 (opção do hook) continua sendo usado por consumidores reais, como se vê em live-consumer-inventory-970.test.ts:61-66, e não é afetado pela remoção. A severidade baixa e o risco nulo em produção procedem.
+
+</details>
+
 ---
 
-### ENX-277 · BAIXA · Campos `requested` e `settledAt` do agendador são gravados e nunca lidos
+### ENX-223 · BAIXA · Campos `requested` e `settledAt` do agendador são gravados e nunca lidos
 
 | Campo | Valor |
 |---|---|
@@ -2356,7 +2227,7 @@ Nulo em produção. Só os testes mudam.
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C44 |
 
 **Evidência**
@@ -2383,9 +2254,15 @@ Menos estado para entender num módulo sensível a corrida.
 
 Nulo. Os campos não são exportados nem lidos.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado pelo Grep. `requested` é gravado nas linhas 65, 100 e 208 de live-refresh-v1.ts e nunca é lido. `settledAt` é gravado nas linhas 118 e 207 e lido só na linha 216, na criação, onde Date.now() equivale. A interface Subscription não é exportada, e nenhum teste referencia os campos (Grep em tests/live-data). A remoção é segura, e a severidade baixa é adequada.
+
+</details>
+
 ---
 
-### ENX-278 · BAIXA · Banco de notas tem dois boundaries de erro aninhados com comportamentos opostos; o AreaErrorBoundaryV1 externo nunca atua e seu comentário contradiz o interno
+### ENX-224 · BAIXA · Banco de notas tem dois boundaries de erro aninhados com comportamentos opostos; o AreaErrorBoundaryV1 externo nunca atua e seu comentário contradiz o interno
 
 | Campo | Valor |
 |---|---|
@@ -2393,7 +2270,7 @@ Nulo. Os campos não são exportados nem lidos.
 | Categoria | desnecessario |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C44 |
 | Outros locais | [`src/platform/pages.tsx:315-317`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/pages.tsx#L315-L317)<br>[`src/platform/notes-page.tsx:21-81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/notes-page.tsx#L21-L81)<br>[`src/platform/gradebook-workspace-shell.tsx:177-183`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L177-L183)<br>[`docs/gradebook/INCIDENT_READ_RESILIENCE_20260917.md:16`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/INCIDENT_READ_RESILIENCE_20260917.md#L16) |
 
@@ -2430,9 +2307,15 @@ Uma camada a menos, comportamento previsível após deploy e nenhum comentário 
 
 Baixo para a opção 1, que só remove a camada inerte. A opção de remover o boundary interno muda uma decisão documentada e exige registro.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. NotesPage é importado estaticamente (pages.tsx:17) e já envolve todo o conteúdo em GradebookRouteBoundary (notes-page.tsx:79-101). Por isso o AreaErrorBoundaryV1 de pages.tsx:315-317 só atuaria se a renderização do próprio fallback do boundary interno falhasse, o que é na prática inerte. O boundary interno não recarrega, por decisão registrada em docs/gradebook/INCIDENT_READ_RESILIENCE_20260917.md:16. GradebookSurfaceBoundary (gradebook-workspace-shell.tsx:177-183) recarrega sem consultar allowDraftNavigationV1. Uma ressalva: o comentário 'as the Banco de notas does' é verdadeiro para as superfícies internas e falso para a rota, então é ambíguo mais do que totalmente contraditório. Isso não muda a correção. A opção 1 não quebra testes. O teste F9 (tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts:88-99) exige apenas que GradebookRouteBoundary e GradebookSurfaceBoundary continuem existindo com seus textos de isolamento.
+
+</details>
+
 ---
 
-### ENX-279 · BAIXA · Exports sem consumidor externo: pushStepV1 e LAST_ADDRESS_KEY_V1
+### ENX-225 · BAIXA · Exports sem consumidor externo: pushStepV1 e LAST_ADDRESS_KEY_V1
 
 | Campo | Valor |
 |---|---|
@@ -2440,7 +2323,7 @@ Baixo para a opção 1, que só remove a camada inerte. A opção de remover o b
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C44 |
 | Outros locais | [`src/shared/ui/session-view-v1.ts:20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/ui/session-view-v1.ts#L20) |
 
@@ -2468,9 +2351,17 @@ API menor e mais segura nos módulos de navegação.
 
 Nulo.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. pushStepV1 (history-step-v1.ts:73) é usado só na linha 142 do mesmo arquivo, e LAST_ADDRESS_KEY_V1 (session-view-v1.ts:20) só nas linhas 86, 147 e 161. O Grep em src e tests não encontra importação de nenhum dos dois, e a análise estática (deadcode-unused.txt, linhas 214 e 529) marca ambos como 'usado no próprio arquivo'. Retirar o `export` não afeta chamadores. A severidade baixa e o risco nulo procedem.
+
+</details>
+
 ---
 
-### ENX-280 · BAIXA · Código morto e duplicado em preview-fetch-v1: rota /api/me inalcançável, export sem uso, tipo e comentário repetidos, ramo null impossível
+### ENX-226 · BAIXA · Código morto e duplicado em preview-fetch-v1: rota /api/me inalcançável, export sem uso, tipo e comentário repetidos, ramo null impossível
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A correção continua toda em preview-fetch-v1.tsx, que a #1559 não toca. A rota '/api/me' de main.tsx ainda responde primeiro, então o bloco das linhas 262-268 continua inalcançável. Só as referências de src/adm-preview/main.tsx mudam, por 2 imports novos e o gradebookV1 reescrito: 19-27→21-29, 104→125, 228→255, 236-237→263-264.
 
 | Campo | Valor |
 |---|---|
@@ -2478,7 +2369,8 @@ Nulo.
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | C45 |
 | Outros locais | [`src/adm-preview/main.tsx:19-27`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/adm-preview/main.tsx#L19-L27)<br>[`src/adm-preview/main.tsx:104`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/adm-preview/main.tsx#L104)<br>[`src/adm-preview/main.tsx:228`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/adm-preview/main.tsx#L228)<br>[`src/adm-preview/main.tsx:236-237`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/adm-preview/main.tsx#L236-L237) |
 
@@ -2498,16 +2390,21 @@ preview-fetch-v1.tsx:114: export const localStudents = syntheticView ... (o Grep
 
 **Problema**
 
-O mock do preview do Centro acumula resíduos que confundem quem o mantém. (a) A resposta '/api/me' nunca é usada: a identidade vem de adm-preview/main.tsx:19-27 e a lista de capacidades das linhas 262-268 está desatualizada, então quem a editar não verá efeito. (b) `localStorage`-like `localStudents` é exportado sem consumidor externo e amplia a superfície do módulo que lida com dados pessoais locais. (c) PreviewCommandV1 e o comentário aparecem duas vezes; se o comando ganhar um campo, as duas cópias podem divergir. (d) O ramo `: null` do calendário nunca executa.
+O mock do preview do Centro (usado só por npm run dev:admin-preview) acumula resíduos que confundem quem o mantém. (a) A resposta '/api/me' de previewPlatformFetchV1 (linhas 262-268) nunca é usada. O único consumidor, src/adm-preview/main.tsx, responde '/api/me' antes, na linha 228, com a identidade das linhas 21-28 (todas as PLATFORM_CAPABILITIES), e só repassa a previewFetch '/api/gradebook/operational-workspace' (linha 104) e caminhos '/api/student-portal/' ou '/api/student-photos/' (linhas 236-237). A lista de três capacidades das linhas 262-268 está desatualizada, e quem a editar não verá efeito. (b) `localStudents` (linha 114), que carrega o arquivo local opcional ./local-data.json (ignorado pelo git, .gitignore:17), é exportado sem consumidor externo, o que expõe sem necessidade fora do módulo a lista local com dados pessoais. (c) O tipo PreviewCommandV1 (linhas 294-300) é reescrito inline em previewCommandV1 (linhas 438-444), e o mesmo comentário aparece nas linhas 293 e 436. Se o comando ganhar um campo, as duas cópias podem divergir. (d) O ramo `: null` do calendário (linhas 789-791) nunca executa, porque previewCalendar.version começa em 1 (linha 106) e só é incrementado (linha 334).
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) preview-fetch-v1.tsx:262-268 — remova o bloco `if (path === '/api/me') return opJsonV1({...});`. previewPlatformFetchV1 continua chamada apenas na linha 894 e passa a tratar só '/api/gradebook/operational-workspace'. Atualize o doc-comment da linha 260 para 'The class search of the shell.'
-2) Linha 114 — ANTES: export const localStudents = ...  DEPOIS: const localStudents = ... (usos internos: linhas 120-125, 193-197, 506-507).
-3) Linhas 437-444 — ANTES: const command = JSON.parse(scalarTextV1(init.body)) as { operation: string; ... expectedVersion?: number; };  DEPOIS: const command = JSON.parse(scalarTextV1(init.body)) as PreviewCommandV1; Apague também o comentário duplicado da linha 436 (o da 293 permanece). Os usos de PreviewCommandV1 nas linhas 303, 328, 343 e 357 não mudam.
-4) Linhas 789-791 — ANTES: calendar: previewCalendar.version ? { ... } : null,  DEPOIS: calendar: { academicYear: 2026, version: previewCalendar.version, days: previewCalendar.days },
-5) Não há testes que importem este arquivo (Grep em tests/ vazio).
-6) Validação: npm run typecheck e npm run lint. Em npm run dev:admin-preview, abra #/painel-do-aluno e confira a busca de turmas, o calendário escolar, a impressão de QR e o 'Encerrar conta' (comportamento igual ao atual).
+1) preview-fetch-v1.tsx:262-268: remova o bloco `if (path === '/api/me') return opJsonV1({ authenticated: true, identityKey: 'preview-sintetico-admin', ... });`. previewPlatformFetchV1 continua chamada só em previewFetch (linha 894) e passa a tratar apenas '/api/gradebook/operational-workspace'. Ajuste o comentário da linha 260: ANTES `/** The signed-in reader and the class search of the shell. */` → DEPOIS `/** The class search of the shell. */`.
+2) Linha 114: ANTES `export const localStudents = syntheticView` → DEPOIS `const localStudents = syntheticView`. Os usos internos (linhas 120, 125, 193, 196, 506 e 507) não mudam, e o Grep não acha importadores.
+3) Linhas 436-444: apague o comentário duplicado da linha 436 (o da linha 293 permanece) e troque o tipo inline:
+   ANTES:  const command = JSON.parse(scalarTextV1(init.body)) as { operation: string; accountId?: string; accountIds?: string[]; mode?: 'qr-only' | 'qr-name' | 'qr-name-class'; expectedVersion?: number; };
+   DEPOIS: const command = JSON.parse(scalarTextV1(init.body)) as PreviewCommandV1;
+   Os usos de PreviewCommandV1 nas linhas 303, 328, 343 e 357 não mudam.
+4) Linhas 789-791:
+   ANTES:  calendar: previewCalendar.version ? { academicYear: 2026, version: previewCalendar.version, days: previewCalendar.days } : null,
+   DEPOIS: calendar: { academicYear: 2026, version: previewCalendar.version, days: previewCalendar.days },
+5) Nenhum teste importa este arquivo (Grep em tests/ vazio), e o único importador é src/adm-preview/main.tsx:6-9 (previewFetch e previewReconciliationV1, sem mudança).
+6) Validação: npm run typecheck e npm run lint. Em npm run dev:admin-preview, abra #/painel-do-aluno e confira que a busca de turmas, o calendário escolar (leitura e gravação com conflito de versão), a impressão de QR e 'Encerrar conta' se comportam como hoje.
 
 **Ganho**
 
@@ -2517,9 +2414,15 @@ Cerca de 15 linhas a menos num mock de 929 linhas, um único tipo de comando e n
 
 Muito baixo: arquivo usado só no preview local (npm run dev:admin-preview); não entra em build publicado.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Todas as quatro partes procedem. (a) previewFetch só é chamado em src/adm-preview/main.tsx:104 (somente '/api/gradebook/operational-workspace') e 237 (somente caminhos '/api/student-portal/' e '/api/student-photos/'). Antes disso, answerV1 responde '/api/me' na linha 228, então o ramo das linhas 262-268 de preview-fetch-v1.tsx é inalcançável. (b) O Grep não encontra uso de `localStudents` fora do arquivo (usos internos nas linhas 120, 125, 193, 196, 506 e 507). (c) O tipo e o comentário estão duplicados nas linhas 293-300 e 436-444. (d) previewCalendar.version começa em 1 (linha 106) e só incrementa (linha 334), então o `: null` das linhas 789-791 nunca executa. Nenhum teste importa o arquivo. O ajuste é só de texto: o problema original tinha a expressão truncada "`localStorage`-like `localStudents`", que não descreve nada real. O módulo não usa localStorage: lê um JSON local ignorado pelo git (.gitignore:17). Reescrevi o problema sem esse trecho.
+
+</details>
+
 ---
 
-### ENX-281 · BAIXA · Regra do percentual de frequência (arredondado a 1 casa) reescrita na demonstração em vez de vir de um único núcleo
+### ENX-227 · BAIXA · Regra do percentual de frequência (arredondado a 1 casa) reescrita na demonstração em vez de vir de um único núcleo
 
 | Campo | Valor |
 |---|---|
@@ -2527,7 +2430,7 @@ Muito baixo: arquivo usado só no preview local (npm run dev:admin-preview); nã
 | Categoria | desnecessario |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C44 |
 | Outros locais | [`server/attendance/service-v2.ts:388-392`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L388-L392)<br>[`shared/attendance-contracts/frequency-v2.ts:716-760`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/attendance-contracts/frequency-v2.ts#L716-L760) |
 
@@ -2575,9 +2478,15 @@ Uma única fonte para o percentual exibido ao aluno, e a demonstração pública
 
 Baixo. A saída fica idêntica e apenas elimina a cópia. Verifique se a política de contratos exige issue própria para um helper novo em shared/attendance-contracts.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. A fórmula está copiada literalmente em src/student-portal/demo-data-v3.ts:204-207 e server/attendance/service-v2.ts:388-391. É a única duplicação no repositório: o cliente do Portal só valida `percentage` (client-v2.ts:95). A cobertura de fato diverge: a demo usa 'unavailable' quando não há marcas (linhas 194-196), e o servidor usa 'incomplete' quando há dias e a contagem não é confiável (linha 392). frequencyCountV2 e o tipo local FrequencyCountV2 estão em shared/attendance-contracts/frequency-v2.ts:716-759, o que permite pôr o helper ao lado. O impacto fica restrito à demonstração pública, e a severidade baixa é justa. O risco de política de contrato está registrado em fix_risk.
+
+</details>
+
 ---
 
-### ENX-282 · BAIXA · Demonstração reimplementa duas vezes o helper `later` (espera + abort) e não remove o listener de abort
+### ENX-228 · BAIXA · Demonstração reimplementa duas vezes o helper `later` (espera + abort) e não remove o listener de abort
 
 | Campo | Valor |
 |---|---|
@@ -2585,7 +2494,7 @@ Baixo. A saída fica idêntica e apenas elimina a cópia. Verifique se a políti
 | Categoria | simplificacao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C44 |
 | Outros locais | [`src/student-portal/portal-demo-app-v1.tsx`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/portal-demo-app-v1.tsx) |
 
@@ -2631,116 +2540,15 @@ Cerca de 15 linhas a menos, comportamento de abort correto e menos recomputaçã
 
 Nulo para produção. A mudança afeta só a demonstração pública e as prévias.
 
----
+<details><summary>Notas da verificação</summary>
 
-### ENX-283 · BAIXA · Lista de abas própria do Banco de notas é montada, com teclado e refs, mas sempre escondida pelo shell
+Verificador: Confirmado. O helper `later` (demo-data-v3.ts:275-282) é repetido inline em createDemoScheduleClientV3 (linhas 384-403) e createDemoIncidentsClientV3.read (linhas 462-469). Nenhuma das três cópias usa `{ once: true }` nem verifica signal.aborted antes de agendar, então um signal já abortado ainda resolve após 250 ms. demoFrequencyYearV3 (linhas 237-242) chama demoFrequencyV3 por mês, e cada chamada recalcula o ano inteiro (linhas 216-226), mas só `answers[0].year` e `lastReadAt` são usados (linhas 255-256). Os únicos consumidores são src/student-portal/portal-demo-app-v1.tsx:966-967. O efeito em produção é nulo, e a severidade baixa é adequada.
 
-| Campo | Valor |
-|---|---|
-| Local | [`src/styles.css:264-327`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L264-L327) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C24 |
-| Outros locais | [`src/platform/gradebook-workspace-shell.tsx:66`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L66)<br>[`src/platform/gradebook-workspace-shell.tsx:223-235`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L223-L235)<br>[`src/platform/gradebook-workspace-shell.tsx:265`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L265)<br>[`src/platform/gradebook-workspace-shell.tsx:299-351`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L299-L351)<br>[`src/platform/gradebook-workspace-shell.tsx:393-396`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L393-L396)<br>[`src/features/student-portal-admin/student-portal-admin-page.tsx:548`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/student-portal-admin-page.tsx#L548)<br>[`tests/gradebook/performance-ui/performance-dashboard-v5-ui.test.ts:44`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance-ui/performance-dashboard-v5-ui.test.ts#L44)<br>[`src/styles.css:512-517`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L512-L517)<br>[`src/styles.css:802-815`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L802-L815) |
-
-**Evidência**
-
-`````css
-styles.css:802 /* The tabs of the top bar replace the area tabs; the year selector and its warning stay. */
-803 .platform-shell--v2 .pa-area-tabs,
-804 .platform-shell--v2 .gradebook-area-tabs {
-805   display: none;
-264-327 .gradebook-area-nav / .gradebook-area-tabs / .gradebook-area-tab / --selected / ::after / :focus-visible
-512-517 @media (max-width: 767px) .gradebook-area-nav { flex-direction: column-reverse; }
-
-gradebook-workspace-shell.tsx:322-350
-  <div role="tablist" aria-label="Áreas do Banco de notas" className="gradebook-area-tabs ...">
-    {NOTES_TABS_V1.map((surface) => { ... <button ref=... className={`gradebook-area-tab ...`} onKeyDown={(event) => handleTabKeyDown(surface.id, event)}>
-:265 const tabRefs = useRef(new Map<...>());
-:299-308 const handleTabKeyDown = (...) => { const next = nextSurfaceFromKey(surfaceId, event); ... }
-`````
-
-**Problema**
-
-GradebookWorkspaceShell só é usado dentro do AdminShell (gradebook-workspace-page.tsx; pages.tsx), que sempre tem `platform-shell--v2`, e o comentário de 679-680 ('para uso autônomo') não corresponde a nenhum ponto de montagem. Ainda assim, a cada renderização o componente monta um tablist com botões, refs (tabRefs) e navegação por setas/Home/End (nextSurfaceFromKey, 223-235), que a linha 804 esconde sempre. As regras 264-327 (cerca de 60 linhas) estilizam esses botões invisíveis, e 264-270 são ainda anuladas por 807-811. Os tabpanels (397-399) usam role="tabpanel" e aria-labelledby apontando para abas que nunca são exibidas. O mesmo padrão existe em `pa-area-tabs` (student-portal-admin-page.tsx:548), mas ali o Tabs do React Aria precisa do TabList, então a remoção exige refatoração.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) gradebook-workspace-shell.tsx: apague o bloco 321-351 (tablist), tabRefs (265), handleTabKeyDown (299-308), nextSurfaceFromKey (223-235) e NOTES_TABS_V1 (66) se ficar sem uso. Em WorkspaceSurfaceV1 (393-396), tire `role="tabpanel"` e `aria-labelledby` (o painel passa a ser uma região simples, com o título sr-only da linha 317).
-2) styles.css: apague 272-327 (tabs e tab) e 804 (`.platform-shell--v2 .gradebook-area-tabs` da lista); junte 264-270 com 807-815, ficando só a regra efetiva de `.gradebook-area-nav` (min-height 0, justify-content flex-end, border-bottom 0, oculto sem .gradebook-year-current); apague 512-517.
-3) Atualize tests/gradebook/performance-ui/performance-dashboard-v5-ui.test.ts:44, que exige a string 'gradebook-area-tabs max-w-full overflow-x-auto'.
-4) Grep 'gradebook-area-tab' e 'gradebook-tab-' para confirmar que não sobra referência.
-5) Validação: no preview, a navegação entre Desempenho, Conselho e Configurações pelas abas do topo e pelo endereço continua funcionando, e o aviso de ano ilegível continua aparecendo. Depois, `npm run verify`.
-
-**Ganho**
-
-Remove cerca de 100 linhas de TSX e CSS que não aparecem para ninguém e corrige a semântica ARIA de painéis ligados a abas invisíveis.
-
-**Risco / cuidados da correção**
-
-Baixo. A troca de superfície continua pelo hash (listener em 284-297).
+</details>
 
 ---
 
-### ENX-284 · BAIXA · Cascata do shell v2 em camadas de sobrescrita: dezenas de declarações sempre anuladas por regras posteriores
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/styles.css:1330-1762`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L1330-L1762) |
-| Categoria | simplificacao |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C24 |
-| Outros locais | [`src/styles.css:188-192`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L188-L192)<br>[`src/styles.css:681-703`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L681-L703)<br>[`src/styles.css:739-801`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L739-L801)<br>[`src/styles.css:1098-1147`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L1098-L1147)<br>[`src/styles.css:1943-2008`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L1943-L2008)<br>[`src/App.tsx:498`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L498) |
-
-**Evidência**
-
-`````css
-Topo ≥901px redefinido 5 vezes: 1352-1359 (grid-template-columns: minmax(0,1fr) auto; areas 'path tools') → 1554-1560 (min-height 4rem; padding 0 1.25rem 0 0.5rem) → 1613-1618 (auto minmax(0,1fr) auto; 'collapse path tools'; padding-left .25rem) → 1668-1670 (padding-right .6rem) → 1714-1716 (min-height 3.5rem).
-Busca: 1390-1391 width 17rem → 1583-1585 width 20rem → 1736-1738 width 17rem; 1587-1591 height 2.6rem, background rgb(255 255 255/.85) → 1739-1742 height 2.1rem → 1766-1770 (@supports backdrop-filter) background var(--glass).
-Área na barra: 1568-1574 font-size 1.05rem/700 → 1721-1726 0.8rem/650 → 1887-1889 0.85rem.
-1104 --shell-gap: 0.75rem; 1338 padding: var(--shell-gap) 0 0; → 1549 padding-top: 0 (variável e regra mortas). 1343 grid-row: 1 / span 3 → 1552 grid-row: 2 / span 2.
-Perfil: 1677-1693 2.6rem/2.4rem → 1750-1757 2.1rem/2rem. Main: 1384 padding → 1663 padding.
-188-192 .platform-topbar (border-bottom/background/box-shadow) anulado por .platform-shell--v2 .shell-topbar 1143-1146; 683-688 (.shell-topbar 'brand nav tools', gap, padding) anulados por 1138-1142; 693 grid-area: brand (não existe essa área no v2); 790-796 .shell-main anulado por .shell-main--service (sempre presente, App.tsx:598).
-1953-1978 .shell-side__status (margin-left:auto, box-shadow, top/right no recolhido) → 1990-2008 (position absolute, margin 0, box-shadow, left).
-1945-1946 margin: 0 0 0.35rem 0.8rem; margin-bottom: 0.45rem;
-`````
-
-**Problema**
-
-O único shell renderizado é o v2 (App.tsx:493; o adm-preview usa o mesmo App). Ainda assim, o arquivo acumula o shell base anterior e vários ajustes posteriores escritos como novos blocos @media no fim do arquivo, em vez de editar os existentes. Para saber o valor efetivo de uma propriedade é preciso seguir até 5 regras espalhadas por 400 linhas, e quem edita a primeira (por exemplo 1390, 1555 ou 1568) não vê nenhum efeito. A propriedade custom `--shell-gap` só é consumida numa declaração anulada, e `.platform-topbar` (classe ainda aplicada em App.tsx:498) não tem nenhuma declaração efetiva. Isso não muda o visual hoje, mas é dívida que leva a correções erradas.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Consolide um bloco por faixa. Para o topo em ≥901px, apague 1352-1359 (as propriedades de grid), 1554-1560, 1613-1618 (mantenha `.shell-collapse-button`), 1668-1670 e 1713-1716 (topbar), e escreva um bloco só:
-@media (min-width: 901px) {
-  .platform-shell--v2 > .shell-topbar {
-    position: relative; top: auto; grid-row: 1; grid-column: 2;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: 'collapse path tools';
-    gap: 0 0.5rem; min-height: 3.5rem; align-items: center;
-    padding: 0 0.6rem 0 0.25rem; border-radius: 0; background: transparent;
-  }
-}
-2) Faça o mesmo com a busca (fique só com width 17rem, height 2.1rem e o vidro do @supports), `.shell-path`/`.shell-path__area` (valores finais 0.8rem/0.85rem/650), o perfil (2.1rem/2rem), `.shell-main--service` (padding 0.75rem 0.4rem 0.75rem 0.6rem) e `.shell-side__status` (só o bloco 1990-2008 mais as cores de estado).
-3) Apague 188-192 e tire `platform-topbar` de App.tsx:498. Apague 693, 1104, a declaração `padding` da linha 1338 e a linha 1343. Reduza 681-690 a display/align-items/position e 790-796 ao que `.shell-main--service` não redefine. Junte 1945-1946 numa margin só.
-4) Teste: tests/ui-hardening.test.ts:65-73 verifica '--shell-top: 3.25rem;' e 'shell-topbar', ambos preservados.
-5) Validação: capturas do preview do ADM antes e depois em 375, 820, 1024 e 1440px, com a coluna lateral aberta e recolhida e o menu do celular aberto; as imagens devem ser idênticas. Depois, `npm run verify`.
-
-**Ganho**
-
-Remove cerca de 120 linhas de CSS morto, deixa um valor efetivo por propriedade e por faixa, e acaba com edições sem efeito.
-
-**Risco / cuidados da correção**
-
-Médio-baixo. A consolidação precisa preservar a especificidade efetiva, por isso a comparação visual é indispensável.
-
----
-
-### ENX-285 · BAIXA · Elementos sempre renderizados e sempre ocultos pelo CSS do shell: atalho 'Ctrl K' e selo/título do PageHeader
+### ENX-229 · BAIXA · Elementos sempre renderizados e sempre ocultos pelo CSS do shell: atalho 'Ctrl K' da busca e selo/título visual do PageHeader
 
 | Campo | Valor |
 |---|---|
@@ -2748,7 +2556,8 @@ Médio-baixo. A consolidação precisa preservar a especificidade efetiva, por i
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C24 |
 | Outros locais | [`src/platform/search.tsx:86`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/search.tsx#L86)<br>[`src/platform/search.tsx:102-106`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/search.tsx#L102-L106)<br>[`src/platform/search.tsx:196`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/search.tsx#L196)<br>[`src/platform/presentation.tsx:34-61`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/presentation.tsx#L34-L61)<br>[`src/platform/pages.tsx:246-250`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/pages.tsx#L246-L250)<br>[`src/platform/system-health-page-v1.tsx:445`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-page-v1.tsx#L445)<br>[`src/platform/system-health-page-v1.tsx:487`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-page-v1.tsx#L487)<br>[`tests/ui-hardening.test.ts:21`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/ui-hardening.test.ts#L21)<br>[`src/styles.css:128-141`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L128-L141)<br>[`src/styles.css:888-909`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L888-L909) |
 
@@ -2772,14 +2581,17 @@ Todos os chamadores passam titleInBar: pages.tsx:246-250, system-health-page-v1.
 
 **Problema**
 
-(1) O Kbd 'Ctrl K' é montado em toda renderização da busca de desktop (search.tsx:196, showShortcut), mas a regra 1696 (especificidade 0,4,0) o esconde sempre no único shell existente. Isso torna sem efeito as regras 215-217, 747, 1409-1411 e 1597-1600, além da prop showShortcut e do import de Kbd. O atalho de teclado (search.tsx:164-180) não depende do elemento. (2) O PageHeader sempre renderiza um Chip `eyebrow` escondido pela linha 899, e todos os três chamadores passam `titleInBar`: o h2 é sempre sr-only, o ramo visual (presentation.tsx:53) nunca executa e as regras 902-906 estilizam um título recortado. A base `.platform-page-header` (128-141) também é quase toda anulada por 888-898.
+(1) O Kbd 'Ctrl K' é montado em toda renderização da busca de desktop (src/platform/search.tsx:102-106, ativado por `showShortcut` na linha 196). A regra `.platform-shell--v2 .shell-tools .platform-search-desktop .platform-search-shortcut { display: none }` (src/styles.css:1695-1698, especificidade 0,4,0) o esconde sempre no único shell montado (App.tsx:493), vencendo `display: inline-flex` de 1409-1411 (0,3,0). Isso torna sem efeito as regras 215-217, o seletor `.shell-tools .platform-search-shortcut` da lista 744-749, 1409-1411 e 1597-1600, além da prop showShortcut (search.tsx:79, 86 e 196) e do import de Kbd (linha 2). O atalho de teclado (search.tsx:164-180) não depende do elemento. (2) PageHeader (src/platform/presentation.tsx:33-61) sempre renderiza um Chip `eyebrow`, escondido por `.platform-shell--v2 .platform-page-header__content > .chip { display: none }` (styles.css:899-901). Todos os três chamadores (pages.tsx:246-251; system-health-page-v1.tsx:445 e 487) passam `titleInBar`, então o h2 é sempre sr-only, o ramo visual da linha 53 nunca executa e as regras 902-906 estilizam um título recortado. A base `.platform-page-header` (128-141) também é quase toda anulada por 888-898; só `overflow: hidden` continua valendo.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) search.tsx: apague a prop `showShortcut` (linhas 86 e 196) e o bloco 102-106; tire `Kbd` do import do '@heroui/react'. Em styles.css apague 215-217, a linha `.shell-tools .platform-search-shortcut` do seletor 744-749, 1409-1411, 1597-1600 e 1695-1698. Atualize tests/ui-hardening.test.ts:21, que hoje exige '<Kbd.Content>Ctrl K</Kbd.Content>', para verificar o atalho pelo comportamento (Ctrl+K foca a busca).
-2) presentation.tsx:34-61: tire as props `eyebrow` e `titleInBar` e o Chip (48-50); o h2 vira sempre `className="sr-only"`. Ajuste pages.tsx:246-250 e system-health-page-v1.tsx:445 e 487, removendo `eyebrow=` e `titleInBar`. Em styles.css apague 899-906 e reduza 128-141 ao que 888-898 não redefine (ou junte os dois blocos num só).
-3) Grep 'eyebrow' e 'platform-search-shortcut' para confirmar que não sobra uso.
-4) Validação: capturas do preview em Configurações e Saúde sem diferença visual; Ctrl+K continua abrindo a busca. Depois, `npm run verify`.
+1) src/platform/search.tsx: apague `showShortcut = false,` (linha 79), `showShortcut?: boolean;` (86), o bloco 102-106 (`{showShortcut && (<Kbd …>…</Kbd>)}`) e `showShortcut` (196). Tire `Kbd` do import da linha 2 (`import { Button, Chip, Label, SearchField, Surface } from '@heroui/react';`).
+2) src/styles.css: apague 215-217 (`.platform-search-shortcut { white-space: nowrap; }`), tire `.shell-tools .platform-search-shortcut` da lista 744-749 (cuidando da vírgula do seletor anterior), e apague 1409-1411, 1597-1600 e 1695-1698. Coordene com os achados 1 e 7, que mexem na mesma lista.
+3) tests/ui-hardening.test.ts:21: troque `expect(search).toContain('<Kbd.Content>Ctrl K</Kbd.Content>')` por `expect(search).not.toContain('Kbd')`, e cubra o comportamento num teste de componente (Ctrl+K com snapshot carregado foca o campo de busca de desktop).
+4) src/platform/presentation.tsx:33-61: tire as props `eyebrow` e `titleInBar` (do tipo e da desestruturação) e o Chip (48-50), e deixe o h2 com `className="sr-only"`. Ajuste os chamadores: pages.tsx:246-251 (tire `eyebrow="Governança"` e `titleInBar`) e system-health-page-v1.tsx:445 e 487 (tire `eyebrow="Operação"` e `titleInBar`). Chip continua importado em presentation.tsx (usado na linha 24).
+5) src/styles.css: apague 899-906 e junte 128-141 com 888-898 numa regra só, com os valores efetivos (min-height 0, margin-bottom 0.9rem, overflow hidden, border 0, border-radius 0, background transparent, box-shadow none; __content com padding 0 0.25rem).
+6) Grep `eyebrow`, `titleInBar`, `platform-search-shortcut` e `Kbd` em src/ e tests/ para confirmar que não sobra uso.
+7) Validação: capturas do preview do ADM em Configurações e Saúde sem diferença visual; Ctrl+K continua abrindo e focando a busca. Feche com `npm run verify`.
 
 **Ganho**
 
@@ -2789,9 +2601,15 @@ Menos nós no DOM, menos CSS morto e props sem efeito, e o código passa a refle
 
 Baixo. Nada visível muda; é preciso ajustar o teste estático da linha 21.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O problema procede. `.platform-shell--v2 .shell-tools .platform-search-desktop .platform-search-shortcut` (styles.css:1696-1698, especificidade 0,4,0) vence `display:inline-flex` (1409-1411, 0,3,0), e o Kbd nunca aparece. Todos os três chamadores de PageHeader passam titleInBar (pages.tsx:246-251; system-health-page-v1.tsx:445 e 487), e o Chip `eyebrow` é escondido por 899-901. Mas a correção estava incompleta: a prop showShortcut também é desestruturada com valor padrão em search.tsx:79 (`showShortcut = false,`). Apagar só 86 e 196 deixa um erro de tipo. Completei o roteiro; o resto (Kbd sem outro uso no arquivo, Chip ainda usado em presentation.tsx:24, teste ui-hardening.test.ts:21) está certo.
+
+</details>
+
 ---
 
-### ENX-286 · BAIXA · Gancho de depuração morto no teste de rotas do Coletor (COLLECTOR_RENDER_QA) grava HTML/CSS em disco
+### ENX-230 · BAIXA · Gancho de depuração morto no teste de rotas do Coletor (COLLECTOR_RENDER_QA) grava HTML/CSS em disco
 
 | Campo | Valor |
 |---|---|
@@ -2799,7 +2617,7 @@ Baixo. Nada visível muda; é preciso ajustar o teste estático da linha 21.
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T1 |
 
 **Evidência**
@@ -2832,9 +2650,17 @@ Menos código morto e menos imports. O teste não escreve mais em disco.
 
 Nenhum.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado: COLLECTOR_RENDER_QA só aparece em tests/collector/routes-v1.test.ts:203-204 (fora de docs/auditoria), sem nenhum workflow, script ou documento que a defina. `mkdir` e `writeFile` (linha 4) e `join` de 'node:path' (linha 5) só são usados no bloco 203-212. O `join` da linha 233 é `cookies.join`, método de array. `readFile` continua usado na linha 65 (a linha 296 reimporta localmente). A correção de imports proposta está certa.
+
+</details>
+
 ---
 
-### ENX-287 · BAIXA · Testes 'lápide' e asserções duplicadas sobre superfícies aposentadas (Audit Workspace V1, Centrais, clientes legados do Conselho)
+### ENX-231 · BAIXA · Testes 'lápide' que guardam nomes e caminhos já removidos (Audit Workspace V1, Centrais, clientes legados do Conselho), com asserções duplicadas
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 não toca retired-audit-workspace-v1.test.ts nem centers-retirement-v1.test.tsx, e os itens 1, 2 e 4 da correção continuam valendo como estão. Em relational-council-ui-v3.test.ts, o `it` 'keeps the active surface disconnected...' passa das linhas 390-396 para 1067-1073. O import de `readFileSync` (linha 4) tem de ficar, porque o novo teste de folha de estilo (1075-1090) também o usa, e esse teste traz outra asserção do mesmo tipo: `styles.css` não pode conter '.council-'.
 
 | Campo | Valor |
 |---|---|
@@ -2842,7 +2668,8 @@ Nenhum.
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | T1 |
 | Outros locais | [`tests/gradebook/centers-retirement-v1.test.tsx:51-61`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/centers-retirement-v1.test.tsx#L51-L61)<br>[`tests/gradebook/council-v3/relational-council-ui-v3.test.ts:390-396`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-ui-v3.test.ts#L390-L396) |
 
@@ -2868,15 +2695,15 @@ tests/gradebook/audit-workspace-ui/relational-current-audit-ui-v2.test.ts:
 
 **Problema**
 
-O arquivo inteiro guarda código já removido: confere que arquivos apagados continuam inexistentes e que nomes aposentados não aparecem em fontes. As linhas 35-38 repetem literalmente relational-current-audit-ui-v2.test.ts:13-16. Esses testes não protegem comportamento: um arquivo removido que voltasse sem importador seria apontado por lint/análise de código morto, e com importador apareceria no diff. O efeito prático é travar caminhos e nomes, por exemplo ao recriar um arquivo com o mesmo nome para outro fim. O mesmo padrão aparece em centers-retirement-v1.test.tsx:51-61 e relational-council-ui-v3.test.ts:390-396.
+tests/gradebook/audit-workspace-ui/retired-audit-workspace-v1.test.ts confere que quatro arquivos removidos continuam inexistentes (linhas 13-21), que functions/[[path]].ts não cita a rota retirada (23-25) e, nas linhas 35-38, repete literalmente as asserções de tests/gradebook/audit-workspace-ui/relational-current-audit-ui-v2.test.ts:13-16 (`<RelationalCurrentAuditPageV2 />`, ausência de AuditWorkspacePage e ImportDiagnosticsAuditPanelV1, uso de listGradebookImportDiagnosticsAuditV1). Nenhum desses símbolos existe hoje no código. As únicas verificações não duplicadas são as linhas 39-40: o cliente src/features/gradebook/import/import-diagnostics-client-v1.ts usa '/api/gradebook/import-diagnostics' com `cache: 'no-store'`. Essa última importa, porque o guarda no-store do F9 (f9-shell-security-hardening.test.ts:124-134) só varre os surfaceRoots e não inclui src/features/gradebook/import. O mesmo padrão de lápide aparece em tests/gradebook/centers-retirement-v1.test.tsx:51-61 (existsSync de três arquivos removidos e regex `openCenter|Ver cadastro nas Centrais` num arquivo que não usa esses nomes) e em tests/gradebook/council-v3/relational-council-ui-v3.test.ts:390-396 (proíbe nomes de clientes legados que já não existem). Essas asserções não protegem comportamento e travam nomes e caminhos.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Apague tests/gradebook/audit-workspace-ui/retired-audit-workspace-v1.test.ts. As únicas asserções não duplicadas são as das linhas 39 e 46-47 da versão completa (client contém '/api/gradebook/import-diagnostics' e "cache: 'no-store'"). Mova-as para tests/gradebook/audit-workspace-ui/relational-current-audit-ui-v2.test.ts, porque o guarda no-store do F9 (f9-shell-security-hardening.test.ts:124-134) só varre surfaceRoots e não inclui src/features/gradebook/import.
-2) Em tests/gradebook/centers-retirement-v1.test.tsx, apague as linhas 51-61 (existsSync dos arquivos removidos e regex em performance-student-detail-v2.tsx). Mantenha 41-50, que verificam o catálogo de navegação real, e os testes de favoritos antigos.
-3) Em tests/gradebook/council-v3/relational-council-ui-v3.test.ts, apague o `it` das linhas 390-396 e remova o import de `readFileSync` (linha 4), se não restar uso.
-4) Em relational-current-audit-ui-v2.test.ts:23, remova a frase fixa (ver achado F9/#846).
-Para validar, rode `npx vitest run tests/gradebook/audit-workspace-ui tests/gradebook/centers-retirement-v1.test.tsx tests/gradebook/council-v3`.
+1) Mova as linhas 39-40 de retired-audit-workspace-v1.test.ts para tests/gradebook/audit-workspace-ui/relational-current-audit-ui-v2.test.ts. Leia `const client = source('src/features/gradebook/import/import-diagnostics-client-v1.ts');` no `describe` (linha 7) e acrescente, no primeiro `it` (12-20), `expect(client).toContain('/api/gradebook/import-diagnostics'); expect(client).toContain("cache: 'no-store'");`.
+2) Apague tests/gradebook/audit-workspace-ui/retired-audit-workspace-v1.test.ts inteiro. Nenhum outro arquivo o importa.
+3) tests/gradebook/centers-retirement-v1.test.tsx: apague as linhas 51-61 (o laço `existsSync` e a leitura de performance-student-detail-v2.tsx). Se não restar uso, troque o import da linha 2 `import { existsSync, readFileSync } from 'node:fs';` por nada (grep: `existsSync` só aparece na linha 56 e `readFileSync` só na 57). Mantenha 41-50, que verificam o catálogo de navegação real.
+4) tests/gradebook/council-v3/relational-council-ui-v3.test.ts: apague o `it` das linhas 390-396 e o import `readFileSync` da linha 4 (único uso na linha 391).
+Como validar: `npx vitest run tests/gradebook/audit-workspace-ui tests/gradebook/centers-retirement-v1.test.tsx tests/gradebook/council-v3/relational-council-ui-v3.test.ts` e `npm run lint` (imports sem uso).
 
 **Ganho**
 
@@ -2886,147 +2713,15 @@ Menos um arquivo de teste e menos asserções que travam nomes e caminhos sem pr
 
 Muito baixo.
 
----
+<details><summary>Notas da verificação</summary>
 
-### ENX-288 · BAIXA · Teste do mapa de versões fixa um documento desatualizado: exige que import-persistence-transport-v7 (inexistente) continue 'HISTORICAL/MEMORY'
+Verificador: O núcleo procede: as linhas 35-38 repetem literalmente relational-current-audit-ui-v2.test.ts:13-16, e todos os símbolos aposentados (AuditWorkspacePage, ImportDiagnosticsAuditPanelV1, handleAuditWorkspaceRequestV1, CouncilWorkspacePage, CouncilInstitutionalPanelV2, resolveLegacyAcademicYear, requestOperationalWorkspaceV1, openCenter) já não existem em src/server/shared/functions. O arquivo, porém, tem só 42 linhas. As asserções não duplicadas são as linhas 39-40, e não '39 e 46-47'. Também não há ferramenta de análise de código morto no `npm run verify` (package.json:16-21, sem knip ou ts-prune), então o argumento de que 'lint/análise apontaria' não vale. A reintrodução apareceria na revisão do diff. Corrigi linhas e argumentos.
 
-| Campo | Valor |
-|---|---|
-| Local | [`tests/gradebook/contracts/contract-version-map-v1.test.ts:10-16`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/contracts/contract-version-map-v1.test.ts#L10-L16) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T1 |
-
-**Evidência**
-
-`````ts
-11    for (let version = 1; version <= 9; version += 1) {
-12      expect(map).toContain(`import-persistence-transport-v${version}.ts`);
-13    }
-14    expect(map).toContain('import-persistence-transport-v9.ts` | **CURRENT**');
-15    expect(map).toContain('import-persistence-transport-v7.ts` | HISTORICAL/MEMORY');
-
-docs/gradebook/CONTRACT_VERSION_MAP.md:28 `import-persistence-transport-v5.ts` | COMPATIBILITY | v6 | cadeia de transportes ...
-docs/gradebook/CONTRACT_VERSION_MAP.md:29 `import-persistence-transport-v6.ts` | COMPATIBILITY | v7/v8 ...
-docs/gradebook/CONTRACT_VERSION_MAP.md:30 `import-persistence-transport-v7.ts` | HISTORICAL/MEMORY ...
-
-`find . -name 'import-persistence-transport-v*'` => só shared/gradebook-contracts/imports/import-persistence-transport-v9.ts
-`````
-
-**Problema**
-
-O teste só confere se um Markdown contém certas frases. Ele não verifica se a classificação corresponde ao código. Hoje a documentação canônica classifica v5 e v6 como COMPATIBILITY e v7 como HISTORICAL/MEMORY, mas os três arquivos já foram removidos (só a v9 existe). Pior: a linha 15 obriga o documento a continuar dizendo que a v7 é HISTORICAL/MEMORY, de modo que corrigir o mapa (marcar REMOVIDO) quebra o teste. É um teste que trava a evolução da documentação canônica (que AGENTS.md diz governar as issues [BN]) e ainda protege uma informação falsa.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Corrija docs/gradebook/CONTRACT_VERSION_MAP.md:28-30 (e a referência na linha 116) para `REMOVIDO`, como as linhas 24-27 e 31 já fazem com v1-v4 e v8.
-2) Troque o conteúdo de tests/gradebook/contracts/contract-version-map-v1.test.ts:10-16 por uma checagem estrutural contra o disco. Leia as linhas da tabela com `/^\| `([^`]+\.ts)` \| ([^|]+)\|/gmu` e, para cada linha: se o status começa com 'REMOVIDO', `expect(existsSync(join('shared/gradebook-contracts/imports', file))).toBe(false)`; caso contrário, `toBe(true)`. Com isso, o teste reprova exatamente a inconsistência atual.
-3) As frases das linhas 19-22, 26-35 e 38-40 ("capacidades aditivas", "excluem `Aprendizados/**`") só fixam a redação. Remova-as ou converta-as para a mesma checagem de existência de arquivo.
-Para validar, rode o arquivo. Com o documento ainda antigo ele deve reprovar (v5, v6 e v7 ausentes) e, depois do passo 1, passar.
-
-**Ganho**
-
-O teste deixa de proteger informação falsa e passa a detectar divergência real entre o mapa canônico e o código.
-
-**Risco / cuidados da correção**
-
-Baixo. Mexe em documentação canônica do Banco de Notas: registre na issue [BN] correspondente.
+</details>
 
 ---
 
-### ENX-289 · BAIXA · Contratos de entidades acadêmicas sem consumidor: o único 'uso' é um teste que verifica valores que ele mesmo escreveu
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/gradebook/entity-contracts/entities.test.ts:1-187`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/entity-contracts/entities.test.ts#L1-L187) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T1 |
-
-**Evidência**
-
-`````ts
-29 const academicYear = {
-30   id: academicYearId,
-32   year: 2026,
-...
-36 } satisfies AcademicYearV1;
-...
-85    expect(academicYear.year).toBe(2026);
-86    expect(class6A.academicYearId).toBe(academicYear.id);
-...
-159    expect(outgoing.sourceText).toBe('FOI PARA 6B');
-
-Consumidores fora de shared/gradebook-contracts/entities/index.ts (src, server, shared, functions, workers, scripts): AcademicYearV1 0, TeacherV1 0, TeachingAssignmentV1 0, StudentV1 0, EnrollmentV1 0, StudentStatusEventV1 0, EffectivePeriodV1 0, SchoolId 0 (ClassGroupV1/SubjectV1 só aparecem como aliases locais homônimos em spreadsheet-recognizer.ts:849 e student-workspace-v1.tsx:48).
-`````
-
-**Problema**
-
-Todas as asserções de runtime são tautológicas: o teste cria literais e verifica que contêm o que acabou de escrever. A única verificação real é o `satisfies`, que roda no typecheck. Nenhum código de produção usa as interfaces AcademicYearV1, TeacherV1, ClassGroupV1, SubjectV1, TeachingAssignmentV1, StudentV1, EnrollmentV1, StudentTransferContextV1, StudentStatusEventV1 nem os tipos de status em shared/gradebook-contracts/entities/index.ts:23-113. Só os IDs com marca (linhas 4-21) são usados, por shared/gradebook-contracts/imports/import-contract-v1.ts:1-15 e import-ids-v1.ts:1. O teste mantém vivo um modelo de entidades anterior ao modelo relacional da #613, que AGENTS.md diz governar o Banco.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Como é contrato compartilhado, abra antes uma issue [BN][CONTRATO] (regra do AGENTS.md). Depois:
-1) Apague tests/gradebook/entity-contracts/entities.test.ts.
-2) Em shared/gradebook-contracts/entities/index.ts, remova as linhas 23-113 (tipos de status, EffectivePeriodV1 e as interfaces de entidade), mantendo `EntityIdV1` e os aliases *Id das linhas 1-21, ainda usados por imports/import-contract-v1.ts e import-ids-v1.ts. `SchoolId` (linha 9) também só é usado pelas interfaces removidas e pode sair.
-3) tests/gradebook/import-audit-contracts/import-audit-contract-v1.test.ts:3 importa só AcademicYearId e StudentId, que continuam existindo.
-4) As únicas referências documentais ficam em docs/gradebook/history/pre-final-1/CONTRACTS.md (memória, sem autoridade). Não é preciso alterá-las.
-Para validar: `npm run typecheck && npx vitest run tests/gradebook/import-audit-contracts`.
-
-**Ganho**
-
-Remove cerca de 90 linhas de contrato morto e um teste de 187 linhas que não testa comportamento, reduzindo a confusão com o modelo relacional vigente.
-
-**Risco / cuidados da correção**
-
-Baixo, mas formalmente exige issue [BN][CONTRATO].
-
----
-
-### ENX-290 · BAIXA · Funções de produção do import-batch usadas só por testes, mais um mock morto (countWorkbookOperationalClassesV1, workbookClassComponentsV1, formatNote)
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/gradebook/import/synthetic-import-batch.test.ts:163-195`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/synthetic-import-batch.test.ts#L163-L195) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T2 |
-
-**Evidência**
-
-`````ts
-synthetic-import-batch.test.ts:163 `it('UI: conta qualquer D<n> como componente distinto ...')` chama `countWorkbookOperationalClassesV1(summary)` e `workbookClassComponentsV1(classroom)`. Busca em src/server/shared/functions/workers: o único resultado é a definição em src/features/gradebook/import/import-batch.ts:119 e 124, sem nenhum consumidor de UI. bounded-import-queue.test.ts:36 ainda simula `countWorkbookOperationalClassesV1: () => 1`, mas use-import-batch.ts:10-16 nem importa esse nome. `formatNote` (spreadsheet-recognizer.ts:967-971) é usado só em decimal-grades-837.test.ts:8 e 28. Também `noteCount` (973-975) e `trimesterSheets` (977-983) não são usados em lugar nenhum (o deadcode-unused os lista por causa do `import * as` de synthetic-import-batch.test.ts:18).
-`````
-
-**Problema**
-
-Código de produção mantido só para testes (critério C2) e um mock de export inexistente no consumidor. O título 'UI:' do teste é enganoso: a interface não usa mais a contagem.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) src/features/gradebook/import/import-batch.ts: remover `interface WorkbookOperationalComponentV1` (80-83), `isOperationalTermSheet` (105-109), `operationalComponentKey` (111-117), `countWorkbookOperationalClassesV1` (119-122), `workbookClassComponentsV1` (124-141) e o import `normalizeStudentNameV1 as normalizeOperationalLabel` (25), usado só ali (linhas 113, 114, 135).
-2) synthetic-import-batch.test.ts: remover o teste 163-195, o helper `operationalSheet` (64-85) e os imports `countWorkbookOperationalClassesV1`/`workbookClassComponentsV1` (5, 9) e `ClassRecognition`/`GradeSheetRecognition`/`WorkbookSummary` (13-15).
-3) bounded-import-queue.test.ts:36: remover `countWorkbookOperationalClassesV1: () => 1,`.
-4) spreadsheet-recognizer.ts: remover `formatNote` (967-971), `noteCount` (973-975) e `trimesterSheets` (977-983). Em decimal-grades-837.test.ts, remover o import da linha 8 e o assert 28 (o valor 0.1 já é verificado em 23-27 e 31-38).
-Validar com `npm run typecheck`, `npm run lint` e `npx vitest run tests/gradebook/import`.
-
-**Ganho**
-
-Cerca de 60 linhas de produção a menos, sem exportação sustentada só por teste.
-
-**Risco / cuidados da correção**
-
-Baixo. Grep confirma que não há consumidores.
-
----
-
-### ENX-291 · BAIXA · Compatibilidade com 'clientes antigos' no Analytics V6 (includeLearning e includeStudentDimensions opcionais) só é exercitada por testes
+### ENX-232 · BAIXA · Compatibilidade com 'clientes antigos' no Analytics V6 (includeLearning e includeStudentDimensions opcionais) só é exercitada por testes
 
 | Campo | Valor |
 |---|---|
@@ -3035,7 +2730,7 @@ Baixo. Grep confirma que não há consumidores.
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | T3 |
+| Lote(s) de origem | T3, C22, C11 |
 | Outros locais | [`shared/gradebook-contracts/performance/performance-analytics-v6.ts:95-104`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/performance-analytics-v6.ts#L95-L104)<br>[`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:386-390`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L386-L390)<br>[`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:548-595`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L548-L595)<br>[`tests/gradebook/performance/student-dimensions-835.test.tsx:211-248`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/student-dimensions-835.test.tsx#L211-L248)<br>[`tests/gradebook/performance/performance-learning-read-v1.test.ts:124-135`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/performance-learning-read-v1.test.ts#L124-L135) |
 
 **Evidência**
@@ -3065,6 +2760,31 @@ Um único formato de resposta, cerca de 30 linhas de servidor e cerca de 120 lin
 
 Baixo: uma aba aberta antes do deploy que remova o opt-in receberia uma resposta com campos a mais, que o schema estrito antigo recusaria. Isso já foi superado por muitos deploys desde a #835.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C22** — Analytics V6: opções 'includeLearning'/'includeStudentDimensions' sempre ligadas pelo único cliente, 'summary.partial' fixo em 0 e 'includeRawSum' sempre true ([`shared/gradebook-contracts/performance/performance-analytics-v6.ts:42-305`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/performance-analytics-v6.ts#L42-L305))
+
+  Correção proposta por esse lote:
+
+  Abrir issue [BN][CONTRATO]. Depois:
+  1) analytics-v6.ts: remover `partial` (linha 47) e da soma (linha 73). Tornar `learning` obrigatório (linha 194). Retirar `includeLearning`/`includeStudentDimensions` do request (linhas 95-102) e as condições das linhas 302-304. Para não quebrar abas já abertas por um ciclo, pode-se manter os campos aceitos e ignorados até a publicação seguinte.
+  2) learning-v1.ts: `dimensions: studentDimensions` obrigatório (linha 59), removendo `extended`/`dimensionsInvalid` condicionais (110-117).
+  3) Servidor: performance-analytics-v6.ts, remover `partial: 0` (272), os parâmetros `includeLearning`/`includeStudentDimensions` (389-390, 548-551, 564, 581, 593-594) e o parâmetro equivalente em performance-learning-v1.ts:229 e 260.
+  4) Cliente: use-performance-analytics-v6.ts:36-37 remove as flags. relational-performance-client-v2.ts:16-17 envia o request direto; em relational-performance-v2.ts:77, rawMilli passa a vir sempre no cell-detail (ajustar o servidor onde lê `includeRawSum`).
+  5) Testes que montam respostas sem learning, sem dimensions ou com partial (Grep `partial: 0`, `includeLearning` em tests/gradebook/performance).
+  Validação: `npm run verify` e abrir o Analytics de uma turma.
+- **C11** — Os opt-ins includeLearning e includeStudentDimensions do Analytics V6 são sempre enviados como true pelo único cliente; os ramos sem eles são legado ([`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:548-553`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L548-L553))
+
+  Correção proposta por esse lote:
+
+  Abrir uma issue [BN][CONTRATO] antes de mexer no contrato. Sequência segura:
+  1) Servidor, sem mudar o contrato: em performance-analytics-v6.ts, remover os parâmetros das linhas 389-390. ANTES das linhas 548-553: `return includeLearning ? {...} : result;`. DEPOIS: `return { ...result, learning: buildPerformanceLearningV1(result, projections) };`. Na linha 564, `const { includeLearning, includeStudentDimensions, ...matrixRequest } = request;` passa a descartar os campos. Na linha 581, usar `includeInstrumentDescriptions: true`. Nas linhas 590-595, chamar `buildPerformanceAnalyticsV6(matrix, projections)`.
+  2) performance-learning-v1.ts: remover o parâmetro da linha 229 e o condicional das linhas 260-269, sempre incluindo `dimensions`.
+  3) Contrato, na issue própria: tornar `learning` obrigatório na resposta, retirar os dois campos opcionais e o `.refine` (performance-analytics-v6.ts do shared, linhas 95-102), e tirar os campos de use-performance-analytics-v6.ts:36-37.
+  4) Testes que constroem sem aprendizagem: procurar chamadas a `buildPerformanceAnalyticsV6(` com quatro argumentos e `includeLearning` em tests/gradebook/performance/*; validar com performance-learning-read-v1.test.ts e `npm run verify`.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: Confirmado. O único cliente (use-performance-analytics-v6.ts:36-37) sempre envia includeLearning e includeStudentDimensions como true. buildPerformanceAnalyticsV6/createPerformanceAnalyticsV6 só são chamados pela rota V6 (performance-routes-v1.ts:137-139) e por testes. O contrato (performance-analytics-v6.ts:95-102 e 302-304) e o servidor (386-390, 548-553, 564, 581 e 593-594) mantêm os dois formatos só para abas abertas antes de um deploy antigo. O fixture performance-analytics-fixture-v6.ts:110 usa os padrões true/true, então continua válido. A correção, condicionada a uma issue [BN][CONTRATO], está correta.
@@ -3073,52 +2793,7 @@ Verificador: Confirmado. O único cliente (use-performance-analytics-v6.ts:36-37
 
 ---
 
-### ENX-292 · BAIXA · Binding GRADEBOOK_D1 e provider 'd1' mantidos no env só para os testes montarem mocks que nunca podem ser chamados
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts:116-216`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts#L116-L216) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | T3 |
-| Outros locais | [`server/env.ts:17`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/env.ts#L17)<br>[`server/env.ts:31-32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/env.ts#L31-L32)<br>[`server/env.ts:72-73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/env.ts#L72-L73)<br>[`server/gradebook/persistence/postgres/official-gradebook-database-v1.ts:59`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/official-gradebook-database-v1.ts#L59)<br>[`tests/gradebook/operational-workspace/relational-workspace-v2.test.ts:440-444`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/operational-workspace/relational-workspace-v2.test.ts#L440-L444)<br>[`tests/gradebook/http/legacy-retirement-1079.test.ts:81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/http/legacy-retirement-1079.test.ts#L81)<br>[`tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts:166`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts#L166) |
-
-**Evidência**
-
-`````ts
-Teste: `const legacy = { prepare: vi.fn(), exec: vi.fn() }; ... { GRADEBOOK_STORAGE_PROVIDER: provider, GRADEBOOK_D1: legacy } ... expect(legacy.prepare).not.toHaveBeenCalled();` (120-137). Mais `it.each(['local','preview'])('rejects D1 without I/O ...', ... GRADEBOOK_STORAGE_PROVIDER: 'd1', GRADEBOOK_D1: d1` (170-205) e `GRADEBOOK_D1: database()` (209). Produção: o único código que toca GRADEBOOK_D1 é a máscara `GRADEBOOK_D1: { value: undefined, enumerable: true, configurable: true },` (official-gradebook-database-v1.ts:59). O tipo e o schema continuam com `| 'GRADEBOOK_D1'` (env.ts:17), `GRADEBOOK_STORAGE_PROVIDER?: 'd1' | 'postgres';` (31), `GRADEBOOK_D1?: unknown;` (32), `z.enum(['d1', 'postgres'])` (72) e `GRADEBOOK_D1: z.unknown().optional()` (73). wrangler.jsonc define `"GRADEBOOK_STORAGE_PROVIDER": "postgres"`, e tests/cloudflare-paid-runtime.test.ts:32 garante que o config não contém GRADEBOOK_D1.
-`````
-
-**Problema**
-
-O runtime D1 foi retirado (#1079), mas o tipo e o schema de ambiente ainda aceitam o binding e o valor 'd1'. Os testes criam objetos `{prepare, exec}` e verificam que 'não foram chamados', o que é tautológico: nenhum código os lê. O mesmo vale para operational-workspace-http-v1:21/99/120, teacher-assignment-maintenance-http-v1:58/85/104, performance-routes-v1:127 e relational-workspace-v2:441. Isso mantém vivos um tipo e uma máscara que não fazem nada.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) server/env.ts: remover a linha 17 (`| 'GRADEBOOK_D1'`) e a 32. Na linha 31, ANTES `'d1' | 'postgres'` DEPOIS `'postgres'`. Na linha 72, ANTES `z.enum(['d1', 'postgres']).optional()` DEPOIS `z.literal('postgres').optional()`. Remover a linha 73.
-2) official-gradebook-database-v1.ts: remover a linha 59 e ajustar o comentário da linha 55.
-3) Testes: em official-gradebook-database-v1.test.ts, apagar o defineProperty 41-46 e a linha 50. Em 116-139, reduzir o it.each a `[undefined]` e remover `legacy`. Apagar 170-205 (o caso 'provider ausente' já está em 116-139). Na linha 209, remover `GRADEBOOK_D1: database()`. Em relational-workspace-v2.test.ts:440-444, ANTES `{ GRADEBOOK_STORAGE_PROVIDER: 'd1' }` DEPOIS `{ GRADEBOOK_STORAGE_PROVIDER: undefined }`. Em legacy-retirement-1079.test.ts:81 e 150, retirar 'GRADEBOOK_D1' da lista. Em f9-shell-security-hardening.test.ts:166, remover `expect(runtime).toContain('GRADEBOOK_D1: { value: undefined')`. Os arquivos operational-workspace-http-v1, teacher-assignment-maintenance e performance-routes:127 desaparecem com o achado de duplicação.
-4) Validar com `npx tsc --noEmit`, `npx vitest run tests/gradebook/postgres-cutover tests/gradebook/http tests/gradebook/f9-hardening tests/gradebook/operational-workspace` e com um deploy de preview (o workflow já exige 'postgres').
-
-**Ganho**
-
-Um tipo e um schema de ambiente fiéis à infraestrutura real, e cerca de 60 linhas de mocks tautológicos a menos.
-
-**Risco / cuidados da correção**
-
-Baixo: se algum ambiente local (.dev.vars) ainda usar GRADEBOOK_STORAGE_PROVIDER=d1, validateEnv passa a recusar com erro, em vez de responder 503 'unconfigured'.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Confirmado. Fora dos testes, o Grep acha GRADEBOOK_D1 apenas em server/env.ts:17, 32 e 73 e na máscara official-gradebook-database-v1.ts:59. O valor 'd1' aparece só em env.ts:31 e 72. wrangler.jsonc:30 fixa 'postgres', o workflow de deploy (deploy-cloudflare-pages.yml:184) recusa outro valor e tests/cloudflare-paid-runtime.test.ts:32 garante a ausência do binding. worker-configuration.d.ts não declara GRADEBOOK_D1, então remover a chave do Omit é seguro. A correção é completa, inclusive em legacy-retirement-1079.test.ts:81/150 e f9:166, e o risco declarado (.dev.vars com 'd1') está correto.
-
-</details>
-
----
-
-### ENX-293 · BAIXA · production-release.test.ts repete asserts de platform-contract e platform-snapshot
+### ENX-233 · BAIXA · production-release.test.ts repete asserts de platform-contract e platform-snapshot
 
 | Campo | Valor |
 |---|---|
@@ -3163,7 +2838,7 @@ Verificador: Confirmado. production-release.test.ts:16-33 repete os estados 'rea
 
 ---
 
-### ENX-294 · BAIXA · Ramo de upgrade WebSocket (status 101) em withSecurityHeaders e seu teste não têm mais rota no ADM
+### ENX-234 · BAIXA · Ramo de upgrade WebSocket (status 101) em withSecurityHeaders e seu teste não têm mais rota no ADM
 
 | Campo | Valor |
 |---|---|
@@ -3209,61 +2884,7 @@ Verificador: Confirmado. withSecurityHeaders (server/http/security.ts:37-52) é 
 
 ---
 
-### ENX-295 · BAIXA · Janela de compatibilidade de selo sem propósito (v1) expirou em 23/11/2026; o teste só exercita ramo morto
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/session.test.ts:49-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/session.test.ts#L49-L83) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | T4 |
-| Outros locais | [`server/auth/sealed.ts:23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/sealed.ts#L23)<br>[`server/auth/sealed.ts:72`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/sealed.ts#L72)<br>[`server/auth/sealed.ts:77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/sealed.ts#L77) |
-
-**Evidência**
-
-`````ts
-server/auth/sealed.ts:23 `export const UNBOUND_SEAL_ACCEPTED_UNTIL_V1 = Date.UTC(2026, 10, 23);` (23/11/2026; hoje é 25/11/2026).
-sealed.ts:72 `if (envelope.v === 1 && Date.now() >= UNBOUND_SEAL_ACCEPTED_UNTIL_V1) return null;`
-sealed.ts:77 `...(envelope.v === 2 ? { additionalData: purposeData(purpose) } : {}),`
-session.test.ts:76 `vi.setSystemTime(UNBOUND_SEAL_ACCEPTED_UNTIL_V1 - 1);`, que volta o relógio para antes do prazo para conseguir abrir um token v1.
-`````
-
-**Problema**
-
-Depois do prazo, todo envelope v1 devolve null na linha 72, então o ramo que decifra sem additionalData (linha 77, lado `: {}`) e o `z.literal(1)` do schema ficaram inalcançáveis em produção. O teste das linhas 49-83 retrocede o relógio só para manter esse fallback legado coberto (C3). A export UNBOUND_SEAL_ACCEPTED_UNTIL_V1 existe apenas para esse teste.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-server/auth/sealed.ts:
-- Remover as linhas 19-23 (comentário e constante).
-- Linhas 25-29: ANTES `v: z.union([z.literal(1), z.literal(2)]),` → DEPOIS `v: z.literal(2),`.
-- Remover a linha 72.
-- Linha 77: ANTES `...(envelope.v === 2 ? { additionalData: purposeData(purpose) } : {}),` → DEPOIS `additionalData: purposeData(purpose),`.
-tests/session.test.ts:
-- Linha 5: ANTES `import { seal, UNBOUND_SEAL_ACCEPTED_UNTIL_V1, unseal }` → DEPOIS `import { seal, unseal }`.
-- Substituir as linhas 49-83 por um caso curto: `it('rejects an envelope without purpose (v1)', async () => { const token = encodeBase64Url(new TextEncoder().encode(JSON.stringify({ v: 1, iv: 'AAAA', ct: 'AAAA' }))); await expect(unseal(token, testEnv.SESSION_SECRET, 'admin-session')).resolves.toBeNull(); });`
-O comportamento observável não muda: hoje v1 já devolve null, e a preferência de sessão antiga continua caindo no padrão, como diz o comentário removido. Grep: UNBOUND_SEAL_ACCEPTED_UNTIL_V1 só aparece em sealed.ts e session.test.ts.
-Validação: `npx vitest run tests/session.test.ts tests/session-policy.test.ts tests/routes.test.ts`.
-
-**Ganho**
-
-Menos ramos no código de autenticação, que é sensível, e sai um teste que manipula o relógio para testar código morto.
-
-**Risco / cuidados da correção**
-
-Baixo. Nenhum selo v1 válido pode existir após o prazo, e mesmo que existisse já seria recusado.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Confirmado. server/auth/sealed.ts:23 `Date.UTC(2026, 10, 23)` corresponde a 2026-11-23T00:00:00Z (o mês 10 é novembro), e hoje é 25/11/2026. Depois do prazo, a linha 72 devolve null para todo envelope v1, o que torna inalcançáveis o ramo sem additionalData da linha 77 e o `z.literal(1)` da linha 26. seal() só emite v: 2 (linha 55). UNBOUND_SEAL_ACCEPTED_UNTIL_V1 aparece apenas em sealed.ts e tests/session.test.ts:5/76/80. Com `v: z.literal(2)`, um envelope v1 falha no parse e cai no catch → null, o mesmo comportamento observável de hoje. O caso de teste proposto também resolve para null. A correção é completa e segura.
-
-</details>
-
----
-
-### ENX-296 · BAIXA · PT_BR_UP_TO_3_DECIMALS_V1 existe só para o teste; equivalências comparam Intl com Intl
+### ENX-235 · BAIXA · PT_BR_UP_TO_3_DECIMALS_V1 existe só para o teste; equivalências comparam Intl com Intl
 
 | Campo | Valor |
 |---|---|
@@ -3309,7 +2930,7 @@ Verificador: Confirmado. PT_BR_UP_TO_3_DECIMALS_V1 (shared/locale-format-v1.ts:2
 
 ---
 
-### ENX-297 · BAIXA · it.each de um único caso com ramos mortos e afterEach(cleanup) redundante em reconciliation-ui
+### ENX-236 · BAIXA · it.each de um único caso com ramos mortos e afterEach(cleanup) redundante em reconciliation-ui
 
 | Campo | Valor |
 |---|---|
@@ -3351,142 +2972,7 @@ Verificador: Conferido: reconciliation-ui-v1.test.tsx:284 `it.each(['review-requ
 
 ---
 
-### ENX-298 · BAIXA · Leitor de identidade 'compartilhado' existe só em tests/; contrato de produção exporta schema usado apenas por ele e a doc aponta arquivo inexistente
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/student-identity/resolve-student-identity-helper.ts:12-66`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-identity/resolve-student-identity-helper.ts#L12-L66) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | T5 |
-| Outros locais | [`shared/student-identity/student-identity-v1.ts:26-45`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-identity/student-identity-v1.ts#L26-L45)<br>[`docs/student-identity/README.md:84-97`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/student-identity/README.md#L84-L97)<br>[`tests/student-identity/identity-migration-v1.test.ts:108-123`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-identity/identity-migration-v1.test.ts#L108-L123)<br>[`tests/student-portal/admin/student-identity-1114.postgres.ts:132-147`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/student-identity-1114.postgres.ts#L132-L147) |
-
-**Evidência**
-
-`````ts
-resolve-student-identity-helper.ts:12-17 `/** Internal reader. The caller must authorize ... */ export async function resolveStudentIdentitiesV1(` — usado só por tests/student-identity/identity-migration-v1.test.ts:9,111-123 e tests/student-portal/admin/student-identity-1114.postgres.ts:9,135-146. shared/student-identity/student-identity-v1.ts:26-45 `export const studentIdentityResolutionV1 = ...` e `export type StudentIdentityResolutionV1` só são importados por esse helper (grep). docs/student-identity/README.md:86 `- Leitor: \`server/student-identity/resolve-student-identity-v1.ts\`.` — o diretório server/student-identity/ só tem `reconciliation/`. A resolução real de produção é SQL `student_photos.resolve_student_v1` (catalog-repository-v1, ver avatar-batch-v1.test.ts:214).
-`````
-
-**Problema**
-
-Os testes 'returns the same UID through both authorized lookup paths' e 'resolves canonical non-RFC UUIDs ...' validam uma função de teste, não um leitor de produção; o contrato compartilhado carrega um schema morto e a documentação orienta consumidores para um arquivo que não existe.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) identity-migration-v1.test.ts:108-123 e student-identity-1114.postgres.ts:132-147: substituir a chamada ao helper por SQL direto, ex.: `SELECT student_uid::text FROM gradebook.aluno WHERE ano=2026 AND id=101` e `SELECT student_uid::text FROM student_portal.account WHERE id=$1::uuid`, comparando os dois valores (ou, se o objetivo é o resolvedor real, chamar `new PhotoCatalogRepositoryV1(db).resolve({ source, academicYear, ... })` como em photo-runtime-catalog-1119.postgres.ts:142-147).
-2) Apagar tests/student-identity/resolve-student-identity-helper.ts.
-3) shared/student-identity/student-identity-v1.ts: remover linhas 26-45 (`studentIdentityResolutionV1` e o tipo); MANTER `studentIdentityRequestV1` (usado por shared/student-photos/admin-http-v1.ts:2,17) e `STUDENT_NAME_MAX_LENGTH_V1`.
-4) docs/student-identity/README.md:84-97: trocar 'Leitor: server/student-identity/resolve-student-identity-v1.ts' pela referência real (`student_photos.resolve_student_v1` via `PhotoCatalogRepositoryV1.resolve`) ou remover a seção.
-Validação: `npx tsc -b tsconfig.server.json tsconfig.app.json`, `npx vitest run tests/student-identity`, `npm run test:student-portal-postgres`.
-
-**Ganho**
-
-Remove ~90 linhas de código só-teste, um export morto do contrato e documentação enganosa.
-
-**Risco / cuidados da correção**
-
-Baixo.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Conferido: `resolveStudentIdentitiesV1` existe só em tests/student-identity/resolve-student-identity-helper.ts e é usado apenas por identity-migration-v1.test.ts:111-123 e student-identity-1114.postgres.ts:135-146. `studentIdentityResolutionV1` e o tipo correspondente (shared/student-identity/student-identity-v1.ts:26-45) só são importados por esse helper, enquanto `studentIdentityRequestV1` segue usado por shared/student-photos/admin-http-v1.ts:2 e :17. docs/student-identity/README.md:86 cita `server/student-identity/resolve-student-identity-v1.ts`, mas server/student-identity/ só contém reconciliation/. O roteiro preserva o que é usado e a severidade baixa é adequada.
-
-</details>
-
----
-
-### ENX-299 · BAIXA · Teste mantém o fallback 'servidor sem leitura conjunta' (404/405) do photo-memory, compatibilidade com servidor publicado antes da leitura em lote
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/student-photos/photo-memory-v1.test.tsx:243-268`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-photos/photo-memory-v1.test.tsx#L243-L268) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | T5 |
-| Outros locais | [`src/features/student-photos/photo-memory-v1.ts:42-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-photos/photo-memory-v1.ts#L42-L43)<br>[`src/features/student-photos/photo-memory-v1.ts:101-104`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-photos/photo-memory-v1.ts#L101-L104)<br>[`src/features/student-photos/photo-memory-v1.ts:162-166`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-photos/photo-memory-v1.ts#L162-L166) |
-
-**Evidência**
-
-`````tsx
-Teste :243 `it('falls back to one read per student when the server has no joint read, and reads a given revision alone'` com `init?.method === 'POST' ? new Response('{}', { status: 404 }) : image()`. Produção: src/features/student-photos/photo-memory-v1.ts:42-43 `// A server published before the joint read answers "not found": single reads then serve the page. let together = true;`, :101-104 `if (response.status === 404 || response.status === 405) { ... return undefined; }`, :162-166 `if (!images) { together = false; requeueV1(items); return; }`, e o flag em :148, :207, :244. O endpoint existe no mesmo deploy: shared/student-photos/avatar-batch-v1.ts:11 `PHOTO_AVATAR_BATCH_PATH_V1 = '/api/student-photos/admin/avatars'` servido por server/student-photos/http/runtime-v1.ts:41; SPA e Pages Functions do ADM publicam juntos.
-`````
-
-**Problema**
-
-O ramo só serve para um cliente novo falando com servidor antigo, o que não ocorre em publicação atômica do Pages (salvo rollback manual). Mantém estado global mutável (`together`) e um caminho de requeue que só o teste exercita.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) photo-memory-v1.ts: remover `let together = true;` (:43) e o comentário (:42); em :148 `if (items.length === 1 && !(together && first.entry.subject))` → `if (items.length === 1 && !first.entry.subject)`; em :207 `if (together && entry.subject)` → `if (entry.subject)`; remover `together = true;` em :244; em downloadTogetherV1 :101-104 apagar o ramo 404/405 (cai no `throw new Error('student-photo-unavailable')` de :105-108, que já leva a `failV1`); em loadV1 :162-166 apagar `if (!images) {...}` e ajustar o tipo de retorno de downloadTogetherV1 para `Promise<PhotoAvatarBatchItemV1[]>` (:89-91 e comentário :87).
-2) Teste :243-268: apagar a parte 244-258 (fallback) e manter, como teste próprio, só a leitura com `revision` (:259-267).
-Validação: `npx vitest run tests/student-photos/photo-memory-v1.test.tsx`; `npx tsc -b tsconfig.app.json`.
-
-**Ganho**
-
-Menos estado global e menos ramos no carregador de fotos.
-
-**Risco / cuidados da correção**
-
-Baixo; se o responsável usar rollback do Pages para versão anterior à leitura em lote, os avatares mostrariam o fallback colorido até o redeploy.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Conferido: photo-memory-v1.ts:42-43 (`let together = true`), :101-104 (404/405 → `undefined`), :162-166 (`together = false; requeueV1`), :148, :207 e :244. O endpoint em lote é servido no mesmo deploy (runtime-v1.ts:41; shared/student-photos/avatar-batch-v1.ts:11), e o preview local também o implementa (student-portal-admin-preview/preview-fetch-v1.tsx:239). O handler não devolve 404 no uso normal: `avatarFamilies` devolve `null` para referência não resolvida (catalog-repository-v1.ts:88) e falhas de leitura por item viram 'unavailable' (avatar-batch-service-v1.ts:44-45), então o fallback só atende a um rollback para versão sem leitura em lote. A remoção é segura, o risco está registrado e a severidade baixa é adequada.
-
-</details>
-
----
-
-### ENX-300 · BAIXA · Mesma bateria de guarda de origem/sessão do ADM testada duas vezes porque allowed() está copiado em dois handlers
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/student-portal/admin/http-v1.test.ts:206-286`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/http-v1.test.ts#L206-L286) |
-| Categoria | desnecessario |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | T5 |
-| Outros locais | [`tests/student-photos/admin-http-v1.test.ts:65-166`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-photos/admin-http-v1.test.ts#L65-L166)<br>[`server/student-portal/http/admin/handler-v1.ts:29-48`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/http/admin/handler-v1.ts#L29-L48)<br>[`server/student-photos/http/admin-v1.ts:72-95`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/http/admin-v1.ts#L72-L95) |
-
-**Evidência**
-
-`````ts
-http-v1.test.ts:263-271 lista `{ origin: 'https://attacker.invalid' }, { origin: 'null' }, { origin: '' }, { host: 'attacker.invalid' }, { 'x-forwarded-host': ... }, { 'x-original-url': ... }, { 'sec-fetch-site': 'cross-site' }` → 403; :209-218 cookies '', forjado, expirado, duplicado → 401; :232-259 ExpiringRequest. tests/student-photos/admin-http-v1.test.ts:89-98 repete a mesma lista (+ 'x-student-photo-request'), :71-78 os mesmos cookies, :154-166 o mesmo ExpiringRequest. A causa: server/student-portal/http/admin/handler-v1.ts:29-48 e server/student-photos/http/admin-v1.ts:72-95 têm a mesma função `allowed()` linha a linha (diferença única: `request.headers.get('x-student-photo-request') !== '1'`).
-`````
-
-**Problema**
-
-Duplicação de produção (lógica de segurança em dois lugares que podem divergir) espelhada em ~80 linhas de teste duplicadas; uma correção em um handler não chega ao outro e os testes não revelam a divergência.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Extrair para server/student-portal/admin-client/pages-context-v1.ts (já compartilhado pelos dois handlers) `export function allowedAdminRequestV1(request: Request, env: RuntimeEnv, requiredHeader?: string): boolean` com o corpo de handler-v1.ts:29-48 e, quando `requiredHeader` existir, `request.headers.get(requiredHeader) === '1'`.
-2) handler-v1.ts:29-48 → usar `allowedAdminRequestV1(request, env)`; student-photos/http/admin-v1.ts:72-95 → `allowedAdminRequestV1(request, env, 'x-student-photo-request')`.
-3) Criar um teste unitário único para `allowedAdminRequestV1` com a lista de cabeçalhos e o caso de query string; nos dois arquivos de teste manter só 1 caso negativo de origem + o caso específico de cada handler (cabeçalho X-Student-Photo-Request no de fotos), removendo as listas http-v1.test.ts:263-275 e admin-http-v1.test.ts:89-104. Os testes de cookie/expiração podem ficar num só arquivo, pois `verifiedPagesContextV1` já é comum.
-Validação: `npx vitest run tests/student-portal/admin/http-v1.test.ts tests/student-photos/admin-http-v1.test.ts`.
-
-**Ganho**
-
-Uma única implementação da guarda de segurança e menos testes redundantes.
-
-**Risco / cuidados da correção**
-
-Baixo, desde que o teste unitário cubra todos os ramos da função extraída.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Conferido: `allowed()` em server/student-portal/http/admin/handler-v1.ts:29-48 e em server/student-photos/http/admin-v1.ts:72-95 é igual linha a linha, salvo o cabeçalho `x-student-photo-request`. As listas de teste em http-v1.test.ts:262-275 e admin-http-v1.test.ts:88-104 se repetem. pages-context-v1.ts já é importado pelos dois handlers e é um local adequado. Observação complementar: há variantes próximas da mesma guarda em server/student-photos/http/runtime-v1.ts:67-80 e server/platform/system-health-http-v1.ts:56-75, que podem ser avaliadas na mesma extração, mas o achado e o roteiro estão corretos como estão.
-
-</details>
-
----
-
-### ENX-301 · BAIXA · preview-local-v1.ts é helper manual sem script, que depende de esbuild transitivo e mantém README divergente
+### ENX-237 · BAIXA · preview-local-v1.ts é helper manual sem script, que depende de esbuild transitivo e mantém README divergente
 
 | Campo | Valor |
 |---|---|
@@ -3545,7 +3031,7 @@ Verificador: O núcleo procede: nenhum script, config ou workflow executa previe
 
 ---
 
-### ENX-302 · BAIXA · RECONCILIATION_FALLBACK_1269_V1.md manda executar arquivos de preview que não existem
+### ENX-238 · BAIXA · RECONCILIATION_FALLBACK_1269_V1.md manda executar arquivos de preview que não existem
 
 | Campo | Valor |
 |---|---|
@@ -3598,7 +3084,7 @@ Verificador: Confirmado. `ls reconciliation-qa-preview.html src/reconciliation-q
 
 ---
 
-### ENX-303 · BAIXA · turnstile-provider-proof.ts nunca é executado por nenhum config, script ou workflow
+### ENX-239 · BAIXA · turnstile-provider-proof.ts nunca é executado por nenhum config, script ou workflow
 
 | Campo | Valor |
 |---|---|
@@ -3606,7 +3092,7 @@ Verificador: Confirmado. `ls reconciliation-qa-preview.html src/reconciliation-q
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T7 |
 | Outros locais | [`tests/student-portal/load/MEASUREMENTS_V1.md:28`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/MEASUREMENTS_V1.md#L28) |
 
@@ -3639,9 +3125,15 @@ Menos código morto e documentação coerente com o repositório.
 
 Nenhum: o arquivo não é importado nem executado.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O arquivo tem 37 linhas (o achado cita 1-38, diferença irrelevante). Não é importado por nenhum código: o grep acha só MEASUREMENTS_V1.md:28 e os relatórios de auditoria em docs/auditoria. O nome não casa com nenhum include ('tests/**/*.test.{ts,tsx}', '*.workerd.ts', '*.postgres.ts'), e nenhum script de package.json ou workflow o executa. A correção é correta, e a cobertura determinística do TurnstileVerifierV1 continua.
+
+</details>
+
 ---
 
-### ENX-304 · BAIXA · Fixture de nascimento simula escritas birth-write/birth-batch que o servidor já recusa (≈85 linhas mortas) e o teste duplica a validação de um schema aposentado
+### ENX-240 · BAIXA · Fixture de nascimento mantém um simulador de birth-write/birth-batch (cerca de 85 linhas) que nenhum teste usa e que o servidor já recusa
 
 | Campo | Valor |
 |---|---|
@@ -3649,7 +3141,7 @@ Nenhum: o arquivo não é importado nem executado.
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | T8 |
 | Outros locais | [`tests/student-portal/ui/birth-year/birth-read-v1.test.ts:5-6`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/birth-year/birth-read-v1.test.ts#L5-L6)<br>[`tests/student-portal/ui/birth-year/birth-read-v1.test.ts:36-53`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/birth-year/birth-read-v1.test.ts#L36-L53)<br>[`tests/student-portal/ui/birth-year/birth-read-v1.test.ts:80`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/birth-year/birth-read-v1.test.ts#L80)<br>[`tests/student-portal/contracts/contracts-v1.test.ts:331-334`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/contracts/contracts-v1.test.ts#L331-L334)<br>[`server/student-portal/admin/api-v1.ts:360-362`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/api-v1.ts#L360-L362)<br>[`shared/student-portal-contracts/admin-v1.ts:51-122`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/admin-v1.ts#L51-L122) |
 
@@ -3674,14 +3166,17 @@ birth-read-v1.test.ts:80 `expect(mock.writes).toHaveLength(0)` sempre passa: rea
 
 **Problema**
 
-A fixture mantém um simulador completo de idempotência, CAS e lote com limite de KDF para dois comandos que o servidor responde sempre com invalid-request, e nenhum teste usa esse simulador. Ela documenta um comportamento que não existe mais e induz a achar que a escrita de nascimento ainda é suportada. O teste de birthYearV1 repete o teste de contrato e só protege o schema do comando aposentado. A asserção de `writes` vazio na linha 80 é tautológica.
+`birthMockV1` mantém um simulador completo de escrita de ano de nascimento: idempotência por `receipts`, CAS em `apply` e lote com limite de KDF/itens em `defaultWrite`. Junto vão `BIRTH_CLASS_V1` (14), a opção `write` (27), `bodies` (66, 200, 214) e o objeto `props` (220-227), com escopo de turma e `canWrite: true` para uma tela de nascimento por turma que não existe mais. Nenhum consumidor usa essas partes. birth-read-v1.test.ts usa client, reader, accounts, queries, writes e defaultQuery. record-birth-v1.test.tsx usa client, reader, accounts, scopeVersion, queries e writes. No servidor, `birth-write` e `birth-batch` sempre devolvem `invalid-request` (server/student-portal/admin/api-v1.ts:360-362). A fixture documenta um comportamento que não existe e sugere que a escrita de nascimento pelo ADM ainda é suportada. Não fazem parte do problema: `birthYearV1`, que continua validando a resposta `birth-years` (shared/student-portal-contracts/admin-v1.ts:471) e `savedBirthV1` (422), e a asserção `expect(mock.writes).toHaveLength(0)` (birth-read-v1.test.ts:80), que protege contra uma regressão em que a leitura passe a escrever.
 
 **Correção necessária (passo a passo, linha a linha)**
 
 1) tests/student-portal/ui/birth-year/fixtures-v1.ts:
-   - Remover `BIRTH_CLASS_V1` (14), a opção `write?:` (27), `bodies` (66), `receipts` (67), `apply` (69-93) e `defaultWrite` (94-152). Remover do retorno `bodies`, `defaultWrite` e `props` (214, 217, 220-227). Remover `AdminResponseV1` do import (linha 3).
-   - Trocar o ramo de comando do fetcher (196-202):
-     ANTES:
+   - Import (linhas 1-5): retirar `AdminResponseV1,` (linha 4).
+   - Apagar `const BIRTH_CLASS_V1 = …` (linha 14).
+   - Linha 27: apagar `write?: (command: AdminCommandV1, signal?: AbortSignal | null) => Promise<Response> | undefined;`.
+   - Linhas 64-66. ANTES: `const queries: BirthQueryV1[] = [], writes: AdminCommandV1[] = [], bodies: string[] = [];`. DEPOIS: `const queries: BirthQueryV1[] = [], writes: AdminCommandV1[] = [];`.
+   - Apagar a linha 67 (`receipts`) e as linhas 69-152 (`apply` e `defaultWrite`).
+   - Fetcher, linhas 197-202. ANTES:
        if (_path.endsWith('/command')) {
          const command = data as AdminCommandV1;
          writes.push(command);
@@ -3693,9 +3188,10 @@ A fixture mantém um simulador completo de idempotência, CAS e lote com limite 
          writes.push(data as AdminCommandV1);
          return birthJsonV1({ ...BIRTH_META_V1, state: 'invalid-request' }, 400);
        }
-   - Manter `births`, `scopeVersion`, `defaultQuery`, `queries`, `writes`, `accounts`, `client` e `reader`, que record-birth-v1.test.tsx:5-56 e birth-read-v1.test.ts usam.
-2) tests/student-portal/ui/birth-year/birth-read-v1.test.ts: apagar as linhas 5-6 (import de birthYearV1 e validBirthYearV1) e o teste das linhas 36-53, já coberto por contracts-v1.test.ts:331-334. Apagar também a linha 80, porque a asserção de conflito na linha 79 é a que importa.
-3) Abrir uma issue [BN][CONTRATO] separada para retirar `birth-write`/`birth-batch` e `birthYearV1`/`birthWriteV1` de shared/student-portal-contracts/admin-v1.ts:51-122 e api-v1.ts:360-362, com os testes ligados a eles: tests/student-portal/admin/admin-v1.test.ts:556-565, birth-fast-ack-v1.postgres.ts:73/130, runtime/migrations.postgres.ts:1560-1913 e operation-limit-v1.test.ts:159. A regra do AGENTS.md impede mudar o contrato dentro desta tarefa.
+   - No objeto retornado (209-228), retirar `bodies`, `defaultWrite` e `props`. Manter `accounts`, `births`, `queries`, `writes`, `client`, `reader`, `defaultQuery` e `scopeVersion`.
+   - Conferir com Grep que nada mais usa os nomes removidos: `grep -rn "birthMockV1\|BIRTH_CLASS_V1" tests`. Hoje só aparecem birth-read-v1.test.ts e accounts/record-birth-v1.test.tsx, que não usam write, bodies, defaultWrite nem props.
+2) tests/student-portal/ui/birth-year/birth-read-v1.test.ts: manter as linhas 36-53 e 80. Se quiser eliminar a sobreposição com o teste de contrato, mover os casos de 37-52 (aceitação de '1900', '2000' e '2026'; rejeição de '0000', '２０２０', '2e03', '20.0', '2000 ') para o `it.each` de tests/student-portal/contracts/contracts-v1.test.ts:331-334, acrescentar lá um `it.each(['1900','2000','2026'])` de aceitação, e só então apagar 36-53 e as linhas 5-6 (import de `birthYearV1` e `validBirthYearV1`).
+3) A retirada do contrato fica fora desta tarefa e vai para uma issue [BN][CONTRATO] própria (regra do AGENTS.md). Ela retira `birth-write`, `birth-batch`, `birthWriteV1` (admin-v1.ts:55-68, 106-122) e, se não houver outro consumidor, `savedBirthV1`/`savedBirth` (416-425, 574) e o `case` em api-v1.ts:360-362, com os testes ligados a eles. `birthYearV1` fica, porque é usado pela resposta `birth-years` (admin-v1.ts:471).
 Validação: `npx vitest run tests/student-portal/ui/birth-year tests/student-portal/ui/accounts/record-birth-v1.test.tsx` e `npm run typecheck`.
 
 **Ganho**
@@ -3706,9 +3202,15 @@ Remove cerca de 90 linhas de fixture sem uso, um teste duplicado e uma asserçã
 
 Baixo: só muda código de teste. Os dois consumidores da fixture não usam as partes removidas.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O núcleo do achado procede. No código atual (HEAD a878a7e, igual a f0b1f6c fora de docs/), `apply` (69-93), `defaultWrite` (94-152), `receipts` (67), `bodies` (66/200/214), `props` (220-227), `BIRTH_CLASS_V1` (14) e a opção `write` (27) não têm consumidor. Os dois únicos usuários, birth-read-v1.test.ts e accounts/record-birth-v1.test.tsx, usam só accounts, client, reader, queries, writes, scopeVersion e defaultQuery. O servidor responde `invalid-request` a birth-write e birth-batch (api-v1.ts:360-362). Três pontos estavam errados. (1) `birthYearV1` não valida só o comando aposentado: valida também a resposta de leitura `birth-years` (admin-v1.ts:471) e `savedBirthV1` (admin-v1.ts:422), então continua vivo. O teste 36-53 cobre casos que contracts-v1.test.ts:331-334 não cobre: aceitação de 1900/2000/2026, dígitos de largura total, '2e03', '20.0', '0000' e espaço no fim. Apagar esse teste perde cobertura, e retirar `birthYearV1` do contrato quebraria a leitura. (2) A linha 80 não é tautológica. Ela protege contra uma regressão em que readAccountBirthV1, que recebe um client com capacidade de comando, passe a escrever. (3) `AdminResponseV1` está na linha 4 do import, não na 3.
+
+</details>
+
 ---
 
-### ENX-305 · BAIXA · Ramos e opções mortos em fixtures e helpers de teste (credenciais, publicação, personalizações)
+### ENX-241 · BAIXA · Ramos e opções mortos em fixtures e helpers de teste (credenciais, publicação, personalizações)
 
 | Campo | Valor |
 |---|---|
@@ -3716,7 +3218,7 @@ Baixo: só muda código de teste. Os dois consumidores da fixture não usam as p
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T8 |
 | Outros locais | [`tests/student-portal/ui/publication/student-publication-v1.test.ts:42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/publication/student-publication-v1.test.ts#L42)<br>[`tests/student-portal/ui/publication/student-publication-v1.test.ts:66-69`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/publication/student-publication-v1.test.ts#L66-L69)<br>[`tests/student-portal/ui/settings/customizations-ui-fixture-827.ts:44`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/settings/customizations-ui-fixture-827.ts#L44)<br>[`tests/student-portal/ui/settings/customizations-ui-fixture-827.ts:121`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/settings/customizations-ui-fixture-827.ts#L121)<br>[`src/features/student-portal-admin/credentials/student-credentials-v1.tsx:10-22`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/student-credentials-v1.tsx#L10-L22) |
 
@@ -3757,236 +3259,234 @@ Remove cerca de 35 linhas de simulação sem uso, e as fixtures passam a refleti
 
 Muito baixo.
 
----
-
-### ENX-306 · BAIXA · Mesma classificação de falha repetível/Retry-After implementada em 5 controladores e testada de novo em 4 arquivos
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/student-portal/ui/sessions/session-mutation-v1.test.ts:46-86`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/sessions/session-mutation-v1.test.ts#L46-L86) |
-| Categoria | desnecessario |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T8 |
-| Outros locais | [`tests/student-portal/ui/settings/settings-mutation-v1.test.ts:58-92`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/settings/settings-mutation-v1.test.ts#L58-L92)<br>[`tests/student-portal/ui/credentials/qr-operation-v1.test.ts:112-159`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/credentials/qr-operation-v1.test.ts#L112-L159)<br>[`tests/student-portal/ui/publication/publication-controller-v1.test.ts:170-213`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/publication/publication-controller-v1.test.ts#L170-L213)<br>[`src/features/student-portal-admin/sessions/session-mutation-v1.ts:54-62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/sessions/session-mutation-v1.ts#L54-L62)<br>[`src/features/student-portal-admin/settings/settings-mutation-v1.ts:42-50`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/settings-mutation-v1.ts#L42-L50)<br>[`src/features/student-portal-admin/accounts/account-mutation-v1.ts:92-100`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/account-mutation-v1.ts#L92-L100)<br>[`src/features/student-portal-admin/publication/publication-controller-v1.ts:202-209`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/publication/publication-controller-v1.ts#L202-L209)<br>[`src/features/student-portal-admin/credentials/qr-operation-v1.ts:240-252`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/qr-operation-v1.ts#L240-L252) |
-
-**Evidência**
-
-`````ts
-Código idêntico em produção:
-session-mutation-v1.ts:54-62 / settings-mutation-v1.ts:42-50 / account-mutation-v1.ts:92-100 / publication-controller-v1.ts:202-209:
-  const failure = error instanceof PortalClientErrorV1 ? error : new PortalClientErrorV1('network-error');
-  const retryable = ['network-error','invalid-response','unavailable','rate-limited'].includes(failure.state);
-  retryAt = now() + (failure.retryAfterSeconds ?? 0) * 1000;
-qr-operation-v1.ts:240-252 repete a mesma lista e o mesmo cálculo de retryAt.
-Os testes repetem os mesmos cenários: session-mutation-v1.test.ts:46-86 (Retry-After 30 s e it.each conflict/forbidden/unauthenticated sem replay), settings-mutation-v1.test.ts:58-92 (conflito sem retry, Retry-After), qr-operation-v1.test.ts:112-159 (Retry-After, it.each conflict/forbidden/unauthenticated) e publication-controller-v1.test.ts:170-213 (conflito sem repetir, Retry-After).
-`````
-
-**Problema**
-
-A política de quais falhas podem ser repetidas e de quando liberar a repetição está copiada em cinco lugares, e cada cópia exige seu próprio teste. Uma mudança na política, por exemplo tratar um novo estado de timeout como repetível, precisa de cinco edições sincronizadas e quatro testes atualizados. Se uma cópia ficar para trás, as telas do ADM passam a se comportar diferente entre si.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Em src/features/student-portal/shared/transport-v1.ts, que já exporta PortalClientErrorV1 e isAmbiguousPortalResponseV1, acrescentar uma função pura:
-   export function portalRetryV1(error: unknown, now: number) {
-     const failure = error instanceof PortalClientErrorV1 ? error : new PortalClientErrorV1('network-error');
-     const retryable = ['network-error','invalid-response','unavailable','rate-limited'].includes(failure.state);
-     return { failure, retryable, retryAt: now + (failure.retryAfterSeconds ?? 0) * 1000 };
-   }
-2) Trocar os blocos ANTES (citados na evidência) por `const { failure, retryable, retryAt: at } = portalRetryV1(error, now());` em session-mutation-v1.ts:54-62, settings-mutation-v1.ts:42-50, account-mutation-v1.ts:92-100, publication-controller-v1.ts:202-209 e qr-operation-v1.ts:240-252.
-3) Testar a classificação uma única vez com it.each sobre os estados (repetível ou não, retryAt com e sem retryAfterSeconds) em tests/student-portal/frontend-foundation/transport-v1.test.ts.
-4) Nos testes de controlador, manter só o que é específico de cada um: os 23 h de recibo (session e qr), o dispose de settings e a observação de publication. Apagar os it.each repetidos de estados não repetíveis (session-mutation-v1.test.ts:72-86 e qr-operation-v1.test.ts:136-159), ou reduzir cada um a um único caso de 409.
-Validação: `npm run typecheck` e `npx vitest run tests/student-portal/ui/sessions tests/student-portal/ui/settings tests/student-portal/ui/credentials tests/student-portal/ui/publication tests/student-portal/frontend-foundation/transport-v1.test.ts`.
-
-**Ganho**
-
-Uma única fonte para a política de repetição, cerca de 40 linhas a menos em produção e testes de controlador mais curtos e focados no que cada um tem de próprio.
-
-**Risco / cuidados da correção**
-
-Médio-baixo: toca cinco controladores de produção. A troca é mecânica e os testes existentes de cada controlador continuam cobrindo o fluxo.
-
----
-
-### ENX-307 · INFO · Restos do runtime D1 aposentado (#1079) e documentação 'atual' descrevendo rotas que não existem mais
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/env.ts:17-73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/env.ts#L17-L73) |
-| Categoria | codigo-morto |
-| Severidade | INFO |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X8 |
-| Outros locais | [`server/gradebook/persistence/postgres/official-gradebook-database-v1.ts:55-59`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/official-gradebook-database-v1.ts#L55-L59)<br>[`.github/workflows/deploy-cloudflare-pages.yml:218`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-cloudflare-pages.yml#L218),222<br>[`docs/gradebook/STORAGE_RUNTIME_MAP.md:45-54`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/STORAGE_RUNTIME_MAP.md#L45-L54) |
-
-**Evidência**
-
-`````ts
-server/env.ts:31 `GRADEBOOK_STORAGE_PROVIDER?: 'd1' | 'postgres';`, :32 `GRADEBOOK_D1?: unknown;`, :72 `z.enum(['d1', 'postgres'])`, :73 `GRADEBOOK_D1: z.unknown().optional()`, :17 omite 'GRADEBOOK_D1' de Cloudflare.Env (a chave nem existe em worker-configuration.d.ts). official-gradebook-database-v1.ts:55-59 ainda sobrescreve `GRADEBOOK_D1: { value: undefined, ... }`. .github/workflows/deploy-cloudflare-pages.yml:218 `d1_databases: [],` e :222 `delete config.d1_databases;` (wrangler.jsonc não declara D1). docs/gradebook/STORAGE_RUNTIME_MAP.md:45-54 ('Mapa atual') afirma que `/api/gradebook/admin/persistence/*` 'permanecem iguais' implementadas em `http/persistence-admin-routes-v1.ts` — o arquivo não existe e functions/[[path]].ts não roteia esse caminho (hoje 404).
-`````
-
-**Problema**
-
-O D1 foi retirado e o provider é sempre 'postgres' (o deploy até recusa outro valor), mas o tipo e o validador ainda aceitam 'd1', há uma propriedade sombra e o workflow ainda limpa um binding que não existe. São linhas e testes de 'fail-closed' para uma configuração impossível. O documento que se apresenta como mapa atual descreve endpoints inexistentes, o que confunde manutenção e auditorias futuras.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1. server/env.ts: :17 remover `| 'GRADEBOOK_D1'`; :31 ANTES `'d1' | 'postgres'` → DEPOIS `'postgres'`; :32 remover `GRADEBOOK_D1?: unknown;`; :72 ANTES `z.enum(['d1', 'postgres'])` → DEPOIS `z.literal('postgres')`; :73 remover.
-2. server/gradebook/persistence/postgres/official-gradebook-database-v1.ts:55-59: remover a linha `GRADEBOOK_D1: { value: undefined, enumerable: true, configurable: true },` e o comentário sobre 'legacy-binding getter'.
-3. .github/workflows/deploy-cloudflare-pages.yml:218 remover `d1_databases: [],` e :222 remover `delete config.d1_databases;`.
-4. Testes que exercitam provider 'd1' ou GRADEBOOK_D1 (tests/cloudflare-paid-runtime.test.ts, tests/gradebook/http/legacy-retirement-1079.test.ts, tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts, tests/gradebook/performance-http/performance-routes-v1.test.ts, tests/gradebook/operational-workspace/*.test.ts, tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts, tests/gradebook/student-experience/names-http-v1.test.ts, tests/gradebook/postgres-schema/postgres-production-schema-v1.test.ts): trocar por 'provider ausente' quando o objetivo for o fail-closed.
-5. docs/gradebook/STORAGE_RUNTIME_MAP.md:45-54: substituir a seção 'Admin de persistência' por 'As rotas /api/gradebook/admin/persistence/* foram retiradas e respondem 404'.
-Validação: `npm run typecheck` e os testes citados.
-
-**Ganho**
-
-Limpeza pequena: menos ramos de configuração impossível e documentação coerente com o código.
-
-**Risco / cuidados da correção**
-
-Baixo.
-
----
-
-### ENX-308 · INFO · Telemetria permanente de desempenho da importação (observador SQL, cabeçalho X-Gradebook-Commit-Diagnostics e painel "Diagnóstico de tempo") é candidata a enxugamento agora que o importador está homologado
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/persistence/postgres/import-performance-observer-v1.ts:166-462`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/import-performance-observer-v1.ts#L166-L462) |
-| Categoria | desnecessario |
-| Severidade | INFO |
-| Confiança do auditor | media |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C14 |
-| Outros locais | [`functions/api/gradebook/import-persistence.ts:24-74`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/import-persistence.ts#L24-L74),152-265<br>[`src/features/gradebook/import/import-panel.tsx:216-290`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-panel.tsx#L216-L290),838-842<br>[`src/features/gradebook/import/import-timing-report-v1.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-timing-report-v1.ts)<br>[`shared/gradebook-contracts/imports/import-commit-diagnostics-v1.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/imports/import-commit-diagnostics-v1.ts) |
-
-**Evidência**
-
-`````ts
-import-performance-observer-v1.ts tem 463 linhas. Classifica todo SQL do import com regex (category :80-111, marker :55-77, directMutation :124-159), faz JSON.parse de cada lote de instrumento só para contar as linhas (:233-257, contagem que o chamador já tem em chunk.rows) e usa um Proxy sobre a porta do banco (:374-384). Consumidores: functions/api/gradebook/import-persistence.ts:57-74,152-263 (cabeçalho e console.info), server/gradebook/onedrive-sync/write-prepared-v1.ts:122-128 e, no navegador, src/features/gradebook/import/import-persistence-client-v9.ts:42-55 → import-timing-report-v1.ts → import-panel.tsx:216-290. Esse painel mostra ao usuário textos técnicos ("Diagnóstico de tempo", "Tempos e contagens ficam somente em memória…", "Copiar diagnóstico"). O tipo TransactionPortV1 (:28-30) também repete GradebookPostgresTransactionalPortV1 (postgres-database-v1.ts:64-66).
-`````
-
-**Problema**
-
-import-performance-observer-v1.ts (462 linhas) classifica cada SQL da importação com regex (linhas 55-159), faz JSON.parse de cada lote JSON só para contar linhas (measureJsonBody, linhas 233-257) e envolve a porta do banco num Proxy (linhas 374-384). Os resultados vão para:
-- o cabeçalho X-Gradebook-Commit-Diagnostics e o console.info em functions/api/gradebook/import-persistence.ts (linhas 27, 36, 48, 57-74, 152-172 e 228-263);
-- o log do sync (write-prepared-v1.ts:122-128, emitImportPerformanceV1);
-- no navegador, import-persistence-client-v9.ts:42-52 → use-import-batch.ts (timingReport, linhas 373-477 e 1476-1477) → import-panel.tsx:216-290 e 838-842 (TimingDiagnostics).
-O painel aparece depois de toda importação, com textos técnicos ("Diagnóstico de tempo", "Tempos e contagens ficam somente em memória. Novo lote substitui o relatório; recarregar ou fechar a tela apaga o histórico.", "Copiar diagnóstico"). O AGENTS.md pede evitar "camadas permanentes sem utilidade comprovada", e a regra #846 pede evitar textos explicativos e detalhes internos na tela. Por outro lado, docs/gradebook/IMPORT_AUDIT_551.md:102 ainda usa o diagnóstico de tempo no procedimento de falha transitória. Por isso a remoção é decisão do responsável.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Decisão do responsável. Há três níveis.
-A) Mínimo, sem decisão funcional: em import-panel.tsx:266-269, remova o parágrafo explicativo "Tempos e contagens ficam somente em memória…" (regra #846), mantendo o título, o botão e as mensagens de estado. Em import-performance-observer-v1.ts:233-257, troque o JSON.parse de measureJsonBody pela contagem já conhecida (passe `chunk.rows` de groupedRun, relational-import-write-buffer-v11.ts:487-490, ao observador em vez de reparsear o JSON).
-B) Manter só o log do servidor: mantenha createImportPerformanceObserverV1 e emitImportPerformanceV1 (o sync usa em write-prepared-v1.ts:122-128). Remova o cabeçalho (import-persistence.ts:36, 57-74), shared/gradebook-contracts/imports/import-commit-diagnostics-v1.ts, import-persistence-client-v9.ts:9-12, 19, 40-52 e 87, src/features/gradebook/import/import-timing-report-v1.ts, o timingReport de use-import-batch.ts (linhas 42, 373-477, 1476-1477) e TimingDiagnostics (import-panel.tsx:216-290 e 838-842).
-C) Remoção total: além de B, apague import-performance-observer-v1.ts, o parâmetro observer de createGradebookImportService (import-service.ts:160-165), as chamadas `this.observer?.…` do buffer (relational-import-write-buffer-v11.ts:149, 184-185, 213-218, 356 e 488-497) e o uso em import-persistence.ts:152-172 e 228-263. Em write-prepared-v1.ts:122-128, chame `createGradebookImportService(database, undefined, actorId)`.
-Em B ou C, ajuste os testes import-performance-observer-v1.test.ts, import-commit-diagnostics-v1.test.ts, import-commit-diagnostics-http-v1.test.ts, import-timing-report-v1.test.ts, import-timing-copy-v1.test.tsx, bounded-import-queue.test.ts, relational-import-performance-v11.test.ts e a fixture tests/gradebook/fixtures/relational-import-idempotency-v11.ts. Atualize também a documentação que cita o diagnóstico (docs/gradebook/IMPORT_AUDIT_551.md:102 e docs/gradebook/IMPORT_PERFORMANCE_V11.md:154 e 552), trocando a orientação por "consultar o evento nos Workers Logs". Validação: `npm run verify` e, depois do deploy, uma importação real conduzida pelo responsável, conferindo o evento no log quando B for a opção escolhida.
-
-**Ganho**
-
-Centenas de linhas a menos entre servidor, contrato e UI, menos trabalho por comando SQL da importação e menos texto técnico na tela.
-
-**Risco / cuidados da correção**
-
-Médio: mexe em vários arquivos, embora sem efeito acadêmico. Exige decisão do responsável.
-
 <details><summary>Notas da verificação</summary>
 
-Verificador: Observação válida como info e decisão do responsável. As referências conferem: o observador tem 462 linhas (não 463), o Proxy fica nas linhas 374-384, o JSON.parse de measureJsonBody nas linhas 233-257, o painel em import-panel.tsx:216-290 e 838-842, e o cliente em import-persistence-client-v9.ts:42-52. Ficaram de fora da correção, porém, a documentação operacional que hoje manda usar o diagnóstico de tempo (docs/gradebook/IMPORT_AUDIT_551.md:102 manda correlacionar o "diagnóstico de tempo" com os logs; docs/gradebook/IMPORT_PERFORMANCE_V11.md:154 e 552 descrevem o relatório e o cabeçalho) e o uso no sync (write-prepared-v1.ts:122-128 emite emitImportPerformanceV1 nos logs do Worker). Também ficaram de fora os testes import-timing-report-v1.test.ts, import-timing-copy-v1.test.tsx, bounded-import-queue.test.ts e a fixture relational-import-idempotency-v11.ts. O texto explicativo do painel ("Tempos e contagens ficam somente em memória…") é exatamente o tipo de texto que a regra #846 desaconselha, mesmo que o painel seja mantido.
+Verificador: Confirmado. Em credentials/fixtures-v1.ts, o ramo `birth-years` (83 e 93-106) não é exercitado. Os consumidores de qrMockV1 são qr-operation-v1.test.ts, student-credentials-v1.test.ts, live-data/credentials-live-v1.test.tsx e reconstruction-1101.test.tsx, e só student-credentials menciona 'birth-years', para afirmar que a consulta não acontece (linhas 54 e 87). A checagem dupla 128-135 é redundante. `catalog` (189-195) não existe em StudentCredentialsPropsV1 (10-22) e passa sem erro porque o objeto chega por variável, sem checagem de propriedade excedente. A opção `materialize` (student-publication-v1.test.ts:42 e 66-69) não é passada por nenhum teste. `reject: 'network'` (customizations-ui-fixture-827.ts:44 e 121) não é usado. O único uso de `reject` é `'conflict'` em customizations-ui-827.test.tsx:164, não na linha 234 citada na evidência, mas isso não afeta a correção. A correção é segura: a asserção da linha 54 continua válida com a fixture respondendo 400 a birth-years.
 
 </details>
 
 ---
 
-### ENX-309 · INFO · Prop renderArtifact de StudentCredentialsV1 existe só para os testes e faz a UI nunca exercitar o renderizador real
+### ENX-242 · BAIXA · O ramo de assets do edge do Portal é inalcançável em produção (o _routes.json exclui /assets/*), e os testes validam um roteamento diferente do real
 
 | Campo | Valor |
 |---|---|
-| Local | [`src/features/student-portal-admin/credentials/student-credentials-v1.tsx:19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/student-credentials-v1.tsx#L19) |
+| Local | [`workers/student-portal/edge/[[path]].ts:21-133`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/edge/%5B%5Bpath%5D%5D.ts#L21-L133) |
 | Categoria | codigo-morto |
-| Severidade | INFO |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T8 |
-| Outros locais | [`src/features/student-portal-admin/credentials/qr-batch-tools-v1.tsx:141-234`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/qr-batch-tools-v1.tsx#L141-L234)<br>[`src/features/student-portal-admin/credentials/class-qr-v1.tsx:119`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/class-qr-v1.tsx#L119)<br>[`src/features/student-portal-admin/credentials/individual-qr-v1.tsx:77-115`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/individual-qr-v1.tsx#L77-L115)<br>[`tests/student-portal/ui/credentials/fixtures-v1.ts:188`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/credentials/fixtures-v1.ts#L188)<br>[`tests/student-portal/ui/credentials/student-credentials-v1.test.ts:216-232`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/credentials/student-credentials-v1.test.ts#L216-L232) |
-
-**Evidência**
-
-`````tsx
-student-credentials-v1.tsx:19 `renderArtifact?: QrRendererV1;`
-qr-batch-tools-v1.tsx:185 `if (renderArtifact) return renderArtifact(cards, format, signal, progress);` e :234 `if (canWrite && !renderArtifact) void import('./qr-access-card-pdf-v1')…`
-tests/student-portal/ui/credentials/README.md:15 "`renderArtifact` é uma injeção local para testes; omitir na composição produtiva."
-A composição de produção (student-portal-admin-page.tsx:126-134) não passa a prop. A fixture sempre a injeta (credentials/fixtures-v1.ts:188 `renderArtifact: syntheticQrRendererV1`).
-`````
-
-**Problema**
-
-A API de produção tem um ponto de injeção e ramos (qr-batch-tools-v1.tsx:141,156,185,216,234; class-qr-v1.tsx:119; individual-qr-v1.tsx:77,111,115) que só os testes usam. Como todos os testes de UI de credenciais injetam o renderizador sintético, o caminho real (renderQrAccessCardsPdfV1, com o throttle de progresso e o stopArt) nunca roda nesses testes de componente.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Opcional, porque a injeção funciona, mas pode ser simplificada:
-1) Nos testes, trocar a injeção por vi.mock dos módulos dinâmicos: `vi.mock('../../../../src/features/student-portal-admin/credentials/qr-access-card-pdf-v1', () => ({ renderQrAccessCardsPdfV1: async (cards, _y, signal, progress) => syntheticQrRendererV1(cards, 'pdf', signal, progress) }))` e o equivalente para qr-artifacts-v1 (renderQrPdfV1 e o renderer padrão de qr-operation-v1.ts:45/95).
-2) Remover `renderArtifact` de StudentCredentialsPropsV1 (19), de class-qr-v1.tsx:119, de individual-qr-v1.tsx:77,111,115 e de qr-batch-tools-v1.tsx:141,156,185,216,234 (na 234 fica só `if (canWrite)`).
-3) Remover `renderArtifact` de credentials/fixtures-v1.ts:188. Em student-credentials-v1.test.ts:216-232, que injeta um renderer que falha na primeira vez, usar `vi.mocked(renderQrAccessCardsPdfV1).mockRejectedValueOnce(...)`.
-4) Apagar a linha 15 do README (ou o README inteiro, conforme o achado sobre READMEs).
-Validação: `npx vitest run tests/student-portal/ui/credentials tests/live-data/credentials-live-v1.test.tsx` e `npm run typecheck`.
-
-**Ganho**
-
-Menos ramos de produção existentes só para teste, e os testes de UI passam pelo mesmo caminho de renderização que a produção, até o limite do módulo mockado.
-
-**Risco / cuidados da correção**
-
-Baixo a médio: exige reescrever um teste (repetição de renderização) com vi.mocked.
-
----
-
-### ENX-310 · INFO · Com ADMIN_AUTOMATIC_READS_V1 = false, a cadência e a invalidação por evento do agendador ao vivo são inalcançáveis em produção
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/shared/live-data/live-refresh-v1.ts:36-84`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/live-data/live-refresh-v1.ts#L36-L84) |
-| Categoria | codigo-morto |
-| Severidade | INFO |
+| Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C44 |
-| Outros locais | [`src/App.tsx:51-54`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L51-L54)<br>[`src/App.tsx:681`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L681)<br>[`src/platform/audit-pending-v1.ts:5-13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/audit-pending-v1.ts#L5-L13)<br>[`src/platform/audit-pending-v1.ts:88-101`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/audit-pending-v1.ts#L88-L101)<br>[`src/shared/live-data/live-refresh-scope-v1.ts:40-57`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/live-data/live-refresh-scope-v1.ts#L40-L57) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C46 |
+| Outros locais | [`workers/student-portal/build-edge.mjs:35-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/build-edge.mjs#L35-L43)<br>[`server/student-portal/observability/metrics-v1.ts:165-170`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/metrics-v1.ts#L165-L170)<br>[`tests/student-portal/runtime/edge-assets-v1.test.ts:23-40`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/edge-assets-v1.test.ts#L23-L40)<br>[`tests/student-portal/frontend-foundation/harness-v1.ts:33-38`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/frontend-foundation/harness-v1.ts#L33-L38)<br>[`docs/student-portal/POST_PRODUCTION_MONITORING.md:68`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/student-portal/POST_PRODUCTION_MONITORING.md#L68) |
 
 **Evidência**
 
 `````ts
-App.tsx:51-54 `export const ADMIN_AUTOMATIC_READS_V1 = false;` e :681 `<LiveRefreshAutomaticV1Provider enabled={ADMIN_AUTOMATIC_READS_V1}>` envolvem todo o ADM. Todos os consumidores de useLiveRefreshV1 (gradebook, student-portal-admin, platform/audit-pending) estão sob esse provider.
-live-refresh-v1.ts:36-38
-function nextCadenceAt(entry, from) { return entry.automatic() ? from + entry.interval + jitter() : Number.POSITIVE_INFINITY; }
-:81-82 `if (entry.domains.includes(domain) && entry.automatic()) request(entry);`
-Como `request(entry, true)` só é chamado a partir de invalidate, `dirty` (linhas 62 e 126) e MIN_GAP (linha 68) nunca são exercitados. LIVE_HEAVY_READ_INTERVAL_V1 (linha 5) passa a influir apenas no backoff de erro.
-audit-pending-v1.ts:5-9 promete leitura 'every five minutes' e por isso mantém um setInterval próprio (linhas 88-91), que contorna a flag.
+edge/[[path]].ts:21-22: `// Every extension Vite emits for the Portal must be listed here ...` e `const ASSET_PATH_V1 = /^\/assets\/[A-Za-z0-9_.-]+\.(?:js|css|woff2?|png|svg|webp)$/u;`
+edge:32 `if (ASSET_PATH_V1.test(pathname)) return 'asset';`, edge:87-88 `if (document || ASSET_PATH_V1.test(url.pathname)) return serveStaticV1(request, env, url, document);`, edge:110 `(!document && upstream.headers.get('Content-Type')?.includes('text/html'))`, edge:130-133 `document ? 'no-store' : 'public, max-age=31536000, immutable'`.
+build-edge.mjs:40-43: `JSON.stringify({ version: 1, include: ['/*'], exclude: ['/assets/*'] })` e o comentário em 35-39: "The hashed files under /assets come straight from Pages, without a Function invocation". Pela documentação da Cloudflare (Pages Functions > Routing), o _routes.json controla quando a Function é chamada.
+O teste que exercita o ramo roda o edge com `run_worker_first: true` (tests/student-portal/frontend-foundation/harness-v1.ts:33-38), algo que a produção não faz.
 `````
 
 **Problema**
 
-O agendador mantém um conjunto inteiro de comportamento (relógio por intervalo, coalescência de mudanças, MIN_GAP, intervalos 'pesados') que a flag constante desliga em todo o produto. Esse código é testado só em isolamento. Comentários de consumidores descrevem uma cadência que não existe, e um consumidor recriou um relógio próprio por fora do agendador. Na prática, a regra 'sem relógio' que a flag documenta não vale em todo lugar.
+Em produção, o Pages serve todo /assets/* direto, com os cabeçalhos do `_headers`, sem chamar a Function: build-edge.mjs:35-43 grava `_routes.json` = `{ version: 1, include: ['/*'], exclude: ['/assets/*'] }` e `_headers` com a CSP e o `Cache-Control: public, max-age=31536000, immutable` (linhas 44-59). Mesmo assim, o edge mantém um caminho completo para assets que nunca executa: ASSET_PATH_V1 e o comentário que obriga a listar toda extensão emitida pelo Vite (linhas 21-22), a família 'asset' (linha 32), o desvio `if (document || ASSET_PATH_V1.test(url.pathname))` (87-88) e, em serveStaticV1, o parâmetro `document`, a checagem de text/html, o resultado 'asset-miss' (108-115) e o Cache-Control immutable (130-133). A métrica (server/student-portal/observability/metrics-v1.ts:165 e 170) e o POST_PRODUCTION_MONITORING.md:68 apresentam 'asset'/'asset-miss' como sinais úteis, mas eles nunca são emitidos. Os testes workerd rodam o edge com `run_worker_first: true` (tests/student-portal/frontend-foundation/harness-v1.ts:33-38 e frontend-integration/harness-v1.ts:107-112) e conferem cabeçalhos de assets vindos do edge (assets.workerd.ts:28-35), ou seja, validam um roteamento que a produção não usa. O caminho real (Pages + _headers) só é conferido por comparação de texto em edge-static-assets-v1.test.ts. Uma correção feita só no edge passaria nos testes sem efeito em produção.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-Decisão do responsável, registrada em issue: (a) manter a flag e corrigir os comentários e o relógio paralelo, removendo o setInterval/visibilitychange de src/platform/audit-pending-v1.ts:88-97 (o useLiveRefreshV1 da linha 101 já relê no foco), ou (b) remover a capacidade automática. Neste caso, apague LiveRefreshAutomaticV1Provider/useLiveRefreshAutomaticV1 (live-refresh-scope-v1.ts:40-57), o campo `automatic` e nextCadenceAt (live-refresh-v1.ts:15-16, 36-38, 82, 194, 205), `dirty`/MIN_GAP (6, 25, 62, 101, 126), LIVE_HEAVY_READ_INTERVAL_V1 (5; consumidores: use-performance-analytics-v6.ts:12,91, use-relational-performance-v2.ts:30,323, brilliant-seals-v1.ts:8,253), App.tsx:51-54 e 681/692, e os testes de cadência em tests/live-data/live-refresh-v1.test.ts e draft-and-cadence-839.test.tsx. Antes de qualquer remoção, use Grep para listar os pontos.
+1) workers/student-portal/edge/[[path]].ts:
+- linhas 21-22: remover o comentário e `const ASSET_PATH_V1 = ...`;
+- linha 32: remover `if (ASSET_PATH_V1.test(pathname)) return 'asset';`;
+- linha 83: `serveStaticV1(request, env, url, true)` → `serveStaticV1(request, env, url)`;
+- linhas 87-88: `if (document || ASSET_PATH_V1.test(url.pathname))\n    return serveStaticV1(request, env, url, document);` → `if (document) return serveStaticV1(request, env, url);`;
+- serveStaticV1 (92-138): remover o parâmetro `document: boolean` (97). As linhas 103-106 passam a ser incondicionais: `url.pathname = '/'; url.search = '';`. As linhas 108-115 viram `if (upstream.status !== 200) return [portalJsonV1(portalFailureV1('unavailable'), 404), 'document-miss'];`. As linhas 130-133 viram `response.headers.set('Cache-Control', 'no-store');`. Ajustar o comentário da linha 92 ("The page, served from ASSETS..."; os assets com hash vêm do Pages).
+2) server/student-portal/observability/metrics-v1.ts: tirar 'asset' do enum de family (165) e 'asset-miss' do enum de result (170). Grep confirma que esses literais só aparecem no edge, nesse arquivo e nos testes abaixo.
+3) Testes:
+- tests/student-portal/runtime/edge-assets-v1.test.ts: remover o describe 'student portal edge assets' (23-40); remover as linhas da tabela com '/assets/...' (66, 68, 69-76, 85, 86-93, 94-100, 129-142); no teste 'keeps the response and its headers when logging fails' (199-215), trocar '/assets/logo-Ab12.webp' por '/' (ASSETS com text/html);
+- tests/student-portal/runtime/edge-not-found-page-revisao.test.ts:63-64: remover a asserção do asset ou trocá-la por um caminho de API (em produção, /assets/* não chega à Function);
+- tests/student-portal/security/metrics-v1.test.ts:116-117: usar family 'document' e result 'document-miss';
+- harnesses tests/student-portal/frontend-foundation/harness-v1.ts:33-38 e tests/student-portal/frontend-integration/harness-v1.ts:107-112: reproduzir o roteamento de produção com `directory: 'node_modules/.cache/student-portal-edge'` (que contém index.html, `_headers` e `404.html`) e `run_worker_first: ['/*', '!/assets/*']`, já suportado pelo Miniflare instalado (index.js trata arrays e lê `_headers`). Conferir se `routerConfig: { has_user_worker: true }` não sobrescreve a conversão. Com isso, assets.workerd.ts:28-35 (immutable) e :51, e frontend-integration/composition.postgres.ts:348 ('/assets/not-found.js' → 404) passam a validar o caminho real.
+4) docs/student-portal/POST_PRODUCTION_MONITORING.md:68: tirar `asset` e `asset-miss` das listas.
+Validação: `npm run build:student-portal:bundle` e `npm run test:student-portal-runtime`, depois `npm run verify`/CI no head final. Depois do deploy, conferir que /assets/* em aluno.escolaieda.com responde 200 com CSP e Cache-Control immutable vindos do _headers. Risco: se alguém retirar a exclusão do _routes.json, /assets/* passa a responder 404 JSON pelo edge (falha visível); edge-static-assets-v1.test.ts:9-15 impede essa regressão.
 
 **Ganho**
 
-Menos código mantido sem uso, e a documentação no código passa a refletir o comportamento real do ADM.
+Menos código e menos testes de um caminho inexistente em produção. Os testes passam a rodar com o mesmo roteamento da produção, e some a falsa obrigação de manter a lista de extensões.
 
 **Risco / cuidados da correção**
 
-Na opção (b) a remoção é ampla e elimina a possibilidade de religar a cadência por flag. A opção (a) é pontual.
+Baixo, desde que o _routes.json continue excluindo /assets/*: edge-static-assets-v1.test.ts:9-15 já trava isso. Se alguém retirar a exclusão, um /assets/* passaria a responder 404 JSON pelo edge (falha visível, sem exposição).
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O ramo é de fato inalcançável em produção. build-edge.mjs:40-43 grava `_routes.json` com `exclude: ['/assets/*']`, e edge-static-assets-v1.test.ts:9-15 trava essa exclusão. Como ASSET_PATH_V1 só casa caminhos /assets/..., o ramo 'asset', o resultado 'asset-miss' e o Cache-Control immutable do edge nunca acontecem em produção, e só os testes os exercitam (harness com `run_worker_first: true`). A correção proposta, porém, está incompleta e subestima o efeito nos testes. Remover ASSET_PATH_V1 faz `/assets/x.js` virar família 'other', e isso quebra edge-not-found-page-revisao.test.ts:63-64 (passa a servir a página 404 em vez de JSON), assets.workerd.ts:28-35/51, frontend-integration/composition.postgres.ts:348, o caso de edge-assets-v1.test.ts:129-142 e o teste de logging em 199-215, nenhum deles listado. Os harnesses servem os assets a partir de `student-portal-ui`, onde não existe `_headers`: trocar só o run_worker_first faria assets.workerd.ts perder o Cache-Control immutable. O Miniflare instalado (5.20261102.0-beta) aceita run_worker_first em array e lê `_headers` do diretório de assets, então o caminho é viável apontando o diretório para `student-portal-edge`. A severidade baixa se mantém.
+
+</details>
 
 ---
 
-### ENX-311 · INFO · Parametrizações que não variam nada: it.each com largura ignorada pelo JSDOM e it.each de um único caso
+### ENX-243 · BAIXA · O fetch padrão do Worker do Portal duplica o PortalSelfEntrypoint.fetch, e só testes o alcançam
+
+| Campo | Valor |
+|---|---|
+| Local | [`workers/student-portal/index.ts:60-200`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/index.ts#L60-L200) |
+| Categoria | simplificacao |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | C46 |
+| Outros locais | [`wrangler.student-portal-edge.jsonc:27-31`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/wrangler.student-portal-edge.jsonc#L27-L31)<br>[`wrangler.notas-onedrive-sync.jsonc:33-34`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/wrangler.notas-onedrive-sync.jsonc#L33-L34)<br>[`wrangler.jsonc:35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/wrangler.jsonc#L35)<br>[`tests/student-portal/runtime/foundation.workerd.ts:195-270`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/foundation.workerd.ts#L195-L270) |
+
+**Evidência**
+
+`````ts
+index.ts:63-70:
+  override async fetch(request: Request): Promise<Response> {
+    const response = await serveObservedPortalSelfV1(request, this.env, (promise) => this.ctx.waitUntil(promise));
+    if (selfMayEnqueueLiveV1(request, response))
+      this.ctx.waitUntil(dispatchPortalLiveEventsV1(this.env).catch(() => undefined));
+    return response;
+  }
+index.ts:193-199: o mesmo corpo com `env`/`ctx` no lugar de `this.env`/`this.ctx`.
+Todos os bindings para student-portal-production nomeiam um entrypoint: wrangler.student-portal-edge.jsonc:27-31 (PortalSelfEntrypoint), wrangler.jsonc:35 e wrangler.notas-onedrive-sync.jsonc:33-34 (PortalAdminEntrypoint e PortalSchedulerEntrypoint). E wrangler.student-portal.jsonc:6-7 tem `"workers_dev": false, "preview_urls": false`, sem rotas.
+`````
+
+**Problema**
+
+Em produção, o handler fetch padrão não tem como ser chamado (sem rota, sem workers.dev, sem binding para o entrypoint padrão). Mesmo assim ele mantém uma cópia literal da lógica do PortalSelfEntrypoint, incluindo a decisão de disparar a drenagem live depois de ativação/logout. Os testes workerd que chamam o worker 'portal' diretamente (por exemplo tests/student-portal/runtime/foundation.workerd.ts:195-270) exercitam essa cópia, não o entrypoint usado em produção. Se uma correção for feita só em um dos dois, os testes podem passar enquanto a produção diverge.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) index.ts: criar, perto da linha 59, um helper único:
+   `function servePortalSelfWithLiveV1(request: Request, env: PortalWorkerEnv & PortalCompositionEnvV1, waitUntil: (promise: Promise<unknown>) => void): Promise<Response> { ... }`, com o corpo atual: chama serveObservedPortalSelfV1(request, env, waitUntil), testa selfMayEnqueueLiveV1 e, se for o caso, chama waitUntil(dispatchPortalLiveEventsV1(env).catch(() => undefined)) e devolve a resposta.
+2) index.ts:63-70, DEPOIS: `override fetch(request: Request) { return servePortalSelfWithLiveV1(request, this.env, (p) => this.ctx.waitUntil(p)); }`
+3) index.ts:193-199, DEPOIS: `fetch(request, env, ctx) { return servePortalSelfWithLiveV1(request, env, (p) => ctx.waitUntil(p)); },`
+4) Manter o comentário da linha 191 (sem RPC admin no default/self).
+Validação: `npm run typecheck` e `npm run test:student-portal-runtime`.
+
+**Ganho**
+
+Remove a duplicação e garante que os testes do worker padrão exercitem exatamente a lógica do entrypoint usado pelo edge em produção.
+
+**Risco / cuidados da correção**
+
+Muito baixo: refatoração mecânica sem mudança de comportamento.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. O fetch padrão (index.ts:193-199) é cópia literal de PortalSelfEntrypoint.fetch (63-70), incluindo selfMayEnqueueLiveV1 e a drenagem live. Em produção, todos os bindings para student-portal-production nomeiam entrypoints: wrangler.student-portal-edge.jsonc:27-31 (PortalSelfEntrypoint), wrangler.jsonc:33-36 e wrangler.notas-onedrive-sync.jsonc:33-34 (Admin/Scheduler). wrangler.student-portal.jsonc não tem rotas e tem workers_dev/preview_urls desligados (linhas 7-8), então o fetch padrão só é alcançado nos testes (foundation.workerd.ts com `DEFAULT: 'portal'` e `workerForTest('portal')` nas linhas 191-215). O export padrão precisa continuar por causa de `scheduled`, por isso a refatoração com helper único é a opção correta e não muda o comportamento. O ganho é pequeno, mas real: os testes do worker padrão passam a exercitar a mesma lógica usada pelo edge. A severidade baixa está correta.
+
+</details>
+
+---
+
+### ENX-244 · BAIXA · Ferramenta de prova temporária do Hyperdrive (#705) ainda mantida, com job manual que publica Worker com o token de deploy; usada pela última vez em 12/09/2026
+
+| Campo | Valor |
+|---|---|
+| Local | [`workers/student-portal/prove-runtime.mjs:1-86`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/prove-runtime.mjs#L1-L86) |
+| Categoria | desnecessario |
+| Severidade | BAIXA |
+| Confiança do auditor | media |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C46 |
+| Outros locais | [`workers/student-portal/proof-cleanup.ts:1-33`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/proof-cleanup.ts#L1-L33)<br>[`workers/student-portal/runtime-proof.ts:1-22`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/runtime-proof.ts#L1-L22)<br>[`server/student-portal/runtime/hyperdrive-proof-v1.ts:1-91`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/runtime/hyperdrive-proof-v1.ts#L1-L91)<br>[`tests/student-portal/runtime/proof-cleanup.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/proof-cleanup.test.ts)<br>[`tests/student-portal/runtime/migrations.postgres.ts:42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/migrations.postgres.ts#L42)<br>[`tests/student-portal/runtime/migrations.postgres.ts:428-449`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/migrations.postgres.ts#L428-L449)<br>[`.github/workflows/deploy-student-portal.yml:6-11`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-student-portal.yml#L6-L11)<br>[`.github/workflows/deploy-student-portal.yml:143-176`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-student-portal.yml#L143-L176)<br>[`workers/student-portal/README.md:61-69`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/README.md#L61-L69) |
+
+**Evidência**
+
+`````js
+prove-runtime.mjs:56-59 publica um Worker temporário (`execFileSync(process.execPath, [cli, 'deploy', '--config', configPath] ...)`) com `triggers: { crons: ['* * * * *'] }` (linha 49) e `hyperdrive: config.env.production.hyperdrive` (linha 47). runtime-proof.ts:15 chama `provePortalHyperdriveV1(env.PORTAL_DB, env.PROOF_RUN_ID)`. proof-cleanup.ts:11 fixa o ID da conta Cloudflare.
+prove-runtime.mjs:12-16 repete a mesma validação de runId/nome de proof-cleanup.ts:8-14.
+.github/workflows/deploy-student-portal.yml:6-11 (input prove_production_hyperdrive) e 143-176 (job runtime-proof, `environment: production`, `CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}`, checkout nas linhas 151-152 sem `persist-credentials: false`).
+`gh run list --workflow deploy-student-portal.yml --event workflow_dispatch`: só 3 execuções manuais, a última em 2026-09-23.
+O Portal usa o mesmo Hyperdrive PORTAL_DB continuamente em produção (wrangler.student-portal.jsonc:51, cron e logins), e a prova de role/ACL também roda no CI local (tests/student-portal/runtime/migrations.postgres.ts:428-449).
+`````
+
+**Problema**
+
+A ferramenta foi criada para uma comprovação única de provisionamento, antes de o Portal entrar em produção (workers/student-portal/README.md:61-69, "Prova Hyperdrive privada e temporária — #705"). Fluxo: prove-runtime.mjs:34-59 publica um Worker temporário com `hyperdrive: config.env.production.hyperdrive` e `triggers: { crons: ['* * * * *'] }`, acompanha o resultado por `wrangler tail` e o apaga via API (proof-cleanup.ts:15-31, com o ID de conta fixado na linha 11). As únicas execuções reais da prova foram em 12/09/2026 (runs 34712751983 e 34713789978). Hoje o binding PORTAL_DB é exercido o tempo todo pela produção (logins, cron e reserva), e cada conexão já recusa role diferente de student_portal_app (server/student-portal/runtime/database-v1.ts:54-55). Continuam no repositório: 3 arquivos em workers/student-portal (139 linhas), server/student-portal/runtime/hyperdrive-proof-v1.ts (91 linhas), tests/student-portal/runtime/proof-cleanup.test.ts (53 linhas), um caso em tests/student-portal/runtime/migrations.postgres.ts:428-449 e o job manual runtime-proof (.github/workflows/deploy-student-portal.yml:143-176). O job roda `npm run verify`, publica um Worker com secrets.CLOUDFLARE_DEPLOY_TOKEN no ambiente production e faz checkout sem `persist-credentials: false` (151-152), ao contrário do job vizinho (124-126). A prova ainda acrescenta uma única verificação que nada mais faz contra a produção: confirmar, pelo binding real, que a role não tem CREATE em student_portal nem USAGE em gradebook (hyperdrive-proof-v1.ts:27-35). Cabe ao responsável decidir se essa checagem manual ainda vale o código e o caminho de publicação com token de produção. A validação de runId/nome em prove-runtime.mjs:12-16 repete a de proof-cleanup.ts:8-10.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+Primeiro, a decisão do responsável: confirmar que a prova remota não será mais repetida. As ACLs negativas continuam cobertas no CI pelos demais casos de tests/student-portal/runtime/migrations.postgres.ts, e as migrations são as mesmas aplicadas em produção.
+
+Se confirmar a remoção:
+1) Apagar workers/student-portal/prove-runtime.mjs, workers/student-portal/proof-cleanup.ts, workers/student-portal/runtime-proof.ts e server/student-portal/runtime/hyperdrive-proof-v1.ts. Grep por 'hyperdrive-proof-v1|provePortalHyperdriveV1|deletePortalProof|runtime-proof|prove-runtime|PORTAL_PROOF_V1|prove_production_hyperdrive' encontra só esses arquivos, os testes abaixo, o workflow e o README.
+2) Apagar tests/student-portal/runtime/proof-cleanup.test.ts. Em tests/student-portal/runtime/migrations.postgres.ts, remover o import da linha 42 e o caso 'runs the synthetic deployment proof and removes its committed row' (linhas 428-449).
+3) .github/workflows/deploy-student-portal.yml: remover o bloco `inputs: prove_production_hyperdrive` (linhas 7-11; `workflow_dispatch:` pode ficar sem inputs) e o job `runtime-proof` inteiro (linhas 143-176). Nenhum outro job depende dele (é o último e não aparece em `needs`).
+4) workers/student-portal/README.md: remover a seção das linhas 61-69 e a menção a "prova Hyperdrive" na linha 59. O histórico continua na issue #705 e no git.
+
+Se preferir manter a ferramenta:
+(a) prove-runtime.mjs:12-16: remover a validação duplicada, porque deletePortalProof (proof-cleanup.ts:8-14) já valida runId, nome, conta e token;
+(b) deploy-student-portal.yml:151-152: acrescentar `with:\n  persist-credentials: false` ao checkout. O `git ls-remote origin` da linha 164 funciona sem credencial em repositório público.
+
+Validação: `npm run typecheck`, `npm run test:student-portal-postgres` (CI) e `npm run verify`/CI no head final. Conferir que o workflow continua válido (actionlint, se disponível) e que o deploy oficial (deploy-cloudflare-pages.yml) não referencia o job removido.
+
+**Ganho**
+
+Remove ~230 linhas e um caminho manual que publica Workers com o token de deploy de produção, e elimina o risco de sobrar um Worker temporário com cron por minuto.
+
+**Risco / cuidados da correção**
+
+Baixo. A ferramenta não participa do deploy oficial. A perda é a possibilidade de repetir a prova sintética remota, que o responsável deve confirmar como desnecessária.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: A ferramenta existe como descrito: prove-runtime.mjs (86 linhas), proof-cleanup.ts (32), runtime-proof.ts (21), hyperdrive-proof-v1.ts (91), proof-cleanup.test.ts (53) e o caso de migrations.postgres.ts:428-449, além do job runtime-proof (deploy-student-portal.yml:143-176, com CLOUDFLARE_DEPLOY_TOKEN e checkout sem persist-credentials:false nas linhas 151-152, ao contrário do job da linha 124-126). `gh run list` mostra as execuções reais da prova em 12/09/2026 (34712751983 com falha e 34713789978 com sucesso), mais uma execução manual em 23/09 numa branch, onde a prova não se aplica. Ajustes necessários: (1) não é exato dizer que a prova não traz informação nova. O runtime confere só current_user (server/student-portal/runtime/database-v1.ts:54-55). A ausência de CREATE em student_portal e de USAGE em gradebook pelo binding real só é verificada por hyperdrive-proof-v1.ts:27-35 (no CI isso fica no banco local). Por isso a remoção é decisão do responsável, não limpeza óbvia. (2) O risco de sobrar um Worker com cron foi exagerado: runtime-proof.ts:13-14 retorna sem trabalho depois do prazo, então o custo é desprezível. (3) O arquivo termina na linha 86, não na 87. A severidade baixa se mantém.
+
+</details>
+
+---
+
+### ENX-245 · INFO · Fixtures sintéticas de teste moram em shared/ (árvore de contratos de produção)
+
+| Campo | Valor |
+|---|---|
+| Local | [`shared/student-portal-contracts/fixtures-v1.ts:1-51`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/fixtures-v1.ts#L1-L51) |
+| Categoria | codigo-morto |
+| Severidade | INFO |
+| Confiança do auditor | alta |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C23 |
+| Outros locais | [`src/student-portal-admin-preview/preview-fetch-v1.tsx:90`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal-admin-preview/preview-fetch-v1.tsx#L90)<br>[`shared/student-portal-contracts/core-v1.ts:4`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/core-v1.ts#L4) |
+
+**Evidência**
+
+`````ts
+fixtures-v1.ts:6 '// Invented examples; never generated from school records. Not runtime seed data.'
+:7 SYNTHETIC_ID_V1, :8 SYNTHETIC_QR_V1 = `https://aluno.escolaieda.com/access#v1.${...}`, :9-22 EMPTY_CALENDAR_V1, :23-51 SYNTHETIC_SELF_V1.
+Grep: SYNTHETIC_ID_V1, EMPTY_CALENDAR_V1 e SYNTHETIC_SELF_V1 têm 0 importadores de produção (17, 4 e 18 arquivos de teste); SYNTHETIC_QR_V1 só é importado pelo preview src/student-portal-admin-preview/preview-fetch-v1.tsx:90, que já importa outras fixtures direto de tests/ (linhas 10, 11 e 82). 92 arquivos de teste importam este módulo.
+`````
+
+**Problema**
+
+shared/student-portal-contracts/fixtures-v1.ts guarda apenas dados inventados para testes ('// Invented examples; never generated from school records. Not runtime seed data.', linha 6): SYNTHETIC_ID_V1 (7), SYNTHETIC_QR_V1 (8), EMPTY_CALENDAR_V1 (9-22) e SYNTHETIC_SELF_V1 (23-51). Nenhum código de produção o importa. Os consumidores são 40 arquivos de teste e o preview local src/student-portal-admin-preview/preview-fetch-v1.tsx:90, que já importa outras fixtures direto de tests/ (linhas 6-11 e 82). Mantê-lo junto dos contratos mistura dados de teste com o contrato compartilhado (critério C2). Além disso, SYNTHETIC_QR_V1 repete a origem 'https://aluno.escolaieda.com' como literal em vez de usar PORTAL_ORIGIN_V1 (core-v1.ts:4).
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) Mover com git mv shared/student-portal-contracts/fixtures-v1.ts para tests/student-portal/fixtures/contracts-fixtures-v1.ts e ajustar os imports internos do arquivo (linhas 1-4) para os novos caminhos relativos: '../../../shared/school-time-zone-v1', '../../../shared/student-portal-contracts/policy-v1' e '../../../shared/student-portal-contracts/self-v1'.
+2) Atualizar os 40 arquivos de tests/ que importam 'shared/student-portal-contracts/fixtures-v1' (listar com: grep -rln "contracts/fixtures-v1" tests) para o novo caminho relativo.
+3) src/student-portal-admin-preview/preview-fetch-v1.tsx:90: 'import { SYNTHETIC_QR_V1 } from "../../tests/student-portal/fixtures/contracts-fixtures-v1";' (o preview já depende de tests/).
+4) Linha 8 do arquivo movido: trocar o literal por `${PORTAL_ORIGIN_V1}/access#v1.${'a'.repeat(43)}.1.${'b'.repeat(43)}`, importando PORTAL_ORIGIN_V1 de shared/student-portal-contracts/core-v1.
+5) Conferir que nenhum entrypoint de produção (vite.config.ts, vite.student-portal.config.ts, workers/*, functions/*) passa a importar de tests/. Só o preview (vite.admin-preview.config.ts) já faz isso. Validar com npm run verify.
+
+**Ganho**
+
+shared/ fica só com contrato de produção; o QR sintético segue a origem oficial.
+
+**Risco / cuidados da correção**
+
+Baixo: mudança mecânica de caminhos, conferida pelo typecheck.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O fato principal procede: o arquivo é declaradamente sintético (linha 6), não tem importador de produção e só é usado por testes e pelo preview local (preview-fetch-v1.tsx:90, que já importa fixtures de tests/ nas linhas 6-11 e 82). Mas a contagem está errada: são 40 arquivos de teste que importam o módulo, não 92 (Grep 'contracts/fixtures-v1' em tests/). O ganho é só organizacional, porque o módulo não entra em nenhum bundle de produção. O risco de importação por engano é especulativo, e uma troca futura de PORTAL_ORIGIN_V1 seria detectada pelos próprios testes. A severidade correta é info.
+
+</details>
+
+---
+
+### ENX-246 · INFO · Parametrizações que não variam nada: it.each com largura ignorada pelo JSDOM e it.each de um único caso
 
 | Campo | Valor |
 |---|---|

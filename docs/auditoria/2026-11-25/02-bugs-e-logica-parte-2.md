@@ -4,7 +4,7 @@
 
 
 
-**Total:** 126 achados — CRÍTICA: 0 · ALTA: 2 · MÉDIA: 48 · BAIXA: 73 · INFO: 3
+**Total:** 118 achados — CRÍTICA: 0 · ALTA: 0 · MÉDIA: 46 · BAIXA: 69 · INFO: 3
 
 Parte 2 de 2.
 
@@ -12,73 +12,617 @@ Parte 2 de 2.
 
 | ID | Sev. | Título | Local |
 |---|---|---|---|
-| [BUG-064](02-bugs-e-logica-parte-2.md#bug-064--baixa--texto-que-o-excel-converte-em-número-data-hora-notação-científica-vira-valor-em-vez-de-não-suportado) | BAIXA | Texto que o Excel converte em número (data, hora, notação científica) vira #VALOR! em vez de 'não suportado' | [`server/gradebook/onedrive-sync/links/recalc/values-v1.ts:104-112`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/values-v1.ts#L104-L112) |
-| [BUG-065](02-bugs-e-logica-parte-2.md#bug-065--baixa--busca-de-conta-por-e-mail-duplicada-entre-grupos-e-acessos-em-grupos-um-400-do-graph-vira-503-em-vez-de-cair-no-filtro-por-mail) | BAIXA | Busca de conta por e-mail duplicada entre Grupos e Acessos: em Grupos, um 400 do Graph vira 503 em vez de cair no filtro por `mail` | [`server/platform/groups/groups-graph-v1.ts:146-162`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/groups/groups-graph-v1.ts#L146-L162) |
-| [BUG-066](02-bugs-e-logica-parte-2.md#bug-066--baixa--falhas-da-rota-da-conciliação-são-engolidas-sem-nenhum-log-no-servidor) | BAIXA | Falhas da rota da Conciliação são engolidas sem nenhum log no servidor | [`server/student-identity/reconciliation/http-v1.ts:244-250`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/http-v1.ts#L244-L250) |
-| [BUG-067](02-bugs-e-logica-parte-2.md#bug-067--baixa--detalhe-da-conciliação-candidatos-casam-turma-nula-com-aluno-sem-turma-repetem-alunos-e-carregam-o-domínio-inteiro) | BAIXA | Detalhe da Conciliação: candidatos casam turma nula com aluno sem turma, repetem alunos e carregam o domínio inteiro | [`server/student-identity/reconciliation/queries-v1.ts:215-256`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/queries-v1.ts#L215-L256) |
-| [BUG-068](02-bugs-e-logica-parte-2.md#bug-068--baixa--coordenador-de-gravação-de-fotos-engole-falhas-de-upload-commit-publicação-e-limpeza-sem-registrar-nada) | BAIXA | Coordenador de gravação de fotos engole falhas de upload, commit, publicação e limpeza sem registrar nada | [`server/student-photos/write-coordinator-v1.ts:153-247`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/write-coordinator-v1.ts#L153-L247) |
-| [BUG-069](02-bugs-e-logica-parte-2.md#bug-069--baixa--portal-usa-o-máximo-próprio-da-prova-paralela-quando-existir-motor-e-bn-usam-sempre-av1av2-comentário-diz-o-contrário-do-código) | BAIXA | Portal usa o máximo próprio da prova paralela quando existir; motor e BN usam sempre AV1+AV2 (comentário diz o contrário do código) | [`server/student-portal/academic/academic-reader-v1.ts:426-435`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/academic-reader-v1.ts#L426-L435) |
-| [BUG-070](02-bugs-e-logica-parte-2.md#bug-070--baixa--population-start-valida-o-número-de-campos-da-escola-com-7-a-9-fixos-divergindo-da-regra-canônica-7-a-13-do-policy-service) | BAIXA | population-start valida o número de campos da escola com '7 a 9' fixos, divergindo da regra canônica (7 a 13) do policy-service | [`server/student-portal/admin/population-v1.ts:88-100`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/population-v1.ts#L88-L100) |
-| [BUG-071](02-bugs-e-logica-parte-2.md#bug-071--baixa--sessions-read-v2-conta-só-alunos-matriculados-mas-encerrar-sessões-da-turma-revoga-também-as-sessões-de-alunos-assistido-status-2-da-turma-o-total-da-confirmação-fica-menor-que-o-efeito-real-e-o-comentário-afirma-uma-equivalência-falsa) | BAIXA | sessions-read-v2 conta só alunos matriculados, mas 'Encerrar sessões da turma' revoga também as sessões de alunos 'assistido' (status 2) da turma: o total da confirmação fica menor que o efeito real, e o comentário afirma uma equivalência falsa | [`server/student-portal/admin/sessions-read-v2.ts:24-37`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/sessions-read-v2.ts#L24-L37) |
-| [BUG-072](02-bugs-e-logica-parte-2.md#bug-072--baixa--frequência-horário-e-ocorrências-devolvem-429-também-quando-o-limitador-está-indisponível-e-nunca-enviam-retry-after-esqueleto-de-rota-triplicado) | BAIXA | Frequência, Horário e Ocorrências devolvem 429 também quando o limitador está indisponível e nunca enviam Retry-After; esqueleto de rota triplicado | [`server/student-portal/composition/frequency-v2.ts:196-200`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/frequency-v2.ts#L196-L200) |
-| [BUG-073](02-bugs-e-logica-parte-2.md#bug-073--baixa--frequência-horário-e-ocorrências-devolvem-429-quando-falta-o-binding-de-rate-limit-sem-retry-after-e-com-estado-errado) | BAIXA | Frequência, Horário e Ocorrências devolvem 429 quando falta o binding de rate limit, sem Retry-After e com estado errado | [`server/student-portal/composition/frequency-v2.ts:196-200`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/frequency-v2.ts#L196-L200) |
-| [BUG-074](02-bugs-e-logica-parte-2.md#bug-074--baixa--janela-de-leitura-do-onedrive-trata-como-letivo-um-dia-legado-no-dia-da-semana-errado-que-o-portal-não-conta) | BAIXA | Janela de leitura do OneDrive trata como letivo um dia legado no dia da semana errado, que o Portal não conta | [`server/student-portal/composition/poll-window-v1.ts:85-93`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/poll-window-v1.ts#L85-L93) |
-| [BUG-075](02-bugs-e-logica-parte-2.md#bug-075--baixa--outbox-ao-vivo-sem-limite-de-tentativas-nem-descarte-um-evento-rejeitado-é-retentado-para-sempre-e-linhas-não-entregues-nunca-são-apagadas) | BAIXA | Outbox ao vivo sem limite de tentativas nem descarte: um evento rejeitado é retentado para sempre e linhas não entregues nunca são apagadas | [`server/student-portal/live/live-outbox-v1.ts:62-125`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-outbox-v1.ts#L62-L125) |
-| [BUG-076](02-bugs-e-logica-parte-2.md#bug-076--baixa--uma-única-linha-com-código-de-diagnóstico-desconhecido-derruba-toda-a-listagem-da-auditoria-o-texto-de-reserva-para-códigos-antigos-é-inalcançável) | BAIXA | Uma única linha com código de diagnóstico desconhecido derruba toda a listagem da Auditoria; o texto de reserva para códigos antigos é inalcançável | [`shared/gradebook-contracts/imports/import-diagnostics-v1.ts:158-249`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/imports/import-diagnostics-v1.ts#L158-L249) |
-| [BUG-077](02-bugs-e-logica-parte-2.md#bug-077--baixa--busca-por-nome-aceita-caractere-nul-e-o-postgresql-responde-com-erro-503-unavailable-em-vez-de-pedido-inválido) | BAIXA | Busca por nome aceita caractere NUL e o PostgreSQL responde com erro (503 'unavailable') em vez de pedido inválido | [`shared/student-portal-contracts/admin-read-v2.ts:70-116`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/admin-read-v2.ts#L70-L116) |
-| [BUG-078](02-bugs-e-logica-parte-2.md#bug-078--baixa--endereço-antigo-da-conciliação-restaurado-da-conta-não-é-migrado-a-migração-roda-antes-da-restauração) | BAIXA | Endereço antigo da Conciliação restaurado da conta não é migrado: a migração roda antes da restauração | [`src/App.tsx:63-88`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L63-L88) |
-| [BUG-079](02-bugs-e-logica-parte-2.md#bug-079--baixa--endereço-não-permitido-é-corrigido-num-efeito-do-pai-a-página-proibida-monta-e-dispara-leituras-antes-do-redirecionamento) | BAIXA | Endereço não permitido é corrigido num efeito do pai: a página proibida monta e dispara leituras antes do redirecionamento | [`src/App.tsx:419-428`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L419-L428) |
-| [BUG-080](02-bugs-e-logica-parte-2.md#bug-080--baixa--menu-de-perfil-chama-de-administrador-qualquer-pessoa-que-entra-no-centro-inclusive-quem-só-tem-área-delegada-1513) | BAIXA | Menu de perfil chama de "Administrador" qualquer pessoa que entra no Centro, inclusive quem só tem área delegada (#1513) | [`src/App.tsx:442-473`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L442-L473) |
-| [BUG-081](02-bugs-e-logica-parte-2.md#bug-081--baixa--telas-do-adm-mostram-datas-no-fuso-do-computador-conselho-desempenho-coletor-prazo-do-relatório-conciliação-enquanto-o-pdf-e-o-portal-usam-o-fuso-da-escola) | BAIXA | Telas do ADM mostram datas no fuso do computador (Conselho, Desempenho, Coletor, prazo do relatório, Conciliação) enquanto o PDF e o Portal usam o fuso da escola | [`src/features/gradebook/council/relational-council-page-v3.tsx:816-853`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/council/relational-council-page-v3.tsx#L816-L853) |
-| [BUG-082](02-bugs-e-logica-parte-2.md#bug-082--baixa--auditoria-valores-de-soma-exibidos-com-ruído-de-ponto-flutuante-ex-33000000000000003) | BAIXA | Auditoria: valores de soma exibidos com ruído de ponto flutuante (ex.: '3.3000000000000003') | [`src/features/gradebook/import/audit-rules-v1.ts:340-402`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/audit-rules-v1.ts#L340-L402) |
-| [BUG-083](02-bugs-e-logica-parte-2.md#bug-083--baixa--horários-do-painel-de-frequência-saem-no-fuso-do-computador-não-no-fuso-da-escola) | BAIXA | Horários do painel de Frequência saem no fuso do computador, não no fuso da escola | [`src/features/gradebook/import/frequency-panel-v2.tsx:117-118`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/frequency-panel-v2.tsx#L117-L118) |
-| [BUG-084](02-bugs-e-logica-parte-2.md#bug-084--baixa--importação-manual-lê-inteiro-na-memória-um-arquivo-de-qualquer-tamanho-antes-de-recusá-lo) | BAIXA | Importação manual lê inteiro na memória um arquivo de qualquer tamanho antes de recusá-lo | [`src/features/gradebook/import/import-batch.ts:353-376`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-batch.ts#L353-L376) |
-| [BUG-085](02-bugs-e-logica-parte-2.md#bug-085--baixa--post-da-auditoria-sem-prazo-pode-prender-a-faixa-de-gravação-do-lote-se-a-conexão-parar) | BAIXA | POST da Auditoria sem prazo pode prender a faixa de gravação do lote se a conexão parar | [`src/features/gradebook/import/import-diagnostics-client-v1.ts:20-29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-diagnostics-client-v1.ts#L20-L29) |
-| [BUG-086](02-bugs-e-logica-parte-2.md#bug-086--baixa--relação-com-turma-repetida-ou-textos-acima-dos-limites-do-transporte-falha-com-mensagem-genérica) | BAIXA | Relação com turma repetida ou textos acima dos limites do transporte falha com mensagem genérica | [`src/features/gradebook/import/master-relation-v9.ts:123-141`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/master-relation-v9.ts#L123-L141) |
-| [BUG-087](02-bugs-e-logica-parte-2.md#bug-087--baixa--regra-10-nota-sem-aluno-roda-na-aba-vg-com-o-layout-de-trimestre-e-só-no-caminho-de-leitura-completo-o-mesmo-arquivo-gera-avisos-diferentes-em-xlsb-e-xlsx) | BAIXA | Regra 10 ('nota sem aluno') roda na aba VG com o layout de trimestre e só no caminho de leitura completo: o mesmo arquivo gera avisos diferentes em .xlsb e .xlsx | [`src/features/gradebook/import/spreadsheet-recognizer.ts:701-735`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/spreadsheet-recognizer.ts#L701-L735) |
-| [BUG-088](02-bugs-e-logica-parte-2.md#bug-088--baixa--isstudentreportworkbookv1-é-um-detector-que-pode-lançar-coluna-repetida-na-importação-de-planilhas-de-notas) | BAIXA | isStudentReportWorkbookV1 é um detector que pode lançar 'Coluna repetida' na importação de planilhas de notas | [`src/features/gradebook/import/student-report-reader-v1.ts:100-106`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/student-report-reader-v1.ts#L100-L106) |
-| [BUG-089](02-bugs-e-logica-parte-2.md#bug-089--baixa--canonicalbuildms-sai-sempre-nulo-para-planilhas-bloqueadas-o-return-do-catch-é-avaliado-antes-do-finally) | BAIXA | canonicalBuildMs sai sempre nulo para planilhas bloqueadas: o return do catch é avaliado antes do finally | [`src/features/gradebook/import/use-import-batch.ts:194-210`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/use-import-batch.ts#L194-L210) |
-| [BUG-090](02-bugs-e-logica-parte-2.md#bug-090--baixa--cliente-da-sincronização-onedrive-transforma-cancelamento-durante-a-leitura-do-corpo-em-unavailable-e-a-tela-aplica-o-resultado-obsoleto) | BAIXA | Cliente da sincronização OneDrive transforma cancelamento durante a leitura do corpo em 'unavailable' e a tela aplica o resultado obsoleto | [`src/features/gradebook/onedrive-sync/onedrive-sync-client-v1.ts:32-44`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/onedrive-sync/onedrive-sync-client-v1.ts#L32-L44) |
-| [BUG-091](02-bugs-e-logica-parte-2.md#bug-091--baixa--o-seletor-de-fonte-ou-vínculo-fecha-mesmo-quando-o-comando-falha-e-a-prévia-já-feita-se-perde) | BAIXA | O seletor de fonte ou vínculo fecha mesmo quando o comando falha, e a prévia já feita se perde | [`src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx:626-635`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx#L626-L635) |
-| [BUG-092](02-bugs-e-logica-parte-2.md#bug-092--baixa--no-pdf-do-professor-uma-variação-negativa-menor-que-01-pp-sai-como-01-pp-u2212-fora-da-fonte-helvetica) | BAIXA | No PDF do professor, uma variação negativa menor que 0,1 p.p. sai como "?<0,1 p.p." (U+2212 fora da fonte Helvetica) | [`src/features/gradebook/performance/analytics-format-v6.ts:7-15`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/analytics-format-v6.ts#L7-L15) |
-| [BUG-093](02-bugs-e-logica-parte-2.md#bug-093--baixa--a-quebra-de-linha-do-pdf-do-professor-corta-palavras-no-meio-nomes-instrumentos-componentes) | BAIXA | A quebra de linha do PDF do professor corta palavras no meio (nomes, instrumentos, componentes) | [`src/features/gradebook/performance/performance-analytics-pdf-v6.ts:41-58`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-analytics-pdf-v6.ts#L41-L58) |
-| [BUG-094](02-bugs-e-logica-parte-2.md#bug-094--baixa--horário-da-leitura-na-tela-usa-o-fuso-do-aparelho-enquanto-o-pdf-usa-o-fuso-da-escola) | BAIXA | Horário da leitura na tela usa o fuso do aparelho, enquanto o PDF usa o fuso da escola | [`src/features/gradebook/performance/performance-analytics-workspace-v6.tsx:441-443`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-analytics-workspace-v6.tsx#L441-L443) |
-| [BUG-095](02-bugs-e-logica-parte-2.md#bug-095--baixa--onde-olhar-primeiro-mostra-o-mesmo-componente-como-melhor-e-menor-resultado-quando-há-um-só-resultado-ou-todos-empatam) | BAIXA | 'Onde olhar primeiro' mostra o mesmo componente como 'Melhor' e 'Menor' resultado quando há um só resultado ou todos empatam | [`src/features/gradebook/performance/performance-student-learning-v1.tsx:97-140`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-student-learning-v1.tsx#L97-L140) |
-| [BUG-096](02-bugs-e-logica-parte-2.md#bug-096--baixa--media-queries-de-desempenho-anuladas-por-regras-posteriores-o-3º-cartão-do-resumo-ganha-borda-direita-dupla-no-desktop) | BAIXA | Media queries de Desempenho anuladas por regras posteriores; o 3º cartão do resumo ganha borda direita dupla no desktop | [`src/features/gradebook/performance/performance-v2.css:403-808`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-v2.css#L403-L808) |
-| [BUG-097](02-bugs-e-logica-parte-2.md#bug-097--baixa--falha-da-releitura-automática-dos-nomes-de-avaliação-aparece-como-não-foi-possível-salvar-e-o-botão-tentar-novamente-não-faz-nada) | BAIXA | Falha da releitura automática dos nomes de avaliação aparece como 'Não foi possível salvar' e o botão 'Tentar novamente' não faz nada | [`src/features/gradebook/settings/assessment-names-editor-v1.ts:59-92`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/settings/assessment-names-editor-v1.ts#L59-L92) |
-| [BUG-098](02-bugs-e-logica-parte-2.md#bug-098--baixa--ajustar-avatar-recodifica-e-valida-um-retrato-que-será-descartado-e-mostra-controles-do-retrato-sem-efeito) | BAIXA | 'Ajustar avatar' recodifica e valida um retrato que será descartado e mostra controles do retrato sem efeito | [`src/features/student-photos/student-photo-panel-v1.tsx:243-267`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-photos/student-photo-panel-v1.tsx#L243-L267) |
-| [BUG-099](02-bugs-e-logica-parte-2.md#bug-099--baixa--por-que-está-sem-turma-diz-tem-1-matrículas-e-usa-o-próprio-texto-como-key-pode-repetir-com-homônimos-na-mesma-turma) | BAIXA | 'Por que está sem turma' diz 'Tem 1 matrículas' e usa o próprio texto como key (pode repetir com homônimos na mesma turma) | [`src/features/student-portal-admin/accounts/record-origin-v1.tsx:22-107`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/record-origin-v1.tsx#L22-L107) |
-| [BUG-100](02-bugs-e-logica-parte-2.md#bug-100--baixa--datas-da-conciliação-formatadas-no-fuso-do-navegador-fora-do-fuso-oficial-da-escola) | BAIXA | Datas da Conciliação formatadas no fuso do navegador, fora do fuso oficial da escola | [`src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx:50-53`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx#L50-L53) |
-| [BUG-101](02-bugs-e-logica-parte-2.md#bug-101--baixa--avatar-de-políticas-personalizadas-usa-a-chave-composta-da-linha-em-vez-do-accountid-foto-nunca-carrega) | BAIXA | Avatar de 'Políticas personalizadas' usa a chave composta da linha em vez do accountId: foto nunca carrega | [`src/features/student-portal-admin/settings/customized-settings-v1.tsx:144`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/customized-settings-v1.tsx#L144) |
-| [BUG-102](02-bugs-e-logica-parte-2.md#bug-102--baixa--validade-da-prévia-rotulada-são-paulo-embora-formatada-no-fuso-americabahia) | BAIXA | Validade da prévia rotulada '(São Paulo)' embora formatada no fuso America/Bahia | [`src/features/student-portal-admin/settings/link-closure-v1.tsx:169-172`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/link-closure-v1.tsx#L169-L172) |
-| [BUG-103](02-bugs-e-logica-parte-2.md#bug-103--baixa--rascunhos-do-calendário-escolar-e-dos-horários-não-registram-a-guarda-de-navegação-saem-sem-aviso-ao-trocar-de-área-ou-recarregar) | BAIXA | Rascunhos do calendário escolar e dos horários não registram a guarda de navegação: saem sem aviso ao trocar de área ou recarregar | [`src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx:497-506`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx#L497-L506) |
-| [BUG-104](02-bugs-e-logica-parte-2.md#bug-104--baixa--desfazer-alterações-do-calendário-apaga-o-calendário-oficial-pré-carregado-quando-nada-foi-salvo-o-editor-de-horários-evita-isso) | BAIXA | "Desfazer alterações" do calendário apaga o calendário oficial pré-carregado quando nada foi salvo (o editor de horários evita isso) | [`src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx:896-907`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx#L896-L907) |
-| [BUG-105](02-bugs-e-logica-parte-2.md#bug-105--baixa--catálogo-de-turmas-do-painel-ignora-o-fetch-com-autorização-sessão-expirada-401-aparece-como-acesso-indisponível-em-vez-de-abrir-o-login) | BAIXA | Catálogo de turmas do Painel ignora o fetch com autorização: sessão expirada (401) aparece como 'acesso indisponível' em vez de abrir o login | [`src/features/student-portal-admin/shared/portal-admin-gate-v1.tsx:87-108`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/portal-admin-gate-v1.tsx#L87-L108) |
-| [BUG-106](02-bugs-e-logica-parte-2.md#bug-106--baixa--ouvinte-de-permissionstatus-é-registrado-depois-da-desmontagem-e-nunca-removido) | BAIXA | Ouvinte de PermissionStatus é registrado depois da desmontagem e nunca removido | [`src/features/student-portal/auth/qr-reader-v1.tsx:348-363`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/qr-reader-v1.tsx#L348-L363) |
-| [BUG-107](02-bugs-e-logica-parte-2.md#bug-107--baixa--animações-da-lista-do-boletim-anulam-o-retorno-de-toque-e-de-hover-das-linhas-e-das-setas) | BAIXA | Animações da lista do Boletim anulam o retorno de toque e de hover das linhas e das setas | [`src/features/student-portal/workspace/student-workspace-v1.css:144-216`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L144-L216) |
-| [BUG-108](02-bugs-e-logica-parte-2.md#bug-108--baixa--esmaecimento-das-bordas-dos-cartões-de-período-nunca-aparece-quando-há-rolagem-para-os-dois-lados) | BAIXA | Esmaecimento das bordas dos cartões de período nunca aparece quando há rolagem para os dois lados | [`src/features/student-portal/workspace/student-workspace-v1.css:1537-1558`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1537-L1558) |
-| [BUG-109](02-bugs-e-logica-parte-2.md#bug-109--baixa--disciplina-sem-nenhum-período-aparece-na-barra-de-disciplinas-e-abre-uma-página-vazia) | BAIXA | Disciplina sem nenhum período aparece na barra de disciplinas e abre uma página vazia | [`src/features/student-portal/workspace/student-workspace-v1.tsx:1856-1860`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L1856-L1860) |
-| [BUG-110](02-bugs-e-logica-parte-2.md#bug-110--baixa--contador-da-auditoria-na-lateral-faz-duas-leituras-idênticas-na-primeira-abertura-e-relê-a-cada-troca-de-seção-sem-intervalo-mínimo) | BAIXA | Contador da Auditoria na lateral faz duas leituras idênticas na primeira abertura e relê a cada troca de seção, sem intervalo mínimo | [`src/platform/audit-pending-v1.ts:61-101`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/audit-pending-v1.ts#L61-L101) |
-| [BUG-111](02-bugs-e-logica-parte-2.md#bug-111--baixa--formatdate-do-centro-usa-o-fuso-do-dispositivo-e-a-saúde-usa-o-fuso-da-escola) | BAIXA | formatDate do Centro usa o fuso do dispositivo, e a Saúde usa o fuso da escola | [`src/platform/presentation.tsx:64-68`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/presentation.tsx#L64-L68) |
-| [BUG-112](02-bugs-e-logica-parte-2.md#bug-112--baixa--leitura-cancelada-por-navegação-consome-a-janela-de-30-s-e-deixa-a-contagem-da-conciliação-desatualizada-ou-ausente) | BAIXA | Leitura cancelada por navegação consome a janela de 30 s e deixa a contagem da Conciliação desatualizada ou ausente | [`src/platform/reconciliation-pending-v1.ts:53-99`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/reconciliation-pending-v1.ts#L53-L99) |
-| [BUG-113](02-bugs-e-logica-parte-2.md#bug-113--baixa--ctrlcmdclique-abrir-em-nova-aba-nas-abas-de-seção-fica-bloqueado-com-edição-aberta-ao-contrário-da-regra-global) | BAIXA | Ctrl/Cmd+clique (abrir em nova aba) nas abas de seção fica bloqueado com edição aberta, ao contrário da regra global | [`src/platform/section-links-v1.tsx:79-81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/section-links-v1.tsx#L79-L81) |
-| [BUG-114](02-bugs-e-logica-parte-2.md#bug-114--baixa--estado-geral-crítico-por-ip-vencido-não-tem-indicador-correspondente-e-o-painel-recalcula-regras-do-servidor) | BAIXA | Estado geral 'Crítico' por IP vencido não tem indicador correspondente, e o painel recalcula regras do servidor | [`src/platform/system-health-page-v1.tsx:419-434`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-page-v1.tsx#L419-L434) |
-| [BUG-115](02-bugs-e-logica-parte-2.md#bug-115--baixa--recusa-de-avançar-do-navegador-com-rascunho-chama-historyforward-de-novo-avança-mais-ainda-pergunta-de-novo-e-sobrescreve-entradas) | BAIXA | Recusa de 'Avançar' do navegador com rascunho chama history.forward() de novo: avança mais ainda, pergunta de novo e sobrescreve entradas | [`src/shared/forms/draft-navigation-v1.ts:69-95`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/forms/draft-navigation-v1.ts#L69-L95) |
-| [BUG-116](02-bugs-e-logica-parte-2.md#bug-116--baixa--o-próprio-salvamento-do-formulário-dispara-há-atualizações-a-conferir-revise-os-dados-antes-de-salvar-na-mesma-aba) | BAIXA | O próprio salvamento do formulário dispara 'Há atualizações a conferir… revise os dados antes de salvar' na mesma aba | [`src/shared/forms/draft-navigation-v1.ts:125-135`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/forms/draft-navigation-v1.ts#L125-L135) |
-| [BUG-117](02-bugs-e-logica-parte-2.md#bug-117--baixa--duas-listas-de-regex-diferentes-para-módulo-ausente-css-ausente-após-deploy-mostra-a-mensagem-de-recarregar-mas-nunca-recarrega-sozinho) | BAIXA | Duas listas de regex diferentes para 'módulo ausente': CSS ausente após deploy mostra a mensagem de recarregar, mas nunca recarrega sozinho | [`src/shared/live-data/route-load-failure-v1.ts:4-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/live-data/route-load-failure-v1.ts#L4-L42) |
-| [BUG-118](02-bugs-e-logica-parte-2.md#bug-118--baixa--preferência-de-visão-marcada-como-já-salva-na-conta-antes-do-put-falha-ou-resposta-não-ok-nunca-é-reenviada) | BAIXA | Preferência de visão marcada como 'já salva na conta' antes do PUT; falha ou resposta não-OK nunca é reenviada | [`src/shared/ui/session-view-v1.ts:52-89`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/ui/session-view-v1.ts#L52-L89) |
-| [BUG-119](02-bugs-e-logica-parte-2.md#bug-119--baixa--relógio-do-preview-aceita-data-inválida-data2026-13-01-e-transforma-todo-date-em-invalid-date) | BAIXA | Relógio do preview aceita data inválida (?data=2026-13-01) e transforma todo Date em Invalid Date | [`src/student-portal/preview-clock-v1.ts:7-15`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/preview-clock-v1.ts#L7-L15) |
-| [BUG-120](02-bugs-e-logica-parte-2.md#bug-120--baixa--simulador-de-toque-do-preview-quebra-no-safarifirefox-de-desktop-e-deixa-a-seleção-de-texto-travada) | BAIXA | Simulador de toque do preview quebra no Safari/Firefox de desktop e deixa a seleção de texto travada | [`src/student-portal/preview-mouse-swipe-v1.ts:12-28`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/preview-mouse-swipe-v1.ts#L12-L28) |
-| [BUG-121](02-bugs-e-logica-parte-2.md#bug-121--baixa--css-global-fora-de-layer-anula-os-utilitários-tailwind-dos-mesmos-elementos-min-h-svh-vira-100vh-borda-do-login-ignorada) | BAIXA | CSS global fora de @layer anula os utilitários Tailwind dos mesmos elementos (min-h-svh vira 100vh; borda do login ignorada) | [`src/styles.css:110-122`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L110-L122) |
-| [BUG-122](02-bugs-e-logica-parte-2.md#bug-122--baixa--teste-de-webhook-da-prévia-informa-recusado-quando-só-a-exclusão-falhou-e-deixa-assinatura-órfã-por-1-hora) | BAIXA | Teste de webhook da prévia informa 'recusado' quando só a exclusão falhou e deixa assinatura órfã por 1 hora | [`workers/notas-onedrive-sync/index.ts:226-240`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/notas-onedrive-sync/index.ts#L226-L240) |
-| [BUG-123](02-bugs-e-logica-parte-2.md#bug-123--baixa--erros-do-painel-do-onedrive-pastas-prévia-status-comandos-viram-unavailable-sem-log-em-nenhum-dos-dois-lados) | BAIXA | Erros do painel do OneDrive (pastas, prévia, status, comandos) viram 'unavailable' sem log em nenhum dos dois lados | [`workers/notas-onedrive-sync/index.ts:337-339`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/notas-onedrive-sync/index.ts#L337-L339) |
-| [BUG-124](02-bugs-e-logica-parte-2.md#bug-124--info--o-limite-de-tamanho-do-valor-de-preferência-diverge-entre-o-contrato-2048-caracteres-utf-16-e-o-check-do-banco-4096-bytes-do-texto-jsonb) | INFO | O limite de tamanho do valor de preferência diverge entre o contrato (2048 caracteres UTF-16) e o CHECK do banco (4096 bytes do texto jsonb) | [`server/gradebook/application/settings/view-preferences-v1.ts:54-62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/view-preferences-v1.ts#L54-L62) |
-| [BUG-125](02-bugs-e-logica-parte-2.md#bug-125--info--leituras-de-frequência-status-monthly-summary-são-contadas-na-cota-de-escrita-do-centro) | INFO | Leituras de Frequência ('status', 'monthly-summary') são contadas na cota de escrita do Centro | [`server/http/admin-rate-limit-v1.ts:58`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/http/admin-rate-limit-v1.ts#L58) |
-| [BUG-126](02-bugs-e-logica-parte-2.md#bug-126--info--termclosingsummaryv1-não-valida-que-o-modo-da-mensagem-bate-com-mode-ao-contrário-de-termclosingv1) | INFO | termClosingSummaryV1 não valida que o modo da mensagem bate com 'mode', ao contrário de termClosingV1 | [`shared/student-portal-contracts/term-closing-v1.ts:73-82`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/term-closing-v1.ts#L73-L82) |
+| [BUG-052](02-bugs-e-logica-parte-2.md#bug-052--baixa--pós-condição-do-add-espera-só-5-s-sem-pause-injetável-se-falhar-o-rollback-não-roda-e-fica-um-certificado-órfão) | BAIXA | Pós-condição do add espera só ~5 s, sem pause injetável; se falhar, o rollback não roda e fica um certificado órfão | [`scripts/entra/maintenance-rotate.ts:332-350`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/maintenance-rotate.ts#L332-L350) |
+| [BUG-053](02-bugs-e-logica-parte-2.md#bug-053--baixa--maintenance-rotate-devolve-keyids-de-antes-do-patch-que-o-próprio-graph-já-reatribuiu) | BAIXA | maintenance-rotate devolve keyIds de antes do PATCH, que o próprio Graph já reatribuiu | [`scripts/entra/maintenance-rotate.ts:352-360`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/maintenance-rotate.ts#L352-L360) |
+| [BUG-054](02-bugs-e-logica-parte-2.md#bug-054--baixa--hoje-da-frequência-e-o-corte-de-datas-do-coletor-seguem-o-fuso-da-agenda-do-coletor-e-não-school_time_zone_v1) | BAIXA | 'Hoje' da Frequência e o corte de datas do Coletor seguem o fuso da agenda do Coletor, e não SCHOOL_TIME_ZONE_V1 | [`server/attendance/service-v2.ts:884-890`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L884-L890) |
+| [BUG-055](02-bugs-e-logica-parte-2.md#bug-055--baixa--markpreferredwait-grava-em-device_status_v2-numa-transação-sem-o-lock-do-reset-anual-e-uma-falha-dela-troca-o-lease-busy-por-erro-503) | BAIXA | markPreferredWait grava em device_status_v2 numa transação sem o lock do reset anual, e uma falha dela troca o 'lease-busy' por erro 503 | [`server/attendance/service-v2.ts:1473-1481`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L1473-L1481) |
+| [BUG-056](02-bugs-e-logica-parte-2.md#bug-056--baixa--conselho-recalcula-o-motivo-de-inelegibilidade-com-precedência-diferente-do-núcleo-nc-antes-de-rr-e-grava-o-motivo-errado-no-fechamento) | BAIXA | Conselho recalcula o motivo de inelegibilidade com precedência diferente do núcleo (N/C antes de R/R) e grava o motivo errado no fechamento | [`server/gradebook/application/council/relational-council-v3.ts:153-173`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L153-L173) |
+| [BUG-057](02-bugs-e-logica-parte-2.md#bug-057--baixa--resumo-da-importação-notas-novas-n-soma-histórico-cadastro-e-relação-demais-campos-do-resumo-são-constantes-legadas) | BAIXA | Resumo da importação: 'Notas novas (N)' soma histórico, cadastro e Relação; demais campos do resumo são constantes legadas | [`server/gradebook/application/import/relational-import-writer.ts:129-146`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/relational-import-writer.ts#L129-L146) |
+| [BUG-058](02-bugs-e-logica-parte-2.md#bug-058--baixa--contsesomase-com-critério-numérico-não-conta-número-guardado-como-texto-ao-contrário-do-mesmo-critério-escrito-como-texto) | BAIXA | CONT.SE/SOMASE com critério numérico não conta número guardado como texto, ao contrário do mesmo critério escrito como texto | [`server/gradebook/onedrive-sync/links/recalc/functions-v1.ts:222-238`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/functions-v1.ts#L222-L238) |
+| [BUG-059](02-bugs-e-logica-parte-2.md#bug-059--baixa--procv-ignora-erro-no-4º-argumento-e-0-1-dá-núm-em-vez-de-div0) | BAIXA | PROCV ignora erro no 4º argumento e 0^-1 dá #NÚM! em vez de #DIV/0! | [`server/gradebook/onedrive-sync/links/recalc/functions-v1.ts:672`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/functions-v1.ts#L672) |
+| [BUG-060](02-bugs-e-logica-parte-2.md#bug-060--baixa--texto-que-o-excel-converte-em-número-data-hora-notação-científica-vira-valor-em-vez-de-não-suportado) | BAIXA | Texto que o Excel converte em número (data, hora, notação científica) vira #VALOR! em vez de 'não suportado' | [`server/gradebook/onedrive-sync/links/recalc/values-v1.ts:104-112`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/values-v1.ts#L104-L112) |
+| [BUG-061](02-bugs-e-logica-parte-2.md#bug-061--baixa--achados-da-relação-gerados-no-servidor-não-respeitam-os-limites-de-classcodesubject-da-auditoria-com-rótulo-de-turma-longo-o-snapshot-é-recusado-e-a-auditoria-da-planilha-fica-desatualizada-audit-invalid) | BAIXA | Achados da Relação gerados no servidor não respeitam os limites de classCode/subject da Auditoria: com rótulo de turma longo, o snapshot é recusado e a Auditoria da planilha fica desatualizada (AUDIT-INVALID) | [`server/gradebook/onedrive-sync/server-audit-v1.ts:180-249`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/server-audit-v1.ts#L180-L249) |
+| [BUG-062](02-bugs-e-logica-parte-2.md#bug-062--baixa--busca-de-conta-por-e-mail-duplicada-entre-grupos-e-acessos-em-grupos-um-400-do-graph-vira-503-em-vez-de-cair-no-filtro-por-mail) | BAIXA | Busca de conta por e-mail duplicada entre Grupos e Acessos: em Grupos, um 400 do Graph vira 503 em vez de cair no filtro por `mail` | [`server/platform/groups/groups-graph-v1.ts:146-162`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/groups/groups-graph-v1.ts#L146-L162) |
+| [BUG-063](02-bugs-e-logica-parte-2.md#bug-063--baixa--falhas-da-rota-da-conciliação-são-engolidas-sem-nenhum-log-no-servidor) | BAIXA | Falhas da rota da Conciliação são engolidas sem nenhum log no servidor | [`server/student-identity/reconciliation/http-v1.ts:244-250`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/http-v1.ts#L244-L250) |
+| [BUG-064](02-bugs-e-logica-parte-2.md#bug-064--baixa--detalhe-da-conciliação-candidatos-casam-turma-nula-com-aluno-sem-turma-repetem-alunos-e-carregam-o-domínio-inteiro) | BAIXA | Detalhe da Conciliação: candidatos casam turma nula com aluno sem turma, repetem alunos e carregam o domínio inteiro | [`server/student-identity/reconciliation/queries-v1.ts:215-256`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/queries-v1.ts#L215-L256) |
+| [BUG-065](02-bugs-e-logica-parte-2.md#bug-065--baixa--coordenador-de-gravação-de-fotos-engole-falhas-de-upload-commit-publicação-e-limpeza-sem-registrar-nada) | BAIXA | Coordenador de gravação de fotos engole falhas de upload, commit, publicação e limpeza sem registrar nada | [`server/student-photos/write-coordinator-v1.ts:153-247`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/write-coordinator-v1.ts#L153-L247) |
+| [BUG-066](02-bugs-e-logica-parte-2.md#bug-066--baixa--portal-usa-o-máximo-próprio-da-prova-paralela-quando-existir-motor-e-bn-usam-sempre-av1av2-comentário-diz-o-contrário-do-código) | BAIXA | Portal usa o máximo próprio da prova paralela quando existir; motor e BN usam sempre AV1+AV2 (comentário diz o contrário do código) | [`server/student-portal/academic/academic-reader-v1.ts:426-435`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/academic-reader-v1.ts#L426-L435) |
+| [BUG-067](02-bugs-e-logica-parte-2.md#bug-067--baixa--population-start-valida-o-número-de-campos-da-escola-com-7-a-9-fixos-divergindo-da-regra-canônica-7-a-13-do-policy-service) | BAIXA | population-start valida o número de campos da escola com '7 a 9' fixos, divergindo da regra canônica (7 a 13) do policy-service | [`server/student-portal/admin/population-v1.ts:88-100`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/population-v1.ts#L88-L100) |
+| [BUG-068](02-bugs-e-logica-parte-2.md#bug-068--baixa--sessions-read-v2-conta-só-alunos-matriculados-mas-encerrar-sessões-da-turma-revoga-também-as-sessões-de-alunos-assistido-status-2-da-turma-o-total-da-confirmação-fica-menor-que-o-efeito-real-e-o-comentário-afirma-uma-equivalência-falsa) | BAIXA | sessions-read-v2 conta só alunos matriculados, mas 'Encerrar sessões da turma' revoga também as sessões de alunos 'assistido' (status 2) da turma: o total da confirmação fica menor que o efeito real, e o comentário afirma uma equivalência falsa | [`server/student-portal/admin/sessions-read-v2.ts:24-37`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/sessions-read-v2.ts#L24-L37) |
+| [BUG-069](02-bugs-e-logica-parte-2.md#bug-069--baixa--frequência-horário-e-ocorrências-devolvem-429-também-quando-o-limitador-está-indisponível-e-nunca-enviam-retry-after-esqueleto-de-rota-triplicado) | BAIXA | Frequência, Horário e Ocorrências devolvem 429 também quando o limitador está indisponível e nunca enviam Retry-After; esqueleto de rota triplicado | [`server/student-portal/composition/frequency-v2.ts:196-200`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/frequency-v2.ts#L196-L200) |
+| [BUG-070](02-bugs-e-logica-parte-2.md#bug-070--baixa--janela-de-leitura-do-onedrive-trata-como-letivo-um-dia-legado-no-dia-da-semana-errado-que-o-portal-não-conta) | BAIXA | Janela de leitura do OneDrive trata como letivo um dia legado no dia da semana errado, que o Portal não conta | [`server/student-portal/composition/poll-window-v1.ts:85-93`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/poll-window-v1.ts#L85-L93) |
+| [BUG-071](02-bugs-e-logica-parte-2.md#bug-071--baixa--fechamento-de-disciplina-ausente-da-edição-publicada-cria-disciplina-vazia-no-portal-e-entra-no-resumo-do-trimestre) | BAIXA | Fechamento de disciplina ausente da edição publicada cria disciplina vazia no Portal e entra no resumo do trimestre | [`server/student-portal/publication/term-closing-self-v1.ts:108-147`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/publication/term-closing-self-v1.ts#L108-L147) |
+| [BUG-072](02-bugs-e-logica-parte-2.md#bug-072--baixa--comentário-de-frequência-diz-já-faltou-cerca-de-0-dias-faltando-assim-pode-reprovar-por-falta-quando-só-há-um-dia-útil-passado) | BAIXA | Comentário de frequência diz 'Já faltou cerca de 0 dias. Faltando assim, pode reprovar por falta.' quando só há um dia útil passado | [`shared/attendance-contracts/frequency-comment-v2.ts:118-160`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/attendance-contracts/frequency-comment-v2.ts#L118-L160) |
+| [BUG-073](02-bugs-e-logica-parte-2.md#bug-073--baixa--um-item-com-código-ou-campo-fora-do-catálogo-atual-torna-toda-a-listagem-da-auditoria-indisponível-a-reserva-de-texto-e-o-rótulo-genérico-da-tela-ficam-inalcançáveis) | BAIXA | Um item com código ou campo fora do catálogo atual torna toda a listagem da Auditoria 'indisponível'; a reserva de texto e o rótulo genérico da tela ficam inalcançáveis | [`shared/gradebook-contracts/imports/import-diagnostics-v1.ts:158-249`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/imports/import-diagnostics-v1.ts#L158-L249) |
+| [BUG-074](02-bugs-e-logica-parte-2.md#bug-074--baixa--busca-por-nome-aceita-caractere-nul-e-o-postgresql-responde-com-erro-503-unavailable-em-vez-de-pedido-inválido) | BAIXA | Busca por nome aceita caractere NUL e o PostgreSQL responde com erro (503 'unavailable') em vez de pedido inválido | [`shared/student-portal-contracts/admin-read-v2.ts:70-116`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/admin-read-v2.ts#L70-L116) |
+| [BUG-075](02-bugs-e-logica-parte-2.md#bug-075--baixa--endereço-antigo-da-conciliação-restaurado-da-conta-não-é-migrado-a-migração-roda-antes-da-restauração) | BAIXA | Endereço antigo da Conciliação restaurado da conta não é migrado: a migração roda antes da restauração | [`src/App.tsx:63-88`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L63-L88) |
+| [BUG-076](02-bugs-e-logica-parte-2.md#bug-076--baixa--endereço-não-permitido-é-corrigido-num-efeito-do-pai-a-página-proibida-monta-e-dispara-leituras-antes-do-redirecionamento) | BAIXA | Endereço não permitido é corrigido num efeito do pai: a página proibida monta e dispara leituras antes do redirecionamento | [`src/App.tsx:419-428`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L419-L428) |
+| [BUG-077](02-bugs-e-logica-parte-2.md#bug-077--baixa--menu-de-perfil-identifica-como-administrador-qualquer-conta-que-entra-no-centro-inclusive-acessos-delegados-1513-o-rótulo-do-gatilho-é-marcação-que-nunca-aparece) | BAIXA | Menu de perfil identifica como 'Administrador' qualquer conta que entra no Centro, inclusive acessos delegados (#1513); o rótulo do gatilho é marcação que nunca aparece | [`src/App.tsx:442-473`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L442-L473) |
+| [BUG-078](02-bugs-e-logica-parte-2.md#bug-078--baixa--telas-do-adm-mostram-datas-no-fuso-do-computador-conselho-desempenho-coletor-prazo-do-relatório-conciliação-enquanto-o-pdf-e-o-portal-usam-o-fuso-da-escola) | BAIXA | Telas do ADM mostram datas no fuso do computador (Conselho, Desempenho, Coletor, prazo do relatório, Conciliação) enquanto o PDF e o Portal usam o fuso da escola | [`src/features/gradebook/council/relational-council-page-v3.tsx:816-853`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/council/relational-council-page-v3.tsx#L816-L853) |
+| [BUG-079](02-bugs-e-logica-parte-2.md#bug-079--baixa--auditoria-valores-de-soma-exibidos-com-ruído-de-ponto-flutuante-ex-33000000000000003) | BAIXA | Auditoria: valores de soma exibidos com ruído de ponto flutuante (ex.: '3.3000000000000003') | [`src/features/gradebook/import/audit-rules-v1.ts:340-402`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/audit-rules-v1.ts#L340-L402) |
+| [BUG-080](02-bugs-e-logica-parte-2.md#bug-080--baixa--importação-manual-lê-inteiro-na-memória-um-arquivo-de-qualquer-tamanho-antes-de-recusá-lo) | BAIXA | Importação manual lê inteiro na memória um arquivo de qualquer tamanho antes de recusá-lo | [`src/features/gradebook/import/import-batch.ts:353-376`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-batch.ts#L353-L376) |
+| [BUG-081](02-bugs-e-logica-parte-2.md#bug-081--baixa--post-da-auditoria-sem-prazo-pode-prender-a-faixa-de-gravação-do-lote-se-a-conexão-parar) | BAIXA | POST da Auditoria sem prazo pode prender a faixa de gravação do lote se a conexão parar | [`src/features/gradebook/import/import-diagnostics-client-v1.ts:20-29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-diagnostics-client-v1.ts#L20-L29) |
+| [BUG-082](02-bugs-e-logica-parte-2.md#bug-082--baixa--máximo-com-mais-de-3-casas-decimais-passa-no-diagnóstico-mas-a-importação-retém-a-turmadisciplina-inteira-sem-aviso-a-validade-do-máximo-é-refeita-em-4-lugares) | BAIXA | Máximo com mais de 3 casas decimais passa no diagnóstico, mas a importação retém a turma/disciplina inteira sem aviso; a validade do máximo é refeita em 4 lugares | [`src/features/gradebook/import/import-diagnostics-v1.ts:276-302`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-diagnostics-v1.ts#L276-L302) |
+| [BUG-083](02-bugs-e-logica-parte-2.md#bug-083--baixa--relação-com-turma-repetida-ou-textos-acima-dos-limites-do-transporte-falha-com-mensagem-genérica) | BAIXA | Relação com turma repetida ou textos acima dos limites do transporte falha com mensagem genérica | [`src/features/gradebook/import/master-relation-v9.ts:123-141`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/master-relation-v9.ts#L123-L141) |
+| [BUG-084](02-bugs-e-logica-parte-2.md#bug-084--baixa--regra-10-nota-sem-aluno-roda-na-aba-vg-com-o-layout-de-trimestre-e-só-no-caminho-de-leitura-completo-o-mesmo-arquivo-gera-avisos-diferentes-em-xlsb-e-xlsx) | BAIXA | Regra 10 ('nota sem aluno') roda na aba VG com o layout de trimestre e só no caminho de leitura completo: o mesmo arquivo gera avisos diferentes em .xlsb e .xlsx | [`src/features/gradebook/import/spreadsheet-recognizer.ts:701-735`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/spreadsheet-recognizer.ts#L701-L735) |
+| [BUG-085](02-bugs-e-logica-parte-2.md#bug-085--baixa--isstudentreportworkbookv1-é-um-detector-que-pode-lançar-coluna-repetida-na-importação-de-planilhas-de-notas) | BAIXA | isStudentReportWorkbookV1 é um detector que pode lançar 'Coluna repetida' na importação de planilhas de notas | [`src/features/gradebook/import/student-report-reader-v1.ts:100-106`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/student-report-reader-v1.ts#L100-L106) |
+| [BUG-086](02-bugs-e-logica-parte-2.md#bug-086--baixa--canonicalbuildms-sai-sempre-nulo-para-planilhas-bloqueadas-o-return-do-catch-é-avaliado-antes-do-finally) | BAIXA | canonicalBuildMs sai sempre nulo para planilhas bloqueadas: o return do catch é avaliado antes do finally | [`src/features/gradebook/import/use-import-batch.ts:194-210`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/use-import-batch.ts#L194-L210) |
+| [BUG-087](02-bugs-e-logica-parte-2.md#bug-087--baixa--cliente-da-sincronização-onedrive-transforma-cancelamento-durante-a-leitura-do-corpo-em-unavailable-e-a-tela-aplica-o-resultado-obsoleto) | BAIXA | Cliente da sincronização OneDrive transforma cancelamento durante a leitura do corpo em 'unavailable' e a tela aplica o resultado obsoleto | [`src/features/gradebook/onedrive-sync/onedrive-sync-client-v1.ts:32-44`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/onedrive-sync/onedrive-sync-client-v1.ts#L32-L44) |
+| [BUG-088](02-bugs-e-logica-parte-2.md#bug-088--baixa--o-seletor-de-fonte-ou-vínculo-fecha-mesmo-quando-o-comando-falha-e-a-prévia-já-feita-se-perde) | BAIXA | O seletor de fonte ou vínculo fecha mesmo quando o comando falha, e a prévia já feita se perde | [`src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx:626-635`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx#L626-L635) |
+| [BUG-089](02-bugs-e-logica-parte-2.md#bug-089--baixa--no-pdf-do-professor-uma-variação-negativa-menor-que-01-pp-sai-como-01-pp-u2212-fora-da-fonte-helvetica) | BAIXA | No PDF do professor, uma variação negativa menor que 0,1 p.p. sai como "?<0,1 p.p." (U+2212 fora da fonte Helvetica) | [`src/features/gradebook/performance/analytics-format-v6.ts:7-15`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/analytics-format-v6.ts#L7-L15) |
+| [BUG-090](02-bugs-e-logica-parte-2.md#bug-090--baixa--a-quebra-de-linha-do-pdf-do-professor-corta-palavras-no-meio-nomes-instrumentos-componentes) | BAIXA | A quebra de linha do PDF do professor corta palavras no meio (nomes, instrumentos, componentes) | [`src/features/gradebook/performance/performance-analytics-pdf-v6.ts:41-58`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-analytics-pdf-v6.ts#L41-L58) |
+| [BUG-091](02-bugs-e-logica-parte-2.md#bug-091--baixa--onde-olhar-primeiro-mostra-o-mesmo-componente-como-melhor-e-menor-resultado-quando-há-um-só-resultado-ou-todos-empatam) | BAIXA | 'Onde olhar primeiro' mostra o mesmo componente como 'Melhor' e 'Menor' resultado quando há um só resultado ou todos empatam | [`src/features/gradebook/performance/performance-student-learning-v1.tsx:97-140`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-student-learning-v1.tsx#L97-L140) |
+| [BUG-092](02-bugs-e-logica-parte-2.md#bug-092--baixa--media-queries-de-desempenho-anuladas-por-regras-posteriores-o-3º-cartão-do-resumo-ganha-borda-direita-dupla-no-desktop) | BAIXA | Media queries de Desempenho anuladas por regras posteriores; o 3º cartão do resumo ganha borda direita dupla no desktop | [`src/features/gradebook/performance/performance-v2.css:403-808`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-v2.css#L403-L808) |
+| [BUG-093](02-bugs-e-logica-parte-2.md#bug-093--baixa--falha-da-releitura-automática-dos-nomes-de-avaliação-aparece-como-não-foi-possível-salvar-e-o-botão-tentar-novamente-não-faz-nada) | BAIXA | Falha da releitura automática dos nomes de avaliação aparece como 'Não foi possível salvar' e o botão 'Tentar novamente' não faz nada | [`src/features/gradebook/settings/assessment-names-editor-v1.ts:59-92`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/settings/assessment-names-editor-v1.ts#L59-L92) |
+| [BUG-094](02-bugs-e-logica-parte-2.md#bug-094--baixa--ajustar-avatar-recodifica-e-valida-um-retrato-que-será-descartado-e-mostra-controles-do-retrato-sem-efeito) | BAIXA | 'Ajustar avatar' recodifica e valida um retrato que será descartado e mostra controles do retrato sem efeito | [`src/features/student-photos/student-photo-panel-v1.tsx:243-267`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-photos/student-photo-panel-v1.tsx#L243-L267) |
+| [BUG-095](02-bugs-e-logica-parte-2.md#bug-095--baixa--por-que-está-sem-turma-diz-tem-1-matrículas-e-usa-o-próprio-texto-como-key-pode-repetir-com-homônimos-na-mesma-turma) | BAIXA | 'Por que está sem turma' diz 'Tem 1 matrículas' e usa o próprio texto como key (pode repetir com homônimos na mesma turma) | [`src/features/student-portal-admin/accounts/record-origin-v1.tsx:22-107`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/record-origin-v1.tsx#L22-L107) |
+| [BUG-096](02-bugs-e-logica-parte-2.md#bug-096--baixa--avatar-de-políticas-personalizadas-usa-a-chave-composta-da-linha-em-vez-do-accountid-foto-nunca-carrega) | BAIXA | Avatar de 'Políticas personalizadas' usa a chave composta da linha em vez do accountId: foto nunca carrega | [`src/features/student-portal-admin/settings/customized-settings-v1.tsx:144`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/customized-settings-v1.tsx#L144) |
+| [BUG-097](02-bugs-e-logica-parte-2.md#bug-097--baixa--rascunhos-do-calendário-escolar-e-dos-horários-não-registram-a-guarda-de-navegação-saem-sem-aviso-ao-trocar-de-área-ou-recarregar) | BAIXA | Rascunhos do calendário escolar e dos horários não registram a guarda de navegação: saem sem aviso ao trocar de área ou recarregar | [`src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx:497-506`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx#L497-L506) |
+| [BUG-098](02-bugs-e-logica-parte-2.md#bug-098--baixa--desfazer-alterações-do-calendário-apaga-o-calendário-oficial-pré-carregado-quando-nada-foi-salvo-o-editor-de-horários-evita-isso) | BAIXA | "Desfazer alterações" do calendário apaga o calendário oficial pré-carregado quando nada foi salvo (o editor de horários evita isso) | [`src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx:896-907`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx#L896-L907) |
+| [BUG-099](02-bugs-e-logica-parte-2.md#bug-099--baixa--catálogo-de-turmas-do-painel-ignora-o-fetch-com-autorização-sessão-revogada-401-aparece-como-acesso-indisponível-em-vez-de-abrir-o-login) | BAIXA | Catálogo de turmas do Painel ignora o fetch com autorização: sessão revogada (401) aparece como 'acesso indisponível' em vez de abrir o login | [`src/features/student-portal-admin/shared/portal-admin-gate-v1.tsx:87-108`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/portal-admin-gate-v1.tsx#L87-L108) |
+| [BUG-100](02-bugs-e-logica-parte-2.md#bug-100--baixa--ouvinte-de-permissionstatus-é-registrado-depois-da-desmontagem-e-nunca-removido) | BAIXA | Ouvinte de PermissionStatus é registrado depois da desmontagem e nunca removido | [`src/features/student-portal/auth/qr-reader-v1.tsx:348-363`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/qr-reader-v1.tsx#L348-L363) |
+| [BUG-101](02-bugs-e-logica-parte-2.md#bug-101--baixa--animações-da-lista-do-boletim-anulam-o-retorno-de-toque-e-de-hover-das-linhas-e-das-setas) | BAIXA | Animações da lista do Boletim anulam o retorno de toque e de hover das linhas e das setas | [`src/features/student-portal/workspace/student-workspace-v1.css:144-216`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L144-L216) |
+| [BUG-102](02-bugs-e-logica-parte-2.md#bug-102--baixa--esmaecimento-das-bordas-dos-cartões-de-período-nunca-aparece-quando-há-rolagem-para-os-dois-lados) | BAIXA | Esmaecimento das bordas dos cartões de período nunca aparece quando há rolagem para os dois lados | [`src/features/student-portal/workspace/student-workspace-v1.css:1537-1558`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1537-L1558) |
+| [BUG-103](02-bugs-e-logica-parte-2.md#bug-103--baixa--formatdate-do-centro-configurações-e-rodapé-usa-o-fuso-do-aparelho-e-a-saúde-usa-o-fuso-da-escola) | BAIXA | formatDate do Centro (Configurações e rodapé) usa o fuso do aparelho, e a Saúde usa o fuso da escola | [`src/platform/presentation.tsx:64-68`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/presentation.tsx#L64-L68) |
+| [BUG-104](02-bugs-e-logica-parte-2.md#bug-104--baixa--leitura-cancelada-por-navegação-consome-a-janela-de-30-s-e-deixa-a-contagem-da-conciliação-desatualizada-ou-ausente) | BAIXA | Leitura cancelada por navegação consome a janela de 30 s e deixa a contagem da Conciliação desatualizada ou ausente | [`src/platform/reconciliation-pending-v1.ts:53-99`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/reconciliation-pending-v1.ts#L53-L99) |
+| [BUG-105](02-bugs-e-logica-parte-2.md#bug-105--baixa--ctrlcmdclique-abrir-em-nova-aba-nas-abas-de-seção-e-na-coluna-lateral-fica-bloqueado-com-edição-aberta-ao-contrário-da-regra-global) | BAIXA | Ctrl/Cmd+clique (abrir em nova aba) nas abas de seção e na coluna lateral fica bloqueado com edição aberta, ao contrário da regra global | [`src/platform/section-links-v1.tsx:79-81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/section-links-v1.tsx#L79-L81) |
+| [BUG-106](02-bugs-e-logica-parte-2.md#bug-106--baixa--estado-geral-crítico-por-ip-vencido-não-tem-indicador-correspondente-e-o-painel-recalcula-regras-do-servidor) | BAIXA | Estado geral 'Crítico' por IP vencido não tem indicador correspondente, e o painel recalcula regras do servidor | [`src/platform/system-health-page-v1.tsx:419-434`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-page-v1.tsx#L419-L434) |
+| [BUG-107](02-bugs-e-logica-parte-2.md#bug-107--baixa--recusar-uma-travessia-do-histórico-com-rascunho-aberto-só-desfaz-um-voltar-de-um-passo-avançar-ou-salto-pelo-menu-do-voltar-avançam-mais-e-sobrescrevem-entradas) | BAIXA | Recusar uma travessia do histórico com rascunho aberto só desfaz um 'Voltar' de um passo: 'Avançar' ou salto pelo menu do Voltar avançam mais e sobrescrevem entradas | [`src/shared/forms/draft-navigation-v1.ts:69-95`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/forms/draft-navigation-v1.ts#L69-L95) |
+| [BUG-108](02-bugs-e-logica-parte-2.md#bug-108--baixa--o-próprio-salvamento-do-formulário-dispara-há-atualizações-a-conferir-revise-os-dados-antes-de-salvar-na-mesma-aba) | BAIXA | O próprio salvamento do formulário dispara 'Há atualizações a conferir… revise os dados antes de salvar' na mesma aba | [`src/shared/forms/draft-navigation-v1.ts:125-135`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/forms/draft-navigation-v1.ts#L125-L135) |
+| [BUG-109](02-bugs-e-logica-parte-2.md#bug-109--baixa--duas-listas-de-regex-diferentes-para-módulo-ausente-css-ausente-após-deploy-mostra-a-mensagem-de-recarregar-mas-nunca-recarrega-sozinho) | BAIXA | Duas listas de regex diferentes para 'módulo ausente': CSS ausente após deploy mostra a mensagem de recarregar, mas nunca recarrega sozinho | [`src/shared/live-data/route-load-failure-v1.ts:4-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/live-data/route-load-failure-v1.ts#L4-L42) |
+| [BUG-110](02-bugs-e-logica-parte-2.md#bug-110--baixa--preferência-de-visão-marcada-como-já-salva-na-conta-antes-do-put-falha-ou-resposta-não-ok-nunca-é-reenviada) | BAIXA | Preferência de visão marcada como 'já salva na conta' antes do PUT; falha ou resposta não-OK nunca é reenviada | [`src/shared/ui/session-view-v1.ts:52-89`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/ui/session-view-v1.ts#L52-L89) |
+| [BUG-111](02-bugs-e-logica-parte-2.md#bug-111--baixa--portal-do-aluno-não-recarrega-sozinho-quando-um-chunk-sob-demanda-some-após-publicação-entrada-após-sair-ou-sessão-perdida-a-raiz-inteira-vira-erro) | BAIXA | Portal do Aluno não recarrega sozinho quando um chunk sob demanda some após publicação (entrada após Sair ou sessão perdida): a raiz inteira vira erro | [`src/student-portal/diagnostic-boundary-v1.tsx:14-29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/diagnostic-boundary-v1.tsx#L14-L29) |
+| [BUG-112](02-bugs-e-logica-parte-2.md#bug-112--baixa--simulador-de-toque-do-preview-quebra-no-safarifirefox-de-desktop-e-deixa-a-seleção-de-texto-travada) | BAIXA | Simulador de toque do preview quebra no Safari/Firefox de desktop e deixa a seleção de texto travada | [`src/student-portal/preview-mouse-swipe-v1.ts:12-28`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/preview-mouse-swipe-v1.ts#L12-L28) |
+| [BUG-113](02-bugs-e-logica-parte-2.md#bug-113--baixa--css-global-fora-de-layer-anula-os-utilitários-tailwind-dos-mesmos-elementos-min-h-svh-vira-100vh-borda-do-login-ignorada) | BAIXA | CSS global fora de @layer anula os utilitários Tailwind dos mesmos elementos (min-h-svh vira 100vh; borda do login ignorada) | [`src/styles.css:110-122`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css#L110-L122) |
+| [BUG-114](02-bugs-e-logica-parte-2.md#bug-114--baixa--teste-de-webhook-da-prévia-informa-recusado-quando-só-a-exclusão-falhou-e-deixa-assinatura-órfã-por-1-hora) | BAIXA | Teste de webhook da prévia informa 'recusado' quando só a exclusão falhou e deixa assinatura órfã por 1 hora | [`workers/notas-onedrive-sync/index.ts:226-240`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/notas-onedrive-sync/index.ts#L226-L240) |
+| [BUG-115](02-bugs-e-logica-parte-2.md#bug-115--baixa--erros-do-painel-do-onedrive-pastas-prévia-status-comandos-viram-unavailable-sem-log-em-nenhum-dos-dois-lados) | BAIXA | Erros do painel do OneDrive (pastas, prévia, status, comandos) viram 'unavailable' sem log em nenhum dos dois lados | [`workers/notas-onedrive-sync/index.ts:337-339`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/notas-onedrive-sync/index.ts#L337-L339) |
+| [BUG-116](02-bugs-e-logica-parte-2.md#bug-116--info--o-limite-de-tamanho-do-valor-de-preferência-diverge-entre-o-contrato-2048-unidades-utf-16-e-o-check-do-banco-4096-bytes-do-texto-jsonb) | INFO | O limite de tamanho do valor de preferência diverge entre o contrato (2048 unidades UTF-16) e o CHECK do banco (4096 bytes do texto jsonb) | [`server/gradebook/application/settings/view-preferences-v1.ts:54-62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/view-preferences-v1.ts#L54-L62) |
+| [BUG-117](02-bugs-e-logica-parte-2.md#bug-117--info--leituras-de-frequência-status-monthly-summary-são-contadas-na-cota-de-escrita-do-centro) | INFO | Leituras de Frequência ('status', 'monthly-summary') são contadas na cota de escrita do Centro | [`server/http/admin-rate-limit-v1.ts:58`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/http/admin-rate-limit-v1.ts#L58) |
+| [BUG-118](02-bugs-e-logica-parte-2.md#bug-118--info--termclosingsummaryv1-não-valida-que-o-modo-da-mensagem-bate-com-mode-ao-contrário-de-termclosingv1) | INFO | termClosingSummaryV1 não valida que o modo da mensagem bate com 'mode', ao contrário de termClosingV1 | [`shared/student-portal-contracts/term-closing-v1.ts:73-82`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/term-closing-v1.ts#L73-L82) |
 
 ## Achados
 
-### BUG-064 · BAIXA · Texto que o Excel converte em número (data, hora, notação científica) vira #VALOR! em vez de 'não suportado'
+### BUG-052 · BAIXA · Pós-condição do add espera só ~5 s, sem pause injetável; se falhar, o rollback não roda e fica um certificado órfão
+
+| Campo | Valor |
+|---|---|
+| Local | [`scripts/entra/maintenance-rotate.ts:332-350`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/maintenance-rotate.ts#L332-L350) |
+| Categoria | logica |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | C06 |
+| Outros locais | [`scripts/entra/maintenance-rotate.ts:385-401`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/maintenance-rotate.ts#L385-L401)<br>[`scripts/entra/maintenance-rotate.ts:454-481`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/maintenance-rotate.ts#L454-L481)<br>[`.github/workflows/entra-maintenance.yml:372-393`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/entra-maintenance.yml#L372-L393) |
+
+**Evidência**
+
+`````ts
+scripts/entra/maintenance-rotate.ts:336-342
+```ts
+  for (let attempt = 0; !created && attempt < 5; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    after = await readTarget(fetcher, token, input.target, objectId);
+```
+comparado com :385-401 (remove) e :454-481 (finalize): `const pause = input.pause ?? (...)` e `for (let attempt = 0; attempt < 10; attempt++)`.
+.github/workflows/entra-maintenance.yml:374 `if [ "$status" -ne 0 ] && [ "$secret_written" != "true" ] && [ -n "$graph_key_id" ]; then` e :393 `graph_key_id="$(jq -r '.newGraphKeyId // empty' ...)"`.
+`````
+
+**Problema**
+
+Depois do PATCH, o add tolera no máximo 5 leituras defasadas, cerca de 5 s, usando setTimeout fixo. Remove e finalize, para o mesmo tipo de convergência eventual do Graph, toleram 10 tentativas e aceitam `pause` injetável, o que permite testar a espera. Se a réplica demorar mais, o script lança 'add-certificate-postcondition-failed' sem imprimir nada no stdout. O PATCH, porém, já foi aplicado. No workflow, graph_key_id fica vazio, o trap de rollback (linha 374) não remove nada e o certificado novo fica órfão no Entra. A partir daí cada nova 'rotate' é bloqueada (exige 2 certificados, linha 287) até alguém rodar repair-orphan manualmente. A variante do add sem pause injetável também não tem teste de convergência, enquanto remove e finalize têm (testes com staleReadsAfterPatch).
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) scripts/entra/maintenance-rotate.ts:275-285. Acrescentar `pause?: (ms: number) => Promise<void>;` à entrada de addRotationCertificate, como em removeExactCertificate (linha 369).
+2) Linhas 332-350. Usar o mesmo padrão de convergência das outras operações.
+ANTES:
+```ts
+  let after = await readTarget(fetcher, token, input.target, objectId);
+  let created = after.keys.find(...);
+  for (let attempt = 0; !created && attempt < 5; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    after = await readTarget(...);
+    created = after.keys.find(...);
+  }
+```
+DEPOIS:
+```ts
+  const pause = input.pause ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
+  let after = await readTarget(fetcher, token, input.target, objectId);
+  let created = after.keys.find(isNew);
+  for (let attempt = 0; !created && attempt < 9; attempt++) {
+    await pause(1000);
+    after = await readTarget(fetcher, token, input.target, objectId);
+    created = after.keys.find(isNew);
+  }
+```
+com `const isNew = (key) => key.displayName === input.displayName && key.key === input.certificateDerBase64;`, para não repetir o predicado das linhas 334 e 340.
+3) tests/entra/maintenance-rotate.test.ts: novo caso de add com `statefulFetcher(..., { staleReadsAfterPatch: 6 })` e `pause = vi.fn(async () => undefined)`, esperando sucesso e `pause` chamado 6 vezes.
+Validação: `npx vitest run tests/entra/maintenance-rotate.test.ts`.
+
+**Ganho**
+
+Menos certificados órfãos e menos intervenção manual (repair-orphan) por atraso de replicação. As três operações passam a ter o mesmo comportamento de espera, e o add ganha cobertura de teste.
+
+**Risco / cuidados da correção**
+
+Baixo: só aumenta a tolerância de espera, limitada a cerca de 9 s, bem abaixo do timeout de 35 min do job.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. Depois do PATCH, o add faz 1 leitura mais até 5 novas tentativas com setTimeout fixo de 1 s (336-342). remove e finalize fazem até 10 leituras e aceitam `pause` injetável (369, 385-401, 411, 454-481). Se a pós-condição falhar, o script lança erro sem escrever no stdout (main, 496-506). Com isso, graph_key_id fica vazio (workflow 393), o trap de rollback não age (374) e o certificado fica órfão. A próxima 'rotate' passa a exigir repair-orphan (workflow 287 e 451+). Só remove e finalize têm teste com staleReadsAfterPatch (linhas 194 e 250 do teste); o add não tem nenhum. A conta da correção está certa: com staleReadsAfterPatch: 6, a leitura inicial e as tentativas 0-4 são obsoletas, a tentativa 5 vê o estado novo e pause é chamado 6 vezes. Severidade baixa é justa, porque existe caminho manual de recuperação.
+
+</details>
+
+---
+
+### BUG-053 · BAIXA · maintenance-rotate devolve keyIds de antes do PATCH, que o próprio Graph já reatribuiu
+
+| Campo | Valor |
+|---|---|
+| Local | [`scripts/entra/maintenance-rotate.ts:352-360`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/maintenance-rotate.ts#L352-L360) |
+| Categoria | logica |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | C06 |
+| Outros locais | [`scripts/entra/maintenance-rotate.ts:285-293`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/maintenance-rotate.ts#L285-L293)<br>[`.github/workflows/entra-maintenance.yml:393-403`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/entra-maintenance.yml#L393-L403)<br>[`server/auth/technical-identity.ts:20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/technical-identity.ts#L20)<br>[`tests/entra/maintenance-rotate.test.ts:129-137`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/entra/maintenance-rotate.test.ts#L129-L137) |
+
+**Evidência**
+
+`````ts
+scripts/entra/maintenance-rotate.ts:221-229: preservedPatchKey não envia keyId (`return { type: 'AsymmetricX509Cert', usage: 'Verify', key: key.key, displayName: key.displayName, ...}`)
+:311 `const { keys } = await readTarget(fetcher, token, input.target, objectId);` (leitura anterior ao PATCH)
+:317-318 `const previousActive = keys.find((key) => key.slot === previousActiveSlot)!;\n  const staleSameSlot = keys.find((key) => key.slot === input.slot)!;`
+:330 `await patchKeys(fetcher, token, objectId, [...preserved, newKey], 'add-certificate');`
+:357-358 `previousActiveKeyId: previousActive.keyId,\n    staleSameSlotKeyId: staleSameSlot.keyId,`
+tests/entra/maintenance-rotate.test.ts:49-54 simula a reatribuição (OLD_B → REASSIGNED_OLD_B), mas as linhas 134-135 esperam `previousActiveKeyId: OLD_B, staleSameSlotKeyId: OLD_A`, que são IDs que deixam de existir depois do PATCH.
+`````
+
+**Problema**
+
+Para preservar os certificados existentes, o PATCH não envia keyId. O Graph então gera keyIds novos para eles, e o teste do próprio script modela esse comportamento. Mesmo assim, addRotationCertificate devolve previousActiveKeyId e staleSameSlotKeyId lidos antes do PATCH, ou seja, IDs que já não existem no Entra. Quem usar esses valores para remover ou correlacionar um certificado recebe 'key-to-remove-missing' ou uma informação errada. Os campos também não têm consumidor: o workflow lê só `.newGraphKeyId` (.github/workflows/entra-maintenance.yml:393). O mesmo efeito invalida o keyId gravado na credencial de runtime (workflow 395-403): o PATCH do finalize (linhas 450-453, de novo sem keyId) reatribui os IDs, e o secret do Pages passa a guardar um keyId inexistente. O runtime só valida que o campo é um UUID (server/auth/technical-identity.ts:20).
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) scripts/entra/maintenance-rotate.ts:343-360. Obter os IDs da leitura posterior ao PATCH pela identidade do certificado, que já é verificada na pós-condição.
+ANTES:
+```ts
+  if (
+    after.keys.length !== 3 ||
+    !created ||
+    !after.keys.some((key) => certificateIdentity(key) === previousActiveIdentity) ||
+    !after.keys.some((key) => certificateIdentity(key) === staleSameSlotIdentity)
+  ) {
+    throw new MaintenanceRotationError('add-certificate-postcondition-failed');
+  }
+  return { ..., previousActiveKeyId: previousActive.keyId, staleSameSlotKeyId: staleSameSlot.keyId, newGraphKeyId: created.keyId };
+```
+DEPOIS:
+```ts
+  const activeAfter = after.keys.find((key) => certificateIdentity(key) === previousActiveIdentity);
+  const staleAfter = after.keys.find((key) => certificateIdentity(key) === staleSameSlotIdentity);
+  if (after.keys.length !== 3 || !created || !activeAfter || !staleAfter) {
+    throw new MaintenanceRotationError('add-certificate-postcondition-failed');
+  }
+  return { ..., previousActiveKeyId: activeAfter.keyId, staleSameSlotKeyId: staleAfter.keyId, newGraphKeyId: created.keyId };
+```
+Alternativa mínima, já que não há consumidor: remover previousActiveKeyId e staleSameSlotKeyId do tipo (linhas 290-291) e do retorno (357-358).
+2) tests/entra/maintenance-rotate.test.ts:134-135: passar a esperar REASSIGNED_OLD_B e REASSIGNED_OLD_A, ou remover essas expectativas se os campos forem retirados. O `removedStaleKeyId` do finalize (linha 474) pode ficar como está, porque identifica o certificado removido no momento da remoção.
+3) Credencial de runtime: registrar em docs/infra/ENTRA_MAINTENANCE_OIDC.md que o `keyId` gravado vale só no momento da criação. Retirar o campo do schema do runtime seria mudança de contrato (technical-identity.ts:20) e exige issue própria.
+Validação: `npx vitest run tests/entra/maintenance-rotate.test.ts`.
+
+**Ganho**
+
+As saídas do script passam a refletir o estado real do Entra, sem IDs fantasmas que levariam a remoções falhas ou a diagnósticos errados.
+
+**Risco / cuidados da correção**
+
+Baixo: nenhum consumidor lê esses campos hoje. Só o teste precisa de ajuste.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado no código e no teste. preservedPatchKey (221-229) não envia keyId. O próprio teste modela a reatribuição pelo Graph (tests/entra/maintenance-rotate.test.ts:49-54 e 62), e finalizeRotation já usa os IDs da leitura posterior (471, 473). Mesmo assim, addRotationCertificate devolve previousActive.keyId e staleSameSlot.keyId lidos antes do PATCH (357-358), e o teste consolida esses valores obsoletos (134-135: OLD_B, OLD_A). Grep: o workflow lê apenas `.newGraphKeyId` (entra-maintenance.yml:393) e apaga add-result.json em seguida (446). Os dois campos não têm consumidor. A observação sobre o keyId do secret de runtime ficar obsoleto depois do finalize é correta e tem impacto nulo hoje, porque technical-identity.ts:20 só valida o formato UUID. A severidade baixa e a correção (preferencialmente remover os campos, ou obtê-los pela identidade do certificado) estão adequadas.
+
+</details>
+
+---
+
+### BUG-054 · BAIXA · 'Hoje' da Frequência e o corte de datas do Coletor seguem o fuso da agenda do Coletor, e não SCHOOL_TIME_ZONE_V1
+
+| Campo | Valor |
+|---|---|
+| Local | [`server/attendance/service-v2.ts:884-890`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L884-L890) |
+| Categoria | logica |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | X9, C02 |
+| Outros locais | [`migrations/attendance/0030_portal_frequency_pending_v2.sql:63-65`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0030_portal_frequency_pending_v2.sql#L63-L65)<br>[`server/attendance/service-v2.ts:305`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L305)<br>[`server/attendance/service-v2.ts:887-888`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L887-L888)<br>[`server/student-portal/composition/frequency-v2.ts:149`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/frequency-v2.ts#L149)<br>[`server/student-portal/composition/schedule-v1.ts:124`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/schedule-v1.ts#L124)<br>[`shared/student-portal-contracts/policy-v1.ts:86-89`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/policy-v1.ts#L86-L89) |
+
+**Evidência**
+
+`````ts
+83    timezone: z
+84      .string()
+85      .min(1)
+86      .max(80)
+87      .regex(/^[A-Za-z][\w+-]*(?:\/[\w+-]+)*$/u)
+88      .refine((value) => { ... new Intl.DateTimeFormat('pt-BR', { timeZone: value }) ... })
+
+migrations/attendance/0030_portal_frequency_pending_v2.sql:63
+  SELECT (clock_timestamp() AT TIME ZONE COALESCE(schedule_json->>'timezone','America/Bahia'))::date::text INTO v_today
+
+server/attendance/service-v2.ts:305 e 887-888: AT TIME ZONE COALESCE(schedule_json->>'timezone','${SCHOOL_TIME_ZONE_V1}')
+
+Já o Horário do Portal (server/student-portal/composition/schedule-v1.ts:124):
+  (clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today
+
+E a política do Portal normaliza (shared/student-portal-contracts/policy-v1.ts:86-89):
+  timezone: z.enum([SCHOOL_TIME_ZONE_V1, LEGACY_SCHOOL_TIME_ZONE_V1]).transform(() => SCHOOL_TIME_ZONE_V1)
+`````
+
+**Problema**
+
+shared/school-time-zone-v1.ts:1-7 declara America/Bahia como 'a única fonte de toda data e hora'. Mas o 'hoje da escola' da Frequência sai de attendance.school_state_v2.schedule_json->>'timezone', o fuso da agenda gravada pelo Coletor Windows via 'save-settings'. O schema frequencyScheduleV2.timezone (shared/attendance-contracts/frequency-v2.ts:83-101) aceita qualquer zona IANA válida. Os pontos que usam esse fuso:
+- migrations/attendance/0030_portal_frequency_pending_v2.sql:63-65 (read_portal_frequency_v4): o 'today' do Portal decide o 'HOJE' do calendário, o que é 'a confirmar' (pendingTodayV2), quando o dia conta (frequencyCountV2) e o 'restam N dias letivos' (composition/frequency-v2.ts:149);
+- server/attendance/service-v2.ts:887-888 (checkCollectionClock): corte de datas futuras da coleta;
+- server/attendance/service-v2.ts:305 (summaryInTx).
+O Horário (server/student-portal/composition/schedule-v1.ts:124), a política (policy-v1.ts:86-89) e o fallback do aparelho (frequency-page-v3.tsx:587-590) usam o fuso fixo da escola.
+Caso concreto: agenda salva com 'America/Manaus' (UTC−4, aceita por regex + Intl) no instante 2026-11-25T03:30:00Z. O Horário diz hoje = 2026-11-25 (00:30 na Bahia). A Frequência diz HOJE = 2026-11-24 (23:30 em Manaus): o dia 24 ainda não conta como encerrado e o 'restam' fica com um dia a mais. Com America/Bahia ou America/Sao_Paulo o resultado é igual hoje, então a divergência é latente.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+Não alterar o contrato da agenda do Coletor (frequency-v2.ts:83-101). O Coletor Windows, fora deste repositório, grava e lê esse campo para o próprio agendamento. Corrigir apenas o 'hoje' calculado no servidor:
+1) server/attendance/service-v2.ts:886-889 (checkCollectionClock). ANTES:
+  (clock_timestamp() AT TIME ZONE COALESCE(schedule_json->>'timezone','${SCHOOL_TIME_ZONE_V1}'))::date::text AS today,
+  ($2::timestamptz AT TIME ZONE COALESCE(schedule_json->>'timezone','${SCHOOL_TIME_ZONE_V1}'))::date::text AS observed_day
+DEPOIS:
+  (clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today,
+  ($2::timestamptz AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS observed_day
+Manter `FROM attendance.school_state_v2 WHERE academic_year=$1` para preservar o comportamento sem linha. Ajustar o comentário da linha 884.
+2) server/attendance/service-v2.ts:303-307 (só se summaryInTx não for removido pelo achado do 'monthly-summary'). DEPOIS: `SELECT (clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today`, sem parâmetro e sem subselect. Atualizar o comentário da linha 303.
+3) Nova migration migrations/attendance/0031_portal_frequency_school_zone_v2.sql, com o mesmo envelope da 0030: BEGIN, lock_timeout/statement_timeout, GRANT CREATE ON SCHEMA attendance TO frequency_portal_bridge_v2, SET LOCAL ROLE frequency_portal_bridge_v2, CREATE OR REPLACE FUNCTION attendance.read_portal_frequency_v4 idêntica à 0030, restauração do papel, REVOKE e COMMIT. Única diferença: trocar as linhas 63-65 por `v_today:=(clock_timestamp() AT TIME ZONE 'America/Bahia')::date::text;`. Assinatura, dono, grants e formato da resposta ficam iguais, então a ordem de aplicação em relação ao servidor é indiferente.
+4) Comentário de src/features/student-portal/redesign/frequency-page-v3.tsx:702: trocar '(the collection agenda's timezone)' por '(the school's time zone)'.
+5) Testes: em tests/attendance/frequency-pending-today-v2.test.ts ou postgres-v2.test.ts, salvar a agenda com 'America/Manaus' e conferir que read_portal_frequency_v4 e a recusa de data futura usam a data da Bahia. Para isso, comparar `today` com `(clock_timestamp() AT TIME ZONE 'America/Bahia')::date::text` na mesma transação.
+6) Validar: `grep -rn "schedule_json->>'timezone'" server` sem resultado e `npx vitest run` só do arquivo de teste alterado.
+
+**Ganho**
+
+Um único 'hoje' da escola em Frequência, Horário, calendário e Coletor, cumprindo a regra declarada em school-time-zone-v1.ts; remove um subselect por leitura.
+
+**Risco / cuidados da correção**
+
+Baixo; requer migration nova da função e checagem dos valores gravados antes do deploy.
+
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C02** — Duas fontes de fuso no SQL do Portal: 'hoje' segue a agenda do Coletor, matrícula e validFrom usam America/Bahia fixo ([`migrations/attendance/0030_portal_frequency_pending_v2.sql:63-68`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0030_portal_frequency_pending_v2.sql#L63-L68))
+
+  Correção proposta por esse lote:
+
+  Tratar em issue própria (contrato de frequência), em duas etapas:
+  1. Confirmar sem escrita o valor gravado: `SELECT schedule_json->>'timezone', report_schedule_json->>'timezone' FROM attendance.school_state_v2 WHERE academic_year=2026;` e conferir no repositório do Coletor qual zona ele envia em 'save-settings'/'save-report-settings'.
+  2. Restringir só a ESCRITA, mantendo a leitura tolerante: em shared/attendance-contracts/frequency-v2.ts, dentro do superRefine de frequencyScheduleWriteV2 (:148), acrescentar `if (schedule.timezone !== SCHOOL_TIME_ZONE_V1) ctx.addIssue({ code: 'custom', path: ['timezone'], message: 'Fuso horário inválido.' });`, e o mesmo refinamento em frequencyReportScheduleV2 (:192-194) — NÃO alterar frequencyScheduleV2.shape.timezone (:83), para que agendas antigas continuem legíveis (comentário :143-147). Importar SCHOOL_TIME_ZONE_V1 de shared/school-time-zone-v1.ts.
+  3. Só depois de toda agenda gravada estar em America/Bahia: na próxima recriação de read_portal_frequency_v4 (pode ser a mesma migration do achado da regra de sessão, como dono frequency_portal_bridge_v2, no molde de 0030:10-13/:76-78), substituir 0030:63-65 por `v_today:=(clock_timestamp() AT TIME ZONE 'America/Bahia')::date::text;`; e em server/attendance/service-v2.ts:305 e :887-888 trocar `COALESCE(...schedule_json->>'timezone'...,'${SCHOOL_TIME_ZONE_V1}')` por `'${SCHOOL_TIME_ZONE_V1}'`, mantendo o mesmo 'hoje' no Coletor, no servidor e no Portal. O GRANT/POLICY de leitura de school_state_v2 dado à ponte (0012:18-19) só pode ser retirado se nenhum outro leitor da ponte o usar (conferir por grep nas migrations).
+  Testes: caso novo de contrato (agenda com 'America/Manaus' recusada na escrita e aceita na leitura); tests/attendance/native-stack-v2.integration.test.ts (v4) e os testes de relógio da coleta em tests/attendance/postgres-v2.test.ts.
+  Validação: `npm run verify`; Portal (Frequência) e coleta respondendo normalmente.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: A divergência existe: read_portal_frequency_v4 (0030:63-65), checkCollectionClock (service-v2.ts:887-888) e summaryInTx (305) usam como 'hoje' o fuso da agenda do Coletor, que aceita qualquer zona IANA. O Horário (schedule-v1.ts:124) e a política (policy-v1.ts:86-89) usam o fuso fixo, e o comentário de frequency-page-v3.tsx:702 confirma a dependência. Porém a correção proposta mudava o contrato do Coletor Windows, cujo código não está no repositório, para um enum com transform. A agenda só é editada lá (frequency-panel-v2.tsx:433), e o Coletor usa o campo no zoneinfo para agendar. Restringir o schema pode recusar salvamentos do Coletor e alterar o valor que ele lê de volta. O mesmo efeito se obtém sem tocar no contrato: o servidor passa a calcular 'hoje' sempre com SCHOOL_TIME_ZONE_V1. Também registrei que hoje o impacto é nulo se a agenda guardar America/Bahia ou America/Sao_Paulo.
+
+</details>
+
+---
+
+### BUG-055 · BAIXA · markPreferredWait grava em device_status_v2 numa transação sem o lock do reset anual, e uma falha dela troca o 'lease-busy' por erro 503
+
+| Campo | Valor |
+|---|---|
+| Local | [`server/attendance/service-v2.ts:1473-1481`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L1473-L1481) |
+| Categoria | bug |
+| Severidade | BAIXA |
+| Confiança do auditor | media |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | C08 |
+| Outros locais | [`server/attendance/service-v2.ts:2361`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2361)<br>[`server/attendance/service-v2.ts:2203`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2203)<br>[`server/attendance/service-v2.ts:2241`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2241) |
+
+**Evidência**
+
+`````ts
+service-v2.ts:1473-1480: `INSERT INTO attendance.device_status_v2(academic_year,device_id,last_seen_at,lease_waiting_since) VALUES(...) ON CONFLICT(academic_year,device_id) DO UPDATE ...`. Chamada em 2361-2366:
+  } catch (error) {
+    if (error instanceof FrequencyErrorV2 && error.detail === PREFERRED_WAIT_DETAIL_V2)
+      await database.transaction((tx) => markPreferredWait(tx, input.academicYear, device(actor)));
+    throw error;
+  }
+Essa transação não chama lockResetWriterV1, lockYearResetSharedV1 nem lockDevice. O próprio arquivo define a regra em 2203-2209: "Its one write that a reset must see, a device showing up for the first time, takes the year's lock first", e statusOperation (2241-2247) chama recordFrequencyResetWriteV2 quando a linha do dispositivo é inserida.
+`````
+
+**Problema**
+
+1) Se a desistência de lease ocorrer durante ou logo após um reset do ano (resetFrequencyYearV2 apaga device_status_v2, linha 2429), o INSERT recria a linha do dispositivo sem o lock do reset e sem registrar a escrita (record_reset_write_v2). É exatamente o que a regra do arquivo proíbe. 2) Se essa segunda transação falhar (por exemplo 55P03 ou queda de conexão), a exceção dela substitui o erro original: em vez do 409 'lease-busy' (rotina, ignorado no rastro em frequency-http-v2.ts:44), o Coletor recebe 503 'unavailable' e uma falha falsa é gravada no rastro de 7 dias.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1. service-v2.ts:1473-1481: trocar o upsert por um UPDATE puro. A linha sempre existe nesse fluxo, porque o computador já fez status ou lease antes:
+  UPDATE attendance.device_status_v2 SET last_seen_at=clock_timestamp(),
+    lease_waiting_since=CASE WHEN lease_waiting_since>clock_timestamp()-$3::integer*interval '1 second' THEN lease_waiting_since ELSE clock_timestamp() END
+  WHERE academic_year=$1 AND device_id=$2::uuid
+2. service-v2.ts:2362-2366: proteger contra o reset e preservar o erro original:
+  if (error instanceof FrequencyErrorV2 && error.detail === PREFERRED_WAIT_DETAIL_V2)
+    await database.transaction(async (tx) => {
+      await lockYearResetSharedV1(tx);
+      await markPreferredWait(tx, input.academicYear, device(actor));
+    }).catch(() => undefined);
+  throw error;
+3. Teste: o caso 'the preferred computer sends the frequency; a reserve waits, then covers for it' (tests/attendance/postgres-v2.test.ts:428-472) continua válido, porque o reserva já fez lease antes de esperar. Acrescentar um caso em que markPreferredWait falha (mock de transaction rejeitando) e verificar que o erro propagado continua com code 'lease-busy'.
+Validação: npm run verify.
+
+**Ganho**
+
+Mantém a regra de que toda escrita do ano visível ao reset passa pelo lock e evita 503 e falhas falsas no rastro quando só o registro da espera falha.
+
+**Risco / cuidados da correção**
+
+Baixo. A única diferença é não criar a linha quando ela não existe, o que nesse fluxo só ocorreria logo após um reset, e então o próximo status a recria pelo caminho correto.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. markPreferredWait (1473-1481) faz um upsert em device_status_v2 numa transação própria (2362-2365) sem lockYearResetSharedV1 nem recordFrequencyResetWriteV2, o que contraria a regra declarada em 2203-2209. Além disso, uma exceção nessa segunda transação substitui o FrequencyErrorV2('lease-busy'): o `throw error` não chega a executar, e frequency-http-v2.ts:44/61 transforma a nova exceção em 503 'unavailable' e grava uma falha falsa, já que 'lease-busy' está em ROUTINE. A janela de reset é estreita, porque depois do reset a escola fica pausada e acquireLease falha antes por 'paused'. Isso justifica a severidade baixa e a confiança média, mas o desvio é real. A correção está correta. Com o UPDATE puro, a linha não é recriada depois do reset, e o lock compartilhado passa a ser só uma proteção extra. Preservar o erro original é o comportamento esperado, e a linha sempre existe porque o Coletor faz status a cada 30 s, que a insere pelo caminho travado (2241-2247).
+
+</details>
+
+---
+
+### BUG-056 · BAIXA · Conselho recalcula o motivo de inelegibilidade com precedência diferente do núcleo (N/C antes de R/R) e grava o motivo errado no fechamento
+
+> **PR #1559 (Conselho, rascunho):** esta PR já remove ou corrige este trecho. Não aplicar esta correção se a #1559 for integrada. Na #1559, eligibility() (relational-council-v3.ts:112-113) testa 'failed-repeat' antes de 'failed-no-show', na mesma ordem do núcleo, e o comentário das l.79-80 registra isso. O contrato não tem mais o campo label na elegibilidade, e motivo_elegibilidade deixa de ser gravado porque conselho_fechamento_item é removida.
+
+| Campo | Valor |
+|---|---|
+| Local | [`server/gradebook/application/council/relational-council-v3.ts:153-173`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L153-L173) |
+| Categoria | logica |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | resolvido/removido pela #1559 |
+| Lote(s) de origem | C10, X9 |
+| Outros locais | [`src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1.ts:117-125`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1.ts#L117-L125)<br>[`src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1.ts:153-161`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1.ts#L153-L161)<br>[`server/gradebook/application/council/relational-council-v3.ts:713`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L713)<br>[`server/gradebook/application/read-models/performance/relational-performance-v2.ts:157-161`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/relational-performance-v2.ts#L157-L161) |
+
+**Evidência**
+
+`````ts
+relational-council-v3.ts:153-166
+  if (projections.some((item) => item.recovery?.classification === 'failed-no-show'))
+    return { eligible: false, code: 'failed-no-show', label: 'Há recuperação marcada como não comparecimento.', ...};
+  if (projections.some((item) => item.recovery?.classification === 'failed-repeat'))
+    return { eligible: false, code: 'failed-repeat', ...};
+:167 `if (failed > maxCouncilComponents)`
+Núcleo src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1.ts:117-125 verifica 'failed-repeat' PRIMEIRO (visibleResult 'REPROVADO', reason 'component:failed-repeat') e só depois (153-161) 'failed-no-show'. :176 também recalcula `failedComponentCount > input.maxCouncilComponents`.
+O motivo é persistido no fechamento: relational-council-v3.ts:713 `motivo: student.eligibility.label`.
+`````
+
+**Problema**
+
+O Conselho recebe do núcleo apenas state, label e councilEligibility (relational-performance-v2.ts:157-161) e re-deriva o motivo com outra ordem. Em relational-council-v3.ts:153-159, o teste `projections.some((item) => item.recovery?.classification === 'failed-no-show')` vem antes de 'failed-repeat' (160-166). No núcleo, resolve-simplified-annual-outcome-v1.ts:117-125, R/R é verificado primeiro ('REPROVADO', reason 'component:failed-repeat') e N/C só depois (153-161). Um aluno com R/R num componente e N/C em outro tem resultado calculado 'REPROVADO', mas eligibility.code 'failed-no-show' com o rótulo 'Há recuperação marcada como não comparecimento.'. Esse rótulo aparece no detalhe (relational-council-page-v3.tsx:369) e na lista de não elegíveis (page:1089) e é gravado em conselho_fechamento_item.motivo_elegibilidade (relational-council-v3.ts:713 `motivo: student.eligibility.label`). É uma regra concorrente ao núcleo (AGENTS.md), divergente num caso raro, mas possível.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+Correção mínima: em server/gradebook/application/council/relational-council-v3.ts, mover o bloco 160-166 (failed-repeat) para antes do bloco 153-159 (failed-no-show), alinhando à ordem do núcleo (resolve-simplified-annual-outcome-v1.ts:117 antes de :153).
+Correção definitiva, sem mudança de contrato: derivar o motivo do resultado já calculado pelo núcleo. No trecho 145-180 de eligibility(), depois dos testes de 'in-progress' e 'recovery', usar `annual.label`:
+ANTES: os dois `if (projections.some(...))` (153-166) e `if (failed > maxCouncilComponents)` (167-173).
+DEPOIS:
+if (annual.label === 'REPROVADO') return { eligible: false, code: 'failed-repeat', label: 'R/R determina reprovação automática, sem deliberação do Conselho.', failedComponentCount: failed };
+if (annual.label === 'REPROVADO POR NÃO COMPARECIMENTO') return { eligible: false, code: 'failed-no-show', label: 'Há recuperação marcada como não comparecimento.', failedComponentCount: failed };
+if (annual.label === 'REPROVADO APÓS RECUPERAÇÃO') return { eligible: false, code: 'above-limit', label: `Reprovação em ${failed} componentes, acima do limite de ${maxCouncilComponents}.`, failedComponentCount: failed };
+Os rótulos são os já existentes, sem texto novo. Os valores vêm de SIMPLIFIED_VISIBLE_ANNUAL_RESULTS_V1 (resolve-simplified-annual-outcome-v1.ts:5-17), que já é o enum do contrato (shared/gradebook-contracts/performance/relational-performance-v2.ts:147). A contagem `failed` continua só para exibição (failedComponentCount), com o mesmo filtro do núcleo. Se o responsável preferir expor `reasons[0]` do núcleo, isso exige issue [BN][CONTRATO] própria (relational-performance-v2.ts:157-161 e o schema 145-151).
+Testes: em tests/gradebook/council-v3/relational-council-service-v3.test.ts, acrescentar um aluno sintético com rec_rr_mask num componente e rec_nc_mask em outro, esperando eligibility.code 'failed-repeat', calculatedResult 'REPROVADO' e, após fechar, motivo_elegibilidade com o rótulo de R/R. Os casos atuais de N/C isolado e de acima do limite devem continuar verdes.
+Validar com npm run verify.
+
+**Ganho**
+
+Motivo exibido e gravado no fechamento coerente com o resultado calculado. Elimina um cálculo concorrente do núcleo.
+
+**Risco / cuidados da correção**
+
+Baixo para a reordenação. A versão via contrato exige issue própria.
+
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **X9** — Conselho recalcula 'componentes reprovados' e a precedência do resultado anual por conta própria e explica o motivo errado quando há R/R e N/C juntos ([`server/gradebook/application/council/relational-council-v3.ts:103-177`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L103-L177))
+
+  Correção proposta por esse lote:
+
+  Correção mínima: em server/gradebook/application/council/relational-council-v3.ts mover o bloco das linhas 160-166 (failed-repeat) para antes do bloco 153-159 (failed-no-show), alinhando com o núcleo.
+  Correção completa (preferível): calcular o resultado anual uma vez e derivar o motivo de `reasons`: em readWorkspace (linhas 268-290), para cada aluno chamar `resolveSimplifiedAnnualOutcomeV1({ status, components: projections.map(p => p.recovery!), maxCouncilComponents })` quando todas as projeções existirem (ou fazer o `collect` de readRelationalPerformanceV2 também entregar o `annual` já calculado em makeRow, relational-performance-v2.ts:145-152) e mapear `annual.reasons[0]` ('component:failed-repeat' => 'failed-repeat', 'component:failed-no-show' => 'failed-no-show', 'failed-components:N:above-council-limit:M' => 'above-limit', ...) e `failedComponentCount` do próprio resultado, apagando o filtro 113-117.
+  Teste: em tests de Conselho v3, caso com um componente R/R e outro N/C esperando code 'failed-repeat'.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: A divergência é real. O núcleo (resolve-simplified-annual-outcome-v1.ts:117-125) devolve state 'final' e 'REPROVADO' quando há R/R, antes de olhar N/C (153-161). O Conselho, em eligibility() (153-166), testa 'failed-no-show' antes de 'failed-repeat'. Um aluno com R/R num componente e N/C em outro recebe o motivo de N/C ao lado do resultado 'REPROVADO', e esse motivo é gravado em conselho_fechamento_item (linha 713). Corrijo um detalhe da evidência: não existe 'chip N/C' de elegibilidade. A linha 63 da página é o rótulo do resultado por componente, que está correto. O motivo errado aparece no Alert do detalhe (page:369) e na lista de não elegíveis (page:1089). Acrescento uma correção definitiva que dispensa mudança de contrato: calculatedAnnual.label (visibleResult) já traz a precedência do núcleo e distingue os três casos. Severidade baixa mantida.
+
+</details>
+
+---
+
+### BUG-057 · BAIXA · Resumo da importação: 'Notas novas (N)' soma histórico, cadastro e Relação; demais campos do resumo são constantes legadas
+
+| Campo | Valor |
+|---|---|
+| Local | [`server/gradebook/application/import/relational-import-writer.ts:129-146`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/relational-import-writer.ts#L129-L146) |
+| Categoria | logica |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | C10 |
+| Outros locais | [`src/features/gradebook/import/import-panel.tsx:602-603`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-panel.tsx#L602-L603)<br>[`shared/gradebook-contracts/imports/import-persistence-transport-v9.ts:56-87`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/imports/import-persistence-transport-v9.ts#L56-L87)<br>[`server/gradebook/application/import/relational-import-writer.ts:1012`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/relational-import-writer.ts#L1012)<br>[`server/gradebook/application/import/relational-import-writer.ts:1178-1182`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/relational-import-writer.ts#L1178-L1182) |
+
+**Evidência**
+
+`````ts
+relational-import-writer.ts:129-146
+  const committedWrites = { logicalSources: 0, sourceFileVersions: 0, importBatchVersions: importWritten ? 1 : 0, assessmentComponentVersions: 0,
+    academicRecordVersions: Math.max(0, writes - (importWritten ? 1 : 0)), logicalSourceRecordAssociationVersions: 0, total: writes } as const;
+  return { assessmentDefinitions: { total: 0, resolved: 0, blocked: 0 }, assessmentComponents: {...0}, academicRecords: {...0}, plannedWrites: committedWrites, committedWrites } as const;
+`writes` também soma fechamento_historico (1012 `state.writes += await run(... fechamento_historico ...)`), vinculo_historico (522 `state.writes++`), professor/disciplina/turma/aluno/vinculo e instrumentos (977).
+UI src/features/gradebook/import/import-panel.tsx:602-603: `const grades = response.summary.committedWrites.academicRecordVersions; return [grades > 0 ? `Notas novas (${grades})` : 'Dados atualizados', 'success'];`, aplicado a todo arquivo, inclusive à Relação (linha 644).
+`````
+
+**Problema**
+
+O único número do resumo lido pela UI não conta notas. Uma Relação com 30 alunos novos mostra 'Notas novas (60+)' (aluno + vínculo + turma), embora não grave nota alguma. Uma planilha que altera um único AM mostra 'Notas novas (2)' (histórico + fechamento). Os demais campos (assessmentDefinitions, assessmentComponents, academicRecords, logicalSources, sourceFileVersions, assessmentComponentVersions, logicalSourceRecordAssociationVersions e plannedWrites idêntico a committedWrites) são sempre zero ou duplicados, resquício do antigo esquema streams/versions. O validador só exige que summary seja objeto (import-persistence-transport-v9.ts:595).
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) relational-import-writer.ts:54-61: acrescentar `gradeWrites: number;` a ImportStateV9 e inicializar com 0 em 1154-1161.
+2) Somar só fatos de nota/fechamento: em reconcileInstrumentNotesV9 (806-811, 816-821, 825-830) trocar `state.writes += await academicRun(...)` por `const n = await academicRun(...); state.writes += n; state.gradeWrites += n;`; idem em writeClosingRowV9 (865-870, 876-893, 895-914).
+3) summary(writes, importWritten) → summary(writes, gradeWrites): `academicRecordVersions: gradeWrites`. Em 1181 passar `result.gradeWrites`. Para persist-relacao o valor fica 0 e o chip mostra 'Dados atualizados'.
+4) Opcional, por issue [BN][CONTRATO]: enxugar ImportPersistenceSummaryV9 (shared/gradebook-contracts/imports/import-persistence-transport-v9.ts:56-87) para `{ committedWrites: { academicRecordVersions: number; total: number } }` e remover os zeros de summary().
+5) Testes que usam esses campos: tests/gradebook/import/import-result-rows-v1.test.tsx, relational-import-performance-v11.test.ts, bounded-import-queue.test.ts, import-commit-diagnostics-v1.test.ts, relational-import-idempotency-v11.test.ts, import-commit-diagnostics-http-v1.test.ts e relational-import-native-v9.test.ts. Acrescentar caso: Relação aplicada → academicRecordVersions 0; uma nota inserida → 1.
+
+**Ganho**
+
+O chip da importação passa a refletir as notas e fechamentos gravados. O payload perde cerca de 15 campos constantes.
+
+**Risco / cuidados da correção**
+
+Baixo. A mudança é só na contagem informativa. O enxugamento do contrato exige issue própria.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O achado procede integralmente. summary() (129-146) calcula academicRecordVersions como writes menos o lote de importação, e `writes` soma vinculo_historico (522), fechamento_historico (1012), cadastro, turma e instrumentos. A UI mostra esse número como 'Notas novas (N)' (import-panel.tsx:602-603), inclusive para a Relação. Os próprios testes consagram o erro: tests/gradebook/import/relational-import-native-v9.test.ts:159 espera academicRecordVersions 4 para uma Relação, que não grava nota, e relational-import-idempotency-v11.test.ts:242 espera 1 para a simples troca do nome do professor. Nenhum outro leitor de summary existe em server, workers ou functions. O state já tem academicWrites, mas ele inclui cadastro e instrumentos, então o contador separado de notas e fechamentos proposto é correto. As linhas citadas (54-61, 806-830, 865-914, 1153-1161, 1181) conferem. Ao aplicar, as expectativas desses dois testes passam a 0. Severidade baixa justa.
+
+</details>
+
+---
+
+### BUG-058 · BAIXA · CONT.SE/SOMASE com critério numérico não conta número guardado como texto, ao contrário do mesmo critério escrito como texto
+
+| Campo | Valor |
+|---|---|
+| Local | [`server/gradebook/onedrive-sync/links/recalc/functions-v1.ts:222-238`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/functions-v1.ts#L222-L238) |
+| Categoria | bug |
+| Severidade | BAIXA |
+| Confiança do auditor | media |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | C13 |
+| Outros locais | [`server/gradebook/onedrive-sync/links/recalc/functions-v1.ts:173-193`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/functions-v1.ts#L173-L193) |
+
+**Evidência**
+
+`````ts
+functions-v1.ts:225-226:
+```ts
+225  if (typeof criteria === 'number')
+226    return (value) => typeof value === 'number' && value === criteria;
+```
+O critério em texto "7" passa por numberCriteriaV1 (174-181), que também aceita texto numérico:
+```ts
+177    (typeof value === 'string' && parseNumberTextV1(value) === n);
+```
+Execução no commit atual: COUNTIF({7;"7"}, 7) deu 1 e COUNTIF({7;"7"}, "7") deu 2.
+`````
+
+**Problema**
+
+O motor trata de forma diferente dois critérios que o Excel trata igual: o Excel converte o critério numérico para texto ('=7') e conta números e textos numéricos nos dois casos. Uma nota digitada como texto ('7') numa faixa contada com =CONT.SE(B:B;C1), em que C1 é numérico, dá resultados diferentes no motor e no Excel. A prova costuma pegar o caso, mas ele vira uma divergência evitável. A confiança é média porque o comportamento do Excel pt-BR deve ser confirmado na fixture.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+functions-v1.ts:225-226.
+ANTES:
+```ts
+if (typeof criteria === 'number')
+  return (value) => typeof value === 'number' && value === criteria;
+```
+DEPOIS: `if (typeof criteria === 'number') return numberCriteriaV1('', criteria);`
+Antes de integrar, acrescentar à planilha FUNCOES (gerada pelos scripts que comandam o Excel, conforme o cabeçalho de tests/gradebook/fixtures/recalc-excel-v1.ts) uma célula =CONT.SE(faixa com 7 e "7";7) e confirmar o resultado salvo pelo Excel. O teste 'one formula per function' passa a cobrir o caso. Se o Excel der 1, a correção certa é a inversa: o critério em texto também não deve aceitar texto. Validar com vitest de recalc-v1.test.ts.
+
+**Ganho**
+
+Um critério com o mesmo significado dá o mesmo resultado nas duas formas, e cai uma fonte de divergências.
+
+**Risco / cuidados da correção**
+
+Depende do resultado do Excel. Por isso a correção deve ser confirmada na fixture antes de integrar.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado no código e por execução. COUNTIF({7;"7"},7) deu 1 e COUNTIF({7;"7"},"7") deu 2. Os dois caminhos de criteriaV1 discordam entre si: a linha 225-226 de um lado, numberCriteriaV1 (174-181) do outro. Logo, pelo menos um deles difere do Excel, que trata da mesma forma um critério numérico e o mesmo critério escrito como texto. A correção prudentemente manda confirmar o resultado na fixture gerada pelo Excel antes de integrar, e prevê a correção inversa se for o caso. Severidade baixa adequada.
+
+</details>
+
+---
+
+### BUG-059 · BAIXA · PROCV ignora erro no 4º argumento e 0^-1 dá #NÚM! em vez de #DIV/0!
+
+| Campo | Valor |
+|---|---|
+| Local | [`server/gradebook/onedrive-sync/links/recalc/functions-v1.ts:672`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/functions-v1.ts#L672) |
+| Categoria | bug |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | C13 |
+| Outros locais | [`server/gradebook/onedrive-sync/links/recalc/evaluate-v1.ts:218-220`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/evaluate-v1.ts#L218-L220)<br>[`server/gradebook/onedrive-sync/links/recalc/values-v1.ts:122-128`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/values-v1.ts#L122-L128) |
+
+**Evidência**
+
+`````ts
+functions-v1.ts:672:
+```ts
+const exact = lastArgIsOmittedV1(args, 3) ? false : !toBooleanV1(scalarOfV1(ctx, args[3]!));
+```
+toBooleanV1 pode devolver um ExcelErrorV1. `!erro` é false, então a busca vira aproximada. Execução no commit atual: VLOOKUP(7, A1:B3, 2, 1/0), com A1:A3 = 1, 5, 10, deu "y". O Excel dá #DIV/0!.
+evaluate-v1.ts:218-220:
+```ts
+218    case '^':
+219      if (x === 0 && y === 0) return errorV1(ERR_V1.NUM);
+220      return numberResultV1(x ** y);
+```
+Para 0^-1, `x ** y` é Infinity e numberResultV1 transforma em #NÚM! (36, confirmado na execução). O Excel dá #DIV/0!.
+`````
+
+**Problema**
+
+São duas divergências em que o motor dá um palpite em vez de copiar o Excel, contrariando o princípio do módulo descrito em values-v1.ts:4-8. A prova só pega o problema quando os valores antigos passam pelo mesmo caminho. Se o 4º argumento do PROCV depende de uma célula do vínculo que passa a dar erro com os valores novos, o motor grava um valor achado por busca aproximada onde o Excel mostraria erro.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) functions-v1.ts:672.
+ANTES: `const exact = lastArgIsOmittedV1(args, 3) ? false : !toBooleanV1(scalarOfV1(ctx, args[3]!));`
+DEPOIS:
+```ts
+const approximate = lastArgIsOmittedV1(args, 3) ? true : toBooleanV1(scalarOfV1(ctx, args[3]!));
+if (isErrorV1(approximate)) return approximate;
+const exact = !approximate;
+```
+2) evaluate-v1.ts:219. Antes do caso 0^0, acrescentar `if (x === 0 && y < 0) return errorV1(ERR_V1.DIV0);`.
+3) Testes unitários, no mesmo arquivo do achado de ÍNDICE: VLOOKUP com 4º argumento 1/0 dá #DIV/0!; 0^-1 dá #DIV/0!; 0^0 continua #NÚM!. Validar com vitest.
+
+**Ganho**
+
+Duas divergências a menos em relação ao Excel e nenhum valor gravado onde o Excel mostraria erro.
+
+**Risco / cuidados da correção**
+
+Nenhum risco relevante. O comportamento só muda em entradas que hoje estão erradas.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado por execução. VLOOKUP(7,A1:B3,2,1/0) deu 'y', e o Excel dá #DIV/0!: `!toBooleanV1(erro)` é false (functions-v1.ts:672), e a busca vira aproximada. 0^-1 deu #NÚM! (código 36), porque numberResultV1(Infinity) transforma o resultado (evaluate-v1.ts:220); o Excel dá #DIV/0!. A correção é pequena, correta e só muda entradas que hoje estão erradas. Severidade baixa adequada.
+
+</details>
+
+---
+
+### BUG-060 · BAIXA · Texto que o Excel converte em número (data, hora, notação científica) vira #VALOR! em vez de 'não suportado'
 
 | Campo | Valor |
 |---|---|
@@ -143,7 +687,74 @@ Verificador: Confirmado. Executei "1/2"+0 e "1E3"+0 e os dois deram #VALOR!, enq
 
 ---
 
-### BUG-065 · BAIXA · Busca de conta por e-mail duplicada entre Grupos e Acessos: em Grupos, um 400 do Graph vira 503 em vez de cair no filtro por `mail`
+### BUG-061 · BAIXA · Achados da Relação gerados no servidor não respeitam os limites de classCode/subject da Auditoria: com rótulo de turma longo, o snapshot é recusado e a Auditoria da planilha fica desatualizada (AUDIT-INVALID)
+
+| Campo | Valor |
+|---|---|
+| Local | [`server/gradebook/onedrive-sync/server-audit-v1.ts:180-249`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/server-audit-v1.ts#L180-L249) |
+| Categoria | bug |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C12 |
+| Outros locais | [`server/gradebook/onedrive-sync/write-prepared-v1.ts:212-233`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/write-prepared-v1.ts#L212-L233)<br>[`server/gradebook/onedrive-sync/write-prepared-v1.ts:401-404`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/write-prepared-v1.ts#L401-L404)<br>[`shared/gradebook-contracts/imports/import-diagnostics-v1.ts:178-180`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/imports/import-diagnostics-v1.ts#L178-L180)<br>[`src/features/gradebook/import/import-diagnostics-v1.ts:741-753`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-diagnostics-v1.ts#L741-L753)<br>[`server/gradebook/application/import/unbound-students-v1.ts:66-73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/unbound-students-v1.ts#L66-L73) |
+
+**Evidência**
+
+`````ts
+server-audit-v1.ts:189-190 `classCode: offer.turmaCodigo, subject: offer.disciplina,` (student-name-mismatch); :213-214 idem em classNotInRelationItemV1; :244-245 idem em studentsNotInRelationV1. Só relationReviewItemsV1 corta: :325 `classCode: origin.classCode.slice(0, 24)`.
+Contrato da Auditoria: shared/gradebook-contracts/imports/import-diagnostics-v1.ts:179-180 `if (!optionalStringWithin(value.classCode, 24)) return false; if (!optionalStringWithin(value.subject, 160)) return false;`.
+Contrato V9 aceita mais: import-persistence-transport-v9.ts `nonEmptyText(value.turmaCodigo, 32)` e `nonEmptyText(value.disciplina, 256)`; a turma vem do texto bruto de K3 quando não há código reconhecível (spreadsheet-recognizer.ts:750-751 `(declaredClass && classCodeV1(declaredClass)) || declaredClass || pattern.className`).
+O cliente corta: src/features/gradebook/import/import-diagnostics-v1.ts:747-748 `classCode: bounded(value.classCode, 24)`, `subject: bounded(value.subject, 160)`.
+import-diagnostics-snapshot-v1.ts:36-41 lança InvalidImportDiagnosticsSnapshotV1; write-prepared-v1.ts:403-404 transforma em `context.done('rejected', 'AUDIT-INVALID', null, null)`.
+`````
+
+**Problema**
+
+Em server-audit-v1.ts:189-190 (student-name-mismatch), :213-214 (classNotInRelationItemV1) e :244-245 (studentsNotInRelationV1), os itens usam `classCode: offer.turmaCodigo` e `subject: offer.disciplina` sem corte. Só relationReviewItemsV1 corta (:325 `origin.classCode.slice(0, 24)`). O contrato da Auditoria aceita classCode com até 24 caracteres e subject com até 160 (shared/gradebook-contracts/imports/import-diagnostics-v1.ts:179-180). O pedido V9 aceita turma com até 32 e disciplina com até 256 (import-persistence-transport-v9.ts:512-513). O cliente corta ao montar a Auditoria (src/features/gradebook/import/import-diagnostics-v1.ts:747-748). Quando K3 traz um rótulo livre de 25–32 caracteres sem código de turma reconhecível (spreadsheet-recognizer.ts:750-751, sem achado header-mismatch porque classCodeV1 devolve null em audit-rules-v1.ts:186-189), esse rótulo não está na Relação. classNotInRelationItemV1 gera então um item com classCode acima de 24, replaceGradebookImportDiagnosticsSnapshotV1 lança InvalidImportDiagnosticsSnapshotV1 (import-diagnostics-snapshot-v1.ts:36-41) e a leitura termina como 'rejected/AUDIT-INVALID' (write-prepared-v1.ts:403-404), com memória nula. Nesse caso o banco recusaria a planilha de qualquer forma, porque a turma não existe na Relação (relational-import-writer.ts:1044; BN-DEC-046 14b). O prejuízo real é que a Auditoria da planilha não é regravada: os achados do leitor e o da turma não aparecem, a tela continua com o snapshot anterior e o painel mostra só o código técnico AUDIT-INVALID. Nos outros dois itens a turma existe na Relação e tem código curto. O estouro só ocorreria com disciplina de mais de 160 caracteres, e aí uma planilha que o banco aceitaria seria recusada inteira, mas isso não é realista.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+Cortar os campos de exibição no ponto em que o servidor monta o snapshot, e não nos itens: unbound-students-v1.ts:67-73 reaproveita item.classCode nos avisos da importação manual, que aceitam 32 caracteres, e write-prepared-v1.ts:328-330 usa `${item.classCode}|${item.studentNumber}` para contar heldStudents.
+1) src/features/gradebook/import/import-diagnostics-v1.ts:741-753 — extrair o mapeamento de limites para uma função exportada, por exemplo:
+```ts
+export function boundAuditItemV1(value: GradebookImportDiagnosticAuditItemV1): GradebookImportDiagnosticAuditItemV1 {
+  return { ...value, key: value.key.slice(0, 320), message: value.message.slice(0, 300), recommendedAction: value.recommendedAction.slice(0, 500),
+    ...(value.classCode ? { classCode: bounded(value.classCode, 24) } : {}), ...(value.subject ? { subject: bounded(value.subject, 160) } : {}), /* period, fieldLabel, foundValue, cause, sheetName, cellAddress como hoje */ };
+}
+```
+e usá-la em gradebookImportDiagnosticsAuditRequestV1 (`diagnostics.map(({ studentName: _s, ...value }) => boundAuditItemV1(value))`). O servidor já importa esse módulo (teacher-workbook-preparation-v1.ts:5-9), então não é preciso criar camada nova.
+2) server/gradebook/onedrive-sync/write-prepared-v1.ts:216-217 — ANTES:
+```ts
+const audit = context.input.origin === undefined ? base : { ...base, origin: context.input.origin };
+```
+DEPOIS:
+```ts
+const bounded = { ...base, diagnostics: base.diagnostics.map(boundAuditItemV1) };
+const audit = context.input.origin === undefined ? bounded : { ...bounded, origin: context.input.origin };
+```
+As chaves (key) continuam completas até 320 caracteres, então a unicidade exigida em import-diagnostics-snapshot-v1.ts:37 não muda.
+3) Opcional: remover o `.slice(0, 24)` redundante de server-audit-v1.ts:325.
+Sem mudança de contrato nem migration.
+Teste em tests/gradebook/onedrive-sync/process-workbook-v1.test.ts (ou num teste de write-prepared): planilha com turmaCodigo de 30 caracteres ausente da Relação. recordAudit deve receber o item 'student-not-in-relation' com classCode de 24 caracteres, o resultado não pode ser AUDIT-INVALID e o pedido deve seguir para persist, que o recusa como na importação manual. Validar com `npx vitest run` no arquivo alterado e com `tsc`.
+
+**Ganho**
+
+A planilha com rótulo de turma incomum passa a ter o achado correto na Auditoria e as demais regras seguem como na importação manual, em vez de falhar silenciosamente como AUDIT-INVALID.
+
+**Risco / cuidados da correção**
+
+Baixo: só trunca campos de exibição da Auditoria; chaves (key) continuam completas e únicas.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O defeito existe: os três itens montados em server-audit-v1.ts usam offer.turmaCodigo e offer.disciplina sem corte, enquanto o contrato da Auditoria limita classCode a 24 e subject a 160 (import-diagnostics-v1.ts:179-180). Com isso, replaceGradebookImportDiagnosticsSnapshotV1 lança InvalidImportDiagnosticsSnapshotV1 e write-prepared-v1.ts:403-404 devolve 'rejected/AUDIT-INVALID'. O impacto, porém, está exagerado. O único caminho realista é a turma que não está na Relação (classNotInRelationItemV1), e nele o banco recusa a planilha inteira de qualquer jeito (relational-import-writer.ts:1044 'Turma ... não existe na Relação'; BN-DEC-046 14b em DECISIONS.md:369). Então 'nenhuma nota é gravada' acontece com ou sem o bug, e na importação manual também não seria gravada. Nos outros dois itens a turma está na Relação, portanto tem código curto. Lá o estouro só aconteceria com disciplina de mais de 160 caracteres em K2, o que é irreal. O efeito concreto é a Auditoria da planilha não ser atualizada (nem os achados do leitor nem o da turma) e o painel mostrar AUDIT-INVALID em vez do motivo. O caso também é raro: só um K3 de 25–32 caracteres sem código de turma reconhecível (spreadsheet-recognizer.ts:750-751) chega lá. Severidade rebaixada para baixa.
+
+</details>
+
+---
+
+### BUG-062 · BAIXA · Busca de conta por e-mail duplicada entre Grupos e Acessos: em Grupos, um 400 do Graph vira 503 em vez de cair no filtro por `mail`
 
 | Campo | Valor |
 |---|---|
@@ -152,7 +763,7 @@ Verificador: Confirmado. Executei "1/2"+0 e "1E3"+0 e os dois deram #VALOR!, enq
 | Severidade | BAIXA |
 | Confiança do auditor | media |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C15 |
+| Lote(s) de origem | C15, X3 |
 | Outros locais | [`server/platform/access-http-v1.ts:65-96`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/access-http-v1.ts#L65-L96)<br>[`server/platform/groups/groups-http-v1.ts:233-236`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/groups/groups-http-v1.ts#L233-L236)<br>[`server/platform/groups/groups-http-v1.ts:414-421`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/groups/groups-http-v1.ts#L414-L421) |
 
 **Evidência**
@@ -240,6 +851,20 @@ Uma única regra de busca de conta, e Grupos deixa de responder 'indisponível' 
 
 Baixo: muda só o tratamento de 400 e de caracteres inseguros em Grupos, igualando ao de Acessos.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **X3** — Busca de pessoa no Entra duplicada (Acessos e Grupos) e só uma das cópias recusa caracteres que o Graph lê como parte do endereço ([`server/platform/groups/groups-graph-v1.ts:146-162`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/groups/groups-graph-v1.ts#L146-L162))
+
+  Correção proposta por esse lote:
+
+  1) Unificar: exportar de server/platform/groups/groups-graph-v1.ts uma função findEntraPersonV1(env, email) com a guarda if (/[/\\?#%$]/u.test(email)) return null; antes do GET, mantendo o retorno completo de personFromGraphV1.
+  2) groups-graph-v1.ts:146-162 (person) passa a chamar essa função; access-http-v1.ts:65-96 remove UNSAFE_LOOKUP_V1/findPersonV1 e usa findEntraPersonV1, mapeando { oid: person.id.toLowerCase(), email: normalizeAccessEmailV1(person.email ?? email) } (person.email já vem de mail ?? userPrincipalName; para manter o UPN como hoje, acrescentar userPrincipalName ao retorno interno).
+  3) Opcional: em groups-graph-v1.ts:132 (members) já se filtra isUserV1; aplicar o mesmo filtro no retorno de person() para garantir que só #microsoft.graph.user seja aceito.
+  4) Testes: tests/admin-groups-v1.test.ts — add-member com email contendo '/' ou '%' → person-not-found sem chamada ao Graph; testes de Acessos continuam (setAccessPeopleForTestsV1 mantém a injeção).
+  5) Validação: adicionar e remover um membro e conceder uma área em produção.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: A duplicação e a divergência existem, mas a descrição exagera em um ponto e a severidade é alta demais. Para texto com `$` (ou `/`, `?`, `#`, `%`, `\`), Acessos NÃO encontra a conta: `UNSAFE_LOOKUP_V1` (access-http-v1.ts:66 e 70) devolve null sem chamar o Graph, e a resposta é 404 'account-not-found'. Só no caso de um 400 do Graph para um texto sem esses caracteres (o apóstrofo é o exemplo plausível) Acessos cai no filtro por `mail` enquanto Grupos responde 503. O efeito real em Grupos é responder 'indisponível, tente de novo' (em vez de 'pessoa não encontrada' ou de buscar pelo e-mail) para endereços incomuns, que são raros na escola. Por isso a severidade passa para baixa. A correção proposta continua válida, com o helper no módulo de Graph de usuários já existente, sem camada nova.
@@ -248,7 +873,7 @@ Verificador: A duplicação e a divergência existem, mas a descrição exagera 
 
 ---
 
-### BUG-066 · BAIXA · Falhas da rota da Conciliação são engolidas sem nenhum log no servidor
+### BUG-063 · BAIXA · Falhas da rota da Conciliação são engolidas sem nenhum log no servidor
 
 | Campo | Valor |
 |---|---|
@@ -257,6 +882,7 @@ Verificador: A duplicação e a divergência existem, mas a descrição exagera 
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C16 |
 | Outros locais | [`functions/[[path]].ts:543-558`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/%5B%5Bpath%5D%5D.ts#L543-L558)<br>[`server/gradebook/persistence/postgres/official-gradebook-database-v1.ts:73-76`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/official-gradebook-database-v1.ts#L73-L76)<br>[`server/auth/access-grants-v1.ts:262-268`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/access-grants-v1.ts#L262-L268) |
 
@@ -309,7 +935,7 @@ Verificador: Conferi no código. O catch de http-v1.ts:244-250 converte qualquer
 
 ---
 
-### BUG-067 · BAIXA · Detalhe da Conciliação: candidatos casam turma nula com aluno sem turma, repetem alunos e carregam o domínio inteiro
+### BUG-064 · BAIXA · Detalhe da Conciliação: candidatos casam turma nula com aluno sem turma, repetem alunos e carregam o domínio inteiro
 
 | Campo | Valor |
 |---|---|
@@ -376,7 +1002,7 @@ Verificador: Conferi no código. Em queries-v1.ts:245-250, o filtro `rows.some((
 
 ---
 
-### BUG-068 · BAIXA · Coordenador de gravação de fotos engole falhas de upload, commit, publicação e limpeza sem registrar nada
+### BUG-065 · BAIXA · Coordenador de gravação de fotos engole falhas de upload, commit, publicação e limpeza sem registrar nada
 
 | Campo | Valor |
 |---|---|
@@ -431,7 +1057,7 @@ Verificador: Confirmado: os catch de write-coordinator-v1.ts:155, 165-167, 216-2
 
 ---
 
-### BUG-069 · BAIXA · Portal usa o máximo próprio da prova paralela quando existir; motor e BN usam sempre AV1+AV2 (comentário diz o contrário do código)
+### BUG-066 · BAIXA · Portal usa o máximo próprio da prova paralela quando existir; motor e BN usam sempre AV1+AV2 (comentário diz o contrário do código)
 
 | Campo | Valor |
 |---|---|
@@ -491,7 +1117,7 @@ Verificador: Conferido: academic-reader-v1.ts:431-433 usa `item.maximum ?? terms
 
 ---
 
-### BUG-070 · BAIXA · population-start valida o número de campos da escola com '7 a 9' fixos, divergindo da regra canônica (7 a 13) do policy-service
+### BUG-067 · BAIXA · population-start valida o número de campos da escola com '7 a 9' fixos, divergindo da regra canônica (7 a 13) do policy-service
 
 | Campo | Valor |
 |---|---|
@@ -541,7 +1167,7 @@ Verificador: Confirmei: population-v1.ts:94-96 exige de 7 a 9 linhas da escola, 
 
 ---
 
-### BUG-071 · BAIXA · sessions-read-v2 conta só alunos matriculados, mas 'Encerrar sessões da turma' revoga também as sessões de alunos 'assistido' (status 2) da turma: o total da confirmação fica menor que o efeito real, e o comentário afirma uma equivalência falsa
+### BUG-068 · BAIXA · sessions-read-v2 conta só alunos matriculados, mas 'Encerrar sessões da turma' revoga também as sessões de alunos 'assistido' (status 2) da turma: o total da confirmação fica menor que o efeito real, e o comentário afirma uma equivalência falsa
 
 | Campo | Valor |
 |---|---|
@@ -588,7 +1214,7 @@ Verificador: A divergência de predicado é real e o comentário da linha 161 é
 
 ---
 
-### BUG-072 · BAIXA · Frequência, Horário e Ocorrências devolvem 429 também quando o limitador está indisponível e nunca enviam Retry-After; esqueleto de rota triplicado
+### BUG-069 · BAIXA · Frequência, Horário e Ocorrências devolvem 429 também quando o limitador está indisponível e nunca enviam Retry-After; esqueleto de rota triplicado
 
 | Campo | Valor |
 |---|---|
@@ -596,8 +1222,8 @@ Verificador: A divergência de predicado é real e o comentário da linha 161 é
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C19 |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | C19, X4 |
 | Outros locais | [`server/student-portal/composition/schedule-v1.ts:152-156`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/schedule-v1.ts#L152-L156)<br>[`server/student-portal/composition/incidents-v1.ts:149-153`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/incidents-v1.ts#L149-L153)<br>[`server/student-portal/composition/frequency-v2.ts:22-47`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/frequency-v2.ts#L22-L47)<br>[`server/student-portal/composition/schedule-v1.ts:28-52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/schedule-v1.ts#L28-L52)<br>[`server/student-portal/observability/operation-burst-v1.ts:103-117`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/operation-burst-v1.ts#L103-L117) |
 
 **Evidência**
@@ -622,56 +1248,39 @@ Status corretos para triagem, Retry-After no 429, cerca de 40 linhas a menos e u
 
 Baixo: o status HTTP muda só no caso de limitador indisponível; o corpo da resposta não muda.
 
----
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
 
-### BUG-073 · BAIXA · Frequência, Horário e Ocorrências devolvem 429 quando falta o binding de rate limit, sem Retry-After e com estado errado
+- **X4** — Frequência, Horário e Ocorrências devolvem 429 quando o limitador falha e omitem Retry-After quando o limite estoura ([`server/student-portal/composition/frequency-v2.ts:196-200`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/frequency-v2.ts#L196-L200))
 
-| Campo | Valor |
-|---|---|
-| Local | [`server/student-portal/composition/frequency-v2.ts:196-200`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/frequency-v2.ts#L196-L200) |
-| Categoria | bug |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X4 |
-| Outros locais | [`server/student-portal/composition/schedule-v1.ts:152-156`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/schedule-v1.ts#L152-L156)<br>[`server/student-portal/composition/incidents-v1.ts:149-153`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/incidents-v1.ts#L149-L153)<br>[`server/student-portal/observability/operation-burst-v1.ts:103-117`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/operation-burst-v1.ts#L103-L117) |
+  Correção proposta por esse lote:
 
-**Evidência**
-
-`````ts
-frequency-v2.ts:196-200: `return error instanceof PortalRateLimitErrorV1 ? fail('unavailable', 429) : fail('unavailable', 503);`. O mesmo aparece em schedule-v1.ts:353-356 e incidents-v1.ts:149-153. PortalRateLimitErrorV1 tem dois estados (operation-burst-v1.ts:9-14): 'rate-limited' e 'unavailable' (binding ausente ou resposta inválida). Isso contradiz docs/student-portal/SECURITY_1249.md: 'Binding ausente, erro ou resposta inválida: 503/unavailable, nunca 429 fictício' e 'Excedente: HTTP429 e Retry-After60'. As outras rotas usam portalRateLimitResponseV1 (operation-burst-v1.ts:103-117), que separa os dois casos e envia o header.
-`````
-
-**Problema**
-
-Com binding ausente ou falha do limitador, as três abas respondem 429 (sugere 'espere e tente') em vez de 503. Quando o limite é de fato excedido, respondem 'unavailable' sem Retry-After. O contrato documentado fica divergente entre as rotas do mesmo Portal.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Nos três arquivos, trocar o catch por:
-```ts
-} catch (error) {
-  if (error instanceof PortalRateLimitErrorV1 && error.state === 'rate-limited') {
-    const limited = fail('rate-limited', 429);
-    limited.headers.set('Retry-After', String(error.retryAfterSeconds));
-    return limited;
+  Nos três arquivos, trocar o catch por:
+  ```ts
+  } catch (error) {
+    if (error instanceof PortalRateLimitErrorV1 && error.state === 'rate-limited') {
+      const limited = fail('rate-limited', 429);
+      limited.headers.set('Retry-After', String(error.retryAfterSeconds));
+      return limited;
+    }
+    return fail('unavailable', 503);
   }
-  return fail('unavailable', 503);
-}
-```
-Locais: frequency-v2.ts:196-200, schedule-v1.ts:353-356 e incidents-v1.ts:149-153. Os clientes (src/features/student-portal/frequency/client-v2.ts:81, schedule/client-v1.ts, incidents/client-v1.ts) tratam qualquer resposta !ok como indisponível, então nada muda no front. Testes: em cada teste de rota, um caso 'binding ausente → 503' e outro 'limiter success:false → 429 com Retry-After: 60'.
+  ```
+  Locais exatos: server/student-portal/composition/frequency-v2.ts:196-200, server/student-portal/composition/schedule-v1.ts:152-156 e server/student-portal/composition/incidents-v1.ts:149-153. `fail` usa portalSessionJsonV1 e devolve um Response mutável. Conferir se ele já define Retry-After; se definir, usar set como acima.
+  Chamadores no front: src/features/student-portal/frequency/client-v2.ts:81, schedule/client-v1.ts:87 e incidents/client-v1.ts:87 tratam qualquer !ok como 'unavailable'. Nada muda para o usuário, e o schema de resposta de erro do cliente não é usado para 429.
+  Testes: em cada teste de rota (tests/student-portal, arquivos de frequency-v2, schedule-v1 e incidents-v1), um caso 'binding ausente → 503 state unavailable' e outro 'limiter success:false → 429 state rate-limited com Retry-After: 60'.
+  Validação: npm run verify.
 
-**Ganho**
+</details>
 
-Respostas coerentes com SECURITY_1249 e com as demais rotas do Portal, e diagnóstico correto de falha de configuração (503) separado de excesso de uso (429).
+<details><summary>Notas da verificação</summary>
 
-**Risco / cuidados da correção**
+Verificador: Os três catch (frequency-v2.ts:196-200, schedule-v1.ts:152-156, incidents-v1.ts:149-153) devolvem 429 para qualquer PortalRateLimitErrorV1. O estado 'unavailable' (binding ausente ou falha do limitador, operation-burst-v1.ts:27-28 e 40-41) vira 429, e nenhum 429 traz Retry-After. O tratamento correto já existe em portalRateLimitResponseV1 (103-117). O cliente (frequency/client-v2.ts:48-51) trata os dois como indisponível, então o efeito fica na semântica HTTP e na triagem, o que justifica a severidade baixa. As duplicações citadas existem: o esquema de grade, a consulta read_portal_schedule_v1, jsonOf e o parse duplo do calendário (frequency-v2.ts:146 e schedule-v1.ts:81). Ao unificar o esquema de grade, a Frequência herda o refine de observedAt de schedule-v1.ts:42, o que é aceitável.
 
-Baixo.
+</details>
 
 ---
 
-### BUG-074 · BAIXA · Janela de leitura do OneDrive trata como letivo um dia legado no dia da semana errado, que o Portal não conta
+### BUG-070 · BAIXA · Janela de leitura do OneDrive trata como letivo um dia legado no dia da semana errado, que o Portal não conta
 
 | Campo | Valor |
 |---|---|
@@ -730,43 +1339,152 @@ Verificador: A inconsistência existe: poll-window-v1.ts:88-90 considera letivo 
 
 ---
 
-### BUG-075 · BAIXA · Outbox ao vivo sem limite de tentativas nem descarte: um evento rejeitado é retentado para sempre e linhas não entregues nunca são apagadas
+### BUG-071 · BAIXA · Fechamento de disciplina ausente da edição publicada cria disciplina vazia no Portal e entra no resumo do trimestre
 
 | Campo | Valor |
 |---|---|
-| Local | [`server/student-portal/live/live-outbox-v1.ts:62-125`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-outbox-v1.ts#L62-L125) |
-| Categoria | logica |
+| Local | [`server/student-portal/publication/term-closing-self-v1.ts:108-147`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/publication/term-closing-self-v1.ts#L108-L147) |
+| Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C19 |
-| Outros locais | [`migrations/student-portal/0011_live_event_outbox_v1.sql:5-30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0011_live_event_outbox_v1.sql#L5-L30)<br>[`shared/student-portal-contracts/live-v1.ts:28`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/live-v1.ts#L28)<br>[`server/student-portal/live/live-outbox-v1.ts:197-201`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-outbox-v1.ts#L197-L201) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C41 |
+| Outros locais | [`src/features/student-portal/workspace/student-workspace-v1.tsx:1441`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L1441)<br>[`src/features/student-portal/workspace/student-workspace-v1.tsx:1787`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L1787)<br>[`server/student-portal/publication/term-closing-self-v1.ts:107-130`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/publication/term-closing-self-v1.ts#L107-L130)<br>[`server/student-portal/publication/scoped-self-v2.ts:341-357`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/publication/scoped-self-v2.ts#L341-L357)<br>[`docs/student-portal/TRIMESTER_CLOSING_SPEC.md:74`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/student-portal/TRIMESTER_CLOSING_SPEC.md#L74)<br>[`src/features/student-portal/shell/student-shell-v1.tsx:476`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.tsx#L476) |
 
 **Evidência**
 
 `````ts
-A limpeza só apaga linhas entregues, em live-outbox-v1.ts:66: `WHERE delivered_at<statement_timestamp()-interval '7 days'`. A falha só adia, em live-outbox-v1.ts:120-121: `next_attempt_at=statement_timestamp()+ make_interval(secs=>LEAST(300,power(2,LEAST(attempts,8))::integer))`, sem teto de `attempts`; a migration 0011 tem só `CHECK (attempts >= 0)`. O esquema da linha aceita no máximo 1000 alunos, em live-outbox-v1.ts:20 `student_ids: z.array(...).max(1000)` (e livePublishEventV1 `.max(1000)`), mas a coluna é `student_ids integer[]` sem limite (0011) e `record_gradebook_change_v1` (0006) aceita qualquer cardinalidade. Snapshot: 117251 updates para 9714 inserts (cerca de 12 UPDATEs por evento, quando uma entrega limpa custa 2), o que indica reivindicações repetidas.
+1856:   const subjects = useMemo(
+1857:     () => [...data.subjects].sort((a, b) => a.order - b.order),
+1858:     [data.subjects],
+1859:   );
+1860:   const firstSubjectId = subjects[0]?.subjectId ?? 0;
+1441:                 {subjects.map((item) => (   // barra "Trocar disciplina" lista todas
+1787:               {period && closingOfV1(subject, active) ? (   // relatório só com nota
+Servidor (server/student-portal/publication/term-closing-self-v1.ts:121-128):
+    if (!bySubject.has(source.subjectId) && closings.has(source.subjectId))
+      bySubject.set(source.subjectId, { subjectId: source.subjectId, label: source.label, order: 0, periods: [] });
+Teste que confirma o formato: tests/student-portal/academic/term-closing-v1.test.ts:446-476 ('adding one the projection lacks' → periods: []).
 `````
 
 **Problema**
 
-Qualquer linha que falhe de forma permanente vira um evento envenenado: mais de 1000 student_ids, uma versão fora do contrato ou um erro determinístico no DO. Ela é reivindicada a cada ~5 min indefinidamente. Cada vez, a drenagem lança erro, registra `outcome: 'unavailable'` (linhas 199-200 e 206-218) e incrementa `live_retrying` no painel. A linha nunca é removida, porque a retenção só considera `delivered_at`. A migration 0017 já reconhece que avisos antigos não precisam ser reenviados ("every new security connection reauthorizes"), então guardar pendências velhas não tem valor.
+attachTermClosingsV1 (linhas 124-132) acrescenta à resposta uma disciplina com `periods: []` sempre que a fonte mais recente tem fechamento para uma disciplina que não está na projeção publicada e visível. A fonte é lida por closingSourceV2 em `sources.latest`/readLatestSourceV2 (scoped-self-v2.ts:341-360). O caso típico é uma oferta importada depois da publicação do trimestre. O comentário das linhas 108-111 ainda descreve a R2 antiga ("shown without marks"), substituída em 24/09/2026 (docs/student-portal/TRIMESTER_CLOSING_SPEC.md:74: "o relatório só aparece junto com a nota"). Os períodos-alvo já são filtrados pelos publicados (scoped-self-v2.ts:322-327), mas as disciplinas não.
+
+Efeitos:
+(1) UI. O Boletim esconde a disciplina, porque BulletinListV1 filtra por período (student-workspace-v1.tsx:559-561). Mas a barra "Trocar disciplina" (1441) e a aba "Disciplina" (2010, com seleção inicial firstSubjectId em 1860/1864) a incluem. Como o attach reordena por rótulo e reatribui `order` (133-140), ela pode ser a primeira. SubjectV1View calcula `available = []` e `active = 'T1'` (180-186). Com `period` undefined, não há cartão (1764) nem relatório (1787): a página fica em branco.
+(2) Resumo. buildTermClosingsV1 (102-105), via termClosingSummaryV1 (server/student-portal/academic/term-closing-v1.ts:375-391), conta o fechamento dessa disciplina no resumo do trimestre. Ela pode entrar em attentionSubjectIds e mudar a mensagem (all-good, few-attention ou many-attention). Já o cartão do resumo (term-closing-v1.tsx:156-159) não acha o nome dela e mostra um resumo de atenção sem a disciplina ou com contagem incoerente.
+(3) A resposta leva ao aluno uma leitura feita sobre notas ainda não publicadas, contrariando a R2 vigente.
+
+O teste tests/student-portal/academic/term-closing-v1.test.ts:449-483 fixa o comportamento antigo.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) live-outbox-v1.ts:62-71, inclua pendências velhas na retenção. ANTES: `WHERE delivered_at<statement_timestamp()-interval '7 days'`. DEPOIS: `WHERE (delivered_at<statement_timestamp()-interval '7 days') OR (delivered_at IS NULL AND occurred_at<statement_timestamp()-interval '1 day' AND (lease_until IS NULL OR lease_until<statement_timestamp()))`. O índice parcial `student_portal_live_event_pending_v1` já cobre as pendentes; a tabela é pequena. 2) live-outbox-v1.ts:117-125, no UPDATE de `failed`, pare de reagendar depois de N tentativas (por exemplo, 12): `next_attempt_at=CASE WHEN attempts>=12 THEN 'infinity'::timestamptz ELSE statement_timestamp()+make_interval(...) END` (a limpeza do item 1 remove depois). 3) live-outbox-v1.ts:20 e 46-58, alinhe o contrato ao banco sem perder o aviso: quando `student_ids.length > 1000`, publique como difusão (`studentIds: []`, que em `matches()` já significa todos). Isso é seguro para reautorização. Por exemplo: `student_ids: z.array(...).transform((ids) => (ids.length > 1000 ? [] : ids))`. 4) Testes: em tests/student-portal (testes de outbox postgres/workerd existentes), acrescente uma linha com 1001 ids que deve ser entregue como difusão e uma pendência com occurred_at de 2 dias que deve ser apagada pela limpeza. Validação: `npm run verify`. Depois do deploy, acompanhe `live_retrying` no painel de saúde e a razão upd/ins da tabela.
+1) term-closing-self-v1.ts:119-140. Filtrar as avaliações pelos pares (disciplina, período) presentes na projeção antes de montar fechamentos e resumos, e parar de criar disciplinas.
+ANTES:
+`const { closings, summary, summaries } = buildTermClosingsV1(input);
+if (closings.size === 0) return projection;
+const bySubject = new Map(projection.subjects.map(...));
+for (const source of input.sourceSubjects) if (!bySubject.has(source.subjectId) && closings.has(source.subjectId)) bySubject.set(source.subjectId, { ..., periods: [] });
+const subjects = [...bySubject.values()].sort(...).map((subject, order) => ...);`
+DEPOIS:
+`const shown = new Map(projection.subjects.map((s) => [s.subjectId, new Set(s.periods.map((p) => p.period))]));
+const evaluations = new Map([...input.evaluations].flatMap(([subjectId, list]) => { const kept = list.filter((item) => shown.get(subjectId)?.has(item.period)); return kept.length ? [[subjectId, kept] as const] : []; }));
+const { closings, summary, summaries } = buildTermClosingsV1({ ...input, evaluations });
+if (closings.size === 0) return projection;
+const subjects = projection.subjects.map((subject) => { const list = closings.get(subject.subjectId); return list ? { ...subject, closings: list } : subject; });`
+No `selfResponseV1.parse` (141-147), retirar a troca de `state` (`subjects.length ? 'ready' : 'no-publication'`) e manter o `state` da projeção. A projeção já vem ordenada por orderedSubjectsV2 (scoped-self-v2.ts:150-153).
+
+2) Retirar `sourceSubjects` do tipo de entrada de attachTermClosingsV1 (linha 116) e atualizar o comentário 108-111 para a R2 vigente. NÃO retirar `sourceSubjects` de closingSourceV2 (scoped-self-v2.ts:357), porque termClosingPreviewV2 (scoped-self-v2.ts:396) o usa na prévia do ADM.
+
+3) Testes em tests/student-portal/academic/term-closing-v1.test.ts.
+- Reescrever o caso 449-483 ('adding one the projection lacks'). Com `projection.subjects = []`, o resultado deve ser igual à projeção: nenhuma disciplina, `state` 'no-publication', sem closingSummary/closingSummaries.
+- Acrescentar um caso sintético com a disciplina 77 na projeção, com T1, e avaliações para 77 e 88. Só 77 recebe `closings`, e `attentionSubjectIds` não contém 88.
+- Adaptar o caso 485-522, dando à projeção uma disciplina sintética 77 com T1 e T2.
+
+4) Opcional, defensivo na UI: em student-workspace-v1.tsx:1856-1859, `data.subjects.filter((s) => s.periods.length > 0).sort((a, b) => a.order - b.order)`. Passar essa lista a SummaryV1 em vez de reordenar em 421-424. Com o item 1 isso deixa de ser necessário, e student-shell-v1.tsx:476 não precisa mudar.
+
+Validação: vitest de tests/student-portal/academic/term-closing-v1.test.ts e dos testes de workspace. Depois, npm run verify no head final.
 
 **Ganho**
 
-Tira a possibilidade de laço de retentativa infinito e de linhas órfãs crescendo, e reduz ruído de 'unavailable' na triagem.
+Elimina a disciplina vazia na navegação e a página em branco. Junto com o item 3, garante a regra R2 vigente (relatório só com nota) e evita enviar ao aluno uma leitura de notas ainda não publicadas.
 
 **Risco / cuidados da correção**
 
-Baixo: só descarta pendências com mais de 1 dia, que não têm valor para a reautorização, e amplia a difusão no caso raro de mais de 1000 ids.
+Baixo. O filtro na UI só remove disciplinas que nada exibem. A mudança no servidor altera um teste existente.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O defeito existe. attachTermClosingsV1 (term-closing-self-v1.ts:124-132) acrescenta uma disciplina com `periods: []` quando a fonte mais recente (closingSourceV2, scoped-self-v2.ts:341-360) tem fechamento de uma disciplina ausente da projeção visível. applyPublishedVisibilityV1 já remove disciplinas sem períodos (calendar-v1.ts:380), então essa é a única origem da disciplina vazia. Na UI, ela aparece na barra "Trocar disciplina" (1441) e pode ser a seleção inicial (1860/1864/2010), porque o attach reordena por rótulo (133-140). Sem período, não há cartão nem relatório (1764, 1787). Mas a correção original está incompleta. Filtrar só na UI, ou descartar os fechamentos depois de buildTermClosingsV1, deixa o resumo do trimestre errado. termClosingSummaryV1 (term-closing-v1.ts:375-391) conta o fechamento dessa disciplina em attentionSubjectIds e no código da mensagem, e o cartão (term-closing-v1.tsx:156-159) não acha o nome dela. O filtro precisa ser aplicado às avaliações antes de montar os fechamentos. A âncora passa para o servidor, onde está a causa. sourceSubjects deve continuar existindo em closingSourceV2, porque a prévia do ADM (scoped-self-v2.ts:396) o usa.
+
+</details>
 
 ---
 
-### BUG-076 · BAIXA · Uma única linha com código de diagnóstico desconhecido derruba toda a listagem da Auditoria; o texto de reserva para códigos antigos é inalcançável
+### BUG-072 · BAIXA · Comentário de frequência diz 'Já faltou cerca de 0 dias. Faltando assim, pode reprovar por falta.' quando só há um dia útil passado
+
+| Campo | Valor |
+|---|---|
+| Local | [`shared/attendance-contracts/frequency-comment-v2.ts:118-160`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/attendance-contracts/frequency-comment-v2.ts#L118-L160) |
+| Categoria | bug |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C21 |
+| Outros locais | [`server/attendance/service-v2.ts:516`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L516)<br>[`src/student-portal/demo-data-v3.ts:245`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/demo-data-v3.ts#L245)<br>[`tests/attendance/frequency-comment-v2.test.ts:56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/frequency-comment-v2.test.ts#L56) |
+
+**Evidência**
+
+`````ts
+50: const days = (count: number) => (count === 1 ? '1 dia' : `${count} dias`);
+123: const perDay = totalLessons / all.length;
+124: const absenceDays = totalAbsences / perDay;
+125: const shown = Math.round(absenceDays);
+...
+156:  if (absenceDays + recentRate * remainingSchoolDays > limit)
+157:    return alert(
+158:      'will-pass',
+159:      `Já faltou cerca de ${days(shown)}. Faltando assim, pode reprovar por falta.`,
+
+Reprodução sintética (node --experimental-strip-types): um único dia letivo passado com 5 aulas e 2 faltas X, today='2026-02-03', schoolDays=200, remainingSchoolDays=199 → {"kind":"will-pass","tone":"alert","text":"Já faltou cerca de 0 dias. Faltando assim, pode reprovar por falta."}
+`````
+
+**Problema**
+
+Em frequencyCommentV2 (linhas 118-160), a frase 'will-pass' (linhas 156-160) projeta `recentRate` sobre `remainingSchoolDays` sem exigir que o aluno tenha ao menos um dia arredondado de falta. Exemplo: um único dia útil passado com 5 aulas e 2 X. Nesse caso perDay = 5, absenceDays = 0,4, shown = Math.round(0,4) = 0 e recentRate = 0,4. Como 0,4 + 0,4 × 199 ≈ 80 > 50 (limite = 200/4), o Portal mostra 'Já faltou cerca de 0 dias. Faltando assim, pode reprovar por falta.'. O caso foi reproduzido executando o arquivo atual. A janela é estreita: com dois ou mais dias úteis passados, shown = 0 implica recentRate < 0,25, e absenceDays + recentRate × remainingSchoolDays nunca passa de schoolDays/4. Assim, o texto só aparece quando há exatamente um dia útil passado com aulas (sábados no meio não mudam isso), ou seja, no dia seguinte ao primeiro dia letivo ou quando a leitura de frequência do aluno começa. Mesmo curta, a frase é contraditória e alarmista e aparece para famílias no topo da Frequência. Os testes (tests/attendance/frequency-comment-v2.test.ts) usam um ano sintético com dezenas de dias úteis e não cobrem o caso. A regra tem um único núcleo: server/attendance/service-v2.ts:516 e src/student-portal/demo-data-v3.ts:245 chamam a mesma função.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) shared/attendance-contracts/frequency-comment-v2.ts:156. Correção mínima, sem mudar a regra de projeção. ANTES:
+  if (absenceDays + recentRate * remainingSchoolDays > limit)
+DEPOIS:
+  if (shown >= 1 && absenceDays + recentRate * remainingSchoolDays > limit)
+Com isso, o caso de um dia passa para as frases seguintes, e nenhuma delas se aplica: near-limit exige 30 dias ou mais, in-a-row exige 3 dias seguidos, rising e improving exigem `before` não vazio, e none-this-year/none-recently exigem dias sem marca. O resultado é `null`.
+2) Não acrescente uma amostra mínima, como `recent.length >= RECENT_WEEKDAYS`, nesta correção. Isso suprime a projeção para todos os alunos nas 4 primeiras semanas e é decisão de produto do responsável (decisões de 22/10/2026). Se for desejada, registre-a em issue própria.
+3) 'over-limit' (linha 154) e 'near-limit' (linha 163) já exigem absenceDays > limite ou ≥ 0,6 × limite e não mudam.
+4) Testes em tests/attendance/frequency-comment-v2.test.ts:
+(a) months = [{ days: [{ date: '2026-02-02', shift: 'MATUTINO', slots: [1,2,3,4,5], complete: true }], marks: X nos slots 1 e 2 desse dia }], today '2026-02-03', schoolDays 200, remainingSchoolDays 199 → `toBeNull()`;
+(b) controle: o mesmo dia com 5 X → kind 'will-pass' e texto 'Já faltou cerca de 1 dia. Faltando assim, pode reprovar por falta.', o comportamento atual preservado.
+5) Validar com `npx vitest run tests/attendance/frequency-comment-v2.test.ts tests/attendance/frequency-comment-open-day-v2.test.ts`. Nenhum chamador muda (service-v2.ts:516 e demo-data-v3.ts:245).
+
+**Ganho**
+
+Evita mensagem enganosa e alarmista para famílias no começo do ano ou com histórico curto. Mantém a regra num único núcleo.
+
+**Risco / cuidados da correção**
+
+Baixo. Muda só quando a frase aparece. Exige confirmar com o responsável o tamanho mínimo da amostra.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O bug existe. Rodei o arquivo atual com node --experimental-strip-types: um único dia útil passado, com 5 aulas e 2 faltas X, today 2026-02-03, schoolDays 200 e remainingSchoolDays 199, devolve {kind:'will-pass', text:'Já faltou cerca de 0 dias. Faltando assim, pode reprovar por falta.'}. Há três ajustes. (1) A janela é mais estreita do que o achado diz. Pela própria álgebra da regra, com dois ou mais dias úteis passados, shown = 0 implica recentRate < 0,25, e a projeção não passa de schoolDays/4. Logo, a frase contraditória só aparece com exatamente um dia útil passado, e não 'nas primeiras semanas'. (2) Por isso a severidade justa é baixa: a frase dura um dia por ano para cada aluno com falta parcial no primeiro dia. (3) Exigir 20 dias úteis muda quando a projeção aparece para todos os alunos nas 4 primeiras semanas. Isso é decisão de produto e não deve entrar na correção; basta a guarda shown >= 1. O núcleo é único: service-v2.ts:516 e demo-data-v3.ts:245 chamam a mesma função.
+
+</details>
+
+---
+
+### BUG-073 · BAIXA · Um item com código ou campo fora do catálogo atual torna toda a listagem da Auditoria 'indisponível'; a reserva de texto e o rótulo genérico da tela ficam inalcançáveis
 
 | Campo | Valor |
 |---|---|
@@ -774,7 +1492,7 @@ Baixo: só descarta pendências com mais de 1 dia, que não têm valor para a re
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C21 |
 | Outros locais | [`shared/gradebook-contracts/imports/import-diagnostic-texts-v1.ts:111`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/imports/import-diagnostic-texts-v1.ts#L111)<br>[`functions/api/gradebook/import-diagnostics.ts:76`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/import-diagnostics.ts#L76)<br>[`src/features/gradebook/import/import-diagnostics-client-v1.ts:66`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-diagnostics-client-v1.ts#L66) |
 
@@ -800,20 +1518,24 @@ Banco: gradebook.importacao_diagnostico.codigo TEXT NOT NULL, sem CHECK de lista
 
 **Problema**
 
-O servidor foi escrito para tolerar códigos fora da lista atual: `gradebookImportDiagnosticTextV1` tem um texto genérico para 'contrato mais antigo ou mais novo', e `auditRecord` faz `String(row.codigo)` e `String(row.campo)`. O validador da resposta no navegador, porém, exige que todo item tenha `code` e `fieldKind` da lista atual, e um único item inválido faz a resposta inteira ser tratada como 'unavailable'. Retirar ou renomear um código em GRADEBOOK_IMPORT_DIAGNOSTIC_CODES_V1, como já aconteceu na história do contrato, ou ter uma linha legada com `campo` NULL (que vira o texto 'null'), torna a Auditoria indisponível até que todas as fotografias com o código antigo sejam regravadas. Além disso, a busca `[code]` em objeto literal devolve funções de Object.prototype para códigos como 'constructor', e o `??` não cai na reserva.
+A validação da resposta de leitura (isGradebookImportDiagnosticsAuditListResponseV1, linhas 238-249) aplica isAuditRecord a cada item, e isAuditRecord reaproveita isDiagnosticItem. Isso exige `code` em GRADEBOOK_IMPORT_DIAGNOSTIC_CODES_V1 (linhas 158-163) e `fieldKind` em GRADEBOOK_IMPORT_DIAGNOSTIC_FIELD_KINDS_V1 (linhas 167-174). Um único item fora disso faz o cliente devolver 'unavailable' para a página inteira (src/features/gradebook/import/import-diagnostics-client-v1.ts:66-68). O resto do sistema foi escrito para tolerar códigos fora da lista:
+- o servidor tem texto genérico para 'contrato mais antigo ou mais novo' (shared/gradebook-contracts/imports/import-diagnostic-texts-v1.ts:111-124) e converte com `String(row.codigo)`/`String(row.campo)` (functions/api/gradebook/import-diagnostics.ts:76 e 84);
+- a tela mostra o próprio código como rótulo quando ele não é conhecido (relational-current-audit-page-v2.tsx:88-89);
+- a coluna `codigo` não tem CHECK de lista, e `campo` aceita NULL (migration 0001).
+Como a escrita valida com a mesma lista, nenhuma linha atual quebra a leitura; o risco é latente. Gatilhos concretos: (a) uma aba do ADM aberta com o bundle antigo depois de um deploy que acrescente código ao catálogo, como aconteceu com 'class-move-review' e 'student-not-in-relation', fica com a Auditoria indisponível até recarregar; (b) retirar ou renomear um código sem regravar todas as fotografias; (c) uma linha antiga com `campo` NULL vira o texto 'null' e é recusada. A observação sobre Object.prototype ('constructor') não é alcançável hoje, porque a escrita é validada.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) shared/gradebook-contracts/imports/import-diagnostics-v1.ts: na validação da leitura (`isAuditRecord`, linha 216), aceite `code` como texto não vazio até 64 caracteres em vez de exigir a lista atual, e aceite `fieldKind` desconhecido, normalizado para 'file' no servidor. Exemplo: crie `isDiagnosticItem(value, { strictCode })` e chame com `strictCode: true` só na escrita (linha 213). O tipo de `GradebookImportDiagnosticsAuditRecordV1.code` passa a ser `GradebookImportDiagnosticCodeV1 | (string & {})`.
-2) shared/gradebook-contracts/imports/import-diagnostic-texts-v1.ts:116-124. ANTES:
-  (GRADEBOOK_IMPORT_DIAGNOSTIC_TEXTS_V1 as Readonly<Record<string, ...>>)[code] ?? {...}
+1) shared/gradebook-contracts/imports/import-diagnostics-v1.ts:147: dê a isDiagnosticItem um parâmetro `strictCatalog: boolean`. Com true, mantém as verificações atuais das linhas 158-174. Com false, aceita `stringWithin(value.code, 64)` e `stringWithin(value.fieldKind, 32)`. Na linha 213 (escrita), chame `value.diagnostics.every((item) => isDiagnosticItem(item, true))`. Na linha 217 (isAuditRecord, leitura), chame `isDiagnosticItem(value, false)`. Em GradebookImportDiagnosticsAuditRecordV1, use `Omit<GradebookImportDiagnosticAuditItemV1, 'code' | 'fieldKind'> & { readonly code: string; readonly fieldKind: string }`. A tela já trata `code` como string (relational-current-audit-page-v2.tsx:88 e 116); confira com `tsc` se `cellMeaningV1(value.code, ...)` (linha 97) aceita string.
+2) shared/gradebook-contracts/imports/import-diagnostic-texts-v1.ts:116-124, como endurecimento. ANTES:
+  (GRADEBOOK_IMPORT_DIAGNOSTIC_TEXTS_V1 as Readonly<Record<string, ...>>)[code] ?? { ... }
 DEPOIS:
   Object.hasOwn(GRADEBOOK_IMPORT_DIAGNOSTIC_TEXTS_V1, code)
     ? GRADEBOOK_IMPORT_DIAGNOSTIC_TEXTS_V1[code as GradebookImportDiagnosticCodeV1]
     : { message: 'Problema na planilha.', action: 'Confira a planilha e importe novamente.' }
-3) functions/api/gradebook/import-diagnostics.ts:85: troque `String(row.campo)` por `row.campo === null ? 'file' : String(row.campo)`.
-4) Teste sintético: listagem com um item de código 'codigo-retirado' deve ser aceita e exibir o texto genérico.
-5) Validar: testes do cliente de diagnósticos e `npm run verify`. A mudança toca contrato compartilhado, então registre na issue [BN][CONTRATO].
+3) functions/api/gradebook/import-diagnostics.ts:84: troque `String(row.campo)` por `row.campo === null ? 'file' : String(row.campo)`.
+4) Teste sintético no teste do cliente de diagnósticos: uma resposta 'ready' com um item de código 'codigo-retirado' deve ser aceita pelo validador, e a página deve mostrar o código como rótulo da aba.
+5) Registrar na issue [BN][CONTRATO], porque afrouxa a leitura de contrato compartilhado; a escrita continua estrita. Validar com `npx vitest run tests/gradebook/audit-workspace-ui tests/gradebook/import` e com `npm run verify`.
 
 **Ganho**
 
@@ -823,9 +1545,15 @@ A Auditoria continua disponível quando o catálogo de códigos evolui. A reserv
 
 Baixo. Afrouxa só a leitura; a escrita continua estrita.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: A rigidez existe. isAuditRecord chama isDiagnosticItem, que exige code e fieldKind da lista atual (linhas 158-174), e um item inválido derruba a resposta inteira no cliente (import-diagnostics-client-v1.ts:66-68). A tela já tolera código desconhecido (relational-current-audit-page-v2.tsx:88-89: `PROBLEMS[code] ?? [code, null]`), e o servidor tem texto de reserva, mas os dois ficam inalcançáveis por causa do validador. Há dois ajustes. (1) Hoje nenhuma linha gravada pode ter código fora da lista, porque a escrita valida com a mesma lista; o risco é latente. Os gatilhos reais são uma aba do ADM com o bundle antigo depois de um deploy que acrescente um código (como já ocorreu com 'class-move-review' e 'student-not-in-relation'), a retirada futura de um código sem limpar linhas, e linhas antigas com campo NULL. (2) A parte de Object.prototype ('constructor') é teórica, pelo mesmo motivo; Object.hasOwn fica só como endurecimento. A severidade baixa está correta.
+
+</details>
+
 ---
 
-### BUG-077 · BAIXA · Busca por nome aceita caractere NUL e o PostgreSQL responde com erro (503 'unavailable') em vez de pedido inválido
+### BUG-074 · BAIXA · Busca por nome aceita caractere NUL e o PostgreSQL responde com erro (503 'unavailable') em vez de pedido inválido
 
 | Campo | Valor |
 |---|---|
@@ -833,7 +1561,7 @@ Baixo. Afrouxa só a leitura; a escrita continua estrita.
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C23 |
 | Outros locais | [`shared/student-portal-contracts/admin-v1.ts:287`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/admin-v1.ts#L287)<br>[`shared/student-identity/reconciliation-v1.ts:62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-identity/reconciliation-v1.ts#L62)<br>[`server/student-portal/admin/queries-v2.ts:155-156`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/queries-v2.ts#L155-L156)<br>[`server/student-portal/admin/queries-v1.ts:39-40`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/queries-v1.ts#L39-L40)<br>[`server/student-identity/reconciliation/queries-v1.ts:149`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/queries-v1.ts#L149) |
 
@@ -868,9 +1596,15 @@ Entrada inválida passa a ser 'invalid-request' (400) de forma uniforme; evita 5
 
 Muito baixo: só restringe um caractere que nunca é válido em nomes.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferi. nameSearch é z.string().min(1).max(200) sem bloqueio de NUL em admin-read-v2.ts:70 e admin-v1.ts:287. reconciliation-v1.ts:62 também aceita qualquer texto. O valor vai como parâmetro de texto ao PostgreSQL em queries-v2.ts:155-156, queries-v1.ts:39-40 e reconciliation/queries-v1.ts:149, e o PostgreSQL rejeita 0x00 em texto (erro 22021). adminFailureStateV1 (common-v1.ts:48-50) converte qualquer erro que não comece com 'student-portal-' em 'unavailable', e a conciliação devolve 503 (http-v1.ts:56 e :247). O próprio repositório adota esse bloqueio em vários contratos (admin-read-v2.ts:36 e :115, gradebook-contracts/council/relational-council-v3.ts:35/41, performance/relational-performance-v2.ts:36, operational-workspace-transport-v2.ts:121/234), o que confirma que a lacuna é real e que a correção segue o padrão existente. O impacto é limitado a administradores autenticados ou a requisições montadas, por isso baixa.
+
+</details>
+
 ---
 
-### BUG-078 · BAIXA · Endereço antigo da Conciliação restaurado da conta não é migrado: a migração roda antes da restauração
+### BUG-075 · BAIXA · Endereço antigo da Conciliação restaurado da conta não é migrado: a migração roda antes da restauração
 
 | Campo | Valor |
 |---|---|
@@ -878,7 +1612,7 @@ Muito baixo: só restringe um caractere que nunca é válido em nomes.
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C24 |
 | Outros locais | [`src/shared/ui/session-view-v1.ts:123-150`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/ui/session-view-v1.ts#L123-L150)<br>[`src/platform/student-portal-module.ts:39-45`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/student-portal-module.ts#L39-L45) |
 
@@ -925,9 +1659,15 @@ Endereços salvos antes da mudança passam a abrir a Conciliação, e o restaura
 
 Baixo. A função é idempotente e só reescreve o endereço retirado.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmei a sequência. moveRetiredReconciliationAddressV1 roda no carregamento do módulo (src/App.tsx:70) e depois só no hashchange (75-78). startAccountViewsV1 restaura o endereço salvo com history.replaceState (src/shared/ui/session-view-v1.ts:147-149), e '#/painel-do-aluno?area=reconciliation' passa em ADDRESS_PATTERN_V1 (linha 21). replaceState não dispara hashchange, e o AdminShell só monta depois do gate, lendo o endereço já restaurado. portalSectionFromHash (src/platform/student-portal-module.ts:39-45) converte os aliases 'birth' e 'publication', mas não 'reconciliation', e cai em 'overview'. rememberAddressV1 regrava o mesmo valor no sessionStorage, e a conta continua com o endereço antigo, porque o PUT é pulado quando `known` coincide. A correção (migrar no finally, antes de setReady) está certa e é idempotente. O redirecionamento de '#/auditoria' no efeito de montagem prova que o ponto de execução certo é depois do gate. Severidade baixa: só afeta quem tem endereço salvo anterior a 20/11/2026.
+
+</details>
+
 ---
 
-### BUG-079 · BAIXA · Endereço não permitido é corrigido num efeito do pai: a página proibida monta e dispara leituras antes do redirecionamento
+### BUG-076 · BAIXA · Endereço não permitido é corrigido num efeito do pai: a página proibida monta e dispara leituras antes do redirecionamento
 
 | Campo | Valor |
 |---|---|
@@ -935,7 +1675,8 @@ Baixo. A função é idempotente e só reescreve o endereço retirado.
 | Categoria | logica |
 | Severidade | BAIXA |
 | Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C24 |
 | Outros locais | [`src/platform/notes-page.tsx:11-19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/notes-page.tsx#L11-L19)<br>[`src/platform/gradebook-year-provider.tsx:118-123`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-year-provider.tsx#L118-L123)<br>[`src/platform/navigation.tsx:146-189`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/navigation.tsx#L146-L189) |
 
@@ -987,9 +1728,15 @@ Corta requisições negadas e o flash da área errada para os perfis delegados, 
 
 Baixo. A regra de permissão é a mesma de hoje, só antecipada para a renderização.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmei. Com o endereço vazio, normalizePlatformRoute('') devolve 'banco-de-notas' (shared/platform-contract.ts:73-76), e notes-page.tsx:15-19 pré-carrega o bundle. preloadedSectionV1 monta direto quando o bundle já chegou (src/shared/ui/preloaded-section-v1.ts:17-21), e NotesPage/GradebookWorkspacePage não têm nenhum filtro por capacidade (pages.tsx:313-318). O GradebookYearProvider faz o bootstrap no seu efeito (gradebook-year-provider.tsx:118-123), que roda antes do efeito do AdminShell (419-428). Para um acesso só do Painel do Aluno, esse bootstrap volta 'not-authorized' e aciona forgetAuthorization antes do location.replace. Uma ressalva: não achei leitura na montagem do NotesImportPanel, então a leitura negada certa é o bootstrap do ano, não 'as superfícies' em geral. Outra: para quem só tem Desempenho, a rota não muda (key={route} continua), e o painel de Importação fica montado oculto. A correção (permissão calculada no render, PageContent só quando permitido, links de início para areas[0]) mantém a regra atual e está certa. Severidade baixa é justa.
+
+</details>
+
 ---
 
-### BUG-080 · BAIXA · Menu de perfil chama de "Administrador" qualquer pessoa que entra no Centro, inclusive quem só tem área delegada (#1513)
+### BUG-077 · BAIXA · Menu de perfil identifica como 'Administrador' qualquer conta que entra no Centro, inclusive acessos delegados (#1513); o rótulo do gatilho é marcação que nunca aparece
 
 | Campo | Valor |
 |---|---|
@@ -997,7 +1744,7 @@ Baixo. A regra de permissão é a mesma de hoje, só antecipada para a renderiza
 | Categoria | logica |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C24 |
 | Outros locais | [`server/auth/capabilities.ts:33-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/capabilities.ts#L33-L42)<br>[`src/platform/presentation.tsx:70-71`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/presentation.tsx#L70-L71)<br>[`src/platform/platform-identity-v1.ts:6-13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/platform-identity-v1.ts#L6-L13) |
 
@@ -1019,16 +1766,23 @@ server/auth/capabilities.ts:38-41
 
 **Problema**
 
-Desde a #1513, quem não é ADMINISTRADOR (PROFESSOR, APOIO) recebe 'platform.snapshot.read' quando um administrador lhe abre uma área, e passa a ver o AdminShell. O gatilho do menu (linha 447) e o item de identidade (linha 472) mostram "Administrador" para essa pessoa, independentemente do papel. Isso informa um privilégio que ela não tem. O papel real já chega ao cliente em `identity.roles` (/api/me: functions/[[path]].ts:380 `roles: session.roles`; tipo em platform-identity-v1.ts:9) e não é usado. As iniciais de reserva 'AD' (presentation.tsx:71) partem da mesma suposição.
+Desde a #1513, contas que não são ADMINISTRADOR (PROFESSOR, APOIO) ganham 'platform.snapshot.read' quando um administrador lhes abre uma área (server/auth/capabilities.ts:38-41) e passam a ver o AdminShell. O item de identidade do menu de perfil (src/App.tsx:470-473) mostra 'Administrador · sessão institucional' para todas, seja qual for o papel, e usa 'Administrador' como nome de reserva. Isso comunica um privilégio que a pessoa não tem. O papel real já chega ao cliente: /api/me devolve `roles: session.roles` (functions/[[path]].ts:378), tipado em src/platform/platform-identity-v1.ts:9, e o cliente não o usa. O gatilho do menu também tem um span com nome e 'Administrador' (442-449) e um ChevronDown (450) que nunca são exibidos: o span tem `hidden lg:block`, styles.css:744-748 (≤1500px) esconde `> span:not(.avatar)` e `> svg`, styles.css:1686-1689 (≥901px) repete isso, e o aria-label 'Abrir menu do perfil' substitui o nome acessível. Na prática, o gatilho é só o avatar. As iniciais de reserva 'AD' (src/platform/presentation.tsx:71) partem da mesma suposição.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) src/App.tsx, dentro de AdminShell (perto da linha 329): `const isAdministrator = identity.roles?.includes('ADMINISTRADOR') === true;`
-2) Linhas 444 e 470: `identity.name || 'Administrador'` → `identity.name || 'Conta institucional'`.
-3) Linhas 446-448: troque o span fixo por `{isAdministrator && (<span className="block max-w-40 truncate text-xs font-normal text-muted">Administrador</span>)}`.
-4) Linhas 471-473: troque por `{isAdministrator && <Description className="max-w-52 truncate">Administrador</Description>}`. Isso também retira "· sessão institucional", que é texto dispensável pela regra #846.
-5) Opcional: em presentation.tsx:71, a reserva 'AD' de initials() pode passar a '' ou a um ícone.
-6) Teste: em tests/platform-session-entry.test.tsx, use a identidade {roles:['PROFESSOR'], capabilities:['platform.snapshot.read','area.desempenho']}. Abra o menu de perfil e verifique que 'Administrador' não aparece; repita com roles:['ADMINISTRADOR'] e verifique que aparece. tests/ui-hardening.test.ts:32 só confere o aria-label e continua válido. Feche com `npm run verify`.
+1) src/App.tsx:442-450: apague o `<span className="hidden min-w-0 text-left lg:block">…</span>` e o `<ChevronDown className="hidden size-4 text-muted sm:block" />`, que nunca são exibidos. Tire `ChevronDown` do import em src/App.tsx:17, porque a linha 450 é o único uso.
+2) src/styles.css: tire de 744-748 os seletores `.shell-tools .profile-menu-trigger > span:not(.avatar),` e `.shell-tools .profile-menu-trigger > svg,` e apague o bloco 1686-1689 (`.platform-shell--v2 .shell-tools .profile-menu-trigger > span:not(.avatar), … > svg { display: none; }`), que só escondiam esses elementos. Coordene com os achados 7 e 8, que mexem na mesma lista 744-749.
+3) src/App.tsx, dentro de AdminShell (perto da linha 329): `const isAdministrator = identity.roles?.includes('ADMINISTRADOR') === true;`
+4) src/App.tsx:470-473. ANTES:
+  <Label className="max-w-52 truncate">{identity.name || 'Administrador'}</Label>
+  <Description className="max-w-52 truncate">Administrador · sessão institucional</Description>
+DEPOIS:
+  <Label className="max-w-52 truncate">{identity.name || 'Conta institucional'}</Label>
+  {isAdministrator && <Description className="max-w-52 truncate">Administrador</Description>}
+(Isso também tira '· sessão institucional', que é dispensável pela regra #846.)
+5) Opcional: em src/platform/presentation.tsx:71, troque a reserva 'AD' de initials() por '' (o Avatar fica sem letras) ou por um ícone.
+6) Testes: tests/ui-hardening.test.ts:32-41 só exige o aria-label, '<Avatar', '<Avatar.Fallback', 'profile-menu-item-content', 'profile-menu-copy' e '<Dropdown.Item id="logout"', e tudo isso continua no código. Acrescente em tests/platform-session-entry.test.tsx um caso com identidade {roles:['PROFESSOR'], capabilities:['platform.snapshot.read','area.desempenho']}: abra o menu e verifique que 'Administrador' não aparece; com roles:['ADMINISTRADOR'], verifique que aparece.
+7) Validação: no preview do ADM, em 375px e 1440px, o gatilho continua sendo só o avatar e o menu mostra o papel certo. Feche com `npm run verify`.
 
 **Ganho**
 
@@ -1038,9 +1792,17 @@ O rótulo passa a dizer o perfil real e acaba a confusão sobre privilégios dos
 
 Baixo. Muda só texto visível, sem efeito em autorização.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O problema existe: capabilitiesForSession (server/auth/capabilities.ts:33-42) dá 'platform.snapshot.read' a quem recebeu uma área delegada, e /api/me devolve `roles` (functions/[[path]].ts:378), que o cliente não usa. Mas a evidência erra num ponto: o texto do gatilho (linhas 442-449) e o ChevronDown (450) nunca aparecem. O span tem `hidden lg:block`. styles.css:744-748 (≤1500px) esconde `.shell-tools .profile-menu-trigger > span:not(.avatar)` e `> svg`, e styles.css:1686-1689 (≥901px) faz o mesmo, sem nenhuma regra que os mostre de volta. Além disso, o aria-label do botão substitui o nome acessível. O rótulo enganoso visível é só o do item de identidade do menu aberto (470-473). A correção deve tratar o span e o chevron do gatilho como marcação morta, e não condicioná-los ao papel.
+
+</details>
+
 ---
 
-### BUG-081 · BAIXA · Telas do ADM mostram datas no fuso do computador (Conselho, Desempenho, Coletor, prazo do relatório, Conciliação) enquanto o PDF e o Portal usam o fuso da escola
+### BUG-078 · BAIXA · Telas do ADM mostram datas no fuso do computador (Conselho, Desempenho, Coletor, prazo do relatório, Conciliação) enquanto o PDF e o Portal usam o fuso da escola
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 retira da página do Conselho a linha do tempo e os fechamentos: o novo relational-council-page-v3.tsx não formata nenhuma data (não há mais occurredAt/closedAt nem toLocaleString). O item 1 da correção deixa de existir. Os itens 2-5 (Desempenho, Coletor, prazo do relatório, Conciliação, locale-format) não são tocados e continuam válidos.
 
 | Campo | Valor |
 |---|---|
@@ -1049,7 +1811,8 @@ Baixo. Muda só texto visível, sem efeito em autorização.
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | X9 |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | X9, C26, C28, C32 |
 | Outros locais | [`src/features/gradebook/performance/performance-analytics-workspace-v6.tsx:442`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-analytics-workspace-v6.tsx#L442)<br>[`src/features/gradebook/performance/performance-analytics-pdf-v6.ts:234`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-analytics-pdf-v6.ts#L234)<br>[`src/features/gradebook/performance/performance-student-detail-v2.tsx:90`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-student-detail-v2.tsx#L90)<br>[`src/features/gradebook/import/frequency-panel-v2.tsx:118`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/frequency-panel-v2.tsx#L118)<br>[`src/features/gradebook/import/student-report-import-v1.tsx:117`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/student-report-import-v1.tsx#L117)<br>[`src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx:52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx#L52)<br>[`src/features/student-portal/auth/student-entry-layout-v1.tsx:8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/student-entry-layout-v1.tsx#L8) |
 
 **Evidência**
@@ -1097,6 +1860,35 @@ Datas e horas consistentes entre tela, PDF e Portal, independentemente do comput
 
 Muito baixo; altera somente a apresentação.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C26** — Horários do painel de Frequência saem no fuso do computador, não no fuso da escola ([`src/features/gradebook/import/frequency-panel-v2.tsx:117-118`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/frequency-panel-v2.tsx#L117-L118))
+
+  Correção proposta por esse lote:
+
+  Em src/features/gradebook/import/frequency-panel-v2.tsx: acrescentar `import { schoolDateTimeTextV1 } from '../../../../shared/locale-format-v1';` e trocar 117-118. ANTES: `const time = (value: string | null) =>
+    value ? new Date(value).toLocaleString('pt-BR') : 'Sem comunicação';` DEPOIS: `const time = (value: string | null) => (value ? schoolDateTimeTextV1(value) : 'Sem comunicação');`. Manter a linha 446 ('Consultado às ... (neste navegador)'), que é propositalmente o horário local da leitura. O formato do texto é o mesmo (documentado em locale-format-v1.ts:67). Testes: tests/gradebook/frequency-ui-v2.test.tsx — conferir se alguma asserção de horário depende do TZ do processo; validar com `npx vitest run tests/gradebook/frequency-ui-v2.test.tsx`.
+- **C28** — Horário da leitura na tela usa o fuso do aparelho, enquanto o PDF usa o fuso da escola ([`src/features/gradebook/performance/performance-analytics-workspace-v6.tsx:441-443`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-analytics-workspace-v6.tsx#L441-L443))
+
+  Correção proposta por esse lote:
+
+  performance-analytics-workspace-v6.tsx:442
+    ANTES: Leitura {new Date(value.readAt).toLocaleTimeString('pt-BR')}
+    DEPOIS: Leitura {schoolDateTimeTextV1(value.readAt)}
+    com `import { schoolDateTimeTextV1 } from '../../../../shared/locale-format-v1';`
+  Se for preciso mostrar só a hora, acrescentar em shared/locale-format-v1.ts um `SCHOOL_TIME_V1 = new Intl.DateTimeFormat('pt-BR', { timeZone: SCHOOL_TIME_ZONE_V1, hour: '2-digit', minute: '2-digit', second: '2-digit' })` com `schoolTimeTextV1(value)` e usar nas duas telas.
+  Validação: `npx vitest run tests/gradebook/performance/performance-count-proof-852-ui.test.tsx` (nenhum teste usa o texto "Leitura HH:MM").
+- **C32** — Datas da Conciliação formatadas no fuso do navegador, fora do fuso oficial da escola ([`src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx:50-53`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx#L50-L53))
+
+  Correção proposta por esse lote:
+
+  1) Importar `operationDateV1` de '../overview/operations-values-v1'. Ele usa SCHOOL_TIME_ZONE_V1, dateStyle 'short' e timeStyle 'medium', equivalente ao formato atual com segundos.
+  2) Linhas 50-53. ANTES `? new Date(value).toLocaleString('pt-BR')` → DEPOIS `? operationDateV1(value)`. O ramo de data pura (nascimento 'AAAA-MM-DD') segue igual.
+  3) Teste: em tests/student-identity/reconciliation-ui-v1.test.tsx, com `process.env.TZ` diferente (ou um instante perto da meia-noite UTC), verificar o texto do histórico no fuso da escola.
+  4) Validar com vitest nesse arquivo.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: As linhas conferem e o problema existe: o Conselho (816-817, 851-852), a leitura do Desempenho (442), o detalhe (90), o Coletor (118), o prazo (117) e a conciliação (52) usam toLocale*String sem timeZone, enquanto o PDF (performance-analytics-pdf-v6.ts:234) usa schoolDateTimeTextV1, que existe para isso (locale-format-v1.ts:63-71). O impacto prático é pequeno, porque os computadores do ADM ficam na escola (UTC−3), daí a severidade baixa. Ajuste: retirei o item de student-entry-layout-v1.tsx:8 ('Ano letivo' pelo ano do aparelho). O ganho é desprezível (só três horas de 31/12 em aparelhos fora do fuso) e o item toca a exibição do ano letivo corrente, área que o escopo pede para não mexer.
@@ -1105,7 +1897,7 @@ Verificador: As linhas conferem e o problema existe: o Conselho (816-817, 851-85
 
 ---
 
-### BUG-082 · BAIXA · Auditoria: valores de soma exibidos com ruído de ponto flutuante (ex.: '3.3000000000000003')
+### BUG-079 · BAIXA · Auditoria: valores de soma exibidos com ruído de ponto flutuante (ex.: '3.3000000000000003')
 
 | Campo | Valor |
 |---|---|
@@ -1162,50 +1954,7 @@ Verificador: Confirmado. Em audit-rules-v1.ts:221, maximaSum acumula máximos de
 
 ---
 
-### BUG-083 · BAIXA · Horários do painel de Frequência saem no fuso do computador, não no fuso da escola
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/gradebook/import/frequency-panel-v2.tsx:117-118`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/frequency-panel-v2.tsx#L117-L118) |
-| Categoria | logica |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C26 |
-| Outros locais | [`shared/locale-format-v1.ts:67-70`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/locale-format-v1.ts#L67-L70)<br>[`shared/school-time-zone-v1.ts:1-7`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/school-time-zone-v1.ts#L1-L7) |
-
-**Evidência**
-
-`````tsx
-frequency-panel-v2.tsx:117-118 `const time = (value: string | null) => value ? new Date(value).toLocaleString('pt-BR') : 'Sem comunicação';` — usado em 174, 178, 498-499, 579 e 588 (última comunicação, última coleta, coletado/sincronizado em, falhas). O projeto define shared/school-time-zone-v1.ts:2-7 'The school's time zone: the only source for every date and time in the code' e já oferece shared/locale-format-v1.ts:67-70 `export function schoolDateTimeTextV1(value) // Same text as new Date(value).toLocaleString('pt-BR', { timeZone: SCHOOL_TIME_ZONE_V1 })`.
-`````
-
-**Problema**
-
-Se o computador da secretaria/direção estiver com fuso diferente de America/Bahia (configuração errada, notebook em UTC, acesso remoto), os horários de coleta, sincronização e falhas aparecem deslocados, levando a conclusões erradas sobre quando o Coletor funcionou. Além disso, toLocaleString cria um formatador novo a cada chamada (até 100 falhas + coletas por render).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Em src/features/gradebook/import/frequency-panel-v2.tsx: acrescentar `import { schoolDateTimeTextV1 } from '../../../../shared/locale-format-v1';` e trocar 117-118. ANTES: `const time = (value: string | null) =>
-  value ? new Date(value).toLocaleString('pt-BR') : 'Sem comunicação';` DEPOIS: `const time = (value: string | null) => (value ? schoolDateTimeTextV1(value) : 'Sem comunicação');`. Manter a linha 446 ('Consultado às ... (neste navegador)'), que é propositalmente o horário local da leitura. O formato do texto é o mesmo (documentado em locale-format-v1.ts:67). Testes: tests/gradebook/frequency-ui-v2.test.tsx — conferir se alguma asserção de horário depende do TZ do processo; validar com `npx vitest run tests/gradebook/frequency-ui-v2.test.tsx`.
-
-**Ganho**
-
-Horários coerentes com o restante do sistema e com o fuso oficial da escola, independentemente da configuração da máquina; formatador reutilizado.
-
-**Risco / cuidados da correção**
-
-Muito baixo.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: frequency-panel-v2.tsx:117-118 usa `new Date(value).toLocaleString('pt-BR')` sem timeZone, ou seja, o fuso da máquina. Esse helper é usado nas linhas 174, 178, 498-499, 579 e 588. Já shared/school-time-zone-v1.ts:1-7 declara America/Bahia como fonte única, e shared/locale-format-v1.ts:67-70 oferece schoolDateTimeTextV1 com o mesmo formato e um formatador reaproveitado. A correção é trivial e mantém de propósito a l.446 ('neste navegador'). Os testes de frequency-ui-v2 não verificam o texto desses horários. A severidade baixa é adequada.
-
-</details>
-
----
-
-### BUG-084 · BAIXA · Importação manual lê inteiro na memória um arquivo de qualquer tamanho antes de recusá-lo
+### BUG-080 · BAIXA · Importação manual lê inteiro na memória um arquivo de qualquer tamanho antes de recusá-lo
 
 | Campo | Valor |
 |---|---|
@@ -1264,7 +2013,7 @@ Verificador: A ausência de limite de tamanho é real: import-batch.ts:353-376 s
 
 ---
 
-### BUG-085 · BAIXA · POST da Auditoria sem prazo pode prender a faixa de gravação do lote se a conexão parar
+### BUG-081 · BAIXA · POST da Auditoria sem prazo pode prender a faixa de gravação do lote se a conexão parar
 
 | Campo | Valor |
 |---|---|
@@ -1309,7 +2058,82 @@ Verificador: É verdade que persistGradebookImportDiagnosticsAuditV1 (import-dia
 
 ---
 
-### BUG-086 · BAIXA · Relação com turma repetida ou textos acima dos limites do transporte falha com mensagem genérica
+### BUG-082 · BAIXA · Máximo com mais de 3 casas decimais passa no diagnóstico, mas a importação retém a turma/disciplina inteira sem aviso; a validade do máximo é refeita em 4 lugares
+
+| Campo | Valor |
+|---|---|
+| Local | [`src/features/gradebook/import/import-diagnostics-v1.ts:276-302`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-diagnostics-v1.ts#L276-L302) |
+| Categoria | bug |
+| Severidade | BAIXA |
+| Confiança do auditor | media |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C22 |
+| Outros locais | [`src/features/gradebook/import/canonical-import-v9.ts:220`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/canonical-import-v9.ts#L220)<br>[`src/features/gradebook/import/audit-rules-v1.ts:162`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/audit-rules-v1.ts#L162)<br>[`src/features/gradebook/import/import-diagnostics-v1.ts:279`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-diagnostics-v1.ts#L279)<br>[`src/features/gradebook/import/import-diagnostics-v1.ts:303`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-diagnostics-v1.ts#L303) |
+
+**Evidência**
+
+`````ts
+source-contract-v2.ts:154 declara `nonPositiveNumericMaximum: 'insufficient-data',`, mas source-contract-v2.ts:180 classifica qualquer número como válido: `if (typeof rawValue === 'number') return { state: 'numeric', rawValue, provenance };`.
+Cada consumidor refaz a regra à sua maneira:
+- canonical-import-v9.ts:220-222 `if (configuration.state !== 'numeric') return null; if (!Number.isFinite(configuration.rawValue) || configuration.rawValue <= 0) return null; return canonicalMilliV9(configuration.rawValue);` (lança erro se houver mais de 3 casas decimais, linha 122);
+- audit-rules-v1.ts:162 `configuration?.state === 'numeric' && positive(configuration.rawValue)`;
+- import-diagnostics-v1.ts:279-280 `if (configuration?.state !== 'numeric' || configuration.rawValue <= 0) return null; return Math.round(configuration.rawValue * 1000);` (sem Number.isFinite e sem a guarda de 3 casas);
+- import-diagnostics-v1.ts:303 `configuration?.state === 'numeric' && configuration.rawValue > 0`.
+`````
+
+**Problema**
+
+A regra "o máximo vale se for número positivo" e a conversão para milésimos estão escritas em quatro lugares, com resultados diferentes:
+- canonical-import-v9.ts:217-223: `if (configuration.state !== 'numeric') return null; if (!Number.isFinite(configuration.rawValue) || configuration.rawValue <= 0) return null; return canonicalMilliV9(configuration.rawValue);`. Nas linhas 115-124, canonicalMilliV9 lança `Valor X exige mais de 3 casas decimais.`.
+- audit-rules-v1.ts:158-165: `configuration?.state === 'numeric' && positive(configuration.rawValue) ? configuration.rawValue : null`, sem checar a precisão.
+- import-diagnostics-v1.ts:276-281: `if (configuration?.state !== 'numeric' || configuration.rawValue <= 0) return null; return Math.round(configuration.rawValue * 1000);`, que arredonda em silêncio.
+- import-diagnostics-v1.ts:302 (`configuration?.state === 'numeric' && configuration.rawValue > 0`) e :424 (a mesma condição para atividades).
+
+Cenário concreto: o professor escreve o máximo de AV1 em R3 ou de uma atividade em AA3 como fórmula `=10/3`, com valor em cache 3,3333…. O diagnóstico não emite invalid-maximum (302 e 424 aceitam qualquer valor > 0) e usa 3333 milésimos para checar notas acima do máximo. Já a importação canônica chama maximum() em definitionSnapshotV1 (linhas 304-305 para AV1/AV2 e 340 para atividades). O canonicalMilliV9 lança exceção, offer() falha e readableOffersV9 (603-613) captura o erro e retém a turma/disciplina inteira. A única notificação é `runtime.onHeld?.(...)`, e onHeld não tem nenhum consumidor no repositório (Grep: só canonical-import-v9.ts). O motivo só aparece se nenhuma oferta do arquivo puder ser lançada ("Nenhuma turma desta planilha pôde ser lançada…").
+Resultado: as notas daquela turma e disciplina deixam de ser atualizadas e a tela de diagnóstico não aponta nada. Para máximos 0 ou negativos, as quatro cópias concordam; a divergência está na precisão. Isso também contraria a política explícita dos diagnósticos para notas (import-diagnostics-v1.ts:237-246: "O Banco não arredonda notas silenciosamente").
+
+**Correção necessária (passo a passo, linha a linha)**
+
+Sem mudar o contrato source-contract-v2 nem criar módulo novo:
+1) src/features/gradebook/import/audit-rules-v1.ts: canonical-import-v9.ts:23 e import-diagnostics-v1.ts:22 já importam deste arquivo, então não surge ciclo. Logo depois de `positive` (linha 77), acrescentar:
+```ts
+/** The maximum in thousandths; null when it is not a positive number with at most 3 decimals. */
+export function validMaximumMilliV1(
+  configuration: GradeSheetRecognition['assessmentDefinitions'][number]['maximumConfiguration'] | undefined,
+): number | null {
+  if (configuration?.state !== 'numeric' || !positive(configuration.rawValue)) return null;
+  const scaled = configuration.rawValue * 1000;
+  const rounded = Math.round(scaled);
+  return Number.isSafeInteger(rounded) && Math.abs(scaled - rounded) <= 1e-7 ? rounded : null;
+}
+```
+Em validMaximum (158-165), trocar o corpo por `const milli = validMaximumMilliV1(definition?.maximumConfiguration); return milli === null ? null : milli / 1000;`. O chamador da linha 220 continua somando em unidades da planilha.
+2) canonical-import-v9.ts:217-223: trocar o corpo de `maximum()` por `return validMaximumMilliV1(definition?.maximumConfiguration);` e importar a função junto de `auditWorkbookV1` na linha 23. Efeito: um máximo de AV1/AV2 inválido por precisão continua retendo a oferta (linhas 306-308, mensagem "Máximo de AV1/AV2 ausente ou inválido"), e a atividade qualitativa passa a ser importada com máximo nulo, exatamente como hoje acontece com máximo 0. A turma inteira deixa de ser retida.
+3) import-diagnostics-v1.ts:
+- 276-281: `maximumMilli` passa a `return validMaximumMilliV1(definition?.maximumConfiguration);`.
+- 302: `if (configuration?.state === 'numeric' && configuration.rawValue > 0) return [];` → `if (validMaximumMilliV1(configuration) !== null) return [];`. Assim, o máximo de AV1/AV2 com mais de 3 casas passa a gerar o blocking-error invalid-maximum já existente, cujo texto ("Esta turma e disciplina não foram lançadas") descreve o que de fato ocorre.
+- 424: `if (configuration.state === 'numeric' && configuration.rawValue > 0) return undefined;` → `if (validMaximumMilliV1(configuration) !== null) return undefined;`.
+- 396: o texto de causa QUALITATIVE_MAXIMUM_INVALID_V1 passa a dizer `'O máximo informado não é um número positivo com até três casas decimais.'`. É mensagem de erro essencial, permitida pela regra #846.
+4) Testes: em tests/gradebook/import/import-diagnostics-v1.test.ts, acrescentar um caso com R3 = 3.3333 (espera blocking invalid-maximum) e um com AA3 = 3.3333 com nota lançada (espera warning invalid-maximum). Em tests/gradebook/import/canonical-partial-hold-v1.test.ts ou decimal-grades-837.test.ts, verificar que AA3 = 3.3333 gera o instrumento `[11, null, ...]` sem reter a oferta e que R3 = 3.3333 retém só aquela oferta. tests/gradebook/import/audit-rules-v1.test.ts continua cobrindo os máximos válidos.
+Validação: rodar só os três arquivos de teste citados durante o trabalho e `npm run verify` no head final. Não há migration nem contrato compartilhado alterado.
+
+**Ganho**
+
+Uma única regra de validade do máximo no contrato e conversão consistente entre diagnóstico e importação.
+
+**Risco / cuidados da correção**
+
+Baixo. Mudança de união discriminada: o TypeScript aponta todos os switch afetados.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: A tese central do achado é fraca. O estado 'numeric' do classificador descreve o tipo bruto da célula; `nonPositiveNumericMaximum: 'insufficient-data'` é texto descritivo de SOURCE_CONTRACT_V2, que o achado 3 propõe remover; e um valor não finito é impossível, porque células de erro viram `undefined` em definitionRawValueAt (spreadsheet-recognizer.ts:267). A correção proposta também é insegura. Usar canonicalMilliV9 nos diagnósticos faria o diagnóstico lançar exceção diante de um máximo com 4 casas decimais. E o TypeScript não apontaria as comparações de string (canonical-import-v9.ts:292, 326-327 e 337 usam `maximumState === ...`), ao contrário do que diz o achado. Existe, porém, um defeito concreto que o próprio achado menciona de passagem: o diagnóstico aceita um máximo com mais de 3 casas decimais, enquanto a importação canônica lança exceção e retém a turma/disciplina inteira. Como `runtime.onHeld` não tem nenhum consumidor no repositório, essa retenção é silenciosa. Reescrevi o achado em torno desse defeito, com uma correção sem mudança de contrato e sem ciclos de import.
+
+</details>
+
+---
+
+### BUG-083 · BAIXA · Relação com turma repetida ou textos acima dos limites do transporte falha com mensagem genérica
 
 | Campo | Valor |
 |---|---|
@@ -1360,7 +2184,7 @@ Verificador: recognizeMasterRelationV9 (master-relation-v9.ts:123-141) não conf
 
 ---
 
-### BUG-087 · BAIXA · Regra 10 ('nota sem aluno') roda na aba VG com o layout de trimestre e só no caminho de leitura completo: o mesmo arquivo gera avisos diferentes em .xlsb e .xlsx
+### BUG-084 · BAIXA · Regra 10 ('nota sem aluno') roda na aba VG com o layout de trimestre e só no caminho de leitura completo: o mesmo arquivo gera avisos diferentes em .xlsb e .xlsx
 
 | Campo | Valor |
 |---|---|
@@ -1416,7 +2240,7 @@ Verificador: A inconsistência existe. O leitor rápido não abre abas VG (workb
 
 ---
 
-### BUG-088 · BAIXA · isStudentReportWorkbookV1 é um detector que pode lançar 'Coluna repetida' na importação de planilhas de notas
+### BUG-085 · BAIXA · isStudentReportWorkbookV1 é um detector que pode lançar 'Coluna repetida' na importação de planilhas de notas
 
 | Campo | Valor |
 |---|---|
@@ -1478,7 +2302,7 @@ Verificador: Confirmado. isStudentReportWorkbookV1 (100-106) reutiliza headersV1
 
 ---
 
-### BUG-089 · BAIXA · canonicalBuildMs sai sempre nulo para planilhas bloqueadas: o return do catch é avaliado antes do finally
+### BUG-086 · BAIXA · canonicalBuildMs sai sempre nulo para planilhas bloqueadas: o return do catch é avaliado antes do finally
 
 | Campo | Valor |
 |---|---|
@@ -1546,7 +2370,7 @@ Verificador: Confirmado pela semântica de JavaScript: a expressão do `return` 
 
 ---
 
-### BUG-090 · BAIXA · Cliente da sincronização OneDrive transforma cancelamento durante a leitura do corpo em 'unavailable' e a tela aplica o resultado obsoleto
+### BUG-087 · BAIXA · Cliente da sincronização OneDrive transforma cancelamento durante a leitura do corpo em 'unavailable' e a tela aplica o resultado obsoleto
 
 | Campo | Valor |
 |---|---|
@@ -1610,7 +2434,7 @@ Verificador: Confirmado. O catch do fetch relança quando o sinal foi abortado (
 
 ---
 
-### BUG-091 · BAIXA · O seletor de fonte ou vínculo fecha mesmo quando o comando falha, e a prévia já feita se perde
+### BUG-088 · BAIXA · O seletor de fonte ou vínculo fecha mesmo quando o comando falha, e a prévia já feita se perde
 
 | Campo | Valor |
 |---|---|
@@ -1683,7 +2507,7 @@ Verificador: Confirmado no código. send (linhas 1036-1046) só faz `apply(await
 
 ---
 
-### BUG-092 · BAIXA · No PDF do professor, uma variação negativa menor que 0,1 p.p. sai como "?<0,1 p.p." (U+2212 fora da fonte Helvetica)
+### BUG-089 · BAIXA · No PDF do professor, uma variação negativa menor que 0,1 p.p. sai como "?<0,1 p.p." (U+2212 fora da fonte Helvetica)
 
 | Campo | Valor |
 |---|---|
@@ -1739,7 +2563,7 @@ Verificador: Verificado com o pdf-lib instalado: o conjunto de caracteres da Hel
 
 ---
 
-### BUG-093 · BAIXA · A quebra de linha do PDF do professor corta palavras no meio (nomes, instrumentos, componentes)
+### BUG-090 · BAIXA · A quebra de linha do PDF do professor corta palavras no meio (nomes, instrumentos, componentes)
 
 | Campo | Valor |
 |---|---|
@@ -1810,58 +2634,7 @@ Verificador: Confirmado em performance-analytics-pdf-v6.ts:41-58: wrap quebra no
 
 ---
 
-### BUG-094 · BAIXA · Horário da leitura na tela usa o fuso do aparelho, enquanto o PDF usa o fuso da escola
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/gradebook/performance/performance-analytics-workspace-v6.tsx:441-443`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-analytics-workspace-v6.tsx#L441-L443) |
-| Categoria | logica |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C28 |
-| Outros locais | [`src/features/gradebook/performance/performance-analytics-pdf-v6.ts:234`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-analytics-pdf-v6.ts#L234)<br>[`shared/locale-format-v1.ts:35-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/locale-format-v1.ts#L35-L43) |
-
-**Evidência**
-
-`````tsx
-performance-analytics-workspace-v6.tsx:441-443
-            <span className="ml-auto">
-              Leitura {new Date(value.readAt).toLocaleTimeString('pt-BR')}
-            </span>
-performance-analytics-pdf-v6.ts:234 `const readAt = schoolDateTimeTextV1(value.readAt);` (fuso America/Bahia, shared/locale-format-v1.ts:35-43, 68-70).
-`````
-
-**Problema**
-
-O mesmo instante `readAt` aparece com fusos diferentes na tela (fuso do dispositivo) e no PDF exportado da mesma tela (fuso da escola). Num aparelho com fuso diferente de America/Bahia (viagem, configuração errada, navegador com fuso forçado), o horário mostrado no rodapé não bate com o do relatório. Além disso, `toLocaleTimeString` cria um Intl.DateTimeFormat novo a cada render, o que shared/locale-format-v1.ts:3-8 manda evitar.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-performance-analytics-workspace-v6.tsx:442
-  ANTES: Leitura {new Date(value.readAt).toLocaleTimeString('pt-BR')}
-  DEPOIS: Leitura {schoolDateTimeTextV1(value.readAt)}
-  com `import { schoolDateTimeTextV1 } from '../../../../shared/locale-format-v1';`
-Se for preciso mostrar só a hora, acrescentar em shared/locale-format-v1.ts um `SCHOOL_TIME_V1 = new Intl.DateTimeFormat('pt-BR', { timeZone: SCHOOL_TIME_ZONE_V1, hour: '2-digit', minute: '2-digit', second: '2-digit' })` com `schoolTimeTextV1(value)` e usar nas duas telas.
-Validação: `npx vitest run tests/gradebook/performance/performance-count-proof-852-ui.test.tsx` (nenhum teste usa o texto "Leitura HH:MM").
-
-**Ganho**
-
-Tela e PDF passam a mostrar o mesmo horário de referência (fuso da escola).
-
-**Risco / cuidados da correção**
-
-Muito baixo.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Confirmado: performance-analytics-workspace-v6.tsx:442 usa `new Date(value.readAt).toLocaleTimeString('pt-BR')` (fuso do aparelho), enquanto o PDF da mesma tela usa schoolDateTimeTextV1 (fuso America/Bahia, performance-analytics-pdf-v6.ts:234; shared/locale-format-v1.ts:35-43 e 68-70). A divergência só aparece em aparelhos fora do fuso da escola, por isso o impacto é pequeno e a severidade baixa é adequada. A correção está correta; a troca direta por schoolDateTimeTextV1 passa a mostrar data e hora, e a variante só com a hora fica como opção. Nenhum teste procura o texto 'Leitura HH:MM'.
-
-</details>
-
----
-
-### BUG-095 · BAIXA · 'Onde olhar primeiro' mostra o mesmo componente como 'Melhor' e 'Menor' resultado quando há um só resultado ou todos empatam
+### BUG-091 · BAIXA · 'Onde olhar primeiro' mostra o mesmo componente como 'Melhor' e 'Menor' resultado quando há um só resultado ou todos empatam
 
 | Campo | Valor |
 |---|---|
@@ -1923,7 +2696,7 @@ Verificador: O defeito existe e é mais frequente do que o achado diz. Além do 
 
 ---
 
-### BUG-096 · BAIXA · Media queries de Desempenho anuladas por regras posteriores; o 3º cartão do resumo ganha borda direita dupla no desktop
+### BUG-092 · BAIXA · Media queries de Desempenho anuladas por regras posteriores; o 3º cartão do resumo ganha borda direita dupla no desktop
 
 | Campo | Valor |
 |---|---|
@@ -1981,7 +2754,7 @@ Verificador: Conferi a cascata. Os seletores têm a mesma especificidade (0,2,0 
 
 ---
 
-### BUG-097 · BAIXA · Falha da releitura automática dos nomes de avaliação aparece como 'Não foi possível salvar' e o botão 'Tentar novamente' não faz nada
+### BUG-093 · BAIXA · Falha da releitura automática dos nomes de avaliação aparece como 'Não foi possível salvar' e o botão 'Tentar novamente' não faz nada
 
 | Campo | Valor |
 |---|---|
@@ -2042,7 +2815,7 @@ Verificador: O bug existe: uma releitura em segundo plano (`useLiveRefreshV1` �
 
 ---
 
-### BUG-098 · BAIXA · 'Ajustar avatar' recodifica e valida um retrato que será descartado e mostra controles do retrato sem efeito
+### BUG-094 · BAIXA · 'Ajustar avatar' recodifica e valida um retrato que será descartado e mostra controles do retrato sem efeito
 
 | Campo | Valor |
 |---|---|
@@ -2105,7 +2878,7 @@ Verificador: O problema existe: o editor não conhece o modo, `preparePhotoDraft
 
 ---
 
-### BUG-099 · BAIXA · 'Por que está sem turma' diz 'Tem 1 matrículas' e usa o próprio texto como key (pode repetir com homônimos na mesma turma)
+### BUG-095 · BAIXA · 'Por que está sem turma' diz 'Tem 1 matrículas' e usa o próprio texto como key (pode repetir com homônimos na mesma turma)
 
 | Campo | Valor |
 |---|---|
@@ -2166,58 +2939,7 @@ Verificador: Os dois defeitos existem. O plural errado aparece quando `classesTh
 
 ---
 
-### BUG-100 · BAIXA · Datas da Conciliação formatadas no fuso do navegador, fora do fuso oficial da escola
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx:50-53`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx#L50-L53) |
-| Categoria | bug |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C32 |
-| Outros locais | [`src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx:132`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx#L132)<br>[`src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx:931`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx#L931)<br>[`src/features/student-portal-admin/overview/operations-values-v1.ts:18-24`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/overview/operations-values-v1.ts#L18-L24)<br>[`shared/school-time-zone-v1.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/school-time-zone-v1.ts) |
-
-**Evidência**
-
-`````tsx
-student-reconciliation-v1.tsx:50-53:
-const dateLabelV1 = (value: string) =>
-  value.includes('T')
-    ? new Date(value).toLocaleString('pt-BR')
-    : value.split('-').reverse().join('/');
-É usado nos prazos dos lotes (linha 132) e no histórico de decisões (linha 931).
-shared/school-time-zone-v1.ts: "The school's time zone: the only source for every date and time in the code." Formatador existente: overview/operations-values-v1.ts:18-24 (`timeZone: SCHOOL_TIME_ZONE_V1`).
-`````
-
-**Problema**
-
-toLocaleString sem timeZone usa o fuso do computador. Em uma máquina fora de America/Bahia (operador remoto, VM ou navegador com fuso errado), o prazo 'Até …' de um lote pendente e os horários do histórico de decisões aparecem deslocados em relação ao restante do painel, que usa SCHOOL_TIME_ZONE_V1. Isso viola a regra do próprio repositório, que define esse fuso como fonte única.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Importar `operationDateV1` de '../overview/operations-values-v1'. Ele usa SCHOOL_TIME_ZONE_V1, dateStyle 'short' e timeStyle 'medium', equivalente ao formato atual com segundos.
-2) Linhas 50-53. ANTES `? new Date(value).toLocaleString('pt-BR')` → DEPOIS `? operationDateV1(value)`. O ramo de data pura (nascimento 'AAAA-MM-DD') segue igual.
-3) Teste: em tests/student-identity/reconciliation-ui-v1.test.tsx, com `process.env.TZ` diferente (ou um instante perto da meia-noite UTC), verificar o texto do histórico no fuso da escola.
-4) Validar com vitest nesse arquivo.
-
-**Ganho**
-
-Horários coerentes em todo o painel, independentemente da configuração da máquina, e menos uma formatação paralela.
-
-**Risco / cuidados da correção**
-
-Muito baixo: muda só a apresentação.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Confirmado. dateLabelV1 (student-reconciliation-v1.tsx:50-53) usa `new Date(value).toLocaleString('pt-BR')` sem timeZone para instantes ISO. Esses instantes aparecem no prazo dos lotes pendentes (linha 132) e no histórico de decisões (linha 931). Em máquina fora de America/Bahia, os horários aparecem deslocados em relação ao restante do painel. Isso contraria shared/school-time-zone-v1.ts ('the only source for every date and time'). operationDateV1 (overview/operations-values-v1.ts:18-24) usa SCHOOL_TIME_ZONE_V1 com dateStyle 'short' e timeStyle 'medium' e serve de substituto direto. O ramo de data pura (nascimento na linha 849, 'AAAA-MM-DD') continua igual e correto. Para evitar importar o módulo de overview, também é aceitável criar ali um Intl.DateTimeFormat local com SCHOOL_TIME_ZONE_V1. Severidade baixa adequada (só apresentação).
-
-</details>
-
----
-
-### BUG-101 · BAIXA · Avatar de 'Políticas personalizadas' usa a chave composta da linha em vez do accountId: foto nunca carrega
+### BUG-096 · BAIXA · Avatar de 'Políticas personalizadas' usa a chave composta da linha em vez do accountId: foto nunca carrega
 
 | Campo | Valor |
 |---|---|
@@ -2225,7 +2947,7 @@ Verificador: Confirmado. dateLabelV1 (student-reconciliation-v1.tsx:50-53) usa `
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C34 |
 | Outros locais | [`src/features/student-portal-admin/shared/student-avatar-v1.tsx:12-27`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/student-avatar-v1.tsx#L12-L27)<br>[`shared/student-portal-contracts/customizations-v1.ts:37-41`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/customizations-v1.ts#L37-L41) |
 
@@ -2258,48 +2980,15 @@ Fotos dos alunos passam a aparecer na lista de personalizações, como nas demai
 
 Muito baixo; altera apenas o identificador passado ao avatar.
 
----
+<details><summary>Notas da verificação</summary>
 
-### BUG-102 · BAIXA · Validade da prévia rotulada '(São Paulo)' embora formatada no fuso America/Bahia
+Verificador: Confirmado. customized-settings-v1.tsx:144 passa `row.id`, que pelo contrato (customizations-v1.ts:37-41) é 'class:2026:N', 'shift:2026:TURNO' ou 'account:2026:<uuid>'. O avatar monta `accountIds: [id]` (student-avatar-v1.tsx:25), e `photoAdminSubjectV1` exige `studentUidV1 = z.guid()` (student-identity-v1.ts:4). A validação falha, e LinkedStudentPhotoAvatarV1 (linked-student-photo-avatar-v1.tsx:20-31) cai sempre no avatar genérico. Os demais chamadores passam o UUID da conta (student-sessions-v1.tsx:565, accounts-presentation-v1.tsx:23, class-qr-v1.tsx:179), e o comentário do próprio componente diz que todos os chamadores fornecem a referência da conta. A correção proposta usa `row.scope.accountId`, que é `z.uuid()` (core-v1.ts:5, 36-41) e passa na validação. A severidade baixa é justa.
 
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal-admin/settings/link-closure-v1.tsx:169-172`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/link-closure-v1.tsx#L169-L172) |
-| Categoria | logica |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C34 |
-| Outros locais | [`src/features/student-portal-admin/settings/schedule-editor-v1.tsx:11`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/schedule-editor-v1.tsx#L11)<br>[`shared/school-time-zone-v1.ts:1-7`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/school-time-zone-v1.ts#L1-L7) |
-
-**Evidência**
-
-`````tsx
-link-closure-v1.tsx:17-21 `const dateFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone: SCHOOL_TIME_ZONE_V1, ... })`
-:171 `{dateFormatter.format(new Date(load.data.expiresAt))} (São Paulo).`
-shared/school-time-zone-v1.ts:1-7: SCHOOL_TIME_ZONE_V1 = 'America/Bahia' — 'if Brazil brings daylight saving back, the school follows Bahia's rule'.
-Comentário equivalente em schedule-editor-v1.tsx:11 ('a São Paulo date'). Demais telas usam 'Horário de Brasília' (access-plan-v1.tsx:403, grades-tab-v1.tsx:312, settings-editors-v1.tsx:260).
-`````
-
-**Problema**
-
-O texto afirma que o horário é de São Paulo, mas a data é formatada em America/Bahia, que o código declara como fuso único da escola justamente porque pode divergir de São Paulo se o horário de verão voltar. Hoje os dois fusos coincidem (UTC−3), mas o rótulo contradiz a regra documentada e destoa das demais telas ('Horário de Brasília').
-
-**Correção necessária (passo a passo, linha a linha)**
-
-link-closure-v1.tsx:171: ANTES `… (São Paulo).` → DEPOIS remover o sufixo ou usar o mesmo rótulo das outras telas (`… (horário de Brasília).`). schedule-editor-v1.tsx:11: corrigir o comentário para 'a date in the school's time zone (SCHOOL_TIME_ZONE_V1)'. Validar com o teste tests/student-portal/ui/settings/link-closure-v1.test.ts (ajustar se buscar o texto).
-
-**Ganho**
-
-Rótulo coerente com o fuso efetivamente usado e com o restante do Painel.
-
-**Risco / cuidados da correção**
-
-Muito baixo; apenas texto.
+</details>
 
 ---
 
-### BUG-103 · BAIXA · Rascunhos do calendário escolar e dos horários não registram a guarda de navegação: saem sem aviso ao trocar de área ou recarregar
+### BUG-097 · BAIXA · Rascunhos do calendário escolar e dos horários não registram a guarda de navegação: saem sem aviso ao trocar de área ou recarregar
 
 | Campo | Valor |
 |---|---|
@@ -2307,7 +2996,7 @@ Muito baixo; apenas texto.
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C35 |
 | Outros locais | [`src/features/student-portal-admin/settings/school-bells-editor-v1.tsx:159-162`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-bells-editor-v1.tsx#L159-L162)<br>[`src/features/student-portal-admin/settings/student-settings-v1.tsx:949`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/student-settings-v1.tsx#L949)<br>[`src/shared/forms/draft-navigation-v1.ts:125-140`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/forms/draft-navigation-v1.ts#L125-L140)<br>[`src/features/student-portal-admin/settings/policy-layout-v1.tsx:194-233`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/policy-layout-v1.tsx#L194-L233) |
 
@@ -2336,9 +3025,15 @@ Evita perda silenciosa de trabalho de edição do calendário/horários.
 
 Baixo; "Sair da edição" continua descartando porque não passa pela guarda.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O grep mostra que useDraftNavigationGuardV1 só é usado em student-settings-v1.tsx (949), student-bulk-v1.tsx e assessment-names-v1.tsx. Os editores de calendário e de horários não registram a guarda. A troca de área do Painel (student-portal-admin-page.tsx:541), os links da navegação (navigation.tsx:142, section-links-v1.tsx:80) e o beforeunload dependem apenas desse registro. O useHistoryStepV1 de policy-layout-v1.tsx:143 só bloqueia o botão voltar entre categorias. Portanto, trocar de área ou recarregar descarta o rascunho do calendário sem aviso. Os pontos de inserção propostos ficam antes dos returns antecipados (589 no calendário, ~210 nos horários), preservando a ordem dos hooks. A condição para os horários evita bloquear quando só o oficial ainda não salvo está na tela.
+
+</details>
+
 ---
 
-### BUG-104 · BAIXA · "Desfazer alterações" do calendário apaga o calendário oficial pré-carregado quando nada foi salvo (o editor de horários evita isso)
+### BUG-098 · BAIXA · "Desfazer alterações" do calendário apaga o calendário oficial pré-carregado quando nada foi salvo (o editor de horários evita isso)
 
 | Campo | Valor |
 |---|---|
@@ -2346,7 +3041,7 @@ Baixo; "Sair da edição" continua descartando porque não passa pela guarda.
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C35 |
 | Outros locais | [`src/features/student-portal-admin/settings/school-bells-editor-v1.tsx:455-461`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-bells-editor-v1.tsx#L455-L461) |
 
@@ -2387,9 +3082,15 @@ Evita apagar por engano o calendário de partida e alinha o comportamento com o 
 
 Muito baixo.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. Com `result.calendar` nulo, `saved.days` fica vazio e o rascunho recebe o calendário oficial (471-474). 'Desfazer alterações' faz `setDraft(new Map(saved.days))` (900), e o rascunho vira 0/200 enquanto o aviso do calendário oficial continua na tela (751). O editor de horários evita isso: guarda o oficial em `saved.bells` e desabilita o desfazer com `saved.version === 0` (school-bells-editor-v1.tsx:457). O snapshot mostra 1 linha em student_portal.school_calendar_v1, o que torna o impacto atual pequeno, como o achado reconhece. A correção proposta é correta e mínima.
+
+</details>
+
 ---
 
-### BUG-105 · BAIXA · Catálogo de turmas do Painel ignora o fetch com autorização: sessão expirada (401) aparece como 'acesso indisponível' em vez de abrir o login
+### BUG-099 · BAIXA · Catálogo de turmas do Painel ignora o fetch com autorização: sessão revogada (401) aparece como 'acesso indisponível' em vez de abrir o login
 
 | Campo | Valor |
 |---|---|
@@ -2397,7 +3098,7 @@ Muito baixo.
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C36 |
 | Outros locais | [`src/features/student-portal-admin/accounts/accounts-client-v2.ts:46-55`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/accounts-client-v2.ts#L46-L55)<br>[`src/features/gradebook/operational-workspace/operational-workspace-client-v2.ts:11-28`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/operational-workspace/operational-workspace-client-v2.ts#L11-L28)<br>[`src/features/student-portal-admin/shared/admin-identity-v1.ts:171-186`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/admin-identity-v1.ts#L171-L186) |
 
@@ -2419,20 +3120,31 @@ operational-workspace-client-v2.ts:18 usa o `fetch` global, e nas linhas 26-27: 
 
 **Problema**
 
-Os outros três clientes (client, reconciliation, reader) usam `send`, que chama onLost('unauthenticated') no 401; o gate então redireciona para /auth/login (linhas 39-41). O catálogo de turmas usa o fetch global, que funde 401 e 403 em 'not-authorized', e o wrapper só repassa 'forbidden'. Quando a sessão é revogada ou expira e o primeiro pedido a falhar é o do catálogo (abrir o filtro de turmas, buscar turma na Conciliação), o gate mostra 'Acesso administrativo indisponível' com 'Tentar novamente', em vez de abrir a entrada institucional. Se houver leituras paralelas, o resultado depende de qual onLost chega por último. Além disso, o `fetcher` injetado no gate (testes e preview) não alcança o catálogo.
+Em usePanelClientsV1, client, reconciliation e reader usam `send = authorizationAwareFetchV1(onLost, fetcher)`, que chama onLost('unauthenticated') no 401 e onLost('forbidden') no 403 (admin-identity-v1.ts:171-186). Com 'unauthenticated', o gate redireciona para /auth/login (portal-admin-gate-v1.tsx:37-41). O catálogo (linha 89) usa createPortalClassCatalogV2() com o requestOperationalWorkspaceV2 padrão, que faz `fetch(ENDPOINT, ...)` global (operational-workspace-client-v2.ts:18) e devolve 'not-authorized' tanto para 401 quanto para 403 (linhas 26-27). Isso vira PortalClientErrorV1('forbidden') (accounts-client-v2.ts:55), e o wrapper das linhas 94-106 repassa só 'forbidden'. Quando a sessão é revogada no servidor e o primeiro pedido a falhar é o do catálogo (carga das turmas em student-portal-admin-page.tsx:330 e reconciliation-surface-v1.tsx:50), aparece 'Acesso administrativo indisponível' com 'Tentar novamente', em vez da entrada institucional. Além disso, o `fetcher` injetado no gate não alcança o catálogo. Nos testes, o catálogo cai no fetch global do jsdom, com URL relativa.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1. operational-workspace-client-v2.ts:11-25: acrescentar um terceiro parâmetro opcional `fetcher: (path: string, init: RequestInit) => Promise<Response> = (path, init) => fetch(path, init)` e usar `await fetcher(ENDPOINT, {...})` no lugar de `fetch(ENDPOINT, {...})` (mudança aditiva; os chamadores atuais não mudam).
-2. portal-admin-gate-v1.tsx:89 e 94-106: ANTES
+1. src/features/gradebook/operational-workspace/operational-workspace-client-v2.ts:11-25: acrescentar um terceiro parâmetro opcional e usá-lo no lugar do fetch global. A mudança é aditiva: gradebook-year-provider.tsx:78 e os testes de relational-workspace-client-v2.test.ts não mudam.
+   ANTES:
+   export async function requestOperationalWorkspaceV2(request: OperationalWorkspaceRequestV2, signal?: AbortSignal)
+   ...  const response = await fetch(ENDPOINT, {
+   DEPOIS:
+   export async function requestOperationalWorkspaceV2(request: OperationalWorkspaceRequestV2, signal?: AbortSignal, fetcher: (path: string, init: RequestInit) => Promise<Response> = (path, init) => fetch(path, init))
+   ...  const response = await fetcher(ENDPOINT, {
+2. portal-admin-gate-v1.tsx:89 e 94-106:
+   ANTES:
    const catalog = createPortalClassCatalogV2();
-   ... catalog: (async (...args) => { try {...} catch {... onLost(error) ...} }) as typeof catalog,
-   DEPOIS
+   ... catalog: (async (...args: Parameters<typeof catalog>) => { try { return await catalog(...args); } catch (error) { if (!args[2]?.aborted && error instanceof PortalClientErrorV1 && error.state === 'forbidden') onLost(error); throw error; } }) as typeof catalog,
+   DEPOIS:
    const catalog = createPortalClassCatalogV2((input, signal) => requestOperationalWorkspaceV2(input, signal, send));
    ... catalog,
-   O `send` (authorizationAwareFetchV1) já chama onLost com 'unauthenticated' no 401 e 'forbidden' no 403 quando o sinal não foi abortado, então o wrapper de 13 linhas e o cast `as typeof catalog` deixam de ser necessários. Importar requestOperationalWorkspaceV2 de '../../gradebook/operational-workspace/operational-workspace-client-v2'.
-3. Teste pontual: com um fetcher que responde 401 a '/api/gradebook/operational-workspace', o onLogin do PortalAdminGateV1 deve ser chamado.
-Validação: npm run verify.
+   Importar requestOperationalWorkspaceV2 de '../../gradebook/operational-workspace/operational-workspace-client-v2'. O `send` já chama onLost com 'unauthenticated' (401) ou 'forbidden' (403) quando o sinal não foi abortado, o mesmo critério do `args[2]?.aborted`. Se PortalClientErrorV1 ficar sem outro uso no arquivo, remover só o valor do import e manter o tipo usado na assinatura.
+3. Testes que passam a receber o pedido do catálogo pelo fetcher injetado (obrigatório):
+   - tests/student-portal/frontend-integration/admin-entry.test.tsx:277-283: incluir '/api/gradebook/operational-workspace' na lista aceita pelo `calls.every(...)`. No fetcher das linhas 245-256, responder a esse caminho com uma busca 'ready' de turmas sintéticas, como em src/student-portal-admin-preview/preview-fetch-v1.tsx:269-289, antes do ramo que repassa a mock.reader/client.query.
+   - Fazer o mesmo nos fetchers de página que hoje repassam qualquer caminho a mock.reader/client.query: tests/student-portal/ui-quality/section-preload.test.tsx:15-28, tests/student-portal/ui-quality/tab-continuity.test.tsx, tests/student-portal/ui/settings/customizations-ui-fixture-827.ts, tests/student-portal/ui/settings/shift-policies-v1.test.tsx, tests/area-error-boundary-v1.test.tsx e tests/live-data/admin-background-read-v1.test.tsx. O ideal é um helper único em tests/student-portal/ui/overview/fixtures-v1.ts.
+   - Novo caso pontual em admin-entry.test.tsx: um fetcher que responde 200 a '/api/me' e 401 a '/api/gradebook/operational-workspace' deve fazer o onLogin de StudentPortalAdminPage ser chamado uma vez.
+4. tests/student-portal/ui/accounts/accounts-client-v2.test.ts:66 continua válido, porque o parâmetro `request` de createPortalClassCatalogV2 não muda.
+Validação: rodar os arquivos de teste citados e depois npm run verify no head final.
 
 **Ganho**
 
@@ -2442,9 +3154,15 @@ Sessão expirada no catálogo leva direto ao login, como nas demais leituras. Re
 
 Baixo: a assinatura nova é opcional e o comportamento 403 continua 'forbidden'.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O bug existe. createPortalClassCatalogV2() (portal-admin-gate-v1.tsx:89) usa requestOperationalWorkspaceV2, que chama o `fetch` global (operational-workspace-client-v2.ts:18) e funde 401 e 403 em 'not-authorized' (linhas 26-27). Isso vira PortalClientErrorV1('forbidden') em accounts-client-v2.ts:55, e o wrapper só repassa 'forbidden' a onLost. Com sessão revogada no servidor durante o uso, quando o catálogo é o primeiro pedido a falhar, o gate mostra 'Acesso administrativo indisponível' em vez de abrir o login. O usuário precisa de um clique a mais em 'Tentar novamente': /api/me responde 401 e só então o login abre. A severidade baixa é justa. O detalhe sobre o preview está impreciso: src/adm-preview/main.tsx:97-104 substitui o fetch global e atende o catálogo. Mas nos testes o fetcher injetado realmente não alcança o catálogo. O problema principal é que a correção proposta está incompleta. Depois dela, o pedido '/api/gradebook/operational-workspace' passa a chegar aos fetchers injetados dos testes. Em admin-entry.test.tsx:277-283, o `calls.every(...)` só aceita '/api/me', '/api/student-portal/admin/query' e '/api/student-reconciliation/v1' e falharia. Os demais fetchers de página mandam qualquer caminho para mock.reader/client.query e não tratam esse pedido.
+
+</details>
+
 ---
 
-### BUG-106 · BAIXA · Ouvinte de PermissionStatus é registrado depois da desmontagem e nunca removido
+### BUG-100 · BAIXA · Ouvinte de PermissionStatus é registrado depois da desmontagem e nunca removido
 
 | Campo | Valor |
 |---|---|
@@ -2452,7 +3170,7 @@ Baixo: a assinatura nova é opcional e o comportamento 403 continua 'forbidden'.
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C36 |
 | Outros locais | [`src/student-portal/main.tsx:29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/main.tsx#L29) |
 
@@ -2502,9 +3220,15 @@ Elimina listener órfão e retenção de closure após a desmontagem.
 
 Nulo.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. Em qr-reader-v1.tsx:353-363, se o cleanup roda antes de navigator.permissions.query resolver, `permission` ainda é undefined e removeEventListener não remove nada. Depois o `.then` atribui permission e chama addEventListener('change', follow), e esse ouvinte nunca mais é removido. `follow` checa `alive` e não chama setBlocked depois da desmontagem, mas o PermissionStatus mantém o ouvinte e o closure vivos. No StrictMode (src/student-portal/main.tsx:29), a sequência montar → limpar → montar acontece de forma síncrona antes da promessa resolver, então o vazamento ocorre sempre em desenvolvimento. Em produção, só acontece numa desmontagem muito rápida. A correção `if (!alive) return;` no início do then é correta e mínima. A severidade baixa é adequada.
+
+</details>
+
 ---
 
-### BUG-107 · BAIXA · Animações da lista do Boletim anulam o retorno de toque e de hover das linhas e das setas
+### BUG-101 · BAIXA · Animações da lista do Boletim anulam o retorno de toque e de hover das linhas e das setas
 
 | Campo | Valor |
 |---|---|
@@ -2512,7 +3236,7 @@ Nulo.
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C40 |
 | Outros locais | [`src/features/student-portal/workspace/student-workspace-v1.tsx:510`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L510)<br>[`node_modules/@heroui/styles/dist/components/list-box-item.css:47-48`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/node_modules/@heroui/styles/dist/components/list-box-item.css#L47-L48)<br>[`src/features/student-portal/workspace/student-workspace-v1.css:1277-1286`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1277-L1286) |
 
@@ -2544,22 +3268,37 @@ Nulo.
 
 **Problema**
 
-Valores de animação ficam acima de qualquer declaração normal na cascata, inclusive das regras em camada do HeroUI.
-(1) O `both` da linha 145 inclui fill-mode forwards. Assim, depois da entrada, a linha fica presa em `opacity: 1; transform: none` para sempre. Com isso, o `.list-box-item[data-pressed="true"] { transform: scale(0.98) }` do HeroUI (list-box-item.css:47–48) nunca aparece nas linhas do Boletim quando ele é aberto. O `pa-list-enter` é a classe sempre que listMotion é null (TSX 437/510), ou seja, toda vez que o aluno entra no Boletim.
-(2) O hover e o toque da seta (212–216: cor e translateX(2px)) são anulados pela animação infinita `pa-workspace-chevron-repeat`. Os quadros-chave dela definem `color` e `transform` no ciclo inteiro (0%, 1,45%, 2,9% e 100%). Depois do atraso (`--chevron-delay` + 15 s, entre ~15,4 s e ~16,2 s), passar o mouse ou tocar não muda mais a seta até a lista ser remontada.
-(3) Antes disso, o hover pinta a seta de azul #1d4ed8 até nas linhas douradas e vermelhas. Isso ignora a `--chevron-peak` definida em 1277–1286 e contradiz o comentário da linha 202.
+Na cascata, valores de animação ficam acima de qualquer declaração normal, inclusive das regras em camada do HeroUI. Só declarações !important e transições os vencem.
+(1) O `both` da linha 145 (`animation: pa-list-row-in 420ms ... 60ms both`) inclui fill-mode forwards. Depois da entrada, a linha fica presa em `opacity: 1; transform: none` enquanto o invólucro tiver a classe `pa-list-enter`. Com isso, o `.list-box-item[data-pressed="true"] { transform: scale(0.98) }` do HeroUI 3.2.4 (node_modules/@heroui/styles/dist/components/list-box-item.css, bloco 'Pressed state') nunca aparece nas linhas do Boletim. `pa-list-enter` é a classe sempre que `listMotion` é null (TSX 437 e 510, via `slideClassV1` em 297–300), ou seja, sempre que o aluno entra no Boletim, até trocar de trimestre.
+(2) O hover e o toque da seta (212–216: cor e `translateX(2px)`) são anulados pela animação infinita `pa-workspace-chevron-repeat` (1175–1183). Os quadros-chave dela (1238–1251) definem `color`, `transform` e `filter` em 0%, 1,45%, 2,9% e 100%, portanto durante o ciclo inteiro. Ela começa depois de `--chevron-delay` + 15 s (de ~15,4 s a ~16,2 s, regras 1185–1220) e não tem fill backwards. Daí em diante, passar o mouse ou tocar não muda mais a seta até a lista ser remontada. Antes disso o hover funciona, porque a ênfase de entrada (1181) usa só `backwards`.
+(3) Enquanto ainda funciona, o hover pinta a seta de azul #1d4ed8 (linha 214) até nas linhas douradas e vermelhas. Isso ignora a `--chevron-peak` por faixa (1277–1286) e contraria o comentário da linha 202 ('never blue on gold').
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Linha 145: `... 60ms both;` → `... 60ms backwards;`. A linha continua invisível durante o atraso e, ao terminar, volta aos estilos normais (mesmos valores finais), liberando o scale(0.98) do HeroUI.
-2) Quadros-chave 1222–1251: trocar `transform` pelas propriedades individuais, que se compõem com o `transform` do hover, e tirar `color` da animação infinita (mantendo-a só na ênfase de entrada, de 430 ms). ANTES (1246–1250):
-  1.45% { color: var(--chevron-peak); transform: translateX(5px) scale(1.22); filter: drop-shadow(...); }
+1) student-workspace-v1.css:145.
+ANTES: `animation: pa-list-row-in 420ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;`
+DEPOIS: `animation: pa-list-row-in 420ms cubic-bezier(0.22, 1, 0.36, 1) 60ms backwards;`
+Durante o atraso a linha continua invisível (quadro `from`). Ao terminar, volta aos estilos normais, que têm os mesmos valores finais (opacidade 1 e sem transform), e o scale(0.98) do HeroUI fica liberado. As regras de atraso 147–182 e o bloco de movimento reduzido 193–197 não mudam.
+
+2) student-workspace-v1.css:212–216.
+ANTES:
+.pa-workspace-list [data-hovered='true'] .pa-list-chevron,
+.pa-workspace-list [data-pressed='true'] .pa-list-chevron {
+  color: #1d4ed8;
+  transform: translateX(2px);
+}
 DEPOIS:
-  1.45% { translate: 5px 0; scale: 1.22; filter: drop-shadow(0 0 3px var(--chevron-glow)); }
-e nos quadros de repouso (1239–1244): `translate: 0 0; scale: 1; filter: none;` (sem color). Fazer o mesmo em pa-workspace-chevron-emphasis (1222–1234) para translate/scale.
-3) Linha 214: `color: #1d4ed8;` → `color: var(--chevron-peak);`.
-Nada muda no TSX, contratos ou testes (o jsdom não aplica CSS).
-Validação: com mouse, abrir o Boletim, esperar 20 s e passar o mouse nas linhas (incluindo uma vermelha e uma dourada): a seta deve andar 2px e assumir a cor da própria linha. Logo após entrar no Boletim, pressionar e segurar uma linha: ela deve encolher (0,98). Com prefers-reduced-motion nada deve se mover.
+.pa-workspace-list [data-hovered='true'] .pa-list-chevron,
+.pa-workspace-list [data-pressed='true'] .pa-list-chevron {
+  color: var(--chevron-peak) !important; /* NOSONAR hover/toque vencem a onda das setas */
+  transform: translateX(2px) !important; /* NOSONAR hover/toque vencem a onda das setas */
+}
+Declarações !important do autor ficam acima das animações na cascata, e a transição de 150 ms (208–210) continua valendo. `var(--chevron-peak)` é resolvida na própria seta, onde 200–204 e 1277–1286 definem a cor da faixa: #1d4ed8 na comum, #a32d2d na vermelha e #8a5300 na dourada. O padrão `!important` com comentário NOSONAR já existe neste arquivo (609 e 2532). A onda periódica aprovada (cor, deslocamento e brilho) fica intacta. Só durante o hover ou o toque a seta mostra o estado de interação.
+Não aplicar a alternativa de tirar `color` dos quadros-chave 1222–1251: ela apaga o pico de cor da onda periódica, que é apresentação aprovada (comentário 1035), e só deve ser feita com decisão do responsável.
+
+3) Chamadores, contratos, migrations e testes: nenhuma mudança. O TSX (BulletinListV1, 548–648) continua igual, e o Grep em tests/ por `pa-list-chevron`, `pa-list-row-in` e `pa-list-enter` não retorna nada. O jsdom não aplica CSS.
+
+Validação: com mouse, abrir o Boletim, esperar 20 s e passar o mouse em uma linha comum, uma vermelha e uma dourada. A seta deve andar 2 px na cor da própria faixa. Logo após entrar no Boletim, pressionar e segurar uma linha: ela deve encolher para 0,98. A onda periódica de 15 s continua idêntica sem hover. No DevTools, em Rendering > prefers-reduced-motion: reduce, nada se move (193–197 e 1252–1260 seguem valendo).
 
 **Ganho**
 
@@ -2569,9 +3308,15 @@ O retorno visual de interação volta a funcionar nas linhas e setas do Boletim 
 
 Baixo: só a interação muda. Conferir visualmente que a onda periódica continua com o mesmo movimento.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Os três efeitos existem. (1) O `both` da 145 mantém, pelo fill forwards, `transform: none` acima do `transform: scale(0.98)` do HeroUI 3.2.4 (list-box-item.css, bloco Pressed state) enquanto o invólucro tem `pa-list-enter`, ou seja, com listMotion null (TSX 437/510 e slideClassV1 em 297–300). (2) Os quadros-chave de `pa-workspace-chevron-repeat` (1238–1251) definem color/transform/filter no ciclo inteiro e anulam o hover das linhas 212–216 depois de ~15,4–16,2 s. (3) O hover usa #1d4ed8 fixo, contrariando a `--chevron-peak` de 1277–1286. Porém o item 2 da correção proposta tira `color` da animação infinita, o que elimina o pico de cor da onda periódica: isso altera a apresentação aprovada (comentário 1035), e o fix_risk erra ao dizer que 'só a interação muda'. Ajustei a correção para uma solução mínima que preserva a onda: `!important` (padrão com NOSONAR já usado em 609 e 2532) no hover/toque, com a cor da própria faixa.
+
+</details>
+
 ---
 
-### BUG-108 · BAIXA · Esmaecimento das bordas dos cartões de período nunca aparece quando há rolagem para os dois lados
+### BUG-102 · BAIXA · Esmaecimento das bordas dos cartões de período nunca aparece quando há rolagem para os dois lados
 
 | Campo | Valor |
 |---|---|
@@ -2579,7 +3324,7 @@ Baixo: só a interação muda. Conferir visualmente que a onda periódica contin
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C40 |
 | Outros locais | [`node_modules/@heroui/react/dist/components/scroll-shadow/use-scroll-shadow.js:70-74`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/node_modules/@heroui/react/dist/components/scroll-shadow/use-scroll-shadow.js#L70-L74)<br>[`src/features/student-portal/workspace/student-workspace-v1.css:2452`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L2452) |
 
@@ -2626,126 +3371,15 @@ O indicativo visual "há mais cartões" passa a funcionar como documentado, ou o
 
 Nenhum: troca de seletor de atributo, sem efeito em outros estados.
 
----
+<details><summary>Notas da verificação</summary>
 
-### BUG-109 · BAIXA · Disciplina sem nenhum período aparece na barra de disciplinas e abre uma página vazia
+Verificador: Em node_modules/@heroui/react/dist/components/scroll-shadow/use-scroll-shadow.js (HeroUI 3.2.4), quando há rolagem nos dois lados o código define `el.dataset["leftRightScroll"] = "true"` (linha 71) e apaga `leftScroll`/`rightScroll` (72–73). Por isso o seletor `[data-left-scroll='true'][data-right-scroll='true']` (1541–1543) nunca casa, e nesse estado vale o `mask-image: none` de 1537–1540. O próprio tabs.css do HeroUI e a barra de disciplinas (2452) usam `[data-left-right-scroll='true']`, o que confirma a divergência. A correção, uma troca de seletor, é correta e não afeta os estados de um só lado (1559–1570). O próprio achado ressalva com honestidade que o impacto depende de a fileira rolar (com `min-width: 0` em 1322 e `flex: 1 1 0`, só um transbordo de texto do último cartão a faria rolar). Severidade baixa adequada.
 
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal/workspace/student-workspace-v1.tsx:1856-1860`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L1856-L1860) |
-| Categoria | bug |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C41 |
-| Outros locais | [`src/features/student-portal/workspace/student-workspace-v1.tsx:1441`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L1441)<br>[`src/features/student-portal/workspace/student-workspace-v1.tsx:1787`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L1787)<br>[`server/student-portal/publication/term-closing-self-v1.ts:107-130`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/publication/term-closing-self-v1.ts#L107-L130)<br>[`server/student-portal/publication/scoped-self-v2.ts:341-357`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/publication/scoped-self-v2.ts#L341-L357)<br>[`docs/student-portal/TRIMESTER_CLOSING_SPEC.md:74`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/student-portal/TRIMESTER_CLOSING_SPEC.md#L74)<br>[`src/features/student-portal/shell/student-shell-v1.tsx:476`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.tsx#L476) |
-
-**Evidência**
-
-`````tsx
-1856:   const subjects = useMemo(
-1857:     () => [...data.subjects].sort((a, b) => a.order - b.order),
-1858:     [data.subjects],
-1859:   );
-1860:   const firstSubjectId = subjects[0]?.subjectId ?? 0;
-1441:                 {subjects.map((item) => (   // barra "Trocar disciplina" lista todas
-1787:               {period && closingOfV1(subject, active) ? (   // relatório só com nota
-Servidor (server/student-portal/publication/term-closing-self-v1.ts:121-128):
-    if (!bySubject.has(source.subjectId) && closings.has(source.subjectId))
-      bySubject.set(source.subjectId, { subjectId: source.subjectId, label: source.label, order: 0, periods: [] });
-Teste que confirma o formato: tests/student-portal/academic/term-closing-v1.test.ts:446-476 ('adding one the projection lacks' → periods: []).
-`````
-
-**Problema**
-
-`attachTermClosingsV1` ainda acrescenta à resposta uma disciplina com `periods: []` quando a fonte mais recente tem relatório para uma disciplina que não está na edição publicada. Isso acontece, por exemplo, com uma disciplina importada depois da publicação do trimestre (scoped-self-v2.ts:341-357 lê `sources.latest`). É resto da antiga R2, substituída em 24/09/2026 (TRIMESTER_CLOSING_SPEC.md:74: "o relatório só aparece junto com a nota"). No Boletim a disciplina some, porque BulletinListV1 filtra por período. Já a barra "Trocar disciplina" (1441) lista `subjects` sem filtro, e `firstSubjectId` (1860) pode cair nela pela ordem alfabética. Ao tocar, SubjectV1View calcula `available = []` e `active = 'T1'`, e o painel fica em branco: sem cartão, porque `period` é undefined, e sem relatório, porque 1787 exige `period`. O aluno vê uma disciplina "fantasma" sem conteúdo. A resposta também carrega um relatório calculado sobre notas ainda não publicadas.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) UI, student-workspace-v1.tsx:1856-1859: ANTES `() => [...data.subjects].sort((a, b) => a.order - b.order)`, DEPOIS `() => data.subjects.filter((subject) => subject.periods.length > 0).sort((a, b) => a.order - b.order)`. Passar esse `subjects` a SummaryV1 em vez de reordenar `data.subjects` em 421-424, para que Boletim, barra e nomes do resumo usem a mesma lista.
-2) Shell, src/features/student-portal/shell/student-shell-v1.tsx:476: trocar `data.subjects.length === 0` por `data.subjects.every((s) => s.periods.length === 0)`, para mostrar o estado vazio.
-3) Causa raiz, no servidor (outro lote, mesma entrega se o escopo permitir): em term-closing-self-v1.ts:121-128, apagar o bloco que cria disciplina com `periods: []` e descartar de `closings` as disciplinas ausentes da projeção. Ajustar tests/student-portal/academic/term-closing-v1.test.ts:446-483 para esperar que nenhuma disciplina seja acrescentada e `state` fique 'no-publication'.
-4) Teste de UI: num fixture sintético, acrescentar `{ subjectId: 999, label: 'SINTÉTICA', order: 0, periods: [], closings: [...] }` e verificar que a tablist "Trocar disciplina" não tem a aba 'SINTÉTICA'.
-Validação: npm run verify.
-
-**Ganho**
-
-Elimina a disciplina vazia na navegação e a página em branco. Junto com o item 3, garante a regra R2 vigente (relatório só com nota) e evita enviar ao aluno uma leitura de notas ainda não publicadas.
-
-**Risco / cuidados da correção**
-
-Baixo. O filtro na UI só remove disciplinas que nada exibem. A mudança no servidor altera um teste existente.
+</details>
 
 ---
 
-### BUG-110 · BAIXA · Contador da Auditoria na lateral faz duas leituras idênticas na primeira abertura e relê a cada troca de seção, sem intervalo mínimo
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/platform/audit-pending-v1.ts:61-101`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/audit-pending-v1.ts#L61-L101) |
-| Categoria | bug |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C42 |
-| Outros locais | [`src/platform/reconciliation-pending-v1.ts:55-91`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/reconciliation-pending-v1.ts#L55-L91)<br>[`functions/api/gradebook/import-diagnostics.ts:107-145`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/import-diagnostics.ts#L107-L145)<br>[`src/platform/navigation.tsx:219-221`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/navigation.tsx#L219-L221) |
-
-**Evidência**
-
-`````ts
-31: export function publishAuditPendingV1(year: number, count: number): void {
-32:   if (year === state.year || state.year === null) setState({ year, count });
-...
-62:   const current = useSyncExternalStore(
-63:     subscribe,
-64:     () => state,
-65:     () => state,
-66:   );
-...
-69:     const year = state.year ?? CURRENT_SCHOOL_YEAR_V1;
-...
-74:       const response = await listGradebookImportDiagnosticsAuditV1(
-75:         { academicYear: year, limit: 1 },
-...
-78:       if (response.state === 'ready' && response.total !== undefined)
-79:         publishAuditPendingV1(year, response.total);
-...
-99:   }, [enabled, read, visit, current.year]);
-`````
-
-**Problema**
-
-Quando o Centro abre em qualquer área (state.year ainda null), o efeito dispara read() para o ano padrão. Ao terminar, publishAuditPendingV1 grava {year: 2026, count: N}, e `current.year` passa de null para 2026. Como `current.year` está nas dependências do efeito (linha 99), o efeito roda de novo, e read() dispara uma segunda requisição GET /api/gradebook/import-diagnostics idêntica à primeira. Se o provedor do Banco publicar o ano antes, publishAuditYearV1 muda o ano e aborta a leitura em andamento, que é descartada. Nos dois casos sobra uma requisição desperdiçada.
-
-Além disso, `visit` (route:section) também está nas dependências. Cada troca de aba ou área do Centro dispara uma leitura imediata, sem nenhum intervalo mínimo. O leitor irmão da Conciliação (reconciliation-pending-v1.ts:55-61) já respeita READ_AFTER_VISIT_MS_V1 = 30 s e um atraso inicial de 3 s, e os dois leitores divergem.
-
-Cada leitura também pede uma página completa (limit 1). O servidor (functions/api/gradebook/import-diagnostics.ts:107-131) executa DISTINCT ON + count(*) OVER () + JOIN em turma/vinculo/aluno e devolve um registro inteiro, com studentName, quando a lateral só usa `total`. Por fim, o estado inteiro é assinado (`() => state`), então a lateral redesenha também a cada mudança de contagem que o próprio hook não usa.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) src/platform/audit-pending-v1.ts:62-66: assinar só o ano efetivo, que já resolve o null para o mesmo valor:
-ANTES:
-  const current = useSyncExternalStore(subscribe, () => state, () => state);
-DEPOIS:
-  const readYear = () => state.year ?? CURRENT_SCHOOL_YEAR_V1;
-  const year = useSyncExternalStore(subscribe, readYear, readYear);
-2) Linha 99: `}, [enabled, read, visit, current.year]);` → `}, [enabled, read, visit, year]);`. A passagem null→2026 deixa de mudar a dependência e a segunda leitura some. A constante do ano não muda.
-3) (Recomendado) Alinhar com reconciliation-pending-v1.ts:43-99. Guardar `const last = useRef(-Infinity)` e, na leitura disparada por `visit`, pular se `Date.now() - last.current < 30_000` e o ano não mudou. O intervalo de 5 min e o visibilitychange continuam como estão.
-4) (Opcional, exige issue [BN][CONTRATO] porque muda shared/gradebook-contracts/imports/import-diagnostics-v1.ts) Aceitar no GET um modo só de contagem (ex.: `?contagem=1`) que use a função já existente countDiagnostics (import-diagnostics.ts:133-145), e chamar esse modo no leitor da lateral. Assim a lateral deixa de receber um registro com nome de aluno só para ler `total`.
-5) Teste novo em tests/gradebook/audit-workspace-ui/audit-pending-reader-v1.test.tsx: renderHook(() => useAuditPendingReaderV1(true, 'a:b')) com vi.mock de import-diagnostics-client-v1 contando chamadas; esperar exatamente 1 chamada depois que o total é publicado; rerender com outro `visit` dentro de 30 s → sem nova chamada (se aplicar o passo 3).
-Validação: no DevTools, abrir #/painel-do-aluno e conferir que sai uma única requisição import-diagnostics?ano=2026&limit=1.
-
-**Ganho**
-
-Elimina uma requisição duplicada a cada abertura do Centro e uma por troca de seção. Deixa os dois leitores de pendência com o mesmo comportamento e evita trafegar o nome de um aluno só para obter um número.
-
-**Risco / cuidados da correção**
-
-Baixo. Os passos 1 e 2 só mudam a dependência do efeito. O passo 3 atrasa até 30 s a atualização do número depois de uma navegação, mas a própria Auditoria publica a contagem exata quando é aberta (publishAuditPendingV1).
-
----
-
-### BUG-111 · BAIXA · formatDate do Centro usa o fuso do dispositivo, e a Saúde usa o fuso da escola
+### BUG-103 · BAIXA · formatDate do Centro (Configurações e rodapé) usa o fuso do aparelho, e a Saúde usa o fuso da escola
 
 | Campo | Valor |
 |---|---|
@@ -2753,7 +3387,7 @@ Baixo. Os passos 1 e 2 só mudam a dependência do efeito. O passo 3 atrasa até
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C42 |
 | Outros locais | [`shared/locale-format-v1.ts:49-53`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/locale-format-v1.ts#L49-L53)<br>[`src/platform/access-grants-setting-v1.tsx:252`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/access-grants-setting-v1.tsx#L252)<br>[`src/platform/groups-setting-v1.tsx:708`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/groups-setting-v1.tsx#L708)<br>[`src/platform/pages.tsx:196`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/pages.tsx#L196)<br>[`src/App.tsx:646-649`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L646-L649) |
 
@@ -2776,23 +3410,27 @@ shared/locale-format-v1.ts:73: export function schoolShortDateTimeTextV1(value: 
 
 **Problema**
 
-formatDate mostra no fuso do aparelho: a data de alteração de acessos (access-grants-setting-v1.tsx:252 e 345), o histórico e a revisão de regras e grupos (group-rules-setting-v1.tsx:192 e 346, groups-setting-v1.tsx:708), a expiração da sessão (pages.tsx:196) e o rodapé 'Atualizado em' (App.tsx PlatformCheckedAtV2). Os painéis da Saúde no mesmo Centro usam schoolShortDateTimeTextV1 (fuso America/Bahia). Num computador com fuso diferente (máquina em UTC, viagem, VM), o mesmo instante aparece com horas diferentes em telas vizinhas, e as trilhas de auditoria de acessos e grupos ficam com hora que não é a da escola. O fuso local veio de um refactor de desempenho (commit 86583b7) que só reproduziu o antigo toLocaleString, sem decisão registrada.
+`formatDate` (presentation.tsx:64-68) formata com `PT_BR_LOCAL_SHORT_DATE_TIME_V1`, que shared/locale-format-v1.ts:49-53 documenta como "Device's time zone". É usado na data de alteração de acessos (access-grants-setting-v1.tsx:252 e 345), no histórico de grupos (groups-setting-v1.tsx:708), na revisão e histórico de regras (group-rules-setting-v1.tsx:192 e 346), na expiração da sessão (pages.tsx:196) e no rodapé 'Atualizado em' (App.tsx:649). Os painéis da Saúde, no mesmo Centro, usam `schoolDateTimeTextV1`, com fuso America/Bahia (system-health-page-v1.tsx:1 e system-health-*-panel-v1.tsx). Num aparelho com outro fuso (VM em UTC, viagem), o mesmo instante aparece com horas diferentes em Configurações e em Saúde, e as trilhas de alteração de acessos, grupos e regras ficam fora da hora da escola. O impacto prático é limitado, porque Bahia e Brasília compartilham UTC−3 sem horário de verão. Outras telas do Centro também usam o fuso do aparelho (relational-council-page-v3.tsx:817 e 852, performance-student-detail-v2.tsx:90, frequency-panel-v2.tsx:118 e 446, student-report-import-v1.tsx:117). Portanto, esta correção alinha Configurações e rodapé com a Saúde, mas não todo o Centro.
 
 **Correção necessária (passo a passo, linha a linha)**
 
 1) src/platform/presentation.tsx:3 e 64-68:
 ANTES:
   import { PT_BR_LOCAL_SHORT_DATE_TIME_V1 } from '../../shared/locale-format-v1';
-  ...return Number.isNaN(date.getTime()) ? '—' : PT_BR_LOCAL_SHORT_DATE_TIME_V1.format(date);
+  ...
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '—' : PT_BR_LOCAL_SHORT_DATE_TIME_V1.format(date);
 DEPOIS:
   import { schoolShortDateTimeTextV1 } from '../../shared/locale-format-v1';
   export function formatDate(value: string): string {
     if (!value || Number.isNaN(Date.parse(value))) return '—';
     return schoolShortDateTimeTextV1(value);
   }
-2) shared/locale-format-v1.ts:49-53: PT_BR_LOCAL_SHORT_DATE_TIME_V1 fica sem consumidores (grep confirma o único uso em presentation.tsx); remover.
-3) Teste novo (ex.: tests/platform-format-date-v1.test.ts) com `process.env.TZ = 'UTC'` antes do import: formatDate('2026-11-25T12:00:00Z') deve conter '09:00'; formatDate('') e formatDate('x') → '—'.
-Validação: no navegador com o fuso do SO alterado para UTC, abrir Configurações › Acessos e Saúde e conferir que as horas coincidem.
+(o formato curto dd/mm/aaaa hh:mm continua igual; só o fuso fica fixo em America/Bahia.)
+2) shared/locale-format-v1.ts:49-53: `PT_BR_LOCAL_SHORT_DATE_TIME_V1` perde o único consumidor de produção. Remover e, em tests/shared/locale-format-v1.test.ts, tirar o import (linha 7) e o bloco que compara `PT_BR_LOCAL_SHORT_DATE_TIME_V1` no caso 'fuso do aparelho' (linhas 108-114), mantendo a parte de `localDayMonthTimeTextV1`.
+3) Teste novo (ex.: tests/platform-format-date-v1.test.ts, ambiente node): `formatDate('2026-11-25T12:00:00Z')` deve conter '09:00' independentemente do TZ do processo; `formatDate('')` e `formatDate('x')` → '—'.
+4) (Opcional, mudança separada e com os caminhos da issue [BN] correspondente) Migrar os outros pontos com fuso do aparelho listados acima para `schoolDateTimeTextV1`/`schoolShortDateTimeTextV1`, se o objetivo for todo o Centro no fuso da escola.
+Validação: `npx tsc --noEmit`, o teste novo e tests/shared/locale-format-v1.test.ts. No navegador, com o fuso do SO em UTC, abrir Configurações › Acessos e Saúde e conferir que as horas coincidem.
 
 **Ganho**
 
@@ -2802,9 +3440,15 @@ Um único fuso (o da escola) em todo o Centro e trilhas de alteração com horá
 
 Baixo. Para quem já está em America/Bahia o texto não muda; só muda para dispositivos em outro fuso.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O fuso do aparelho em `formatDate` é real, e a Saúde usa o fuso da escola. Três pontos foram corrigidos. (a) A Saúde usa `schoolDateTimeTextV1`, não `schoolShortDateTimeTextV1`. (b) `PT_BR_LOCAL_SHORT_DATE_TIME_V1` tem outro consumidor, tests/shared/locale-format-v1.test.ts:7 e :111, que precisa ser ajustado se a constante for removida. (c) O ganho de 'um único fuso em todo o Centro' estava exagerado, porque telas do Banco (Conselho, Desempenho, Frequência, importação de relatório) também usam o fuso do aparelho. Na prática, aparelhos na Bahia ou em Brasília compartilham UTC−3.
+
+</details>
+
 ---
 
-### BUG-112 · BAIXA · Leitura cancelada por navegação consome a janela de 30 s e deixa a contagem da Conciliação desatualizada ou ausente
+### BUG-104 · BAIXA · Leitura cancelada por navegação consome a janela de 30 s e deixa a contagem da Conciliação desatualizada ou ausente
 
 | Campo | Valor |
 |---|---|
@@ -2812,7 +3456,7 @@ Baixo. Para quem já está em America/Bahia o texto não muda; só muda para dis
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C43 |
 | Outros locais | [`src/platform/navigation.tsx:219-221`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/navigation.tsx#L219-L221) |
 
@@ -2838,9 +3482,15 @@ A contagem de pendências da Conciliação continua correta mesmo com navegaçã
 
 Baixo: só afeta o throttle depois de cancelamento.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. `last` é um useRef (linha 45) que sobrevive ao reinício do efeito provocado por `visit` (deps na linha 100). A marca é gravada antes da requisição (61). A limpeza aborta a leitura e o catch não publica (73-74, `stopped`). O novo efeito agenda read(30_000) em 0 ms (87-92), que retorna por `Date.now() - last.current < 30_000`. A visibilidade usa um intervalo de 5 min (82-84), e o setInterval é recriado a cada visita. O badge fica antigo ou ausente até uma nova troca de área depois de 30 s ou até 5 min parado na mesma área. A janela de corrida é curta (navegar durante a requisição), então a severidade baixa é adequada. A correção (restaurar a marca anterior em leitura abortada ou descartada) está correta e localizada. Não existe teste do hook (Grep só encontrou navigation.tsx). O `academicYear: 2026` da linha 66 é a trava do ano corrente, fora de escopo, e a correção não o toca.
+
+</details>
+
 ---
 
-### BUG-113 · BAIXA · Ctrl/Cmd+clique (abrir em nova aba) nas abas de seção fica bloqueado com edição aberta, ao contrário da regra global
+### BUG-105 · BAIXA · Ctrl/Cmd+clique (abrir em nova aba) nas abas de seção e na coluna lateral fica bloqueado com edição aberta, ao contrário da regra global
 
 | Campo | Valor |
 |---|---|
@@ -2848,8 +3498,8 @@ Baixo: só afeta o throttle depois de cancelamento.
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C43 |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C43, C42 |
 | Outros locais | [`src/platform/navigation.tsx:141-143`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/navigation.tsx#L141-L143)<br>[`src/platform/navigation.tsx:249`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/navigation.tsx#L249)<br>[`src/shared/forms/draft-navigation-v1.ts:141-155`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/forms/draft-navigation-v1.ts#L141-L155) |
 
 **Evidência**
@@ -2860,13 +3510,14 @@ section-links-v1.tsx:79-81 `onClick={(event) => {\n  if (!allowDraftNavigationV1
 
 **Problema**
 
-allowDraftNavigationV1() só retorna false quando useDraftNavigationGuardV1 está ativo (é o único ouvinte de EVENT). Nesse caso, a captura global do clique já cancela a navegação de qualquer âncora, então o onClick das abas é redundante para cliques comuns. Para Ctrl/Cmd+clique, porém, a regra global deixa passar de propósito, porque abrir em nova aba não destrói o rascunho. O onClick da aba cancela mesmo assim. Com uma edição pendente, Ctrl+clique, Cmd+clique ou Ctrl+Enter numa aba de seção (a linha 31 deixa Ctrl+Enter seguir para o navegador) não faz nada. O mesmo padrão existe no guardDraft da coluna lateral.
+Com uma edição pendente, useDraftNavigationGuardV1 registra dois mecanismos: o ouvinte do evento 'ecossistema-before-navigation', que faz allowDraftNavigationV1() devolver false, e uma captura global de cliques (draft-navigation-v1.ts:141-153). A captura cancela links comuns, mas deixa passar de propósito Ctrl/Cmd+clique e target=_blank (`!event.ctrlKey && !event.metaKey && anchor.target !== '_blank'`), porque abrir em nova aba não destrói o rascunho. O onClick das abas de seção (section-links-v1.tsx:79-81: `if (!allowDraftNavigationV1()) event.preventDefault();`) e o guardDraft dos links da coluna lateral (navigation.tsx:141-143, aplicado na linha 249) não verificam os modificadores e cancelam também esses cliques. Com uma edição aberta, Ctrl+clique, Cmd+clique ou Ctrl+Enter (que handleKeyDown, na linha 31, deixa seguir para o navegador) numa aba de seção ou numa área da coluna lateral não fazem nada, em contradição com a regra global.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) src/platform/section-links-v1.tsx: remover as linhas 79-81 (o onClick) e o import da linha 2 (`import { allowDraftNavigationV1 } from '../shared/forms/draft-navigation-v1';`). O Enter da linha 42 (`event.currentTarget.click()`) gera um clique que passa pela captura global, então a proteção continua.
-2) Fazer o mesmo em src/platform/navigation.tsx: remover guardDraft (linhas 141-143) e `onClick={guardDraft}` (linha 249). O import da linha 19 continua sendo usado em navigation.tsx? Conferir com Grep antes de removê-lo.
-3) Teste: em tests/live-data/administrative-shell-839.test.tsx (ou num novo caso em tests/platform-navigation-v2.test.ts), com useDraftNavigationGuardV1(true) ativo, `fireEvent.click(link)` deve resultar em defaultPrevented e `fireEvent.click(link, { ctrlKey: true })` não. Validar com `npx vitest run tests/live-data`.
+1) src/platform/section-links-v1.tsx:79-81. ANTES: `onClick={(event) => {\n  if (!allowDraftNavigationV1()) event.preventDefault();\n}}`. DEPOIS: `onClick={(event) => {\n  if (!event.ctrlKey && !event.metaKey && !allowDraftNavigationV1()) event.preventDefault();\n}}`. Mantém o cancelamento para cliques comuns e Enter (a linha 42 gera `click()` sem modificadores) e aplica a mesma exceção de draft-navigation-v1.ts:147-148.
+2) src/platform/navigation.tsx:141-143. ANTES: `const guardDraft = (event: MouseEvent<HTMLAnchorElement>) => {\n  if (!allowDraftNavigationV1()) event.preventDefault();\n};`. DEPOIS: `const guardDraft = (event: MouseEvent<HTMLAnchorElement>) => {\n  if (!event.ctrlKey && !event.metaKey && !allowDraftNavigationV1()) event.preventDefault();\n};`. O import da linha 19 continua necessário.
+3) Não remover os onClick: tests/platform-settings-and-navigation-1287.test.tsx:214-235 e tests/platform-shell-isolation-v2.test.tsx:96-102 registram um ouvinte cru do evento, sem o hook, e dependem desses handlers. Removê-los também acoplaria os links à captura instalada só pelo hook.
+4) Testes: em tests/platform-settings-and-navigation-1287.test.tsx, com `block` registrado (depois da linha 226), acrescentar `fireEvent.click(last, { ctrlKey: true })` e conferir que `block` não foi chamado de novo e que o último evento em `clicks` tem `defaultPrevented === false`. Asserir só isso, porque o jsdom pode aplicar o hash: restaurar `window.location.hash` em seguida, se necessário. Acrescentar caso equivalente em tests/platform-shell-isolation-v2.test.tsx para o link lateral. Validar com `npx vitest run tests/platform-settings-and-navigation-1287.test.tsx` e `npm run verify` no head final.
 
 **Ganho**
 
@@ -2876,9 +3527,28 @@ Remove código redundante e restaura o 'abrir em nova aba' durante uma edição,
 
 Baixo: a proteção para cliques comuns continua na captura global.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C42** — onClick de proteção de rascunho na lateral e nas abas da barra superior é redundante e bloqueia Ctrl/Cmd+clique para abrir em nova aba ([`src/platform/navigation.tsx:141-143`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/navigation.tsx#L141-L143))
+
+  Correção proposta por esse lote:
+
+  1) src/platform/navigation.tsx: apagar `guardDraft` (141-143) e o atributo `onClick={guardDraft}` (249). Na linha 2, `import type { MouseEvent, ReactNode } from 'react';` → `import type { ReactNode } from 'react';`. Remover a linha 19 (`import { allowDraftNavigationV1 } ...`), que fica sem uso.
+  2) src/platform/section-links-v1.tsx: apagar o `onClick={(event) => { if (!allowDraftNavigationV1()) event.preventDefault(); }}` (79-81) e o import da linha 2, que fica sem uso. O `handleKeyDown` não muda: o Enter continua chamando `click()`, que o listener central protege.
+  3) Teste (ex.: novo caso em tests/draft-back-guard-v1.test.tsx ou arquivo novo em jsdom): `renderHook(() => useDraftNavigationGuardV1(true))`, renderizar um `<a href="#/painel-do-aluno">` dentro de ShellSidebarV3 (ou SectionLinksV1). Um `fireEvent.click(link)` deve terminar com `defaultPrevented === true`, e `fireEvent.click(link, { ctrlKey: true })` com `defaultPrevented === false`. tests/platform-navigation-v2.test.ts:141-162 não depende do onClick e continua passando.
+  Validação: `npx tsc --noEmit`, `npm run lint` e os testes acima. No navegador, com uma edição pendente em Banco › Configurações, Ctrl+clique em 'Painel do Aluno' na lateral e numa aba da barra superior abre nova aba, e um clique simples continua sem navegar.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O defeito existe. O único ouvinte do evento em produção é registrado por useDraftNavigationGuardV1 (usado em student-settings-v1.tsx, student-bulk-v1.tsx e assessment-names-v1.tsx), e o mesmo hook instala a captura global que isenta Ctrl e Meta (draft-navigation-v1.ts:141-153). O onClick da aba (section-links-v1.tsx:79-81) e o guardDraft da coluna lateral (navigation.tsx:141-143, usado na 249) cancelam também Ctrl/Cmd+clique e Ctrl+Enter, que a linha 31 deixa passar para o navegador. A correção proposta, porém, quebra testes existentes e não os cita. tests/platform-settings-and-navigation-1287.test.tsx:214-235 registra um ouvinte cru de 'ecossistema-before-navigation', sem o hook, e espera `defaultPrevented === true` no clique da aba 'Configurações'. tests/platform-shell-isolation-v2.test.tsx:96-102 espera o mesmo no link lateral 'Painel do Aluno'. Sem os onClick, nada cancela nesses cenários. Além disso, remover o onClick acoplaria os links à captura do hook, e allowDraftNavigationV1 é uma API pública que outros ouvintes podem usar. A correção mínima é aplicar no onClick a mesma exceção de Ctrl/Meta. O import da linha 19 de navigation.tsx só é usado na 142.
+
+</details>
+
 ---
 
-### BUG-114 · BAIXA · Estado geral 'Crítico' por IP vencido não tem indicador correspondente, e o painel recalcula regras do servidor
+### BUG-106 · BAIXA · Estado geral 'Crítico' por IP vencido não tem indicador correspondente, e o painel recalcula regras do servidor
 
 | Campo | Valor |
 |---|---|
@@ -2886,7 +3556,7 @@ Baixo: a proteção para cliques comuns continua na captura global.
 | Categoria | logica |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C43 |
 | Outros locais | [`server/student-portal/observability/maintenance-health-v1.ts:23-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/maintenance-health-v1.ts#L23-L35)<br>[`shared/system-health-v1.ts:166-197`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/system-health-v1.ts#L166-L197)<br>[`src/platform/system-health-page-v1.tsx:128-135`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-page-v1.tsx#L128-L135)<br>[`src/platform/system-health-page-v1.tsx:331-343`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-page-v1.tsx#L331-L343) |
 
@@ -2915,9 +3585,15 @@ O operador consegue localizar a causa de um estado crítico de retenção de IP,
 
 Baixo: muda só a apresentação e move constantes.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado no código. O servidor marca 'intervention' quando há overdue_ip ou exhausted (maintenance-health-v1.ts:24), e systemHealthStateV1 transforma isso em 'critical' (shared/system-health-v1.ts:179). Na tela, só PublicationMetric olha exhausted (page:303). Nenhum cartão reflete overdue_ip, que nem é exposto no DTO. CleanupNotice (419-434) não tem estado e usa o mesmo texto neutro de uma limpeza apenas pendente. overdue_ip implica expired_ip > 0, porque a condição `ip_expires_at <= now - 5 min` está contida em `ip_expires_at <= now` (linhas 68-73), então o aviso sempre aparece nesse caso, e a inferência `status === 'intervention' && !exhausted` é válida. Os limiares estão duplicados: 1000 ms em maintenance-health-v1.ts:30 e em page:333; o frescor em usable() (page:128-135) e em shared/system-health-v1.ts:169-174. O servidor já importa de shared em outros módulos de observabilidade (health-history-v1.ts:8). A severidade baixa e a correção estão adequadas.
+
+</details>
+
 ---
 
-### BUG-115 · BAIXA · Recusa de 'Avançar' do navegador com rascunho chama history.forward() de novo: avança mais ainda, pergunta de novo e sobrescreve entradas
+### BUG-107 · BAIXA · Recusar uma travessia do histórico com rascunho aberto só desfaz um 'Voltar' de um passo: 'Avançar' ou salto pelo menu do Voltar avançam mais e sobrescrevem entradas
 
 | Campo | Valor |
 |---|---|
@@ -2925,7 +3601,7 @@ Baixo: muda só a apresentação e move constantes.
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C44 |
 | Outros locais | [`src/shared/ui/history-step-v1.ts:160-164`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/ui/history-step-v1.ts#L160-L164)<br>[`tests/draft-back-guard-v1.test.tsx`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/draft-back-guard-v1.test.tsx) |
 
@@ -2952,20 +3628,47 @@ history-step-v1.ts:160-164
 
 **Problema**
 
-O popstate não informa a direção da travessia, e o código supõe que toda recusa veio de um 'Voltar'. Se o usuário aperta 'Avançar' (botão do mouse, Alt+→, menu do Chrome) com uma edição pendente e responde 'Cancelar', history.forward() avança ainda mais. Se existir outra entrada adiante, o popstate dela pede a confirmação de novo, e a cada recusa avança mais. Se não existir, o timer de 350 ms faz location.replace(shownHash) sobre a entrada para a qual o usuário avançou, o que destrói essa entrada (vira duplicata da atual e o próximo 'Voltar' fica sem efeito visível). Em history-step-v1 a recusa de um passo ('apply' devolve false) tem o mesmo defeito: o histórico fica numa entrada cujo estado não é o que a tela mostra.
+O popstate não informa a direção nem quantas entradas a travessia saltou, e o código supõe sempre um único 'Voltar'. Ao recusar, draft-navigation-v1.ts:88 chama window.history.forward().
+
+- 'Avançar' (botão do mouse, Alt+→, menu do Chrome) com edição pendente e 'Cancelar': forward() avança ainda mais. Se houver outra entrada adiante, o popstate dela pergunta de novo, porque restoringHash só barra o hash exibido (linhas 76-79). Se não houver, o timer de 350 ms (linhas 90-94) faz location.replace(shownHash) sobre a entrada para a qual o usuário avançou, que vira duplicata da atual.
+- Salto de N entradas pelo menu de pressão longa do Voltar: forward() volta só uma, cai numa entrada intermediária, e o timer a sobrescreve.
+
+Em history-step-v1.ts:160-164, a recusa de um passo (apply devolve false) tem o mesmo defeito. O histórico fica numa entrada cujo estado não corresponde ao que a tela mostra, e a cada recusa silenciosa avança mais uma entrada.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-Volte para a entrada exibida pelo índice dela, não com forward() fixo, quando a Navigation API estiver disponível (Chrome e Edge no Android e no desktop). Sem ela, mantenha o comportamento atual.
-1) draft-navigation-v1.ts, perto da linha 42:
+Volte à entrada exata de onde a travessia partiu usando a Navigation API quando disponível (Chrome e Edge no Android e no desktop). Sem ela, mantenha forward() e o timer atual.
+
+1) src/shared/ui/history-step-v1.ts, depois das constantes do topo (perto da linha 25). Crie o helper único:
 ```ts
-const entryIndexV1 = () => (window as Window & { navigation?: { currentEntry?: { index: number } | null } }).navigation?.currentEntry?.index ?? null;
-let shownIndex: number | null = typeof window === 'undefined' ? null : entryIndexV1();
+type HistoryEntryIndexV1 = { readonly index: number };
+const navigationV1 = typeof window === 'undefined' ? undefined : (window as Window & { navigation?: EventTarget & { currentEntry: HistoryEntryIndexV1 | null } }).navigation;
+/** Where the last traversal started (currententrychange fires before popstate). */
+let traversedFromV1: number | null = null;
+navigationV1?.addEventListener('currententrychange', (event) => {
+  const change = event as Event & { navigationType?: string | null; from?: HistoryEntryIndexV1 };
+  traversedFromV1 = change.navigationType === 'traverse' && change.from ? change.from.index : null;
+});
+/** A refused traversal goes back to the entry that was on screen, in either direction. */
+export function returnToShownEntryV1(): void {
+  const here = navigationV1?.currentEntry?.index;
+  if (traversedFromV1 !== null && here !== undefined && here !== traversedFromV1) window.history.go(traversedFromV1 - here);
+  else window.history.forward();
+}
 ```
-Atualize `shownIndex = entryIndexV1()` onde shownHash é atualizado (linhas 63, 82, 117 e 128).
-2) Linha 88. ANTES: `window.history.forward();`. DEPOIS: `const here = entryIndexV1(); if (here !== null && shownIndex !== null && here !== shownIndex) window.history.go(shownIndex - here); else window.history.forward();`.
-3) history-step-v1.ts: mantenha um índice da entrada exibida. Inclua um ref `shownEntry = useRef<number | null>(null)`, atualizado com entryIndexV1() depois de replaceState/pushStepV1 (linhas 138 e 142) e depois de um apply aceito (linha 166). Na linha 163 use a mesma lógica go(delta) com fallback para forward(). Extraia entryIndexV1 para um único lugar (por exemplo, exportado de history-step-v1.ts) para não duplicar.
-4) Testes: em tests/draft-back-guard-v1.test.tsx, acrescente um caso de 'avançar' recusado. Faça back() com o guard desligado, ligue o guard e chame forward() com confirm=false. Espere confirm chamado 1 vez e o hash igual ao exibido. Em jsdom, simule window.navigation.currentEntry.index.
+
+2) history-step-v1.ts:163. ANTES: `window.history.forward();`. DEPOIS: `returnToShownEntryV1();`. Ajuste o comentário das linhas 161-162.
+
+3) src/shared/forms/draft-navigation-v1.ts. Importe `returnToShownEntryV1` de '../ui/history-step-v1' (que só importa React, então não cria ciclo). Na linha 88, troque `window.history.forward();` por `returnToShownEntryV1();`. O timer das linhas 89-94 fica como fallback: quando go(delta) chega ao hash exibido, onHashChange (linhas 103-108) limpa o timer. Corrija o comentário das linhas 69-73.
+
+4) Não use índices rastreados em shownHash (linhas 63, 82, 117 e 128). A linha 63 roda antes da navegação, e os pushState de pushStepV1/addEntryV1 não disparam hashchange, então o índice ficaria defasado.
+
+5) Testes em tests/draft-back-guard-v1.test.tsx. jsdom não tem Navigation API, então antes de importar o módulo (vi.resetModules + import dinâmico) instale `window.navigation = Object.assign(new EventTarget(), { currentEntry: { index: 3 } })`.
+- Caso 'avançar recusado': guard ativo e confirm=false. Dispare currententrychange com `{ navigationType: 'traverse', from: { index: 2 } }`, depois popstate com hash diferente. Espere `history.go(-1)` (spy) e confirm chamado 1 vez.
+- Caso 'salto de 3 para trás': from.index=5, currentEntry.index=2, então go(3).
+- Sem window.navigation, espere forward() como hoje.
+
+6) Validação manual no Chrome desktop: com um rascunho aberto, volte duas áreas pelo menu de pressão longa do Voltar e cancele. O endereço e a tela devem continuar os mesmos, e o próximo 'Voltar' deve funcionar normalmente.
 
 **Ganho**
 
@@ -2975,9 +3678,15 @@ A recusa de navegação passa a funcionar nas duas direções, sem pedir duas ve
 
 Baixo. history.go(delta) é uma travessia normal. Sem Navigation API (Safari antigo), nada muda.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O defeito existe. onTraverse (draft-navigation-v1.ts:85-94) e o apply recusado de history-step-v1.ts:160-164 sempre chamam history.forward(), supondo que a travessia recusada foi um único 'Voltar'. O problema é mais amplo do que 'Avançar': o menu de pressão longa do botão Voltar, que salta N entradas, também termina numa entrada intermediária, e o timer (linhas 90-94) faz location.replace por cima dela. A correção proposta, porém, rastreia mal o índice exibido. A linha 63 (allowLeavingToV1) roda antes da navegação, então registraria o índice antigo. Os pushState de history-step (pushStepV1/addEntryV1) não disparam hashchange, então shownIndex fica defasado e go(delta) pode cair na entrada errada, deixando o passo da tela diferente do histórico. É mais simples e exato ler `event.from.index` do evento currententrychange da Navigation API. Pela especificação HTML (update document for history step application), ele é disparado antes do popstate, então dá o índice de onde a travessia partiu, em qualquer direção e com qualquer número de passos. A severidade baixa se mantém: o caso é raro.
+
+</details>
+
 ---
 
-### BUG-116 · BAIXA · O próprio salvamento do formulário dispara 'Há atualizações a conferir… revise os dados antes de salvar' na mesma aba
+### BUG-108 · BAIXA · O próprio salvamento do formulário dispara 'Há atualizações a conferir… revise os dados antes de salvar' na mesma aba
 
 | Campo | Valor |
 |---|---|
@@ -2985,7 +3694,7 @@ Baixo. history.go(delta) é uma travessia normal. Sem Navigation API (Safari ant
 | Categoria | logica |
 | Severidade | BAIXA |
 | Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C44 |
 | Outros locais | [`src/shared/live-data/live-refresh-v1.ts:73-84`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/live-data/live-refresh-v1.ts#L73-L84)<br>[`src/shared/live-data/live-refresh-v1.ts:170-184`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/live-data/live-refresh-v1.ts#L170-L184)<br>[`src/features/student-portal-admin/shared/admin-client-v1.ts:50-51`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/admin-client-v1.ts#L50-L51)<br>[`src/features/student-portal-admin/settings/student-settings-v1.tsx:919-928`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/student-settings-v1.tsx#L919-L928)<br>[`src/features/student-portal-admin/settings/student-settings-v1.tsx:949`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/student-settings-v1.tsx#L949)<br>[`src/features/gradebook/settings/assessment-names-v1.tsx:56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/settings/assessment-names-v1.tsx#L56)<br>[`src/App.tsx:599`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L599) |
 
@@ -3009,17 +3718,55 @@ Nenhum código de produção usa `notifyLiveChangeV1(..., { broadcast: false })`
 
 **Problema**
 
-O guard marca 'há atualizações' para qualquer invalidação de domínio, sem distinguir um commit feito na própria aba de uma mudança vinda de outra aba. Ao salvar em Painel > Configurações, o comando chama notifyLiveChangeV1('portal') enquanto o guard ainda está bloqueado (mutation 'pending'). O token entra em `pending`, e DraftUpdatesNoticeV1 (renderizado globalmente em App.tsx:599) mostra 'Há atualizações a conferir. Sua edição foi preservada; revise os dados antes de salvar.' ao lado de 'Salvo.'. O aviso fica na tela até o reload terminar e os campos deixarem de estar sujos. Se o reload falhar, fica indefinidamente. A mensagem é falsa: a única mudança foi a do próprio operador. O mesmo acontece no editor de nomes de avaliação do Banco (assessment-names-v1.tsx:56 e 66-69).
+useDraftNavigationGuardV1 marca 'há atualizações' para qualquer invalidação de domínio (draft-navigation-v1.ts:130-135), sem distinguir um commit da própria aba de uma mudança vinda de outra aba. invalidate notifica todos os changeListeners também nos commits locais (live-refresh-v1.ts:73-80 e 170-172).
+
+Em Painel > Configurações, o comando chama notifyLiveChangeV1('portal') dentro do execute (admin-client-v1.ts:50-51), enquanto o guard está ativo (student-settings-v1.tsx:949: campos sujos ou mutation 'pending'). O token entra em `pending`, e DraftUpdatesNoticeV1 (App.tsx:599) exibe 'Há atualizações a conferir. Sua edição foi preservada; revise os dados antes de salvar.' junto de 'Salvo.' (linha 923). O aviso só sai quando o reload aplica pendingReset e os campos deixam de estar sujos (linhas 929-941). Se o reload falhar, ele fica indefinidamente.
+
+No editor de nomes de avaliação (assessment-names-v1.tsx:56 e 66-69), o aviso aparece e persiste quando o operador digita durante o salvamento: dirty continua true em assessment-names-editor-v1.ts:134-143.
+
+A mensagem é falsa: a única mudança foi feita pelo próprio operador. Nenhum código de produção usa `{ broadcast: false }`, que só aparece nos testes.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-Notifique os observadores de rascunho só para mudanças externas (outra aba ou aviso remoto), não para commits locais.
-1) src/shared/live-data/live-refresh-v1.ts:73-84. ANTES: `function invalidate(domain: LiveDomainV1) { for (const listener of changeListeners) {...} ... }`. DEPOIS: `function invalidate(domain: LiveDomainV1, external: boolean) { if (external) for (const listener of changeListeners) { try { listener(domain); } catch {} } for (const entry of subscriptions) ...; wake(); }`.
-2) Mesmo arquivo, :147: `invalidate(value.domain, true)` (mensagem do BroadcastChannel = outra aba).
-3) :170-173: `invalidate(domain, options.broadcast === false);` (broadcast:false já significa 'aviso remoto', conforme o comentário das linhas 167-169).
-4) draft-navigation-v1.ts não muda.
-5) Testes: os casos de tests/live-data/draft-and-cadence-839.test.tsx (linhas 50, 72, 84, 97) usam broadcast:false e continuam válidos. Acrescente um caso: Draft bloqueado + `await act(async () => notifyLiveChangeV1('portal'))` (local) e espere `queryByText(/Há atualizações a conferir/)` nulo.
-6) Validação: no ADM, edite e salve uma configuração do Painel. Não deve aparecer o aviso. Com duas abas, salve na aba A enquanto a aba B tem rascunho: o aviso aparece só na B.
+Passe a origem da mudança aos observadores e filtre apenas no guard de rascunho. O cache de selos (brilliant-seals-v1.ts:131) precisa continuar invalidado também nos commits locais.
+
+1) src/shared/live-data/live-refresh-v1.ts:29. Use `const changeListeners = new Set<(domain: LiveDomainV1, local: boolean) => void>();`.
+
+2) Mesmo arquivo, linha 41. Use a assinatura `export function subscribeLiveChangesV1(listener: (domain: LiveDomainV1, local: boolean) => void): () => void`.
+
+3) Linhas 73-80.
+ANTES: `function invalidate(domain: LiveDomainV1) { for (const listener of changeListeners) { try { listener(domain); } catch {...} } ...`
+DEPOIS: `function invalidate(domain: LiveDomainV1, local: boolean) { for (const listener of changeListeners) { try { listener(domain, local); } catch {...} } ...`. O laço de subscriptions (linhas 81-83) não muda.
+
+4) Linha 147: `invalidate(value.domain, false);` (mensagem do BroadcastChannel, ou seja, outra aba).
+
+5) Linha 172: `invalidate(domain, options.broadcast !== false);`. `broadcast: false` já designa um aviso remoto, conforme o comentário das linhas 167-169.
+
+6) src/shared/forms/draft-navigation-v1.ts:130-135.
+ANTES:
+```ts
+const unsubscribe = subscribeLiveChangesV1(() => {
+  if (!pending.has(token)) { pending.add(token); emit(); }
+});
+```
+DEPOIS:
+```ts
+const unsubscribe = subscribeLiveChangesV1((_domain, local) => {
+  if (local || pending.has(token)) return;
+  pending.add(token);
+  emit();
+});
+```
+
+7) brilliant-seals-v1.ts:131 não muda. `cache.invalidate` tem o tipo `() => void` (linha 42), que o TS aceita como listener de dois parâmetros, e continua sendo chamado para commits locais e externos.
+
+8) Testes:
+- tests/live-data/draft-and-cadence-839.test.tsx (linhas 50, 72, 84 e 97) e administrative-shell-839.test.tsx:117 usam broadcast:false e continuam válidos.
+- Acrescente um caso com `<Draft blocked />` + `await act(async () => notifyLiveChangeV1('portal'))` (commit local) e espere `queryByText(/Há atualizações a conferir/)` nulo.
+- Acrescente um caso que simula a mensagem do BroadcastChannel: com um stub de BroadcastChannel, chame `onmessage({ data: { type: 'invalidate', domain: 'portal' } })` e espere o aviso.
+- Acrescente um teste de selos garantindo que um notifyLiveChangeV1 local ainda invalida o cache.
+
+9) Validação: no ADM, edite e salve uma configuração do Painel. Só deve aparecer 'Salvo.'. Com duas abas, salve na aba A enquanto a aba B tem um rascunho aberto: o aviso aparece só na B.
 
 **Ganho**
 
@@ -3029,9 +3776,15 @@ Remove uma mensagem falsa e contraditória ('Salvo.' junto de 'revise os dados a
 
 Um commit de outro componente na mesma aba, com um rascunho aberto, deixa de gerar o aviso. Hoje a navegação entre áreas já fica bloqueada enquanto há rascunho, então o cenário é raro. As leituras automáticas (subscriptions) continuam sendo invalidadas como antes.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O problema existe. admin-client-v1.ts:50-51 chama notifyLiveChangeV1('portal') dentro do execute, enquanto o guard de student-settings-v1.tsx:949 está ativo (mutation 'pending' ou campos sujos). O token entra em `pending` e DraftUpdatesNoticeV1 (App.tsx:599) mostra o aviso até o reload terminar. Se o reload falhar (refreshError bloqueia pendingReset, linhas 929-941), o aviso fica na tela. No editor de nomes de avaliação, o aviso persiste se o operador digitou durante o salvamento (dirty continua true, assessment-names-editor-v1.ts:134-143). A correção proposta, porém, quebra outro consumidor. subscribeLiveChangesV1 também é usado pelo cache de selos (brilliant-seals-v1.ts:131, `subscribeLiveChangesV1(cache.invalidate)`). Silenciar os changeListeners nos commits locais deixaria a contagem de selos desatualizada por até 60 s (pruneEntriesV1, linha 18) depois de uma publicação ou ajuste feito na própria aba. O filtro precisa ficar no guard de rascunho, com a origem passada aos observadores.
+
+</details>
+
 ---
 
-### BUG-117 · BAIXA · Duas listas de regex diferentes para 'módulo ausente': CSS ausente após deploy mostra a mensagem de recarregar, mas nunca recarrega sozinho
+### BUG-109 · BAIXA · Duas listas de regex diferentes para 'módulo ausente': CSS ausente após deploy mostra a mensagem de recarregar, mas nunca recarrega sozinho
 
 | Campo | Valor |
 |---|---|
@@ -3039,7 +3792,7 @@ Um commit de outro componente na mesma aba, com um rascunho aberto, deixa de ger
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C44 |
 | Outros locais | [`src/shared/ui/area-error-boundary-v1.tsx:37-48`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/ui/area-error-boundary-v1.tsx#L37-L48)<br>[`src/platform/gradebook-workspace-shell.tsx:177-183`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L177-L183)<br>[`tests/live-data/read-resilience-839.test.ts:156`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/live-data/read-resilience-839.test.ts#L156) |
 
@@ -3086,9 +3839,15 @@ Uma única fonte da regra 'arquivo antigo após deploy'. O ADM se recupera sozin
 
 Baixo. A recarga continua limitada a 1 por minuto via history.state, e AreaErrorBoundaryV1 ainda passa antes por allowDraftNavigationV1 para não destruir um rascunho.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado no código. routeLoadFailureV1 (route-load-failure-v1.ts:6) inclui 'Failed to load module script' e 'Unable to preload CSS', e shouldReloadFailedModuleV1 (linhas 23-28) não inclui esses dois. As duas funções também tratam valores não-Error de formas diferentes (linhas 5 e 22). O caso é pior do que o achado descreve. No Vite 8.3.5 instalado (node_modules/vite/dist/node/chunks/node.js:27072-27086), a falha do CSS de um chunk rejeita com 'Unable to preload CSS for …' e handlePreloadError lança esse erro ANTES de baseModule(). Então, em toda publicação que altera o CSS de uma área preguiçosa, o erro que chega ao boundary é o do CSS, e a recarga automática do ADM nunca dispara. O usuário vê 'Recarregue a página…' (area-error-boundary-v1.tsx:25-26). A correção mantém as assinaturas. Os testes atuais de shouldReloadFailedModuleV1 (tests/gradebook/settings/stale-chunk-recovery-v1.test.ts) usam apenas instâncias de Error com mensagens que continuam reconhecidas, e tests/area-error-boundary-v1.test.tsx existe. A severidade baixa é justa, porque há um botão manual.
+
+</details>
+
 ---
 
-### BUG-118 · BAIXA · Preferência de visão marcada como 'já salva na conta' antes do PUT; falha ou resposta não-OK nunca é reenviada
+### BUG-110 · BAIXA · Preferência de visão marcada como 'já salva na conta' antes do PUT; falha ou resposta não-OK nunca é reenviada
 
 | Campo | Valor |
 |---|---|
@@ -3096,7 +3855,7 @@ Baixo. A recarga continua limitada a 1 por minuto via history.state, e AreaError
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C44 |
 
 **Evidência**
@@ -3144,59 +3903,114 @@ A preferência entre computadores passa a ser confiável depois de uma falha tra
 
 Baixíssimo. Só aumenta reenvios após falha, e a gravação continua com debounce de 800 ms.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado em session-view-v1.ts. `known.set(key, text)` acontece na linha 82, ao enfileirar, antes do PUT. sendPending (linhas 58-68) não verifica response.ok e engole os erros de rede. Depois de uma falha (5xx, 401, rede), a mesma escolha nunca é reenviada até que o valor mude, porque a linha 81 retorna cedo. Isso contradiz a promessa do comentário das linhas 2-4. A correção proposta é correta: compara `known.get(key) === JSON.stringify(value)` e não apaga um valor mais novo gravado no intervalo. Não muda a assinatura nem os chamadores. O teste citado (tests/shared/session-view-account-v1.test.ts) existe. A severidade baixa é justa.
+
+</details>
+
 ---
 
-### BUG-119 · BAIXA · Relógio do preview aceita data inválida (?data=2026-13-01) e transforma todo Date em Invalid Date
+### BUG-111 · BAIXA · Portal do Aluno não recarrega sozinho quando um chunk sob demanda some após publicação (entrada após Sair ou sessão perdida): a raiz inteira vira erro
 
 | Campo | Valor |
 |---|---|
-| Local | [`src/student-portal/preview-clock-v1.ts:7-15`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/preview-clock-v1.ts#L7-L15) |
+| Local | [`src/student-portal/diagnostic-boundary-v1.tsx:14-29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/diagnostic-boundary-v1.tsx#L14-L29) |
 | Categoria | bug |
 | Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C45 |
-| Outros locais | [`src/student-portal/ui-preview-main.tsx:1`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/ui-preview-main.tsx#L1) |
+| Confiança do auditor | media |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C44 |
+| Outros locais | [`src/features/student-portal/shell/student-shell-v1.tsx:30-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.tsx#L30-L43)<br>[`src/student-portal/app.tsx:32-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/app.tsx#L32-L36)<br>[`src/student-portal/diagnostics-v1.ts:20-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/diagnostics-v1.ts#L20-L35)<br>[`src/shared/ui/area-error-boundary-v1.tsx:41-48`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/ui/area-error-boundary-v1.tsx#L41-L48)<br>[`workers/student-portal/edge/[[path]].ts:104-114`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/edge/%5B%5Bpath%5D%5D.ts#L104-L114) |
 
 **Evidência**
 
-`````ts
-preview-clock-v1.ts:7-9:
-  const date = /^\d{4}-\d{2}-\d{2}$/u.test(params.get('data') ?? '')
-    ? params.get('data')
-    : '2026-11-03';
-:15: const offset = RealDate.parse(`${date}T${time}:00-03:00`) - RealDate.now();
-:19 e :23: super(RealDate.now() + offset) / return RealDate.now() + offset;
-No node (mesmo motor V8): Date.parse('2026-13-01T14:00:00-03:00') → NaN; Date.parse('2026-02-31T14:00:00-03:00') → 1772557200000 (vira 3/mar).
+`````tsx
+diagnostic-boundary-v1.tsx:14-16
+  override componentDidCatch(error: Error): void {
+    if (!isStudentModuleFailureV1(error)) reportStudentDiagnosticV1('render');
+  }
+:23-24
+  <Alert.Title>Não foi possível carregar esta área.</Alert.Title>
+  <Button onPress={() => window.location.reload()}>Recarregar página</Button>
+
+As páginas preguiçosas do Portal só marcam a falha (student-shell-v1.tsx:30-43):
+  const FrequencyPageV3 = lazy(() => import(...)....catch(markStudentModuleFailureV1),
+O mesmo vale para o login (app.tsx:32-36). O edge responde 404 JSON para asset inexistente (workers/student-portal/edge/[[path]].ts:104-114: `if (upstream.status !== 200 ...) return [portalJsonV1(portalFailureV1('unavailable'), 404), ...]`).
+Já o ADM recarrega uma vez por minuto (area-error-boundary-v1.tsx:41-48):
+  if (allowDraftNavigationV1() && shouldReloadFailedModuleV1(error, window.history, Date.now())) window.location.reload();
 `````
 
 **Problema**
 
-A regex só confere o formato e aceita mês 00, 13 a 99 e dia 00 ou 32 a 99. Com um desses valores na URL, Date.parse devolve NaN, `offset` vira NaN, e a partir daí todo `new Date()` sem argumentos é Invalid Date e `Date.now()` retorna NaN. Qualquer `toISOString()` lança RangeError e o preview quebra inteiro, sem indicar a causa. Datas impossíveis como 31/02 são aceitas e roladas silenciosamente para o mês seguinte. O efeito se limita ao preview local.
+O Portal tem um único error boundary, na raiz (src/student-portal/main.tsx:30-32). Quando um import() preguiçoso falha, markStudentModuleFailureV1 só marca e reporta o erro (diagnostics-v1.ts:57-61). O boundary então troca o Portal inteiro (cabeçalho, botão Sair, notas) por 'Não foi possível carregar esta área.' e um botão manual (diagnostic-boundary-v1.tsx:19-28). Não há a recarga única automática que o ADM já faz (area-error-boundary-v1.tsx:41-48 com shouldReloadFailedModuleV1).
+
+Os casos reais vêm de abas que ficam abertas por dias:
+(a) Um aluno que abriu o Portal já autenticado nunca baixou o chunk de entrada (app.tsx:32-36). Ao tocar em Sair, ou quando a sessão se perde (onLogin, onAuthenticationLost; app.tsx:268-287), esse chunk é pedido. Se houve publicação nesse intervalo, o edge responde 404 JSON para o asset (workers/student-portal/edge/[[path]].ts:108-115).
+(b) Frequência, Horário ou Ocorrências ligadas pelo ADM depois que a aba abriu.
+
+As páginas que já estavam ligadas não entram nesse cenário: PortalPagesV3 monta todos os painéis na abertura (portal-pages-v3.tsx:380-395).
+
+O POST de diagnóstico também não usa keepalive (diagnostics-v1.ts:20-35), então uma recarga logo em seguida pode cancelar o sinal 'module-load'.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) src/student-portal/preview-clock-v1.ts:15 — use o padrão quando o instante for inválido:
-   ANTES:  const offset = RealDate.parse(`${date}T${time}:00-03:00`) - RealDate.now();
-   DEPOIS:
-   const chosen = RealDate.parse(`${date}T${time}:00-03:00`);
-   const at = Number.isFinite(chosen) && new RealDate(chosen - 3 * 3_600_000).toISOString().startsWith(date!) ? chosen : RealDate.parse('2026-11-03T14:00:00-03:00');
-   const offset = at - RealDate.now();
-   (O `startsWith(date)` descarta datas roladas como 2026-02-31. Se preferir, basta Number.isFinite.)
-2) Não há outros consumidores: só ui-preview-main.tsx:1 importa o arquivo.
-3) Validação: abra /ui-preview.html?data=2026-13-01 e /ui-preview.html?data=2026-02-31. Nos dois casos a página deve renderizar com a data padrão (terça 03/11/2026 14:00), e ?data=2026-11-10&hora=08:00 deve continuar funcionando.
+1) src/student-portal/diagnostic-boundary-v1.tsx:4. Acrescente `import { shouldReloadFailedModuleV1 } from '../shared/live-data/route-load-failure-v1';`. O módulo não tem dependências e é aceito pelo build/browser-boundary-v1.ts:9-15.
+
+2) diagnostic-boundary-v1.tsx:14-16.
+ANTES:
+```ts
+override componentDidCatch(error: Error): void {
+  if (!isStudentModuleFailureV1(error)) reportStudentDiagnosticV1('render');
+}
+```
+DEPOIS:
+```ts
+override componentDidCatch(error: Error): void {
+  if (!isStudentModuleFailureV1(error)) {
+    reportStudentDiagnosticV1('render');
+    return;
+  }
+  try {
+    if (shouldReloadFailedModuleV1(error, window.history, Date.now())) window.location.reload();
+  } catch {
+    /* o aviso com o botão continua */
+  }
+}
+```
+shouldReloadFailedModuleV1 grava a marca em history.state (preservando o estado existente) e limita a uma recarga a cada 60 s, então não há laço.
+
+3) src/student-portal/diagnostics-v1.ts:20-27. Acrescente `keepalive: true` às opções do fetch, para que o sinal 'module-load' sobreviva à recarga. O corpo tem poucos bytes, bem abaixo do limite de 64 KiB do keepalive.
+
+4) Aplique junto o índice 1 (regex única em route-load-failure-v1.ts). Sem ele, um chunk cujo CSS mudou falha com 'Unable to preload CSS for …', mensagem que shouldReloadFailedModuleV1 não reconhece hoje, e o Portal continuaria sem recarregar.
+
+5) Testes em tests/observability/student-diagnostics-v1.test.tsx, depois do caso das linhas 114-135:
+- Crie `const error = new TypeError('Failed to fetch dynamically imported module: /assets/x.js')` e chame markStudentModuleFailureV1(error) dentro de try/catch.
+- Substitua a location com `const reload = vi.fn(); Object.defineProperty(window, 'location', { configurable: true, value: { ...window.location, reload } })`.
+- Renderize o boundary com um filho que lança `error` e espere `reload` chamado 1 vez.
+- Renderize de novo, sem limpar history.state, e espere que não haja segunda chamada.
+- No caso 'SYNTHETIC-PRIVATE' (linhas 95-113), reload continua sem ser chamado.
+- Verifique `fetcher.mock.calls[0][1].keepalive === true`.
+
+6) Validação real: abra o Portal já autenticado (sem passar pela tela de entrada), publique uma versão nova e toque em Sair. A tela de entrada deve abrir depois de uma única recarga automática, sem a mensagem de erro.
 
 **Ganho**
 
-Um parâmetro de URL digitado errado deixa de derrubar o preview com um erro opaco.
+Elimina a tela de erro do Portal inteiro para todos os alunos com aba antiga após cada publicação. Alinha o Portal ao comportamento já homologado no ADM.
 
 **Risco / cuidados da correção**
 
-Muito baixo: só afeta o preview local.
+Baixo. A recarga perde só o que não está salvo na tela do aluno (por exemplo, uma senha sendo digitada). A sessão fica no cookie e o Portal volta à página inicial. O limite de 60 s em history.state impede recarga em laço.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O defeito existe: o único boundary do Portal está na raiz (main.tsx:30-32), e componentDidCatch (diagnostic-boundary-v1.tsx:14-16) só registra o diagnóstico, sem recarregar. O edge devolve 404 JSON para asset ausente (edge/[[path]].ts:108-115). O cenário principal do achado, porém, está errado. Frequência, Horário e Ocorrências não baixam no toque. PortalPagesV3 monta todos os painéis ao mesmo tempo (portal-pages-v3.tsx:380-395), e o próprio comentário em student-shell-v1.tsx:27-29 diz que a página ligada começa a baixar assim que o Portal abre. Os casos reais são mais estreitos. O primeiro é o chunk de entrada (StudentAuthenticationV1, app.tsx:32-36), que um aluno já autenticado ao abrir nunca baixou: ele só é pedido depois de Sair, de sessão perdida ou de onAuthenticationLost (app.tsx:268-287). O segundo é uma página ligada depois pelo ADM (showFrequency/showSchedule/showIncidents mudando num refresh). Como existe o botão 'Recarregar página' e o cenário é mais raro, a severidade cai para baixa. O keepalive procede: o POST sai num microtask (diagnostics-v1.ts:18-20), e uma recarga cancela fetch sem keepalive. O teste existente usa toMatchObject (student-diagnostics-v1.test.tsx:37-41), então acrescentar keepalive não o quebra. O import em src/shared/live-data é permitido no bundle do aluno (build/browser-boundary-v1.ts:9-15).
+
+</details>
 
 ---
 
-### BUG-120 · BAIXA · Simulador de toque do preview quebra no Safari/Firefox de desktop e deixa a seleção de texto travada
+### BUG-112 · BAIXA · Simulador de toque do preview quebra no Safari/Firefox de desktop e deixa a seleção de texto travada
 
 | Campo | Valor |
 |---|---|
@@ -3204,7 +4018,7 @@ Muito baixo: só afeta o preview local.
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C45 |
 | Outros locais | [`src/student-portal/ui-preview-main.tsx:2`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/ui-preview-main.tsx#L2) |
 
@@ -3250,9 +4064,15 @@ O preview passa a funcionar em todos os navegadores de desktop, sem travar a sel
 
 Muito baixo: arquivo usado só no preview local.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado em src/student-portal/preview-mouse-swipe-v1.ts. O Safari de macOS não expõe Touch nem TouchEvent, e o Firefox de desktop sem tela de toque também não. Nesses navegadores, `new Touch(...)` (linha 14) lança ReferenceError. `target` é atribuído na linha 34, antes do send da linha 38. O mousemove arrastado aplica `userSelect = 'none'` (linha 51) antes de lançar na linha 52. `lift` (linhas 24-28) lança no send antes de executar `target = null` e de restaurar o userSelect, então o estado fica preso, e todo mousemove com o botão solto entra em lift (linhas 43-44) e gera outro erro. O arquivo só é importado por src/student-portal/ui-preview-main.tsx:2. O ui-preview.html existe apenas em src/student-portal/ e não é importado pela demo pública (src/public-portal-demo/main.tsx). A correção (guarda TOUCH_SUPPORTED mais try/finally em lift) é mínima e correta. A severidade baixa é justa: afeta só o preview local, mas no uso normal desses navegadores, sem exigir entrada inválida.
+
+</details>
+
 ---
 
-### BUG-121 · BAIXA · CSS global fora de @layer anula os utilitários Tailwind dos mesmos elementos (min-h-svh vira 100vh; borda do login ignorada)
+### BUG-113 · BAIXA · CSS global fora de @layer anula os utilitários Tailwind dos mesmos elementos (min-h-svh vira 100vh; borda do login ignorada)
 
 | Campo | Valor |
 |---|---|
@@ -3260,7 +4080,8 @@ Muito baixo: arquivo usado só no preview local.
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C24 |
 | Outros locais | [`src/App.tsx:133`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L133)<br>[`src/App.tsx:146-147`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L146-L147)<br>[`src/App.tsx:245`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L245)<br>[`src/App.tsx:284`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L284)<br>[`src/App.tsx:493`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L493)<br>[`src/App.tsx:657`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L657) |
 
@@ -3303,9 +4124,15 @@ As telas de entrada e de erro passam a caber na área visível do celular, e o m
 
 Baixo. Afeta só a altura mínima em telas com barra dinâmica.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmei. styles.css:4 declara `@layer theme, base, components, utilities`, e o Tailwind v4 põe os utilitários em `utilities`. As regras `.platform-shell { min-height: 100vh }` (110-114), `.login-stage { border: …; border-radius: … }` (116-122) e body/#root (70-80) estão fora de camada, e uma declaração normal sem camada vence qualquer declaração em camada. Por isso `min-h-svh` (App.tsx:133, 146, 245, 284, 493, 657) e `border border-border/70` (147) nunca se aplicam. Em ≥901px, `.platform-shell--v2` define `height: 100svh; min-height: 0` (1331-1334), o que confirma o efeito só nas telas de entrada/erro e no shell do celular. A correção é coerente (ela também troca o body, senão o 100vh continuaria vindo dele) e nenhum teste exige 100vh (tests/ui-hardening.test.ts:61-70).
+
+</details>
+
 ---
 
-### BUG-122 · BAIXA · Teste de webhook da prévia informa 'recusado' quando só a exclusão falhou e deixa assinatura órfã por 1 hora
+### BUG-114 · BAIXA · Teste de webhook da prévia informa 'recusado' quando só a exclusão falhou e deixa assinatura órfã por 1 hora
 
 | Campo | Valor |
 |---|---|
@@ -3313,7 +4140,7 @@ Baixo. Afeta só a altura mínima em telas com barra dinâmica.
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C45 |
 | Outros locais | [`src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx:220-224`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx#L220-L224)<br>[`workers/notas-onedrive-sync/index.ts:283-285`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/notas-onedrive-sync/index.ts#L283-L285) |
 
@@ -3362,9 +4189,15 @@ O painel deixa de mostrar 'recusado' em falso, e uma assinatura órfã deixa ras
 
 Muito baixo.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado em workers/notas-onedrive-sync/index.ts:226-240: criação e exclusão ficam no mesmo try, e qualquer falha devolve false. Em server/graph/request-policy-v1.ts:85-93, um DELETE com 5xx lança GraphError na hora, sem retentativa (só GET reenvia em 5xx), e uma falha de transporte num DELETE vira GraphError(503). Então a falha só da exclusão é plausível, ainda que rara. O painel traduz false como 'recusado — a pasta será conferida a cada minuto' (src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx:222), o que seria falso nesse caso. A assinatura de teste fica ativa por até 60 minutos com o clientState real, e as notificações dela passam pela validação e chamam coordinator.notify() (index.ts:210-215). O impacto é pequeno, porque notify() agrupa as notificações (sync-coordinator-v1.ts:373-377). Mesmo assim, o rótulo errado e a falta de rastro são reais. webhookAcceptedV1 só é usada em index.ts:284. A correção proposta, que separa as etapas, mantém true depois da criação e registra a falha do DELETE, é correta e segura. A severidade baixa é justa.
+
+</details>
+
 ---
 
-### BUG-123 · BAIXA · Erros do painel do OneDrive (pastas, prévia, status, comandos) viram 'unavailable' sem log em nenhum dos dois lados
+### BUG-115 · BAIXA · Erros do painel do OneDrive (pastas, prévia, status, comandos) viram 'unavailable' sem log em nenhum dos dois lados
 
 | Campo | Valor |
 |---|---|
@@ -3372,7 +4205,7 @@ Muito baixo.
 | Categoria | bug |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C45 |
 | Outros locais | [`server/gradebook/http/onedrive-sync-routes-v1.ts:81-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/onedrive-sync-routes-v1.ts#L81-L83)<br>[`workers/notas-onedrive-sync/index.ts:519-526`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/notas-onedrive-sync/index.ts#L519-L526) |
 
@@ -3419,9 +4252,15 @@ As falhas do painel do OneDrive passam a ser diagnosticáveis em produção (sta
 
 Muito baixo: só acrescenta uma linha de log.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado no código. workers/notas-onedrive-sync/index.ts:337-339 tem `} catch { return { contractVersion: version, state: 'unavailable' }; }` sem log nenhum, e server/gradebook/http/onedrive-sync-routes-v1.ts:81-83 também engole a exceção (`catch { return failure('unavailable', 503); }`). O Worker já registra outros eventos com console.error/JSON (linhas 495 e 520), e wrangler.notas-onedrive-sync.jsonc:20-23 tem observability.logs habilitado. As mensagens possíveis não contêm dados pessoais: GraphError usa `Graph request failed (${status})` (server/graph/request-policy-v1.ts:16), a paginação lança 'Graph folder pagination capacity exceeded', o binding ausente lança 'notas-sync-coordinator-binding-missing' e o coordenador usa códigos como 'notas-sync-reader-http-N'. O teste citado existe em tests/gradebook/onedrive-sync/notas-sync-worker-v1.test.ts:169-175. A correção é uma linha, segura e completa, e a severidade baixa é justa.
+
+</details>
+
 ---
 
-### BUG-124 · INFO · O limite de tamanho do valor de preferência diverge entre o contrato (2048 caracteres UTF-16) e o CHECK do banco (4096 bytes do texto jsonb)
+### BUG-116 · INFO · O limite de tamanho do valor de preferência diverge entre o contrato (2048 unidades UTF-16) e o CHECK do banco (4096 bytes do texto jsonb)
 
 | Campo | Valor |
 |---|---|
@@ -3429,7 +4268,7 @@ Muito baixo: só acrescenta uma linha de log.
 | Categoria | logica |
 | Severidade | INFO |
 | Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C11 |
 | Outros locais | [`shared/gradebook-contracts/settings/view-preferences-v1.ts:9-21`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/settings/view-preferences-v1.ts#L9-L21)<br>[`migrations/admin-preferences/0001_view_preferences_v1.sql:20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/admin-preferences/0001_view_preferences_v1.sql#L20) |
 
@@ -3443,11 +4282,11 @@ A migration migrations/admin-preferences/0001_view_preferences_v1.sql:20 define 
 
 **Problema**
 
-Um valor aceito pelo zod pode violar o CHECK. Por exemplo, um filtro de texto com cerca de 1400 caracteres de 3 bytes, como '–' ou '€', soma mais de 4096 bytes. Como o INSERT é uma instrução única para todas as chaves, uma única chave fora do limite faz o PUT inteiro falhar e o serviço devolver 'unavailable' (linhas 78-80), sem salvar nenhuma das outras visões. Em uso normal, com identificadores curtos, isso dificilmente ocorre; o achado é de contrato divergente.
+O contrato aceita um valor se `JSON.stringify(value).length <= 2048` (shared/gradebook-contracts/settings/view-preferences-v1.ts:9 e 16-21), contando unidades UTF-16. O cliente usa a mesma conta em src/shared/ui/session-view-v1.ts:81. A tabela exige `octet_length(view_value::text) <= 4096` (migrations/admin-preferences/0001_view_preferences_v1.sql:20), contando bytes UTF-8 do texto jsonb. Para conteúdo ASCII o limite do banco nunca é atingido: o jsonb acrescenta espaço após ':' e ',', no máximo cerca de 1,5×, o que dá até uns 3072 bytes. Mas uma string com mais de cerca de 1366 caracteres de 3 bytes (por exemplo '€') passa no zod e viola o CHECK. Como o INSERT grava todas as chaves numa única instrução (view-preferences-v1.ts:55-62), uma chave fora do limite faria o PUT inteiro falhar com 'unavailable' (linhas 78-80). Hoje nenhuma tela produz esse caso, porque só são gravados identificadores: filtros com ids e enums (use-relational-performance-v2.ts:35-43), perspectiva e seleção (relational-performance-page-v2.tsx:529), turma do Conselho (use-relational-council-v3.ts:227) e o endereço restrito a ASCII (session-view-v1.ts:21). Só uma requisição forjada pelo próprio usuário chegaria lá, prejudicando apenas as preferências dele. É uma divergência de contrato, sem impacto atual.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-Opção preferida, na issue [BN][CONTRATO]: medir bytes no contrato em vez de caracteres, em shared/gradebook-contracts/settings/view-preferences-v1.ts:18. ANTES: `return JSON.stringify(value).length <= VIEW_PREFERENCE_MAX_VALUE_CHARS_V1;`. DEPOIS: `return new TextEncoder().encode(JSON.stringify(value)).length <= VIEW_PREFERENCE_MAX_VALUE_CHARS_V1;`. Com 2048 bytes e o acréscimo de espaços do jsonb (no máximo cerca de 1,34×), o valor fica abaixo de 4096 bytes. Não é preciso migration. Validar com tests/gradebook/settings/view-preferences-v1.test.ts, acrescentando um caso com caracteres multibyte.
+Fazer só junto de uma futura issue [BN][CONTRATO] sobre preferências, porque não há impacto atual. Em shared/gradebook-contracts/settings/view-preferences-v1.ts:18, medir bytes em vez de unidades UTF-16. ANTES: `return JSON.stringify(value).length <= VIEW_PREFERENCE_MAX_VALUE_CHARS_V1;`. DEPOIS: `return new TextEncoder().encode(JSON.stringify(value)).length <= VIEW_PREFERENCE_MAX_VALUE_CHARS_V1;`. Com 2048 bytes e o acréscimo de espaços do jsonb (no máximo cerca de 1,5×), o texto fica abaixo de 4096 bytes. Aplicar a mesma medida no cliente, em src/shared/ui/session-view-v1.ts:81 (`text.length > …` passa a `new TextEncoder().encode(text).length > …`), para que ele não envie o que o servidor recusa. Não é preciso migration. Validar com tests/gradebook/settings/view-preferences-v1.test.ts, acrescentando um caso com cerca de 1400 caracteres multibyte que deve virar 'invalid-request' em vez de 'unavailable', e com `npm run verify`.
 
 **Ganho**
 
@@ -3457,9 +4296,15 @@ O cliente, o servidor e o banco passam a recusar exatamente os mesmos valores, e
 
 Baixo; exige issue de contrato.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: A divergência existe. O contrato conta unidades UTF-16 de JSON.stringify (shared/…/view-preferences-v1.ts:9 e 18), e a migration conta bytes UTF-8 do texto jsonb (migrations/admin-preferences/0001_view_preferences_v1.sql:20). Um valor com mais de cerca de 1366 caracteres de 3 bytes passa no zod e viola o CHECK. Em ASCII não há risco: mesmo com os espaços que o jsonb acrescenta (no máximo cerca de 1,5×), 2048 caracteres ficam abaixo de 4096 bytes. O cenário de exemplo, porém, não existe: nenhuma tela grava texto livre. Os únicos valores gravados são identificadores (session-view-v1.ts:1-6 e 71-88; filtros com ids e enums em use-relational-performance-v2.ts:35-43; perspectiva e seleção em relational-performance-page-v2.tsx:529; turma do Conselho em use-relational-council-v3.ts:227; endereço restrito por ADDRESS_PATTERN_V1). Só um PUT forjado à mão provocaria a falha, e ela afetaria apenas as preferências do próprio autor. A severidade info se mantém, com o impacto corrigido.
+
+</details>
+
 ---
 
-### BUG-125 · INFO · Leituras de Frequência ('status', 'monthly-summary') são contadas na cota de escrita do Centro
+### BUG-117 · INFO · Leituras de Frequência ('status', 'monthly-summary') são contadas na cota de escrita do Centro
 
 | Campo | Valor |
 |---|---|
@@ -3504,7 +4349,7 @@ Verificador: Confirmado. A entrada '/api/gradebook/frequency/v2' (admin-rate-lim
 
 ---
 
-### BUG-126 · INFO · termClosingSummaryV1 não valida que o modo da mensagem bate com 'mode', ao contrário de termClosingV1
+### BUG-118 · INFO · termClosingSummaryV1 não valida que o modo da mensagem bate com 'mode', ao contrário de termClosingV1
 
 | Campo | Valor |
 |---|---|
@@ -3512,7 +4357,7 @@ Verificador: Confirmado. A entrada '/api/gradebook/frequency/v2' (admin-rate-lim
 | Categoria | logica |
 | Severidade | INFO |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C24 |
 | Outros locais | [`shared/student-portal-contracts/self-v1.ts:122-125`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/self-v1.ts#L122-L125)<br>[`server/student-portal/academic/term-closing-v1.ts:368-396`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/term-closing-v1.ts#L368-L396)<br>[`src/features/student-portal/workspace/term-closing-v1.tsx:154-170`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/term-closing-v1.tsx#L154-L170) |
 
@@ -3554,5 +4399,11 @@ O contrato passa a proteger o resumo do mesmo modo que protege os fechamentos, e
 **Risco / cuidados da correção**
 
 Muito baixo. O servidor atual já respeita a regra.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmei. termClosingV1 tem o refine 'Messages must match the closing mode' (term-closing-v1.ts:64-70), e termClosingSummaryV1 (74-82) não tem. {mode:'conclusion', message:{code:'progress.summary.all-good'}} passa na validação, e o cliente rotularia 'Relatório do Nº trimestre' com uma frase no presente (term-closing-v1.tsx:155 e 170). closingSummaries (self-v1.ts:125) também não recusa períodos repetidos, ao contrário de closings (77) e endedPeriods (131). O servidor atual é coerente (server/student-portal/academic/term-closing-v1.ts:392 deriva o código do modo) e o demo também, então 'info' é a severidade certa. A correção é compatível: no Zod 4, `.refine` em objeto mantém o tipo, não há uso de .shape/.extend sobre termClosingSummaryV1 e modeOfCodeV1 está no mesmo arquivo.
+
+</details>
 
 ---

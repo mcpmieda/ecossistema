@@ -4,7 +4,7 @@
 
 
 
-**Total:** 126 achados — CRÍTICA: 0 · ALTA: 2 · MÉDIA: 48 · BAIXA: 73 · INFO: 3
+**Total:** 118 achados — CRÍTICA: 0 · ALTA: 0 · MÉDIA: 46 · BAIXA: 69 · INFO: 3
 
 Parte 1 de 2.
 
@@ -12,213 +12,146 @@ Parte 1 de 2.
 
 | ID | Sev. | Título | Local |
 |---|---|---|---|
-| [BUG-001](02-bugs-e-logica.md#bug-001--alta--recálculo-grava-resultado-errado-sem-aviso-quando-uma-fórmula-da-cadeia-não-pode-ser-decodificada) | ALTA | Recálculo grava resultado errado, sem aviso, quando uma fórmula da cadeia não pode ser decodificada | [`server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts:455-474`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts#L455-L474) |
-| [BUG-002](02-bugs-e-logica.md#bug-002--alta--estado-público-dos-fornecedores-sempre-status-não-confirmado-redirect-error-é-recusado-pelo-workerd) | ALTA | Estado público dos fornecedores sempre 'Status não confirmado': `redirect: 'error'` é recusado pelo workerd | [`server/platform/system-health-providers-v1.ts:58-80`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/system-health-providers-v1.ts#L58-L80) |
-| [BUG-003](02-bugs-e-logica.md#bug-003--média--a-poda-de-publication_source_v2-sobe-os-alvos-até-o-pino-da-atualização-automática-sem-conferir-a-turma-atual-e-apaga-a-edição-liberada-de-um-aluno-que-voltou-à-turma-de-origem) | MÉDIA | A poda de publication_source_v2 sobe os alvos até o pino da atualização automática sem conferir a turma atual e apaga a edição liberada de um aluno que voltou à turma de origem | [`migrations/student-portal/0026_publication_source_retention_v1.sql:35-46`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0026_publication_source_retention_v1.sql#L35-L46) |
-| [BUG-004](02-bugs-e-logica.md#bug-004--média--falhas-transitórias-de-banco-no-acesso-e-no-pareamento-do-coletor-viram-400403-pedido-inválido-ou-acesso-exigido-e-não-deixam-log) | MÉDIA | Falhas transitórias de banco no acesso e no pareamento do coletor viram 400/403 ('pedido inválido' ou 'acesso exigido') e não deixam log | [`server/collector/http-v1.ts:110-122`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/http-v1.ts#L110-L122) |
-| [BUG-005](02-bugs-e-logica.md#bug-005--média--conselho-reviewreference-deriva-só-da-versão-da-sessão-e-não-detecta-mudança-da-fila-revisada-antes-do-fechamento) | MÉDIA | Conselho: reviewReference deriva só da versão da sessão e não detecta mudança da fila revisada antes do fechamento | [`server/gradebook/application/council/relational-council-v3.ts:79-81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L79-L81) |
-| [BUG-006](02-bugs-e-logica.md#bug-006--média--portão-legado-gradebook_production_enabled-repetido-em-8-handlers-e-ausente-em-4-rotas-que-também-escrevem-no-banco) | MÉDIA | Portão legado GRADEBOOK_PRODUCTION_ENABLED repetido em 8 handlers e ausente em 4 rotas que também escrevem no Banco | [`server/gradebook/http/view-preferences-routes-v1.ts:58-65`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/view-preferences-routes-v1.ts#L58-L65) |
-| [BUG-007](02-bugs-e-logica.md#bug-007--média--planilha-ainda-aberta-sonda-de-bloqueio-apaga-a-lista-de-origens-e-os-vínculos-indisponíveis-do-registro) | MÉDIA | Planilha ainda aberta (sonda de bloqueio) apaga a lista de origens e os vínculos indisponíveis do registro | [`server/gradebook/onedrive-sync/links/link-rules-v1.ts:222-249`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/link-rules-v1.ts#L222-L249) |
-| [BUG-008](02-bugs-e-logica.md#bug-008--média--contador-único-de-tentativas-mistura-esperas-e-falhas-uma-falha-depois-de-3-esperas-desiste-do-vínculo) | MÉDIA | Contador único de tentativas mistura esperas e falhas: uma falha depois de 3 esperas desiste do vínculo | [`server/gradebook/onedrive-sync/links/link-rules-v1.ts:275-318`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/link-rules-v1.ts#L275-L318) |
-| [BUG-009](02-bugs-e-logica.md#bug-009--média--classe-de-token-de-matriz-é-lida-e-ignorada-somarprodutofaixa61-vira-interseção-implícita) | MÉDIA | Classe de token de matriz é lida e ignorada: SOMARPRODUTO((faixa>=6)*1) vira interseção implícita | [`server/gradebook/onedrive-sync/links/recalc/evaluate-v1.ts:143-148`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/evaluate-v1.ts#L143-L148) |
-| [BUG-010](02-bugs-e-logica.md#bug-010--média--índice-de-uma-faixa-de-uma-linha-com-índice-único-devolve-ref-em-vez-da-célula) | MÉDIA | ÍNDICE de uma faixa de uma linha com índice único devolve #REF! em vez da célula | [`server/gradebook/onedrive-sync/links/recalc/functions-v1.ts:694-708`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/functions-v1.ts#L694-L708) |
+| [BUG-001](02-bugs-e-logica.md#bug-001--média--a-revisão-usada-como-prova-de-concorrência-da-conciliação-inclui-reset_counter-que-toda-escrita-da-frequência-incrementa-decisões-da-conciliação-e-a-conferência-de-movimentações-da-relação-dão-dados-alterados-sem-mudança-real) | MÉDIA | A revisão usada como prova de concorrência da Conciliação inclui reset_counter, que toda escrita da Frequência incrementa: decisões da Conciliação e a conferência de movimentações da Relação dão 'Dados alterados' sem mudança real | [`migrations/student-portal/0025_reconciliation_credentials_v1.sql:421-425`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0025_reconciliation_credentials_v1.sql#L421-L425) |
+| [BUG-002](02-bugs-e-logica.md#bug-002--média--a-poda-de-publication_source_v2-sobe-os-alvos-até-o-pino-da-atualização-automática-sem-conferir-a-turma-atual-e-apaga-a-edição-liberada-de-um-aluno-que-voltou-à-turma-de-origem) | MÉDIA | A poda de publication_source_v2 sobe os alvos até o pino da atualização automática sem conferir a turma atual e apaga a edição liberada de um aluno que voltou à turma de origem | [`migrations/student-portal/0026_publication_source_retention_v1.sql:35-46`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0026_publication_source_retention_v1.sql#L35-L46) |
+| [BUG-003](02-bugs-e-logica.md#bug-003--média--falhas-transitórias-de-banco-no-acesso-e-no-pareamento-do-coletor-viram-400403-pedido-inválido-ou-acesso-exigido-e-não-deixam-log) | MÉDIA | Falhas transitórias de banco no acesso e no pareamento do coletor viram 400/403 ('pedido inválido' ou 'acesso exigido') e não deixam log | [`server/collector/http-v1.ts:110-122`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/http-v1.ts#L110-L122) |
+| [BUG-004](02-bugs-e-logica.md#bug-004--média--conselho-reviewreference-deriva-só-da-versão-da-sessão-e-não-detecta-mudança-da-fila-calculada-antes-do-fechamento) | MÉDIA | Conselho: reviewReference deriva só da versão da sessão e não detecta mudança da fila calculada antes do fechamento | [`server/gradebook/application/council/relational-council-v3.ts:79-81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L79-L81) |
+| [BUG-005](02-bugs-e-logica.md#bug-005--média--portão-legado-gradebook_production_enabled-repetido-em-8-handlers-e-ausente-em-4-rotas-que-também-escrevem-no-banco) | MÉDIA | Portão legado GRADEBOOK_PRODUCTION_ENABLED repetido em 8 handlers e ausente em 4 rotas que também escrevem no Banco | [`server/gradebook/http/view-preferences-routes-v1.ts:58-65`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/view-preferences-routes-v1.ts#L58-L65) |
+| [BUG-006](02-bugs-e-logica.md#bug-006--média--planilha-ainda-aberta-sonda-de-bloqueio-apaga-a-lista-de-origens-e-os-vínculos-indisponíveis-do-registro) | MÉDIA | Planilha ainda aberta (sonda de bloqueio) apaga a lista de origens e os vínculos indisponíveis do registro | [`server/gradebook/onedrive-sync/links/link-rules-v1.ts:222-249`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/link-rules-v1.ts#L222-L249) |
+| [BUG-007](02-bugs-e-logica.md#bug-007--média--contador-único-de-tentativas-mistura-esperas-e-falhas-uma-falha-depois-de-3-esperas-desiste-do-vínculo) | MÉDIA | Contador único de tentativas mistura esperas e falhas: uma falha depois de 3 esperas desiste do vínculo | [`server/gradebook/onedrive-sync/links/link-rules-v1.ts:275-318`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/link-rules-v1.ts#L275-L318) |
+| [BUG-008](02-bugs-e-logica.md#bug-008--média--classe-de-token-de-matriz-é-lida-e-ignorada-somarprodutofaixa61-vira-interseção-implícita) | MÉDIA | Classe de token de matriz é lida e ignorada: SOMARPRODUTO((faixa>=6)*1) vira interseção implícita | [`server/gradebook/onedrive-sync/links/recalc/evaluate-v1.ts:143-148`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/evaluate-v1.ts#L143-L148) |
+| [BUG-009](02-bugs-e-logica.md#bug-009--média--índice-de-uma-faixa-de-uma-linha-com-índice-único-devolve-ref-em-vez-da-célula) | MÉDIA | ÍNDICE de uma faixa de uma linha com índice único devolve #REF! em vez da célula | [`server/gradebook/onedrive-sync/links/recalc/functions-v1.ts:694-708`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/functions-v1.ts#L694-L708) |
+| [BUG-010](02-bugs-e-logica.md#bug-010--média--recálculo-grava-resultado-errado-sem-aviso-quando-uma-fórmula-da-cadeia-não-pode-ser-decodificada) | MÉDIA | Recálculo grava resultado errado, sem aviso, quando uma fórmula da cadeia não pode ser decodificada | [`server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts:455-474`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts#L455-L474) |
 | [BUG-011](02-bugs-e-logica.md#bug-011--média--recálculo-parcial-zera-os-valores-pendentes-e-a-gravação-seguinte-pode-calcular-sobre-uma-célula-deixada-como-estava) | MÉDIA | Recálculo parcial zera os valores pendentes e a gravação seguinte pode calcular sobre uma célula deixada como estava | [`server/gradebook/onedrive-sync/links/refresh-links-v1.ts:533-546`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/refresh-links-v1.ts#L533-L546) |
-| [BUG-012](02-bugs-e-logica.md#bug-012--média--achados-da-relação-gerados-no-servidor-não-limitam-classcodesubject-ao-contrato-da-auditoria-turma-com-rótulo-longo-faz-a-planilha-inteira-virar-audit-invalid) | MÉDIA | Achados da Relação gerados no servidor não limitam classCode/subject ao contrato da Auditoria: turma com rótulo longo faz a planilha inteira virar AUDIT-INVALID | [`server/gradebook/onedrive-sync/server-audit-v1.ts:180-249`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/server-audit-v1.ts#L180-L249) |
-| [BUG-013](02-bugs-e-logica.md#bug-013--média--laço-de-alarmes-imediatos-no-coordenador-quando-há-arquivo-pendente-que-não-pode-iniciar-disjuntor-aberto-ou-arquivo-removido) | MÉDIA | Laço de alarmes imediatos no coordenador quando há arquivo pendente que não pode iniciar (disjuntor aberto ou arquivo removido) | [`server/gradebook/onedrive-sync/sync-rules-v1.ts:405-421`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-rules-v1.ts#L405-L421) |
-| [BUG-014](02-bugs-e-logica.md#bug-014--média--trava-das-regras-de-grupos-espera-no-máximo-5-s-lock_timeout-da-conexão-não-os-15-s-declarados) | MÉDIA | Trava das regras de grupos espera no máximo 5 s (lock_timeout da conexão), não os 15 s declarados | [`server/platform/groups/groups-store-v1.ts:115-136`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/groups/groups-store-v1.ts#L115-L136) |
+| [BUG-012](02-bugs-e-logica.md#bug-012--média--laço-de-alarmes-imediatos-no-coordenador-quando-há-arquivo-pendente-que-não-pode-iniciar-disjuntor-aberto-ou-arquivo-removido) | MÉDIA | Laço de alarmes imediatos no coordenador quando há arquivo pendente que não pode iniciar (disjuntor aberto ou arquivo removido) | [`server/gradebook/onedrive-sync/sync-rules-v1.ts:405-421`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-rules-v1.ts#L405-L421) |
+| [BUG-013](02-bugs-e-logica.md#bug-013--média--trava-das-regras-de-grupos-espera-no-máximo-5-s-lock_timeout-da-conexão-não-os-15-s-declarados) | MÉDIA | Trava das regras de grupos espera no máximo 5 s (lock_timeout da conexão), não os 15 s declarados | [`server/platform/groups/groups-store-v1.ts:115-136`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/groups/groups-store-v1.ts#L115-L136) |
+| [BUG-014](02-bugs-e-logica.md#bug-014--média--estado-público-dos-fornecedores-sempre-status-não-confirmado-redirect-error-é-recusado-pelo-workerd) | MÉDIA | Estado público dos fornecedores sempre 'Status não confirmado': `redirect: 'error'` é recusado pelo workerd | [`server/platform/system-health-providers-v1.ts:58-80`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/system-health-providers-v1.ts#L58-L80) |
 | [BUG-015](02-bugs-e-logica.md#bug-015--média--excluir-aluno-falha-depois-do-encerramento-da-conta-deixa-o-aluno-sem-turma-escondido-da-lista-e-sem-como-concluir) | MÉDIA | Excluir aluno: falha depois do encerramento da conta deixa o aluno sem turma, escondido da lista e sem como concluir | [`server/student-identity/reconciliation/http-v1.ts:177-191`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/http-v1.ts#L177-L191) |
 | [BUG-016](02-bugs-e-logica.md#bug-016--média--diferenças-do-relatório-recontam-origens-e-turmas-que-já-tinham-saído-em-relatórios-anteriores) | MÉDIA | Diferenças do relatório recontam origens e turmas que já tinham saído em relatórios anteriores | [`server/student-identity/reconciliation/prepare-v1.ts:259-279`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/prepare-v1.ts#L259-L279) |
-| [BUG-017](02-bugs-e-logica.md#bug-017--média--fechamento-do-trimestre-mede-as-atividades-contra-o-teto-teórico-55-e-as-avaliações-contra-o-máximo-lançado-aluno-com-90-das-atividades-lê-que-as-atividades-foram-um-desafio) | MÉDIA | Fechamento do trimestre mede as atividades contra o teto teórico (55%) e as avaliações contra o máximo lançado: aluno com ~90% das atividades lê que 'as atividades foram um desafio' | [`server/student-portal/academic/term-closing-v1.ts:85-96`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/term-closing-v1.ts#L85-L96) |
-| [BUG-018](02-bugs-e-logica.md#bug-018--média--encerrar-sessões-conta-e-revoga-sessões-já-expiradas-contagem-inflada-versões-e-auditoria-espúrias) | MÉDIA | 'Encerrar sessões' conta e 'revoga' sessões já expiradas (contagem inflada, versões e auditoria espúrias) | [`server/student-portal/admin/sessions-read-v2.ts:175-181`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/sessions-read-v2.ts#L175-L181) |
-| [BUG-019](02-bugs-e-logica.md#bug-019--média--caches-single-flight-de-capacidade-e-revisão-de-saúde-aguardam-sem-limite-uma-promise-de-outra-requisição-e-podem-travar-o-isolate) | MÉDIA | Caches single-flight de capacidade e revisão de saúde aguardam sem limite uma promise de outra requisição e podem travar o isolate | [`server/student-portal/composition/capacity-v1.ts:15-53`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/capacity-v1.ts#L15-L53) |
-| [BUG-020](02-bugs-e-logica.md#bug-020--média--comentário-de-frequência-mostra-já-faltou-cerca-de-0-dias-faltando-assim-pode-reprovar-por-falta-com-poucos-dias-de-histórico) | MÉDIA | Comentário de frequência mostra "Já faltou cerca de 0 dias. Faltando assim, pode reprovar por falta." com poucos dias de histórico | [`shared/attendance-contracts/frequency-comment-v2.ts:118-160`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/attendance-contracts/frequency-comment-v2.ts#L118-L160) |
-| [BUG-021](02-bugs-e-logica.md#bug-021--média--gravação-da-auditoria-exige-e-conta-itens-que-o-servidor-descarta-no-onedrive-ultrapassar-5000-itens-recusa-a-planilha-inteira-audit-invalid) | MÉDIA | Gravação da Auditoria exige e conta itens que o servidor descarta; no OneDrive, ultrapassar 5000 itens recusa a planilha inteira (AUDIT-INVALID) | [`shared/gradebook-contracts/imports/import-diagnostics-v1.ts:124-213`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/imports/import-diagnostics-v1.ts#L124-L213) |
+| [BUG-017](02-bugs-e-logica.md#bug-017--média--abrir-o-editor-de-foto-cria-em-student_photosphoto_family_v1-uma-linha-vazia-que-impede-para-sempre-excluir-aluno-lançado-por-engano) | MÉDIA | Abrir o editor de foto cria em student_photos.photo_family_v1 uma linha vazia que impede para sempre 'Excluir aluno lançado por engano' | [`server/student-identity/reconciliation/remove-v1.ts:37-51`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/remove-v1.ts#L37-L51) |
+| [BUG-018](02-bugs-e-logica.md#bug-018--média--fechamento-do-trimestre-mede-as-atividades-contra-o-teto-teórico-55-e-as-avaliações-contra-o-máximo-lançado-aluno-com-90-das-atividades-lê-que-as-atividades-foram-um-desafio) | MÉDIA | Fechamento do trimestre mede as atividades contra o teto teórico (55%) e as avaliações contra o máximo lançado: aluno com ~90% das atividades lê que 'as atividades foram um desafio' | [`server/student-portal/academic/term-closing-v1.ts:85-96`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/term-closing-v1.ts#L85-L96) |
+| [BUG-019](02-bugs-e-logica.md#bug-019--média--encerrar-sessões-conta-e-revoga-sessões-já-expiradas-contagem-inflada-versões-e-auditoria-espúrias) | MÉDIA | 'Encerrar sessões' conta e 'revoga' sessões já expiradas (contagem inflada, versões e auditoria espúrias) | [`server/student-portal/admin/sessions-read-v2.ts:175-181`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/sessions-read-v2.ts#L175-L181) |
+| [BUG-020](02-bugs-e-logica.md#bug-020--média--caches-single-flight-de-capacidade-e-revisão-de-saúde-aguardam-sem-limite-uma-promise-de-outra-requisição-e-podem-travar-o-isolate) | MÉDIA | Caches single-flight de capacidade e revisão de saúde aguardam sem limite uma promise de outra requisição e podem travar o isolate | [`server/student-portal/composition/capacity-v1.ts:15-53`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/capacity-v1.ts#L15-L53) |
+| [BUG-021](02-bugs-e-logica.md#bug-021--média--auditoria-conta-contra-os-limites-de-5000-itens-e-15-mb-avisos-técnicos-que-o-servidor-descarta-no-onedrive-estourar-o-limite-recusa-a-planilha-inteira-audit-invalid) | MÉDIA | Auditoria conta contra os limites de 5.000 itens e 1,5 MB avisos técnicos que o servidor descarta; no OneDrive, estourar o limite recusa a planilha inteira (AUDIT-INVALID) | [`shared/gradebook-contracts/imports/import-diagnostics-v1.ts:124-213`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/imports/import-diagnostics-v1.ts#L124-L213) |
 | [BUG-022](02-bugs-e-logica.md#bug-022--média--nome-de-atividade-entre-121-e-512-caracteres-passa-na-importação-e-derruba-a-leitura-de-notas-do-portal-acima-de-500-derruba-também-o-detalhe-e-as-análises-do-banco) | MÉDIA | Nome de atividade entre 121 e 512 caracteres passa na importação e derruba a leitura de notas do Portal; acima de 500 derruba também o detalhe e as análises do Banco | [`shared/gradebook-contracts/student-portal/academic-student-reader-v1.ts:27-58`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/student-portal/academic-student-reader-v1.ts#L27-L58) |
 | [BUG-023](02-bugs-e-logica.md#bug-023--média--plano-combinado-escola--turmaaluno-pode-passar-de-40-ações-e-quebrar-a-resolução-da-política-login-e-leituras-do-aluno) | MÉDIA | Plano combinado escola + turma/aluno pode passar de 40 ações e quebrar a resolução da política (login e leituras do aluno) | [`shared/student-portal-contracts/access-schedule-v1.ts:16-90`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/access-schedule-v1.ts#L16-L90) |
-| [BUG-024](02-bugs-e-logica.md#bug-024--média--regra-brilhante--90-implementada-em-dois-núcleos-isbrilliantmarkv1-e-markbandv1-do-portal) | MÉDIA | Regra 'Brilhante' (≥ 90%) implementada em dois núcleos: isBrilliantMarkV1 e markBandV1 do Portal | [`shared/student-portal-contracts/brilliant-seal-v1.ts:31-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/brilliant-seal-v1.ts#L31-L35) |
-| [BUG-025](02-bugs-e-logica.md#bug-025--média--conselho-não-protege-o-rascunho-trocar-de-turma-de-aluno-ou-de-ano-ou-sair-da-página-descarta-a-justificativa-digitada-sem-aviso) | MÉDIA | Conselho não protege o rascunho: trocar de turma, de aluno ou de ano, ou sair da página, descarta a justificativa digitada sem aviso | [`src/features/gradebook/council/relational-council-page-v3.tsx:883-1037`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/council/relational-council-page-v3.tsx#L883-L1037) |
-| [BUG-026](02-bugs-e-logica.md#bug-026--média--número-de-aluno-repetido-só-na-guia-rec-bloqueia-a-planilha-inteira-do-professor-não-só-a-turmadisciplina) | MÉDIA | Número de aluno repetido só na guia REC bloqueia a planilha inteira do professor, não só a turma/disciplina | [`src/features/gradebook/import/canonical-import-v9.ts:527-565`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/canonical-import-v9.ts#L527-L565) |
-| [BUG-027](02-bugs-e-logica.md#bug-027--média--aluno-retido-em-duas-ofertas-da-mesma-turma-gera-chaves-duplicadas-e-a-auditoria-recusa-o-arquivo-inteiro) | MÉDIA | Aluno retido em duas ofertas da mesma turma gera chaves duplicadas e a Auditoria recusa o arquivo inteiro | [`src/features/gradebook/import/import-diagnostics-v1.ts:91-122`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-diagnostics-v1.ts#L91-L122) |
-| [BUG-028](02-bugs-e-logica.md#bug-028--média--falha-no-catálogo-do-relatório-mostra-ao-usuário-o-código-técnico-em-inglês-forbidden-unauthenticated-network-error) | MÉDIA | Falha no catálogo do Relatório mostra ao usuário o código técnico em inglês ('forbidden', 'unauthenticated', 'network-error') | [`src/features/gradebook/import/student-report-import-v1.tsx:222-224`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/student-report-import-v1.tsx#L222-L224) |
-| [BUG-029](02-bugs-e-logica.md#bug-029--média--visão-salva-do-desempenho-é-regravada-com-yearnull-na-montagem-e-a-seleção-do-alunoofertaprofessor-nunca-é-restaurada-após-recarregar) | MÉDIA | Visão salva do Desempenho é regravada com year:null na montagem e a seleção do aluno/oferta/professor nunca é restaurada após recarregar | [`src/features/gradebook/performance/relational-performance-page-v2.tsx:513-530`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/relational-performance-page-v2.tsx#L513-L530) |
-| [BUG-030](02-bugs-e-logica.md#bug-030--média--falha-de-rede-no-reset-do-ano-deixa-a-tela-presa-em-executando-transação-protegida-rejeição-do-fetch-sem-tratamento) | MÉDIA | Falha de rede no reset do ano deixa a tela presa em 'Executando transação protegida…' (rejeição do fetch sem tratamento) | [`src/features/gradebook/settings/gradebook-settings-page-v1.tsx:73-134`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/settings/gradebook-settings-page-v1.tsx#L73-L134) |
-| [BUG-031](02-bugs-e-logica.md#bug-031--média--confirmação-de-sucesso-do-reset-do-ano-some-logo-após-a-execução-página-é-remontada-pelo-epoch) | MÉDIA | Confirmação de sucesso do reset do ano some logo após a execução (página é remontada pelo epoch) | [`src/features/gradebook/settings/gradebook-settings-page-v1.tsx:128-133`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/settings/gradebook-settings-page-v1.tsx#L128-L133) |
-| [BUG-032](02-bugs-e-logica.md#bug-032--média--falha-ao-salvar-a-foto-reabre-o-editor-modal-sem-mostrar-o-motivo-em-conflito-novo-salvar-foto-repete-a-mesma-revisão-obsoleta) | MÉDIA | Falha ao salvar a foto reabre o editor modal sem mostrar o motivo; em conflito, novo 'Salvar foto' repete a mesma revisão obsoleta | [`src/features/student-photos/student-photo-panel-v1.tsx:243-294`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-photos/student-photo-panel-v1.tsx#L243-L294) |
-| [BUG-033](02-bugs-e-logica.md#bug-033--média--encerrar-conta-na-conciliação-fica-desabilitado-sem-saída-após-falha-não-repetível-some-sem-aviso-quando-a-leitura-falha-e-mostra-mensagens-que-não-valem-fora-da-ficha) | MÉDIA | 'Encerrar conta' na Conciliação fica desabilitado sem saída após falha não repetível, some sem aviso quando a leitura falha e mostra mensagens que não valem fora da ficha | [`src/features/student-portal-admin/accounts/account-close-v1.tsx:47-95`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/account-close-v1.tsx#L47-L95) |
-| [BUG-034](02-bugs-e-logica.md#bug-034--média--lote-de-qr-por-turma-em-produção-não-relê-a-versão-quando-um-bloco-posterior-dá-conflito) | MÉDIA | Lote de QR por turma em produção não relê a versão quando um bloco posterior dá conflito | [`src/features/student-portal-admin/accounts/student-accounts-v1.tsx:480-529`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-accounts-v1.tsx#L480-L529) |
-| [BUG-035](02-bugs-e-logica.md#bug-035--média--pdf-de-qr-da-tela-alunos-falha-quando-qualquer-conta-da-escola-muda-entre-os-lotes-de-4-alunos) | MÉDIA | PDF de QR da tela Alunos falha quando qualquer conta da escola muda entre os lotes de 4 alunos | [`src/features/student-portal-admin/accounts/student-accounts-v1.tsx:507-521`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-accounts-v1.tsx#L507-L521) |
-| [BUG-036](02-bugs-e-logica.md#bug-036--média--a-seleção-de-qr-e-de-operações-em-massa-é-descartada-a-cada-mudança-de-versão-da-escola-inclusive-após-o-próprio-lote) | MÉDIA | A seleção de QR e de operações em massa é descartada a cada mudança de versão da escola, inclusive após o próprio lote | [`src/features/student-portal-admin/accounts/student-accounts-v1.tsx:782-784`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-accounts-v1.tsx#L782-L784) |
-| [BUG-037](02-bugs-e-logica.md#bug-037--média--validade-da-prévia-em-massa-comparada-com-o-relógio-local-relógio-adiantado-bloqueia-as-operações-e-relógio-atrasado-envia-fora-do-prazo) | MÉDIA | Validade da prévia em massa comparada com o relógio local: relógio adiantado bloqueia as operações e relógio atrasado envia fora do prazo | [`src/features/student-portal-admin/accounts/student-bulk-controller-v1.ts:35-55`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-bulk-controller-v1.ts#L35-L55) |
-| [BUG-038](02-bugs-e-logica.md#bug-038--média--trocar-de-turma-ou-buscar-durante-uma-decisão-da-conciliação-aborta-a-gravação-em-andamento) | MÉDIA | Trocar de turma ou buscar durante uma decisão da Conciliação aborta a gravação em andamento | [`src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx:398-416`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx#L398-L416) |
-| [BUG-039](02-bugs-e-logica.md#bug-039--média--notas-publicadas-auditoria-e-modal-de-publicação-descrevem-regras-de-divulgação-legadas-que-o-servidor-ignora-no-modo-agenda) | MÉDIA | Notas publicadas (Auditoria) e modal de publicação descrevem regras de divulgação legadas que o servidor ignora no modo agenda | [`src/features/student-portal-admin/publication/student-publication-v1.tsx:177-254`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/publication/student-publication-v1.tsx#L177-L254) |
-| [BUG-040](02-bugs-e-logica.md#bug-040--média--entrada-no-portal-agendamento-já-ocorrido-com-a-página-aberta-continua-nas-linhas-e-impede-salvar) | MÉDIA | Entrada no Portal: agendamento já ocorrido com a página aberta continua nas linhas e impede salvar | [`src/features/student-portal-admin/settings/access-plan-v1.tsx:253-292`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/access-plan-v1.tsx#L253-L292) |
-| [BUG-041](02-bugs-e-logica.md#bug-041--média--grade-dos-meses-com-touch-action-none-bloqueia-a-rolagem-em-tela-de-toque-e-o-arrasto-para-pintar-não-funciona-captura-implícita-do-ponteiro) | MÉDIA | Grade dos meses com touch-action: none bloqueia a rolagem em tela de toque e o arrasto para pintar não funciona (captura implícita do ponteiro) | [`src/features/student-portal-admin/settings/school-calendar-editor-v1.css:159-165`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.css#L159-L165) |
-| [BUG-042](02-bugs-e-logica.md#bug-042--média--calendário-escolar-envia-acknowledgeimmediateeffect-true-sem-pedir-confirmação-quando-apaga-ou-marca-pela-primeira-vez-uma-data-principal-futura) | MÉDIA | Calendário escolar envia acknowledgeImmediateEffect: true sem pedir confirmação quando apaga ou marca pela primeira vez uma data principal futura | [`src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx:298-336`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx#L298-L336) |
-| [BUG-043](02-bugs-e-logica.md#bug-043--média--frequência-do-portal-falta-registrada-numa-posição-ausente-da-última-cobertura-lida-do-dia-some-do-calendário-e-do-anel-e-o-dia-aparece-como-sem-falta) | MÉDIA | Frequência do Portal: falta registrada numa posição ausente da última cobertura lida do dia some do calendário e do anel, e o dia aparece como "Sem falta" | [`src/features/student-portal/redesign/frequency-page-v3.tsx:179-191`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/frequency-page-v3.tsx#L179-L191) |
-| [BUG-044](02-bugs-e-logica.md#bug-044--média--transporte-do-portal-sessão-me-login-desafio-ativação-saída-status-não-tem-prazo-rede-travada-deixa-a-tela-presa-indefinidamente) | MÉDIA | Transporte do Portal (sessão, me, login, desafio, ativação, saída, status) não tem prazo: rede travada deixa a tela presa indefinidamente | [`src/features/student-portal/shared/transport-v1.ts:130-139`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shared/transport-v1.ts#L130-L139) |
-| [BUG-045](02-bugs-e-logica.md#bug-045--média--falha-ao-baixar-frequênciahorárioocorrências-derruba-o-portal-inteiro-inclusive-as-notas) | MÉDIA | Falha ao baixar Frequência/Horário/Ocorrências derruba o Portal inteiro, inclusive as Notas | [`src/features/student-portal/shell/student-shell-v1.tsx:27-523`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.tsx#L27-L523) |
-| [BUG-046](02-bugs-e-logica.md#bug-046--média--a-meta-do-ano-refaz-no-navegador-a-regra-de-aprovação-com-mínimo-fixo-de-60-e-não-percebe-outro-mínimo-configurado) | MÉDIA | A Meta do ano refaz no navegador a regra de aprovação com mínimo fixo de 60 e não percebe outro mínimo configurado | [`src/features/student-portal/workspace/annual-goal-v1.tsx:8-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/annual-goal-v1.tsx#L8-L78) |
-| [BUG-047](02-bugs-e-logica.md#bug-047--média--prefers-reduced-motion-não-para-o-brilho-infinito-do-ícone-de-pontos-fortes-pa-closing-sparkles) | MÉDIA | prefers-reduced-motion não para o brilho infinito do ícone de pontos fortes (.pa-closing-sparkles) | [`src/features/student-portal/workspace/student-workspace-v1.css:1096-1260`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1096-L1260) |
-| [BUG-048](02-bugs-e-logica.md#bug-048--média--portal-fixa-o-mínimo-em-60-no-navegador-e-o-deduz-das-notas-contrariando-o-contrato-de-apresentação) | MÉDIA | Portal fixa o mínimo em 60% no navegador e o deduz das notas, contrariando o contrato de apresentação | [`src/features/student-portal/workspace/student-workspace-v1.tsx:63-108`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L63-L108) |
-| [BUG-049](02-bugs-e-logica.md#bug-049--média--portal-do-aluno-não-se-recupera-de-módulo-ausente-após-deploy-a-tela-inteira-vira-erro-sem-a-recarga-única-que-o-adm-já-faz) | MÉDIA | Portal do Aluno não se recupera de módulo ausente após deploy: a tela inteira vira erro, sem a recarga única que o ADM já faz | [`src/student-portal/diagnostic-boundary-v1.tsx:14-29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/diagnostic-boundary-v1.tsx#L14-L29) |
-| [BUG-050](02-bugs-e-logica.md#bug-050--média--demo-pública-do-portal-quebra-inteira-tela-branca-com-exemplo-completo-e-usar-termos-de-conclusão-desligado) | MÉDIA | Demo pública do Portal quebra inteira (tela branca) com 'Exemplo completo' e 'Usar termos de conclusão' desligado | [`src/student-portal/portal-demo-app-v1.tsx:714`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/portal-demo-app-v1.tsx#L714) |
-| [BUG-051](02-bugs-e-logica.md#bug-051--baixa--repair-orphan-infere-a-gravação-do-secret-pages-por-deploys-manuais-e-pode-remover-o-certificado-já-gravado-e-publicado) | BAIXA | repair-orphan infere a gravação do secret Pages por deploys manuais e pode remover o certificado já gravado e publicado | [`.github/workflows/entra-maintenance.yml:503-510`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/entra-maintenance.yml#L503-L510) |
-| [BUG-052](02-bugs-e-logica.md#bug-052--baixa--browserboundaryv1-testa-o-caminho-absoluto-clonar-o-repo-sob-uma-pasta-workers-server-ou-functions-quebra-todo-build) | BAIXA | browserBoundaryV1 testa o caminho absoluto: clonar o repo sob uma pasta /workers/, /server/ ou /functions/ quebra todo build | [`build/browser-boundary-v1.ts:7-15`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/build/browser-boundary-v1.ts#L7-L15) |
-| [BUG-053](02-bugs-e-logica.md#bug-053--baixa--public404html-usa-style-embutido-que-a-csp-do-próprio-site-bloqueia-a-página-de-erro-aparece-sem-estilo) | BAIXA | public/404.html usa <style> embutido que a CSP do próprio site bloqueia: a página de erro aparece sem estilo | [`public/404.html:9-17`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/public/404.html#L9-L17) |
-| [BUG-054](02-bugs-e-logica.md#bug-054--baixa--página-404-do-centro-usa-style-embutido-bloqueado-pela-csp-de-produção-abre-sem-estilo) | BAIXA | Página 404 do Centro usa <style> embutido, bloqueado pela CSP de produção (abre sem estilo) | [`public/404.html:9-17`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/public/404.html#L9-L17) |
-| [BUG-055](02-bugs-e-logica.md#bug-055--baixa--parser-de-argumentos-do-operador-cloudflare-não-trata-indexof---1-o-default-capabilities-fica-inalcançável-e-um---output-ausente-vira-nome-de-arquivo) | BAIXA | Parser de argumentos do operador Cloudflare não trata indexOf = -1: o default 'capabilities' fica inalcançável e um --output ausente vira nome de arquivo | [`scripts/cloudflare-operator-v1.ts:508-524`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/cloudflare-operator-v1.ts#L508-L524) |
-| [BUG-056](02-bugs-e-logica.md#bug-056--baixa--pós-condição-do-add-espera-só-5-s-sem-pause-injetável-se-falhar-o-rollback-não-roda-e-fica-um-certificado-órfão) | BAIXA | Pós-condição do add espera só ~5 s, sem pause injetável; se falhar, o rollback não roda e fica um certificado órfão | [`scripts/entra/maintenance-rotate.ts:332-350`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/maintenance-rotate.ts#L332-L350) |
-| [BUG-057](02-bugs-e-logica.md#bug-057--baixa--maintenance-rotate-devolve-keyids-de-antes-do-patch-que-o-próprio-graph-já-reatribuiu) | BAIXA | maintenance-rotate devolve keyIds de antes do PATCH, que o próprio Graph já reatribuiu | [`scripts/entra/maintenance-rotate.ts:352-360`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/maintenance-rotate.ts#L352-L360) |
-| [BUG-058](02-bugs-e-logica.md#bug-058--baixa--hoje-da-frequência-e-o-corte-de-datas-do-coletor-seguem-o-fuso-da-agenda-do-coletor-e-não-school_time_zone_v1) | BAIXA | 'Hoje' da Frequência e o corte de datas do Coletor seguem o fuso da agenda do Coletor, e não SCHOOL_TIME_ZONE_V1 | [`server/attendance/service-v2.ts:884-890`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L884-L890) |
-| [BUG-059](02-bugs-e-logica.md#bug-059--baixa--markpreferredwait-grava-em-device_status_v2-numa-transação-sem-o-lock-do-reset-anual-e-uma-falha-dela-troca-o-lease-busy-por-erro-503) | BAIXA | markPreferredWait grava em device_status_v2 numa transação sem o lock do reset anual, e uma falha dela troca o 'lease-busy' por erro 503 | [`server/attendance/service-v2.ts:1473-1481`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L1473-L1481) |
-| [BUG-060](02-bugs-e-logica.md#bug-060--baixa--conselho-recalcula-o-motivo-de-inelegibilidade-com-precedência-diferente-do-núcleo-nc-antes-de-rr-e-grava-o-motivo-errado-no-fechamento) | BAIXA | Conselho recalcula o motivo de inelegibilidade com precedência diferente do núcleo (N/C antes de R/R) e grava o motivo errado no fechamento | [`server/gradebook/application/council/relational-council-v3.ts:153-173`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L153-L173) |
-| [BUG-061](02-bugs-e-logica.md#bug-061--baixa--resumo-da-importação-notas-novas-n-soma-histórico-cadastro-e-relação-demais-campos-do-resumo-são-constantes-legadas) | BAIXA | Resumo da importação: 'Notas novas (N)' soma histórico, cadastro e Relação; demais campos do resumo são constantes legadas | [`server/gradebook/application/import/relational-import-writer.ts:129-146`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/relational-import-writer.ts#L129-L146) |
-| [BUG-062](02-bugs-e-logica.md#bug-062--baixa--contsesomase-com-critério-numérico-não-conta-número-guardado-como-texto-ao-contrário-do-mesmo-critério-escrito-como-texto) | BAIXA | CONT.SE/SOMASE com critério numérico não conta número guardado como texto, ao contrário do mesmo critério escrito como texto | [`server/gradebook/onedrive-sync/links/recalc/functions-v1.ts:222-238`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/functions-v1.ts#L222-L238) |
-| [BUG-063](02-bugs-e-logica.md#bug-063--baixa--procv-ignora-erro-no-4º-argumento-e-0-1-dá-núm-em-vez-de-div0) | BAIXA | PROCV ignora erro no 4º argumento e 0^-1 dá #NÚM! em vez de #DIV/0! | [`server/gradebook/onedrive-sync/links/recalc/functions-v1.ts:672`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/functions-v1.ts#L672) |
+| [BUG-024](02-bugs-e-logica.md#bug-024--média--conselho-não-protege-o-rascunho-trocar-de-turma-de-aluno-ou-de-ano-ou-sair-da-página-descarta-a-justificativa-digitada-sem-aviso) | MÉDIA | Conselho não protege o rascunho: trocar de turma, de aluno ou de ano, ou sair da página, descarta a justificativa digitada sem aviso | [`src/features/gradebook/council/relational-council-page-v3.tsx:883-1037`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/council/relational-council-page-v3.tsx#L883-L1037) |
+| [BUG-025](02-bugs-e-logica.md#bug-025--média--número-de-aluno-repetido-só-na-guia-rec-bloqueia-a-planilha-inteira-do-professor-não-só-a-turmadisciplina) | MÉDIA | Número de aluno repetido só na guia REC bloqueia a planilha inteira do professor, não só a turma/disciplina | [`src/features/gradebook/import/canonical-import-v9.ts:527-565`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/canonical-import-v9.ts#L527-L565) |
+| [BUG-026](02-bugs-e-logica.md#bug-026--média--aluno-retido-em-duas-ofertas-da-mesma-turma-gera-chaves-duplicadas-e-a-auditoria-recusa-o-arquivo-inteiro) | MÉDIA | Aluno retido em duas ofertas da mesma turma gera chaves duplicadas e a Auditoria recusa o arquivo inteiro | [`src/features/gradebook/import/import-diagnostics-v1.ts:91-122`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-diagnostics-v1.ts#L91-L122) |
+| [BUG-027](02-bugs-e-logica.md#bug-027--média--falha-no-catálogo-do-relatório-mostra-ao-usuário-o-código-técnico-em-inglês-forbidden-unauthenticated-network-error) | MÉDIA | Falha no catálogo do Relatório mostra ao usuário o código técnico em inglês ('forbidden', 'unauthenticated', 'network-error') | [`src/features/gradebook/import/student-report-import-v1.tsx:222-224`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/student-report-import-v1.tsx#L222-L224) |
+| [BUG-028](02-bugs-e-logica.md#bug-028--média--visão-salva-do-desempenho-é-regravada-com-yearnull-na-montagem-e-a-seleção-do-alunoofertaprofessor-nunca-é-restaurada-após-recarregar) | MÉDIA | Visão salva do Desempenho é regravada com year:null na montagem e a seleção do aluno/oferta/professor nunca é restaurada após recarregar | [`src/features/gradebook/performance/relational-performance-page-v2.tsx:513-530`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/relational-performance-page-v2.tsx#L513-L530) |
+| [BUG-029](02-bugs-e-logica.md#bug-029--média--falha-de-rede-no-reset-do-ano-deixa-a-tela-presa-em-executando-transação-protegida-rejeição-do-fetch-sem-tratamento) | MÉDIA | Falha de rede no reset do ano deixa a tela presa em 'Executando transação protegida…' (rejeição do fetch sem tratamento) | [`src/features/gradebook/settings/gradebook-settings-page-v1.tsx:73-134`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/settings/gradebook-settings-page-v1.tsx#L73-L134) |
+| [BUG-030](02-bugs-e-logica.md#bug-030--média--confirmação-de-sucesso-do-reset-do-ano-some-logo-após-a-execução-página-é-remontada-pelo-epoch) | MÉDIA | Confirmação de sucesso do reset do ano some logo após a execução (página é remontada pelo epoch) | [`src/features/gradebook/settings/gradebook-settings-page-v1.tsx:128-133`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/settings/gradebook-settings-page-v1.tsx#L128-L133) |
+| [BUG-031](02-bugs-e-logica.md#bug-031--média--falha-ao-salvar-a-foto-reabre-o-editor-modal-sem-mostrar-o-motivo-em-conflito-novo-salvar-foto-repete-a-mesma-revisão-obsoleta) | MÉDIA | Falha ao salvar a foto reabre o editor modal sem mostrar o motivo; em conflito, novo 'Salvar foto' repete a mesma revisão obsoleta | [`src/features/student-photos/student-photo-panel-v1.tsx:243-294`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-photos/student-photo-panel-v1.tsx#L243-L294) |
+| [BUG-032](02-bugs-e-logica.md#bug-032--média--encerrar-conta-na-conciliação-fica-desabilitado-sem-saída-após-falha-não-repetível-some-sem-aviso-quando-a-leitura-falha-e-mostra-mensagens-que-não-valem-fora-da-ficha) | MÉDIA | 'Encerrar conta' na Conciliação fica desabilitado sem saída após falha não repetível, some sem aviso quando a leitura falha e mostra mensagens que não valem fora da ficha | [`src/features/student-portal-admin/accounts/account-close-v1.tsx:47-95`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/account-close-v1.tsx#L47-L95) |
+| [BUG-033](02-bugs-e-logica.md#bug-033--média--pdf-de-qr-da-tela-alunos-falha-quando-qualquer-conta-da-escola-muda-entre-os-lotes-de-4-alunos) | MÉDIA | PDF de QR da tela Alunos falha quando qualquer conta da escola muda entre os lotes de 4 alunos | [`src/features/student-portal-admin/accounts/student-accounts-v1.tsx:507-521`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-accounts-v1.tsx#L507-L521) |
+| [BUG-034](02-bugs-e-logica.md#bug-034--média--a-seleção-de-qr-e-de-operações-em-massa-é-descartada-a-cada-mudança-de-versão-da-escola-inclusive-após-o-próprio-lote) | MÉDIA | A seleção de QR e de operações em massa é descartada a cada mudança de versão da escola, inclusive após o próprio lote | [`src/features/student-portal-admin/accounts/student-accounts-v1.tsx:782-784`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-accounts-v1.tsx#L782-L784) |
+| [BUG-035](02-bugs-e-logica.md#bug-035--média--validade-da-prévia-em-massa-comparada-com-o-relógio-local-relógio-adiantado-bloqueia-as-operações-e-relógio-atrasado-envia-fora-do-prazo) | MÉDIA | Validade da prévia em massa comparada com o relógio local: relógio adiantado bloqueia as operações e relógio atrasado envia fora do prazo | [`src/features/student-portal-admin/accounts/student-bulk-controller-v1.ts:35-55`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-bulk-controller-v1.ts#L35-L55) |
+| [BUG-036](02-bugs-e-logica.md#bug-036--média--trocar-de-turma-ou-buscar-durante-uma-decisão-da-conciliação-aborta-a-gravação-em-andamento) | MÉDIA | Trocar de turma ou buscar durante uma decisão da Conciliação aborta a gravação em andamento | [`src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx:398-416`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx#L398-L416) |
+| [BUG-037](02-bugs-e-logica.md#bug-037--média--notas-publicadas-auditoria-e-modal-de-publicação-descrevem-regras-de-divulgação-legadas-que-o-servidor-ignora-no-modo-agenda) | MÉDIA | Notas publicadas (Auditoria) e modal de publicação descrevem regras de divulgação legadas que o servidor ignora no modo agenda | [`src/features/student-portal-admin/publication/student-publication-v1.tsx:177-254`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/publication/student-publication-v1.tsx#L177-L254) |
+| [BUG-038](02-bugs-e-logica.md#bug-038--média--entrada-no-portal-agendamento-já-ocorrido-com-a-página-aberta-continua-nas-linhas-e-impede-salvar) | MÉDIA | Entrada no Portal: agendamento já ocorrido com a página aberta continua nas linhas e impede salvar | [`src/features/student-portal-admin/settings/access-plan-v1.tsx:253-292`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/access-plan-v1.tsx#L253-L292) |
+| [BUG-039](02-bugs-e-logica.md#bug-039--média--grade-dos-meses-com-touch-action-none-bloqueia-a-rolagem-em-tela-de-toque-e-o-arrasto-para-pintar-não-funciona-captura-implícita-do-ponteiro) | MÉDIA | Grade dos meses com touch-action: none bloqueia a rolagem em tela de toque e o arrasto para pintar não funciona (captura implícita do ponteiro) | [`src/features/student-portal-admin/settings/school-calendar-editor-v1.css:159-165`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.css#L159-L165) |
+| [BUG-040](02-bugs-e-logica.md#bug-040--média--calendário-escolar-não-pede-confirmação-ao-apagar-ou-ao-marcar-pela-primeira-vez-uma-data-principal-embora-o-servidor-trate-isso-como-efeito-imediato-e-o-cliente-envie-acknowledgeimmediateeffect-true) | MÉDIA | Calendário escolar não pede confirmação ao apagar ou ao marcar pela primeira vez uma data principal, embora o servidor trate isso como efeito imediato e o cliente envie acknowledgeImmediateEffect: true | [`src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx:298-336`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx#L298-L336) |
+| [BUG-041](02-bugs-e-logica.md#bug-041--média--frequência-do-portal-falta-registrada-numa-posição-ausente-da-última-cobertura-lida-do-dia-some-do-calendário-e-do-anel-e-o-dia-aparece-como-sem-falta) | MÉDIA | Frequência do Portal: falta registrada numa posição ausente da última cobertura lida do dia some do calendário e do anel, e o dia aparece como "Sem falta" | [`src/features/student-portal/redesign/frequency-page-v3.tsx:179-191`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/frequency-page-v3.tsx#L179-L191) |
+| [BUG-042](02-bugs-e-logica.md#bug-042--média--transporte-do-portal-sessão-me-login-desafio-ativação-saída-status-não-tem-prazo-rede-travada-deixa-a-tela-presa-indefinidamente) | MÉDIA | Transporte do Portal (sessão, me, login, desafio, ativação, saída, status) não tem prazo: rede travada deixa a tela presa indefinidamente | [`src/features/student-portal/shared/transport-v1.ts:130-139`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shared/transport-v1.ts#L130-L139) |
+| [BUG-043](02-bugs-e-logica.md#bug-043--média--falha-ao-baixar-frequênciahorárioocorrências-derruba-o-portal-inteiro-inclusive-as-notas) | MÉDIA | Falha ao baixar Frequência/Horário/Ocorrências derruba o Portal inteiro, inclusive as Notas | [`src/features/student-portal/shell/student-shell-v1.tsx:27-523`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.tsx#L27-L523) |
+| [BUG-044](02-bugs-e-logica.md#bug-044--média--prefers-reduced-motion-não-para-o-brilho-infinito-do-ícone-de-pontos-fortes-pa-closing-sparkles) | MÉDIA | prefers-reduced-motion não para o brilho infinito do ícone de pontos fortes (.pa-closing-sparkles) | [`src/features/student-portal/workspace/student-workspace-v1.css:1096-1260`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L1096-L1260) |
+| [BUG-045](02-bugs-e-logica.md#bug-045--média--demo-pública-do-portal-quebra-inteira-tela-branca-com-exemplo-completo-e-usar-termos-de-conclusão-desligado) | MÉDIA | Demo pública do Portal quebra inteira (tela branca) com 'Exemplo completo' e 'Usar termos de conclusão' desligado | [`src/student-portal/portal-demo-app-v1.tsx:714`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/portal-demo-app-v1.tsx#L714) |
+| [BUG-046](02-bugs-e-logica.md#bug-046--média--a-reserva-do-cron-do-portal-conta-a-própria-amostra-como-sinal-de-vida-com-o-notas-onedrive-sync-parado-roda-a-cada-10-min-e-em-uma-das-fases-nunca-executa-a-retenção-nem-a-poda-da-meia-noite) | MÉDIA | A reserva do cron do Portal conta a própria amostra como sinal de vida: com o notas-onedrive-sync parado, roda a cada 10 min e, em uma das fases, nunca executa a retenção nem a poda da meia-noite | [`workers/student-portal/index.ts:174-210`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/index.ts#L174-L210) |
+| [BUG-047](02-bugs-e-logica.md#bug-047--baixa--repair-orphan-infere-a-gravação-do-secret-pages-por-deploys-manuais-e-pode-remover-o-certificado-já-gravado-e-publicado) | BAIXA | repair-orphan infere a gravação do secret Pages por deploys manuais e pode remover o certificado já gravado e publicado | [`.github/workflows/entra-maintenance.yml:503-510`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/entra-maintenance.yml#L503-L510) |
+| [BUG-048](02-bugs-e-logica.md#bug-048--baixa--browserboundaryv1-testa-o-caminho-absoluto-clonar-o-repo-sob-uma-pasta-workers-server-ou-functions-quebra-todo-build) | BAIXA | browserBoundaryV1 testa o caminho absoluto: clonar o repo sob uma pasta /workers/, /server/ ou /functions/ quebra todo build | [`build/browser-boundary-v1.ts:7-15`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/build/browser-boundary-v1.ts#L7-L15) |
+| [BUG-049](02-bugs-e-logica.md#bug-049--baixa--avisos-da-checagem-noturna-da-poda-evidence_-duplicam-no-painel-uma-linha-nova-por-noite-em-vez-de-contar-repetições) | BAIXA | Avisos da checagem noturna da poda (EVIDENCE_*) duplicam no painel: uma linha nova por noite em vez de contar repetições | [`migrations/attendance/0028_evidence_check_stored_absences_v2.sql:168-175`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0028_evidence_check_stored_absences_v2.sql#L168-L175) |
+| [BUG-050](02-bugs-e-logica.md#bug-050--baixa--public404html-usa-style-embutido-que-a-csp-do-próprio-site-bloqueia-a-página-de-erro-aparece-sem-estilo) | BAIXA | public/404.html usa <style> embutido que a CSP do próprio site bloqueia: a página de erro aparece sem estilo | [`public/404.html:9-17`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/public/404.html#L9-L17) |
+| [BUG-051](02-bugs-e-logica.md#bug-051--baixa--parser-de-argumentos-do-operador-cloudflare-não-trata-indexof---1-o-default-capabilities-fica-inalcançável-e-um---output-ausente-vira-nome-de-arquivo) | BAIXA | Parser de argumentos do operador Cloudflare não trata indexOf = -1: o default 'capabilities' fica inalcançável e um --output ausente vira nome de arquivo | [`scripts/cloudflare-operator-v1.ts:508-524`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/cloudflare-operator-v1.ts#L508-L524) |
 
 ## Achados
 
-### BUG-001 · ALTA · Recálculo grava resultado errado, sem aviso, quando uma fórmula da cadeia não pode ser decodificada
+### BUG-001 · MÉDIA · A revisão usada como prova de concorrência da Conciliação inclui reset_counter, que toda escrita da Frequência incrementa: decisões da Conciliação e a conferência de movimentações da Relação dão 'Dados alterados' sem mudança real
 
 | Campo | Valor |
 |---|---|
-| Local | [`server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts:455-474`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts#L455-L474) |
-| Categoria | bug |
-| Severidade | ALTA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C13 |
-| Outros locais | [`server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts:240-243`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts#L240-L243)<br>[`server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts:396-406`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts#L396-L406)<br>[`server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts:409-420`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts#L409-L420)<br>[`server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts:1038-1047`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts#L1038-L1047)<br>[`server/gradebook/onedrive-sync/links/recalc/formula-tokens-v1.ts:368-373`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/formula-tokens-v1.ts#L368-L373)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:778-779`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L778-L779) |
+| Local | [`migrations/student-portal/0025_reconciliation_credentials_v1.sql:421-425`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0025_reconciliation_credentials_v1.sql#L421-L425) |
+| Categoria | logica |
+| Severidade | MÉDIA |
+| Confiança do auditor | media |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | X1 |
+| Outros locais | [`migrations/student-portal/0025_reconciliation_credentials_v1.sql:150-170`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0025_reconciliation_credentials_v1.sql#L150-L170)<br>[`migrations/attendance/0002_runtime_bridges_v2.sql:24-33`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0002_runtime_bridges_v2.sql#L24-L33)<br>[`server/attendance/service-v2.ts:2292`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2292)<br>[`server/attendance/service-v2.ts:115-122`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L115-L122)<br>[`server/student-portal/integration/year-reset/writer-v1.ts:30-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/integration/year-reset/writer-v1.ts#L30-L42)<br>[`server/student-identity/reconciliation/storage-v1.ts:74-81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/storage-v1.ts#L74-L81)<br>[`server/student-identity/reconciliation/apply-v1.ts:143-148`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/apply-v1.ts#L143-L148)<br>[`server/student-identity/reconciliation/service-v1.ts:42-47`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/service-v1.ts#L42-L47)<br>[`server/student-identity/reconciliation/prepare-v1.ts:374`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/prepare-v1.ts#L374)<br>[`server/student-identity/reconciliation/decisions-v1.ts:415`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/decisions-v1.ts#L415)<br>[`server/gradebook/application/import/relation-movement-review-v9.ts:13-18`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/relation-movement-review-v9.ts#L13-L18)<br>[`server/gradebook/application/import/relational-import-writer.ts:586-591`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/relational-import-writer.ts#L586-L591)<br>[`server/attendance/student-report-v2.ts:35-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/student-report-v2.ts#L35-L36)<br>[`server/attendance/student-report-v2.ts:298-304`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/student-report-v2.ts#L298-L304) |
 
 **Evidência**
 
-`````ts
-recalc-v1.ts:463-471. Quando o decodificador recusa a fórmula, a unidade fica sem nenhum precedente:
-```ts
-463  if (unit.problem) return;
-465  try {
-466    tokens = unitTokensV1(model, unit);
-467  } catch (cause) {
-468    unit.problem =
-469      cause instanceof UnsupportedFormulaError ? cause.reason : 'formula could not be read';
-470    return;
-471  }
-```
-recalc-v1.ts:1030-1031. Só entra na cadeia a unidade que lê um vínculo conhecido:
-```ts
-1030  const starts = units
-1031    .filter((unit) => input.proveAll || (unit.external && readsChange(unit)))
-```
-recalc-v1.ts:1039-1042. Fora da cadeia, só INDIRECT e OFFSET bloqueiam o recálculo:
-```ts
-1041      !inChain.has(u.id) && (u.problem?.startsWith('INDIRECT') || u.problem?.startsWith('OFFSET')),
-```
-formula-tokens-v1.ts:368-373 recusa qualquer token fora da lista. Entre eles estão PtgArray 0x20/0x40/0x60, que é a constante de matriz {…}, e PtgList 0x18, que é a referência estruturada de tabela.
-Verificação no commit atual: rodei um script no scratchpad, sem alterar o repositório. Na planilha sintética RECALC_DESTINO_V1, troquei a fórmula de Turma!C1 por uma que contém PtgArray e chamei refreshDestinationLinksV1 com recalculate=true. O relatório veio {dependent:32, writtenCells:32, skipped:0, mismatches:0, blocked:null}. O motor gravou Turma!H1=7,5, mas o Excel daria 7,5833: D1 deveria virar 10 com o vínculo novo e ficou em 9,5.
+`````sql
+0025:421-425 (corpo vigente):
+  CREATE FUNCTION student_portal.reconciliation_revision_v1(p_year smallint) RETURNS text ... AS $$
+    SELECT concat(academic_generation,':',academic_counter,':',portal_link_generation,':',portal_link_counter,':',reset_generation,':',reset_counter)
+      FROM student_portal.academic_revision WHERE academic_year=p_year $$;
+0025:156-157 (assert_reconciliation_batch_v1) monta a mesma string, com reset_counter, e em 0025:163 lança 'student-reconciliation-credential-conflict' se b.base_academic_revision IS DISTINCT FROM v_academic.
+migrations/attendance/0002_runtime_bridges_v2.sql:29: `UPDATE student_portal.academic_revision SET reset_counter=reset_counter+1,updated_at=clock_timestamp()` (record_reset_write_v2).
+server/attendance/service-v2.ts:2292: `if (!UNLEASED.has(input.operation)) await recordFrequencyResetWriteV2(tx, input.academicYear);`. Com UNLEASED = heartbeat/lease/release (:137), entram nesse caminho 'collect', 'collect-unchanged', 'schedule-collect', 'incident-collect', 'student-report-collect' e 'student-report-unchanged' (:115-122).
+server/student-portal/integration/year-reset/writer-v1.ts:30-42: cada gravação 'diagnostics'/'audit-treatment' (leitura do OneDrive) chama record_gradebook_change_v1, que soma 1 ao reset_counter sempre (0006:41-46).
+Comparações que falham: apply-v1.ts:143-148 e service-v1.ts:42-47 (`batch.base_academic_revision !== (await academicRevisionV1(...))`), storage-v1.ts:74-81 (a revisão do escopo sobe quando academic_revision muda), relation-movement-review-v9.ts:13-18 (digest da conferência inclui reconciliation_revision_v1) e relational-import-writer.ts:588-591 ('A conferência mudou. Confira novamente as movimentações deste arquivo.').
+Snapshot: academic_revision com 2 linhas e 16.290 UPDATEs; revision_event soma ~2.200 inserções (2.146 vivas + 56 apagadas). Sobram ~14 mil incrementos vindos só da Frequência, em ~6 semanas: centenas por dia letivo. student_reconciliation_scope_v1 tem 315 UPDATEs para 1 linha.
 `````
 
 **Problema**
 
-Uma fórmula que o motor não decodifica fica com `problem` preenchido, mas sem precedentes e com `external=false`. Isso vale para constantes de matriz como =SE(OU(B5={"F";"FT"});0;B5), referências a tabela, atributos desconhecidos, 'array or shared formula without its group' (linhas 240-243) e nomes definidos que não decodificam (linhas 400-405). Por isso ela nunca entra na cadeia, já que chainV1 só alcança unidades pelos precedentes, e também não conta como 'unknowable'. Outra fórmula que leia essa célula e também leia uma célula da cadeia é recalculada com o valor salvo ANTIGO dela. O motivo é que dependsOnV1 (862-896) só conhece donos que estão na cadeia, e contextV1.cellValue (551-555) cai no valor guardado no arquivo. A prova com os valores antigos não percebe nada, porque o valor salvo bate com os valores antigos. Resultado: o motor grava um número que o Excel não daria, e o relatório não traz motivo nem divergência. A gravação com recálculo é relida pela leitura automática (acknowledgeLinkWrite em sync-coordinator-v1.ts:779 ignora gravações com recalc.cells>0), então uma nota errada pode chegar ao Banco antes de alguém abrir e salvar a planilha. Há uma variante na linha 419: como o problema é gravado com `unit.problem ??=`, um INDIRECT com endereço calculado que vem depois de outro problema não é registrado, e a unidade escapa do bloqueio das linhas 1039-1047.
+student_portal.reconciliation_revision_v1 (0025:421-425) monta a revisão da Conciliação assim: `concat(academic_generation,':',academic_counter,':',portal_link_generation,':',portal_link_counter,':',reset_generation,':',reset_counter)`. assert_reconciliation_batch_v1 repete a mesma string em 0025:156-157. O reset_counter não representa dado da Conciliação: existe para invalidar a prévia do reset anual e sobe em toda escrita da Frequência. finishMutation chama `recordFrequencyResetWriteV2` para toda operação fora de UNLEASED (server/attendance/service-v2.ts:2292; UNLEASED = heartbeat/lease/release em :137): collect, collect-unchanged, schedule-collect, incident-collect, student-report-* e as operações administrativas. Essa chamada executa `UPDATE student_portal.academic_revision SET reset_counter=reset_counter+1` (migrations/attendance/0002_runtime_bridges_v2.sql:29). O contador também sobe em toda chamada de record_gradebook_change_v1 (0006:41-44), inclusive nas causas 'diagnostics' e 'audit-treatment'.
+Efeitos concretos:
+(1) Tela da Conciliação. contextV1(lock=true) soma 1 à revisão do escopo sempre que essa string muda (server/student-identity/reconciliation/storage-v1.ts:68-81), e assertContextV1 (:123-127) a compara com o expectedRevision do cliente. Se houver uma coleta entre a última leitura ou gravação da tela e a próxima decisão, a resposta é 'Dados alterados. Confira novamente.' (service-v1.ts:219-228). A tela então recarrega (src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx:391-394) e o operador precisa refazer a ação.
+(2) Importação da Relação com movimentações. O digest da prévia inclui reconciliation_revision_v1 (server/gradebook/application/import/relation-movement-review-v9.ts:13-18). Uma coleta entre a prévia e a confirmação gera 'A conferência mudou. Confira novamente as movimentações deste arquivo.' (relational-import-writer.ts:586-591).
+(3) Lotes preparados pela tela (prepare-v1.ts:374 grava base_academic_revision; stage/apply comparam em service-v1.ts:42-47 e apply-v1.ts:143-148) ficam obsoletos com qualquer coleta durante o preparo das credenciais.
+O fluxo automático do Relatório de alunos quase não é afetado: o Coletor não executa o relatório junto com uma coleta (shared/attendance-contracts/frequency-v2.ts:186-190). Os números confirmam: 5.865 linhas pendentes e 5.745 estágios correspondem a cerca de 15 lotes para 14 aplicações. academic_revision teve 16.290 UPDATEs, dos quais só ~2.200 vieram de revision_event; o restante, cerca de 14 mil, vem sobretudo da Frequência, concentrado nas janelas de coleta. O reset anual continua detectado sem o reset_counter, porque complete_year_reset apaga a linha e as gerações são recriadas.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) recalc-v1.ts:1027-1032. Fazer de toda unidade com problema de leitura um ponto de partida da cadeia. INDIRECT e OFFSET ficam de fora e continuam bloqueando como hoje.
-ANTES:
-```ts
-const starts = units
-  .filter((unit) => input.proveAll || (unit.external && readsChange(unit)))
-  .map((unit) => unit.id);
-```
-DEPOIS:
-```ts
-/** What it reads is not known (not decoded): left as it is, and so is everything that reads it. */
-const unreadable = (unit: UnitV1) => unit.problem !== null && !unit.computedAddress;
-const starts = units
-  .filter((unit) => input.proveAll || unreadable(unit) || (unit.external && readsChange(unit)))
-  .map((unit) => unit.id);
-```
-Com isso a unidade entra na cadeia e skipReasonV1 (653) devolve o próprio `problem`. Todos os leitores, diretos e indiretos, recebem 'depends on a cell left as it is' (650-651), porque runPassV1 percorre a ordem topológica.
-2) recalc-v1.ts:86-103, 268-282, 414-419 e 1039-1042. Acrescentar `computedAddress: boolean` em UnitV1 e em newUnitV1, com valor inicial false. Em functionReferenceV1, trocar `unit.problem ??= 'OFFSET …'` e `unit.problem ??= 'INDIRECT with a computed address'` por `unit.computedAddress = true; unit.problem ??= …`. O filtro de 1039-1042 passa a ser `!inChain.has(u.id) && u.computedAddress`. Isso acaba com o mascaramento pelo `??=`.
-3) run-link-refresh-v1.ts:93-112 (REASONS_PT_V1). Acrescentar uma tradução para os motivos de leitura ('token 0x…', 'truncated tokens', 'attribute …', 'relative 3D reference', 'array or shared formula without its group', 'formula could not be read', 'name could not be read'), por exemplo 'fórmula que o motor não lê'. Assim o Histórico não mostra texto em inglês.
-4) Teste em tests/gradebook/onedrive-sync/recalc-v1.test.ts, reaproveitando editFormulaCell e numberFormula: `const broken = await editFormulaCell(RECALC_DESTINO_V1, TURMA, 0, 2, numberFormula(Uint8Array.of(0x40)))` e depois `const result = await refresh(broken, true)`. Esperar que after.get('Turma!H1') continue igual ao valor anterior, que `result.recalc.reasons['token 0x40']` seja 1 e que `reasons['depends on a cell left as it is']` seja maior ou igual a 1. O teste 'a computed INDIRECT' tem de continuar passando sem mudança.
-5) Validar com `npx vitest run tests/gradebook/onedrive-sync/recalc-v1.test.ts` e, no head final, com `npm run verify`.
+1) Nova migration migrations/student-portal/0036_reconciliation_revision_without_reset_v1.sql (próximo número livre). As duas funções pertencem a student_reconciliation_bridge_v1 (0025:512-518), então use o mesmo empréstimo de papel da 0033:10-14 e 0033:53-56:
+BEGIN;
+SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s';
+GRANT student_reconciliation_bridge_v1 TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+GRANT CREATE ON SCHEMA student_portal TO student_reconciliation_bridge_v1;
+DO $$ DECLARE migrator name := current_user; BEGIN
+  SET LOCAL ROLE student_reconciliation_bridge_v1;
+  CREATE OR REPLACE FUNCTION student_portal.reconciliation_revision_v1(p_year smallint)
+  RETURNS text LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $fn$
+    SELECT concat(academic_generation,':',academic_counter,':',portal_link_generation,':',portal_link_counter)
+      FROM student_portal.academic_revision WHERE academic_year=p_year
+  $fn$;
+  -- assert_reconciliation_batch_v1: copiar 0025:150-170 inteiro, trocando só 0025:156-157
+  EXECUTE format('SET LOCAL ROLE %I', migrator);
+END $$;
+REVOKE CREATE ON SCHEMA student_portal FROM student_reconciliation_bridge_v1;
+REVOKE student_reconciliation_bridge_v1 FROM CURRENT_USER;
+COMMIT;
+No corpo de assert_reconciliation_batch_v1:
+ANTES (0025:156-157): `SELECT concat(academic_generation,':',academic_counter,':',portal_link_generation,':',portal_link_counter,':',reset_generation,':',reset_counter) INTO v_academic FROM student_portal.academic_revision WHERE academic_year=2026;`
+DEPOIS: `v_academic := student_portal.reconciliation_revision_v1(2026::smallint);`
+CREATE OR REPLACE preserva dono e ACL, como na 0033. Não mexa na prova do reset anual (gradebook-simplified/0016:54-105), que continua usando reset_counter. Se o achado de reconciliation_birth_v1 também for corrigido, as duas funções podem ir na mesma migration, com um único empréstimo de papel.
+2) Código: nenhuma mudança funcional. storage-v1.ts:129-135, prepare-v1.ts:374, decisions-v1.ts:415, service-v1.ts:45, apply-v1.ts:146 e relation-movement-review-v9.ts:14 leem a função. Atualize dois comentários: storage-v1.ts:75 ('A Relação/account/reset write' → 'A Relação/account write') e student-report-v2.ts:35.
+3) Registro da migration, no padrão das 0033-0035 (não use GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1, que não recebeu a 0033):
+- incluir a leitura do arquivo depois da 0035 em tests/student-portal/runtime/migrations.postgres.ts:254;
+- incluir nas listas de tests/student-portal/runtime/reconciliation-credentials.postgres.ts:67, tests/student-portal/runtime/reconciliation-pending.postgres.ts:84 e tests/attendance/native-stack-v2.integration.test.ts:143;
+- declarar a constante candidata em tests/gradebook/integration/current-project-state-v1.test.ts (junto de :77-81) e incluí-la no conjunto de exclusões do teste do Portal (:124-137); sem isso, o teste de 'latest migration' quebra;
+- tests/gradebook/import/relation-movement-review-v9.test.ts:47-50 extrai o corpo da função de 0025 por regex: passar a extrair da nova migration.
+4) Regressão em tests/student-portal/runtime/reconciliation-credentials.postgres.ts, que já lê a função em :132: preparar um lote sintético, incrementar só o reset_counter (`SELECT attendance.record_reset_write_v2(2026)` com os locks, ou o UPDATE equivalente na fixture) e confirmar que stage e apply passam. Depois, incrementar academic_counter via record_gradebook_change_v1 com affects_academic e confirmar 'student-reconciliation-credential-conflict'.
+5) Validação: aplicar fora da janela de coleta. Lotes abertos no formato antigo dão um conflito único, e a revisão do escopo sobe uma vez. Depois disso, uma decisão tomada após uma coleta deve gravar sem conflito, e uma conferência de Relação confirmada após uma coleta não deve dar 'A conferência mudou'. Rodar npm run verify no head final.
 
 **Ganho**
 
-Fecha a única via encontrada em que o motor grava, sem aviso, um resultado diferente do Excel, que pode virar nota errada importada para o Banco. Além disso, a fórmula não lida passa a aparecer no Histórico com o motivo.
+Acaba com os conflitos espúrios na Conciliação, no relatório automático do Coletor e na conferência de movimentações da Relação: hoje são cerca de 14 mil invalidações em seis semanas. Evita também refazer lotes completos (centenas de linhas pendentes e de estágio de credenciais, além de KDFs) a cada tentativa.
 
 **Risco / cuidados da correção**
 
-Planilhas com fórmulas que o motor não lê terão mais células 'deixadas como estavam', e os números dependent/skipped do painel sobem. O comportamento fica mais conservador e nunca grava valor errado.
+Médio-baixo. Na mudança de formato, os lotes e cursores abertos ficam inválidos uma única vez. Uma escrita que só mexe no reset_counter e mesmo assim importe para a identidade deixaria de invalidar: confirmar que contas usam portal_link_counter (bumpPortalLinkRevision e synchronize_profiles_v1) e que Relação e nomes usam academic_counter (advanceV1 com publish=true). Os testes com as versões das contas (expected_account_version) continuam no estágio.
 
 <details><summary>Notas da verificação</summary>
 
-Verificador: Reproduzi no commit atual com um script no scratchpad, sem tocar no repositório. Troquei Turma!C1 por uma fórmula com PtgArray (0x40). O relatório veio {dependent:32, writtenCells:32, skipped:0, mismatches:0, blocked:null}. O motor gravou H1=7,5, enquanto o Excel dá 7,5833, e D1 ficou em 9,5, quando deveria ser 10. No código, dependenciesV1 (recalc-v1.ts:463-471) sai sem precedentes e com external=false. Por isso a unidade não entra em starts (1030-1032) e não é pega pelo bloqueio de 1039-1047, que só olha INDIRECT/OFFSET. contextV1.cellValue (551-555) então usa o valor salvo. Como acknowledgeLinkWrite (sync-coordinator-v1.ts:779) ignora gravações com recalc.cells>0, a gravação com recálculo é relida e o valor errado chega à leitura de notas. A correção proposta está certa: skipReasonV1 (653) devolve o próprio problem e os leitores recebem 'depends on a cell left as it is'. O teste do INDIRECT continua valendo. A severidade alta é justa, porque uma nota errada é gravada sem aviso. Vale notar que a validação documentada ('446.415 fórmulas… nenhuma deixada de lado') não teria como enxergar essas fórmulas, já que elas nunca entram na cadeia.
+Verificador: O mecanismo existe: reconciliation_revision_v1 (0025:421-425) e assert_reconciliation_batch_v1 (0025:156-157) incluem reset_counter, e toda mutação da Frequência fora de UNLEASED chama recordFrequencyResetWriteV2 (service-v2.ts:2292), que soma 1 ao reset_counter (attendance/0002:29). A tela trata o conflito recarregando e pedindo que o operador refaça a ação (student-reconciliation-v1.tsx:391-394), e a conferência de movimentações da Relação compara o digest (relational-import-writer.ts:586-591). Dois pontos do achado estão errados. (1) O Coletor não roda o relatório junto com uma coleta (frequency-v2.ts:186-190). (2) Os números citados não mostram retrabalho: 5.865 linhas pendentes e 5.745 estágios dão cerca de 15 lotes de ~390 linhas para 14 aplicações (5.362 = 14 × 383). Por isso o efeito (a) e a severidade 'alta' não se sustentam: o impacto real são conflitos falsos na tela e na conferência da Relação. Faltou também, na correção, registrar a migration como as 0033-0035 (lista em migrations.postgres.ts e candidata em current-project-state-v1.test.ts), em vez de colocá-la no plano de reconciliação, que nem recebeu a 0033.
 
 </details>
 
 ---
 
-### BUG-002 · ALTA · Estado público dos fornecedores sempre 'Status não confirmado': `redirect: 'error'` é recusado pelo workerd
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/platform/system-health-providers-v1.ts:58-80`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/system-health-providers-v1.ts#L58-L80) |
-| Categoria | bug |
-| Severidade | ALTA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C15 |
-| Outros locais | [`tests/observability/public-provider-health-v1.test.ts:30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/observability/public-provider-health-v1.test.ts#L30)<br>[`server/graph/client.ts:138`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/graph/client.ts#L138)<br>[`server/graph/request-policy-v1.ts:76-79`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/graph/request-policy-v1.ts#L76-L79)<br>[`src/platform/system-health-providers-panel-v1.tsx:16-17`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-providers-panel-v1.tsx#L16-L17)<br>[`server/platform/system-health-http-v1.ts:174-177`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/system-health-http-v1.ts#L174-L177) |
-
-**Evidência**
-
-`````ts
-system-health-providers-v1.ts:58-62:
-```
-return await healthDeadlineV1(async (signal) => {
-  const response = await fetcher(URLS[provider], {
-    method: 'GET',
-    redirect: 'error',
-```
-linhas 79-80: `} catch { return absent('unavailable'); }`.
-O próprio repositório registra a limitação em server/graph/client.ts:138: "Workers intentionally rejects `redirect: \"error\"` before issuing the subrequest", e em request-policy-v1.ts:76: "Cloudflare Workers only accepts follow/manual".
-Prova no workerd do projeto (Miniflare 5.20261102, compatibility_date 2026-08-24): `new Request(url, { method:'GET', redirect:'error', credentials:'omit', referrerPolicy:'no-referrer', cache:'no-store' })` lança "Invalid redirect value, must be one of \"follow\" or \"manual\" (\"error\" won't be implemented since it does not make sense at the edge; use \"manual\" and check the response status code)." O mesmo init com `redirect:'manual'` é aceito.
-O teste tests/observability/public-provider-health-v1.test.ts:1 roda em `@vitest-environment node` com fetch simulado e ainda exige `redirect: 'error'` (linha 30). Por isso o defeito não aparece no CI.
-`````
-
-**Problema**
-
-No Pages Functions (workerd), cada chamada a `fetcher(..., { redirect: 'error' })` falha antes de qualquer subrequest. O catch transforma a falha em `absent('unavailable')` para Cloudflare e Supabase. A rota /api/platform/system-health/providers (handler em system-health-http-v1.ts:174-177, painel em src/platform/system-health-providers-panel-v1.tsx) devolve sempre os dois fornecedores como 'unavailable', e a tela Saúde mostra "Status não confirmado" o tempo todo. A funcionalidade inteira fica inútil em produção e, sem nenhum aviso, pode levar a crer que os fornecedores estão com problema.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) server/platform/system-health-providers-v1.ts:61
-   ANTES: `redirect: 'error',`
-   DEPOIS: `redirect: 'manual',`
-   Nada mais muda: a linha 72 (`if (response.status !== 200)`) já trata qualquer 3xx como 'unavailable' e cancela o corpo, sem seguir a URL do fornecedor. Mantenha `credentials`, `referrerPolicy` e `cache`, que o workerd aceita (comprovado na sondagem e em tests/student-portal/admin/photo-fetch-runtime-1119.postgres.ts).
-2) tests/observability/public-provider-health-v1.test.ts:30: troque a expectativa para `redirect: 'manual'`.
-3) Regressão no runtime real, no mesmo molde de tests/student-portal/runtime/system-health-public-entry.workerd.ts: faça o bundle de `collectPublicProviderHealthV1` com esbuild e rode no Miniflare com `compatibilityDate`/`compatibilityFlags` lidos do wrangler.jsonc. O `outboundService` deve devolver `{page:{updated_at},status:{indicator:'none'}}`. Verifique `providers.every(p => p.state === 'ok')` e acrescente um caso em que o fixture responde 302 e o estado esperado é 'unavailable'.
-4) Validação: `npm run verify`. Depois do deploy, abra Saúde › "Consultar fornecedores": deve aparecer "Sem incidente global informado" ou o indicador real.
-
-**Ganho**
-
-O painel de fornecedores volta a funcionar em produção, e o CI ganha uma regressão em workerd para essa incompatibilidade.
-
-**Risco / cuidados da correção**
-
-Baixo: muda só o modo de redirect para o mesmo usado em system-health-source-v1.ts:52, já testado em workerd.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Reproduzi o defeito no workerd do próprio projeto (Miniflare 5.20261102 via convertV4MiniflareOptions, compatibility_date 2026-08-24 e nodejs_compat lidos do wrangler.jsonc). `fetch(URL, { method:'GET', redirect:'error', credentials:'omit', referrerPolicy:'no-referrer', cache:'no-store' })` lança "Invalid redirect value, must be one of \"follow\" or \"manual\"...". O mesmo init com `redirect:'manual'` devolve 200. A rota é atendida por functions/[[path]].ts → handleSystemHealthRequestV1 → currentReplyV1 (system-health-http-v1.ts:174-177) → readPublicProviderHealthV1, que usa o `fetch` global como padrão (system-health-providers-v1.ts:45). A exceção cai no catch das linhas 79-80 e vira `absent('unavailable')`. O painel (src/platform/system-health-providers-panel-v1.tsx:16-17) mostra então 'Status não confirmado' para os dois fornecedores. O teste tests/observability/public-provider-health-v1.test.ts roda em `@vitest-environment node` com fetch simulado e ainda exige `redirect: 'error'` (linha 30), por isso o CI não pega o erro. O próprio repositório já registra a limitação (server/graph/client.ts:138-140, request-policy-v1.ts:76-78, system-health-source-v1.ts:49-52). A correção (`'manual'`) está certa: a linha 72 já trata qualquer 3xx como indisponível e cancela o corpo. Nada aqui está fora de escopo. A severidade alta é aceitável, porque a funcionalidade inteira não funciona em produção.
-
-</details>
-
----
-
-### BUG-003 · MÉDIA · A poda de publication_source_v2 sobe os alvos até o pino da atualização automática sem conferir a turma atual e apaga a edição liberada de um aluno que voltou à turma de origem
+### BUG-002 · MÉDIA · A poda de publication_source_v2 sobe os alvos até o pino da atualização automática sem conferir a turma atual e apaga a edição liberada de um aluno que voltou à turma de origem
 
 | Campo | Valor |
 |---|---|
@@ -303,7 +236,7 @@ Verificador: O defeito existe, mas o cenário e a correção do achado estão er
 
 ---
 
-### BUG-004 · MÉDIA · Falhas transitórias de banco no acesso e no pareamento do coletor viram 400/403 ('pedido inválido' ou 'acesso exigido') e não deixam log
+### BUG-003 · MÉDIA · Falhas transitórias de banco no acesso e no pareamento do coletor viram 400/403 ('pedido inválido' ou 'acesso exigido') e não deixam log
 
 | Campo | Valor |
 |---|---|
@@ -384,7 +317,9 @@ Verificador: O problema é real. accessFailure (http-v1.ts:112-113) transforma q
 
 ---
 
-### BUG-005 · MÉDIA · Conselho: reviewReference deriva só da versão da sessão e não detecta mudança da fila revisada antes do fechamento
+### BUG-004 · MÉDIA · Conselho: reviewReference deriva só da versão da sessão e não detecta mudança da fila calculada antes do fechamento
+
+> **PR #1559 (Conselho, rascunho):** esta PR já remove ou corrige este trecho. Não aplicar esta correção se a #1559 for integrada. A #1559 reescreve relational-council-v3.ts e o contrato. Somem reviewReference, closeSessionV3, conselho_fechamento/conselho_fechamento_item e as operações close/reopen/decision/vote; a única escrita que fica é 'open'. A checagem 'review-conflict' e o snapshot de fechamento deixam de existir.
 
 | Campo | Valor |
 |---|---|
@@ -392,7 +327,8 @@ Verificador: O problema é real. accessFailure (http-v1.ts:112-113) transforma q
 | Categoria | logica |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | resolvido/removido pela #1559 |
 | Lote(s) de origem | C10 |
 | Outros locais | [`server/gradebook/application/council/relational-council-v3.ts:353`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L353)<br>[`server/gradebook/application/council/relational-council-v3.ts:681-682`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L681-L682)<br>[`src/features/gradebook/council/relational-council-page-v3.tsx:54`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/council/relational-council-page-v3.tsx#L54)<br>[`src/features/gradebook/council/relational-council-page-v3.tsx:906`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/council/relational-council-page-v3.tsx#L906)<br>[`src/features/gradebook/council/use-relational-council-v3.ts:241`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/council/use-relational-council-v3.ts#L241)<br>[`tests/gradebook/council-v3/relational-council-service-v3.test.ts:303-314`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-service-v3.test.ts#L303-L314) |
 
@@ -412,24 +348,28 @@ UI: use-relational-council-v3.ts:241 `expectedVersion: workspace.session.version
 
 **Problema**
 
-A referência de revisão é função pura de (ano, turma, versão). Como mutate já recusa expectedVersion diferente da versão atual (linha 760) e a UI envia versão e referência tiradas do mesmo workspace, o ramo 'review-conflict' (681-682) é inalcançável no fluxo real. A versão da sessão só muda com comandos do Conselho; importações manuais e a sincronização automática do OneDrive alteram notas, AM/REC, elegibilidade e resultado calculado sem tocar em conselho_sessao. No fechamento, closeSessionV3 relê o workspace e grava conselho_fechamento e conselho_fechamento_item (elegível, motivo, decisão, votos) com o estado atual, que pode diferir do que o Conselho conferiu. A mensagem da UI promete detectar 'a fila mudou', mas isso não acontece.
+A referência de revisão é uma função pura de (ano, turma, versão): `return \`council-review:${year}:${classId}:${version}\`` (linhas 79-81, usada na 353). O mutate já recusa expectedVersion diferente da versão atual (linha 760), e a UI envia versão e referência tiradas do mesmo workspace (use-relational-council-v3.ts:241; relational-council-page-v3.tsx:906). Por isso a checagem `if (workspace.session.reviewReference !== request.reviewReference) return fail('review-conflict', ...)` (681-682) nunca dispara no fluxo real. Só o teste com referência forjada (relational-council-service-v3.test.ts:303-314) chega a ela. A versão da sessão só muda com comandos do Conselho. Importações manuais e a sincronização do OneDrive alteram notas, AM/REC, R/R e N/C, e com isso a elegibilidade e o resultado calculado, sem tocar em conselho_sessao. A tela suspende o refresh ao vivo justamente enquanto o operador digita a justificativa ou confirma o fechamento (page:883 `protectDrafts = ... sessionReason.length > 0 || confirmClose`; hook:192 retorna cedo com draftProtected). O closeSessionV3 relê o workspace e grava conselho_fechamento e conselho_fechamento_item (elegível, motivo, decisão, votos) com o estado atual, que pode diferir do que o Conselho conferiu: um aluno que perdeu a elegibilidade, ou motivo ou resultado trocados. Só o surgimento de um elegível pendente é barrado ('closure-blocked'). A mensagem existente 'A revisão mudou. Confira a fila atual antes de fechar.' (page:54) e o TEST_MATRIX F3-648-004 ('fechamento exige referência de revisão corrente') prometem uma proteção que não existe.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) relational-council-v3.ts:1-4: importar `yearResetDigestV1` de '../../../student-portal/integration/year-reset/proof-v1' (já usado por relation-movement-review-v9.ts).
-2) relational-council-v3.ts:79-81 ANTES:
-  function reviewReference(year, classId, version): string { return `council-review:${year}:${classId}:${version}`; }
+1) server/gradebook/application/council/relational-council-v3.ts, bloco de imports (linhas 1-28): acrescentar `import { yearResetDigestV1 } from '../../../student-portal/integration/year-reset/proof-v1';`. É o mesmo helper SHA-256 já usado em server/gradebook/application/import/relation-movement-review-v9.ts:3,19, sem serviço novo.
+2) relational-council-v3.ts:79-81
+ANTES:
+function reviewReference(year: number, classId: number, version: number): string {
+  return `council-review:${year}:${classId}:${version}`;
+}
 DEPOIS:
-  async function reviewReference(year: number, classId: number, version: number, students: readonly RelationalCouncilStudentV3[]): Promise<string> {
-    const reviewed = students.map((s) => [s.id, s.eligibility.code, s.calculatedResult, s.decision?.code ?? null, s.vote?.favoraveis ?? null, s.vote?.contrarios ?? null]);
-    const digest = await yearResetDigestV1(JSON.stringify(reviewed));
-    return `council-review:${year}:${classId}:${version}:${digest.slice(0, 32)}`;
-  }
-3) relational-council-v3.ts:353 ANTES `reviewReference: reviewReference(year, classId, version),` DEPOIS `reviewReference: await reviewReference(year, classId, version, students),` (readWorkspace já é async e `students` é montado nas linhas 270-333, antes do return).
-4) Manter a checagem 681-682, que passa a ser significativa.
-5) Contrato: sem mudança de forma (z.string().trim().min(8).max(200) em shared/gradebook-contracts/council/relational-council-v3.ts:89 e :192; a nova referência tem cerca de 70 caracteres). A UI só ecoa o valor recebido.
-6) Testes: em relational-council-service-v3.test.ts acrescentar caso em que, entre a leitura do workspace e o 'close', uma nota/fechamento sintético muda a elegibilidade ou o resultado e o fechamento com a referência antiga retorna 'review-conflict'; trocar o literal 'council-review:2026:10:5' (linha 306) pela referência obtida de um workspace anterior. Os literais em relational-council-review-fixes-v3.test.ts (66,157,178,214,392) e relational-council-ui-v3.test.ts (68,159,180,216) são mocks de UI e podem permanecer.
-7) Validar com npm run verify e, no ambiente real, abrir o Conselho de uma turma, alterar um AM pela importação e tentar fechar: deve aparecer 'A revisão mudou...'.
+async function reviewReference(year: number, classId: number, version: number, students: readonly RelationalCouncilStudentV3[]): Promise<string> {
+  const reviewed = students.map((s) => [s.id, s.eligibility.eligible, s.eligibility.code, s.eligibility.label, s.calculatedResult, s.decision?.code ?? null, s.vote?.favoraveis ?? null, s.vote?.contrarios ?? null]);
+  const digest = await yearResetDigestV1(JSON.stringify(reviewed));
+  return `council-review:${year}:${classId}:${version}:${digest.slice(0, 32)}`;
+}
+O rótulo entra no digest porque é o que closeSessionV3 grava em motivo_elegibilidade (linha 713).
+3) relational-council-v3.ts:353 ANTES `reviewReference: reviewReference(year, classId, version),` DEPOIS `reviewReference: await reviewReference(year, classId, version, students),`. readWorkspace já é async e `students` está montado nas linhas 270-333.
+4) Manter 681-682, que passam a recusar quando a fila calculada mudou. A UI já trata o caso: use-relational-council-v3.ts:254-258 relê o workspace em 'review-conflict', e page:54 mostra a mensagem existente. Nenhum texto de interface novo (regra #846).
+5) Contrato: a forma não muda (shared/gradebook-contracts/council/relational-council-v3.ts:89 e :192, string trim de 8 a 200 caracteres; a nova referência tem cerca de 60). Como muda o significado de um campo compartilhado, registrar na issue e no TEST_MATRIX F3-648-004 que a referência passa a cobrir a fila calculada.
+6) Testes: em tests/gradebook/council-v3/relational-council-service-v3.test.ts, acrescentar um caso: abrir, decidir os elegíveis, ler o workspace e alterar diretamente um fato sintético da turma (ex.: UPDATE gradebook.fechamento para um elegível passar a aprovado ou receber rec_rr_mask). Depois, 'close' com expectedVersion correto e a referência antiga deve retornar 'review-conflict'; reler e fechar com a nova referência deve retornar 'ready'. O caso 303-314 continua válido sem mudança. Os literais das suítes de UI (relational-council-review-fixes-v3.test.ts, relational-council-ui-v3.test.ts) são mocks e podem ficar.
+7) Validar com npm run verify. No ambiente real: abrir o Conselho de uma turma, digitar a justificativa de fechamento (o refresh fica suspenso), importar uma planilha que altere AM/REC da turma e confirmar. Deve aparecer 'A revisão mudou...' e, após a releitura automática, o fechamento deve passar.
 
 **Ganho**
 
@@ -439,9 +379,17 @@ O fechamento do Conselho, registro acadêmico permanente, passa a exigir que o s
 
 Baixo. Muda apenas o valor opaco da referência. Fechamentos simultâneos a importações passam a pedir nova conferência, que é o comportamento prometido pela mensagem.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferi no código atual (o HEAD a878a7e só acrescenta docs/auditoria em relação a f0b1f6c). O achado procede: reviewReference (linhas 79-81) depende só de (ano, turma, versão). O mutate recusa expectedVersion diferente da versão atual (760), e a UI tira os dois valores do mesmo workspace (use-relational-council-v3.ts:241 e page:906). Por isso o ramo 681-682 só é alcançado com um par forjado, como no teste 303-314. Encontrei uma evidência que reforça o achado: durante o fechamento o refresh ao vivo fica suspenso. Em relational-council-page-v3.tsx:883 temos `protectDrafts = studentDirty || sessionReason.length > 0 || confirmClose`, e em use-relational-council-v3.ts:192, `if (busy.command || draftProtected.current ...) return;`. Assim, uma importação manual ou do OneDrive feita enquanto a justificativa é digitada muda a fila sem aviso, e o closeSessionV3 grava o estado novo. O impacto residual é limitado, mas real: um aluno elegível novo sem decisão já é barrado por 'closure-blocked'. Escapam a perda de elegibilidade e a troca de motivo ou resultado, que vão para conselho_fechamento_item. Mantenho a severidade media. Ajustei o texto do problema e acrescentei ao digest o rótulo de elegibilidade, que é o valor gravado em motivo_elegibilidade (linha 713).
+
+</details>
+
 ---
 
-### BUG-006 · MÉDIA · Portão legado GRADEBOOK_PRODUCTION_ENABLED repetido em 8 handlers e ausente em 4 rotas que também escrevem no Banco
+### BUG-005 · MÉDIA · Portão legado GRADEBOOK_PRODUCTION_ENABLED repetido em 8 handlers e ausente em 4 rotas que também escrevem no Banco
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 mantém o portão GRADEBOOK_PRODUCTION_ENABLED em council-routes-v1.ts e só remove o afterCommit. Com isso o portão fica nas linhas 65-73 (na base estava em 75-83; a referência 177-185 do achado não existe nem na base). Os outros handlers, server/env.ts e official-gradebook-database-v1.ts não mudam. Os arquivos de teste que definem a flag são os mesmos antes e depois: o teste do serviço do Conselho foi reescrito, mas continua definindo a flag.
 
 | Campo | Valor |
 |---|---|
@@ -449,8 +397,9 @@ Baixo. Muda apenas o valor opaco da referência. Fechamentos simultâneos a impo
 | Categoria | logica |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X3 |
+| Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | X3, C11 |
 | Outros locais | [`server/gradebook/http/assessment-names-routes-v1.ts:73-81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/assessment-names-routes-v1.ts#L73-L81)<br>[`server/gradebook/http/council-routes-v1.ts:177-185`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/council-routes-v1.ts#L177-L185)<br>[`server/gradebook/http/year-reset-routes-v1.ts:74-82`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/year-reset-routes-v1.ts#L74-L82)<br>[`server/gradebook/http/import-diagnostic-treatment-routes-v1.ts:85-93`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/import-diagnostic-treatment-routes-v1.ts#L85-L93)<br>[`server/gradebook/http/performance-routes-v1.ts:89-96`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/performance-routes-v1.ts#L89-L96)<br>[`server/gradebook/http/operational-workspace-routes-v1.ts:40-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/operational-workspace-routes-v1.ts#L40-L43)<br>[`server/student-identity/reconciliation/http-v1.ts:64-72`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/http-v1.ts#L64-L72)<br>[`server/env.ts:17-32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/env.ts#L17-L32)<br>[`server/gradebook/persistence/postgres/official-gradebook-database-v1.ts:59`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/official-gradebook-database-v1.ts#L59) |
 
 **Evidência**
@@ -493,9 +442,30 @@ Remove ~60 linhas duplicadas, um gate morto em 3 de 4 condições e uma inconsis
 
 Baixo; na opção alternativa, conferir que a flag está 'true' no painel antes do deploy, senão Importação e Frequência passam a responder 503.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C11** — A checagem de disponibilidade do armazenamento está copiada em 8 rotas, com condições redundantes e uma flag de ativação que não cobre a importação ([`server/gradebook/http/assessment-names-routes-v1.ts:73-81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/assessment-names-routes-v1.ts#L73-L81))
+
+  Correção proposta por esse lote:
+
+  1) Confirmar em modo somente leitura (operador /cloudflare) que GRADEBOOK_PRODUCTION_ENABLED='true' em produção. A variável não está em wrangler.jsonc. Alterar ou apagar a variável no painel exige autorização e não faz parte desta correção.
+  2) Escolher uma opção.
+  Opção A, retirar a flag. Apagar o bloco em cada rota e chamar o serviço direto: assessment-names-routes-v1.ts:73-81, council-routes-v1.ts:75-83, import-diagnostic-treatment-routes-v1.ts:85-93, view-preferences-routes-v1.ts:58-65 e year-reset-routes-v1.ts:74-82. Em operational-workspace-routes-v1.ts, apagar relationalStorageReadyV2 (linhas 36-45) e o uso nas linhas 49-50. Em performance-routes-v1.ts:89-96, `currentPerformanceDatabaseV1` vira `return (env.GRADEBOOK_DATABASE ?? null) as GradebookPostgresWritePortV1 | null;`. Em server/student-identity/reconciliation/http-v1.ts:64-71, coreAvailableV1 vira `Boolean(env.GRADEBOOK_DATABASE)`. Remover GRADEBOOK_PRODUCTION_ENABLED de server/env.ts:18, 30 e 71. Nos testes, apagar as asserções do gate, e não só a propriedade, porque elas passariam a falhar: tests/gradebook/performance/relational-performance-v2.test.ts:494-501, 773-780 e por volta da 954; tests/gradebook/settings/year-reset-http-ui-v1.test.ts:97-104; tests/gradebook/operational-workspace/relational-workspace-v2.test.ts:435; tests/gradebook/audit-treatment/import-diagnostic-treatment-service-v1.test.ts:278; tests/gradebook/student-experience/names-http-v1.test.ts:65; tests/gradebook/council-v3/relational-council-service-v3.test.ts:478. Nos demais (legacy-retirement-1079.test.ts:76, live-after-commit-http-v1.test.ts:113, 138 e 159, teacher-assignment-maintenance-http-v1.test.ts:84, tests/student-portal/frontend-integration/admin-worker.ts:75), basta remover a propriedade.
+  Opção B, manter a flag como interruptor real. Centralizá-la em official-gradebook-database-v1.ts:48-49: `const configured = provider === 'postgres' && (env.RUNTIME_ENVIRONMENT !== 'production' || env.GRADEBOOK_PRODUCTION_ENABLED === 'true');`. O banco preguiçoso passa a falhar no primeiro uso, cada handler devolve seu DTO 'unavailable', e o wrapper converte respostas ok em 503 (linhas 64-71). Assim a importação e a reconciliação também ficam cobertas. Apagar as oito cópias como na opção A. Reescrever os testes de gate listados acima para passarem por withOfficialGradebookDatabaseV1 e acrescentar um teste de que import-persistence responde 503 com a flag em 'false'. Efeito colateral: com a flag desligada, uma requisição inválida passa a devolver 400 em vez de 503.
+  3) Trocar os helpers locais `response(value, status)` por `noStoreJsonV1(value, status)` (security.ts:33) em assessment-names, import-diagnostic-treatment, operational-workspace (noStoreJson), view-preferences, year-reset e onedrive-sync. Opcional: em operational-workspace-routes-v1.ts:31 e 34, usar `contractVersion: 2`, ajustando tests/gradebook/operational-workspace/operational-workspace-http-v1.test.ts:76 e 86, que hoje esperam `contractVersion: 1`.
+  4) Validar com os testes HTTP de cada rota (tests/gradebook/http/*, tests/gradebook/performance-http/*, tests/gradebook/settings/*, tests/gradebook/operational-workspace/*, tests/gradebook/council-v3/*) e depois com `npm run verify`.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferido. Os blocos idênticos existem nos 8 handlers citados (ex.: view-preferences-routes-v1.ts:58-65; performance-routes-v1.ts:89-96; reconciliation/http-v1.ts:64-72). Todos rodam dentro de withOfficialGradebookDatabaseV1 (functions/[[path]].ts:497-510). Lá GRADEBOOK_DATABASE é sempre um objeto lazy, portanto truthy (official-gradebook-database-v1.ts:50-60), o provider é tratado pelo próprio wrapper (linhas 48-49 e 64-71), e validateEnv (server/env.ts:55) já limita RUNTIME_ENVIRONMENT ao enum com padrão 'production'. A única condição efetiva é GRADEBOOK_PRODUCTION_ENABLED. Ela falta em import-persistence.ts, import-diagnostics.ts, frequency-http-v2.ts e onedrive-sync-routes-v1.ts (o grep confirma), o que torna um 'fechamento' do Banco parcial. A correção oferece as duas saídas (remover, ou mover para o wrapper), lista os testes que setam a flag e condiciona a mudança no painel à autorização. Severidade média aceitável como dívida que causa risco operacional num interruptor inconsistente.
+
+</details>
+
 ---
 
-### BUG-007 · MÉDIA · Planilha ainda aberta (sonda de bloqueio) apaga a lista de origens e os vínculos indisponíveis do registro
+### BUG-006 · MÉDIA · Planilha ainda aberta (sonda de bloqueio) apaga a lista de origens e os vínculos indisponíveis do registro
 
 | Campo | Valor |
 |---|---|
@@ -553,7 +523,7 @@ Verificador: Confirmado. READ_LINKS_V1 (link-rules-v1.ts:223-229) inclui 'locked
 
 ---
 
-### BUG-008 · MÉDIA · Contador único de tentativas mistura esperas e falhas: uma falha depois de 3 esperas desiste do vínculo
+### BUG-007 · MÉDIA · Contador único de tentativas mistura esperas e falhas: uma falha depois de 3 esperas desiste do vínculo
 
 | Campo | Valor |
 |---|---|
@@ -634,7 +604,7 @@ Verificador: Reproduzi no commit atual. locked×3 seguido de failed termina em i
 
 ---
 
-### BUG-009 · MÉDIA · Classe de token de matriz é lida e ignorada: SOMARPRODUTO((faixa>=6)*1) vira interseção implícita
+### BUG-008 · MÉDIA · Classe de token de matriz é lida e ignorada: SOMARPRODUTO((faixa>=6)*1) vira interseção implícita
 
 | Campo | Valor |
 |---|---|
@@ -695,7 +665,7 @@ Verificador: Confirmado. A classe é decodificada (formula-tokens-v1.ts:385), ma
 
 ---
 
-### BUG-010 · MÉDIA · ÍNDICE de uma faixa de uma linha com índice único devolve #REF! em vez da célula
+### BUG-009 · MÉDIA · ÍNDICE de uma faixa de uma linha com índice único devolve #REF! em vez da célula
 
 | Campo | Valor |
 |---|---|
@@ -757,6 +727,127 @@ Baixo. Só muda o caso de faixa de uma linha com índice maior que 1, que hoje e
 <details><summary>Notas da verificação</summary>
 
 Verificador: Confirmado. A linha 697 testa r > rows antes do ramo de 703-704, que por isso só vale para r=1. Executei INDEX(B1:E1,3) e o resultado foi #REF!, enquanto INDEX(B1:E1,1) deu "a". indexOfArrayV1 (714-717) faz a troca de linha por coluna antes do teste de limite, como deve ser. A reescrita proposta mantém os demais casos: INDEX(A1:A10,2), r=0/c=0 e uma coluna. Mantém também o comportamento atual para c=0 explícito, que já era tratado igual a omitido. A severidade média é justa, porque o #REF! é gravado quando o CORRESP passa de 1 só com os valores novos.
+
+</details>
+
+---
+
+### BUG-010 · MÉDIA · Recálculo grava resultado errado, sem aviso, quando uma fórmula da cadeia não pode ser decodificada
+
+| Campo | Valor |
+|---|---|
+| Local | [`server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts:455-474`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts#L455-L474) |
+| Categoria | bug |
+| Severidade | MÉDIA |
+| Confiança do auditor | alta |
+| Verificação | confirmado pelo verificador adversarial; reconfirmado por 2ª verificação independente (impacto real) |
+| Lote(s) de origem | C13 |
+| Outros locais | [`server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts:240-243`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts#L240-L243)<br>[`server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts:396-406`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts#L396-L406)<br>[`server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts:409-420`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts#L409-L420)<br>[`server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts:1038-1047`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts#L1038-L1047)<br>[`server/gradebook/onedrive-sync/links/recalc/formula-tokens-v1.ts:368-373`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/formula-tokens-v1.ts#L368-L373)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:778-779`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L778-L779) |
+
+**Evidência**
+
+`````ts
+recalc-v1.ts:463-471. Quando o decodificador recusa a fórmula, a unidade fica sem nenhum precedente:
+```ts
+463  if (unit.problem) return;
+465  try {
+466    tokens = unitTokensV1(model, unit);
+467  } catch (cause) {
+468    unit.problem =
+469      cause instanceof UnsupportedFormulaError ? cause.reason : 'formula could not be read';
+470    return;
+471  }
+```
+recalc-v1.ts:1030-1031. Só entra na cadeia a unidade que lê um vínculo conhecido:
+```ts
+1030  const starts = units
+1031    .filter((unit) => input.proveAll || (unit.external && readsChange(unit)))
+```
+recalc-v1.ts:1039-1042. Fora da cadeia, só INDIRECT e OFFSET bloqueiam o recálculo:
+```ts
+1041      !inChain.has(u.id) && (u.problem?.startsWith('INDIRECT') || u.problem?.startsWith('OFFSET')),
+```
+formula-tokens-v1.ts:368-373 recusa qualquer token fora da lista. Entre eles estão PtgArray 0x20/0x40/0x60, que é a constante de matriz {…}, e PtgList 0x18, que é a referência estruturada de tabela.
+Verificação no commit atual: rodei um script no scratchpad, sem alterar o repositório. Na planilha sintética RECALC_DESTINO_V1, troquei a fórmula de Turma!C1 por uma que contém PtgArray e chamei refreshDestinationLinksV1 com recalculate=true. O relatório veio {dependent:32, writtenCells:32, skipped:0, mismatches:0, blocked:null}. O motor gravou Turma!H1=7,5, mas o Excel daria 7,5833: D1 deveria virar 10 com o vínculo novo e ficou em 9,5.
+`````
+
+**Problema**
+
+Uma fórmula que o motor não decodifica fica com `problem` preenchido, mas sem precedentes e com `external=false`. Isso vale para constantes de matriz como =SE(OU(B5={"F";"FT"});0;B5), referências a tabela, atributos desconhecidos, 'array or shared formula without its group' (linhas 240-243) e nomes definidos que não decodificam (linhas 400-405). Por isso ela nunca entra na cadeia, já que chainV1 só alcança unidades pelos precedentes, e também não conta como 'unknowable'. Outra fórmula que leia essa célula e também leia uma célula da cadeia é recalculada com o valor salvo ANTIGO dela. O motivo é que dependsOnV1 (862-896) só conhece donos que estão na cadeia, e contextV1.cellValue (551-555) cai no valor guardado no arquivo. A prova com os valores antigos não percebe nada, porque o valor salvo bate com os valores antigos. Resultado: o motor grava um número que o Excel não daria, e o relatório não traz motivo nem divergência. A gravação com recálculo é relida pela leitura automática (acknowledgeLinkWrite em sync-coordinator-v1.ts:779 ignora gravações com recalc.cells>0), então uma nota errada pode chegar ao Banco antes de alguém abrir e salvar a planilha. Há uma variante na linha 419: como o problema é gravado com `unit.problem ??=`, um INDIRECT com endereço calculado que vem depois de outro problema não é registrado, e a unidade escapa do bloqueio das linhas 1039-1047.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) recalc-v1.ts:1027-1032. Fazer de toda unidade com problema de leitura um ponto de partida da cadeia. INDIRECT e OFFSET ficam de fora e continuam bloqueando como hoje.
+ANTES:
+```ts
+const starts = units
+  .filter((unit) => input.proveAll || (unit.external && readsChange(unit)))
+  .map((unit) => unit.id);
+```
+DEPOIS:
+```ts
+/** What it reads is not known (not decoded): left as it is, and so is everything that reads it. */
+const unreadable = (unit: UnitV1) => unit.problem !== null && !unit.computedAddress;
+const starts = units
+  .filter((unit) => input.proveAll || unreadable(unit) || (unit.external && readsChange(unit)))
+  .map((unit) => unit.id);
+```
+Com isso a unidade entra na cadeia e skipReasonV1 (653) devolve o próprio `problem`. Todos os leitores, diretos e indiretos, recebem 'depends on a cell left as it is' (650-651), porque runPassV1 percorre a ordem topológica.
+2) recalc-v1.ts:86-103, 268-282, 414-419 e 1039-1042. Acrescentar `computedAddress: boolean` em UnitV1 e em newUnitV1, com valor inicial false. Em functionReferenceV1, trocar `unit.problem ??= 'OFFSET …'` e `unit.problem ??= 'INDIRECT with a computed address'` por `unit.computedAddress = true; unit.problem ??= …`. O filtro de 1039-1042 passa a ser `!inChain.has(u.id) && u.computedAddress`. Isso acaba com o mascaramento pelo `??=`.
+3) run-link-refresh-v1.ts:93-112 (REASONS_PT_V1). Acrescentar uma tradução para os motivos de leitura ('token 0x…', 'truncated tokens', 'attribute …', 'relative 3D reference', 'array or shared formula without its group', 'formula could not be read', 'name could not be read'), por exemplo 'fórmula que o motor não lê'. Assim o Histórico não mostra texto em inglês.
+4) Teste em tests/gradebook/onedrive-sync/recalc-v1.test.ts, reaproveitando editFormulaCell e numberFormula: `const broken = await editFormulaCell(RECALC_DESTINO_V1, TURMA, 0, 2, numberFormula(Uint8Array.of(0x40)))` e depois `const result = await refresh(broken, true)`. Esperar que after.get('Turma!H1') continue igual ao valor anterior, que `result.recalc.reasons['token 0x40']` seja 1 e que `reasons['depends on a cell left as it is']` seja maior ou igual a 1. O teste 'a computed INDIRECT' tem de continuar passando sem mudança.
+5) Validar com `npx vitest run tests/gradebook/onedrive-sync/recalc-v1.test.ts` e, no head final, com `npm run verify`.
+
+**Ganho**
+
+Fecha a única via encontrada em que o motor grava, sem aviso, um resultado diferente do Excel, que pode virar nota errada importada para o Banco. Além disso, a fórmula não lida passa a aparecer no Histórico com o motivo.
+
+**Risco / cuidados da correção**
+
+Planilhas com fórmulas que o motor não lê terão mais células 'deixadas como estavam', e os números dependent/skipped do painel sobem. O comportamento fica mais conservador e nunca grava valor errado.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Reproduzi no commit atual com um script no scratchpad, sem tocar no repositório. Troquei Turma!C1 por uma fórmula com PtgArray (0x40). O relatório veio {dependent:32, writtenCells:32, skipped:0, mismatches:0, blocked:null}. O motor gravou H1=7,5, enquanto o Excel dá 7,5833, e D1 ficou em 9,5, quando deveria ser 10. No código, dependenciesV1 (recalc-v1.ts:463-471) sai sem precedentes e com external=false. Por isso a unidade não entra em starts (1030-1032) e não é pega pelo bloqueio de 1039-1047, que só olha INDIRECT/OFFSET. contextV1.cellValue (551-555) então usa o valor salvo. Como acknowledgeLinkWrite (sync-coordinator-v1.ts:779) ignora gravações com recalc.cells>0, a gravação com recálculo é relida e o valor errado chega à leitura de notas. A correção proposta está certa: skipReasonV1 (653) devolve o próprio problem e os leitores recebem 'depends on a cell left as it is'. O teste do INDIRECT continua valendo. A severidade alta é justa, porque uma nota errada é gravada sem aviso. Vale notar que a validação documentada ('446.415 fórmulas… nenhuma deixada de lado') não teria como enxergar essas fórmulas, já que elas nunca entram na cadeia.
+
+2ª verificação: O defeito existe e eu o reproduzi. A severidade justa é média, não alta: o recurso é opcional e está desligado por padrão, e a validação nas planilhas reais indica que o caso não ocorre hoje.
+
+**Onde o código falha** (HEAD 3eead67; o diff para f0b1f6c em server/gradebook/onedrive-sync/ é vazio):
+
+- **Fórmula não decodificada fica sem precedentes.** Em recalc-v1.ts:463-471, quando o decodificador recusa a fórmula, a unidade recebe `problem`, fica sem precedentes e com `external=false`. O decodificador recusa, por exemplo, PtgArray (0x20/0x40/0x60) e PtgList (0x18): formula-tokens-v1.ts:368-373 cai em binaryReaderV1 e lança 'token 0x…'.
+- **Ela nunca entra na cadeia.** Os pontos de partida exigem `unit.external && readsChange(unit)` (recalc-v1.ts:1030-1031). Além disso, chainV1 (840-859) só alcança uma unidade pelos precedentes que ela lê.
+- **Não bloqueia o recálculo.** O bloqueio de 1039-1042 só vale para problemas que começam com 'INDIRECT' ou 'OFFSET'.
+- **O leitor usa o valor antigo.** dependsOnV1 (867-870) só conhece donos que estão na cadeia, e contextV1.cellValue (551-555) cai no valor salvo no arquivo. Uma fórmula da cadeia que lê essa célula é calculada com um valor velho misturado a valores novos.
+- **A prova não percebe.** proofV1 (935-958) calcula com os valores antigos do vínculo, e com eles o valor salvo é coerente.
+- **Nada é reportado.** O relatório sai sem motivo e sem divergência.
+
+**Reprodução** (script no scratchpad, repositório intocado):
+
+- Montagem: na planilha sintética RECALC_DESTINO_V1, Turma!C1 é MÍNIMO(10;SOMA(B1;5)). Acrescentei um byte 0x40 ao rgce original dessa fórmula. D1 arredonda C1 com MOD/INT, e H1 é MÉDIA(D1:D6).
+- Relatório: {dependent:32, writtenCells:32, skipped:0, mismatches:0, blocked:null}.
+- C1 e D1 ficaram em 9,5, o valor salvo antigo; o recálculo normal dá 10. G1 continuou "Ana - 9,5".
+- H1 foi gravado como 7,5. O Excel daria 7,5833, e o valor salvo era 7,6667. Ou seja, o motor gravou um número que não é nem o antigo nem o correto, sem nenhum aviso.
+- Rodei recalculateLinkedCellsV1 com proveAll nos fixtures DESTINO e FUNCOES: nenhum tem fórmula que o decodificador recuse. Por isso a correção proposta não altera as expectativas dos testes atuais.
+
+**Impacto:**
+
+- Isso viola a condição expressa da BN-DEC-048: fórmula da cadeia que não pode ser calculada com certeza não deve ser gravada, e deve aparecer no painel.
+- A gravação com recálculo é relida pela leitura automática: acknowledgeLinkWrite retorna cedo quando recalc.cells>0 (sync-coordinator-v1.ts:779). Assim, uma nota calculada errada pode entrar no Banco.
+- O erro dura até alguém abrir e salvar a planilha no Excel. A marca "recalcular ao abrir" é mantida.
+
+**Por que não é alta:**
+
+1. O "Recalcular células" começa desligado e está em teste. Ele só roda com settings.recalc === true (link-rules-v1.ts:96-100). Ver também a BN-DEC-048 ("Começa desligado") e NOTAS_ONEDRIVE_SYNC.md:178.
+2. Só vale para .xlsb (recalc-v1.ts:1014-1015).
+3. Exige ao mesmo tempo:
+   - uma fórmula que o decodificador recuse (constante de matriz como {"F";"FT"}, referência estruturada de tabela, referência 3D relativa em fórmula compartilhada, atributo desconhecido) no caminho de uma célula de vínculo que mudou;
+   - outra fórmula que leia essa célula e também leia uma célula da cadeia.
+4. A validação de 19/11/2026 (NOTAS_ONEDRIVE_SYNC.md:189-190) é evidência de que o caso não ocorre hoje. Nela houve mudança simulada nos vínculos das 18 planilhas reais dos professores e comparação com o recálculo completo do Excel em 1.027.856 células. A única diferença foi HOJE(). Se houvesse uma fórmula não decodificada dependendo dos vínculos, ela teria ficado com o valor antigo e apareceria como diferença. Portanto, a observação do verificador de que a validação "não teria como enxergar" esse caso vale para a prova das 446.415 fórmulas, mas não para essa comparação com o Excel.
+5. Não há exploração por atacante externo. Só quem já edita a planilha do professor cria a condição, e essa pessoa pode digitar qualquer valor.
+
+**Variante da linha 419:** é real, mas rara. Ela exige um nome com referência relativa e, na mesma fórmula, um INDIRECT com endereço calculado, porque o `??=` mascara o problema do INDIRECT. Com o passo 1 da correção, essa unidade passa a ser ponto de partida e o risco desaparece.
+
+**Correção proposta:** está correta e completa. Tornar ponto de partida toda unidade com problema que não seja de endereço calculado coloca na cadeia todo leitor dela, direto ou transitivo. skipReasonV1 (647-653) devolve o próprio `problem` para a unidade, e os leitores recebem 'depends on a cell left as it is'. INDIRECT e OFFSET fora da cadeia continuam bloqueando como hoje. O custo é mais ruído: entradas "deixadas como estavam" no Histórico em planilhas com fórmulas que o motor não lê, mesmo quando elas não dependem do vínculo. É conservador e não grava valor errado. Uma alternativa "mais precisa", que só puxasse a unidade não lida quando um leitor direto estivesse na cadeia, deixaria escapar leitores indiretos. Por isso a versão proposta é a adequada.
 
 </details>
 
@@ -854,59 +945,7 @@ Verificador: O defeito existe. pendingAfterWriteV1 (refresh-links-v1.ts:542-543)
 
 ---
 
-### BUG-012 · MÉDIA · Achados da Relação gerados no servidor não limitam classCode/subject ao contrato da Auditoria: turma com rótulo longo faz a planilha inteira virar AUDIT-INVALID
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/onedrive-sync/server-audit-v1.ts:180-249`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/server-audit-v1.ts#L180-L249) |
-| Categoria | bug |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C12 |
-| Outros locais | [`server/gradebook/onedrive-sync/write-prepared-v1.ts:212-233`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/write-prepared-v1.ts#L212-L233)<br>[`server/gradebook/onedrive-sync/write-prepared-v1.ts:401-404`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/write-prepared-v1.ts#L401-L404)<br>[`shared/gradebook-contracts/imports/import-diagnostics-v1.ts:178-180`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/imports/import-diagnostics-v1.ts#L178-L180)<br>[`src/features/gradebook/import/import-diagnostics-v1.ts:741-753`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-diagnostics-v1.ts#L741-L753)<br>[`server/gradebook/application/import/unbound-students-v1.ts:66-73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/unbound-students-v1.ts#L66-L73) |
-
-**Evidência**
-
-`````ts
-server-audit-v1.ts:189-190 `classCode: offer.turmaCodigo, subject: offer.disciplina,` (student-name-mismatch); :213-214 idem em classNotInRelationItemV1; :244-245 idem em studentsNotInRelationV1. Só relationReviewItemsV1 corta: :325 `classCode: origin.classCode.slice(0, 24)`.
-Contrato da Auditoria: shared/gradebook-contracts/imports/import-diagnostics-v1.ts:179-180 `if (!optionalStringWithin(value.classCode, 24)) return false; if (!optionalStringWithin(value.subject, 160)) return false;`.
-Contrato V9 aceita mais: import-persistence-transport-v9.ts `nonEmptyText(value.turmaCodigo, 32)` e `nonEmptyText(value.disciplina, 256)`; a turma vem do texto bruto de K3 quando não há código reconhecível (spreadsheet-recognizer.ts:750-751 `(declaredClass && classCodeV1(declaredClass)) || declaredClass || pattern.className`).
-O cliente corta: src/features/gradebook/import/import-diagnostics-v1.ts:747-748 `classCode: bounded(value.classCode, 24)`, `subject: bounded(value.subject, 160)`.
-import-diagnostics-snapshot-v1.ts:36-41 lança InvalidImportDiagnosticsSnapshotV1; write-prepared-v1.ts:403-404 transforma em `context.done('rejected', 'AUDIT-INVALID', null, null)`.
-`````
-
-**Problema**
-
-Quando uma oferta tem turma com 25–32 caracteres (rótulo livre em K3, sem código de turma reconhecível — exatamente o caso de 'turma não está na Relação') ou disciplina com mais de 160 caracteres, o item acrescentado pelo servidor viola o contrato da Auditoria. writeAuditV1 grava o snapshot antes das notas; o snapshot é recusado e a leitura inteira termina como 'rejected/AUDIT-INVALID': nenhuma nota de nenhuma turma da planilha é gravada, a memória é apagada e a Auditoria não mostra o achado que explicaria o problema (o operador só vê o código técnico no painel). A leitura manual não sofre isso porque o cliente corta os campos.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Aplicar no servidor o mesmo corte do cliente, no ponto em que o snapshot é montado (e não nos itens, porque unbound-students-v1.ts:68-73 reaproveita item.classCode para os avisos da importação manual, que aceitam 32 caracteres):
-1) write-prepared-v1.ts:216-217 — ANTES:
-```ts
-const audit = context.input.origin === undefined ? base : { ...base, origin: context.input.origin };
-```
-DEPOIS:
-```ts
-const bounded = { ...base, diagnostics: base.diagnostics.map(boundAuditLocationV1) };
-const audit = context.input.origin === undefined ? bounded : { ...bounded, origin: context.input.origin };
-```
-2) Para não duplicar a regra, extrair de src/features/gradebook/import/import-diagnostics-v1.ts:741-753 o mapeamento de limites para uma função exportada (ex.: `boundAuditLocationV1(item)`, mantendo `bounded(value, max)`) e usá-la tanto em gradebookImportDiagnosticsAuditRequestV1 quanto em writeAuditV1 (o servidor já importa src/features/gradebook/import em teacher-workbook-preparation-v1.ts).
-3) Opcional: remover o `.slice(0, 24)` redundante de server-audit-v1.ts:325.
-Testes: tests/gradebook/onedrive-sync/process-workbook-v1.test.ts (ou server-audit-v1.test.ts) com turmaCodigo de 30 caracteres ausente da Relação: recordAudit recebe classCode com 24 caracteres, o resultado não é AUDIT-INVALID e o pedido segue para o banco (que recusa a turma como na importação manual). Validar com vitest no arquivo alterado.
-
-**Ganho**
-
-A planilha com rótulo de turma incomum passa a ter o achado correto na Auditoria e as demais regras seguem como na importação manual, em vez de falhar silenciosamente como AUDIT-INVALID.
-
-**Risco / cuidados da correção**
-
-Baixo: só trunca campos de exibição da Auditoria; chaves (key) continuam completas e únicas.
-
----
-
-### BUG-013 · MÉDIA · Laço de alarmes imediatos no coordenador quando há arquivo pendente que não pode iniciar (disjuntor aberto ou arquivo removido)
+### BUG-012 · MÉDIA · Laço de alarmes imediatos no coordenador quando há arquivo pendente que não pode iniciar (disjuntor aberto ou arquivo removido)
 
 | Campo | Valor |
 |---|---|
@@ -914,7 +953,7 @@ Baixo: só trunca campos de exibição da Auditoria; chaves (key) continuam comp
 | Categoria | bug |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C12 |
 | Outros locais | [`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:487-495`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L487-L495)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:1380-1409`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L1380-L1409)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:1393-1396`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L1393-L1396)<br>[`server/gradebook/onedrive-sync/sync-rules-v1.ts:194-210`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-rules-v1.ts#L194-L210)<br>[`src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx:206`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx#L206) |
 
@@ -975,9 +1014,15 @@ Elimina laços de alarmes sem progresso (até ~14 min por episódio de disjuntor
 
 Baixo: só muda quando o objeto acorda; leituras e retentativas continuam acontecendo no fim do disjuntor ou no dueAt. Conferir que nenhum fluxo dependia do despertar imediato com disjuntor aberto (lookAtOneDrive também está bloqueado nesse período).
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferi o código e o achado se sustenta. Em sync-rules-v1.ts:200-201 e :207, filesToStartV1 não inicia nada com o disjuntor aberto nem arquivo com `removed`. Já nextWakeV1/wakeMomentsV1 (:406-420) conta todo arquivo 'pending' com dueAt vencido e devolve `Math.max(now, Math.min(...))` = now, mesmo com breakerUntil no futuro. Em sync-coordinator-v1.ts:1380-1408, scheduleNext passa esse `next` para wakeAt(now). O alarm() (:939-968) não faz nada nesse estado: lookAtOneDrive retorna cedo (:1006-1009) e startReads não inicia leituras. Como o alarme em execução não conta como agendado, setAlarm(now) é regravado e dispara de novo logo em seguida. O caso mais provável é mais comum do que o exemplo do autor: durante 'Conferir tudo' ou releitura em massa com 6 leituras em paralelo e o banco fora do ar, 5 falhas abrem o disjuntor (nextBreakerV1, :393-403) enquanto dezenas de arquivos já estão 'pending' com dueAt vencido. O laço começa na hora e dura os 15 min do disjuntor. O caso do arquivo removido também existe: 'read-now' (:486-495) não confere `removed`, o botão do painel só fica desabilitado pelo status em cache (onedrive-sync-page-v1.tsx:206, atualizado a cada 10–60 s) e rereadFileV1/observeFileV1 nunca corrigem o registro 'pending'+removed. pollAt (:1393-1396) ignora graphBackoffUntil e breakerUntil, como o autor diz. A correção proposta é correta e segura: o despertar fica nos mesmos portões de filesToStartV1, o único chamador é :1387 e os testes atuais (sync-rules-v1.test.ts:178-180) continuam válidos. Severidade média é justa: há desperdício relevante de requisições e CPU do Durable Object durante incidentes, sem perda de dados.
+
+</details>
+
 ---
 
-### BUG-014 · MÉDIA · Trava das regras de grupos espera no máximo 5 s (lock_timeout da conexão), não os 15 s declarados
+### BUG-013 · MÉDIA · Trava das regras de grupos espera no máximo 5 s (lock_timeout da conexão), não os 15 s declarados
 
 | Campo | Valor |
 |---|---|
@@ -1038,6 +1083,95 @@ Verificador: Confirmado. `withDatabase` (groups-store-v1.ts:52-56) não passa `l
 
 ---
 
+### BUG-014 · MÉDIA · Estado público dos fornecedores sempre 'Status não confirmado': `redirect: 'error'` é recusado pelo workerd
+
+| Campo | Valor |
+|---|---|
+| Local | [`server/platform/system-health-providers-v1.ts:58-80`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/system-health-providers-v1.ts#L58-L80) |
+| Categoria | bug |
+| Severidade | MÉDIA |
+| Confiança do auditor | alta |
+| Verificação | confirmado pelo verificador adversarial; reconfirmado por 2ª verificação independente (impacto real) |
+| Lote(s) de origem | C15 |
+| Outros locais | [`tests/observability/public-provider-health-v1.test.ts:30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/observability/public-provider-health-v1.test.ts#L30)<br>[`server/graph/client.ts:138`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/graph/client.ts#L138)<br>[`server/graph/request-policy-v1.ts:76-79`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/graph/request-policy-v1.ts#L76-L79)<br>[`src/platform/system-health-providers-panel-v1.tsx:16-17`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-providers-panel-v1.tsx#L16-L17)<br>[`server/platform/system-health-http-v1.ts:174-177`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/system-health-http-v1.ts#L174-L177) |
+
+**Evidência**
+
+`````ts
+system-health-providers-v1.ts:58-62:
+```
+return await healthDeadlineV1(async (signal) => {
+  const response = await fetcher(URLS[provider], {
+    method: 'GET',
+    redirect: 'error',
+```
+linhas 79-80: `} catch { return absent('unavailable'); }`.
+O próprio repositório registra a limitação em server/graph/client.ts:138: "Workers intentionally rejects `redirect: \"error\"` before issuing the subrequest", e em request-policy-v1.ts:76: "Cloudflare Workers only accepts follow/manual".
+Prova no workerd do projeto (Miniflare 5.20261102, compatibility_date 2026-08-24): `new Request(url, { method:'GET', redirect:'error', credentials:'omit', referrerPolicy:'no-referrer', cache:'no-store' })` lança "Invalid redirect value, must be one of \"follow\" or \"manual\" (\"error\" won't be implemented since it does not make sense at the edge; use \"manual\" and check the response status code)." O mesmo init com `redirect:'manual'` é aceito.
+O teste tests/observability/public-provider-health-v1.test.ts:1 roda em `@vitest-environment node` com fetch simulado e ainda exige `redirect: 'error'` (linha 30). Por isso o defeito não aparece no CI.
+`````
+
+**Problema**
+
+No Pages Functions (workerd), cada chamada a `fetcher(..., { redirect: 'error' })` falha antes de qualquer subrequest. O catch transforma a falha em `absent('unavailable')` para Cloudflare e Supabase. A rota /api/platform/system-health/providers (handler em system-health-http-v1.ts:174-177, painel em src/platform/system-health-providers-panel-v1.tsx) devolve sempre os dois fornecedores como 'unavailable', e a tela Saúde mostra "Status não confirmado" o tempo todo. A funcionalidade inteira fica inútil em produção e, sem nenhum aviso, pode levar a crer que os fornecedores estão com problema.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) server/platform/system-health-providers-v1.ts:61
+   ANTES: `redirect: 'error',`
+   DEPOIS: `redirect: 'manual',`
+   Nada mais muda: a linha 72 (`if (response.status !== 200)`) já trata qualquer 3xx como 'unavailable' e cancela o corpo, sem seguir a URL do fornecedor. Mantenha `credentials`, `referrerPolicy` e `cache`, que o workerd aceita (comprovado na sondagem e em tests/student-portal/admin/photo-fetch-runtime-1119.postgres.ts).
+2) tests/observability/public-provider-health-v1.test.ts:30: troque a expectativa para `redirect: 'manual'`.
+3) Regressão no runtime real, no mesmo molde de tests/student-portal/runtime/system-health-public-entry.workerd.ts: faça o bundle de `collectPublicProviderHealthV1` com esbuild e rode no Miniflare com `compatibilityDate`/`compatibilityFlags` lidos do wrangler.jsonc. O `outboundService` deve devolver `{page:{updated_at},status:{indicator:'none'}}`. Verifique `providers.every(p => p.state === 'ok')` e acrescente um caso em que o fixture responde 302 e o estado esperado é 'unavailable'.
+4) Validação: `npm run verify`. Depois do deploy, abra Saúde › "Consultar fornecedores": deve aparecer "Sem incidente global informado" ou o indicador real.
+
+**Ganho**
+
+O painel de fornecedores volta a funcionar em produção, e o CI ganha uma regressão em workerd para essa incompatibilidade.
+
+**Risco / cuidados da correção**
+
+Baixo: muda só o modo de redirect para o mesmo usado em system-health-source-v1.ts:52, já testado em workerd.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Reproduzi o defeito no workerd do próprio projeto (Miniflare 5.20261102 via convertV4MiniflareOptions, compatibility_date 2026-08-24 e nodejs_compat lidos do wrangler.jsonc). `fetch(URL, { method:'GET', redirect:'error', credentials:'omit', referrerPolicy:'no-referrer', cache:'no-store' })` lança "Invalid redirect value, must be one of \"follow\" or \"manual\"...". O mesmo init com `redirect:'manual'` devolve 200. A rota é atendida por functions/[[path]].ts → handleSystemHealthRequestV1 → currentReplyV1 (system-health-http-v1.ts:174-177) → readPublicProviderHealthV1, que usa o `fetch` global como padrão (system-health-providers-v1.ts:45). A exceção cai no catch das linhas 79-80 e vira `absent('unavailable')`. O painel (src/platform/system-health-providers-panel-v1.tsx:16-17) mostra então 'Status não confirmado' para os dois fornecedores. O teste tests/observability/public-provider-health-v1.test.ts roda em `@vitest-environment node` com fetch simulado e ainda exige `redirect: 'error'` (linha 30), por isso o CI não pega o erro. O próprio repositório já registra a limitação (server/graph/client.ts:138-140, request-policy-v1.ts:76-78, system-health-source-v1.ts:49-52). A correção (`'manual'`) está certa: a linha 72 já trata qualquer 3xx como indisponível e cancela o corpo. Nada aqui está fora de escopo. A severidade alta é aceitável, porque a funcionalidade inteira não funciona em produção.
+
+2ª verificação: O defeito existe e se reproduz. A severidade justa é média, não alta.
+
+O que verifiquei: o HEAD local é 3eead67, mas `git diff f0b1f6c -- server/platform/ tests/observability/` vem vazio, então o código é o mesmo do commit auditado.
+
+Fluxo completo:
+- A rota `/api/platform/system-health/providers` (PROVIDER_HEALTH_ROUTE_V1, shared/public-provider-health-v1.ts:2) está em `snapshotPaths` (system-health-http-v1.ts:42-46).
+- `currentReplyV1` (linhas 174-177) chama `readPublicProviderHealthV1()`, que usa `collectPublicProviderHealthV1()` com o `fetch` global como padrão (system-health-providers-v1.ts:45 e 101).
+- Esse fetch passa `redirect: 'error'` (linha 61). O `catch {}` sem distinção (linhas 79-80) devolve `absent('unavailable')`.
+- O painel (src/platform/system-health-providers-panel-v1.tsx:16-17 e 39), montado em src/platform/system-health-analysis-v1.tsx:7 e 23, mostra então "Status não confirmado".
+
+Reprodução no runtime real do projeto: fiz o bundle com esbuild do `collectPublicProviderHealthV1` verdadeiro e rodei no Miniflare 5.20261102 com `compatibility_date` 2026-08-24 e `nodejs_compat`, lidos do wrangler.jsonc. O `outboundService` devolvia um JSON válido com `indicator: 'none'`.
+- O coletor devolveu `cloudflare` e `supabase` com `state: 'unavailable'` e não fez nenhuma subrequest. O único acesso registrado no outbound foi o da sondagem com 'manual'.
+- `fetch(url, {method:'GET', redirect:'error', credentials:'omit', referrerPolicy:'no-referrer', cache:'no-store'})` lança "TypeError: Invalid redirect value, must be one of \"follow\" or \"manual\" (\"error\" won't be implemented...)".
+- O mesmo init com `redirect:'manual'` devolve 200. Logo, `credentials`, `referrerPolicy` e `cache` são aceitos.
+
+O próprio repositório já registra essa limitação em server/graph/client.ts:138-140, server/graph/request-policy-v1.ts:76-78 e server/platform/system-health-source-v1.ts:49-52, que usa 'manual' pelo mesmo motivo. Nenhuma outra camada neutraliza a falha.
+
+O CI não pega o erro: tests/observability/public-provider-health-v1.test.ts roda em `@vitest-environment node` (linha 1), com fetch simulado, e ainda exige `redirect: 'error'` (linha 30).
+
+Por que média e não alta:
+- O efeito é só funcional, em um painel informativo e sob demanda da tela Saúde do Centro, restrito a administradores autenticados.
+- O painel só repete o status global público da Cloudflare e da Supabase. O próprio texto da tela diz "não são métricas da conta da escola".
+- Não há impacto em segurança, autorização, dados acadêmicos, persistência ou nos demais sinais de saúde. Portal, banco e entrada pública são coletados por outro caminho, em system-health-source-v1.ts.
+- A perda real é de sinal operacional: em um incidente global de fornecedor, o painel não o mostra e exibe o mesmo "Status não confirmado" de sempre. Isso confunde, mas a informação continua disponível nas páginas públicas de status dos fornecedores.
+- A funcionalidade fica inteiramente inútil em produção, mas é uma funcionalidade secundária. Por isso, média.
+
+A correção proposta está certa e completa:
+- Trocar a linha 61 para `redirect: 'manual'`. A linha 72 (`response.status !== 200`) já trata qualquer 3xx como 'unavailable' e cancela o corpo, sem seguir o Location.
+- Ajustar a expectativa da linha 30 do teste.
+- A regressão em workerd é opcional. Se for criada, deve seguir o molde de tests/student-portal/runtime/system-health-public-entry.workerd.ts.
+
+</details>
+
+---
+
 ### BUG-015 · MÉDIA · Excluir aluno: falha depois do encerramento da conta deixa o aluno sem turma, escondido da lista e sem como concluir
 
 | Campo | Valor |
@@ -1047,6 +1181,7 @@ Verificador: Confirmado. `withDatabase` (groups-store-v1.ts:52-56) não passa `l
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C16 |
 | Outros locais | [`server/student-identity/reconciliation/queries-v1.ts:84-86`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/queries-v1.ts#L84-L86)<br>[`server/student-identity/reconciliation/remove-v1.ts:152-170`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/remove-v1.ts#L152-L170)<br>[`server/student-identity/reconciliation/remove-v1.ts:206-236`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/remove-v1.ts#L206-L236)<br>[`server/student-portal/admin/account-closure-v1.ts:52-57`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/account-closure-v1.ts#L52-L57)<br>[`src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx:371-378`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx#L371-L378) |
 
@@ -1192,7 +1327,77 @@ Verificador: Conferi o código e o achado se sustenta. Em prepare-v1.ts:269-273,
 
 ---
 
-### BUG-017 · MÉDIA · Fechamento do trimestre mede as atividades contra o teto teórico (55%) e as avaliações contra o máximo lançado: aluno com ~90% das atividades lê que 'as atividades foram um desafio'
+### BUG-017 · MÉDIA · Abrir o editor de foto cria em student_photos.photo_family_v1 uma linha vazia que impede para sempre 'Excluir aluno lançado por engano'
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 só tira de BY_STUDENT_ID_V1, em remove-v1.ts, quatro tabelas do Conselho; a lógica de fotos e as cinco entradas student_photos ficam intactas, então o bug continua. As linhas da correção se deslocam 4 posições: BY_STUDENT_UID_V1 37-51→33-47, student_photos 46-50→42-46, const relations 79→75, checks 89-98→85-94, KEPT_REASON_V1 112→108 e DELETE do aluno 233→229.
+
+| Campo | Valor |
+|---|---|
+| Local | [`server/student-identity/reconciliation/remove-v1.ts:37-51`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/remove-v1.ts#L37-L51) |
+| Categoria | bug |
+| Severidade | MÉDIA |
+| Confiança do auditor | alta |
+| Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | X2 |
+| Outros locais | [`server/student-photos/catalog-service-v1.ts:27-33`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/catalog-service-v1.ts#L27-L33)<br>[`server/student-photos/catalog-repository-v1.ts:111-121`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/catalog-repository-v1.ts#L111-L121)<br>[`migrations/student-photos/0006_drop_legacy_profile_photo_v1.sql:22-28`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0006_drop_legacy_profile_photo_v1.sql#L22-L28)<br>[`migrations/student-photos/0002_write_journal_v1.sql:60`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0002_write_journal_v1.sql#L60)<br>[`src/features/student-photos/student-photo-panel-v1.tsx:207-241`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-photos/student-photo-panel-v1.tsx#L207-L241)<br>[`server/student-photos/http/runtime-v1.ts:326-329`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/http/runtime-v1.ts#L326-L329)<br>[`server/student-identity/reconciliation/queries-v1.ts:264-268`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/queries-v1.ts#L264-L268) |
+
+**Evidência**
+
+`````ts
+remove-v1.ts:46-50 inclui na lista de 'dados que mantêm o aluno':
+  ['student_photos.photo_family_v1', 'student_uid'],
+  ['student_photos.asset_delivery_v1', 'student_uid'],
+  ['student_photos.write_operation_v1', 'student_uid'],
+  ['student_photos.write_audit_v1', 'student_uid'],
+  ['student_photos.recovery_audit_v1', 'student_uid'],
+e monta em :95-97 `EXISTS(SELECT 1 FROM ${relation} WHERE ${column}=$2::uuid)`.
+server/student-photos/catalog-service-v1.ts:27-33 (rota /api/student-photos/admin/open, http/runtime-v1.ts:326-328):
+  let family = await this.repository.family(context.studentUid);
+  if (!family) { ... await this.repository.initialize(context, null); ... }
+migrations/student-photos/0006_drop_legacy_profile_photo_v1.sql:27-28 (initialize_family_v1): `INSERT INTO student_photos.photo_family_v1(student_uid,assets) VALUES(p_uid,jsonb_build_object('portrait',NULL,'avatar',NULL));`, sem revision.
+src/features/student-photos/student-photo-panel-v1.tsx:209 e :229: `const current = await refresh(signal, true);` (open=true). Isso roda ao clicar para abrir o editor ou escolher o arquivo, antes de salvar.
+migrations/student-photos/0002_write_journal_v1.sql:60: `GRANT SELECT,INSERT,UPDATE ON student_photos.photo_family_v1,student_photos.write_operation_v1 TO gradebook_app;`. Não há DELETE.
+queries-v1.ts:264-268 também chama removableStudentV1 em cada detalhe da Conciliação. Snapshot: write_audit_v1 com seq_scan 12 e idx_scan 0 (não há índice em student_uid).
+`````
+
+**Problema**
+
+Basta abrir o seletor de foto de um aluno sem foto e cancelar sem salvar para que fique gravada uma photo_family_v1 vazia (assets nulos, revision NULL, pending_request NULL). removableStudentV1 conta qualquer linha dessa tabela como prova de 'aluno real'. O botão 'Excluir aluno lançado por engano' passa a responder 'O aluno tem dados no sistema e não pode ser excluído.' (remove-v1.ts:112) e o operador não tem como sair disso: o gradebook_app não pode apagar a linha. O bloqueio é desnecessário, porque a photo_family_v1 aponta para gradebook.student_identity (identidade permanente) e não para gradebook.aluno; o DELETE do aluno (remove-v1.ts:233) não fere nenhuma FK. As outras quatro relações de fotos já são consequência da família por FK RESTRICT: write_operation_v1 e asset_delivery_v1 apontam para photo_family_v1 (0002:19, 0003:30), e write_audit_v1 e recovery_audit_v1 apontam para write_operation_v1 (0002:33, 0004:14). Hoje elas custam 4 EXISTS a mais, dois deles em tabelas sem índice em student_uid, a cada abertura de detalhe da Conciliação.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) server/student-identity/reconciliation/remove-v1.ts:46-50: retirar as cinco linhas de student_photos de BY_STUDENT_UID_V1.
+2) Logo abaixo da lista, criar uma checagem própria:
+   ANTES: (nenhuma)
+   DEPOIS:
+   /** A saved photo, or one being saved, keeps the student; the empty family the editor opens with does not. */
+   const PHOTO_FAMILY_V1 = 'student_photos.photo_family_v1';
+3) remove-v1.ts:79: ANTES `const relations = [...BY_STUDENT_ID_V1, ...BY_STUDENT_UID_V1.map(([relation]) => relation)];` → DEPOIS `const relations = [...BY_STUDENT_ID_V1, ...BY_STUDENT_UID_V1.map(([relation]) => relation), PHOTO_FAMILY_V1];`
+4) remove-v1.ts:89-98: acrescentar ao final do array `checks`:
+   ...(present.has(PHOTO_FAMILY_V1) ? [`EXISTS(SELECT 1 FROM ${PHOTO_FAMILY_V1} WHERE student_uid=$2::uuid AND (revision IS NOT NULL OR pending_request IS NOT NULL))`] : []),
+   Por que basta: claim() sempre grava pending_request (write-repository-v1.ts:170-179); commit e remoção gravam revision (:171-177, :218-221); complete só limpa pending depois que revision já existe (:276-279); a adoção legada gravou revision (0005:122-123). Qualquer foto salva, em andamento ou removida continua mantendo o aluno, como hoje.
+5) Não precisa de migration nem de mudança de contrato. O texto KEPT_REASON_V1 fica como está.
+6) Teste: em tests/student-portal/runtime/reconciliation-remove.postgres.ts, aplicar também migrations/student-photos/0001–0006 no setup (dependem do student-portal ≤0018, que o teste já carrega). Inserir `INSERT INTO student_photos.photo_family_v1(student_uid) SELECT student_uid FROM gradebook.aluno WHERE id=720001` e verificar que o aluno sintético 'SYNTHETIC MISTAKE' continua removível. Depois, `UPDATE ... SET revision=gen_random_uuid()` e verificar que deixa de ser. Rodar `npx vitest run tests/student-portal/runtime/reconciliation-remove.postgres.ts`.
+7) Medir o impacto em produção só com leitura: `SELECT count(*) FROM student_photos.photo_family_v1 WHERE revision IS NULL AND pending_request IS NULL;`.
+
+**Ganho**
+
+O operador volta a conseguir excluir um aluno lançado por engano depois de apenas abrir o editor de foto. São 4 subconsultas a menos, duas delas varreduras sequenciais, em cada detalhe da Conciliação, e uma regra só para fotos no lugar de cinco entradas redundantes.
+
+**Risco / cuidados da correção**
+
+Baixo. O critério só deixa de bloquear quando não há nenhuma foto salva, pendente ou removida. A família vazia continua presa à identidade permanente e não fere FK com a exclusão de gradebook.aluno.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferi no HEAD d1778f8. Entre f0b1f6c e o HEAD só mudaram AGENTS.md, .claude/settings.json e docs/auditoria, então o código é o mesmo. (1) catalog-service-v1.ts:27-33 chama repository.initialize quando não existe família. A rota /open (runtime-v1.ts:326-328) é usada por student-photo-panel-v1.tsx:209 e :229 (refresh(signal, true)) ao abrir o editor ou escolher o arquivo, antes de qualquer gravação. initialize_family_v1 (0006:22-28) insere a família com revision e pending_request NULL. (2) remove-v1.ts:46 inclui photo_family_v1 sem condição, e o EXISTS de :95-97 passa a manter o aluno, que recebe KEPT_REASON_V1 (:112, :164). (3) O gradebook_app não tem DELETE em photo_family_v1 (0002:60). (4) photo_family_v1 aponta para gradebook.student_identity (0002:7), não para gradebook.aluno, e o DELETE de :233 não fere nenhuma FK. (5) O critério proposto se sustenta. claim sempre grava pending_request (write-repository-v1.ts:170-179), commit grava revision (:217-221), complete só zera pending (:277), e nenhum código volta revision a NULL (Grep). A adoção grava revision (0005:122-123), e publish_storage_asset_v1 recusa uma família com revision NULL (0005:67). Por isso asset_delivery, write_operation, write_audit e recovery_audit, que dependem da família pela cadeia de FKs RESTRICT, implicam revision ou pending não nulos. Uma ressalva: o ganho de desempenho é mínimo, porque write_audit_v1 tem cerca de 1 mil linhas e seq_scan 12 (execução rara). Isso não muda o bug principal. No teste, a lista de migrations de fotos pode seguir tests/student-portal/admin/photo-runtime-catalog-1119.postgres.ts:113-121. A severidade média é justa: o operador fica bloqueado sem saída, mas não há perda de dados.
+
+</details>
+
+---
+
+### BUG-018 · MÉDIA · Fechamento do trimestre mede as atividades contra o teto teórico (55%) e as avaliações contra o máximo lançado: aluno com ~90% das atividades lê que 'as atividades foram um desafio'
 
 | Campo | Valor |
 |---|---|
@@ -1280,7 +1485,7 @@ Verificador: O problema existe: em evaluateTermClosingV1 (term-closing-v1.ts:85-
 
 ---
 
-### BUG-018 · MÉDIA · 'Encerrar sessões' conta e 'revoga' sessões já expiradas (contagem inflada, versões e auditoria espúrias)
+### BUG-019 · MÉDIA · 'Encerrar sessões' conta e 'revoga' sessões já expiradas (contagem inflada, versões e auditoria espúrias)
 
 | Campo | Valor |
 |---|---|
@@ -1288,7 +1493,7 @@ Verificador: O problema existe: em evaluateTermClosingV1 (term-closing-v1.ts:85-
 | Categoria | bug |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | X4 |
 | Outros locais | [`server/student-portal/persistence/postgres-persistence-v1.ts:362-393`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/persistence/postgres-persistence-v1.ts#L362-L393)<br>[`server/student-portal/auth/session-service-v1.ts:150-169`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/auth/session-service-v1.ts#L150-L169)<br>[`src/features/student-portal-admin/sessions/student-sessions-v1.tsx:49`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/sessions/student-sessions-v1.tsx#L49)<br>[`src/features/student-portal-admin/sessions/student-sessions-v1.tsx:181`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/sessions/student-sessions-v1.tsx#L181)<br>[`src/features/student-portal-admin/sessions/student-sessions-v1.tsx:304`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/sessions/student-sessions-v1.tsx#L304) |
 
@@ -1328,9 +1533,15 @@ A confirmação passa a mostrar o número real de sessões que serão encerradas
 
 Baixo.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferido no código atual. sessions-read-v2.ts:175-181 conta `count(ss.id) FILTER (WHERE ss.revoked_at IS NULL)`, sem filtrar expires_at. postgres-persistence-v1.ts:385-389 revoga com `AND s.revoked_at IS NULL`, também sem filtrar expiradas. session-service-v1.ts:157-168 incrementa a versão da conta e grava auditoria 'session-revoked' sempre que changed é diferente de zero, o que gera evento live de segurança pela trigger de 0017:50-55. A interface usa a contagem na confirmação e para habilitar o botão (student-sessions-v1.tsx:49, :181 e :304). sessionValidityV2 (149-150) devolve 'revoked' antes de verificar a expiração, o que apaga a distinção entre 'Expirou' e 'Encerrada'. A correção é segura: expires_at é um limite superior da validade efetiva (session-service-v1.ts:232-236 usa o mínimo entre expires_at e created_at+ttl), então uma sessão com expires_at no passado nunca autentica. Os chamadores de revokeSessions (qr-service-v1.ts:266, logout em session-service-v1.ts:314 e revoke em :157) continuam corretos com o filtro. closeOneLink (postgres-persistence-v1.ts:770-775) pode receber o mesmo filtro. Os números de produção citados (1232 expiradas não revogadas) não podem ser verificados aqui, mas o snapshot confirma 1724 sessões e nenhum delete.
+
+</details>
+
 ---
 
-### BUG-019 · MÉDIA · Caches single-flight de capacidade e revisão de saúde aguardam sem limite uma promise de outra requisição e podem travar o isolate
+### BUG-020 · MÉDIA · Caches single-flight de capacidade e revisão de saúde aguardam sem limite uma promise de outra requisição e podem travar o isolate
 
 | Campo | Valor |
 |---|---|
@@ -1338,7 +1549,7 @@ Baixo.
 | Categoria | bug |
 | Severidade | MÉDIA |
 | Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C19 |
 | Outros locais | [`server/student-portal/composition/health-review-v1.ts:10-52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/health-review-v1.ts#L10-L52)<br>[`server/http/shared-flight-v1.ts:1-25`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/http/shared-flight-v1.ts#L1-L25)<br>[`server/platform/system-health-providers-v1.ts:95-129`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/system-health-providers-v1.ts#L95-L129) |
 
@@ -1364,66 +1575,15 @@ Evita o travamento persistente do monitoramento de capacidade e revisão num iso
 
 Baixo: mantém a API pública (`createCapacityCacheV1`, `createHealthReviewCacheV1`) e o comportamento de frescor.
 
----
+<details><summary>Notas da verificação</summary>
 
-### BUG-020 · MÉDIA · Comentário de frequência mostra "Já faltou cerca de 0 dias. Faltando assim, pode reprovar por falta." com poucos dias de histórico
+Verificador: Código conferido. capacity-v1.ts:19-20 e health-review-v1.ts:83-85 devolvem `pending` sem limite de espera, e o cache fica no escopo do módulo (WeakMap por binding). O próprio repositório documenta o risco em server/http/shared-flight-v1.ts:1-6 e usa joinFlightV1 com espera limitada nos caches equivalentes (system-health-providers-v1.ts:104-106, session-revocation-v1.ts:131, access-grants-v1.ts:272, graph/client.ts:92). Cada RPC monitoringCapacity/monitoringReview é uma requisição própria; quando o ADM devolve a resposta antes por prazo, a chamada pendente é cancelada e o `finally` nunca roda. A duplicação linha a linha entre os dois arquivos também é real. A correção segue o padrão já usado, mantém a API e aponta os testes certos: tests/observability/portal-capacity-v1.test.ts e health-review-v1.test.ts são os que testam as fábricas. A severidade média é justa: bug persistente por isolate, restrito ao monitoramento.
 
-| Campo | Valor |
-|---|---|
-| Local | [`shared/attendance-contracts/frequency-comment-v2.ts:118-160`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/attendance-contracts/frequency-comment-v2.ts#L118-L160) |
-| Categoria | bug |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C21 |
-| Outros locais | [`server/attendance/service-v2.ts:516`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L516)<br>[`src/student-portal/demo-data-v3.ts:245`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/demo-data-v3.ts#L245)<br>[`tests/attendance/frequency-comment-v2.test.ts:56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/frequency-comment-v2.test.ts#L56) |
-
-**Evidência**
-
-`````ts
-50: const days = (count: number) => (count === 1 ? '1 dia' : `${count} dias`);
-123: const perDay = totalLessons / all.length;
-124: const absenceDays = totalAbsences / perDay;
-125: const shown = Math.round(absenceDays);
-...
-156:  if (absenceDays + recentRate * remainingSchoolDays > limit)
-157:    return alert(
-158:      'will-pass',
-159:      `Já faltou cerca de ${days(shown)}. Faltando assim, pode reprovar por falta.`,
-
-Reprodução sintética (node --experimental-strip-types): um único dia letivo passado com 5 aulas e 2 faltas X, today='2026-02-03', schoolDays=200, remainingSchoolDays=199 → {"kind":"will-pass","tone":"alert","text":"Já faltou cerca de 0 dias. Faltando assim, pode reprovar por falta."}
-`````
-
-**Problema**
-
-A frase 'will-pass' projeta a taxa recente (`recentRate`) sobre todos os dias letivos restantes sem exigir uma amostra mínima. No início do ano letivo (ou nas primeiras semanas de um aluno), um único dia com 2 faltas em 5 aulas gera recentRate = 0,4, e 0,4 × 199 ≈ 80 dias ultrapassa o limite de 50. Como `shown = Math.round(0,4) = 0`, a família lê no Portal 'Já faltou cerca de 0 dias. Faltando assim, pode reprovar por falta.'. A frase é contraditória e alarmista, sai de um cálculo sobre um único dia e aparece no topo da Frequência para pais e alunos. Os testes atuais (tests/attendance/frequency-comment-v2.test.ts) só cobrem um ano com 20 ou mais dias úteis passados, por isso o caso não é detectado.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) shared/attendance-contracts/frequency-comment-v2.ts:156. Só projete quando houver amostra suficiente e pelo menos 1 dia arredondado de falta. ANTES:
-  if (absenceDays + recentRate * remainingSchoolDays > limit)
-DEPOIS:
-  if (
-    shown >= 1 &&
-    recent.length >= RECENT_WEEKDAYS &&
-    absenceDays + recentRate * remainingSchoolDays > limit
-  )
-O número mínimo de dias (aqui RECENT_WEEKDAYS = 20, ou seja, as 4 semanas que o próprio comentário usa como 'recentes') é uma regra de produto ligada às decisões do responsável de 22/10/2026. Confirme o número na issue antes de integrar; a guarda `shown >= 1` é a correção mínima indiscutível.
-2) Por coerência, as frases 'over-limit' (linha 154) e 'near-limit' (linha 163) já exigem absenceDays ≥ 12,5 ou ≥ 30 e não precisam de ajuste.
-3) Teste: em tests/attendance/frequency-comment-v2.test.ts, adicione um caso sintético com um único dia útil passado (5 aulas, 2 X), schoolDays 200 e remainingSchoolDays 199, esperando `null` (ou uma frase sem '0 dias'). Adicione outro com 20 dias úteis em que a projeção ainda dispare 'will-pass'.
-4) Validar: `npx vitest run tests/attendance/frequency-comment-v2.test.ts tests/attendance/frequency-comment-open-day-v2.test.ts`. O núcleo é único (o servidor em server/attendance/service-v2.ts:516 e a demo em src/student-portal/demo-data-v3.ts:245 usam a mesma função), então não há segundo cálculo a ajustar.
-
-**Ganho**
-
-Evita mensagem enganosa e alarmista para famílias no começo do ano ou com histórico curto. Mantém a regra num único núcleo.
-
-**Risco / cuidados da correção**
-
-Baixo. Muda só quando a frase aparece. Exige confirmar com o responsável o tamanho mínimo da amostra.
+</details>
 
 ---
 
-### BUG-021 · MÉDIA · Gravação da Auditoria exige e conta itens que o servidor descarta; no OneDrive, ultrapassar 5000 itens recusa a planilha inteira (AUDIT-INVALID)
+### BUG-021 · MÉDIA · Auditoria conta contra os limites de 5.000 itens e 1,5 MB avisos técnicos que o servidor descarta; no OneDrive, estourar o limite recusa a planilha inteira (AUDIT-INVALID)
 
 | Campo | Valor |
 |---|---|
@@ -1431,8 +1591,8 @@ Baixo. Muda só quando a frase aparece. Exige confirmar com o responsável o tam
 | Categoria | logica |
 | Severidade | MÉDIA |
 | Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C21 |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C21, C26 |
 | Outros locais | [`src/features/gradebook/import/import-diagnostics-v1.ts:741`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-diagnostics-v1.ts#L741)<br>[`server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:59`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/import-diagnostics-snapshot-v1.ts#L59)<br>[`server/gradebook/onedrive-sync/write-prepared-v1.ts:316`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/write-prepared-v1.ts#L316)<br>[`server/gradebook/onedrive-sync/write-prepared-v1.ts:402`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/write-prepared-v1.ts#L402)<br>[`server/gradebook/onedrive-sync/teacher-workbook-preparation-v1.ts:84`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/teacher-workbook-preparation-v1.ts#L84)<br>[`functions/api/gradebook/import-diagnostics.ts:76`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/import-diagnostics.ts#L76) |
 
 **Evidência**
@@ -1460,21 +1620,29 @@ No OneDrive (server/gradebook/onedrive-sync/write-prepared-v1.ts:402-404):
 
 **Problema**
 
-O contrato de escrita da Auditoria obriga cada item a trazer `message` e `recommendedAction` e conta todos os itens contra os limites de 5000 itens e 1,5 MB. Entram na conta também os avisos técnicos, como `source-unavailable`, gerados por célula de fórmula sem resultado salvo, cada um com textos de cerca de 100 a 200 caracteres. O servidor joga fora os avisos não acionáveis e todos os textos (a leitura recompõe os textos pelo código, em import-diagnostics.ts:76-77) e também ignora `slot`. Consequências: (a) a fotografia pode ser recusada inteira por itens e bytes que nunca seriam gravados. Uma planilha de professor salva sem cache de fórmulas gera cerca de 7 avisos por aluno e oferta (AM nos 3 trimestres e R/S/T/U da recuperação); um professor com cerca de 18 ofertas de 40 alunos passa de 5000. (b) No fluxo do OneDrive, `writeAuditV1` roda antes de `persist` (write-prepared-v1.ts:316-322), então a recusa da Auditoria vira 'rejected AUDIT-INVALID' e as notas da planilha não são gravadas. A recusa se repete a cada sincronização, porque é determinística. (c) Na importação manual, o corpo de 1,5 MB é atingido antes, cerca de 3000 itens de aproximadamente 500 bytes, e os achados bloqueantes daquele arquivo não chegam à Auditoria. Além disso, o tráfego e a validação incluem texto redundante a cada importação.
+O contrato de escrita da Auditoria conta todos os itens contra GRADEBOOK_IMPORT_DIAGNOSTICS_MAX_ITEMS_V1 = 5000 (linhas 124 e 207-213) e, na rota HTTP, contra o corpo de 1,5 MB (linha 125; functions/api/gradebook/import-diagnostics.ts:54). Também exige `message` e `recommendedAction` em cada item (linha 164). Porém o escritor guarda só os bloqueantes e os três avisos acionáveis, sem textos e sem slot (server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:60-84). A leitura recompõe os textos pelo código (import-diagnostics.ts:77-78). Enquanto isso, o navegador e o worker enviam todos os diagnósticos (src/features/gradebook/import/import-diagnostics-v1.ts:741-755), incluindo um `source-unavailable` por célula de fórmula sem resultado salvo: o AM de cada trimestre e R/S/T/U da recuperação (linhas 188-202 e 570-631). Cada item desses tem cerca de 600 bytes de JSON, valor medido.
+Consequências:
+(a) OneDrive: em writeNotesV1, a Auditoria é gravada antes das notas (server/gradebook/onedrive-sync/write-prepared-v1.ts:316-322). Mais de 5.000 itens fazem replaceGradebookImportDiagnosticsSnapshotV1 lançar InvalidImportDiagnosticsSnapshotV1, que vira 'rejected' 'AUDIT-INVALID' com memória nula (linhas 402-404). As notas da planilha não são gravadas, e a recusa se repete a cada sincronização, porque é determinística.
+(b) Importação manual: o limite de corpo de 1,5 MB estoura com cerca de 2.500 itens. A tela mostra 'A Auditoria não confirmou a atualização dos problemas desta planilha.', e os achados bloqueantes daquele arquivo não chegam à Auditoria; as notas seguem por outra rota.
+O cenário exige uma planilha com milhares de fórmulas sem resultado salvo. O próprio servidor trata fórmulas de REC sem cache como caso esperado (snapshot-v1.ts:54-59).
 
 **Correção necessária (passo a passo, linha a linha)**
 
-Abrir issue [BN][CONTRATO], porque o contrato é compartilhado (regra do AGENTS.md).
-1) src/features/gradebook/import/import-diagnostics-v1.ts:741 (gradebookImportDiagnosticsAuditRequestV1): filtre antes de serializar, com a mesma regra do servidor. ANTES:
+1) Correção mínima, sem mudar o contrato. Em src/features/gradebook/import/import-diagnostics-v1.ts:741 (gradebookImportDiagnosticsAuditRequestV1), aplique o mesmo filtro do servidor antes de serializar.
+ANTES:
     diagnostics: diagnostics.map(({ studentName: _studentName, ...value }) => ({
 DEPOIS:
-    diagnostics: actionableGradebookImportDiagnosticsV1(diagnostics).map(({ studentName: _studentName, message: _m, recommendedAction: _a, slot: _s, ...value }) => ({
-A função `actionableGradebookImportDiagnosticsV1` já existe no mesmo arquivo, na linha 710. Mantenha o filtro do servidor (import-diagnostics-snapshot-v1.ts:59-65) como defesa.
-2) shared/gradebook-contracts/imports/import-diagnostics-v1.ts: separe o item de escrita do item de leitura. Crie `GradebookImportDiagnosticWriteItemV1 = Omit<GradebookImportDiagnosticAuditItemV1, 'message' | 'recommendedAction' | 'slot'>`, use-o em `GradebookImportDiagnosticsAuditRequestV1.diagnostics` (linha 83) e faça `isDiagnosticItem` aceitar `message`/`recommendedAction` opcionais na escrita, por exemplo com um parâmetro `forWrite` (validação nas linhas 164-166 só quando `!forWrite`). `isAuditRecord` (linha 216) continua exigindo os textos, que o servidor preenche na leitura.
-3) Ajuste quem monta itens com texto: server/gradebook/onedrive-sync/server-audit-v1.ts:27-35, 183-197, 205-215 e 238-245 e `wrongYearAuditV1` (src/features/gradebook/import/import-diagnostics-v1.ts:758-773), removendo `message`/`recommendedAction`. O texto personalizado com `${expectedYear}` já não é gravado hoje.
-4) A impressão digital do OneDrive (write-prepared-v1.ts:217-222) muda uma vez após o deploy e causa uma regravação por planilha, o que é aceitável.
-5) Testes: atualize os testes de contrato e snapshot (tests/gradebook/import/import-diagnostics-snapshot-v1.test.ts e testes de import-diagnostics). Inclua um caso sintético com mais de 5000 avisos `source-unavailable` e 1 bloqueante, esperando que a requisição contenha só o bloqueante e seja aceita.
-6) Validar: `npm run verify` no head final. Em produção, uma planilha sem cache de fórmulas deixa de resultar em AUDIT-INVALID.
+    diagnostics: actionableGradebookImportDiagnosticsV1(diagnostics).map(({ studentName: _studentName, ...value }) => ({
+A função já existe no mesmo arquivo, na linha 710, com a mesma regra de import-diagnostics-snapshot-v1.ts:61-65.
+- Mantenha o filtro do servidor como defesa. Os itens que o worker acrescenta depois (server/gradebook/onedrive-sync/server-audit-v1.ts, review da Relação em write-prepared-v1.ts:288-293 e wrongYearAuditV1) continuam passando pelo filtro do servidor, como hoje.
+- As linhas gravadas ficam idênticas. A comparação 'unchanged' (snapshot-v1.ts:147-169) continua valendo. A impressão digital do OneDrive (write-prepared-v1.ts:217-222) muda uma vez e causa uma regravação por planilha, o que é aceitável.
+- `local.diagnostics`, que o painel de importação usa, não muda, porque o filtro se aplica só à requisição (use-import-batch.ts:190 e 631).
+2) Opcional, só com issue [BN][CONTRATO] (regra do AGENTS.md): retirar `message`, `recommendedAction` e `slot` da escrita. Para isso: criar um tipo de item de escrita sem esses campos, usá-lo em GradebookImportDiagnosticsAuditRequestV1.diagnostics (linha 83), validar textos só na leitura (isAuditRecord, linha 216) e remover os textos em server-audit-v1.ts e wrongYearAuditV1. Navegador, Pages Function e worker notas-onedrive-sync precisam ser publicados juntos.
+3) Testes:
+- em tests/gradebook/import/import-diagnostics-v1.test.ts, revise o caso da linha 291-296, que espera um diagnóstico com studentNumber 17: confirme que é acionável ou ajuste a expectativa;
+- acrescente um caso sintético com 6.000 avisos `source-unavailable` e 1 bloqueante, esperando `request.diagnostics.length === 1` e `isGradebookImportDiagnosticsAuditRequestV1(request) === true`;
+- em tests/gradebook/onedrive-sync, um caso em que a preparação gera mais de 5.000 avisos técnicos e o resultado não é 'AUDIT-INVALID'.
+4) Validar com `npx vitest run tests/gradebook/import/import-diagnostics-v1.test.ts tests/gradebook/onedrive-sync` e com `npm run verify` no head final.
 
 **Ganho**
 
@@ -1483,6 +1651,29 @@ Elimina a recusa determinística de planilhas grandes no OneDrive e a perda de a
 **Risco / cuidados da correção**
 
 Médio. Muda contrato compartilhado entre navegador, Pages Function e worker do OneDrive, que precisam ser publicados juntos. Requer issue [BN][CONTRATO].
+
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C26** — Pedido da Auditoria envia diagnósticos técnicos e textos que o servidor descarta ([`src/features/gradebook/import/import-diagnostics-v1.ts:730-757`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-diagnostics-v1.ts#L730-L757))
+
+  Correção proposta por esse lote:
+
+  1) src/features/gradebook/import/import-diagnostics-v1.ts:742. Aplicar no cliente o mesmo filtro do servidor, com a função que já existe na l.710, e proteger o número do aluno. ANTES: `diagnostics: diagnostics.map(({ studentName: _studentName, ...value }) => ({
+        ...value,` DEPOIS: `diagnostics: actionableGradebookImportDiagnosticsV1(diagnostics).map(({ studentName: _studentName, studentNumber, ...value }) => ({
+        ...value,
+        ...(studentNumber !== undefined && studentNumber <= 9999 ? { studentNumber } : {}),`. Se a correção de chaves repetidas (achado 0) for aplicada junto, a remoção de repetições por `key` deve vir antes do filtro. Os demais campos (l.744-755) ficam iguais.
+  2) Mesmo arquivo, l.706-709: reescrever o comentário para dizer que só os bloqueantes e os avisos de GRADEBOOK_IMPORT_ACTIONABLE_WARNING_CODES_V1 vão para a Auditoria.
+  3) Chamadores: nenhum precisa mudar. São use-import-batch.ts:190 (o pedido local), :631/:701 (o acompanhamento) e server/gradebook/onedrive-sync/teacher-workbook-preparation-v1.ts:84. Os contadores locais (blocking, unavailableCells em use-import-batch.ts:188-189) continuam lendo `diagnostics`, não o pedido. No OneDrive, a impressão comparada em write-prepared-v1.ts:216-224 muda uma única vez depois do deploy e regrava o snapshot uma vez, sem efeito prático.
+  4) Opcional, só com issue [BN][CONTRATO] própria (o AGENTS.md proíbe ampliar contrato dentro de outra tarefa): tornar message/recommendedAction opcionais em isDiagnosticItem (shared/gradebook-contracts/imports/import-diagnostics-v1.ts:162-164) e deixar de enviá-los.
+  Testes: tests/gradebook/import/import-diagnostics-v1.test.ts:288-297 continua válido, porque o item do aluno 17 é bloqueante. Acrescentar um caso garantindo que um 'source-unavailable' não entra em request.diagnostics e que studentNumber 12345 é omitido. tests/gradebook/import/workbook-fast-read-v1.test.ts:115-133 compara os dois leitores e continua válido. Validar com `npx vitest run tests/gradebook/import/import-diagnostics-v1.test.ts tests/gradebook/import/workbook-fast-read-v1.test.ts` e conferir no DevTools que o POST /api/gradebook/import-diagnostics de uma planilha só com avisos técnicos vai com `diagnostics: []`.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O mecanismo está correto. isGradebookImportDiagnosticsAuditRequestV1 (linhas 207-213) conta e exige texto de todos os itens. O escritor (import-diagnostics-snapshot-v1.ts:60-84) descarta os avisos não acionáveis e os campos message, recommendedAction e slot. No OneDrive, writeAuditV1 roda antes de persist em writeNotesV1 (write-prepared-v1.ts:316-322), e InvalidImportDiagnosticsSnapshotV1 vira 'rejected'/'AUDIT-INVALID' sem memória (linhas 402-404), então a recusa se repete a cada leitura. Medi um item source-unavailable típico em cerca de 600 bytes de JSON, o que dá cerca de 2.490 itens até 1,5 MB, e não cerca de 3.000. Há dois ajustes. (1) A correção mínima não precisa mudar o contrato: basta o navegador e o worker aplicarem o mesmo filtro do servidor (actionableGradebookImportDiagnosticsV1, que já existe na linha 710) antes de montar a requisição. As linhas gravadas ficam idênticas, e a retirada dos textos vira etapa opcional com issue [BN][CONTRATO]. (2) A probabilidade depende de uma planilha com milhares de células de fórmula sem resultado salvo. O próprio código trata 'REC formulas without a saved cache' como caso esperado (snapshot-v1.ts:54-59), então a severidade média se mantém como bug em caso menos comum.
+
+</details>
 
 ---
 
@@ -1494,7 +1685,7 @@ Médio. Muda contrato compartilhado entre navegador, Pages Function e worker do 
 | Categoria | bug |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C22 |
 | Outros locais | [`server/student-portal/academic/academic-reader-v1.ts:86`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/academic-reader-v1.ts#L86)<br>[`server/student-portal/academic/academic-reader-v1.ts:426`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/academic-reader-v1.ts#L426)<br>[`server/student-portal/academic/academic-reader-v1.ts:533`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/academic-reader-v1.ts#L533)<br>[`shared/gradebook-contracts/imports/import-persistence-transport-v9.ts:427`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/imports/import-persistence-transport-v9.ts#L427)<br>[`shared/gradebook-contracts/performance/relational-performance-v2.ts:31`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/relational-performance-v2.ts#L31)<br>[`shared/gradebook-contracts/performance/relational-performance-v2.ts:215`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/relational-performance-v2.ts#L215)<br>[`shared/gradebook-contracts/performance/performance-analytics-v6.ts:141`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/performance-analytics-v6.ts#L141)<br>[`shared/student-portal-contracts/self-v1.ts:37`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/self-v1.ts#L37)<br>[`migrations/gradebook-simplified/0001_current_schema.sql:116`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0001_current_schema.sql#L116) |
 
@@ -1529,6 +1720,12 @@ Remove uma falha silenciosa que pode esconder as notas de uma turma inteira no P
 
 Baixo. Encurtar só o rótulo exibido não altera identidade nem cálculo (assessment-names-v1.ts:71). Subir o max no contrato do Portal exige atualizar o schema do cliente na mesma entrega.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferi no código atual (o HEAD a878a7e só acrescenta docs/auditoria em relação a f0b1f6c). O contrato do Portal limita o rótulo em academic-student-reader-v1.ts:27 (`z.string().min(1).max(120)`), e esse limite é aplicado a cada parcial na linha 44. O self-v1.ts:23/37 repete o mesmo `.max(120)`. A importação aceita até 512 caracteres (import-persistence-transport-v9.ts:427 com `nonEmptyText(value[2], 512)`), e o servidor da importação não aplica outro limite: import-relational-instrument-decisions-v9.ts:62 grava `sourceDescription` direto. A view student_portal.academic_instrument_v1 (migrations/student-portal/0002:190-192) repassa `i.descricao AS label`. O leitor aceita qualquer comprimento (academic-reader-v1.ts:86, `label: z.string().nullable()`), monta o rótulo com assessmentLabelV1, que só aplica trim (assessment-names-v1.ts:80), e chama `academicStudentSchemaV1.parse` na linha 533, que lança exceção. No Banco, o rótulo de relational-performance-v2.ts:31-36 (`.max(500)`) é usado em termDetail.instruments (linha 215), o servidor monta esse rótulo com assessmentLabelV1 (relational-performance-v2.ts:340) e faz `performanceResponseSchemaV2.parse` (linha 564). O Analytics V6 limita em 500 na linha 141 e inclui as descrições porque `includeInstrumentDescriptions: includeLearning === true` (performance-analytics-v6.ts:581). A análise V3 aceita até 600 (linha 101). O defeito é real e as linhas citadas estão corretas. A severidade média é justa: o cenário é plausível (cabeçalho de atividade longo) e esconde as notas da oferta inteira. A correção proposta é coerente, cita a issue [BN][CONTRATO] e não toca CSP nem a trava de ano.
+
+</details>
+
 ---
 
 ### BUG-023 · MÉDIA · Plano combinado escola + turma/aluno pode passar de 40 ações e quebrar a resolução da política (login e leituras do aluno)
@@ -1539,7 +1736,7 @@ Baixo. Encurtar só o rótulo exibido não altera identidade nem cálculo (asses
 | Categoria | bug |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C23 |
 | Outros locais | [`server/student-portal/policies/school-access-v1.ts:60-68`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/policies/school-access-v1.ts#L60-L68)<br>[`server/student-portal/policies/policy-service-v1.ts:307`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/policies/policy-service-v1.ts#L307)<br>[`shared/student-portal-contracts/policy-v1.ts:47`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/policy-v1.ts#L47)<br>[`shared/student-portal-contracts/policy-v1.ts:159`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/policy-v1.ts#L159)<br>[`shared/student-portal-contracts/admin-v1.ts:125-133`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/admin-v1.ts#L125-L133)<br>[`src/features/student-portal-admin/settings/schedule-editor-v1.tsx:57`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/schedule-editor-v1.tsx#L57) |
 
@@ -1590,65 +1787,17 @@ Elimina falha total de acesso ao Portal para uma turma/aluno quando a escola usa
 
 Baixo: só o teto do schema aumenta para planos derivados; a escrita continua limitada a 40 pelo comando e pela UI. Conferir se algum cliente usa accessScheduleV1 para validar entrada fora do 'settings-set' (Grep: accessScheduleV1, agendaPlanV1).
 
----
+<details><summary>Notas da verificação</summary>
 
-### BUG-024 · MÉDIA · Regra 'Brilhante' (≥ 90%) implementada em dois núcleos: isBrilliantMarkV1 e markBandV1 do Portal
+Verificador: Conferi o código no commit auditado (shared/, server/ e src/ não mudaram entre f0b1f6c e o HEAD). accessScheduleV1 tem .max(40) (access-schedule-v1.ts:16-18). combineAccessPlansV1 (74-90) gera uma ação para cada mudança real na união dos horários das duas origens, sem limite. enforceSchoolAccessV1 valida o plano combinado com settingsValueV1.parse (school-access-v1.ts:65-70), que usa accessScheduleV1 (policy-v1.ts:159). A função roda em toda resolução de política (policy-service-v1.ts:307). Teto real: 80 ações quando os dois níveis têm agenda própria (40+40) e 42 quando um deles cai na janela antiga (legacyAccessPlanV1, 2 eventos), então o novo teto 2*40+2 cobre os dois casos. Ações já passadas continuam contando, porque settleAccessPlanV1 só poda ao salvar. A UI limita a entrada a 40 (schedule-editor-v1.tsx:57 e :182), e nada no salvamento avisa que a combinação passa do teto. A correção também está certa num ponto que poderia escapar: settingsOverrideV1 é settingsValueV1.partial() (policy-v1.ts:222), então subir o teto afrouxaria a escrita. A correção trata isso com o superRefine do 'settings-set' (admin-v1.ts:217-236), inclusive para agendaPlanV1 (policy-v1.ts:47, 68-73 e 85). Os reparses posteriores (calendar-v1.ts:112-352) passam a aceitar o plano combinado. Severidade média é justa: o efeito é negar acesso a um nível inteiro, mas exige uma configuração perto do máximo.
 
-| Campo | Valor |
-|---|---|
-| Local | [`shared/student-portal-contracts/brilliant-seal-v1.ts:31-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/brilliant-seal-v1.ts#L31-L35) |
-| Categoria | logica |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C23 |
-| Outros locais | [`src/features/student-portal/workspace/student-workspace-v1.tsx:709-723`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L709-L723)<br>[`src/features/student-portal/workspace/student-workspace-v1.tsx:870`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L870) |
-
-**Evidência**
-
-`````ts
-brilliant-seal-v1.ts:31-35
-  export function isBrilliantMarkV1(mark: MarkV1 | undefined): boolean {
-    if (mark?.kind !== 'score' || mark.meetsMinimum !== true || !mark.maximum) return false;
-    // ≥ 90% ⇔ 10·value ≥ 9·maximum, in milli units to stay exact.
-    return Math.round(mark.value * 1000) * 10 >= Math.round(mark.maximum * 1000) * 9;
-  }
-src/features/student-portal/workspace/student-workspace-v1.tsx:713-716
-  const milli = (amount: number) => Math.round(amount * 1000);
-  // ≥ 90% ⇔ 10·value ≥ 9·maximum; ...
-  if (meetsMinimum && brilliantAllowed && milli(value) * 10 >= milli(maximum) * 9)
-    return 'brilliant';
-Grep: isBrilliantMarkV1 não é importado por nenhum arquivo fora de brilliant-seal-v1.ts (0 em produção, 0 em testes).
-`````
-
-**Problema**
-
-O comentário do próprio núcleo diz que o selo segue 'the same rule as the Brilhante band', mas a faixa 'Brilhante' das atividades e do trimestre (markBandV1/partialBandV1, usados em student-workspace-v1.tsx:748 e :870) recalcula o limiar de 90% por conta própria em vez de chamar isBrilliantMarkV1. Hoje as fórmulas coincidem; qualquer ajuste futuro (limiar, arredondamento, tratamento de maximum) feito em um só lugar fará o aluno ver a etiqueta 'Brilhante' sem o selo correspondente (ou o contrário). AGENTS.md exige que uma regra acadêmica exista em um único núcleo e que a interface não crie cálculo concorrente.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) src/features/student-portal/workspace/student-workspace-v1.tsx: importar isBrilliantMarkV1 de '../../../../shared/student-portal-contracts/brilliant-seal-v1' (o arquivo já importa earnsSealV1/earnsAssessmentSealV1 desse módulo, linhas 38-39).
-2) Em markBandV1 (linhas 709-718):
-   ANTES:
-     if (meetsMinimum && brilliantAllowed && milli(value) * 10 >= milli(maximum) * 9)
-       return 'brilliant';
-   DEPOIS:
-     if (brilliantAllowed && isBrilliantMarkV1(mark)) return 'brilliant';
-   O tipo é compatível: earnsAssessmentSealV1 já passa partial.mark para isBrilliantMarkV1 (brilliant-seal-v1.ts:78).
-3) Atualizar o comentário das linhas 711-714 para citar o núcleo em vez de repetir a fórmula de 90% (as faixas de 80% e 40% continuam locais, pois são só apresentação).
-4) Testes: os testes de faixas/selos existentes (tests/student-portal/** que cobrem brilliantSealCountV1) devem continuar verdes; acrescentar um caso pontual em que a etiqueta e o selo de uma AV com 9,0/10 e meetsMinimum true coincidam. Validar com npm run verify.
-
-**Ganho**
-
-Uma única definição do limiar Brilhante para selo e etiqueta, conforme a regra do projeto; elimina o risco de divergência visível ao aluno.
-
-**Risco / cuidados da correção**
-
-Muito baixo: substituição por função equivalente já exportada.
+</details>
 
 ---
 
-### BUG-025 · MÉDIA · Conselho não protege o rascunho: trocar de turma, de aluno ou de ano, ou sair da página, descarta a justificativa digitada sem aviso
+### BUG-024 · MÉDIA · Conselho não protege o rascunho: trocar de turma, de aluno ou de ano, ou sair da página, descarta a justificativa digitada sem aviso
+
+> **PR #1559 (Conselho, rascunho):** esta PR já remove ou corrige este trecho. Não aplicar esta correção se a #1559 for integrada. A página da #1559 não tem mais campo de justificativa, decisão, contagem ou motivo da sessão: o único comando é o botão 'Abrir reunião'. protectDrafts e o estado sessionReason também saem da página e do hook. Sem rascunho, não há o que proteger.
 
 | Campo | Valor |
 |---|---|
@@ -1657,6 +1806,7 @@ Muito baixo: substituição por função equivalente já exportada.
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | resolvido/removido pela #1559 |
 | Lote(s) de origem | C25 |
 | Outros locais | [`src/features/gradebook/council/use-relational-council-v3.ts:205-229`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/council/use-relational-council-v3.ts#L205-L229)<br>[`src/shared/forms/draft-navigation-v1.ts:125-163`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/forms/draft-navigation-v1.ts#L125-L163)<br>[`src/platform/gradebook-year-provider.tsx:65`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-year-provider.tsx#L65)<br>[`src/platform/gradebook-workspace-shell.tsx:257-264`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L257-L264)<br>[`src/platform/navigation.tsx:141-142`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/navigation.tsx#L141-L142)<br>[`src/features/gradebook/settings/assessment-names-v1.tsx:56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/settings/assessment-names-v1.tsx#L56) |
 
@@ -1721,7 +1871,7 @@ Verificador: Confirmado. relational-council-page-v3.tsx:883-884 calcula protectD
 
 ---
 
-### BUG-026 · MÉDIA · Número de aluno repetido só na guia REC bloqueia a planilha inteira do professor, não só a turma/disciplina
+### BUG-025 · MÉDIA · Número de aluno repetido só na guia REC bloqueia a planilha inteira do professor, não só a turma/disciplina
 
 | Campo | Valor |
 |---|---|
@@ -1810,7 +1960,7 @@ Verificador: Confirmado no commit f0b1f6c. Em term() (canonical-import-v9.ts:408
 
 ---
 
-### BUG-027 · MÉDIA · Aluno retido em duas ofertas da mesma turma gera chaves duplicadas e a Auditoria recusa o arquivo inteiro
+### BUG-026 · MÉDIA · Aluno retido em duas ofertas da mesma turma gera chaves duplicadas e a Auditoria recusa o arquivo inteiro
 
 | Campo | Valor |
 |---|---|
@@ -1864,7 +2014,7 @@ Verificador: Conferi no commit f0b1f6c e o defeito existe. O stableKey (import-d
 
 ---
 
-### BUG-028 · MÉDIA · Falha no catálogo do Relatório mostra ao usuário o código técnico em inglês ('forbidden', 'unauthenticated', 'network-error')
+### BUG-027 · MÉDIA · Falha no catálogo do Relatório mostra ao usuário o código técnico em inglês ('forbidden', 'unauthenticated', 'network-error')
 
 | Campo | Valor |
 |---|---|
@@ -1924,7 +2074,7 @@ Verificador: Confirmado no código. PortalClientErrorV1 chama super(state) (tran
 
 ---
 
-### BUG-029 · MÉDIA · Visão salva do Desempenho é regravada com year:null na montagem e a seleção do aluno/oferta/professor nunca é restaurada após recarregar
+### BUG-028 · MÉDIA · Visão salva do Desempenho é regravada com year:null na montagem e a seleção do aluno/oferta/professor nunca é restaurada após recarregar
 
 | Campo | Valor |
 |---|---|
@@ -1933,6 +2083,7 @@ Verificador: Confirmado no código. PortalClientErrorV1 chama super(state) (tran
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C30 |
 | Outros locais | [`src/features/gradebook/performance/use-relational-performance-v2.ts:329`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/use-relational-performance-v2.ts#L329)<br>[`src/platform/gradebook-year-provider.tsx:60`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-year-provider.tsx#L60)<br>[`src/platform/gradebook-workspace-shell.tsx:409`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L409)<br>[`src/shared/ui/session-view-v1.ts:72`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/ui/session-view-v1.ts#L72) |
 
@@ -1986,7 +2137,7 @@ Verificador: Confirmado. O GradebookYearProvider começa com `year = null` (grad
 
 ---
 
-### BUG-030 · MÉDIA · Falha de rede no reset do ano deixa a tela presa em 'Executando transação protegida…' (rejeição do fetch sem tratamento)
+### BUG-029 · MÉDIA · Falha de rede no reset do ano deixa a tela presa em 'Executando transação protegida…' (rejeição do fetch sem tratamento)
 
 | Campo | Valor |
 |---|---|
@@ -2044,7 +2195,7 @@ Verificador: O bug existe: `requestYearResetV1` (year-reset-client-v1.ts:22-29) 
 
 ---
 
-### BUG-031 · MÉDIA · Confirmação de sucesso do reset do ano some logo após a execução (página é remontada pelo epoch)
+### BUG-030 · MÉDIA · Confirmação de sucesso do reset do ano some logo após a execução (página é remontada pelo epoch)
 
 | Campo | Valor |
 |---|---|
@@ -2053,6 +2204,7 @@ Verificador: O bug existe: `requestYearResetV1` (year-reset-client-v1.ts:22-29) 
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C30 |
 | Outros locais | [`src/platform/gradebook-year-provider.tsx:60`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-year-provider.tsx#L60)<br>[`src/platform/gradebook-workspace-shell.tsx:411`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L411) |
 
@@ -2098,7 +2250,7 @@ Verificador: Confirmado no código. Depois do execute, a linha 131 grava `comple
 
 ---
 
-### BUG-032 · MÉDIA · Falha ao salvar a foto reabre o editor modal sem mostrar o motivo; em conflito, novo 'Salvar foto' repete a mesma revisão obsoleta
+### BUG-031 · MÉDIA · Falha ao salvar a foto reabre o editor modal sem mostrar o motivo; em conflito, novo 'Salvar foto' repete a mesma revisão obsoleta
 
 | Campo | Valor |
 |---|---|
@@ -2161,7 +2313,7 @@ Verificador: Confirmado. No catch de `prepared` (linhas 287-291), `setEditing(tr
 
 ---
 
-### BUG-033 · MÉDIA · 'Encerrar conta' na Conciliação fica desabilitado sem saída após falha não repetível, some sem aviso quando a leitura falha e mostra mensagens que não valem fora da ficha
+### BUG-032 · MÉDIA · 'Encerrar conta' na Conciliação fica desabilitado sem saída após falha não repetível, some sem aviso quando a leitura falha e mostra mensagens que não valem fora da ficha
 
 | Campo | Valor |
 |---|---|
@@ -2244,83 +2396,7 @@ Verificador: O beco sem saída é real. Em account-close-v1.tsx:67, `canWrite &&
 
 ---
 
-### BUG-034 · MÉDIA · Lote de QR por turma em produção não relê a versão quando um bloco posterior dá conflito
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal-admin/accounts/student-accounts-v1.tsx:480-529`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-accounts-v1.tsx#L480-L529) |
-| Categoria | bug |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C32 |
-| Outros locais | [`src/features/student-portal-admin/credentials/class-qr-v1.tsx:64-74`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/class-qr-v1.tsx#L64-L74)<br>[`src/features/student-portal-admin/credentials/class-qr-v1.tsx:120`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/class-qr-v1.tsx#L120)<br>[`src/features/student-portal-admin/credentials/qr-batch-tools-v1.tsx:157-158`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/qr-batch-tools-v1.tsx#L157-L158)<br>[`src/features/student-portal-admin/credentials/qr-batch-tools-v1.tsx:226-229`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/qr-batch-tools-v1.tsx#L226-L229)<br>[`src/features/student-portal-admin/credentials/qr-operation-v1.ts:144-158`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/qr-operation-v1.ts#L144-L158)<br>[`src/features/student-portal-admin/credentials/qr-operation-v1.ts:290-295`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/qr-operation-v1.ts#L290-L295)<br>[`server/student-portal/admin/common-v1.ts:17-23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/common-v1.ts#L17-L23)<br>[`server/student-portal/admin/batches-v1.ts:124-125`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/batches-v1.ts#L124-L125)<br>[`tests/student-portal/ui/credentials/student-credentials-v1.test.ts:150-170`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/credentials/student-credentials-v1.test.ts#L150-L170) |
-
-**Evidência**
-
-`````tsx
-student-accounts-v1.tsx:507-521 (único caminho de produção da emissão de QR por turma):
-<QrBatchToolsV1
-  key={qrClass.classId}
-  client={client}
-  accounts={accounts}
-  selected={selected}
-  academicYear={qrClass.academicYear}
-  classId={qrClass.classId}
-  scopeVersion={current.scopeVersion}
-  label={label}
-  canWrite={canWrite}
-  pendingBirth={pendingBirth}
-  hasMore={Boolean(current.nextCursor)}
-  onCommitted={onCommitted}
-  onAuthorizationLost={onAuthorizationLost}
-/>
-Aqui não se passa readScopeVersion. Já class-qr-v1.tsx:120 passa `readScopeVersion={readScopeVersion}`.
-qr-operation-v1.ts:290-295 divide o lote em blocos de 4 (`offset += 4`), e qr-operation-v1.ts:156 diz `if (!conflict || !readVersion || !cards?.length || refreshed === captured) throw error;`.
-No servidor, common-v1.ts:18-19 soma `version` de TODAS as contas de 2026, e batches-v1.ts:124 exige `accountsScopeVersionV1(tx) === command.expectedVersion`. A ativação do primeiro acesso de qualquer aluno incrementa a versão da conta (auth-service-v1.ts:608-615).
-`````
-
-**Problema**
-
-A versão enviada em cada bloco do qr-batch é a da escola inteira. Se qualquer conta de outra turma mudar entre dois blocos (um aluno ativa o primeiro acesso, outro operador grava algo), o bloco seguinte recebe 'conflict'. O mecanismo que relê a versão e repete o bloco uma vez (retryWithNewVersion) só funciona com `readVersion`, e só ClassQrV1 o fornece. ClassQrV1 não é alcançável em produção (ver achado próprio). O teste que comprova a recuperação ('repeats a later chunk once with the version read again after a school-wide change', student-credentials-v1.test.ts:150) cobre esse componente morto. Na tela real (Alunos → turma → QR code), uma turma de 40 alunos vira 10 requisições sequenciais. Durante campanhas de primeiro acesso, o PDF falha no meio com 'A turma mudou', embora a recuperação tenha sido projetada e testada.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) student-accounts-v1.tsx, dentro de AccountsResultsV1, logo após `load` (linha 770), criar uma leitura estável da versão:
-const readQrScopeVersion = useCallback(
-  async (signal: AbortSignal) => {
-    const result = await props.reader.query(
-      { contractVersion: 2, operation: 'accounts-read', scope: props.query.scope, page: { limit: 1 } },
-      signal,
-    );
-    if (result.state !== 'accounts-read') throw new PortalClientErrorV1('invalid-response');
-    return result.scopeVersion;
-  },
-  [props.reader, props.query.scope],
-);
-A versão é a da escola, então a leitura da própria lista com limit 1 basta. É a mesma função de class-qr-v1.tsx:64-74.
-2) AccountsQrSectionV1 (linhas 480-502): acrescentar a prop `readScopeVersion: (signal: AbortSignal) => Promise<number>` e repassá-la ao QrBatchToolsV1 (linhas 507-521): ANTES `onAuthorizationLost={onAuthorizationLost}\n/>` → DEPOIS `onAuthorizationLost={onAuthorizationLost}\nreadScopeVersion={readScopeVersion}\n/>`.
-3) No createPortal (linhas 938-949), passar `readScopeVersion={readQrScopeVersion}`. O useCallback é obrigatório: qr-batch-tools-v1.tsx:229 recria a operação quando readScopeVersion muda.
-4) Testes: portar o caso de tests/student-portal/ui/credentials/student-credentials-v1.test.ts:150-170 para tests/student-portal/ui/accounts/student-accounts-v1.test.ts, com accountsMockV1 em ACCOUNT_CLASS_V1, pelo menos 5 contas elegíveis e mudança de scopeVersion entre o 1º e o 2º bloco. Esperar expectedVersion [v, v, v+1] e o download feito. Manter o caso 'still stops when the first chunk meets a conflict'.
-5) Nenhum contrato ou migration muda. Validar com `npx vitest run tests/student-portal/ui/accounts/student-accounts-v1.test.ts` e, no head final, `npm run verify`.
-
-**Ganho**
-
-A emissão de QR por turma em produção passa a tolerar mudanças em outras turmas durante o lote, como já foi projetado. Evita PDFs interrompidos e repetições manuais em períodos de primeiro acesso.
-
-**Risco / cuidados da correção**
-
-Baixo: reaproveita o mecanismo existente (uma única releitura, o servidor ainda confere cada conta). A única dependência nova é a leitura com limit 1, que já é usada em ClassQrV1.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Conferi no commit atual. student-accounts-v1.tsx:507-521 monta QrBatchToolsV1 sem readScopeVersion, e esse é o único caminho de produção: a área 'credentials' monta StudentAccountsV1 (student-portal-admin-page.tsx:230-232). Só class-qr-v1.tsx:120 passa a prop. Em qr-operation-v1.ts:156, retryWithNewVersion relança o erro quando readVersion não existe. O lote é dividido em blocos de 4 (291-296), e cada bloco seguinte usa a versão devolvida pelo anterior (190). O servidor compara a versão da escola inteira (common-v1.ts:17-23; batches-v1.ts:124-125), e a ativação do primeiro acesso incrementa account.version (auth-service-v1.ts:608-615). A janela de conflito existe entre um bloco e outro, não durante todo o lote. Mesmo assim, em campanhas de primeiro acesso, a falha 'A turma mudou' no meio do lote é plausível, e o mecanismo de recuperação, já testado, nunca é usado em produção. A severidade média é justa: a falha é recuperável e não corrompe dados. A correção está correta: a leitura com limit 1 do escopo props.query.scope (escola) devolve o mesmo scopeVersion, e o useCallback é necessário porque qr-batch-tools-v1.tsx:229 recria a operação quando a função muda. Detalhe do teste: accountsMockV1 (tests/student-portal/ui/accounts/fixtures-v1.ts:61-75, 157-160) tem scopeVersion fixo em 4 e não trata qr-batch. O teste portado precisa das opções `query` (para variar o scopeVersion) e `write` (para responder ao qr-batch com cards e version).
-
-</details>
-
----
-
-### BUG-035 · MÉDIA · PDF de QR da tela Alunos falha quando qualquer conta da escola muda entre os lotes de 4 alunos
+### BUG-033 · MÉDIA · PDF de QR da tela Alunos falha quando qualquer conta da escola muda entre os lotes de 4 alunos
 
 | Campo | Valor |
 |---|---|
@@ -2329,7 +2405,7 @@ Verificador: Conferi no commit atual. student-accounts-v1.tsx:507-521 monta QrBa
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C33 |
+| Lote(s) de origem | C33, C32 |
 | Outros locais | [`src/features/student-portal-admin/accounts/student-accounts-v1.tsx:480-526`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-accounts-v1.tsx#L480-L526)<br>[`src/features/student-portal-admin/accounts/student-accounts-v1.tsx:936-950`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-accounts-v1.tsx#L936-L950)<br>[`src/features/student-portal-admin/credentials/qr-operation-v1.ts:148-160`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/qr-operation-v1.ts#L148-L160)<br>[`src/features/student-portal-admin/credentials/qr-operation-v1.ts:240-246`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/qr-operation-v1.ts#L240-L246)<br>[`src/features/student-portal-admin/credentials/qr-operation-v1.ts:285-297`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/qr-operation-v1.ts#L285-L297)<br>[`src/features/student-portal-admin/credentials/class-qr-v1.tsx:63-73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/class-qr-v1.tsx#L63-L73)<br>[`server/student-portal/admin/common-v1.ts:17-23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/common-v1.ts#L17-L23)<br>[`server/student-portal/admin/batches-v1.ts:124-125`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/batches-v1.ts#L124-L125)<br>[`server/student-portal/auth/auth-service-v1.ts:605-614`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/auth/auth-service-v1.ts#L605-L614) |
 
 **Evidência**
@@ -2382,6 +2458,32 @@ Na tela onde os cartões são gerados de verdade, o PDF deixa de falhar de forma
 
 Baixo: a lógica de releitura já existe e está testada em qr-operation-v1.test.ts. O primeiro lote continua exigindo a versão revisada pelo operador (`!cards?.length` lança).
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C32** — Lote de QR por turma em produção não relê a versão quando um bloco posterior dá conflito ([`src/features/student-portal-admin/accounts/student-accounts-v1.tsx:480-529`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-accounts-v1.tsx#L480-L529))
+
+  Correção proposta por esse lote:
+
+  1) student-accounts-v1.tsx, dentro de AccountsResultsV1, logo após `load` (linha 770), criar uma leitura estável da versão:
+  const readQrScopeVersion = useCallback(
+    async (signal: AbortSignal) => {
+      const result = await props.reader.query(
+        { contractVersion: 2, operation: 'accounts-read', scope: props.query.scope, page: { limit: 1 } },
+        signal,
+      );
+      if (result.state !== 'accounts-read') throw new PortalClientErrorV1('invalid-response');
+      return result.scopeVersion;
+    },
+    [props.reader, props.query.scope],
+  );
+  A versão é a da escola, então a leitura da própria lista com limit 1 basta. É a mesma função de class-qr-v1.tsx:64-74.
+  2) AccountsQrSectionV1 (linhas 480-502): acrescentar a prop `readScopeVersion: (signal: AbortSignal) => Promise<number>` e repassá-la ao QrBatchToolsV1 (linhas 507-521): ANTES `onAuthorizationLost={onAuthorizationLost}\n/>` → DEPOIS `onAuthorizationLost={onAuthorizationLost}\nreadScopeVersion={readScopeVersion}\n/>`.
+  3) No createPortal (linhas 938-949), passar `readScopeVersion={readQrScopeVersion}`. O useCallback é obrigatório: qr-batch-tools-v1.tsx:229 recria a operação quando readScopeVersion muda.
+  4) Testes: portar o caso de tests/student-portal/ui/credentials/student-credentials-v1.test.ts:150-170 para tests/student-portal/ui/accounts/student-accounts-v1.test.ts, com accountsMockV1 em ACCOUNT_CLASS_V1, pelo menos 5 contas elegíveis e mudança de scopeVersion entre o 1º e o 2º bloco. Esperar expectedVersion [v, v, v+1] e o download feito. Manter o caso 'still stops when the first chunk meets a conflict'.
+  5) Nenhum contrato ou migration muda. Validar com `npx vitest run tests/student-portal/ui/accounts/student-accounts-v1.test.ts` e, no head final, `npm run verify`.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: O problema existe. A versão de escopo é a da escola inteira (common-v1.ts:17-23 soma version de todas as contas de 2026), a ativação incrementa account.version (auth-service-v1.ts:608-614) e o próprio qr-batch também incrementa (batches-v1.ts:192-196). createQrOperationV1 só relê a versão quando readVersion existe (qr-operation-v1.ts:155-156). Na produção, AccountsQrSectionV1 (student-accounts-v1.tsx:507-521) monta QrBatchToolsV1 sem readScopeVersion. O único chamador que passa a prop é ClassQrV1 (class-qr-v1.tsx:64-74 e 120), que nunca é renderizado. O teste 'repeats a later chunk once…' (student-credentials-v1.test.ts:150-170) passa por esse caminho morto. Ajustes: o ponto exato da omissão é student-accounts-v1.tsx:507-521, e o passo opcional de troca de texto quebra testes que procuram /A turma mudou/ (linhas 166 e 178). Também é preciso avisar que as dependências do useCallback têm de ser primitivas; caso contrário, o useMemo de 218-230 recria a operação e o efeito de 236-244 chama operation.clear() no meio da geração.
@@ -2390,7 +2492,7 @@ Verificador: O problema existe. A versão de escopo é a da escola inteira (comm
 
 ---
 
-### BUG-036 · MÉDIA · A seleção de QR e de operações em massa é descartada a cada mudança de versão da escola, inclusive após o próprio lote
+### BUG-034 · MÉDIA · A seleção de QR e de operações em massa é descartada a cada mudança de versão da escola, inclusive após o próprio lote
 
 | Campo | Valor |
 |---|---|
@@ -2468,7 +2570,7 @@ Verificador: O problema existe: o dono da seleção inclui o scopeVersion da esc
 
 ---
 
-### BUG-037 · MÉDIA · Validade da prévia em massa comparada com o relógio local: relógio adiantado bloqueia as operações e relógio atrasado envia fora do prazo
+### BUG-035 · MÉDIA · Validade da prévia em massa comparada com o relógio local: relógio adiantado bloqueia as operações e relógio atrasado envia fora do prazo
 
 | Campo | Valor |
 |---|---|
@@ -2549,7 +2651,7 @@ Verificador: O defeito é real. O servidor fixa TTL = 300_000 com o relógio del
 
 ---
 
-### BUG-038 · MÉDIA · Trocar de turma ou buscar durante uma decisão da Conciliação aborta a gravação em andamento
+### BUG-036 · MÉDIA · Trocar de turma ou buscar durante uma decisão da Conciliação aborta a gravação em andamento
 
 | Campo | Valor |
 |---|---|
@@ -2635,7 +2737,7 @@ Verificador: O defeito é real. mutate (398-416) usa active.current?.signal, o c
 
 ---
 
-### BUG-039 · MÉDIA · Notas publicadas (Auditoria) e modal de publicação descrevem regras de divulgação legadas que o servidor ignora no modo agenda
+### BUG-037 · MÉDIA · Notas publicadas (Auditoria) e modal de publicação descrevem regras de divulgação legadas que o servidor ignora no modo agenda
 
 | Campo | Valor |
 |---|---|
@@ -2643,7 +2745,7 @@ Verificador: O defeito é real. mutate (398-416) usa active.current?.signal, o c
 | Categoria | logica |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C34 |
 | Outros locais | [`src/features/student-portal-admin/publication/student-publication-v1.tsx:48-60`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/publication/student-publication-v1.tsx#L48-L60)<br>[`src/features/student-portal-admin/publication/student-publication-v1.tsx:488-491`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/publication/student-publication-v1.tsx#L488-L491)<br>[`src/features/student-portal-admin/publication/student-publication-v1.tsx:548-555`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/publication/student-publication-v1.tsx#L548-L555)<br>[`src/features/student-portal-admin/publication/publication-values-v1.ts:100-123`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/publication/publication-values-v1.ts#L100-L123)<br>[`src/features/student-portal-admin/audit/audit-workspace-v1.tsx:24-30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/audit/audit-workspace-v1.tsx#L24-L30)<br>[`server/student-portal/policies/calendar-v1.ts:188-193`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/policies/calendar-v1.ts#L188-L193)<br>[`server/student-portal/policies/calendar-v1.ts:324-330`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/policies/calendar-v1.ts#L324-L330)<br>[`tests/student-portal/ui/publication/publication-values-v1.test.ts:7-32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/publication/publication-values-v1.test.ts#L7-L32) |
 
@@ -2688,9 +2790,15 @@ O administrador vê, na auditoria e na confirmação de publicação, exatamente
 
 Baixo: nenhuma asserção de teste usa os textos legados (grep sem ocorrências); muda apenas apresentação. A tela de auditoria passa a carregar o módulo grades-tab-v1 (pequeno aumento do chunk).
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferido no commit atual (HEAD 3eead67, sem diferença em relação a f0b1f6c nesses caminhos). A aba Notas grava `disclosure.mode: 'agenda'` (grades-agenda-v1.ts:96-112) e `finalAgenda` (l.98). No modo agenda, `disclosureAtV1` e `publicationRestrictionV1` devolvem null (publication-values-v1.ts:103 e :118). Com isso, a tela Auditoria › Notas publicadas (PersonalizedPublicationV1 sem `embedded`, audit-workspace-v1.tsx:24-30 → student-publication-v1.tsx:234-266) mostra sempre 'Sem data definida' e 'Incluído'. O servidor, por sua vez, decide só pela agenda de cada período (calendar-v1.ts:188-193), e `finalAgenda` substitui `showFinalResult`/`finalDisclosureAt` (calendar-v1.ts:324-331), campos que PublicationPolicyV1 ainda exibe (l.548-555). O texto do modal (l.488-491) é falso no modo agenda: publicar não mostra o período enquanto a chave 'Mostrar' estiver desligada. A correção é segura. `GradeStatusChipV1` (grades-tab-v1.tsx:58-105) já trata os modos legado e agenda via `gradePlanOfV1`, e grades-tab-v1 não importa nada de publication, então não cria ciclo. Os únicos consumidores das duas funções legadas são o componente e publication-values-v1.test.ts (l.7-8, 19-32, 111-126). Nenhum teste procura os textos legados. A severidade média é justa: é informação errada sobre o que o aluno vê, num fluxo comum (o modo agenda passa a valer assim que a aba Notas é usada).
+
+</details>
+
 ---
 
-### BUG-040 · MÉDIA · Entrada no Portal: agendamento já ocorrido com a página aberta continua nas linhas e impede salvar
+### BUG-038 · MÉDIA · Entrada no Portal: agendamento já ocorrido com a página aberta continua nas linhas e impede salvar
 
 | Campo | Valor |
 |---|---|
@@ -2698,7 +2806,7 @@ Baixo: nenhuma asserção de teste usa os textos legados (grep sem ocorrências)
 | Categoria | bug |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C34 |
 | Outros locais | [`src/features/student-portal-admin/settings/grades-tab-v1.tsx:144-166`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/grades-tab-v1.tsx#L144-L166)<br>[`src/features/student-portal-admin/settings/grades-tab-v1.tsx:196-212`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/grades-tab-v1.tsx#L196-L212)<br>[`src/features/student-portal-admin/settings/schedule-editor-v1.tsx:46-59`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/schedule-editor-v1.tsx#L46-L59) |
 
@@ -2756,9 +2864,15 @@ Remove erro falso ao salvar agendamentos com a tela aberta, deixa a lista coeren
 
 Baixo: o comportamento de GradeShowV1 é preservado (mesma lógica movida); AccessPlanCardV1 passa a re-acomodar as linhas quando uma ação acontece, como já faz a aba Notas.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. Em AccessPlanCardV1, `saved = useMemo(() => settleAccessPlanV1(plan, Date.now()), [plan])` (access-plan-v1.tsx:258) só é recalculado quando muda a identidade de `plan`. O relógio (`useScheduleClockV1`, l.253) atualiza apenas openNow/nextChange. A releitura automática é silenciosa (student-settings-v1.tsx:976, `reload(true, true)`) e, quando a resposta é igual, não publica estado novo (latest-request-v1.ts:66-73). Além disso, ela fica suspensa enquanto houver rascunho (`dirtyFields.size === 0`). Por isso uma ação que já aconteceu continua nas linhas, e `parseScheduleRowsV1(rows, Date.now())` (l.286) rejeita com 'Cada agendamento precisa estar no futuro.' (schedule-editor-v1.tsx:51), inclusive pelo botão de personalizar quando o nível não é dono da regra (`showSave = !owns || …`, l.360). GradeShowV1 já resolve o mesmo caso com `happened` (grades-tab-v1.tsx:145-150) e o filtro `done/pending` (l.200-206), o que comprova a divergência. A correção proposta transfere essa mesma lógica para um hook no editor compartilhado, sem criar camada nova, e preserva o comportamento da aba Notas. Severidade média é adequada: o bug ocorre num caso menos comum, mas bloqueia o salvamento.
+
+</details>
+
 ---
 
-### BUG-041 · MÉDIA · Grade dos meses com touch-action: none bloqueia a rolagem em tela de toque e o arrasto para pintar não funciona (captura implícita do ponteiro)
+### BUG-039 · MÉDIA · Grade dos meses com touch-action: none bloqueia a rolagem em tela de toque e o arrasto para pintar não funciona (captura implícita do ponteiro)
 
 | Campo | Valor |
 |---|---|
@@ -2766,7 +2880,7 @@ Baixo: o comportamento de GradeShowV1 é preservado (mesma lógica movida); Acce
 | Categoria | bug |
 | Severidade | MÉDIA |
 | Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C35 |
 | Outros locais | [`src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx:489-495`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx#L489-L495)<br>[`src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx:641`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx#L641)<br>[`src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx:672-679`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx#L672-L679)<br>[`src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx:724-727`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx#L724-L727) |
 
@@ -2830,9 +2944,15 @@ Aba Calendário utilizável em telas de toque (rolagem e pintura por arrasto), s
 
 Baixo; no modo edição a rolagem sobre a grade continua bloqueada (necessário para pintar arrastando).
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado no CSS (159-165): `touch-action: none` fica na regra base da grade, independente do modo. O valor efetivo do toque é a interseção com os ancestrais, então tocar em qualquer dia, mesmo desabilitado no modo leitura, não rola a página. Em toque, o ponteiro é capturado implicitamente no alvo do pointerdown, e o código não chama releasePointerCapture (o grep não encontra nenhuma chamada em src). Assim, onPointerEnter (677-679) não dispara nos outros dias e o arrasto anunciado na descrição (724-727) só funciona com mouse. O efeito das linhas 489-495 só ouve 'pointerup'. O ADM é pensado também para celular (policy-layout-v1.tsx:135, botão voltar do telefone). A correção (classe só em edição, liberar a captura no pointerdown, ouvir pointercancel) está certa e não muda o desktop. A severidade média é aceitável: a aba fica praticamente inutilizável em tela de toque.
+
+</details>
+
 ---
 
-### BUG-042 · MÉDIA · Calendário escolar envia acknowledgeImmediateEffect: true sem pedir confirmação quando apaga ou marca pela primeira vez uma data principal futura
+### BUG-040 · MÉDIA · Calendário escolar não pede confirmação ao apagar ou ao marcar pela primeira vez uma data principal, embora o servidor trate isso como efeito imediato e o cliente envie acknowledgeImmediateEffect: true
 
 | Campo | Valor |
 |---|---|
@@ -2840,7 +2960,7 @@ Baixo; no modo edição a rolagem sobre a grade continua bloqueada (necessário 
 | Categoria | logica |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C35 |
 | Outros locais | [`src/features/student-portal-admin/settings/settings-values-v1.ts:133-171`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/settings-values-v1.ts#L133-L171)<br>[`server/student-portal/policies/policy-service-v1.ts:144-193`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/policies/policy-service-v1.ts#L144-L193)<br>[`server/student-portal/policies/policy-service-v1.ts:434-437`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/policies/policy-service-v1.ts#L434-L437)<br>[`server/student-portal/admin/common-v1.ts:48-60`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/common-v1.ts#L48-L60)<br>[`src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx:784-791`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx#L784-L791)<br>[`src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx:857-864`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx#L857-L864)<br>[`docs/student-portal/MASTER_SPEC.md:47`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/student-portal/MASTER_SPEC.md#L47) |
 
@@ -2873,13 +2993,35 @@ e :436-437 só recusa `if (!command.acknowledgeImmediateEffect && immediate)`. M
 
 **Problema**
 
-O cliente e o servidor usam regras diferentes para "efeito imediato". No servidor, uma data vazia (null) conta como já vigente; portanto apagar uma data futura (botão "Apagar <data>", linhas 784-791) ou marcar pela primeira vez uma data pendente (null → data futura) é mudança imediata e exige confirmação. No cliente, `changedPastDatesV1` só considera valores não nulos já passados, então nesses dois casos `pastMarkers` fica vazio, o diálogo "Estas datas já chegaram e mudam no Portal assim que você salvar" não aparece, e mesmo assim o comando vai com `acknowledgeImmediateEffect: true`. A salvaguarda do servidor é anulada sem que o operador tenha confirmado nada, contrariando a especificação. Ex.: apagar "Início das recuperações" (futura) faz o início das recuperações deixar de existir e o Portal muda na hora; preencher uma data pendente de um trimestre troca o fallback de início (grades-agenda-v1.ts:25-28) e pode ocultar/mostrar notas imediatamente. Observação: o servidor converte o erro 'student-portal-policy-immediate-confirmation-required' em 'unavailable' (common-v1.ts:48-60), então o cliente não consegue usar a recusa do servidor como sinal – a regra precisa ser igual no cliente.
+Cliente e servidor usam regras diferentes para "efeito imediato" das datas principais.
+
+Servidor (server/student-portal/policies/policy-service-v1.ts:148-152):
+```ts
+const settled = (value: string | null) => value === null || past(value);
+const changedDate = (left, right) => left !== right && (settled(left) || settled(right));
+```
+Uma data vazia conta como vigente, porque um início vazio recai numa data anterior. Assim, apagar uma data futura (futura → null) ou marcar pela primeira vez uma data pendente (null → futura) é mudança imediata. Pela linha 436, o servidor só recusa `if (!command.acknowledgeImmediateEffect && immediate)`.
+
+Cliente (school-calendar-editor-v1.tsx:298-302) usa changedPastDatesV1 (settings-values-v1.ts:166-170):
+```ts
+left[key] !== right[key] && [left[key], right[key]].some((value) => value != null && Date.parse(value) <= now)
+```
+Nesses dois casos, `pastMarkers` fica vazio. save() (546-549) não mostra o aviso "Estas datas já chegaram e mudam no Portal assim que você salvar", e saveMarkersV1 envia mesmo assim `acknowledgeImmediateEffect: true` (335). A salvaguarda do servidor é dispensada sem que o operador tenha visto aviso algum, contrariando docs/student-portal/MASTER_SPEC.md:47 ("Datas passadas/efeito imediato exigem confirmação").
+
+Exemplos: apagar 'Fim do ano letivo' ou 'Início das recuperações' (ainda futuras) pelo botão "Apagar <data>" (784-791), ou preencher uma data de trimestre pendente. O Portal muda na hora para todos os alunos.
+
+O cliente não consegue usar a recusa do servidor como sinal: 'student-portal-policy-immediate-confirmation-required' vira 'unavailable' em adminFailureStateV1 (server/student-portal/admin/common-v1.ts:48-60). A regra precisa estar no cliente.
+
+O fluxo genérico (student-settings-v1.tsx:447-515) sempre mostra um diálogo de confirmação antes de enviar o mesmo flag. O editor do calendário é o único caminho sem confirmação nesses casos.
+
+Hoje os testes fixam o comportamento errado: school-calendar-editor-v1.test.tsx:62-84, 99-125 e 127-149 marcam a data pendente 'Fim do 3º trimestre' (null → 15/12, futura em relação ao Date.now simulado) e esperam o comando direto, sem confirmação.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) school-calendar-editor-v1.tsx:298-302 – trocar a regra pela mesma do servidor (data vazia = vigente). ANTES:
+1) school-calendar-editor-v1.tsx:298-302: aplicar a mesma regra do servidor.
+ANTES:
 ```ts
-function pastMarkersV1(policy, markers) {
+function pastMarkersV1(policy: { calendar: CalendarV1; markers: MarkersV1 }, markers: MarkersV1) {
   return changedPastDatesV1(policy.calendar, movedCalendarV1(policy, markers), Date.now()).map(
     (key) => MARKERS.find((marker) => marker.key === key)?.label ?? calendarChangeLabelV1(key),
   );
@@ -2887,22 +3029,34 @@ function pastMarkersV1(policy, markers) {
 ```
 DEPOIS:
 ```ts
-/** Mesma regra do servidor (immediateCalendarChange): data vazia conta como vigente. */
-function pastMarkersV1(policy: { calendar: CalendarV1; markers: MarkersV1 }, markers: MarkersV1, now = Date.now()) {
+/** Mesma regra de immediateCalendarChange (servidor): data vazia conta como vigente. */
+function pastMarkersV1(policy: { calendar: CalendarV1; markers: MarkersV1 }, markers: MarkersV1) {
+  const now = Date.now();
   const after = movedCalendarV1(policy, markers);
-  const settled = (value?: string | null) => value == null || Date.parse(value) <= now;
+  const settled = (value: string | null) => value === null || Date.parse(value) <= now;
   return MARKERS.filter(({ key }) => {
-    const left = policy.calendar[key] ?? null, right = after[key] ?? null;
+    const left = policy.calendar[key] ?? null;
+    const right = after[key] ?? null;
     return left !== right && (settled(left) || settled(right));
   }).map(({ label }) => label);
 }
 ```
-2) Linha 26: remover `calendarChangeLabelV1, changedPastDatesV1` do import (ficam sem uso neste arquivo; continuam usados em student-settings-v1.tsx).
-3) saveMarkersV1 (309-337): receber `acknowledged: boolean` e enviar `acknowledgeImmediateEffect: acknowledged`; após reler `current`, recalcular a lista com `pastMarkersV1({ calendar: current.settings.value.calendar, markers: read }, markers)` e, se não vazia e `!acknowledged`, lançar `new PortalClientErrorV1('conflict')` (força recarregar). Em save() (572) passar `confirmedPast || !pastMarkers.length`.
-4) Linha 862: ajustar o título para cobrir datas apagadas/pendentes: 'Estas datas mudam no Portal assim que você salvar:' (sem acrescentar outro texto – regra #846).
-5) Testes: em tests/student-portal/admin/school-calendar-marker-state-v1.test.ts acrescentar casos: (a) marcador futuro → null retorna `past` com o rótulo; (b) null → data futura retorna `past`; (c) futuro → outro futuro continua sem confirmação.
-6) Opcional e preferível pela regra "uma regra em um único núcleo": mover `immediateCalendarChange` de server/student-portal/policies/policy-service-v1.ts:144-193 para shared/student-portal-contracts e usá-la no servidor e no cliente (exige issue de contrato própria).
-Validação: rodar o arquivo de teste acima e o tests/student-portal/admin/school-calendar-editor-v1.test.tsx; no ADM, apagar uma data principal futura e salvar – o aviso de confirmação deve aparecer antes do envio.
+movedCalendarV1 só altera as chaves de MARKERS cuja data mudou. Por isso basta comparar essas chaves; as demais mantêm a string original.
+
+2) Linha 26: `import { calendarChangeLabelV1, changedPastDatesV1, type CalendarV1 } from './settings-values-v1';` → `import type { CalendarV1 } from './settings-values-v1';`. Não apagar as duas funções de settings-values-v1.ts, que continuam em uso em student-settings-v1.tsx:24 e 464/495.
+
+3) saveMarkersV1 (309-337) fica como está. save() (546-549) já interrompe e pede 'Salvar mesmo assim' quando pastMarkers não está vazio, então `acknowledgeImmediateEffect: true` só sai depois da confirmação ou quando nada é imediato.
+
+4) Linha 862: 'Estas datas já chegaram e mudam no Portal assim que você salvar:' → 'Estas datas mudam no Portal assim que você salvar:'. Isso cobre datas apagadas ou recém-preenchidas sem acrescentar texto (regra #846).
+
+5) Testes em tests/student-portal/admin/school-calendar-editor-v1.test.tsx:
+- linha 159: `/Estas datas já chegaram/u` → `/Estas datas mudam no Portal/u`;
+- nos testes das linhas 62, 99 e 127, logo após cada `fireEvent.click(screen.getByRole('button', { name: 'Salvar calendário' }))`, acrescentar `await screen.findByText(/Estas datas mudam no Portal/u); fireEvent.click(screen.getByRole('button', { name: 'Salvar mesmo assim' }));`. No teste da linha 99, isso vale para os dois salvamentos. As expectativas sobre os comandos não mudam.
+- tests/student-portal/admin/school-calendar-marker-state-v1.test.ts: acrescentar casos com `vi.spyOn(Date, 'now')`: (a) marcador futuro → null retorna `past` com o rótulo; (b) null → data futura retorna `past` com o rótulo; (c) data futura → outra futura retorna `past` vazio.
+
+6) Opcional, para cumprir "uma regra em um único núcleo": extrair immediateCalendarChange (policy-service-v1.ts:144-193) para shared/student-portal-contracts e usá-la no servidor e no cliente. Isso mexe em contrato compartilhado e exige issue própria.
+
+Validação: rodar os dois arquivos de teste acima. No ADM, entrar em Editar, apagar uma data principal futura e clicar Salvar calendário: o aviso deve aparecer antes de qualquer envio.
 
 **Ganho**
 
@@ -2912,9 +3066,15 @@ Restaura a confirmação obrigatória de efeito imediato exigida pela especifica
 
 Baixo: só passa a pedir confirmação em mais casos (apagar/preencher data). Em um ano novo com todas as datas pendentes, o primeiro salvamento pedirá confirmação, o que é o comportamento correto do servidor.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: A divergência é real: o servidor trata data vazia como já vigente (policy-service-v1.ts:148-152). O cliente usa changedPastDatesV1, que só conta valores não nulos já passados (settings-values-v1.ts:166-170). Por isso, apagar uma data futura ou marcar pela primeira vez uma data pendente não abre o aviso (save, 546-549), e o comando sai com acknowledgeImmediateEffect: true (335). Ajustei a correção. O passo 3 original é incoerente: `confirmedPast || !pastMarkers.length` é sempre verdadeiro quando o fluxo chega a saveMarkersV1, então a nova checagem nunca dispararia. Ele também é desnecessário, porque save() já bloqueia até 'Salvar mesmo assim'. Faltava ainda prever a quebra de 3 testes existentes que marcam a data pendente 'Fim do 3º trimestre' e esperam salvar sem confirmação (school-calendar-editor-v1.test.tsx:62, 99 e 127), além da regex da linha 159. Mantenho a severidade média: o caso é menos comum, mas o Portal muda na hora para todos os alunos.
+
+</details>
+
 ---
 
-### BUG-043 · MÉDIA · Frequência do Portal: falta registrada numa posição ausente da última cobertura lida do dia some do calendário e do anel, e o dia aparece como "Sem falta"
+### BUG-041 · MÉDIA · Frequência do Portal: falta registrada numa posição ausente da última cobertura lida do dia some do calendário e do anel, e o dia aparece como "Sem falta"
 
 | Campo | Valor |
 |---|---|
@@ -2992,7 +3152,7 @@ Verificador: O defeito existe. Em frequency-page-v3.tsx:179-191, dayOf decide ki
 
 ---
 
-### BUG-044 · MÉDIA · Transporte do Portal (sessão, me, login, desafio, ativação, saída, status) não tem prazo: rede travada deixa a tela presa indefinidamente
+### BUG-042 · MÉDIA · Transporte do Portal (sessão, me, login, desafio, ativação, saída, status) não tem prazo: rede travada deixa a tela presa indefinidamente
 
 | Campo | Valor |
 |---|---|
@@ -3000,7 +3160,7 @@ Verificador: O defeito existe. Em frequency-page-v3.tsx:179-191, dayOf decide ki
 | Categoria | bug |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C38 |
 | Outros locais | [`src/features/student-portal/shared/self-client-v1.ts:21-25`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shared/self-client-v1.ts#L21-L25)<br>[`src/features/student-portal/shell/portal-notices-v1.tsx:16`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/portal-notices-v1.tsx#L16)<br>[`src/features/student-portal/auth/student-security-v1.ts:184-191`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/student-security-v1.ts#L184-L191)<br>[`src/features/student-portal/auth/auth-flow-v1.ts:100`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/auth-flow-v1.ts#L100)<br>[`src/features/student-portal/auth/student-session-v1.ts:110`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/student-session-v1.ts#L110)<br>[`src/student-portal/app.tsx:94-95`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/app.tsx#L94-L95) |
 
@@ -3056,9 +3216,15 @@ Remove travamentos indefinidos nas telas de abertura, login e saída do Portal e
 
 Baixo: o prazo só vale para os clientes que passarem timeoutMs; a ambiguidade de login/ativação já é tratada. Um prazo curto demais poderia cortar respostas legítimas lentas — 15 s é o mesmo valor já usado nas demais leituras.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferi no commit f0b1f6c. Em transport-v1.ts:130-135, o fetch recebe só o signal do chamador, repassado sem prazo por requestInitV1 (linha 102). Nenhum chamador do Portal define prazo: self-client-v1.ts:21-25 e portal-notices-v1.tsx:16 chamam createPortalTransportV1 sem timeout. As consequências citadas estão corretas: auth-flow-v1.ts:100 ignora novas tentativas enquanto state.pending for verdadeiro; student-session-v1.ts:110 devolve o mesmo pending a todas as atualizações em segundo plano; app.tsx:167/289 mostra o StudentSplashV1 enquanto o load estiver em 'idle'/'loading', e só o ramo da linha 212 (network-error/invalid-response/unavailable) oferece nova tentativa. Com o prazo, o estouro cai exatamente nesse ramo. O Promise.race manual de 10 s em student-security-v1.ts:184-191 mostra que a falta já foi sentida em outro ponto. A correção funciona: o estouro vira 'network-error', ou 'invalid-response' com status 200 se ocorrer durante response.json(). Os dois casos são ambíguos para isAmbiguousPortalResponseV1, e confirmOnce e o login (que confirma a sessão antes de repetir, self-client-v1.ts:47-62) já os tratam. Duas observações que não mudam o veredito. Primeira: requestSignalV1 mantém o timer vivo por até 15 s depois da resposta, o que é inofensivo. Segunda: no pior caso, o login passa a esperar cerca de 45 s (pedido, confirmação e repetição), um tempo ainda finito. Manter os clientes do ADM sem prazo padrão está correto. Severidade média é justa: o problema exige rede instável, mas trava telas críticas de autenticação.
+
+</details>
+
 ---
 
-### BUG-045 · MÉDIA · Falha ao baixar Frequência/Horário/Ocorrências derruba o Portal inteiro, inclusive as Notas
+### BUG-043 · MÉDIA · Falha ao baixar Frequência/Horário/Ocorrências derruba o Portal inteiro, inclusive as Notas
 
 | Campo | Valor |
 |---|---|
@@ -3066,7 +3232,7 @@ Baixo: o prazo só vale para os clientes que passarem timeoutMs; a ambiguidade d
 | Categoria | bug |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C39 |
 | Outros locais | [`src/student-portal/diagnostics-v1.ts:57`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/diagnostics-v1.ts#L57)<br>[`src/student-portal/diagnostic-boundary-v1.tsx:17`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/diagnostic-boundary-v1.tsx#L17)<br>[`src/student-portal/main.tsx:30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/main.tsx#L30)<br>[`src/features/student-portal/redesign/portal-pages-v3.tsx:381`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/portal-pages-v3.tsx#L381) |
 
@@ -3100,60 +3266,15 @@ Uma falha de download de uma página secundária fica restrita a essa página, e
 
 Baixo: o boundary existente só ganha a variante inline. É preciso conferir visualmente o alerta dentro do painel.
 
----
+<details><summary>Notas da verificação</summary>
 
-### BUG-046 · MÉDIA · A Meta do ano refaz no navegador a regra de aprovação com mínimo fixo de 60 e não percebe outro mínimo configurado
+Verificador: Conferido no código atual. As três páginas lazy (student-shell-v1.tsx:30-44) usam `.catch(markStudentModuleFailureV1)`, que registra o diagnóstico e relança o erro (diagnostics-v1.ts:57-61). Elas ficam só dentro de `<Suspense>` (l.490, 503, 515). PortalPagesV3 monta todas as páginas habilitadas ao mesmo tempo (portal-pages-v3.tsx:381-397, `{contentOf[id]}` em cada section, com as inativas marcadas como `inert`), então o chunk é pedido logo depois do 'ready'. Não há outro error boundary em src/student-portal ou src/features/student-portal (o Grep por getDerivedStateFromError/componentDidCatch acha só diagnostic-boundary-v1.tsx), nem tratamento de `vite:preloadError`. Uma falha de rede, ou um chunk antigo que sumiu após um deploy, sobe até o boundary raiz (main.tsx:30), e a tela inteira, inclusive Notas, vira 'Não foi possível carregar esta área.'. Isso contradiz o comentário das linhas 27-29. Nenhum teste em tests/student-portal/ui/shell cobre o caso. Severidade média é justa. A correção é segura: o boundary ganha a variante inline sem texto novo, e o `key` no boundary reinicia o erro quando a conta muda. O componentDidCatch já evita relatar de novo as falhas de módulo.
 
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal/workspace/annual-goal-v1.tsx:8-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/annual-goal-v1.tsx#L8-L78) |
-| Categoria | logica |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C39 |
-| Outros locais | [`src/features/student-portal/workspace/annual-goal-v1.css:133`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/annual-goal-v1.css#L133)<br>[`src/features/student-portal/workspace/annual-goal-v1.css:199`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/annual-goal-v1.css#L199)<br>[`src/features/student-portal/workspace/student-workspace-v1.tsx:1704`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L1704)<br>[`src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts:3`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts#L3)<br>[`server/student-portal/academic/academic-reader-v1.ts:367`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/academic-reader-v1.ts#L367)<br>[`migrations/gradebook-simplified/0001_current_schema.sql:207`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0001_current_schema.sql#L207)<br>[`tests/student-portal/ui/workspace/annual-goal-v1.test.ts:87`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/workspace/annual-goal-v1.test.ts#L87) |
-
-**Evidência**
-
-`````tsx
-14: const ANNUAL_MINIMUM_MILLI_V1 = 60_000;
-15: const TERM_MAXIMUM_MILLI_V1 = { T1: 30_000, T2: 30_000, T3: 40_000 } as const;
-22-25: const agreesWithAnnualMinimumV1 = (mark: ScoreMarkV1) =>
-  mark.meetsMinimum === null ||
-  mark.maximum === null ||
-  mark.value * 100_000 >= mark.maximum * ANNUAL_MINIMUM_MILLI_V1 - 1e-6 === mark.meetsMinimum;
-69-72: const neededMilli = ANNUAL_MINIMUM_MILLI_V1 - soFarMilli; ... state: neededMilli <= TERM_MAXIMUM_MILLI_V1.T3 ? 'reachable' : 'beyond'
-115: <p className="pa-annual-goal-eyebrow">Meta do ano · 60 pontos</p>
-annual-goal-v1.css:133 e :199: left: 60%;
-No servidor o mínimo vem do ano letivo: academic-reader-v1.ts:367 `const minimum = minimumApprovalSchema.parse(row.minimum_approval);`. Ele é configurável e tem histórico (migrations/gradebook-simplified/0001_current_schema.sql:207-212, coluna gradebook.ano_letivo.minimo_aprovacao).
-`````
-
-**Problema**
-
-O card "Meta do ano" (student-workspace-v1.tsx:1704, aba do 2º tri) calcula no cliente quanto falta para a aprovação direta. Usa um mínimo fixo de 60/100 e máximos 30/30/40 copiados do motor (SIMPLIFIED_TERM_MAXIMUM_MILLI_V1 em resolve-simplified-academic-engine-v1.ts:3-7). Isso cria um cálculo acadêmico concorrente na interface, o que o AGENTS.md proíbe ("Uma regra acadêmica existe em um único núcleo"). O mínimo real do ano é configurável e o servidor já o conhece, mas não o envia. O cliente tenta adivinhar se o mínimo é outro comparando `meetsMinimum` com 60%. A heurística só percebe a diferença quando alguma nota de T1/T2 cai entre 60% e o mínimo real. Nos demais casos ela concorda e mostra números errados. Testei a fórmula: com mínimo de 70, T1 = 25/30 dá meetsMinimum verdadeiro (servidor) e verdadeiro (cliente), e T2 = 15/30 dá falso e falso. O card mostra então "Faltam 20 pontos… 20 pontos é o que você precisa no 3º trimestre", quando o necessário é 30. O aluno é induzido a mirar abaixo do mínimo e pode acabar em recuperação. Com mínimo de 50, T1 = 20 e T2 = 12 dá "Faltam 28", quando bastam 18. O próprio comentário das linhas 16-21 promete "hidden rather than wrong", e essa garantia não se cumpre. O marcador e o rótulo "60" também estão fixos no CSS.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Abrir uma issue [BN][CONTRATO], porque mudar o contrato compartilhado exige issue própria. Em shared/student-portal-contracts/self-v1.ts, dentro de `subjectV1` (por volta da linha 72, junto de `closings`), acrescentar um campo opcional calculado pelo servidor:
-   `annualGoal: z.object({ state: z.enum(['reached','reachable','beyond']), soFar: z.number().finite().nonnegative(), needed: z.number().finite(), minimum: z.number().finite().positive() }).strict().optional(),`
-   O campo é aceito antes e emitido em deploy posterior, como já se faz com `endedPeriods`.
-2) Pôr a regra no núcleo. Em src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts, exportar uma função pura `resolveSimplifiedAnnualGoalV1({ t1Milli, t2Milli, minimumApprovalMilli })` com: needed = minimumApprovalMilli - (t1+t2); 'reached' se needed <= 0; 'beyond' se needed > SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[3].
-3) Em server/student-portal/academic/academic-reader-v1.ts, onde já existem `minimum` (l.367) e os fechamentos am1/am2 (l.410-417), chamar essa função com as mesmas condições de elegibilidade de hoje (academicState regular, sem annualSituation/officialOutcome da disciplina, result 'in-progress', annualSituation do perfil ausente ou 'in-recovery') e preencher `annualGoal`.
-4) No cliente (annual-goal-v1.tsx), apagar as linhas 14-25 (constantes e `agreesWithAnnualMinimumV1`) e 38-78 (`milli`, `scoreOf`, `annualGoalV1`). Em student-workspace-v1.tsx:1704: ANTES `const annualGoal = active === 'T2' ? annualGoalV1(subject, profile) : null;` → DEPOIS `const annualGoal = active === 'T2' ? (subject.annualGoal ?? null) : null;`. No card: ANTES `Meta do ano · 60 pontos` → DEPOIS `` `Meta do ano · ${number.format(goal.minimum)} pontos` ``; ANTES `<b>60</b>` → DEPOIS `<b>{number.format(goal.minimum)}</b>`; o texto 'Você já alcançou os 60 pontos' passa a usar goal.minimum. Trocar o `left: 60%` de annual-goal-v1.css:133 e :199 por `style={{ left: `${goal.minimum}%` }}` no marcador e no rótulo da meta. Enquanto o servidor não emitir o campo, o card simplesmente não aparece. Não há correção confiável feita só no cliente.
-5) Testes: levar os casos de tests/student-portal/ui/workspace/annual-goal-v1.test.ts para tests/gradebook/engine/simplified/ (função pura) e acrescentar os contraexemplos com mínimo 50 e 70 (T1 25 e T2 15 com mínimo 70 → needed 30). Atualizar SYNTHETIC_SELF_V1 (shared/student-portal-contracts/fixtures-v1.ts) e a demo (src/student-portal/portal-demo-app-v1.tsx) para emitir `annualGoal`. Validar com `npm run verify` e conferir no Portal que o card reflete o minimo_aprovacao do ano.
-
-**Ganho**
-
-A informação acadêmica mostrada ao aluno fica correta para qualquer mínimo configurado. A regra passa a existir em um só lugar, como exige o AGENTS.md, e a interface perde cerca de 40 linhas de cálculo e a heurística frágil.
-
-**Risco / cuidados da correção**
-
-Exige mudança de contrato (issue [BN][CONTRATO]) e deploy em duas etapas: o campo opcional é aceito primeiro e emitido depois. Os bundles antigos continuam funcionando porque o campo é opcional.
+</details>
 
 ---
 
-### BUG-047 · MÉDIA · prefers-reduced-motion não para o brilho infinito do ícone de pontos fortes (.pa-closing-sparkles)
+### BUG-044 · MÉDIA · prefers-reduced-motion não para o brilho infinito do ícone de pontos fortes (.pa-closing-sparkles)
 
 | Campo | Valor |
 |---|---|
@@ -3161,7 +3282,7 @@ Exige mudança de contrato (issue [BN][CONTRATO]) e deploy em duas etapas: o cam
 | Categoria | bug |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C40 |
 | Outros locais | [`src/features/student-portal/workspace/term-closing-v1.tsx:124`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/term-closing-v1.tsx#L124)<br>[`src/features/student-portal/workspace/student-workspace-v1.css:2619-2620`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L2619-L2620) |
 
@@ -3214,127 +3335,15 @@ A preferência de movimento reduzido passa a ser respeitada em todo o Boletim (a
 
 Mínimo: `> *` casa exatamente os mesmos 4 filhos do ícone.
 
----
+<details><summary>Notas da verificação</summary>
 
-### BUG-048 · MÉDIA · Portal fixa o mínimo em 60% no navegador e o deduz das notas, contrariando o contrato de apresentação
+Verificador: Conferi no commit atual (o arquivo é idêntico entre f0b1f6c e HEAD). As regras 1096–1099 têm especificidade (0,2,1) para `> path:first-child` e `> path:nth-child(2|3)` e (0,1,1) para `> circle`. Já `.pa-closing-sparkles > *` (1256), no bloco de movimento reduzido, tem (0,1,0). Como a especificidade é comparada antes da ordem, o `animation: none` perde. O ícone Sparkles do lucide-react 1.34.0 tem exatamente path, path, path e circle (node_modules/lucide-react/dist/esm/icons/sparkles.mjs). Ele é renderizado em term-closing-v1.tsx:124 quando `closing.strength` existe. term-closing-v1.css não tem regra própria para o ícone, e não existe regra global `* { animation: none }` para movimento reduzido no Portal: a única com !important, em src/styles.css:568–577, vale só para `.route-stage`/`.stagger-item`. A bandeira (1092 contra 1255, ambas (0,1,0)) e a bússola (1112 contra 1257, ambas (0,1,1)) funcionam porque a regra de movimento reduzido vem depois. A correção (`.pa-closing-sparkles > *` na regra que inicia a animação) é correta: as regras de atraso 1103–1110 só definem animation-delay e não reativam nada com `animation-name: none`. Nenhum teste referencia essas classes. A severidade média cabe na definição de bug em caso menos comum, embora o impacto visual seja pequeno (ícone de 16 px).
 
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal/workspace/student-workspace-v1.tsx:63-108`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L63-L108) |
-| Categoria | logica |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C41 |
-| Outros locais | [`src/features/student-portal/workspace/student-workspace-v1.tsx:810-857`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L810-L857)<br>[`src/features/student-portal/workspace/annual-goal-v1.tsx:15-25`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/annual-goal-v1.tsx#L15-L25)<br>[`docs/gradebook/CONTRACTS.md:26-29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/CONTRACTS.md#L26-L29)<br>[`docs/gradebook/CONTRACTS.md:50-53`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/CONTRACTS.md#L50-L53)<br>[`shared/student-portal-contracts/self-v1.ts:6-19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/self-v1.ts#L6-L19)<br>[`server/student-portal/academic/academic-reader-v1.ts:155-172`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/academic-reader-v1.ts#L155-L172)<br>[`tests/student-portal/ui/workspace/term-value-v1.test.tsx:9-40`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/workspace/term-value-v1.test.tsx#L9-L40) |
-
-**Evidência**
-
-`````tsx
-69: const TERM_VALUE_V1: Partial<Record<PeriodIdV1, number>> = { T1: 30, T2: 30, T3: 40 };
-84: function agreesWithSixtyPercentV1(final: PeriodV1['final'] | undefined): boolean {
-85:   if (final?.kind !== 'score' || !final.maximum || final.meetsMinimum === null) return true;
-86:   const reaches = final.value * 100 >= final.maximum * METER_MINIMUM_PERCENT_V1 - 1e-9;
-87:   return reaches === final.meetsMinimum;
-102:   const passing = (value * METER_MINIMUM_PERCENT_V1) / 100;
-105:       {`${minimumIsSixtyPercentV1(subjects, period) ? 'Mín. ' + number.format(passing) + ' · ' : ''}Máx. ${number.format(value)}`}
-811: const METER_MINIMUM_PERCENT_V1 = 60;
-825:   const minimum = agreesWithSixtyPercentV1(mark)
-826:     ? trimesterNumber.format((mark.maximum * METER_MINIMUM_PERCENT_V1) / 100)
-847:               mínimo {minimum}
-Contrato (docs/gradebook/CONTRACTS.md:28-29): "nunca arredondar o limiar, usar tolerância, limitar a 100% ou fixar 60%"; e (:50-52): "Frontend #750 apenas mapeia true/false/null [...] nenhum cálculo ou política acadêmica no browser".
-`````
-
-**Problema**
-
-O mínimo anual é configurável: gradebook.ano_letivo.minimo_aprovacao, com CHECK >= 0 e uma tabela ano_letivo_historico só para suas mudanças. O servidor envia somente `meetsMinimum`. A tela assume 60% e escreve "Mín. 18" na aba do trimestre e "mínimo 18,0" no medidor. Para tentar perceber outro mínimo, compara cada nota com 60% e usa uma tolerância de 1e-9, que o contrato proíbe. Essa heurística só detecta um mínimo diferente quando alguma nota cai entre 60% e o mínimo real. Nos demais casos, todas as notas "concordam" e o número mostrado fica errado. Cenário: minimo_aprovacao = 50.000. No T1 o aluno tem 12/30 (meetsMinimum=false, abaixo de 60%, então concorda) e 24/30 (true/true, concorda). A aba mostra "Mín. 18 · Máx. 30" e o medidor "mínimo 18,0", mas o mínimo real é 15,0: o aluno com 12 lê que precisava de 18. Com 70.000, uma nota de 25/30 mostra "mínimo 18,0" em vez de 21,0. A mesma heurística está duplicada em annual-goal-v1.tsx (ANNUAL_MINIMUM_MILLI_V1 = 60_000 e agreesWithAnnualMinimumV1, com tolerância 1e-6). A constante de máximos também está duplicada (TERM_VALUE_V1 e TERM_MAXIMUM_MILLI_V1).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Solução recomendada, que exige uma issue [BN][CONTRATO] própria porque markV1 é contrato compartilhado:
-1) shared/student-portal-contracts/self-v1.ts:7-13: acrescentar ao ramo `score` o campo opcional `minimum: z.number().finite().nonnegative().nullable().optional()`, com o limiar em pontos daquela nota.
-2) src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts: acrescentar uma função pura irmã `resolveStudentMarkThresholdV1({ maximumMilli, minimumApprovalMilli })` que devolve, em BigInt, `ceil(maximumMilli * minimumApprovalMilli / annualMaximum)`, ou null quando o máximo for <= 0 ou o mínimo for null. A regra de arredondamento é decidida na issue.
-3) server/student-portal/academic/academic-reader-v1.ts:155-172 (`mark()`): preencher `minimumMilli` com a função nova. Em `academicToSelfV1` (:236-245), converter para `minimum: minimumMilli / 1000`.
-4) UI, student-workspace-v1.tsx: apagar `agreesWithSixtyPercentV1`/`minimumIsSixtyPercentV1` (79-93) e `METER_MINIMUM_PERCENT_V1` (810-811). `termValueV1` passa a devolver `{ maximum, minimum }` da primeira nota `score` do período. Em TermValueV1 (102-105): ANTES `const passing = (value * METER_MINIMUM_PERCENT_V1) / 100;`, DEPOIS `const passing = term.minimum;` e mostrar "Mín." só quando `passing != null`. No ScoreMeterV1 (825-827): ANTES `agreesWithSixtyPercentV1(mark) ? trimesterNumber.format((mark.maximum * METER_MINIMUM_PERCENT_V1) / 100) : null`, DEPOIS `mark.minimum == null ? null : trimesterNumber.format(mark.minimum)`. Nas linhas 841 e 845, a posição do entalhe passa a ser `left: ${(mark.minimum / mark.maximum) * 100}%`.
-5) annual-goal-v1.tsx:15-25: fazer a mesma troca, removendo ANNUAL_MINIMUM_MILLI_V1 e agreesWithAnnualMinimumV1.
-6) Testes: atualizar os fixtures de tests/student-portal/ui/workspace/term-value-v1.test.tsx:30-40, de student-workspace-v1.test.tsx (medidor) e de annual-goal-v1.test.ts:100 com `minimum`. Acrescentar ao teste de contrato do self um caso com mínimo 75.000 que verifique "Mín. 22,5".
-Alternativa sem mudar contrato: remover o "Mín." de TermValueV1 e o entalhe e a legenda do ScoreMeterV1, mantendo as cores de meetsMinimum. Precisa do aceite do responsável, porque "Mín. 18 · Máx. 30" foi um pedido dele (term-value-v1.test.tsx:9).
-Validação: npm run verify. Validar também com um fixture sintético de mínimo 50.000 e notas 12/30 e 24/30: a aba deve mostrar "Mín. 15".
-
-**Ganho**
-
-Tira do navegador uma política acadêmica (o mínimo), cumprindo CONTRACTS.md e AGENTS ("uma regra acadêmica em um único núcleo"). O mínimo exibido passa a ser sempre o do Banco, sem informar errado quanto falta para passar, e somem duas heurísticas duplicadas e duas constantes espelhadas.
-
-**Risco / cuidados da correção**
-
-A mudança de contrato precisa de uma issue [BN][CONTRATO]. Abas abertas com o bundle antigo continuam usando a heurística até recarregar, o que é inofensivo porque o campo é opcional.
+</details>
 
 ---
 
-### BUG-049 · MÉDIA · Portal do Aluno não se recupera de módulo ausente após deploy: a tela inteira vira erro, sem a recarga única que o ADM já faz
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/student-portal/diagnostic-boundary-v1.tsx:14-29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/diagnostic-boundary-v1.tsx#L14-L29) |
-| Categoria | bug |
-| Severidade | MÉDIA |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C44 |
-| Outros locais | [`src/features/student-portal/shell/student-shell-v1.tsx:30-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.tsx#L30-L43)<br>[`src/student-portal/app.tsx:32-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/app.tsx#L32-L36)<br>[`src/student-portal/diagnostics-v1.ts:20-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/diagnostics-v1.ts#L20-L35)<br>[`src/shared/ui/area-error-boundary-v1.tsx:41-48`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/shared/ui/area-error-boundary-v1.tsx#L41-L48)<br>[`workers/student-portal/edge/[[path]].ts:104-114`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/edge/%5B%5Bpath%5D%5D.ts#L104-L114) |
-
-**Evidência**
-
-`````tsx
-diagnostic-boundary-v1.tsx:14-16
-  override componentDidCatch(error: Error): void {
-    if (!isStudentModuleFailureV1(error)) reportStudentDiagnosticV1('render');
-  }
-:23-24
-  <Alert.Title>Não foi possível carregar esta área.</Alert.Title>
-  <Button onPress={() => window.location.reload()}>Recarregar página</Button>
-
-As páginas preguiçosas do Portal só marcam a falha (student-shell-v1.tsx:30-43):
-  const FrequencyPageV3 = lazy(() => import(...)....catch(markStudentModuleFailureV1),
-O mesmo vale para o login (app.tsx:32-36). O edge responde 404 JSON para asset inexistente (workers/student-portal/edge/[[path]].ts:104-114: `if (upstream.status !== 200 ...) return [portalJsonV1(portalFailureV1('unavailable'), 404), ...]`).
-Já o ADM recarrega uma vez por minuto (area-error-boundary-v1.tsx:41-48):
-  if (allowDraftNavigationV1() && shouldReloadFailedModuleV1(error, window.history, Date.now())) window.location.reload();
-`````
-
-**Problema**
-
-Depois de cada publicação do Portal, os chunks com hash da versão anterior deixam de existir. Um aluno com o Portal aberto (abas de celular ficam vivas por dias) que toca em Frequência, Horário ou Ocorrências, ou cuja sessão expira e precisa do chunk de login, recebe 404 no import(). O erro sobe até o único boundary, que fica na raiz. O resultado é que o Portal inteiro (cabeçalho, botão Sair, notas já exibidas) some e aparece só 'Não foi possível carregar esta área.'. Não há recuperação automática, ao contrário do ADM, que já resolve esse caso com shouldReloadFailedModuleV1. Além disso, o POST de diagnóstico (diagnostics-v1.ts:20-35) não usa keepalive, então uma recarga logo em seguida pode cancelar o sinal 'module-load'.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) src/student-portal/diagnostic-boundary-v1.tsx:14-16. ANTES: `override componentDidCatch(error: Error): void { if (!isStudentModuleFailureV1(error)) reportStudentDiagnosticV1('render'); }`. DEPOIS:
-```ts
-import { shouldReloadFailedModuleV1 } from '../shared/live-data/route-load-failure-v1';
-...
-override componentDidCatch(error: Error): void {
-  if (!isStudentModuleFailureV1(error)) { reportStudentDiagnosticV1('render'); return; }
-  try {
-    if (shouldReloadFailedModuleV1(error, window.history, Date.now())) window.location.reload();
-  } catch { /* a mensagem abaixo continua disponível */ }
-}
-```
-O import é permitido no bundle do aluno: build/browser-boundary-v1.ts só bloqueia server/, functions/, workers/, src/auth e src/features/(gradebook|student-portal-admin). shouldReloadFailedModuleV1 grava a marca em history.state e limita a 1 recarga a cada 60 s, sem laço.
-2) src/student-portal/diagnostics-v1.ts:20-27: acrescente `keepalive: true` nas opções do fetch, para o diagnóstico 'module-load' sobreviver à recarga.
-3) Aplique junto o achado da regex divergente em route-load-failure-v1.ts, para que 'Unable to preload CSS' também dispare a recarga.
-4) Testes em tests/observability/student-diagnostics-v1.test.tsx: marque `Error('Failed to fetch dynamically imported module: /assets/x.js')` com markStudentModuleFailureV1, renderize um filho que lança esse erro e espere `location.reload` chamado 1 vez (espione com vi.spyOn em um objeto location substituível). Uma segunda falha dentro de 60 s não recarrega. Erro de render comum continua sem reload.
-5) Validação real: com uma aba do Portal aberta, publique uma versão nova e toque em Frequência. A página deve recarregar uma vez e abrir normalmente.
-
-**Ganho**
-
-Elimina a tela de erro do Portal inteiro para todos os alunos com aba antiga após cada publicação. Alinha o Portal ao comportamento já homologado no ADM.
-
-**Risco / cuidados da correção**
-
-Baixo. A recarga perde só o que não está salvo na tela do aluno (por exemplo, uma senha sendo digitada). A sessão fica no cookie e o Portal volta à página inicial. O limite de 60 s em history.state impede recarga em laço.
-
----
-
-### BUG-050 · MÉDIA · Demo pública do Portal quebra inteira (tela branca) com 'Exemplo completo' e 'Usar termos de conclusão' desligado
+### BUG-045 · MÉDIA · Demo pública do Portal quebra inteira (tela branca) com 'Exemplo completo' e 'Usar termos de conclusão' desligado
 
 | Campo | Valor |
 |---|---|
@@ -3342,7 +3351,7 @@ Baixo. A recarga perde só o que não está salvo na tela do aluno (por exemplo,
 | Categoria | bug |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C45 |
 | Outros locais | [`src/student-portal/portal-demo-app-v1.tsx:613-628`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/portal-demo-app-v1.tsx#L613-L628)<br>[`src/student-portal/portal-demo-app-v1.tsx:917-919`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/portal-demo-app-v1.tsx#L917-L919)<br>[`src/student-portal/portal-demo-app-v1.tsx:1202-1209`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/portal-demo-app-v1.tsx#L1202-L1209)<br>[`shared/student-portal-contracts/term-closing-catalog-v1.ts:74-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/term-closing-catalog-v1.ts#L74-L78)<br>[`server/student-portal/academic/term-closing-v1.ts:159-162`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/term-closing-v1.ts#L159-L162)<br>[`src/public-portal-demo/main.tsx:10-19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/public-portal-demo/main.tsx#L10-L19) |
 
@@ -3364,23 +3373,24 @@ O catálogo shared/student-portal-contracts/term-closing-catalog-v1.ts tem 'acti
 
 **Problema**
 
-Na demo pública (e no preview local ui-preview.html), basta escolher Dados = "Exemplo completo (T1–T3)" e desmarcar "Usar termos de conclusão", em qualquer ordem. simulateAdminV1 passa então o fechamento T1 de Geografia (subjectId 900005) por asProgressV1, que transforma 'action.keep' em 'progress.action.keep'. Esse código não existe no z.enum do contrato, e o parse lança ZodError dentro do useMemo durante o render. Como nenhum error boundary envolve o componente, o React desmonta a raiz inteira: a página fica em branco, sem o aviso de demonstração, até ser recarregada. A causa é um dado da demo que o motor real nunca produz. server/student-portal/academic/term-closing-v1.ts:159-162 só emite 'action.assessments' ou 'action.catch-up' em T1/T2 (e 'action.recovery' na linha 126). Assim, a demo também mostra no modo conclusão uma frase ('Agora: continue nesse ritmo.') que nenhum aluno verá em produção. Nenhum teste executa as combinações do simulador: one-preview-v3.test.ts só verifica chaves por texto.
+Na demo pública (e no preview local ui-preview.html), basta escolher Dados = "Exemplo completo (T1–T3)" e desmarcar "Usar termos de conclusão", em qualquer ordem, para a página quebrar. Isso vale com os demais controles no padrão: Acesso liberado, Relatório do trimestre ligado, estado Regular e 'Só 1 disciplina' desmarcado. simulateAdminV1 (linhas 916-919) passa então o fechamento T1 de Geografia (subjectId 900005, linha 714) por asProgressV1 (linhas 613-628). Essa função troca 'action.keep' por 'progress.action.keep', código que não existe no z.enum de termClosingMessageV1 (shared/student-portal-contracts/term-closing-v1.ts:16, montado a partir das chaves de TERM_CLOSING_CATALOG_V1, onde os únicos progress.action.* são catch-up e assessments, linhas 167-176). O .parse da linha 621 lança ZodError dentro do useMemo de PortalDemoAppV1 (linhas 1202-1209), durante o render. Nenhum error boundary envolve <PortalDemoAppV1 /> em src/public-portal-demo/main.tsx:10-19, então o React desmonta a raiz inteira. A página fica em branco, sem o aviso de demonstração, até ser recarregada. A causa é um dado inventado que o motor real nunca produz: server/student-portal/academic/term-closing-v1.ts:159-162 só emite 'action.assessments' ou 'action.catch-up' em T1/T2, e 'action.recovery' na linha 126. Assim, no modo conclusão a demo também mostra uma frase ('Agora: siga do mesmo jeito no próximo trimestre.', variante 2 de 'action.keep') que nenhum aluno verá em produção. Nenhum teste executa as combinações do simulador: one-preview-v3.test.ts só confere chaves por texto.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) src/student-portal/portal-demo-app-v1.tsx:714 — use o código que o motor real emite para weight.activities (term-closing-v1.ts:161: weight !== 'weight.assessments' → 'action.catch-up'):
+1) src/student-portal/portal-demo-app-v1.tsx:714: use o código que o motor real emite quando o peso é de atividades (term-closing-v1.ts:161: weight !== 'weight.assessments' → 'action.catch-up'):
    ANTES:  reading('T1', 'point', 2, 'weight.activities', 'action.keep', 'strength.assessments'),
    DEPOIS: reading('T1', 'point', 2, 'weight.activities', 'action.catch-up', 'strength.assessments'),
-2) Feito isso, o Grep por "action.keep" em server/, shared/ e src/ só encontra shared/student-portal-contracts/term-closing-catalog-v1.ts:74-78. A entrada fica sem produtor (código morto no catálogo). Como é contrato compartilhado, a remoção dela fica para uma issue [CONTRATO] própria, sem alterar o catálogo nesta correção.
-3) Regressão pontual, sem novo serviço: em tests/student-portal/ui/redesign/one-preview-v3.test.ts, que já lê o fonte da demo como texto, acrescente:
+   O código 'progress.action.catch-up' tem 3 variantes no catálogo, então a variante 2 continua válida.
+2) Não altere o catálogo nesta correção. Depois do passo 1, o Grep por "action.keep" em server/, shared/ e src/ só encontra shared/student-portal-contracts/term-closing-catalog-v1.ts:74-78, além do rascunho docs/student-portal/TRIMESTER_CLOSING_PHRASES_DRAFT.md:104. A entrada fica sem produtor, mas é contrato compartilhado e frase aprovada pela escola (D6). Uma eventual remoção cabe a uma issue [CONTRATO] própria.
+3) Regressão pontual, sem novo serviço: em tests/student-portal/ui/redesign/one-preview-v3.test.ts, que já lê o fonte da demo em `preview` (linha 7), acrescente:
    import { TERM_CLOSING_CATALOG_V1 } from '../../../../shared/student-portal-contracts/term-closing-catalog-v1';
    it('every closing code of the preview has its Acompanhamento form', () => {
      const codes = [...preview.matchAll(/'((?:conclusion|weight|strength|action|line)\.[a-z-]+)'/gu)].map((m) => m[1]!);
      const progress = (c: string) => `progress.${c.replace('conclusion.good-with-point', 'conclusion.point')}`;
      expect(codes.filter((c) => !(progress(c) in TERM_CLOSING_CATALOG_V1))).toEqual([]);
    });
-   O teste falha hoje (encontra 'action.keep') e passa depois do passo 1.
-4) Validação: npx vitest run tests/student-portal/ui/redesign/one-preview-v3.test.ts. Depois, em npm run dev:student-portal, abra /ui-preview.html, vá em Simular admin, escolha Dados = Exemplo completo e desmarque "Usar termos de conclusão": a página deve continuar renderizando, e Geografia/1º tri deve mostrar a frase de Acompanhamento de catch-up. Repita na demo pública (npm run build:public-demo e vite preview na porta 4186).
+   Conferi o regex sobre o fonte atual: ele encontra 14 códigos distintos e só 'action.keep' não tem forma progress.*. O teste falha hoje e passa depois do passo 1.
+4) Validação: npx vitest run tests/student-portal/ui/redesign/one-preview-v3.test.ts. Depois, em npm run dev:student-portal, abra /ui-preview.html, vá em Simular admin, escolha Dados = Exemplo completo e desmarque "Usar termos de conclusão". A página deve continuar renderizando, e Geografia / 1º tri deve mostrar a frase de Acompanhamento de catch-up ('Agora: mantenha as próximas atividades em dia.'). Repita na demo pública (npm run build:public-demo e vite preview).
 
 **Ganho**
 
@@ -3390,9 +3400,108 @@ Elimina um travamento total da demo pública alcançável com dois cliques. A de
 
 Baixo: muda só um dado inventado da demo. Nenhum contrato ou código de produção do Portal é alterado.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O defeito existe e foi reproduzido. Executei o mesmo termClosingV1.safeParse com esbuild e node sobre o contrato real, e o objeto que asProgressV1 gera para 900005/T1 falha com ["invalid_value",["action","code"]]. Com 'progress.action.catch-up' o parse passa. Só o conjunto 'example' usa os subjectIds 9000xx: showcase usa 940001+, trend 930001+ e recovery 950001+. O caminho é este: Dados=Exemplo completo, com os padrões accessEnabled, showTermClosing e regular, mais 'Usar termos de conclusão' desligado. O ZodError é lançado no useMemo de PortalDemoAppV1 (linhas 1202-1209), e src/public-portal-demo/main.tsx não tem error boundary. O DiagnosticBoundary de src/student-portal/diagnostic-boundary-v1.tsx não envolve esse ponto. O motor real (server/student-portal/academic/term-closing-v1.ts:126 e 159-162) nunca emite 'action.keep', e o Grep só encontra esse código no catálogo (linha 74), na demo (linha 714) e no rascunho docs/student-portal/TRIMESTER_CLOSING_PHRASES_DRAFT.md:104. A correção e o teste propostos estão certos: rodei o regex do teste sobre o fonte, e ele só acusa 'action.keep'. Um ajuste no texto: a função reading() usa variant 2, então no modo conclusão a demo mostra 'Agora: siga do mesmo jeito no próximo trimestre.', e não 'Agora: continue nesse ritmo.' (essa é a variante 0). A severidade média é adequada: a página pública cai inteira com dois cliques, sem perda de dados.
+
+</details>
+
 ---
 
-### BUG-051 · BAIXA · repair-orphan infere a gravação do secret Pages por deploys manuais e pode remover o certificado já gravado e publicado
+### BUG-046 · MÉDIA · A reserva do cron do Portal conta a própria amostra como sinal de vida: com o notas-onedrive-sync parado, roda a cada 10 min e, em uma das fases, nunca executa a retenção nem a poda da meia-noite
+
+| Campo | Valor |
+|---|---|
+| Local | [`workers/student-portal/index.ts:174-210`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/index.ts#L174-L210) |
+| Categoria | logica |
+| Severidade | MÉDIA |
+| Confiança do auditor | alta |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C46 |
+| Outros locais | [`server/student-portal/observability/health-history-v1.ts:46-47`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/health-history-v1.ts#L46-L47)<br>[`migrations/observability/0001_portal_health_history_v1.sql:9`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/observability/0001_portal_health_history_v1.sql#L9)<br>[`server/student-portal/composition/health-history-v1.ts:31-60`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/health-history-v1.ts#L31-L60)<br>[`wrangler.student-portal.jsonc:72`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/wrangler.student-portal.jsonc#L72)<br>[`workers/notas-onedrive-sync/index.ts:488-520`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/notas-onedrive-sync/index.ts#L488-L520) |
+
+**Evidência**
+
+`````ts
+index.ts:183-184:
+  await sql.unsafe(`SELECT coalesce(max(bucket_at) < now() - interval '12 minutes', true) AS late
+        FROM system_health.portal_sample_v1`);
+index.ts:202-208: if (env.PORTAL_SCHEDULER === 'notas-onedrive-sync') { if (!(await schedulerStalledV1(env))) return; ... await scheduledWorkV1(env, Math.floor(controller.scheduledTime / 300_000) * 300_000); }
+wrangler.student-portal.jsonc:72: "triggers": { "crons": ["2-59/5 * * * *"] }
+server/student-portal/observability/health-history-v1.ts:46-47 e a migration 0001_portal_health_history_v1.sql:9: bucket_at = date_bin(interval '5 minutes', statement_timestamp(), ...). Ou seja, o balde vem do horário em que a amostra é gravada, não de quem a grava.
+scheduledWorkV1 (index.ts:44) chama portalHistoryScheduledV1, e é essa função que grava a amostra.
+`````
+
+**Problema**
+
+schedulerStalledV1 (index.ts:179-190) decide se o agendador principal (notas-onedrive-sync, que chama PortalSchedulerEntrypoint.run a cada minuto) parou. O critério é a amostra de saúde mais recente: `SELECT coalesce(max(bucket_at) < now() - interval '12 minutes', true) AS late FROM system_health.portal_sample_v1` (linhas 183-184). Só que a própria reserva também grava essa amostra. scheduledWorkV1 (linhas 40-46) inclui portalHistoryScheduledV1, que recebe o horário arredondado para múltiplo de 5 min (linha 208) e por isso passa no filtro `Math.floor(scheduledTime / 60_000) % 5 !== 0` (server/student-portal/composition/health-history-v1.ts:39). O bucket_at vem do horário real do INSERT: date_bin de 5 min sobre statement_timestamp() (migrations/observability/0001_portal_health_history_v1.sql:9). O cron é '2-59/5' (wrangler.student-portal.jsonc:74).
+
+Simulação, com o principal parado:
+- Fase A, último balde do principal :10. Em :12 e :17 pula. Em :22 (:10 < :10:0x) roda com horário :20 e grava o balde :20. Em :27 pula (:20 < :15 é falso) por causa da amostra que acabou de gravar. Em :32 roda (:30), em :37 pula, e assim por diante. Retenção e poda rodam (minuto arredondado múltiplo de 10), mas histórico e sinais ficam só nos baldes :x0, com lacuna em todo :x5.
+- Fase B, último balde do principal :15. A reserva roda em :27, :37, :47... com horário arredondado :25, :35, :45... Histórico e sinais ficam só em :x5. portalScheduledV1 (server/student-portal/composition/scheduled-v1.ts:27-31) só trabalha quando o minuto é múltiplo de 10 ou quando o horário formatado em America/Bahia é '00:00', e um horário :x5 nunca satisfaz nenhuma das duas condições. Assim, as limpezas de cleanupPortalLiveEventsV1, cleanupPortalV1, cleanup_reconciliation_credentials_v1 e cleanup_reconciliation_pending_v1 (scheduled-v1.ts:36-43) e a poda diária prune_publication_source_v1 (47-55) nunca rodam enquanto o principal estiver parado.
+
+Consequências durante a falha: (1) a reserva roda a cada 10 min, e não a cada 5 como dizem os comentários das linhas 175-177 e 203; (2) o histórico de saúde e os sinais (portalSignalsScheduledV1, signals-v1.ts:39-40) ficam com um balde vazio a cada dois; (3) a drenagem agendada da outbox de live (dispatchPortalLiveEventsV1) passa a ocorrer a cada 10 min (comandos, drainLive e logout ainda disparam drenagens próprias, então isso afeta só as sobras); (4) na fase B, a retenção de privacidade e a poda diária param totalmente. Nenhum teste cobre esse caminho: grep por 'portal-scheduler-fallback' ou 'schedulerStalled' em tests/ não encontra nada.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+Opção A, recomendada: considerar apenas as amostras gravadas no próprio minuto do balde. O principal grava em :x0/:x5, com observed_at poucos segundos depois de bucket_at. A reserva grava em :x2/:x7, com observed_at >= bucket_at + 2 min.
+
+1) server/student-portal/observability/health-history-v1.ts, logo após recordPortalHistoryV1 (linha 69): exportar a decisão para poder testá-la.
+```ts
+/** Late when the last sample written in its own bucket minute (the main scheduler's) is older than 12 min. */
+export async function portalSchedulerLateV1(sql: StudentPortalPostgresSqlV1): Promise<boolean> {
+  const [row] = await sql.unsafe(`SELECT coalesce(max(bucket_at) < now() - interval '12 minutes', true) AS late
+    FROM system_health.portal_sample_v1
+    WHERE observed_at < bucket_at + interval '2 minutes'`);
+  return (row as { late?: unknown } | undefined)?.late !== false;
+}
+```
+Se só houver amostras da reserva, max() devolve NULL, o coalesce dá true e a reserva continua rodando a cada 5 min até o principal gravar de novo. A tabela tem no máximo 30 dias × 288 linhas, então a varredura é desprezível.
+
+2) workers/student-portal/index.ts:181-185. ANTES:
+```ts
+return await portalDatabaseV1(env, 'cleanup', async (sql) => {
+  const [row] =
+    await sql.unsafe(`SELECT coalesce(max(bucket_at) < now() - interval '12 minutes', true) AS late
+    FROM system_health.portal_sample_v1`);
+  return (row as { late?: unknown } | undefined)?.late !== false;
+});
+```
+DEPOIS:
+```ts
+return await portalDatabaseV1(env, 'cleanup', (sql) => portalSchedulerLateV1(sql));
+```
+com `import { portalSchedulerLateV1 } from '../../server/student-portal/observability/health-history-v1';`.
+
+3) index.ts:174-178: atualizar o comentário. A verificação considera só as amostras gravadas no minuto do próprio balde (as do principal), porque as da reserva (:x2/:x7) não podem contar como sinal de vida.
+
+4) Teste em tests/student-portal/admin/history-1091.postgres.ts, que já cria a tabela pela migration e usa o owner para gravar bucket_at/observed_at (constante `insert`, linhas 40-42). Chamar portalSchedulerLateV1(adapter(portal)) com a role student_portal_app, que tem SELECT:
+(a) tabela vazia: true;
+(b) amostra do principal com bucket_at = date_bin('5 minutes', now() - interval '15 minutes', '2000-01-01Z') e observed_at = bucket_at + interval '10 seconds', mais uma da reserva com bucket_at = date_bin(... now() - interval '5 minutes' ...) e observed_at = bucket_at + interval '150 seconds': espera-se true (o código atual devolve false, o que reproduz o defeito);
+(c) só uma amostra do principal com bucket_at = date_bin(... now() - interval '5 minutes' ...) e observed_at = bucket_at + interval '10 seconds': espera-se false.
+O CHECK da tabela (observed_at >= bucket_at e < bucket_at + 5 min) aceita esses valores.
+
+Opção B, mais simples e menos tolerante: trocar `interval '12 minutes'` por `interval '6 minutes'` na linha 183. A reserva passa a rodar a cada 5 min, mas também dispara quando o principal perde uma única amostra (hoje tolera duas). O trabalho é idempotente: ON CONFLICT e advisory lock em recordPortalHistoryV1, limpezas idempotentes.
+
+Validação: rodar só o history-1091.postgres.ts com PORTAL_TEST_DATABASE_URL local e depois `npm run verify`/CI no head final. Em produção, numa falha do notas-onedrive-sync, o evento 'portal-scheduler-fallback' deve aparecer a cada 5 min, o histórico de saúde não deve ter baldes alternados vazios e a retenção deve rodar nos minutos múltiplos de 10.
+
+**Ganho**
+
+A reserva cumpre o que promete: o minuto do Portal roda a cada 5 min durante uma falha do agendador principal, sem lacunas alternadas no histórico de saúde e nos sinais e sem dobrar o atraso da outbox de live.
+
+**Risco / cuidados da correção**
+
+Baixo. Muda só a consulta de decisão. Se o principal voltar com atraso de mais de 2 min no minuto :x0/:x5, a amostra dele seria ignorada uma vez, o que causa no máximo uma execução extra da reserva. O trabalho é idempotente: amostra com ON CONFLICT e advisory lock, limpezas idempotentes.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O defeito existe e a simulação do auditor está certa. O bucket_at vem de date_bin(statement_timestamp()) no INSERT (migration 0001:9 e health-history-v1.ts:46-47). A execução de reserva grava a amostra porque scheduledWorkV1 (index.ts:40-46) chama portalHistoryScheduledV1, e o arredondamento para múltiplo de 5 (index.ts:208) faz passar o filtro de minuto %5 (composition/health-history-v1.ts:39). A própria amostra da reserva passa então a contar como sinal de vida (index.ts:183-184), e a reserva só roda a cada 10 min. Não há teste do caminho (grep sem resultado em tests/). Ajuste necessário: a afirmação de que a limpeza não é afetada está errada em metade dos casos. A fase depende do último balde gravado pelo agendador principal. Se ele parou depois de gravar :15, a reserva roda em :27, :37... com horário arredondado para :25, :35... Como portalScheduledV1 exige minuto %10 === 0 ou pruneDue (scheduled-v1.ts:28-31), a retenção de privacidade e a poda da meia-noite (prune_publication_source_v1) deixam de rodar enquanto a falha durar. Corrijo também a linha do cron (wrangler.student-portal.jsonc:74, não 72) e sugiro um local de teste que já existe e no qual o owner grava bucket_at/observed_at (history-1091.postgres.ts). A severidade média se mantém: o efeito só aparece quando o agendador principal falha, mas nesse cenário a reserva não cumpre seu papel.
+
+</details>
+
+---
+
+### BUG-047 · BAIXA · repair-orphan infere a gravação do secret Pages por deploys manuais e pode remover o certificado já gravado e publicado
 
 | Campo | Valor |
 |---|---|
@@ -3490,7 +3599,7 @@ Verificador: A lacuna existe. O guard (503-510) só olha deploys `event=workflow
 
 ---
 
-### BUG-052 · BAIXA · browserBoundaryV1 testa o caminho absoluto: clonar o repo sob uma pasta /workers/, /server/ ou /functions/ quebra todo build
+### BUG-048 · BAIXA · browserBoundaryV1 testa o caminho absoluto: clonar o repo sob uma pasta /workers/, /server/ ou /functions/ quebra todo build
 
 | Campo | Valor |
 |---|---|
@@ -3568,7 +3677,86 @@ Verificador: Reproduzido de novo: o build de `.../c01-demo-probe/workers/app/ent
 
 ---
 
-### BUG-053 · BAIXA · public/404.html usa <style> embutido que a CSP do próprio site bloqueia: a página de erro aparece sem estilo
+### BUG-049 · BAIXA · Avisos da checagem noturna da poda (EVIDENCE_*) duplicam no painel: uma linha nova por noite em vez de contar repetições
+
+| Campo | Valor |
+|---|---|
+| Local | [`migrations/attendance/0028_evidence_check_stored_absences_v2.sql:168-175`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0028_evidence_check_stored_absences_v2.sql#L168-L175) |
+| Categoria | logica |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | X2 |
+| Outros locais | [`server/attendance/failure-log-v2.ts:73-91`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/failure-log-v2.ts#L73-L91)<br>[`server/attendance/service-v2.ts:659-664`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L659-L664)<br>[`src/features/gradebook/import/frequency-panel-v2.tsx:570-591`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/frequency-panel-v2.tsx#L570-L591)<br>[`tests/attendance/postgres-v2.test.ts:888-920`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/postgres-v2.test.ts#L888-L920) |
+
+**Evidência**
+
+`````sql
+0028:169-175 (corpo atual de prune_superseded_evidence_v2):
+  IF NOT p_dry_run THEN
+    INSERT INTO attendance.failure_v2(origin,operation,code,detail,fingerprint)
+    SELECT 'admin','evidence-pruning',v.code,format('Revisar %s registro(s) no banco.',v.n),'admin|evidence-pruning|'||v.code
+    FROM (VALUES('EVIDENCE_WITHOUT_ORIGIN',...),('EVIDENCE_UNPROVEN',...)) v(code,n) WHERE v.n>0;
+O agrupamento do app só junta repetições em 10 minutos (failure-log-v2.ts:73-77: `WHERE fingerprint=$1 AND last_at>clock_timestamp()-interval '10 minutes'`), e a função noturna nem passa por ele.
+service-v2.ts:659-664 lista cada linha dos 7 dias (`ORDER BY last_at DESC LIMIT 100`), e frequency-panel-v2.tsx:570-591 mostra uma <li> por linha, com suporte a ' · N vezes desde …' que aqui nunca é usado.
+`````
+
+**Problema**
+
+A versão vigente de attendance.prune_superseded_evidence_v2 (0028:169-175) grava o aviso com um INSERT direto em attendance.failure_v2 a cada execução real, uma vez por noite às 03:00 UTC (collector/0010:8-12):
+  INSERT INTO attendance.failure_v2(origin,operation,code,detail,fingerprint)
+  SELECT 'admin','evidence-pruning',v.code,format('Revisar %s registro(s) no banco.',v.n),'admin|evidence-pruning|'||v.code
+  FROM (VALUES(...)) v(code,n) WHERE v.n>0;
+O agrupamento de repetições só existe no caminho do app (server/attendance/failure-log-v2.ts:73-77, `WHERE fingerprint=$1 AND last_at>clock_timestamp()-interval '10 minutes'`), e a função noturna não passa por ele. Enquanto a anomalia persistir, cada noite cria outra linha com o mesmo fingerprint. A lista 'Falhas dos últimos 7 dias' lê cada linha (service-v2.ts:659-664, `ORDER BY last_at DESC LIMIT 100`) e o painel desenha uma <li> por linha (frequency-panel-v2.tsx:570-591). O resultado são até 7 linhas iguais de 'Falta sem registro de origem' e outras 7 de 'Falta só em ficha sem aula', quando deveria haver uma linha com ' · N vezes desde …', que o painel já sabe exibir (:577-580). O ruído empurra para baixo as falhas reais do Coletor. O rule_version fixo em '0009-record-without-lesson' não é defeito: identifica a regra de poda, que a 0028 manteve, como já fizeram 0021 e 0023.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) Criar migrations/attendance/0031_evidence_check_notice_once_v2.sql (ajustar o número se outro achado usar 0031) com BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='60s'; e `CREATE OR REPLACE FUNCTION attendance.prune_superseded_evidence_v2(p_dry_run boolean DEFAULT false, p_note text DEFAULT NULL)`, copiando literalmente 0028:12-177 e alterando só o bloco 0028:169-175.
+   ANTES:
+   IF NOT p_dry_run THEN
+     INSERT INTO attendance.failure_v2(origin,operation,code,detail,fingerprint)
+     SELECT 'admin','evidence-pruning',v.code,format('Revisar %s registro(s) no banco.',v.n),'admin|evidence-pruning|'||v.code
+     FROM (VALUES('EVIDENCE_WITHOUT_ORIGIN',(v_checks->>'occurrencesWithoutEvidence')::bigint),
+                 ('EVIDENCE_UNPROVEN',(v_checks->>'unprovenRecordWithoutLesson')::bigint)) v(code,n)
+     WHERE v.n>0;
+   END IF;
+   DEPOIS:
+   IF NOT p_dry_run THEN
+     WITH v(code,n) AS (VALUES('EVIDENCE_WITHOUT_ORIGIN',(v_checks->>'occurrencesWithoutEvidence')::bigint),
+                              ('EVIDENCE_UNPROVEN',(v_checks->>'unprovenRecordWithoutLesson')::bigint)),
+     repeated AS (
+       UPDATE attendance.failure_v2 f SET last_at=clock_timestamp(),occurrences=f.occurrences+1,
+         detail=format('Revisar %s registro(s) no banco.',v.n)
+       FROM v WHERE v.n>0 AND f.fingerprint='admin|evidence-pruning|'||v.code
+         AND f.last_at>clock_timestamp()-interval '36 hours'
+       RETURNING v.code)
+     INSERT INTO attendance.failure_v2(origin,operation,code,detail,fingerprint)
+     SELECT 'admin','evidence-pruning',v.code,format('Revisar %s registro(s) no banco.',v.n),'admin|evidence-pruning|'||v.code
+     FROM v WHERE v.n>0 AND v.code NOT IN (SELECT code FROM repeated);
+   END IF;
+   Manter `VALUES('0009-record-without-lesson',p_dry_run,p_note)` (0028:82) como está. O UPDATE usa o índice frequency_failure_repeat_v2(fingerprint,last_at DESC) da 0005:20. CREATE OR REPLACE preserva dono e ACL, e a 0009:205-212 continua valendo. Conferir com diff contra a 0028 que nenhuma outra linha mudou.
+2) Nenhuma mudança em TypeScript nem no painel, que já exibe occurrences > 1 (frequency-panel-v2.tsx:577-580; service-v2.ts:610 já mapeia occurrences).
+3) tests/attendance/synthetic-fixture-v2.ts: acrescentar `readFileSync('migrations/attendance/0031_evidence_check_notice_once_v2.sql', 'utf8'),` logo depois da linha 46 (0029). tests/attendance/native-stack-v2.integration.test.ts já lê a pasta inteira com readdirSync e não muda.
+4) tests/attendance/postgres-v2.test.ts, caso 'pruning never removes evidence it cannot prove elsewhere…' (:888-918): depois das asserções atuais, chamar de novo `await pg.query('SELECT attendance.prune_superseded_evidence_v2()')` e verificar que `(await status()).failures` continua com 2 itens (EVIDENCE_UNPROVEN e EVIDENCE_WITHOUT_ORIGIN) e que `failures.every((f) => f.occurrences === 2)`. Rodar `npx vitest run tests/attendance/postgres-v2.test.ts`.
+5) Validar em produção, só com leitura, depois de duas noites: `SELECT code,count(*),max(occurrences) FROM attendance.failure_v2 WHERE operation='evidence-pruning' GROUP BY code;` deve dar no máximo 1 linha por código.
+
+**Ganho**
+
+O painel de Frequência para de repetir o mesmo aviso até 7 vezes, e as falhas reais do Coletor ficam visíveis. A trilha prune_run_v2 volta a indicar qual versão das checagens gerou cada execução.
+
+**Risco / cuidados da correção**
+
+Baixo. Só muda a forma de registrar o aviso, e a poda continua igual. A migration copia o corpo inteiro da função, então é preciso conferir o diff contra a 0028 para não alterar outra linha.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: A duplicação existe: o INSERT direto em 0028:169-175 não agrupa repetições, e o agrupamento de failure-log-v2.ts:73-77 só vale para o caminho do app, com janela de 10 minutos. Já a segunda parte do achado (rule_version fixo) não procede. 0021:78, 0023:80 e 0028:82 mantêm '0009-record-without-lesson' de propósito, porque o campo identifica a regra de poda, e o próprio cabeçalho da 0028 (linhas 6-7) diz que as regras de poda não mudaram. Também corrigi o roteiro de testes: synthetic-fixture-v2.ts enumera as migrations explicitamente (linhas 32-46), mas native-stack-v2.integration.test.ts lê a pasta com readdirSync e não precisa de mudança.
+
+</details>
+
+---
+
+### BUG-050 · BAIXA · public/404.html usa <style> embutido que a CSP do próprio site bloqueia: a página de erro aparece sem estilo
 
 | Campo | Valor |
 |---|---|
@@ -3577,7 +3765,7 @@ Verificador: Reproduzido de novo: o build de `.../c01-demo-probe/workers/app/ent
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C05 |
+| Lote(s) de origem | C05, X3 |
 | Outros locais | [`public/`](https://github.com/mcpmieda/ecossistema/tree/f0b1f6c55224595d80b9ff2590a7336d7f80581d/public)_headers:1-2<br>[`AGENTS.md:23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/AGENTS.md#L23) |
 
 **Evidência**
@@ -3613,6 +3801,19 @@ A página 404 passa a ser exibida como projetada, sem violação de CSP e sem cr
 
 Muito baixo: arquivo estático novo, sem alterar a CSP.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **X3** — Página 404 do Centro usa <style> embutido, bloqueado pela CSP de produção (abre sem estilo) ([`public/404.html:9-17`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/public/404.html#L9-L17))
+
+  Correção proposta por esse lote:
+
+  1) Criar public/404.css com as regras das linhas 10-16 (sem alteração).
+  2) public/404.html:9-17: trocar o bloco <style> por <link rel="stylesheet" href="/404.css" />.
+  3) Nenhuma mudança de CSP nos 4 locais (style-src 'self' já cobre o arquivo).
+  4) Validação: em preview/produção abrir um caminho inexistente (ex.: /nao-existe.txt) e conferir no DevTools que não há violação de CSP e que a página está estilizada.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: Conferido: public/404.html:9-17 tem um <style> embutido, e a hash SHA-256 do conteúdo, calculada sobre o arquivo, é 'g5H/MzQmtaznrlUJOD6iYLyYqoKmgqM2mu0esbRUDsU=', diferente da única hash permitida em public/_headers:2. public/_routes.json só envia /auth/*, /api/* e /frequency-collector/* às Functions, então o 404 é resposta estática do Pages e recebe a regra /* do _headers. O navegador bloqueia o estilo, e a página aparece sem formatação e com violação de CSP. vite.config.ts não define publicDir:false (só a demo define), então um public/404.css é copiado para dist. A correção segue AGENTS.md:23 (copiar a regra para um CSS próprio, sem afrouxar a CSP), é completa e tem risco mínimo. A severidade baixa é justa.
@@ -3621,53 +3822,7 @@ Verificador: Conferido: public/404.html:9-17 tem um <style> embutido, e a hash S
 
 ---
 
-### BUG-054 · BAIXA · Página 404 do Centro usa <style> embutido, bloqueado pela CSP de produção (abre sem estilo)
-
-| Campo | Valor |
-|---|---|
-| Local | [`public/404.html:9-17`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/public/404.html#L9-L17) |
-| Categoria | bug |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X3 |
-| Outros locais | [`public/`](https://github.com/mcpmieda/ecossistema/tree/f0b1f6c55224595d80b9ff2590a7336d7f80581d/public)_headers:2 |
-
-**Evidência**
-
-`````
-public/404.html:9-17
-    <style>
-      :root { font-family: system-ui, sans-serif; color: #18181b; background: #f4f4f5; }
-      ...
-    </style>
-public/_headers:1-2
-/*
-  Content-Security-Policy: ... style-src 'self' 'sha256-38RhXrc7EdReTKsOm23ZPOCUgniTUUcjky8QOOrQx6o='; ...
-`````
-
-**Problema**
-
-A CSP aplicada a /* só permite o hash do <style> do React Aria; o bloco da 404 tem outro hash e é descartado pelo navegador, então a página de endereço inexistente aparece sem layout. É exatamente o caso que o AGENTS.md manda resolver levando as regras para arquivo CSS (não com 'unsafe-inline' nem novo hash).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Criar public/404.css com as regras das linhas 10-16 (sem alteração).
-2) public/404.html:9-17: trocar o bloco <style> por <link rel="stylesheet" href="/404.css" />.
-3) Nenhuma mudança de CSP nos 4 locais (style-src 'self' já cobre o arquivo).
-4) Validação: em preview/produção abrir um caminho inexistente (ex.: /nao-existe.txt) e conferir no DevTools que não há violação de CSP e que a página está estilizada.
-
-**Ganho**
-
-Página de erro legível e coerente com a política de CSP do projeto.
-
-**Risco / cuidados da correção**
-
-Nenhum.
-
----
-
-### BUG-055 · BAIXA · Parser de argumentos do operador Cloudflare não trata indexOf = -1: o default 'capabilities' fica inalcançável e um --output ausente vira nome de arquivo
+### BUG-051 · BAIXA · Parser de argumentos do operador Cloudflare não trata indexOf = -1: o default 'capabilities' fica inalcançável e um --output ausente vira nome de arquivo
 
 | Campo | Valor |
 |---|---|
@@ -3752,509 +3907,6 @@ Muito baixo: as invocações do workflow, que passam todas as flags, mantêm o m
 <details><summary>Notas da verificação</summary>
 
 Verificador: O bug é real: indexOf devolve -1 e o código lê argv[0]. Sem --operation, operation vira '--token-kind' e o script lança 'Unsupported Cloudflare operator operation'. Sem --output, output vira o primeiro token (por exemplo '--operation') e o JSON é gravado num arquivo com esse nome. Um ponto do texto original está errado: não existe 'invocação documentada' sem --operation. docs/infra/CLOUDFLARE_OPERATOR.md só nomeia o executor, e o workflow sempre passa as três flags (cloudflare-on-demand.yml:143-189). Também há solução mais simples e padrão que um helper novo: `parseArgs` de node:util, já embutido no Node usado pelo workflow. Testei em Node 22 que ele aplica o default e rejeita '--output --operation' como ambíguo.
-
-</details>
-
----
-
-### BUG-056 · BAIXA · Pós-condição do add espera só ~5 s, sem pause injetável; se falhar, o rollback não roda e fica um certificado órfão
-
-| Campo | Valor |
-|---|---|
-| Local | [`scripts/entra/maintenance-rotate.ts:332-350`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/maintenance-rotate.ts#L332-L350) |
-| Categoria | logica |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C06 |
-| Outros locais | [`scripts/entra/maintenance-rotate.ts:385-401`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/maintenance-rotate.ts#L385-L401)<br>[`scripts/entra/maintenance-rotate.ts:454-481`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/maintenance-rotate.ts#L454-L481)<br>[`.github/workflows/entra-maintenance.yml:372-393`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/entra-maintenance.yml#L372-L393) |
-
-**Evidência**
-
-`````ts
-scripts/entra/maintenance-rotate.ts:336-342
-```ts
-  for (let attempt = 0; !created && attempt < 5; attempt++) {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    after = await readTarget(fetcher, token, input.target, objectId);
-```
-comparado com :385-401 (remove) e :454-481 (finalize): `const pause = input.pause ?? (...)` e `for (let attempt = 0; attempt < 10; attempt++)`.
-.github/workflows/entra-maintenance.yml:374 `if [ "$status" -ne 0 ] && [ "$secret_written" != "true" ] && [ -n "$graph_key_id" ]; then` e :393 `graph_key_id="$(jq -r '.newGraphKeyId // empty' ...)"`.
-`````
-
-**Problema**
-
-Depois do PATCH, o add tolera no máximo 5 leituras defasadas, cerca de 5 s, usando setTimeout fixo. Remove e finalize, para o mesmo tipo de convergência eventual do Graph, toleram 10 tentativas e aceitam `pause` injetável, o que permite testar a espera. Se a réplica demorar mais, o script lança 'add-certificate-postcondition-failed' sem imprimir nada no stdout. O PATCH, porém, já foi aplicado. No workflow, graph_key_id fica vazio, o trap de rollback (linha 374) não remove nada e o certificado novo fica órfão no Entra. A partir daí cada nova 'rotate' é bloqueada (exige 2 certificados, linha 287) até alguém rodar repair-orphan manualmente. A variante do add sem pause injetável também não tem teste de convergência, enquanto remove e finalize têm (testes com staleReadsAfterPatch).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) scripts/entra/maintenance-rotate.ts:275-285. Acrescentar `pause?: (ms: number) => Promise<void>;` à entrada de addRotationCertificate, como em removeExactCertificate (linha 369).
-2) Linhas 332-350. Usar o mesmo padrão de convergência das outras operações.
-ANTES:
-```ts
-  let after = await readTarget(fetcher, token, input.target, objectId);
-  let created = after.keys.find(...);
-  for (let attempt = 0; !created && attempt < 5; attempt++) {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    after = await readTarget(...);
-    created = after.keys.find(...);
-  }
-```
-DEPOIS:
-```ts
-  const pause = input.pause ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
-  let after = await readTarget(fetcher, token, input.target, objectId);
-  let created = after.keys.find(isNew);
-  for (let attempt = 0; !created && attempt < 9; attempt++) {
-    await pause(1000);
-    after = await readTarget(fetcher, token, input.target, objectId);
-    created = after.keys.find(isNew);
-  }
-```
-com `const isNew = (key) => key.displayName === input.displayName && key.key === input.certificateDerBase64;`, para não repetir o predicado das linhas 334 e 340.
-3) tests/entra/maintenance-rotate.test.ts: novo caso de add com `statefulFetcher(..., { staleReadsAfterPatch: 6 })` e `pause = vi.fn(async () => undefined)`, esperando sucesso e `pause` chamado 6 vezes.
-Validação: `npx vitest run tests/entra/maintenance-rotate.test.ts`.
-
-**Ganho**
-
-Menos certificados órfãos e menos intervenção manual (repair-orphan) por atraso de replicação. As três operações passam a ter o mesmo comportamento de espera, e o add ganha cobertura de teste.
-
-**Risco / cuidados da correção**
-
-Baixo: só aumenta a tolerância de espera, limitada a cerca de 9 s, bem abaixo do timeout de 35 min do job.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Confirmado. Depois do PATCH, o add faz 1 leitura mais até 5 novas tentativas com setTimeout fixo de 1 s (336-342). remove e finalize fazem até 10 leituras e aceitam `pause` injetável (369, 385-401, 411, 454-481). Se a pós-condição falhar, o script lança erro sem escrever no stdout (main, 496-506). Com isso, graph_key_id fica vazio (workflow 393), o trap de rollback não age (374) e o certificado fica órfão. A próxima 'rotate' passa a exigir repair-orphan (workflow 287 e 451+). Só remove e finalize têm teste com staleReadsAfterPatch (linhas 194 e 250 do teste); o add não tem nenhum. A conta da correção está certa: com staleReadsAfterPatch: 6, a leitura inicial e as tentativas 0-4 são obsoletas, a tentativa 5 vê o estado novo e pause é chamado 6 vezes. Severidade baixa é justa, porque existe caminho manual de recuperação.
-
-</details>
-
----
-
-### BUG-057 · BAIXA · maintenance-rotate devolve keyIds de antes do PATCH, que o próprio Graph já reatribuiu
-
-| Campo | Valor |
-|---|---|
-| Local | [`scripts/entra/maintenance-rotate.ts:352-360`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/maintenance-rotate.ts#L352-L360) |
-| Categoria | logica |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C06 |
-| Outros locais | [`scripts/entra/maintenance-rotate.ts:285-293`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/maintenance-rotate.ts#L285-L293)<br>[`.github/workflows/entra-maintenance.yml:393-403`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/entra-maintenance.yml#L393-L403)<br>[`server/auth/technical-identity.ts:20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/technical-identity.ts#L20)<br>[`tests/entra/maintenance-rotate.test.ts:129-137`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/entra/maintenance-rotate.test.ts#L129-L137) |
-
-**Evidência**
-
-`````ts
-scripts/entra/maintenance-rotate.ts:221-229: preservedPatchKey não envia keyId (`return { type: 'AsymmetricX509Cert', usage: 'Verify', key: key.key, displayName: key.displayName, ...}`)
-:311 `const { keys } = await readTarget(fetcher, token, input.target, objectId);` (leitura anterior ao PATCH)
-:317-318 `const previousActive = keys.find((key) => key.slot === previousActiveSlot)!;\n  const staleSameSlot = keys.find((key) => key.slot === input.slot)!;`
-:330 `await patchKeys(fetcher, token, objectId, [...preserved, newKey], 'add-certificate');`
-:357-358 `previousActiveKeyId: previousActive.keyId,\n    staleSameSlotKeyId: staleSameSlot.keyId,`
-tests/entra/maintenance-rotate.test.ts:49-54 simula a reatribuição (OLD_B → REASSIGNED_OLD_B), mas as linhas 134-135 esperam `previousActiveKeyId: OLD_B, staleSameSlotKeyId: OLD_A`, que são IDs que deixam de existir depois do PATCH.
-`````
-
-**Problema**
-
-Para preservar os certificados existentes, o PATCH não envia keyId. O Graph então gera keyIds novos para eles, e o teste do próprio script modela esse comportamento. Mesmo assim, addRotationCertificate devolve previousActiveKeyId e staleSameSlotKeyId lidos antes do PATCH, ou seja, IDs que já não existem no Entra. Quem usar esses valores para remover ou correlacionar um certificado recebe 'key-to-remove-missing' ou uma informação errada. Os campos também não têm consumidor: o workflow lê só `.newGraphKeyId` (.github/workflows/entra-maintenance.yml:393). O mesmo efeito invalida o keyId gravado na credencial de runtime (workflow 395-403): o PATCH do finalize (linhas 450-453, de novo sem keyId) reatribui os IDs, e o secret do Pages passa a guardar um keyId inexistente. O runtime só valida que o campo é um UUID (server/auth/technical-identity.ts:20).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) scripts/entra/maintenance-rotate.ts:343-360. Obter os IDs da leitura posterior ao PATCH pela identidade do certificado, que já é verificada na pós-condição.
-ANTES:
-```ts
-  if (
-    after.keys.length !== 3 ||
-    !created ||
-    !after.keys.some((key) => certificateIdentity(key) === previousActiveIdentity) ||
-    !after.keys.some((key) => certificateIdentity(key) === staleSameSlotIdentity)
-  ) {
-    throw new MaintenanceRotationError('add-certificate-postcondition-failed');
-  }
-  return { ..., previousActiveKeyId: previousActive.keyId, staleSameSlotKeyId: staleSameSlot.keyId, newGraphKeyId: created.keyId };
-```
-DEPOIS:
-```ts
-  const activeAfter = after.keys.find((key) => certificateIdentity(key) === previousActiveIdentity);
-  const staleAfter = after.keys.find((key) => certificateIdentity(key) === staleSameSlotIdentity);
-  if (after.keys.length !== 3 || !created || !activeAfter || !staleAfter) {
-    throw new MaintenanceRotationError('add-certificate-postcondition-failed');
-  }
-  return { ..., previousActiveKeyId: activeAfter.keyId, staleSameSlotKeyId: staleAfter.keyId, newGraphKeyId: created.keyId };
-```
-Alternativa mínima, já que não há consumidor: remover previousActiveKeyId e staleSameSlotKeyId do tipo (linhas 290-291) e do retorno (357-358).
-2) tests/entra/maintenance-rotate.test.ts:134-135: passar a esperar REASSIGNED_OLD_B e REASSIGNED_OLD_A, ou remover essas expectativas se os campos forem retirados. O `removedStaleKeyId` do finalize (linha 474) pode ficar como está, porque identifica o certificado removido no momento da remoção.
-3) Credencial de runtime: registrar em docs/infra/ENTRA_MAINTENANCE_OIDC.md que o `keyId` gravado vale só no momento da criação. Retirar o campo do schema do runtime seria mudança de contrato (technical-identity.ts:20) e exige issue própria.
-Validação: `npx vitest run tests/entra/maintenance-rotate.test.ts`.
-
-**Ganho**
-
-As saídas do script passam a refletir o estado real do Entra, sem IDs fantasmas que levariam a remoções falhas ou a diagnósticos errados.
-
-**Risco / cuidados da correção**
-
-Baixo: nenhum consumidor lê esses campos hoje. Só o teste precisa de ajuste.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Confirmado no código e no teste. preservedPatchKey (221-229) não envia keyId. O próprio teste modela a reatribuição pelo Graph (tests/entra/maintenance-rotate.test.ts:49-54 e 62), e finalizeRotation já usa os IDs da leitura posterior (471, 473). Mesmo assim, addRotationCertificate devolve previousActive.keyId e staleSameSlot.keyId lidos antes do PATCH (357-358), e o teste consolida esses valores obsoletos (134-135: OLD_B, OLD_A). Grep: o workflow lê apenas `.newGraphKeyId` (entra-maintenance.yml:393) e apaga add-result.json em seguida (446). Os dois campos não têm consumidor. A observação sobre o keyId do secret de runtime ficar obsoleto depois do finalize é correta e tem impacto nulo hoje, porque technical-identity.ts:20 só valida o formato UUID. A severidade baixa e a correção (preferencialmente remover os campos, ou obtê-los pela identidade do certificado) estão adequadas.
-
-</details>
-
----
-
-### BUG-058 · BAIXA · 'Hoje' da Frequência e o corte de datas do Coletor seguem o fuso da agenda do Coletor, e não SCHOOL_TIME_ZONE_V1
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/attendance/service-v2.ts:884-890`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L884-L890) |
-| Categoria | logica |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | X9 |
-| Outros locais | [`migrations/attendance/0030_portal_frequency_pending_v2.sql:63-65`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0030_portal_frequency_pending_v2.sql#L63-L65)<br>[`server/attendance/service-v2.ts:305`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L305)<br>[`server/attendance/service-v2.ts:887-888`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L887-L888)<br>[`server/student-portal/composition/frequency-v2.ts:149`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/frequency-v2.ts#L149)<br>[`server/student-portal/composition/schedule-v1.ts:124`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/schedule-v1.ts#L124)<br>[`shared/student-portal-contracts/policy-v1.ts:86-89`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/policy-v1.ts#L86-L89) |
-
-**Evidência**
-
-`````ts
-83    timezone: z
-84      .string()
-85      .min(1)
-86      .max(80)
-87      .regex(/^[A-Za-z][\w+-]*(?:\/[\w+-]+)*$/u)
-88      .refine((value) => { ... new Intl.DateTimeFormat('pt-BR', { timeZone: value }) ... })
-
-migrations/attendance/0030_portal_frequency_pending_v2.sql:63
-  SELECT (clock_timestamp() AT TIME ZONE COALESCE(schedule_json->>'timezone','America/Bahia'))::date::text INTO v_today
-
-server/attendance/service-v2.ts:305 e 887-888: AT TIME ZONE COALESCE(schedule_json->>'timezone','${SCHOOL_TIME_ZONE_V1}')
-
-Já o Horário do Portal (server/student-portal/composition/schedule-v1.ts:124):
-  (clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today
-
-E a política do Portal normaliza (shared/student-portal-contracts/policy-v1.ts:86-89):
-  timezone: z.enum([SCHOOL_TIME_ZONE_V1, LEGACY_SCHOOL_TIME_ZONE_V1]).transform(() => SCHOOL_TIME_ZONE_V1)
-`````
-
-**Problema**
-
-shared/school-time-zone-v1.ts:1-7 declara America/Bahia como 'a única fonte de toda data e hora'. Mas o 'hoje da escola' da Frequência sai de attendance.school_state_v2.schedule_json->>'timezone', o fuso da agenda gravada pelo Coletor Windows via 'save-settings'. O schema frequencyScheduleV2.timezone (shared/attendance-contracts/frequency-v2.ts:83-101) aceita qualquer zona IANA válida. Os pontos que usam esse fuso:
-- migrations/attendance/0030_portal_frequency_pending_v2.sql:63-65 (read_portal_frequency_v4): o 'today' do Portal decide o 'HOJE' do calendário, o que é 'a confirmar' (pendingTodayV2), quando o dia conta (frequencyCountV2) e o 'restam N dias letivos' (composition/frequency-v2.ts:149);
-- server/attendance/service-v2.ts:887-888 (checkCollectionClock): corte de datas futuras da coleta;
-- server/attendance/service-v2.ts:305 (summaryInTx).
-O Horário (server/student-portal/composition/schedule-v1.ts:124), a política (policy-v1.ts:86-89) e o fallback do aparelho (frequency-page-v3.tsx:587-590) usam o fuso fixo da escola.
-Caso concreto: agenda salva com 'America/Manaus' (UTC−4, aceita por regex + Intl) no instante 2026-11-25T03:30:00Z. O Horário diz hoje = 2026-11-25 (00:30 na Bahia). A Frequência diz HOJE = 2026-11-24 (23:30 em Manaus): o dia 24 ainda não conta como encerrado e o 'restam' fica com um dia a mais. Com America/Bahia ou America/Sao_Paulo o resultado é igual hoje, então a divergência é latente.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Não alterar o contrato da agenda do Coletor (frequency-v2.ts:83-101). O Coletor Windows, fora deste repositório, grava e lê esse campo para o próprio agendamento. Corrigir apenas o 'hoje' calculado no servidor:
-1) server/attendance/service-v2.ts:886-889 (checkCollectionClock). ANTES:
-  (clock_timestamp() AT TIME ZONE COALESCE(schedule_json->>'timezone','${SCHOOL_TIME_ZONE_V1}'))::date::text AS today,
-  ($2::timestamptz AT TIME ZONE COALESCE(schedule_json->>'timezone','${SCHOOL_TIME_ZONE_V1}'))::date::text AS observed_day
-DEPOIS:
-  (clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today,
-  ($2::timestamptz AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS observed_day
-Manter `FROM attendance.school_state_v2 WHERE academic_year=$1` para preservar o comportamento sem linha. Ajustar o comentário da linha 884.
-2) server/attendance/service-v2.ts:303-307 (só se summaryInTx não for removido pelo achado do 'monthly-summary'). DEPOIS: `SELECT (clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today`, sem parâmetro e sem subselect. Atualizar o comentário da linha 303.
-3) Nova migration migrations/attendance/0031_portal_frequency_school_zone_v2.sql, com o mesmo envelope da 0030: BEGIN, lock_timeout/statement_timeout, GRANT CREATE ON SCHEMA attendance TO frequency_portal_bridge_v2, SET LOCAL ROLE frequency_portal_bridge_v2, CREATE OR REPLACE FUNCTION attendance.read_portal_frequency_v4 idêntica à 0030, restauração do papel, REVOKE e COMMIT. Única diferença: trocar as linhas 63-65 por `v_today:=(clock_timestamp() AT TIME ZONE 'America/Bahia')::date::text;`. Assinatura, dono, grants e formato da resposta ficam iguais, então a ordem de aplicação em relação ao servidor é indiferente.
-4) Comentário de src/features/student-portal/redesign/frequency-page-v3.tsx:702: trocar '(the collection agenda's timezone)' por '(the school's time zone)'.
-5) Testes: em tests/attendance/frequency-pending-today-v2.test.ts ou postgres-v2.test.ts, salvar a agenda com 'America/Manaus' e conferir que read_portal_frequency_v4 e a recusa de data futura usam a data da Bahia. Para isso, comparar `today` com `(clock_timestamp() AT TIME ZONE 'America/Bahia')::date::text` na mesma transação.
-6) Validar: `grep -rn "schedule_json->>'timezone'" server` sem resultado e `npx vitest run` só do arquivo de teste alterado.
-
-**Ganho**
-
-Um único 'hoje' da escola em Frequência, Horário, calendário e Coletor, cumprindo a regra declarada em school-time-zone-v1.ts; remove um subselect por leitura.
-
-**Risco / cuidados da correção**
-
-Baixo; requer migration nova da função e checagem dos valores gravados antes do deploy.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: A divergência existe: read_portal_frequency_v4 (0030:63-65), checkCollectionClock (service-v2.ts:887-888) e summaryInTx (305) usam como 'hoje' o fuso da agenda do Coletor, que aceita qualquer zona IANA. O Horário (schedule-v1.ts:124) e a política (policy-v1.ts:86-89) usam o fuso fixo, e o comentário de frequency-page-v3.tsx:702 confirma a dependência. Porém a correção proposta mudava o contrato do Coletor Windows, cujo código não está no repositório, para um enum com transform. A agenda só é editada lá (frequency-panel-v2.tsx:433), e o Coletor usa o campo no zoneinfo para agendar. Restringir o schema pode recusar salvamentos do Coletor e alterar o valor que ele lê de volta. O mesmo efeito se obtém sem tocar no contrato: o servidor passa a calcular 'hoje' sempre com SCHOOL_TIME_ZONE_V1. Também registrei que hoje o impacto é nulo se a agenda guardar America/Bahia ou America/Sao_Paulo.
-
-</details>
-
----
-
-### BUG-059 · BAIXA · markPreferredWait grava em device_status_v2 numa transação sem o lock do reset anual, e uma falha dela troca o 'lease-busy' por erro 503
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/attendance/service-v2.ts:1473-1481`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L1473-L1481) |
-| Categoria | bug |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C08 |
-| Outros locais | [`server/attendance/service-v2.ts:2361`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2361)<br>[`server/attendance/service-v2.ts:2203`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2203)<br>[`server/attendance/service-v2.ts:2241`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2241) |
-
-**Evidência**
-
-`````ts
-service-v2.ts:1473-1480: `INSERT INTO attendance.device_status_v2(academic_year,device_id,last_seen_at,lease_waiting_since) VALUES(...) ON CONFLICT(academic_year,device_id) DO UPDATE ...`. Chamada em 2361-2366:
-  } catch (error) {
-    if (error instanceof FrequencyErrorV2 && error.detail === PREFERRED_WAIT_DETAIL_V2)
-      await database.transaction((tx) => markPreferredWait(tx, input.academicYear, device(actor)));
-    throw error;
-  }
-Essa transação não chama lockResetWriterV1, lockYearResetSharedV1 nem lockDevice. O próprio arquivo define a regra em 2203-2209: "Its one write that a reset must see, a device showing up for the first time, takes the year's lock first", e statusOperation (2241-2247) chama recordFrequencyResetWriteV2 quando a linha do dispositivo é inserida.
-`````
-
-**Problema**
-
-1) Se a desistência de lease ocorrer durante ou logo após um reset do ano (resetFrequencyYearV2 apaga device_status_v2, linha 2429), o INSERT recria a linha do dispositivo sem o lock do reset e sem registrar a escrita (record_reset_write_v2). É exatamente o que a regra do arquivo proíbe. 2) Se essa segunda transação falhar (por exemplo 55P03 ou queda de conexão), a exceção dela substitui o erro original: em vez do 409 'lease-busy' (rotina, ignorado no rastro em frequency-http-v2.ts:44), o Coletor recebe 503 'unavailable' e uma falha falsa é gravada no rastro de 7 dias.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1. service-v2.ts:1473-1481: trocar o upsert por um UPDATE puro. A linha sempre existe nesse fluxo, porque o computador já fez status ou lease antes:
-  UPDATE attendance.device_status_v2 SET last_seen_at=clock_timestamp(),
-    lease_waiting_since=CASE WHEN lease_waiting_since>clock_timestamp()-$3::integer*interval '1 second' THEN lease_waiting_since ELSE clock_timestamp() END
-  WHERE academic_year=$1 AND device_id=$2::uuid
-2. service-v2.ts:2362-2366: proteger contra o reset e preservar o erro original:
-  if (error instanceof FrequencyErrorV2 && error.detail === PREFERRED_WAIT_DETAIL_V2)
-    await database.transaction(async (tx) => {
-      await lockYearResetSharedV1(tx);
-      await markPreferredWait(tx, input.academicYear, device(actor));
-    }).catch(() => undefined);
-  throw error;
-3. Teste: o caso 'the preferred computer sends the frequency; a reserve waits, then covers for it' (tests/attendance/postgres-v2.test.ts:428-472) continua válido, porque o reserva já fez lease antes de esperar. Acrescentar um caso em que markPreferredWait falha (mock de transaction rejeitando) e verificar que o erro propagado continua com code 'lease-busy'.
-Validação: npm run verify.
-
-**Ganho**
-
-Mantém a regra de que toda escrita do ano visível ao reset passa pelo lock e evita 503 e falhas falsas no rastro quando só o registro da espera falha.
-
-**Risco / cuidados da correção**
-
-Baixo. A única diferença é não criar a linha quando ela não existe, o que nesse fluxo só ocorreria logo após um reset, e então o próximo status a recria pelo caminho correto.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Confirmado. markPreferredWait (1473-1481) faz um upsert em device_status_v2 numa transação própria (2362-2365) sem lockYearResetSharedV1 nem recordFrequencyResetWriteV2, o que contraria a regra declarada em 2203-2209. Além disso, uma exceção nessa segunda transação substitui o FrequencyErrorV2('lease-busy'): o `throw error` não chega a executar, e frequency-http-v2.ts:44/61 transforma a nova exceção em 503 'unavailable' e grava uma falha falsa, já que 'lease-busy' está em ROUTINE. A janela de reset é estreita, porque depois do reset a escola fica pausada e acquireLease falha antes por 'paused'. Isso justifica a severidade baixa e a confiança média, mas o desvio é real. A correção está correta. Com o UPDATE puro, a linha não é recriada depois do reset, e o lock compartilhado passa a ser só uma proteção extra. Preservar o erro original é o comportamento esperado, e a linha sempre existe porque o Coletor faz status a cada 30 s, que a insere pelo caminho travado (2241-2247).
-
-</details>
-
----
-
-### BUG-060 · BAIXA · Conselho recalcula o motivo de inelegibilidade com precedência diferente do núcleo (N/C antes de R/R) e grava o motivo errado no fechamento
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/application/council/relational-council-v3.ts:153-173`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L153-L173) |
-| Categoria | logica |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C10, X9 |
-| Outros locais | [`src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1.ts:117-125`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1.ts#L117-L125)<br>[`src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1.ts:153-161`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1.ts#L153-L161)<br>[`server/gradebook/application/council/relational-council-v3.ts:713`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L713)<br>[`server/gradebook/application/read-models/performance/relational-performance-v2.ts:157-161`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/relational-performance-v2.ts#L157-L161) |
-
-**Evidência**
-
-`````ts
-relational-council-v3.ts:153-166
-  if (projections.some((item) => item.recovery?.classification === 'failed-no-show'))
-    return { eligible: false, code: 'failed-no-show', label: 'Há recuperação marcada como não comparecimento.', ...};
-  if (projections.some((item) => item.recovery?.classification === 'failed-repeat'))
-    return { eligible: false, code: 'failed-repeat', ...};
-:167 `if (failed > maxCouncilComponents)`
-Núcleo src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1.ts:117-125 verifica 'failed-repeat' PRIMEIRO (visibleResult 'REPROVADO', reason 'component:failed-repeat') e só depois (153-161) 'failed-no-show'. :176 também recalcula `failedComponentCount > input.maxCouncilComponents`.
-O motivo é persistido no fechamento: relational-council-v3.ts:713 `motivo: student.eligibility.label`.
-`````
-
-**Problema**
-
-O Conselho não recebe do núcleo o motivo do resultado: calculatedAnnual só expõe state, label e councilEligibility. Por isso re-deriva o motivo com outra ordem de precedência e recalcula o limite de componentes. Exemplo: aluno com R/R em um componente e N/C em outro. O núcleo dá 'REPROVADO' (R/R); o Conselho mostra code 'failed-no-show' (chip 'N/C', relational-council-page-v3.tsx:63) ao lado de calculatedResult 'REPROVADO', e grava em conselho_fechamento_item.motivo_elegibilidade 'Há recuperação marcada como não comparecimento.' É uma regra acadêmica concorrente (AGENTS.md), divergente num caso raro mas real.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Correção mínima: em relational-council-v3.ts, mover o bloco das linhas 160-166 (failed-repeat) para antes do bloco 153-159 (failed-no-show), alinhando à ordem do núcleo (resolve-simplified-annual-outcome-v1.ts:117 antes de :153).
-Correção definitiva, via issue [BN][CONTRATO]: expor o motivo do núcleo. Em server/gradebook/application/read-models/performance/relational-performance-v2.ts:157-161 acrescentar `reason: annual.reasons[0]` a calculatedAnnual e, em shared/gradebook-contracts/performance/relational-performance-v2.ts:145-151, `reason: z.string().max(120)`. Em relational-council-v3.ts:103-180, mapear o prefixo do motivo ('component:failed-repeat' → 'failed-repeat', 'component:failed-no-show' → 'failed-no-show', 'failed-components:N:above-council-limit' → 'above-limit', 'component:in-progress' → 'in-progress', 'component:recovery-pending' → 'recovery-pending') e remover as recontagens `projections.some(...)` e `failed > maxCouncilComponents`.
-Testes: acrescentar em tests/gradebook/council-v3/relational-council-service-v3.test.ts um aluno sintético com rec_rr_mask num componente e rec_nc_mask em outro, esperando eligibility.code 'failed-repeat' e o motivo correspondente no fechamento.
-
-**Ganho**
-
-Motivo exibido e gravado no fechamento coerente com o resultado calculado. Elimina um cálculo concorrente do núcleo.
-
-**Risco / cuidados da correção**
-
-Baixo para a reordenação. A versão via contrato exige issue própria.
-
-<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
-
-- **X9** — Conselho recalcula 'componentes reprovados' e a precedência do resultado anual por conta própria e explica o motivo errado quando há R/R e N/C juntos ([`server/gradebook/application/council/relational-council-v3.ts:103-177`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L103-L177))
-
-  Correção proposta por esse lote:
-
-  Correção mínima: em server/gradebook/application/council/relational-council-v3.ts mover o bloco das linhas 160-166 (failed-repeat) para antes do bloco 153-159 (failed-no-show), alinhando com o núcleo.
-  Correção completa (preferível): calcular o resultado anual uma vez e derivar o motivo de `reasons`: em readWorkspace (linhas 268-290), para cada aluno chamar `resolveSimplifiedAnnualOutcomeV1({ status, components: projections.map(p => p.recovery!), maxCouncilComponents })` quando todas as projeções existirem (ou fazer o `collect` de readRelationalPerformanceV2 também entregar o `annual` já calculado em makeRow, relational-performance-v2.ts:145-152) e mapear `annual.reasons[0]` ('component:failed-repeat' => 'failed-repeat', 'component:failed-no-show' => 'failed-no-show', 'failed-components:N:above-council-limit:M' => 'above-limit', ...) e `failedComponentCount` do próprio resultado, apagando o filtro 113-117.
-  Teste: em tests de Conselho v3, caso com um componente R/R e outro N/C esperando code 'failed-repeat'.
-
-</details>
-
----
-
-### BUG-061 · BAIXA · Resumo da importação: 'Notas novas (N)' soma histórico, cadastro e Relação; demais campos do resumo são constantes legadas
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/application/import/relational-import-writer.ts:129-146`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/relational-import-writer.ts#L129-L146) |
-| Categoria | logica |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C10 |
-| Outros locais | [`src/features/gradebook/import/import-panel.tsx:602-603`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-panel.tsx#L602-L603)<br>[`shared/gradebook-contracts/imports/import-persistence-transport-v9.ts:56-87`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/imports/import-persistence-transport-v9.ts#L56-L87)<br>[`server/gradebook/application/import/relational-import-writer.ts:1012`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/relational-import-writer.ts#L1012)<br>[`server/gradebook/application/import/relational-import-writer.ts:1178-1182`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/relational-import-writer.ts#L1178-L1182) |
-
-**Evidência**
-
-`````ts
-relational-import-writer.ts:129-146
-  const committedWrites = { logicalSources: 0, sourceFileVersions: 0, importBatchVersions: importWritten ? 1 : 0, assessmentComponentVersions: 0,
-    academicRecordVersions: Math.max(0, writes - (importWritten ? 1 : 0)), logicalSourceRecordAssociationVersions: 0, total: writes } as const;
-  return { assessmentDefinitions: { total: 0, resolved: 0, blocked: 0 }, assessmentComponents: {...0}, academicRecords: {...0}, plannedWrites: committedWrites, committedWrites } as const;
-`writes` também soma fechamento_historico (1012 `state.writes += await run(... fechamento_historico ...)`), vinculo_historico (522 `state.writes++`), professor/disciplina/turma/aluno/vinculo e instrumentos (977).
-UI src/features/gradebook/import/import-panel.tsx:602-603: `const grades = response.summary.committedWrites.academicRecordVersions; return [grades > 0 ? `Notas novas (${grades})` : 'Dados atualizados', 'success'];`, aplicado a todo arquivo, inclusive à Relação (linha 644).
-`````
-
-**Problema**
-
-O único número do resumo lido pela UI não conta notas. Uma Relação com 30 alunos novos mostra 'Notas novas (60+)' (aluno + vínculo + turma), embora não grave nota alguma. Uma planilha que altera um único AM mostra 'Notas novas (2)' (histórico + fechamento). Os demais campos (assessmentDefinitions, assessmentComponents, academicRecords, logicalSources, sourceFileVersions, assessmentComponentVersions, logicalSourceRecordAssociationVersions e plannedWrites idêntico a committedWrites) são sempre zero ou duplicados, resquício do antigo esquema streams/versions. O validador só exige que summary seja objeto (import-persistence-transport-v9.ts:595).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) relational-import-writer.ts:54-61: acrescentar `gradeWrites: number;` a ImportStateV9 e inicializar com 0 em 1154-1161.
-2) Somar só fatos de nota/fechamento: em reconcileInstrumentNotesV9 (806-811, 816-821, 825-830) trocar `state.writes += await academicRun(...)` por `const n = await academicRun(...); state.writes += n; state.gradeWrites += n;`; idem em writeClosingRowV9 (865-870, 876-893, 895-914).
-3) summary(writes, importWritten) → summary(writes, gradeWrites): `academicRecordVersions: gradeWrites`. Em 1181 passar `result.gradeWrites`. Para persist-relacao o valor fica 0 e o chip mostra 'Dados atualizados'.
-4) Opcional, por issue [BN][CONTRATO]: enxugar ImportPersistenceSummaryV9 (shared/gradebook-contracts/imports/import-persistence-transport-v9.ts:56-87) para `{ committedWrites: { academicRecordVersions: number; total: number } }` e remover os zeros de summary().
-5) Testes que usam esses campos: tests/gradebook/import/import-result-rows-v1.test.tsx, relational-import-performance-v11.test.ts, bounded-import-queue.test.ts, import-commit-diagnostics-v1.test.ts, relational-import-idempotency-v11.test.ts, import-commit-diagnostics-http-v1.test.ts e relational-import-native-v9.test.ts. Acrescentar caso: Relação aplicada → academicRecordVersions 0; uma nota inserida → 1.
-
-**Ganho**
-
-O chip da importação passa a refletir as notas e fechamentos gravados. O payload perde cerca de 15 campos constantes.
-
-**Risco / cuidados da correção**
-
-Baixo. A mudança é só na contagem informativa. O enxugamento do contrato exige issue própria.
-
----
-
-### BUG-062 · BAIXA · CONT.SE/SOMASE com critério numérico não conta número guardado como texto, ao contrário do mesmo critério escrito como texto
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/onedrive-sync/links/recalc/functions-v1.ts:222-238`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/functions-v1.ts#L222-L238) |
-| Categoria | bug |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C13 |
-| Outros locais | [`server/gradebook/onedrive-sync/links/recalc/functions-v1.ts:173-193`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/functions-v1.ts#L173-L193) |
-
-**Evidência**
-
-`````ts
-functions-v1.ts:225-226:
-```ts
-225  if (typeof criteria === 'number')
-226    return (value) => typeof value === 'number' && value === criteria;
-```
-O critério em texto "7" passa por numberCriteriaV1 (174-181), que também aceita texto numérico:
-```ts
-177    (typeof value === 'string' && parseNumberTextV1(value) === n);
-```
-Execução no commit atual: COUNTIF({7;"7"}, 7) deu 1 e COUNTIF({7;"7"}, "7") deu 2.
-`````
-
-**Problema**
-
-O motor trata de forma diferente dois critérios que o Excel trata igual: o Excel converte o critério numérico para texto ('=7') e conta números e textos numéricos nos dois casos. Uma nota digitada como texto ('7') numa faixa contada com =CONT.SE(B:B;C1), em que C1 é numérico, dá resultados diferentes no motor e no Excel. A prova costuma pegar o caso, mas ele vira uma divergência evitável. A confiança é média porque o comportamento do Excel pt-BR deve ser confirmado na fixture.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-functions-v1.ts:225-226.
-ANTES:
-```ts
-if (typeof criteria === 'number')
-  return (value) => typeof value === 'number' && value === criteria;
-```
-DEPOIS: `if (typeof criteria === 'number') return numberCriteriaV1('', criteria);`
-Antes de integrar, acrescentar à planilha FUNCOES (gerada pelos scripts que comandam o Excel, conforme o cabeçalho de tests/gradebook/fixtures/recalc-excel-v1.ts) uma célula =CONT.SE(faixa com 7 e "7";7) e confirmar o resultado salvo pelo Excel. O teste 'one formula per function' passa a cobrir o caso. Se o Excel der 1, a correção certa é a inversa: o critério em texto também não deve aceitar texto. Validar com vitest de recalc-v1.test.ts.
-
-**Ganho**
-
-Um critério com o mesmo significado dá o mesmo resultado nas duas formas, e cai uma fonte de divergências.
-
-**Risco / cuidados da correção**
-
-Depende do resultado do Excel. Por isso a correção deve ser confirmada na fixture antes de integrar.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Confirmado no código e por execução. COUNTIF({7;"7"},7) deu 1 e COUNTIF({7;"7"},"7") deu 2. Os dois caminhos de criteriaV1 discordam entre si: a linha 225-226 de um lado, numberCriteriaV1 (174-181) do outro. Logo, pelo menos um deles difere do Excel, que trata da mesma forma um critério numérico e o mesmo critério escrito como texto. A correção prudentemente manda confirmar o resultado na fixture gerada pelo Excel antes de integrar, e prevê a correção inversa se for o caso. Severidade baixa adequada.
-
-</details>
-
----
-
-### BUG-063 · BAIXA · PROCV ignora erro no 4º argumento e 0^-1 dá #NÚM! em vez de #DIV/0!
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/onedrive-sync/links/recalc/functions-v1.ts:672`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/functions-v1.ts#L672) |
-| Categoria | bug |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C13 |
-| Outros locais | [`server/gradebook/onedrive-sync/links/recalc/evaluate-v1.ts:218-220`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/evaluate-v1.ts#L218-L220)<br>[`server/gradebook/onedrive-sync/links/recalc/values-v1.ts:122-128`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/values-v1.ts#L122-L128) |
-
-**Evidência**
-
-`````ts
-functions-v1.ts:672:
-```ts
-const exact = lastArgIsOmittedV1(args, 3) ? false : !toBooleanV1(scalarOfV1(ctx, args[3]!));
-```
-toBooleanV1 pode devolver um ExcelErrorV1. `!erro` é false, então a busca vira aproximada. Execução no commit atual: VLOOKUP(7, A1:B3, 2, 1/0), com A1:A3 = 1, 5, 10, deu "y". O Excel dá #DIV/0!.
-evaluate-v1.ts:218-220:
-```ts
-218    case '^':
-219      if (x === 0 && y === 0) return errorV1(ERR_V1.NUM);
-220      return numberResultV1(x ** y);
-```
-Para 0^-1, `x ** y` é Infinity e numberResultV1 transforma em #NÚM! (36, confirmado na execução). O Excel dá #DIV/0!.
-`````
-
-**Problema**
-
-São duas divergências em que o motor dá um palpite em vez de copiar o Excel, contrariando o princípio do módulo descrito em values-v1.ts:4-8. A prova só pega o problema quando os valores antigos passam pelo mesmo caminho. Se o 4º argumento do PROCV depende de uma célula do vínculo que passa a dar erro com os valores novos, o motor grava um valor achado por busca aproximada onde o Excel mostraria erro.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) functions-v1.ts:672.
-ANTES: `const exact = lastArgIsOmittedV1(args, 3) ? false : !toBooleanV1(scalarOfV1(ctx, args[3]!));`
-DEPOIS:
-```ts
-const approximate = lastArgIsOmittedV1(args, 3) ? true : toBooleanV1(scalarOfV1(ctx, args[3]!));
-if (isErrorV1(approximate)) return approximate;
-const exact = !approximate;
-```
-2) evaluate-v1.ts:219. Antes do caso 0^0, acrescentar `if (x === 0 && y < 0) return errorV1(ERR_V1.DIV0);`.
-3) Testes unitários, no mesmo arquivo do achado de ÍNDICE: VLOOKUP com 4º argumento 1/0 dá #DIV/0!; 0^-1 dá #DIV/0!; 0^0 continua #NÚM!. Validar com vitest.
-
-**Ganho**
-
-Duas divergências a menos em relação ao Excel e nenhum valor gravado onde o Excel mostraria erro.
-
-**Risco / cuidados da correção**
-
-Nenhum risco relevante. O comportamento só muda em entradas que hoje estão erradas.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Confirmado por execução. VLOOKUP(7,A1:B3,2,1/0) deu 'y', e o Excel dá #DIV/0!: `!toBooleanV1(erro)` é false (functions-v1.ts:672), e a busca vira aproximada. 0^-1 deu #NÚM! (código 36), porque numberResultV1(Infinity) transforma o resultado (evaluate-v1.ts:220); o Excel dá #DIV/0!. A correção é pequena, correta e só muda entradas que hoje estão erradas. Severidade baixa adequada.
 
 </details>
 

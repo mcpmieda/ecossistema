@@ -4,7 +4,7 @@
 
 
 
-**Total:** 99 achados — CRÍTICA: 0 · ALTA: 0 · MÉDIA: 8 · BAIXA: 87 · INFO: 4
+**Total:** 98 achados — CRÍTICA: 0 · ALTA: 0 · MÉDIA: 8 · BAIXA: 87 · INFO: 3
 
 Parte 1 de 2.
 
@@ -13,86 +13,73 @@ Parte 1 de 2.
 | ID | Sev. | Título | Local |
 |---|---|---|---|
 | [MAN-001](06-ci-dependencias-e-manutencao.md#man-001--média--deploy-de-produção-com-cancel-in-progress-true-é-interrompido-no-meio-da-publicação-e-deixa-produção-em-versões-mistas-já-aconteceu) | MÉDIA | Deploy de produção com cancel-in-progress: true é interrompido no meio da publicação e deixa produção em versões mistas (já aconteceu) | [`.github/workflows/deploy-cloudflare-pages.yml:11-13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-cloudflare-pages.yml#L11-L13) |
-| [MAN-002](06-ci-dependencias-e-manutencao.md#man-002--média--análise-de-desempenho-v3-reimplementa-a-regra-atinge-o-mínimo-fora-do-núcleo-acadêmico) | MÉDIA | Análise de Desempenho V3 reimplementa a regra 'atinge o mínimo' fora do núcleo acadêmico | [`server/gradebook/application/read-models/performance/performance-analysis-v3.ts:130-133`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analysis-v3.ts#L130-L133) |
-| [MAN-003](06-ci-dependencias-e-manutencao.md#man-003--média--a-regra-abaixo-do-mínimo-e-o-máximo-anual-foram-reimplementados-fora-do-núcleo-acadêmico-análises-v6-e-aprendizagem-v1) | MÉDIA | A regra 'abaixo do mínimo' e o máximo anual foram reimplementados fora do núcleo acadêmico (Análises V6 e Aprendizagem V1) | [`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:371-378`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L371-L378) |
-| [MAN-004](06-ci-dependencias-e-manutencao.md#man-004--média--dica-desempenho-atual-do-aluno-diz-que-nota-ausente-não-conta-como-zero-ao-contrário-da-bn-dec-042-e-da-mesma-métrica-na-turma) | MÉDIA | Dica 'Desempenho atual' do aluno diz que nota ausente não conta como zero, ao contrário da BN-DEC-042 e da mesma métrica na turma | [`src/features/gradebook/performance/performance-student-learning-v1.tsx:170-176`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-student-learning-v1.tsx#L170-L176) |
-| [MAN-005](06-ci-dependencias-e-manutencao.md#man-005--média--rodapé-da-comparação-entre-trimestres-diz-que-resultados-parciais-não-são-comparados-mas-o-motor-os-compara-bn-dec-042) | MÉDIA | Rodapé da comparação entre trimestres diz que resultados parciais não são comparados, mas o motor os compara (BN-DEC-042) | [`src/features/gradebook/performance/performance-term-comparison-panel-v4.tsx:112-116`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-term-comparison-panel-v4.tsx#L112-L116) |
-| [MAN-006](06-ci-dependencias-e-manutencao.md#man-006--média--editor-de-fotos-depende-de-canvastoblobimagewebp-no-safariwebkit-todos-os-navegadores-do-iphone-a-preparação-sempre-falha-só-depois-do-recorte) | MÉDIA | Editor de fotos depende de canvas.toBlob('image/webp'): no Safari/WebKit (todos os navegadores do iPhone) a preparação sempre falha só depois do recorte | [`src/features/student-photos/browser-v1.ts:117-144`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-photos/browser-v1.ts#L117-L144) |
-| [MAN-007](06-ci-dependencias-e-manutencao.md#man-007--média--leitor-http-de-saúde-reimplementado-em-6-lugares-com-cópias-que-já-divergem-no-comportamento) | MÉDIA | Leitor HTTP de saúde reimplementado em 6 lugares, com cópias que já divergem no comportamento | [`src/platform/system-health-capacity-panel-v1.tsx:66-131`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-capacity-panel-v1.tsx#L66-L131) |
+| [MAN-002](06-ci-dependencias-e-manutencao.md#man-002--média--suítes-nativas-de-frequência-e-do-coletor-não-fazem-parte-do-gate-do-deploy) | MÉDIA | Suítes nativas de frequência e do coletor não fazem parte do gate do deploy | [`.github/workflows/frequency-postgres-v2.yml:2-15`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/frequency-postgres-v2.yml#L2-L15) |
+| [MAN-003](06-ci-dependencias-e-manutencao.md#man-003--média--documentação-canônica-do-banco-de-leitura-obrigatória-aponta-como-vigentes-cerca-de-20-arquivos-removidos-inclusive-um-source-contract-v4ts-marcado-como-current) | MÉDIA | Documentação canônica do Banco, de leitura obrigatória, aponta como vigentes cerca de 20 arquivos removidos, inclusive um `source-contract-v4.ts` marcado como CURRENT | [`docs/gradebook/CONTRACT_VERSION_MAP.md:28-121`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/CONTRACT_VERSION_MAP.md#L28-L121) |
+| [MAN-004](06-ci-dependencias-e-manutencao.md#man-004--média--a-regra-no-mínimo--abaixo-do-mínimo-e-o-máximo-anual-foram-reimplementados-fora-do-núcleo-acadêmico-análise-v3-análises-v6-e-aprendizagem-v1) | MÉDIA | A regra 'no mínimo / abaixo do mínimo' e o máximo anual foram reimplementados fora do núcleo acadêmico (Análise V3, Análises V6 e Aprendizagem V1) | [`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:371-378`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L371-L378) |
+| [MAN-005](06-ci-dependencias-e-manutencao.md#man-005--média--dica-desempenho-atual-do-aluno-diz-que-nota-ausente-não-conta-como-zero-ao-contrário-da-bn-dec-042-e-da-mesma-métrica-na-turma) | MÉDIA | Dica 'Desempenho atual' do aluno diz que nota ausente não conta como zero, ao contrário da BN-DEC-042 e da mesma métrica na turma | [`src/features/gradebook/performance/performance-student-learning-v1.tsx:170-176`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-student-learning-v1.tsx#L170-L176) |
+| [MAN-006](06-ci-dependencias-e-manutencao.md#man-006--média--rodapé-da-comparação-entre-trimestres-diz-que-resultados-parciais-não-são-comparados-mas-o-motor-os-compara-bn-dec-042) | MÉDIA | Rodapé da comparação entre trimestres diz que resultados parciais não são comparados, mas o motor os compara (BN-DEC-042) | [`src/features/gradebook/performance/performance-term-comparison-panel-v4.tsx:112-116`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-term-comparison-panel-v4.tsx#L112-L116) |
+| [MAN-007](06-ci-dependencias-e-manutencao.md#man-007--média--editor-de-fotos-depende-de-canvastoblobimagewebp-no-safariwebkit-todos-os-navegadores-do-iphone-a-preparação-sempre-falha-só-depois-do-recorte) | MÉDIA | Editor de fotos depende de canvas.toBlob('image/webp'): no Safari/WebKit (todos os navegadores do iPhone) a preparação sempre falha só depois do recorte | [`src/features/student-photos/browser-v1.ts:117-144`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-photos/browser-v1.ts#L117-L144) |
 | [MAN-008](06-ci-dependencias-e-manutencao.md#man-008--média--listas-de-migrations-e-adaptador-pglite-copiados-em-dezenas-de-testes-divergem-do-esquema-atual-embora-já-exista-um-plano-canônico-em-current-gradebook-schema-v1ts) | MÉDIA | Listas de migrations e adaptador PGlite copiados em dezenas de testes divergem do esquema atual, embora já exista um plano canônico em current-gradebook-schema-v1.ts | [`tests/gradebook/settings/year-reset-contract-v1.test.ts:22-32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/settings/year-reset-contract-v1.test.ts#L22-L32) |
 | [MAN-009](06-ci-dependencias-e-manutencao.md#man-009--baixa--templates-de-issue-e-pr-desatualizados-fases-f0f9-extintas-e-pedido-de-feature-flag-contrário-ao-agentsmd) | BAIXA | Templates de issue e PR desatualizados: fases F0–F9 extintas e pedido de 'feature flag' contrário ao AGENTS.md | [`.github/ISSUE_TEMPLATE/gradebook-task.yml:12-126`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/ISSUE_TEMPLATE/gradebook-task.yml#L12-L126) |
 | [MAN-010](06-ci-dependencias-e-manutencao.md#man-010--baixa--operador-cloudflare-faz-checkout-do-nome-antigo-do-repositório-e-depende-do-redirecionamento-de-renome) | BAIXA | Operador Cloudflare faz checkout do nome antigo do repositório e depende do redirecionamento de renome | [`.github/workflows/cloudflare-on-demand.yml:115-122`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/cloudflare-on-demand.yml#L115-L122) |
 | [MAN-011](06-ci-dependencias-e-manutencao.md#man-011--baixa--jobs-que-executam-typescript-com---experimental-strip-types-usam-o-node-não-fixado-da-imagem-do-runner-diferente-do-node-22-dos-testes) | BAIXA | Jobs que executam TypeScript com --experimental-strip-types usam o Node não fixado da imagem do runner, diferente do Node 22 dos testes | [`.github/workflows/entra-operations-audit.yml:51-126`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/entra-operations-audit.yml#L51-L126) |
-| [MAN-012](06-ci-dependencias-e-manutencao.md#man-012--baixa--os-testes-nativos-de-postgresql-pareamento-concorrente-e-pilha-completa-da-frequência-não-rodam-quando-mudam-seus-próprios-arquivos-ou-o-adaptador-pg-que-exercitam) | BAIXA | Os testes nativos de PostgreSQL (pareamento concorrente e pilha completa da frequência) não rodam quando mudam seus próprios arquivos ou o adaptador PG que exercitam | [`.github/workflows/frequency-postgres-v2.yml:3-14`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/frequency-postgres-v2.yml#L3-L14) |
-| [MAN-013](06-ci-dependencias-e-manutencao.md#man-013--baixa--workflows-sintéticos-supabase-reconciliation-trial-e-supabase-current-baseline-v1-só-disparam-quando-os-próprios-arquivos-mudam-e-não-testam-código-de-produção-baseline-de-115-mb-está-desatualizado) | BAIXA | Workflows sintéticos supabase-reconciliation-trial e supabase-current-baseline-v1 só disparam quando os próprios arquivos mudam e não testam código de produção; baseline de 1,15 MB está desatualizado | [`.github/workflows/supabase-reconciliation-trial.yml:3-8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/supabase-reconciliation-trial.yml#L3-L8) |
-| [MAN-014](06-ci-dependencias-e-manutencao.md#man-014--baixa--validate-pull-request-repete-à-mão-a-compatibility-date-e-as-flags-do-wranglerjsonc) | BAIXA | validate-pull-request repete à mão a compatibility date e as flags do wrangler.jsonc | [`.github/workflows/validate-pull-request.yml:153-154`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/validate-pull-request.yml#L153-L154) |
-| [MAN-015](06-ci-dependencias-e-manutencao.md#man-015--baixa--sonarcloudproperties-apresenta-como-efetivas-supressões-que-a-análise-automática-ignora-e-sonarsources-omite-configs-com-cabeçalhos-de-segurança) | BAIXA | .sonarcloud.properties apresenta como efetivas supressões que a análise automática ignora, e sonar.sources omite configs com cabeçalhos de segurança | [`.sonarcloud.properties:8-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.sonarcloud.properties#L8-L43) |
-| [MAN-016](06-ci-dependencias-e-manutencao.md#man-016--baixa--preview-local-do-adm-duplica-a-rota-de-importação-e-diverge-da-produção-sem-actor-sem-filtro-de-alunos-fora-da-relação-status-sempre-200) | BAIXA | Preview local do ADM duplica a rota de importação e diverge da produção (sem actor, sem filtro de alunos fora da Relação, status sempre 200) | [`build/adm-preview-gradebook-v1.ts:161-206`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/build/adm-preview-gradebook-v1.ts#L161-L206) |
+| [MAN-012](06-ci-dependencias-e-manutencao.md#man-012--baixa--validate-pull-request-repete-à-mão-a-compatibility-date-e-as-flags-do-wranglerjsonc) | BAIXA | validate-pull-request repete à mão a compatibility date e as flags do wrangler.jsonc | [`.github/workflows/validate-pull-request.yml:153-154`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/validate-pull-request.yml#L153-L154) |
+| [MAN-013](06-ci-dependencias-e-manutencao.md#man-013--baixa--check-obrigatório-vira-sucesso-quando-o-job-scope-falha) | BAIXA | Check obrigatório vira 'sucesso' quando o job scope falha | [`.github/workflows/validate-pull-request.yml:188-206`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/validate-pull-request.yml#L188-L206) |
+| [MAN-014](06-ci-dependencias-e-manutencao.md#man-014--baixa--sonarcloudproperties-apresenta-como-efetivas-supressões-que-a-análise-automática-ignora-e-sonarsources-omite-configs-com-cabeçalhos-de-segurança) | BAIXA | .sonarcloud.properties apresenta como efetivas supressões que a análise automática ignora, e sonar.sources omite configs com cabeçalhos de segurança | [`.sonarcloud.properties:8-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.sonarcloud.properties#L8-L43) |
+| [MAN-015](06-ci-dependencias-e-manutencao.md#man-015--baixa--preview-local-do-adm-duplica-a-rota-de-importação-e-diverge-da-produção-sem-actor-sem-filtro-de-alunos-fora-da-relação-status-sempre-200) | BAIXA | Preview local do ADM duplica a rota de importação e diverge da produção (sem actor, sem filtro de alunos fora da Relação, status sempre 200) | [`build/adm-preview-gradebook-v1.ts:161-206`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/build/adm-preview-gradebook-v1.ts#L161-L206) |
+| [MAN-016](06-ci-dependencias-e-manutencao.md#man-016--baixa--bn-dec-043-e-reports_retirement-ainda-descrevem-um-tombstone-de-apigradebookreports-que-não-existe-mais-os-410-dos-demais-transportes-retirados-dependem-de-bn-dec-041) | BAIXA | BN-DEC-043 e REPORTS_RETIREMENT ainda descrevem um tombstone de /api/gradebook/reports que não existe mais; os 410 dos demais transportes retirados dependem de BN-DEC-041 | [`docs/gradebook/DECISIONS.md:308`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/DECISIONS.md#L308) |
 | [MAN-017](06-ci-dependencias-e-manutencao.md#man-017--baixa--falhas-5xx-dos-pages-functions-dedicados-ficam-sem-causa-e-sem-correlationid-nos-logs-e-a-falha-ao-agendar-a-releitura-é-engolida) | BAIXA | Falhas 5xx dos Pages Functions dedicados ficam sem causa e sem correlationId nos logs, e a falha ao agendar a releitura é engolida | [`functions/api/platform/bootstrap.ts:25-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/platform/bootstrap.ts#L25-L35) |
 | [MAN-018](06-ci-dependencias-e-manutencao.md#man-018--baixa--readme-das-migrations-do-banco-desatualizado-00030014-fuso-americasao_paulo-sem-001500160018-e-cabeçalhos-candidato-em-migrations-já-aplicadas) | BAIXA | README das migrations do Banco desatualizado (0003–0014, fuso America/Sao_Paulo, sem 0015/0016/0018) e cabeçalhos 'candidato' em migrations já aplicadas | [`migrations/gradebook-simplified/README.md:28-34`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/README.md#L28-L34) |
 | [MAN-019](06-ci-dependencias-e-manutencao.md#man-019--baixa--o-ledger-de-migrationsstudent-portalreadmemd-diz-que-a-0025-é-candidata-não-aplicada-mas-ela-está-em-produção-e-a-0033-já-aplicada-depende-dela) | BAIXA | O ledger de migrations/student-portal/README.md diz que a 0025 é 'candidata, não aplicada', mas ela está em produção e a 0033, já aplicada, depende dela | [`migrations/student-portal/README.md:33-55`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/README.md#L33-L55) |
-| [MAN-020](06-ci-dependencias-e-manutencao.md#man-020--baixa--o-workflow-collector-auth-trial-reexecuta-em-todo-pr-do-coletor-uma-prova-fixa-das-migrations-00010003-já-imutáveis-por-hash-sem-cobrir-a-cadeia-atual) | BAIXA | O workflow collector-auth-trial reexecuta em todo PR do coletor uma prova fixa das migrations 0001–0003, já imutáveis por hash, sem cobrir a cadeia atual | [`scripts/ci/collector-auth-trial/run.mjs:9-207`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/collector-auth-trial/run.mjs#L9-L207) |
-| [MAN-021](06-ci-dependencias-e-manutencao.md#man-021--baixa--infraestrutura-comum-dos-scripts-entra-graphjson-uuid-baseline-dos-apps-copiada-em-3-arquivos-com-comportamento-divergente) | BAIXA | Infraestrutura comum dos scripts Entra (graphJson, UUID, baseline dos apps) copiada em 3 arquivos com comportamento divergente | [`scripts/entra/operations-audit.ts:444-467`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/operations-audit.ts#L444-L467) |
-| [MAN-022](06-ci-dependencias-e-manutencao.md#man-022--baixa--validador-de-credencial-reimplementa-o-parser-do-runtime-com-regra-de-data-mais-frouxa-apesar-de-o-teste-dizer-que-usa-the-production-runtime-parser) | BAIXA | Validador de credencial reimplementa o parser do runtime com regra de data mais frouxa, apesar de o teste dizer que usa 'the production runtime parser' | [`scripts/entra/validate-runtime-credential.ts:50-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/validate-runtime-credential.ts#L50-L78) |
-| [MAN-023](06-ci-dependencias-e-manutencao.md#man-023--baixa--guarda-de-hyperdrive-do-deploy-não-verifica-o-collector_db-e-só-emite-aviso-quando-a-origem-não-é-o-papel-de-menor-privilégio) | BAIXA | Guarda de Hyperdrive do deploy não verifica o COLLECTOR_DB e só emite aviso quando a origem não é o papel de menor privilégio | [`scripts/hyperdrive-production-v1.ts:4-165`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/hyperdrive-production-v1.ts#L4-L165) |
-| [MAN-024](06-ci-dependencias-e-manutencao.md#man-024--baixa--três-cópias-do-mesmo-acesso-curto-ao-prod_db-withdatabase-binding-hyperdrive-porta-de-teste-e-cache-single-flight) | BAIXA | Três cópias do mesmo acesso curto ao PROD_DB (withDatabase, binding Hyperdrive, porta de teste e cache single-flight) | [`server/auth/access-grants-v1.ts:58-305`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/access-grants-v1.ts#L58-L305) |
-| [MAN-025](06-ci-dependencias-e-manutencao.md#man-025--baixa--rota-administrativa-de-frequência-mantém-cópia-própria-da-lista-de-operações-exclusivas-do-dispositivo-e-repete-checagens-de-origem) | BAIXA | Rota administrativa de frequência mantém cópia própria da lista de operações exclusivas do dispositivo e repete checagens de origem | [`server/collector/frequency-http-v2.ts:119-163`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/frequency-http-v2.ts#L119-L163) |
-| [MAN-026](06-ci-dependencias-e-manutencao.md#man-026--baixa--páginas-do-coletor-exibem-explicações-técnicas-que-a-regra-846-manda-tirar-da-interface) | BAIXA | Páginas do coletor exibem explicações técnicas que a regra #846 manda tirar da interface | [`server/collector/routes-v1.ts:132-379`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/routes-v1.ts#L132-L379) |
-| [MAN-027](06-ci-dependencias-e-manutencao.md#man-027--baixa--validateenv-descarta-em-silêncio-toda-chave-ou-binding-que-não-estiver-no-schema-strip-do-zod) | BAIXA | validateEnv descarta em silêncio toda chave ou binding que não estiver no schema (strip do zod) | [`server/env.ts:53-159`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/env.ts#L53-L159) |
-| [MAN-028](06-ci-dependencias-e-manutencao.md#man-028--baixa--as-estatísticas-da-matriz-são-calculadas-em-duas-cópias-que-já-divergem-recoveryunknownrows-e-cinco-campos-não-têm-consumidor) | BAIXA | As estatísticas da matriz são calculadas em duas cópias que já divergem (recoveryUnknownRows), e cinco campos não têm consumidor | [`server/gradebook/application/read-models/performance/performance-term-comparison-v4.ts:50-77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-term-comparison-v4.ts#L50-L77) |
-| [MAN-029](06-ci-dependencias-e-manutencao.md#man-029--baixa--painel-mostra-função-65-não-calculada-aqui-funções-lidas-pelo-decodificador-sem-nome-na-tabela) | BAIXA | Painel mostra 'função 65 não calculada aqui': funções lidas pelo decodificador sem nome na tabela | [`server/gradebook/onedrive-sync/links/recalc/functions-v1.ts:40-103`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/functions-v1.ts#L40-L103) |
-| [MAN-030](06-ci-dependencias-e-manutencao.md#man-030--baixa--primitivas-biff12-a1-relacionamentos-e-área-relativa-duplicadas-em-vários-arquivos-do-módulo-de-vínculos) | BAIXA | Primitivas BIFF12, A1, relacionamentos e área relativa duplicadas em vários arquivos do módulo de vínculos | [`server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts:727-746`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts#L727-L746) |
+| [MAN-020](06-ci-dependencias-e-manutencao.md#man-020--baixa--configuração-envproduction-do-worker-do-portal-só-passa-pelo-wrangler-na-hora-do-deploy) | BAIXA | Configuração env.production do Worker do Portal só passa pelo wrangler na hora do deploy | [`package.json:23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L23) |
+| [MAN-021](06-ci-dependencias-e-manutencao.md#man-021--baixa--typesnode-26-com-node-22-no-ci-e-no-deploy) | BAIXA | @types/node 26 com Node 22 no CI e no deploy | [`package.json:58`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L58) |
+| [MAN-022](06-ci-dependencias-e-manutencao.md#man-022--baixa--npm-audit-8-vulnerabilidades-moderadas-minimatch-redos-com-correção-dentro-das-faixas-atuais) | BAIXA | npm audit: 8 vulnerabilidades moderadas (minimatch ReDoS) com correção dentro das faixas atuais | [`package.json:62-65`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L62-L65) |
+| [MAN-023](06-ci-dependencias-e-manutencao.md#man-023--baixa--infraestrutura-comum-dos-scripts-entra-graphjson-uuid-baseline-dos-apps-copiada-em-3-arquivos-com-comportamento-divergente) | BAIXA | Infraestrutura comum dos scripts Entra (graphJson, UUID, baseline dos apps) copiada em 3 arquivos com comportamento divergente | [`scripts/entra/operations-audit.ts:444-467`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/operations-audit.ts#L444-L467) |
+| [MAN-024](06-ci-dependencias-e-manutencao.md#man-024--baixa--validador-de-credencial-reimplementa-o-parser-do-runtime-com-regra-de-data-mais-frouxa-apesar-de-o-teste-dizer-que-usa-the-production-runtime-parser) | BAIXA | Validador de credencial reimplementa o parser do runtime com regra de data mais frouxa, apesar de o teste dizer que usa 'the production runtime parser' | [`scripts/entra/validate-runtime-credential.ts:50-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/validate-runtime-credential.ts#L50-L78) |
+| [MAN-025](06-ci-dependencias-e-manutencao.md#man-025--baixa--guarda-de-hyperdrive-do-deploy-não-verifica-o-collector_db-e-só-emite-aviso-quando-a-origem-não-é-o-papel-de-menor-privilégio) | BAIXA | Guarda de Hyperdrive do deploy não verifica o COLLECTOR_DB e só emite aviso quando a origem não é o papel de menor privilégio | [`scripts/hyperdrive-production-v1.ts:4-165`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/hyperdrive-production-v1.ts#L4-L165) |
+| [MAN-026](06-ci-dependencias-e-manutencao.md#man-026--baixa--rota-administrativa-de-frequência-mantém-cópia-própria-da-lista-de-operações-exclusivas-do-dispositivo-e-repete-checagens-de-origem) | BAIXA | Rota administrativa de frequência mantém cópia própria da lista de operações exclusivas do dispositivo e repete checagens de origem | [`server/collector/frequency-http-v2.ts:119-163`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/frequency-http-v2.ts#L119-L163) |
+| [MAN-027](06-ci-dependencias-e-manutencao.md#man-027--baixa--páginas-do-coletor-exibem-explicações-técnicas-que-a-regra-846-manda-tirar-da-interface) | BAIXA | Páginas do coletor exibem explicações técnicas que a regra #846 manda tirar da interface | [`server/collector/routes-v1.ts:132-379`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/routes-v1.ts#L132-L379) |
+| [MAN-028](06-ci-dependencias-e-manutencao.md#man-028--baixa--validateenv-descarta-em-silêncio-toda-chave-ou-binding-que-não-estiver-no-schema-strip-do-zod) | BAIXA | validateEnv descarta em silêncio toda chave ou binding que não estiver no schema (strip do zod) | [`server/env.ts:53-159`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/env.ts#L53-L159) |
+| [MAN-029](06-ci-dependencias-e-manutencao.md#man-029--baixa--as-estatísticas-da-matriz-são-calculadas-em-duas-cópias-que-já-divergem-recoveryunknownrows-e-cinco-campos-não-têm-consumidor) | BAIXA | As estatísticas da matriz são calculadas em duas cópias que já divergem (recoveryUnknownRows), e cinco campos não têm consumidor | [`server/gradebook/application/read-models/performance/performance-term-comparison-v4.ts:50-77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-term-comparison-v4.ts#L50-L77) |
+| [MAN-030](06-ci-dependencias-e-manutencao.md#man-030--baixa--painel-mostra-função-65-não-calculada-aqui-funções-lidas-pelo-decodificador-sem-nome-na-tabela) | BAIXA | Painel mostra 'função 65 não calculada aqui': funções lidas pelo decodificador sem nome na tabela | [`server/gradebook/onedrive-sync/links/recalc/functions-v1.ts:40-103`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/functions-v1.ts#L40-L103) |
 | [MAN-031](06-ci-dependencias-e-manutencao.md#man-031--baixa--erros-do-recálculo-e-da-leitura-do-uso-dos-vínculos-são-descartados-sem-registro) | BAIXA | Erros do recálculo e da leitura do uso dos vínculos são descartados sem registro | [`server/gradebook/onedrive-sync/links/refresh-links-v1.ts:565-575`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/refresh-links-v1.ts#L565-L575) |
-| [MAN-032](06-ci-dependencias-e-manutencao.md#man-032--baixa--limite-de-tamanho-de-planilha-duplicado-e-com-validação-divergente-entre-coordenador-e-worker) | BAIXA | Limite de tamanho de planilha duplicado e com validação divergente entre coordenador e Worker | [`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:199`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L199) |
-| [MAN-033](06-ci-dependencias-e-manutencao.md#man-033--baixa--deslocamento-utc3-escrito-à-mão-em-quatro-pontos-e-cinco-implementações-de-datainstante-da-escola-contrariando-o-fuso-único) | BAIXA | Deslocamento UTC−3 escrito à mão em quatro pontos e cinco implementações de 'data/instante da escola', contrariando o fuso único | [`server/gradebook/onedrive-sync/sync-rules-v1.ts:338-365`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-rules-v1.ts#L338-L365) |
-| [MAN-034](06-ci-dependencias-e-manutencao.md#man-034--baixa--falhas-do-postgresql-no-banco-viram-503-sem-log-no-servidor-o-diagnóstico-só-vai-no-cabeçalho-x-gradebook-postgres-failure-que-nenhum-cliente-lê) | BAIXA | Falhas do PostgreSQL no Banco viram 503 sem log no servidor: o diagnóstico só vai no cabeçalho X-Gradebook-Postgres-Failure, que nenhum cliente lê | [`server/gradebook/persistence/postgres/official-gradebook-database-v1.ts:22-76`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/official-gradebook-database-v1.ts#L22-L76) |
-| [MAN-035](06-ci-dependencias-e-manutencao.md#man-035--baixa--buffer-de-importação-reconhece-parte-do-sql-do-escritor-só-pelo-prefixo-se-as-colunas-de-fechamentofechamento_historico-forem-reordenadas-os-valores-podem-ir-para-a-coluna-errada) | BAIXA | Buffer de importação reconhece parte do SQL do escritor só pelo prefixo: se as colunas de fechamento/fechamento_historico forem reordenadas, os valores podem ir para a coluna errada | [`server/gradebook/persistence/postgres/relational-import-write-buffer-v11.ts:225-339`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/relational-import-write-buffer-v11.ts#L225-L339) |
-| [MAN-036](06-ci-dependencias-e-manutencao.md#man-036--baixa--classes-de-erro-sem-name-os-logs-de-grupos-e-acessos-registram-sempre-error-e-graphtokenerrorstageslot-nunca-é-lido) | BAIXA | Classes de erro sem `name`: os logs de grupos e acessos registram sempre "Error", e `GraphTokenError.stage/slot` nunca é lido | [`server/graph/request-policy-v1.ts:10-18`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/graph/request-policy-v1.ts#L10-L18) |
-| [MAN-037](06-ci-dependencias-e-manutencao.md#man-037--baixa--pesquisa-do-centro-mostra-para-configurações-uma-descrição-técnica-e-incorreta-leitura-segura-das-chaves-e-metadados) | BAIXA | Pesquisa do Centro mostra para Configurações uma descrição técnica e incorreta ('Leitura segura das chaves e metadados...') | [`server/platform/manifest.ts:34-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/manifest.ts#L34-L42) |
-| [MAN-038](06-ci-dependencias-e-manutencao.md#man-038--baixa--turnstile-hostname-e-action-escritos-como-literais-separados-no-servidor-e-no-cliente-em-vez-de-derivar-do-contrato) | BAIXA | Turnstile: hostname e action escritos como literais separados no servidor e no cliente, em vez de derivar do contrato | [`server/student-portal/auth/turnstile-v1.ts:73-74`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/auth/turnstile-v1.ts#L73-L74) |
-| [MAN-039](06-ci-dependencias-e-manutencao.md#man-039--baixa--validação-do-contexto-administrativo-confiável-repetida-em-seis-lugares-com-divergências-e-validação-dupla-na-mesma-chamada) | BAIXA | Validação do contexto administrativo confiável repetida em seis lugares, com divergências e validação dupla na mesma chamada | [`server/student-portal/composition/admin-rate-limit-v1.ts:28-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/admin-rate-limit-v1.ts#L28-L43) |
-| [MAN-040](06-ci-dependencias-e-manutencao.md#man-040--baixa--stub-de-sinais-obtido-com-cast-duplo-as-unknown-as-que-esconde-o-contrato-rpc-do-durable-object) | BAIXA | Stub de sinais obtido com cast duplo 'as unknown as', que esconde o contrato RPC do Durable Object | [`server/student-portal/composition/signals-v1.ts:13-18`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/signals-v1.ts#L13-L18) |
-| [MAN-041](06-ci-dependencias-e-manutencao.md#man-041--baixa--operations_v1md-desatualizado-limite-de-rate-limit-divergente-sinais-da-fila-de-jobs-removida-e-evento-de-métrica-substituído) | BAIXA | OPERATIONS_V1.md desatualizado: limite de rate limit divergente, sinais da fila de jobs removida e evento de métrica substituído | [`server/student-portal/observability/OPERATIONS_V1.md:35-70`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/OPERATIONS_V1.md#L35-L70) |
-| [MAN-042](06-ci-dependencias-e-manutencao.md#man-042--baixa--listas-de-campos-de-política-e-chaves-de-escopo-duplicadas-uma-nova-opção-exige-editar-de-4-a-6-listas-e-esquecer-uma-descarta-o-valor-em-silêncio) | BAIXA | Listas de campos de política e chaves de escopo duplicadas: uma nova opção exige editar de 4 a 6 listas, e esquecer uma descarta o valor em silêncio | [`server/student-portal/policies/policy-service-v1.ts:33-92`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/policies/policy-service-v1.ts#L33-L92) |
-| [MAN-043](06-ci-dependencias-e-manutencao.md#man-043--baixa--contratos-de-desempenho-pegam-variantes-da-união-v2-por-índice-optionsn-e-redefinem-os-mesmos-primitivos-id-milli-count-members-lens-ano-1000) | BAIXA | Contratos de desempenho pegam variantes da união V2 por índice (.options[n]) e redefinem os mesmos primitivos (id, milli, count, members, lens, ano, 1000) | [`shared/gradebook-contracts/performance/performance-analysis-v3.ts:9-20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/performance-analysis-v3.ts#L9-L20) |
-| [MAN-044](06-ci-dependencias-e-manutencao.md#man-044--baixa--classificador-do-máximo-marca-0-negativo-e-não-finito-como-numeric-contra-a-própria-semântica-declarada-quatro-consumidores-refazem-a-checagem-de-formas-diferentes) | BAIXA | Classificador do máximo marca 0, negativo e não finito como 'numeric', contra a própria semântica declarada; quatro consumidores refazem a checagem de formas diferentes | [`shared/gradebook-contracts/source/source-contract-v2.ts:150-182`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/source/source-contract-v2.ts#L150-L182) |
-| [MAN-045](06-ci-dependencias-e-manutencao.md#man-045--baixa--esquema-do-módulo-do-centro-definido-duas-vezes-servidor-e-cliente-estado-planned-nunca-é-produzido) | BAIXA | Esquema do módulo do Centro definido duas vezes (servidor e cliente); estado 'planned' nunca é produzido | [`shared/platform-snapshot-v2.ts:11-29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/platform-snapshot-v2.ts#L11-L29) |
-| [MAN-046](06-ci-dependencias-e-manutencao.md#man-046--baixa--limites-das-fotos-128-kib-64-kib-9001200-320-px-repetidos-como-números-mágicos-apesar-de-existirem-constantes) | BAIXA | Limites das fotos (128 KiB, 64 KiB, 900×1200, 320 px) repetidos como números mágicos apesar de existirem constantes | [`shared/student-photos/write-v1.ts:20-93`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-photos/write-v1.ts#L20-L93) |
-| [MAN-047](06-ci-dependencias-e-manutencao.md#man-047--baixa--telas-de-entrada-e-menu-de-perfil-com-textos-promocionais-ou-redundantes-regra-846) | BAIXA | Telas de entrada e menu de perfil com textos promocionais ou redundantes (regra #846) | [`src/App.tsx:154-205`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L154-L205) |
-| [MAN-048](06-ci-dependencias-e-manutencao.md#man-048--baixa--prévia-local-saudecritical-gera-um-snapshot-que-viola-o-contrato-e-mostra-indisponível-em-vez-de-crítico-respostas-sintéticas-sem-tipo) | BAIXA | Prévia local: '?saude=critical' gera um snapshot que viola o contrato e mostra 'indisponível' em vez de 'crítico'; respostas sintéticas sem tipo | [`src/adm-preview/main.tsx:34-67`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/adm-preview/main.tsx#L34-L67) |
-| [MAN-049](06-ci-dependencias-e-manutencao.md#man-049--baixa--conselho-exibe-textos-explicativos-e-jargão-técnico-snapshot-versão-idempotência-contra-a-regra-846) | BAIXA | Conselho exibe textos explicativos e jargão técnico (snapshot, versão, idempotência), contra a regra #846 | [`src/features/gradebook/council/relational-council-page-v3.tsx:40-1065`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/council/relational-council-page-v3.tsx#L40-L1065) |
-| [MAN-050](06-ci-dependencias-e-manutencao.md#man-050--baixa--conselho-renderiza-um-segundo-main-dentro-do-main-do-shell) | BAIXA | Conselho renderiza um segundo <main> dentro do <main> do shell | [`src/features/gradebook/council/relational-council-page-v3.tsx:1044-1056`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/council/relational-council-page-v3.tsx#L1044-L1056) |
-| [MAN-051](06-ci-dependencias-e-manutencao.md#man-051--baixa--fila-de-aguardando-a-relação-depende-da-palavra-relação-no-texto-livre-da-recusa-do-servidor) | BAIXA | Fila de 'aguardando a Relação' depende da palavra 'Relação' no texto livre da recusa do servidor | [`src/features/gradebook/import/import-panel.tsx:313-317`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-panel.tsx#L313-L317) |
-| [MAN-052](06-ci-dependencias-e-manutencao.md#man-052--baixa--link-para-a-auditoria-montado-à-mão-em-vez-do-helper-de-rotas-do-banco) | BAIXA | Link para a Auditoria montado à mão em vez do helper de rotas do Banco | [`src/features/gradebook/import/import-panel.tsx:631`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-panel.tsx#L631) |
-| [MAN-053](06-ci-dependencias-e-manutencao.md#man-053--baixa--batchsuccesssummary-perde-o-tipo-da-relação-três-aliases-summarywithrelationv9-duplicados-e-quatro-casts) | BAIXA | BatchSuccess.summary perde o tipo da Relação: três aliases SummaryWithRelationV9 duplicados e quatro casts | [`src/features/gradebook/import/use-import-batch.ts:235-258`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/use-import-batch.ts#L235-L258) |
-| [MAN-054](06-ci-dependencias-e-manutencao.md#man-054--baixa--normalização-de-nomes-de-aba-duplicada-e-divergente-o-leitor-rápido-não-colapsa-espaços-e-pode-pular-inicio-de-uma-relação-xlsb) | BAIXA | Normalização de nomes de aba duplicada e divergente: o leitor rápido não colapsa espaços e pode pular INICIO de uma Relação .xlsb | [`src/features/gradebook/import/workbook-fast-read-v1.ts:33-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/workbook-fast-read-v1.ts#L33-L43) |
-| [MAN-055](06-ci-dependencias-e-manutencao.md#man-055--baixa--opção-capturevalues-tem-padrão-false-e-se-esquecida-gera-pacote-com-todas-as-células-indisponíveis-produção-sempre-passa-true) | BAIXA | Opção captureValues tem padrão false e, se esquecida, gera pacote com todas as células 'indisponíveis'; produção sempre passa true | [`src/features/gradebook/import/workbook-reader.ts:82-89`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/workbook-reader.ts#L82-L89) |
-| [MAN-056](06-ci-dependencias-e-manutencao.md#man-056--baixa--histórico-da-leitura-automática-mostra-identificadores-internos-crus-reread-year-sem-o-ano-source-listing-webhook-renewed-delta-resync) | BAIXA | Histórico da leitura automática mostra identificadores internos crus ('reread-year' sem o ano, 'source-listing', 'webhook-renewed', 'delta-resync') | [`src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx:62-147`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx#L62-L147) |
-| [MAN-057](06-ci-dependencias-e-manutencao.md#man-057--baixa--prévia-da-pasta-exibe-o-código-cru-do-resultado-da-leitura-de-teste-blockedunreadabletoo-largefailed) | BAIXA | Prévia da pasta exibe o código cru do resultado da leitura de teste (blocked/unreadable/too-large/failed) | [`src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx:215-239`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx#L215-L239) |
-| [MAN-058](06-ci-dependencias-e-manutencao.md#man-058--baixa--dica-da-recuperação-mostra-detalhe-interno-de-implementação-vêm-do-motor-existente-contra-a-regra-846) | BAIXA | Dica da Recuperação mostra detalhe interno de implementação ("vêm do motor existente"), contra a regra #846 | [`src/features/gradebook/performance/performance-analytics-charts-v6.tsx:515-520`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-analytics-charts-v6.tsx#L515-L520) |
-| [MAN-059](06-ci-dependencias-e-manutencao.md#man-059--baixa--a-regra-componente-abaixo--média-da-turma--mínimo-está-calculada-em-duas-telas) | BAIXA | A regra "componente abaixo = média da turma < mínimo" está calculada em duas telas | [`src/features/gradebook/performance/performance-analytics-workspace-v6.tsx:338-348`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-analytics-workspace-v6.tsx#L338-L348) |
-| [MAN-060](06-ci-dependencias-e-manutencao.md#man-060--baixa--textos-permanentes-de-justificativa-e-detalhe-de-cálculo-na-visão-geral-contra-a-regra-846) | BAIXA | Textos permanentes de justificativa e detalhe de cálculo na visão geral, contra a regra #846 | [`src/features/gradebook/performance/performance-learning-overview-v1.tsx:667-912`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-learning-overview-v1.tsx#L667-L912) |
-| [MAN-061](06-ci-dependencias-e-manutencao.md#man-061--baixa--atualizado-em-no-detalhe-do-aluno-mostra-a-hora-da-consulta-sempre-hoje-não-a-última-atualização-das-notas) | BAIXA | 'Atualizado em' no detalhe do aluno mostra a hora da consulta (sempre hoje), não a última atualização das notas | [`src/features/gradebook/performance/performance-student-detail-v2.tsx:89-91`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-student-detail-v2.tsx#L89-L91) |
-| [MAN-062](06-ci-dependencias-e-manutencao.md#man-062--baixa--painel-de-comparação-entre-trimestres-exibe-explicação-de-cálculo-contrária-à-regra-846-travada-por-dois-testes) | BAIXA | Painel de comparação entre trimestres exibe explicação de cálculo contrária à regra #846, travada por dois testes | [`src/features/gradebook/performance/performance-term-comparison-panel-v4.tsx:83-86`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-term-comparison-panel-v4.tsx#L83-L86) |
-| [MAN-063](06-ci-dependencias-e-manutencao.md#man-063--baixa--textos-de-justificativa-interna-na-ficha-e-no-diálogo-de-confirmação-de-conta-regra-846) | BAIXA | Textos de justificativa interna na ficha e no diálogo de confirmação de conta (regra #846) | [`src/features/student-portal-admin/accounts/account-detail-v1.tsx:184-187`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/account-detail-v1.tsx#L184-L187) |
-| [MAN-064](06-ci-dependencias-e-manutencao.md#man-064--baixa--conciliação-mostra-códigos-técnicos-em-inglês-network-error-invalid-response-como-mensagem-de-erro) | BAIXA | Conciliação mostra códigos técnicos em inglês ('network-error', 'invalid-response') como mensagem de erro | [`src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx:278-290`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx#L278-L290) |
-| [MAN-065](06-ci-dependencias-e-manutencao.md#man-065--baixa--texto-explicativo-desnecessário-na-aba-qr-da-ficha-regra-846) | BAIXA | Texto explicativo desnecessário na aba QR da ficha (regra #846) | [`src/features/student-portal-admin/credentials/individual-qr-v1.tsx:307-314`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/individual-qr-v1.tsx#L307-L314) |
-| [MAN-066](06-ci-dependencias-e-manutencao.md#man-066--baixa--detalhes-internos-hashes-de-revisão-versão-da-prévia-contagem-de-polling-exibidos-ao-operador) | BAIXA | Detalhes internos (hashes de revisão, versão da prévia, contagem de polling) exibidos ao operador | [`src/features/student-portal-admin/publication/student-publication-v1.tsx:179-188`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/publication/student-publication-v1.tsx#L179-L188) |
-| [MAN-067](06-ci-dependencias-e-manutencao.md#man-067--baixa--regra-de-exibição-de-notas-e-de-acesso-reimplementada-no-cliente-em-paralelo-ao-servidor) | BAIXA | Regra de exibição de notas e de acesso reimplementada no cliente em paralelo ao servidor | [`src/features/student-portal-admin/settings/grades-agenda-v1.ts:23-71`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/grades-agenda-v1.ts#L23-L71) |
+| [MAN-032](06-ci-dependencias-e-manutencao.md#man-032--baixa--deslocamento-utc3-escrito-à-mão-em-quatro-pontos-e-cinco-implementações-de-datainstante-da-escola-contrariando-o-fuso-único) | BAIXA | Deslocamento UTC−3 escrito à mão em quatro pontos e cinco implementações de 'data/instante da escola', contrariando o fuso único | [`server/gradebook/onedrive-sync/sync-rules-v1.ts:338-365`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-rules-v1.ts#L338-L365) |
+| [MAN-033](06-ci-dependencias-e-manutencao.md#man-033--baixa--falhas-do-postgresql-no-banco-viram-503-sem-log-no-servidor-o-diagnóstico-só-vai-no-cabeçalho-x-gradebook-postgres-failure-que-nenhum-cliente-lê) | BAIXA | Falhas do PostgreSQL no Banco viram 503 sem log no servidor: o diagnóstico só vai no cabeçalho X-Gradebook-Postgres-Failure, que nenhum cliente lê | [`server/gradebook/persistence/postgres/official-gradebook-database-v1.ts:22-76`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/official-gradebook-database-v1.ts#L22-L76) |
+| [MAN-034](06-ci-dependencias-e-manutencao.md#man-034--baixa--buffer-de-importação-reconhece-parte-do-sql-do-escritor-só-pelo-prefixo-se-as-colunas-de-fechamentofechamento_historico-forem-reordenadas-os-valores-podem-ir-para-a-coluna-errada) | BAIXA | Buffer de importação reconhece parte do SQL do escritor só pelo prefixo: se as colunas de fechamento/fechamento_historico forem reordenadas, os valores podem ir para a coluna errada | [`server/gradebook/persistence/postgres/relational-import-write-buffer-v11.ts:225-339`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/relational-import-write-buffer-v11.ts#L225-L339) |
+| [MAN-035](06-ci-dependencias-e-manutencao.md#man-035--baixa--classes-de-erro-sem-name-os-logs-de-grupos-e-acessos-registram-sempre-error-e-graphtokenerrorstageslot-nunca-é-lido) | BAIXA | Classes de erro sem `name`: os logs de grupos e acessos registram sempre "Error", e `GraphTokenError.stage/slot` nunca é lido | [`server/graph/request-policy-v1.ts:10-18`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/graph/request-policy-v1.ts#L10-L18) |
+| [MAN-036](06-ci-dependencias-e-manutencao.md#man-036--baixa--pesquisa-do-centro-mostra-para-configurações-uma-descrição-técnica-e-incorreta-leitura-segura-das-chaves-e-metadados) | BAIXA | Pesquisa do Centro mostra para Configurações uma descrição técnica e incorreta ('Leitura segura das chaves e metadados...') | [`server/platform/manifest.ts:34-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/manifest.ts#L34-L42) |
+| [MAN-037](06-ci-dependencias-e-manutencao.md#man-037--baixa--validação-do-contexto-administrativo-confiável-repetida-em-seis-lugares-com-divergências-e-validação-dupla-na-mesma-chamada) | BAIXA | Validação do contexto administrativo confiável repetida em seis lugares, com divergências e validação dupla na mesma chamada | [`server/student-portal/composition/admin-rate-limit-v1.ts:28-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/admin-rate-limit-v1.ts#L28-L43) |
+| [MAN-038](06-ci-dependencias-e-manutencao.md#man-038--baixa--stub-de-sinais-obtido-com-cast-duplo-as-unknown-as-sem-nenhum-vínculo-de-tipo-com-o-durable-object) | BAIXA | Stub de sinais obtido com cast duplo 'as unknown as', sem nenhum vínculo de tipo com o Durable Object | [`server/student-portal/composition/signals-v1.ts:13-18`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/signals-v1.ts#L13-L18) |
+| [MAN-039](06-ci-dependencias-e-manutencao.md#man-039--baixa--operations_v1md-desatualizado-limite-de-autenticação-divergente-do-wrangler-e-sinais-e-requisitos-de-uma-fila-de-jobs-que-não-recebe-mais-trabalho) | BAIXA | OPERATIONS_V1.md desatualizado: limite de autenticação divergente do wrangler e sinais e requisitos de uma fila de jobs que não recebe mais trabalho | [`server/student-portal/observability/OPERATIONS_V1.md:35-70`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/OPERATIONS_V1.md#L35-L70) |
+| [MAN-040](06-ci-dependencias-e-manutencao.md#man-040--baixa--listas-de-campos-de-política-e-chaves-de-escopo-duplicadas-uma-nova-opção-exige-editar-de-4-a-6-listas-e-esquecer-uma-descarta-o-valor-em-silêncio) | BAIXA | Listas de campos de política e chaves de escopo duplicadas: uma nova opção exige editar de 4 a 6 listas, e esquecer uma descarta o valor em silêncio | [`server/student-portal/policies/policy-service-v1.ts:33-92`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/policies/policy-service-v1.ts#L33-L92) |
+| [MAN-041](06-ci-dependencias-e-manutencao.md#man-041--baixa--contratos-de-desempenho-pegam-variantes-da-união-v2-por-índice-optionsn-e-redefinem-os-mesmos-primitivos-id-milli-count-members-lens-ano-1000) | BAIXA | Contratos de desempenho pegam variantes da união V2 por índice (.options[n]) e redefinem os mesmos primitivos (id, milli, count, members, lens, ano, 1000) | [`shared/gradebook-contracts/performance/performance-analysis-v3.ts:9-20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/performance-analysis-v3.ts#L9-L20) |
+| [MAN-042](06-ci-dependencias-e-manutencao.md#man-042--baixa--formato-do-módulo-do-centro-definido-três-vezes-tipo-ts-zod-do-servidor-e-zod-do-cliente-com-restrições-divergentes-estado-planned-nunca-é-produzido) | BAIXA | Formato do módulo do Centro definido três vezes (tipo TS, zod do servidor e zod do cliente) com restrições divergentes; estado 'planned' nunca é produzido | [`shared/platform-snapshot-v2.ts:11-29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/platform-snapshot-v2.ts#L11-L29) |
+| [MAN-043](06-ci-dependencias-e-manutencao.md#man-043--baixa--limites-das-fotos-128-kib-64-kib-9001200-320-px-repetidos-como-números-mágicos-apesar-de-existirem-constantes) | BAIXA | Limites das fotos (128 KiB, 64 KiB, 900×1200, 320 px) repetidos como números mágicos apesar de existirem constantes | [`shared/student-photos/write-v1.ts:20-93`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-photos/write-v1.ts#L20-L93) |
+| [MAN-044](06-ci-dependencias-e-manutencao.md#man-044--baixa--telas-de-entrada-e-menu-de-perfil-com-textos-promocionais-ou-redundantes-regra-846) | BAIXA | Telas de entrada e menu de perfil com textos promocionais ou redundantes (regra #846) | [`src/App.tsx:154-205`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L154-L205) |
+| [MAN-045](06-ci-dependencias-e-manutencao.md#man-045--baixa--prévia-local-saudecritical-gera-um-snapshot-que-viola-o-contrato-e-mostra-indisponível-em-vez-de-crítico-respostas-sintéticas-sem-tipo) | BAIXA | Prévia local: '?saude=critical' gera um snapshot que viola o contrato e mostra 'indisponível' em vez de 'crítico'; respostas sintéticas sem tipo | [`src/adm-preview/main.tsx:34-67`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/adm-preview/main.tsx#L34-L67) |
+| [MAN-046](06-ci-dependencias-e-manutencao.md#man-046--baixa--conselho-exibe-textos-explicativos-e-jargão-técnico-snapshot-versão-idempotência-contra-a-regra-846) | BAIXA | Conselho exibe textos explicativos e jargão técnico (snapshot, versão, idempotência), contra a regra #846 | [`src/features/gradebook/council/relational-council-page-v3.tsx:40-1065`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/council/relational-council-page-v3.tsx#L40-L1065) |
+| [MAN-047](06-ci-dependencias-e-manutencao.md#man-047--baixa--conselho-renderiza-um-segundo-main-dentro-do-main-do-shell) | BAIXA | Conselho renderiza um segundo <main> dentro do <main> do shell | [`src/features/gradebook/council/relational-council-page-v3.tsx:1044-1056`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/council/relational-council-page-v3.tsx#L1044-L1056) |
+| [MAN-048](06-ci-dependencias-e-manutencao.md#man-048--baixa--painel-diagnóstico-de-tempo-mostra-a-todo-operador-contadores-internos-de-telemetria-e-o-teste-obriga-a-mantê-los-regra-846) | BAIXA | Painel 'Diagnóstico de tempo' mostra a todo operador contadores internos de telemetria, e o teste obriga a mantê-los (regra #846) | [`src/features/gradebook/import/import-panel.tsx:284-291`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-panel.tsx#L284-L291) |
+| [MAN-049](06-ci-dependencias-e-manutencao.md#man-049--baixa--fila-de-aguardando-a-relação-depende-da-palavra-relação-no-texto-livre-da-recusa-do-servidor) | BAIXA | Fila de 'aguardando a Relação' depende da palavra 'Relação' no texto livre da recusa do servidor | [`src/features/gradebook/import/import-panel.tsx:313-317`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-panel.tsx#L313-L317) |
+| [MAN-050](06-ci-dependencias-e-manutencao.md#man-050--baixa--link-para-a-auditoria-montado-à-mão-em-vez-do-helper-de-rotas-do-banco) | BAIXA | Link para a Auditoria montado à mão em vez do helper de rotas do Banco | [`src/features/gradebook/import/import-panel.tsx:631`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-panel.tsx#L631) |
+| [MAN-051](06-ci-dependencias-e-manutencao.md#man-051--baixa--batchsuccesssummary-perde-o-tipo-da-relação-três-aliases-summarywithrelationv9-duplicados-e-quatro-casts) | BAIXA | BatchSuccess.summary perde o tipo da Relação: três aliases SummaryWithRelationV9 duplicados e quatro casts | [`src/features/gradebook/import/use-import-batch.ts:235-258`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/use-import-batch.ts#L235-L258) |
+| [MAN-052](06-ci-dependencias-e-manutencao.md#man-052--baixa--normalização-de-nomes-de-aba-duplicada-e-divergente-o-leitor-rápido-não-colapsa-espaços-e-pode-pular-inicio-de-uma-relação-xlsb) | BAIXA | Normalização de nomes de aba duplicada e divergente: o leitor rápido não colapsa espaços e pode pular INICIO de uma Relação .xlsb | [`src/features/gradebook/import/workbook-fast-read-v1.ts:33-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/workbook-fast-read-v1.ts#L33-L43) |
+| [MAN-053](06-ci-dependencias-e-manutencao.md#man-053--baixa--opção-capturevalues-tem-padrão-false-e-se-esquecida-gera-pacote-com-todas-as-células-indisponíveis-produção-sempre-passa-true) | BAIXA | Opção captureValues tem padrão false e, se esquecida, gera pacote com todas as células 'indisponíveis'; produção sempre passa true | [`src/features/gradebook/import/workbook-reader.ts:82-89`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/workbook-reader.ts#L82-L89) |
+| [MAN-054](06-ci-dependencias-e-manutencao.md#man-054--baixa--histórico-da-leitura-automática-mostra-identificadores-internos-crus-reread-year-sem-o-ano-source-listing-webhook-renewed-delta-resync) | BAIXA | Histórico da leitura automática mostra identificadores internos crus ('reread-year' sem o ano, 'source-listing', 'webhook-renewed', 'delta-resync') | [`src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx:62-147`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx#L62-L147) |
+| [MAN-055](06-ci-dependencias-e-manutencao.md#man-055--baixa--prévia-da-pasta-exibe-o-código-cru-do-resultado-da-leitura-de-teste-blockedunreadabletoo-largefailed) | BAIXA | Prévia da pasta exibe o código cru do resultado da leitura de teste (blocked/unreadable/too-large/failed) | [`src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx:215-239`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx#L215-L239) |
+| [MAN-056](06-ci-dependencias-e-manutencao.md#man-056--baixa--dica-da-recuperação-mostra-detalhe-interno-de-implementação-vêm-do-motor-existente-contra-a-regra-846) | BAIXA | Dica da Recuperação mostra detalhe interno de implementação ("vêm do motor existente"), contra a regra #846 | [`src/features/gradebook/performance/performance-analytics-charts-v6.tsx:515-520`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-analytics-charts-v6.tsx#L515-L520) |
+| [MAN-057](06-ci-dependencias-e-manutencao.md#man-057--baixa--a-regra-componente-abaixo--média-da-turma--mínimo-está-calculada-em-duas-telas) | BAIXA | A regra "componente abaixo = média da turma < mínimo" está calculada em duas telas | [`src/features/gradebook/performance/performance-analytics-workspace-v6.tsx:338-348`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-analytics-workspace-v6.tsx#L338-L348) |
+| [MAN-058](06-ci-dependencias-e-manutencao.md#man-058--baixa--textos-permanentes-de-justificativa-e-detalhe-de-cálculo-na-visão-geral-contra-a-regra-846) | BAIXA | Textos permanentes de justificativa e detalhe de cálculo na visão geral, contra a regra #846 | [`src/features/gradebook/performance/performance-learning-overview-v1.tsx:667-912`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-learning-overview-v1.tsx#L667-L912) |
+| [MAN-059](06-ci-dependencias-e-manutencao.md#man-059--baixa--atualizado-em-no-detalhe-do-aluno-mostra-a-hora-da-consulta-sempre-hoje-não-a-última-atualização-das-notas) | BAIXA | 'Atualizado em' no detalhe do aluno mostra a hora da consulta (sempre hoje), não a última atualização das notas | [`src/features/gradebook/performance/performance-student-detail-v2.tsx:89-91`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-student-detail-v2.tsx#L89-L91) |
+| [MAN-060](06-ci-dependencias-e-manutencao.md#man-060--baixa--painel-de-comparação-entre-trimestres-exibe-explicação-de-cálculo-contrária-à-regra-846-travada-por-dois-testes) | BAIXA | Painel de comparação entre trimestres exibe explicação de cálculo contrária à regra #846, travada por dois testes | [`src/features/gradebook/performance/performance-term-comparison-panel-v4.tsx:83-86`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-term-comparison-panel-v4.tsx#L83-L86) |
+| [MAN-061](06-ci-dependencias-e-manutencao.md#man-061--baixa--textos-de-justificativa-interna-na-ficha-e-no-diálogo-de-confirmação-de-conta-regra-846) | BAIXA | Textos de justificativa interna na ficha e no diálogo de confirmação de conta (regra #846) | [`src/features/student-portal-admin/accounts/account-detail-v1.tsx:184-187`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/account-detail-v1.tsx#L184-L187) |
+| [MAN-062](06-ci-dependencias-e-manutencao.md#man-062--baixa--conciliação-mostra-códigos-técnicos-em-inglês-network-error-invalid-response-como-mensagem-de-erro) | BAIXA | Conciliação mostra códigos técnicos em inglês ('network-error', 'invalid-response') como mensagem de erro | [`src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx:278-290`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-reconciliation-v1.tsx#L278-L290) |
+| [MAN-063](06-ci-dependencias-e-manutencao.md#man-063--baixa--texto-explicativo-desnecessário-na-aba-qr-da-ficha-regra-846) | BAIXA | Texto explicativo desnecessário na aba QR da ficha (regra #846) | [`src/features/student-portal-admin/credentials/individual-qr-v1.tsx:307-314`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/individual-qr-v1.tsx#L307-L314) |
+| [MAN-064](06-ci-dependencias-e-manutencao.md#man-064--baixa--tooltips-da-visão-geral-do-painel-que-só-repetem-o-rótulo-ou-expõem-detalhe-interno-de-cálculo-regra-846) | BAIXA | Tooltips da Visão geral do Painel que só repetem o rótulo ou expõem detalhe interno de cálculo (regra #846) | [`src/features/student-portal-admin/overview/overview-dashboard-v1.tsx:15-128`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/overview/overview-dashboard-v1.tsx#L15-L128) |
+| [MAN-065](06-ci-dependencias-e-manutencao.md#man-065--baixa--detalhes-internos-identificadores-de-revisão-versão-cas-da-prévia-contagem-de-consultas-exibidos-ao-operador) | BAIXA | Detalhes internos (identificadores de revisão, versão CAS da prévia, contagem de consultas) exibidos ao operador | [`src/features/student-portal-admin/publication/student-publication-v1.tsx:179-188`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/publication/student-publication-v1.tsx#L179-L188) |
+| [MAN-066](06-ci-dependencias-e-manutencao.md#man-066--baixa--regra-de-exibição-de-notas-e-de-acesso-reimplementada-no-cliente-em-paralelo-ao-servidor) | BAIXA | Regra de exibição de notas e de acesso reimplementada no cliente em paralelo ao servidor | [`src/features/student-portal-admin/settings/grades-agenda-v1.ts:23-71`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/grades-agenda-v1.ts#L23-L71) |
+| [MAN-067](06-ci-dependencias-e-manutencao.md#man-067--baixa--validade-da-prévia-rotulada-são-paulo-mas-formatada-no-fuso-americabahia) | BAIXA | Validade da prévia rotulada '(São Paulo)', mas formatada no fuso America/Bahia | [`src/features/student-portal-admin/settings/link-closure-v1.tsx:169-172`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/link-closure-v1.tsx#L169-L172) |
 | [MAN-068](06-ci-dependencias-e-manutencao.md#man-068--baixa--aba-calendário-das-políticas-fica-vazia-em-turma-turno-e-aluno) | BAIXA | Aba 'Calendário' das Políticas fica vazia em turma, turno e aluno | [`src/features/student-portal-admin/settings/policy-layout-v1.tsx:71-80`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/policy-layout-v1.tsx#L71-L80) |
-| [MAN-069](06-ci-dependencias-e-manutencao.md#man-069--baixa--textos-de-interface-explicativos-ou-imprecisos-além-do-necessário-regra-846) | BAIXA | Textos de interface explicativos ou imprecisos além do necessário (regra #846) | [`src/features/student-portal-admin/settings/school-bells-editor-v1.tsx:249-281`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-bells-editor-v1.tsx#L249-L281) |
-| [MAN-070](06-ci-dependencias-e-manutencao.md#man-070--baixa--instantofdate-fixa-utc3-t030000z-em-vez-de-usar-school_time_zone_v1calendarinstantv1-mensagem-cita-o-fuso-de-são-paulo) | BAIXA | instantOfDate fixa UTC−3 ('T03:00:00Z') em vez de usar SCHOOL_TIME_ZONE_V1/calendarInstantV1; mensagem cita o fuso de São Paulo | [`src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx:126-132`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx#L126-L132) |
-| [MAN-071](06-ci-dependencias-e-manutencao.md#man-071--baixa--infov1-serve-para-tooltips-com-justificativas-técnicas-e-detalhes-internos-de-cálculo-contra-a-regra-de-textos-846) | BAIXA | InfoV1 serve para tooltips com justificativas técnicas e detalhes internos de cálculo, contra a regra de textos #846 | [`src/features/student-portal-admin/shared/info-v1.tsx:5-14`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/info-v1.tsx#L5-L14) |
-| [MAN-072](06-ci-dependencias-e-manutencao.md#man-072--baixa--id-da-ficha-restaurado-do-histórico-usa-regex-própria-em-vez-do-validador-de-uuid-de-panel-hash) | BAIXA | Id da ficha restaurado do histórico usa regex própria em vez do validador de UUID de panel-hash | [`src/features/student-portal-admin/student-portal-admin-page.tsx:376-389`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/student-portal-admin-page.tsx#L376-L389) |
-| [MAN-073](06-ci-dependencias-e-manutencao.md#man-073--baixa--a-tela-de-entrada-reinterpreta-as-mensagens-do-fluxo-comparando-prefixos-de-texto-em-português-acoplamento-frágil-e-textos-duplicados) | BAIXA | A tela de entrada reinterpreta as mensagens do fluxo comparando prefixos de texto em português (acoplamento frágil e textos duplicados) | [`src/features/student-portal/auth/student-auth-v1.tsx:164-216`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/student-auth-v1.tsx#L164-L216) |
-| [MAN-074](06-ci-dependencias-e-manutencao.md#man-074--baixa--etapa-de-verificação-do-portal-repete-a-explicação-nota-não-é-um-erro-redundante-com-riskintrov1-846) | BAIXA | Etapa de verificação do Portal repete a explicação: nota 'Não é um erro' redundante com RiskIntroV1 (#846) | [`src/features/student-portal/auth/student-auth-v1.tsx:530-538`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/student-auth-v1.tsx#L530-L538) |
-| [MAN-075](06-ci-dependencias-e-manutencao.md#man-075--baixa--widget-turnstile-repete-literais-de-contrato-do-servidor-hostname-e-action-e-deixa-o-temporizador-de-120-s-ativo-após-falha-ou-expiração) | BAIXA | Widget Turnstile repete literais de contrato do servidor (hostname e action) e deixa o temporizador de 120 s ativo após falha ou expiração | [`src/features/student-portal/auth/turnstile-widget-v1.tsx:29-69`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/turnstile-widget-v1.tsx#L29-L69) |
-| [MAN-076](06-ci-dependencias-e-manutencao.md#man-076--baixa--redesign-v3cssdts-declara-um-export-default-inexistente-css-é-importado-só-por-efeito-colateral) | BAIXA | redesign-v3.css.d.ts declara um export default inexistente (CSS é importado só por efeito colateral) | [`src/features/student-portal/redesign/redesign-v3.css.d.ts:1-2`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/redesign-v3.css.d.ts#L1-L2) |
-| [MAN-077](06-ci-dependencias-e-manutencao.md#man-077--baixa--aviso-sem-aula-hoje-aparece-duas-vezes-na-mesma-tela-do-horário) | BAIXA | Aviso 'Sem aula hoje' aparece duas vezes na mesma tela do Horário | [`src/features/student-portal/redesign/schedule-page-v3.tsx:1069-1070`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/schedule-page-v3.tsx#L1069-L1070) |
-| [MAN-078](06-ci-dependencias-e-manutencao.md#man-078--baixa--meta-do-ano-e-a-faixa-mín-do-boletim-adivinham-no-navegador-o-mínimo-de-aprovação-com-constantes-fixas-60303040-e-heurísticas-em-vez-de-receber-o-mínimo-oficial) | BAIXA | 'Meta do ano' e a faixa 'Mín.' do Boletim adivinham no navegador o mínimo de aprovação com constantes fixas (60/30/30/40) e heurísticas, em vez de receber o mínimo oficial | [`src/features/student-portal/workspace/annual-goal-v1.tsx:8-77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/annual-goal-v1.tsx#L8-L77) |
-| [MAN-079](06-ci-dependencias-e-manutencao.md#man-079--baixa--subjectinsentencev1-põe-preposições-e-conjunções-em-maiúscula-produção-de-texto-etica-e-cidadania) | BAIXA | subjectInSentenceV1 põe preposições e conjunções em maiúscula ("Produção De Texto", "Etica E Cidadania") | [`src/features/student-portal/workspace/annual-goal-v1.tsx:81-93`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/annual-goal-v1.tsx#L81-L93) |
-| [MAN-080](06-ci-dependencias-e-manutencao.md#man-080--baixa--rótulos-mínimo-x-do-medidor-e-selo-no-cabeçalho-do-trimestre-com-contraste-abaixo-de-451) | BAIXA | Rótulos 'mínimo X' do medidor e 'selo' no cabeçalho do trimestre com contraste abaixo de 4,5:1 | [`src/features/student-portal/workspace/student-workspace-v1.css:2024-2035`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L2024-L2035) |
-| [MAN-081](06-ci-dependencias-e-manutencao.md#man-081--baixa--descrições-lidas-por-leitor-de-tela-no-banco-expõem-detalhes-internos-e-duplicam-o-catálogo-de-notessections) | BAIXA | Descrições lidas por leitor de tela no Banco expõem detalhes internos e duplicam o catálogo de notesSections | [`src/platform/gradebook-workspace-shell.tsx:24-62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L24-L62) |
 
 ## Achados
 
@@ -105,7 +92,7 @@ Parte 1 de 2.
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C01 |
+| Lote(s) de origem | C01, X6 |
 | Outros locais | [`.github/workflows/entra-maintenance.yml:525-544`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/entra-maintenance.yml#L525-L544)<br>[`.github/workflows/entra-maintenance.yml:565-567`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/entra-maintenance.yml#L565-L567) |
 
 **Evidência**
@@ -148,6 +135,19 @@ Elimina o estado de produção com versões mistas, já observado por cerca de 4
 
 Baixo. O único efeito é serializar deploys. Os gates de cabeça da main (85/227/233) continuam impedindo a publicação de árvore desatualizada.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **X6** — Deploy de produção com cancel-in-progress pode ser interrompido entre os cinco alvos publicados ([`.github/workflows/deploy-cloudflare-pages.yml:11-13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-cloudflare-pages.yml#L11-L13))
+
+  Correção proposta por esse lote:
+
+  1) .github/workflows/deploy-cloudflare-pages.yml:13. ANTES: `  cancel-in-progress: true`. DEPOIS: `  cancel-in-progress: false`. Com false, o GitHub mantém no grupo uma execução rodando e no máximo uma pendente; uma pendente mais nova substitui a mais antiga. A execução iniciada termina. Se a main tiver avançado antes das rechecagens (linhas 72-74, 226-227 e 229-231), ela falha antes de publicar qualquer alvo. Se passar dessas rechecagens, publica a árvore antiga inteira, e a pendente publica a mais nova logo depois, mantendo a ordem.
+  2) Chamadores: nenhum muda. O entra-maintenance.yml:533-544 passa a aguardar na fila. Resta um risco menor: o GitHub ainda cancela uma execução pendente quando outra mais nova entra na fila, e nesse caso a rotação continua exigindo um redispatch manual antes do finalize (linhas 564-566).
+  3) Não criar teste novo que compare o texto do workflow: o AGENTS.md (escada de simplicidade) proíbe teste que só compara texto de código-fonte quando o texto não é o próprio contrato.
+  4) Validação: `bash infra/validation/run-actionlint.sh`. Depois do merge, integrar dois PRs em sequência curta e conferir no Actions que o primeiro deploy termina 'success' ou falha nas rechecagens antes de publicar, nunca 'cancelled' no meio dos passos 245-285, e que o segundo começa em seguida.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: Confirmado no commit f0b1f6c. deploy-cloudflare-pages.yml:11-13 tem `cancel-in-progress: true`. Consultei o gh: o run 43633032173 (push e9732e1b5a, 14/11/2026 19:36 UTC) terminou `cancelled`, com o passo 15 "Deploy exact validated isolated demo before the admin consumer" em success e o job cancelado logo depois. O run seguinte, 43633129606 (head 0c3b53e), falhou em "Prove both PR gates tested the production tree". Nos últimos 100 runs do workflow houve 98 success, 1 cancelled e 1 failure. As verificações de cabeça da main (linhas 85, 227 e 233) já impedem a publicação de árvore desatualizada, então `false` apenas serializa os deploys. Nenhum teste fixa a chave (grep `cancel-in-progress` em tests/ não encontra nada), e o novo `toMatch` cabe em tests/cloudflare-paid-runtime.test.ts:53-70. O efeito colateral no entra-maintenance.yml:531-544 está descrito corretamente. A severidade média é justa: houve versões mistas reais em produção, sem perda de dados.
@@ -156,58 +156,189 @@ Verificador: Confirmado no commit f0b1f6c. deploy-cloudflare-pages.yml:11-13 tem
 
 ---
 
-### MAN-002 · MÉDIA · Análise de Desempenho V3 reimplementa a regra 'atinge o mínimo' fora do núcleo acadêmico
+### MAN-002 · MÉDIA · Suítes nativas de frequência e do coletor não fazem parte do gate do deploy
 
 | Campo | Valor |
 |---|---|
-| Local | [`server/gradebook/application/read-models/performance/performance-analysis-v3.ts:130-133`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analysis-v3.ts#L130-L133) |
-| Categoria | manutencao |
+| Local | [`.github/workflows/frequency-postgres-v2.yml:2-15`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/frequency-postgres-v2.yml#L2-L15) |
+| Categoria | ci-cd |
 | Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C10 |
-| Outros locais | [`server/gradebook/application/read-models/performance/performance-analysis-v3.ts:17`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analysis-v3.ts#L17)<br>[`server/gradebook/application/read-models/performance/performance-analysis-v3.ts:30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analysis-v3.ts#L30)<br>[`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L32)<br>[`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:376-377`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L376-L377)<br>[`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:453-454`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L453-L454)<br>[`src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts:7-22`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts#L7-L22) |
+| Confiança do auditor | media |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | X6, T1 |
+| Outros locais | [`.github/workflows/collector-auth-trial.yml:2-10`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/collector-auth-trial.yml#L2-L10)<br>[`.github/workflows/deploy-cloudflare-pages.yml:113-114`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-cloudflare-pages.yml#L113-L114)<br>[`docs/attendance/README.md:140`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/attendance/README.md#L140) |
 
 **Evidência**
 
-`````ts
-performance-analysis-v3.ts:17 `import { SIMPLIFIED_TERM_MAXIMUM_MILLI_V1 } from '.../resolve-simplified-academic-engine-v1';`
-:30 `const ANNUAL_MAXIMUM = TERMS.reduce((sum, term) => sum + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term], 0);`
-:130-133
-  } else if (
-    BigInt(raw.valueMilli!) * BigInt(ANNUAL_MAXIMUM) >=
-    BigInt(raw.maximumMilli!) * BigInt(minimum)
-  ) {
-Núcleo: src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts:7-22 `return BigInt(valueMilli) * annualMaximum >= BigInt(maximumMilli) * BigInt(minimumApprovalMilli);`. Contrato shared/gradebook-contracts/student-portal/academic-presentation-v1.ts:24: "Implemented only by the BN domain helper, never by this schema/UI."
+`````yaml
+on:
+  pull_request:
+    paths:
+      - 'server/attendance/**'
+      - 'server/collector/**'
+      ...
+      - 'migrations/**'
+
+deploy-cloudflare-pages.yml:113-114:
+          validate_run_id="$(find_gate_run validate-pull-request.yml)"
+          runtime_run_id="$(find_gate_run deploy-student-portal.yml)"
 `````
 
 **Problema**
 
-A mesma regra acadêmica (valor/máximo ≥ mínimo/máximo anual) existe no núcleo e é copiada na análise V3, com sua própria soma de máximos anuais. A cópia também aparece em performance-analytics-v6.ts. O AGENTS.md proíbe cálculos concorrentes ('Uma regra acadêmica existe em um único núcleo'). Uma mudança futura no núcleo, como tolerância, arredondamento ou outro máximo anual, faria a análise do Desempenho classificar 'acima/abaixo' diferente do Portal e da matriz (relational-performance-facts-v2.ts:215-222, que já usa o núcleo).
+As três suítes PostgreSQL de frequência (pairing-admission-v2, postgres-v2, native-stack-v2) só executam de verdade neste workflow. Nos shards unitários elas são puladas sem ATTENDANCE_TEST_POSTGRES_URL (native-stack-v2.integration.test.ts:32-33; pairing-admission-v2.integration.test.ts:76). O ensaio de migrations do coletor (collector-auth-trial.yml) segue o mesmo modelo. Os dois workflows têm filtro de caminho, então não dá para torná-los checks obrigatórios com segurança: PRs que não tocam esses caminhos ficariam presos em 'Expected'. Além disso, o deploy exige sucesso apenas de validate-pull-request.yml e deploy-student-portal.yml. Resultado: um PR que muda migrations/** ou server/attendance/** pode ser integrado e publicado com essas suítes vermelhas, desde que ninguém repare. A documentação também já divergiu: docs/attendance/README.md:140 fala em 'dois jobs', mas a matriz tem três.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) performance-analysis-v3.ts: importar `resolveStudentMarkPresentationV1` de '../../../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1'.
-2) :130-137 ANTES:
-  } else if (BigInt(raw.valueMilli!) * BigInt(ANNUAL_MAXIMUM) >= BigInt(raw.maximumMilli!) * BigInt(minimum)) { bucket = 'above'; } else { bucket = 'below'; }
-DEPOIS:
-  } else if (resolveStudentMarkPresentationV1({ valueMilli: raw.valueMilli, maximumMilli: raw.maximumMilli, minimumApprovalMilli: minimum }) === true) { bucket = 'above'; } else { bucket = 'below'; }
-3) Remover a linha 30 (ANNUAL_MAXIMUM) e o import da linha 17, que ficam sem uso no arquivo.
-4) Se o parse zod por célula pesar (até 150×40 = 6.000 chamadas), exportar do mesmo arquivo do núcleo um helper interno sem parse (ex.: `meetsMinimumMilliV1(value, maximum, minimum)`), usado tanto por resolveStudentMarkPresentationV1 quanto pela análise. A regra continua em um só lugar.
-5) Aplicar o mesmo em performance-analytics-v6.ts:32, 376-377, 412 e 453-454 (outro lote).
-6) Testes: os testes de análise em tests/gradebook/performance devem continuar verdes; acrescentar caso de fronteira (valor exatamente no mínimo → 'above').
+1) .github/workflows/deploy-student-portal.yml (o workflow que o deploy já consome): adicionar o job `frequency-postgres` com `needs: scope` e `if: needs.scope.outputs.has_changes == 'true'`. Copiar de frequency-postgres-v2.yml a `strategy.matrix` (linhas 22-28), `services` (29-40), `env` (41-44) e os passos (46-64), colocando `with: persist-credentials: false` no checkout. Fazer o mesmo com o job `collector-auth-trial` (collector-auth-trial.yml:17-51). A porta 55475 não conflita, porque cada job tem seu próprio runner.
+2) Apagar .github/workflows/frequency-postgres-v2.yml e .github/workflows/collector-auth-trial.yml.
+3) Atualizar docs/attendance/README.md:140 para citar o novo job em deploy-student-portal.yml, com três suítes.
+4) Como find_gate_run (deploy-cloudflare-pages.yml:104) exige `conclusion == "success"` da execução inteira, as suítes passam a barrar o deploy sem mudar o script de proveniência.
+5) Validação: abrir um PR qualquer e ver os novos jobs em 'Student Portal runtime gates'. Num PR de teste, quebrar uma asserção de tests/attendance/postgres-v2.test.ts e confirmar que a execução fica 'failure'.
 
 **Ganho**
 
-A classificação acima/abaixo do mínimo passa a vir de uma única implementação, sem divergência entre Desempenho, matriz e Portal. Remove uma constante duplicada.
+Mudanças em frequência, coletor e migrations deixam de chegar à produção sem as suítes nativas verdes.
 
 **Risco / cuidados da correção**
 
-Baixo. Mesma fórmula; resultados idênticos hoje.
+Médio-baixo. Acrescenta 4 jobs paralelos por PR (custo de minutos de CI) e passa a bloquear PRs onde hoje esses testes são só informativos.
+
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **T1** — Os testes nativos de PostgreSQL (pareamento concorrente e pilha completa da frequência) não rodam quando mudam seus próprios arquivos ou o adaptador PG que exercitam ([`.github/workflows/frequency-postgres-v2.yml:3-14`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/frequency-postgres-v2.yml#L3-L14))
+
+  Correção proposta por esse lote:
+
+  Em .github/workflows/frequency-postgres-v2.yml:4-14, acrescente à lista `paths`:
+  ```yaml
+        - 'tests/collector/**'
+        - 'server/gradebook/persistence/postgres/**'
+        - 'server/gradebook/recovery/current-gradebook-schema-v1.ts'
+  ```
+  Não é preciso mudar mais nada: a matriz já lista os três arquivos de teste. Para validar, abra um PR de teste alterando só um comentário em tests/collector/pairing-admission-v2.integration.test.ts e confira que o job 'native-frequency' é disparado.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Verificado. frequency-postgres-v2.yml (linhas 2-15) e collector-auth-trial.yml (2-10) só rodam com filtro de caminho. As três suítes nativas são puladas sem ATTENDANCE_TEST_POSTGRES_URL (native-stack-v2.integration.test.ts:32-33 com describe.skip; pairing-admission-v2.integration.test.ts:76 com skipIf). O deploy só procura execuções bem-sucedidas de validate-pull-request.yml e deploy-student-portal.yml (deploy-cloudflare-pages.yml:113-114), e find_gate_run exige `conclusion == "success"` da execução inteira (linha 104). Assim, um PR em migrations/** ou server/attendance/** pode ser integrado e publicado com essas suítes vermelhas, já que elas não podem ser checks obrigatórios. A documentação diverge: docs/attendance/README.md:140 fala em 'dois jobs', mas a matriz tem três. A correção é coerente. Mover os jobs para deploy-student-portal.yml faz deles parte do gate sem mexer no script de proveniência, e job pulado por `if` não muda a conclusão da execução. O repositório é público, então o custo extra de minutos é irrelevante. O run.mjs do coletor não precisa de npm ci. Severidade média justa.
+
+</details>
 
 ---
 
-### MAN-003 · MÉDIA · A regra 'abaixo do mínimo' e o máximo anual foram reimplementados fora do núcleo acadêmico (Análises V6 e Aprendizagem V1)
+### MAN-003 · MÉDIA · Documentação canônica do Banco, de leitura obrigatória, aponta como vigentes cerca de 20 arquivos removidos, inclusive um `source-contract-v4.ts` marcado como CURRENT
+
+| Campo | Valor |
+|---|---|
+| Local | [`docs/gradebook/CONTRACT_VERSION_MAP.md:28-121`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/CONTRACT_VERSION_MAP.md#L28-L121) |
+| Categoria | manutencao |
+| Severidade | MÉDIA |
+| Confiança do auditor | alta |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
+| Lote(s) de origem | X5, T1 |
+| Outros locais | [`docs/gradebook/CONSUMER_MAP.md:77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/CONSUMER_MAP.md#L77)<br>[`docs/gradebook/CONSUMER_MAP.md:92`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/CONSUMER_MAP.md#L92)<br>[`docs/gradebook/CONTRACTS.md:92`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/CONTRACTS.md#L92)<br>[`docs/gradebook/ACADEMIC_CONTEXT.md:11`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/ACADEMIC_CONTEXT.md#L11)<br>[`docs/gradebook/CONTRACT_VERSION_MAP.md:30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/CONTRACT_VERSION_MAP.md#L30)<br>[`docs/gradebook/CONTRACT_VERSION_MAP.md:40-41`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/CONTRACT_VERSION_MAP.md#L40-L41)<br>[`docs/gradebook/CONTRACT_VERSION_MAP.md:116-119`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/CONTRACT_VERSION_MAP.md#L116-L119)<br>[`docs/observability/FRONTEND_DIAGNOSTIC_V1.md:55`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/observability/FRONTEND_DIAGNOSTIC_V1.md#L55)<br>[`docs/student-identity/README.md:86`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/student-identity/README.md#L86)<br>[`docs/sonar-limpeza.md:71`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/sonar-limpeza.md#L71)<br>[`tests/gradebook/contracts/contract-version-map-v1.test.ts:15`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/contracts/contract-version-map-v1.test.ts#L15)<br>[`tests/gradebook/integration/final-1-documentation.test.ts:112`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L112) |
+
+**Evidência**
+
+`````md
+SOURCE_CONTRACT.md:3 "**Estado:** ... A #427 introduz `SourceContractV3`..."; :107 "`shared/gradebook-contracts/source/source-contract-v3.ts` reutiliza integralmente a observação V2"; :121 "`.../source-contract-v4.ts` mantém a observação V2 e substitui a interpretação V3 nas novas importações"; :230 "A função `src/gradebook-domain/source/interpret-source-cell.ts`, integrada pela #201"; :326-337 lista source-contract-v3/v4, tests source-contract-v3/v4.test.ts, results-contract-v2/v3.test.ts, import-persistence-transport-v5.ts, assessment-definition-materializer-v2/v3.ts, assessment-import-reconciliation-v2.ts e academic-result-projection-v1.ts. Nenhum desses arquivos está em `git ls-files`: shared/gradebook-contracts/source/ tem só source-contract-v1.ts, source-contract-v2.ts, qualitative-slot-evidence-v1.ts, source-values-contract-v5.ts e subject-abbreviations-v1.ts. CONSUMER_MAP.md:77 "runtime antigo em `server/gradebook/persistence/d1/runtime/d1-runtime-v1.ts`" (removido pela #1079); CONSUMER_MAP.md:92, CONTRACTS.md:92 (tabela de vigência) e ACADEMIC_CONTEXT.md:11 "O serviço `relational-student-annual-projection-v1.ts` lê contexto/vínculo corrente...": esse arquivo não existe, e server/gradebook/application/results/ tem só relational-performance-facts-v2.ts. CONTRACT_VERSION_MAP.md:40-41 dá source-contract-v2 como consumido por "v3/v4"; :30 e :116-119 tratam como existentes import-persistence-transport-v7.ts, current-academic-year-v1.ts, import-known-content-transport-v1.ts e d1-benchmark-instrumentation-v1.ts. Fora do Banco: docs/observability/FRONTEND_DIAGNOSTIC_V1.md:55 ("O que já existe": `shared/gradebook-import-diagnostics-v1.ts`, inexistente; o atual é shared/gradebook-contracts/imports/import-diagnostics-v1.ts), docs/student-identity/README.md:86 ("Leitor: `server/student-identity/resolve-student-identity-v1.ts`", inexistente) e docs/sonar-limpeza.md:71 ("O CSS morto continua no arquivo" sobre .performance-ranking__position, .performance-stack* e .attention-pulse, que já não estão em nenhum CSS de src/).
+`````
+
+**Problema**
+
+Pelo AGENTS.md, antes de mexer no Banco é preciso ler CONSUMER_MAP.md, os contratos e o contrato da fonte, e a documentação canônica é a autoridade de cada issue [BN]. Essas páginas apontam como vigentes contratos e serviços que já saíram do código. Os pontos são estes.
+
+(a) CONTRACT_VERSION_MAP.md:43 classifica `source-contract-v4.ts` como **CURRENT** ("contrato de source vigente"), e a linha 42 classifica v3 como COMPATIBILITY. Nenhum dos dois existe: shared/gradebook-contracts/source/ tem só source-contract-v1.ts, source-contract-v2.ts, qualitative-slot-evidence-v1.ts, source-values-contract-v5.ts e subject-abbreviations-v1.ts. A linha 41 dá a v2 como consumida por "v3/v4", e a linha 44 compara a v5 com a v4. As linhas 28-30 classificam import-persistence-transport-v5/v6 como COMPATIBILITY e a v7 como HISTORICAL/MEMORY, mas só a v9 existe. As linhas 113-121 tratam como candidatos ainda presentes quatro arquivos que tests/gradebook/integration/historical-memory-boundary-v1.test.ts:8-13 exige estarem ausentes.
+
+(b) SOURCE_CONTRACT.md:3 apresenta a V3 como introduzida. As seções 107-130 descrevem source-contract-v3.ts e source-contract-v4.ts como vigentes. A linha 230 cita `src/gradebook-domain/source/interpret-source-cell.ts`. As linhas 326-337 listam source-contract-v3/v4, testes v3/v4, results-contract-v2/v3.test.ts, import-persistence-transport-v5.ts, assessment-definition-materializer-v2/v3.ts, assessment-import-reconciliation-v2.ts e academic-result-projection-v1.ts, todos inexistentes.
+
+(c) CONSUMER_MAP.md:77 cita o "runtime antigo em server/gradebook/persistence/d1/runtime/d1-runtime-v1.ts" (o diretório server/gradebook/persistence/ só tem postgres/). CONSUMER_MAP.md:92, CONTRACTS.md:92 e ACADEMIC_CONTEXT.md:11 citam `relational-student-annual-projection-v1.ts` como o serviço de projeção anual, mas server/gradebook/application/results/ tem só relational-performance-facts-v2.ts. O cálculo anual está em src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1.ts, consumido por server/gradebook/application/read-models/performance/relational-performance-v2.ts e server/student-portal/academic/academic-reader-v1.ts.
+
+(d) Fora do Banco: docs/observability/FRONTEND_DIAGNOSTIC_V1.md:55 cita `shared/gradebook-import-diagnostics-v1.ts` (o atual é shared/gradebook-contracts/imports/import-diagnostics-v1.ts), e docs/student-identity/README.md:86 cita `server/student-identity/resolve-student-identity-v1.ts`, que não existe.
+
+Um agente que siga esses documentos pode recriar um serviço de projeção anual paralelo, contra a regra "uma regra acadêmica em um único núcleo", abrir issue [BN][CONTRATO] sobre uma v4 "CURRENT" que não existe, ou perder tempo procurando leitores removidos. Ficam fora deste achado os documentos que se declaram históricos (history/, ADMIN_EDITOR_V1, RELATIONAL_CENTERS_V2, RELATIONAL_REPORTS_V2, IMPORT_AUDIT_551, LIVE_COVERAGE_839) e os registros datados, como docs/sonar-limpeza.md.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+Só documentação e asserts de testes que fixam texto. Nenhum código ou contrato muda.
+
+1) docs/gradebook/CONTRACT_VERSION_MAP.md
+- Linhas 28-29: ANTES `| import-persistence-transport-v5.ts | COMPATIBILITY | v6 |...` e `| ...-v6.ts | COMPATIBILITY | v7/v8 |...` → DEPOIS `| import-persistence-transport-v5.ts | REMOVIDO | — | ... | tipos ainda usados movidos para a v9 |`, e o mesmo para a v6. Confirmar a data no `git log`, se o histórico completo estiver disponível; se não, escrever "REMOVIDO (antes de 29/11/2026)".
+- Linha 30: `import-persistence-transport-v7.ts | HISTORICAL/MEMORY` → `import-persistence-transport-v7.ts | REMOVIDO`.
+- Linha 41: na coluna de consumidores, trocar `v3/v4, canonical import, diagnostics, materializers` pelos consumidores reais. Levantar com `grep -rln "source-contract-v2" src server shared`; hoje incluem audit-rules-v1.ts e canonical import.
+- Linhas 42-43: marcar `source-contract-v3.ts` e `source-contract-v4.ts` como REMOVIDO, sem consumidores. Linha 44: tirar a comparação "não é substituto simples de v4".
+- Seção 11 (linhas 113-121): trocar "candidatos sem consumidor vivo" e "Este documento não os remove" por "removidos; a ausência é fixada por tests/gradebook/integration/historical-memory-boundary-v1.test.ts".
+
+2) docs/gradebook/SOURCE_CONTRACT.md
+- Linha 3: ANTES "A #427 introduz `SourceContractV3`..." → DEPOIS "`SourceContractV1` e `SourceContractV2` são os contratos de fonte existentes; as interpretações V3/V4 foram incorporadas ao importador V9 e os arquivos foram removidos."
+- Seções das linhas 105-130: acrescentar "(histórico — arquivo removido)" aos títulos, mantendo as regras como memória da decisão.
+- Linha 230: marcar `interpret-source-cell.ts` como removido. Não apontar um substituto 1:1 sem comprovar; se quiser indicar onde a classificação de valores ocorre hoje, citar src/features/gradebook/import/canonical-import-v9.ts (canonicalMilliV9, isNcTextV9, isRrTextV9) e shared/gradebook-contracts/source/source-values-contract-v5.ts.
+- Linhas 326-337: deixar só arquivos existentes: source-contract-v1.ts, source-contract-v2.ts, qualitative-slot-evidence-v1.ts, source-values-contract-v5.ts, import-contract-v1.ts, import-persistence-transport-v9.ts, file-manifest.ts, import-batch.ts, spreadsheet-recognizer.ts, canonical-import-v9.ts, server/gradebook/application/import/import-service.ts, relational-import-writer.ts, tests/gradebook/source-contract/source-contract-v1.test.ts e source-contract-v2.test.ts, synthetic-teacher-workbooks.ts, wave-21-assessment-fidelity-integration.test.ts e REAL_DATA_VALIDATION.md.
+
+3) docs/gradebook/CONSUMER_MAP.md
+- Linha 77: remover "; runtime antigo em `server/gradebook/persistence/d1/runtime/d1-runtime-v1.ts`".
+- Linha 92: ANTES `results/relational-student-annual-projection-v1.ts → lote → motor anual` → DEPOIS `read-models/performance/relational-performance-v2.ts → src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1.ts (também consumido por server/student-portal/academic/academic-reader-v1.ts)`. Manter na terceira coluna a frase "não é ainda uma matriz de turma", exigida por tests/gradebook/integration/final-1-documentation.test.ts:112, ou ajustar esse assert junto.
+
+4) docs/gradebook/CONTRACTS.md:92 e docs/gradebook/ACADEMIC_CONTEXT.md:11: mesma troca de caminho do passo 3.
+
+5) docs/observability/FRONTEND_DIAGNOSTIC_V1.md:55: `shared/gradebook-import-diagnostics-v1.ts` → `shared/gradebook-contracts/imports/import-diagnostics-v1.ts`. docs/student-identity/README.md:86: localizar o leitor real com `grep -rln "student-identity-v1" server` e apontá-lo, ou remover a linha.
+
+6) Não editar docs/sonar-limpeza.md:71. É uma entrada datada de um registro de retomada; se for útil, acrescentar no fim uma linha nova com a data da remoção do CSS.
+
+7) Testes que fixam texto:
+- tests/gradebook/contracts/contract-version-map-v1.test.ts:15 exige `import-persistence-transport-v7.ts` | HISTORICAL/MEMORY'; trocar para `import-persistence-transport-v7.ts` | REMOVIDO'.
+- O laço das linhas 11-13 exige que v1..v9 continuem citadas. Isso se cumpre mantendo as linhas da tabela com estado REMOVIDO.
+- tests/gradebook/integration/final-1-documentation.test.ts:112: manter a frase ou ajustar.
+
+8) Validação: script read-only que extraia dos .md não históricos de docs/gradebook, docs/observability e docs/student-identity os caminhos `(src|server|shared|tests|scripts|workers|functions)/[^` ]+\.(ts|tsx)` e confira cada um com `git ls-files --error-unmatch`. O resultado deve ser vazio, exceto nas linhas marcadas como REMOVIDO ou histórico. Depois rodar `npx vitest run tests/gradebook/contracts/contract-version-map-v1.test.ts tests/gradebook/integration/final-1-documentation.test.ts tests/gradebook/integration/historical-memory-boundary-v1.test.ts` e, no head final, `npm run verify`.
+
+**Ganho**
+
+Os documentos que o AGENTS.md torna obrigatórios voltam a descrever o código real. Isso elimina o risco de um agente recriar serviços removidos ou abrir issues de contrato sobre arquivos que não existem, e corta a busca inútil por cerca de 20 caminhos.
+
+**Risco / cuidados da correção**
+
+Nenhum risco de execução. Exige ajustar dois testes de documentação, que hoje prendem o texto desatualizado.
+
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **T1** — Mapa canônico de versões de contrato aponta como vigentes arquivos que não existem, e o teste fixa essa informação falsa ([`tests/gradebook/contracts/contract-version-map-v1.test.ts:10-16`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/contracts/contract-version-map-v1.test.ts#L10-L16))
+
+  Correção proposta por esse lote:
+
+  Registre a correção numa issue [BN] de documentação, porque o mapa é canônico. Depois:
+  1) docs/gradebook/CONTRACT_VERSION_MAP.md: nas linhas 28, 29, 30, 42, 66, 77, 88 e 89, troque o estado por `REMOVIDO` e a coluna de consumidores por `—`, como já está nas linhas 24-27 e 31. Na linha 43 (`source-contract-v4.ts` | **CURRENT**), registre REMOVIDO e indique qual contrato de fonte é o vigente hoje (source-contract-v2.ts ou source-values-contract-v5.ts), conforme a decisão da issue. Reescreva a 'Interpretação' da linha 34 para dizer que só a v9 permanece. Na seção 11 (113-119), marque os quatro candidatos como já retirados ou apague a lista.
+  2) tests/gradebook/contracts/contract-version-map-v1.test.ts:10-16: troque as frases fixas por uma checagem estrutural contra o repositório:
+  ```ts
+  import { execFileSync } from 'node:child_process';
+  const tracked = new Set(execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n').map((p) => p.split('/').at(-1)));
+  it('o estado de cada artefato corresponde ao repositório', () => {
+    for (const [, files, status] of map.matchAll(/^\| (`[^|]+`) \| ([^|]+)\|/gmu)) {
+      for (const [, file] of files.matchAll(/`([^`]+\.ts)`/gu)) {
+        const gone = /^\s*(REMOVIDO|RENOMEADO)/u.test(status);
+        expect(tracked.has(file), `${file}: ${status.trim()}`).toBe(!gone);
+      }
+    }
+  });
+  ```
+  O laço interno cobre linhas com dois arquivos, como a 98 (`bulletin-transport-v1.ts` / `bulletin-contract-v1.ts`). Se o CI não tiver o git disponível no teste, troque o `git ls-files` por uma busca recursiva em shared/, server/, src/, functions/ e workers/.
+  3) As linhas 19-22, 26-35 e 38-40, que fixam redação como 'capacidades aditivas' e 'excluem `Aprendizados/**`', podem ficar, porque não protegem informação falsa. Mesmo assim, a checagem do passo 2 já cobre os nomes de arquivo.
+  Como validar: com o documento atual, o novo teste deve reprovar listando os 10 arquivos ausentes (v5, v6, v7, source-contract-v3, source-contract-v4, operational-workspace-transport-v1, performance-transport-v1, council-workspace-contract-v1, council-institutional-contract-v2). Depois do passo 1, deve passar. Rode `npx vitest run tests/gradebook/contracts/contract-version-map-v1.test.ts`.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O problema existe. Conferi com `git ls-files` no código atual, que só difere de f0b1f6c em docs/auditoria, AGENTS.md e .claude. Não existem source-contract-v3/v4.ts, interpret-source-cell.ts, d1-runtime-v1.ts, relational-student-annual-projection-v1.ts, materializer-v2/v3, assessment-import-reconciliation-v2, academic-result-projection-v1, results-contract-v2 test, source-contract-v3 test, import-persistence-transport-v5/v6/v7, current-academic-year-v1, import-known-content-transport-v1, d1-benchmark-instrumentation-v1, shared/gradebook-import-diagnostics-v1.ts nem server/student-identity/resolve-student-identity-v1.ts. O teste tests/gradebook/integration/historical-memory-boundary-v1.test.ts:8-13 chega a exigir que quatro desses arquivos NÃO existam, e mesmo assim CONTRACT_VERSION_MAP.md:113-121 os trata como candidatos pendentes. Linhas e arquivos citados conferem. Três correções no achado. (1) docs/sonar-limpeza.md:71 deve sair. O arquivo é um registro de retomada com entradas datadas ("25/10/2026: #1341..."), e a frase estava certa naquela data. Reescrever a entrada falsificaria o histórico; o certo é acrescentar uma linha nova, se for útil. (2) O achado esqueceu as linhas mais enganosas do CONTRACT_VERSION_MAP.md. As linhas 28-29 dão import-persistence-transport-v5/v6 como COMPATIBILITY, e os arquivos não existem. A linha 43 dá `source-contract-v4.ts` como **CURRENT**, "contrato de source vigente", e a linha 42 dá v3 como COMPATIBILITY. A linha 44 compara a v5 com uma "v4" que não existe. (3) Na linha 230 do SOURCE_CONTRACT, não há substituto 1:1 comprovado para interpret-source-cell.ts. É mais seguro marcar como histórico do que afirmar que a semântica foi para canonical-import-v9.ts. A severidade média se mantém: o AGENTS.md torna essas páginas leitura obrigatória e autoridade das issues [BN], e uma delas declara como CURRENT um contrato inexistente.
+
+</details>
+
+---
+
+### MAN-004 · MÉDIA · A regra 'no mínimo / abaixo do mínimo' e o máximo anual foram reimplementados fora do núcleo acadêmico (Análise V3, Análises V6 e Aprendizagem V1)
 
 | Campo | Valor |
 |---|---|
@@ -215,8 +346,8 @@ Baixo. Mesma fórmula; resultados idênticos hoje.
 | Categoria | manutencao |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C11 |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C11, C10, C41, X9 |
 | Outros locais | [`server/gradebook/application/read-models/performance/performance-learning-v1.ts:61-73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-learning-v1.ts#L61-L73)<br>[`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:31-32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L31-L32)<br>[`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:412`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L412)<br>[`server/gradebook/application/results/relational-performance-facts-v2.ts:55-56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/results/relational-performance-facts-v2.ts#L55-L56)<br>[`server/gradebook/application/read-models/performance/performance-analysis-v3.ts:29-30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analysis-v3.ts#L29-L30)<br>[`src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts:7-23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts#L7-L23)<br>[`server/student-portal/academic/term-closing-v1.ts:23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/term-closing-v1.ts#L23) |
 
 **Evidência**
@@ -246,23 +377,29 @@ Núcleo oficial: src/gradebook-domain/calculations/simplified/resolve-student-ma
 
 **Problema**
 
-O AGENTS.md exige que cada regra acadêmica exista em um único núcleo e proíbe que o Desempenho crie cálculos concorrentes. A classificação 'valor × máximo anual < máximo × mínimo' já existe em resolveStudentMarkPresentationV1, que classifica as células. Mesmo assim, ela foi reescrita à mão em dois lugares: em instrumentSummaries (V6), que alimenta `instrument.below` e com ele a lista 'activitiesToReview' da aprendizagem, e em termRecurrenceV1 (V1), que alimenta a 'recorrência', esta com float via `minimumPercent`. O máximo anual (100.000 milli) também é recalculado em quatro módulos, além do valor fixo no Portal. Hoje os resultados coincidem: testei 206.016 combinações de valor, máximo e mínimo, sem divergência entre a versão float e a exata. Porém, qualquer mudança na regra (comparação inclusiva ou exclusiva, mínimo por trimestre, outro máximo por trimestre) teria de ser replicada à mão. Se uma cópia for esquecida, os indicadores de Análises e Aprendizagem passam a discordar, sem aviso, da classificação das células e do Portal.
+O AGENTS.md determina que cada regra acadêmica exista em um único núcleo e que o Desempenho não crie cálculos concorrentes. A classificação 'valor × máximo anual ≥ máximo × mínimo' existe em src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts:22 e é ela que define cell.level (relational-performance-facts-v2.ts:217). Mesmo assim, foi reescrita à mão em três pontos do Desempenho:
+(a) performance-analysis-v3.ts:130-133 (`BigInt(raw.valueMilli!) * BigInt(ANNUAL_MAXIMUM) >= BigInt(raw.maximumMilli!) * BigInt(minimum)`). Classifica os buckets above/below de buildPerformanceAnalysisV3, que alimentam o painel do Dashboard V5 e as dimensões do V6.
+(b) performance-analytics-v6.ts:371-378 (instrumentSummaries, comparação invertida com `<`). Alimenta `instrument.below` e, por meio dele, `learning.activitiesToReview`.
+(c) performance-learning-v1.ts:70-72 (termRecurrenceV1). Faz a mesma conta em ponto flutuante via `minimumPercent`.
+O máximo anual (soma de SIMPLIFIED_TERM_MAXIMUM_MILLI_V1 = 100.000) é recalculado em performance-analytics-v6.ts:32, performance-analysis-v3.ts:30, relational-performance-facts-v2.ts:56 e resolve-student-mark-presentation-v1.ts:7-9, e fixado como `100_000` em server/student-portal/academic/term-closing-v1.ts:23.
+Hoje os resultados coincidem: a versão em float também é equivalente, porque razões diferentes distam pelo menos 1/(máximo×100000) e razões iguais produzem o mesmo double. Mas qualquer mudança na regra (comparação inclusiva ou exclusiva, máximo por trimestre, mínimo por trimestre) teria de ser replicada à mão em cada cópia. Uma cópia esquecida faria o Dashboard, as Análises e a Aprendizagem discordarem, sem aviso, da classificação das células e do Portal.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts (após a linha 7): exportar `export const SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1 = SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[1] + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[2] + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[3];`.
-2) resolve-student-mark-presentation-v1.ts: extrair a comparação pura, sem zod, para que os laços não paguem uma validação por fato:
+1) src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts, depois da linha 7 (SIMPLIFIED_TERM_MAXIMUM_MILLI_V1): `export const SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1 = SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[1] + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[2] + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[3];`.
+2) src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts. Trocar as linhas 7-9 por uma comparação pura e exportada, sem zod, para não pagar uma validação por fato dentro dos laços:
 ```
 export function meetsAnnualMinimumMilliV1(valueMilli: number, maximumMilli: number | null, minimumApprovalMilli: number): boolean | null {
   if (maximumMilli === null || maximumMilli <= 0) return null;
   return BigInt(valueMilli) * BigInt(SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1) >= BigInt(maximumMilli) * BigInt(minimumApprovalMilli);
 }
 ```
-No mesmo arquivo, resolveStudentMarkPresentationV1 passa a chamar essa função depois do parse (linhas 15-22).
-3) performance-analytics-v6.ts:371-378. ANTES: `below: effectiveMaximum === null ? 0 : recorded.filter(({ fact }) => BigInt(...) < BigInt(...)).length`. DEPOIS: `below: recorded.filter(({ fact }) => meetsAnnualMinimumMilliV1(fact.valueMilli!, effectiveMaximum, minimum) === false).length`. Nas linhas 31-32, trocar `ANNUAL_MAXIMUM` pela constante exportada; ela continua usada nas linhas 412 e 453-458.
-4) performance-learning-v1.ts:70-72. DEPOIS: `facts.filter((fact) => meetsAnnualMinimumMilliV1(fact.valueMilli!, fact.maximumMilli, projection.minimumApprovalMilli) === false).length >= 2`. Em seguida, remover `minimumPercent` de LearningContextV1 (linha 44), da assinatura de termRecurrenceV1 (linha 63) e de buildPerformanceLearningV1 (linha 243).
-5) relational-performance-facts-v2.ts:55-56 e performance-analysis-v3.ts:29-30: usar `SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1`. Opcionalmente, alinhar term-closing-v1.ts:23 do Portal.
-6) Validar com `npx vitest run tests/gradebook/performance/performance-count-proof-852.test.ts`, depois performance-learning-read-v1.test.ts e os testes de analytics V6; a saída deve ficar idêntica. Antes da entrega, `npm run verify`. Nenhum contrato em shared/ muda.
+Na linha 22, resolveStudentMarkPresentationV1 passa a `return meetsAnnualMinimumMilliV1(valueMilli, maximumMilli, minimumApprovalMilli);`, depois do parse e dos retornos null das linhas 15-21. O contrato shared/…/academic-presentation-v1.ts não muda.
+3) performance-analysis-v3.ts:130-133. ANTES: `} else if (BigInt(raw.valueMilli!) * BigInt(ANNUAL_MAXIMUM) >= BigInt(raw.maximumMilli!) * BigInt(minimum)) {`. DEPOIS: `} else if (meetsAnnualMinimumMilliV1(raw.valueMilli!, raw.maximumMilli, minimum) === true) {`. Remover `ANNUAL_MAXIMUM` (linha 30) e, se ficarem sem uso, `TERMS` e o import de SIMPLIFIED_TERM_MAXIMUM_MILLI_V1 (linha 17). TERMS continua usado na linha 51.
+4) performance-analytics-v6.ts:371-378. ANTES: `below: effectiveMaximum === null ? 0 : recorded.filter(({ fact }) => BigInt(fact.valueMilli!) * BigInt(ANNUAL_MAXIMUM) < BigInt(effectiveMaximum) * BigInt(minimum)).length,`. DEPOIS: `below: recorded.filter(({ fact }) => meetsAnnualMinimumMilliV1(fact.valueMilli!, effectiveMaximum, minimum) === false).length,`. Na linha 32, `const ANNUAL_MAXIMUM = SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1;`, que continua usado nas linhas 412 e 453-458.
+5) performance-learning-v1.ts:70-72. DEPOIS: `facts.filter((fact) => meetsAnnualMinimumMilliV1(fact.valueMilli!, fact.maximumMilli, projection.minimumApprovalMilli) === false).length >= 2;`. termInstrumentsV1 já garante valor não nulo e máximo maior que zero. Remover `minimumPercent` de LearningContextV1 (linha 44), do parâmetro de termRecurrenceV1 (linha 63), da chamada na linha 141 e do contexto na linha 243. O campo `minimumPercent` da resposta V6 (performance-analytics-v6.ts:412 e 504) continua, porque faz parte do contrato.
+6) relational-performance-facts-v2.ts:55-56: usar `SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1` no lugar do reduce. Opcionalmente, em server/student-portal/academic/term-closing-v1.ts:23, importar a mesma constante.
+7) Validar com `npx vitest run tests/gradebook/performance/performance-count-proof-852.test.ts`, que compara com um oráculo e deve continuar idêntico, depois com performance-learning-read-v1.test.ts, performance-analysis-bounds-v3.test.ts e os testes de analytics V6. Antes da entrega, `npm run verify`. Nenhum contrato em shared/ muda.
 
 **Ganho**
 
@@ -272,9 +409,84 @@ A regra passa a ter uma única fonte, como exige o AGENTS.md. Some o risco de An
 
 Baixo: as saídas são matematicamente idênticas (verificado). A mudança toca o núcleo src/gradebook-domain apenas acrescentando exportações, sem alterar nenhuma regra existente.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C10** — Análise de Desempenho V3 (e Analytics V6) reimplementa a regra 'atinge o mínimo' fora do núcleo acadêmico ([`server/gradebook/application/read-models/performance/performance-analysis-v3.ts:130-133`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analysis-v3.ts#L130-L133))
+
+  Correção proposta por esse lote:
+
+  1) src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts: exportar a regra pura e o máximo anual, mantendo a função pública:
+  export const SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1 = ([1, 2, 3] as const).reduce((sum, term) => sum + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term], 0);
+  const annualMaximum = BigInt(SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1);
+  export function meetsAnnualMinimumMilliV1(valueMilli: number, maximumMilli: number, minimumApprovalMilli: number): boolean {
+    return BigInt(valueMilli) * annualMaximum >= BigInt(maximumMilli) * BigInt(minimumApprovalMilli);
+  }
+  resolveStudentMarkPresentationV1 continua com o parse e as guardas (linhas 13-21) e passa a terminar em `return meetsAnnualMinimumMilliV1(valueMilli, maximumMilli, minimumApprovalMilli);`.
+  2) performance-analysis-v3.ts:130-133 ANTES:
+  } else if (
+      BigInt(raw.valueMilli!) * BigInt(ANNUAL_MAXIMUM) >=
+      BigInt(raw.maximumMilli!) * BigInt(minimum)
+    ) {
+  DEPOIS:
+  } else if (meetsAnnualMinimumMilliV1(raw.valueMilli!, raw.maximumMilli!, minimum)) {
+  Importar meetsAnnualMinimumMilliV1 do arquivo do núcleo. O comportamento atual fica preservado, sem parse por célula e sem nova exceção.
+  3) performance-analysis-v3.ts: remover a linha 30 (ANNUAL_MAXIMUM) e o import da linha 17 (SIMPLIFIED_TERM_MAXIMUM_MILLI_V1). Manter TERMS (29), usado na linha 51.
+  4) performance-analytics-v6.ts:376-377: trocar `BigInt(fact.valueMilli!) * BigInt(ANNUAL_MAXIMUM) < BigInt(effectiveMaximum) * BigInt(minimum)` por `!meetsAnnualMinimumMilliV1(fact.valueMilli!, effectiveMaximum, minimum)`. Em 32, 412 e 453-458, trocar ANNUAL_MAXIMUM por SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1 e remover o import local de SIMPLIFIED_TERM_MAXIMUM_MILLI_V1 se ficar sem uso. Opcionalmente, fazer o mesmo em relational-performance-facts-v2.ts:56.
+  5) Testes: tests/gradebook/domain/student-mark-presentation-v1.test.ts recebe um caso do helper puro com valor exatamente no mínimo (true) e um milésimo abaixo (false). As suítes de análise (tests/gradebook/performance/performance-analysis-bounds-v3.test.ts, relational-performance-v2.test.ts, performance-count-proof-852.test.ts) devem continuar verdes sem mudança de expectativa.
+  6) Validar com npm run verify e conferir, no Desempenho real, que as contagens acima/abaixo da análise não mudam para a mesma turma e período.
+- **C41** — Máximo anual e comparação 'atinge o mínimo' repetidos fora do núcleo (Desempenho e fechamento do Portal) ([`src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts:7-22`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts#L7-L22))
+
+  Correção proposta por esse lote:
+
+  1) src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts, depois da linha 7, exportar:
+  `export const SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1 = SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[1] + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[2] + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[3];`
+  
+  2) resolve-student-mark-presentation-v1.ts:7-9. ANTES `const annualMaximum = BigInt(([1, 2, 3] as const).reduce((sum, term) => sum + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term], 0));`. DEPOIS `const annualMaximum = BigInt(SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1);`, ajustando o import da linha 5.
+  
+  3) Trocar as somas locais pelo import:
+  - performance-analysis-v3.ts:30;
+  - performance-analytics-v6.ts:32, mantendo os usos das linhas 376, 412, 454 e 458;
+  - relational-performance-facts-v2.ts:56, mantendo o uso da linha 198;
+  - server/student-portal/academic/term-closing-v1.ts:23: ANTES `const ANNUAL_MAXIMUM_MILLI = 100_000;`, DEPOIS import da constante, nas linhas 83 e 179.
+  Verificar com Grep `TERMS.reduce((sum, term) => sum + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1` sem resultados.
+  
+  4) Em issue do Desempenho, porque CONTRACTS.md:53 reservou esse ponto:
+  - performance-analysis-v3.ts:130-133. ANTES `} else if (BigInt(raw.valueMilli!) * BigInt(ANNUAL_MAXIMUM) >= BigInt(raw.maximumMilli!) * BigInt(minimum)) {`. DEPOIS `} else if (resolveStudentMarkPresentationV1({ valueMilli: raw.valueMilli, maximumMilli: raw.maximumMilli, minimumApprovalMilli: minimum }) === true) {`. O ramo só é atingido com `percent !== null`, ou seja, valor e máximo não nulos e máximo 0 já convertido em null por dimension(). Por isso null não ocorre e `=== true` equivale ao `>=`.
+  - performance-analytics-v6.ts:374-377. ANTES `BigInt(fact.valueMilli!) * BigInt(ANNUAL_MAXIMUM) < BigInt(effectiveMaximum) * BigInt(minimum)`. DEPOIS `resolveStudentMarkPresentationV1({ valueMilli: fact.valueMilli, maximumMilli: effectiveMaximum, minimumApprovalMilli: minimum }) === false`.
+  - O mínimo já é validado como positivo pelo motor (engine:377) e pelo helper na célula (relational-performance-facts-v2.ts:216-222), então a validação zod do helper não cria um novo caso de erro.
+  - O cálculo de `gapMilli` (performance-analytics-v6.ts:452-458) é outra conta e só passa a usar a constante exportada.
+  
+  5) annual-goal-v1.tsx:15 (UI, que não importa o núcleo) fica para o achado da Meta do ano e do mínimo de 60%.
+  
+  Validação: tests/gradebook/performance/*, tests/student-portal/academic/term-closing-v1.test.ts e tests/gradebook/engine/simplified/*, sem mudar expectativas. Depois, npm run verify.
+- **X9** — Regra 'atinge o mínimo' reimplementada fora do núcleo em 5 lugares e máximo anual (100) recalculado em 5 arquivos, um deles fixo em 100_000 ([`server/gradebook/application/read-models/performance/performance-analysis-v3.ts:29-133`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analysis-v3.ts#L29-L133))
+
+  Correção proposta por esse lote:
+
+  1) src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts (após a linha 7): exportar
+    export const SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1 = SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[1] + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[2] + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[3];
+    export function meetsMinimumMilliV1(valueMilli: number, maximumMilli: number, minimumApprovalMilli: number): boolean {
+      return BigInt(valueMilli) * BigInt(SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1) >= BigInt(maximumMilli) * BigInt(minimumApprovalMilli);
+    }
+  2) resolve-student-mark-presentation-v1.ts:4-6 e 19: remover `annualMaximum` e retornar `meetsMinimumMilliV1(valueMilli, maximumMilli, minimumApprovalMilli)` depois do parse (o parse zod continua para entrada externa).
+  3) performance-analysis-v3.ts:30 remover ANNUAL_MAXIMUM; 130-133 DEPOIS `} else if (meetsMinimumMilliV1(raw.valueMilli!, raw.maximumMilli!, minimum)) {`.
+  4) performance-analytics-v6.ts:32 trocar por import da constante; 374-378 DEPOIS `recorded.filter(({ fact }) => !meetsMinimumMilliV1(fact.valueMilli!, effectiveMaximum, minimum)).length`; 412 e 452-458 passam a usar SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1.
+  5) relational-performance-facts-v2.ts:55-56 e 198: usar a constante exportada.
+  6) performance-learning-v1.ts:71: DEPOIS `facts.filter((fact) => !meetsMinimumMilliV1(fact.valueMilli!, fact.maximumMilli!, projection.minimumApprovalMilli)).length >= 2` (remove o float; `minimumPercent` deixa de ser necessário em termRecurrenceV1 — conferir chamadores em cellLearningV1).
+  7) server/student-portal/academic/term-closing-v1.ts:23 remover ANNUAL_MAXIMUM_MILLI e usar SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1 nas linhas 83 e 179.
+  8) Grep de verificação: `grep -rn "ANNUAL_MAXIMUM\|annualMaximum\|100_000" server src/gradebook-domain` deve sobrar só a constante do motor. Testes: suites de engine e performance (tests/gradebook/engine, tests/gradebook/performance) sem mudança de expectativa.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O problema existe e as linhas citadas estão corretas: performance-analytics-v6.ts:371-378 e performance-learning-v1.ts:70-72 refazem à mão a comparação que o núcleo resolveStudentMarkPresentationV1 (resolve-student-mark-presentation-v1.ts:22) já faz. Esse núcleo é usado por relational-performance-facts-v2.ts:217 e por academic-reader-v1.ts:166. O achado, porém, deixou de fora a cópia mais relevante: performance-analysis-v3.ts:130-133. É ela que classifica os buckets 'above'/'below' de buildPerformanceAnalysisV3, que alimentam o Dashboard V5 ('No mínimo ou acima' / 'Abaixo do mínimo') e as lentes de V6. Na lente 'result', essa cópia recalcula a regra em vez de ler cell.level. A correção também só trocava a constante em analysis-v3, sem trocar a comparação. Conferi a equivalência float × exata: razões diferentes distam no mínimo 1/(máximo×100000), muito acima da precisão do double, e razões iguais geram o mesmo double, então hoje não há divergência. A severidade media se mantém, porque o AGENTS.md proíbe expressamente cálculos concorrentes no Desempenho.
+
+</details>
+
 ---
 
-### MAN-004 · MÉDIA · Dica 'Desempenho atual' do aluno diz que nota ausente não conta como zero, ao contrário da BN-DEC-042 e da mesma métrica na turma
+### MAN-005 · MÉDIA · Dica 'Desempenho atual' do aluno diz que nota ausente não conta como zero, ao contrário da BN-DEC-042 e da mesma métrica na turma
 
 | Campo | Valor |
 |---|---|
@@ -324,7 +536,7 @@ Verificador: Confirmado na linha 174 de performance-student-learning-v1.tsx: hin
 
 ---
 
-### MAN-005 · MÉDIA · Rodapé da comparação entre trimestres diz que resultados parciais não são comparados, mas o motor os compara (BN-DEC-042)
+### MAN-006 · MÉDIA · Rodapé da comparação entre trimestres diz que resultados parciais não são comparados, mas o motor os compara (BN-DEC-042)
 
 | Campo | Valor |
 |---|---|
@@ -333,6 +545,7 @@ Verificador: Confirmado na linha 174 de performance-student-learning-v1.tsx: hin
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C29 |
 | Outros locais | [`server/gradebook/application/read-models/performance/performance-term-comparison-v4.ts:170-189`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-term-comparison-v4.ts#L170-L189)<br>[`shared/gradebook-contracts/performance/relational-performance-v2.ts:15-16`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/relational-performance-v2.ts#L15-L16)<br>[`docs/gradebook/DECISIONS.md:280`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/DECISIONS.md#L280) |
 
@@ -382,7 +595,7 @@ Verificador: O problema central existe. O rodapé das linhas 112-116 diz que "Da
 
 ---
 
-### MAN-006 · MÉDIA · Editor de fotos depende de canvas.toBlob('image/webp'): no Safari/WebKit (todos os navegadores do iPhone) a preparação sempre falha só depois do recorte
+### MAN-007 · MÉDIA · Editor de fotos depende de canvas.toBlob('image/webp'): no Safari/WebKit (todos os navegadores do iPhone) a preparação sempre falha só depois do recorte
 
 | Campo | Valor |
 |---|---|
@@ -434,47 +647,9 @@ Verificador: Confirmado. O cliente depende de `canvas.toBlob(…, 'image/webp', 
 
 ---
 
-### MAN-007 · MÉDIA · Leitor HTTP de saúde reimplementado em 6 lugares, com cópias que já divergem no comportamento
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/platform/system-health-capacity-panel-v1.tsx:66-131`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-capacity-panel-v1.tsx#L66-L131) |
-| Categoria | manutencao |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C43 |
-| Outros locais | [`src/platform/system-health-on-demand-v1.tsx:34-94`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-on-demand-v1.tsx#L34-L94)<br>[`src/platform/system-health-history-panel-v1.tsx:45-74`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-history-panel-v1.tsx#L45-L74)<br>[`src/platform/system-health-history-panel-v1.tsx:101-153`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-history-panel-v1.tsx#L101-L153)<br>[`src/platform/system-health-signals-panel-v1.tsx:43-104`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-signals-panel-v1.tsx#L43-L104)<br>[`src/platform/system-health-controller-v1.ts:66-91`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-controller-v1.ts#L66-L91)<br>[`src/platform/sidebar-health-v1.ts:36-57`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/sidebar-health-v1.ts#L36-L57) |
-
-**Evidência**
-
-`````tsx
-capacity-panel:88-89 `if (response.status === 401 || response.status === 403) throw new CapacityAccessError();\n if (!response.ok) throw new Error('capacity-unavailable');` e 112-116 `const hide = () => { active.current?.abort(); active.current = null; setState(initial()); };`. Já system-health-on-demand-v1.tsx:78 faz `setState({ ...initial<T>(), error: denied.current ? 'denied' : null });`, e system-health-controller-v1.ts:77-84 cancela o corpo (`void response.body?.cancel().catch(() => undefined); throw denied;`). sidebar-health-v1.ts:36-57 repete o fetch POST '/api/platform/system-health' de controller-v1.ts:66-91 (mesmo método, corpo, credentials, cache, redirect, headers, readHealthJsonV1 e isSystemHealthSnapshotV1).
-`````
-
-**Problema**
-
-O mesmo bloco (POST JSON + healthDeadlineV1 + 401/403 → negado + readHealthJsonV1 + validação), com sua máquina de estados (active/denied/pagehide/relógio de 15 s), está copiado em controller, sidebar, capacidade, histórico, ocorrências e no leitor genérico HealthOnDemandPanelV1. As cópias já divergem: (a) Capacidade: depois de um 401/403, basta ocultar e voltar à aba do navegador para hide() apagar o erro 'denied'. A tela passa a mostrar 'Consulte os dados para obter uma medição.' (linha 62), mas o botão 'Atualizar medição' continua desabilitado para sempre (`isDisabled={state.loading || denied.current}`, linha 143), uma instrução impossível de seguir. O leitor genérico, o histórico e as ocorrências preservam o 'denied'. (b) Capacidade e o leitor genérico apagam os dados quando a aba fica oculta (visibilitychange, linhas 117-120 e on-demand 80-83); histórico e ocorrências não. (c) Só controller e sidebar cancelam o corpo das respostas de erro; capacidade (88-89), histórico (60-61), ocorrências (61-62) e o leitor genérico (51-52) lançam o erro sem cancelar. (d) Ocorrências sem consulta (após pagehide) mostram 'Nenhuma observação disponível. Isso não confirma ausência de falhas.' (signals 112-113), enquanto o leitor genérico mostra 'Consulte para obter os dados.'. O painel de capacidade (~130 linhas) é uma cópia do HealthOnDemandPanelV1 com outra chave de data (observedAt em vez de generatedAt) e a mesma regra de frescor: 120 s e tolerância de -5 s, como em capacitySampleFreshV1 e no padrão freshMs=120_000 do on-demand.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) src/platform/system-health-on-demand-v1.tsx: linha 5 `type Sample = { state: string; generatedAt: string };` → `type Sample = { state: string; generatedAt?: string; observedAt?: string };`. Linha 95: `const age = state.data ? now - Date.parse(state.data.generatedAt) : Infinity;` → `const stamp = state.data?.generatedAt ?? state.data?.observedAt; const age = stamp ? now - Date.parse(stamp) : Infinity;`. Linha 106: trocar `state.data.generatedAt` por `stamp!`. Linhas 51-52: antes de lançar, `void response.body?.cancel().catch(() => undefined);`.
-2) src/platform/system-health-capacity-panel-v1.tsx: apagar CapacityAccessError, State, initial, messageFor e CapacityReader (linhas 14-20 e 56-167) e o import de healthDeadlineV1/readHealthJsonV1/capacitySampleFreshV1 (linhas 4 e 8). Manter CapacityValues (22-55) e reescrever o export (168-195) assim: `export function SystemHealthCapacityPanelV1({ onDenied }) { return (<HealthOnDemandPanelV1 title="Banco de dados e conexões" description="Supabase / PostgreSQL" openLabel="Ver banco e conexões" refreshLabel="Atualizar medição" route={CAPACITY_ROUTE_V1} bytes={CAPACITY_BODY_BYTES_V1} validate={isPortalCapacitySampleV1} onDenied={onDenied}>{(data) => (data.state === 'ok' ? <CapacityValues metrics={data.metrics} /> : null)}</HealthOnDemandPanelV1>); }`. capacitySampleFreshV1 continua em shared/portal-capacity-v1.ts, porque server/student-portal/composition/capacity-v1.ts:19,26 o usa.
-3) Criar em src/platform/system-health-controller-v1.ts, sem arquivo novo, `export class HealthAccessErrorV1 extends Error {}` e `export async function postHealthV1<T>(route: string, body: unknown, bytes: number, validate: (v: unknown) => v is T, signal: AbortSignal, fetcher: typeof fetch = fetch): Promise<T> { const response = await fetcher(route, { method: 'POST', body: JSON.stringify(body), credentials: 'same-origin', cache: 'no-store', redirect: 'error', headers: { 'Content-Type': 'application/json' }, signal }); if (!response.ok) { void response.body?.cancel().catch(() => undefined); if (response.status === 401 || response.status === 403) throw new HealthAccessErrorV1(); throw new Error('health-unavailable'); } const value = await readHealthJsonV1(response, signal, bytes); if (!validate(value)) throw new Error('health-contract'); return value; }`. Usar essa função em controller-v1.ts:66-91 (trocando `throw denied` por HealthAccessErrorV1), sidebar-health-v1.ts:36-57, system-health-on-demand-v1.tsx:40-59, history-panel-v1.tsx:49-73 (mantendo a checagem `before` depois da chamada) e signals-panel-v1.tsx:50-73. JSON.stringify({}) gera '{}', que o servidor exige (system-health-http-v1.ts:218).
-4) Opcional: nas linhas 140-144 do histórico e 91-95 das ocorrências, adotar o mesmo hide/visibilitychange do leitor genérico.
-Testes: em tests/observability/portal-capacity-ui-v1.test.tsx, trocar 'Medição desatualizada. Atualize os dados.' (linha 80) por 'Consulta desatualizada. Atualize para consultar os dados.' e 'Medição indisponível. Nenhum valor foi estimado.' (linha 136) por 'Consulta indisponível. Nenhum valor foi estimado.'. Acrescentar um caso: após 403, ocultar e voltar mantém 'não autorizado'. Validar com `npx vitest run tests/observability` e `npm run verify`.
-
-**Ganho**
-
-Remove cerca de 200 linhas duplicadas, corrige o estado contraditório do painel de capacidade depois de uma negativa de acesso e faz todas as leituras de saúde terem o mesmo comportamento de cancelamento, negativa e ocultação.
-
-**Risco / cuidados da correção**
-
-Baixo. Muda os textos de status do painel de capacidade para os do leitor genérico, e os testes que conferem textos precisam ser ajustados.
-
----
-
 ### MAN-008 · MÉDIA · Listas de migrations e adaptador PGlite copiados em dezenas de testes divergem do esquema atual, embora já exista um plano canônico em current-gradebook-schema-v1.ts
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 acrescenta a 0023 a GRADEBOOK_CURRENT_SCHEMA_PLAN_V1, que agora fica em current-gradebook-schema-v1.ts:63-84. O plano de conciliação passa para 87-93 e applyCurrentGradebookSchemaV1 para 140-160. Em year-reset-service-v1.test.ts a lista ganha a 0023 (linhas 94-95) e o adaptador vai para a linha 149. As demais listas manuais (year-reset-contract, decimal-persistence, observations-names, identity-migration) não recebem a 0023, então a divergência aumenta: além de boletim_snapshot, mantêm as seis tabelas do Conselho que a 0023 remove.
 
 | Campo | Valor |
 |---|---|
@@ -483,7 +658,8 @@ Baixo. Muda os textos de status do painel de capacidade para os do leitor genér
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | T4 |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | T4, T3, T2 |
 | Outros locais | [`tests/gradebook/student-experience/decimal-persistence-837.test.ts:53`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/student-experience/decimal-persistence-837.test.ts#L53)<br>[`tests/gradebook/student-experience/observations-names-v1.test.ts:112`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/student-experience/observations-names-v1.test.ts#L112)<br>[`tests/gradebook/settings/year-reset-service-v1.test.ts:155`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/settings/year-reset-service-v1.test.ts#L155)<br>[`tests/student-identity/identity-migration-v1.test.ts:281`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-identity/identity-migration-v1.test.ts#L281)<br>[`tests/gradebook/relational-schema/current-state-cleanup-863.test.ts:16`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/relational-schema/current-state-cleanup-863.test.ts#L16)<br>[`tests/gradebook/relational-schema/gradebook-rls-856.test.ts:30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/relational-schema/gradebook-rls-856.test.ts#L30)<br>[`tests/gradebook/relational-schema/function-execute-1128.test.ts:63`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/relational-schema/function-execute-1128.test.ts#L63) |
 
 **Evidência**
@@ -525,6 +701,46 @@ Uma fonte única da ordem das migrations, testes alinhados ao esquema real (sem 
 
 Médio-baixo. Alguns testes dependem de subconjuntos intencionais, e o parâmetro `through` precisa preservar esses pontos de parada.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **T3** — Testes PGlite de Desempenho reconstroem o schema com ALTERs manuais, sem os CHECKs reais, e repetem o mesmo adaptador ([`tests/gradebook/performance/parallel-recovery-844.test.ts:29-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/parallel-recovery-844.test.ts#L29-L83))
+
+  Correção proposta por esse lote:
+
+  1) Criar tests/gradebook/fixtures/pglite-gradebook-v1.ts, reutilizando o aplicador canônico em vez de uma lista nova:
+  ```ts
+  import { PGlite } from '@electric-sql/pglite';
+  import { readFileSync } from 'node:fs';
+  import { applyCurrentGradebookSchemaV1 } from '../../../server/gradebook/recovery/current-gradebook-schema-v1';
+  import { createGradebookPostgresDatabaseFromSqlV1 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
+  export async function createSyntheticGradebookV1(seed: string, options: { failRead?: () => boolean } = {}) {
+    const pg = new PGlite(); const queries: string[] = [];
+    await applyCurrentGradebookSchemaV1({ unsafe: async (text, values = []) => values.length ? (await pg.query(text, [...values])).rows : ((await pg.exec(text)).at(-1)?.rows ?? []) }, process.cwd());
+    await pg.exec(readFileSync('tests/gradebook/fixtures/student-presentation-relation.sql', 'utf8'));
+    await pg.exec(seed);
+    const database = createGradebookPostgresDatabaseFromSqlV1({ /* adaptador atual com queries.push e options.failRead */ });
+    return { pg, database, queries };
+  }
+  ```
+  Antes de migrar os arquivos, rodar um único teste para confirmar que o PGlite aceita todo o plano (DO $$ de roles, RLS de 0011, DML vazio de 0010). Se algum arquivo não rodar no PGlite, registrar a exceção no helper com comentário e aplicar o restante do plano, nunca ALTERs manuais.
+  
+  2) Substituir os beforeAll e remover todos os ALTERs manuais em parallel-recovery-844:29-83, parallel-visibility-848-sql:17-85, performance-analysis-bounds-v3:27-70, performance-learning-read-v1:23-80, relational-performance-bounds-v2:25-66 e relational-performance-v2:107-175. Os arquivos de operational-workspace (relational-workspace-v2:45-91, relational-council-flag-v2:13-41) podem seguir depois. relational-council-flag-v2 sai se o achado das operações 'center' for aplicado.
+  
+  3) Revisar as sementes contra os CHECKs reais (rec_rr_mask × rec1/2/3 e × rec_nc_mask). As atualizações de relational-performance-v2.test.ts:290/1122 sobre (10,1) já são válidas (rec1 NULL, rec_nc_mask 0). Se alguma semente for recusada, corrigir a semente, porque a produção também a recusaria.
+  
+  4) Validar com `npx vitest run tests/gradebook/performance` e `npm run verify`/CI no head final.
+- **T2** — Bootstrap PGlite do schema repetido em 8 arquivos do lote (15 no repositório), e atomicity-v11 reimplementa a fixture de idempotência ([`tests/gradebook/import/relational-import-atomicity-v11.test.ts:86-180`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/relational-import-atomicity-v11.test.ts#L86-L180))
+
+  Correção proposta por esse lote:
+
+  1) Em tests/gradebook/fixtures/relational-import-idempotency-v11.ts, extrair das linhas 49-64 `export const GRADEBOOK_IMPORT_MIGRATIONS_V1 = [...]` e `export async function installGradebookImportSchemaV1(pg: PGlite, options?: { portalPublication?: boolean })`, além de `export function pgliteSqlV1(pg, onQuery?)` com o wrapper `run`. É código de teste e reaproveita um arquivo existente, sem camada nova em produção.
+  2) Trocar os blocos citados nos 7 testes por `await installGradebookImportSchemaV1(pg)`.
+  3) Em relational-import-atomicity-v11.test.ts, ampliar `IdempotencyFailureV11` (fixture 33-34) com 'typed-conflict' | 'sql-conflict' | 'group-count' e usar `createRelationalImportIdempotencyFixtureV11()` no lugar de 86-180.
+  4) Mover addProtectedResources para a mesma fixture e reutilizar em relation-movement-review-v9 e split-identity-repair-v9.
+  Validar com `npx vitest run tests/gradebook/import` (todos verdes, mesmos estados).
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: Real. A divergência e a duplicação foram confirmadas: 28 arquivos com o adaptador, 64 lendo 0001, 0022 ausente na maioria das cadeias e ordem 0009→0008 em year-reset-contract. Três pontos do achado precisavam de correção. (a) Ele propunha criar uma nova lista GRADEBOOK_MIGRATIONS_V1, o que duplicaria o GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 e o applyCurrentGradebookSchemaV1 que já existem em server/gradebook/recovery/current-gradebook-schema-v1.ts, além do módulo de fixtures compartilhado. (b) As listas de decimal-persistence e observations-names não vão 'até 0021' em sequência: pulam de 0009 para 0021. (c) O adaptador de year-reset-service não é idêntico, porque injeta falha. Também faltava o detalhe técnico de que migrations com várias instruções exigem pg.exec.
@@ -542,6 +758,7 @@ Verificador: Real. A divergência e a duplicação foram confirmadas: 28 arquivo
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C01 |
 | Outros locais | [`.github/pull_request_template.md:50-51`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/pull_request_template.md#L50-L51)<br>[`docs/gradebook/ROADMAP.md:43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/ROADMAP.md#L43) |
 
@@ -588,6 +805,7 @@ Verificador: Confirmado. gradebook-task.yml:12-28 oferece as fases F0-F9, que do
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C01 |
 | Outros locais | [`.github/ISSUE_TEMPLATE/config.yml:4`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/ISSUE_TEMPLATE/config.yml#L4)<br>[`docs/gradebook/PROJECT_STATE.yaml:3`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/PROJECT_STATE.yaml#L3)<br>[`docs/infra/ENTRA_OPERATIONS_OIDC.md:113`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/ENTRA_OPERATIONS_OIDC.md#L113) |
 
@@ -706,98 +924,7 @@ Verificador: Confirmado. entra-operations-audit.yml:51-126 (job audit), entra-ma
 
 ---
 
-### MAN-012 · BAIXA · Os testes nativos de PostgreSQL (pareamento concorrente e pilha completa da frequência) não rodam quando mudam seus próprios arquivos ou o adaptador PG que exercitam
-
-| Campo | Valor |
-|---|---|
-| Local | [`.github/workflows/frequency-postgres-v2.yml:3-14`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/frequency-postgres-v2.yml#L3-L14) |
-| Categoria | ci-cd |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T1 |
-| Outros locais | [`tests/collector/pairing-admission-v2.integration.test.ts:10-18`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/collector/pairing-admission-v2.integration.test.ts#L10-L18),76<br>[`tests/attendance/native-stack-v2.integration.test.ts:32-33`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/native-stack-v2.integration.test.ts#L32-L33) |
-
-**Evidência**
-
-`````yaml
-3   pull_request:
-4     paths:
-5       - 'server/attendance/**'
-6       - 'server/collector/**'
-7       - 'server/student-identity/reconciliation/**'
-8       - 'server/student-portal/**'
-9       - 'server/gradebook/application/settings/year-reset-v1.ts'
-10      - 'migrations/**'
-11      - 'shared/attendance-contracts/**'
-12      - 'tests/attendance/**'
-...
-tests/collector/pairing-admission-v2.integration.test.ts:76 describe.skipIf(!url)(...)
-tests/attendance/native-stack-v2.integration.test.ts:5-10 import { applyCurrentGradebookSchemaV1 } from '../../server/gradebook/recovery/current-gradebook-schema-v1'; import { createGradebookPostgresDatabaseFromSqlV1 } from '../../server/gradebook/persistence/postgres/postgres-database-v1';
-`````
-
-**Problema**
-
-native-stack-v2.integration e pairing-admission-v2.integration só rodam neste workflow (ATTENDANCE_TEST_POSTGRES_URL). No `npm test` ficam em skip. O filtro de caminhos não inclui 'tests/collector/**', 'server/gradebook/persistence/postgres/**' nem 'server/gradebook/recovery/current-gradebook-schema-v1.ts'. Um PR que altere só pairing-admission-v2.integration.test.ts ou o adaptador PostgreSQL usado pela frequência (postgres-database-v1.ts) não executa a única prova com várias conexões reais e grants nativos, e o resultado aparece verde porque o job nem começa.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Em .github/workflows/frequency-postgres-v2.yml:4-14, acrescente à lista `paths`:
-```yaml
-      - 'tests/collector/**'
-      - 'server/gradebook/persistence/postgres/**'
-      - 'server/gradebook/recovery/current-gradebook-schema-v1.ts'
-```
-Não é preciso mudar mais nada: a matriz já lista os três arquivos de teste. Para validar, abra um PR de teste alterando só um comentário em tests/collector/pairing-admission-v2.integration.test.ts e confira que o job 'native-frequency' é disparado.
-
-**Ganho**
-
-Alterações no adaptador PostgreSQL ou nos testes nativos passam a ser validadas no PostgreSQL 17.6 real antes do merge.
-
-**Risco / cuidados da correção**
-
-Baixo. Pode disparar o job (cerca de 15 min no máximo) em mais PRs.
-
----
-
-### MAN-013 · BAIXA · Workflows sintéticos supabase-reconciliation-trial e supabase-current-baseline-v1 só disparam quando os próprios arquivos mudam e não testam código de produção; baseline de 1,15 MB está desatualizado
-
-| Campo | Valor |
-|---|---|
-| Local | [`.github/workflows/supabase-reconciliation-trial.yml:3-8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/supabase-reconciliation-trial.yml#L3-L8) |
-| Categoria | ci-cd |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X8 |
-| Outros locais | [`.github/workflows/supabase-current-baseline-v1.yml:3-9`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/supabase-current-baseline-v1.yml#L3-L9)<br>[`scripts/ci/supabase-reconciliation-trial/run.mjs:1`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/supabase-reconciliation-trial/run.mjs#L1)<br>[`scripts/ci/supabase-current-baseline-v1/run.mjs:8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/supabase-current-baseline-v1/run.mjs#L8)<br>[`docs/infra/supabase-current-baseline-v1/README.md:3`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/supabase-current-baseline-v1/README.md#L3)<br>[`docs/infra/supabase-reconciliation/SYNTHETIC_TRIAL.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/supabase-reconciliation/SYNTHETIC_TRIAL.md) |
-
-**Evidência**
-
-`````yaml
-supabase-reconciliation-trial.yml:3-8 `on: pull_request: paths: ['.github/workflows/supabase-reconciliation-trial.yml', 'scripts/ci/supabase-reconciliation-trial/**']`; o run.mjs (1ª linha: '// Synthetic CI experiment only; not a production migration runner.') cria um schema inventado `trial_private` com ledger de '54 pares sintéticos' e aplica candidate.sql (`CREATE TABLE trial_private.cache_probe`). supabase-current-baseline-v1.yml:3-9 dispara só para o próprio workflow, scripts/ci/supabase-current-baseline-v1/** e docs/infra/supabase-current-baseline-v1/** (baseline.sql 280 KB + snapshot.json 841 KB + manifest etc., ≈1,15 MB). O README do baseline diz que ele é a fotografia 'após PR #1273'; desde então vieram, entre outras, gradebook-simplified 0015–0022, student-portal 0025–0035 e student-photos 0005–0006. docs/infra/supabase-reconciliation/APPROVAL_PLAN.md declara 'Encerrar a etapa documental'.
-`````
-
-**Problema**
-
-São provas pontuais de um estudo de reconciliação de migrations já encerrado. Como só rodam quando alguém mexe nelas, não protegem nada do código atual; o baseline congelado não representa mais o banco e pode induzir a erro quem o consultar como 'estrutura atual'. Custo: 2 workflows, 2 runners (~23 KB), 1,15 MB de artefatos versionados e documentação a manter.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Avaliar com o responsável e, se concordar: apagar .github/workflows/supabase-reconciliation-trial.yml, .github/workflows/supabase-current-baseline-v1.yml, scripts/ci/supabase-reconciliation-trial/ (run.mjs, candidate.sql), scripts/ci/supabase-current-baseline-v1/ (run.mjs, incremental.sql) e docs/infra/supabase-current-baseline-v1/ (README, baseline.sql, snapshot.json, manifest.json, catalog-queries.json, native-results.json, test-manifest.json). Mover para Aprendizados/ (memória, sem autoridade operacional) apenas docs/infra/supabase-reconciliation/REPORT.md e APPROVAL_PLAN.md se o conteúdo ainda for útil, e apagar SYNTHETIC_TRIAL.md, VALIDATION.md, migration-map.json e review-evidence.json. Não há outras referências (grep por 'supabase-current-baseline-v1' e 'supabase-reconciliation-trial' só encontra esses arquivos). Manter collector-auth-trial.yml: ele dispara em server/collector/** e migrations/collector/** e testa código real.
-Validação: abrir um PR de teste e confirmar que os checks restantes (validate-pull-request, deploy-student-portal, collector-auth-trial quando aplicável) continuam íntegros.
-
-**Ganho**
-
-Menos 2 workflows e ≈1,3 MB de artefatos versionados sem efeito protetivo; remove uma 'fotografia atual' que já não é atual.
-
-**Risco / cuidados da correção**
-
-Baixo: nenhum gate de produção depende desses arquivos.
-
----
-
-### MAN-014 · BAIXA · validate-pull-request repete à mão a compatibility date e as flags do wrangler.jsonc
+### MAN-012 · BAIXA · validate-pull-request repete à mão a compatibility date e as flags do wrangler.jsonc
 
 | Campo | Valor |
 |---|---|
@@ -806,6 +933,7 @@ Baixo: nenhum gate de produção depende desses arquivos.
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C01 |
 | Outros locais | [`wrangler.jsonc:4-5`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/wrangler.jsonc#L4-L5)<br>[`tests/gradebook/integration/final-1-documentation.test.ts:202-204`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L202-L204) |
 
@@ -850,7 +978,69 @@ Verificador: Confirmado. validate-pull-request.yml:154 repete `--compatibility-d
 
 ---
 
-### MAN-015 · BAIXA · .sonarcloud.properties apresenta como efetivas supressões que a análise automática ignora, e sonar.sources omite configs com cabeçalhos de segurança
+### MAN-013 · BAIXA · Check obrigatório vira 'sucesso' quando o job scope falha
+
+| Campo | Valor |
+|---|---|
+| Local | [`.github/workflows/validate-pull-request.yml:188-206`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/validate-pull-request.yml#L188-L206) |
+| Categoria | ci-cd |
+| Severidade | BAIXA |
+| Confiança do auditor | media |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | X6 |
+| Outros locais | [`.github/workflows/deploy-student-portal.yml:53-55`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-student-portal.yml#L53-L55)<br>[`.github/workflows/deploy-student-portal.yml:105-107`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-student-portal.yml#L105-L107) |
+
+**Evidência**
+
+`````yaml
+  gate:
+    needs: [scope, static, unit-tests, verify]
+    if: always() && needs.scope.outputs.has_changes == 'true'
+    name: Lint, types, tests and build
+`````
+
+**Problema**
+
+Se o job `scope` falhar (por exemplo, erro de checkout ou de infraestrutura), a saída has_changes fica vazia. Aí static, unit-tests e verify são pulados por dependência falha, e o `gate` também é pulado, porque a condição exige has_changes == 'true'. O GitHub reporta job pulado como sucesso para checks obrigatórios. O check 'Lint, types, tests and build' aparece verde, e o PR pode ser integrado sem nenhuma validação. O deploy depois recusa (não acha uma execução 'success'), e main fica sem publicar até alguém perceber. O deploy-student-portal.yml tem a mesma estrutura: os checks 'postgres' e 'gradebook-postgres' são pulados se scope falhar (linhas 53-55 e 105-107).
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) validate-pull-request.yml:190: ANTES `    if: always() && needs.scope.outputs.has_changes == 'true'` → DEPOIS `    if: always()`.
+2) Linhas 196-206, trocar o passo por:
+```yaml
+      - name: Every part passed
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          HAS_CHANGES: ${{ needs.scope.outputs.has_changes }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          set -euo pipefail
+          [ "$SCOPE_RESULT" = success ] || { echo "::error::Scope detection failed."; exit 1; }
+          [ "$HAS_CHANGES" = true ] || { echo 'No effective changes.'; exit 0; }
+          for result in ${RESULTS}; do
+            [ "$result" = success ] || { echo "::error::A validation part did not pass (${result})."; exit 1; }
+          done
+```
+3) deploy-student-portal.yml: criar um job agregador igual (`needs: [scope, postgres, gradebook-postgres]`, `if: always()`) e usar o nome dele como check obrigatório. A troca do check obrigatório é configuração de branch protection e precisa de autorização do responsável (AGENTS.md).
+4) Validação: actionlint. Num PR de teste, forçar `exit 1` no passo do scope e conferir que o gate fica vermelho.
+
+**Ganho**
+
+Fecha um caminho, pouco provável mas real, de integrar código sem lint, tipos, testes nem build.
+
+**Risco / cuidados da correção**
+
+Baixo. PRs sem mudança efetiva continuam passando pelo `exit 0`.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Verificado em validate-pull-request.yml:188-206. Se o job scope falhar, `needs.scope.outputs.has_changes` fica vazio e `if: always() && needs.scope.outputs.has_changes == 'true'` (linha 190) pula o gate. O GitHub documenta que job pulado conta como sucesso em check obrigatório. A mesma estrutura existe em deploy-student-portal.yml:53-55 e 105-107. O caminho é pouco provável (a execução aparece como failure no job scope, e o deploy recusa depois), por isso a severidade baixa é adequada. A correção proposta está certa: verifica `needs.scope.result` antes, mantém `exit 0` para PR sem mudança efetiva e trata os demais resultados. A observação de que trocar o check obrigatório no deploy-student-portal.yml exige autorização (branch protection) segue o AGENTS.md.
+
+</details>
+
+---
+
+### MAN-014 · BAIXA · .sonarcloud.properties apresenta como efetivas supressões que a análise automática ignora, e sonar.sources omite configs com cabeçalhos de segurança
 
 | Campo | Valor |
 |---|---|
@@ -859,7 +1049,7 @@ Verificador: Confirmado. validate-pull-request.yml:154 repete `--compatibility-d
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C05 |
+| Lote(s) de origem | C05, X6 |
 | Outros locais | [`.sonarcloud.properties:8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.sonarcloud.properties#L8)<br>[`docs/sonar-limpeza.md:68`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/sonar-limpeza.md#L68) |
 
 **Evidência**
@@ -889,6 +1079,18 @@ A configuração versionada passa a refletir a análise real, e mais arquivos co
 
 Baixo: novos arquivos analisados podem abrir algumas issues no Quality Gate do PR.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **X6** — Configuração do Sonar deixa arquivos novos fora da análise e desliga regras em todo o repositório ([`.sonarcloud.properties:8-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.sonarcloud.properties#L8-L43))
+
+  Correção proposta por esse lote:
+
+  1) .sonarcloud.properties:8: acrescentar ao fim `,vite.admin-preview.config.ts,vite.public-demo.config.ts,wrangler.public-demo.jsonc,wrangler.notas-onedrive-sync.jsonc,adm-preview.html`.
+  2) Linhas 41 e 43: trocar `resourceKey=**/*` pelos diretórios efetivamente revisados (por exemplo, `server/**/persistence/**` e os módulos de PDF citados em docs/sonar-limpeza.md, passo 8), ou remover o multicritério e marcar os casos revisados com `// NOSONAR` comentado na própria linha. Fazer o mesmo para S7503 (linha 34), restringindo às portas citadas.
+  3) Validação: na próxima análise do SonarQube Cloud, conferir que os arquivos novos aparecem e que só issues S9382 fora dos diretórios revisados surgem como 'new code'.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: Real, mas a correção apaga sem discutir um registro mantido de propósito: docs/sonar-limpeza.md:68 diz 'O bloco no .sonarcloud.properties fica como registro do motivo'. O defeito verificável é que o próprio arquivo apresenta as regras como efetivas (comentários das linhas 21-22, 29-32 e 36-39) e não avisa que a análise automática as ignora. A omissão de fontes também foi confirmada: vite.admin-preview.config.ts (middleware que serve fotos locais de prévia), vite.public-demo.config.ts (CSP da demo), wrangler.notas-onedrive-sync.jsonc, wrangler.public-demo.jsonc e adm-preview.html existem e não estão em sonar.sources:8, enquanto os equivalentes vite.config.ts e wrangler.student-portal.jsonc estão.
@@ -897,7 +1099,9 @@ Verificador: Real, mas a correção apaga sem discutir um registro mantido de pr
 
 ---
 
-### MAN-016 · BAIXA · Preview local do ADM duplica a rota de importação e diverge da produção (sem actor, sem filtro de alunos fora da Relação, status sempre 200)
+### MAN-015 · BAIXA · Preview local do ADM duplica a rota de importação e diverge da produção (sem actor, sem filtro de alunos fora da Relação, status sempre 200)
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 mantém no preview o caminho paralelo de importação (`persistImport`, sem actor e com status 200), mas reorganiza o arquivo: separa `buildDatabase`, grava o banco em disco e instala a linhagem do Portal. O trecho sai das linhas 161-206 e vai para 230-275. Na correção, apague 230-270 e 274-275, insira o carregamento da rota depois de `routes` (l.219-223) e o desvio antes do laço da l.298.
 
 | Campo | Valor |
 |---|---|
@@ -906,6 +1110,7 @@ Verificador: Real, mas a correção apaga sem discutir um registro mantido de pr
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | C01 |
 | Outros locais | [`functions/api/gradebook/import-persistence.ts:120-188`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/import-persistence.ts#L120-L188)<br>[`functions/api/gradebook/import-persistence.ts:199-213`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/import-persistence.ts#L199-L213) |
 
@@ -945,6 +1150,53 @@ Baixo. Só exporta funções já existentes da rota; produção continua passand
 <details><summary>Notas da verificação</summary>
 
 Verificador: Confirmado. build/adm-preview-gradebook-v1.ts:161-201 reimplementa a rota. Chama `createGradebookImportService(observer.wrap(database), observer)` sem actor (linhas 194-199), não aplica `dropUnboundStudentsV1`/`holdManualNameMismatchesV1`/`withUnboundWarningsV1` (rota real: functions/api/gradebook/import-persistence.ts:160-176) e devolve 200 para `invalid-request` (linha 184) e para qualquer estado do serviço (linha 200), enquanto a rota real usa `statusFor` (84-100). O comentário das linhas 161-162 diz que a rota "abre a binding de produção", mas o núcleo `handle` (120-195) lê `env.GRADEBOOK_DATABASE` (linha 148), que o preview já fornece (linha 159). Só `onRequest` abre o PROD_DB, via `withOfficialGradebookDatabaseV1` (209). Exportar `handle` mantém produção igual. Hoje nenhum arquivo de functions/ exporta outros símbolos além de onRequest; o Pages ignora exports que não são handlers. É ferramenta só local, então o ganho é de fidelidade e de deduplicação, com severidade baixa correta.
+
+</details>
+
+---
+
+### MAN-016 · BAIXA · BN-DEC-043 e REPORTS_RETIREMENT ainda descrevem um tombstone de /api/gradebook/reports que não existe mais; os 410 dos demais transportes retirados dependem de BN-DEC-041
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. DECISIONS.md:308 e REPORTS_RETIREMENT_20261010.md:29 não mudam: a #1559 só acrescenta a BN-DEC-049 no fim, sem tratar do tombstone. Uma entrada nova no índice, porém, terá de ser a BN-DEC-050 ou posterior. Em council-routes-v1.ts a #1559 mantém o 410 (retiredGradebookRequestV1), mas o import vai para a l.13 e o return para a l.113, logo depois da l.112, que ela altera; o passo opcional 2 deve usar essas linhas e ser aplicado sobre a #1559. Os comandos v3 retirados (close/reopen/decision/vote) já respondem 400 na #1559.
+
+| Campo | Valor |
+|---|---|
+| Local | [`docs/gradebook/DECISIONS.md:308`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/DECISIONS.md#L308) |
+| Categoria | manutencao |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | X8 |
+| Outros locais | [`server/gradebook/http/retired-request-v1.ts:1-13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/retired-request-v1.ts#L1-L13)<br>[`server/gradebook/http/operational-workspace-routes-v1.ts:14`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/operational-workspace-routes-v1.ts#L14),84-94<br>[`server/gradebook/http/performance-routes-v1.ts:28`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/performance-routes-v1.ts#L28),228-236<br>[`server/gradebook/http/council-routes-v1.ts:14`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/council-routes-v1.ts#L14),121-129<br>[`docs/gradebook/DECISIONS.md:308`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/DECISIONS.md#L308)<br>[`docs/gradebook/REPORTS_RETIREMENT_20261010.md:29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/REPORTS_RETIREMENT_20261010.md#L29) |
+
+**Evidência**
+
+`````md
+admin-rate-limit-v1.ts:246-253 `function retiredTransportV1(path, payload) { return (path === '/api/gradebook/performance' && payload.transportVersion === 1) || (path === '/api/gradebook/operational-workspace' && payload.contractVersion === 1) || (path === '/api/gradebook/council-workspace' && [1, 2].includes(Number(payload.contractVersion))); }` e :290 `if (retiredTransportV1(path, payload)) return null;` (sai do guard SEM consumir cota). Os handlers devolvem 410 via server/gradebook/http/retired-request-v1.ts:1-13, usado em operational-workspace-routes-v1.ts:14,94, performance-routes-v1.ts:28,231,236 e council-routes-v1.ts:14,129. Nenhum cliente atual envia essas versões (src usa performance 2/5/6, workspace 2, conselho 3). Já o tombstone de Relatórios descrito em docs/gradebook/DECISIONS.md:308 ('POST /api/gradebook/reports permanece somente como tombstone ... HTTP 410') e REPORTS_RETIREMENT_20261010.md:29 ('retired-reports-route.ts') não existe mais: grep por 'api/gradebook/reports' ou 'retired-reports-route' em server/functions/src não encontra nada (a rota hoje responde 404).
+`````
+
+**Problema**
+
+BN-DEC-043 (docs/gradebook/DECISIONS.md:308) determina que 'POST /api/gradebook/reports permanece somente como tombstone' com HTTP 410, e REPORTS_RETIREMENT_20261010.md:29 aponta a implementação em `retired-reports-route.ts`. No código atual esse tombstone não existe: não há rota nem arquivo, e functions/api/gradebook/ só contém audit-treatment.ts, import-diagnostics.ts e import-persistence.ts, então a rota responde 404. Como o AGENTS.md trata DECISIONS.md como autoridade, a divergência pode levar um agente a recriar código sem consumidor, ou um auditor a acreditar que existe um caminho que não existe. Os 410 dos demais transportes retirados (retired-request-v1.ts:1-13, usado em operational-workspace-routes-v1.ts:94, performance-routes-v1.ts:231/236 e council-routes-v1.ts:129) e a saída sem cota do limitador (admin-rate-limit-v1.ts:246-253, :290) estão alinhados com BN-DEC-041 (DECISIONS.md:259-263) e com um teste explícito (tests/admin-rate-limit-v1.test.ts:157). Sua retirada só é possível com uma nova decisão que substitua essa parte da BN-DEC-041. O ganho seria pequeno: um arquivo, três ramos e um atalho que deixa sessões autenticadas com versão antiga passarem sem consumir cota.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1. Resolver a divergência registrando a substituição, sem recriar código: acrescentar em docs/gradebook/DECISIONS.md uma nota datada em BN-DEC-043 (:308), ou uma entrada nova no índice cronológico, dizendo que o tombstone de POST /api/gradebook/reports foi retirado e que a rota responde 404. Em docs/gradebook/REPORTS_RETIREMENT_20261010.md:29, trocar o parágrafo que cita `retired-reports-route.ts` pela mesma informação. Conferir se algum teste de documentação (por exemplo, os checkpoints em tests/gradebook/integration/) fixa o texto antigo.
+2. Opcional, só com decisão expressa do responsável que substitua a parte de BN-DEC-041 (DECISIONS.md:259-263) sobre 410: (a) server/http/admin-rate-limit-v1.ts: apagar retiredTransportV1 (:246-253) e `if (retiredTransportV1(path, payload)) return null;` (:290); (b) apagar server/gradebook/http/retired-request-v1.ts e trocar os usos: operational-workspace-routes-v1.ts:94 `return retiredGradebookRequestV1(payload);` → `return noStoreJson({ contractVersion: 2, state: 'invalid-request' }, 400);`, removendo o import da :14; performance-routes-v1.ts:231 `return retiredGradebookRequestV1(null);` → `return unavailable(400);` e :236 → `return noStoreJsonV1({ transportVersion: 1, state: 'invalid-request' }, 400);`, removendo o import da :28; council-routes-v1.ts:129 → `return noStoreJsonV1({ contractVersion: 3, state: 'invalid-request' }, 400);`, removendo o import da :14; (c) ajustar os testes que esperam 410 ou a ausência de cota: tests/gradebook/http/legacy-retirement-1079.test.ts (:104-157), tests/admin-rate-limit-v1.test.ts:157-209, tests/gradebook/performance-http/performance-routes-v1.test.ts, tests/gradebook/operational-workspace/operational-workspace-http-v1.test.ts, teacher-assignment-maintenance-http-v1.test.ts e tests/gradebook/integration/wave-19-final-integration.test.ts:77.
+Validação: no passo 1, conferir que nenhum documento vigente ainda afirma a existência do tombstone (`grep -rn "retired-reports-route\|permanece somente como tombstone" docs/gradebook`). No passo 2, `npm run typecheck` e os testes de rotas e do limitador; no site, Desempenho, Conselho e o seletor de ano continuam funcionando.
+
+**Ganho**
+
+Remove 1 arquivo e ~25 linhas de ramos especiais, fecha um caminho autenticado que não consome cota e alinha decisão e código.
+
+**Risco / cuidados da correção**
+
+Baixo: só afeta clientes com contratos retirados há semanas.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Parte do achado procede e parte contraria regras vigentes. Procede: o tombstone de Relatórios não existe mais. Não há 'api/gradebook/reports' nem 'retired-reports-route' em server/functions/src, e functions/api/gradebook/ só tem audit-treatment, import-diagnostics e import-persistence. Mesmo assim, BN-DEC-043 (DECISIONS.md:308) e REPORTS_RETIREMENT_20261010.md:29 afirmam que ele existe, uma divergência concreta entre a autoridade documental e o código. Não procede como correção: (1) os 410 dos demais transportes retirados são exigidos por BN-DEC-041 (DECISIONS.md:259-263: 'Workspace V1, Performance V1, ... Conselho V1/V2 ... recebem HTTP 410'), decisão ainda válida; trocar por 400 exige nova decisão do responsável, que o achado não menciona; (2) a saída sem cota (admin-rate-limit-v1.ts:246-253, :290) é proposital e testada ('leaves retired compatibility transports with the original handler and no quota dependency', tests/admin-rate-limit-v1.test.ts:157). O efeito é pequeno: só sessões autenticadas, e o handler ainda faz readSession com verificação de revogação. A severidade baixa se mantém, mas o foco e a correção mudam.
 
 </details>
 
@@ -1006,6 +1258,8 @@ Verificador: As lacunas de log existem: bootstrap.ts:25-35 devolve um correlatio
 
 ### MAN-018 · BAIXA · README das migrations do Banco desatualizado (0003–0014, fuso America/Sao_Paulo, sem 0015/0016/0018) e cabeçalhos 'candidato' em migrations já aplicadas
 
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 edita o README das migrations: a entrada da 0003 (l.9) passa a dizer que a 0023 remove históricos e fotografias, e no fim entra a seção '0023 — Conselho só com o estado atual', marcada como ainda não aplicada em produção. As l.5-22 e 28-34 não mudam. O texto proposto para as l.32-34 tem de incluir a 0023 no replay (GRADEBOOK_CURRENT_SCHEMA_PLAN_V1, agora nas l.63-84) como presente no repositório mas não aplicada, em vez de 'aplicadas 0003–0022'; a lista das l.5-22 também deve ganhar a 0023, e o plano de conciliação passa para as l.87-93.
+
 | Campo | Valor |
 |---|---|
 | Local | [`migrations/gradebook-simplified/README.md:28-34`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/README.md#L28-L34) |
@@ -1013,6 +1267,7 @@ Verificador: As lacunas de log existem: bootstrap.ts:25-35 devolve um correlatio
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | C03 |
 | Outros locais | [`migrations/gradebook-simplified/0014_function_execute_hardening_v1.sql:1`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0014_function_execute_hardening_v1.sql#L1)<br>[`migrations/gradebook-simplified/0015_student_reconciliation_v1.sql:1`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0015_student_reconciliation_v1.sql#L1)<br>[`migrations/gradebook-simplified/0016_reconciliation_year_reset_v1.sql:1`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0016_reconciliation_year_reset_v1.sql#L1)<br>[`migrations/gradebook-simplified/README.md:20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/README.md#L20)<br>[`migrations/gradebook-simplified/README.md:28`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/README.md#L28)<br>[`migrations/collector/0001_device_authorization.sql:1`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0001_device_authorization.sql#L1)<br>[`migrations/collector/0002_pending_pairings.sql:1`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0002_pending_pairings.sql#L1)<br>[`migrations/collector/0004_frequency_bridge_v2.sql:2`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0004_frequency_bridge_v2.sql#L2)<br>[`server/gradebook/recovery/current-gradebook-schema-v1.ts:73-102`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/recovery/current-gradebook-schema-v1.ts#L73-L102) |
 
@@ -1060,6 +1315,7 @@ Verificador: A deriva de documentação procede: README.md:32-34 fala em '0003 a
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C05 |
 | Outros locais | [`migrations/student-portal/README.md:41`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/README.md#L41)<br>[`scripts/ci/gradebook-postgres-gate-v1.ts:266-283`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/gradebook-postgres-gate-v1.ts#L266-L283)<br>[`server/gradebook/recovery/current-gradebook-schema-v1.ts:95-102`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/recovery/current-gradebook-schema-v1.ts#L95-L102) |
 
@@ -1099,59 +1355,162 @@ Verificador: Conferido: migrations/student-portal/README.md:33 afirma que a 0025
 
 ---
 
-### MAN-020 · BAIXA · O workflow collector-auth-trial reexecuta em todo PR do coletor uma prova fixa das migrations 0001–0003, já imutáveis por hash, sem cobrir a cadeia atual
+### MAN-020 · BAIXA · Configuração env.production do Worker do Portal só passa pelo wrangler na hora do deploy
 
 | Campo | Valor |
 |---|---|
-| Local | [`scripts/ci/collector-auth-trial/run.mjs:9-207`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/collector-auth-trial/run.mjs#L9-L207) |
+| Local | [`package.json:23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L23) |
 | Categoria | ci-cd |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C05 |
-| Outros locais | [`scripts/ci/collector-auth-trial/peer-fixture-v1.ts:1-40`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/collector-auth-trial/peer-fixture-v1.ts#L1-L40)<br>[`.github/workflows/collector-auth-trial.yml:1-53`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/collector-auth-trial.yml#L1-L53)<br>.gitattributes:4<br>[`docs/infra/COLLECTOR_AUTH_PREPARATION.md:112-113`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/COLLECTOR_AUTH_PREPARATION.md#L112-L113)<br>[`migrations/collector/0005_retention_v2.sql:6`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0005_retention_v2.sql#L6)<br>[`migrations/collector/0012_runtime_role_timeouts_v1.sql:9-11`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0012_runtime_role_timeouts_v1.sql#L9-L11)<br>[`migrations/collector/0014_runtime_connection_headroom_v1.sql:9`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0014_runtime_connection_headroom_v1.sql#L9) |
+| Lote(s) de origem | X6 |
+| Outros locais | [`wrangler.student-portal.jsonc:41-75`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/wrangler.student-portal.jsonc#L41-L75)<br>[`.github/workflows/deploy-cloudflare-pages.yml:254-255`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-cloudflare-pages.yml#L254-L255)<br>[`.github/workflows/validate-pull-request.yml:156-176`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/validate-pull-request.yml#L156-L176) |
 
 **Evidência**
 
-`````js
-run.mjs:129-133: AND NOT rolbypassrls AND rolconnlimit=5 ... FROM pg_authid WHERE rolname='collector_runtime'
-run.mjs:135-139: SELECT count(*) FROM pg_db_role_setting WHERE setrole=... → '0'
-run.mjs:145: assert.equal(runtimeGrants(), '12');
-run.mjs:166-172: nenhum privilégio 'DELETE' em collector_auth → '0'
-run.mjs:224-231 grava como evidência runtime_role_exact_twelve_table_grants: true.
-Migrations já aplicadas contradizem tudo isso: collector/0005_retention_v2.sql:6 GRANT DELETE ON TABLE collector_auth.challenges,collector_auth.pairings TO collector_runtime; 0006_pairing_rate_v1.sql:13 GRANT SELECT, INSERT, UPDATE, DELETE ON collector_auth.pairing_rate_v1; 0012_runtime_role_timeouts_v1.sql:9-11 ALTER ROLE collector_runtime SET statement_timeout/lock_timeout/idle...; 0014_runtime_connection_headroom_v1.sql:9 CONNECTION LIMIT 8. O snapshot de produção confirma connlimit 8 e statement_timeout 10s.
-scripts/ci/collector-auth-trial/peer-fixture-v1.ts (40 linhas) não aparece em nenhum workflow, script de package.json ou teste. Só é citado em .gitattributes:4 e docs/infra/COLLECTOR_AUTH_PREPARATION.md:112; deadcode-unused.txt:567 traz cfgRef=false.
+`````json
+"build:student-portal:bundle": "npm run build:student-portal-ui:bundle && wrangler deploy --config wrangler.student-portal.jsonc --env preview --dry-run --outdir node_modules/.cache/student-portal && node workers/student-portal/build-edge.mjs"
+
+deploy-cloudflare-pages.yml:254-255:
+      - name: Deploy compatible Portal backend before consumers
+        run: ./node_modules/.bin/wrangler deploy --config wrangler.student-portal.jsonc --env production
 `````
 
 **Problema**
 
-.github/workflows/collector-auth-trial.yml:3-10 dispara em todo PR que toque server/collector/**, tests/collector/**, migrations/collector/** ou o próprio ensaio. O script fixa por SHA-256 os arquivos 0001, 0002 e 0003 (run.mjs:13-26), usa uma imagem fixa (postgres:17.6) e só aplica essas três migrations. Depois afirma o estado intermediário pós-0003: rolconnlimit=5 (:129-133), nenhuma configuração no papel (:135-139), 12 grants (:145 e :207) e nenhum DELETE (:166-172). Como as entradas são imutáveis, o resultado é sempre o mesmo, e cada execução não traz informação nova. O ensaio não exercita o código de server/collector que o dispara nem as migrations 0004–0018, que mudaram exatamente esses invariantes: 0005_retention_v2.sql:6 concede DELETE; 0006_pairing_rate_v1.sql:13; 0012_runtime_role_timeouts_v1.sql:9-11 define configurações no papel; 0014_runtime_connection_headroom_v1.sql:9 usa CONNECTION LIMIT 8. A cadeia completa do coletor já é aplicada em sequência por tests/attendance/native-stack-v2.integration.test.ts:146-158, e os testes de tests/collector/* também a usam. Resultado: um job com serviço PostgreSQL gasto em cada PR do coletor sem proteger nada atual, contra AGENTS.md:34, que pede para não manter laboratórios sintéticos que dupliquem a validação. peer-fixture-v1.ts não tem chamador no repositório (só .gitattributes:4 e a documentação). Ele é descrito como ferramenta de QA manual do coletor desktop (CNG via stdin), por isso deve ficar fora desta remoção, salvo confirmação.
+No PR, o Worker do Portal só passa pelo wrangler com `--env preview` (package.json:23; o smoke também usa preview, em composition.postgres.ts:95). O bloco `env.production` de wrangler.student-portal.jsonc (linhas 41-75: placement, hyperdrive PORTAL_DB, 14 ratelimits, Durable Object, cron `2-59/5 * * * *`) só é validado pelo wrangler e empacotado em deploy-cloudflare-pages.yml:254-255, a partir do código-fonte. Ele não vem do artefato 'validated-production-inputs-v1' montado em validate-pull-request.yml:156-176. Testes unitários já conferem parte desse bloco: unicidade de namespace e período de 60 s em tests/student-portal/security/operation-burst-1249.test.ts:48-70, e limites em anonymous-peer-qr-revisao.test.ts:151-158. Nenhum teste, porém, roda a validação de esquema e de bindings do wrangler sobre env.production. Um erro desse bloco (binding duplicado, chave inválida, Durable Object divergente) só aparece depois do merge, no passo 254, quando a demo (245-252) já foi publicada. A produção continua servindo as versões anteriores, e a demo é isolada e foi desenhada para ir antes. O efeito real é a main ficar impublicável até um PR de correção, com o deploy em estado parcial.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Confirmar com o responsável, sem alterar regras, que o check 'Collector native PostgreSQL 17.6' não é obrigatório na proteção da main. O ruleset legível só exige revisão do Copilot, mas a proteção clássica devolveu 403. Se for obrigatório, a remoção depende de autorização (AGENTS.md:18).
-2) Apagar .github/workflows/collector-auth-trial.yml e scripts/ci/collector-auth-trial/run.mjs. Grep confirma que só o próprio workflow os referencia, e results.json é gerado na execução.
-3) Manter scripts/ci/collector-auth-trial/peer-fixture-v1.ts e .gitattributes:4, a menos que o responsável confirme que o QA CNG do coletor desktop não o usa mais. Se for confirmado: apagar o arquivo, remover '.gitattributes:4' (scripts/ci/collector-auth-trial/peer-fixture-v1.ts text eol=lf) e o parágrafo de docs/infra/COLLECTOR_AUTH_PREPARATION.md:112-113. Mantido o fixture, a pasta pode ir para scripts/qa/collector/, ajustando .gitattributes:4 e a documentação.
-4) Em docs/infra/COLLECTOR_AUTH_PREPARATION.md, registrar que o ensaio 0001–0003 foi retirado e que a cobertura da cadeia está em tests/attendance/native-stack-v2.integration.test.ts e tests/collector/*.
-5) Validar com npm run lint && npm run typecheck (os .mjs saem do lint) e, num PR que toque server/collector/**, conferir que o job não aparece mais e que o restante do CI fica verde.
+1) .github/workflows/validate-pull-request.yml, logo depois da linha 151 (`run: npm run verify:build`), inserir:
+```yaml
+      - name: Package production Portal Worker exactly as deployed
+        run: ./node_modules/.bin/wrangler deploy --config wrangler.student-portal.jsonc --env production --dry-run --outdir node_modules/.cache/student-portal-production
+```
+O dry-run não usa credenciais nem publica nada; o Worker não importa nada de node_modules/.cache.
+2) Opcional, para fechar a proveniência do Portal: em validate-pull-request.yml:167, acrescentar `cp -a node_modules/.cache/student-portal-production production-inputs/node_modules/.cache/student-portal-production` e, perto da linha 174, `test -f production-inputs/node_modules/.cache/student-portal-production/index.js`. Em deploy-cloudflare-pages.yml:155-169, incluir o diretório no `rm -rf`, no `cp -a` e no `test -f`. Na linha 255, ANTES: `wrangler deploy --config wrangler.student-portal.jsonc --env production`. DEPOIS: `wrangler deploy node_modules/.cache/student-portal-production/index.js --config wrangler.student-portal.jsonc --env production --no-bundle`, no mesmo padrão da demo (linhas 246-249).
+3) Nenhum contrato ou migration muda.
+4) Validação: num PR de teste, introduzir um erro proposital em `env.production` (por exemplo, duplicar o nome PORTAL_AUTH_GLOBAL em `ratelimits`) e confirmar que o job 'Build and runtime checks' falha; depois reverter. Se o passo 2 for aplicado, conferir no primeiro deploy a versão e os bindings do Worker student-portal-production no painel.
 
 **Ganho**
 
-Menos CI por PR do coletor, sem evidência que contradiz produção, e um arquivo morto a menos no typecheck.
+Erros de configuração de produção do Portal passam a barrar o PR, em vez de interromper o deploy em main no meio da sequência.
 
 **Risco / cuidados da correção**
 
-Baixo, desde que o check não seja obrigatório.
+Baixo para o passo 1 (só dry-run). O passo 2 muda a forma de publicar o Portal e deve ser conferido no primeiro deploy (versão e bindings no painel).
 
 <details><summary>Notas da verificação</summary>
 
-Verificador: O núcleo procede: o ensaio reexecuta, em todo PR do coletor, uma prova determinística das migrations 0001–0003, já imutáveis, e não cobre a cadeia atual. Dois pontos estão exagerados ou errados. (a) A evidência não é 'enganosa sobre produção': o JSON se declara synthetic_only:true e production_connected:false (run.mjs:212-214), e o script prova o estado pós-0003, não o de produção. (b) peer-fixture-v1.ts não é código morto comprovado. docs/infra/COLLECTOR_AUTH_PREPARATION.md:112-113 o descreve como par stdin para QA manual CNG do coletor desktop, que fica fora deste repositório, e não é possível provar daqui que esse QA deixou de usá-lo. Apagá-lo exige confirmação do responsável. Também não foi possível ler a proteção clássica da main (HTTP 403); o ruleset visível só exige revisão do Copilot.
+Verificador: O fato é verdadeiro: o PR só faz dry-run de preview, e o deploy empacota a produção a partir do código-fonte (linha 255). Ajustei a severidade para baixa. Os testes unitários já validam parte de env.production, e a falha só impede publicar, sem quebrar a produção, porque a demo é isolada e desenhada para ir primeiro. Também registrei a cobertura parcial que já existe.
 
 </details>
 
 ---
 
-### MAN-021 · BAIXA · Infraestrutura comum dos scripts Entra (graphJson, UUID, baseline dos apps) copiada em 3 arquivos com comportamento divergente
+### MAN-021 · BAIXA · @types/node 26 com Node 22 no CI e no deploy
+
+| Campo | Valor |
+|---|---|
+| Local | [`package.json:58`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L58) |
+| Categoria | manutencao |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | X6 |
+| Outros locais | [`.github/workflows/validate-pull-request.yml:71`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/validate-pull-request.yml#L71)<br>[`.github/workflows/deploy-cloudflare-pages.yml:73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-cloudflare-pages.yml#L73)<br>[`.github/workflows/entra-maintenance.yml:207`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/entra-maintenance.yml#L207) |
+
+**Evidência**
+
+`````json
+"@types/node": "^26.2.0",
+
+validate-pull-request.yml:71 (e mais 13 ocorrências em 10 workflows):
+          node-version: 22
+
+deploy-cloudflare-pages.yml:145:
+          node --experimental-strip-types scripts/ci/provenance-v1.ts verify
+`````
+
+**Problema**
+
+package.json:58 declara `"@types/node": "^26.2.0"` (instalado 26.2.0), mas todos os workflows usam `node-version: 22` (14 ocorrências, por exemplo validate-pull-request.yml:71/108/132, deploy-cloudflare-pages.yml:73, entra-maintenance.yml:207), e não há `engines` nem .nvmrc. Os tipos do Node chegam a tsconfig.student-portal.json e tsconfig.notas-onedrive-sync.json por `types: [..., "node"]`. Ao tsconfig.server.json, que inclui `scripts`, chegam por referência transitiva dos tipos de vitest e vite, já que a lista `types` dele não cita 'node'. Uma API introduzida entre o Node 23 e o 26 passa no typecheck e quebra em runtime. Scripts exercitados por testes falhariam já no CI em Node 22, mas os executados só no deploy ou na manutenção (scripts/hyperdrive-production-v1.ts, scripts/ci/public-demo-deploy-preflight-v1.ts, scripts/entra/*) quebrariam no meio de um deploy ou de uma rotação.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) package.json:58. ANTES: `"@types/node": "^26.2.0"`. DEPOIS: `"@types/node": "^22.20.7"` (última 22.x publicada, conferida com `npm view @types/node@22 version`). Atualizar o package-lock.json com `npm install`. É dependência só de desenvolvimento; o vite 8 aceita @types/node >=22.12.
+2) Opcional, fonte única da versão: criar `.nvmrc` com `22` e trocar `node-version: 22` por `node-version-file: .nvmrc` nas 14 ocorrências (`grep -rn "node-version: 22" .github/workflows`). Evitar `engines` com teto `<23`, que só gera aviso para quem desenvolve com Node mais novo; se quiser registrar, usar `"engines": { "node": ">=22.12" }`.
+3) Alternativa: migrar CI e @types/node juntos para Node 24 LTS, numa entrega própria.
+4) Validação: `npm run typecheck`. Um erro novo indica uso de API inexistente no Node 22 e deve ser corrigido no código. Depois, CI completo.
+
+**Ganho**
+
+Typecheck passa a refletir o runtime real dos scripts de CI/deploy, e a versão do Node passa a ter uma única fonte.
+
+**Risco / cuidados da correção**
+
+Baixo. Pode revelar usos de APIs novas que hoje passariam despercebidos.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O descompasso entre @types/node 26 e Node 22 é real (verificado no node_modules e nos workflows). Ajustei a descrição: tsconfig.server.json não declara 'node' em `types`, e os tipos chegam por referência transitiva. Também deixei claro que só os scripts executados apenas em deploy ou manutenção têm risco de falhar tarde, porque os demais rodam nos testes em Node 22. Troquei o placeholder '^22.x mais recente' pela versão concreta e retirei a recomendação de teto `<23` em engines.
+
+</details>
+
+---
+
+### MAN-022 · BAIXA · npm audit: 8 vulnerabilidades moderadas (minimatch ReDoS) com correção dentro das faixas atuais
+
+| Campo | Valor |
+|---|---|
+| Local | [`package.json:62-65`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L62-L65) |
+| Categoria | dependencias |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | X6 |
+| Outros locais | [`package-lock.json`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package-lock.json) |
+
+**Evidência**
+
+`````json
+"@typescript-eslint/eslint-plugin": "^8.68.0",
+"@typescript-eslint/parser": "^8.68.0",
+...
+"eslint": "^10.9.0",
+
+npm audit: {"moderate":8,...} minimatch "has potential denial of service via globparts amplification >=7.0.0 <11.0.1" (instalado: 10.2.6)
+npm audit fix --dry-run: eslint 10.9.0 => 10.16.0; @typescript-eslint/* 8.68.0 => 8.74.0; minimatch 10.2.6 => 11.0.9
+`````
+
+**Problema**
+
+As 8 moderadas vêm de um único pacote, minimatch 10.2.6, puxado por eslint, @eslint/config-array e @typescript-eslint/typescript-estree. O risco prático é baixo: só afeta o lint, e os padrões vêm da configuração do próprio repositório. Mesmo assim, o relatório fica sempre vermelho e esconde alertas novos. A correção não exige mudar faixas: o dry-run atualiza só o lockfile.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) Rodar `npm audit fix` (sem --force). Só o package-lock.json muda: eslint 10.16.0, @typescript-eslint/* 8.74.0, minimatch 11.0.9.
+2) Para não regredir, subir os pisos em package.json: linha 62 ANTES `"^8.68.0"` → DEPOIS `"^8.74.0"`; linha 63 idem; linha 65 ANTES `"^10.9.0"` → DEPOIS `"^10.16.0"`.
+3) Validação: `npm run lint` (regras novas podem acusar algo e devem ser corrigidas no código, não desligadas), `npm audit` com 0 vulnerabilidades e o CI completo.
+
+**Ganho**
+
+Zera o npm audit e mantém o relatório útil para alertas futuros.
+
+**Risco / cuidados da correção**
+
+Baixo. Versões novas do typescript-eslint às vezes trazem achados novos de lint.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado executando `npm audit --json` (somente leitura): metadata {moderate: 8, total: 8}, todas vindas de minimatch 10.2.6 ('potential denial of service via globparts amplification', faixa >=7.0.0 <11.0.1), com fixAvailable=true, propagadas por eslint, @eslint/config-array e @typescript-eslint/*. A dependência é só de desenvolvimento e lint, então o risco prático é baixo, como o achado reconhece. O ganho é manter o audit limpo para alertas futuros. A correção (npm audit fix sem --force e piso das faixas) é correta e de baixo risco.
+
+</details>
+
+---
+
+### MAN-023 · BAIXA · Infraestrutura comum dos scripts Entra (graphJson, UUID, baseline dos apps) copiada em 3 arquivos com comportamento divergente
 
 | Campo | Valor |
 |---|---|
@@ -1221,7 +1580,7 @@ Verificador: Confirmado. Há três cópias de graphJson com comportamentos difer
 
 ---
 
-### MAN-022 · BAIXA · Validador de credencial reimplementa o parser do runtime com regra de data mais frouxa, apesar de o teste dizer que usa 'the production runtime parser'
+### MAN-024 · BAIXA · Validador de credencial reimplementa o parser do runtime com regra de data mais frouxa, apesar de o teste dizer que usa 'the production runtime parser'
 
 | Campo | Valor |
 |---|---|
@@ -1274,7 +1633,7 @@ Verificador: Confirmado. validate-runtime-credential.ts:72-73 aceita qualquer cr
 
 ---
 
-### MAN-023 · BAIXA · Guarda de Hyperdrive do deploy não verifica o COLLECTOR_DB e só emite aviso quando a origem não é o papel de menor privilégio
+### MAN-025 · BAIXA · Guarda de Hyperdrive do deploy não verifica o COLLECTOR_DB e só emite aviso quando a origem não é o papel de menor privilégio
 
 | Campo | Valor |
 |---|---|
@@ -1283,7 +1642,7 @@ Verificador: Confirmado. validate-runtime-credential.ts:72-73 aceita qualquer cr
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C07 |
+| Lote(s) de origem | C07, C01 |
 | Outros locais | [`.github/workflows/deploy-cloudflare-pages.yml:229-237`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-cloudflare-pages.yml#L229-L237)<br>[`wrangler.jsonc:46-55`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/wrangler.jsonc#L46-L55)<br>[`tests/hyperdrive-production-v1.test.ts:1-150`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/hyperdrive-production-v1.test.ts#L1-L150)<br>[`server/collector/authorization-store-v1.ts:19-31`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/authorization-store-v1.ts#L19-L31)<br>[`server/collector/authorization-store-v1.ts:145-151`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/authorization-store-v1.ts#L145-L151)<br>[`docs/infra/COLLECTOR_AUTH_PREPARATION.md:74-77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/COLLECTOR_AUTH_PREPARATION.md#L74-L77) |
 
 **Evidência**
@@ -1308,6 +1667,28 @@ A guarda automática passa a cobrir os três Hyperdrives de produção, incluind
 
 Baixo no código. Incluir o coletor com --apply faz o deploy corrigir automaticamente a configuração de mais um recurso Cloudflare, o que exige a autorização registrada citada acima. Bloquear em 'unexpected-origin' pode travar um deploy legítimo se o papel de origem for trocado de propósito; nesse caso, atualize primeiro a tabela `configurations`.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C01** — Verificação de cache e pool do Hyperdrive no deploy ignora o COLLECTOR_DB ([`.github/workflows/deploy-cloudflare-pages.yml:229-237`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-cloudflare-pages.yml#L229-L237))
+
+  Correção proposta por esse lote:
+
+  1) scripts/hyperdrive-production-v1.ts:4-12, acrescente ao array `configurations`:
+  ```ts
+    {
+      name: 'collector',
+      id: '74fa00272a0b420582ccb5e55be6356f',
+      role: 'collector_runtime',
+      maximum: 5,
+    },
+  ```
+  `hyperdrivePatchV1` já aceita o sufixo de role `.<ref-do-projeto-supabase>` e exige limite >= 5, compatível com o limite de 5 documentado.
+  2) Ajuste tests/hyperdrive-production-v1.test.ts: os mocks de fetch passam a ver 3 configurações e as asserções de `result` passam de 2 para 3 itens. A constante do ID do coletor já existe na linha 139.
+  3) Atenção, AGENTS.md: com `--apply`, o deploy passa a PATCHar o Hyperdrive do coletor se ele estiver fora do padrão, o que é uma alteração em recurso Cloudflare. Obtenha autorização explícita do responsável antes, ou rode primeiro sem `--apply` (modo só verificação) via o operador read-only.
+  4) Validação: `npx vitest run tests/hyperdrive-production-v1.test.ts`; no próximo deploy, o passo deve listar 3 configurações `verified`.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: O núcleo procede. Em f0b1f6c, `configurations` (scripts/hyperdrive-production-v1.ts:4-12) só tem gradebook e portal, e o Hyperdrive COLLECTOR_DB (wrangler.jsonc:51-54, exigido em deploy-cloudflare-pages.yml:193-194) nunca é lido. 'unexpected-origin' gera apenas ::warning:: (linhas 161-164), e o passo 229-237 termina com sucesso. Dois pontos do achado estavam errados e foram corrigidos. (a) O impacto principal está exagerado: a autorização final do coletor não passa por leitura cacheável. `consumeAndAuthorize` (authorization-store-v1.ts:66-108) e `consumeAndRevoke` (154-186) são CTEs de escrita com `FOR UPDATE`, `d.revoked_at IS NULL` e `clock_timestamp()`, que o Hyperdrive não guarda em cache. Por isso, um dispositivo revogado não volta a ser autorizado. Com o cache ligado, o que fica velho é `revocationStatus`/`snapshot`, gerando status desatualizado e renovações negadas sem motivo real. (b) O 'connlimit 8' não é desvio: migrations/collector/0014_runtime_connection_headroom_v1.sql (#1484) subiu o limite do papel de propósito e manteve o Hyperdrive em 5. O que ficou desatualizado é a frase de COLLECTOR_AUTH_PREPARATION.md:76-77. Além disso, a correção proposta (`apply: false` só numa entrada mais `target.apply === false`) não compila no tsconfig.server, que inclui `scripts`: numa união `as const`, a propriedade precisa existir em todos os membros. Os ajustes dos testes também estavam incompletos, porque os fetchers atuais devolvem o papel do portal para qualquer id que não seja o do gradebook. Severidade reduzida para baixa.
@@ -1316,63 +1697,7 @@ Verificador: O núcleo procede. Em f0b1f6c, `configurations` (scripts/hyperdrive
 
 ---
 
-### MAN-024 · BAIXA · Três cópias do mesmo acesso curto ao PROD_DB (withDatabase, binding Hyperdrive, porta de teste e cache single-flight)
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/auth/access-grants-v1.ts:58-305`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/access-grants-v1.ts#L58-L305) |
-| Categoria | manutencao |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C09 |
-| Outros locais | [`server/auth/session-revocation-v1.ts:22-168`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/session-revocation-v1.ts#L22-L168)<br>[`server/platform/groups/groups-store-v1.ts:43-62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/groups/groups-store-v1.ts#L43-L62)<br>[`server/platform/groups/groups-store-v1.ts:170-180`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/groups/groups-store-v1.ts#L170-L180)<br>[`server/auth/session.ts:143-147`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/session.ts#L143-L147) |
-
-**Evidência**
-
-`````ts
-access-grants-v1.ts:62-75 e session-revocation-v1.ts:34-47 (idênticos):
-  const withDatabase = async <T>(run: ...) => {
-    const db = await createGradebookPostgresDatabaseV1(connectionString, {
-      maximumConnections: 1, connectTimeoutSeconds: 3, statementTimeoutMilliseconds: 3000 });
-    try { return await run(db); } finally { await db.close().catch(() => undefined); }
-  };
-access-grants-v1.ts:212-217 / session-revocation-v1.ts:82-87 / groups-store-v1.ts:176-179:
-  const binding = env.PROD_DB as Partial<HyperdriveBindingV1> | undefined;
-  if (!binding || typeof binding.connectionString !== 'string' || binding.connectionString === '') return null;
-access-grants-v1.ts:220-305 e session-revocation-v1.ts:99-168: mesma máquina CacheEntryV1 { settled, until, startedAt }, remember() com CACHE_LIMIT_V1 e clear, PENDING_SHARE_MS_V1 = 4_000, cache de falha e a guarda `cacheV1.get(key)?.x === read`.
-session-revocation-v1.ts:22-29 newSessionIdV1 reimplementa encodeBase64Url (base64url.ts:2-6).
-`````
-
-**Problema**
-
-Mudar timeouts (3 s / 3000 ms) ou o tratamento de requisição cancelada exige editar três arquivos (access-grants, session-revocation, groups-store), e as duas máquinas de cache de cerca de 60 linhas cada podem divergir em silêncio. Em readSession (session.ts:143-147), uma requisição de quem não é administrador, com cache frio, abre duas conexões em sequência: primeiro a revogação, depois as áreas, cada uma com createGradebookPostgresDatabaseV1 (import dinâmico, connect e close). Além disso, newSessionIdV1 repete à mão a codificação base64url que já existe em base64url.ts.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Em um módulo existente, ao lado de createGradebookPostgresDatabaseV1 (server/gradebook/persistence/postgres/postgres-database-v1.ts), criar `prodDatabaseConnectionStringV1(env): string | null` e `withShortDatabaseV1<T>(connectionString, run)` (max 1, connect 3 s, statement 3000 ms, try/finally close). Substituir access-grants-v1.ts:58, 62-75 e 214-217; session-revocation-v1.ts:31-47 e 84-87; groups-store-v1.ts:43, 49-62 e 176-179. Manter as funções `set...ForTestsV1`, usadas por tests/admin-session-revocation-v1.test.ts, tests/admin-access-areas-v1.test.ts e tests/admin-groups-v1.test.ts.
-2) session-revocation-v1.ts:22-29: ANTES `return btoa(String.fromCodePoint(...bytes)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');` → DEPOIS `return encodeBase64Url(crypto.getRandomValues(new Uint8Array(16)));` com `import { encodeBase64Url } from './base64url';`.
-3) Opcional: extrair um cache curto genérico, usado por isSessionRevokedV1 e accessAreasForV1, só se o resultado ficar menor que as duas cópias.
-4) Opcional (desempenho): em session.ts:143-147, quando o papel não é ADMINISTRADOR, iniciar accessAreasForV1 em paralelo com isSessionRevokedV1 (Promise.all), porque a revogação é rara. Isso reduz pela metade a latência fria de quem tem áreas.
-Validar com `npx vitest run tests/admin-session-revocation-v1.test.ts tests/admin-access-areas-v1.test.ts tests/admin-groups-v1.test.ts`.
-
-**Ganho**
-
-Cerca de 40 linhas a menos, um só lugar para timeouts e fechamento de conexão, e menor latência de sessão com cache frio.
-
-**Risco / cuidados da correção**
-
-Baixo, desde que as portas de teste continuem substituíveis.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Conferido. withDatabase é idêntico nos três arquivos (access-grants-v1.ts:62-75, session-revocation-v1.ts:34-47, groups-store-v1.ts:49-62), com max 1, connect 3 s, statement 3000 ms e close no finally. A guarda do binding PROD_DB e o tipo HyperdriveBindingV1 se repetem (access-grants 58/214-217, session-revocation 31/84-87, groups-store 43/176-179). As duas máquinas de cache curto com joinFlightV1 têm a mesma estrutura, diferindo só nos tempos e no valor de falha (por isso extraí-las fica como opcional na correção). newSessionIdV1 (session-revocation-v1.ts:22-29) refaz encodeBase64Url (base64url.ts:2-6) e produz a mesma saída de 22 caracteres. Em readSession (session.ts:143-147), um não administrador com cache frio faz duas aberturas de conexão em sequência. A correção preserva as portas `set...ForTestsV1` e reaproveita o módulo existente de createGradebookPostgresDatabaseV1, sem camada nova. Severidade baixa e categoria de manutenção são justas.
-
-</details>
-
----
-
-### MAN-025 · BAIXA · Rota administrativa de frequência mantém cópia própria da lista de operações exclusivas do dispositivo e repete checagens de origem
+### MAN-026 · BAIXA · Rota administrativa de frequência mantém cópia própria da lista de operações exclusivas do dispositivo e repete checagens de origem
 
 | Campo | Valor |
 |---|---|
@@ -1425,7 +1750,7 @@ Verificador: Conferido. A lista em frequency-http-v2.ts:150-161 tem as mesmas no
 
 ---
 
-### MAN-026 · BAIXA · Páginas do coletor exibem explicações técnicas que a regra #846 manda tirar da interface
+### MAN-027 · BAIXA · Páginas do coletor exibem explicações técnicas que a regra #846 manda tirar da interface
 
 | Campo | Valor |
 |---|---|
@@ -1475,7 +1800,7 @@ Verificador: Os textos das linhas 290-294 e 374-376 entraram em 17/11/2026 (comm
 
 ---
 
-### MAN-027 · BAIXA · validateEnv descarta em silêncio toda chave ou binding que não estiver no schema (strip do zod)
+### MAN-028 · BAIXA · validateEnv descarta em silêncio toda chave ou binding que não estiver no schema (strip do zod)
 
 | Campo | Valor |
 |---|---|
@@ -1484,6 +1809,7 @@ Verificador: Os textos das linhas 290-294 e 374-376 entraram em 17/11/2026 (comm
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C08 |
 | Outros locais | [`functions/[[path]].ts:517`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/%5B%5Bpath%5D%5D.ts#L517)<br>[`functions/api/student-photos/[[path]].ts:7`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/student-photos/%5B%5Bpath%5D%5D.ts#L7)<br>[`tests/runtime-env-service-bindings-v1.test.ts:5`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/runtime-env-service-bindings-v1.test.ts#L5)<br>[`wrangler.jsonc:13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/wrangler.jsonc#L13) |
 
@@ -1519,7 +1845,7 @@ Verificador: Confirmado. envSchema é um z.object (strip por padrão) e validate
 
 ---
 
-### MAN-028 · BAIXA · As estatísticas da matriz são calculadas em duas cópias que já divergem (recoveryUnknownRows), e cinco campos não têm consumidor
+### MAN-029 · BAIXA · As estatísticas da matriz são calculadas em duas cópias que já divergem (recoveryUnknownRows), e cinco campos não têm consumidor
 
 | Campo | Valor |
 |---|---|
@@ -1527,7 +1853,7 @@ Verificador: Confirmado. envSchema é um z.object (strip por padrão) e validate
 | Categoria | manutencao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C11 |
 | Outros locais | [`server/gradebook/application/read-models/performance/relational-performance-v2.ts:519-550`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/relational-performance-v2.ts#L519-L550)<br>[`shared/gradebook-contracts/performance/relational-performance-v2.ts:176-187`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/relational-performance-v2.ts#L176-L187)<br>[`src/features/gradebook/performance/performance-dashboard-widgets-v5.tsx:97-134`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-dashboard-widgets-v5.tsx#L97-L134) |
 
@@ -1579,9 +1905,15 @@ As estatísticas passam a ter uma única fonte, a divergência acaba e, com a is
 
 Baixo para a extração. A remoção de campos depende de issue de contrato.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferido. projectReferenceMatrix (performance-term-comparison-v4.ts:50-77) recopia as estatísticas de relational-performance-v2.ts:519-550, e recoveryUnknownRows de fato diverge: a projeção conta sobre `rows`, já filtradas no modo recovery, e o original conta sobre `statusRows`. A projeção é serializada em `previous.view.matrix` do Dashboard V5 (performance-dashboard-v5.ts:169-183). Um grep em src mostra que só consideredCells, completeCells e visibleRows são lidos (performance-dashboard-widgets-v5.tsx:97-134), além de classRows no V6 (linha 505). eligibleRows, recoveryUnknownRows, noShowCells, incompleteCells e attentionRows só aparecem no contrato e nos dois cálculos. O parse zod da projeção é redundante: no V5 a resposta final é validada, e no V4 a matriz de referência nem é serializada. A severidade baixa e a correção (extrair a função e abrir issue de contrato para retirar os campos) estão adequadas.
+
+</details>
+
 ---
 
-### MAN-029 · BAIXA · Painel mostra 'função 65 não calculada aqui': funções lidas pelo decodificador sem nome na tabela
+### MAN-030 · BAIXA · Painel mostra 'função 65 não calculada aqui': funções lidas pelo decodificador sem nome na tabela
 
 | Campo | Valor |
 |---|---|
@@ -1618,75 +1950,6 @@ Nenhum.
 <details><summary>Notas da verificação</summary>
 
 Verificador: Confirmado. FIXED_ARGC_V1 decodifica as funções 65, 67, 68 e 69 (formula-tokens-v1.ts:139-142) e a 117 (linha 146, não 157), mas TAB_NAMES_V1 (functions-v1.ts:44-101) não tem essas chaves. callFunctionV1 (evaluate-v1.ts:306-308) então gera 'function 65', que vira 'função 65 não calculada aqui' (run-link-refresh-v1.ts:95) e aparece em onedrive-sync-page-v1.tsx:714. O teste de guarda proposto passa depois da correção e não afeta EXPECTED_LEFT_ASIDE nem o teste 'one formula per function'.
-
-</details>
-
----
-
-### MAN-030 · BAIXA · Primitivas BIFF12, A1, relacionamentos e área relativa duplicadas em vários arquivos do módulo de vínculos
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts:727-746`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/recalc-v1.ts#L727-L746) |
-| Categoria | manutencao |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C13 |
-| Outros locais | [`server/gradebook/onedrive-sync/links/external-link-cache-v1.ts:584-589`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/external-link-cache-v1.ts#L584-L589)<br>[`server/gradebook/onedrive-sync/links/source-values-v1.ts:49-54`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/source-values-v1.ts#L49-L54)<br>[`server/gradebook/onedrive-sync/links/biff12-records-v1.ts:51-61`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/biff12-records-v1.ts#L51-L61)<br>[`server/gradebook/onedrive-sync/links/recalc/formula-tokens-v1.ts:92-98`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/formula-tokens-v1.ts#L92-L98)<br>[`server/gradebook/onedrive-sync/links/recalc/workbook-model-v1.ts:108-167`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/workbook-model-v1.ts#L108-L167)<br>[`server/gradebook/onedrive-sync/links/formula-references-v1.ts:29-32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/formula-references-v1.ts#L29-L32)<br>[`server/gradebook/onedrive-sync/links/formula-references-v1.ts:91-120`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/formula-references-v1.ts#L91-L120)<br>[`server/gradebook/onedrive-sync/links/recalc/evaluate-v1.ts:235-244`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/evaluate-v1.ts#L235-L244) |
-
-**Evidência**
-
-`````ts
-Cópias encontradas por Grep:
-- `a1V1`: recalc-v1.ts:728-733 é idêntica a external-link-cache-v1.ts:584-589, e o mesmo laço aparece em source-values-v1.ts:49-54 (columnLettersV1).
-- `headerV1`: recalc-v1.ts:737-746 repete biff12-records-v1.ts:51-61, e a versão de biff12 ainda confere o intervalo do tipo.
-- `u16/u32/i32`: formula-tokens-v1.ts:92-98, workbook-model-v1.ts:111-116, formula-references-v1.ts:113-120 e external-link-cache-v1.ts:120-123.
-- `MAX_COLUMNS_V1`/`cellKeyV1`: workbook-model-v1.ts:108-109 e formula-references-v1.ts:29-32. refresh-links importa de um, recalc importa do outro.
-- Leitura de XLWideString: workbook-model-v1.ts:127-134 (wideV1), external-link-cache-v1.ts:125-132 (wideStringV1) e formula-references-v1.ts:216-221 (wideTextV1).
-- `relationshipsV1`: workbook-model-v1.ts:150-167 e formula-references-v1.ts:91-110, que decodifica entidades XML enquanto a outra não decodifica.
-- Área relativa: recalc-v1.ts:349-359 (relativeAreaV1/wrapV1) e evaluate-v1.ts:235-244 (resolveAreaNV1).
-- Com o recálculo ligado, formula-references-v1.ts:287-307 (readXlsbUseV1) e workbook-model-v1.ts:346-376 leem e varrem o mesmo workbook.bin, os mesmos relacionamentos e todas as abas.
-`````
-
-**Problema**
-
-Cópias encontradas:
-- a1V1 em recalc-v1.ts:728-733 e em external-link-cache-v1.ts:584-589. O mesmo laço aparece em source-values-v1.ts:49-54 (columnLettersV1).
-- headerV1 em recalc-v1.ts:737-746 e em biff12-records-v1.ts:51-61. Só a de biff12 confere o intervalo do tipo.
-- MAX_COLUMNS_V1/cellKeyV1 em workbook-model-v1.ts:108-109 e em formula-references-v1.ts:29-32.
-- relationshipsV1 em workbook-model-v1.ts:150-167, que não decodifica entidades, e em formula-references-v1.ts:91-110, que decodifica via attributeOfV1.
-- Área relativa em recalc-v1.ts:349-359 e em evaluate-v1.ts:235-244.
-- Leitores de inteiros u16/u32/i32 em formula-tokens-v1.ts:92-98, workbook-model-v1.ts:111-116 e formula-references-v1.ts:113-120.
-Corrigir um caso de borda num lugar não corrige nos outros, e as cópias já divergem: checagem de intervalo e decodificação de entidades XML. Com o recálculo ligado, workbook.bin e as abas ainda são lidos por dois parsers diferentes (readXlsbUseV1 e readWorkbookModelV1).
-Nem tudo, porém, é equivalente:
-- u32/wideStringV1 de external-link-cache-v1.ts:120-132 checam o tamanho e lançam UnsupportedLinkValueError, que links-v1.test.ts:299 espera;
-- wideV1 lança WorkbookModelError;
-- wideTextV1 devolve null, inclusive para tamanho 0.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Consolidar só o que é idêntico, sem mudar o tipo de erro lançado nem criar ciclo de import.
-1) biff12-records-v1.ts:51-61. Exportar headerV1 com o nome `biff12HeaderV1`. Em recalc-v1.ts, apagar 737-746 e usar `biff12HeaderV1(type, body.length)` na linha 783. A função ganha a checagem de intervalo do tipo.
-2) Letras de coluna. Mover `columnLettersV1` de source-values-v1.ts:49-54 para external-link-cache-v1.ts, exportada. source-values-v1 (linha 5) e recalc-v1 (linhas 1-5) já importam desse arquivo. Em external-link-cache-v1.ts:584-589 e em recalc-v1.ts:728-733, o corpo de a1V1 vira `return `${columnLettersV1(col)}${row + 1}`;`. Outra opção é exportar a1V1 de external-link-cache e apagar a cópia de recalc. Ajustar o import usado em source-values-v1.ts:64. NÃO importar de source-values dentro de external-link-cache, porque isso cria um ciclo.
-3) workbook-model-v1.ts:108-109. Importar `MAX_COLUMNS_V1` e `cellKeyV1` de '../formula-references-v1' e reexportá-los, para que recalc-v1.ts:19-29 continue igual. formula-references-v1 não importa workbook-model, então não há ciclo.
-4) relationshipsV1. Exportar a versão de formula-references-v1.ts:91-110, que decodifica entidades, apagar a de workbook-model-v1.ts:149-167 e importá-la.
-5) evaluate-v1.ts:235-244. Exportar `relativeAreaOfV1(row, col, token)` com o corpo atual de resolveAreaNV1. resolveAreaNV1 passa a chamar `relativeAreaOfV1(ctx.row, ctx.col, token)`, e recalc-v1.ts:349-359 passa a usar `relativeAreaOfV1(unit.row, unit.col, token)`, apagando wrapV1 e relativeAreaV1.
-6) NÃO unificar os leitores de texto (wideStringV1, wideV1, wideTextV1) nem o u32 com checagem de external-link-cache. Os u16/u32/i32 sem checagem de formula-tokens, workbook-model e formula-references podem virar exports de biff12-records-v1.ts, mas o ganho é pequeno.
-7) Opcional, em outra entrega. Com o recálculo ligado, derivar o uso dos vínculos do modelo já lido, em vez de chamar readLinkUseV1.
-Validar com `npx vitest run tests/gradebook/onedrive-sync/links-v1.test.ts tests/gradebook/onedrive-sync/recalc-v1.test.ts`, com `npx tsc --noEmit` e com `npm run verify`.
-
-**Ganho**
-
-Cerca de 80 linhas a menos, uma única regra por formato e o fim das divergências entre cópias.
-
-**Risco / cuidados da correção**
-
-Baixo, por ser refatoração mecânica coberta pelos testes atuais. É preciso tomar cuidado com as funções que hoje devolvem null em vez de lançar erro (wideTextV1).
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: As duplicações existem, mas a correção proposta tem dois problemas. (1) Manda apagar as cópias de u32/wideStringV1 de external-link-cache-v1.ts:120-132. Essas funções checam o tamanho e lançam UnsupportedLinkValueError, que links-v1.test.ts:299 espera. wideV1 lança WorkbookModelError, e wideTextV1 devolve null até para tamanho 0. Unificar isso muda comportamento. (2) Manda trocar a1V1 de external-link-cache por columnLettersV1 importada de source-values-v1. Isso cria um ciclo de import, porque source-values-v1.ts:5 já importa de external-link-cache-v1. O escopo precisa ficar restrito ao que é realmente equivalente.
 
 </details>
 
@@ -1761,47 +2024,7 @@ Verificador: Os erros são mesmo descartados sem registro, em refresh-links-v1.t
 
 ---
 
-### MAN-032 · BAIXA · Limite de tamanho de planilha duplicado e com validação divergente entre coordenador e Worker
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:199`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L199) |
-| Categoria | manutencao |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C12 |
-| Outros locais | [`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:692`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L692)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:1198`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L1198)<br>[`workers/notas-onedrive-sync/index.ts:102`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/notas-onedrive-sync/index.ts#L102)<br>[`workers/notas-onedrive-sync/index.ts:219-224`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/notas-onedrive-sync/index.ts#L219-L224) |
-
-**Evidência**
-
-`````ts
-sync-coordinator-v1.ts:199 `const DEFAULT_MAX_BYTES = 8 * 1024 * 1024;`; :692 e :1198 `const maxBytes = Number(this.env.NOTAS_MAX_WORKBOOK_BYTES) || DEFAULT_MAX_BYTES;`.
-workers/notas-onedrive-sync/index.ts:102 `const DEFAULT_MAX_WORKBOOK_BYTES = 8 * 1024 * 1024;` e :219-224 `const configured = Number(env.NOTAS_MAX_WORKBOOK_BYTES); return Number.isSafeInteger(configured) && configured > 0 ? configured : DEFAULT_MAX_WORKBOOK_BYTES;`.
-`````
-
-**Problema**
-
-A mesma configuração é interpretada de dois jeitos: o Worker (prévia) rejeita valores negativos/não inteiros, o coordenador aceita qualquer número diferente de 0/NaN. Um valor como '-1' ou '1e3' na variável faria o coordenador marcar todas as planilhas como FILE-TOO-LARGE (com processedHash gravado, sem nova tentativa até mudarem) enquanto a prévia continuaria funcionando, e o padrão de 8 MiB está repetido em três lugares.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Exportar uma única função, por exemplo em sync-rules-v1.ts: `export function maxWorkbookBytesV1(value: string | undefined): number { const n = Number(value); return Number.isSafeInteger(n) && n > 0 ? n : 8 * 1024 * 1024; }`.
-2) sync-coordinator-v1.ts: remover :199 e trocar :692 e :1198 por `maxWorkbookBytesV1(this.env.NOTAS_MAX_WORKBOOK_BYTES)`.
-3) workers/notas-onedrive-sync/index.ts: remover :102 e :219-224 e usar a função importada em :255 e demais usos (grep `maxWorkbookBytesV1(`).
-Teste curto em sync-rules-v1.test.ts para '8388608', '-1', 'abc' e undefined. Validar com vitest e `tsc`.
-
-**Ganho**
-
-Uma única fonte para o limite e comportamento coerente entre leitura, vínculos e prévia.
-
-**Risco / cuidados da correção**
-
-Muito baixo.
-
----
-
-### MAN-033 · BAIXA · Deslocamento UTC−3 escrito à mão em quatro pontos e cinco implementações de 'data/instante da escola', contrariando o fuso único
+### MAN-032 · BAIXA · Deslocamento UTC−3 escrito à mão em quatro pontos e cinco implementações de 'data/instante da escola', contrariando o fuso único
 
 | Campo | Valor |
 |---|---|
@@ -1810,7 +2033,7 @@ Muito baixo.
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | X9 |
+| Lote(s) de origem | X9, C35 |
 | Outros locais | [`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:178`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L178)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:410-412`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L410-L412)<br>[`src/features/student-portal/redesign/frequency-page-v3.tsx:591-597`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/frequency-page-v3.tsx#L591-L597)<br>[`src/features/student-portal/redesign/frequency-page-v3.tsx:816`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/frequency-page-v3.tsx#L816)<br>[`src/features/student-portal/redesign/frequency-page-v3.tsx:831`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/frequency-page-v3.tsx#L831)<br>[`src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx:126-132`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx#L126-L132)<br>[`src/features/student-portal-admin/settings/settings-values-v1.ts:101-118`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/settings-values-v1.ts#L101-L118)<br>[`src/features/student-portal/redesign/schedule-page-v3.tsx:80-98`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/schedule-page-v3.tsx#L80-L98) |
 
 **Evidência**
@@ -1860,6 +2083,25 @@ Uma implementação de 'data/hora da escola' em vez de cinco; a promessa de segu
 
 Baixo: resultado idêntico enquanto a Bahia for UTC−3; mexe em código do Worker de sincronização (testar a janela de polling).
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C35** — instantOfDate fixa UTC−3 ('T03:00:00Z') em vez de usar SCHOOL_TIME_ZONE_V1/calendarInstantV1; mensagem cita o fuso de São Paulo ([`src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx:126-132`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx#L126-L132))
+
+  Correção proposta por esse lote:
+
+  1) school-calendar-editor-v1.tsx:126-132 – DEPOIS:
+  ```ts
+  const instantOfDate = (date: string, end: boolean) => {
+    const day = end ? new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : date;
+    return calendarInstantV1(`${day}T00:00`)!;
+  };
+  ```
+  e acrescentar `calendarInstantV1` ao import da linha 26; atualizar o comentário 126 ("meia-noite no fuso da escola"). Hoje o resultado é idêntico ('YYYY-MM-DDT03:00:00Z', calendarInstantV1 remove '.000').
+  2) settings-values-v1.ts:116: 'Esse horário não existe no fuso de São Paulo.' → 'Esse horário não existe no fuso da escola.' (nenhum teste usa o texto).
+  Validação: rodar tests/student-portal/admin/school-calendar-marker-state-v1.test.ts, school-calendar-editor-v1.test.tsx e tests/student-portal/ui/settings/settings-values-v1.test.ts sem alteração de expectativas.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: A duplicação existe e as linhas conferem: sync-rules-v1.ts:340/352/364 usa -03:00 literal; frequency-page-v3.tsx:591-597 usa deslocamento fixo enquanto schedule-page-v3.tsx:80-98/111 usa Intl; frequency-page-v3.tsx:816/831 e school-calendar-editor-v1.tsx:131 têm literais; settings-values-v1.ts:101-118 já tem a conversão correta. O risco de horário de verão na Bahia é hipotético. O ganho concreto é tirar 4 a 5 implementações de 'data/instante da escola' e cumprir a promessa de school-time-zone-v1.ts:2-4. Ajustes: (a) retirei a troca no coordenador noturno, porque um job às 06:00 UTC não precisa de precisão civil e a marca do dia em UTC às 06:00 coincide com a data da escola; (b) a mensagem 'fuso de São Paulo' (settings-values-v1.ts:116) está errada mas é inalcançável, já que America/Bahia não tem horário inexistente; (c) a função schoolClockAt já existe em schedule-page-v3.tsx e deve ser movida, não reescrita.
@@ -1868,7 +2110,7 @@ Verificador: A duplicação existe e as linhas conferem: sync-rules-v1.ts:340/35
 
 ---
 
-### MAN-034 · BAIXA · Falhas do PostgreSQL no Banco viram 503 sem log no servidor: o diagnóstico só vai no cabeçalho X-Gradebook-Postgres-Failure, que nenhum cliente lê
+### MAN-033 · BAIXA · Falhas do PostgreSQL no Banco viram 503 sem log no servidor: o diagnóstico só vai no cabeçalho X-Gradebook-Postgres-Failure, que nenhum cliente lê
 
 | Campo | Valor |
 |---|---|
@@ -1877,7 +2119,7 @@ Verificador: A duplicação existe e as linhas conferem: sync-rules-v1.ts:340/35
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C14 |
+| Lote(s) de origem | C14, X3 |
 | Outros locais | [`server/gradebook/persistence/postgres/postgres-database-v1.ts:108-143`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/postgres-database-v1.ts#L108-L143)<br>[`tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts:9`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts#L9),92-114 |
 
 **Evidência**
@@ -1922,6 +2164,21 @@ Menos detalhe interno exposto ao cliente, e o diagnóstico passa a ficar nos log
 
 Baixo.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **X3** — Respostas 5xx do Banco expõem diagnóstico interno do PostgreSQL em cabeçalho HTTP que nenhum cliente lê ([`server/gradebook/persistence/postgres/official-gradebook-database-v1.ts:22-76`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/official-gradebook-database-v1.ts#L22-L76))
+
+  Correção proposta por esse lote:
+
+  1) official-gradebook-database-v1.ts:22-37 e 72-76: remover withProviderHeader e o export GRADEBOOK_POSTGRES_FAILURE_HEADER_V1; no lugar, quando response.status >= 500 e database.lastFailure() não for null, registrar no log do servidor:
+    console.error(JSON.stringify({ message: 'gradebook_postgres_failure', ...database.lastFailure() }));
+  e devolver a resposta original (return response).
+  2) Linha 69: remover 'X-Gradebook-Storage-Provider': 'unconfigured' (manter Cache-Control).
+  3) Testes: tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts linhas 9, 59, 110, 113, 135, 200 — trocar as asserções de cabeçalho por spy em console.error e por status/corpo.
+  4) Validação: provocar uma falha 5xx em preview e conferir que a resposta não tem X-Gradebook-* e que o log tem o diagnóstico.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: O ponto de segurança é fraco. O diagnóstico é um conjunto fechado (operação, nome da tabela, SQLSTATE, categoria), deliberadamente sem segredos: o teste 'exposes only the closed Postgres diagnostic' em official-gradebook-database-v1.test.ts:92-114 confere a ausência de 'hyperdrive'. Ele só aparece depois da autenticação, e o esquema está publicado nas migrations do repositório público. Também está errado incluir a frequência do coletor: em frequency-http-v2.ts:86-104 a exceção é relançada e sai do wrapper, então nenhum cabeçalho é anexado, e a falha já fica gravada por recordFrequencyFailureV2. O problema real é de observabilidade. Os handlers engolem a exceção e devolvem 503 sem log (assessment-names-routes-v1.ts:95-97 `catch { return failure('unavailable', 503); }`, council-routes-v1.ts:95-96), e o onRequest (functions/[[path]].ts:550-558) só registra exceções lançadas. Assim, o lastFailure só chega ao cabeçalho, que nenhum código de src/ lê. A categoria passa para manutenção.
@@ -1930,7 +2187,7 @@ Verificador: O ponto de segurança é fraco. O diagnóstico é um conjunto fecha
 
 ---
 
-### MAN-035 · BAIXA · Buffer de importação reconhece parte do SQL do escritor só pelo prefixo: se as colunas de fechamento/fechamento_historico forem reordenadas, os valores podem ir para a coluna errada
+### MAN-034 · BAIXA · Buffer de importação reconhece parte do SQL do escritor só pelo prefixo: se as colunas de fechamento/fechamento_historico forem reordenadas, os valores podem ir para a coluna errada
 
 | Campo | Valor |
 |---|---|
@@ -1999,7 +2256,7 @@ Verificador: O acoplamento por texto existe, mas o achado exagera o efeito. grou
 
 ---
 
-### MAN-036 · BAIXA · Classes de erro sem `name`: os logs de grupos e acessos registram sempre "Error", e `GraphTokenError.stage/slot` nunca é lido
+### MAN-035 · BAIXA · Classes de erro sem `name`: os logs de grupos e acessos registram sempre "Error", e `GraphTokenError.stage/slot` nunca é lido
 
 | Campo | Valor |
 |---|---|
@@ -2055,7 +2312,7 @@ Verificador: Confirmado. GraphError (request-policy-v1.ts:10-18), GraphTokenErro
 
 ---
 
-### MAN-037 · BAIXA · Pesquisa do Centro mostra para Configurações uma descrição técnica e incorreta ('Leitura segura das chaves e metadados...')
+### MAN-036 · BAIXA · Pesquisa do Centro mostra para Configurações uma descrição técnica e incorreta ('Leitura segura das chaves e metadados...')
 
 | Campo | Valor |
 |---|---|
@@ -2114,52 +2371,7 @@ Verificador: O núcleo do achado está correto: a descrição de 'Configuraçõe
 
 ---
 
-### MAN-038 · BAIXA · Turnstile: hostname e action escritos como literais separados no servidor e no cliente, em vez de derivar do contrato
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/student-portal/auth/turnstile-v1.ts:73-74`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/auth/turnstile-v1.ts#L73-L74) |
-| Categoria | manutencao |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C18 |
-| Outros locais | [`src/features/student-portal/auth/turnstile-widget-v1.tsx:41`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/turnstile-widget-v1.tsx#L41)<br>[`server/student-portal/runtime/http-v1.ts:81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/runtime/http-v1.ts#L81)<br>[`shared/student-portal-contracts/core-v1.ts:4`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/core-v1.ts#L4) |
-
-**Evidência**
-
-`````ts
-turnstile-v1.ts:74: `result.hostname === 'aluno.escolaieda.com' && result.action === TURNSTILE_ACTION_V1`; turnstile-v1.ts:8: `export const TURNSTILE_ACTION_V1 = 'student_portal_auth';`; o widget define o mesmo valor à parte em src/features/student-portal/auth/turnstile-widget-v1.tsx:41: `action: 'student_portal_auth'`. O contrato já tem `PORTAL_ORIGIN_V1 = 'https://aluno.escolaieda.com'` (shared/student-portal-contracts/core-v1.ts:4), usado por qrUrlV1 e qr-service.
-`````
-
-**Problema**
-
-Configuração duplicada entre cliente e servidor (H). Se a action mudar só no widget, ou a origem do Portal mudar só em PORTAL_ORIGIN_V1, toda verificação de risco passa a 'rejected', e as famílias que atingem challengeAfter não conseguem mais entrar. Nada no build detecta a divergência.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Mover `TURNSTILE_ACTION_V1` para shared/student-portal-contracts/auth-v1.ts e importá-lo em turnstile-v1.ts (que pode reexportar para os testes atuais em tests/student-portal/auth/turnstile-v1.test.ts) e em turnstile-widget-v1.tsx:41 (`action: TURNSTILE_ACTION_V1`).
-2) turnstile-v1.ts:74 → `result.hostname === new URL(PORTAL_ORIGIN_V1).hostname`, com a constante calculada uma vez no módulo: `const PORTAL_HOSTNAME_V1 = new URL(PORTAL_ORIGIN_V1).hostname;`.
-3) Opcional: runtime/http-v1.ts:81 e 119 comparam com o literal 'https://aluno.escolaieda.com' e podem usar PORTAL_ORIGIN_V1.
-Validar com tests/student-portal/auth/turnstile-v1.test.ts e npm run verify.
-
-**Ganho**
-
-Um único ponto de verdade para origem e action, evitando um bloqueio silencioso do desafio de risco.
-
-**Risco / cuidados da correção**
-
-Muito baixo (mesmos valores).
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Confirmei: o servidor compara `result.hostname === 'aluno.escolaieda.com'` (turnstile-v1.ts:74), enquanto a origem oficial já está em PORTAL_ORIGIN_V1 (core-v1.ts:4). O widget repete a action como literal `action: 'student_portal_auth'` (turnstile-widget-v1.tsx:41) em vez de importar TURNSTILE_ACTION_V1 (turnstile-v1.ts:8). O teste turnstile-v1.test.ts usa a constante do servidor e não detectaria uma divergência só no widget. A correção usa os mesmos valores e tem risco mínimo. Como sugestão, colocar a constante em core-v1.ts, ao lado de PORTAL_ORIGIN_V1, evita puxar os schemas de auth-v1 para o chunk do widget. Severidade baixa adequada.
-
-</details>
-
----
-
-### MAN-039 · BAIXA · Validação do contexto administrativo confiável repetida em seis lugares, com divergências e validação dupla na mesma chamada
+### MAN-037 · BAIXA · Validação do contexto administrativo confiável repetida em seis lugares, com divergências e validação dupla na mesma chamada
 
 | Campo | Valor |
 |---|---|
@@ -2167,7 +2379,7 @@ Verificador: Confirmei: o servidor compara `result.hostname === 'aluno.escolaied
 | Categoria | manutencao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C19 |
 | Outros locais | [`server/student-portal/composition/admin-v1.ts:24-51`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/admin-v1.ts#L24-L51)<br>[`server/student-portal/composition/reconciliation-v1.ts:17-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/reconciliation-v1.ts#L17-L36)<br>[`server/student-portal/composition/monitoring-v1.ts:11-23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/monitoring-v1.ts#L11-L23)<br>[`server/student-portal/composition/live-drain-v1.ts:5-16`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/live-drain-v1.ts#L5-L16)<br>[`server/student-portal/admin/api-v1.ts:74-87`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/api-v1.ts#L74-L87) |
 
@@ -2193,9 +2405,15 @@ Uma única regra de fronteira RPC, menos divergência e um parse a menos por cha
 
 Baixo, se as diferenças intencionais ('local' só no limitador, serving gate no drain) forem preservadas como opções.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O bloco de validação (parse de trustedAdminContextV1, frescor de 300 s, tenant, ambiente e capability) aparece nos seis lugares citados, com as divergências descritas: 'local' só em admin-rate-limit-v1.ts:38, e `?.` só em monitoring-v1.ts:20 e live-drain-v1.ts:14. A validação dupla existe: admin-v1.ts:47-51 e reconciliation-v1.ts:35 repassam trusted.data a limitAdminOperationV1, que valida de novo. Não há falha atual, então a severidade baixa é adequada. Ao aplicar, a função comum precisa receber o schema como parâmetro, porque live-drain usa liveDrainContextV1 (capability 'gradebook.persistence.admin'). A validação dentro de PortalAdminApiV1 (api-v1.ts:74-87), que usa options.tenantId, pode continuar como defesa em profundidade.
+
+</details>
+
 ---
 
-### MAN-040 · BAIXA · Stub de sinais obtido com cast duplo 'as unknown as', que esconde o contrato RPC do Durable Object
+### MAN-038 · BAIXA · Stub de sinais obtido com cast duplo 'as unknown as', sem nenhum vínculo de tipo com o Durable Object
 
 | Campo | Valor |
 |---|---|
@@ -2203,7 +2421,7 @@ Baixo, se as diferenças intencionais ('local' só no limitador, serving gate no
 | Categoria | manutencao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C19 |
 | Outros locais | [`server/student-portal/live/live-connect-v1.ts:10-17`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-connect-v1.ts#L10-L17)<br>[`server/student-portal/live/live-updates-v1.ts:129-134`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-updates-v1.ts#L129-L134) |
 
@@ -2215,11 +2433,14 @@ signals-v1.ts:17-18: `export const portalSignalStubV1 = (env: PortalCompositionE
 
 **Problema**
 
-O cast duplo desliga a checagem de tipos entre a composição e o Durable Object. Se `recordOperationalSignal` ou `operationalSignals` mudarem de nome ou assinatura em live-updates-v1.ts, o TypeScript não acusa, e as falhas viram silenciosamente 'sem sinais', porque os chamadores engolem erros (observed-self-v1.ts:32-34 e signals-v1.ts:46-48).
+signals-v1.ts:17-18 obtém o stub com `portalLiveStubV1(env, 'admin') as unknown as PortalSignalStubV1`. LiveStubV1 (live/live-connect-v1.ts:10-17) declara só fetch, renewSecurity, publish e presence, e é uma interface manual, sem ligação com a classe PortalLiveUpdatesV1, que implementa também recordOperationalSignal e operationalSignals (live-updates-v1.ts:129-134). Se esses métodos mudarem de nome ou assinatura, o TypeScript não acusa nada. Os chamadores engolem o erro (observed-self-v1.ts:29-35 e signals-v1.ts:44-48), e a falha aparece em silêncio como 'sem sinais' no painel de saúde.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) live/live-connect-v1.ts:10-17: acrescente à interface `LiveStubV1`: `recordOperationalSignal(input: unknown): Promise<boolean>; operationalSignals(): Promise<unknown>;`. 2) signals-v1.ts:13-18: apague a interface local `PortalSignalStubV1` e troque por `export const portalSignalStubV1 = (env: PortalCompositionEnvV1) => portalLiveStubV1(env, 'admin');`. 3) Opcionalmente, para que a interface acompanhe a classe, declare em live-updates-v1.ts `export class PortalLiveUpdatesV1 extends DurableObject<...> implements Omit<LiveStubV1, 'fetch'>`. Validação: `npm run typecheck`/`npm run verify`.
+1) server/student-portal/live/live-connect-v1.ts:10-17: exporte LiveStubV1 e acrescente `recordOperationalSignal(input: unknown): Promise<boolean>; operationalSignals(): Promise<unknown>;`.
+2) server/student-portal/composition/signals-v1.ts:13-18: apague a interface local PortalSignalStubV1 e o cast: `export const portalSignalStubV1 = (env: PortalCompositionEnvV1) => portalLiveStubV1(env, 'admin');`.
+3) Obrigatório, porque sem esta etapa a verificação não existe: em server/student-portal/live/live-updates-v1.ts:86, declare `export class PortalLiveUpdatesV1 extends DurableObject<PortalCompositionEnvV1> implements LiveStubV1`. O fetch herdado retorna Promise<Response>; renewSecurity(input: unknown) é compatível com o parâmetro SecurityRenewalV1 por bivariância de método; presence e publish já têm os retornos declarados. A alternativa equivalente é tipar LiveNamespaceV1.get com o tipo da classe, como workers/student-portal/env.d.ts:7 já faz (`DurableObjectNamespace<PortalLiveUpdatesV1>`), desde que isso não crie import circular entre composição e DO.
+Validação: npm run typecheck e npm run verify. Prova local, sem commit: renomear operationalSignals na classe deve quebrar a compilação.
 
 **Ganho**
 
@@ -2229,9 +2450,15 @@ O contrato entre composição e DO volta a ser verificado em tempo de compilaç�
 
 Nenhum: só tipos.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O cast duplo existe (signals-v1.ts:17-18). A correção, porém, não entrega o ganho declarado: LiveStubV1 (live-connect-v1.ts:10-17) é uma interface escrita à mão que nada liga à classe PortalLiveUpdatesV1. Mover os dois métodos para ela e tirar o cast continua sem erro de compilação se o DO renomear recordOperationalSignal. A etapa marcada como opcional (`implements`), ou tipar o stub a partir da classe como env.d.ts:7 já faz, é a que dá a verificação, e precisa ser obrigatória.
+
+</details>
+
 ---
 
-### MAN-041 · BAIXA · OPERATIONS_V1.md desatualizado: limite de rate limit divergente, sinais da fila de jobs removida e evento de métrica substituído
+### MAN-039 · BAIXA · OPERATIONS_V1.md desatualizado: limite de autenticação divergente do wrangler e sinais e requisitos de uma fila de jobs que não recebe mais trabalho
 
 | Campo | Valor |
 |---|---|
@@ -2239,7 +2466,7 @@ Nenhum: só tipos.
 | Categoria | manutencao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C20 |
 | Outros locais | [`wrangler.student-portal.jsonc:59-60`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/wrangler.student-portal.jsonc#L59-L60)<br>[`server/student-portal/observability/maintenance-health-v1.ts:74-84`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/maintenance-health-v1.ts#L74-L84)<br>[`server/student-portal/observability/metrics-v1.ts:282`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/metrics-v1.ts#L282)<br>[`docs/student-portal/README.md:7`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/student-portal/README.md#L7) |
 
@@ -2251,14 +2478,14 @@ A linha 68 diz "Proposta: global600/min e sujeito30/min", mas produção usa `{ 
 
 **Problema**
 
-O roteiro de operação, referenciado em docs/student-portal/README.md:7 como o guia de abertura e contenção, orienta reações a sinais que não medem mais nada e cita um limite de autenticação cinco vezes menor que o real. Num incidente, o operador pode concluir errado sobre capacidade ou backlog (C5).
+O roteiro de operação, apontado por docs/student-portal/README.md:7 como guia da abertura futura e da contenção, diverge do estado real em três pontos. (1) A linha 68 cita "Proposta: global600/min e sujeito30/min", mas produção usa PORTAL_AUTH_GLOBAL com `"limit": 3000, "period": 60` (wrangler.student-portal.jsonc:59). O limite global real é cinco vezes maior, o que pode levar a conclusões erradas sobre capacidade num incidente. (2) As linhas 51-52 ("Job sem lease válido e atrasado" e "Job esgotado | failed e attempts≥5"), a 57 ("Fila de publicação devida") e a menção a publicationDue/oldestPublicationDueMs na 59 orientam reações a sinais calculados sobre student_portal.publication_job (maintenance-health-v1.ts:74-84). Essa tabela não recebe INSERT desde o cutover V2 (trigger da 0009:18-20), então os sinais não medem trabalho real. A linha 70 ("Consumir publicação por claim/lease ...") exige um pipeline que não existe mais. (3) A linha 35 registra corretamente que student-portal-db-lifecycle-v1 deixou de ser emitido (#1426), mas o schema e o emissor continuam no código só para testes: portalDbLifecycleMetricV1 e PortalDbLifecycleMetricV1 em metrics-v1.ts:130-140 e emitPortalDbLifecycleMetricV1 em metrics-v1.ts:282-292, importados apenas por tests/student-portal/security/metrics-v1.test.ts:8, 15 e 59-73 (C5/C1).
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Linha 68: troque por "global 3000/min (PORTAL_AUTH_GLOBAL) e sujeito 30/min (PORTAL_AUTH_SUBJECT), conforme wrangler.student-portal.jsonc", ou remova os números e aponte para o wrangler.
-2) Linhas 51-52, 57 e 70: remova as linhas da fila de jobs, junto com a remoção dos agregados em maintenance-health-v1.ts (ver achado da fila legada), ou marque-as como legado sem efeito.
-3) Linha 35: registre só o evento atual `student-portal-operation-v1` com openRoleMs/applicationMs/attempts. Em issue do arquivo metrics-v1.ts, remova emitPortalDbLifecycleMetricV1/portalDbLifecycleMetricV1 (metrics-v1.ts:130-140, 282-290) e o teste correspondente.
-Validação: revisão do diff da documentação. Nenhum código depende do .md.
+1) OPERATIONS_V1.md:68: troque "Proposta: global600/min e sujeito30/min; confirmar IDs antes de provisionar" por "Limites vigentes em wrangler.student-portal.jsonc (PORTAL_AUTH_GLOBAL e PORTAL_AUTH_SUBJECT)", sem repetir números que podem divergir de novo.
+2) Linhas 51-52 e 57, e a menção a publicationDue/oldestPublicationDueMs na 59: enquanto maintenance-health-v1.ts ainda calcular esses campos, marque-os como legados ("a fila publication_job não recebe trabalho desde o cutover V2; o sinal deve permanecer normal"). Remova as linhas quando a issue do achado da fila legada retirar ou zerar os campos de shared/system-health-v1.ts. Linha 70: remova "Consumir publicação por claim/lease, com limite de trabalho por invocação e observação de backlog" e mantenha só a frase sobre birth-batch e KDF, que continua válida.
+3) Linha 35: o texto pode ficar como histórico. Para eliminar o código morto correspondente, em issue do arquivo metrics-v1.ts, remova portalDbLifecycleMetricV1 e PortalDbLifecycleMetricV1 (metrics-v1.ts:130-140) e emitPortalDbLifecycleMetricV1 (282-292), e apague o bloco correspondente de tests/student-portal/security/metrics-v1.test.ts (imports nas linhas 8 e 15, asserts em 59-73). Confirme antes, com Grep, que não há outro consumidor; hoje só existe o teste e a menção em docs/student-portal/POST_PRODUCTION_MONITORING.md:65, que já registra o evento como não emitido.
+Validação: revise o diff da documentação. Para a parte de código, rode tests/student-portal/security/metrics-v1.test.ts e `npm run verify`.
 
 **Ganho**
 
@@ -2268,9 +2495,15 @@ Um roteiro operacional que bate com a configuração e os sinais reais.
 
 Nenhum para produção; só documentação.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Procede a divergência do limite de rate limit (linha 68: 600/min, contra 3000/min em wrangler.student-portal.jsonc:59) e das linhas sobre a fila de jobs (51-52, 57 e 70). Mas a leitura da linha 35 está imprecisa: o documento já diz que o evento student-portal-db-lifecycle-v1 foi substituído pelos campos de student-portal-operation-v1 (#1426). O que sobra ali é código morto em metrics-v1.ts, não um erro do texto. Além disso, as linhas 51-52 e 57 descrevem sinais que o código ainda calcula (maintenance-health-v1.ts:74-84), então a correção do documento precisa acompanhar a do achado 3.
+
+</details>
+
 ---
 
-### MAN-042 · BAIXA · Listas de campos de política e chaves de escopo duplicadas: uma nova opção exige editar de 4 a 6 listas, e esquecer uma descarta o valor em silêncio
+### MAN-040 · BAIXA · Listas de campos de política e chaves de escopo duplicadas: uma nova opção exige editar de 4 a 6 listas, e esquecer uma descarta o valor em silêncio
 
 | Campo | Valor |
 |---|---|
@@ -2278,7 +2511,7 @@ Nenhum para produção; só documentação.
 | Categoria | manutencao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C20 |
 | Outros locais | [`shared/student-portal-contracts/policy-v1.ts:188-219`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/policy-v1.ts#L188-L219)<br>[`server/student-portal/policies/policy-service-v1.ts:583-589`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/policies/policy-service-v1.ts#L583-L589)<br>[`server/student-portal/persistence/postgres-persistence-v1.ts:129-140`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/persistence/postgres-persistence-v1.ts#L129-L140)<br>[`server/student-portal/persistence/postgres-persistence-v1.ts:636-659`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/persistence/postgres-persistence-v1.ts#L636-L659)<br>[`server/student-portal/publication/scoped-source-v2.ts:8-16`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/publication/scoped-source-v2.ts#L8-L16)<br>[`shared/student-portal-contracts/customizations-v1.ts:61-65`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/customizations-v1.ts#L61-L65) |
 
@@ -2309,9 +2542,15 @@ Uma fonte única para a lista de opções e para o formato das chaves, eliminand
 
 Baixo. As listas são idênticas hoje, e a troca não muda a ordem nem o conteúdo.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: FIELDS (policy-service-v1.ts:33-47) é idêntico, inclusive na ordem, a POLICY_FIELDS_V1 (shared/student-portal-contracts/policy-v1.ts:205-219). OPTIONAL_SCHOOL_FIELDS (50-57) repete as chaves de OPTIONAL_STORED_POLICY_DEFAULTS_V1 (188-199), e OPTIONAL_SCHOOL_DEFAULTS_V1 (62-63) é só um alias. applySettingsSetV1 (425-440) itera apenas FIELDS, então um campo novo que exista só no contrato seria aceito e ignorado sem erro. Pelo padrão das migrations 0020, 0021, 0027, 0028 e 0032, a leitura cairia no valor padrão via a linha 299. Há uma ressalva menor no passo 4 do fix: o switch de customizations-v1.ts:59-68 devolve '' para a escola, e não 'school:2026', então a função única de chave precisa tratar esse caso. O restante está correto e sem mudança de comportamento. Severidade baixa adequada.
+
+</details>
+
 ---
 
-### MAN-043 · BAIXA · Contratos de desempenho pegam variantes da união V2 por índice (.options[n]) e redefinem os mesmos primitivos (id, milli, count, members, lens, ano, 1000)
+### MAN-041 · BAIXA · Contratos de desempenho pegam variantes da união V2 por índice (.options[n]) e redefinem os mesmos primitivos (id, milli, count, members, lens, ano, 1000)
 
 | Campo | Valor |
 |---|---|
@@ -2319,7 +2558,7 @@ Baixo. As listas são idênticas hoje, e a troca não muda a ordem nem o conteú
 | Categoria | manutencao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C22 |
 | Outros locais | [`shared/gradebook-contracts/performance/performance-analytics-v6.ts:8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/performance-analytics-v6.ts#L8)<br>[`shared/gradebook-contracts/performance/performance-dashboard-v5.ts:16`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/performance-dashboard-v5.ts#L16)<br>[`shared/gradebook-contracts/performance/performance-dashboard-v5.ts:36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/performance-dashboard-v5.ts#L36)<br>[`shared/gradebook-contracts/performance/performance-term-comparison-v4.ts:12`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/performance-term-comparison-v4.ts#L12)<br>[`shared/gradebook-contracts/performance/relational-performance-v2.ts:25`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/relational-performance-v2.ts#L25)<br>[`shared/gradebook-contracts/settings/assessment-names-v1.ts:32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/settings/assessment-names-v1.ts#L32)<br>[`shared/gradebook-contracts/settings/year-reset-contract-v1.ts:10`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/settings/year-reset-contract-v1.ts#L10)<br>[`shared/gradebook-contracts/onedrive-sync/onedrive-sync-contract-v1.ts:12`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/onedrive-sync/onedrive-sync-contract-v1.ts#L12)<br>[`server/gradebook/application/read-models/performance/performance-term-comparison-v4.ts:122`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-term-comparison-v4.ts#L122) |
 
@@ -2350,55 +2589,15 @@ Remove a dependência frágil da ordem das variantes e cerca de 30 linhas de pri
 
 Muito baixo: refatoração estrutural sem mudança de formato. O tsc e os testes de contrato existentes detectam qualquer desvio.
 
----
+<details><summary>Notas da verificação</summary>
 
-### MAN-044 · BAIXA · Classificador do máximo marca 0, negativo e não finito como 'numeric', contra a própria semântica declarada; quatro consumidores refazem a checagem de formas diferentes
+Verificador: Os acessos posicionais existem nas linhas citadas: analysis-v3.ts:9, 10 e 202; analytics-v6.ts:8, 90 e 287; dashboard-v5.ts:16, 132-133 e 241; term-comparison-v4.ts:12, 94 e 197; e server performance-term-comparison-v4.ts:122. Se uma variante for reordenada ou inserida, o TypeScript não acusa casos como `options[1].pick({year, classId, period})` (analytics-v6.ts:90), que continuaria compilando com 'student-detail'. Os primitivos repetidos também conferem: `id` em analysis-v3.ts:18, analytics-v6.ts:12, dashboard-v5.ts:37, term-comparison-v4.ts:16 e learning-v1.ts:4; `members` em analysis-v3.ts:74-77, dashboard-v5.ts:40-43 e term-comparison-v4.ts:72-75; o literal `> 1000` em analytics-v6.ts:204 duplica PERFORMANCE_LIMITS_V2.pairs (relational-performance-v2.ts:21); e onedrive-sync-contract-v1.ts:12 usa `min(2000).max(9999)` em vez de GRADEBOOK_ACADEMIC_YEAR_MIN_V2/MAX_V2 (academic-year-v2.ts:2-3). A proposta só nomeia e reaproveita schemas e não muda o formato no fio. O intervalo 2000-9999 não é a trava do ano corrente, então não está fora de escopo. Há sobreposição parcial com o achado 1 (V3/V4), sem conflito: lens em term-comparison-v4.ts:15 é um subconjunto intencional e a proposta não o toca. A severidade baixa é justa.
 
-| Campo | Valor |
-|---|---|
-| Local | [`shared/gradebook-contracts/source/source-contract-v2.ts:150-182`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/source/source-contract-v2.ts#L150-L182) |
-| Categoria | manutencao |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C22 |
-| Outros locais | [`src/features/gradebook/import/canonical-import-v9.ts:220`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/canonical-import-v9.ts#L220)<br>[`src/features/gradebook/import/audit-rules-v1.ts:162`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/audit-rules-v1.ts#L162)<br>[`src/features/gradebook/import/import-diagnostics-v1.ts:279`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-diagnostics-v1.ts#L279)<br>[`src/features/gradebook/import/import-diagnostics-v1.ts:303`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-diagnostics-v1.ts#L303) |
-
-**Evidência**
-
-`````ts
-source-contract-v2.ts:154 declara `nonPositiveNumericMaximum: 'insufficient-data',`, mas source-contract-v2.ts:180 classifica qualquer número como válido: `if (typeof rawValue === 'number') return { state: 'numeric', rawValue, provenance };`.
-Cada consumidor refaz a regra à sua maneira:
-- canonical-import-v9.ts:220-222 `if (configuration.state !== 'numeric') return null; if (!Number.isFinite(configuration.rawValue) || configuration.rawValue <= 0) return null; return canonicalMilliV9(configuration.rawValue);` (lança erro se houver mais de 3 casas decimais, linha 122);
-- audit-rules-v1.ts:162 `configuration?.state === 'numeric' && positive(configuration.rawValue)`;
-- import-diagnostics-v1.ts:279-280 `if (configuration?.state !== 'numeric' || configuration.rawValue <= 0) return null; return Math.round(configuration.rawValue * 1000);` (sem Number.isFinite e sem a guarda de 3 casas);
-- import-diagnostics-v1.ts:303 `configuration?.state === 'numeric' && configuration.rawValue > 0`.
-`````
-
-**Problema**
-
-A regra "máximo só vale se for positivo" está espalhada por quatro lugares, com conversões diferentes para milésimos: canonicalMilliV9 com guarda de 3 casas em um, Math.round(x*1000) em outro. Diagnóstico e importação podem discordar sobre o mesmo máximo; com 4 casas decimais, por exemplo, o diagnóstico aceita e a importação canônica lança erro. O estado 'numeric' do contrato não diz o que promete.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Abrir issue [BN][CONTRATO].
-1) source-contract-v2.ts:52-77: acrescentar a variante `| { readonly state: 'non-positive'; readonly rawValue: number; readonly provenance: SourceCellProvenanceV1 }`.
-2) source-contract-v2.ts:180: antes `if (typeof rawValue === 'number') return { state: 'numeric', rawValue, provenance };`; depois `if (typeof rawValue === 'number') return Number.isFinite(rawValue) && rawValue > 0 ? { state: 'numeric', rawValue, provenance } : { state: 'non-positive', rawValue, provenance };`.
-3) Consumidores: canonical-import-v9.ts:221, remover a linha da checagem extra. audit-rules-v1.ts:162 → `configuration?.state === 'numeric' ? configuration.rawValue : null`. import-diagnostics-v1.ts:279-280 → `configuration?.state === 'numeric' ? canonicalMilliV9(configuration.rawValue) : null` (ou exportar um único conversor compartilhado). import-diagnostics-v1.ts:303 e :452 → `state === 'numeric'`. No mapa de textos por estado (import-diagnostics-v1.ts:341), incluir 'non-positive' com o mesmo texto de máximo inválido.
-4) Testes: tests/gradebook/source-contract/source-contract-v2.test.ts, com casos 0, -1 e NaN → 'non-positive'.
-Validação: `npm run verify` e uma importação de planilha real.
-
-**Ganho**
-
-Uma única regra de validade do máximo no contrato e conversão consistente entre diagnóstico e importação.
-
-**Risco / cuidados da correção**
-
-Baixo. Mudança de união discriminada: o TypeScript aponta todos os switch afetados.
+</details>
 
 ---
 
-### MAN-045 · BAIXA · Esquema do módulo do Centro definido duas vezes (servidor e cliente); estado 'planned' nunca é produzido
+### MAN-042 · BAIXA · Formato do módulo do Centro definido três vezes (tipo TS, zod do servidor e zod do cliente) com restrições divergentes; estado 'planned' nunca é produzido
 
 | Campo | Valor |
 |---|---|
@@ -2406,7 +2605,7 @@ Baixo. Mudança de união discriminada: o TypeScript aponta todos os switch afet
 | Categoria | manutencao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C21 |
 | Outros locais | [`server/platform/manifest.ts:9`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/manifest.ts#L9)<br>[`shared/platform-contract.ts:39`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/platform-contract.ts#L39)<br>[`shared/public-demo-control-v1.ts:12`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/public-demo-control-v1.ts#L12)<br>[`workers/public-portal-demo/index.ts:14`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/public-portal-demo/index.ts#L14) |
 
@@ -2427,15 +2626,21 @@ Caso análogo: shared/public-demo-control-v1.ts:12-18 (tipo PublicDemoAuthorityV
 
 **Problema**
 
-O formato de um módulo do Centro existe em três lugares: tipo TS em platform-contract, zod do servidor e zod do cliente. As restrições já divergem: o servidor exige strings não vazias e pelo menos uma capability, o cliente não. Um campo novo precisa ser lembrado em três pontos, e o estado 'planned' é código morto mantido em todos eles. O arquivo se chama 'v2' mas o tipo é apenas um alias do contrato v1 e o servidor envia version '1.0.0'. O mesmo padrão aparece na autoridade da demo pública: o tipo fica em shared e o zod equivalente fica escrito à mão no worker.
+O formato de um módulo do Centro existe em três lugares:
+- o tipo TS em shared/platform-contract.ts:39-49 (ModuleState e CoreModuleContract);
+- o zod do servidor em server/platform/manifest.ts:9-21;
+- o zod do cliente em shared/platform-snapshot-v2.ts:17-27.
+As restrições já divergem: o servidor exige strings não vazias e pelo menos uma capability, o cliente não. Um campo novo precisa ser lembrado em três pontos. O estado 'planned' aparece nas três declarações, mas todos os módulos (manifest.ts:30 e 39, notes-module.ts:9, STUDENT_PORTAL_MODULE) usam 'ready'. O arquivo se chama 'v2', mas o tipo é só um alias de PlatformSnapshotContract (linha 29), e o servidor envia version '1.0.0' (server/platform/snapshot.ts:11). O mesmo padrão aparece na autoridade da demo pública: o tipo PublicDemoAuthorityV1 (shared/public-demo-control-v1.ts:12-18) e o zod equivalente escrito à mão no worker (workers/public-portal-demo/index.ts:14-22).
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) shared/platform-snapshot-v2.ts: exporte um único `coreModuleSchemaV2 = z.object({ id: z.string().min(1), name: z.string().min(1), description: z.string().min(1), route: z.enum(PLATFORM_ROUTES), state: z.literal('ready'), requiredRole: z.literal('ADMINISTRADOR'), capabilities: z.array(z.enum(PLATFORM_CAPABILITIES)).min(1) })` e use `coreModules: z.array(coreModuleSchemaV2)` no snapshot. Derive `export type CoreModuleContract = z.infer<typeof coreModuleSchemaV2>` e `PlatformSnapshotV2 = z.infer<typeof platformSnapshotSchemaV2>`.
-2) server/platform/manifest.ts:9-21: apague `platformRouteSchema`, `platformCapabilitySchema`, `moduleStateSchema` e `coreModuleSchema`, e importe `coreModuleSchemaV2`.
-3) shared/platform-contract.ts:39-49 e 61-67: remova `ModuleState`, `CoreModuleContract` e `PlatformSnapshotContract`, ou reexporte-os de platform-snapshot-v2. Atualize src/platform/search-model.ts:1 e src/platform/search.tsx:4, que importam `PlatformSnapshotContract`. Atenção ao ciclo de import: platform-snapshot-v2 já importa platform-contract, então mova STUDENT_PORTAL_MODULE para tipar com o novo tipo sem importar de volta.
-4) Demo pública: em shared/public-demo-control-v1.ts, defina `publicDemoAuthoritySchemaV1` (zod) e `type PublicDemoAuthorityV1 = z.infer<...>`. Em workers/public-portal-demo/index.ts:14-22, troque `authoritySchema` pelo import.
-5) Validar: `npx vitest run tests/capabilities.test.ts tests/platform-search.test.ts` e `npm run verify`.
+1) shared/platform-snapshot-v2.ts: exporte um único schema conferido contra o tipo existente, sem mover tipos e sem ciclo, porque platform-contract.ts não importa este arquivo.
+  export const coreModuleSchemaV2 = z.object({ id: z.string().min(1), name: z.string().min(1), description: z.string().min(1), route: z.enum(PLATFORM_ROUTES), state: z.literal('ready'), requiredRole: z.literal('ADMINISTRADOR'), capabilities: z.array(z.enum(PLATFORM_CAPABILITIES)).min(1) }) satisfies z.ZodType<CoreModuleContract>;
+No snapshot (linhas 17-27), use `coreModules: z.array(coreModuleSchemaV2)`.
+2) server/platform/manifest.ts:9-21: apague platformRouteSchema, platformCapabilitySchema, moduleStateSchema e coreModuleSchema. Importe `coreModuleSchemaV2` de '../../shared/platform-snapshot-v2' e use `z.array(coreModuleSchemaV2).parse([...])` na linha 23. Confira com Grep se `coreModuleSchema` tem outro importador; hoje não tem.
+3) shared/platform-contract.ts:39 e 46: troque `export type ModuleState = 'ready' | 'planned';` por `'ready'`, ou remova ModuleState e use `state: 'ready'`. Os importadores de CoreModuleContract (src/platform/navigation.tsx:18, src/platform/notes-module.ts:1, src/platform/student-portal-module.ts:3) e de PlatformSnapshotContract (src/platform/search-model.ts:1, src/platform/search.tsx:4, platform-snapshot-v2.ts:5) não mudam.
+4) Demo pública: em shared/public-demo-control-v1.ts, defina `export const publicDemoAuthoritySchemaV1 = z.object({ actorId: z.uuid(), tenantId: z.uuid(), requestId: z.uuid(), authenticatedAt: z.iso.datetime({ offset: true }), capability: z.enum(['platform.settings.read', 'platform.settings.write']) }).strict();` e `export type PublicDemoAuthorityV1 = z.infer<typeof publicDemoAuthoritySchemaV1>;` (linhas 12-18). Em workers/public-portal-demo/index.ts:14-22, troque `authoritySchema` pelo import. server/platform/public-demo-http-v1.ts:48 continua tipando com PublicDemoAuthorityV1.
+5) Validar com `npx vitest run tests/capabilities.test.ts tests/platform-search.test.ts` e os testes da demo pública, `npx tsc -p tsconfig.public-demo.json --noEmit` e `npm run verify`.
 
 **Ganho**
 
@@ -2445,9 +2650,15 @@ Uma única fonte de verdade para o formato do catálogo e para a autoridade da d
 
 Baixo. Tipos e schemas equivalentes; atenção ao ciclo de imports.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: A triplicação é real: o tipo TS (platform-contract.ts:39-49), o zod do servidor (manifest.ts:9-21, com .min(1)) e o zod do cliente (platform-snapshot-v2.ts:17-27, sem .min). 'planned' não é produzido por nenhum módulo, e o mesmo padrão aparece na autoridade da demo. A correção, porém, esquece que CoreModuleContract é importado de platform-contract por src/platform/navigation.tsx:18, src/platform/notes-module.ts:1 e src/platform/student-portal-module.ts:3. Mover o tipo para platform-snapshot-v2, como sugerido, obriga a mexer nesses arquivos e cria o risco de ciclo que o próprio achado aponta. Existe solução mais simples: manter os tipos em platform-contract.ts e ter um único schema zod em platform-snapshot-v2.ts, conferido contra o tipo, que o servidor importa.
+
+</details>
+
 ---
 
-### MAN-046 · BAIXA · Limites das fotos (128 KiB, 64 KiB, 900×1200, 320 px) repetidos como números mágicos apesar de existirem constantes
+### MAN-043 · BAIXA · Limites das fotos (128 KiB, 64 KiB, 900×1200, 320 px) repetidos como números mágicos apesar de existirem constantes
 
 | Campo | Valor |
 |---|---|
@@ -2455,7 +2666,7 @@ Baixo. Tipos e schemas equivalentes; atenção ao ciclo de imports.
 | Categoria | manutencao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C23 |
 | Outros locais | [`shared/student-photos/admin-http-v1.ts:31-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-photos/admin-http-v1.ts#L31-L36)<br>[`shared/student-photos/admin-http-v1.ts:146-163`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-photos/admin-http-v1.ts#L146-L163)<br>[`shared/student-photos/crop-v1.ts:72`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-photos/crop-v1.ts#L72)<br>[`server/student-photos/write-coordinator-v1.ts:76`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/write-coordinator-v1.ts#L76)<br>[`server/student-photos/webp-codec-v1.ts:79`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/webp-codec-v1.ts#L79)<br>[`server/student-photos/storage-v1.ts:128`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/storage-v1.ts#L128)<br>[`src/features/student-photos/catalog-client-v1.ts:105`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-photos/catalog-client-v1.ts#L105) |
 
@@ -2486,9 +2697,15 @@ Limites de foto com uma única fonte; evita divergência entre cliente, contrato
 
 Muito baixo: valores idênticos, só passam a vir de uma fonte.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: As constantes existem: STUDENT_PHOTO_MAX_BYTES_V1/WIDTH/HEIGHT em portrait-v1.ts:6-8 e PHOTO_AVATAR_MAX_BYTES_V1 em crop-v1.ts:3. Os literais aparecem exatamente nas linhas citadas: write-v1.ts:23-25 e 90-91, admin-http-v1.ts:31, 36, 148-149 e 160, crop-v1.ts:72, write-coordinator-v1.ts:76, storage-v1.ts:128 e catalog-client-v1.ts:105. Há ainda webp-codec-v1.ts:63 ('64 * 1024') e :79 (320). Não há risco de ciclo: crop-v1.ts não tem imports, e portrait-v1.ts depende só de zod e de student-portal-contracts/core-v1. Os valores são idênticos, então a troca não muda comportamento. A severidade baixa é adequada.
+
+</details>
+
 ---
 
-### MAN-047 · BAIXA · Telas de entrada e menu de perfil com textos promocionais ou redundantes (regra #846)
+### MAN-044 · BAIXA · Telas de entrada e menu de perfil com textos promocionais ou redundantes (regra #846)
 
 | Campo | Valor |
 |---|---|
@@ -2496,7 +2713,7 @@ Muito baixo: valores idênticos, só passam a vir de uma fonte.
 | Categoria | interface |
 | Severidade | BAIXA |
 | Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C24 |
 | Outros locais | [`src/App.tsx:235`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L235)<br>[`src/App.tsx:250-252`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L250-L252)<br>[`src/App.tsx:289-291`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L289-L291)<br>[`src/App.tsx:471-484`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L471-L484) |
 
@@ -2522,15 +2739,20 @@ Muito baixo: valores idênticos, só passam a vir de uma fonte.
 
 **Problema**
 
-A regra #846 (AGENTS.md) pede manter só rótulos, estados e mensagens indispensáveis. O painel lateral da entrada traz um slogan (160-163) e três frases de apresentação (165-183) sem função operacional, montadas num array de tuplas que obriga a casts inseguros (`Icon as typeof ShieldCheck`, `label as string`). O parágrafo 203-205 repete o título 'Entre para continuar' e o botão 'Entrar com conta institucional'. Os Chips 197-199, 250-252 e 289-291 repetem o título do Alert logo abaixo, e as Descriptions do menu (472 e 483) repetem o rótulo 'Sair'. Os avisos de segurança e erro (Alerts e a nota de senha em 235) devem ficar.
+A regra #846 (AGENTS.md, 'Textos nas interfaces') pede manter só rótulos, resultados, estados e mensagens indispensáveis. No painel lateral da entrada (src/App.tsx:148-184) há um slogan (160-163) e três frases de apresentação (165-183) sem função operacional, montadas num array de tuplas que obriga a casts (`Icon as typeof ShieldCheck`, `label as string`, linhas 171, 174 e 179). O parágrafo 203-205 ('Use sua conta institucional da escola para continuar.') repete o título 'Entre para continuar' e o botão 'Entrar com conta institucional'. O Chip 197-199 ('Acesso institucional') não traz informação nova, e os Chips 250-252 ('Entrada não concluída') e 289-291 ('Acesso restrito') repetem o título do Alert logo abaixo (256 e 295). No menu de perfil, as Descriptions 472 ('· sessão institucional') e 483 ('Encerrar a sessão institucional') repetem o rótulo. Os avisos de segurança e erro (os Alerts e a nota de senha em 233-236) devem ficar.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) src/App.tsx:160-163 e 165-183: apague o parágrafo e a lista de recursos. Se o painel lateral (147-184) ficar só com BrandMark, Chip da escola e título, simplifique-o ou retire-o (e retire também os imports ShieldCheck, Boxes e Activity da linha 14).
-2) Linhas 203-205: apague o parágrafo redundante.
-3) Linhas 197-199, 250-252 e 289-291: apague os Chips que repetem o título do Alert.
-4) Linha 483: apague `<Description>Encerrar a sessão institucional</Description>`. Para a linha 472, veja o achado do rótulo 'Administrador'.
-5) Registre a decisão na issue, conforme #846. Em seguida, `npm run verify`; tests/ui-hardening.test.ts não verifica esses textos.
+1) Painel lateral da entrada: apague src/App.tsx:148-184 (o `<Surface variant="secondary" className="login-intro …">` inteiro, com slogan e lista de recursos). Em seguida:
+- 147: tire `lg:grid-cols-[1.08fr_.92fr]` (e, se quiser, reduza `max-w-5xl` para algo como `max-w-md`, porque sobra uma só coluna);
+- 190: tire `lg:hidden` do bloco compacto `<div className="mb-10 flex items-center gap-3 lg:hidden">`, para que BrandMark, 'Centro de Administração' e SCHOOL_NAME_V1 continuem visíveis no desktop;
+- 187: revise `lg:min-h-[600px]` da superfície restante;
+- src/App.tsx:15, 16 e 22: tire `Activity`, `Boxes` e `ShieldCheck` do import de lucide-react (sem outro uso);
+- src/styles.css:124-126: apague `.login-intro { … }`.
+2) src/App.tsx:203-205: apague o parágrafo redundante.
+3) src/App.tsx:197-199, 250-252 e 289-291: apague os Chips. Ajuste `className="mt-5"` dos Alerts seguintes (253 e 292) e `mt-5` do h2 (200), que deixam de ter elemento acima.
+4) src/App.tsx:483: apague `<Description>Encerrar a sessão institucional</Description>`. Para 472, aplique o achado 1 (rótulo 'Administrador' só para administradores, sem '· sessão institucional').
+5) Registre a decisão na issue, conforme #846. tests/ui-hardening.test.ts exige 'Não foi possível concluir sua entrada.' e 'Entrar novamente' (linhas 38-39), que continuam. Rode `npm run verify` e confira no preview do ADM (adm-preview) a tela de entrada em 375px e 1440px, com a marca visível e o card centralizado.
 
 **Ganho**
 
@@ -2540,9 +2762,15 @@ Telas mais limpas e alinhadas à regra de textos mínimos, com menos casts de ti
 
 Baixo. É uma decisão editorial a confirmar com o responsável.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Os textos existem nas linhas citadas, e a regra #846 do AGENTS.md pede manter só rótulos, estados e mensagens indispensáveis: o slogan e a lista de recursos não são operacionais, e os Chips repetem o título do Alert logo abaixo. Nenhum teste verifica esses textos. Mas o roteiro, no caso 'retire o painel lateral', está incompleto e quebraria o layout. O contêiner `login-stage` (147) mantém `lg:grid-cols-[1.08fr_.92fr]`, e a única superfície restante ocuparia só a primeira coluna. O cabeçalho compacto (190-196) é `lg:hidden` e deixaria o desktop sem marca. E `.login-intro` (styles.css:124-126) viraria CSS morto. Completei esses pontos. A decisão continua editorial e deve ser confirmada com o responsável.
+
+</details>
+
 ---
 
-### MAN-048 · BAIXA · Prévia local: '?saude=critical' gera um snapshot que viola o contrato e mostra 'indisponível' em vez de 'crítico'; respostas sintéticas sem tipo
+### MAN-045 · BAIXA · Prévia local: '?saude=critical' gera um snapshot que viola o contrato e mostra 'indisponível' em vez de 'crítico'; respostas sintéticas sem tipo
 
 | Campo | Valor |
 |---|---|
@@ -2551,6 +2779,7 @@ Baixo. É uma decisão editorial a confirmar com o responsável.
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C25 |
 | Outros locais | [`shared/system-health-v1.ts:101-125`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/system-health-v1.ts#L101-L125)<br>[`src/platform/system-health-controller-v1.ts:86`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-controller-v1.ts#L86)<br>[`src/platform/sidebar-health-v1.ts:52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/sidebar-health-v1.ts#L52)<br>[`src/adm-preview/main.tsx:135-150`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/adm-preview/main.tsx#L135-L150) |
 
@@ -2599,7 +2828,9 @@ Verificador: Confirmado. Com ?saude=critical, syntheticHealth() (src/adm-preview
 
 ---
 
-### MAN-049 · BAIXA · Conselho exibe textos explicativos e jargão técnico (snapshot, versão, idempotência), contra a regra #846
+### MAN-046 · BAIXA · Conselho exibe textos explicativos e jargão técnico (snapshot, versão, idempotência), contra a regra #846
+
+> **PR #1559 (Conselho, rascunho):** esta PR já remove ou corrige este trecho. Não aplicar esta correção se a #1559 for integrada. A página foi reescrita (730 linhas) e nenhum dos textos citados continua lá (snapshot, versão institucional, v{version}, chave/idempotência, 'leitura segura', 'nenhuma decisão foi inventada', 'Decisão humana registrada com histórico'...). Ficaram rótulos, estados e as mensagens de falha do mapa FAILURE, que são curtas.
 
 | Campo | Valor |
 |---|---|
@@ -2608,6 +2839,7 @@ Verificador: Confirmado. Com ?saude=critical, syntheticHealth() (src/adm-preview
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | resolvido/removido pela #1559 |
 | Lote(s) de origem | C25 |
 
 **Evidência**
@@ -2675,7 +2907,9 @@ Verificador: Os textos existem nas linhas citadas e contrariam a regra #846. Por
 
 ---
 
-### MAN-050 · BAIXA · Conselho renderiza um segundo <main> dentro do <main> do shell
+### MAN-047 · BAIXA · Conselho renderiza um segundo <main> dentro do <main> do shell
+
+> **PR #1559 (Conselho, rascunho):** esta PR já remove ou corrige este trecho. Não aplicar esta correção se a #1559 for integrada. A página da #1559 não tem nenhum <main>. A área do aluno é `<div className="council-layout__student min-w-0">` (l.715), e a raiz é uma <section aria-labelledby="council-heading">.
 
 | Campo | Valor |
 |---|---|
@@ -2684,6 +2918,7 @@ Verificador: Os textos existem nas linhas citadas e contrariam a regra #846. Por
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | resolvido/removido pela #1559 |
 | Lote(s) de origem | C25 |
 | Outros locais | [`src/App.tsx:598`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L598) |
 
@@ -2722,7 +2957,52 @@ Verificador: Confirmado. O shell do Centro já renderiza `<main ref={mainRef} cl
 
 ---
 
-### MAN-051 · BAIXA · Fila de 'aguardando a Relação' depende da palavra 'Relação' no texto livre da recusa do servidor
+### MAN-048 · BAIXA · Painel 'Diagnóstico de tempo' mostra a todo operador contadores internos de telemetria, e o teste obriga a mantê-los (regra #846)
+
+| Campo | Valor |
+|---|---|
+| Local | [`src/features/gradebook/import/import-panel.tsx:284-291`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-panel.tsx#L284-L291) |
+| Categoria | interface |
+| Severidade | BAIXA |
+| Confiança do auditor | media |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | T2 |
+| Outros locais | [`src/features/gradebook/import/import-panel.tsx:266-268`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-panel.tsx#L266-L268)<br>[`src/features/gradebook/import/import-panel.tsx:283-290`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-panel.tsx#L283-L290)<br>[`src/features/gradebook/import/import-panel.tsx:838-842`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-panel.tsx#L838-L842) |
+
+**Evidência**
+
+`````tsx
+import-timing-copy-v1.test.tsx:269-277 `expect(...textContent).toContain(`${value.summary().discardedEvents} eventos recentes descartados`) ... toContain('2 retomadas intermediárias omitidas') ... getByText(/Tempos e contagens ficam somente em memória/u).textContent).toContain('recarregar ou fechar a tela apaga o histórico')`. Em produção, src/features/gradebook/import/import-panel.tsx:266-268 'Tempos e contagens ficam somente em memória. Novo lote substitui o relatório; recarregar ou fechar a tela apaga o histórico.' e :284-290 '· Diagnóstico parcial · N eventos recentes descartados · N retomadas intermediárias omitidas'. O painel aparece após qualquer importação: :838-842 `<TimingDiagnostics visible={batch.timingReportSummary.runOrdinal !== null} ...>`.
+`````
+
+**Problema**
+
+Depois de qualquer lote (import-panel.tsx:838-842, `visible={batch.timingReportSummary.runOrdinal !== null}`), o painel TimingDiagnostics exibe, na linha de status (284-291), os sufixos `· ${summary.discardedEvents} eventos recentes descartados` e `· ${summary.omittedResumes} retomadas intermediárias omitidas`. São contagens internas do coletor de telemetria, sem utilidade para a operação, e a regra #846 do AGENTS.md proíbe esse tipo de detalhe interno na tela. Exibe também o parágrafo explicativo (266-268) 'Tempos e contagens ficam somente em memória. Novo lote substitui o relatório; recarregar ou fechar a tela apaga o histórico.'. A segunda metade dele funciona como aviso de perda do diagnóstico copiável. O teste tests/gradebook/import/import-timing-copy-v1.test.tsx:256-279 afirma esses textos e impede a limpeza, embora as mesmas contagens já sejam verificadas no JSON copiado (121-156) e em import-timing-report-v1.test.ts.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) src/features/gradebook/import/import-panel.tsx:286-291: remover os dois sufixos condicionais (`summary.discardedEvents > 0 ? ...` e `summary.omittedResumes > 0 ? ...`), mantendo `importStatusText(summary.status)` e `· Diagnóstico parcial` (284-285), que indica relatório incompleto. O relatório copiado continua trazendo `discardedEvents` e `omittedResumes` (ImportTimingReportV1.snapshot).
+2) Parágrafo 266-268: submeter ao responsável. A opção mínima, compatível com a exceção de 'perda de dados' da #846, é encurtar para 'Recarregar ou fechar a tela apaga este diagnóstico.' e retirar 'Tempos e contagens ficam somente em memória. Novo lote substitui o relatório;'. Sem essa decisão, manter.
+3) tests/gradebook/import/import-timing-copy-v1.test.tsx:269-274: trocar as asserções de texto dos contadores por `expect(screen.getByText(/Pausado · Diagnóstico parcial/u).textContent).not.toMatch(/descartados|omitidas/u)` e manter `expect(getReport).not.toHaveBeenCalled()`. Ajustar 275-277 conforme a decisão do item 2. As contagens continuam verificadas no JSON copiado (121-156).
+4) Validar com `npx vitest run tests/gradebook/import/import-timing-copy-v1.test.tsx`, conferir a tela no preview após um lote e registrar no PR a mudança de texto visível, para validação do responsável.
+
+**Ganho**
+
+Tela de importação mais limpa e alinhada à #846, com a telemetria preservada no texto copiado.
+
+**Risco / cuidados da correção**
+
+Baixo. Mudança de texto visível, que precisa da validação do responsável.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O texto existe e é exibido após qualquer importação: TimingDiagnostics em import-panel.tsx:838-842, parágrafo em 266-268 e sufixos de telemetria em 286-291. O teste import-timing-copy-v1.test.tsx:269-277 trava esses textos. Os contadores 'N eventos recentes descartados' e 'N retomadas intermediárias omitidas' são detalhes internos de telemetria, exatamente o que a #846 manda tirar da tela, e já estão no JSON copiado (verificado em 121-156). O parágrafo 'recarregar ou fechar a tela apaga o histórico', porém, avisa que o diagnóstico (que o operador pode precisar copiar) será perdido. Isso se aproxima da exceção de 'perda de dados' da #846, então a remoção dele deve ser decisão do responsável, e não item obrigatório. A correção foi ajustada nesse ponto, e as linhas do sufixo foram corrigidas para 286-291.
+
+</details>
+
+---
+
+### MAN-049 · BAIXA · Fila de 'aguardando a Relação' depende da palavra 'Relação' no texto livre da recusa do servidor
 
 | Campo | Valor |
 |---|---|
@@ -2768,7 +3048,7 @@ Verificador: O acoplamento por texto existe (import-panel.tsx:313-317) e é frá
 
 ---
 
-### MAN-052 · BAIXA · Link para a Auditoria montado à mão em vez do helper de rotas do Banco
+### MAN-050 · BAIXA · Link para a Auditoria montado à mão em vez do helper de rotas do Banco
 
 | Campo | Valor |
 |---|---|
@@ -2812,7 +3092,7 @@ Verificador: import-panel.tsx:631 monta à mão `#/banco-de-notas?area=audit`, e
 
 ---
 
-### MAN-053 · BAIXA · BatchSuccess.summary perde o tipo da Relação: três aliases SummaryWithRelationV9 duplicados e quatro casts
+### MAN-051 · BAIXA · BatchSuccess.summary perde o tipo da Relação: três aliases SummaryWithRelationV9 duplicados e quatro casts
 
 | Campo | Valor |
 |---|---|
@@ -2867,7 +3147,7 @@ Verificador: O problema existe: readWorkbookData já devolve WorkbookSummaryWith
 
 ---
 
-### MAN-054 · BAIXA · Normalização de nomes de aba duplicada e divergente: o leitor rápido não colapsa espaços e pode pular INICIO de uma Relação .xlsb
+### MAN-052 · BAIXA · Normalização de nomes de aba duplicada e divergente: o leitor rápido não colapsa espaços e pode pular INICIO de uma Relação .xlsb
 
 | Campo | Valor |
 |---|---|
@@ -2919,7 +3199,7 @@ Verificador: Há três normalizações diferentes. normalizedSheetNameV1 (workbo
 
 ---
 
-### MAN-055 · BAIXA · Opção captureValues tem padrão false e, se esquecida, gera pacote com todas as células 'indisponíveis'; produção sempre passa true
+### MAN-053 · BAIXA · Opção captureValues tem padrão false e, se esquecida, gera pacote com todas as células 'indisponíveis'; produção sempre passa true
 
 | Campo | Valor |
 |---|---|
@@ -2964,7 +3244,7 @@ Verificador: Confirmado. O padrão é captureValues = false (workbook-reader.ts:
 
 ---
 
-### MAN-056 · BAIXA · Histórico da leitura automática mostra identificadores internos crus ('reread-year' sem o ano, 'source-listing', 'webhook-renewed', 'delta-resync')
+### MAN-054 · BAIXA · Histórico da leitura automática mostra identificadores internos crus ('reread-year' sem o ano, 'source-listing', 'webhook-renewed', 'delta-resync')
 
 | Campo | Valor |
 |---|---|
@@ -3033,7 +3313,7 @@ Verificador: O defeito existe: ACTION_LABELS (linhas 62-82) não tem 'reread-yea
 
 ---
 
-### MAN-057 · BAIXA · Prévia da pasta exibe o código cru do resultado da leitura de teste (blocked/unreadable/too-large/failed)
+### MAN-055 · BAIXA · Prévia da pasta exibe o código cru do resultado da leitura de teste (blocked/unreadable/too-large/failed)
 
 | Campo | Valor |
 |---|---|
@@ -3103,7 +3383,7 @@ Verificador: Confirmado: SAMPLE_LABELS (linhas 215-218) só tem 'ready' e 'none'
 
 ---
 
-### MAN-058 · BAIXA · Dica da Recuperação mostra detalhe interno de implementação ("vêm do motor existente"), contra a regra #846
+### MAN-056 · BAIXA · Dica da Recuperação mostra detalhe interno de implementação ("vêm do motor existente"), contra a regra #846
 
 | Campo | Valor |
 |---|---|
@@ -3157,7 +3437,7 @@ Verificador: O texto existe em performance-analytics-charts-v6.tsx:516-519 ("Apl
 
 ---
 
-### MAN-059 · BAIXA · A regra "componente abaixo = média da turma < mínimo" está calculada em duas telas
+### MAN-057 · BAIXA · A regra "componente abaixo = média da turma < mínimo" está calculada em duas telas
 
 | Campo | Valor |
 |---|---|
@@ -3219,7 +3499,7 @@ Verificador: A mesma classificação `item.summary.result.mean !== null && item.
 
 ---
 
-### MAN-060 · BAIXA · Textos permanentes de justificativa e detalhe de cálculo na visão geral, contra a regra #846
+### MAN-058 · BAIXA · Textos permanentes de justificativa e detalhe de cálculo na visão geral, contra a regra #846
 
 | Campo | Valor |
 |---|---|
@@ -3269,7 +3549,7 @@ Verificador: Os textos existem nas linhas citadas: 850-856 (descrição interna 
 
 ---
 
-### MAN-061 · BAIXA · 'Atualizado em' no detalhe do aluno mostra a hora da consulta (sempre hoje), não a última atualização das notas
+### MAN-059 · BAIXA · 'Atualizado em' no detalhe do aluno mostra a hora da consulta (sempre hoje), não a última atualização das notas
 
 | Campo | Valor |
 |---|---|
@@ -3317,7 +3597,7 @@ Verificador: Confirmado. readAt vem de to_char(transaction_timestamp() ...) AS r
 
 ---
 
-### MAN-062 · BAIXA · Painel de comparação entre trimestres exibe explicação de cálculo contrária à regra #846, travada por dois testes
+### MAN-060 · BAIXA · Painel de comparação entre trimestres exibe explicação de cálculo contrária à regra #846, travada por dois testes
 
 | Campo | Valor |
 |---|---|
@@ -3362,7 +3642,7 @@ Verificador: O texto existe, está montado (relational-performance-page-v2.tsx:1
 
 ---
 
-### MAN-063 · BAIXA · Textos de justificativa interna na ficha e no diálogo de confirmação de conta (regra #846)
+### MAN-061 · BAIXA · Textos de justificativa interna na ficha e no diálogo de confirmação de conta (regra #846)
 
 | Campo | Valor |
 |---|---|
@@ -3422,7 +3702,7 @@ Verificador: Os itens 1, 2 e 4 são justificativas internas que a regra #846 man
 
 ---
 
-### MAN-064 · BAIXA · Conciliação mostra códigos técnicos em inglês ('network-error', 'invalid-response') como mensagem de erro
+### MAN-062 · BAIXA · Conciliação mostra códigos técnicos em inglês ('network-error', 'invalid-response') como mensagem de erro
 
 | Campo | Valor |
 |---|---|
@@ -3477,7 +3757,7 @@ Verificador: Confirmado. PortalClientErrorV1 usa o código como message (`super(
 
 ---
 
-### MAN-065 · BAIXA · Texto explicativo desnecessário na aba QR da ficha (regra #846)
+### MAN-063 · BAIXA · Texto explicativo desnecessário na aba QR da ficha (regra #846)
 
 | Campo | Valor |
 |---|---|
@@ -3529,7 +3809,61 @@ Verificador: Confirmado em individual-qr-v1.tsx:307-314. A segunda oração ('ab
 
 ---
 
-### MAN-066 · BAIXA · Detalhes internos (hashes de revisão, versão da prévia, contagem de polling) exibidos ao operador
+### MAN-064 · BAIXA · Tooltips da Visão geral do Painel que só repetem o rótulo ou expõem detalhe interno de cálculo (regra #846)
+
+| Campo | Valor |
+|---|---|
+| Local | [`src/features/student-portal-admin/overview/overview-dashboard-v1.tsx:15-128`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/overview/overview-dashboard-v1.tsx#L15-L128) |
+| Categoria | interface |
+| Severidade | BAIXA |
+| Confiança do auditor | media |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C36 |
+| Outros locais | [`src/features/student-portal-admin/overview/overview-dashboard-v1.tsx:16-51`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/overview/overview-dashboard-v1.tsx#L16-L51)<br>[`src/features/student-portal-admin/overview/overview-dashboard-v1.tsx:65`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/overview/overview-dashboard-v1.tsx#L65)<br>[`src/features/student-portal-admin/overview/overview-dashboard-v1.tsx:82-85`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/overview/overview-dashboard-v1.tsx#L82-L85)<br>[`src/features/student-portal-admin/overview/overview-dashboard-v1.tsx:125-128`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/overview/overview-dashboard-v1.tsx#L125-L128)<br>[`src/features/student-portal-admin/overview/student-overview-v1.tsx:183-186`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/overview/student-overview-v1.tsx#L183-L186)<br>[`src/features/student-portal-admin/settings/settings-editors-v1.tsx:261-264`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/settings-editors-v1.tsx#L261-L264)<br>[`src/features/student-portal-admin/settings/settings-editors-v1.tsx:337`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/settings-editors-v1.tsx#L337)<br>[`src/features/student-portal-admin/settings/customized-settings-v1.tsx:86-90`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/customized-settings-v1.tsx#L86-L90)<br>[`src/features/student-portal-admin/shared/admin-page-v1.css:55-70`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/admin-page-v1.css#L55-L70) |
+
+**Evidência**
+
+`````tsx
+info-v1.tsx:5-13 renderiza um ícone (i) com Tooltip de texto livre. Usos:
+- overview/overview-dashboard-v1.tsx:82-85 'Acesso ativado é a configuração. Permitido agora considera também cadastro, bloqueio e calendário. Os grupos não devem ser somados.'
+- overview/overview-dashboard-v1.tsx:125-128 '... Valores indisponíveis não são tratados como zero.'
+- overview/student-overview-v1.tsx:183-186 'Situação do serviço e das tarefas automáticas, independente das permissões de cada aluno.'
+- overview/overview-dashboard-v1.tsx:16-51 e 65: tooltips que só repetem o rótulo ('Alunos cadastrados' → 'Total de contas no recorte selecionado.'; 'Senha a redefinir' → 'Contas que precisam cadastrar uma nova senha.').
+- settings/settings-editors-v1.tsx:261-264 e 337; settings/customized-settings-v1.tsx:86-90.
+CSS dedicado em admin-page-v1.css:55-70 (.pa-info).
+`````
+
+**Problema**
+
+Na Visão geral do Painel, alguns InfoV1 não acrescentam nada à operação. (a) Repetem o rótulo do cartão: 'Alunos cadastrados' → 'Total de contas no recorte selecionado.' (linha 16), 'Primeiro acesso pendente' → 'Contas que ainda precisam concluir o primeiro acesso.' (linhas 24-30) e 'Senha a redefinir' → 'Contas que precisam cadastrar uma nova senha.' (linhas 45-51). (b) O tooltip de 'Cadastro e vínculo' (linhas 125-128) repete o título ('Mostra contas que precisam de conferência do vínculo…') e expõe um detalhe interno de cálculo ('Valores indisponíveis não são tratados como zero.'). A regra #846 do AGENTS.md manda não manter detalhe interno de cálculo nem texto sem utilidade operacional na tela. Cada um desses itens acrescenta um botão focável a mais para teclado e leitor de tela. Os demais tooltips (Contas ativas, Sessões ativas, Contas bloqueadas, Acesso ao Portal, horários do calendário, políticas personalizadas com o aviso de que a lixeira não apaga notas ou auditoria) definem limites que afetam a interpretação ou evitam perda de dados e devem ficar.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1. overview-dashboard-v1.tsx:15-51: nas tuplas 'accounts' (linha 16), 'pendingActivation' (linhas 24-30) e 'resetRequired' (linhas 45-51), trocar o 5º elemento (texto de ajuda) por `null`. Exemplo: ANTES `['accounts', 'Alunos cadastrados', 'accent', Users, 'Total de contas no recorte selecionado.'],` → DEPOIS `['accounts', 'Alunos cadastrados', 'accent', Users, null],`. Manter o texto de 'active', 'validSessions' e 'blocked'.
+2. overview-dashboard-v1.tsx:65: ANTES `<InfoV1 label={`Sobre ${label}`}>{help}</InfoV1>` → DEPOIS `{help ? <InfoV1 label={`Sobre ${label}`}>{help}</InfoV1> : null}`. A desestruturação da linha 59 (`[key, label, tone, Icon, help]`) continua igual. O `as const` aceita null.
+3. overview-dashboard-v1.tsx:125-128: apagar o InfoV1 inteiro de 'Cadastro e vínculo'. O Card.Header da linha 123 continua com o <h3>.
+4. Não mexer em student-overview-v1.tsx, settings-editors-v1.tsx, customized-settings-v1.tsx, info-v1.tsx nem no bloco .pa-info de admin-page-v1.css:55-70. Esses usos continuam e trazem informação necessária à operação.
+5. tests/student-portal/ui/overview/student-overview-v1.test.ts:42 ('Sobre Sessões ativas') continua passando, porque esse tooltip permanece. Opcionalmente, acrescentar no mesmo teste `expect(screen.queryByRole('button', { name: 'Sobre Senha a redefinir' })).toBeNull();`.
+6. Registrar a razão da remoção no PR, não na tela.
+Validação: rodar tests/student-portal/ui/overview/student-overview-v1.test.ts, conferir visualmente a Visão geral e depois npm run verify.
+
+**Ganho**
+
+Interface mais enxuta e conforme a regra do projeto. Menos elementos focáveis e menos texto para manter.
+
+**Risco / cuidados da correção**
+
+Baixo; depende de decisão de produto para os usos em Configurações.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Parte dos textos realmente entra na regra #846: tooltips que só repetem o rótulo, como 'Primeiro acesso pendente' → 'Contas que ainda precisam concluir o primeiro acesso.' e 'Senha a redefinir' → 'Contas que precisam cadastrar uma nova senha.', e detalhe interno de cálculo, como 'Valores indisponíveis não são tratados como zero.' (overview-dashboard-v1.tsx:125-128). Mas a correção proposta remove demais e quebra um teste. Vários tooltips trazem definições necessárias para interpretar ou operar com segurança, caso que a própria regra ressalva ('salvo quando absolutamente necessários'): 'Contas bloqueadas … Não inclui bloqueio temporário por tentativas incorretas', 'Contas ativas … calendário fechado ainda pode impedir a entrada', a diferença entre 'Acesso ativado' e 'Permitido agora', os limites inclusivo e exclusivo dos horários (settings-editors-v1.tsx:261-264) e o aviso de que a lixeira não apaga notas nem auditoria (customized-settings-v1.tsx:86-90, perda de dados). Remover todo o 5º item de `stats` também quebra tests/student-portal/ui/overview/student-overview-v1.test.ts:42, que espera o botão 'Sobre Sessões ativas', um tooltip intencional. O componente InfoV1 e o CSS .pa-info continuam necessários.
+
+</details>
+
+---
+
+### MAN-065 · BAIXA · Detalhes internos (identificadores de revisão, versão CAS da prévia, contagem de consultas) exibidos ao operador
 
 | Campo | Valor |
 |---|---|
@@ -3537,7 +3871,7 @@ Verificador: Confirmado em individual-qr-v1.tsx:307-314. A segunda oração ('ab
 | Categoria | interface |
 | Severidade | BAIXA |
 | Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C34 |
 | Outros locais | [`src/features/student-portal-admin/publication/student-publication-v1.tsx:347-349`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/publication/student-publication-v1.tsx#L347-L349)<br>[`src/features/student-portal-admin/publication/student-publication-v1.tsx:465-469`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/publication/student-publication-v1.tsx#L465-L469)<br>[`src/features/student-portal-admin/settings/link-closure-v1.tsx:169-172`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/link-closure-v1.tsx#L169-L172) |
 
@@ -3555,15 +3889,22 @@ link-closure-v1.tsx:169-170 `Versão da prévia: {load.data.version}.`
 
 **Problema**
 
-A regra #846 do AGENTS.md pede não expor detalhes internos nas telas. Estes trechos mostram ao operador identificadores técnicos de revisão (digests), o número de versão CAS da prévia e a contagem interna de consultas de acompanhamento — informações que não ajudam a decidir nem executar a ação (o estado já é dito por 'Publicada', 'Há notas novas no Banco', 'Publicada em parte' e pela contagem de vínculos).
+A regra #846 do AGENTS.md proíbe expor detalhes internos nas telas, salvo quando absolutamente necessários. Estes trechos mostram ao operador:
+- o tooltip 'Versões das notas' (student-publication-v1.tsx:179-188), com 'Disponível: …/Publicada: …'. São identificadores técnicos de revisão, no formato `<geração>:<contador>` (account-read-context-v2.ts:19) ou resumidos de `mixed:<digest>` (scoped-source-v2.ts:241-243);
+- no modal de confirmação, 'Revisão dos dados aprovada: <targetDataVersion>' (l.465-469);
+- durante o acompanhamento, 'Consultas de acompanhamento: N de até 7' (l.347-349), que é a contagem interna de polling do controlador;
+- na prévia de encerramento de vínculos, 'Versão da prévia: N' (link-closure-v1.tsx:170), que é a versão CAS do comando.
+Nenhum desses dados ajuda a decidir ou executar a ação. O estado já aparece em 'Publicada', 'Há notas novas no Banco', 'Publicada em parte', no texto 'Conferindo…' com o botão 'Parar acompanhamento' e na contagem de vínculos. A revisão e a versão continuam sendo enviadas no comando, só não precisam ser exibidas.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) student-publication-v1.tsx: remover `versions` (l.179-188) e seus usos (l.223, l.255) e revisionLabel (l.62-65) se ficar sem uso.
-2) Modal: remover l.465-469 (a revisão continua no comando enviado, apenas não é exibida).
-3) Acompanhamento: trocar l.347-349 por nada (o texto de l.346 'Conferindo…' e o botão 'Parar acompanhamento' bastam).
-4) link-closure-v1.tsx:169-172: manter somente 'Válida até …' — ANTES `Versão da prévia: {load.data.version}. Válida até{' '}…` → DEPOIS `Válida até{' '}…`.
-5) Conferir com grep que nenhum teste busca esses textos (hoje não há asserções de 'Versões das notas'/'Revisão dos dados aprovada'); rodar testes de publicação e link-closure.
+1) student-publication-v1.tsx: remover a constante `versions` (l.179-188) e seus dois usos, `{versions}` em l.223 e l.255. Remover `revisionLabel` (l.62-65), que fica sem uso. Manter o import de `Tooltip` (l.4), ainda usado em PublicationPolicyV1 (l.557-563).
+2) Modal: remover o bloco l.465-469 (`{'targetDataVersion' in command ? (<p>Revisão dos dados aprovada: …</p>) : null}`). O comando continua levando `targetDataVersion` (publication-values-v1.ts:77).
+3) Acompanhamento: remover as l.347-349 (`<p>Consultas de acompanhamento: {mutation.checks} de até {PUBLICATION_CHECKS_V1}.</p>`) e retirar `PUBLICATION_CHECKS_V1` do import em l.13, que fica sem uso. A constante continua exportada e usada em publication-controller-v1.ts:16 e :67.
+4) link-closure-v1.tsx:169-172:
+   ANTES: `Versão da prévia: {load.data.version}. Válida até{' '}{dateFormatter.format(new Date(load.data.expiresAt))} (São Paulo).`
+   DEPOIS: `Válida até{' '}{dateFormatter.format(new Date(load.data.expiresAt))}.` (aplicar junto com o achado 12, que trata o sufixo). `load.data.version` continua usado para montar o comando de encerramento.
+5) Validar: grep sem ocorrências de 'Versões das notas', 'Revisão dos dados aprovada', 'Consultas de acompanhamento' e 'Versão da prévia' em src/tests; rodar tests/student-portal/ui/publication/*.test.ts e tests/student-portal/ui/settings/link-closure-v1.test.ts; tsc/`npm run verify`.
 
 **Ganho**
 
@@ -3573,9 +3914,15 @@ Telas mais limpas e aderentes à regra de textos mínimos, sem expor identificad
 
 Baixo; só remove texto. Se o responsável quiser manter as revisões para suporte, deixá-las apenas na auditoria/documentação.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Os textos existem e expõem identificadores internos: as revisões vêm de `academic_generation||':'||academic_counter` (account-read-context-v2.ts:19) ou de `mixed:<digest>` (scoped-source-v2.ts:241-243); há também a versão CAS da prévia e a contagem interna de consultas. Isso contraria a regra #846 do AGENTS.md, e nenhum teste procura esses textos. O roteiro, porém, está incompleto: ao remover as l.347-349, o import `PUBLICATION_CHECKS_V1` (student-publication-v1.tsx:13) fica sem uso e quebra o lint/tsc. Também é preciso registrar que o import de Tooltip continua necessário (l.557) e coordenar a alteração com o achado 12, que mexe na mesma linha de link-closure-v1.tsx.
+
+</details>
+
 ---
 
-### MAN-067 · BAIXA · Regra de exibição de notas e de acesso reimplementada no cliente em paralelo ao servidor
+### MAN-066 · BAIXA · Regra de exibição de notas e de acesso reimplementada no cliente em paralelo ao servidor
 
 | Campo | Valor |
 |---|---|
@@ -3583,7 +3930,7 @@ Baixo; só remove texto. Se o responsável quiser manter as revisões para supor
 | Categoria | manutencao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C34 |
 | Outros locais | [`src/features/student-portal-admin/settings/access-plan-v1.tsx:36-57`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/access-plan-v1.tsx#L36-L57)<br>[`server/student-portal/policies/calendar-v1.ts:154-201`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/policies/calendar-v1.ts#L154-L201)<br>[`server/student-portal/policies/calendar-v1.ts:318-338`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/policies/calendar-v1.ts#L318-L338)<br>[`server/student-portal/policies/school-access-v1.ts:26-58`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/policies/school-access-v1.ts#L26-L58) |
 
@@ -3616,6 +3963,62 @@ Uma única regra de exibição/acesso para servidor e ADM, eliminando ~60 linhas
 
 Médio: mexe na regra executada pelo servidor; a suíte de paridade existente deve passar inalterada.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. `periodStartV1` do cliente (grades-agenda-v1.ts:23-29) é cópia literal do servidor (calendar-v1.ts:154-165), e os próprios comentários admitem a cópia ('Same period starts as the server', 'Same as the server'). `legacyPeriodPlanV1` (l.36-58) reproduz periodDisclosureV1 (calendar-v1.ts:178-202), e `gradePlanOfV1('final')` (l.60-71) reproduz mayDiscloseFinalV1 (l.318-342). `accessPlanOfSettingsV1` (access-plan-v1.tsx:36-57) reproduz o `sameLevel` e o fallback legado de school-access-v1.ts:26-35 e 51-58 (`enforcedPlanV1` em calendar-v1.ts:104-108 equivale ao ramo `accessSchedule !== null`). Existe teste de paridade (tests/student-portal/policies/grades-agenda-v1.test.ts, blocos 'on the server' e 'in the admin'), o que justifica a severidade baixa. Ressalva: a regra do AGENTS.md sobre núcleo único fala de regras acadêmicas do Banco. Aqui se trata de regra de exibição do Portal, mas o princípio de evitar duplicação (D1) se aplica. A correção proposta usa o módulo compartilhado que já existe (access-schedule-v1.ts), sem criar camada nova, e mantém o caso 'unavailable' explícito no servidor.
+
+</details>
+
+---
+
+### MAN-067 · BAIXA · Validade da prévia rotulada '(São Paulo)', mas formatada no fuso America/Bahia
+
+| Campo | Valor |
+|---|---|
+| Local | [`src/features/student-portal-admin/settings/link-closure-v1.tsx:169-172`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/link-closure-v1.tsx#L169-L172) |
+| Categoria | interface |
+| Severidade | BAIXA |
+| Confiança do auditor | media |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C34 |
+| Outros locais | [`src/features/student-portal-admin/settings/schedule-editor-v1.tsx:11`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/schedule-editor-v1.tsx#L11)<br>[`shared/school-time-zone-v1.ts:1-7`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/school-time-zone-v1.ts#L1-L7) |
+
+**Evidência**
+
+`````tsx
+link-closure-v1.tsx:17-21 `const dateFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone: SCHOOL_TIME_ZONE_V1, ... })`
+:171 `{dateFormatter.format(new Date(load.data.expiresAt))} (São Paulo).`
+shared/school-time-zone-v1.ts:1-7: SCHOOL_TIME_ZONE_V1 = 'America/Bahia' — 'if Brazil brings daylight saving back, the school follows Bahia's rule'.
+Comentário equivalente em schedule-editor-v1.tsx:11 ('a São Paulo date'). Demais telas usam 'Horário de Brasília' (access-plan-v1.tsx:403, grades-tab-v1.tsx:312, settings-editors-v1.tsx:260).
+`````
+
+**Problema**
+
+A prévia de encerramento de vínculos formata a validade com `timeZone: SCHOOL_TIME_ZONE_V1` (link-closure-v1.tsx:17-21), que é 'America/Bahia' (shared/school-time-zone-v1.ts:7). O texto, porém, afirma `(São Paulo)` (l.171). O código declara America/Bahia como fuso único da escola justamente porque ele pode divergir de São Paulo se o horário de verão voltar, e trata America/Sao_Paulo apenas como valor legado (school-time-zone-v1.ts:8-9). Hoje os dois coincidem (UTC−3), mas o rótulo contradiz a regra documentada. O comentário de schedule-editor-v1.tsx:11 ('a São Paulo date') repete o mesmo equívoco no código.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) link-closure-v1.tsx:171, remover o sufixo:
+   ANTES: `{dateFormatter.format(new Date(load.data.expiresAt))} (São Paulo).`
+   DEPOIS: `{dateFormatter.format(new Date(load.data.expiresAt))}.`
+   Se o achado 11 for aplicado junto, a linha 170-171 inteira fica `Válida até{' '}{dateFormatter.format(new Date(load.data.expiresAt))}.`. Não trocar por 'horário de Brasília': esse rótulo tem o mesmo problema latente, porque Brasília teria horário de verão e a Bahia não.
+2) schedule-editor-v1.tsx:11, corrigir o comentário: 'rows of an action and a São Paulo date' → 'rows of an action and a date in the school's time zone (SCHOOL_TIME_ZONE_V1)'.
+3) Validar: grep por '(São Paulo)' em src/ sem ocorrências; rodar tests/student-portal/ui/settings/link-closure-v1.test.ts (hoje nenhum teste procura esse texto) e tsc.
+
+**Ganho**
+
+Rótulo coerente com o fuso efetivamente usado e com o restante do Painel.
+
+**Risco / cuidados da correção**
+
+Muito baixo; apenas texto.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: A inconsistência é real: link-closure-v1.tsx:17-21 formata a data em SCHOOL_TIME_ZONE_V1 = 'America/Bahia', mas a l.171 rotula '(São Paulo)', e o próprio código declara America/Sao_Paulo como valor legado (school-time-zone-v1.ts:8-9). Hoje não há efeito, porque os dois fusos estão em UTC−3. A alternativa sugerida, 'horário de Brasília', tem o mesmo problema latente: Brasília também adotava horário de verão e a Bahia não. A correção mais coerente com o fuso único e com a regra #846 é remover o sufixo, como já fazem as outras datas do painel (ex.: dateLabel em student-publication-v1.tsx:43-49). A categoria foi ajustada para interface.
+
+</details>
+
 ---
 
 ### MAN-068 · BAIXA · Aba 'Calendário' das Políticas fica vazia em turma, turno e aluno
@@ -3626,7 +4029,7 @@ Médio: mexe na regra executada pelo servidor; a suíte de paridade existente de
 | Categoria | interface |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C34 |
 | Outros locais | [`src/features/student-portal-admin/settings/student-settings-v1.tsx:740-763`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/student-settings-v1.tsx#L740-L763) |
 
@@ -3659,673 +4062,10 @@ Remove uma aba sem conteúdo das fichas de turma/turno/aluno, simplificando a na
 
 Baixo; nenhuma funcionalidade existe na aba removida para esses escopos.
 
----
-
-### MAN-069 · BAIXA · Textos de interface explicativos ou imprecisos além do necessário (regra #846)
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal-admin/settings/school-bells-editor-v1.tsx:249-281`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-bells-editor-v1.tsx#L249-L281) |
-| Categoria | interface |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C35 |
-| Outros locais | [`src/features/student-portal-admin/settings/student-settings-v1.tsx:98`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/student-settings-v1.tsx#L98)<br>[`src/features/student-portal-admin/settings/security-duration-v1.tsx:4-19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/security-duration-v1.tsx#L4-L19)<br>[`src/features/student-portal-admin/settings/settings-editors-v1.tsx:144`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/settings-editors-v1.tsx#L144)<br>[`src/features/student-portal-admin/audit/student-audit-v1.tsx:195-196`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/audit/student-audit-v1.tsx#L195-L196)<br>[`src/features/student-portal-admin/settings/schedule-editor-v1.tsx:146`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/schedule-editor-v1.tsx#L146) |
-
-**Evidência**
-
-`````tsx
-school-bells-editor-v1.tsx:249-253
-```tsx
-<Card.Description>
-  Vale para a escola inteira. O Portal mostra a hora de cada aula, o intervalo e a
-  parada no lugar certo e a aula de agora. A ordem se ajusta sozinha pela hora de
-  início.
-</Card.Description>
-```
-:280-281 `Estes são os horários de 2026 (folhas de 22/06). Confira e clique em Salvar horários...` (proveniência interna).
-student-settings-v1.tsx:98 `risk: 'Os limites de sessão e proteção são uma configuração única. A sessão curta não pode exceder a persistente; a verificação deve começar antes do bloqueio.'`, exibido no card de Segurança (171-175), repete as dicas de cada campo em security-duration-v1.tsx:7-8 ('Não pode ser maior que o tempo acima.') e :11-12 ('Deve ser maior que o número para pedir verificação.').
-settings-editors-v1.tsx:144 `aria-description="Horário de Brasília. O encerramento ocorre no instante informado."` é aplicado a todo DateInputV1, inclusive aos filtros "Desde"/"Até" da auditoria (student-audit-v1.tsx:195-196) e aos agendamentos de abertura (schedule-editor-v1.tsx:146).
-`````
-
-**Problema**
-
-AGENTS.md (regra #846) pede apenas textos úteis à operação, sem explicações de funcionamento interno ou proveniência. A descrição dos horários explica o que o Portal faz e o ordenamento automático; "(folhas de 22/06)" é histórico interno; a ajuda de Segurança duplica as dicas por campo. A descrição acessível do DateInputV1 informa a leitores de tela que "o encerramento ocorre no instante informado" em campos que não são encerramento ("Desde", "Abrir"), o que é informação errada.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) school-bells-editor-v1.tsx:249-253 → `<Card.Description>Vale para a escola inteira.</Card.Description>` (ou remover).
-2) :280-281 → 'Estes são os horários de 2026. Confira e clique em Salvar horários para valerem no Portal.'
-3) student-settings-v1.tsx:98 → remover a entrada (tornar fieldHelp `Partial`) ou reduzir a 'Tempo de conexão e limites de tentativas.' – as restrições já estão nas dicas por campo.
-4) settings-editors-v1.tsx:144 → `aria-description="Horário de Brasília."`, ou aceitar uma prop `description` só onde a frase de encerramento é verdadeira.
-5) Ajustar testes que procurem esses textos (rg "aula de agora|folhas de 22/06|configuração única" tests).
-Validação: revisão visual do Calendário/Segurança e leitura com leitor de tela dos filtros da Auditoria.
-
-**Ganho**
-
-Interface mais enxuta, alinhada à regra #846, e descrição acessível correta.
-
-**Risco / cuidados da correção**
-
-Muito baixo; apenas texto.
-
----
-
-### MAN-070 · BAIXA · instantOfDate fixa UTC−3 ('T03:00:00Z') em vez de usar SCHOOL_TIME_ZONE_V1/calendarInstantV1; mensagem cita o fuso de São Paulo
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx:126-132`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx#L126-L132) |
-| Categoria | manutencao |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C35 |
-| Outros locais | [`src/features/student-portal-admin/settings/settings-values-v1.ts:101-118`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/settings-values-v1.ts#L101-L118)<br>[`shared/school-time-zone-v1.ts:1-7`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/school-time-zone-v1.ts#L1-L7)<br>[`src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx:122-125`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/school-calendar-editor-v1.tsx#L122-L125) |
-
-**Evidência**
-
-`````tsx
-school-calendar-editor-v1.tsx:126-132
-```ts
-/** Back to the instant, at the day's first moment in Brasília (UTC−3, no daylight saving). */
-const instantOfDate = (date: string, end: boolean) => {
-  const day = end ? new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : date;
-  return `${day}T03:00:00Z`;
-};
-```
-shared/school-time-zone-v1.ts:2-7: "The school's time zone: the only source for every date and time in the code ... if Brazil brings daylight saving back, the school follows Bahia's rule" e `SCHOOL_TIME_ZONE_V1 = 'America/Bahia'`. settings-values-v1.ts:116: `throw new Error('Esse horário não existe no fuso de São Paulo.');` enquanto o formatter (83-92) usa SCHOOL_TIME_ZONE_V1.
-`````
-
-**Problema**
-
-A conversão inversa do editor (dateOfInstant, 124-125) usa o fuso da escola, mas a ida (instantOfDate) usa um deslocamento fixo, duplicando a lógica que já existe em calendarInstantV1 e violando a regra de fonte única do fuso. Se o fuso tiver horário de verão, os fins de trimestre/ano gravados ficariam uma hora deslocados e a ida/volta deixaria de ser simétrica. A mensagem de erro de calendarInstantV1 cita São Paulo, que não é o fuso usado (America/Bahia).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) school-calendar-editor-v1.tsx:126-132 – DEPOIS:
-```ts
-const instantOfDate = (date: string, end: boolean) => {
-  const day = end ? new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : date;
-  return calendarInstantV1(`${day}T00:00`)!;
-};
-```
-e acrescentar `calendarInstantV1` ao import da linha 26; atualizar o comentário 126 ("meia-noite no fuso da escola"). Hoje o resultado é idêntico ('YYYY-MM-DDT03:00:00Z', calendarInstantV1 remove '.000').
-2) settings-values-v1.ts:116: 'Esse horário não existe no fuso de São Paulo.' → 'Esse horário não existe no fuso da escola.' (nenhum teste usa o texto).
-Validação: rodar tests/student-portal/admin/school-calendar-marker-state-v1.test.ts, school-calendar-editor-v1.test.tsx e tests/student-portal/ui/settings/settings-values-v1.test.ts sem alteração de expectativas.
-
-**Ganho**
-
-Uma única fonte de fuso para as datas principais, sem mudança de comportamento hoje e sem divergência futura.
-
-**Risco / cuidados da correção**
-
-Muito baixo.
-
----
-
-### MAN-071 · BAIXA · InfoV1 serve para tooltips com justificativas técnicas e detalhes internos de cálculo, contra a regra de textos #846
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal-admin/shared/info-v1.tsx:5-14`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/info-v1.tsx#L5-L14) |
-| Categoria | interface |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C36 |
-| Outros locais | [`src/features/student-portal-admin/overview/overview-dashboard-v1.tsx:16-51`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/overview/overview-dashboard-v1.tsx#L16-L51)<br>[`src/features/student-portal-admin/overview/overview-dashboard-v1.tsx:65`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/overview/overview-dashboard-v1.tsx#L65)<br>[`src/features/student-portal-admin/overview/overview-dashboard-v1.tsx:82-85`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/overview/overview-dashboard-v1.tsx#L82-L85)<br>[`src/features/student-portal-admin/overview/overview-dashboard-v1.tsx:125-128`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/overview/overview-dashboard-v1.tsx#L125-L128)<br>[`src/features/student-portal-admin/overview/student-overview-v1.tsx:183-186`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/overview/student-overview-v1.tsx#L183-L186)<br>[`src/features/student-portal-admin/settings/settings-editors-v1.tsx:261-264`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/settings-editors-v1.tsx#L261-L264)<br>[`src/features/student-portal-admin/settings/settings-editors-v1.tsx:337`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/settings-editors-v1.tsx#L337)<br>[`src/features/student-portal-admin/settings/customized-settings-v1.tsx:86-90`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/customized-settings-v1.tsx#L86-L90)<br>[`src/features/student-portal-admin/shared/admin-page-v1.css:55-70`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/admin-page-v1.css#L55-L70) |
-
-**Evidência**
-
-`````tsx
-info-v1.tsx:5-13 renderiza um ícone (i) com Tooltip de texto livre. Usos:
-- overview/overview-dashboard-v1.tsx:82-85 'Acesso ativado é a configuração. Permitido agora considera também cadastro, bloqueio e calendário. Os grupos não devem ser somados.'
-- overview/overview-dashboard-v1.tsx:125-128 '... Valores indisponíveis não são tratados como zero.'
-- overview/student-overview-v1.tsx:183-186 'Situação do serviço e das tarefas automáticas, independente das permissões de cada aluno.'
-- overview/overview-dashboard-v1.tsx:16-51 e 65: tooltips que só repetem o rótulo ('Alunos cadastrados' → 'Total de contas no recorte selecionado.'; 'Senha a redefinir' → 'Contas que precisam cadastrar uma nova senha.').
-- settings/settings-editors-v1.tsx:261-264 e 337; settings/customized-settings-v1.tsx:86-90.
-CSS dedicado em admin-page-v1.css:55-70 (.pa-info).
-`````
-
-**Problema**
-
-AGENTS.md (regra #846) proíbe comentários explicativos, justificativas técnicas e detalhes internos de cálculo na interface, e diz explicitamente para não trocar um texto removido por 'tooltip'. Vários usos de InfoV1 são exatamente isso: regras internas de agregação ('os grupos não devem ser somados', 'valores indisponíveis não são tratados como zero') ou repetição do rótulo. Isso acrescenta botões focáveis e ruído visual no Painel sem ajudar a operação.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1. Remover InfoV1 dos usos sem valor operacional: overview-dashboard-v1.tsx:65 (e o 5º item `help` de cada tupla em `stats`, linhas 16-51, ajustando a desestruturação da linha 59 `[key, label, tone, Icon, help]` → `[key, label, tone, Icon]`), :82-85 e :125-128; student-overview-v1.tsx:183-186. Remover os imports de InfoV1 nesses arquivos (overview-dashboard-v1.tsx:13, student-overview-v1.tsx:3).
-2. Revisar com o responsável os usos de configurações (settings-editors-v1.tsx:261-264 e 337, customized-settings-v1.tsx:86-90). Manter apenas os indispensáveis para executar a tarefa com segurança, como o aviso de que a lixeira não apaga notas ou auditoria (perda de dados).
-3. Se não restar nenhum uso (`grep -rn "InfoV1" src`), apagar src/features/student-portal-admin/shared/info-v1.tsx e o bloco `.pa-info` em admin-page-v1.css:55-70.
-4. Registrar a razão na issue/PR, não na tela.
-Validação: npm run verify e revisão visual da Visão geral e das Configurações do Painel.
-
-**Ganho**
-
-Interface mais enxuta e conforme a regra do projeto. Menos elementos focáveis e menos texto para manter.
-
-**Risco / cuidados da correção**
-
-Baixo; depende de decisão de produto para os usos em Configurações.
-
----
-
-### MAN-072 · BAIXA · Id da ficha restaurado do histórico usa regex própria em vez do validador de UUID de panel-hash
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal-admin/student-portal-admin-page.tsx:376-389`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/student-portal-admin-page.tsx#L376-L389) |
-| Categoria | manutencao |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C31 |
-| Outros locais | [`src/features/student-portal-admin/shared/panel-hash-v1.ts:22-26`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/panel-hash-v1.ts#L22-L26)<br>[`src/features/student-portal-admin/student-portal-admin-page.tsx:199-202`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/student-portal-admin-page.tsx#L199-L202) |
-
-**Evidência**
-
-`````tsx
-student-portal-admin-page.tsx:379-387
-      const turma =
-        typeof stored.turma === 'number' && Number.isSafeInteger(stored.turma) && stored.turma > 0
-          ? stored.turma
-          : null;
-      const turno = PANEL_SHIFTS_V1.find((item) => item === stored.turno) ?? null;
-      const ficha =
-        typeof stored.ficha === 'string' && /^[0-9a-f-]{36}$/u.test(stored.ficha)
-          ? stored.ficha
-          : null;
-
-shared/panel-hash-v1.ts:22-26
-  const ACCOUNT_ID_V1 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
-  export function panelHashAccountIdV1(key: string): string | null {
-    const value = readPanelHashParamV1(key);
-    return value && ACCOUNT_ID_V1.test(value) ? value.toLowerCase() : null;
-
-A regra da turma também está repetida em page.tsx:199-202.
-`````
-
-**Problema**
-
-O id da conta aberta na ficha é validado por duas regras. O parse do histórico (page.tsx:384-387) aceita qualquer sequência de 36 caracteres hexadecimais ou hífens e não normaliza maiúsculas. O leitor do endereço (panel-hash-v1.ts:22-26) exige o formato UUID e normaliza para minúsculas. Hoje isso não causa defeito observável: o history.state é escrito pelo próprio app (useHistoryStepV1, page.tsx:348-350) a partir de ids já válidos e minúsculos. Ainda assim, são duas regras para o mesmo dado, e a do histórico é mais frouxa. A regra 'inteiro seguro positivo' da turma também está repetida (page.tsx:199-202 e 379-382).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) src/features/student-portal-admin/shared/panel-hash-v1.ts: exportar `export function panelAccountIdV1(value: unknown): string | null { return typeof value === 'string' && ACCOUNT_ID_V1.test(value) ? value.toLowerCase() : null; }` e reescrever panelHashAccountIdV1 como `return panelAccountIdV1(readPanelHashParamV1(key));`.
-2) student-portal-admin-page.tsx:384-387. ANTES: `const ficha = typeof stored.ficha === 'string' && /^[0-9a-f-]{36}$/u.test(stored.ficha) ? stored.ficha : null;`. DEPOIS: `const ficha = panelAccountIdV1(stored.ficha);`. Ajustar o import de './shared/panel-hash-v1'.
-3) Opcional: `const positiveIdV1 = (value: unknown) => (typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null);`, usado em page.tsx:199-202 (com `Number(readPanelHashParamV1('turma'))`) e em 379-382.
-4) Validar com os testes que usam panel-hash e useHistoryStepV1 (grep em tests/ por 'panel-hash' e 'panel-scope') e `npm run verify`. O comportamento não muda para os ids que o app grava hoje.
-
-**Ganho**
-
-Uma única regra de validação para o mesmo dado, sem divergência entre recarga e navegação pelo histórico.
-
-**Risco / cuidados da correção**
-
-Nulo.
-
 <details><summary>Notas da verificação</summary>
 
-Verificador: As duas regras existem e divergem: `/^[0-9a-f-]{36}$/u` em student-portal-admin-page.tsx:384-387 e ACCOUNT_ID_V1 com toLowerCase em panel-hash-v1.ts:22-26. Mas o impacto descrito não se realiza. O valor validado em page.tsx:376-389 vem de window.history.state, escrito pelo próprio app (useHistoryStepV1, linhas 348-350) a partir de openedAccount.id. Esse id vem do servidor (UUID minúsculo do PostgreSQL) ou de panelHashAccountIdV1, que já normaliza. Não há caminho em que um id 'de 36 hífens' ou maiúsculo chegue ao parse, então recarregar a página e usar o botão Voltar não se comportam diferente hoje. Resta só uma limpeza de consistência, de ganho pequeno.
+Verificador: Confirmado. A lista `categories` é fixa (policy-layout-v1.tsx:21-89), e a categoria 'calendar' tem `fields: []` (l.79). O painel só renderiza `schoolCalendar?.(…)`/`schoolBells?.(…)` (l.226-233) e a barra de edição quando `calendarEditable` (l.194). Em student-settings-v1.tsx:740-741, `schoolEditors` só existe para `fixedScope.kind === 'school'`, e `calendarEditable` exige escola (l.760). Em turma, turno e aluno, a aba mostra apenas o título 'Datas e horários' e a descrição, sem nenhum dado ou ação. A correção, que filtra a categoria nas duas iterações e valida a categoria restaurada em useHistoryStepV1 (l.141-145), é correta. `initialCategory` só recebe 'grades' ou undefined (customization-target-v1.tsx:54). Severidade baixa.
 
 </details>
-
----
-
-### MAN-073 · BAIXA · A tela de entrada reinterpreta as mensagens do fluxo comparando prefixos de texto em português (acoplamento frágil e textos duplicados)
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal/auth/student-auth-v1.tsx:164-216`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/student-auth-v1.tsx#L164-L216) |
-| Categoria | manutencao |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C36 |
-| Outros locais | [`src/features/student-portal/auth/auth-flow-v1.ts:28-39`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/auth-flow-v1.ts#L28-L39)<br>[`src/features/student-portal/auth/auth-flow-v1.ts:92`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/auth-flow-v1.ts#L92)<br>[`src/features/student-portal/auth/auth-flow-v1.ts:230`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/auth-flow-v1.ts#L230)<br>[`src/features/student-portal/auth/auth-flow-v1.ts:247`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/auth-flow-v1.ts#L247)<br>[`tests/student-portal/ui/auth/auth-flow-v1.test.ts:28`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/auth/auth-flow-v1.test.ts#L28) |
-
-**Evidência**
-
-`````tsx
-student-auth-v1.tsx:174 `if (message.startsWith('Muitas tentativas'))`, :180 `if (message === 'Acesso ao Portal fechado.')`, :182 `if (message.startsWith('O serviço de acesso'))`, :188 `if (message.startsWith('Não foi possível conectar'))`, :196/203/209 `if (message.startsWith('Não foi possível entrar') ...)`.
-auth-flow-v1.ts:28-39 `failureMessage` gera exatamente esses textos ('Muitas tentativas. Aguarde antes de tentar novamente.', 'O serviço de acesso está temporariamente indisponível. Tente novamente.' etc.), que nunca são exibidos nos casos mapeados: AuthNoticeV1 (linhas 230-240) mostra notice.title/notice.text.
-`````
-
-**Problema**
-
-O 'contrato' entre o fluxo e a tela é o texto em português. Se alguém corrigir uma frase em failureMessage (por exemplo trocar 'Muitas tentativas' por 'Tentativas demais'), o aviso cai silenciosamente no ramo padrão (`{ tone: 'info', title: message }`). Some o tom correto e o texto amigável, e nenhum erro de tipo avisa. Há também duas camadas de texto para o mesmo estado: o fluxo escreve frases que só servem de chave, e a tela escreve as frases exibidas.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1. auth-flow-v1.ts:14-22: em StudentAuthStateV1, trocar `message?: string` por `notice?: 'rate-limited' | 'access-closed' | 'unavailable' | 'network' | 'wrong' | 'create-failed' | 'expired' | 'qr-replaced'`.
-2. auth-flow-v1.ts:28-39: renomear failureMessage para `failureNoticeV1(error, attemptedStep)`, que devolve o código ('rate-limited', 'access-closed', 'unavailable', 'network', 'create-failed' quando attemptedStep==='create', senão 'wrong'). Ajustar emit/reset nas linhas 68-72, 92 ('expired'), 117, 230 ('qr-replaced'), 237 e 247 ('expired').
-3. student-auth-v1.tsx:169-216: `noticeOfV1(notice, step)` vira um switch sobre o código. Os textos dos casos hoje não mapeados ('Não foi possível concluir o acesso. Leia o QR novamente.', 'O prazo para criar a senha terminou...', 'Não foi possível usar este QR...') passam para essa função. O invalidQr (linha 665) vira o código 'invalid-qr'.
-4. student-auth-v1.tsx:489: `state.message && ...` → `state.notice && ...`.
-5. Testes: tests/student-portal/ui/auth/auth-flow-v1.test.ts:28, 89, 211 e 226-233 passam a verificar `notice`. student-auth-v1.test.ts continua verificando o texto exibido ('Cartão não reconhecido').
-Validação: npm run verify, mais os dois arquivos de teste de auth.
-
-**Ganho**
-
-Remove a duplicação de textos e torna a correspondência verificada pelo TypeScript. Uma mudança de redação não quebra mais o aviso.
-
-**Risco / cuidados da correção**
-
-Baixo, restrito ao fluxo de entrada do Portal e aos seus testes.
-
----
-
-### MAN-074 · BAIXA · Etapa de verificação do Portal repete a explicação: nota 'Não é um erro' redundante com RiskIntroV1 (#846)
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal/auth/student-auth-v1.tsx:530-538`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/student-auth-v1.tsx#L530-L538) |
-| Categoria | interface |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C36 |
-| Outros locais | [`src/features/student-portal/auth/student-auth-v1.tsx:586-599`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/student-auth-v1.tsx#L586-L599)<br>[`src/features/student-portal/auth/student-auth-v1.css:634-642`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/student-auth-v1.css#L634-L642)<br>[`src/features/student-portal/auth/student-auth-v1.css:717-721`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/student-auth-v1.css#L717-L721) |
-
-**Evidência**
-
-`````tsx
-student-auth-v1.tsx:530-538:
-      {state.step === 'risk' ? (
-        <p className="pa-risk-note">
-          <Info size={15} aria-hidden="true" />
-          <span>
-            Essa verificação aparece de vez em quando, por exemplo depois de várias tentativas ou
-            numa conexão nova. Não é um erro.
-          </span>
-        </p>
-      ) : null}
-Na mesma etapa: eyebrow 'Só um instante' (linha 548), título 'Verificação rápida' (555) e RiskIntroV1 (593-596): 'Para proteger sua conta, precisamos confirmar que é você mesmo usando o portal. Leva só alguns segundos.'
-`````
-
-**Problema**
-
-A etapa 'risk' tem quatro camadas de texto para o mesmo fato. A nota final é justificativa do comportamento do sistema (quando a verificação aparece e por quê), o tipo de texto que a regra #846 manda deixar fora da tela, e repete o que RiskIntroV1 já diz. Num celular, ela empurra o botão para baixo sem acrescentar ação.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1. student-auth-v1.tsx: remover as linhas 530-538. O import `Info` (linha 17) continua necessário por NOTICE_ICONS_V1 (linha 223).
-2. student-auth-v1.css: remover `.pa-auth-card .pa-risk-note {...}` (634-638), `.pa-risk-note svg {...}` (639-642) e o seletor `.pa-auth-card .pa-risk-note,` da linha 718.
-3. `grep -rn "pa-risk-note\|Não é um erro" src tests` deve ficar vazio (hoje nenhum teste usa).
-Validação: npm run verify, mais o teste tests/student-portal/ui/auth/student-auth-v1.test.ts.
-
-**Ganho**
-
-Etapa de verificação mais curta e conforme a regra de textos mínimos.
-
-**Risco / cuidados da correção**
-
-Muito baixo.
-
----
-
-### MAN-075 · BAIXA · Widget Turnstile repete literais de contrato do servidor (hostname e action) e deixa o temporizador de 120 s ativo após falha ou expiração
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal/auth/turnstile-widget-v1.tsx:29-69`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/auth/turnstile-widget-v1.tsx#L29-L69) |
-| Categoria | manutencao |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C37 |
-| Outros locais | [`server/student-portal/auth/turnstile-v1.ts:8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/auth/turnstile-v1.ts#L8)<br>[`server/student-portal/auth/turnstile-v1.ts:74`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/auth/turnstile-v1.ts#L74)<br>[`server/student-portal/runtime/http-v1.ts:81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/runtime/http-v1.ts#L81)<br>[`server/student-portal/runtime/http-v1.ts:119`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/runtime/http-v1.ts#L119)<br>[`shared/student-portal-contracts/core-v1.ts:4`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/core-v1.ts#L4) |
-
-**Evidência**
-
-`````tsx
-41         action: 'student_portal_auth',
-68   const timer = setTimeout(fail, 120000);
-69   if (!sitekey || location.hostname !== 'aluno.escolaieda.com') fail();
-29   const fail = () => {
-30     if (!disposed) callbacks.unavailable();
-
-Servidor: server/student-portal/auth/turnstile-v1.ts:8 `export const TURNSTILE_ACTION_V1 = 'student_portal_auth';` e 74 `result.hostname === 'aluno.escolaieda.com' && result.action === TURNSTILE_ACTION_V1`. Contrato compartilhado já existente: shared/student-portal-contracts/core-v1.ts:4 `export const PORTAL_ORIGIN_V1 = 'https://aluno.escolaieda.com';`.
-`````
-
-**Problema**
-
-O servidor só aceita um token cujo `hostname` seja 'aluno.escolaieda.com' e cujo `action` seja TURNSTILE_ACTION_V1 (server/student-portal/auth/turnstile-v1.ts:8 e 74). O cliente repete esses valores como literais soltos: `action: 'student_portal_auth'` (41) e `location.hostname !== 'aluno.escolaieda.com'` (69). Se um lado mudar sem o outro, todo login com verificação de risco passa a falhar com "A verificação de segurança está indisponível.", sem erro de compilação. Já existe `PORTAL_ORIGIN_V1` no contrato compartilhado (shared/student-portal-contracts/core-v1.ts:4), usado inclusive por auth-v1.ts:29. O mesmo literal de origem aparece ainda em server/student-portal/runtime/http-v1.ts:81 e 119. TURNSTILE_ACTION_V1 também é importado pelos testes (tests/student-portal/auth/turnstile-v1.test.ts:4, 14, 26 e 73). Além disso, `const timer = setTimeout(fail, 120000)` (68) só é cancelado no `callback` de token (50) e no cleanup (81). Quando `fail()` roda pelo hostname (69), pela falha do script (76) ou pelo `error-callback`, ou quando o `timeout-callback` chama `callbacks.expired()` (59-61), o temporizador continua ativo e, ao vencer, chama `callbacks.unavailable()`. No caso do timeout, isso troca a orientação correta "A verificação terminou. Faça uma nova verificação." por "A verificação de segurança está indisponível.", além de repetir onToken(null).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) shared/student-portal-contracts/auth-v1.ts, contrato já compartilhado entre cliente e servidor: acrescentar `export const TURNSTILE_ACTION_V1 = 'student_portal_auth';`.
-2) server/student-portal/auth/turnstile-v1.ts:8: ANTES `export const TURNSTILE_ACTION_V1 = 'student_portal_auth';`; DEPOIS `import { TURNSTILE_ACTION_V1 } from '../../../shared/student-portal-contracts/auth-v1';` e `export { TURNSTILE_ACTION_V1 };`. A reexportação mantém o import de tests/student-portal/auth/turnstile-v1.test.ts:4. Linha 74: ANTES `result.hostname === 'aluno.escolaieda.com'`; DEPOIS `result.hostname === PORTAL_HOSTNAME_V1`, com `const PORTAL_HOSTNAME_V1 = new URL(PORTAL_ORIGIN_V1).hostname;` no topo do módulo e PORTAL_ORIGIN_V1 importado de core-v1.
-3) turnstile-widget-v1.tsx: importar `PORTAL_ORIGIN_V1` de core-v1 e `TURNSTILE_ACTION_V1` de auth-v1, e declarar `const PORTAL_HOSTNAME_V1 = new URL(PORTAL_ORIGIN_V1).hostname;`. Linha 41: ANTES `action: 'student_portal_auth',`; DEPOIS `action: TURNSTILE_ACTION_V1,`. Linha 69: ANTES `location.hostname !== 'aluno.escolaieda.com'`; DEPOIS `location.hostname !== PORTAL_HOSTNAME_V1`.
-4) Temporizador: declarar `let timer: ReturnType<typeof setTimeout> | undefined;` antes de `fail` (linha 29), com `const fail = () => { clearTimeout(timer); if (!disposed) callbacks.unavailable(); };`. No 'expired-callback' e no 'timeout-callback' (56-61), chamar `clearTimeout(timer)` antes de `callbacks.expired()`. Na linha 68: `timer = setTimeout(fail, 120_000);`. O `clearTimeout(timer)` do token (50) e do cleanup (81) continua.
-5) Opcional: em server/student-portal/runtime/http-v1.ts:81 e 119, trocar `origin !== 'https://aluno.escolaieda.com'` por `origin !== PORTAL_ORIGIN_V1`.
-6) Validar com `npx vitest run tests/student-portal/auth/turnstile-v1.test.ts tests/student-portal/ui/auth/student-auth-v1.test.ts` (este monta StudentRiskWidgetV1) e depois `npm run verify`. Os valores não mudam, então não há impacto em CSP, configuração Cloudflare ou sitekey.
-
-**Ganho**
-
-Elimina a classe de falha "login quebrado por divergência de literal" entre cliente e servidor e evita callbacks duplicados após falha.
-
-**Risco / cuidados da correção**
-
-Muito baixo: os valores não mudam, só passam a vir de uma fonte única.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: A duplicação de literais é real. O cliente usa 'student_portal_auth' (turnstile-widget-v1.tsx:41) e 'aluno.escolaieda.com' (69), e o servidor confere esses mesmos valores (turnstile-v1.ts:8 e 74), sem fonte comum, embora PORTAL_ORIGIN_V1 já exista em shared/student-portal-contracts/core-v1.ts:4. O temporizador de 120 s também continua ativo depois de fail(). Duas correções no texto do achado: (1) TURNSTILE_ACTION_V1 não é usado só no próprio arquivo; tests/student-portal/auth/turnstile-v1.test.ts:4, 14, 26 e 73 o importam do servidor, e por isso a reexportação proposta é necessária. (2) O efeito do temporizador não é só repetir callbacks. Se o 'timeout-callback' ocorrer antes de 120 s da montagem, a mensagem "A verificação terminou. Faça uma nova verificação." é trocada depois por "A verificação de segurança está indisponível.", que é uma orientação errada. Severidade baixa mantida.
-
-</details>
-
----
-
-### MAN-076 · BAIXA · redesign-v3.css.d.ts declara um export default inexistente (CSS é importado só por efeito colateral)
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal/redesign/redesign-v3.css.d.ts:1-2`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/redesign-v3.css.d.ts#L1-L2) |
-| Categoria | manutencao |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C38 |
-| Outros locais | [`src/features/gradebook/import/frequency-panel-v2.css.d.ts:1-2`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/frequency-panel-v2.css.d.ts#L1-L2)<br>[`src/features/student-portal-admin/shared/admin-page-v1.css.d.ts:1-2`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/admin-page-v1.css.d.ts#L1-L2)<br>[`src/features/student-portal-admin/overview/student-operations-v1.css.d.ts:1-2`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/overview/student-operations-v1.css.d.ts#L1-L2) |
-
-**Evidência**
-
-`````ts
-redesign-v3.css.d.ts:1-2
-declare const styles: { readonly [key: string]: string };
-export default styles;
-O arquivo é importado apenas como efeito colateral (portal-pages-v3.tsx:17 `import './redesign-v3.css';`), não é CSS Module (nome sem `.module.css`), e o par do mesmo lote portal-notices-v1.css.d.ts:1-2 usa `/** CSS side-effect module ... */ export {};` — padrão seguido por student-shell-v1.css.d.ts, student-grades-v1.css.d.ts etc.
-`````
-
-**Problema**
-
-A declaração de tipos promete `import styles from './redesign-v3.css'` com um mapa de classes, o que não existe em tempo de execução (o Vite não gera mapa para CSS comum). Um uso futuro compilaria sem erro e quebraria silenciosamente (classes `undefined`). É uma divergência entre tipo e runtime.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Substituir o conteúdo de src/features/student-portal/redesign/redesign-v3.css.d.ts por:
-/** CSS side-effect module shared by browser builds and the server test typecheck. */
-export {};
-Conferir com Grep que não há `import ... from './redesign-v3.css'` com default (hoje não há). O mesmo padrão incorreto existe em src/features/gradebook/import/frequency-panel-v2.css.d.ts, src/features/student-portal-admin/shared/admin-page-v1.css.d.ts, student-avatar-v1.css.d.ts, credentials/student-credentials-v1.css.d.ts e overview/student-operations-v1.css.d.ts — verificar em cada um se o CSS é importado só por efeito colateral antes de trocar.
-Validação: `npx tsc -p <tsconfig do servidor/testes> --noEmit` (o typecheck citado no comentário) e `npm run verify` no head final.
-
-**Ganho**
-
-Tipos fiéis ao runtime, evitando erros silenciosos de classes indefinidas.
-
-**Risco / cuidados da correção**
-
-Nulo se nenhum import default existir (confirmado por Grep).
-
----
-
-### MAN-077 · BAIXA · Aviso 'Sem aula hoje' aparece duas vezes na mesma tela do Horário
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal/redesign/schedule-page-v3.tsx:1069-1070`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/schedule-page-v3.tsx#L1069-L1070) |
-| Categoria | interface |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C38 |
-| Outros locais | [`src/features/student-portal/redesign/schedule-page-v3.tsx:924`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/schedule-page-v3.tsx#L924)<br>[`src/features/student-portal/redesign/schedule-page-v3.tsx:1131`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/schedule-page-v3.tsx#L1131)<br>[`tests/student-portal/ui/redesign/schedule-page-v3.test.tsx:192-207`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/redesign/schedule-page-v3.test.tsx#L192-L207) |
-
-**Evidência**
-
-`````tsx
-schedule-page-v3.tsx:1069-1070
-          {/* Today without school: why (ADM calendar). Otherwise the lesson going on now. */}
-          {todayOff ? <DayOffV3 day={todayOff} today /> : null}
-E, para o mesmo dia, no painel do celular (924): `{dayOff ? <DayOffV3 day={dayOff} today={isToday(weekday)} /> : null}` e na coluna do computador (1131): `{dayOff ? <DayOffV3 day={dayOff} today={isToday(day.weekday)} /> : null}`.
-O teste confirma a duplicidade: tests/student-portal/ui/redesign/schedule-page-v3.test.tsx:198 `expect(screen.getAllByText('Sem aula hoje')[0]).toBeTruthy();`
-`````
-
-**Problema**
-
-Num dia útil marcado como feriado/recesso no calendário do ADM, `todayOff` é exibido no topo e o painel do dia de hoje (que é o painel aberto por padrão no celular, `shown` = hoje) exibe o mesmo alerta 'Sem aula hoje' + 'Feriado · …' logo abaixo dos chips; no computador, o alerta do topo repete o da coluna de hoje. Com duas turmas (regular + integral), o alerta do painel ainda se repete por turma. Isso contraria a regra #846 (não repetir textos/avisos na interface): o motivo já está junto do horário esmaecido daquele dia.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1. schedule-page-v3.tsx:1069-1070 — remover as duas linhas (comentário e `{todayOff ? <DayOffV3 day={todayOff} today /> : null}`). Manter a variável `todayOff` (1049), que continua necessária em `lessonsToday` (1051).
-   Alternativa equivalente, se a responsável preferir o aviso no topo: manter 1070 e, em 924 e 1131, trocar `dayOff ?` por `dayOff && !isToday(weekday) ?` / `dayOff && !isToday(day.weekday) ?`.
-2. Teste: em tests/student-portal/ui/redesign/schedule-page-v3.test.tsx:198-199, trocar `getAllByText(...)[0]` por uma verificação de contagem (ex.: no painel do celular, `within(screen.getByRole('list', { name: 'Aulas de segunda-feira' }).parentElement!)` contém exatamente um 'Sem aula hoje'), garantindo que a duplicação não volte.
-Validação: `npx vitest run tests/student-portal/ui/redesign/schedule-page-v3.test.tsx` e conferência visual num feriado (ex.: relógio do preview em 2026-10-12).
-
-**Ganho**
-
-Tela mais limpa e alinhada à regra #846; menos elementos renderizados por segundo.
-
-**Risco / cuidados da correção**
-
-Baixo; apenas remoção de um alerta repetido.
-
----
-
-### MAN-078 · BAIXA · 'Meta do ano' e a faixa 'Mín.' do Boletim adivinham no navegador o mínimo de aprovação com constantes fixas (60/30/30/40) e heurísticas, em vez de receber o mínimo oficial
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal/workspace/annual-goal-v1.tsx:8-77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/annual-goal-v1.tsx#L8-L77) |
-| Categoria | manutencao |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | X9 |
-| Outros locais | [`src/features/student-portal/workspace/student-workspace-v1.tsx:63-92`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L63-L92)<br>[`src/features/student-portal/workspace/student-workspace-v1.tsx:811-827`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L811-L827)<br>[`src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts:213-214`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts#L213-L214)<br>[`src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts:392-395`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts#L392-L395)<br>[`server/gradebook/application/import/relational-import-writer.ts:623`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/relational-import-writer.ts#L623) |
-
-**Evidência**
-
-`````tsx
-8  /* Meta do ano (2º trimestre only). Same rule as the gradebook engine
-9   * (resolve-simplified-academic-engine-v1): a subject is approved directly when T1 + T2 + T3 reach
-10  * 60 of 100 (30 + 30 + 40). ...
-14 const ANNUAL_MINIMUM_MILLI_V1 = 60_000;
-15 const TERM_MAXIMUM_MILLI_V1 = { T1: 30_000, T2: 30_000, T3: 40_000 } as const;
-22 const agreesWithAnnualMinimumV1 = (mark: ScoreMarkV1) =>
-...
-25   mark.value * 100_000 >= mark.maximum * ANNUAL_MINIMUM_MILLI_V1 - 1e-6 === mark.meetsMinimum;
-...
-69   const neededMilli = ANNUAL_MINIMUM_MILLI_V1 - soFarMilli;
-
-student-workspace-v1.tsx:69  const TERM_VALUE_V1 = { T1: 30, T2: 30, T3: 40 };
-student-workspace-v1.tsx:811 const METER_MINIMUM_PERCENT_V1 = 60;
-Motor: resolve-simplified-academic-engine-v1.ts:395  recoveryRequired && term.roundedMilli * 5 < term.termMaximumMilli * 3
-relational-import-writer.ts:623  INSERT INTO gradebook.ano_letivo (ano, minimo_aprovacao, max_componentes_conselho) VALUES ($1, 60000, 2)
-`````
-
-**Problema**
-
-O mínimo de aprovação é dado do BN (gradebook.ano_letivo.minimo_aprovacao, lido em academic-reader-v1.ts como `minimum`). Mesmo assim, o bundle do Portal o reconstrói com constantes e heurísticas:
-- annual-goal-v1.tsx:14-15 fixa `ANNUAL_MINIMUM_MILLI_V1 = 60_000` e `TERM_MAXIMUM_MILLI_V1 = { T1: 30_000, T2: 30_000, T3: 40_000 }`. agreesWithAnnualMinimumV1 (22-25) tenta detectar outro mínimo comparando `meetsMinimum` com 60% e esconde a meta se discordar;
-- student-workspace-v1.tsx:69 (TERM_VALUE_V1), 84-92 (agreesWithSixtyPercentV1/minimumIsSixtyPercentV1) e 811 (METER_MINIMUM_PERCENT_V1 = 60) repetem a mesma adivinhação para 'Mín. 18 · Máx. 30'.
-A heurística só detecta outro mínimo quando alguma nota cai na faixa entre os dois mínimos. O código de guarda existe para uma configurabilidade que não existe de ponta a ponta: o único escritor grava 60000 (relational-import-writer.ts:623) e nenhuma operação altera minimo_aprovacao. O resultado é um cálculo da regra de aprovação na interface, que o AGENTS.md proíbe ('Interface ... não criam cálculos concorrentes'), mais 25 a 30 linhas de heurística. O uso das notas publicadas (am1/am2) para a meta é correto e deve ser mantido: o card só pode usar o que está na tela (spec R1/D3). Hoje não há resultado errado.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Abrir issue [BN][CONTRATO], porque o Self é contrato compartilhado. Em shared/student-portal-contracts/self-v1.ts (perfil), acrescentar o campo opcional `minimumApprovalMilli: z.number().int().positive().optional()`, com o mesmo campo no contrato interno shared/gradebook-contracts/student-portal/academic-student-reader-v1.ts (profile).
-2) server/student-portal/academic/academic-reader-v1.ts: incluir `minimumApprovalMilli: minimum` no profile montado pelo leitor e projetá-lo em academicToSelfV1 (linhas 246-301). Não usar terms[].roundedMilli: a meta continua somando só as notas publicadas e exibidas (periods[].final).
-3) src/features/student-portal/workspace/annual-goal-v1.tsx: remover ANNUAL_MINIMUM_MILLI_V1 (14) e agreesWithAnnualMinimumV1 (16-25). annualGoalV1 recebe `profile.minimumApprovalMilli` (devolve null se ausente, compatível com servidor antigo durante o deploy) e calcula `neededMilli = profile.minimumApprovalMilli - soFarMilli` (linha 69). Acrescentar 'minimumApprovalMilli' ao Pick da assinatura (linha 50).
-4) src/features/student-portal/workspace/student-workspace-v1.tsx: remover agreesWithSixtyPercentV1/minimumIsSixtyPercentV1 (84-92) e METER_MINIMUM_PERCENT_V1 (811). O 'Mín.' passa a `maximum * minimumApprovalMilli / 100_000` com o valor do perfil e é ocultado se o campo vier ausente.
-5) TERM_VALUE_V1 (69) e TERM_MAXIMUM_MILLI_V1 podem ficar como fallback de exibição do máximo, que já vem em cada nota (`final.maximum`).
-6) Testes: em tests/student-portal/ui, cobrir o card da meta e 'Mín. 18 · Máx. 30' com minimumApprovalMilli = 60000 (mesmo resultado de hoje) e sem o campo (card oculto). Em tests/student-portal/academic, conferir que o Self carrega o mínimo do ano. Validar com `npx vitest run` desses dois arquivos.
-
-**Ganho**
-
-Remove a cópia da regra acadêmica do navegador e as heurísticas que tentam adivinhar o mínimo; a meta passa a seguir exatamente o motor.
-
-**Risco / cuidados da correção**
-
-Baixo; exige mudança de contrato do Self (campo opcional, compatível).
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Real: a 'Meta do ano' replica no navegador a regra de aprovação direta com constantes fixas (annual-goal-v1.tsx:14-15) e heurísticas para adivinhar o mínimo (22-25; student-workspace-v1.tsx:84-92, 69 e 811). Isso contraria a regra do AGENTS.md de que a interface não cria cálculos concorrentes. Partes do achado, porém, estão erradas: (a) o cenário com minimo_aprovacao = 50000 não ocorre, porque o único escritor grava 60000 (relational-import-writer.ts:623) e nenhum UPDATE altera minimo_aprovacao (assessment-names-v1.ts:71 só muda nomes); (b) somar os AM publicados é intencional e obrigatório, pois o card só pode usar notas exibidas (comentário das linhas 10-12; spec R1/D3). A 'Opção A' com terms[].roundedMilli do motor usaria revisões não aprovadas e parciais ocultas e poderia divergir das notas da tela, exatamente o que sourceAgrees (academic-reader-v1.ts:486-492) checa. Por isso é insegura. (c) Os limiares 3/5 da PARA e da recuperação por trimestre são regra institucional (BN-DEC-035), não uma inconsistência. A correção foi reescrita para só enviar o mínimo oficial no Self e eliminar as heurísticas.
-
-</details>
-
----
-
-### MAN-079 · BAIXA · subjectInSentenceV1 põe preposições e conjunções em maiúscula ("Produção De Texto", "Etica E Cidadania")
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal/workspace/annual-goal-v1.tsx:81-93`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/annual-goal-v1.tsx#L81-L93) |
-| Categoria | interface |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C39 |
-| Outros locais | [`tests/student-portal/ui/workspace/annual-goal-v1.test.ts:121`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/workspace/annual-goal-v1.test.ts#L121)<br>[`src/student-portal/demo-data-v3.ts:356`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/demo-data-v3.ts#L356) |
-
-**Evidência**
-
-`````tsx
-85: export function subjectInSentenceV1(label: string): string {
-86:   if (label !== label.toLocaleUpperCase('pt-BR')) return label;
-87:   return label
-88:     .toLocaleLowerCase('pt-BR')
-89:     .replace(
-90:       /(^|[\s.(/-])(\p{L})/gu,
-91:       (_, before: string, letter: string) => before + letter.toLocaleUpperCase('pt-BR'),
-107: goalText = `... o que você precisa no 3º trimestre para fechar o ano em ${subjectInSentenceV1(subjectLabel)}.`;
-`````
-
-**Problema**
-
-A função põe em maiúscula a primeira letra de toda palavra, inclusive conectivos. Executei a mesma expressão: 'PRODUÇÃO DE TEXTO' vira 'Produção De Texto', 'ETICA E CIDADANIA' vira 'Etica E Cidadania' e 'HISTÓRIA DA BAHIA' vira 'História Da Bahia'. Rótulos com conectivos existem nos dados de demonstração modelados nas disciplinas reais (src/student-portal/portal-demo-app-v1.tsx:502 e src/student-portal/demo-data-v3.ts:356). Assim, a frase da Meta do ano mostra ao aluno uma grafia incorreta em pt-BR. Os testes (annual-goal-v1.test.ts:124-127) só cobrem nomes de uma ou duas palavras sem conectivo.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Em annual-goal-v1.tsx:85-93, manter os conectivos em minúscula, exceto no início:
-ANTES: `.replace(/(^|[\s.(/-])(\p{L})/gu, (_, before: string, letter: string) => before + letter.toLocaleUpperCase('pt-BR'))`
-DEPOIS:
-```ts
-const CONNECTIVES_V1 = new Set(['a','à','ao','aos','as','às','com','da','das','de','do','dos','e','em','na','nas','no','nos','o','os','ou','para','por']);
-...
-.replace(/(^|[\s.(/-])(\p{L}+)/gu, (match: string, before: string, word: string, offset: number) =>
-  offset > 0 && CONNECTIVES_V1.has(word)
-    ? match
-    : before + word.charAt(0).toLocaleUpperCase('pt-BR') + word.slice(1),
-)
-```
-Acrescentar em tests/student-portal/ui/workspace/annual-goal-v1.test.ts (bloco das linhas 120-129): `expect(subjectInSentenceV1('PRODUÇÃO DE TEXTO')).toBe('Produção de Texto')` e `expect(subjectInSentenceV1('ETICA E CIDADANIA')).toBe('Etica e Cidadania')`, mantendo os casos atuais ('Ed. Física' continua igual). Validar rodando só esse arquivo de teste.
-
-**Ganho**
-
-A frase da Meta do ano passa a mostrar o nome da disciplina com a grafia correta em pt-BR.
-
-**Risco / cuidados da correção**
-
-Baixo: muda só a apresentação do nome dentro da frase.
-
----
-
-### MAN-080 · BAIXA · Rótulos 'mínimo X' do medidor e 'selo' no cabeçalho do trimestre com contraste abaixo de 4,5:1
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/features/student-portal/workspace/student-workspace-v1.css:2024-2035`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L2024-L2035) |
-| Categoria | interface |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C40 |
-| Outros locais | [`src/features/student-portal/workspace/student-workspace-v1.tsx:829-848`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.tsx#L829-L848)<br>[`src/features/student-portal/workspace/student-workspace-v1.css:2259-2263`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/workspace/student-workspace-v1.css#L2259-L2263) |
-
-**Evidência**
-
-`````css
-2024 .pa-score-meter-minimum-label {
-2025   position: absolute;
-2026   top: calc(100% + 0.2rem);
-2027   color: var(--pa-head-ink, #0f2747);
-2028   font-size: 0.55rem;
-2029   font-weight: 650;
-...
-2032   opacity: 0.6;
-...
-2045 .pa-score-head--brilliant .pa-score-meter-value,
-2046 .pa-score-head--brilliant .pa-score-meter-minimum-label {
-2047   color: #854f0b;
-...
-1975 .pa-status-seal {
-...
-1979   color: #a2620f;
-1980   font-size: 0.48em;
-`````
-
-**Problema**
-
-O texto visível "mínimo 18,0" sob o medidor (TSX 843–848) tem 0,55rem (~8,8 px) com `opacity: 0.6`. Contrastes calculados pela fórmula WCAG sobre o fundo real do cabeçalho (`--pa-head-fill`): acima do mínimo, #0c447c a 60% sobre #eaf3fc = 3,22:1; abaixo do mínimo, #791f1f a 60% sobre #fcefef = 3,44:1; Brilhante, #854f0b a 60% sobre o dourado (#fff3d6/#fde9b5/#fac775) = 2,66/2,55/2,24:1. O "selo" (1975–1984), #a2620f sobre o mesmo dourado, fica em 4,44/4,08/3,14:1. A WCAG 1.4.3 exige 4,5:1 para texto pequeno, e o próprio arquivo registra metas AA (linhas 266–267 e 282–283). O aria-label do medidor (TSX 832) atende leitores de tela, mas quem tem baixa visão lê o texto visível. Em segundo plano, #854f0b (2047 e 2259–2263) cai a 4,32:1 na parada #fac775 do gradiente.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) 2027–2032. ANTES: `color: var(--pa-head-ink, #0f2747); ... opacity: 0.6;` DEPOIS: `color: var(--pa-head-soft, #475569);` e apagar `opacity: 0.6;` (linha 2032). Ficam #185fa5 sobre #eaf3fc = 5,82:1 e #a32d2d sobre #fcefef = 6,31:1, mantendo a hierarquia pelo tamanho e pela cor mais suave.
-2) 2047: `color: #854f0b;` → `color: #7a4a0a;` (≥ 4,80:1 em todas as paradas douradas). Aplicar a mesma troca em 2262 (rótulo, legenda da nota e tendência do cabeçalho Brilhante).
-3) 1979: `color: #a2620f;` → `color: #7a4a0a;`.
-Nada muda em TSX, testes ou contratos.
-Validação: medir com o seletor de contraste do DevTools ou com o axe na tela Disciplina para cada faixa (acima, abaixo e Brilhante, com o gradiente em movimento).
-
-**Ganho**
-
-Texto informativo legível para quem tem baixa visão (WCAG 1.4.3 AA), mantendo o visual.
-
-**Risco / cuidados da correção**
-
-Visual leve: o rótulo fica um pouco mais escuro. Validar com o responsável.
-
----
-
-### MAN-081 · BAIXA · Descrições lidas por leitor de tela no Banco expõem detalhes internos e duplicam o catálogo de notesSections
-
-| Campo | Valor |
-|---|---|
-| Local | [`src/platform/gradebook-workspace-shell.tsx:24-62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/gradebook-workspace-shell.tsx#L24-L62) |
-| Categoria | interface |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C42 |
-| Outros locais | [`src/platform/notes-module.ts:35-85`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/notes-module.ts#L35-L85)<br>[`tests/gradebook/centers-retirement-v1.test.tsx:41-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/centers-retirement-v1.test.tsx#L41-L43) |
-
-**Evidência**
-
-`````tsx
-28:     description: 'Importe e reconheça planilhas sem persistir dados acadêmicos no navegador.',
-33:     description: 'Explore as lentes oficiais de desempenho sem recalcular resultados na interface.',
-39:       'Abra a fila oficial, registre decisões humanas e feche a turma institucionalmente.',
-45:       'Entenda pendências atuais da fonte e as ações sugeridas, sem correção automática.',
-60:     description: 'Administre com segurança o ciclo de vida dos anos letivos materializados.',
-...
-400:         <p className="sr-only">{surface.description}</p>
-
-src/platform/notes-module.ts:35-85 (mesmas 7 seções com outros textos):
-39:     description: 'Importar e reconhecer planilhas de notas XLSB, XLSX e XLS.',
-81:     description: 'Administrar o ciclo de vida dos anos letivos do Banco de Notas.',
-`````
-
-**Problema**
-
-Cada painel do Banco começa com um parágrafo sr-only (linha 400) que o leitor de tela anuncia ao entrar na área. Os textos são notas de implementação ('sem persistir dados acadêmicos no navegador', 'sem recalcular resultados na interface', 'anos letivos materializados', 'sem correção automática'), exatamente o tipo de detalhe interno que a regra #846 (AGENTS.md, 'Textos nas interfaces') manda manter fora das telas. O nome do painel já vem do rótulo da área.
-
-Além disso, GRADEBOOK_WORKSPACE_SURFACES repete id/rótulo/descrição das mesmas sete seções que notes-module.ts:notesSections, com textos diferentes ('Importação' × 'Importação manual', descrições distintas). Um teste (centers-retirement-v1.test.tsx:41-43) só garante que os ids coincidem. Nenhum teste lê essas descrições (grep confirma).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) gradebook-workspace-shell.tsx:24-62: remover o campo `description` de todos os itens, deixando `{ id, label }`.
-2) Linha 400: apagar `<p className="sr-only">{surface.description}</p>`.
-3) (Opcional, menos duplicação) Derivar ids e rótulos de notesSections: `export const GRADEBOOK_WORKSPACE_SURFACES = notesSections.map(({ id, label }) => ({ id, label: id === defaultNotesSectionId ? 'Importação' : label }))`. Isso exige tipar `id` em notes-module.ts como união literal (`as const satisfies NotesSection[]`) para manter GradebookWorkspaceSurfaceId. Se fizer, o teste centers-retirement-v1.test.tsx:41-43 vira redundante e pode ser simplificado.
-4) Conferir com `grep -rn "description" src/platform/gradebook-workspace-shell.tsx` que não sobra uso.
-Validação: com leitor de tela (NVDA/VoiceOver), abrir #/banco-de-notas?area=audit e conferir que só o rótulo da área é anunciado.
-
-**Ganho**
-
-Cumpre a regra #846, tira jargão técnico do que o leitor de tela anuncia e elimina 15 linhas de textos paralelos ao catálogo oficial de seções.
-
-**Risco / cuidados da correção**
-
-Muito baixo; não há teste nem consumidor desses textos.
 
 ---

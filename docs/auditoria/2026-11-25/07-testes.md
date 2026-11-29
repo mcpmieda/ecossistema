@@ -4,111 +4,93 @@
 
 
 
-**Total:** 96 achados — CRÍTICA: 0 · ALTA: 0 · MÉDIA: 16 · BAIXA: 79 · INFO: 1
-
-Parte 1 de 2.
+**Total:** 77 achados — CRÍTICA: 0 · ALTA: 0 · MÉDIA: 8 · BAIXA: 68 · INFO: 1
 
 ## Índice desta parte
 
 | ID | Sev. | Título | Local |
 |---|---|---|---|
-| [TST-001](07-testes.md#tst-001--média--teste-de-fuso-da-coleta-depende-do-relógio-o-caminho-de-rejeição-só-roda-entre-0000-e-0659-de-brasília) | MÉDIA | Teste de fuso da coleta depende do relógio: o caminho de rejeição só roda entre 00:00 e 06:59 de Brasília | [`tests/attendance/postgres-v2.test.ts:185-224`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/postgres-v2.test.ts#L185-L224) |
-| [TST-002](07-testes.md#tst-002--média--teste-de-vazamento-do-dry-run-entra-passa-mesmo-quando-nada-falha-o-erro-sentinela-é-capturado-pelo-próprio-catch) | MÉDIA | Teste de vazamento do dry-run Entra passa mesmo quando nada falha: o erro-sentinela é capturado pelo próprio catch | [`tests/entra/maintenance-plan.test.ts:259-277`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/entra/maintenance-plan.test.ts#L259-L277) |
-| [TST-003](07-testes.md#tst-003--média--294-linhas-idênticas-de-fixture-e-harness-duplicadas-entre-os-dois-testes-de-ui-do-conselho-v3-com-espera-real-de-20-ms-a-cada-interação) | MÉDIA | 294 linhas idênticas de fixture e harness duplicadas entre os dois testes de UI do Conselho V3, com espera real de 20 ms a cada interação | [`tests/gradebook/council-v3/relational-council-review-fixes-v3.test.ts:12-305`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-review-fixes-v3.test.ts#L12-L305) |
-| [TST-004](07-testes.md#tst-004--média--testes-f9-leem-o-código-fonte-e-fixam-strings-de-implementação-e-textos-explicativos-de-erro-contra-a-regra-846-e-duplicando-testes-de-comportamento) | MÉDIA | Testes F9 leem o código-fonte e fixam strings de implementação e textos explicativos de erro, contra a regra #846 e duplicando testes de comportamento | [`tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts:68-114`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts#L68-L114) |
-| [TST-005](07-testes.md#tst-005--média--laboratório-de-leitor-candidato-testa-um-acessor-denso-que-a-produção-nunca-adotou-reescrevendo-o-fonte-de-produção-por-regex-a-cada-execução) | MÉDIA | Laboratório de 'leitor candidato' testa um acessor denso que a produção nunca adotou, reescrevendo o fonte de produção por regex a cada execução | [`tests/gradebook/fixtures/reader-candidate-v1.ts:14-117`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/fixtures/reader-candidate-v1.ts#L14-L117) |
-| [TST-006](07-testes.md#tst-006--média--testes-continuam-exercitando-o-leitor-denso-d1s1-candidato-rejeitado-por-um-bundle-que-reescreve-o-código-de-produção-com-regex) | MÉDIA | Testes continuam exercitando o leitor 'denso' (D1/S1), candidato rejeitado, por um bundle que reescreve o código de produção com regex | [`tests/gradebook/fixtures/reader-candidate-v1.ts:14-117`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/fixtures/reader-candidate-v1.ts#L14-L117) |
-| [TST-007](07-testes.md#tst-007--média--testes-que-comparam-texto-do-código-fonte-do-importador-triplicados-e-sem-verificar-comportamento) | MÉDIA | Testes que comparam texto do código-fonte do importador, triplicados e sem verificar comportamento | [`tests/gradebook/import-structure/import-structure.test.ts:64-211`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import-structure/import-structure.test.ts#L64-L211) |
-| [TST-008](07-testes.md#tst-008--média--suíte-de-567-linhas-testa-o-patch-do-sheetjs-escola-ref1-candidato-rejeitado-e-nunca-publicado) | MÉDIA | Suíte de 567 linhas testa o patch do SheetJS 'escola-ref1', candidato rejeitado e nunca publicado | [`tests/gradebook/import/sheetjs-reference-copy-v1.test.ts:1-567`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/sheetjs-reference-copy-v1.test.ts#L1-L567) |
-| [TST-009](07-testes.md#tst-009--média--current-project-state-v1-obriga-o-project_state-a-manter-um-estado-de-migrations-desatualizado-e-precisa-ser-editado-a-cada-migration-nova) | MÉDIA | current-project-state-v1 obriga o PROJECT_STATE a manter um estado de migrations desatualizado e precisa ser editado a cada migration nova | [`tests/gradebook/integration/current-project-state-v1.test.ts:46-251`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/current-project-state-v1.test.ts#L46-L251) |
-| [TST-010](07-testes.md#tst-010--média--final-1-documentation-fixa-o-hash-git-do-workflow-de-ci-e-textos-históricos-e-cada-mudança-de-ci-exige-editar-um-teste-do-banco-de-notas) | MÉDIA | final-1-documentation fixa o hash Git do workflow de CI e textos históricos, e cada mudança de CI exige editar um teste do Banco de Notas | [`tests/gradebook/integration/final-1-documentation.test.ts:192-204`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L192-L204) |
-| [TST-011](07-testes.md#tst-011--média--testes-de-nota-inválida-aceitam-o-comportamento-anterior-à-bn-dec-045-e-não-detectam-regressão-ao-bloqueio-total) | MÉDIA | Testes de nota inválida aceitam o comportamento anterior à BN-DEC-045 e não detectam regressão ao bloqueio total | [`tests/gradebook/onedrive-sync/process-workbook-v1.test.ts:103-124`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/onedrive-sync/process-workbook-v1.test.ts#L103-L124) |
-| [TST-012](07-testes.md#tst-012--média--teste-fixa-documento-que-cita-teste-apagado-e-afirma-socket-único-por-sessão-adm--provado-em-teste) | MÉDIA | Teste fixa documento que cita teste apagado e afirma 'socket único por sessão ADM — PROVADO EM TESTE' | [`tests/live-data/live-resilience-current-state-v1.test.ts:19-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/live-data/live-resilience-current-state-v1.test.ts#L19-L35) |
-| [TST-013](07-testes.md#tst-013--média--testes-de-escrita-de-foto-rodam-sobre-schema-0001-0002-e-com-durablepayloadfalse-configuração-que-produção-não-usa-produção-0001-0006--staging-obrigatório) | MÉDIA | Testes de escrita de foto rodam sobre schema 0001-0002 e com durablePayload=false, configuração que produção não usa (produção: 0001-0006 + staging obrigatório) | [`tests/student-portal/admin/photo-write-1119.postgres.ts:99-150`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/photo-write-1119.postgres.ts#L99-L150) |
-| [TST-014](07-testes.md#tst-014--média--teste-de-rlsacl-de-fotos-valida-schema-montado-à-mão-mais-permissivo-que-a-migration-0005) | MÉDIA | Teste de RLS/ACL de fotos valida schema montado à mão, mais permissivo que a migration 0005 | [`tests/student-portal/admin/student-photo-1119.postgres.ts:67-180`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/student-photo-1119.postgres.ts#L67-L180) |
-| [TST-015](07-testes.md#tst-015--média--gate-de-deploy-reprova-por-p95p99-de-relógio-real-em-login-5-com-scrypt-concorrente) | MÉDIA | Gate de deploy reprova por p95/p99 de relógio real em login-5 com scrypt concorrente | [`tests/student-portal/load/harness-scenarios-v1.ts:364-382`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/harness-scenarios-v1.ts#L364-L382) |
-| [TST-016](07-testes.md#tst-016--média--sete-suítes-postgresql-de-conciliação-repetem-o-bootstrap-e-aplicam-subconjuntos-divergentes-de-migrations-nunca-a-cadeia-de-produção) | MÉDIA | Sete suítes PostgreSQL de conciliação repetem o bootstrap e aplicam subconjuntos divergentes de migrations, nunca a cadeia de produção | [`tests/student-portal/runtime/reconciliation-core.postgres.ts:46-87`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/reconciliation-core.postgres.ts#L46-L87) |
-| [TST-017](07-testes.md#tst-017--baixa--frequency-postgresql-v2-não-dispara-quando-muda-o-teste-nativo-testscollectorpairing-admission-v2-e-não-tem-concurrency) | BAIXA | Frequency PostgreSQL V2 não dispara quando muda o teste nativo tests/collector/pairing-admission-v2 (e não tem concurrency) | [`.github/workflows/frequency-postgres-v2.yml:3-26`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/frequency-postgres-v2.yml#L3-L26) |
-| [TST-018](07-testes.md#tst-018--baixa--teste-de-ci-valida-o-schema-legado-streamsversions-removido-do-banco-migrationspostgres) | BAIXA | Teste de CI valida o schema legado streams/versions, removido do banco (migrations/postgres) | [`migrations/postgres/0002_gradebook_production_v1.sql:1-30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/postgres/0002_gradebook_production_v1.sql#L1-L30) |
-| [TST-019](07-testes.md#tst-019--baixa--código-de-produção-do-dashboard-moldado-por-um-teste-que-lê-o-texto-fonte-comentário-e-nosonar) | BAIXA | Código de produção do Dashboard moldado por um teste que lê o texto-fonte (comentário e NOSONAR) | [`server/gradebook/application/read-models/performance/performance-dashboard-v5.ts:40-45`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-dashboard-v5.ts#L40-L45) |
-| [TST-020](07-testes.md#tst-020--baixa--readsealsv1-o-caminho-individual-sealsofv1-e-o-lote-sem-cache-são-inalcançáveis-em-produção-e-só-os-testes-os-exercitam) | BAIXA | readSealsV1: o caminho individual (sealsOfV1) e o lote sem cache são inalcançáveis em produção e só os testes os exercitam | [`server/student-portal/admin/seals-read-v1.ts:103-184`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/seals-read-v1.ts#L103-L184) |
-| [TST-021](07-testes.md#tst-021--baixa--classificação-de-leituraescrita-do-limitador-do-adm-testada-em-quatro-arquivos-com-casos-sobrepostos-e-uma-asserção-redundante) | BAIXA | Classificação de leitura/escrita do limitador do ADM testada em quatro arquivos, com casos sobrepostos e uma asserção redundante | [`tests/admin-session-cap-and-reconciliation-reads-revisao.test.ts:68-82`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/admin-session-cap-and-reconciliation-reads-revisao.test.ts#L68-L82) |
-| [TST-022](07-testes.md#tst-022--baixa--helpers-do-comentário-de-frequência-duplicados-em-dois-arquivos-de-teste-que-podem-ser-fundidos) | BAIXA | Helpers do comentário de frequência duplicados em dois arquivos de teste que podem ser fundidos | [`tests/attendance/frequency-comment-open-day-v2.test.ts:10-37`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/frequency-comment-open-day-v2.test.ts#L10-L37) |
-| [TST-023](07-testes.md#tst-023--baixa--asserções-rejectstobedefined-aceitam-qualquer-erro-inclusive-falha-de-fixture-ou-typeerror) | BAIXA | Asserções `rejects.toBeDefined()` aceitam qualquer erro, inclusive falha de fixture ou TypeError | [`tests/attendance/postgres-v2.test.ts:1658-1682`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/postgres-v2.test.ts#L1658-L1682) |
-| [TST-024](07-testes.md#tst-024--baixa--testes-de-voltar-do-celular-dormem-cerca-de-14-s-de-tempo-real-ticks-de-450600-ms-e-um-deles-vaza-stub-global-quando-falha) | BAIXA | Testes de 'voltar' do celular dormem cerca de 14 s de tempo real (ticks de 450/600 ms) e um deles vaza stub global quando falha | [`tests/back-heroui-windows-v1.test.tsx:8-201`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/back-heroui-windows-v1.test.tsx#L8-L201) |
-| [TST-025](07-testes.md#tst-025--baixa--checagens-textuais-do-workflow-de-deploy-d1-histórico-duplicam-o-teste-que-executa-o-próprio-script-do-workflow) | BAIXA | Checagens textuais do workflow de deploy (D1 histórico) duplicam o teste que executa o próprio script do workflow | [`tests/cloudflare-paid-runtime.test.ts:28-40`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/cloudflare-paid-runtime.test.ts#L28-L40) |
-| [TST-026](07-testes.md#tst-026--baixa--teste-do-workflow-oidc-do-entra-fixa-detalhes-cosméticos-horário-do-cron-e-textos-do-resumo-que-não-são-propriedades-de-segurança) | BAIXA | Teste do workflow OIDC do Entra fixa detalhes cosméticos (horário do cron e textos do resumo) que não são propriedades de segurança | [`tests/entra/operations-oidc-workflow.test.ts:29-81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/entra/operations-oidc-workflow.test.ts#L29-L81) |
-| [TST-027](07-testes.md#tst-027--baixa--testes-dependentes-da-ordem-estado-criado-num-it-é-exigido-em-outro-conselho-v3-e-tratamento-de-diagnósticos) | BAIXA | Testes dependentes da ordem: estado criado num `it` é exigido em outro (Conselho V3 e Tratamento de diagnósticos) | [`tests/gradebook/council-v3/relational-council-service-v3.test.ts:359-449`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-service-v3.test.ts#L359-L449) |
-| [TST-028](07-testes.md#tst-028--baixa--fixture-sql-student-presentation-relation-substitui-a-view-real-por-uma-versão-legada-divergente-em-8-suítes) | BAIXA | Fixture SQL 'student-presentation-relation' substitui a view real por uma versão legada divergente em 8 suítes | [`tests/gradebook/fixtures/student-presentation-relation.sql:1-10`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/fixtures/student-presentation-relation.sql#L1-L10) |
-| [TST-029](07-testes.md#tst-029--baixa--import-audit-contract-v1-só-afirma-valores-de-literais-montados-no-próprio-teste) | BAIXA | import-audit-contract-v1 só afirma valores de literais montados no próprio teste | [`tests/gradebook/import-audit-contracts/import-audit-contract-v1.test.ts:1-172`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import-audit-contracts/import-audit-contract-v1.test.ts#L1-L172) |
-| [TST-030](07-testes.md#tst-030--baixa--testes-de-importworkbookbatch-duplicados-em-três-arquivos-cada-um-com-seu-próprio-sheetjs-falso) | BAIXA | Testes de importWorkbookBatch duplicados em três arquivos, cada um com seu próprio SheetJS falso | [`tests/gradebook/import-structure/import-structure.test.ts:146-196`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import-structure/import-structure.test.ts#L146-L196) |
-| [TST-031](07-testes.md#tst-031--baixa--testes-dependentes-da-ordem-de-execução-no-mesmo-arquivo-estado-pglite-herdado-do-teste-anterior) | BAIXA | Testes dependentes da ordem de execução no mesmo arquivo (estado PGlite herdado do teste anterior) | [`tests/gradebook/import/authoritative-snapshot-862-postgres.test.ts:215-225`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/authoritative-snapshot-862-postgres.test.ts#L215-L225) |
-| [TST-032](07-testes.md#tst-032--baixa--bugs-nos-próprios-testes-ternário-sempre-null-e-assert-condicional-que-pode-nunca-rodar) | BAIXA | Bugs nos próprios testes: ternário sempre null e assert condicional que pode nunca rodar | [`tests/gradebook/import/authoritative-snapshot-862.test.ts:30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/authoritative-snapshot-862.test.ts#L30) |
-| [TST-033](07-testes.md#tst-033--baixa--ferramental-de-benchmark-dentro-de-testes-de-ci-ramo-legado-morto-consolelog-em-toda-execução-escrita-em-arquivo-e-perfil-baseline) | BAIXA | Ferramental de benchmark dentro de testes de CI: ramo legado morto, console.log em toda execução, escrita em arquivo e perfil 'baseline' | [`tests/gradebook/import/bounded-import-queue.test.ts:535-588`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/bounded-import-queue.test.ts#L535-L588) |
-| [TST-034](07-testes.md#tst-034--baixa--oráculos-com-as-regex-antigas-nosonar-rodam-cerca-de-84-mil-iterações-por-ci-para-provar-equivalência-já-verificada) | BAIXA | Oráculos com as regex antigas (NOSONAR) rodam cerca de 84 mil iterações por CI para provar equivalência já verificada | [`tests/gradebook/import/regex-replacements-s8786.test.ts:6-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/regex-replacements-s8786.test.ts#L6-L83) |
-| [TST-035](07-testes.md#tst-035--baixa--bootstrap-pglite-do-schema-repetido-em-8-arquivos-do-lote-15-no-repositório-e-atomicity-v11-reimplementa-a-fixture-de-idempotência) | BAIXA | Bootstrap PGlite do schema repetido em 8 arquivos do lote (15 no repositório), e atomicity-v11 reimplementa a fixture de idempotência | [`tests/gradebook/import/relational-import-atomicity-v11.test.ts:86-180`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/relational-import-atomicity-v11.test.ts#L86-L180) |
-| [TST-036](07-testes.md#tst-036--baixa--relational-import-native-v9-compara-sql-literal-com-quebras-de-linha-e-indentação-e-o-número-exato-de-chamadas) | BAIXA | relational-import-native-v9 compara SQL literal, com quebras de linha e indentação, e o número exato de chamadas | [`tests/gradebook/import/relational-import-native-v9.test.ts:117-209`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/relational-import-native-v9.test.ts#L117-L209) |
-| [TST-037](07-testes.md#tst-037--baixa--testes-congelam-que-a-guarda-da-resposta-v9-aceita-qualquer-summary-enquanto-a-ui-lê-summarycommittedwrites-sem-checagem-o-resumo-carrega-cerca-de-19-campos-constantes) | BAIXA | Testes congelam que a guarda da resposta V9 aceita qualquer 'summary', enquanto a UI lê summary.committedWrites sem checagem; o resumo carrega cerca de 19 campos constantes | [`tests/gradebook/import/relational-v10-current-class-filter.test.ts:88-96`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/relational-v10-current-class-filter.test.ts#L88-L96) |
-| [TST-038](07-testes.md#tst-038--baixa--historical-memory-boundary-exige-que-o-arquivo-de-memória-declare-como-autoridade-atual-um-arquivo-que-não-existe) | BAIXA | historical-memory-boundary exige que o arquivo de memória declare como 'autoridade atual' um arquivo que não existe | [`tests/gradebook/integration/historical-memory-boundary-v1.test.ts:29-34`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/historical-memory-boundary-v1.test.ts#L29-L34) |
-| [TST-039](07-testes.md#tst-039--baixa--testes-do-adaptador-postgresql-espalhados-e-redundantes-portas-nativas-json-oid-25-diagnóstico) | BAIXA | Testes do adaptador PostgreSQL espalhados e redundantes (portas nativas, JSON OID 25, diagnóstico) | [`tests/gradebook/integration/retired-d1-boundary-v1.test.ts:80-102`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/retired-d1-boundary-v1.test.ts#L80-L102) |
-| [TST-040](07-testes.md#tst-040--baixa--testes-waveretired-666-comparam-texto-de-código-fonte-e-documentos-históricos-com-asserções-vazias-e-duplicadas) | BAIXA | Testes 'wave'/'retired-666' comparam texto de código-fonte e documentos históricos, com asserções vazias e duplicadas | [`tests/gradebook/integration/wave-17-final-integration.test.ts:29-88`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-17-final-integration.test.ts#L29-L88) |
-| [TST-041](07-testes.md#tst-041--baixa--chave-rsa-2048-gerada-13-vezes-por-execução-e-helper-de-credencial-graph-duplicado) | BAIXA | Chave RSA-2048 gerada 13 vezes por execução e helper de credencial Graph duplicado | [`tests/gradebook/onedrive-sync/links-v1.test.ts:1131-1155`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/onedrive-sync/links-v1.test.ts#L1131-L1155) |
-| [TST-042](07-testes.md#tst-042--baixa--teste-do-coordenador-chama-métodos-privados-ligando-o-protótipo-a-um-objeto-falso) | BAIXA | Teste do coordenador chama métodos privados ligando o protótipo a um objeto falso | [`tests/gradebook/onedrive-sync/notas-sync-worker-v1.test.ts:418-486`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/onedrive-sync/notas-sync-worker-v1.test.ts#L418-L486) |
-| [TST-043](07-testes.md#tst-043--baixa--testes-http-de-transporte-v1-aposentado-duplicam-legacy-retirement-1079) | BAIXA | Testes HTTP de transporte V1 aposentado duplicam legacy-retirement-1079 | [`tests/gradebook/operational-workspace/operational-workspace-http-v1.test.ts:62-157`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/operational-workspace/operational-workspace-http-v1.test.ts#L62-L157) |
-| [TST-044](07-testes.md#tst-044--baixa--performance-dashboard-v5-ui-e-o-teste-de-css-do-learning-conferem-classes-regex-de-jsx-e-valores-de-css-em-vez-de-comportamento) | BAIXA | performance-dashboard-v5-ui e o teste de CSS do learning conferem classes, regex de JSX e valores de CSS em vez de comportamento | [`tests/gradebook/performance-ui/performance-dashboard-v5-ui.test.ts:21-96`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance-ui/performance-dashboard-v5-ui.test.ts#L21-L96) |
-| [TST-045](07-testes.md#tst-045--baixa--testes-pglite-de-desempenho-reconstroem-o-schema-com-alters-manuais-sem-os-checks-reais-e-repetem-o-mesmo-adaptador) | BAIXA | Testes PGlite de Desempenho reconstroem o schema com ALTERs manuais, sem os CHECKs reais, e repetem o mesmo adaptador | [`tests/gradebook/performance/parallel-recovery-844.test.ts:29-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/parallel-recovery-844.test.ts#L29-L83) |
-| [TST-046](07-testes.md#tst-046--baixa--cenários-de-para-bn-dec-035-testados-em-dobro-entre-848-e-850-e-o-marcador--de-gradevalue-também) | BAIXA | Cenários de PARA (BN-DEC-035) testados em dobro entre 848 e 850, e o marcador '*' de GradeValue também | [`tests/gradebook/performance/parallel-visibility-848.test.ts:31-94`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/parallel-visibility-848.test.ts#L31-L94) |
-| [TST-047](07-testes.md#tst-047--baixa--variável-morta-no-oráculo-de-contagens-852-hasgain--void-hasgain) | BAIXA | Variável morta no oráculo de contagens #852 (hasGain / void hasGain) | [`tests/gradebook/performance/performance-count-proof-852.test.ts:116-123`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/performance-count-proof-852.test.ts#L116-L123) |
-| [TST-048](07-testes.md#tst-048--baixa--teste-de-recusa-de-1010-pares-e-orçamento-de-2-mb-repetidos-entre-arquivos-de-desempenho) | BAIXA | Teste de recusa de 1.010 pares e orçamento de 2 MB repetidos entre arquivos de Desempenho | [`tests/gradebook/performance/relational-performance-bounds-v2.test.ts:93-109`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/relational-performance-bounds-v2.test.ts#L93-L109) |
-| [TST-049](07-testes.md#tst-049--baixa--storage-runtime-boundary-v1testts-é-inteiramente-redundante-config-texto-do-seletor-e-documentação) | BAIXA | storage-runtime-boundary-v1.test.ts é inteiramente redundante (config, texto do seletor e documentação) | [`tests/gradebook/postgres-cutover/storage-runtime-boundary-v1.test.ts:10-38`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/postgres-cutover/storage-runtime-boundary-v1.test.ts#L10-L38) |
-| [TST-050](07-testes.md#tst-050--baixa--current-cross-schema-indexes-v1testts-repete-literalmente-current-gradebook-schema-v1testts99-118) | BAIXA | current-cross-schema-indexes-v1.test.ts repete literalmente current-gradebook-schema-v1.test.ts:99-118 | [`tests/gradebook/postgres-schema/current-cross-schema-indexes-v1.test.ts:16-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/postgres-schema/current-cross-schema-indexes-v1.test.ts#L16-L35) |
-| [TST-051](07-testes.md#tst-051--baixa--postgres-production-schema-v1testts-valida-a-migration-streamsversions-aposentada-em-vez-de-proteger-sua-imutabilidade) | BAIXA | postgres-production-schema-v1.test.ts valida a migration streams/versions aposentada em vez de proteger sua imutabilidade | [`tests/gradebook/postgres-schema/postgres-production-schema-v1.test.ts:56-117`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/postgres-schema/postgres-production-schema-v1.test.ts#L56-L117) |
-| [TST-052](07-testes.md#tst-052--baixa--testes-que-leem-código-fonte-ou-executam-git-grep-em-vez-de-testar-comportamento-inclui-a-confirmação-do-reset-irreversível-sem-teste-de-ui) | BAIXA | Testes que leem código-fonte ou executam git grep em vez de testar comportamento (inclui a confirmação do reset irreversível, sem teste de UI) | [`tests/gradebook/settings/year-reset-http-ui-v1.test.ts:128-146`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/settings/year-reset-http-ui-v1.test.ts#L128-L146) |
-| [TST-053](07-testes.md#tst-053--baixa--source-contract-v1testts-tem-asserts-tautológicos-e-a-matriz-de-testes-ainda-descreve-01-como-zero-oficial-ao-contrário-do-comportamento-837) | BAIXA | source-contract-v1.test.ts tem asserts tautológicos, e a matriz de testes ainda descreve 0,1 como zero oficial, ao contrário do comportamento #837 | [`tests/gradebook/source-contract/source-contract-v1.test.ts:58-161`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/source-contract/source-contract-v1.test.ts#L58-L161) |
-| [TST-054](07-testes.md#tst-054--baixa--testes-e-documento-de-resiliência-descrevem-cadência-e-leitura-por-aviso-que-o-adm-mantém-desligadas-admin_automatic_reads_v1--false) | BAIXA | Testes e documento de resiliência descrevem cadência e leitura por aviso que o ADM mantém desligadas (ADMIN_AUTOMATIC_READS_V1 = false) | [`tests/live-data/read-resilience-839.test.ts:25-48`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/live-data/read-resilience-839.test.ts#L25-L48) |
-| [TST-055](07-testes.md#tst-055--baixa--esperas-em-tempo-real-deixam-testes-lentos-e-uma-margem-curta-pode-falhar-com-a-ci-carregada) | BAIXA | Esperas em tempo real deixam testes lentos e uma margem curta pode falhar com a CI carregada | [`tests/mobile-navigation-v1.test.tsx:17-73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/mobile-navigation-v1.test.tsx#L17-L73) |
-| [TST-056](07-testes.md#tst-056--baixa--matriz-de-origemcookie-do-monitoramento-repetida-em-quatro-arquivos-http-que-passam-pelo-mesmo-handler-e-pelo-mesmo-guarda) | BAIXA | Matriz de origem/cookie do monitoramento repetida em quatro arquivos HTTP que passam pelo mesmo handler e pelo mesmo guarda | [`tests/observability/system-health-history-http-v1.test.ts:99-111`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/observability/system-health-history-http-v1.test.ts#L99-L111) |
-| [TST-057](07-testes.md#tst-057--baixa--platform-navigation-v2-fixa-por-regex-de-código-fonte-o-comportamento-que-já-é-testado-em-runtime) | BAIXA | platform-navigation-v2 fixa por regex de código-fonte o comportamento que já é testado em runtime | [`tests/platform-navigation-v2.test.ts:127-163`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/platform-navigation-v2.test.ts#L127-L163) |
-| [TST-058](07-testes.md#tst-058--baixa--platform-session-settings-uitestts-só-compara-texto-de-pagestsx-e-fixa-uma-frase-explicativa-de-interface) | BAIXA | platform-session-settings-ui.test.ts só compara texto de pages.tsx e fixa uma frase explicativa de interface | [`tests/platform-session-settings-ui.test.ts:6-19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/platform-session-settings-ui.test.ts#L6-L19) |
-| [TST-059](07-testes.md#tst-059--baixa--asserts-lápide-sobre-textos-rotas-e-mocks-que-não-existem-mais-em-lugar-nenhum-e-por-isso-não-podem-falhar) | BAIXA | Asserts 'lápide' sobre textos, rotas e mocks que não existem mais em lugar nenhum e por isso não podem falhar | [`tests/platform-settings-and-navigation-1287.test.tsx:123-140`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/platform-settings-and-navigation-1287.test.tsx#L123-L140) |
-| [TST-060](07-testes.md#tst-060--baixa--identity-migration-v1-cria-e-valida-a-tabela-aposentada-student_portalprofile_photo-sharepoint) | BAIXA | identity-migration-v1 cria e valida a tabela aposentada student_portal.profile_photo (SharePoint) | [`tests/student-identity/identity-migration-v1.test.ts:73-77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-identity/identity-migration-v1.test.ts#L73-L77) |
-| [TST-061](07-testes.md#tst-061--baixa--teste-por-regex-no-texto-fonte-congela-três-construções-idênticas-de-photostoragev1-com-cache) | BAIXA | Teste por regex no texto-fonte congela três construções idênticas de PhotoStorageV1 com cache | [`tests/student-photos/adm-photo-cache-v1.test.ts:5-18`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-photos/adm-photo-cache-v1.test.ts#L5-L18) |
-| [TST-062](07-testes.md#tst-062--baixa--cabeçalho-webp-sintético-copiado-em-três-arquivos-de-teste) | BAIXA | Cabeçalho WebP sintético copiado em três arquivos de teste | [`tests/student-photos/codec-proof/guards.test.ts:13-25`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-photos/codec-proof/guards.test.ts#L13-L25) |
-| [TST-063](07-testes.md#tst-063--baixa--rejeições-verificadas-de-forma-genérica-tothrowtobedefined-onde-o-código-lança-erro-específico) | BAIXA | Rejeições verificadas de forma genérica (toThrow()/toBeDefined()) onde o código lança erro específico | [`tests/student-photos/edit-service-v1.test.ts:328-349`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-photos/edit-service-v1.test.ts#L328-L349) |
-| [TST-064](07-testes.md#tst-064--baixa--panel-retry-e-panel-review-duplicam-mocks-fixture-e-o-mesmo-fluxo-de-remoção) | BAIXA | panel-retry e panel-review duplicam mocks, fixture e o mesmo fluxo de remoção | [`tests/student-photos/panel-retry-v1.test.tsx:8-85`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-photos/panel-retry-v1.test.tsx#L8-L85) |
-| [TST-065](07-testes.md#tst-065--baixa--política-e-contexto-do-self-copiados-três-vezes-em-dois-arquivos-de-teste-com-cast-as-unknown-as) | BAIXA | Política e contexto do Self copiados três vezes em dois arquivos de teste, com cast as unknown as | [`tests/student-portal/academic/approved-recovery-848.test.ts:152-304`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/academic/approved-recovery-848.test.ts#L152-L304) |
-| [TST-066](07-testes.md#tst-066--baixa--photo-fetch-runtime-1119-está-na-suíte-postgresql-não-usa-banco-e-testa-um-script-inline-de-upload-sharepoint-que-não-existe-mais) | BAIXA | photo-fetch-runtime-1119 está na suíte PostgreSQL, não usa banco e testa um script inline de upload SharePoint que não existe mais | [`tests/student-portal/admin/photo-fetch-runtime-1119.postgres.ts:17-82`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/photo-fetch-runtime-1119.postgres.ts#L17-L82) |
-| [TST-067](07-testes.md#tst-067--baixa--publication-reliability-atribui-ao-leitor-de-publicação-de-produção-uma-barreira-de-ano-que-só-o-modo-com-publicação-por-escopo-desligada-tem) | BAIXA | publication-reliability atribui ao leitor de publicação de produção uma barreira de ano que só o modo com publicação por escopo desligada tem | [`tests/student-portal/admin/publication-reliability.postgres.ts:107-131`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/publication-reliability.postgres.ts#L107-L131) |
-| [TST-068](07-testes.md#tst-068--baixa--suíte-read-cases-v2-roda-em-pglite-e-em-postgresql-nativo-incluindo-o-cenário-de-5001-contas-25-s-e-há-um-teste-trivial-de-select-1) | BAIXA | Suíte read-cases-v2 roda em PGlite e em PostgreSQL nativo, incluindo o cenário de 5.001 contas (~25 s), e há um teste trivial de 'SELECT 1' | [`tests/student-portal/admin/read-v2.test.ts:33-44`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/read-v2.test.ts#L33-L44) |
-| [TST-069](07-testes.md#tst-069--baixa--rls-859-asserções-sempre-verdadeiras-count--0-arrayisarray-não-detectam-linhas-ocultadas-por-rls) | BAIXA | rls-859: asserções sempre verdadeiras (count >= 0, Array.isArray) não detectam linhas ocultadas por RLS | [`tests/student-portal/admin/rls-859.postgres.ts:177-201`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/rls-859.postgres.ts#L177-L201) |
-| [TST-070](07-testes.md#tst-070--baixa--testes-de-nascimento-cobrem-só-o-escritor-legado-da-fixture-que-a-produção-recusa) | BAIXA | Testes de nascimento cobrem só o escritor legado da fixture, que a produção recusa | [`tests/student-portal/birth-year/birth-year-service-v1.test.ts:1-412`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/birth-year/birth-year-service-v1.test.ts#L1-L412) |
-| [TST-071](07-testes.md#tst-071--baixa--codecs-v1testts-testa-só-bibliotecas-de-terceiros-já-cobertas-via-código-do-produto) | BAIXA | codecs-v1.test.ts testa só bibliotecas de terceiros, já cobertas via código do produto | [`tests/student-portal/frontend-foundation/codecs-v1.test.ts:1-34`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/frontend-foundation/codecs-v1.test.ts#L1-L34) |
-| [TST-072](07-testes.md#tst-072--baixa--suítes-compostas-com-postgresql-repetem-provas-de-assetsfronteiras-e-de-sessão-ausente) | BAIXA | Suítes compostas com PostgreSQL repetem provas de assets/fronteiras e de sessão ausente | [`tests/student-portal/frontend-integration/composition.postgres.ts:337-360`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/frontend-integration/composition.postgres.ts#L337-L360) |
-| [TST-073](07-testes.md#tst-073--baixa--harness-diagnostics-v1testts-testa-infraestrutura-de-teste-e-duplica-o-cálculo-de-percentis) | BAIXA | harness-diagnostics-v1.test.ts testa infraestrutura de teste e duplica o cálculo de percentis | [`tests/student-portal/load/harness-diagnostics-v1.test.ts:9-432`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/harness-diagnostics-v1.test.ts#L9-L432) |
-| [TST-074](07-testes.md#tst-074--baixa--asserção-nottoequalarraycontaining-não-detecta-campos-proibidos) | BAIXA | Asserção 'not.toEqual(arrayContaining)' não detecta campos proibidos | [`tests/student-portal/observability/maintenance-health-v1.test.ts:61-63`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/observability/maintenance-health-v1.test.ts#L61-L63) |
-| [TST-075](07-testes.md#tst-075--baixa--integration-acl-v1testts-repete-a-montagem-de-migrations-v1testts-e-parte-da-checagem-de-privilégios) | BAIXA | integration-acl-v1.test.ts repete a montagem de migrations-v1.test.ts e parte da checagem de privilégios | [`tests/student-portal/persistence/integration-acl-v1.test.ts:8-79`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/persistence/integration-acl-v1.test.ts#L8-L79) |
-| [TST-076](07-testes.md#tst-076--baixa--live-outbox-v1testts-duplica-live-coverage-839testts-mesmo-banco-e-mesmos-roteamentos) | BAIXA | live-outbox-v1.test.ts duplica live-coverage-839.test.ts (mesmo banco e mesmos roteamentos) | [`tests/student-portal/persistence/live-outbox-v1.test.ts:1-131`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/persistence/live-outbox-v1.test.ts#L1-L131) |
-| [TST-077](07-testes.md#tst-077--baixa--testes-que-não-exercitam-código-do-produto-ou-repetem-validação-já-coberta) | BAIXA | Testes que não exercitam código do produto ou repetem validação já coberta | [`tests/student-portal/photos/portrait-client-v1.test.ts:28-61`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/photos/portrait-client-v1.test.ts#L28-L61) |
-| [TST-078](07-testes.md#tst-078--baixa--capacity-1095workerdts-e-review-1097workerdts-são-o-mesmo-teste-com-outro-nome-de-rpc) | BAIXA | capacity-1095.workerd.ts e review-1097.workerd.ts são o mesmo teste com outro nome de RPC | [`tests/student-portal/runtime/capacity-1095.workerd.ts:1-64`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/capacity-1095.workerd.ts#L1-L64) |
-| [TST-079](07-testes.md#tst-079--baixa--teste-de-600-sockets-tem-asserção-de-tempo-redundante-e-promete-verificar-leituras-de-banco-que-não-verifica) | BAIXA | Teste de 600 sockets tem asserção de tempo redundante e promete verificar leituras de banco que não verifica | [`tests/student-portal/runtime/live-updates.workerd.ts:187-226`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/live-updates.workerd.ts#L187-L226) |
-| [TST-080](07-testes.md#tst-080--baixa--bloco-historical-owner-fixture-birth-cas-and-pin-invalidation-testa-apenas-a-fixture-de-teste-não-código-de-produção) | BAIXA | Bloco 'historical owner fixture birth CAS and PIN invalidation' testa apenas a fixture de teste, não código de produção | [`tests/student-portal/runtime/migrations.postgres.ts:1521-1641`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/migrations.postgres.ts#L1521-L1641) |
-| [TST-081](07-testes.md#tst-081--baixa--anonymous-peer-qr-revisao-e-logout-and-anonymous-limit-revisao-duplicam-o-helper-portalenvcontador-e-a-mesma-asserção-de-ipv4-mapeado) | BAIXA | anonymous-peer-qr-revisao e logout-and-anonymous-limit-revisao duplicam o helper portalEnv/contador e a mesma asserção de IPv4 mapeado | [`tests/student-portal/security/anonymous-peer-qr-revisao.test.ts:15-149`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/security/anonymous-peer-qr-revisao.test.ts#L15-L149) |
-| [TST-082](07-testes.md#tst-082--baixa--security-outbox-1102testts-pglite-é-cópia-literal-da-suíte-nativa-adminsecurity-outbox-1102postgrests) | BAIXA | security-outbox-1102.test.ts (PGlite) é cópia literal da suíte nativa admin/security-outbox-1102.postgres.ts | [`tests/student-portal/security/security-outbox-1102.test.ts:1-124`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/security/security-outbox-1102.test.ts#L1-L124) |
-| [TST-083](07-testes.md#tst-083--baixa--smokecompositionpostgrests-depende-do-esquema-e-do-estado-deixados-por-migrationspostgrests-em-outra-execução-do-vitest) | BAIXA | smoke/composition.postgres.ts depende do esquema e do estado deixados por migrations.postgres.ts em outra execução do vitest | [`tests/student-portal/smoke/composition.postgres.ts:62-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/smoke/composition.postgres.ts#L62-L83) |
-| [TST-084](07-testes.md#tst-084--baixa--testes-de-layout-comparam-regex-sobre-o-texto-do-css-parte-já-é-coberta-com-o-css-real-em-navigation-822) | BAIXA | Testes de layout comparam regex sobre o texto do CSS; parte já é coberta com o CSS real em navigation-822 | [`tests/student-portal/ui-quality/layout-819.test.ts:5-37`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui-quality/layout-819.test.ts#L5-L37) |
-| [TST-085](07-testes.md#tst-085--baixa--testes-de-ui-de-studentbulkv1-criam-e-descartam-um-controller-que-o-componente-nunca-usa) | BAIXA | Testes de UI de StudentBulkV1 criam e descartam um controller que o componente nunca usa | [`tests/student-portal/ui/accounts/student-bulk-v1.test.tsx:336-496`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/accounts/student-bulk-v1.test.tsx#L336-L496) |
-| [TST-086](07-testes.md#tst-086--baixa--mesmo-cenário-pagehidepageshow-de-usestudentsessionv1-testado-em-três-arquivos) | BAIXA | Mesmo cenário pagehide→pageshow de useStudentSessionV1 testado em três arquivos | [`tests/student-portal/ui/auth/student-auth-v1.test.ts:282-306`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/auth/student-auth-v1.test.ts#L282-L306) |
-| [TST-087](07-testes.md#tst-087--baixa--espera-real-de-13-s-e-150-ms-no-afterall-em-student-auth-v1testts) | BAIXA | Espera real de 1,3 s (e 150 ms no afterAll) em student-auth-v1.test.ts | [`tests/student-portal/ui/auth/student-auth-v1.test.ts:333-360`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/auth/student-auth-v1.test.ts#L333-L360) |
-| [TST-088](07-testes.md#tst-088--baixa--continuous-819-testa-defaults-de-collectcursorpagesv1-orçamento-de-20-páginas-que-a-produção-nunca-usa) | BAIXA | continuous-819 testa defaults de collectCursorPagesV1 (orçamento de 20 páginas) que a produção nunca usa | [`tests/student-portal/ui/continuous-819.test.tsx:70-77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/continuous-819.test.tsx#L70-L77) |
-| [TST-089](07-testes.md#tst-089--baixa--teste-do-qr-promete-cannot-export-after-expiry-mas-não-tem-nenhuma-asserção-sobre-o-download) | BAIXA | Teste do QR promete 'cannot export after expiry' mas não tem nenhuma asserção sobre o download | [`tests/student-portal/ui/credentials/qr-operation-v1.test.ts:198-215`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/credentials/qr-operation-v1.test.ts#L198-L215) |
-| [TST-090](07-testes.md#tst-090--baixa--testes-das-composições-do-servidor-frequência-horário-ocorrências-repetem-60-linhas-de-vimock-estão-em-testsui-e-não-verificam-o-snapshot-somente-leitura) | BAIXA | Testes das composições do servidor (frequência, horário, ocorrências) repetem ~60 linhas de vi.mock, estão em tests/…/ui e não verificam o snapshot somente-leitura | [`tests/student-portal/ui/frequency/portal-expiry-v2.test.ts:7-70`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/frequency/portal-expiry-v2.test.ts#L7-L70) |
-| [TST-091](07-testes.md#tst-091--baixa--estado-global-vaza-entre-testes-e-cria-dependência-de-ordem-showschedule-relógio-do-portal-datenow) | BAIXA | Estado global vaza entre testes e cria dependência de ordem (showSchedule, relógio do Portal, Date.now) | [`tests/student-portal/ui/frequency/portal-expiry-v2.test.ts:74-77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/frequency/portal-expiry-v2.test.ts#L74-L77) |
-| [TST-092](07-testes.md#tst-092--baixa--testes-que-esperam-tempo-real-1-s-de-retry-after-300-ms-120-ms-e-timeouts-ampliados-que-tornam-as-falhas-lentas) | BAIXA | Testes que esperam tempo real (1 s de Retry-After, 300 ms, 120 ms) e timeouts ampliados que tornam as falhas lentas | [`tests/student-portal/ui/publication/student-publication-v1.test.ts:323-369`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/publication/student-publication-v1.test.ts#L323-L369) |
-| [TST-093](07-testes.md#tst-093--baixa--one-preview-v3-valida-a-prévia-do-portal-por-regex-sobre-o-código-fonte-e-o-nome-do-segundo-teste-contradiz-a-asserção) | BAIXA | one-preview-v3 valida a prévia do Portal por regex sobre o código-fonte, e o nome do segundo teste contradiz a asserção | [`tests/student-portal/ui/redesign/one-preview-v3.test.ts:6-29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/redesign/one-preview-v3.test.ts#L6-L29) |
+| [TST-001](07-testes.md#tst-001--média--teste-de-fuso-da-coleta-depende-do-relógio-o-ramo-que-rejeita-data-civil-futura-só-roda-entre-0000-e-0659-de-brasília) | MÉDIA | Teste de fuso da coleta depende do relógio: o ramo que rejeita data civil futura só roda entre 00:00 e 06:59 de Brasília | [`tests/attendance/postgres-v2.test.ts:185-224`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/postgres-v2.test.ts#L185-L224) |
+| [TST-002](07-testes.md#tst-002--média--suíte-de-equivalência-do-leitor-roda-sobre-cópia-reescrita-por-regex-candidato-d1s1-rejeitado-e-não-exercita-os-acessores-reais-de-produção) | MÉDIA | Suíte de equivalência do leitor roda sobre cópia reescrita por regex (candidato D1/S1 rejeitado) e não exercita os acessores reais de produção | [`tests/gradebook/fixtures/reader-candidate-v1.ts:14-117`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/fixtures/reader-candidate-v1.ts#L14-L117) |
+| [TST-003](07-testes.md#tst-003--média--current-project-state-v1-obriga-o-project_state-a-manter-um-estado-de-migrations-desatualizado-e-precisa-ser-editado-a-cada-migration-nova) | MÉDIA | current-project-state-v1 obriga o PROJECT_STATE a manter um estado de migrations desatualizado e precisa ser editado a cada migration nova | [`tests/gradebook/integration/current-project-state-v1.test.ts:46-251`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/current-project-state-v1.test.ts#L46-L251) |
+| [TST-004](07-testes.md#tst-004--média--testes-de-nota-inválida-aceitam-o-comportamento-anterior-à-bn-dec-045-e-não-detectam-regressão-ao-bloqueio-total) | MÉDIA | Testes de nota inválida aceitam o comportamento anterior à BN-DEC-045 e não detectam regressão ao bloqueio total | [`tests/gradebook/onedrive-sync/process-workbook-v1.test.ts:103-124`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/onedrive-sync/process-workbook-v1.test.ts#L103-L124) |
+| [TST-005](07-testes.md#tst-005--média--teste-fixa-documento-que-cita-teste-apagado-e-afirma-socket-único-por-sessão-adm--provado-em-teste) | MÉDIA | Teste fixa documento que cita teste apagado e afirma 'socket único por sessão ADM — PROVADO EM TESTE' | [`tests/live-data/live-resilience-current-state-v1.test.ts:19-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/live-data/live-resilience-current-state-v1.test.ts#L19-L35) |
+| [TST-006](07-testes.md#tst-006--média--testes-de-escrita-de-foto-rodam-sobre-schema-0001-0002-e-com-durablepayloadfalse-configuração-que-produção-não-usa-produção-0001-0006--staging-obrigatório) | MÉDIA | Testes de escrita de foto rodam sobre schema 0001-0002 e com durablePayload=false, configuração que produção não usa (produção: 0001-0006 + staging obrigatório) | [`tests/student-portal/admin/photo-write-1119.postgres.ts:99-150`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/photo-write-1119.postgres.ts#L99-L150) |
+| [TST-007](07-testes.md#tst-007--média--teste-de-rlsacl-de-fotos-valida-schema-montado-à-mão-mais-permissivo-que-a-migration-0005) | MÉDIA | Teste de RLS/ACL de fotos valida schema montado à mão, mais permissivo que a migration 0005 | [`tests/student-portal/admin/student-photo-1119.postgres.ts:67-180`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/student-photo-1119.postgres.ts#L67-L180) |
+| [TST-008](07-testes.md#tst-008--média--gate-de-deploy-reprova-por-p95p99-de-relógio-real-em-login-5-com-scrypt-concorrente) | MÉDIA | Gate de deploy reprova por p95/p99 de relógio real em login-5 com scrypt concorrente | [`tests/student-portal/load/harness-scenarios-v1.ts:364-382`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/harness-scenarios-v1.ts#L364-L382) |
+| [TST-009](07-testes.md#tst-009--baixa--frequency-postgresql-v2-não-dispara-quando-muda-o-teste-nativo-testscollectorpairing-admission-v2-e-não-tem-concurrency) | BAIXA | Frequency PostgreSQL V2 não dispara quando muda o teste nativo tests/collector/pairing-admission-v2 (e não tem concurrency) | [`.github/workflows/frequency-postgres-v2.yml:3-26`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/frequency-postgres-v2.yml#L3-L26) |
+| [TST-010](07-testes.md#tst-010--baixa--código-de-produção-do-dashboard-moldado-por-um-teste-que-lê-o-texto-fonte-comentário-e-nosonar) | BAIXA | Código de produção do Dashboard moldado por um teste que lê o texto-fonte (comentário e NOSONAR) | [`server/gradebook/application/read-models/performance/performance-dashboard-v5.ts:40-45`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-dashboard-v5.ts#L40-L45) |
+| [TST-011](07-testes.md#tst-011--baixa--readsealsv1-o-caminho-individual-sealsofv1-e-o-lote-sem-cache-são-inalcançáveis-em-produção-e-só-os-testes-os-exercitam) | BAIXA | readSealsV1: o caminho individual (sealsOfV1) e o lote sem cache são inalcançáveis em produção e só os testes os exercitam | [`server/student-portal/admin/seals-read-v1.ts:103-184`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/seals-read-v1.ts#L103-L184) |
+| [TST-012](07-testes.md#tst-012--baixa--continuous-819-testa-padrões-de-collectcursorpagesv1-orçamento-de-20-páginas-que-a-produção-nunca-usa) | BAIXA | continuous-819 testa padrões de collectCursorPagesV1 (orçamento de 20 páginas) que a produção nunca usa | [`src/features/student-portal-admin/shared/continuous-read-v1.tsx:24-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/continuous-read-v1.tsx#L24-L42) |
+| [TST-013](07-testes.md#tst-013--baixa--asserções-rejectstobedefined-aceitam-qualquer-erro-inclusive-falha-de-fixture-ou-typeerror) | BAIXA | Asserções `rejects.toBeDefined()` aceitam qualquer erro, inclusive falha de fixture ou TypeError | [`tests/attendance/postgres-v2.test.ts:1658-1682`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/postgres-v2.test.ts#L1658-L1682) |
+| [TST-014](07-testes.md#tst-014--baixa--testes-de-voltar-do-celular-dormem-cerca-de-14-s-de-tempo-real-com-números-mágicos-acoplados-às-janelas-de-400-ms-do-código) | BAIXA | Testes de 'voltar' do celular dormem cerca de 14 s de tempo real com números mágicos acoplados às janelas de 400 ms do código | [`tests/back-heroui-windows-v1.test.tsx:8-11`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/back-heroui-windows-v1.test.tsx#L8-L11) |
+| [TST-015](07-testes.md#tst-015--baixa--checagens-textuais-do-heredoc-de-bindings-no-workflow-de-deploy-duplicam-o-teste-que-executa-o-script-e-o-caso-provider-não-postgres-só-é-coberto-pelo-texto) | BAIXA | Checagens textuais do heredoc de bindings no workflow de deploy duplicam o teste que executa o script, e o caso 'provider não-postgres' só é coberto pelo texto | [`tests/cloudflare-paid-runtime.test.ts:28-40`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/cloudflare-paid-runtime.test.ts#L28-L40) |
+| [TST-016](07-testes.md#tst-016--baixa--teste-de-vazamento-do-dry-run-entra-não-prova-a-falha-fechada-no-403-o-erro-sentinela-é-capturado-pelo-próprio-catch) | BAIXA | Teste de vazamento do dry-run Entra não prova a falha fechada no 403: o erro-sentinela é capturado pelo próprio catch | [`tests/entra/maintenance-plan.test.ts:259-277`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/entra/maintenance-plan.test.ts#L259-L277) |
+| [TST-017](07-testes.md#tst-017--baixa--294-linhas-idênticas-de-fixture-e-harness-duplicadas-entre-os-dois-testes-de-ui-do-conselho-v3-com-espera-real-de-20-ms-a-cada-interação) | BAIXA | 294 linhas idênticas de fixture e harness duplicadas entre os dois testes de UI do Conselho V3, com espera real de 20 ms a cada interação | [`tests/gradebook/council-v3/relational-council-review-fixes-v3.test.ts:12-305`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-review-fixes-v3.test.ts#L12-L305) |
+| [TST-018](07-testes.md#tst-018--baixa--testes-dependentes-da-ordem-estado-criado-num-it-é-exigido-em-outro-conselho-v3-e-tratamento-de-diagnósticos) | BAIXA | Testes dependentes da ordem: estado criado num `it` é exigido em outro (Conselho V3 e Tratamento de diagnósticos) | [`tests/gradebook/council-v3/relational-council-service-v3.test.ts:359-449`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-service-v3.test.ts#L359-L449) |
+| [TST-019](07-testes.md#tst-019--baixa--teste-f9-fixa-strings-de-implementação-do-shell-e-frases-explicativas-de-erro-em-vez-de-comportamento-duplicando-testes-de-renderização) | BAIXA | Teste F9 fixa strings de implementação do shell e frases explicativas de erro em vez de comportamento, duplicando testes de renderização | [`tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts:68-103`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts#L68-L103) |
+| [TST-020](07-testes.md#tst-020--baixa--import-audit-contract-v1-só-afirma-valores-de-literais-montados-no-próprio-teste) | BAIXA | import-audit-contract-v1 só afirma valores de literais montados no próprio teste | [`tests/gradebook/import-audit-contracts/import-audit-contract-v1.test.ts:1-172`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import-audit-contracts/import-audit-contract-v1.test.ts#L1-L172) |
+| [TST-021](07-testes.md#tst-021--baixa--asserts-de-texto-do-código-fonte-do-importador-triplicados-e-frágeis-enquanto-o-caminho-de-avisos-para-a-auditoria-não-tem-teste-comportamental) | BAIXA | Asserts de texto do código-fonte do importador triplicados e frágeis, enquanto o caminho de avisos para a Auditoria não tem teste comportamental | [`tests/gradebook/import-structure/import-structure.test.ts:64-211`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import-structure/import-structure.test.ts#L64-L211) |
+| [TST-022](07-testes.md#tst-022--baixa--testes-de-importworkbookbatch-e-do-callback-do-leitor-duplicados-em-três-arquivos-com-sheetjs-falsos-divergentes) | BAIXA | Testes de importWorkbookBatch e do callback do leitor duplicados em três arquivos, com SheetJS falsos divergentes | [`tests/gradebook/import-structure/import-structure.test.ts:146-196`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import-structure/import-structure.test.ts#L146-L196) |
+| [TST-023](07-testes.md#tst-023--baixa--testes-dependentes-da-ordem-de-execução-no-mesmo-arquivo-estado-pglite-herdado-do-teste-anterior) | BAIXA | Testes dependentes da ordem de execução no mesmo arquivo (estado PGlite herdado do teste anterior) | [`tests/gradebook/import/authoritative-snapshot-862-postgres.test.ts:215-225`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/authoritative-snapshot-862-postgres.test.ts#L215-L225) |
+| [TST-024](07-testes.md#tst-024--baixa--bugs-nos-próprios-testes-ternário-sempre-null-e-assert-condicional-que-pode-nunca-rodar) | BAIXA | Bugs nos próprios testes: ternário sempre null e assert condicional que pode nunca rodar | [`tests/gradebook/import/authoritative-snapshot-862.test.ts:30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/authoritative-snapshot-862.test.ts#L30) |
+| [TST-025](07-testes.md#tst-025--baixa--ramo-legado-morto-consolelog-em-todo-ci-e-escrita-em-arquivo-por-variável-não-documentada-no-teste-da-fila-de-importação) | BAIXA | Ramo legado morto, console.log em todo CI e escrita em arquivo por variável não documentada no teste da fila de importação | [`tests/gradebook/import/bounded-import-queue.test.ts:535-588`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/bounded-import-queue.test.ts#L535-L588) |
+| [TST-026](07-testes.md#tst-026--baixa--relational-import-native-v9-compara-sql-literal-com-quebras-de-linha-e-indentação-e-o-número-exato-de-chamadas) | BAIXA | relational-import-native-v9 compara SQL literal, com quebras de linha e indentação, e o número exato de chamadas | [`tests/gradebook/import/relational-import-native-v9.test.ts:117-209`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/relational-import-native-v9.test.ts#L117-L209) |
+| [TST-027](07-testes.md#tst-027--baixa--testes-congelam-que-a-guarda-da-resposta-v9-aceita-qualquer-summary-enquanto-a-ui-lê-summarycommittedwrites-sem-checagem-o-resumo-carrega-cerca-de-19-campos-constantes) | BAIXA | Testes congelam que a guarda da resposta V9 aceita qualquer 'summary', enquanto a UI lê summary.committedWrites sem checagem; o resumo carrega cerca de 19 campos constantes | [`tests/gradebook/import/relational-v10-current-class-filter.test.ts:88-96`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/relational-v10-current-class-filter.test.ts#L88-L96) |
+| [TST-028](07-testes.md#tst-028--baixa--final-1-documentation-fixa-o-hash-git-do-workflow-de-ci-e-qualquer-mudança-no-yaml-obriga-a-editar-um-teste-do-banco-de-notas-há-também-um-assert-tautológico) | BAIXA | final-1-documentation fixa o hash Git do workflow de CI, e qualquer mudança no YAML obriga a editar um teste do Banco de Notas; há também um assert tautológico | [`tests/gradebook/integration/final-1-documentation.test.ts:192-204`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L192-L204) |
+| [TST-029](07-testes.md#tst-029--baixa--historical-memory-boundary-exige-que-o-arquivo-de-memória-declare-como-autoridade-atual-um-arquivo-que-não-existe) | BAIXA | historical-memory-boundary exige que o arquivo de memória declare como 'autoridade atual' um arquivo que não existe | [`tests/gradebook/integration/historical-memory-boundary-v1.test.ts:29-34`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/historical-memory-boundary-v1.test.ts#L29-L34) |
+| [TST-030](07-testes.md#tst-030--baixa--testes-do-adaptador-postgresql-espalhados-e-redundantes-portas-nativas-json-oid-25-diagnóstico) | BAIXA | Testes do adaptador PostgreSQL espalhados e redundantes (portas nativas, JSON OID 25, diagnóstico) | [`tests/gradebook/integration/retired-d1-boundary-v1.test.ts:80-102`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/retired-d1-boundary-v1.test.ts#L80-L102) |
+| [TST-031](07-testes.md#tst-031--baixa--testes-waveretired-666-comparam-texto-de-código-fonte-e-documentos-históricos-com-asserções-vazias-e-duplicadas) | BAIXA | Testes 'wave'/'retired-666' comparam texto de código-fonte e documentos históricos, com asserções vazias e duplicadas | [`tests/gradebook/integration/wave-17-final-integration.test.ts:29-88`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-17-final-integration.test.ts#L29-L88) |
+| [TST-032](07-testes.md#tst-032--baixa--chave-rsa-2048-gerada-13-vezes-por-execução-e-helper-de-credencial-graph-duplicado) | BAIXA | Chave RSA-2048 gerada 13 vezes por execução e helper de credencial Graph duplicado | [`tests/gradebook/onedrive-sync/links-v1.test.ts:1131-1155`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/onedrive-sync/links-v1.test.ts#L1131-L1155) |
+| [TST-033](07-testes.md#tst-033--baixa--teste-do-coordenador-chama-métodos-privados-ligando-o-protótipo-a-um-objeto-falso) | BAIXA | Teste do coordenador chama métodos privados ligando o protótipo a um objeto falso | [`tests/gradebook/onedrive-sync/notas-sync-worker-v1.test.ts:418-486`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/onedrive-sync/notas-sync-worker-v1.test.ts#L418-L486) |
+| [TST-034](07-testes.md#tst-034--baixa--testes-http-de-transporte-v1-aposentado-duplicam-legacy-retirement-1079) | BAIXA | Testes HTTP de transporte V1 aposentado duplicam legacy-retirement-1079 | [`tests/gradebook/operational-workspace/operational-workspace-http-v1.test.ts:62-157`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/operational-workspace/operational-workspace-http-v1.test.ts#L62-L157) |
+| [TST-035](07-testes.md#tst-035--baixa--performance-dashboard-v5-ui-e-o-teste-de-css-do-learning-conferem-classes-regex-de-jsx-e-valores-de-css-em-vez-de-comportamento) | BAIXA | performance-dashboard-v5-ui e o teste de CSS do learning conferem classes, regex de JSX e valores de CSS em vez de comportamento | [`tests/gradebook/performance-ui/performance-dashboard-v5-ui.test.ts:21-96`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance-ui/performance-dashboard-v5-ui.test.ts#L21-L96) |
+| [TST-036](07-testes.md#tst-036--baixa--cenários-de-para-bn-dec-035-testados-em-dobro-entre-848-e-850-e-o-marcador--de-gradevalue-também) | BAIXA | Cenários de PARA (BN-DEC-035) testados em dobro entre 848 e 850, e o marcador '*' de GradeValue também | [`tests/gradebook/performance/parallel-visibility-848.test.ts:31-94`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/parallel-visibility-848.test.ts#L31-L94) |
+| [TST-037](07-testes.md#tst-037--baixa--variável-morta-no-oráculo-de-contagens-852-hasgain--void-hasgain) | BAIXA | Variável morta no oráculo de contagens #852 (hasGain / void hasGain) | [`tests/gradebook/performance/performance-count-proof-852.test.ts:116-123`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/performance-count-proof-852.test.ts#L116-L123) |
+| [TST-038](07-testes.md#tst-038--baixa--teste-de-recusa-de-1010-pares-e-orçamento-de-2-mb-repetidos-entre-arquivos-de-desempenho) | BAIXA | Teste de recusa de 1.010 pares e orçamento de 2 MB repetidos entre arquivos de Desempenho | [`tests/gradebook/performance/relational-performance-bounds-v2.test.ts:93-109`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/relational-performance-bounds-v2.test.ts#L93-L109) |
+| [TST-039](07-testes.md#tst-039--baixa--storage-runtime-boundary-v1testts-é-inteiramente-redundante-config-texto-do-seletor-e-documentação) | BAIXA | storage-runtime-boundary-v1.test.ts é inteiramente redundante (config, texto do seletor e documentação) | [`tests/gradebook/postgres-cutover/storage-runtime-boundary-v1.test.ts:10-38`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/postgres-cutover/storage-runtime-boundary-v1.test.ts#L10-L38) |
+| [TST-040](07-testes.md#tst-040--baixa--current-cross-schema-indexes-v1testts-repete-literalmente-current-gradebook-schema-v1testts99-118) | BAIXA | current-cross-schema-indexes-v1.test.ts repete literalmente current-gradebook-schema-v1.test.ts:99-118 | [`tests/gradebook/postgres-schema/current-cross-schema-indexes-v1.test.ts:16-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/postgres-schema/current-cross-schema-indexes-v1.test.ts#L16-L35) |
+| [TST-041](07-testes.md#tst-041--baixa--postgres-production-schema-v1testts-valida-a-migration-streamsversions-aposentada-em-vez-de-proteger-sua-imutabilidade) | BAIXA | postgres-production-schema-v1.test.ts valida a migration streams/versions aposentada em vez de proteger sua imutabilidade | [`tests/gradebook/postgres-schema/postgres-production-schema-v1.test.ts:56-117`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/postgres-schema/postgres-production-schema-v1.test.ts#L56-L117) |
+| [TST-042](07-testes.md#tst-042--baixa--testes-que-leem-código-fonte-ou-executam-git-grep-em-vez-de-testar-comportamento-inclui-a-confirmação-do-reset-irreversível-sem-teste-de-ui) | BAIXA | Testes que leem código-fonte ou executam git grep em vez de testar comportamento (inclui a confirmação do reset irreversível, sem teste de UI) | [`tests/gradebook/settings/year-reset-http-ui-v1.test.ts:128-146`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/settings/year-reset-http-ui-v1.test.ts#L128-L146) |
+| [TST-043](07-testes.md#tst-043--baixa--source-contract-v1testts-tem-asserts-tautológicos-e-a-matriz-de-testes-ainda-descreve-01-como-zero-oficial-ao-contrário-do-comportamento-837) | BAIXA | source-contract-v1.test.ts tem asserts tautológicos, e a matriz de testes ainda descreve 0,1 como zero oficial, ao contrário do comportamento #837 | [`tests/gradebook/source-contract/source-contract-v1.test.ts:58-161`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/source-contract/source-contract-v1.test.ts#L58-L161) |
+| [TST-044](07-testes.md#tst-044--baixa--testes-e-documento-de-resiliência-descrevem-cadência-e-leitura-por-aviso-que-o-adm-mantém-desligadas-admin_automatic_reads_v1--false) | BAIXA | Testes e documento de resiliência descrevem cadência e leitura por aviso que o ADM mantém desligadas (ADMIN_AUTOMATIC_READS_V1 = false) | [`tests/live-data/read-resilience-839.test.ts:25-48`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/live-data/read-resilience-839.test.ts#L25-L48) |
+| [TST-045](07-testes.md#tst-045--baixa--esperas-em-tempo-real-deixam-testes-lentos-e-uma-margem-curta-pode-falhar-com-a-ci-carregada) | BAIXA | Esperas em tempo real deixam testes lentos e uma margem curta pode falhar com a CI carregada | [`tests/mobile-navigation-v1.test.tsx:17-73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/mobile-navigation-v1.test.tsx#L17-L73) |
+| [TST-046](07-testes.md#tst-046--baixa--matriz-de-origemcookie-do-monitoramento-repetida-em-quatro-arquivos-http-que-passam-pelo-mesmo-handler-e-pelo-mesmo-guarda) | BAIXA | Matriz de origem/cookie do monitoramento repetida em quatro arquivos HTTP que passam pelo mesmo handler e pelo mesmo guarda | [`tests/observability/system-health-history-http-v1.test.ts:99-111`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/observability/system-health-history-http-v1.test.ts#L99-L111) |
+| [TST-047](07-testes.md#tst-047--baixa--platform-navigation-v2-fixa-por-regex-de-código-fonte-o-comportamento-que-já-é-testado-em-runtime) | BAIXA | platform-navigation-v2 fixa por regex de código-fonte o comportamento que já é testado em runtime | [`tests/platform-navigation-v2.test.ts:127-163`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/platform-navigation-v2.test.ts#L127-L163) |
+| [TST-048](07-testes.md#tst-048--baixa--platform-session-settings-uitestts-só-compara-texto-de-pagestsx-e-fixa-uma-frase-explicativa-de-interface) | BAIXA | platform-session-settings-ui.test.ts só compara texto de pages.tsx e fixa uma frase explicativa de interface | [`tests/platform-session-settings-ui.test.ts:6-19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/platform-session-settings-ui.test.ts#L6-L19) |
+| [TST-049](07-testes.md#tst-049--baixa--asserts-lápide-sobre-textos-rotas-e-mocks-que-não-existem-mais-em-lugar-nenhum-e-por-isso-não-podem-falhar) | BAIXA | Asserts 'lápide' sobre textos, rotas e mocks que não existem mais em lugar nenhum e por isso não podem falhar | [`tests/platform-settings-and-navigation-1287.test.tsx:123-140`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/platform-settings-and-navigation-1287.test.tsx#L123-L140) |
+| [TST-050](07-testes.md#tst-050--baixa--identity-migration-v1-cria-e-valida-a-tabela-aposentada-student_portalprofile_photo-sharepoint) | BAIXA | identity-migration-v1 cria e valida a tabela aposentada student_portal.profile_photo (SharePoint) | [`tests/student-identity/identity-migration-v1.test.ts:73-77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-identity/identity-migration-v1.test.ts#L73-L77) |
+| [TST-051](07-testes.md#tst-051--baixa--teste-por-regex-no-texto-fonte-congela-três-construções-idênticas-de-photostoragev1-com-cache) | BAIXA | Teste por regex no texto-fonte congela três construções idênticas de PhotoStorageV1 com cache | [`tests/student-photos/adm-photo-cache-v1.test.ts:5-18`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-photos/adm-photo-cache-v1.test.ts#L5-L18) |
+| [TST-052](07-testes.md#tst-052--baixa--cabeçalho-webp-sintético-copiado-em-três-arquivos-de-teste) | BAIXA | Cabeçalho WebP sintético copiado em três arquivos de teste | [`tests/student-photos/codec-proof/guards.test.ts:13-25`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-photos/codec-proof/guards.test.ts#L13-L25) |
+| [TST-053](07-testes.md#tst-053--baixa--rejeições-verificadas-de-forma-genérica-tothrowtobedefined-onde-o-código-lança-erro-específico) | BAIXA | Rejeições verificadas de forma genérica (toThrow()/toBeDefined()) onde o código lança erro específico | [`tests/student-photos/edit-service-v1.test.ts:328-349`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-photos/edit-service-v1.test.ts#L328-L349) |
+| [TST-054](07-testes.md#tst-054--baixa--panel-retry-e-panel-review-duplicam-mocks-fixture-e-o-mesmo-fluxo-de-remoção) | BAIXA | panel-retry e panel-review duplicam mocks, fixture e o mesmo fluxo de remoção | [`tests/student-photos/panel-retry-v1.test.tsx:8-85`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-photos/panel-retry-v1.test.tsx#L8-L85) |
+| [TST-055](07-testes.md#tst-055--baixa--política-e-contexto-do-self-copiados-três-vezes-em-dois-arquivos-de-teste-com-cast-as-unknown-as) | BAIXA | Política e contexto do Self copiados três vezes em dois arquivos de teste, com cast as unknown as | [`tests/student-portal/academic/approved-recovery-848.test.ts:152-304`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/academic/approved-recovery-848.test.ts#L152-L304) |
+| [TST-056](07-testes.md#tst-056--baixa--photo-fetch-runtime-1119-está-na-suíte-postgresql-não-usa-banco-e-testa-um-script-inline-de-upload-sharepoint-que-não-existe-mais) | BAIXA | photo-fetch-runtime-1119 está na suíte PostgreSQL, não usa banco e testa um script inline de upload SharePoint que não existe mais | [`tests/student-portal/admin/photo-fetch-runtime-1119.postgres.ts:17-82`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/photo-fetch-runtime-1119.postgres.ts#L17-L82) |
+| [TST-057](07-testes.md#tst-057--baixa--publication-reliability-atribui-ao-leitor-de-publicação-de-produção-uma-barreira-de-ano-que-só-o-modo-com-publicação-por-escopo-desligada-tem) | BAIXA | publication-reliability atribui ao leitor de publicação de produção uma barreira de ano que só o modo com publicação por escopo desligada tem | [`tests/student-portal/admin/publication-reliability.postgres.ts:107-131`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/publication-reliability.postgres.ts#L107-L131) |
+| [TST-058](07-testes.md#tst-058--baixa--suíte-read-cases-v2-roda-em-pglite-e-em-postgresql-nativo-incluindo-o-cenário-de-5001-contas-25-s-e-há-um-teste-trivial-de-select-1) | BAIXA | Suíte read-cases-v2 roda em PGlite e em PostgreSQL nativo, incluindo o cenário de 5.001 contas (~25 s), e há um teste trivial de 'SELECT 1' | [`tests/student-portal/admin/read-v2.test.ts:33-44`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/read-v2.test.ts#L33-L44) |
+| [TST-059](07-testes.md#tst-059--baixa--rls-859-asserções-sempre-verdadeiras-count--0-arrayisarray-não-detectam-linhas-ocultadas-por-rls) | BAIXA | rls-859: asserções sempre verdadeiras (count >= 0, Array.isArray) não detectam linhas ocultadas por RLS | [`tests/student-portal/admin/rls-859.postgres.ts:177-201`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/rls-859.postgres.ts#L177-L201) |
+| [TST-060](07-testes.md#tst-060--baixa--testes-de-nascimento-cobrem-só-o-escritor-legado-da-fixture-que-a-produção-recusa) | BAIXA | Testes de nascimento cobrem só o escritor legado da fixture, que a produção recusa | [`tests/student-portal/birth-year/birth-year-service-v1.test.ts:1-412`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/birth-year/birth-year-service-v1.test.ts#L1-L412) |
+| [TST-061](07-testes.md#tst-061--baixa--codecs-v1testts-testa-só-bibliotecas-de-terceiros-já-cobertas-via-código-do-produto) | BAIXA | codecs-v1.test.ts testa só bibliotecas de terceiros, já cobertas via código do produto | [`tests/student-portal/frontend-foundation/codecs-v1.test.ts:1-34`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/frontend-foundation/codecs-v1.test.ts#L1-L34) |
+| [TST-062](07-testes.md#tst-062--baixa--suítes-compostas-com-postgresql-repetem-provas-de-assetsfronteiras-e-de-sessão-ausente) | BAIXA | Suítes compostas com PostgreSQL repetem provas de assets/fronteiras e de sessão ausente | [`tests/student-portal/frontend-integration/composition.postgres.ts:337-360`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/frontend-integration/composition.postgres.ts#L337-L360) |
+| [TST-063](07-testes.md#tst-063--baixa--harness-diagnostics-v1testts-testa-infraestrutura-de-teste-e-duplica-o-cálculo-de-percentis) | BAIXA | harness-diagnostics-v1.test.ts testa infraestrutura de teste e duplica o cálculo de percentis | [`tests/student-portal/load/harness-diagnostics-v1.test.ts:9-432`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/harness-diagnostics-v1.test.ts#L9-L432) |
+| [TST-064](07-testes.md#tst-064--baixa--asserção-nottoequalarraycontaining-não-detecta-campos-proibidos) | BAIXA | Asserção 'not.toEqual(arrayContaining)' não detecta campos proibidos | [`tests/student-portal/observability/maintenance-health-v1.test.ts:61-63`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/observability/maintenance-health-v1.test.ts#L61-L63) |
+| [TST-065](07-testes.md#tst-065--baixa--integration-acl-v1testts-repete-a-montagem-de-migrations-v1testts-e-parte-da-checagem-de-privilégios) | BAIXA | integration-acl-v1.test.ts repete a montagem de migrations-v1.test.ts e parte da checagem de privilégios | [`tests/student-portal/persistence/integration-acl-v1.test.ts:8-79`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/persistence/integration-acl-v1.test.ts#L8-L79) |
+| [TST-066](07-testes.md#tst-066--baixa--live-outbox-v1testts-duplica-live-coverage-839testts-mesmo-banco-e-mesmos-roteamentos) | BAIXA | live-outbox-v1.test.ts duplica live-coverage-839.test.ts (mesmo banco e mesmos roteamentos) | [`tests/student-portal/persistence/live-outbox-v1.test.ts:1-131`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/persistence/live-outbox-v1.test.ts#L1-L131) |
+| [TST-067](07-testes.md#tst-067--baixa--testes-que-não-exercitam-código-do-produto-ou-repetem-validação-já-coberta) | BAIXA | Testes que não exercitam código do produto ou repetem validação já coberta | [`tests/student-portal/photos/portrait-client-v1.test.ts:28-61`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/photos/portrait-client-v1.test.ts#L28-L61) |
+| [TST-068](07-testes.md#tst-068--baixa--capacity-1095workerdts-e-review-1097workerdts-são-o-mesmo-teste-com-outro-nome-de-rpc) | BAIXA | capacity-1095.workerd.ts e review-1097.workerd.ts são o mesmo teste com outro nome de RPC | [`tests/student-portal/runtime/capacity-1095.workerd.ts:1-64`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/capacity-1095.workerd.ts#L1-L64) |
+| [TST-069](07-testes.md#tst-069--baixa--security-outbox-1102testts-pglite-é-cópia-literal-da-suíte-nativa-adminsecurity-outbox-1102postgrests) | BAIXA | security-outbox-1102.test.ts (PGlite) é cópia literal da suíte nativa admin/security-outbox-1102.postgres.ts | [`tests/student-portal/security/security-outbox-1102.test.ts:1-124`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/security/security-outbox-1102.test.ts#L1-L124) |
+| [TST-070](07-testes.md#tst-070--baixa--testes-de-ui-de-studentbulkv1-criam-e-descartam-um-controller-que-o-componente-nunca-usa) | BAIXA | Testes de UI de StudentBulkV1 criam e descartam um controller que o componente nunca usa | [`tests/student-portal/ui/accounts/student-bulk-v1.test.tsx:336-496`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/accounts/student-bulk-v1.test.tsx#L336-L496) |
+| [TST-071](07-testes.md#tst-071--baixa--mesmo-cenário-pagehidepageshow-de-usestudentsessionv1-testado-em-três-arquivos) | BAIXA | Mesmo cenário pagehide→pageshow de useStudentSessionV1 testado em três arquivos | [`tests/student-portal/ui/auth/student-auth-v1.test.ts:282-306`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/auth/student-auth-v1.test.ts#L282-L306) |
+| [TST-072](07-testes.md#tst-072--baixa--teste-do-qr-promete-cannot-export-after-expiry-mas-não-tem-nenhuma-asserção-sobre-o-download) | BAIXA | Teste do QR promete 'cannot export after expiry' mas não tem nenhuma asserção sobre o download | [`tests/student-portal/ui/credentials/qr-operation-v1.test.ts:198-215`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/credentials/qr-operation-v1.test.ts#L198-L215) |
+| [TST-073](07-testes.md#tst-073--baixa--testes-das-composições-do-servidor-frequência-horário-ocorrências-repetem-60-linhas-de-vimock-estão-em-testsui-e-não-verificam-o-snapshot-somente-leitura) | BAIXA | Testes das composições do servidor (frequência, horário, ocorrências) repetem ~60 linhas de vi.mock, estão em tests/…/ui e não verificam o snapshot somente-leitura | [`tests/student-portal/ui/frequency/portal-expiry-v2.test.ts:7-70`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/frequency/portal-expiry-v2.test.ts#L7-L70) |
+| [TST-074](07-testes.md#tst-074--baixa--estado-global-vaza-entre-testes-e-cria-dependência-de-ordem-showschedule-relógio-do-portal-datenow) | BAIXA | Estado global vaza entre testes e cria dependência de ordem (showSchedule, relógio do Portal, Date.now) | [`tests/student-portal/ui/frequency/portal-expiry-v2.test.ts:74-77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/frequency/portal-expiry-v2.test.ts#L74-L77) |
+| [TST-075](07-testes.md#tst-075--baixa--sete-arquivos-do-lote-copiam-os-stubs-de-matchmediaresizeobserver-em-vez-de-usar-o-setupoperationsdomv1-existente) | BAIXA | Sete arquivos do lote copiam os stubs de matchMedia/ResizeObserver em vez de usar o setupOperationsDomV1 existente | [`tests/student-portal/ui/settings/student-settings-v1.test.ts:21-37`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/settings/student-settings-v1.test.ts#L21-L37) |
+| [TST-076](07-testes.md#tst-076--baixa--ui-hardeningtestts-verifica-rótulos-acessíveis-e-a-composição-do-cabeçalho-por-texto-literal-do-jsx-não-pelo-que-é-renderizado) | BAIXA | ui-hardening.test.ts verifica rótulos acessíveis e a composição do cabeçalho por texto literal do JSX, não pelo que é renderizado | [`tests/ui-hardening.test.ts:12-87`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/ui-hardening.test.ts#L12-L87) |
+| [TST-077](07-testes.md#tst-077--info--testes-concorrentes-sobre-pglite-executam-em-série-nome-promete-corrida-mas-o-consumo-único-do-nonce-não-tem-prova-com-conexões-reais) | INFO | Testes 'concorrentes' sobre PGlite executam em série: nome promete corrida, mas o consumo único do nonce não tem prova com conexões reais | [`tests/collector/authorization-store-v1.test.ts:107-114`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/collector/authorization-store-v1.test.ts#L107-L114) |
 
 ## Achados
 
-### TST-001 · MÉDIA · Teste de fuso da coleta depende do relógio: o caminho de rejeição só roda entre 00:00 e 06:59 de Brasília
+### TST-001 · MÉDIA · Teste de fuso da coleta depende do relógio: o ramo que rejeita data civil futura só roda entre 00:00 e 06:59 de Brasília
 
 | Campo | Valor |
 |---|---|
@@ -116,7 +98,7 @@ Parte 1 de 2.
 | Categoria | testes |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | T1 |
 
 **Evidência**
@@ -136,15 +118,18 @@ Parte 1 de 2.
 
 **Problema**
 
-Kiritimati é UTC+14 e São Paulo UTC-3: a data de Kiritimati só passa à frente quando são 07:00 ou mais em São Paulo. Por isso, de 07:00 a 23:59 o teste roda apenas o ramo 'aceita' (zona Kiritimati), e o ramo 'rejeita data civil futura no fuso configurado' (Pago Pago) só é exercitado se o CI rodar entre 00:00 e 06:59. Na prática, a rejeição por fuso (B4, regra central da frequência da escola em America/Bahia) fica sem teste na maioria das execuções, e um defeito nesse ramo passaria verde em PRs diurnos.
+O teste 'uses the configured school timezone to reject or admit a civil collection date' (tests/attendance/postgres-v2.test.ts:185-224) lê as datas atuais de São Paulo, Kiritimati e Pago Pago (188-190) e escolhe um único ramo conforme a hora: `const ahead = clock!.ahead > clock!.base` (193). Como Kiritimati é UTC+14 e São Paulo UTC-3, a data de Kiritimati só fica à frente a partir das 07:00 de São Paulo. Das 07:00 às 23:59, o teste roda só o ramo 'aceita' (Kiritimati, 220-221). O ramo 'rejeita data civil futura no fuso configurado' (Pago Pago, 222-223), que exercita `rejectSource(c.date > cutoff, 'coverage-after-capture')` em server/attendance/service-v2.ts:771 com o `today` calculado no fuso da agenda (service-v2.ts:886-888), só roda se o CI executar de madrugada. Nenhum outro teste usa 'coverage-after-capture'. Assim, a rejeição por fuso (regra central da frequência da escola, em America/Bahia) fica sem prova na grande maioria das execuções, e uma regressão nesse ramo passaria verde em PRs diurnos. Além disso, o `rejects.toMatchObject({ code: 'source-invalid' })` atual aceita qualquer recusa de fonte, não necessariamente a do fuso.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-Torne os dois ramos determinísticos no mesmo teste, usando o fato de Kiritimati estar sempre 25 h à frente de Pago Pago (a data de Kiritimati é sempre posterior à de Pago Pago):
-1) Leia uma vez `ahead` (data de Kiritimati).
-2) Caso aceito: `save-settings` com timezone 'Pacific/Kiritimati' e expectedRevision 0, depois `collection({ observedAt: new Date(Date.now()-5000).toISOString(), rosterComplete: false, coverage: [{ recordKey: 'r1', date: clock.ahead, slots: [1], complete: false }], marks: [] })` => `resolves.toMatchObject({ state: 'committed' })`.
-3) Caso rejeitado: `save-settings` com timezone 'Pacific/Pago_Pago' e expectedRevision 1 (revisão incrementada no passo 2), a mesma data `clock.ahead` e `expectedRevision: 1` na coleta => `rejects.toMatchObject({ code: 'source-invalid' })`.
-Remova as linhas 193-195 e o if/else 220-223. Para validar, rode o arquivo duas vezes, com `TZ=UTC` e com o relógio do sistema; o resultado não deve depender da hora.
+Reescreva o teste das linhas 185-224 para exercitar sempre os dois ramos, com a rejeição primeiro. Ela é atômica e não altera a revisão da turma nem o `sourceVersion`. Kiritimati está sempre 25 h à frente de Pago Pago, então a data de hoje em Kiritimati é sempre futura em Pago Pago.
+1) Leia só a data de Kiritimati. ANTES (186-195): consulta de três zonas, `ahead`, `zone` e `expect(ahead || ...)`. DEPOIS: `const [clock] = (await pg.query<{ ahead: string }>("SELECT (clock_timestamp() AT TIME ZONE 'Pacific/Kiritimati')::date::text AS ahead")).rows;`
+2) Extraia as regras desabilitadas (198-205) para `const rules = Array.from({ length: 14 }, ...)` e crie `const settings = (timezone: string, expectedRevision: number) => execute('save-settings', { expectedRevision, schedule: { timezone, rules } }, actor);`.
+3) Monte `const input = () => collection({ observedAt: new Date(Date.now() - 5000).toISOString(), rosterComplete: false, coverage: [{ recordKey: 'r1', date: clock!.ahead, slots: [1], complete: false }], marks: [] });`.
+4) Rejeição: `await settings('Pacific/Pago_Pago', 0); await expect(service.execute(input(), actor)).rejects.toMatchObject({ code: 'source-invalid', detail: 'coverage-after-capture' });`. `detail` é público em `FrequencyErrorV2` (service-v2.ts:138-146).
+5) Aceite: `await settings('Pacific/Kiritimati', 1); await expect(service.execute(input(), actor)).resolves.toMatchObject({ state: 'committed' });`. A coleta continua com `expectedRevision: 0` (a turma não mudou, porque a recusa é atômica).
+6) Apague o if/else das linhas 220-223.
+Como validar: rode `npx vitest run tests/attendance/postgres-v2.test.ts -t "configured school timezone"` em horários diferentes ou com `faketime`/`TZ` variados. O resultado não pode depender da hora. Remova temporariamente a linha 771 de service-v2.ts e confirme que o teste reprova sempre.
 
 **Ganho**
 
@@ -154,219 +139,15 @@ A rejeição de data civil futura pelo fuso configurado passa a ser testada em t
 
 Baixo. Confira se a segunda coleta precisa de outro sourceVersion para não cair em idempotência.
 
----
+<details><summary>Notas da verificação</summary>
 
-### TST-002 · MÉDIA · Teste de vazamento do dry-run Entra passa mesmo quando nada falha: o erro-sentinela é capturado pelo próprio catch
+Verificador: A análise de fuso está correta. Kiritimati (UTC+14) só está num dia à frente de São Paulo (UTC-3) a partir das 07:00 locais, então o ramo de rejeição (Pago Pago) só roda entre 00:00 e 06:59. Não há outro teste com 'coverage-after-capture' (service-v2.ts:771). A correção proposta, porém, tem uma falha: fazendo a coleta aceita primeiro e repetindo em seguida o mesmo `sourceVersion` (collection() usa um valor fixo na linha 71) com outra `expectedRevision`, a segunda coleta pode ser recusada como 'source-invalid' por outro motivo ('source-version-reused' em service-v2.ts:1279 ou 'older-than-last-collection' em :951). O teste passaria pela razão errada. Ajustei para fazer primeiro a rejeição, que é atômica, e para conferir o `detail`.
 
-| Campo | Valor |
-|---|---|
-| Local | [`tests/entra/maintenance-plan.test.ts:259-277`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/entra/maintenance-plan.test.ts#L259-L277) |
-| Categoria | testes |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T1 |
-| Outros locais | [`tests/entra/operations-audit.test.ts:697-708`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/entra/operations-audit.test.ts#L697-L708) (try/catch sem expect.assertions: se a segunda chamada resolver, as asserções nem rodam. Hoje está coberto pela asserção .rejects das linhas 682-695, mas o bloco é redundante e pode ser removido) |
-
-**Evidência**
-
-`````ts
-264    try {
-265      await buildMaintenancePlan({ accessToken: TOKEN, ... fetcher });
-272      throw new Error('Expected maintenance plan to fail');
-273    } catch (error) {
-274      expect(String(error)).not.toContain(TOKEN);
-275      expect(String(error)).not.toContain('MUST-NOT-LEAK');
-276    }
-`````
-
-**Problema**
-
-Se `buildMaintenancePlan` passar a resolver em vez de rejeitar (por exemplo, numa regressão que ignore o 403 ou devolva um plano parcial), o `throw new Error('Expected maintenance plan to fail')` acontece dentro do `try` e é capturado pelo mesmo `catch`. Aí `String(error)` vale 'Error: Expected maintenance plan to fail', que não contém TOKEN nem 'MUST-NOT-LEAK', e o teste passa. Ou seja, o teste não prova que o dry-run falha fechado nem que o erro é o sanitizado. Os testes equivalentes no mesmo diretório não têm essa falha porque checam o tipo do erro: maintenance-rotate.test.ts:285 usa `toBeInstanceOf(MaintenanceRotationError)` e validate-runtime-credential.test.ts:199 usa `toBeInstanceOf(ExactRuntimeCredentialError)`, o que reprova o sentinela.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Em tests/entra/maintenance-plan.test.ts:259-277, troque o try/catch por uma asserção de rejeição explícita.
-ANTES (264-276): `try { await buildMaintenancePlan({...}); throw new Error('Expected maintenance plan to fail'); } catch (error) { expect(String(error)).not.toContain(TOKEN); ... }`
-DEPOIS:
-```ts
-const error = await buildMaintenancePlan({ accessToken: TOKEN, maintenanceClientId: MAINTENANCE_CLIENT_ID, webApplicationObjectId: WEB_OBJECT_ID, graphApplicationObjectId: GRAPH_OBJECT_ID, fetcher }).then(() => null, (cause: unknown) => cause);
-expect(error).toBeInstanceOf(EntraMaintenancePlanError);
-expect(error).toMatchObject({ status: 403 });
-expect(String(error)).not.toContain(TOKEN);
-expect(String(error)).not.toContain('MUST-NOT-LEAK');
-```
-Na linha 3, acrescente `EntraMaintenancePlanError` ao import (a classe já é exportada em scripts/entra/maintenance-plan.ts:94 e hoje nenhum arquivo a importa). Pela leitura de scripts/entra/maintenance-plan.ts:138-140, o 403 na primeira chamada gera `new EntraMaintenancePlanError(stage, 403)`. Para validar, rode só este arquivo de teste e confira que ele reprova ao trocar temporariamente o fetcher por `json({ value: [] })`.
-
-**Ganho**
-
-O teste passa a detectar regressão no tratamento sanitizado de erros do Graph em um script que usa token de manutenção com Application.ReadWrite.OwnedBy. Também dá uso à classe exportada EntraMaintenancePlanError, hoje sem importador.
-
-**Risco / cuidados da correção**
-
-Nenhum para a produção. Só o teste muda.
+</details>
 
 ---
 
-### TST-003 · MÉDIA · 294 linhas idênticas de fixture e harness duplicadas entre os dois testes de UI do Conselho V3, com espera real de 20 ms a cada interação
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/gradebook/council-v3/relational-council-review-fixes-v3.test.ts:12-305`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-review-fixes-v3.test.ts#L12-L305) |
-| Categoria | testes |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T1 |
-| Outros locais | [`tests/gradebook/council-v3/relational-council-ui-v3.test.ts:14-307`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-ui-v3.test.ts#L14-L307) (cópia idêntica)<br>[`tests/gradebook/council-v3/relational-council-ui-v3.test.ts:252-263`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-ui-v3.test.ts#L252-L263) (settle/waitFor com setTimeout 20 ms) |
-
-**Evidência**
-
-`````ts
-`diff <(sed -n 12,305p relational-council-review-fixes-v3.test.ts) <(sed -n 14,307p relational-council-ui-v3.test.ts)` => IDENTICAL
-
-250 async function settle() {
-251   await act(async () => {
-252     await new Promise((resolve) => setTimeout(resolve, 20));
-253   });
-254 }
-255 async function waitFor(predicate: () => boolean) {
-256   for (let attempt = 0; attempt < 100; attempt++) {
-257     if (predicate()) return;
-258     await settle();
-`````
-
-**Problema**
-
-Os dois arquivos repetem byte a byte `grade`, `student`, `nonEligible`, `workspace()`, o `fetchMock` que simula open/decision/vote, os beforeEach/afterEach com stubs de matchMedia e ResizeObserver, e os helpers `settle`, `waitFor`, `mount`, `select`, `click` e `fill`. Qualquer mudança no contrato do Conselho V3 ou no comportamento do mock tem de ser feita duas vezes, e um lado pode divergir sem ninguém notar. Além disso, `settle()` dorme 20 ms reais em cada `select`/`click`/`fill` e em cada volta do `waitFor` caseiro (até 100 voltas, ou 2 s). O resultado é tempo real desperdiçado e testes sensíveis à carga da máquina de CI, quando o repositório já usa `waitFor` do @testing-library em outros lugares (centers-retirement-v1.test.tsx:4).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Crie tests/gradebook/council-v3/council-page-harness-v3.ts. O nome não termina em .test.ts, então o vitest não o coleta. Mova para ele as linhas 12-305 de relational-council-review-fixes-v3.test.ts, exportando `grade`, `student`, `nonEligible`, `workspace` e uma função `setupCouncilPageV3()` que registra o beforeEach/afterEach e devolve `{ host: () => host, requests: () => requests, fetchMock: () => fetchMock, getCurrent: () => current, setCurrent: (w) => { current = w; }, mount, select, click, fill, waitFor, reply }`. O `setCurrent` é necessário porque `decidedElsewhere()` (review-fixes:389-408) reatribui `current`.
-2) Em relational-council-review-fixes-v3.test.ts, troque as linhas 12-305 por `const page = setupCouncilPageV3();` e ajuste os usos (`requests` -> `page.requests()`, `current = workspace(...)` -> `page.setCurrent(workspace({...page.getCurrent(), ...}))`).
-3) Em relational-council-ui-v3.test.ts, troque as linhas 14-307 pelo mesmo import. As linhas 1-13 e 309-397 ficam.
-4) No harness, troque `settle()` por `await act(async () => {})` e o `waitFor` caseiro por `waitFor` de '@testing-library/react' (antes: loop de 100 x 20 ms; depois: `await waitFor(() => expect(predicate()).toBe(true))`).
-Para validar, rode os dois arquivos e compare o tempo antes e depois. `wc -l` deve cair cerca de 290 linhas.
-
-**Ganho**
-
-Cerca de 290 linhas a menos, um único ponto de manutenção do mock do Conselho e menos espera real nos testes de UI.
-
-**Risco / cuidados da correção**
-
-Baixo. A troca do sleep real por act/waitFor pode expor dependência de timing do HeroUI Select. Se acontecer, mantenha um `await new Promise(r => setTimeout(r, 0))` dentro do act.
-
----
-
-### TST-004 · MÉDIA · Testes F9 leem o código-fonte e fixam strings de implementação e textos explicativos de erro, contra a regra #846 e duplicando testes de comportamento
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts:68-114`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts#L68-L114) |
-| Categoria | testes |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T1 |
-| Outros locais | [`tests/gradebook/council-v3/relational-council-contract-schema-v3.test.ts:58-63`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-contract-schema-v3.test.ts#L58-L63) (lê o fonte do contrato para achar 'presentes !== value.favoraveis + value.contrarios')<br>[`tests/attendance/collection-events-source-lineage-v2.test.ts:53-54`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/collection-events-source-lineage-v2.test.ts#L53-L54) e 111 (fixam o texto SQL 'DISTINCT ON(p.record_key,...' e 'b.class_id<>$2')<br>[`tests/gradebook/audit-workspace-ui/relational-current-audit-ui-v2.test.ts:23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/audit-workspace-ui/relational-current-audit-ui-v2.test.ts#L23) (fixa a frase 'a próxima importação tira o problema da lista') |
-
-**Evidência**
-
-`````ts
-77    expect(shell).toContain('tabIndex={selected ? 0 : -1}');
-78    expect(shell).toContain("event.key !== 'ArrowLeft'");
-79    expect(shell).toContain("event.key === 'ArrowRight'");
-...
-92    expect(notesPage).toContain(
-93      'O carregamento desta área falhou isoladamente. O restante do Centro continua disponível.',
-94    );
-...
-97    expect(shell).toContain(
-98      'Esta experiência falhou isoladamente. As demais áreas do Banco continuam disponíveis.',
-99    );
-...
-110    expect(shell).toContain('max-w-full');
-111    expect(shell).toContain('overflow-x-auto');
-`````
-
-**Problema**
-
-Os blocos das linhas 68-85, 87-103 e 105-114 não exercitam comportamento: comparam trechos literais de src/platform/gradebook-workspace-shell.tsx, notes-page.tsx e styles.css. Qualquer refatoração equivalente quebra o teste, como trocar a ordem do `if` de teclado, extrair o handler ou trocar uma classe Tailwind. Ao mesmo tempo, o teste não detectaria um bug real se a string continuasse no arquivo. A navegação por teclado já é testada por renderização em centers-retirement-v1.test.tsx:124-140 (ArrowRight/End/Home). As linhas 92-99 ainda obrigam o código a manter duas frases de justificativa técnica ('falhou isoladamente... continua disponível'), exatamente o tipo de texto que a regra #846 do AGENTS.md manda evitar. Assim, aplicar a regra ou reutilizar o AreaErrorBoundaryV1 (que já envolve o Banco em src/platform/pages.tsx:315-317) quebra o teste.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Em tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts, apague os `it` das linhas 68-85 (strings de ARIA/teclado, já cobertas por render em tests/gradebook/centers-retirement-v1.test.tsx:124-140), 87-103 (textos dos boundaries) e 105-114 (classes CSS). Mantenha 37-66 (code splitting) e 117-176 (guardas de privacidade/no-store/auth), que protegem propriedades difíceis de testar por render.
-2) Para manter a cobertura do isolamento de falha, acrescente em tests/gradebook/centers-retirement-v1.test.tsx um teste que mocka '../../src/features/gradebook/audit-workspace/gradebook-audit-surface' para lançar erro, seleciona a aba 'Auditoria' e espera `screen.getByRole('button', { name: 'Voltar à Importação' })`, sem fixar a frase explicativa.
-3) Com os textos liberados, o responsável pode enxugar as frases de src/platform/notes-page.tsx:42 e gradebook-workspace-shell.tsx:193 conforme a #846, em PR próprio.
-4) Pelo mesmo motivo, troque em tests/gradebook/council-v3/relational-council-contract-schema-v3.test.ts:58-63 a leitura do fonte por comportamento: `expect(relationalCouncilResponseSchemaV3.safeParse(respostaComVoto({ favoraveis: 2, contrarios: 2, presentes: 3 })).success).toBe(false)`. A regra está em shared/gradebook-contracts/council/relational-council-v3.ts:152-156.
-Para validar, rode os dois arquivos alterados.
-
-**Ganho**
-
-Refatorações do shell e a limpeza de textos pedida pela #846 deixam de quebrar testes sem relação com comportamento. A cobertura vira comportamental e deixa de ser textual.
-
-**Risco / cuidados da correção**
-
-Baixo. O teste novo de boundary precisa do mock correto do import dinâmico (o arquivo já mocka esse módulo nas linhas 24-26).
-
----
-
-### TST-005 · MÉDIA · Laboratório de 'leitor candidato' testa um acessor denso que a produção nunca adotou, reescrevendo o fonte de produção por regex a cada execução
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/gradebook/fixtures/reader-candidate-v1.ts:14-117`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/fixtures/reader-candidate-v1.ts#L14-L117) |
-| Categoria | testes |
-| Severidade | MÉDIA |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T1 |
-| Outros locais | [`tests/gradebook/import/workbook-reader-equivalence-v1.test.ts:8-20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/workbook-reader-equivalence-v1.test.ts#L8-L20)<br>[`tests/gradebook/import/workbook-reader-real-codecs-v1.test.ts:7`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/workbook-reader-real-codecs-v1.test.ts#L7),22-25,36-57,78-87<br>[`tests/gradebook/fixtures/worksheet-cell-access-v1.ts:1-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/fixtures/worksheet-cell-access-v1.ts#L1-L42) |
-
-**Evidência**
-
-`````ts
-14 function removeFunction(source: string, name: string, path: string): string {
-15   const expression = new RegExp(`^function ${name}\\([\\s\\S]*?^}\\r?\\n?`, 'gm');
-...
-29     const withoutCell = removeFunction(source, 'cellAt', path);
-30     const adapted = removeFunction(withoutCell, 'a1Coordinates', path);
-31     return `import { a1CoordinatesV1 as a1Coordinates, worksheetCellAtV1 as cellAt } from './worksheet-cell-access-v1';\n${adapted}`;
-...
-42   const { build } = createRequire(import.meta.url)('esbuild') as typeof import('esbuild');
-...
-86   const { stdout: contents } = await promisify(execFile)(process.execPath, ['--experimental-strip-types', '--input-type=module', '--eval', script], ...);
-...
-92   runInNewContext(contents, { module, exports: module.exports, File, ... });
-
-Produção: src/features/gradebook/import/spreadsheet-recognizer.ts:247-250 `function cellAt(sheet, address) { const value = sheet[address]; ... }` (só esparso); `grep -rn dense src/features/gradebook/import` => nada.
-`````
-
-**Problema**
-
-A fixture abre um subprocesso Node, empacota o leitor com esbuild, apaga por regex as funções `cellAt`/`a1Coordinates` (spreadsheet-recognizer.ts) e `cell` (master-relation-v9.ts) da produção e injeta `worksheet-cell-access-v1`. Esse acessor existe só em tests/gradebook/fixtures e lê planilhas densas ('!data'). A produção nunca lê em modo denso (não há 'dense' em src/features/gradebook/import), então os casos D1/S1 de workbook-reader-real-codecs-v1.test.ts e todo o workbook-reader-equivalence-v1.test.ts (que usa só o candidato) verificam código que não roda em produção. O custo aparece em todo `npm test`: subprocesso, bundle e VM. O laboratório também amarra a forma do código de produção: se `cellAt` virar arrow function, ganhar `export` ou mudar de nome, `removeFunction` lança 'Expected one original cellAt' sem que nada tenha mudado no comportamento. E depende de esbuild, que não é dependência declarada (ver achado próprio).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Decisão do responsável, com duas saídas mínimas:
-(A) Remover o laboratório, recomendado enquanto a leitura densa não for adotada:
-1. Em tests/gradebook/import/workbook-reader-equivalence-v1.test.ts:8 e 17-20, troque `loadCandidateReaderV1()` por `import { readWorkbookData } from '../../../src/features/gradebook/import/workbook-reader'`. Remova os casos que usam `densifyFixtureV1` (dependem do acessor denso).
-2. Em tests/gradebook/import/workbook-reader-real-codecs-v1.test.ts, remova as variantes 'S1'/'D1' (linhas 36-57 e 92-111) e a comparação densa das linhas 78-87, mantendo a leitura S0 e as asserções de dimensões e idempotência.
-3. Apague tests/gradebook/fixtures/reader-candidate-v1.ts, tests/gradebook/fixtures/worksheet-cell-access-v1.ts e tests/gradebook/import/worksheet-cell-access-v1.test.ts. Ajuste tests/gradebook/fixtures/workbook-reader-equivalence-v1.ts:12, que importa o acessor, removendo `densifyFixtureV1`.
-(B) Adotar o acessor: mova worksheet-cell-access-v1.ts para src/features/gradebook/import/, importe-o em spreadsheet-recognizer.ts e master-relation-v9.ts no lugar de `cellAt`/`cell`, e teste a produção diretamente, apagando reader-candidate-v1.ts.
-Para validar: `npx vitest run tests/gradebook/import` e `npm run typecheck`.
-
-**Ganho**
-
-Elimina um subprocesso com bundle esbuild por arquivo de teste a cada CI e remove a dependência da forma textual do código de produção. Os testes passam a cobrir o leitor que realmente roda.
-
-**Risco / cuidados da correção**
-
-Médio. A opção A reduz a cobertura do modo denso, que só importa se a leitura densa for adotada. A opção B muda código de produção do importador homologado e exige uma issue [BN] própria.
-
----
-
-### TST-006 · MÉDIA · Testes continuam exercitando o leitor 'denso' (D1/S1), candidato rejeitado, por um bundle que reescreve o código de produção com regex
+### TST-002 · MÉDIA · Suíte de equivalência do leitor roda sobre cópia reescrita por regex (candidato D1/S1 rejeitado) e não exercita os acessores reais de produção
 
 | Campo | Valor |
 |---|---|
@@ -374,8 +155,8 @@ Médio. A opção A reduz a cobertura do modo denso, que só importa se a leitur
 | Categoria | testes |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T2 |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | T2, T1 |
 | Outros locais | [`tests/gradebook/fixtures/worksheet-cell-access-v1.ts:1-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/fixtures/worksheet-cell-access-v1.ts#L1-L43)<br>[`tests/gradebook/import/worksheet-cell-access-v1.test.ts:1-114`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/worksheet-cell-access-v1.test.ts#L1-L114)<br>[`tests/gradebook/import/workbook-reader-equivalence-v1.test.ts:7-20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/workbook-reader-equivalence-v1.test.ts#L7-L20)<br>[`tests/gradebook/import/workbook-reader-equivalence-v1.test.ts:84-93`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/workbook-reader-equivalence-v1.test.ts#L84-L93)<br>[`tests/gradebook/import/workbook-reader-real-codecs-v1.test.ts:7-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/workbook-reader-real-codecs-v1.test.ts#L7-L42)<br>[`tests/gradebook/import/workbook-reader-real-codecs-v1.test.ts:80-111`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/workbook-reader-real-codecs-v1.test.ts#L80-L111)<br>[`tests/gradebook/fixtures/workbook-reader-equivalence-v1.ts:306-328`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/fixtures/workbook-reader-equivalence-v1.ts#L306-L328)<br>[`scripts/gradebook/benchmark-workbook-reader-v1.mjs:7`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/gradebook/benchmark-workbook-reader-v1.mjs#L7)<br>[`docs/gradebook/IMPORT_PERFORMANCE_V11.md:393-412`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/IMPORT_PERFORMANCE_V11.md#L393-L412) |
 
 **Evidência**
@@ -386,17 +167,17 @@ reader-candidate-v1.ts:14-21 `function removeFunction(source, name, path) { cons
 
 **Problema**
 
-Cerca de 400 linhas de teste/fixture (worksheet-cell-access-v1.ts, o teste dele com 114 linhas, reader-candidate-v1.ts, densifyFixtureV1, comparações S1/D1) só servem a um experimento rejeitado. O worksheet-cell-access-v1.test.ts testa apenas código de fixture, sem nenhum código de produção. O equivalence test valida o leitor real só de forma indireta, via uma cópia reescrita por regex. Basta renomear ou dividir `cellAt`, `a1Coordinates` (spreadsheet-recognizer) ou `cell` (master-relation-v9) para os testes quebrarem com 'Expected one original ...', sem nenhuma regressão real. Isso trava refatorações. A cada CI, dois arquivos sobem um processo Node com bundle esbuild, e o real-codecs ainda roda três formatos com PGlite completo para comparar S0, S1 e D1.
+workbook-reader-equivalence-v1.test.ts:17-20 substitui readWorkbookData pelo bundle de loadCandidateReaderV1(). O bundle remove, com regex, as funções de produção cellAt e a1Coordinates (spreadsheet-recognizer.ts:247-250 e 271-279) e cell (master-relation-v9.ts) e injeta worksheetCellAtV1/a1CoordinatesV1 da fixture (reader-candidate-v1.ts:24-36). Também sobe um processo Node filho com esbuild e executa o resultado em runInNewContext (84-107). Consequências: (1) a suíte H-R04–16 e os testes H-R04/06/07/08/09/12 (linhas 136-224, todos com densifyFixtureV1) não exercitam os acessores reais. Uma regressão em cellAt/a1Coordinates de produção não seria detectada por ela. (2) Renomear ou dividir essas funções quebra o teste com 'Expected one original ...', mesmo sem regressão. (3) A cada CI, dois arquivos de teste geram bundles em processos filhos, e workbook-reader-real-codecs-v1.test.ts:92-112 repete leituras S1/D1 e reimportações PGlite para variantes que o documento rejeitou (IMPORT_PERFORMANCE_V11.md:393-399 'Não promover D1' e :476 'D1 e S1 rejeitados para promoção'). worksheet-cell-access-v1.test.ts (113 linhas) só testa código de fixture.
 
 **Correção necessária (passo a passo, linha a linha)**
 
 1) Apagar tests/gradebook/fixtures/reader-candidate-v1.ts, tests/gradebook/fixtures/worksheet-cell-access-v1.ts e tests/gradebook/import/worksheet-cell-access-v1.test.ts.
-2) workbook-reader-equivalence-v1.test.ts: trocar as linhas 7-8 e 17-20 (ANTES `import type { readWorkbookData as OriginalReadWorkbookData } ...; import { loadCandidateReaderV1 } from '../fixtures/reader-candidate-v1'; let readWorkbookData...; beforeAll(...)`) por DEPOIS `import { readWorkbookData } from '../../../src/features/gradebook/import/workbook-reader';` e tirar `beforeAll` do import do vitest. Nas linhas 84-93 remover `dense`, `beforeDense`, `denseOutput` e `expect(denseOutput).toStrictEqual(sparseOutput)`, mantendo as asserções sobre `sparseOutput`. Nas linhas 137, 138, 175, 192 e 204: ANTES `output(densifyFixtureV1(fixture('teacher')))` → DEPOIS `output(fixture('teacher'))`. Remover `densifyFixtureV1` do import (linha 12).
-3) tests/gradebook/fixtures/workbook-reader-equivalence-v1.ts: remover `densifyFixtureV1` (306-328) e os imports 8-12. Substituir `WorksheetV1` por um tipo local (`type FixtureSheetV1 = { '!ref'?: string; '!fullref'?: string; [address: string]: unknown }`). Em `createFixtureSheetJsV1` (339-343), trocar `a1CoordinatesV1(address)` por um parse local, por exemplo exportando `decodeCellAddress` de synthetic-teacher-workbooks.ts:373-377 e reutilizando.
-4) workbook-reader-real-codecs-v1.test.ts: remover a linha 7 e `candidate` (21 e 24). Em `prepareReader` (37-42) manter só a leitura S0 com `readWorkbookData`. Remover as linhas 80-86 (bloco `dense`), 97-98, 100-101 e as variantes S1/D1 do laço 108-112. Manter as asserções S0 de dimensão 120/captura 50 e de reimportação sem DML.
-5) Chamadores fora do lote: scripts/gradebook/benchmark-workbook-reader-v1.mjs (linha 7 importa adaptWorksheetConsumersV1; 107-108 resolvem worksheet-cell-access-v1). É o comparador do experimento rejeitado: apagar ou arquivar no SHA histórico já citado no doc. scripts/gradebook/benchmark-workbook-workers-v1.mjs:573 usa apenas WORKBOOK_READER_EQUIVALENCE_CASES_V1, que continua existindo.
-6) Atualizar docs/gradebook/IMPORT_PERFORMANCE_V11.md:409-412 e 505-508/514, que citam esses arquivos.
-Validar com `npx vitest run tests/gradebook/import tests/gradebook/onedrive-sync`, `npm run typecheck` e `npm run lint`, e confirmar com grep que não restou referência a reader-candidate-v1, worksheet-cell-access-v1 ou densifyFixtureV1.
+2) tests/gradebook/import/workbook-reader-equivalence-v1.test.ts: linha 1, ANTES `import { beforeAll, describe, expect, it, vi } from 'vitest';` → DEPOIS `import { describe, expect, it, vi } from 'vitest';`. Linhas 7-8 e 17-20: trocar por `import { readWorkbookData } from '../../../src/features/gradebook/import/workbook-reader';`. Linha 12: remover `densifyFixtureV1,`. No it.each (83-107): remover as linhas 84, 86, 89, 93 e 106 (dense, beforeDense, denseOutput, comparação dense×sparse e checagem de imutabilidade do dense). Linhas 137, 138, 175, 192 e 204: ANTES `output(densifyFixtureV1(fixture('teacher')))` → DEPOIS `output(fixture('teacher'))`, e o mesmo para 'formula-caches', 'formatted-text-fallback', 'dimensions-fullref' e 'relation'. As asserções continuam válidas, porque o it.each já garante hoje que denso e esparso dão saídas iguais.
+3) tests/gradebook/fixtures/workbook-reader-equivalence-v1.ts: remover o import 8-12 e a função densifyFixtureV1 (306-328). Na linha 17, trocar `Record<string, WorksheetV1>` por um tipo local `type FixtureSheetV1 = { '!ref'?: string; '!fullref'?: string; [address: string]: unknown };`. Em createFixtureSheetJsV1 (337-343), trocar `a1CoordinatesV1(address)` por um parser local (copiar o regex `/^\$?([A-Z]+)\$?(\d+)$/iu` e a conversão de coluna) ou exportar e reutilizar decodeCellAddress de synthetic-teacher-workbooks.ts:373-377.
+4) tests/gradebook/import/workbook-reader-real-codecs-v1.test.ts: remover a linha 7, `candidate` (21 e 24) e o parâmetro `variant` de prepareReader (37-53), que passa a chamar só `readWorkbookData(file, bytes, xlsx, manifest, undefined, true)`. Remover 80-86 (bloco dense), 97-98 e 100-101. No laço 108-112, deixar só `teacher.request`. Manter as asserções de dimensão 120/captura 50 (87-90) e de reimportação sem DML (113-119).
+5) scripts/gradebook/benchmark-workbook-reader-v1.mjs importa adaptWorksheetConsumersV1 (linha 7) e resolve worksheet-cell-access-v1 (107-113). Como é o comparador do experimento rejeitado, apagar. NÃO apagar scripts/gradebook/reader-comparison-v1.mjs, usado por benchmark-workbook-workers-v1.mjs:13 e 586. benchmark-workbook-workers-v1.mjs:573 usa só WORKBOOK_READER_EQUIVALENCE_CASES_V1, que continua existindo.
+6) docs/gradebook/IMPORT_PERFORMANCE_V11.md: atualizar 409-412 (paths auxiliares), 481-487 (roteiro de reprodução de benchmark-workbook-reader-v1.mjs: substituir por link ao SHA histórico 3ed7bd1 já citado no documento), 505 e 508 (linhas da matriz H-R01–03 e H-R17/R22) e 514 (comando executado).
+7) Validar com `npx vitest run tests/gradebook/import/workbook-reader-equivalence-v1.test.ts tests/gradebook/import/workbook-reader-real-codecs-v1.test.ts`, `npm run typecheck` e `npm run lint`. Por fim, confirmar com grep que não sobrou referência a reader-candidate-v1, worksheet-cell-access-v1, densifyFixtureV1, adaptWorksheetConsumersV1 nem benchmark-workbook-reader-v1 fora de docs/auditoria.
 
 **Ganho**
 
@@ -406,87 +187,34 @@ Remove ~400 linhas de teste/fixture e dois spawns de Node+esbuild por CI, e cort
 
 Baixo. Só testes e fixtures mudam. Quem quiser reproduzir o benchmark histórico usa o SHA 3ed7bd1 já registrado no doc.
 
----
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
 
-### TST-007 · MÉDIA · Testes que comparam texto do código-fonte do importador, triplicados e sem verificar comportamento
+- **T1** — Laboratório do leitor candidato (S1/D1), experimento rejeitado, roda a cada CI e reescreve por regex o fonte de produção do importador ([`tests/gradebook/fixtures/reader-candidate-v1.ts:14-117`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/fixtures/reader-candidate-v1.ts#L14-L117))
 
-| Campo | Valor |
-|---|---|
-| Local | [`tests/gradebook/import-structure/import-structure.test.ts:64-211`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import-structure/import-structure.test.ts#L64-L211) |
-| Categoria | testes |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T2 |
-| Outros locais | [`tests/gradebook/import-manifest/import-manifest.test.ts:256-277`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import-manifest/import-manifest.test.ts#L256-L277)<br>[`tests/gradebook/import/auth-resume-v1.test.ts:59-76`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/auth-resume-v1.test.ts#L59-L76)<br>[`tests/gradebook/import/import-diagnostics-current-state-v1.test.ts:12-86`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/import-diagnostics-current-state-v1.test.ts#L12-L86)<br>[`tests/gradebook/import/import-diagnostic-texts-v1.test.ts:59-64`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/import-diagnostic-texts-v1.test.ts#L59-L64)<br>[`tests/gradebook/import/synthetic-import-batch.test.ts:519-530`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/synthetic-import-batch.test.ts#L519-L530)<br>[`src/features/gradebook/import/use-import-batch.ts:810-828`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/use-import-batch.ts#L810-L828) |
+  Correção proposta por esse lote:
 
-**Evidência**
+  Opção A, recomendada enquanto a leitura densa estiver rejeitada (abra uma issue [BN] de testes):
+  1) tests/gradebook/import/workbook-reader-equivalence-v1.test.ts: troque as linhas 8 e 17-20 por `import { readWorkbookData } from '../../../src/features/gradebook/import/workbook-reader';` e remova `densifyFixtureV1` do import (linha 12). No `it.each` (linhas 81-108), MANTENHA o caso e apague só `const dense = ...` (84), `beforeDense` (86), `denseOutput` (88), `expect(denseOutput).toStrictEqual(sparseOutput)` (92) e `expect(dense).toStrictEqual(beforeDense)` (105). Nas linhas 137, 138, 175, 192 e 204, troque `output(densifyFixtureV1(fixture('x')))` por `output(fixture('x'))`.
+  2) tests/gradebook/import/workbook-reader-real-codecs-v1.test.ts: remova o import da linha 7, a variável `candidate` (21 e 24), o parâmetro `variant` de `prepareReader` (37-53, passando a usar sempre `readWorkbookData` com `xlsx`), a comparação densa das linhas 80-86 e as chamadas 'S1'/'D1' das linhas 97-98, 100-101 e 110-111. Mantenha S0, as asserções de dimensões (87-90), a estabilidade dos bytes e a idempotência via PGlite (102-115).
+  3) tests/gradebook/fixtures/workbook-reader-equivalence-v1.ts: apague `densifyFixtureV1` (306-328). Troque o import das linhas 8-12 por definições locais: `type WorksheetV1 = Record<string, unknown> & { '!ref'?: string; '!fullref'?: string }` e uma função `a1CoordinatesV1`, copiada das linhas 15-28 do acessor e usada pela linha 340.
+  4) Apague tests/gradebook/fixtures/reader-candidate-v1.ts, tests/gradebook/fixtures/worksheet-cell-access-v1.ts e tests/gradebook/import/worksheet-cell-access-v1.test.ts.
+  5) Apague scripts/gradebook/benchmark-workbook-reader-v1.mjs, que importa `adaptWorksheetConsumersV1` (linha 7) e o acessor (107-108) e só serve ao experimento rejeitado. Atualize docs/gradebook/IMPORT_PERFORMANCE_V11.md:409 e :481, registrando que o laboratório S1/D1 e o comparador foram retirados depois da rejeição.
+  Opção B, só se a leitura densa for adotada por decisão própria: mova o acessor para src/features/gradebook/import/, use-o em spreadsheet-recognizer.ts e master-relation-v9.ts e teste a produção diretamente. Isso muda o importador homologado e exige issue [BN] própria.
+  Como validar: `npx vitest run tests/gradebook/import` e `npm run typecheck`. Com `grep -rn "reader-candidate-v1\|worksheet-cell-access-v1\|densifyFixtureV1" tests scripts`, só devem restar menções em docs/.
 
-`````ts
-import-structure.test.ts:89-92 `expect(shell).toContain("import { NotesImportPanel } from '../features/gradebook/import/import-panel';")`; :120 `expect(presentation.match(/from '@heroui\/react'/gu)).toHaveLength(1)`; :124-125 'Sem mudança'/'Notas novas'; :206 `expect(workbookReader).not.toMatch(/\bfetch\s*\(/u)`. A mesma regex de fetch/localStorage aparece em import-manifest.test.ts:260-262 e synthetic-import-batch.test.ts:527-529. auth-resume-v1.test.ts:70-75 `expect(hook).toContain("return 'auth-required'")`. import-diagnostics-current-state-v1.test.ts:65-85 usa regex sobre functions/api/gradebook/import-diagnostics.ts. import-diagnostic-texts-v1.test.ts:62-63 `expect(hook).toContain("warning.code === 'student-not-in-relation'")`, que ainda passa porque a linha 812 de use-import-batch.ts virou a condição composta `warning.code === 'student-not-in-relation' || warning.code === 'student-name-mismatch'`.
-`````
+</details>
 
-**Problema**
+<details><summary>Notas da verificação</summary>
 
-Esses asserts não verificam comportamento: passam com código quebrado que mantém a substring e quebram em refatorações neutras (renomear import, extrair função, mudar formatação). Parte já está coberta por testes reais: import-result-rows-v1.test.tsx:93-101 renderiza 'Notas novas (12)'/'Sem mudança'; bounded-import-queue.test.ts:837 e 958 garantem auditoria com diagnóstico vazio; bounded-import-queue.test.ts:1086-1094 e 1474-1490 cobrem a pausa em auth-required; import-commit-diagnostics-v1.test.ts:309-318 verifica o POST para '/api/gradebook/import-persistence'. O primeiro teste de import-diagnostics-current-state-v1 (12-60) repete, com mock tautológico (o mock devolve `unchanged: 1`), o que import-diagnostics-snapshot-v1.test.ts:521-558 prova em PGlite real. Já o caminho warnings→Auditoria (use-import-batch.ts:810-828), incluindo 'student-name-mismatch', não tem nenhum teste comportamental.
+Verificador: O problema existe. No commit auditado (o HEAD 3eead67 só acrescenta docs/auditoria e .claude), workbook-reader-equivalence-v1.test.ts:17-20 carrega o leitor por loadCandidateReaderV1(). Esse leitor substitui cellAt/a1Coordinates (spreadsheet-recognizer.ts:247 e 271) e cell (master-relation-v9) por worksheetCellAtV1 por meio de regex (reader-candidate-v1.ts:14-36). Assim, a suíte H-R04–16 nunca executa os acessores reais de produção. As asserções detalhadas passam por densifyFixtureV1 (137, 138, 175, 192, 204). real-codecs:37-53 e 80-112 comparam S1/D1, e o documento (IMPORT_PERFORMANCE_V11.md:393-399 e 476) registra que D1/S1 foram rejeitados. A severidade média se sustenta porque a suíte principal de equivalência valida uma cópia reescrita, e não o módulo real. A correção, porém, estava incompleta: não citava IMPORT_PERFORMANCE_V11.md:481-487, onde fica o roteiro de reprodução do script benchmark-workbook-reader-v1.mjs que ela manda apagar. Também não deixava claro que reader-comparison-v1.mjs precisa ficar, porque benchmark-workbook-workers-v1.mjs:13 o importa.
 
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Remover import-structure.test.ts:64-144 e 198-211 (manter 146-196 só se a duplicação do achado de testes duplicados não for resolvida). Remover import-manifest.test.ts:256-262 e 265-277; auth-resume-v1.test.ts:59-76; synthetic-import-batch.test.ts:519-530 (e o helper `importerSource`, 60-62); import-diagnostic-texts-v1.test.ts:59-64. Apagar import-diagnostics-current-state-v1.test.ts inteiro.
-2) Adicionar em bounded-import-queue.test.ts um teste comportamental: `mocks.persist.mockResolvedValueOnce({ response: { transportVersion: 9, state: 'applied', summary: confirmed().response.summary, warnings: [{ code: 'student-not-in-relation', classCode: '6A', number: 7 }, { code: 'student-name-mismatch', classCode: '6A', number: 8 }] }, serverMs: null })` e verificar que `mocks.audit` é chamado novamente com diagnósticos de códigos 'student-not-in-relation' e 'student-name-mismatch'. Para isso, a factory de vi.mock de import-diagnostics-v1 (linhas 44-58) precisa exportar `studentNotInRelationDiagnosticV1` e `studentNameMismatchDiagnosticV1`, por exemplo com `importOriginal`.
-3) Se quiserem manter a garantia de que a origem 'manual' é gravada, acrescentar no teste HTTP de import-diagnostics-snapshot-v1.test.ts:602-610 `expect((await pg.query('SELECT origem FROM gradebook.importacao_diagnostico')).rows)` antes do POST vazio.
-Validar com `npx vitest run tests/gradebook/import tests/gradebook/import-structure tests/gradebook/import-manifest`.
-
-**Ganho**
-
-Menos ~200 linhas de asserts frágeis, refatorações do importador sem falso vermelho e cobertura real do caminho de avisos para a Auditoria, que hoje só existe como substring.
-
-**Risco / cuidados da correção**
-
-Baixo, desde que o teste comportamental do item 2 entre no mesmo PR.
+</details>
 
 ---
 
-### TST-008 · MÉDIA · Suíte de 567 linhas testa o patch do SheetJS 'escola-ref1', candidato rejeitado e nunca publicado
+### TST-003 · MÉDIA · current-project-state-v1 obriga o PROJECT_STATE a manter um estado de migrations desatualizado e precisa ser editado a cada migration nova
 
-| Campo | Valor |
-|---|---|
-| Local | [`tests/gradebook/import/sheetjs-reference-copy-v1.test.ts:1-567`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/sheetjs-reference-copy-v1.test.ts#L1-L567) |
-| Categoria | testes |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T2 |
-| Outros locais | [`scripts/gradebook/patch-sheetjs-reference-v1.mjs:1-66`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/gradebook/patch-sheetjs-reference-v1.mjs#L1-L66)<br>[`scripts/gradebook/patch-sheetjs-reference-v1.d.mts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/gradebook/patch-sheetjs-reference-v1.d.mts)<br>[`docs/gradebook/IMPORT_PERFORMANCE_V11.md:906-925`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/IMPORT_PERFORMANCE_V11.md#L906-L925) |
-
-**Evidência**
-
-`````ts
-Linhas 7-13 importam `patchSheetJsReferenceV1` de '../../../scripts/gradebook/patch-sheetjs-reference-v1.mjs'. :94 `it('reproduces the reviewed rejected derivative in memory ...')`; :285-298 `it('documents the rejected candidate limitation ...') ... // The rejected lab candidate is not a universally equivalent replacement for Ar.` Em :466-565, para cada um dos 3 formatos e 20 casos, o teste grava o arquivo com o codec real, faz 4 parses (original e derivado) e monta manifesto, diagnóstico e canônico. docs/gradebook/IMPORT_PERFORMANCE_V11.md:910-913: '**Resultado B: candidato implementado, medido e rejeitado; nenhuma aceleração adicional incorporada ao produto.** ... Nenhum artefato candidato é emitido no site.' Busca por `patch-sheetjs-reference|escolaCopyRef1|PATCH_VERSION`: as únicas referências estão no próprio script, no teste e no doc.
-`````
-
-**Problema**
-
-O CI paga a cada execução: carrega o bundle completo do SheetJS em dois contextos VM e roda cerca de 70 casos com codec real para validar um derivado que não existe no produto (C2/C4). O teste não protege nenhum comportamento de produção e prende ao repositório o script patch-sheetjs-reference-v1.mjs (66 linhas) e seu .d.mts.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Apagar tests/gradebook/import/sheetjs-reference-copy-v1.test.ts, scripts/gradebook/patch-sheetjs-reference-v1.mjs e scripts/gradebook/patch-sheetjs-reference-v1.d.mts. Com grep, confirmar que não restam outras referências: hoje só existem o teste e o doc.
-2) Em docs/gradebook/IMPORT_PERFORMANCE_V11.md:917-925, trocar 'scripts/gradebook/patch-sheetjs-reference-v1.mjs preserva a reprodução isolada' por um link para o arquivo no SHA histórico 3ed7bd1, que já guarda proveniência e amostras.
-3) A cobertura de codec real continua em workbook-fast-read-v1.test.ts (xlsb/xlsx) e em workbook-reader-real-codecs-v1.test.ts.
-Validar com `npm run typecheck` (tsconfig.server inclui scripts), `npm run lint` e `npx vitest run tests/gradebook/import`.
-
-**Ganho**
-
-Menos ~630 linhas e uns 70 casos pesados de codec real por CI. A árvore deixa de ter um derivado do SheetJS que nunca vai para o produto.
-
-**Risco / cuidados da correção**
-
-Baixo. Nada em produção importa o patch.
-
----
-
-### TST-009 · MÉDIA · current-project-state-v1 obriga o PROJECT_STATE a manter um estado de migrations desatualizado e precisa ser editado a cada migration nova
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 agrava o problema: precisou acrescentar a constante councilCurrentStateCandidate (0023) em três pontos e trocar total_table_count de 30 para 24. As linhas mudam: constantes 46-83, testes 86-119 e 212-256, cálculo de latest em 126-144 e asserções em 144-163. No PROJECT_STATE.yaml os trechos passam para 39-46 e 98-100; continuam afirmando 0014 e 'none-pending', agora ao lado da nova chave council_current_state_migration.
 
 | Campo | Valor |
 |---|---|
@@ -494,7 +222,8 @@ Baixo. Nada em produção importa o patch.
 | Categoria | testes |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | T2 |
 | Outros locais | [`docs/gradebook/PROJECT_STATE.yaml:38-45`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/PROJECT_STATE.yaml#L38-L45)<br>[`docs/gradebook/PROJECT_STATE.yaml:97-99`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/PROJECT_STATE.yaml#L97-L99) |
 
@@ -523,49 +252,15 @@ O CI deixa de bloquear a criação de migrations e de exigir que a documentaçã
 
 Baixo. Só testes e documentação mudam.
 
----
+<details><summary>Notas da verificação</summary>
 
-### TST-010 · MÉDIA · final-1-documentation fixa o hash Git do workflow de CI e textos históricos, e cada mudança de CI exige editar um teste do Banco de Notas
+Verificador: Confirmado. O teste fixa `latest` em 0014 (linha 100) e em 0024 (141) e exige `student_portal_candidate_migrations_status: 'none-pending'` (146) e `student_portal_latest_migration_in_tree: latest` (145 e 156). O teste 209-239 obriga a lista de migrations >0014 e >0025 a bater exatamente com as constantes 46-81. O snapshot real mostra gradebook.student_reconciliation_decision_v1 (392 linhas), student_portal.school_bells_v1 e attendance.incident_v2, e gradebook.ano_letivo_historico não existe mais. Ou seja, 0015/0017/0030/0032 estão aplicadas, e os comentários das linhas 50 e 64 dizem o mesmo. docs/gradebook/PROJECT_STATE.yaml:38-45 e 97-99 e docs/student-portal/PROJECT_STATE.yaml:22 continuam afirmando 0014/0024 'none-pending'. O `git log` do teste mostra que os commits 991dc45, 5d00623 e f7bde39 tiveram de editá-lo ao acrescentar migrations. O teste trava a documentação num estado falso, contra a regra do AGENTS.md, e quebra o CI a cada nova migration. A correção proposta é adequada e mantém as checagens de evidência de 0018/0019 (195-206).
 
-| Campo | Valor |
-|---|---|
-| Local | [`tests/gradebook/integration/final-1-documentation.test.ts:192-204`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L192-L204) |
-| Categoria | testes |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T2 |
-| Outros locais | [`tests/gradebook/integration/final-1-documentation.test.ts:13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L13)<br>[`tests/gradebook/integration/final-1-documentation.test.ts:45`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L45)<br>[`tests/gradebook/integration/final-1-documentation.test.ts:129-180`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L129-L180) |
-
-**Evidência**
-
-`````ts
-:192-204 `const integrationGate = source('.github/workflows/validate-pull-request.yml'); ... expect(integrationGate).toContain('needs: [scope, static, unit-tests, verify]'); expect(integrationGate).toContain('run: npx vitest run --shard=${{ matrix.shard }}/4'); expect(blobHash('.github/workflows/validate-pull-request.yml')).toBe('c575634fb58dcdb9099edf00f1cfa94dc90ccf88');`. `git log` mostra que os commits 7966951 e 47b4ce4 alteraram o workflow e, junto, este teste. Em :13 `const state = currentState.split(/^historical_checkpoint_668:\r?\n/mu)[1]!.replace(...)` já lança erro no carregamento se a seção faltar, então `expect(state).toBeDefined()` em :45 nunca falha. :15-19 depende de `execFileSync('git', ['hash-object', ...])`. :129-180 fixam IDs de deploy, commits auditados e strings de status de um checkpoint histórico.
-`````
-
-**Problema**
-
-Teste de texto que trava a evolução (critério 9): mexer em qualquer coisa no YAML de CI (ordem, shards, actions) quebra um teste de documentação do BN sem relação com comportamento. O assert da linha 45 é tautológico. As linhas 129-180 só repetem strings do YAML, e qualquer correção do documento obriga a reescrever o teste.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Remover as linhas 192-204 (substrings e blobHash do workflow). Se for desejado manter o invariante do gate, colocá-lo em um teste de CI (scripts/ci) que leia o YAML e verifique `needs`, sem hash.
-2) Remover a linha 45 (`expect(state).toBeDefined()`).
-3) Avaliar a remoção de 129-180 e 47-77, que repetem strings de um checkpoint histórico. Manter o verificador de links (206-242) e os hashes dos blobs imutáveis de history/ (86-96), que guardam a imutabilidade do histórico.
-4) Se `blobHash` continuar só para history/, manter o execFileSync. Caso contrário, removê-lo.
-Validar com `npx vitest run tests/gradebook/integration/final-1-documentation.test.ts`.
-
-**Ganho**
-
-Mudanças de CI deixam de exigir edição de teste do BN, e somem asserts tautológicos e de cópia de texto.
-
-**Risco / cuidados da correção**
-
-Baixo.
+</details>
 
 ---
 
-### TST-011 · MÉDIA · Testes de nota inválida aceitam o comportamento anterior à BN-DEC-045 e não detectam regressão ao bloqueio total
+### TST-004 · MÉDIA · Testes de nota inválida aceitam o comportamento anterior à BN-DEC-045 e não detectam regressão ao bloqueio total
 
 | Campo | Valor |
 |---|---|
@@ -618,7 +313,7 @@ Verificador: Confirmado. process-workbook-v1.test.ts:117-121 e teacher-workbook-
 
 ---
 
-### TST-012 · MÉDIA · Teste fixa documento que cita teste apagado e afirma 'socket único por sessão ADM — PROVADO EM TESTE'
+### TST-005 · MÉDIA · Teste fixa documento que cita teste apagado e afirma 'socket único por sessão ADM — PROVADO EM TESTE'
 
 | Campo | Valor |
 |---|---|
@@ -667,7 +362,7 @@ Verificador: Confirmado. tests/live-data/live-resilience-current-state-v1.test.t
 
 ---
 
-### TST-013 · MÉDIA · Testes de escrita de foto rodam sobre schema 0001-0002 e com durablePayload=false, configuração que produção não usa (produção: 0001-0006 + staging obrigatório)
+### TST-006 · MÉDIA · Testes de escrita de foto rodam sobre schema 0001-0002 e com durablePayload=false, configuração que produção não usa (produção: 0001-0006 + staging obrigatório)
 
 | Campo | Valor |
 |---|---|
@@ -712,7 +407,7 @@ Verificador: Conferido: photo-write-1119.postgres.ts:141 e photo-edit-guard-1119
 
 ---
 
-### TST-014 · MÉDIA · Teste de RLS/ACL de fotos valida schema montado à mão, mais permissivo que a migration 0005
+### TST-007 · MÉDIA · Teste de RLS/ACL de fotos valida schema montado à mão, mais permissivo que a migration 0005
 
 | Campo | Valor |
 |---|---|
@@ -777,7 +472,7 @@ Verificador: Confirmado em student-photo-1119.postgres.ts:67-73. O teste aplica 
 
 ---
 
-### TST-015 · MÉDIA · Gate de deploy reprova por p95/p99 de relógio real em login-5 com scrypt concorrente
+### TST-008 · MÉDIA · Gate de deploy reprova por p95/p99 de relógio real em login-5 com scrypt concorrente
 
 | Campo | Valor |
 |---|---|
@@ -842,76 +537,7 @@ Verificador: O núcleo procede. harness-scenarios-v1.ts:364-382 reprova o gate (
 
 ---
 
-### TST-016 · MÉDIA · Sete suítes PostgreSQL de conciliação repetem o bootstrap e aplicam subconjuntos divergentes de migrations, nunca a cadeia de produção
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/student-portal/runtime/reconciliation-core.postgres.ts:46-87`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/reconciliation-core.postgres.ts#L46-L87) |
-| Categoria | testes |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T7 |
-| Outros locais | [`tests/student-portal/runtime/reconciliation-credentials.postgres.ts:37-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/reconciliation-credentials.postgres.ts#L37-L78)<br>[`tests/student-portal/runtime/reconciliation-homonyms.postgres.ts:38-75`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/reconciliation-homonyms.postgres.ts#L38-L75)<br>[`tests/student-portal/runtime/reconciliation-pending.postgres.ts:48-91`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/reconciliation-pending.postgres.ts#L48-L91)<br>[`tests/student-portal/runtime/reconciliation-prepare-response.postgres.ts:45-74`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/reconciliation-prepare-response.postgres.ts#L45-L74)<br>[`tests/student-portal/runtime/reconciliation-remove.postgres.ts:29-79`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/reconciliation-remove.postgres.ts#L29-L79)<br>[`tests/student-portal/runtime/reconciliation-reset.postgres.ts:63-87`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/reconciliation-reset.postgres.ts#L63-L87)<br>[`server/gradebook/recovery/current-gradebook-schema-v1.ts:96-102`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/recovery/current-gradebook-schema-v1.ts#L96-L102) |
-
-**Evidência**
-
-`````ts
-reconciliation-core.postgres.ts:55-70:
-  for (const file of readdirSync('migrations/student-portal')
-    .filter((f) => /^\d{4}_.*\.sql$/u.test(f) && Number(f.slice(0, 4)) <= 24)
-    .sort()) { if (file.startsWith('0019_')) await exec('UPDATE ... enabled=true'); await exec(readFileSync(...)); }
-  await exec(readFileSync('migrations/gradebook-simplified/0015_student_reconciliation_v1.sql','utf8'));
-  await exec(readFileSync('migrations/student-portal/0025_reconciliation_credentials_v1.sql','utf8'));
-  await exec(readFileSync('migrations/gradebook-simplified/0018_smecel_only_source_v1.sql','utf8'));
-O mesmo bloco (CREATE DATABASE + applyCurrentGradebookSchemaV1 + laço ≤24 + extras) aparece em 7 arquivos, cada um com um conjunto diferente de extras:
-- core: gb0015, sp0025, gb0018 (sem gb0016, gb0020, sp0033)
-- credentials (:57-68): gb0015, sp0025, gb0018, sp0033
-- homonyms (:54-62): gb0015, sp0025, gb0018
-- pending (:81-87): gb0015, sp0025, sp0033, gb0018 (0033 antes de 0018)
-- prepare-response (:62): applyReconciliationCandidateSchemaV1 = gb0015, sp0025, gb0016, gb0018, gb0020
-- remove (:45-51): gb0015, sp0025, gb0018, gb0020
-- reset (:80-86): gb0015, sp0025, gb0016, gb0018
-Nenhum aplica student-portal 0026–0032, 0034, 0035, embora 0033 redefina cleanup_reconciliation_pending_v1 e 0035 redefina ensure_year_coordination_v1 (usado pelo reset/record_gradebook_change_v1). O plano oficial já existe em server/gradebook/recovery/current-gradebook-schema-v1.ts:96-102 (GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1).
-`````
-
-**Problema**
-
-Os testes de conciliação (homônimos, credenciais, pendências, reset, remoção) validam um esquema que não é o de produção: cada arquivo monta à mão uma combinação própria de migrations, omitindo funções redefinidas depois (0033, 0035) e migrations do próprio domínio (0016 em core/credentials/homonyms/pending/remove; 0020 em core/credentials/homonyms/pending/reset). Uma regressão que só aparece com a cadeia completa (ex.: reset sem a ação 'remove-student' de 0020, ou o cleanup antigo sem 0033) passa verde. Além disso ~30 linhas de bootstrap são copiadas 7 vezes, e cada cópia evolui separadamente (foi assim que as listas divergiram).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Criar tests/student-portal/runtime/reconciliation-database-v1.ts (fixture de teste, não código de produção) com uma única função:
-   export async function createReconciliationDatabaseV1(prefix: string) {
-     const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid'); /* mesma guarda 127.0.0.1 + /portal705_test */
-     const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
-     const name = prefix + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
-     await cluster.unsafe('CREATE DATABASE ' + name);
-     const url = new URL(target); url.pathname = '/' + name;
-     const owner = postgres(url.toString(), { max: 1, onnotice: () => undefined });
-     const schema = { unsafe: (sql: string, p: readonly unknown[] = []) => owner.unsafe(sql, [...p] as never[], { prepare: false }) };
-     await applyCurrentGradebookSchemaV1(schema, process.cwd());
-     for (const file of portalMigrations(n => n <= 24)) { if (file.startsWith('0019_')) await schema.unsafe('UPDATE student_portal.publication_control_v2 SET enabled=true'); await schema.unsafe(read(file)); }
-     await applyReconciliationCandidateSchemaV1(schema, process.cwd()); // plano oficial :96-102
-     for (const file of portalMigrations(n => n >= 26)) await schema.unsafe(read(file)); // 0026..0035, na ordem do ledger migrations/student-portal/README.md
-     return { cluster, owner, url, name, async close() { await owner.end({ timeout: 2 }); await cluster.unsafe('DROP DATABASE ' + name); await cluster.end({ timeout: 2 }); } };
-   }
-2) Em cada arquivo substituir o bloco ANTES (ex. core:46-70 / credentials:37-68 / homonyms:38-62 / pending:48-87 / prepare-response:45-62 / remove:29-51 / reset:63-86) por DEPOIS: `const db = await createReconciliationDatabaseV1('portal1269_core_'); owner = db.owner; ...` mantendo apenas os INSERTs sintéticos específicos de cada suíte; no afterAll trocar o DROP manual por `await db.close()` (após encerrar app/portal/peer).
-3) Remover os imports agora ociosos (readFileSync/readdirSync, applyCurrentGradebookSchemaV1) dos 7 arquivos.
-4) Validar com `npm run test:student-portal-postgres` (PORTAL_TEST_DATABASE_URL local) e no job 'Portal native PostgreSQL and role isolation'. Se algum cenário falhar com a cadeia completa, corrigir a expectativa do teste ou abrir issue do defeito real — nunca recolocar a omissão da migration.
-Sem mudança de contrato, migration ou código de produção.
-
-**Ganho**
-
-Testes de conciliação passam a refletir o esquema de produção; elimina ~180 linhas duplicadas e o risco de novas divergências silenciosas entre as 7 cópias.
-
-**Risco / cuidados da correção**
-
-Médio-baixo: a cadeia completa pode revelar diferenças reais de comportamento (ex.: 0033 muda o cleanup, 0035 a coordenação do ano) e exigir ajuste de expectativas; o tempo de bootstrap aumenta poucos segundos por suíte.
-
----
-
-### TST-017 · BAIXA · Frequency PostgreSQL V2 não dispara quando muda o teste nativo tests/collector/pairing-admission-v2 (e não tem concurrency)
+### TST-009 · BAIXA · Frequency PostgreSQL V2 não dispara quando muda o teste nativo tests/collector/pairing-admission-v2 (e não tem concurrency)
 
 | Campo | Valor |
 |---|---|
@@ -965,49 +591,7 @@ Verificador: Confirmado. O filtro de caminhos (frequency-postgres-v2.yml:4-14) n
 
 ---
 
-### TST-018 · BAIXA · Teste de CI valida o schema legado streams/versions, removido do banco (migrations/postgres)
-
-| Campo | Valor |
-|---|---|
-| Local | [`migrations/postgres/0002_gradebook_production_v1.sql:1-30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/postgres/0002_gradebook_production_v1.sql#L1-L30) |
-| Categoria | testes |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C04 |
-| Outros locais | [`tests/gradebook/postgres-schema/postgres-production-schema-v1.test.ts:7-117`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/postgres-schema/postgres-production-schema-v1.test.ts#L7-L117)<br>[`migrations/postgres/0001_bn_benchmark_v1.sql:1-125`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/postgres/0001_bn_benchmark_v1.sql#L1-L125)<br>[`docs/infra/supabase-reconciliation/REPORT.md:52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/supabase-reconciliation/REPORT.md#L52)<br>[`docs/infra/supabase-reconciliation/REPORT.md:104-105`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/supabase-reconciliation/REPORT.md#L104-L105)<br>[`docs/infra/supabase-reconciliation/migration-map.json:4-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/supabase-reconciliation/migration-map.json#L4-L42) |
-
-**Evidência**
-
-`````sql
-migrations/postgres/0002_gradebook_production_v1.sql:1-1036 cria 29 tabelas gradebook.*_streams/*_versions (por exemplo :61 `CREATE TABLE IF NOT EXISTS gradebook.academic_entity_streams`) e migrations/postgres/0001_bn_benchmark_v1.sql:1-125 cria o schema bn_benchmark. O ledger registra que ambos foram destruídos pelo reset 20260908213513 'reset_gradebook_for_simplified_rebuild' (docs/infra/supabase-reconciliation/REPORT.md:52, :63 'DROP SCHEMA/CASCADE ... gradebook/bn_benchmark'), e o mesmo relatório diz que 'As fontes Postgres anteriores pertencem ao modelo legado; não restaurar streams/versions'. O snapshot de produção não tem nenhuma dessas tabelas. Ainda assim, tests/gradebook/postgres-schema/postgres-production-schema-v1.test.ts:7-13 lê esse arquivo e, sob o título `describe('PostgreSQL gradebook production schema v1', ...)`, verifica as 29 tabelas, o `authority_mode`, o staging e as seis 'logical migrations'. Ele roda em todo `npm run verify` (vitest.config.ts:6 inclui tests/**/*.test.ts). Nenhum script de CI aplica migrations/postgres.
-`````
-
-**Problema**
-
-O CI mantém um teste de 117 linhas que chama de 'production schema' um modelo que não existe mais e que o AGENTS.md declara substituído ('A reconstrução #613 ... governa o modelo relacional, não o antigo schema streams/versions'). O teste não protege nada em produção, gasta manutenção e induz a erro quem procura o schema atual do Banco. O diretório migrations/postgres também não tem README avisando que é legado, ao contrário dos demais módulos (student-photos, student-portal, gradebook-simplified), o que facilita um replay acidental.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Apagar tests/gradebook/postgres-schema/postgres-production-schema-v1.test.ts. `grep -rn "0002_gradebook_production_v1" tests scripts` mostra que é a única referência em teste ou script. 2) NÃO editar nem mover migrations/postgres/0001_bn_benchmark_v1.sql nem 0002_gradebook_production_v1.sql: o mapa de reconciliação depende do caminho e do SHA-256 exatos desses arquivos (docs/infra/supabase-reconciliation/migration-map.json:4-42, nível H para a 0002 e B para a 0001), e mudar um byte quebra a evidência. 3) Criar migrations/postgres/README.md com duas linhas: 'Fontes históricas do modelo streams/versions e do benchmark, aplicadas em 20260907172144/20260908103626 e destruídas pelo reset 20260908213513. Mantidas só como proveniência do ledger; não reaplicar.' 4) Validar com npm run verify (o arquivo removido não é importado por outro teste).
-
-**Ganho**
-
-Um teste a menos validando um schema inexistente, menos confusão sobre qual é o schema produtivo do Banco e proteção explícita contra replay de SQL legado.
-
-**Risco / cuidados da correção**
-
-Nenhum para produção. Não alterar os SQL legados, para preservar a reconciliação do ledger.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Confirmei. tests/gradebook/postgres-schema/postgres-production-schema-v1.test.ts:7-13 lê migrations/postgres/0002_gradebook_production_v1.sql e verifica 29 tabelas streams/versions, authority_mode e as migrations lógicas. O arquivo roda em todo npm test (vitest.config.ts:6). O próprio relatório de reconciliação diz 'As fontes Postgres anteriores pertencem ao modelo legado; não restaurar streams/versions' (docs/infra/supabase-reconciliation/REPORT.md:80) e registra o reset 20260908213513 que destruiu os schemas gradebook/bn_benchmark. O teste é a única referência aos SQL legados em tests e scripts. A correção preserva os arquivos usados como evidência no migration-map.json, e o README proposto segue a orientação de migrations/README.md de consultar o README de cada módulo. A severidade baixa é justa.
-
-</details>
-
----
-
-### TST-019 · BAIXA · Código de produção do Dashboard moldado por um teste que lê o texto-fonte (comentário e NOSONAR)
+### TST-010 · BAIXA · Código de produção do Dashboard moldado por um teste que lê o texto-fonte (comentário e NOSONAR)
 
 | Campo | Valor |
 |---|---|
@@ -1015,7 +599,7 @@ Verificador: Confirmei. tests/gradebook/postgres-schema/postgres-production-sche
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C11 |
 | Outros locais | [`tests/gradebook/performance-ui/performance-dashboard-v5-ui.test.ts:62-64`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance-ui/performance-dashboard-v5-ui.test.ts#L62-L64)<br>[`tests/gradebook/performance/performance-count-proof-852.test.ts:1062-1085`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/performance-count-proof-852.test.ts#L1062-L1085) |
 
@@ -1059,9 +643,15 @@ Some o comentário técnico e a supressão de análise estática do código de p
 
 Muito baixo.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferido. tests/gradebook/performance-ui/performance-dashboard-v5-ui.test.ts:63-64 procura os literais "bucket === 'below'" e "buckets.every((bucket) => bucket === 'above')" no código-fonte. Isso força a forma `.some(b => b === 'below')`, que o Sonar sinaliza (daí o `// NOSONAR` e o comentário em performance-dashboard-v5.ts:40-42). O comportamento já é provado por oráculo em performance-count-proof-852.test.ts:1062-1085, que compara `overview.groups` com o esperado. Basta remover a asserção da linha 63; a da 64 continuaria passando com o código novo, e a da 62 é inofensiva. Trocar para `buckets.includes('below')` é equivalente. A severidade baixa é adequada.
+
+</details>
+
 ---
 
-### TST-020 · BAIXA · readSealsV1: o caminho individual (sealsOfV1) e o lote sem cache são inalcançáveis em produção e só os testes os exercitam
+### TST-011 · BAIXA · readSealsV1: o caminho individual (sealsOfV1) e o lote sem cache são inalcançáveis em produção e só os testes os exercitam
 
 | Campo | Valor |
 |---|---|
@@ -1107,100 +697,75 @@ Verificador: Confirmei. readAdminV2 tem um único chamador (api-v1.ts:110), que 
 
 ---
 
-### TST-021 · BAIXA · Classificação de leitura/escrita do limitador do ADM testada em quatro arquivos, com casos sobrepostos e uma asserção redundante
+### TST-012 · BAIXA · continuous-819 testa padrões de collectCursorPagesV1 (orçamento de 20 páginas) que a produção nunca usa
 
 | Campo | Valor |
 |---|---|
-| Local | [`tests/admin-session-cap-and-reconciliation-reads-revisao.test.ts:68-82`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/admin-session-cap-and-reconciliation-reads-revisao.test.ts#L68-L82) |
+| Local | [`src/features/student-portal-admin/shared/continuous-read-v1.tsx:24-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/continuous-read-v1.tsx#L24-L42) |
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T1 |
-| Outros locais | [`tests/admin-rate-limit-v1.test.ts:166-193`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/admin-rate-limit-v1.test.ts#L166-L193),219-234<br>[`tests/admin-groups-v1.test.ts:467-472`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/admin-groups-v1.test.ts#L467-L472)<br>[`tests/admin-rate-limit-coverage-v1.test.ts:63-68`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/admin-rate-limit-coverage-v1.test.ts#L63-L68) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | T8 |
+| Outros locais | [`src/features/student-portal-admin/shared/continuous-read-v1.tsx:8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/continuous-read-v1.tsx#L8)<br>[`src/features/student-portal-admin/shared/continuous-read-v1.tsx:24-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/continuous-read-v1.tsx#L24-L42)<br>[`tests/student-portal/ui/continuous-819.test.tsx:19-93`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/continuous-819.test.tsx#L19-L93)<br>[`tests/student-portal/ui/continuous-822.test.tsx:235-265`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/continuous-822.test.tsx#L235-L265) |
 
 **Evidência**
 
-`````ts
-69  it.each(['pending-count', 'automatic-report', 'catalog', 'list', 'detail'])(
-70    '%s is a read',
-71    (operation) => {
-72      expect(classifyAdminOperationV1(RECONCILIATION_ROUTE_V1, 'POST', { operation })).toBe('read');
-73      expect(RECONCILIATION_READ_OPERATIONS_V1).toContain(operation);
-
-tests/admin-rate-limit-v1.test.ts:179-193  for (const operation of ['catalog', 'list', 'detail']) ... toEqual(['read','read','read','write'])
-tests/admin-groups-v1.test.ts:467-472  classifyAdminOperationV1('/api/platform/groups', 'POST', { operation })
-tests/admin-rate-limit-coverage-v1.test.ts:63-68  classifyAdminOperationV1(PUBLIC_DEMO_ADMIN_PATH_V1, ...)
+`````tsx
+continuous-819.test.tsx:70-77:
+  it('keeps a continuation on many empty filtered pages ...', async () => {
+    const page = vi.fn(async () => ({ items: [], nextCursor: String(++count) }));
+    const result = await collectCursorPagesV1(page, signal(), 'id');
+    expect(result.nextCursor).toBe('20');
+    expect(page).toHaveBeenCalledTimes(20);
+src/features/student-portal-admin/shared/continuous-read-v1.tsx:28-42:
+  seed: P | null = null,
+  desired = INITIAL_ROWS,
+  options: CollectionOptions = {},
+  ...
+  const seen = options.cursors ?? new Set<string | undefined>();
+  const maxPages = options.maxPages ?? Math.max(20, Math.ceil(desired / 100) + 10);
+  if (!Number.isSafeInteger(maxPages) || maxPages < 1) throw ...
+O único chamador de produção (continuous-read-v1.tsx:95) sempre passa seed, desired e { maxPages, cursors }, com maxPages ≥ 1 calculado na linha 91. A análise estática lista collectCursorPagesV1 como export usado só por testes.
 `````
 
 **Problema**
 
-Os testes da mesma função pura (server/http/admin-rate-limit-v1.ts:129-160) estão espalhados por um arquivo nomeado pelo evento de revisão ('revisao'), um de grupos, um de cobertura e o próprio do limitador, e repetem 'catalog/list/detail = read' em dois lugares. A linha 73 é tautológica: `classifyAdminOperationV1` devolve 'read' para a rota de conciliação justamente porque a operação está em RECONCILIATION_READ_OPERATIONS_V1 (linha 143 do módulo). Quem muda a regra precisa caçar quatro arquivos.
+`collectCursorPagesV1` declara padrões (`seed = null`, `desired = INITIAL_ROWS`, `options = {}`) e fallbacks (`options.cursors ?? new Set()`, `options.maxPages ?? Math.max(20, Math.ceil(desired / 100) + 10)`), além da validação `if (!Number.isSafeInteger(maxPages) || maxPages < 1) throw …` (linhas 39-42). O único chamador de produção, useContinuousReadV1 (linha 95), sempre passa os seis argumentos, com `maxPages = seed || !cache.data ? 1 : Math.max(1, cache.cursors.size) + Number(append)` (linha 91), que nunca é menor que 1. Esses ramos só existem para tests/student-portal/ui/continuous-819.test.tsx. O teste das linhas 70-77 ('keeps a continuation on many empty filtered pages…') espera `nextCursor === '20'` e 20 chamadas, um comportamento que a produção não tem: o hook usa orçamento de uma página por leitura. O caminho real de página filtrada vazia já está coberto por continuous-822.test.tsx:87-116. Os testes 19-30, 31-48, 49-69 e 78-93 também chamam a função só com três argumentos e, por isso, exercitam um orçamento diferente do real.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Em tests/admin-rate-limit-v1.test.ts, crie um único `describe('classifyAdminOperationV1')` com um `it.each` de linhas `[path, method, payload, esperado]` reunindo: reconciliação (pending-count, automatic-report, catalog, list, detail = read; import/apply = write), grupos (list, members, find-people, history = read; add-member, remove-member, create-group = write), demo pública (`{}` = read; `{enabled:true}` = write), council-workspace (workspace = read; decision = write) e import-diagnostics (GET = read; POST = import), além das linhas 219-234 atuais.
-2) Apague o `describe('A26 ...')` em tests/admin-session-cap-and-reconciliation-reads-revisao.test.ts:68-82 e os imports das linhas 11-15 que ficarem sem uso. O arquivo fica só com A25 (sessão), que também pode ir para tests/admin-session-revocation-v1.test.ts.
-3) Apague tests/admin-groups-v1.test.ts:467-472 e tests/admin-rate-limit-coverage-v1.test.ts:63-68, com seus imports.
-Para validar: `npx vitest run tests/admin-*.test.ts`.
+1) src/features/student-portal-admin/shared/continuous-read-v1.tsx:
+   - Linha 8. ANTES: `type CollectionOptions = { maxPages?: number; cursors?: Set<string | undefined> };`. DEPOIS: `type CollectionOptions = { maxPages: number; cursors: Set<string | undefined> };`.
+   - Linhas 28-30. ANTES: `seed: P | null = null, desired = INITIAL_ROWS, options: CollectionOptions = {},`. DEPOIS: `seed: P | null, desired: number, { maxPages, cursors: seen }: CollectionOptions,`.
+   - Apagar as linhas 39-42 (`const seen = …`, `const maxPages = …` e o `if` de validação). O hook garante maxPages ≥ 1 na linha 91.
+   - O chamador da linha 95 não muda. `INITIAL_ROWS` continua sendo usado na linha 67.
+2) tests/student-portal/ui/continuous-819.test.tsx:
+   - Apagar o teste 70-77, já coberto pelo caminho real em continuous-822.test.tsx:87-116.
+   - Linha 25: `collectCursorPagesV1(page, signal(), 'id', null, 100, { maxPages: 1, cursors: new Set() })`.
+   - Linhas 39 e 42: criar `const cursors = new Set<string | undefined>();` e usar `collectCursorPagesV1(page, signal(), 'id', null, 100, { maxPages: 1, cursors })` e depois `collectCursorPagesV1(page, signal(), 'id', first, 100, { maxPages: 1, cursors })`.
+   - Linhas 50, 60 e 63: passar `null, 100, { maxPages: 2, cursors: new Set() }`. Deduplicação e laço precisam de duas páginas.
+   - Linha 81: passar `null, 100, { maxPages: 1, cursors: new Set() }`.
+3) Opcional: juntar o que sobrar de continuous-819 e continuous-822, que testam o mesmo módulo, em um só arquivo.
+Validação: `npm run typecheck` (o tipo obrigatório faz o compilador apontar qualquer chamador esquecido) e `npx vitest run tests/student-portal/ui/continuous-819.test.tsx tests/student-portal/ui/continuous-822.test.tsx`.
 
 **Ganho**
 
-Um único lugar com a tabela completa de leitura e escrita, sem casos repetidos nem asserção tautológica.
+Remove cerca de 5 linhas de defaults e validação inalcançáveis e um teste que prende um comportamento inexistente. Os testes passam a usar o mesmo orçamento de páginas da produção.
 
 **Risco / cuidados da correção**
 
-Nenhum.
+Baixo: só existe um chamador de produção, que já passa todos os argumentos.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O problema existe. O único chamador de produção (continuous-read-v1.tsx:95) sempre passa seed, desired e `{ maxPages, cursors }`, e `maxPages` sai da linha 91 sempre maior ou igual a 1. Por isso os padrões das linhas 28-30, os fallbacks 39-40 e a validação 41-42 só são alcançados pelos testes de continuous-819. O teste 70-77 prende um orçamento de 20 páginas que a produção não usa. A referência ao teste equivalente estava errada: continuous-822.test.tsx tem 136 linhas, e o teste 'yields after an empty filtered page…' fica nas linhas 87-116, não em 235-265. A severidade baixa é justa.
+
+</details>
 
 ---
 
-### TST-022 · BAIXA · Helpers do comentário de frequência duplicados em dois arquivos de teste que podem ser fundidos
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/attendance/frequency-comment-open-day-v2.test.ts:10-37`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/frequency-comment-open-day-v2.test.ts#L10-L37) |
-| Categoria | testes |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T1 |
-| Outros locais | [`tests/attendance/frequency-comment-v2.test.ts:12-46`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/frequency-comment-v2.test.ts#L12-L46) |
-
-**Evidência**
-
-`````ts
-10 const TODAY = '2026-10-22';
-11 const weekdays = (() => {
-12   const dates: string[] = [];
-13   for (let at = Date.parse('2026-02-23T12:00:00Z'); ; at += 86_400_000) {
-...
-
-tests/attendance/frequency-comment-v2.test.ts:
-12 const TODAY = '2026-10-22';
-14 const weekdays = (() => {
-15   const dates: string[] = [];
-16   for (let at = Date.parse('2026-02-23T12:00:00Z'); ; at += 86_400_000) {
-`````
-
-**Problema**
-
-Os dois arquivos testam a mesma função (`frequencyCommentV2`) com o mesmo calendário sintético, mas mantêm cópias de `TODAY`, `weekdays` e do montador de dias (`comment` em open-day:21-37, `lessonDay`/`year` em comment-v2:24-43). Se a regra de dias letivos da fixture mudar (por exemplo, para incluir sábados simbólicos), as cópias divergem.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Mova os sete `it` de tests/attendance/frequency-comment-open-day-v2.test.ts para um novo `describe('dia não lido por inteiro', ...)` no fim de tests/attendance/frequency-comment-v2.test.ts, reutilizando `TODAY`, `weekdays` e `lessonDay` (troque `comment(dates, isComplete)` por uma variação de `year` que aceite `complete: isComplete(date)`). Depois apague tests/attendance/frequency-comment-open-day-v2.test.ts. Para validar: `npx vitest run tests/attendance/frequency-comment-v2.test.ts` com 19 testes.
-
-**Ganho**
-
-Um arquivo a menos e um único calendário sintético para a regra do comentário de frequência.
-
-**Risco / cuidados da correção**
-
-Nenhum.
-
----
-
-### TST-023 · BAIXA · Asserções `rejects.toBeDefined()` aceitam qualquer erro, inclusive falha de fixture ou TypeError
+### TST-013 · BAIXA · Asserções `rejects.toBeDefined()` aceitam qualquer erro, inclusive falha de fixture ou TypeError
 
 | Campo | Valor |
 |---|---|
@@ -1208,7 +773,7 @@ Nenhum.
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T1 |
 | Outros locais | [`tests/attendance/postgres-v2.test.ts:2091-2103`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/postgres-v2.test.ts#L2091-L2103)<br>[`tests/attendance/postgres-v2.test.ts:252`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/postgres-v2.test.ts#L252) (aceitável: o erro é forçado por SELECT 1/0) |
 
@@ -1250,17 +815,23 @@ Os testes passam a reprovar quando a regra deixa de existir, e não só quando n
 
 Baixo. Exige descobrir os códigos exatos na primeira execução.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado em tests/attendance/postgres-v2.test.ts:1674 (`rejects.toBeDefined()` para cinco entradas distintas) e 2094-2102 (papéis anon/authenticated/student_portal_app e UPDATE imutável). Os códigos existem: o serviço lança `FrequencyErrorV2` com `code`/`detail` (server/attendance/service-v2.ts:138-153) e o trigger usa `RAISE EXCEPTION 'frequency-evidence-immutable' USING ERRCODE='23514'` (migrations/attendance/0001_frequency_v2.sql:105). O gradebook_app recebe UPDATE nas tabelas do schema (0001:116), então o UPDATE deve chegar ao trigger, mas o fix já prevê o caso 42501. Também dá para endurecer a asserção com o `detail` (por exemplo, 'duplicate-record' em service-v2.ts:803 e 'coverage-other-year' em :770). A severidade baixa e a correção são adequadas.
+
+</details>
+
 ---
 
-### TST-024 · BAIXA · Testes de 'voltar' do celular dormem cerca de 14 s de tempo real (ticks de 450/600 ms) e um deles vaza stub global quando falha
+### TST-014 · BAIXA · Testes de 'voltar' do celular dormem cerca de 14 s de tempo real com números mágicos acoplados às janelas de 400 ms do código
 
 | Campo | Valor |
 |---|---|
-| Local | [`tests/back-heroui-windows-v1.test.tsx:8-201`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/back-heroui-windows-v1.test.tsx#L8-L201) |
+| Local | [`tests/back-heroui-windows-v1.test.tsx:8-11`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/back-heroui-windows-v1.test.tsx#L8-L11) |
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | T1 |
 | Outros locais | [`tests/back-layers-and-steps-v1.test.tsx:7-11`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/back-layers-and-steps-v1.test.tsx#L7-L11),85-95,122<br>[`tests/back-overlay-entries-v1.test.tsx:6`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/back-overlay-entries-v1.test.tsx#L6),93<br>[`tests/draft-back-guard-v1.test.tsx:8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/draft-back-guard-v1.test.tsx#L8),21,35,47,57 |
 
@@ -1283,14 +854,15 @@ Soma de tick() por arquivo: back-heroui-windows 5090 ms (+6 phoneBack), back-lay
 
 **Problema**
 
-Os quatro arquivos esperam o tempo real das janelas de src/shared/ui/history-step-v1.ts:13 (SETTLE_MS_V1 = 400) e src/platform/back-closes-overlay-v1.ts:27 (RELEASE_MS_V1 = 400): mais de 12 s de sleep somados, fora os 80 ms de cada phoneBack. Num CI carregado, margens como 450 ms sobre 400 ms ou 20 ms para o pushState podem estourar e o teste falha sem defeito real. Em back-heroui-windows-v1.test.tsx:190-201, `vi.unstubAllGlobals()` fica dentro do `it`: se uma asserção falhar antes, o navigator falso (cópia rasa sem os getters do protótipo) vaza para os testes seguintes, porque o afterEach (linhas 18-21) só chama `restoreAllMocks`.
+Os quatro arquivos de teste de navegação 'voltar' usam `const tick = (ms = 0) => act(() => new Promise((resolve) => setTimeout(resolve, ms)))` (back-heroui-windows-v1.test.tsx:8 e equivalentes) e esperam tempo real para atravessar as janelas de src/shared/ui/history-step-v1.ts:13 (`SETTLE_MS_V1 = 400`) e src/platform/back-closes-overlay-v1.ts:27 (`RELEASE_MS_V1 = 400`). As esperas somam cerca de 5,1 s em back-heroui-windows-v1.test.tsx, 5,0 s em back-layers-and-steps-v1.test.tsx, 1,8 s em draft-back-guard-v1.test.tsx e 0,9 s em back-overlay-entries-v1.test.tsx, mais 80 ms em cada uma das 15 chamadas de `phoneBack()`, ou seja, cerca de 14 s de CPU ociosa por execução (menos em tempo de relógio, porque os arquivos rodam em paralelo). Os valores 450, 600 e 120 são números mágicos derivados das constantes privadas de 400 ms. Se uma delas mudar, por exemplo para 500 ms, os testes passam a falhar ou a testar outro cenário sem nenhum vínculo explícito com a constante.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Nos quatro arquivos, use relógio falso só para timers e Date: `beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }))` e `const tick = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));` (antes: `new Promise(r => setTimeout(r, ms))`). No afterEach, `vi.useRealTimers()`.
-2) Se a travessia de histórico do jsdom não avançar com timers falsos, a alternativa mínima é exportar `SETTLE_MS_V1` e `RELEASE_MS_V1` e usar `tick(SETTLE_MS_V1 + 10)` no lugar de 450/600, removendo os números mágicos.
-3) Em back-heroui-windows-v1.test.tsx, mova `vi.unstubAllGlobals()` da linha 200 para o afterEach (linhas 18-21).
-Para validar: `npx vitest run tests/back-*.test.tsx tests/draft-back-guard-v1.test.tsx` e compare a duração.
+1) Exporte as constantes. src/shared/ui/history-step-v1.ts:13, ANTES: `const SETTLE_MS_V1 = 400;` DEPOIS: `export const SETTLE_MS_V1 = 400;`. Faça o mesmo em src/platform/back-closes-overlay-v1.ts:27 com `RELEASE_MS_V1`.
+2) Nos quatro arquivos (tests/back-heroui-windows-v1.test.tsx, tests/back-layers-and-steps-v1.test.tsx, tests/back-overlay-entries-v1.test.tsx, tests/draft-back-guard-v1.test.tsx), importe as constantes e troque os números mágicos por expressões derivadas, por exemplo `await tick(SETTLE_MS_V1 + 50)` no lugar de `tick(450)` (back-heroui-windows:194 e outros) e `tick(RELEASE_MS_V1 + 50)` onde a espera se refere ao overlay.
+3) Para cortar o tempo, experimente o relógio falso em UM arquivo primeiro: `beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] }))`, `afterEach(() => vi.useRealTimers())` e `const tick = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));`. Confirme que `history.back()` do jsdom ainda entrega `popstate`/`hashchange` com timers falsos. Se não entregar, fique só com os passos 1 e 2.
+4) Opcional e só por higiene: mova `vi.unstubAllGlobals()` (back-heroui-windows:200) para o `afterEach` (18-21). Hoje não há vazamento, porque é o último teste do arquivo e o vitest isola arquivos.
+Como validar: `npx vitest run tests/back-heroui-windows-v1.test.tsx tests/back-layers-and-steps-v1.test.tsx tests/back-overlay-entries-v1.test.tsx tests/draft-back-guard-v1.test.tsx`, comparando a duração antes e depois, e `npm run typecheck`.
 
 **Ganho**
 
@@ -1300,9 +872,15 @@ Cerca de 14 s a menos no `npm test` e menos falsos vermelhos por timing.
 
 Médio: o jsdom agenda a travessia de `history.back()` internamente. Confirme que os eventos popstate e hashchange são entregues com timers falsos antes de aplicar a todos os arquivos.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O tempo de espera real procede: somando os `tick()`, dá cerca de 5,1 s em back-heroui-windows, 5,0 s em back-layers-and-steps, 1,8 s em draft-back-guard e 0,9 s em back-overlay-entries, mais 15 × 80 ms de phoneBack. Os números mágicos 450/600 também dependem de SETTLE_MS_V1 e RELEASE_MS_V1 (400). Mas a parte do vazamento do stub está errada: o `it` das linhas 190-201 é o último do arquivo (202 linhas) e o vitest isola cada arquivo de teste, então um `vi.unstubAllGlobals()` não executado não afeta nenhum outro teste. O risco de flakiness também está exagerado: atraso de timer sob carga só aumenta a espera do teste, e a margem de 450 ms sobre 400 ms não é violada por atraso. Como os arquivos rodam em workers paralelos, o impacto em tempo de relógio é menor que 14 s.
+
+</details>
+
 ---
 
-### TST-025 · BAIXA · Checagens textuais do workflow de deploy (D1 histórico) duplicam o teste que executa o próprio script do workflow
+### TST-015 · BAIXA · Checagens textuais do heredoc de bindings no workflow de deploy duplicam o teste que executa o script, e o caso 'provider não-postgres' só é coberto pelo texto
 
 | Campo | Valor |
 |---|---|
@@ -1310,7 +888,7 @@ Médio: o jsdom agenda a travessia de `history.back()` internamente. Confirme qu
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | T1 |
 
 **Evidência**
@@ -1331,13 +909,14 @@ tests/collector/production-bindings.test.ts:
 
 **Problema**
 
-production-bindings.test.ts extrai o script `node --input-type=module <<'NODE'` de .github/workflows/deploy-cloudflare-pages.yml:179-225 e o EXECUTA contra o wrangler.jsonc, verificando o resultado (linhas 35-57). Já cloudflare-paid-runtime.test.ts:34-37 checa os mesmos pontos por substring do YAML. Basta reformatar o script (outra indentação, `config.env.production ={`) para o teste textual quebrar sem mudança de comportamento. E a regra 'provider precisa ser postgres' só é coberta pelo texto, não pela execução.
+tests/collector/production-bindings.test.ts extrai o script `node --input-type=module <<'NODE'` de .github/workflows/deploy-cloudflare-pages.yml:179-225, executa o script contra o wrangler.jsonc e verifica o resultado: hyperdrive, services, vars e `d1_databases: []` (linhas 35-43), além de quatro casos de recusa (44-57). Já tests/cloudflare-paid-runtime.test.ts:34, 35 e 37 confere a mesma lógica por substring do YAML (`d1_databases: []`, `config.vars?.GRADEBOOK_STORAGE_PROVIDER !== 'postgres'`, `config.env.production = {`). Uma reformatação equivalente do script, como `config.env.production ={`, quebra o teste textual sem mudar o comportamento. E a recusa quando o provider não é 'postgres' (workflow 184-186) não tem caso no `it.each` da execução. Ela só é protegida pela substring da linha 35, que continuaria passando mesmo que o `throw` fosse removido e a comparação ficasse no arquivo.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Em tests/cloudflare-paid-runtime.test.ts:28-40, apague as linhas 34-39 (as checagens por substring do workflow) e mantenha 30-33 (wrangler.jsonc sem database_id/GRADEBOOK_D1) e a linha 36 (`not.toMatch(/wrangler\s+d1\s+(delete|execute)/)`), que protege contra um comando destrutivo.
-2) Em tests/collector/production-bindings.test.ts, linha 44, acrescente o caso 'non-postgres' ao `it.each`, com `if (kind === 'non-postgres') config.vars.GRADEBOOK_STORAGE_PROVIDER = 'd1';` (cobre o throw do workflow linha 184-186). No primeiro teste (35-43), acrescente `expect(result.config.env.production.limits).toBeUndefined(); expect(result.config.env.production.placement).toBeUndefined();` (cobre as linhas 38-39 removidas).
-Para validar, rode os dois arquivos.
+1) tests/collector/production-bindings.test.ts:44: acrescente o caso ao `it.each`. ANTES: `it.each(['shared-pool', 'extra-binding', 'disabled', 'wrong-origin'])` DEPOIS: `it.each(['shared-pool', 'extra-binding', 'disabled', 'wrong-origin', 'non-postgres'])`. Logo após a linha 52, inclua `if (kind === 'non-postgres') config.vars.GRADEBOOK_STORAGE_PROVIDER = 'd1';`. As asserções das linhas 54-55 (status diferente de 0 e arquivo intacto) já servem.
+2) Mesmo arquivo, primeiro teste (35-43): acrescente `expect(result.config.env.production.limits).toBeUndefined(); expect(result.config.env.production.placement).toBeUndefined();`, para provar que o heredoc não sobrescreve o envelope de CPU nem a Smart Placement.
+3) tests/cloudflare-paid-runtime.test.ts: apague só as linhas 34, 35 e 37. Mantenha as linhas 31-33 (wrangler.jsonc sem database_id/GRADEBOOK_D1, workflow sem GRADEBOOK_D1_BINDING_CONFIG), a linha 36 (proíbe `wrangler d1 delete|execute`) e as linhas 38-39 (proíbem `cpu_ms` e `placement` em qualquer passo do workflow, o que a execução do heredoc não cobre).
+Como validar: `npx vitest run tests/cloudflare-paid-runtime.test.ts tests/collector/production-bindings.test.ts`. Para conferir que o caso novo prova a regra, remova temporariamente o `throw` das linhas 184-186 do workflow e confirme que 'non-postgres' reprova.
 
 **Ganho**
 
@@ -1347,49 +926,168 @@ Remove a duplicação e troca asserções frágeis por verificação do resultad
 
 Baixo.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Procede. tests/collector/production-bindings.test.ts:12-15 extrai e executa o heredoc NODE de .github/workflows/deploy-cloudflare-pages.yml:179-225. A regra `GRADEBOOK_STORAGE_PROVIDER !== 'postgres'` (workflow 184-186) só é coberta pelo texto (cloudflare-paid-runtime.test.ts:35), porque o `it.each` (production-bindings 44-57) não tem esse caso. O fix original, porém, remove as linhas 38-39, que verificam o workflow INTEIRO (todos os passos, não só o heredoc) contra `cpu_ms` e `placement`. A execução do heredoc não substitui essa proteção. Ajustei para remover só as substrings que a execução já cobre (34, 35 e 37).
+
+</details>
+
 ---
 
-### TST-026 · BAIXA · Teste do workflow OIDC do Entra fixa detalhes cosméticos (horário do cron e textos do resumo) que não são propriedades de segurança
+### TST-016 · BAIXA · Teste de vazamento do dry-run Entra não prova a falha fechada no 403: o erro-sentinela é capturado pelo próprio catch
 
 | Campo | Valor |
 |---|---|
-| Local | [`tests/entra/operations-oidc-workflow.test.ts:29-81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/entra/operations-oidc-workflow.test.ts#L29-L81) |
+| Local | [`tests/entra/maintenance-plan.test.ts:259-277`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/entra/maintenance-plan.test.ts#L259-L277) |
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | T1 |
+| Outros locais | [`tests/entra/operations-audit.test.ts:697-708`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/entra/operations-audit.test.ts#L697-L708) (try/catch sem expect.assertions: se a segunda chamada resolver, as asserções nem rodam. Hoje está coberto pela asserção .rejects das linhas 682-695, mas o bloco é redundante e pode ser removido) |
 
 **Evidência**
 
 `````ts
-34    expect(workflow).toContain("cron: '15 10 * * *'");
-...
-73    expect(workflow).toContain('isolation probe:');
-...
-78    expect(workflow).toContain('Critical Entra configuration drift detected.');
-79    expect(workflow).toContain('"- Drift: "');
+264    try {
+265      await buildMaintenancePlan({ accessToken: TOKEN, ... fetcher });
+272      throw new Error('Expected maintenance plan to fail');
+273    } catch (error) {
+274      expect(String(error)).not.toContain(TOKEN);
+275      expect(String(error)).not.toContain('MUST-NOT-LEAK');
+276    }
 `````
 
 **Problema**
 
-As asserções de segurança do arquivo têm valor: id-token write, contents read, ausência de secrets, `test "$GITHUB_REF" = "refs/heads/main"` e ausência de upload-artifact. Já mudar o horário da auditoria diária, reescrever a mensagem do resumo ou o rótulo 'isolation probe:' quebra o teste sem afetar segurança nem comportamento.
+Em tests/entra/maintenance-plan.test.ts:264-276, o `throw new Error('Expected maintenance plan to fail')` (linha 272) está dentro do mesmo `try` cujo `catch` (273-276) só confere que `String(error)` não contém TOKEN nem 'MUST-NOT-LEAK'. Se `buildMaintenancePlan` passar a resolver quando o Graph responde 403 (por exemplo, numa regressão que ignore `response.ok` em scripts/entra/maintenance-plan.ts:138-140), o sentinela vira o erro capturado. Como a mensagem 'Error: Expected maintenance plan to fail' não contém nenhum dos dois textos, o teste passa. A sanitização do erro continua protegida, porque um erro que vazasse o corpo reprovaria o teste. O que fica sem prova é que o dry-run falha fechado diante de um status de erro do Graph: os demais casos do arquivo (linhas 200-257) usam respostas 200 e testam só permissões e posse. Os testes irmãos não têm esse problema: maintenance-rotate.test.ts:285 usa `toBeInstanceOf(MaintenanceRotationError)` e validate-runtime-credential.test.ts:199 usa `toBeInstanceOf(ExactRuntimeCredentialError)`. Em tests/entra/operations-audit.test.ts:697-708 há um segundo try/catch sem `expect.assertions`, redundante com o `.rejects` das linhas 682-695.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-Em tests/entra/operations-oidc-workflow.test.ts, troque a linha 34 por `expect(workflow).toMatch(/schedule:\s*\n\s*- cron:/u)` (garante só que há agenda) e apague as linhas 73, 78 e 79. Mantenha a linha 77 (`.drift.status != "critical"`), que verifica o fail-closed. Para validar: `npx vitest run tests/entra/operations-oidc-workflow.test.ts`.
+1) tests/entra/maintenance-plan.test.ts, linha 3. ANTES: `import { buildMaintenancePlan } from '../../scripts/entra/maintenance-plan';` DEPOIS: `import { buildMaintenancePlan, EntraMaintenancePlanError } from '../../scripts/entra/maintenance-plan';`
+2) Mesmo arquivo, linhas 264-276. ANTES: `try { await buildMaintenancePlan({...}); throw new Error('Expected maintenance plan to fail'); } catch (error) { expect(String(error)).not.toContain(TOKEN); expect(String(error)).not.toContain('MUST-NOT-LEAK'); }`
+DEPOIS:
+```ts
+const error = await buildMaintenancePlan({
+  accessToken: TOKEN,
+  maintenanceClientId: MAINTENANCE_CLIENT_ID,
+  webApplicationObjectId: WEB_OBJECT_ID,
+  graphApplicationObjectId: GRAPH_OBJECT_ID,
+  fetcher,
+}).then(() => null, (cause: unknown) => cause);
+expect(error).toBeInstanceOf(EntraMaintenancePlanError);
+expect(error).toMatchObject({ status: 403 });
+expect(String(error)).not.toContain(TOKEN);
+expect(String(error)).not.toContain('MUST-NOT-LEAK');
+```
+3) Opcional, mesmo padrão: em tests/entra/operations-audit.test.ts:682-708, capture o erro uma vez (`const error = await auditEntraOperations({...}).then(() => null, (cause: unknown) => cause);`), aplique a ele o `expect.objectContaining({ name: 'EntraOperationsAuditError', status: 403 })` e as duas asserções `not.toContain`, e apague o segundo bloco try/catch (697-708), que hoje faz uma chamada duplicada.
+Nada muda em código de produção, contratos ou migrations.
+Como validar: `npx vitest run tests/entra/maintenance-plan.test.ts`. Depois troque temporariamente o fetcher por `async () => json({ value: [] })` e confirme que o teste reprova em `toBeInstanceOf`.
 
 **Ganho**
 
-Ajustes operacionais do workflow (horário, redação do resumo) deixam de exigir edição do teste.
+O teste passa a detectar regressão no tratamento sanitizado de erros do Graph em um script que usa token de manutenção com Application.ReadWrite.OwnedBy. Também dá uso à classe exportada EntraMaintenancePlanError, hoje sem importador.
 
 **Risco / cuidados da correção**
 
-Nenhum.
+Nenhum para a produção. Só o teste muda.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O defeito existe: o `throw new Error('Expected maintenance plan to fail')` da linha 272 fica dentro do `try` e é capturado pelo `catch` das linhas 273-276, que só verifica a ausência do TOKEN e de 'MUST-NOT-LEAK'. A severidade, porém, está alta demais. A propriedade de não vazar segredo no erro continua bem testada: se a função lançar um erro com o corpo do provedor, o teste reprova. O falso verde só acontece se a função resolver, e aí não há erro algum para vazar. A lacuna real é a falha fechada diante de um HTTP 403 do Graph. Os outros testes do arquivo (linhas 200-257) cobrem só recusas de permissão e de posse com respostas 200, nenhum cobre um status de erro. Isso é dívida de teste de impacto pequeno, então baixa. A correção proposta está certa: `EntraMaintenancePlanError` é exportada em scripts/entra/maintenance-plan.ts:94 e o 403 gera `new EntraMaintenancePlanError(stage, 403)` em :138-140.
+
+</details>
 
 ---
 
-### TST-027 · BAIXA · Testes dependentes da ordem: estado criado num `it` é exigido em outro (Conselho V3 e Tratamento de diagnósticos)
+### TST-017 · BAIXA · 294 linhas idênticas de fixture e harness duplicadas entre os dois testes de UI do Conselho V3, com espera real de 20 ms a cada interação
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 apaga relational-council-review-fixes-v3.test.ts, o que acaba com as 294 linhas copiadas; o hook ganha um teste próprio com @testing-library (renderHook). Como sobra um arquivo só, não é preciso criar council-page-harness-v3.ts. Ainda assim, settle() com setTimeout de 20 ms e o waitFor caseiro de 100 voltas continuam em relational-council-ui-v3.test.ts:272-283: a correção fica restrita a trocá-los por act/waitFor do @testing-library nesse arquivo.
+
+| Campo | Valor |
+|---|---|
+| Local | [`tests/gradebook/council-v3/relational-council-review-fixes-v3.test.ts:12-305`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-review-fixes-v3.test.ts#L12-L305) |
+| Categoria | testes |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | T1, V4, V2 |
+| Outros locais | [`tests/gradebook/council-v3/relational-council-ui-v3.test.ts:14-307`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-ui-v3.test.ts#L14-L307) (cópia idêntica)<br>[`tests/gradebook/council-v3/relational-council-ui-v3.test.ts:252-263`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-ui-v3.test.ts#L252-L263) (settle/waitFor com setTimeout 20 ms) |
+
+**Evidência**
+
+`````ts
+`diff <(sed -n 12,305p relational-council-review-fixes-v3.test.ts) <(sed -n 14,307p relational-council-ui-v3.test.ts)` => IDENTICAL
+
+250 async function settle() {
+251   await act(async () => {
+252     await new Promise((resolve) => setTimeout(resolve, 20));
+253   });
+254 }
+255 async function waitFor(predicate: () => boolean) {
+256   for (let attempt = 0; attempt < 100; attempt++) {
+257     if (predicate()) return;
+258     await settle();
+`````
+
+**Problema**
+
+As linhas 12-305 de relational-council-review-fixes-v3.test.ts são idênticas às linhas 14-307 de relational-council-ui-v3.test.ts. As duas cópias contêm `grade`, `student`, `nonEligible`, `workspace()`, o `fetchMock` que simula open/decision/vote (com as reatribuições de `current` nas linhas 114/151/172/208 de um arquivo e 116/153/174/210 do outro), os beforeEach/afterEach com stubs de matchMedia e ResizeObserver, e os helpers `settle`, `waitFor`, `mount`, `select`, `click` e `fill`. Qualquer mudança no contrato do Conselho V3 (shared/gradebook-contracts/council/relational-council-v3.ts) ou no comportamento simulado precisa ser repetida nos dois arquivos, e uma divergência passaria despercebida. Além disso, `settle()` (review-fixes:250-254) executa `setTimeout(resolve, 20)` real depois de cada `select`, `click` e `fill`, e o `waitFor` caseiro (255-261) repete isso até 100 vezes, ou seja, até 2 s por espera. É tempo de CI desperdiçado, embora o projeto já use o `waitFor` do @testing-library/react em outros testes (por exemplo, tests/gradebook/centers-retirement-v1.test.tsx:4).
+
+**Correção necessária (passo a passo, linha a linha)**
+
+Opção mais simples: fundir os dois arquivos, já que testam a mesma página `RelationalCouncilPageV3`. Mova os `it` de relational-council-review-fixes-v3.test.ts (a partir da linha 306) para um novo `describe('correções da revisão', ...)` no fim de relational-council-ui-v3.test.ts, reaproveitando o harness que já existe lá (linhas 14-307), e apague relational-council-review-fixes-v3.test.ts. A função `decidedElsewhere()` (review-fixes:389-408), que reatribui `current`, continua funcionando, porque a variável fica no mesmo módulo.
+Opção com harness compartilhado, se preferirem manter dois arquivos:
+1) Crie tests/gradebook/council-v3/council-page-harness-v3.ts. O vitest só coleta `tests/**/*.test.{ts,tsx}` (vitest.config.ts:6), então esse arquivo não roda como teste. Mova para ele as linhas 12-305 e exporte `grade`, `student`, `nonEligible`, `workspace` e `setupCouncilPageV3()`. Essa função registra o beforeEach/afterEach e devolve `{ requests: () => requests, getCurrent: () => current, setCurrent: (next) => { current = next; }, mount, select, click, fill, waitFor, host: () => host }`.
+2) Nos dois arquivos de teste, troque o bloco duplicado por `const page = setupCouncilPageV3();` e ajuste os usos: `requests` vira `page.requests()` (ui:354, 366, 377 e equivalentes) e `current = workspace({...})` fora do harness (review-fixes:390) vira `page.setCurrent(workspace({...}))`.
+3) No harness, troque o laço de 100 × 20 ms por `waitFor(() => expect(predicate()).toBe(true))` de '@testing-library/react'. Troque o sleep de `settle()` por `await act(async () => { await new Promise((r) => setTimeout(r, 0)); })`. Se o Select do HeroUI precisar de mais tempo, mantenha um intervalo mínimo só ali.
+Como validar: `npx vitest run tests/gradebook/council-v3`, comparando a duração antes e depois. O total de linhas deve cair cerca de 290.
+
+**Ganho**
+
+Cerca de 290 linhas a menos, um único ponto de manutenção do mock do Conselho e menos espera real nos testes de UI.
+
+**Risco / cuidados da correção**
+
+Baixo. A troca do sleep real por act/waitFor pode expor dependência de timing do HeroUI Select. Se acontecer, mantenha um `await new Promise(r => setTimeout(r, 0))` dentro do act.
+
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **V4** — Setup de teste copiado entre arquivos irmãos e cenários iguais em PGlite e PostgreSQL nativo ([`tests/gradebook/council-v3/relational-council-ui-v3.test.ts:9-308`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-ui-v3.test.ts#L9-L308))
+
+  Correção proposta por esse lote:
+
+  1) Extrair de relational-council-ui-v3.test.ts:9-297 para tests/gradebook/council-v3/council-ui-fixture-v3.ts uma função createCouncilUiFixtureV3(), chamada no topo de cada arquivo de teste. Ela registra beforeEach/afterEach, cria host/root/fetchMock por instância (sem singleton exportado) e devolve mount, select, fill, click, button, openMeeting e o servidor falso. Usar nos dois arquivos (~290 linhas).
+  2) Criar tests/student-portal/security/security-outbox-cases-1102.ts no formato de read-cases-v2.ts: uma função que recebe { query, exec } e registra os it(). Chamá-la em security/security-outbox-1102.test.ts (PGlite) e em admin/security-outbox-1102.postgres.ts (nativo). Parametrizar as 37 linhas que diferem, como a leitura de ACL e a criação do banco (~90 linhas). Não incluir audit-entities-1102, que diverge por completo; tratar à parte se valer a reescrita.
+  3) Extrair o helper comum de revisões (relational-multiyear-rr-v1 × import-revisions-v1; relational-council-service-v3 × council-revisions-v1) para tests/gradebook/revision-fixture-v1.ts.
+  4) Em panel-retry/review (fotos), portal-capacity/signals (observabilidade) e portal-expiry/schedule/incidents (Portal), extrair só o render e os helpers para um *-fixture-v1.ts por pasta. Manter vi.hoisted/vi.mock em cada arquivo de teste.
+  5) Validar: npx vitest run nas pastas afetadas, com a mesma contagem de testes antes e depois; npm run test:student-portal-postgres para a suíte nativa do outbox; npm run verify.
+- **V2** — Dois testes de interface do Conselho copiam ~300 linhas de dados e utilitários de montagem ([`tests/gradebook/council-v3/relational-council-ui-v3.test.ts:14-308`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-ui-v3.test.ts#L14-L308))
+
+  Correção proposta por esse lote:
+
+  1) Crie tests/gradebook/council-v3/council-ui-harness-v3.ts. Mova para lá grade, student, nonEligible, workspace(), reply, settle, waitFor, mount, select, click, fill, button, isDisabled, nativeDecision e openMeeting, que estão nas linhas 12-331 de review-fixes.
+  
+  2) Os dois arquivos passam a importar desse módulo e mantêm só os describe e it próprios.
+  
+  3) Como alternativa, una os dois arquivos em um só com dois describe.
+  
+  Validação: npx vitest run tests/gradebook/council-v3, com o mesmo número de testes antes e depois.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmei a duplicação byte a byte: `diff <(sed -n 12,305p review-fixes) <(sed -n 14,307p ui)` sai vazio, então as 294 linhas são idênticas. `settle()` dorme 20 ms reais e é chamado depois de cada select/click/fill e a cada volta do waitFor caseiro. A severidade média está alta: o problema é duplicação em teste e algumas centenas de milissegundos por caso, sem risco para a produção. O `fix` precisa considerar que `current` é reatribuído fora do harness (review-fixes:390, em `decidedElsewhere`), e uma alternativa mais simples é fundir os dois arquivos.
+
+</details>
+
+---
+
+### TST-018 · BAIXA · Testes dependentes da ordem: estado criado num `it` é exigido em outro (Conselho V3 e Tratamento de diagnósticos)
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 remove os testes de CAS/reopen (359-383) e da linha do tempo (419-449), o que elimina a parte do título 'concurrent' e a dependência citada. A nova versão ainda depende da ordem: 'reads a decision already in the table' (linha 570) exige a sessão da turma 10 aberta pelo teste da linha 221, e 'stops counting a decision...' (598) depende da decisão gravada no teste 570. A parte de import-diagnostic-treatment-service-v1.test.ts:179-205 não é tocada e continua válida.
 
 | Campo | Valor |
 |---|---|
@@ -1397,7 +1095,8 @@ Nenhum.
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | T1 |
 | Outros locais | [`tests/gradebook/audit-treatment/import-diagnostic-treatment-service-v1.test.ts:179-205`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/audit-treatment/import-diagnostic-treatment-service-v1.test.ts#L179-L205)<br>[`tests/gradebook/audit-treatment/import-diagnostic-treatment-contract-schema-v1.test.ts:135-144`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/audit-treatment/import-diagnostic-treatment-contract-schema-v1.test.ts#L135-L144) (apaga o diagnóstico que os testes seguintes reutilizam) |
 
@@ -1434,45 +1133,80 @@ Testes independentes e reordenáveis, com títulos fiéis ao que é verificado.
 
 Baixo.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. Em relational-council-service-v3.test.ts, o `it` da linha 359 parte de `expectedVersion: 7`, deixada pelo `it` de ciclo de vida (linhas 132-357, que termina com `version: 7`). O `it` de nível superior da linha 419 espera na timeline a decisão e o voto gravados por esse mesmo teste. As chamadas da linha 359 são sequenciais, apesar do título 'concurrent'. Em import-diagnostic-treatment-service-v1.test.ts:191, o `toHaveLength(3)` soma as ações gravadas pelos `it` das linhas 74 e 131, e a tabela `gradebook.importacao_diagnostico_tratamento` existe (migrations/gradebook-simplified/0006). O vitest roda os testes de um arquivo em ordem, então hoje passa. O risco é de falso vermelho com `-t`/`.only`. A severidade baixa e a correção são adequadas.
+
+</details>
+
 ---
 
-### TST-028 · BAIXA · Fixture SQL 'student-presentation-relation' substitui a view real por uma versão legada divergente em 8 suítes
+### TST-019 · BAIXA · Teste F9 fixa strings de implementação do shell e frases explicativas de erro em vez de comportamento, duplicando testes de renderização
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 não toca tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts nem relational-current-audit-ui-v2, então os passos 1 a 3 seguem válidos. O passo 4 deixa de valer: o contrato perde a votação (não há mais favoraveis, contrarios nem presentes) e o toContain('presentes !== value.favoraveis + value.contrarios') sai do teste. Em seu lugar entra uma leitura do fonte só com not.toMatch(/presentes|favoraveis|tieBreak|.../) (relational-council-contract-schema-v3.test.ts:409-415), em boa parte redundante com a rejeição de { presentes: 3 } e tieBreak via safeParse nas linhas 112-126.
 
 | Campo | Valor |
 |---|---|
-| Local | [`tests/gradebook/fixtures/student-presentation-relation.sql:1-10`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/fixtures/student-presentation-relation.sql#L1-L10) |
+| Local | [`tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts:68-103`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts#L68-L103) |
 | Categoria | testes |
 | Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T2 |
-| Outros locais | [`tests/student-portal/revisions/council-revisions-v1.test.ts:20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/revisions/council-revisions-v1.test.ts#L20)<br>[`tests/gradebook/performance/parallel-visibility-848-sql.test.ts:20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/parallel-visibility-848-sql.test.ts#L20)<br>[`tests/gradebook/performance/relational-performance-v2.test.ts:110`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/relational-performance-v2.test.ts#L110)<br>[`migrations/gradebook-simplified/0015_student_reconciliation_v1.sql:167-176`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0015_student_reconciliation_v1.sql#L167-L176) |
+| Confiança do auditor | alta |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | T1 |
+| Outros locais | [`tests/gradebook/council-v3/relational-council-contract-schema-v3.test.ts:58-63`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/council-v3/relational-council-contract-schema-v3.test.ts#L58-L63) (lê o fonte do contrato para achar 'presentes !== value.favoraveis + value.contrarios')<br>[`tests/attendance/collection-events-source-lineage-v2.test.ts:53-54`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/collection-events-source-lineage-v2.test.ts#L53-L54) e 111 (fixam o texto SQL 'DISTINCT ON(p.record_key,...' e 'b.class_id<>$2')<br>[`tests/gradebook/audit-workspace-ui/relational-current-audit-ui-v2.test.ts:23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/audit-workspace-ui/relational-current-audit-ui-v2.test.ts#L23) (fixa a frase 'a próxima importação tira o problema da lista') |
 
 **Evidência**
 
-`````sql
-:1-4 '-- Legacy read-model fixtures install only schema 0001, before reconciliation tables existed.' e `CREATE VIEW gradebook.student_presentation_v1 AS SELECT id AS student_id, ano AS academic_year, nome AS name FROM gradebook.aluno;`. A view real (migrations/gradebook-simplified/0015_student_reconciliation_v1.sql:167-176) tem `WITH (security_barrier=true)` e `CASE WHEN s.name_source='report' THEN COALESCE(o.name,a.nome) ELSE a.nome END`. É usada por tests/student-portal/revisions/council-revisions-v1.test.ts:20, tests/gradebook/performance/parallel-visibility-848-sql.test.ts:20, relational-performance-v2.test.ts:110 e mais 5 arquivos. Já existe `installReconciliationSchemaFixtureV1` (tests/student-portal/year-reset/schema-fixture.ts:59-76), que aplica a 0015 real.
+`````ts
+77    expect(shell).toContain('tabIndex={selected ? 0 : -1}');
+78    expect(shell).toContain("event.key !== 'ArrowLeft'");
+79    expect(shell).toContain("event.key === 'ArrowRight'");
+...
+92    expect(notesPage).toContain(
+93      'O carregamento desta área falhou isoladamente. O restante do Centro continua disponível.',
+94    );
+...
+97    expect(shell).toContain(
+98      'Esta experiência falhou isoladamente. As demais áreas do Banco continuam disponíveis.',
+99    );
+...
+110    expect(shell).toContain('max-w-full');
+111    expect(shell).toContain('overflow-x-auto');
 `````
 
 **Problema**
 
-Compatibilidade de teste com um estado de schema que não existe mais em produção (C3). As suítes de Desempenho e Conselho nunca exercitam o nome vindo do Relatório (`name_source='report'`) e podem passar com uma view diferente da que roda em produção.
+O `it` das linhas 68-85 compara trechos literais de src/platform/gradebook-workspace-shell.tsx, como `tabIndex={selected ? 0 : -1}`, `event.key !== 'ArrowLeft'` e `role={surface.id === 'importacao' ? undefined : 'tabpanel'}`. Uma refatoração equivalente (extrair o handler, inverter o `if`) quebra o teste, e um bug real com a string ainda presente no arquivo passaria. A maior parte desse comportamento já é testada por renderização: tabs, tabpanel e hidden em tests/gradebook/workspace-epoch-refresh-v1.test.tsx:77-79 e 113; ArrowRight, End e Home em tests/gradebook/centers-retirement-v1.test.tsx:124-140. Só ArrowLeft, `aria-live="polite"` e `aria-busy="true"` (shell:212-213 e 231) dependem do texto. O `it` das linhas 87-103 exige as frases exatas 'O carregamento desta área falhou isoladamente. O restante do Centro continua disponível.' (src/platform/notes-page.tsx:42) e 'Esta experiência falhou isoladamente. As demais áreas do Banco continuam disponíveis.' (gradebook-workspace-shell.tsx:193). Assim, qualquer enxugamento desses avisos, conforme a regra #846 do AGENTS.md, quebra o teste, embora o isolamento de falha não seja testado por renderização. O mesmo padrão aparece em tests/gradebook/council-v3/relational-council-contract-schema-v3.test.ts:58-63, que lê o fonte do contrato em busca de 'presentes !== value.favoraveis + value.contrarios' em vez de validar o schema.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-Nos 8 arquivos, trocar ANTES `await pg.exec(readFileSync('tests/gradebook/fixtures/student-presentation-relation.sql', 'utf8'));` por DEPOIS `await installReconciliationSchemaFixtureV1(pg);`, após criar o papel gradebook_app e aplicar a 0001, como já fazem os testes de importação. Depois apagar a fixture .sql. Verificar caso a caso as suítes que aplicam só a 0001 (a 0018 de identidade compartilhada vem junto com o instalador). Validar com `npx vitest run tests/gradebook/performance tests/gradebook/council-v3 tests/student-portal/revisions`.
+1) tests/gradebook/centers-retirement-v1.test.tsx:124-140: acrescente ArrowLeft ao teste de teclado. Depois de `fireEvent.keyDown(next, { key: 'End' })` e da espera, faça `fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' })` e espere o foco na aba anterior a 'Configurações'.
+2) Mesmo arquivo: acrescente um teste de isolamento de falha. Faça o mock de '../../src/features/gradebook/audit-workspace/gradebook-audit-surface' (hoje nas linhas 24-26) devolver um componente que lança erro, abra `#/banco-de-notas?area=audit`, clique na aba 'Auditoria' e espere `screen.getByRole('button', { name: 'Voltar à Importação' })` e `screen.getByRole('alert')`, sem fixar a frase explicativa.
+3) tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts:68-85: apague as asserções já cobertas por renderização (linhas 71-79 e 80-82, depois do passo 1). Para `aria-live`/`aria-busy` (83-84), crie um teste de renderização com um import dinâmico pendente, por exemplo um mock que devolve `new Promise(() => {})`, e espere `document.querySelector('[aria-busy="true"][aria-live="polite"]')`. Se preferir não criar esse teste, mantenha só essas duas linhas.
+4) Mesmo arquivo, 87-103: troque as duas frases exatas (92-94 e 97-99) por `expect(notesPage).toContain('role="alert"')` ou apenas apague essas linhas, já que o passo 2 cobre o comportamento. Mantenha as verificações `class GradebookRouteBoundary`, `class GradebookSurfaceBoundary` e as proibições de `console.*`, que são guardas de privacidade.
+5) Mantenha 105-114 (reduced motion e classes de largura), porque o jsdom não calcula layout e o guarda textual é a única verificação viável.
+6) tests/gradebook/council-v3/relational-council-contract-schema-v3.test.ts:58-63: troque a leitura do fonte por comportamento. Monte uma resposta `ready` válida com um voto em que `presentes` seja diferente de `favoraveis + contrarios` e espere `relationalCouncilResponseSchemaV3.safeParse(...).success` igual a `false` (a regra fica em shared/gradebook-contracts/council/relational-council-v3.ts:152-156).
+7) Em PR próprio, o responsável pode enxugar os textos de notes-page.tsx:42-47 e gradebook-workspace-shell.tsx:193 conforme a #846.
+Como validar: `npx vitest run tests/gradebook/centers-retirement-v1.test.tsx tests/gradebook/f9-hardening tests/gradebook/council-v3/relational-council-contract-schema-v3.test.ts`.
 
 **Ganho**
 
-As suítes de leitura passam a usar a view de produção, com cobertura do caminho de nome do Relatório e do security_barrier.
+Refatorações do shell e a limpeza de textos pedida pela #846 deixam de quebrar testes sem relação com comportamento. A cobertura vira comportamental e deixa de ser textual.
 
 **Risco / cuidados da correção**
 
-Médio-baixo: alguma suíte pode depender do schema mínimo e exigir ajuste de seed (student_uid).
+Baixo. O teste novo de boundary precisa do mock correto do import dinâmico (o arquivo já mocka esse módulo nas linhas 24-26).
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: As asserções textuais existem e duplicam parte dos testes de renderização, mas o fix original removeria cobertura que não existe em outro lugar. Os testes de renderização cobrem tablist, tab, tabpanel e hidden (workspace-epoch-refresh-v1.test.tsx:77-79 e 113) e as teclas ArrowRight/End/Home (centers-retirement-v1.test.tsx:124-140). ArrowLeft, `aria-live` e `aria-busy` só aparecem nas asserções textuais. As classes CSS das linhas 105-114 não podem ser verificadas por renderização no jsdom, que não calcula layout, então o guarda textual é a única proteção barata e deve ficar. A severidade baixa é mais justa, porque a falha é de manutenção do teste. O ponto da #846 procede em parte: as frases fixadas são mensagens de erro, que a regra preserva, mas incluem justificativa técnica, e o teste impede enxugá-las.
+
+</details>
 
 ---
 
-### TST-029 · BAIXA · import-audit-contract-v1 só afirma valores de literais montados no próprio teste
+### TST-020 · BAIXA · import-audit-contract-v1 só afirma valores de literais montados no próprio teste
 
 | Campo | Valor |
 |---|---|
@@ -1480,7 +1214,7 @@ Médio-baixo: alguma suíte pode depender do schema mínimo e exigir ajuste de s
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T2 |
 
 **Evidência**
@@ -1505,9 +1239,62 @@ Apagar tests/gradebook/import-audit-contracts/import-audit-contract-v1.test.ts (
 
 Nenhum.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. O arquivo não chama nenhuma função de produção. Monta literais com `satisfies` (por exemplo, o lote com status 'review-required') e depois afirma os mesmos literais (linhas 120-123 e 146-147). `sha256: 'a'.repeat(64)` com `toHaveLength(64)` é tautológico. O manifesto usa SOURCE_CONTRACT_V1.version (linha 55), enquanto a produção grava SOURCE_CONTRACT_V2.version (src/features/gradebook/import/file-manifest.ts:50). A única checagem não trivial, `SOURCE_CONTRACT_V1.acceptedExtensions` contém 'xlsx' (54), descreve o contrato V1 que a produção já não emite. A cobertura real de status e resumo do lote existe em import-manifest.test.ts:156-195 (IMP-003, com `result.batch.status` e `summary` reais). Os tipos continuam verificados pelo typecheck de import-batch.ts. Pode apagar sem perda.
+
+</details>
+
 ---
 
-### TST-030 · BAIXA · Testes de importWorkbookBatch duplicados em três arquivos, cada um com seu próprio SheetJS falso
+### TST-021 · BAIXA · Asserts de texto do código-fonte do importador triplicados e frágeis, enquanto o caminho de avisos para a Auditoria não tem teste comportamental
+
+| Campo | Valor |
+|---|---|
+| Local | [`tests/gradebook/import-structure/import-structure.test.ts:64-211`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import-structure/import-structure.test.ts#L64-L211) |
+| Categoria | testes |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | T2 |
+| Outros locais | [`tests/gradebook/import-manifest/import-manifest.test.ts:256-277`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import-manifest/import-manifest.test.ts#L256-L277)<br>[`tests/gradebook/import/auth-resume-v1.test.ts:59-76`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/auth-resume-v1.test.ts#L59-L76)<br>[`tests/gradebook/import/import-diagnostics-current-state-v1.test.ts:12-86`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/import-diagnostics-current-state-v1.test.ts#L12-L86)<br>[`tests/gradebook/import/import-diagnostic-texts-v1.test.ts:59-64`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/import-diagnostic-texts-v1.test.ts#L59-L64)<br>[`tests/gradebook/import/synthetic-import-batch.test.ts:519-530`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/synthetic-import-batch.test.ts#L519-L530)<br>[`src/features/gradebook/import/use-import-batch.ts:810-828`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/use-import-batch.ts#L810-L828) |
+
+**Evidência**
+
+`````ts
+import-structure.test.ts:89-92 `expect(shell).toContain("import { NotesImportPanel } from '../features/gradebook/import/import-panel';")`; :120 `expect(presentation.match(/from '@heroui\/react'/gu)).toHaveLength(1)`; :124-125 'Sem mudança'/'Notas novas'; :206 `expect(workbookReader).not.toMatch(/\bfetch\s*\(/u)`. A mesma regex de fetch/localStorage aparece em import-manifest.test.ts:260-262 e synthetic-import-batch.test.ts:527-529. auth-resume-v1.test.ts:70-75 `expect(hook).toContain("return 'auth-required'")`. import-diagnostics-current-state-v1.test.ts:65-85 usa regex sobre functions/api/gradebook/import-diagnostics.ts. import-diagnostic-texts-v1.test.ts:62-63 `expect(hook).toContain("warning.code === 'student-not-in-relation'")`, que ainda passa porque a linha 812 de use-import-batch.ts virou a condição composta `warning.code === 'student-not-in-relation' || warning.code === 'student-name-mismatch'`.
+`````
+
+**Problema**
+
+Vários testes do importador comparam substrings do código-fonte em vez de comportamento: import-structure.test.ts:86-95 e 128-144 (caminhos de import, textos 'Selecionar Relação'), 118-126 (contagem de imports de '@heroui/react', textos 'Sem mudança'/'Notas novas'); auth-resume-v1.test.ts:70-72 (`return 'auth-required'`); import-diagnostic-texts-v1.test.ts:62-63 (`warning.code === 'student-not-in-relation'`, que ainda passa porque use-import-batch.ts:812 virou condição composta); import-diagnostics-current-state-v1.test.ts:62-86 (regex sobre functions/api/gradebook/import-diagnostics.ts). A guarda 'sem fetch/storage no leitor' aparece três vezes com variações: import-structure.test.ts:206-209, import-manifest.test.ts:257-262 (inclui file-manifest.ts e CacheStorage) e synthetic-import-batch.test.ts:519-530. Esses asserts quebram em refatorações neutras e passam com código quebrado que mantém a substring. Parte já tem cobertura real: import-result-rows-v1.test.tsx:93-101 (rótulos), bounded-import-queue.test.ts:1086-1094 e 1474-1490 (pausa em auth-required), import-diagnostics-snapshot-v1.test.ts:546-558 (observação vazia de ano desconhecido sem escrita, que o teste 12-60 de import-diagnostics-current-state repete com mock). Já o caminho de warnings da resposta para a Auditoria (use-import-batch.ts:810-828, incluindo 'student-name-mismatch') só existe como substring.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) Consolidar a guarda de privacidade em uma única cópia, import-structure.test.ts:198-211. Incluir file-manifest.ts e import-panel.tsx no conjunto lido (linhas 199-204) e acrescentar `CacheStorage` ao regex da linha 209, para não perder o que as outras cópias verificavam. Remover import-manifest.test.ts:256-262 (só o bloco final do teste, mantendo as asserções de descritor 250-254) e synthetic-import-batch.test.ts:519-530, junto com o helper importerSource (60-62) e os imports readFileSync/join/root se ficarem sem uso.
+2) Em import-structure.test.ts, MANTER 98-117: SRI sha384, `script.integrity = SHEETJS_INTEGRITY`, `crossOrigin` e a igualdade real de WORKBOOK_READ_OPTIONS são guardas de segurança e de comportamento. Remover 64-96 e 118-144 (caminhos de import e textos de UI já cobertos por import-result-rows-v1.test.tsx:93-101). Se o achado de testes duplicados (índice 7) também for aplicado, remover ainda 146-196.
+3) auth-resume-v1.test.ts:59-76: remover as substrings do hook (70-72), já cobertas por bounded-import-queue.test.ts:1086-1094 e 1474-1490, e a regex de storage (75), coberta pelo item 1. Preservar a garantia de 'noopener,noreferrer' (73): manter só essa linha ou trocá-la por um teste de render que clique no botão de login e espere `vi.spyOn(globalThis, 'open')` chamado com ('/auth/login', '_blank', 'noopener,noreferrer').
+4) import-diagnostic-texts-v1.test.ts:59-64: remover e, no mesmo PR, adicionar em bounded-import-queue.test.ts um teste comportamental: `mocks.persist.mockResolvedValueOnce({ response: { transportVersion: 9, state: 'applied', summary: confirmed().response.summary, warnings: [{ code: 'student-not-in-relation', classCode: '6A', number: 7 }, { code: 'student-name-mismatch', classCode: '6A', number: 8 }] }, serverMs: null })`, verificando que `mocks.audit` é chamado de novo com diagnósticos desses dois códigos. Para isso, a factory de vi.mock de import-diagnostics-v1 (bounded-import-queue.test.ts:44-58) deve preservar studentNotInRelationDiagnosticV1 e studentNameMismatchDiagnosticV1 via `importOriginal`.
+5) Apagar tests/gradebook/import/import-diagnostics-current-state-v1.test.ts. Para não perder a garantia de que a rota grava origem 'manual', acrescentar no teste HTTP de import-diagnostics-snapshot-v1.test.ts:602-610, logo após o primeiro POST, `expect((await pg.query('SELECT DISTINCT origem FROM gradebook.importacao_diagnostico')).rows).toEqual([{ origem: 'manual' }])`. Hoje 708-720 verifica a origem via `replace`, não via rota. Atualizar docs/gradebook/IMPORT_PERFORMANCE_V11.md:108, que lista esse arquivo no comando de verificação.
+Validar com `npx vitest run tests/gradebook/import tests/gradebook/import-structure tests/gradebook/import-manifest` e conferir com grep que a regex de privacidade aparece em um só arquivo.
+
+**Ganho**
+
+Menos ~200 linhas de asserts frágeis, refatorações do importador sem falso vermelho e cobertura real do caminho de avisos para a Auditoria, que hoje só existe como substring.
+
+**Risco / cuidados da correção**
+
+Baixo, desde que o teste comportamental do item 2 entre no mesmo PR.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: A triplicação existe: a mesma regex de fetch/storage está em import-structure.test.ts:206-209, import-manifest.test.ts:260-262 e synthetic-import-batch.test.ts:527-529. Há substrings frágeis de UI e de hook (auth-resume-v1.test.ts:70-72, import-diagnostic-texts-v1.test.ts:62-63). O primeiro teste de import-diagnostics-current-state-v1 duplica, com mock, o que import-diagnostics-snapshot-v1.test.ts:546-558 prova em PGlite. Também confirmei que o caminho warnings→Auditoria (use-import-batch.ts:810-828) não tem teste comportamental. A correção proposta, porém, apaga guardas legítimas: import-structure.test.ts:98-117 verifica a integridade SRI sha384, `script.integrity` e `crossOrigin` do loader do SheetJS e compara de verdade o valor de WORKBOOK_READ_OPTIONS (não é teste de texto). auth-resume-v1.test.ts:73 é a única verificação de que o login abre com 'noopener,noreferrer'. A guarda 'bytes ficam locais' é um invariante de privacidade que deve ficar em uma cópia, não sumir. A correção também esquecia que IMPORT_PERFORMANCE_V11.md:108 cita import-diagnostics-current-state-v1.test.ts. A severidade foi mantida em baixa (só testes).
+
+</details>
+
+---
+
+### TST-022 · BAIXA · Testes de importWorkbookBatch e do callback do leitor duplicados em três arquivos, com SheetJS falsos divergentes
 
 | Campo | Valor |
 |---|---|
@@ -1515,7 +1302,7 @@ Nenhum.
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | T2 |
 | Outros locais | [`tests/gradebook/import/synthetic-import-batch.test.ts:88-161`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/synthetic-import-batch.test.ts#L88-L161)<br>[`tests/gradebook/import/synthetic-import-batch.test.ts:465-485`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/synthetic-import-batch.test.ts#L465-L485)<br>[`tests/gradebook/import/workbook-reader-equivalence-v1.test.ts:226-249`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/workbook-reader-equivalence-v1.test.ts#L226-L249)<br>[`tests/gradebook/import-manifest/import-manifest.test.ts:16-68`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import-manifest/import-manifest.test.ts#L16-L68) |
 
@@ -1527,15 +1314,15 @@ Limite de 50: import-structure.test.ts:146-155 e synthetic-import-batch.test.ts:
 
 **Problema**
 
-O mesmo comportamento é mantido em três lugares com fakes divergentes. Uma mudança de mensagem ou de ordem exige editar três arquivos, sem ganho de cobertura.
+O mesmo contrato do lote é mantido em três lugares com fakes diferentes. O limite de 50 planilhas está em import-structure.test.ts:146-155 e synthetic-import-batch.test.ts:111-119. A leitura sequencial (start/end/read) com isolamento de falha e os formatos XLSX/XLSB/XLS estão em import-structure.test.ts:157-196 e synthetic-import-batch.test.ts:88-109, 121-147 e 149-161; o caso de formato não suportado também já está em synthetic-import-batch.test.ts:247. O teste de 'callback do leitor que lança' existe em synthetic-import-batch.test.ts:465-485 (G-T15, leitor de produção) e em workbook-reader-equivalence-v1.test.ts:226-249 (H-R18, leitor candidato reescrito). Os fakes import-structure.test.ts:21-61 e import-manifest.test.ts:16-68 reimplementam createSyntheticFile/createSyntheticSheetJs de tests/gradebook/fixtures/synthetic-teacher-workbooks.ts:352-401. Mudar uma mensagem ou a ordem de eventos exige editar vários arquivos sem ganho de cobertura.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Manter synthetic-import-batch.test.ts como suíte canônica de importWorkbookBatch.
-2) Remover import-structure.test.ts:146-196 e os helpers 21-61 (syntheticFile, syntheticWorkbook, sheetJs). Se o achado de testes de código-fonte também for aplicado, o arquivo some inteiro.
-3) Remover synthetic-import-batch.test.ts:465-485 (ou H-R18 em workbook-reader-equivalence-v1.test.ts:226-249, desde que este passe a usar o leitor de produção, conforme o achado do leitor denso).
-4) Em import-manifest.test.ts, manter só os casos próprios de manifesto (IMP-006, hash como identidade, FILE-HASH-FAILED, FILE-READ-FAILED, WORKBOOK-RECOGNITION-FAILED), trocando os fakes 16-68 por createSyntheticFile/createSyntheticSheetJs da fixture onde der.
-Validar com `npx vitest run tests/gradebook/import tests/gradebook/import-manifest tests/gradebook/import-structure`.
+1) Manter tests/gradebook/import/synthetic-import-batch.test.ts como suíte canônica de importWorkbookBatch, incluindo G-T15 (465-485), que usa o leitor de produção.
+2) tests/gradebook/import-structure/import-structure.test.ts: remover 146-196 e os helpers 21-61 (syntheticFile, syntheticWorkbook, sheetJs). Remover dos imports (4-12) importWorkbookBatch, MAX_NOTES_IMPORT_FILES e validateBatchSize, além dos tipos SheetJs e Workbook, se ficarem sem uso. Se o índice 5 também for aplicado, avaliar se sobra conteúdo suficiente para manter o arquivo.
+3) Remover H-R18 em tests/gradebook/import/workbook-reader-equivalence-v1.test.ts:226-249, que duplica G-T15 e hoje roda sobre o bundle candidato (ver índice 0). Remover também o `vi` do import da linha 1, se ficar sem uso.
+4) tests/gradebook/import-manifest/import-manifest.test.ts: manter só os casos próprios de manifesto (IMP-006, hash como identidade, FILE-HASH-FAILED, FILE-READ-FAILED, WORKBOOK-RECOGNITION-FAILED). Onde não houver injeção de falha de hash ou leitura, trocar os fakes 16-68 por createSyntheticFile/createSyntheticSheetJs da fixture.
+Validar com `npx vitest run tests/gradebook/import tests/gradebook/import-manifest tests/gradebook/import-structure` e `npm run lint`, confirmando que os casos 'Selecione no máximo 50 planilhas por lote.' e 'Formato não suportado.' continuam cobertos em synthetic-import-batch.test.ts.
 
 **Ganho**
 
@@ -1545,9 +1332,15 @@ Menos ~120 linhas e um único lugar para manter o contrato do lote.
 
 Baixo.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: A duplicação é real. O limite de 50 aparece em import-structure.test.ts:146-155 e synthetic-import-batch.test.ts:111-119. A leitura sequencial com falha isolada e os três formatos aparecem em import-structure.test.ts:157-196 e synthetic-import-batch.test.ts:88-161. O caso 'Formato não suportado' já está em synthetic-import-batch.test.ts:247. A correção, porém, propunha como primeira opção apagar G-T15 (synthetic-import-batch.test.ts:465-485), que usa o readWorkbookData de PRODUÇÃO. O teste equivalente, H-R18 (workbook-reader-equivalence-v1.test.ts:226-249), hoje roda sobre o bundle candidato reescrito por regex (índice 0). A ordem correta é manter G-T15 e remover H-R18. A correção também não listava os imports que ficam sem uso.
+
+</details>
+
 ---
 
-### TST-031 · BAIXA · Testes dependentes da ordem de execução no mesmo arquivo (estado PGlite herdado do teste anterior)
+### TST-023 · BAIXA · Testes dependentes da ordem de execução no mesmo arquivo (estado PGlite herdado do teste anterior)
 
 | Campo | Valor |
 |---|---|
@@ -1555,7 +1348,7 @@ Baixo.
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T2 |
 
 **Evidência**
@@ -1583,9 +1376,15 @@ Testes independentes e diagnósticos confiáveis ao rodar um caso isolado.
 
 Baixo.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. authoritative-snapshot-862-postgres.test.ts:215-225 espera `[{ trimestre: 2, slot: 11, valor: null }]`, que só existe após a sequência do teste 136-213; o beforeAll (até 132) importa só a Relação. relational-multiyear-rr-v1.test.ts:160-163 importa notes2025() para o ano 2025/turma T25, criados apenas no teste anterior (142-144). relational-import-read-set-v11.test.ts:177-180 insere notas sobre instrumentos criados pelo it.each anterior, e o comentário 287-288 admite que restaura o estado para o teste seguinte. Rodar um caso isolado com `-t` ou embaralhar a ordem gera falhas falsas. A correção proposta (mover asserts e seeds para beforeAll ou para o próprio teste, helper idempotente) é correta e de baixo risco. Severidade baixa adequada.
+
+</details>
+
 ---
 
-### TST-032 · BAIXA · Bugs nos próprios testes: ternário sempre null e assert condicional que pode nunca rodar
+### TST-024 · BAIXA · Bugs nos próprios testes: ternário sempre null e assert condicional que pode nunca rodar
 
 | Campo | Valor |
 |---|---|
@@ -1593,7 +1392,7 @@ Baixo.
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T2 |
 | Outros locais | [`tests/gradebook/import/canonical-partial-hold-v1.test.ts:137-139`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/canonical-partial-hold-v1.test.ts#L137-L139) |
 
@@ -1621,9 +1420,15 @@ Asserts efetivos e cenário legível.
 
 Nenhum.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. authoritative-snapshot-862.test.ts:30 `const aaSnapshot = maximumState === 'numeric' ? null : null;` tem ramos idênticos e é usado só em 97 (`AA5: aaSnapshot`). Trocar por `AA5: null` é equivalente. canonical-partial-hold-v1.test.ts:138-139 só afirma se `recoveryRow` existir. A fixture 'teacher' (via SYNTHETIC_TEACHER_WORKBOOK) tem o aluno número 1 na linha 5, tanto nas guias de trimestre (synthetic-teacher-workbooks.ts:97-98) quanto na recuperação (173-176), então o assert incondicional `expect(recoveryRow?.[4]).toEqual(['u'])` passa hoje e passa a falhar se a recuperação sumir. Correção correta e sem risco.
+
+</details>
+
 ---
 
-### TST-033 · BAIXA · Ferramental de benchmark dentro de testes de CI: ramo legado morto, console.log em toda execução, escrita em arquivo e perfil 'baseline'
+### TST-025 · BAIXA · Ramo legado morto, console.log em todo CI e escrita em arquivo por variável não documentada no teste da fila de importação
 
 | Campo | Valor |
 |---|---|
@@ -1631,7 +1436,7 @@ Nenhum.
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | T2 |
 | Outros locais | [`tests/gradebook/import/bounded-import-queue.test.ts:3`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/bounded-import-queue.test.ts#L3)<br>[`tests/gradebook/import/bounded-import-queue.test.ts:796-806`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/bounded-import-queue.test.ts#L796-L806)<br>[`tests/gradebook/import/relational-import-performance-v11.test.ts:2-5`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/relational-import-performance-v11.test.ts#L2-L5)<br>[`tests/gradebook/import/relational-import-performance-v11.test.ts:245-259`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/relational-import-performance-v11.test.ts#L245-L259)<br>[`tests/gradebook/import/relational-import-performance-v11.test.ts:306-355`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/relational-import-performance-v11.test.ts#L306-L355) |
 
@@ -1643,13 +1448,13 @@ bounded-import-queue.test.ts:547 `const legacyTail = (flow as unknown as { timin
 
 **Problema**
 
-Código morto e efeitos colaterais em testes (critérios 1, 5 e C3): ruído no log de CI, escrita em arquivo controlada por variável sem uso, um ramo que nunca executa e um modo que desliga asserções. O arquivo mistura regressão com bancada de medição.
+No teste 'G6 measures bounded observability' (535-588), a linha 547 lê `(flow as unknown as { timingDiagnostics?: string[] }).timingDiagnostics`, propriedade que não existe em src. O grep por `timingDiagnostics` só encontra este teste, então o ramo `legacyTail ? ... : ...` (548, 550-556, 571, 574) nunca executa. A linha 584 faz `console.log(measurement)` e as linhas 796-806 fazem `console.log(JSON.stringify({ scenario: 'M07-browser-controlled-clock', ... }))` em toda execução de CI, poluindo o log. As linhas 3 e 585-586 escrevem em disco (`appendFileSync`) quando IMPORT_TIMING_MEASUREMENT_PATH_V1 está definida, variável que não aparece em nenhum script, workflow ou documento. É bancada de medição misturada a teste de regressão. Em relational-import-performance-v11.test.ts:306-355 há outra bancada (repetições, relatório, `git rev-parse`), mas ela está documentada em docs/gradebook/IMPORT_PERFORMANCE_V11.md:108-114 e, no CI, mantém todos os asserts ativos.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) bounded-import-queue.test.ts: remover o import da linha 3. Nas linhas 546-588, ANTES `const startedAt = performance.now(); const legacyTail = ...; const text = legacyTail ? ... : flow.getTimingReport(); ... console.log(measurement); if (process.env.IMPORT_TIMING_MEASUREMENT_PATH_V1) appendFileSync(...)` → DEPOIS `const copied = JSON.parse(flow.getTimingReport()) as ReturnType<ImportTimingReportV1['snapshot']>; expect(fullCount()).toBe(1); expect(copied.runs[0]!.files).toHaveLength(count);`, mantendo os asserts 557-566. Remover o console.log de 796-806, mantendo o assert 791.
-2) relational-import-performance-v11.test.ts: remover o parâmetro `baselineProfile` e a condição 247 (os asserts estruturais passam a valer sempre), `medianV11`, `BenchmarkRecordV11`, `elapsedMs`/`performance.now` (215, 220) e todo o bloco 307-354. O teste fica `await runRepetition()`. Remover os imports 2-5 que sobrarem. Se a bancada histórica ainda for desejada, movê-la para scripts/gradebook/ (fora do vitest include) e atualizar IMPORT_PERFORMANCE_V11.md:114.
-Validar com `npx vitest run tests/gradebook/import/bounded-import-queue.test.ts tests/gradebook/import/relational-import-performance-v11.test.ts`.
+1) tests/gradebook/import/bounded-import-queue.test.ts: remover o import da linha 3 (`appendFileSync`). Nas linhas 546-556, ANTES `const startedAt = performance.now(); const legacyTail = ...; const text = legacyTail ? legacyTail.join('\n') : flow.getTimingReport(); const exportMs = ...; const copied = legacyTail ? null : (JSON.parse(text) as ...); if (copied) { ... }` → DEPOIS `const copied = JSON.parse(flow.getTimingReport()) as ReturnType<ImportTimingReportV1['snapshot']>; expect(fullCount()).toBe(1); expect(copied.runs[0]!.files).toHaveLength(count);`. Manter os asserts 557-566. Remover 567-586 (montagem de `measurement`, console.log e appendFileSync) e a variável `eventSerializations` (542-544), se ficar sem uso. Nas linhas 796-806, remover o console.log e manter o assert de 791.
+2) Opcional: em tests/gradebook/import/relational-import-performance-v11.test.ts, a bancada (306-355, parâmetro `baselineProfile` em 245-259) é procedimento documentado. Se o responsável preferir retirá-la do vitest, movê-la para um script em scripts/gradebook/ (fora do include do vitest), remover os imports `execFileSync`/`writeFileSync`/`resolve` (2-5) que sobrarem e atualizar IMPORT_PERFORMANCE_V11.md:108-114 (comando com BENCHMARK_REPETITIONS_V11/BENCHMARK_REPORT_PATH_V11 e instrução do perfil 'baseline' no checkout fe985de6). Sem essa decisão, não alterar o arquivo: no CI ele já executa todos os asserts.
+Validar com `npx vitest run tests/gradebook/import/bounded-import-queue.test.ts` e confirmar que a saída do vitest não mostra mais as linhas JSON 'G6-observability' e 'M07-browser-controlled-clock'.
 
 **Ganho**
 
@@ -1659,86 +1464,15 @@ Log de CI limpo, sem escrita condicional em disco nem ramos mortos. Os asserts d
 
 Baixo.
 
----
+<details><summary>Notas da verificação</summary>
 
-### TST-034 · BAIXA · Oráculos com as regex antigas (NOSONAR) rodam cerca de 84 mil iterações por CI para provar equivalência já verificada
+Verificador: A parte de bounded-import-queue está confirmada. `timingDiagnostics` não existe em src, então o ramo legacyTail (547-556, 571, 574) é morto. Há console.log em todo CI (584 e 796-806), e IMPORT_TIMING_MEASUREMENT_PATH_V1 (585-586) não aparece em script, workflow nem documento. A parte de relational-import-performance-v11, porém, está superestimada. No CI o perfil padrão é 'optimized' (linha 310), então `baselineProfile` é false e os asserts estruturais 247-258 JÁ rodam sempre; a frase 'passam a valer sempre' não traz ganho. E BENCHMARK_REPETITIONS_V11, BENCHMARK_REPORT_PATH_V11 e BENCHMARK_PROFILE_V11 estão documentados como procedimento em IMPORT_PERFORMANCE_V11.md:108-114, não só na linha 114 citada. Remover a bancada é opcional e exige atualizar 108-114.
 
-| Campo | Valor |
-|---|---|
-| Local | [`tests/gradebook/import/regex-replacements-s8786.test.ts:6-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/regex-replacements-s8786.test.ts#L6-L83) |
-| Categoria | testes |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T2 |
-| Outros locais | [`tests/gradebook/import/audit-class-code-v1.test.ts:5-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/audit-class-code-v1.test.ts#L5-L78)<br>[`tests/gradebook/import/audit-declared-term-v1.test.ts:5-64`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/audit-declared-term-v1.test.ts#L5-L64) |
-
-**Evidência**
-
-`````ts
-regex-replacements-s8786.test.ts:6 '// The backtracking regular expressions replaced for Sonar S8786, kept here to prove the same result.', com 4.000 (:44), 20.000 (:56) e 20.000 (:76) textos gerados. audit-class-code-v1.test.ts:5 'kept only as the oracle' e :13 `// NOSONAR: oracle only`, laço de 20.000 em :70. audit-declared-term-v1.test.ts:5-14 `// NOSONAR` e 20.000 em :56. Os dois primeiros arquivos já têm tabelas explícitas de casos (audit-class-code-v1.test.ts:19-37; audit-declared-term-v1.test.ts:20-27).
-`````
-
-**Problema**
-
-Depois da troca validada, o oráculo amarra o comportamento à regex antiga sinalizada pelo Sonar: qualquer mudança desejada na leitura de turma ou trimestre obriga a reescrever o oráculo. São cerca de 84 mil `expect` por execução para uma prova de refatoração já concluída (critério 9).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Manter as tabelas explícitas e transformar os laços em casos fixos representativos: ampliar a tabela de audit-class-code-v1 (19-37) com os casos de borda que o gerador cobria, como '6º ANO - A', '9ANO', '6A1º', 'TURMA 6A' e sequências com '–'. Remover `proposedClassCode`/`formerDeclaredTerm`/`relationStatusBefore` e os laços (audit-class-code-v1.test.ts:5-15 e 40-78; audit-declared-term-v1.test.ts:5-17 e 29-64; regex-replacements-s8786.test.ts:7-13 e 23-83), trocando por `it.each` de 10 a 20 casos com o resultado esperado literal. Se a equipe preferir guardar a prova histórica, reduzir as iterações para cerca de 500 e registrar no PR.
-Validar com `npx vitest run tests/gradebook/import/audit-class-code-v1.test.ts tests/gradebook/import/audit-declared-term-v1.test.ts tests/gradebook/import/regex-replacements-s8786.test.ts`.
-
-**Ganho**
-
-Testes mais rápidos e legíveis, sem regex antiga com NOSONAR no repositório, e a especificação fica nos casos esperados.
-
-**Risco / cuidados da correção**
-
-Baixo, desde que os casos de borda sejam preservados nas tabelas.
+</details>
 
 ---
 
-### TST-035 · BAIXA · Bootstrap PGlite do schema repetido em 8 arquivos do lote (15 no repositório), e atomicity-v11 reimplementa a fixture de idempotência
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/gradebook/import/relational-import-atomicity-v11.test.ts:86-180`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/relational-import-atomicity-v11.test.ts#L86-L180) |
-| Categoria | testes |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T2 |
-| Outros locais | [`tests/gradebook/fixtures/relational-import-idempotency-v11.ts:48-129`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/fixtures/relational-import-idempotency-v11.ts#L48-L129)<br>[`tests/gradebook/import/authoritative-snapshot-862-postgres.test.ts:90-130`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/authoritative-snapshot-862-postgres.test.ts#L90-L130)<br>[`tests/gradebook/import/relation-movement-review-v9.test.ts:27-71`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/relation-movement-review-v9.test.ts#L27-L71)<br>[`tests/gradebook/import/relation-movement-review-v9.test.ts:181-214`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/relation-movement-review-v9.test.ts#L181-L214)<br>[`tests/gradebook/import/relational-import-performance-v11.test.ts:168-209`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/relational-import-performance-v11.test.ts#L168-L209)<br>[`tests/gradebook/import/relational-import-read-set-v11.test.ts:101-145`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/relational-import-read-set-v11.test.ts#L101-L145)<br>[`tests/gradebook/import/relational-multiyear-rr-v1.test.ts:44-71`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/relational-multiyear-rr-v1.test.ts#L44-L71)<br>[`tests/gradebook/import/split-identity-repair-v9.test.ts:33-62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/split-identity-repair-v9.test.ts#L33-L62)<br>[`tests/gradebook/import/split-identity-repair-v9.test.ts:168-195`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/split-identity-repair-v9.test.ts#L168-L195) |
-
-**Evidência**
-
-`````ts
-A mesma lista de migrations ['0003_council_session_v3.sql', ..., '0009_granular_observations_names_v1.sql', '0021_vinculo_fora_da_relacao_v1.sql'] e a mesma sequência `CREATE ROLE gradebook_app` + `installResetSchemaFixtureV1` + `installReconciliationSchemaFixtureV1` + wrapper `Object.assign(result.rows, { count: result.affectedRows ?? ... })` aparecem em: fixtures/relational-import-idempotency-v11.ts:49-64, authoritative-snapshot-862-postgres.test.ts:90-130, relation-movement-review-v9.test.ts:27-71, relational-import-atomicity-v11.test.ts:112-170, relational-import-performance-v11.test.ts:168-209, relational-import-read-set-v11.test.ts:101-145, relational-multiyear-rr-v1.test.ts:44-71 e split-identity-repair-v9.test.ts:33-62. `grep -l 0021_vinculo_fora_da_relacao_v1.sql tests` retorna 15 arquivos. atomicity-v11 copia a fixture: snapshot (86-104 = fixture 163-175), contadores commits/rollbacks (155-168 = fixture 108-121), falha injetada em `jsonb_to_recordset`/`record_gradebook_change_v1` (134-147 = fixture 89-103). addProtectedResources em split-identity-repair-v9.test.ts:168-195 e protectOrigins em relation-movement-review-v9.test.ts:181-214 fazem as mesmas 4 inserções (account, portal_delivery, qr_credential, session).
-`````
-
-**Problema**
-
-A inclusão da 0021 exigiu editar 15 cópias, e a próxima migration exigirá o mesmo. Cada cópia pode divergir em silêncio (por exemplo, quais migrations do Portal entram), e então testes 'equivalentes' passam a rodar contra schemas diferentes.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Em tests/gradebook/fixtures/relational-import-idempotency-v11.ts, extrair das linhas 49-64 `export const GRADEBOOK_IMPORT_MIGRATIONS_V1 = [...]` e `export async function installGradebookImportSchemaV1(pg: PGlite, options?: { portalPublication?: boolean })`, além de `export function pgliteSqlV1(pg, onQuery?)` com o wrapper `run`. É código de teste e reaproveita um arquivo existente, sem camada nova em produção.
-2) Trocar os blocos citados nos 7 testes por `await installGradebookImportSchemaV1(pg)`.
-3) Em relational-import-atomicity-v11.test.ts, ampliar `IdempotencyFailureV11` (fixture 33-34) com 'typed-conflict' | 'sql-conflict' | 'group-count' e usar `createRelationalImportIdempotencyFixtureV11()` no lugar de 86-180.
-4) Mover addProtectedResources para a mesma fixture e reutilizar em relation-movement-review-v9 e split-identity-repair-v9.
-Validar com `npx vitest run tests/gradebook/import` (todos verdes, mesmos estados).
-
-**Ganho**
-
-Um único ponto para incluir migrations no schema de teste do importador, cerca de 250 linhas a menos e fim da divergência silenciosa entre suítes.
-
-**Risco / cuidados da correção**
-
-Baixo, com atenção às suítes que também aplicam migrations do Portal (862-postgres e performance-v11).
-
----
-
-### TST-036 · BAIXA · relational-import-native-v9 compara SQL literal, com quebras de linha e indentação, e o número exato de chamadas
+### TST-026 · BAIXA · relational-import-native-v9 compara SQL literal, com quebras de linha e indentação, e o número exato de chamadas
 
 | Campo | Valor |
 |---|---|
@@ -1746,7 +1480,7 @@ Baixo, com atenção às suítes que também aplicam migrations do Portal (862-p
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T2 |
 
 **Evidência**
@@ -1772,9 +1506,15 @@ O escritor pode ser refatorado sem falso vermelho, e as garantias reais ficam ma
 
 Baixo.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. relational-import-native-v9.test.ts:119-144 compara com `toEqual` os 10 primeiros comandos com texto SQL literal, incluindo quebras de linha e indentação (por exemplo, a consulta de vínculo em 127-130). A linha 169 compara o INSERT da turma com '\n         RETURNING', e a linha 200 fixa `toHaveLength(13)`. Reformatar uma query ou acrescentar uma leitura quebra o teste sem mudança de comportamento. As garantias semânticas (locks antes da leitura, nenhuma escrita em reimportação idêntica) são provadas em PGlite real em relation-movement-review-v9.test.ts e relational-import-idempotency-v11.test.ts. A asserção semântica sugerida está correta: `includes('pg_advisory_xact_lock(613')` casa só com o lock anual, não com o `_shared`. Os testes de mapeamento de erro ficam preservados. Severidade baixa adequada.
+
+</details>
+
 ---
 
-### TST-037 · BAIXA · Testes congelam que a guarda da resposta V9 aceita qualquer 'summary', enquanto a UI lê summary.committedWrites sem checagem; o resumo carrega cerca de 19 campos constantes
+### TST-027 · BAIXA · Testes congelam que a guarda da resposta V9 aceita qualquer 'summary', enquanto a UI lê summary.committedWrites sem checagem; o resumo carrega cerca de 19 campos constantes
 
 | Campo | Valor |
 |---|---|
@@ -1782,7 +1522,7 @@ Baixo.
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T2 |
 | Outros locais | [`tests/gradebook/import/manual-name-check-v1.test.ts:124-133`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/manual-name-check-v1.test.ts#L124-L133)<br>[`tests/gradebook/import/relational-v9-contract.test.ts:140-147`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/relational-v9-contract.test.ts#L140-L147)<br>[`shared/gradebook-contracts/imports/import-persistence-transport-v9.ts:593-596`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/imports/import-persistence-transport-v9.ts#L593-L596)<br>[`src/features/gradebook/import/import-panel.tsx:602`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/import-panel.tsx#L602)<br>[`server/gradebook/application/import/relational-import-writer.ts:129-146`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/relational-import-writer.ts#L129-L146) |
 
@@ -1812,9 +1552,63 @@ Validação coerente com o que a UI consome, sem TypeError por summary malformad
 
 Médio-baixo: muda um contrato compartilhado, então cliente e servidor devem ser publicados juntos, com o servidor primeiro, já que ele sempre envia o campo.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. Em shared/gradebook-contracts/imports/import-persistence-transport-v9.ts:593-596, a guarda dos estados 'applied'/'no-changes' só exige `record(value.summary)`. O único consumidor do resumo, import-panel.tsx:602, lê `response.summary.committedWrites.academicRecordVersions` sem checagem, e a guarda é usada no cliente em import-persistence-client-v9.ts:123. Os testes relational-v10-current-class-filter.test.ts:89-96 (summary com campos inexistentes), manual-name-check-v1.test.ts:126-132 e relational-v9-contract.test.ts:141-147 (`summary: {}`) consolidam essa frouxidão. O escritor (relational-import-writer.ts:129-146) sempre envia committedWrites com vários campos constantes em zero. O risco prático é baixo, porque o servidor atual sempre envia o campo, então a severidade baixa é justa. A correção respeita a regra do AGENTS.md ao exigir uma issue [BN][CONTRATO] própria e prevê um caso negativo no teste.
+
+</details>
+
 ---
 
-### TST-038 · BAIXA · historical-memory-boundary exige que o arquivo de memória declare como 'autoridade atual' um arquivo que não existe
+### TST-028 · BAIXA · final-1-documentation fixa o hash Git do workflow de CI, e qualquer mudança no YAML obriga a editar um teste do Banco de Notas; há também um assert tautológico
+
+| Campo | Valor |
+|---|---|
+| Local | [`tests/gradebook/integration/final-1-documentation.test.ts:192-204`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L192-L204) |
+| Categoria | testes |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
+| Lote(s) de origem | T2 |
+| Outros locais | [`tests/gradebook/integration/final-1-documentation.test.ts:13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L13)<br>[`tests/gradebook/integration/final-1-documentation.test.ts:45`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L45)<br>[`tests/gradebook/integration/final-1-documentation.test.ts:129-180`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/final-1-documentation.test.ts#L129-L180) |
+
+**Evidência**
+
+`````ts
+:192-204 `const integrationGate = source('.github/workflows/validate-pull-request.yml'); ... expect(integrationGate).toContain('needs: [scope, static, unit-tests, verify]'); expect(integrationGate).toContain('run: npx vitest run --shard=${{ matrix.shard }}/4'); expect(blobHash('.github/workflows/validate-pull-request.yml')).toBe('c575634fb58dcdb9099edf00f1cfa94dc90ccf88');`. `git log` mostra que os commits 7966951 e 47b4ce4 alteraram o workflow e, junto, este teste. Em :13 `const state = currentState.split(/^historical_checkpoint_668:\r?\n/mu)[1]!.replace(...)` já lança erro no carregamento se a seção faltar, então `expect(state).toBeDefined()` em :45 nunca falha. :15-19 depende de `execFileSync('git', ['hash-object', ...])`. :129-180 fixam IDs de deploy, commits auditados e strings de status de um checkpoint histórico.
+`````
+
+**Problema**
+
+O teste 'records standing integration authorization...' (181-205) lê .github/workflows/validate-pull-request.yml e exige `blobHash(...)` igual a 'c575634fb58dcdb9099edf00f1cfa94dc90ccf88' (202-204), além de substrings exatas como `needs: [scope, static, unit-tests, verify]` e `run: npx vitest run --shard=${{ matrix.shard }}/4` (200-201). Qualquer ajuste no workflow (ordem de jobs, shards, versão de action) quebra um teste de documentação do BN sem relação com comportamento. Os commits 7966951 e 47b4ce4 tiveram de editar os dois arquivos juntos. O pin não protege nada: quem altera o workflow também atualiza o hash no mesmo PR, e a revisão do gate é feita por branch protection e revisão do PR. Além disso, a linha 45 (`expect(state).toBeDefined()`) nunca falha, porque a linha 13 já lança TypeError no carregamento do módulo se `historical_checkpoint_668:` faltar. As linhas 129-180 repetem strings de um checkpoint histórico; não causam falha, mas obrigam a reescrever o teste a cada correção do documento.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) tests/gradebook/integration/final-1-documentation.test.ts: remover as linhas 192-204 (leitura do workflow, substrings e blobHash). Manter as linhas 182-191, que verificam a autorização contínua em PROJECT_STATE/DECISIONS/AGENTS.
+2) Se quiserem manter o invariante funcional do gate, criar tests/ci/validate-pull-request-gate-v1.test.ts (o diretório tests/ci já existe, com provenance-v1.test.ts) contendo só `expect(yaml).toContain('needs: [scope, static, unit-tests, verify]')` e `expect(yaml).toContain('production-inputs/dist/_routes.json')`, sem hash.
+3) Remover a linha 45 (`expect(state).toBeDefined();`).
+4) Manter blobHash e execFileSync (15-19), porque continuam em uso em 86-96 para provar a imutabilidade dos blobs de history/pre-final-1, que é uma garantia legítima. Manter o verificador de links (206-242).
+5) Opcional: reduzir 129-180 às poucas chaves que ainda descrevem estado vigente (por exemplo, `production_data_restore_proven_by_this_pr: false`), sem fixar IDs de deploy e commits históricos.
+Validar com `npx vitest run tests/gradebook/integration/final-1-documentation.test.ts` e, se criado, com o novo teste em tests/ci. Depois, editar o workflow (por exemplo, um comentário) e confirmar que só o teste de CI reage, e apenas se o invariante mudar.
+
+**Ganho**
+
+Mudanças de CI deixam de exigir edição de teste do BN, e somem asserts tautológicos e de cópia de texto.
+
+**Risco / cuidados da correção**
+
+Baixo.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Os fatos estão corretos. O blobHash do workflow (202-204) é c575634f..., igual ao `git hash-object` atual. Os commits 7966951 e 47b4ce4 alteraram o workflow e o teste juntos. A linha 45 é tautológica, porque a linha 13 usa `split(...)[1]!.replace(...)`, que lança TypeError no carregamento se a seção faltar. A severidade, porém, é exagerada: o pin é intencional (comentário nas linhas 193-195) e não há bug nem risco, só atrito de manutenção. Ajustada para baixa. A correção foi refinada para levar os invariantes funcionais para tests/ci (diretório que já existe), sem hash.
+
+</details>
+
+---
+
+### TST-029 · BAIXA · historical-memory-boundary exige que o arquivo de memória declare como 'autoridade atual' um arquivo que não existe
 
 | Campo | Valor |
 |---|---|
@@ -1822,7 +1616,7 @@ Médio-baixo: muda um contrato compartilhado, então cliente e servidor devem se
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T2 |
 
 **Evidência**
@@ -1849,9 +1643,15 @@ A documentação volta a refletir o importador real e some um teste que impedia 
 
 Nenhum.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. historical-memory-boundary-v1.test.ts:32-33 exige 'import-relational-service-v11.ts' e 'coordena V10/V9' em Aprendizados/IMPORTADORES-LEGADOS/README.md:29. O arquivo não existe: server/gradebook/application/import/ contém import-service.ts e relational-import-writer.ts. O próprio tests/gradebook/contracts/contract-version-map-v1.test.ts:22 já classifica 'import-relational-service-v11.ts | REMOVIDO', e o AGENTS.md aponta import-service.ts como serviço único. O passo 4 do README (relational-import-write-buffer-v11.ts) continua correto, porque o arquivo existe em server/gradebook/persistence/postgres/ e é importado em import-service.ts:15. Só o passo 3 deve ser corrigido, como a correção propõe. A severidade baixa e as duas opções da correção são adequadas.
+
+</details>
+
 ---
 
-### TST-039 · BAIXA · Testes do adaptador PostgreSQL espalhados e redundantes (portas nativas, JSON OID 25, diagnóstico)
+### TST-030 · BAIXA · Testes do adaptador PostgreSQL espalhados e redundantes (portas nativas, JSON OID 25, diagnóstico)
 
 | Campo | Valor |
 |---|---|
@@ -1896,7 +1696,9 @@ Verificador: Confirmado. retired-d1-boundary-v1:80-102 e postgres-database-v1.te
 
 ---
 
-### TST-040 · BAIXA · Testes 'wave'/'retired-666' comparam texto de código-fonte e documentos históricos, com asserções vazias e duplicadas
+### TST-031 · BAIXA · Testes 'wave'/'retired-666' comparam texto de código-fonte e documentos históricos, com asserções vazias e duplicadas
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 troca as linhas 57-58 de wave-16 pela guarda negativa not.toMatch(/Linha do tempo|Fechamentos preservados/u), o que desloca 61-78 para 60-77. Ela também reescreve relational-council-ui-v3.test.ts: a cobertura citada na linha 340 (toContain('Linha do tempo')) deixa de existir. O equivalente agora é a asserção por renderização em relational-council-ui-v3.test.ts:535-539, que já cobre essa guarda, então apagar wave-16 continua seguro; gradebook-council-surface.tsx continua existindo para o passo 1.
 
 | Campo | Valor |
 |---|---|
@@ -1905,6 +1707,7 @@ Verificador: Confirmado. retired-d1-boundary-v1:80-102 e postgres-database-v1.te
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | T3 |
 | Outros locais | [`tests/gradebook/integration/retired-unmounted-frontends-666.test.ts:33-68`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/retired-unmounted-frontends-666.test.ts#L33-L68)<br>[`tests/gradebook/integration/wave-15-implementations.integration.test.ts:12-38`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-15-implementations.integration.test.ts#L12-L38)<br>[`tests/gradebook/integration/wave-16-final-integration.test.ts:11-79`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-16-final-integration.test.ts#L11-L79)<br>[`tests/gradebook/integration/wave-18-final-integration.test.ts:11-28`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-18-final-integration.test.ts#L11-L28)<br>[`tests/gradebook/integration/wave-19-final-integration.test.ts:15-88`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-19-final-integration.test.ts#L15-L88)<br>[`tests/gradebook/integration/wave-21-assessment-fidelity-integration.test.ts:51-62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-21-assessment-fidelity-integration.test.ts#L51-L62)<br>[`tests/gradebook/integration/wave-22-final-integration.test.ts:10-46`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/integration/wave-22-final-integration.test.ts#L10-L46) |
 
@@ -1963,7 +1766,7 @@ Verificador: Os problemas existem: asserções sobre texto de código-fonte, a s
 
 ---
 
-### TST-041 · BAIXA · Chave RSA-2048 gerada 13 vezes por execução e helper de credencial Graph duplicado
+### TST-032 · BAIXA · Chave RSA-2048 gerada 13 vezes por execução e helper de credencial Graph duplicado
 
 | Campo | Valor |
 |---|---|
@@ -2007,7 +1810,7 @@ Verificador: Confirmado. links-v1.test.ts:1131-1155 gera um par RSA-2048 a cada 
 
 ---
 
-### TST-042 · BAIXA · Teste do coordenador chama métodos privados ligando o protótipo a um objeto falso
+### TST-033 · BAIXA · Teste do coordenador chama métodos privados ligando o protótipo a um objeto falso
 
 | Campo | Valor |
 |---|---|
@@ -2059,7 +1862,7 @@ Verificador: O acoplamento existe. notas-sync-worker-v1.test.ts:418-426 liga ao 
 
 ---
 
-### TST-043 · BAIXA · Testes HTTP de transporte V1 aposentado duplicam legacy-retirement-1079
+### TST-034 · BAIXA · Testes HTTP de transporte V1 aposentado duplicam legacy-retirement-1079
 
 | Campo | Valor |
 |---|---|
@@ -2104,7 +1907,7 @@ Verificador: Confirmado. operational-workspace-http-v1.test.ts (157 linhas), tea
 
 ---
 
-### TST-044 · BAIXA · performance-dashboard-v5-ui e o teste de CSS do learning conferem classes, regex de JSX e valores de CSS em vez de comportamento
+### TST-035 · BAIXA · performance-dashboard-v5-ui e o teste de CSS do learning conferem classes, regex de JSX e valores de CSS em vez de comportamento
 
 | Campo | Valor |
 |---|---|
@@ -2174,76 +1977,7 @@ Verificador: A fragilidade existe: classes Tailwind, regex de JSX, trechos de CS
 
 ---
 
-### TST-045 · BAIXA · Testes PGlite de Desempenho reconstroem o schema com ALTERs manuais, sem os CHECKs reais, e repetem o mesmo adaptador
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/gradebook/performance/parallel-recovery-844.test.ts:29-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/parallel-recovery-844.test.ts#L29-L83) |
-| Categoria | testes |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | T3 |
-| Outros locais | [`tests/gradebook/performance/performance-analysis-bounds-v3.test.ts:27-70`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/performance-analysis-bounds-v3.test.ts#L27-L70)<br>[`tests/gradebook/performance/performance-learning-read-v1.test.ts:23-80`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/performance-learning-read-v1.test.ts#L23-L80)<br>[`tests/gradebook/performance/relational-performance-bounds-v2.test.ts:25-66`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/relational-performance-bounds-v2.test.ts#L25-L66)<br>[`tests/gradebook/performance/relational-performance-v2.test.ts:107-175`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/relational-performance-v2.test.ts#L107-L175)<br>[`tests/gradebook/performance/parallel-visibility-848-sql.test.ts:17-85`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/parallel-visibility-848-sql.test.ts#L17-L85)<br>[`tests/gradebook/operational-workspace/relational-workspace-v2.test.ts:45-91`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/operational-workspace/relational-workspace-v2.test.ts#L45-L91)<br>[`tests/gradebook/operational-workspace/relational-council-flag-v2.test.ts:13-41`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/operational-workspace/relational-council-flag-v2.test.ts#L13-L41) |
-
-**Evidência**
-
-`````ts
-parallel-recovery-844:33-36: `// Local synthetic schema mirrors the nullable granular facts; no production SQL.` seguido de `ALTER TABLE gradebook.nota ALTER COLUMN valor DROP NOT NULL; ALTER TABLE gradebook.fechamento ADD COLUMN rec_rr_mask SMALLINT NOT NULL DEFAULT 0;`. O mesmo ALTER manual está em performance-analysis-bounds-v3:31-34, performance-learning-read-v1:27-33, relational-performance-bounds-v2:29-32 e relational-performance-v2:111-113. A migration real 0007_multiyear_rr_v1.sql:6-13 também cria `fechamento_rec_rr_mask_ck`, `fechamento_rec1_rr_ck`... e `fechamento_rec_masks_disjuntos_ck`, que esses testes não têm. Enquanto isso, parallel-visibility-848-sql.test.ts:22-34 aplica as migrations reais 0003-0009. O adaptador `createGradebookPostgresDatabaseFromSqlV1({ unsafe(){throw}, begin(op){ return pg.transaction(tx => op({unsafe(sql, values){... Object.assign(result.rows,{count: ...})}})) }, end(){pg.close()} })` aparece quase igual nesses oito arquivos.
-`````
-
-**Problema**
-
-Vários testes PGlite aplicam só 0001_current_schema.sql e completam o schema à mão: `ALTER TABLE gradebook.nota ALTER COLUMN valor DROP NOT NULL; ALTER TABLE gradebook.fechamento ADD COLUMN rec_rr_mask SMALLINT NOT NULL DEFAULT 0;` em parallel-recovery-844:33-36, e variantes em performance-analysis-bounds-v3:31-34, relational-performance-bounds-v2:29-32 e relational-performance-v2:111-113.
-
-A migration real 0007_multiyear_rr_v1.sql:8-13 também cria fechamento_rec_rr_mask_ck, fechamento_rec1/2/3_rr_ck e fechamento_rec_masks_disjuntos_ck, e 0009 torna valor nulo. Esses testes não têm os CHECKs, então podem gravar combinações que o banco real recusa, e mudanças futuras nas migrations não chegam até eles.
-
-parallel-visibility-848-sql.test.ts:22-34 aplica 0003-0009, mas também para em 0009, enquanto a produção segue o plano canônico até 0022 (GRADEBOOK_CURRENT_SCHEMA_PLAN_V1, current-gradebook-schema-v1.ts:73-93). Esse plano já tem aplicador próprio, applyCurrentGradebookSchemaV1 (148-169), usado por tests/attendance/native-stack-v2.integration.test.ts:122 e pelos testes .postgres de student-portal.
-
-O adaptador `createGradebookPostgresDatabaseFromSqlV1({ unsafe(){throw}, begin(op){ return pg.transaction(tx => op({ unsafe(sql, values){ queries.push(sql); ... Object.assign(result.rows,{count: ...}) } })) }, end(){ pg.close() } })` aparece quase igual em parallel-recovery-844:63-82, parallel-visibility-848-sql:66-84, performance-analysis-bounds-v3, performance-learning-read-v1, relational-performance-bounds-v2:46-65, relational-performance-v2 e relational-workspace-v2, com pequenas variações (contador de queries, falha de leitura simulada).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Criar tests/gradebook/fixtures/pglite-gradebook-v1.ts, reutilizando o aplicador canônico em vez de uma lista nova:
-```ts
-import { PGlite } from '@electric-sql/pglite';
-import { readFileSync } from 'node:fs';
-import { applyCurrentGradebookSchemaV1 } from '../../../server/gradebook/recovery/current-gradebook-schema-v1';
-import { createGradebookPostgresDatabaseFromSqlV1 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
-export async function createSyntheticGradebookV1(seed: string, options: { failRead?: () => boolean } = {}) {
-  const pg = new PGlite(); const queries: string[] = [];
-  await applyCurrentGradebookSchemaV1({ unsafe: async (text, values = []) => values.length ? (await pg.query(text, [...values])).rows : ((await pg.exec(text)).at(-1)?.rows ?? []) }, process.cwd());
-  await pg.exec(readFileSync('tests/gradebook/fixtures/student-presentation-relation.sql', 'utf8'));
-  await pg.exec(seed);
-  const database = createGradebookPostgresDatabaseFromSqlV1({ /* adaptador atual com queries.push e options.failRead */ });
-  return { pg, database, queries };
-}
-```
-Antes de migrar os arquivos, rodar um único teste para confirmar que o PGlite aceita todo o plano (DO $$ de roles, RLS de 0011, DML vazio de 0010). Se algum arquivo não rodar no PGlite, registrar a exceção no helper com comentário e aplicar o restante do plano, nunca ALTERs manuais.
-
-2) Substituir os beforeAll e remover todos os ALTERs manuais em parallel-recovery-844:29-83, parallel-visibility-848-sql:17-85, performance-analysis-bounds-v3:27-70, performance-learning-read-v1:23-80, relational-performance-bounds-v2:25-66 e relational-performance-v2:107-175. Os arquivos de operational-workspace (relational-workspace-v2:45-91, relational-council-flag-v2:13-41) podem seguir depois. relational-council-flag-v2 sai se o achado das operações 'center' for aplicado.
-
-3) Revisar as sementes contra os CHECKs reais (rec_rr_mask × rec1/2/3 e × rec_nc_mask). As atualizações de relational-performance-v2.test.ts:290/1122 sobre (10,1) já são válidas (rec1 NULL, rec_nc_mask 0). Se alguma semente for recusada, corrigir a semente, porque a produção também a recusaria.
-
-4) Validar com `npx vitest run tests/gradebook/performance` e `npm run verify`/CI no head final.
-
-**Ganho**
-
-Testes rodam sobre o mesmo esquema da produção, cerca de 150 linhas duplicadas a menos e um único ponto para evoluir a cadeia de migrations.
-
-**Risco / cuidados da correção**
-
-Baixo: algumas sementes podem precisar de ajuste para respeitar os CHECKs reais, o que é desejável.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: A divergência existe: os testes fazem ALTERs manuais sem os CHECKs de 0007 e só o 848-sql aplica migrations. O adaptador está duplicado. Mas a correção proposta cria uma lista própria 0003-0009, copiada do 848-sql, que também diverge da produção: faltam 0010-0022, incluindo RLS (0011), limpeza de estado (0012), drop de ano_letivo_historico (0017) e drop de boletim (0022). Ela ignora o helper canônico já existente, applyCurrentGradebookSchemaV1 com GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 (server/gradebook/recovery/current-gradebook-schema-v1.ts:73-93 e 148-169), já usado por outros testes, e o AGENTS.md manda reutilizar. Além disso, o exemplo da linha 290 não viola CHECK nenhum: o fechamento (10,1) tem rec1 NULL e rec_nc_mask 0, então rec_rr_mask=1 é válido.
-
-</details>
-
----
-
-### TST-046 · BAIXA · Cenários de PARA (BN-DEC-035) testados em dobro entre 848 e 850, e o marcador '*' de GradeValue também
+### TST-036 · BAIXA · Cenários de PARA (BN-DEC-035) testados em dobro entre 848 e 850, e o marcador '*' de GradeValue também
 
 | Campo | Valor |
 |---|---|
@@ -2287,7 +2021,7 @@ Verificador: Confirmado no essencial. 848:47-74 repete os mesmos cortes e cenár
 
 ---
 
-### TST-047 · BAIXA · Variável morta no oráculo de contagens #852 (hasGain / void hasGain)
+### TST-037 · BAIXA · Variável morta no oráculo de contagens #852 (hasGain / void hasGain)
 
 | Campo | Valor |
 |---|---|
@@ -2337,7 +2071,7 @@ Verificador: Confirmado. performance-count-proof-852.test.ts:116-120 calcula `ha
 
 ---
 
-### TST-048 · BAIXA · Teste de recusa de 1.010 pares e orçamento de 2 MB repetidos entre arquivos de Desempenho
+### TST-038 · BAIXA · Teste de recusa de 1.010 pares e orçamento de 2 MB repetidos entre arquivos de Desempenho
 
 | Campo | Valor |
 |---|---|
@@ -2389,7 +2123,7 @@ Verificador: A duplicação existe nos testes de 1.010 pares (bounds-v2:93-109 e
 
 ---
 
-### TST-049 · BAIXA · storage-runtime-boundary-v1.test.ts é inteiramente redundante (config, texto do seletor e documentação)
+### TST-039 · BAIXA · storage-runtime-boundary-v1.test.ts é inteiramente redundante (config, texto do seletor e documentação)
 
 | Campo | Valor |
 |---|---|
@@ -2431,7 +2165,7 @@ Verificador: Confirmado. O teste 1 (10-16) duplica tests/cloudflare-paid-runtime
 
 ---
 
-### TST-050 · BAIXA · current-cross-schema-indexes-v1.test.ts repete literalmente current-gradebook-schema-v1.test.ts:99-118
+### TST-040 · BAIXA · current-cross-schema-indexes-v1.test.ts repete literalmente current-gradebook-schema-v1.test.ts:99-118
 
 | Campo | Valor |
 |---|---|
@@ -2440,6 +2174,7 @@ Verificador: Confirmado. O teste 1 (10-16) duplica tests/cloudflare-paid-runtime
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | T3 |
 | Outros locais | [`tests/gradebook/recovery/current-gradebook-schema-v1.test.ts:99-118`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/recovery/current-gradebook-schema-v1.test.ts#L99-L118) |
 
@@ -2473,7 +2208,7 @@ Verificador: Confirmado. current-cross-schema-indexes-v1.test.ts lê os mesmos d
 
 ---
 
-### TST-051 · BAIXA · postgres-production-schema-v1.test.ts valida a migration streams/versions aposentada em vez de proteger sua imutabilidade
+### TST-041 · BAIXA · postgres-production-schema-v1.test.ts valida a migration streams/versions aposentada em vez de proteger sua imutabilidade
 
 | Campo | Valor |
 |---|---|
@@ -2482,7 +2217,7 @@ Verificador: Confirmado. current-cross-schema-indexes-v1.test.ts lê os mesmos d
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | T3 |
+| Lote(s) de origem | T3, C04 |
 | Outros locais | [`migrations/postgres/0002_gradebook_production_v1.sql:1`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/postgres/0002_gradebook_production_v1.sql#L1)<br>[`docs/infra/supabase-reconciliation/REPORT.md:105`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/supabase-reconciliation/REPORT.md#L105) |
 
 **Evidência**
@@ -2527,6 +2262,16 @@ Remove cerca de 115 linhas que travam um artefato histórico. Se substituído, p
 
 Muito baixo.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C04** — Teste de CI valida o schema legado streams/versions, removido do banco (migrations/postgres) ([`migrations/postgres/0002_gradebook_production_v1.sql:1-30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/postgres/0002_gradebook_production_v1.sql#L1-L30))
+
+  Correção proposta por esse lote:
+
+  1) Apagar tests/gradebook/postgres-schema/postgres-production-schema-v1.test.ts. `grep -rn "0002_gradebook_production_v1" tests scripts` mostra que é a única referência em teste ou script. 2) NÃO editar nem mover migrations/postgres/0001_bn_benchmark_v1.sql nem 0002_gradebook_production_v1.sql: o mapa de reconciliação depende do caminho e do SHA-256 exatos desses arquivos (docs/infra/supabase-reconciliation/migration-map.json:4-42, nível H para a 0002 e B para a 0001), e mudar um byte quebra a evidência. 3) Criar migrations/postgres/README.md com duas linhas: 'Fontes históricas do modelo streams/versions e do benchmark, aplicadas em 20260907172144/20260908103626 e destruídas pelo reset 20260908213513. Mantidas só como proveniência do ledger; não reaplicar.' 4) Validar com npm run verify (o arquivo removido não é importado por outro teste).
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: O teste de fato valida o schema streams/versions aposentado. O mapa de reconciliação classifica o arquivo como 'H', com canonical_sql_sha256 8e3b381a…4348c, e o sha256sum local do arquivo confere. A correção proposta, porém, calculava o hash dos bytes crus. .gitattributes só força eol=lf para migrations/collector, e o próprio teste atual normaliza CRLF (linha 13). Num checkout Windows com autocrlf, o novo teste falharia sem mudança real. migration-map.json é um array, não um objeto. A correção foi ajustada para normalizar antes do hash e localizar a entrada no array.
@@ -2535,7 +2280,7 @@ Verificador: O teste de fato valida o schema streams/versions aposentado. O mapa
 
 ---
 
-### TST-052 · BAIXA · Testes que leem código-fonte ou executam git grep em vez de testar comportamento (inclui a confirmação do reset irreversível, sem teste de UI)
+### TST-042 · BAIXA · Testes que leem código-fonte ou executam git grep em vez de testar comportamento (inclui a confirmação do reset irreversível, sem teste de UI)
 
 | Campo | Valor |
 |---|---|
@@ -2597,7 +2342,7 @@ Verificador: Real. Todos os trechos citados existem e são verificações textua
 
 ---
 
-### TST-053 · BAIXA · source-contract-v1.test.ts tem asserts tautológicos, e a matriz de testes ainda descreve 0,1 como zero oficial, ao contrário do comportamento #837
+### TST-043 · BAIXA · source-contract-v1.test.ts tem asserts tautológicos, e a matriz de testes ainda descreve 0,1 como zero oficial, ao contrário do comportamento #837
 
 | Campo | Valor |
 |---|---|
@@ -2652,7 +2397,7 @@ Verificador: Real. Os asserts tautológicos foram confirmados, e SOURCE_CONTRACT
 
 ---
 
-### TST-054 · BAIXA · Testes e documento de resiliência descrevem cadência e leitura por aviso que o ADM mantém desligadas (ADMIN_AUTOMATIC_READS_V1 = false)
+### TST-044 · BAIXA · Testes e documento de resiliência descrevem cadência e leitura por aviso que o ADM mantém desligadas (ADMIN_AUTOMATIC_READS_V1 = false)
 
 | Campo | Valor |
 |---|---|
@@ -2719,7 +2464,7 @@ Verificador: Real em parte. O código de produção desliga a cadência e a leit
 
 ---
 
-### TST-055 · BAIXA · Esperas em tempo real deixam testes lentos e uma margem curta pode falhar com a CI carregada
+### TST-045 · BAIXA · Esperas em tempo real deixam testes lentos e uma margem curta pode falhar com a CI carregada
 
 | Campo | Valor |
 |---|---|
@@ -2770,7 +2515,7 @@ Verificador: Real. As esperas e a margem de 35 contra 15 ms foram confirmadas, e
 
 ---
 
-### TST-056 · BAIXA · Matriz de origem/cookie do monitoramento repetida em quatro arquivos HTTP que passam pelo mesmo handler e pelo mesmo guarda
+### TST-046 · BAIXA · Matriz de origem/cookie do monitoramento repetida em quatro arquivos HTTP que passam pelo mesmo handler e pelo mesmo guarda
 
 | Campo | Valor |
 |---|---|
@@ -2817,7 +2562,7 @@ Verificador: Real só em parte. Nos arquivos HTTP a duplicação é integral, po
 
 ---
 
-### TST-057 · BAIXA · platform-navigation-v2 fixa por regex de código-fonte o comportamento que já é testado em runtime
+### TST-047 · BAIXA · platform-navigation-v2 fixa por regex de código-fonte o comportamento que já é testado em runtime
 
 | Campo | Valor |
 |---|---|
@@ -2864,7 +2609,7 @@ Verificador: Confirmado. tests/platform-navigation-v2.test.ts:127-163 só faz to
 
 ---
 
-### TST-058 · BAIXA · platform-session-settings-ui.test.ts só compara texto de pages.tsx e fixa uma frase explicativa de interface
+### TST-048 · BAIXA · platform-session-settings-ui.test.ts só compara texto de pages.tsx e fixa uma frase explicativa de interface
 
 | Campo | Valor |
 |---|---|
@@ -2912,7 +2657,7 @@ Verificador: Real. O teste é puramente textual e fixa uma frase de interface. O
 
 ---
 
-### TST-059 · BAIXA · Asserts 'lápide' sobre textos, rotas e mocks que não existem mais em lugar nenhum e por isso não podem falhar
+### TST-049 · BAIXA · Asserts 'lápide' sobre textos, rotas e mocks que não existem mais em lugar nenhum e por isso não podem falhar
 
 | Campo | Valor |
 |---|---|
@@ -2979,7 +2724,7 @@ Verificador: Real na maior parte: as strings e rotas citadas não existem em src
 
 ---
 
-### TST-060 · BAIXA · identity-migration-v1 cria e valida a tabela aposentada student_portal.profile_photo (SharePoint)
+### TST-050 · BAIXA · identity-migration-v1 cria e valida a tabela aposentada student_portal.profile_photo (SharePoint)
 
 | Campo | Valor |
 |---|---|
@@ -3030,7 +2775,7 @@ Verificador: Confirmado. identity-migration-v1.test.ts:73-77 cria à mão `stude
 
 ---
 
-### TST-061 · BAIXA · Teste por regex no texto-fonte congela três construções idênticas de PhotoStorageV1 com cache
+### TST-051 · BAIXA · Teste por regex no texto-fonte congela três construções idênticas de PhotoStorageV1 com cache
 
 | Campo | Valor |
 |---|---|
@@ -3076,7 +2821,7 @@ Verificador: Duplicação e fragilidade conferidas (três blocos idênticos; reg
 
 ---
 
-### TST-062 · BAIXA · Cabeçalho WebP sintético copiado em três arquivos de teste
+### TST-052 · BAIXA · Cabeçalho WebP sintético copiado em três arquivos de teste
 
 | Campo | Valor |
 |---|---|
@@ -3118,7 +2863,7 @@ Verificador: Conferido: guards.test.ts:13-25 (`plausibleHeader`), edit-service-v
 
 ---
 
-### TST-063 · BAIXA · Rejeições verificadas de forma genérica (toThrow()/toBeDefined()) onde o código lança erro específico
+### TST-053 · BAIXA · Rejeições verificadas de forma genérica (toThrow()/toBeDefined()) onde o código lança erro específico
 
 | Campo | Valor |
 |---|---|
@@ -3163,7 +2908,7 @@ Verificador: As asserções genéricas foram conferidas. Ajuste no roteiro: para
 
 ---
 
-### TST-064 · BAIXA · panel-retry e panel-review duplicam mocks, fixture e o mesmo fluxo de remoção
+### TST-054 · BAIXA · panel-retry e panel-review duplicam mocks, fixture e o mesmo fluxo de remoção
 
 | Campo | Valor |
 |---|---|
@@ -3208,7 +2953,7 @@ Verificador: Conferido com diff: panel-retry-v1.test.tsx:1-50 e panel-review-v1.
 
 ---
 
-### TST-065 · BAIXA · Política e contexto do Self copiados três vezes em dois arquivos de teste, com cast as unknown as
+### TST-055 · BAIXA · Política e contexto do Self copiados três vezes em dois arquivos de teste, com cast as unknown as
 
 | Campo | Valor |
 |---|---|
@@ -3257,7 +3002,7 @@ Verificador: A duplicação existe nos três blocos citados. Ajuste no roteiro: 
 
 ---
 
-### TST-066 · BAIXA · photo-fetch-runtime-1119 está na suíte PostgreSQL, não usa banco e testa um script inline de upload SharePoint que não existe mais
+### TST-056 · BAIXA · photo-fetch-runtime-1119 está na suíte PostgreSQL, não usa banco e testa um script inline de upload SharePoint que não existe mais
 
 | Campo | Valor |
 |---|---|
@@ -3302,7 +3047,7 @@ Verificador: Conferido: photo-fetch-runtime-1119.postgres.ts:5 declara 'No Postg
 
 ---
 
-### TST-067 · BAIXA · publication-reliability atribui ao leitor de publicação de produção uma barreira de ano que só o modo com publicação por escopo desligada tem
+### TST-057 · BAIXA · publication-reliability atribui ao leitor de publicação de produção uma barreira de ano que só o modo com publicação por escopo desligada tem
 
 | Campo | Valor |
 |---|---|
@@ -3347,7 +3092,7 @@ Verificador: O caminho percorrido pelo teste foi conferido (readApiV2 sem scoped
 
 ---
 
-### TST-068 · BAIXA · Suíte read-cases-v2 roda em PGlite e em PostgreSQL nativo, incluindo o cenário de 5.001 contas (~25 s), e há um teste trivial de 'SELECT 1'
+### TST-058 · BAIXA · Suíte read-cases-v2 roda em PGlite e em PostgreSQL nativo, incluindo o cenário de 5.001 contas (~25 s), e há um teste trivial de 'SELECT 1'
 
 | Campo | Valor |
 |---|---|
@@ -3392,7 +3137,7 @@ Verificador: Duplicação e custo conferidos (read-v2.test.ts:36 e read-v2.postg
 
 ---
 
-### TST-069 · BAIXA · rls-859: asserções sempre verdadeiras (count >= 0, Array.isArray) não detectam linhas ocultadas por RLS
+### TST-059 · BAIXA · rls-859: asserções sempre verdadeiras (count >= 0, Array.isArray) não detectam linhas ocultadas por RLS
 
 | Campo | Valor |
 |---|---|
@@ -3435,7 +3180,7 @@ Verificador: As asserções tautológicas foram conferidas. Ajuste no roteiro: t
 
 ---
 
-### TST-070 · BAIXA · Testes de nascimento cobrem só o escritor legado da fixture, que a produção recusa
+### TST-060 · BAIXA · Testes de nascimento cobrem só o escritor legado da fixture, que a produção recusa
 
 | Campo | Valor |
 |---|---|
@@ -3444,7 +3189,7 @@ Verificador: As asserções tautológicas foram conferidas. Ajuste no roteiro: t
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | T6 |
+| Lote(s) de origem | T6, T7 |
 | Outros locais | [`tests/student-portal/load/birth-budget-v1.test.ts:1-183`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/birth-budget-v1.test.ts#L1-L183)<br>[`tests/student-portal/birth-year/legacy-birth-fixture-v1.ts:100-111`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/birth-year/legacy-birth-fixture-v1.ts#L100-L111)<br>[`tests/student-portal/birth-year/legacy-birth-fixture-v1.ts:230-387`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/birth-year/legacy-birth-fixture-v1.ts#L230-L387)<br>[`tests/student-portal/load/MEASUREMENTS_V1.md:26`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/MEASUREMENTS_V1.md#L26)<br>[`server/student-portal/admin/api-v1.ts:360-362`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/api-v1.ts#L360-L362)<br>[`tests/student-portal/contracts/contracts-v1.test.ts:331-367`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/contracts/contracts-v1.test.ts#L331-L367) |
 
 **Evidência**
@@ -3494,6 +3239,20 @@ Remove cerca de 596 linhas de teste e 160 de fixture, mais dois bancos PGlite (u
 
 Baixo. Write e readClass continuam disponíveis para os testes que só semeiam PIN. O contrato tombstone não é tocado.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **T7** — Bloco 'historical owner fixture birth CAS and PIN invalidation' testa apenas a fixture de teste, não código de produção ([`tests/student-portal/runtime/migrations.postgres.ts:1521-1641`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/migrations.postgres.ts#L1521-L1641))
+
+  Correção proposta por esse lote:
+
+  1) Remover o describe inteiro migrations.postgres.ts:1521-1641.
+  2) Manter o import da linha 25 (BirthYearServiceV1 continua usado como semeador em :1716-1720 e :1766/:1899/:1911, que exercitam AuthServiceV1/QrServiceV1 reais).
+  3) Verificar dependências de estado: o aluno 900022 só é criado nesse bloco (grep 900022 → linhas 1550-1557); a revogação por turma 900011 em :1963-1973 continua válida sem ele.
+  4) Avaliar na mesma linha os outros testes que só exercitam a fixture: tests/student-portal/birth-year/birth-year-service-v1.test.ts e tests/student-portal/load/birth-budget-v1.test.ts (fora deste lote).
+  Validar com `npm run test:student-portal-postgres`.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: O problema existe. BirthYearServiceV1 está em tests/student-portal/birth-year/legacy-birth-fixture-v1.ts:100, e a linha 1 diz 'Production has no manual birth writer'. Em produção, birth-write e birth-batch caem em `return this.failure(context.requestId, 'invalid-request')` (server/student-portal/admin/api-v1.ts:360-362), e CONTRACT_VERSION_MAP.md:5 confirma 'sem escritor produtivo'. O grep mostra que `.batch(` só é chamado por birth-budget-v1.test.ts e birth-year-service-v1.test.ts, e nenhum chamador passa o 4º argumento: birth-fast-ack:88/150/195-196, migrations.postgres:1542/1572/1716, auth-service:94, legacy-seed:20 e o próprio teste:78 usam três. Há dois ajustes. (1) A severidade cai para baixa: é teste de código que não roda em produção, sem risco para a produção, só desperdício e cobertura enganosa. (2) A contagem de linhas estava errada (412 e 182, não 413 e 183), e os helpers que ficam sem uso ao remover batch() não estavam listados.
@@ -3502,7 +3261,7 @@ Verificador: O problema existe. BirthYearServiceV1 está em tests/student-portal
 
 ---
 
-### TST-071 · BAIXA · codecs-v1.test.ts testa só bibliotecas de terceiros, já cobertas via código do produto
+### TST-061 · BAIXA · codecs-v1.test.ts testa só bibliotecas de terceiros, já cobertas via código do produto
 
 | Campo | Valor |
 |---|---|
@@ -3553,7 +3312,7 @@ Verificador: Confirmado. codecs-v1.test.ts importa só qrcode, jsqr e pdf-lib, s
 
 ---
 
-### TST-072 · BAIXA · Suítes compostas com PostgreSQL repetem provas de assets/fronteiras e de sessão ausente
+### TST-062 · BAIXA · Suítes compostas com PostgreSQL repetem provas de assets/fronteiras e de sessão ausente
 
 | Campo | Valor |
 |---|---|
@@ -3609,7 +3368,7 @@ Verificador: (a) Procede. frontend-integration/composition.postgres.ts:337-360 r
 
 ---
 
-### TST-073 · BAIXA · harness-diagnostics-v1.test.ts testa infraestrutura de teste e duplica o cálculo de percentis
+### TST-063 · BAIXA · harness-diagnostics-v1.test.ts testa infraestrutura de teste e duplica o cálculo de percentis
 
 | Campo | Valor |
 |---|---|
@@ -3667,7 +3426,7 @@ Verificador: Confirmado. harness-diagnostics-v1.ts:4 se declara 'Test-only', e h
 
 ---
 
-### TST-074 · BAIXA · Asserção 'not.toEqual(arrayContaining)' não detecta campos proibidos
+### TST-064 · BAIXA · Asserção 'not.toEqual(arrayContaining)' não detecta campos proibidos
 
 | Campo | Valor |
 |---|---|
@@ -3731,7 +3490,7 @@ Verificador: Confirmado. `expect(x).not.toEqual(expect.arrayContaining(L))` só 
 
 ---
 
-### TST-075 · BAIXA · integration-acl-v1.test.ts repete a montagem de migrations-v1.test.ts e parte da checagem de privilégios
+### TST-065 · BAIXA · integration-acl-v1.test.ts repete a montagem de migrations-v1.test.ts e parte da checagem de privilégios
 
 | Campo | Valor |
 |---|---|
@@ -3788,7 +3547,7 @@ Verificador: A montagem repetida é real: integration-acl-v1.test.ts:8-40 e post
 
 ---
 
-### TST-076 · BAIXA · live-outbox-v1.test.ts duplica live-coverage-839.test.ts (mesmo banco e mesmos roteamentos)
+### TST-066 · BAIXA · live-outbox-v1.test.ts duplica live-coverage-839.test.ts (mesmo banco e mesmos roteamentos)
 
 | Campo | Valor |
 |---|---|
@@ -3841,7 +3600,7 @@ Verificador: Confirmado. O beforeAll é idêntico nos dois arquivos (live-outbox
 
 ---
 
-### TST-077 · BAIXA · Testes que não exercitam código do produto ou repetem validação já coberta
+### TST-067 · BAIXA · Testes que não exercitam código do produto ou repetem validação já coberta
 
 | Campo | Valor |
 |---|---|
@@ -3909,7 +3668,7 @@ Verificador: Confirmado. O teste portrait-client-v1.test.ts:28-61 nunca chama cr
 
 ---
 
-### TST-078 · BAIXA · capacity-1095.workerd.ts e review-1097.workerd.ts são o mesmo teste com outro nome de RPC
+### TST-068 · BAIXA · capacity-1095.workerd.ts e review-1097.workerd.ts são o mesmo teste com outro nome de RPC
 
 | Campo | Valor |
 |---|---|
@@ -3917,7 +3676,7 @@ Verificador: Confirmado. O teste portrait-client-v1.test.ts:28-61 nunca chama cr
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T7 |
 | Outros locais | [`tests/student-portal/runtime/review-1097.workerd.ts:1-64`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/review-1097.workerd.ts#L1-L64) |
 
@@ -3946,133 +3705,15 @@ Validar: `npm run build:student-portal:bundle && npx vitest run --config tests/s
 
 Muito baixo.
 
----
+<details><summary>Notas da verificação</summary>
 
-### TST-079 · BAIXA · Teste de 600 sockets tem asserção de tempo redundante e promete verificar leituras de banco que não verifica
+Verificador: O diff mostra que os dois arquivos (63 linhas cada) só diferem no método do RPC (monitoringCapacity × monitoringReview), nos UUIDs sintéticos, nos nomes das variáveis e no corpo esperado. A capacity ainda testa um tenant divergente, que o it.each unificado pode estender ao review. O Miniflare, os bindings SELF/ADMIN/DEFAULT, a autoridade 'platform.settings.read' e as asserções 403/200 são iguais. signals-1093.workerd.ts tem outra estrutura e não entra. A correção (um arquivo com it.each e um único Miniflare) é correta e economiza uma instância de workerd por execução do `verify:build`.
 
-| Campo | Valor |
-|---|---|
-| Local | [`tests/student-portal/runtime/live-updates.workerd.ts:187-226`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/live-updates.workerd.ts#L187-L226) |
-| Categoria | testes |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T7 |
-| Outros locais | [`tests/student-portal/runtime/live-ordering-839.workerd.ts:177-202`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/live-ordering-839.workerd.ts#L177-L202) |
-
-**Evidência**
-
-`````ts
-live-updates.workerd.ts:187 `it('fans one grouped notice out to approximately 600 connected students without extra database reads', ...`
-:203 `const received = sockets.map((socket) => nextMessage(socket, 5_000));`
-:204 `const started = performance.now();`
-:224 `expect(performance.now() - started).toBeLessThan(5_000);`
-A configuração do worker (linhas 24-38) não tem PORTAL_DB/Hyperdrive e nenhuma asserção conta consultas.
-`````
-
-**Problema**
-
-(a) A asserção de tempo é redundante: cada mensagem já rejeita após 5 s contados praticamente do mesmo instante (linha 203), então :224 só acrescenta fragilidade por relógio real em máquina lenta. (b) O título afirma 'without extra database reads', mas o teste não tem banco nem contador — é uma garantia não verificada. O caso roda em todo `npm run verify` (verify:build → test:student-portal-runtime) com 600 WebSockets e timeout de 30 s.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Remover a linha 224 e a variável `started` (:204); o limite por mensagem (:203) continua garantindo a entrega.
-2) Corrigir o título para o que é verificado: 'fans one grouped notice out to approximately 600 connected students'.
-3) Opcional: reduzir para ~200 sockets se o objetivo for apenas regressão de fan-out (a prova de capacidade de 600 pode ficar documentada na issue), diminuindo o custo do gate.
-Validar com o config de runtime.
-
-**Ganho**
-
-Menos falso-vermelho por tempo de máquina e título fiel ao que é testado.
-
-**Risco / cuidados da correção**
-
-Nenhum para (1)/(2); (3) reduz a carga exercitada, decidir com o responsável.
+</details>
 
 ---
 
-### TST-080 · BAIXA · Bloco 'historical owner fixture birth CAS and PIN invalidation' testa apenas a fixture de teste, não código de produção
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/student-portal/runtime/migrations.postgres.ts:1521-1641`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/migrations.postgres.ts#L1521-L1641) |
-| Categoria | testes |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T7 |
-| Outros locais | [`tests/student-portal/birth-year/legacy-birth-fixture-v1.ts:1`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/birth-year/legacy-birth-fixture-v1.ts#L1)<br>[`tests/student-portal/birth-year/birth-year-service-v1.test.ts:5`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/birth-year/birth-year-service-v1.test.ts#L5)<br>[`tests/student-portal/load/birth-budget-v1.test.ts:5`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/load/birth-budget-v1.test.ts#L5) |
-
-**Evidência**
-
-`````ts
-migrations.postgres.ts:1542-1546 `const birth = new BirthYearServiceV1(admin as unknown as StudentPortalPostgresSqlV1, cryptoPort, 1);` (importado de '../birth-year/legacy-birth-fixture-v1', linha 25). A fixture declara na linha 1: `// Synthetic historical fixture only. Production has no manual birth writer.` O conflito esperado em :1583-1585 ('student-portal-birth-version-conflict') é lançado pela própria fixture (legacy-birth-fixture-v1.ts:421/434), e o 'clear' do PIN/consumo de challenges verificado em :1620-1634 é o SQL da fixture (legacy-birth-fixture-v1.ts:422-438: INSERT … pin_version / UPDATE auth_challenge SET consumed_at).
-`````
-
-**Problema**
-
-Os dois testes do bloco verificam que o código de teste faz o que o próprio código de teste escreve (CAS da fixture, mensagem da fixture, UPDATE da fixture). Não protegem comportamento real — em produção não existe escritor manual de nascimento (o comando 'birth-batch' é recusado, ver smoke/composition.postgres.ts:204-222) — e dão falsa sensação de cobertura de 'PIN invalidation'.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Remover o describe inteiro migrations.postgres.ts:1521-1641.
-2) Manter o import da linha 25 (BirthYearServiceV1 continua usado como semeador em :1716-1720 e :1766/:1899/:1911, que exercitam AuthServiceV1/QrServiceV1 reais).
-3) Verificar dependências de estado: o aluno 900022 só é criado nesse bloco (grep 900022 → linhas 1550-1557); a revogação por turma 900011 em :1963-1973 continua válida sem ele.
-4) Avaliar na mesma linha os outros testes que só exercitam a fixture: tests/student-portal/birth-year/birth-year-service-v1.test.ts e tests/student-portal/load/birth-budget-v1.test.ts (fora deste lote).
-Validar com `npm run test:student-portal-postgres`.
-
-**Ganho**
-
--120 linhas e menos tempo no gate PostgreSQL, sem perder cobertura de produção.
-
-**Risco / cuidados da correção**
-
-Baixo: nenhum teste posterior lê dados criados pelo bloco.
-
----
-
-### TST-081 · BAIXA · anonymous-peer-qr-revisao e logout-and-anonymous-limit-revisao duplicam o helper portalEnv/contador e a mesma asserção de IPv4 mapeado
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/student-portal/security/anonymous-peer-qr-revisao.test.ts:15-149`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/security/anonymous-peer-qr-revisao.test.ts#L15-L149) |
-| Categoria | testes |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T7 |
-| Outros locais | [`tests/student-portal/security/logout-and-anonymous-limit-revisao.test.ts:12-30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/security/logout-and-anonymous-limit-revisao.test.ts#L12-L30)<br>[`tests/student-portal/security/logout-and-anonymous-limit-revisao.test.ts:101-135`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/security/logout-and-anonymous-limit-revisao.test.ts#L101-L135) |
-
-**Evidência**
-
-`````ts
-anonymous-peer-qr-revisao.test.ts:30-45 `function portalEnv(overrides = {}) { return { PORTAL_ENVIRONMENT: 'production', PORTAL_ORIGIN: origin, PORTAL_SERVING_ENABLED: 'true', PORTAL_ADMIN_TENANT_ID: '5000…01', PASSWORD_PEPPER: key, QR_HMAC_KEYS: key, TURNSTILE_SECRET_KEY: 'synthetic', PORTAL_PUBLICATION_MODE: 'scoped-v2', PORTAL_AUTH_GLOBAL: allowAll(), ... } }` — idêntico a logout-and-anonymous-limit-revisao.test.ts:16-30 exceto TURNSTILE_SECRET_KEY.
-O contador `counting(max)` (anonymous-peer:19-29) é reescrito inline em logout:103-110.
-anonymous-peer:145-149 `expect(subject('::ffff:192.0.2.1')).toBe('ip4:192.0.2.1')` repete logout:131 `expect(subject('::ffff:192.0.2.1')).toBe('ip4:192.0.2.1')`.
-`````
-
-**Problema**
-
-Duplicação de fixtures de ambiente e de asserções entre dois arquivos da mesma revisão (A9); mudanças no env mínimo do Portal precisam ser feitas em dois lugares e já divergiram (TURNSTILE_SECRET_KEY).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Criar tests/student-portal/security/portal-env-v1.ts exportando `ORIGIN_V1`, `allowAllV1()`, `countingLimiterV1(max)` e `portalEnvV1(overrides)` (com TURNSTILE_SECRET_KEY: 'synthetic').
-2) Em anonymous-peer-qr-revisao.test.ts remover :15-45 e importar do helper; remover o teste :145-149 (coberto por logout:124-135, que já testa IPv4 mapeado, /64 e unknown).
-3) Em logout-and-anonymous-limit-revisao.test.ts remover :12-30 e o contador inline :103-110, usando countingLimiterV1(3).
-Validar: `npx vitest run tests/student-portal/security`.
-
-**Ganho**
-
-Uma fonte para o env de teste do Portal e menos asserções repetidas.
-
-**Risco / cuidados da correção**
-
-Muito baixo.
-
----
-
-### TST-082 · BAIXA · security-outbox-1102.test.ts (PGlite) é cópia literal da suíte nativa admin/security-outbox-1102.postgres.ts
+### TST-069 · BAIXA · security-outbox-1102.test.ts (PGlite) é cópia literal da suíte nativa admin/security-outbox-1102.postgres.ts
 
 | Campo | Valor |
 |---|---|
@@ -4080,7 +3721,7 @@ Muito baixo.
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T7 |
 | Outros locais | [`tests/student-portal/admin/security-outbox-1102.postgres.ts:91-169`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/security-outbox-1102.postgres.ts#L91-L169) |
 
@@ -4108,93 +3749,15 @@ Validar: `npx vitest run tests/student-portal/security` e o job PostgreSQL do PR
 
 Baixo: perde-se apenas a execução duplicada em `npm test`; a suíte nativa continua obrigatória no CI.
 
----
+<details><summary>Notas da verificação</summary>
 
-### TST-083 · BAIXA · smoke/composition.postgres.ts depende do esquema e do estado deixados por migrations.postgres.ts em outra execução do vitest
+Verificador: Conferi: as linhas 45-123 do arquivo PGlite são idênticas às linhas 91-169 da suíte nativa (diff vazio), assim como o beforeAll (0001 + installResetSchemaFixtureV1 + 0011 + 0017 + verificação de ACL). A suíte nativa entra em tests/student-portal/admin/vitest.postgres.config.ts (include 'tests/student-portal/admin/*.postgres.ts') e roda em todo PR com mudanças pelo `npm run test:student-portal-postgres` (deploy-student-portal.yml:53-85). Nenhum outro código importa o arquivo PGlite. O arquivo tem 123 linhas, não 124: diferença irrelevante. A correção é correta e de baixo risco.
 
-| Campo | Valor |
-|---|---|
-| Local | [`tests/student-portal/smoke/composition.postgres.ts:62-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/smoke/composition.postgres.ts#L62-L83) |
-| Categoria | testes |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T7 |
-| Outros locais | [`tests/student-portal/runtime/migrations.postgres.ts:133-135`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/migrations.postgres.ts#L133-L135)<br>[`package.json:28`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L28) |
-
-**Evidência**
-
-`````ts
-composition.postgres.ts:64 `// The historical native migration suite intentionally stops before the live outbox.`
-:71 `// Schema was replayed by the preceding native suite. New synthetic class avoids all H fixture state.`
-:72 `await sql.unsafe(`INSERT INTO gradebook.turma(...) VALUES(970001,...)`  (usa o banco compartilhado portal705_test)
-Enquanto migrations.postgres.ts:133-135 recusa qualquer banco não vazio: `if (existing[0]?.present) throw new Error('Disposable database must be fresh; refusing to overwrite it.');`
-A ordem só é garantida pela sequência de comandos em package.json ('test:student-portal-postgres': runtime/vitest.postgres.config.ts && smoke/vitest.smoke.config.ts && ...).
-`````
-
-**Problema**
-
-Acoplamento entre suítes por estado de banco (critério 5): `vitest run --config tests/student-portal/smoke/vitest.smoke.config.ts` isolado falha (não há esquema), e repetir a cadeia localmente exige recriar o banco porque a primeira suíte se recusa a rodar sobre o estado deixado. Falhas aparecem longe da causa e o resultado depende de quais cenários anteriores rodaram (o próprio teste comenta 'avoids all H fixture state'). monitoring-969.postgres.ts, no mesmo config, já mostra o padrão correto (banco descartável próprio).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Fazer composition.postgres.ts criar o próprio banco descartável como monitoring-969.postgres.ts:81-86 (CREATE DATABASE 'portal715_' + uuid; DROP no afterAll), aplicando a cadeia completa com a mesma fixture proposta para as suítes de conciliação (createReconciliationDatabaseV1 → renomear para createPortalTestDatabaseV1 se reutilizada), e trocar `sql` (linha 25) pela conexão do dono desse banco; `restricted` (:108-110) passa a apontar para `url.pathname` do novo banco.
-2) Remover o bloco condicional :66-70 (0011/0017) e os comentários :64 e :71, que deixam de ser verdade; manter :77-83 (ativação scoped-v2) sobre o banco novo, dispensando a restauração em :171-174.
-3) Validar rodando o config de smoke isoladamente e depois `npm run test:student-portal-postgres` completo.
-
-**Ganho**
-
-Suíte de smoke executável isoladamente e reprodutível, sem dependência implícita de ordem entre configs.
-
-**Risco / cuidados da correção**
-
-Baixo; o bootstrap da suíte fica alguns segundos mais lento.
+</details>
 
 ---
 
-### TST-084 · BAIXA · Testes de layout comparam regex sobre o texto do CSS; parte já é coberta com o CSS real em navigation-822
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/student-portal/ui-quality/layout-819.test.ts:5-37`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui-quality/layout-819.test.ts#L5-L37) |
-| Categoria | testes |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T7 |
-| Outros locais | [`tests/student-portal/ui-quality/layout-964.test.ts:7-18`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui-quality/layout-964.test.ts#L7-L18)<br>[`tests/student-portal/ui-quality/navigation-822.test.tsx:80-98`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui-quality/navigation-822.test.tsx#L80-L98) |
-
-**Evidência**
-
-`````ts
-layout-819.test.ts:24-27 `expect(tabs).toContain('.pa-admin-page .tabs'); expect(tabs).toContain('.performance-workspace .tabs'); expect(tabs).toMatch(/\.tabs__list-container__scroller\s*>\s*\.tabs__list/u); expect(tabs).toMatch(/>\s*\.tabs__tab\s*\{[^}]*width:\s*auto/s);`
-:33-36 `expect(styles).toContain('--drawer-enter-duration: 120ms'); ... toContain('--drawer-enter-duration: 0ms')`
-layout-964.test.ts:8-17 regex sobre student-workspace-v1.css (`width:\s*max-content`, `flex:\s*0 0 auto`).
-navigation-822.test.tsx:21-22 injeta o mesmo workspace-tabs-v1.css no jsdom e :89-95 afirma via getComputedStyle `width: fit-content` no container e `width: auto` em cada aba, para '.pa-admin-page' e '.performance-workspace'.
-`````
-
-**Problema**
-
-Critério 9: os testes quebram com reformatação/refatoração inócua do CSS (ordem de propriedades, quebra de linha, variável) e não provam o layout. O segundo caso de layout-819 duplica o que navigation-822 já verifica com o CSS aplicado de verdade.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Remover layout-819.test.ts:19-30 (coberto por navigation-822.test.tsx:80-98); se 'container-type: inline-size' (admin-page-v1.css) e '@container (min-width: 1280px)' precisarem de proteção, adicioná-los ao padrão de navigation-822 (injetar o CSS e checar getComputedStyle(...).containerType).
-2) Para layout-819:5-18 e layout-964:7-18, aplicar a mesma técnica de navigation-822: injetar o CSS do módulo num <style>, renderizar o componente real (ou um DOM mínimo com as classes) e afirmar getComputedStyle (display:grid, min-width:0, max-width:100%, white-space:nowrap, flex-shrink 0).
-3) layout-819:31-37 (durações de drawer) pode ser removido ou convertido para ler as custom properties com getComputedStyle(document.documentElement).getPropertyValue('--drawer-enter-duration') após injetar src/styles.css.
-Validar: `npx vitest run tests/student-portal/ui-quality`.
-
-**Ganho**
-
-Testes que sobrevivem a refatorações de estilo e não duplicam navigation-822.
-
-**Risco / cuidados da correção**
-
-Baixo; o jsdom resolve seletores/propriedades, não geometria — manter as asserções em propriedades computadas.
-
----
-
-### TST-085 · BAIXA · Testes de UI de StudentBulkV1 criam e descartam um controller que o componente nunca usa
+### TST-070 · BAIXA · Testes de UI de StudentBulkV1 criam e descartam um controller que o componente nunca usa
 
 | Campo | Valor |
 |---|---|
@@ -4202,7 +3765,7 @@ Baixo; o jsdom resolve seletores/propriedades, não geometria — manter as asse
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T7 |
 | Outros locais | [`src/features/student-portal-admin/accounts/student-bulk-v1.tsx:279-284`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-bulk-v1.tsx#L279-L284) |
 
@@ -4233,9 +3796,15 @@ Testes mais claros sobre o que de fato é exercitado.
 
 Nenhum.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: setup() (student-bulk-v1.test.tsx:49-61) cria um controller com createStudentBulkControllerV1, mas os cinco testes de renderização (336-361, 362-383, 384-423, 424-456, 457-496) só passam s.client e s.unauthorized ao componente e chamam s.controller.dispose() nas linhas 360, 382, 422, 455 e 495. O componente cria e descarta o próprio controller no useEffect (student-bulk-v1.tsx:283-293) e não aceita controller injetado. O setup induz o leitor a erro, e a correção (uiSetup sem controller, setup() mantido para os testes do controller) é correta e sem risco.
+
+</details>
+
 ---
 
-### TST-086 · BAIXA · Mesmo cenário pagehide→pageshow de useStudentSessionV1 testado em três arquivos
+### TST-071 · BAIXA · Mesmo cenário pagehide→pageshow de useStudentSessionV1 testado em três arquivos
 
 | Campo | Valor |
 |---|---|
@@ -4243,7 +3812,7 @@ Nenhum.
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T7 |
 | Outros locais | [`tests/student-portal/ui/auth/student-refresh-v1.test.tsx:169-188`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/auth/student-refresh-v1.test.tsx#L169-L188)<br>[`tests/student-portal/ui/auth/student-security-v1.test.ts:606-617`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/auth/student-security-v1.test.ts#L606-L617)<br>[`tests/student-portal/ui-quality/session-entry.test.tsx:79-125`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui-quality/session-entry.test.tsx#L79-L125) |
 
@@ -4275,106 +3844,15 @@ Menos duplicação e manutenção mais simples do fluxo de retorno pelo históri
 
 Muito baixo: o comportamento continua coberto pelos dois testes mantidos.
 
----
+<details><summary>Notas da verificação</summary>
 
-### TST-087 · BAIXA · Espera real de 1,3 s (e 150 ms no afterAll) em student-auth-v1.test.ts
+Verificador: Os três testes exercitam o mesmo hook useStudentSessionV1 com a mesma sequência pagehide → idle/DOM vazio → pageshow → nova leitura e as mesmas asserções (session e me chamados 2 vezes): student-auth-v1.test.ts:282-306, student-refresh-v1.test.tsx:169-188 (que ainda verifica que um segundo pageshow não relê) e student-security-v1.test.ts:606-617. session-entry.test.tsx:79-125 cobre o fluxo integrado. Em student-auth-v1.test.ts, useStudentSessionV1 (import da linha 10) só é usado na linha 285, então o import precisa mesmo ser removido. createElement continua em uso. A parte própria do canal de segurança (linhas 596-605) fica preservada. A correção é correta.
 
-| Campo | Valor |
-|---|---|
-| Local | [`tests/student-portal/ui/auth/student-auth-v1.test.ts:333-360`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/auth/student-auth-v1.test.ts#L333-L360) |
-| Categoria | testes |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T7 |
-| Outros locais | [`tests/student-portal/ui/auth/student-auth-v1.test.ts:40-44`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/auth/student-auth-v1.test.ts#L40-L44) |
-
-**Evidência**
-
-`````ts
-student-auth-v1.test.ts:347 `await act(() => new Promise((resolve) => setTimeout(resolve, 1300)));` para esperar o mascaramento controlado por `SECRET_REVEAL_MS_V1 = 1200` (src/features/student-portal/auth/student-auth-v1.tsx:29,92).
-:40-44 `// input-otp schedules short timers ... afterAll(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });`
-`````
-
-**Problema**
-
-Sleeps em tempo real (critério 5) deixam o arquivo mais lento e sujeito a corrida em máquina carregada (1300 ms contra um timer de 1200 ms deixa só 100 ms de folga). O afterAll de 150 ms é um contorno temporal para timers pendentes do input-otp.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) No teste das linhas 333-360: `vi.useFakeTimers({ shouldAdvanceTime: true });` no início, `const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });` (no lugar de `s.user`) e trocar :347 por `await act(() => vi.advanceTimersByTimeAsync(1200));`; restaurar com `vi.useRealTimers()` no finally/afterEach (o beforeEach já faz spy de Date.now, compatível).
-2) Substituir o afterAll :42-44 por esvaziar os timers antes do teardown: no afterEach, após cleanup(), `await act(() => new Promise(queueMicrotask))` não basta para setTimeout; usar fake timers no describe e `vi.runOnlyPendingTimers()` antes de `cleanup()`. Se isso não for viável com input-otp, manter o afterAll mas documentar a issue.
-3) Validar com `npx vitest run tests/student-portal/ui/auth/student-auth-v1.test.ts` repetido (`--repeat 5` ou laço) para checar estabilidade.
-
-**Ganho**
-
-~1,4 s a menos por execução e teste determinístico.
-
-**Risco / cuidados da correção**
-
-Baixo; userEvent com fake timers exige a opção advanceTimers para não travar.
+</details>
 
 ---
 
-### TST-088 · BAIXA · continuous-819 testa defaults de collectCursorPagesV1 (orçamento de 20 páginas) que a produção nunca usa
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/student-portal/ui/continuous-819.test.tsx:70-77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/continuous-819.test.tsx#L70-L77) |
-| Categoria | testes |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T8 |
-| Outros locais | [`src/features/student-portal-admin/shared/continuous-read-v1.tsx:8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/continuous-read-v1.tsx#L8)<br>[`src/features/student-portal-admin/shared/continuous-read-v1.tsx:24-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/shared/continuous-read-v1.tsx#L24-L42)<br>[`tests/student-portal/ui/continuous-819.test.tsx:19-93`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/continuous-819.test.tsx#L19-L93)<br>[`tests/student-portal/ui/continuous-822.test.tsx:235-265`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/continuous-822.test.tsx#L235-L265) |
-
-**Evidência**
-
-`````tsx
-continuous-819.test.tsx:70-77:
-  it('keeps a continuation on many empty filtered pages ...', async () => {
-    const page = vi.fn(async () => ({ items: [], nextCursor: String(++count) }));
-    const result = await collectCursorPagesV1(page, signal(), 'id');
-    expect(result.nextCursor).toBe('20');
-    expect(page).toHaveBeenCalledTimes(20);
-src/features/student-portal-admin/shared/continuous-read-v1.tsx:28-42:
-  seed: P | null = null,
-  desired = INITIAL_ROWS,
-  options: CollectionOptions = {},
-  ...
-  const seen = options.cursors ?? new Set<string | undefined>();
-  const maxPages = options.maxPages ?? Math.max(20, Math.ceil(desired / 100) + 10);
-  if (!Number.isSafeInteger(maxPages) || maxPages < 1) throw ...
-O único chamador de produção (continuous-read-v1.tsx:95) sempre passa seed, desired e { maxPages, cursors }, com maxPages ≥ 1 calculado na linha 91. A análise estática lista collectCursorPagesV1 como export usado só por testes.
-`````
-
-**Problema**
-
-Os parâmetros padrão (seed, desired, options), os fallbacks `options.cursors ?? new Set()` e `options.maxPages ?? Math.max(20, …)` e a validação da linha 41 só são alcançados pelos testes de continuous-819. O teste das linhas 70-77 prende um comportamento de 20 páginas por chamada que a produção não tem: o hook usa orçamento de uma página, e continuous-822.test.tsx:235-265 já testa esse caminho real. Os testes 1, 2, 3 e 5 do arquivo também dependem desses defaults, então divergem do caminho real.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) src/features/student-portal-admin/shared/continuous-read-v1.tsx:
-   - Linha 8. ANTES: `type CollectionOptions = { maxPages?: number; cursors?: Set<string | undefined> };` DEPOIS: `type CollectionOptions = { maxPages: number; cursors: Set<string | undefined> };`
-   - Linhas 28-30. ANTES: `seed: P | null = null, desired = INITIAL_ROWS, options: CollectionOptions = {},` DEPOIS: `seed: P | null, desired: number, { maxPages, cursors: seen }: CollectionOptions,`
-   - Apagar as linhas 39-42 (fallbacks e validação). O hook já garante maxPages ≥ 1 na linha 91.
-2) tests/student-portal/ui/continuous-819.test.tsx:
-   - Apagar o teste 70-77, já coberto por continuous-822.test.tsx:235-265 ('yields after an empty filtered page').
-   - Nos testes 19-30, 31-48, 49-69 e 78-93, passar os parâmetros explicitamente, por exemplo `collectCursorPagesV1(page, signal(), 'id', null, 100, { maxPages: 1, cursors })`. No teste 31-48, usar o mesmo `cursors` na segunda chamada com seed `first`. Nos testes de deduplicação e de laço, usar `maxPages: 2`.
-   - Se quiser, juntar o que sobrar de continuous-819 e continuous-822 em um só arquivo, continuous-read-v1.test.tsx, porque os dois testam o mesmo módulo.
-Validação: `npx vitest run tests/student-portal/ui/continuous-819.test.tsx tests/student-portal/ui/continuous-822.test.tsx` e os testes que montam listas contínuas (accounts, sessions, audit, credentials).
-
-**Ganho**
-
-Remove cerca de 5 linhas de defaults e validação inalcançáveis e um teste que prende um comportamento inexistente. Os testes passam a usar o mesmo orçamento de páginas da produção.
-
-**Risco / cuidados da correção**
-
-Baixo: só existe um chamador de produção, que já passa todos os argumentos.
-
----
-
-### TST-089 · BAIXA · Teste do QR promete 'cannot export after expiry' mas não tem nenhuma asserção sobre o download
+### TST-072 · BAIXA · Teste do QR promete 'cannot export after expiry' mas não tem nenhuma asserção sobre o download
 
 | Campo | Valor |
 |---|---|
@@ -4382,7 +3860,7 @@ Baixo: só existe um chamador de produção, que já passa todos os argumentos.
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T8 |
 | Outros locais | [`src/features/student-portal-admin/credentials/qr-operation-v1.ts:331-338`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/qr-operation-v1.ts#L331-L338) |
 
@@ -4438,9 +3916,15 @@ O teste passa a proteger de fato a regra de não exportar artefato expirado, com
 
 Nenhum: só acrescenta asserções no teste.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado em tests/student-portal/ui/credentials/qr-operation-v1.test.ts:198-215. Depois de `op.download()` (linha 204) não há nenhuma asserção. Se as duas condições da guarda em qr-operation-v1.ts:332 (`!artifact || state.state !== 'ready'`) fossem removidas, `downloads.download(undefined)` lançaria erro. O catch emitiria `{ state: 'expired', downloadFailed: true }` e o teste continuaria verde, porque só confere `states.at(-1)` antes do download. A correção proposta funciona no ambiente node do arquivo: antes da expiração, `URL.createObjectURL` existe e `document.createElement` lança, o que dá `downloadFailed: true`. Depois da expiração, nenhum estado novo é emitido. O controle positivo é opcional, porque depende do ambiente node. A verificação essencial é `expect(states).toHaveLength(published)` após o download. Severidade baixa adequada.
+
+</details>
+
 ---
 
-### TST-090 · BAIXA · Testes das composições do servidor (frequência, horário, ocorrências) repetem ~60 linhas de vi.mock, estão em tests/…/ui e não verificam o snapshot somente-leitura
+### TST-073 · BAIXA · Testes das composições do servidor (frequência, horário, ocorrências) repetem ~60 linhas de vi.mock, estão em tests/…/ui e não verificam o snapshot somente-leitura
 
 | Campo | Valor |
 |---|---|
@@ -4448,7 +3932,7 @@ Nenhum: só acrescenta asserções no teste.
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T8 |
 | Outros locais | [`tests/student-portal/ui/incidents/portal-incidents-v1.test.ts:6-68`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/incidents/portal-incidents-v1.test.ts#L6-L68)<br>[`tests/student-portal/ui/schedule/portal-schedule-v1.test.ts:8-64`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/schedule/portal-schedule-v1.test.ts#L8-L64)<br>[`server/student-portal/composition/frequency-v2.ts:119`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/frequency-v2.ts#L119)<br>[`server/student-portal/composition/schedule-v1.ts:109`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/schedule-v1.ts#L109)<br>[`server/student-portal/composition/incidents-v1.ts:99`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/incidents-v1.ts#L99) |
 
@@ -4484,9 +3968,15 @@ Remove cerca de 110 linhas duplicadas, cria uma fonte única para os mocks da se
 
 Baixo: só muda organização de teste. O cuidado é manter os vi.mock no topo de cada arquivo, com import dinâmico dentro da fábrica.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado. Os cinco `vi.mock` (config-v1, database-v1, handler-v1, operation-burst-v1 e SessionServiceV1) e o `env` são praticamente idênticos em portal-expiry-v2.test.ts:16-70, portal-schedule-v1.test.ts:15-63 e portal-incidents-v1.test.ts:16-68. Só o mock de incidents registra o flag snapshot (linhas 41-43, conferido em 153 e 213). Em produção, frequency-v2.ts:119 e schedule-v1.ts:109 passam `true` e incidents-v1.ts:99 passa `!acknowledging`. Frequência e horário não têm cobertura do snapshot somente-leitura: trocar `true` por `false` passaria nos testes. Os arquivos testam server/student-portal/composition/*, mas ficam em tests/student-portal/ui/. A correção é viável: fábrica de vi.mock com import dinâmico de um módulo auxiliar, que compartilha a mesma instância de módulo com o import estático do teste. Mover os arquivos é opcional. Severidade baixa adequada.
+
+</details>
+
 ---
 
-### TST-091 · BAIXA · Estado global vaza entre testes e cria dependência de ordem (showSchedule, relógio do Portal, Date.now)
+### TST-074 · BAIXA · Estado global vaza entre testes e cria dependência de ordem (showSchedule, relógio do Portal, Date.now)
 
 | Campo | Valor |
 |---|---|
@@ -4494,7 +3984,7 @@ Baixo: só muda organização de teste. O cuidado é manter os vi.mock no topo d
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T8 |
 | Outros locais | [`tests/student-portal/ui/frequency/portal-expiry-v2.test.ts:423`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/frequency/portal-expiry-v2.test.ts#L423)<br>[`tests/student-portal/ui/frequency/portal-expiry-v2.test.ts:482`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/frequency/portal-expiry-v2.test.ts#L482)<br>[`tests/student-portal/ui/notices/portal-notices-v1.test.tsx:105`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/notices/portal-notices-v1.test.tsx#L105)<br>[`tests/student-portal/ui/redesign/incidents-page-v3-blocked.test.tsx:80-86`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/redesign/incidents-page-v3-blocked.test.tsx#L80-L86)<br>[`src/features/student-portal/shell/portal-notices-v1.tsx:23-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/portal-notices-v1.tsx#L23-L43) |
 
@@ -4536,97 +4026,178 @@ Os testes ficam independentes de ordem, e uma falha deixa de se propagar para te
 
 Muito baixo: só muda setup e teardown de teste. A mudança opcional em produção é equivalente para valores válidos.
 
----
+<details><summary>Notas da verificação</summary>
 
-### TST-092 · BAIXA · Testes que esperam tempo real (1 s de Retry-After, 300 ms, 120 ms) e timeouts ampliados que tornam as falhas lentas
+Verificador: Os três vazamentos existem. (1) Em portal-expiry-v2.test.ts, o beforeEach (74-77) não reinicia `mocks.showSchedule`. O último teste (461-501) o deixa true na linha 482, e o teste 399 só volta a false na linha 441, depois das primeiras asserções. O teste 331-397 só simula 3 consultas. Com showSchedule true, frequency-v2.ts:162-166 faria `found[0]` com `found` undefined. (2) portal-notices-v1.tsx:23 guarda `clockOffsetMsV1` no módulo, e o teste da linha 106 o deixa em +10 min. O próprio comentário da linha 105 ('Last on purpose') admite a dependência de ordem. As contagens das linhas 54-56 passariam a 'Faltam 1 dia, 0 horas e 51 minutos'. (3) incidents-page-v3-blocked.test.tsx:80 faz spy em Date.now e só restaura na linha 86. O afterEach (16-19) não chama restoreAllMocks, e vitest.config.ts não define restoreMocks. Hoje nenhum teste quebra, porque os responsáveis pelo vazamento são os últimos de cada arquivo e o vitest isola por arquivo sem embaralhar. Por isso o risco é latente e a severidade baixa é adequada. A correção é correta: `syncPortalClockV1` está exportado (linha 27) e zera o deslocamento quando recebe o instante atual.
 
-| Campo | Valor |
-|---|---|
-| Local | [`tests/student-portal/ui/publication/student-publication-v1.test.ts:323-369`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/publication/student-publication-v1.test.ts#L323-L369) |
-| Categoria | testes |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T8 |
-| Outros locais | [`tests/student-portal/ui/settings/link-closure-v1.test.ts:114-123`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/settings/link-closure-v1.test.ts#L114-L123)<br>[`tests/student-portal/ui/workspace/student-workspace-v1.test.tsx:285-301`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/workspace/student-workspace-v1.test.tsx#L285-L301)<br>[`tests/student-portal/ui/settings/customizations-ui-827.test.tsx:10-15`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/settings/customizations-ui-827.test.tsx#L10-L15)<br>[`vitest.config.ts:10`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/vitest.config.ts#L10) |
-
-**Evidência**
-
-`````ts
-student-publication-v1.test.ts:344 `'Retry-After': '1',` e :368 `await vi.waitFor(() => expect(check.disabled).toBe(false), { timeout: 3000 });`, ou seja, espera de cerca de 1 s de relógio real (useRetryReadyV1 usa setTimeout real).
-settings/link-closure-v1.test.ts:114-117 `mock = fixture(2, 300);`: prévia que expira em 300 ms reais, detectada pelo setTimeout de link-closure-v1.tsx:68-73.
-workspace/student-workspace-v1.test.tsx:298 `await new Promise((resolve) => setTimeout(resolve, 120));`. O teste anterior (251) já resolve o mesmo problema com `vi.useFakeTimers({ toFake: ['Date', 'performance'] })`.
-settings/customizations-ui-827.test.tsx:14-15 `configure({ asyncUtilTimeout: 15_000 }); vi.setConfig({ testTimeout: 30_000 });`, com comentário (10-13) sobre um 'default 5s test budget' que não existe: vitest.config.ts:10 define testTimeout 20_000.
-`````
-
-**Problema**
-
-Esperas em relógio real somam tempo a cada execução e ficam sujeitas à carga da máquina de CI. No caso de link-closure, a janela de 300 ms concorre com a renderização. Com asyncUtilTimeout de 15 s, cada consulta que falha em customizations-ui-827 leva 15 s para falhar, e o arquivo inteiro pode passar de minutos quando há regressão. O comentário justificativo está desatualizado.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) student-publication-v1.test.ts:323-369: no início do teste, `vi.useFakeTimers({ shouldAdvanceTime: true });` (e `vi.useRealTimers()` no afterEach, linhas 132-136). Trocar a linha 368 por:
-   await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
-   expect(check.disabled).toBe(false);
-2) link-closure-v1.test.ts:114-123: `fixture(2, 60_000)` com `vi.useFakeTimers({ shouldAdvanceTime: true })` e `await act(() => vi.advanceTimersByTimeAsync(60_000))` antes de procurar 'A prévia expirou…'.
-3) student-workspace-v1.test.tsx:285-301: reutilizar o padrão das linhas 251-254 (`vi.useFakeTimers({ toFake: ['Date', 'performance'] })` + onTestFinished) e trocar a linha 298 por `vi.advanceTimersByTime(120);`. O userEvent pode exigir `userEvent.setup({ advanceTimers: vi.advanceTimersByTime })`.
-4) customizations-ui-827.test.tsx:10-15: apagar o comentário desatualizado. Em vez de ampliar os timeouts, pré-carregar os bundles em `beforeAll(async () => { await import('../../../../src/features/student-portal-admin/student-portal-admin-page'); /* e os módulos lazy da ficha */ })` e voltar ao asyncUtilTimeout global de 5 s (tests/testing-library-v1.ts:13).
-Validação: `npx vitest run <arquivos> --reporter=verbose` e comparar a duração antes e depois.
-
-**Ganho**
-
-Testes mais rápidos e determinísticos (cerca de 1,4 s de espera real a menos por execução) e falhas que aparecem em segundos, não em minutos.
-
-**Risco / cuidados da correção**
-
-Baixo. A combinação de fake timers com userEvent e React Aria precisa de ajuste fino (advanceTimers), por isso a confiança é média.
+</details>
 
 ---
 
-### TST-093 · BAIXA · one-preview-v3 valida a prévia do Portal por regex sobre o código-fonte, e o nome do segundo teste contradiz a asserção
+### TST-075 · BAIXA · Sete arquivos do lote copiam os stubs de matchMedia/ResizeObserver em vez de usar o setupOperationsDomV1 existente
 
 | Campo | Valor |
 |---|---|
-| Local | [`tests/student-portal/ui/redesign/one-preview-v3.test.ts:6-29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/redesign/one-preview-v3.test.ts#L6-L29) |
+| Local | [`tests/student-portal/ui/settings/student-settings-v1.test.ts:21-37`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/settings/student-settings-v1.test.ts#L21-L37) |
 | Categoria | testes |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | T8 |
-| Outros locais | [`src/features/student-portal/shell/student-shell-v1.tsx:424-426`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.tsx#L424-L426)<br>[`src/features/student-portal/shell/student-shell-v1.tsx:489-514`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/shell/student-shell-v1.tsx#L489-L514)<br>[`src/student-portal/portal-demo-app-v1.tsx:959-961`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/portal-demo-app-v1.tsx#L959-L961)<br>[`src/student-portal/portal-demo-app-v1.tsx:1097-1102`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/portal-demo-app-v1.tsx#L1097-L1102)<br>[`tests/student-portal/ui/redesign/no-source-name-v3.test.ts:7-26`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/redesign/no-source-name-v3.test.ts#L7-L26) |
+| Outros locais | [`tests/student-portal/ui/credentials/student-credentials-v1.test.ts:10-25`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/credentials/student-credentials-v1.test.ts#L10-L25)<br>[`tests/student-portal/ui/publication/partial-publication-a7.test.ts:21-37`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/publication/partial-publication-a7.test.ts#L21-L37)<br>[`tests/student-portal/ui/publication/student-publication-v1.test.ts:19-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/publication/student-publication-v1.test.ts#L19-L35)<br>[`tests/student-portal/ui/settings/link-closure-v1.test.ts:19-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/settings/link-closure-v1.test.ts#L19-L35)<br>[`tests/student-portal/ui/settings/grades-tab-v1.test.tsx:13-23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/settings/grades-tab-v1.test.tsx#L13-L23)<br>[`tests/student-portal/ui/settings/policy-categories-v1.test.tsx:11-31`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/settings/policy-categories-v1.test.tsx#L11-L31)<br>[`tests/student-portal/ui/overview/dom-v1.ts:1-22`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/overview/dom-v1.ts#L1-L22)<br>[`tests/testing-library-v1.ts:1-19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/testing-library-v1.ts#L1-L19) |
 
 **Evidência**
 
 `````ts
-one-preview-v3.test.ts:10-20:
-  const keys = [...shell.matchAll(/data\.(show[A-Z]\w+) === true/gu)].map((match) => match[1]!);
-  const clients = [...shell.matchAll(/^\s*(\w+Client)\?:/gmu)].map((match) => match[1]!);
-  ...
-  (key) => !preview.includes(`${key}: admin.${key}`) || !preview.includes(`toggle('${key}')`),
-  expect(clients.filter((client) => !preview.includes(`${client}={`))).toEqual([]);
-:22-27:
-  it('there is only one Portal preview', () => {
-    ... ).toEqual(['index.html', 'login-preview.html', 'ui-preview.html']);
+student-settings-v1.test.ts:21-37:
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), ... }));
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  });
+O mesmo bloco já existe como helper em tests/student-portal/ui/overview/dom-v1.ts:1-22 (setupOperationsDomV1, que também define getAnimations). O helper é usado por 58 arquivos, enquanto 29 arquivos do repositório mantêm a cópia inline. No lote: credentials/student-credentials-v1.test.ts:10-25, publication/partial-publication-a7.test.ts:21-37, publication/student-publication-v1.test.ts:19-35, settings/link-closure-v1.test.ts:19-35, settings/grades-tab-v1.test.tsx:13-23 e settings/policy-categories-v1.test.tsx:11-31.
 `````
 
 **Problema**
 
-A cobertura da prévia depende do formato exato do código: `data.showX === true` no shell e `showX: admin.showX`, `toggle('showX')` e `xClient={` na prévia. Trocar para `data.showX ?`, desestruturar ou mover os toggles para um array quebra o teste sem mudar o comportamento. Uma nova página exibida de outra forma, por exemplo `if (data.showGrades)`, passa despercebida. O segundo teste diz 'only one Portal preview' e exige três HTML; na prática é só uma lista de arquivos congelada.
+São cerca de 15 linhas idênticas por arquivo. Quando o HeroUI passar a precisar de outro global no jsdom (como já aconteceu com getAnimations, que está no helper mas falta em várias cópias), cada cópia precisa ser corrigida à parte, e as cópias já divergem entre si.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Substituir o primeiro teste (9-20) por um teste de renderização da prévia: montar o componente exportado por src/student-portal/portal-demo-app-v1.tsx e afirmar que existem os toggles 'Frequência', 'Horário' e 'Ocorrências', como nas linhas 1100-1102 da prévia, e que ligar cada um mostra o item correspondente no menu ('Menu do Portal', como em student-shell-v1.test.ts:68-72).
-   Alternativa sem teste de texto: exportar do shell uma constante `PORTAL_PAGE_KEYS_V1 = ['showFrequency','showSchedule','showIncidents'] as const` e usá-la para gerar os toggles na prévia, de modo que o compilador garanta a cobertura.
-2) Renomear o segundo teste (22) para o que ele verifica ('keeps exactly the three Portal entry pages') ou apagá-lo, já que as entradas HTML são declaradas em vite.student-portal.config.ts.
-3) no-source-name-v3.test.ts (mesmo padrão, regex sobre o código para 'smecel') protege uma decisão do responsável e pode ficar. Se for trocado, verificar o bundle gerado em vez do .tsx.
-Validação: `npx vitest run tests/student-portal/ui/redesign`.
+Em cada arquivo listado, apagar o bloco inline e usar o helper:
+ANTES (student-settings-v1.test.ts:21-37): beforeEach(() => { vi.stubGlobal('matchMedia', …); vi.stubGlobal('ResizeObserver', …); });
+DEPOIS:
+  import { setupOperationsDomV1 } from '../overview/dom-v1';
+  beforeEach(setupOperationsDomV1);
+- student-credentials-v1.test.ts:10-32: manter só as linhas 26-31 (URL.createObjectURL/revokeObjectURL e o spy de click) dentro de `beforeEach(() => { setupOperationsDomV1(); … })`.
+- grades-tab-v1.test.tsx:10-24: manter `vi.useFakeTimers(...)` e `vi.setSystemTime(...)` e trocar as linhas 13-23 por `setupOperationsDomV1();`.
+- policy-categories-v1.test.tsx:11-31, partial-publication-a7.test.ts:21-37, student-publication-v1.test.ts:19-35 e link-closure-v1.test.ts:19-35: trocar o bloco por `beforeEach(setupOperationsDomV1);`.
+Opcional, com mais ganho: mover setupOperationsDomV1 para tests/testing-library-v1.ts (setupFiles global) dentro de `beforeEach(() => { if (typeof window !== 'undefined') setupOperationsDomV1(); })` e remover as 58 chamadas e as 29 cópias.
+Validação: `npx vitest run tests/student-portal/ui`.
 
 **Ganho**
 
-O teste deixa de quebrar em refatorações de formato e passa a detectar uma página ausente na prévia pelo que o usuário vê.
+Remove cerca de 100 linhas duplicadas só no lote e deixa um único ponto de manutenção para os globais do jsdom.
 
 **Risco / cuidados da correção**
 
-Baixo.
+Baixo: o helper faz o mesmo e mais (getAnimations), e os afterEach já chamam vi.unstubAllGlobals().
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Duplicação confirmada. tests/student-portal/ui/overview/dom-v1.ts:1-22 (setupOperationsDomV1) já define matchMedia, ResizeObserver e getAnimations e é usado por 58 arquivos. Há 29 arquivos com `vi.stubGlobal('matchMedia'` inline. Os seis do lote foram conferidos: student-settings-v1 21-37, student-credentials-v1 10-25 (mais createObjectURL, revokeObjectURL e spy de click em 26-31, que devem ficar), partial-publication-a7 21-37, student-publication-v1 19-35, link-closure-v1 19-35, grades-tab-v1 13-23 (sem ResizeObserver, com fake timers em 11-12) e policy-categories-v1 11-31. As cópias já divergem: algumas têm getAnimations, outras não, e grades-tab não tem ResizeObserver. A troca é segura: os afterEach já chamam `vi.unstubAllGlobals()`, e os stubs extras do helper são inofensivos. A movimentação global para tests/testing-library-v1.ts é opcional e exige a guarda `typeof window` mencionada. Severidade baixa adequada.
+
+</details>
+
+---
+
+### TST-076 · BAIXA · ui-hardening.test.ts verifica rótulos acessíveis e a composição do cabeçalho por texto literal do JSX, não pelo que é renderizado
+
+| Campo | Valor |
+|---|---|
+| Local | [`tests/ui-hardening.test.ts:12-87`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/ui-hardening.test.ts#L12-L87) |
+| Categoria | testes |
+| Severidade | BAIXA |
+| Confiança do auditor | alta |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
+| Lote(s) de origem | T8 |
+| Outros locais | [`src/platform/search.tsx`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/search.tsx)<br>[`src/App.tsx`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx)<br>[`src/styles.css`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/styles.css)<br>[`tests/platform-shell-isolation-v2.test.tsx`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/platform-shell-isolation-v2.test.tsx) |
+
+**Evidência**
+
+`````ts
+tests/ui-hardening.test.ts:13-16:
+  const search = source('src/platform/search.tsx');
+  expect(search).toContain('<SearchField');
+  expect(search).toContain('<Label className="sr-only">Buscar no Centro</Label>');
+:56-57 `expect(existsSync(join(root, 'src/components/ambient-constellation.tsx'))).toBe(false);`
+:61 `expect(presentation).not.toMatch(/#cce5f1|#e8f3ff|#5dd0e7|#4a8dff/iu);`
+:68-72 `expect(styles).toContain('--platform-page-background: #f4f4f5;'); ... expect(styles).toContain('--shell-top: 3.25rem;');`
+:43-44 `expect(app).not.toContain('TopNavigationV2'); expect(app).not.toContain('ServiceSidebarV2');`
+:98 `expect(presentation).not.toMatch(/components\/ui|@radix-ui|shadcn|reui/iu);`
+Nenhum teste comportamental cobre 'Buscar no Centro' ou 'Abrir menu do perfil': o grep em tests/ só encontra este arquivo.
+`````
+
+**Problema**
+
+Os testes 'uses the native HeroUI SearchField composition…' (12-27) e 'uses native HeroUI Avatar composition…' (29-45) leem src/platform/search.tsx e src/App.tsx como texto e exigem trechos literais, como `'<Label className="sr-only">Buscar no Centro</Label>'` (16), `'<SearchField.Input'` (19), o regex `/<Dropdown>\s*<Button[\s\S]*?aria-label="Abrir menu do perfil"/u` (32) e `'<Dropdown.Item id="logout"'` (38). Qualquer mudança equivalente quebra o teste: acrescentar um atributo ao Label, extrair o botão de perfil para um componente, reformatar o JSX. Ao mesmo tempo, nenhum teste comportamental confere que o campo 'Buscar no Centro' e o botão 'Abrir menu do perfil' são expostos com esses nomes acessíveis: um grep em tests/ só encontra este arquivo. O teste 76-87 conta `<Table variant=` e `<Table.ScrollContainer>` por regex. Hoje há uma única tabela (src/platform/system-health-page-v1.tsx:385-386), e uma tabela escrita de outra forma escaparia da contagem. As verificações 47-62 (arquivos e paleta removidos), 64-74 (fundo neutro pedido pelo responsável) e 89-101 (sem shadcn, radix ou reui, coerente com a regra HeroUI v3 do AGENTS.md) são guardas de decisões e devem ficar.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) tests/platform-shell-isolation-v2.test.tsx, que já faz `render(<App />)` (linhas 81, 142, 176 e 210): acrescentar um teste, ou estender um existente depois que o shell carrega, com
+   expect(await screen.findByRole('searchbox', { name: 'Buscar no Centro' })).toBeTruthy();
+   const profile = screen.getByRole('button', { name: 'Abrir menu do perfil' });
+   await user.click(profile);
+   expect(await screen.findByRole('menuitem', { name: /Sair/u })).toBeTruthy();
+   Conferir o texto exato do item de logout em src/App.tsx (perto de `<Dropdown.Item id="logout"`) e ajustar o nome na consulta.
+2) tests/ui-hardening.test.ts:
+   - Nas linhas 12-27, apagar as asserções de JSX literal (15-21). Manter as negativas que protegem decisões (`not.toMatch(/\bDrawer\b/u)`, `/\bPopover\b/u`, `not.toContain('hashchange')`) ou movê-las para o teste 89-101.
+   - Nas linhas 29-45, apagar 32-38 (cobertas pelo passo 1). Manter 41-44 (ShellSidebarV3 presente; TopNavigationV2 e ServiceSidebarV2 ausentes) como guarda da remoção.
+   - Apagar o teste 76-87 ou trocá-lo, no teste de UI da página de saúde, por `expect(container.querySelector('.table__scroll-container')).not.toBeNull()` depois de renderizar a tabela.
+   - Manter as linhas 47-74 e 89-101.
+3) Validação: `npx vitest run tests/platform-shell-isolation-v2.test.tsx tests/ui-hardening.test.ts`. Confirmar que a nova asserção falha ao remover temporariamente o `aria-label="Abrir menu do perfil"` de src/App.tsx:435 ou o `<Label className="sr-only">` de src/platform/search.tsx:97.
+
+**Ganho**
+
+Remove 103 linhas de testes frágeis e troca a parte útil por asserções de acessibilidade que protegem o comportamento real.
+
+**Risco / cuidados da correção**
+
+Baixo. A cobertura de comportamento que existia de fato (rótulos acessíveis) é mantida com testes de renderização.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: A fragilidade existe nas asserções de texto literal de JSX (12-45) e na contagem de tabelas por regex (76-87). Já existe teste que monta `<App />` (tests/platform-shell-isolation-v2.test.tsx:81 e seguintes), onde asserções por papel acessível são viáveis. A correção proposta erra ao apagar as linhas 47-62 e 89-101. Elas protegem decisões explícitas: a remoção do Ambient Constellation e da paleta antiga, e a proibição de `components/ui`, `@radix-ui`, `shadcn` e `reui`. Essa proibição materializa a regra do AGENTS.md ('HeroUI React v3 é o sistema visual transversal'). Não é verdade que o build impede reintroduzir esses arquivos ou bibliotecas: o build só falha com import quebrado, não com arquivo ou dependência nova. O fundo neutro (64-74) também é um pedido registrado do responsável. Apagar esses guardas reduz proteção sem ganho. O ajuste restringe a mudança ao que tem alternativa comportamental direta.
+
+</details>
+
+---
+
+### TST-077 · INFO · Testes 'concorrentes' sobre PGlite executam em série: nome promete corrida, mas o consumo único do nonce não tem prova com conexões reais
+
+| Campo | Valor |
+|---|---|
+| Local | [`tests/collector/authorization-store-v1.test.ts:107-114`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/collector/authorization-store-v1.test.ts#L107-L114) |
+| Categoria | testes |
+| Severidade | INFO |
+| Confiança do auditor | media |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | T1 |
+| Outros locais | [`tests/collector/pairing-store-v1.test.ts:223-228`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/collector/pairing-store-v1.test.ts#L223-L228) |
+
+**Evidência**
+
+`````ts
+107  it('consumes a nonce once; concurrent callers have only one winner', async () => {
+108    const { store } = await fixture();
+109    const attempts = await Promise.all(
+110      Array.from({ length: 8 }, () => store.consumeAndAuthorize(proof)),
+111    );
+112    expect(attempts.filter((value) => value !== null)).toHaveLength(1);
+`````
+
+**Problema**
+
+O PGlite tem uma única conexão e serializa as consultas, então o `Promise.all` das linhas 109-111 vira oito chamadas em sequência. O teste prova só que um replay sequencial é recusado. O mesmo acontece em pairing-store-v1.test.ts:223-228. Para o pareamento existe a prova nativa com 25 conexões (pairing-admission-v2.integration.test.ts:77-124). Para `consumeAndAuthorize` (server/collector/authorization-store-v1.ts:66-104), que autoriza o Coletor a cada requisição, não existe teste com concorrência real. A instrução única com `FOR UPDATE` e `consumed_at IS NULL` deve ser segura, mas o título do teste dá uma garantia que ele não verifica.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) Renomeie o teste em tests/collector/authorization-store-v1.test.ts:107 para 'consome o nonce uma única vez (replay sequencial)'.
+2) Se quiser a prova real, acrescente em tests/collector/pairing-admission-v2.integration.test.ts (que já tem `pool` com max 25 e roda as migrations 0001/0002/0015/0018) um caso que cria grant, device e challenge por SQL, como em authorization-store-v1.test.ts:68-98, e chama `new CollectorAuthorizationStoreV1(adapter).consumeAndAuthorize(proof)` 24 vezes em paralelo, esperando exatamente um resultado não nulo.
+Para validar, rode o workflow frequency-postgres-v2 (ou scripts/attendance/run-local-postgres-v2.ps1).
+
+**Ganho**
+
+O título passa a dizer o que o teste verifica e, opcionalmente, ganha-se prova real de consumo único sob concorrência.
+
+**Risco / cuidados da correção**
+
+Nenhum na renomeação. O caso nativo é aditivo.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmado: o PGlite usa uma única conexão e serializa as consultas, então o `Promise.all` de tests/collector/authorization-store-v1.test.ts:109-111 prova só a recusa de replay sequencial. O mesmo vale para pairing-store-v1.test.ts:223-228. Não há teste nativo com várias conexões para `consumeAndAuthorize` (server/collector/authorization-store-v1.ts:66-104). A instrução única com `FOR UPDATE OF d, g` e `consumed_at IS NULL` no UPDATE deve ser segura em READ COMMITTED (a linha é reavaliada depois do lock), por isso a severidade info é adequada. A correção, renomear o teste e, opcionalmente, acrescentar um caso aditivo em pairing-admission-v2.integration.test.ts, é proporcional.
+
+</details>
 
 ---

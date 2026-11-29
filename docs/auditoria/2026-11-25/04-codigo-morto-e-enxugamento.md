@@ -4,7 +4,7 @@
 
 
 
-**Total:** 311 achados — CRÍTICA: 0 · ALTA: 0 · MÉDIA: 11 · BAIXA: 295 · INFO: 5
+**Total:** 246 achados — CRÍTICA: 0 · ALTA: 0 · MÉDIA: 7 · BAIXA: 237 · INFO: 2
 
 Parte 1 de 4.
 
@@ -13,74 +13,59 @@ Parte 1 de 4.
 | ID | Sev. | Título | Local |
 |---|---|---|---|
 | [ENX-001](04-codigo-morto-e-enxugamento.md#enx-001--média--rota-apigradebookaudit-treatment-serviço-contrato-e-tabela-de-tratamento-humano-da-auditoria-sem-nenhuma-tela-desde-bn-dec-046-13112026) | MÉDIA | Rota /api/gradebook/audit-treatment, serviço, contrato e tabela de 'tratamento humano' da Auditoria sem nenhuma tela desde BN-DEC-046 (13/11/2026) | [`functions/api/gradebook/audit-treatment.ts:1-56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/audit-treatment.ts#L1-L56) |
-| [ENX-002](04-codigo-morto-e-enxugamento.md#enx-002--média--outbox-do-live-995-dos-eventos-não-têm-consumidor-audiência-admin-e-canal-acadêmico-do-aluno-estão-mortos) | MÉDIA | Outbox do live: 99,5% dos eventos não têm consumidor (audiência 'admin' e canal acadêmico do aluno estão mortos) | [`migrations/student-portal/0017_security_event_priority_v1.sql:10-58`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0017_security_event_priority_v1.sql#L10-L58) |
-| [ENX-003](04-codigo-morto-e-enxugamento.md#enx-003--média--canal-live-do-centro-sem-consumidor-todo-evento-do-bancoportal-grava-e-entrega-uma-linha-admin-que-ninguém-recebe) | MÉDIA | Canal “live” do Centro sem consumidor: todo evento do Banco/Portal grava e entrega uma linha 'admin' que ninguém recebe | [`migrations/student-portal/0017_security_event_priority_v1.sql:16-51`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0017_security_event_priority_v1.sql#L16-L51) |
-| [ENX-004](04-codigo-morto-e-enxugamento.md#enx-004--média--tratamento-de-diagnósticos-apigradebookaudit-treatment-segue-publicado-e-gravável-sem-nenhuma-tela-que-o-use) | MÉDIA | Tratamento de diagnósticos (/api/gradebook/audit-treatment) segue publicado e gravável sem nenhuma tela que o use | [`server/gradebook/application/audit/import-diagnostic-treatment-v1.ts:268-304`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/audit/import-diagnostic-treatment-v1.ts#L268-L304) |
-| [ENX-005](04-codigo-morto-e-enxugamento.md#enx-005--média--operações-centercontext-e-buscas-por-alunoprofessorcomponente-do-workspace-v2-sem-consumidor-mantidas-só-pelos-testes) | MÉDIA | Operações 'center'/'context' e buscas por aluno/professor/componente do Workspace V2 sem consumidor, mantidas só pelos testes | [`server/gradebook/application/operational-workspace/relational-workspace-v2.ts:100-241`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/operational-workspace/relational-workspace-v2.ts#L100-L241) |
-| [ENX-006](04-codigo-morto-e-enxugamento.md#enx-006--média--canal-ao-vivo-acadêmico-adm-e-aluno-sem-nenhum-consumidor-em-produção-a-outbox-grava-reivindica-e-publica-eventos-que-ninguém-recebe) | MÉDIA | Canal ao vivo 'acadêmico' (ADM e aluno) sem nenhum consumidor em produção: a outbox grava, reivindica e publica eventos que ninguém recebe | [`server/student-portal/live/live-updates-v1.ts:224-346`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-updates-v1.ts#L224-L346) |
-| [ENX-007](04-codigo-morto-e-enxugamento.md#enx-007--média--fila-legada-student_portalpublication_job-não-recebe-linhas-desde-14092026-mas-ainda-alimenta-a-métrica-publicações-aguardando-da-saúde-sempre-0-e-várias-consultasupdates) | MÉDIA | Fila legada student_portal.publication_job não recebe linhas desde 14/09/2026, mas ainda alimenta a métrica 'Publicações aguardando' da Saúde (sempre 0) e várias consultas/UPDATEs | [`server/student-portal/observability/maintenance-health-v1.ts:74-85`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/maintenance-health-v1.ts#L74-L85) |
-| [ENX-008](04-codigo-morto-e-enxugamento.md#enx-008--média--tratamento-humano-da-auditoria-reconheceranotar-tem-contrato-rota-serviço-e-tabela-mas-nenhuma-tela-o-chama) | MÉDIA | Tratamento humano da Auditoria (reconhecer/anotar) tem contrato, rota, serviço e tabela, mas nenhuma tela o chama | [`shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts:1-197`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts#L1-L197) |
-| [ENX-009](04-codigo-morto-e-enxugamento.md#enx-009--média--ramo-de-turma-de-studentcredentialsv1-e-todo-o-classqrv1-são-inalcançáveis-em-produção-e-os-testes-de-qr-em-lote-cobrem-esse-caminho-morto) | MÉDIA | Ramo de turma de StudentCredentialsV1 e todo o ClassQrV1 são inalcançáveis em produção, e os testes de QR em lote cobrem esse caminho morto | [`src/features/student-portal-admin/credentials/student-credentials-v1.tsx:7-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/student-credentials-v1.tsx#L7-L36) |
-| [ENX-010](04-codigo-morto-e-enxugamento.md#enx-010--média--área-padrão-all-de-studentsettingsv1-só-existe-nos-testes-e-mantém-vivo-o-editor-legado-de-datasperíodos-calendareditorv1-periodseditorv1-calendar-draft-v1) | MÉDIA | Área padrão 'all' de StudentSettingsV1 só existe nos testes e mantém vivo o editor legado de datas/períodos (CalendarEditorV1, PeriodsEditorV1, calendar-draft-v1) | [`src/features/student-portal-admin/settings/student-settings-v1.tsx:797-802`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/student-settings-v1.tsx#L797-L802) |
-| [ENX-011](04-codigo-morto-e-enxugamento.md#enx-011--média--transportes-http-v3-analysis-e-v4-term-comparison-sem-cliente-mantidos-só-pelos-testes) | MÉDIA | Transportes HTTP V3 ('analysis') e V4 ('term-comparison') sem cliente, mantidos só pelos testes | [`tests/gradebook/performance/relational-performance-v2.test.ts:512-796`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/relational-performance-v2.test.ts#L512-L796) |
-| [ENX-012](04-codigo-morto-e-enxugamento.md#enx-012--baixa--três-workflows-de-ensaio-sintético-congelados-collector-auth-trial-supabase-reconciliation-trial-supabase-current-baseline-v1-não-testam-código-atual) | BAIXA | Três workflows de ensaio sintético congelados (collector-auth-trial, supabase-reconciliation-trial, supabase-current-baseline-v1) não testam código atual | [`.github/workflows/collector-auth-trial.yml:1-51`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/collector-auth-trial.yml#L1-L51) |
-| [ENX-013](04-codigo-morto-e-enxugamento.md#enx-013--baixa--deploy-de-produção-verificações-e-cópias-duplicadas-que-podem-ser-enxugadas) | BAIXA | Deploy de produção: verificações e cópias duplicadas que podem ser enxugadas | [`.github/workflows/deploy-cloudflare-pages.yml:152-233`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-cloudflare-pages.yml#L152-L233) |
-| [ENX-014](04-codigo-morto-e-enxugamento.md#enx-014--baixa--jobs-validate-definition-redundantes-ou-frágeis-entra-e-cloudflare-incluindo-grep-que-depende-de-17-espaços) | BAIXA | Jobs 'validate-definition' redundantes ou frágeis (Entra e Cloudflare), incluindo grep que depende de 17 espaços | [`.github/workflows/entra-maintenance.yml:52-85`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/entra-maintenance.yml#L52-L85) |
-| [ENX-015](04-codigo-morto-e-enxugamento.md#enx-015--baixa--eslintconfigjs-desliga-uma-regra-que-nunca-é-ligada) | BAIXA | eslint.config.js desliga uma regra que nunca é ligada | [`eslint.config.js:58-63`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/eslint.config.js#L58-L63) |
-| [ENX-016](04-codigo-morto-e-enxugamento.md#enx-016--baixa--fluxo-oidc-com-formato-legado-de-cookie-morto-selagem-duplicada-condição-redundante-e-janela-v1-do-envelope-já-expirada) | BAIXA | Fluxo OIDC com formato legado de cookie morto, selagem duplicada, condição redundante e janela v1 do envelope já expirada | [`functions/[[path]].ts:117-274`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/%5B%5Bpath%5D%5D.ts#L117-L274) |
-| [ENX-017](04-codigo-morto-e-enxugamento.md#enx-017--baixa--rota-de-escrita-apigradebookaudit-treatment-e-o-serviço-de-tratamento-de-diagnósticos-não-têm-mais-cliente-desde-que-a-auditoria-ficou-só-leitura) | BAIXA | Rota de escrita /api/gradebook/audit-treatment e o serviço de tratamento de diagnósticos não têm mais cliente desde que a Auditoria ficou só leitura | [`functions/api/gradebook/audit-treatment.ts:1-56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/audit-treatment.ts#L1-L56) |
-| [ENX-018](04-codigo-morto-e-enxugamento.md#enx-018--baixa--mapeamento-erro--statusestado-repetido-à-mão-em-cada-pages-function-e-em-vários-handlers) | BAIXA | Mapeamento erro → status/estado repetido à mão em cada Pages Function e em vários handlers | [`functions/api/gradebook/import-diagnostics.ts:203-227`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/import-diagnostics.ts#L203-L227) |
-| [ENX-019](04-codigo-morto-e-enxugamento.md#enx-019--baixa--função-security-definer-attendanceread_portal_origins_v2-continua-em-produção-sem-nenhum-chamador) | BAIXA | Função SECURITY DEFINER attendance.read_portal_origins_v2 continua em produção sem nenhum chamador | [`migrations/attendance/0003_portal_frequency_read_v2.sql:23-59`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0003_portal_frequency_read_v2.sql#L23-L59) |
-| [ENX-020](04-codigo-morto-e-enxugamento.md#enx-020--baixa--a-regra-de-sessãoidentidade-do-portal-está-copiada-em-vários-leitores-sql-e-as-cópias-já-divergem) | BAIXA | A regra de sessão/identidade do Portal está copiada em vários leitores SQL, e as cópias já divergem | [`migrations/attendance/0030_portal_frequency_pending_v2.sql:21-72`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0030_portal_frequency_pending_v2.sql#L21-L72) |
-| [ENX-021](04-codigo-morto-e-enxugamento.md#enx-021--baixa--estados-de-pareamento-confirmed-e-exchanging-morreram-com-o-login-delegado-mas-continuam-no-check-na-admissão-e-no-cron) | BAIXA | Estados de pareamento 'confirmed' e 'exchanging' morreram com o login delegado, mas continuam no CHECK, na admissão e no cron | [`migrations/collector/0002_pending_pairings.sql:14`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0002_pending_pairings.sql#L14) |
-| [ENX-022](04-codigo-morto-e-enxugamento.md#enx-022--baixa--tratamento-humano-de-diagnósticos-tabela-da-0006-endpoint-serviço-e-contrato-sem-tela-consumidora) | BAIXA | Tratamento humano de diagnósticos (tabela da 0006, endpoint, serviço e contrato) sem tela consumidora | [`migrations/gradebook-simplified/0006_import_diagnostic_treatment_v1.sql:5-62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0006_import_diagnostic_treatment_v1.sql#L5-L62) |
-| [ENX-023](04-codigo-morto-e-enxugamento.md#enx-023--baixa--origem-legacy-dos-diagnósticos-0019-era-transitória-e-ainda-pesa-no-check-e-em-quatro-consultas-da-troca-de-foto) | BAIXA | Origem 'legacy' dos diagnósticos (0019) era transitória e ainda pesa no CHECK e em quatro consultas da troca de foto | [`migrations/gradebook-simplified/0019_import_diagnostics_origin_v1.sql:10-13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0019_import_diagnostics_origin_v1.sql#L10-L13) |
-| [ENX-024](04-codigo-morto-e-enxugamento.md#enx-024--baixa--fotos-colunas-image_webp-checks-e-initialize_family_v1-mortos-desde-a-migração-para-o-storage) | BAIXA | Fotos: colunas image_webp, CHECKs e initialize_family_v1 mortos desde a migração para o Storage | [`migrations/student-photos/0005_supabase_storage_v1.sql:13-59`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0005_supabase_storage_v1.sql#L13-L59) |
-| [ENX-025](04-codigo-morto-e-enxugamento.md#enx-025--baixa--restos-da-migração-de-fotos-para-o-storage-colunas-image_webp-sempre-nulas-e-parâmetros-p_legacyp_asset-de-initialize_family_v1-sempre-null) | BAIXA | Restos da migração de fotos para o Storage: colunas image_webp sempre nulas e parâmetros p_legacy/p_asset de initialize_family_v1 sempre NULL | [`migrations/student-photos/0006_drop_legacy_profile_photo_v1.sql:15-28`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0006_drop_legacy_profile_photo_v1.sql#L15-L28) |
-| [ENX-026](04-codigo-morto-e-enxugamento.md#enx-026--baixa--inspect_year_reset_guard_v1-função-security-definer-concedida-ao-gradebook_app-sem-nenhum-chamador-em-runtime) | BAIXA | inspect_year_reset_guard_v1: função SECURITY DEFINER concedida ao gradebook_app sem nenhum chamador em runtime | [`migrations/student-portal/0005_year_reset_protocol_v1.sql:65-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0005_year_reset_protocol_v1.sql#L65-L78) |
-| [ENX-027](04-codigo-morto-e-enxugamento.md#enx-027--baixa--o-script-npm-testgradebook-readiness-aponta-para-um-diretório-que-não-existe) | BAIXA | O script npm test:gradebook-readiness aponta para um diretório que não existe | [`package.json:13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L13) |
-| [ENX-028](04-codigo-morto-e-enxugamento.md#enx-028--baixa--npm-run-typecheck-verifica-duas-vezes-os-tipos-da-ui-do-portal-tsconfigstudent-portal-uijson-é-subconjunto-de-tsconfigappjson-com-as-mesmas-opções) | BAIXA | npm run typecheck verifica duas vezes os tipos da UI do Portal (tsconfig.student-portal-ui.json é subconjunto de tsconfig.app.json com as mesmas opções) | [`package.json:19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L19) |
-| [ENX-029](04-codigo-morto-e-enxugamento.md#enx-029--baixa--os-ensaios-sintéticos-supabase-reconciliation-trial-e-supabase-current-baseline-v1-não-testam-nenhum-artefato-do-produto-e-mantêm-uma-base-de-catálogo-congelada-apresentada-como-atual) | BAIXA | Os ensaios sintéticos supabase-reconciliation-trial e supabase-current-baseline-v1 não testam nenhum artefato do produto e mantêm uma base de catálogo congelada apresentada como 'atual' | [`scripts/ci/supabase-reconciliation-trial/run.mjs:1-20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/supabase-reconciliation-trial/run.mjs#L1-L20) |
-| [ENX-030](04-codigo-morto-e-enxugamento.md#enx-030--baixa--cloudflare-operator-v1-envelope-repetido-5-vezes-writefile-3-vezes-guarda-inalcançável-e-dois-leitores-rest-com-estados-divergentes) | BAIXA | cloudflare-operator-v1: envelope repetido 5 vezes, writeFile 3 vezes, guarda inalcançável e dois leitores REST com estados divergentes | [`scripts/cloudflare-operator-v1.ts:438-504`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/cloudflare-operator-v1.ts#L438-L504) |
-| [ENX-031](04-codigo-morto-e-enxugamento.md#enx-031--baixa--inventário-de-rate-limits-recria-constantes-e-helpers-que-o-operador-cloudflare-já-tem) | BAIXA | Inventário de rate limits recria constantes e helpers que o operador Cloudflare já tem | [`scripts/cloudflare-rate-limit-inventory-v1.ts:6-48`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/cloudflare-rate-limit-inventory-v1.ts#L6-L48) |
-| [ENX-032](04-codigo-morto-e-enxugamento.md#enx-032--baixa--operations-audit-calcula-requiredresourceaccess-e-outros-detalhes-que-nenhum-consumidor-lê-o-campo-só-é-usado-em-teste) | BAIXA | operations-audit calcula requiredResourceAccess (e outros detalhes) que nenhum consumidor lê; o campo só é usado em teste | [`scripts/entra/operations-audit.ts:689-702`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/operations-audit.ts#L689-L702) |
-| [ENX-033](04-codigo-morto-e-enxugamento.md#enx-033--baixa--validador-devolve-target-slot-e-credentialkeyid-só-como-eco-da-entrada-e-o-workflow-confere-esse-eco) | BAIXA | Validador devolve target, slot e credentialKeyId só como eco da entrada, e o workflow confere esse eco | [`scripts/entra/validate-runtime-credential.ts:155-222`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/validate-runtime-credential.ts#L155-L222) |
-| [ENX-034](04-codigo-morto-e-enxugamento.md#enx-034--baixa--comparador-de-workers-w0w1w2-903-linhas-não-executa-na-main-depende-de-arquivos-e-apis-removidos) | BAIXA | Comparador de Workers W0/W1/W2 (903 linhas) não executa na main: depende de arquivos e APIs removidos | [`scripts/gradebook/benchmark-workbook-workers-v1.mjs:1-903`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/gradebook/benchmark-workbook-workers-v1.mjs#L1-L903) |
-| [ENX-035](04-codigo-morto-e-enxugamento.md#enx-035--baixa--laboratório-dos-candidatos-rejeitados-s1d1-e-escola-ref1-continua-na-main-e-o-teste-do-patch-rejeitado-roda-em-todo-npm-test) | BAIXA | Laboratório dos candidatos rejeitados S1/D1 e escola-ref1 continua na main, e o teste do patch rejeitado roda em todo npm test | [`scripts/gradebook/patch-sheetjs-reference-v1.mjs:1-67`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/gradebook/patch-sheetjs-reference-v1.mjs#L1-L67) |
-| [ENX-036](04-codigo-morto-e-enxugamento.md#enx-036--baixa--ferramentas-de-uso-único-da-limpeza-do-sonar-seguem-em-scriptssonar-com-defeitos-latentes-e-json-de-pares-desatualizado) | BAIXA | Ferramentas de uso único da limpeza do Sonar seguem em scripts/sonar com defeitos latentes e JSON de pares desatualizado | [`scripts/sonar/css-merge-duplicates.py:1-271`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/sonar/css-merge-duplicates.py#L1-L271) |
-| [ENX-037](04-codigo-morto-e-enxugamento.md#enx-037--baixa--lançador-powershell-de-postgresql-local-da-1269-sem-referência-preso-a-codextmp-e-deixando-cluster-trust-persistente-em-porta-fixa) | BAIXA | Lançador PowerShell de PostgreSQL local da #1269 sem referência, preso a .codex/tmp e deixando cluster trust persistente em porta fixa | [`scripts/student-identity/run-local-postgres-v1.ps1:1-114`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/student-identity/run-local-postgres-v1.ps1#L1-L114) |
-| [ENX-038](04-codigo-morto-e-enxugamento.md#enx-038--baixa--proveniência-do-codec-grava-productionapproved-false-fixo-embora-o-mesmo-artefato-seja-publicado-em-produção) | BAIXA | Proveniência do codec grava productionApproved: false fixo, embora o mesmo artefato seja publicado em produção | [`scripts/student-photos/codec-v1/build.sh:65`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/student-photos/codec-v1/build.sh#L65) |
-| [ENX-039](04-codigo-morto-e-enxugamento.md#enx-039--baixa--exports-sem-consumidor-reexport-não-usado-e-comentário-desatualizado-sobre-o-intervalo-do-coletor) | BAIXA | Exports sem consumidor, reexport não usado e comentário desatualizado sobre o intervalo do Coletor | [`server/attendance/agenda-quiet-v2.ts:11-17`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/agenda-quiet-v2.ts#L11-L17) |
-| [ENX-040](04-codigo-morto-e-enxugamento.md#enx-040--baixa--limpeza-de-falhas-e-recibos-repetida-no-heartbeat-no-painel-e-a-cada-falha-embora-o-pg_cron-já-faça-a-mesma-limpeza-a-cada-15-minutos) | BAIXA | Limpeza de falhas e recibos repetida no heartbeat, no painel e a cada falha, embora o pg_cron já faça a mesma limpeza a cada 15 minutos | [`server/attendance/failure-log-v2.ts:92-123`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/failure-log-v2.ts#L92-L123) |
-| [ENX-041](04-codigo-morto-e-enxugamento.md#enx-041--baixa--operação-monthly-summary-e-servicesummary-segundo-leitor-de-frequência-usado-só-por-testes-divergente-do-leitor-do-portal-e-tomando-lock-exclusivo-para-ler) | BAIXA | Operação 'monthly-summary' e service.summary(): segundo leitor de frequência usado só por testes, divergente do leitor do Portal e tomando lock exclusivo para ler | [`server/attendance/service-v2.ts:280-324`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L280-L324) |
-| [ENX-042](04-codigo-morto-e-enxugamento.md#enx-042--baixa--operação-administrativa-monthly-summary-só-é-usada-por-testes-e-é-uma-segunda-implementação-divergente-da-leitura-mensal-da-frequência) | BAIXA | Operação administrativa 'monthly-summary' só é usada por testes e é uma segunda implementação, divergente, da leitura mensal da Frequência | [`server/attendance/service-v2.ts:280-326`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L280-L326) |
-| [ENX-043](04-codigo-morto-e-enxugamento.md#enx-043--baixa--totais-de-frequência-absences-justified-denominator-percentage-coverage-year-são-calculados-transportados-e-validados-sem-nenhuma-tela-que-os-use-o-percentual-ainda-arredonda-errado-em-float) | BAIXA | Totais de frequência (absences, justified, denominator, percentage, coverage, year) são calculados, transportados e validados sem nenhuma tela que os use; o percentual ainda arredonda errado em float | [`server/attendance/service-v2.ts:383-393`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L383-L393) |
-| [ENX-044](04-codigo-morto-e-enxugamento.md#enx-044--baixa--mesmas-verificações-de-observed-in-future-e-older-than-last-collection-copiadas-em-quatro-operações) | BAIXA | Mesmas verificações de 'observed-in-future' e 'older-than-last-collection' copiadas em quatro operações | [`server/attendance/service-v2.ts:1682-1698`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L1682-L1698) |
-| [ENX-045](04-codigo-morto-e-enxugamento.md#enx-045--baixa--envelope-selado-v1-sem-finalidade-expirou-em-23112026-e-o-ramo-de-compatibilidade-ficou-inalcançável) | BAIXA | Envelope selado v1 (sem finalidade) expirou em 23/11/2026 e o ramo de compatibilidade ficou inalcançável | [`server/auth/sealed.ts:20-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/sealed.ts#L20-L78) |
-| [ENX-046](04-codigo-morto-e-enxugamento.md#enx-046--baixa--código-de-compatibilidade-expirado-e-código-morto-no-núcleo-de-autenticação-envelope-selado-v1-transação-oidc-única-idtokenlifetimeerror-sid-opcional-teto-por-papel) | BAIXA | Código de compatibilidade expirado e código morto no núcleo de autenticação (envelope selado v1, transação OIDC única, IdTokenLifetimeError, sid opcional, teto por papel) | [`server/auth/sealed.ts:20-77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/sealed.ts#L20-L77) |
-| [ENX-047](04-codigo-morto-e-enxugamento.md#enx-047--baixa--sessão-administrativa-ainda-aceita-cookie-sem-sidauthenticatedatdurationhours-formato-que-não-existe-mais-e-ficaria-fora-da-revogação-e-do-teto) | BAIXA | Sessão administrativa ainda aceita cookie sem sid/authenticatedAt/durationHours, formato que não existe mais e ficaria fora da revogação e do teto | [`server/auth/session.ts:21-172`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/session.ts#L21-L172) |
-| [ENX-048](04-codigo-morto-e-enxugamento.md#enx-048--baixa--collectoraccessservicev1-repete-três-vezes-a-montagem-e-verificação-do-desafio-e-refaz-à-mão-o-prefixo-do-nonce-que-nonceprefixv1-já-define) | BAIXA | CollectorAccessServiceV1 repete três vezes a montagem e verificação do desafio e refaz à mão o prefixo do nonce que noncePrefixV1 já define | [`server/collector/access-service-v1.ts:97-403`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/access-service-v1.ts#L97-L403) |
-| [ENX-049](04-codigo-morto-e-enxugamento.md#enx-049--baixa--código-morto-ou-só-de-teste-no-coletor-owneddevice-parâmetro-refreshurl-collectorpairingstorev1create-ramos-nullrevoke-opcional-e-catch-inútil) | BAIXA | Código morto ou só de teste no coletor: ownedDevice, parâmetro refreshUrl, CollectorPairingStoreV1.create, ramos null/revoke opcional e .catch inútil | [`server/collector/authorization-store-v1.ts:131-133`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/authorization-store-v1.ts#L131-L133) |
-| [ENX-050](04-codigo-morto-e-enxugamento.md#enx-050--baixa--http-v1-reimplementa-a-leitura-limitada-de-json-que-serverhttpsecurityts-já-oferece-readboundedjson) | BAIXA | http-v1 reimplementa a leitura limitada de JSON que server/http/security.ts já oferece (readBoundedJson) | [`server/collector/http-v1.ts:47-72`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/http-v1.ts#L47-L72) |
-| [ENX-051](04-codigo-morto-e-enxugamento.md#enx-051--baixa--gerador-de-páginas-do-coletor-tem-parâmetro-refreshurl-nunca-usado-e-o-css-fixo-é-servido-como-no-store) | BAIXA | Gerador de páginas do Coletor tem parâmetro refreshUrl nunca usado e o CSS fixo é servido como no-store | [`server/collector/routes-v1.ts:61-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/routes-v1.ts#L61-L78) |
-| [ENX-052](04-codigo-morto-e-enxugamento.md#enx-052--baixa--resquícios-do-d1-gradebook_d1-e-o-provedor-d1-ainda-declarados-e-repassados-pelo-env-sem-binding-nem-leitor) | BAIXA | Resquícios do D1: GRADEBOOK_D1 e o provedor 'd1' ainda declarados e repassados pelo env, sem binding nem leitor | [`server/env.ts:15-73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/env.ts#L15-L73) |
-| [ENX-053](04-codigo-morto-e-enxugamento.md#enx-053--baixa--comando-do-conselho-repete-a-consulta-de-idempotência-3-vezes-e-a-decisão-anterior-2-vezes-na-transação-serializable-com-lock-do-ano) | BAIXA | Comando do Conselho repete a consulta de idempotência 3 vezes e a decisão anterior 2 vezes na transação SERIALIZABLE com lock do ano | [`server/gradebook/application/council/relational-council-v3.ts:822-845`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L822-L845) |
-| [ENX-054](04-codigo-morto-e-enxugamento.md#enx-054--baixa--dropunboundstudentsv1-duplica-a-detecção-e-remoção-de-aluno-fora-da-relação-que-holdnamemismatchesv1-já-implementa) | BAIXA | dropUnboundStudentsV1 duplica a detecção e remoção de aluno fora da Relação que holdNameMismatchesV1 já implementa | [`server/gradebook/application/import/unbound-students-v1.ts:16-47`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/unbound-students-v1.ts#L16-L47) |
-| [ENX-055](04-codigo-morto-e-enxugamento.md#enx-055--baixa--leituras-context-e-center-fichas-das-antigas-centrais-e-buscas-de-alunoprofessordisciplina-do-workspace-v2-ficaram-sem-consumidor-após-a-retirada-das-centrais) | BAIXA | Leituras 'context' e 'center' (fichas das antigas Centrais) e buscas de aluno/professor/disciplina do workspace V2 ficaram sem consumidor após a retirada das Centrais | [`server/gradebook/application/operational-workspace/relational-workspace-v2.ts:68-217`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/operational-workspace/relational-workspace-v2.ts#L68-L217) |
-| [ENX-056](04-codigo-morto-e-enxugamento.md#enx-056--baixa--regra-atinge-o-mínimo-reimplementada-fora-do-núcleo-em-5-lugares-e-máximo-anual-100-recalculado-em-5-arquivos-um-deles-fixo-em-100_000) | BAIXA | Regra 'atinge o mínimo' reimplementada fora do núcleo em 5 lugares e máximo anual (100) recalculado em 5 arquivos, um deles fixo em 100_000 | [`server/gradebook/application/read-models/performance/performance-analysis-v3.ts:29-133`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analysis-v3.ts#L29-L133) |
-| [ENX-057](04-codigo-morto-e-enxugamento.md#enx-057--baixa--os-opt-ins-includelearning-e-includestudentdimensions-do-analytics-v6-são-sempre-enviados-como-true-pelo-único-cliente-os-ramos-sem-eles-são-legado) | BAIXA | Os opt-ins includeLearning e includeStudentDimensions do Analytics V6 são sempre enviados como true pelo único cliente; os ramos sem eles são legado | [`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:548-553`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L548-L553) |
-| [ENX-058](04-codigo-morto-e-enxugamento.md#enx-058--baixa--guarda-e-cast-de-transação-reescritos-em-cada-serviço-embora-já-existam-gradebookpostgrestransactionalportv1-e-requiretransactiondatabasev1) | BAIXA | Guarda e cast de transação reescritos em cada serviço, embora já existam GradebookPostgresTransactionalPortV1 e requireTransactionDatabaseV1 | [`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:561-567`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L561-L567) |
-| [ENX-059](04-codigo-morto-e-enxugamento.md#enx-059--baixa--helpers-duplicados-entre-analytics-v6-e-aprendizagem-v1-mean-numeric-terms-trimestre-anterior-e-um-campo-calculado-sem-uso) | BAIXA | Helpers duplicados entre Analytics V6 e Aprendizagem V1 (mean, numeric, TERMS, trimestre anterior) e um campo calculado sem uso | [`server/gradebook/application/read-models/performance/performance-learning-v1.ts:13-239`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-learning-v1.ts#L13-L239) |
-| [ENX-060](04-codigo-morto-e-enxugamento.md#enx-060--baixa--rótulos-de-situação-e-de-decisão-do-conselho-duplicados-entre-servidor-contrato-e-tela) | BAIXA | Rótulos de situação e de decisão do Conselho duplicados entre servidor, contrato e tela | [`server/gradebook/application/read-models/performance/relational-performance-v2.ts:73-85`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/relational-performance-v2.ts#L73-L85) |
-| [ENX-061](04-codigo-morto-e-enxugamento.md#enx-061--baixa--resto-de-compatibilidade-no-sql-to_jsonby-nomes_avaliacoes-e-coalesce-em-colunas-not-null) | BAIXA | Resto de compatibilidade no SQL: to_jsonb(y)->'nomes_avaliacoes' e COALESCE em colunas NOT NULL | [`server/gradebook/application/read-models/performance/relational-performance-v2.ts:402-411`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/relational-performance-v2.ts#L402-L411) |
-| [ENX-062](04-codigo-morto-e-enxugamento.md#enx-062--baixa--preferências-de-visão-caminho-de-gravação-sem-transação-que-só-o-fake-de-teste-usa-e-conversão-objectentriesfromentries-redundante) | BAIXA | Preferências de visão: caminho de gravação sem transação que só o fake de teste usa, e conversão Object.entries/fromEntries redundante | [`server/gradebook/application/settings/view-preferences-v1.ts:13-76`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/view-preferences-v1.ts#L13-L76) |
-| [ENX-063](04-codigo-morto-e-enxugamento.md#enx-063--baixa--a-checagem-de-disponibilidade-do-armazenamento-está-copiada-em-7-rotas-do-lote-com-condições-sempre-verdadeiras-e-uma-flag-de-ativação-que-não-cobre-a-importação) | BAIXA | A checagem de disponibilidade do armazenamento está copiada em 7 rotas do lote, com condições sempre verdadeiras e uma flag de ativação que não cobre a importação | [`server/gradebook/http/assessment-names-routes-v1.ts:73-81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/assessment-names-routes-v1.ts#L73-L81) |
-| [ENX-064](04-codigo-morto-e-enxugamento.md#enx-064--baixa--rota-de-desempenho-capacidades-calculadas-e-descartadas-requisição-validada-duas-vezes-e-status-413415-convertido-em-400) | BAIXA | Rota de Desempenho: capacidades calculadas e descartadas, requisição validada duas vezes e status 413/415 convertido em 400 | [`server/gradebook/http/performance-routes-v1.ts:40-232`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/performance-routes-v1.ts#L40-L232) |
-| [ENX-065](04-codigo-morto-e-enxugamento.md#enx-065--baixa--os-transportes-http-v3-analysis-e-v4-term-comparison-de-apigradebookperformance-não-têm-consumidor) | BAIXA | Os transportes HTTP V3 (analysis) e V4 (term-comparison) de /api/gradebook/performance não têm consumidor | [`server/gradebook/http/performance-routes-v1.ts:154-196`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/performance-routes-v1.ts#L154-L196) |
+| [ENX-002](04-codigo-morto-e-enxugamento.md#enx-002--média--operações-centercontext-e-buscas-por-alunoprofessorcomponente-do-workspace-v2-sem-consumidor-mantidas-só-pelos-testes) | MÉDIA | Operações 'center'/'context' e buscas por aluno/professor/componente do Workspace V2 sem consumidor, mantidas só pelos testes | [`server/gradebook/application/operational-workspace/relational-workspace-v2.ts:100-241`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/operational-workspace/relational-workspace-v2.ts#L100-L241) |
+| [ENX-003](04-codigo-morto-e-enxugamento.md#enx-003--média--canal-ao-vivo-acadêmico-adm-e-aluno-sem-consumidor-a-outbox-grava-reivindica-e-publica-eventos-que-ninguém-recebe) | MÉDIA | Canal ao vivo 'acadêmico' (ADM e aluno) sem consumidor: a outbox grava, reivindica e publica eventos que ninguém recebe | [`server/student-portal/live/live-updates-v1.ts:224-346`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-updates-v1.ts#L224-L346) |
+| [ENX-004](04-codigo-morto-e-enxugamento.md#enx-004--média--fila-legada-student_portalpublication_job-sem-escritor-desde-o-corte-para-a-v2-ainda-alimenta-a-métrica-publicações-aguardando-da-saúde-sempre-0-updates-inúteis-e-uma-coluna-sempre-0-no-histórico) | MÉDIA | Fila legada student_portal.publication_job sem escritor desde o corte para a V2 ainda alimenta a métrica 'Publicações aguardando' da Saúde (sempre 0), UPDATEs inúteis e uma coluna sempre 0 no histórico | [`server/student-portal/observability/maintenance-health-v1.ts:74-85`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/maintenance-health-v1.ts#L74-L85) |
+| [ENX-005](04-codigo-morto-e-enxugamento.md#enx-005--média--ramo-de-turma-de-studentcredentialsv1-e-todo-o-classqrv1-são-inalcançáveis-em-produção-e-os-testes-de-qr-em-lote-cobrem-esse-caminho-morto) | MÉDIA | Ramo de turma de StudentCredentialsV1 e todo o ClassQrV1 são inalcançáveis em produção, e os testes de QR em lote cobrem esse caminho morto | [`src/features/student-portal-admin/credentials/student-credentials-v1.tsx:7-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/student-credentials-v1.tsx#L7-L36) |
+| [ENX-006](04-codigo-morto-e-enxugamento.md#enx-006--média--área-padrão-all-de-studentsettingsv1-só-existe-nos-testes-e-mantém-vivo-o-editor-legado-de-datasperíodos-calendareditorv1-periodseditorv1-calendar-draft-v1) | MÉDIA | Área padrão 'all' de StudentSettingsV1 só existe nos testes e mantém vivo o editor legado de datas/períodos (CalendarEditorV1, PeriodsEditorV1, calendar-draft-v1) | [`src/features/student-portal-admin/settings/student-settings-v1.tsx:797-802`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/student-settings-v1.tsx#L797-L802) |
+| [ENX-007](04-codigo-morto-e-enxugamento.md#enx-007--média--transportes-http-v3-analysis-e-v4-term-comparison-sem-cliente-mantidos-só-pelos-testes) | MÉDIA | Transportes HTTP V3 ('analysis') e V4 ('term-comparison') sem cliente, mantidos só pelos testes | [`tests/gradebook/performance/relational-performance-v2.test.ts:512-796`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/relational-performance-v2.test.ts#L512-L796) |
+| [ENX-008](04-codigo-morto-e-enxugamento.md#enx-008--baixa--deploy-de-produção-verificações-e-cópias-duplicadas-que-podem-ser-enxugadas) | BAIXA | Deploy de produção: verificações e cópias duplicadas que podem ser enxugadas | [`.github/workflows/deploy-cloudflare-pages.yml:152-233`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-cloudflare-pages.yml#L152-L233) |
+| [ENX-009](04-codigo-morto-e-enxugamento.md#enx-009--baixa--passo-do-deploy-reescreve-envproduction-e-d1_databases-sem-efeito-resto-da-era-d1) | BAIXA | Passo do deploy reescreve env.production e d1_databases sem efeito (resto da era D1) | [`.github/workflows/deploy-cloudflare-pages.yml:214-223`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-cloudflare-pages.yml#L214-L223) |
+| [ENX-010](04-codigo-morto-e-enxugamento.md#enx-010--baixa--jobs-validate-definition-redundantes-ou-frágeis-entra-e-cloudflare-incluindo-grep-que-depende-de-17-espaços) | BAIXA | Jobs 'validate-definition' redundantes ou frágeis (Entra e Cloudflare), incluindo grep que depende de 17 espaços | [`.github/workflows/entra-maintenance.yml:52-85`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/entra-maintenance.yml#L52-L85) |
+| [ENX-011](04-codigo-morto-e-enxugamento.md#enx-011--baixa--eslintconfigjs-desliga-uma-regra-que-nunca-é-ligada) | BAIXA | eslint.config.js desliga uma regra que nunca é ligada | [`eslint.config.js:58-63`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/eslint.config.js#L58-L63) |
+| [ENX-012](04-codigo-morto-e-enxugamento.md#enx-012--baixa--fluxo-oidc-com-formato-legado-de-cookie-morto-selagem-duplicada-condição-redundante-e-janela-v1-do-envelope-já-expirada) | BAIXA | Fluxo OIDC com formato legado de cookie morto, selagem duplicada, condição redundante e janela v1 do envelope já expirada | [`functions/[[path]].ts:117-274`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/%5B%5Bpath%5D%5D.ts#L117-L274) |
+| [ENX-013](04-codigo-morto-e-enxugamento.md#enx-013--baixa--mapeamento-erro--statusestado-repetido-à-mão-em-cada-pages-function-e-em-vários-handlers) | BAIXA | Mapeamento erro → status/estado repetido à mão em cada Pages Function e em vários handlers | [`functions/api/gradebook/import-diagnostics.ts:203-227`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/import-diagnostics.ts#L203-L227) |
+| [ENX-014](04-codigo-morto-e-enxugamento.md#enx-014--baixa--função-security-definer-attendanceread_portal_origins_v2-continua-em-produção-sem-nenhum-chamador) | BAIXA | Função SECURITY DEFINER attendance.read_portal_origins_v2 continua em produção sem nenhum chamador | [`migrations/attendance/0003_portal_frequency_read_v2.sql:23-59`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0003_portal_frequency_read_v2.sql#L23-L59) |
+| [ENX-015](04-codigo-morto-e-enxugamento.md#enx-015--baixa--a-regra-de-sessãoidentidade-do-portal-está-copiada-em-vários-leitores-sql-e-as-cópias-já-divergem) | BAIXA | A regra de sessão/identidade do Portal está copiada em vários leitores SQL, e as cópias já divergem | [`migrations/attendance/0030_portal_frequency_pending_v2.sql:21-72`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0030_portal_frequency_pending_v2.sql#L21-L72) |
+| [ENX-016](04-codigo-morto-e-enxugamento.md#enx-016--baixa--estados-de-pareamento-confirmed-e-exchanging-morreram-com-o-login-delegado-mas-continuam-no-check-na-admissão-e-no-cron) | BAIXA | Estados de pareamento 'confirmed' e 'exchanging' morreram com o login delegado, mas continuam no CHECK, na admissão e no cron | [`migrations/collector/0002_pending_pairings.sql:14`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0002_pending_pairings.sql#L14) |
+| [ENX-017](04-codigo-morto-e-enxugamento.md#enx-017--baixa--origem-legacy-dos-diagnósticos-0019-era-transitória-e-ainda-pesa-no-check-e-em-quatro-consultas-da-troca-de-foto) | BAIXA | Origem 'legacy' dos diagnósticos (0019) era transitória e ainda pesa no CHECK e em quatro consultas da troca de foto | [`migrations/gradebook-simplified/0019_import_diagnostics_origin_v1.sql:10-13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0019_import_diagnostics_origin_v1.sql#L10-L13) |
+| [ENX-018](04-codigo-morto-e-enxugamento.md#enx-018--baixa--restos-da-migração-de-fotos-para-o-storage-colunas-image_webp-sempre-nulas-e-parâmetros-p_legacyp_asset-de-initialize_family_v1-sempre-null) | BAIXA | Restos da migração de fotos para o Storage: colunas image_webp sempre nulas e parâmetros p_legacy/p_asset de initialize_family_v1 sempre NULL | [`migrations/student-photos/0006_drop_legacy_profile_photo_v1.sql:15-28`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0006_drop_legacy_profile_photo_v1.sql#L15-L28) |
+| [ENX-019](04-codigo-morto-e-enxugamento.md#enx-019--baixa--inspect_year_reset_guard_v1-função-security-definer-concedida-ao-gradebook_app-sem-nenhum-chamador-em-runtime) | BAIXA | inspect_year_reset_guard_v1: função SECURITY DEFINER concedida ao gradebook_app sem nenhum chamador em runtime | [`migrations/student-portal/0005_year_reset_protocol_v1.sql:65-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0005_year_reset_protocol_v1.sql#L65-L78) |
+| [ENX-020](04-codigo-morto-e-enxugamento.md#enx-020--baixa--script-npm-quebrado-testgradebook-readiness-e-configurações-sem-uso-build-coverage) | BAIXA | Script npm quebrado (test:gradebook-readiness) e configurações sem uso (build, coverage) | [`package.json:9-13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L9-L13) |
+| [ENX-021](04-codigo-morto-e-enxugamento.md#enx-021--baixa--npm-run-typecheck-verifica-duas-vezes-os-tipos-da-ui-do-portal-tsconfigstudent-portal-uijson-é-subconjunto-de-tsconfigappjson-com-as-mesmas-opções) | BAIXA | npm run typecheck verifica duas vezes os tipos da UI do Portal (tsconfig.student-portal-ui.json é subconjunto de tsconfig.app.json com as mesmas opções) | [`package.json:19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L19) |
+| [ENX-022](04-codigo-morto-e-enxugamento.md#enx-022--baixa--cloudflare-operator-v1-envelope-repetido-5-vezes-writefile-3-vezes-guarda-inalcançável-e-dois-leitores-rest-com-estados-divergentes) | BAIXA | cloudflare-operator-v1: envelope repetido 5 vezes, writeFile 3 vezes, guarda inalcançável e dois leitores REST com estados divergentes | [`scripts/cloudflare-operator-v1.ts:438-504`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/cloudflare-operator-v1.ts#L438-L504) |
+| [ENX-023](04-codigo-morto-e-enxugamento.md#enx-023--baixa--inventário-de-rate-limits-recria-constantes-e-helpers-que-o-operador-cloudflare-já-tem) | BAIXA | Inventário de rate limits recria constantes e helpers que o operador Cloudflare já tem | [`scripts/cloudflare-rate-limit-inventory-v1.ts:6-48`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/cloudflare-rate-limit-inventory-v1.ts#L6-L48) |
+| [ENX-024](04-codigo-morto-e-enxugamento.md#enx-024--baixa--operations-audit-calcula-requiredresourceaccess-e-outros-detalhes-que-nenhum-consumidor-lê-o-campo-só-é-usado-em-teste) | BAIXA | operations-audit calcula requiredResourceAccess (e outros detalhes) que nenhum consumidor lê; o campo só é usado em teste | [`scripts/entra/operations-audit.ts:689-702`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/operations-audit.ts#L689-L702) |
+| [ENX-025](04-codigo-morto-e-enxugamento.md#enx-025--baixa--validador-devolve-target-slot-e-credentialkeyid-só-como-eco-da-entrada-e-o-workflow-confere-esse-eco) | BAIXA | Validador devolve target, slot e credentialKeyId só como eco da entrada, e o workflow confere esse eco | [`scripts/entra/validate-runtime-credential.ts:155-222`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/entra/validate-runtime-credential.ts#L155-L222) |
+| [ENX-026](04-codigo-morto-e-enxugamento.md#enx-026--baixa--comparador-de-workers-w0w1w2-903-linhas-não-executa-na-main-depende-de-arquivos-e-apis-removidos) | BAIXA | Comparador de Workers W0/W1/W2 (903 linhas) não executa na main: depende de arquivos e APIs removidos | [`scripts/gradebook/benchmark-workbook-workers-v1.mjs:1-903`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/gradebook/benchmark-workbook-workers-v1.mjs#L1-L903) |
+| [ENX-027](04-codigo-morto-e-enxugamento.md#enx-027--baixa--ferramentas-de-uso-único-da-limpeza-do-sonar-seguem-em-scriptssonar-com-defeitos-latentes-e-json-de-pares-desatualizado) | BAIXA | Ferramentas de uso único da limpeza do Sonar seguem em scripts/sonar com defeitos latentes e JSON de pares desatualizado | [`scripts/sonar/css-merge-duplicates.py:1-271`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/sonar/css-merge-duplicates.py#L1-L271) |
+| [ENX-028](04-codigo-morto-e-enxugamento.md#enx-028--baixa--lançador-powershell-de-postgresql-local-da-1269-sem-referência-preso-a-codextmp-e-deixando-cluster-trust-persistente-em-porta-fixa) | BAIXA | Lançador PowerShell de PostgreSQL local da #1269 sem referência, preso a .codex/tmp e deixando cluster trust persistente em porta fixa | [`scripts/student-identity/run-local-postgres-v1.ps1:1-114`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/student-identity/run-local-postgres-v1.ps1#L1-L114) |
+| [ENX-029](04-codigo-morto-e-enxugamento.md#enx-029--baixa--proveniência-do-codec-grava-productionapproved-false-fixo-embora-o-mesmo-artefato-seja-publicado-em-produção) | BAIXA | Proveniência do codec grava productionApproved: false fixo, embora o mesmo artefato seja publicado em produção | [`scripts/student-photos/codec-v1/build.sh:65`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/student-photos/codec-v1/build.sh#L65) |
+| [ENX-030](04-codigo-morto-e-enxugamento.md#enx-030--baixa--exports-sem-consumidor-reexport-não-usado-e-comentário-desatualizado-sobre-o-intervalo-do-coletor) | BAIXA | Exports sem consumidor, reexport não usado e comentário desatualizado sobre o intervalo do Coletor | [`server/attendance/agenda-quiet-v2.ts:11-17`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/agenda-quiet-v2.ts#L11-L17) |
+| [ENX-031](04-codigo-morto-e-enxugamento.md#enx-031--baixa--limpeza-de-falhas-e-recibos-repetida-no-heartbeat-no-painel-e-a-cada-falha-embora-o-pg_cron-já-faça-a-mesma-limpeza-a-cada-15-minutos) | BAIXA | Limpeza de falhas e recibos repetida no heartbeat, no painel e a cada falha, embora o pg_cron já faça a mesma limpeza a cada 15 minutos | [`server/attendance/failure-log-v2.ts:92-123`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/failure-log-v2.ts#L92-L123) |
+| [ENX-032](04-codigo-morto-e-enxugamento.md#enx-032--baixa--operação-monthly-summary-e-servicesummary-segundo-leitor-de-frequência-usado-só-por-testes-divergente-do-leitor-do-portal-e-tomando-lock-exclusivo-para-ler) | BAIXA | Operação 'monthly-summary' e service.summary(): segundo leitor de frequência usado só por testes, divergente do leitor do Portal e tomando lock exclusivo para ler | [`server/attendance/service-v2.ts:280-324`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L280-L324) |
+| [ENX-033](04-codigo-morto-e-enxugamento.md#enx-033--baixa--attendancedevice_status_v2last_lease_at-é-gravada-a-cada-concessão-de-lease-e-nunca-é-lida) | BAIXA | attendance.device_status_v2.last_lease_at é gravada a cada concessão de lease e nunca é lida | [`server/attendance/service-v2.ts:1523-1527`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L1523-L1527) |
+| [ENX-034](04-codigo-morto-e-enxugamento.md#enx-034--baixa--mesmas-verificações-de-observed-in-future-e-older-than-last-collection-copiadas-em-quatro-operações) | BAIXA | Mesmas verificações de 'observed-in-future' e 'older-than-last-collection' copiadas em quatro operações | [`server/attendance/service-v2.ts:1682-1698`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L1682-L1698) |
+| [ENX-035](04-codigo-morto-e-enxugamento.md#enx-035--baixa--compatibilidade-expirada-e-código-morto-no-núcleo-de-autenticação-envelope-selado-v1-transação-oidc-única-idtokenlifetimeerror-teto-por-papel-para-cookies-antigos-sid-opcional) | BAIXA | Compatibilidade expirada e código morto no núcleo de autenticação (envelope selado v1, transação OIDC única, IdTokenLifetimeError, teto por papel para cookies antigos, sid opcional) | [`server/auth/sealed.ts:20-77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/sealed.ts#L20-L77) |
+| [ENX-036](04-codigo-morto-e-enxugamento.md#enx-036--baixa--sessão-administrativa-ainda-aceita-cookie-sem-sidauthenticatedatdurationhours-formato-que-não-existe-mais-e-ficaria-fora-da-revogação-e-do-teto) | BAIXA | Sessão administrativa ainda aceita cookie sem sid/authenticatedAt/durationHours, formato que não existe mais e ficaria fora da revogação e do teto | [`server/auth/session.ts:21-172`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/session.ts#L21-L172) |
+| [ENX-037](04-codigo-morto-e-enxugamento.md#enx-037--baixa--collectoraccessservicev1-repete-três-vezes-a-montagem-e-verificação-do-desafio-e-refaz-à-mão-o-prefixo-do-nonce-que-nonceprefixv1-já-define) | BAIXA | CollectorAccessServiceV1 repete três vezes a montagem e verificação do desafio e refaz à mão o prefixo do nonce que noncePrefixV1 já define | [`server/collector/access-service-v1.ts:97-403`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/access-service-v1.ts#L97-L403) |
+| [ENX-038](04-codigo-morto-e-enxugamento.md#enx-038--baixa--código-morto-ou-só-de-teste-no-coletor-owneddevice-parâmetro-refreshurl-collectorpairingstorev1create-ramos-nullrevoke-opcional-e-catch-inútil) | BAIXA | Código morto ou só de teste no coletor: ownedDevice, parâmetro refreshUrl, CollectorPairingStoreV1.create, ramos null/revoke opcional e .catch inútil | [`server/collector/authorization-store-v1.ts:131-133`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/authorization-store-v1.ts#L131-L133) |
+| [ENX-039](04-codigo-morto-e-enxugamento.md#enx-039--baixa--http-v1-reimplementa-a-leitura-limitada-de-json-que-serverhttpsecurityts-já-oferece-readboundedjson) | BAIXA | http-v1 reimplementa a leitura limitada de JSON que server/http/security.ts já oferece (readBoundedJson) | [`server/collector/http-v1.ts:47-72`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/http-v1.ts#L47-L72) |
+| [ENX-040](04-codigo-morto-e-enxugamento.md#enx-040--baixa--resquícios-do-d1-gradebook_d1-e-o-provedor-d1-ainda-declarados-e-repassados-pelo-env-sem-binding-nem-leitor) | BAIXA | Resquícios do D1: GRADEBOOK_D1 e o provedor 'd1' ainda declarados e repassados pelo env, sem binding nem leitor | [`server/env.ts:15-73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/env.ts#L15-L73) |
+| [ENX-041](04-codigo-morto-e-enxugamento.md#enx-041--baixa--comando-do-conselho-repete-a-consulta-de-idempotência-3-vezes-e-a-decisão-anterior-2-vezes-na-transação-serializable-com-lock-do-ano) | BAIXA | Comando do Conselho repete a consulta de idempotência 3 vezes e a decisão anterior 2 vezes na transação SERIALIZABLE com lock do ano | [`server/gradebook/application/council/relational-council-v3.ts:822-845`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L822-L845) |
+| [ENX-042](04-codigo-morto-e-enxugamento.md#enx-042--baixa--dropunboundstudentsv1-duplica-a-detecção-e-remoção-de-aluno-fora-da-relação-que-holdnamemismatchesv1-já-implementa) | BAIXA | dropUnboundStudentsV1 duplica a detecção e remoção de aluno fora da Relação que holdNameMismatchesV1 já implementa | [`server/gradebook/application/import/unbound-students-v1.ts:16-47`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/unbound-students-v1.ts#L16-L47) |
+| [ENX-043](04-codigo-morto-e-enxugamento.md#enx-043--baixa--guarda-e-cast-de-transação-reescritos-em-cada-serviço-embora-já-existam-gradebookpostgrestransactionalportv1-e-requiretransactiondatabasev1) | BAIXA | Guarda e cast de transação reescritos em cada serviço, embora já existam GradebookPostgresTransactionalPortV1 e requireTransactionDatabaseV1 | [`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:561-567`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L561-L567) |
+| [ENX-044](04-codigo-morto-e-enxugamento.md#enx-044--baixa--helpers-duplicados-entre-analytics-v6-e-aprendizagem-v1-mean-numeric-terms-trimestre-anterior-e-um-campo-calculado-sem-uso) | BAIXA | Helpers duplicados entre Analytics V6 e Aprendizagem V1 (mean, numeric, TERMS, trimestre anterior) e um campo calculado sem uso | [`server/gradebook/application/read-models/performance/performance-learning-v1.ts:13-239`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-learning-v1.ts#L13-L239) |
+| [ENX-045](04-codigo-morto-e-enxugamento.md#enx-045--baixa--rótulos-de-situação-e-de-decisão-do-conselho-duplicados-entre-servidor-contrato-e-tela) | BAIXA | Rótulos de situação e de decisão do Conselho duplicados entre servidor, contrato e tela | [`server/gradebook/application/read-models/performance/relational-performance-v2.ts:73-85`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/relational-performance-v2.ts#L73-L85) |
+| [ENX-046](04-codigo-morto-e-enxugamento.md#enx-046--baixa--resto-de-compatibilidade-no-sql-to_jsonby-nomes_avaliacoes-e-coalesce-redundantes) | BAIXA | Resto de compatibilidade no SQL: to_jsonb(y)->'nomes_avaliacoes' e COALESCE redundantes | [`server/gradebook/application/read-models/performance/relational-performance-v2.ts:402-411`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/relational-performance-v2.ts#L402-L411) |
+| [ENX-047](04-codigo-morto-e-enxugamento.md#enx-047--baixa--preferências-de-visão-caminho-de-gravação-sem-transação-que-só-o-fake-de-teste-usa-e-conversão-objectentriesfromentries-redundante) | BAIXA | Preferências de visão: caminho de gravação sem transação que só o fake de teste usa, e conversão Object.entries/fromEntries redundante | [`server/gradebook/application/settings/view-preferences-v1.ts:13-76`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/view-preferences-v1.ts#L13-L76) |
+| [ENX-048](04-codigo-morto-e-enxugamento.md#enx-048--baixa--rota-de-desempenho-capacidades-calculadas-e-descartadas-requisição-validada-duas-vezes-e-status-413415-convertido-em-400) | BAIXA | Rota de Desempenho: capacidades calculadas e descartadas, requisição validada duas vezes e status 413/415 convertido em 400 | [`server/gradebook/http/performance-routes-v1.ts:40-232`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/performance-routes-v1.ts#L40-L232) |
 
 ## Achados
 
 ### ENX-001 · MÉDIA · Rota /api/gradebook/audit-treatment, serviço, contrato e tabela de 'tratamento humano' da Auditoria sem nenhuma tela desde BN-DEC-046 (13/11/2026)
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 não toca a rota, o serviço, o contrato, admin-rate-limit-v1.ts nem import-diagnostics-snapshot-v1.ts. Ela reescreve listas em year-reset-v1.ts (referências :52/:116/:154/:234 viram :47/:110/:142/:212) e em current-gradebook-schema-v1.ts (:44/:64 viram :38/:54), onde o catálogo já cai para 22 tabelas e 9 sequências. Se a correção apagar a tabela, a migration deve ser a 0024 (a 0023 é da #1559), e as contagens do catálogo e do teste do reset partem dos valores da #1559.
 
 | Campo | Valor |
 |---|---|
@@ -88,8 +73,9 @@ Parte 1 de 4.
 | Categoria | desnecessario |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X8 |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | X8, C21, V2, C03, C02, C10 |
 | Outros locais | [`server/gradebook/http/import-diagnostic-treatment-routes-v1.ts:1-106`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/import-diagnostic-treatment-routes-v1.ts#L1-L106)<br>[`server/gradebook/application/audit/import-diagnostic-treatment-v1.ts:1-304`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/audit/import-diagnostic-treatment-v1.ts#L1-L304)<br>[`shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts:1-196`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts#L1-L196)<br>[`server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:182-203`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/import-diagnostics-snapshot-v1.ts#L182-L203)<br>[`server/http/admin-rate-limit-v1.ts:56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/http/admin-rate-limit-v1.ts#L56),154-158<br>[`server/gradebook/application/settings/year-reset-v1.ts:52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L52),116,154,234<br>[`shared/gradebook-contracts/settings/year-reset-contract-v1.ts:31`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/settings/year-reset-contract-v1.ts#L31)<br>[`src/features/gradebook/settings/gradebook-settings-page-v1.tsx:33`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/settings/gradebook-settings-page-v1.tsx#L33)<br>[`server/gradebook/recovery/current-gradebook-schema-v1.ts:44`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/recovery/current-gradebook-schema-v1.ts#L44),64<br>[`migrations/gradebook-simplified/0006_import_diagnostic_treatment_v1.sql`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0006_import_diagnostic_treatment_v1.sql)<br>[`docs/gradebook/REPORTS_RETIREMENT_20261010.md:19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/REPORTS_RETIREMENT_20261010.md#L19) |
 
 **Evidência**
@@ -100,20 +86,22 @@ docs/gradebook/DECISIONS.md (BN-DEC-046, 13/11/2026): "Os botões Reconhecer e A
 
 **Problema**
 
-Uma funcionalidade inteira (~660 linhas de produção + 2 suítes de teste + 1 tabela + 1 sequência) ficou sem consumidor por decisão do próprio responsável, mas o backend continua publicado: um endpoint de escrita com corpo de até 96 KB aceito por qualquer sessão com a capacidade administrativa, um DELETE extra (com duas subconsultas NOT EXISTS) dentro de toda transação de diagnósticos da importação, contagens no reset anual e entradas no rate limiter. É superfície de ataque e custo de manutenção sem valor de produto. A própria BN-DEC-046 registrou que a rota ficou sem uso, mas não a retirou.
+BN-DEC-046 retirou da tela os botões Reconhecer e Adicionar anotação e registrou que a rota e a tabela de tratamento ficaram sem uso pela interface (docs/gradebook/DECISIONS.md:374). Nenhum arquivo em src/ chama /api/gradebook/audit-treatment. Mesmo assim, continuam publicados: o endpoint de escrita (functions/api/gradebook/audit-treatment.ts, aceito por sessão com a capacidade administrativa e corpo de até 96 KB, segundo admin-rate-limit-v1.ts:56), as rotas (server/gradebook/http/import-diagnostic-treatment-routes-v1.ts, 106 linhas), o serviço (server/gradebook/application/audit/import-diagnostic-treatment-v1.ts, 304 linhas), o contrato (shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts, 196 linhas) e a tabela gradebook.importacao_diagnostico_tratamento, com 0 linhas vivas e 1 inserção na vida toda. Toda transação de diagnósticos da importação executa um DELETE nessa tabela com duas subconsultas NOT EXISTS (import-diagnostics-snapshot-v1.ts:182-203). O reset anual ainda mostra a contagem 'Trilha de auditoria', sempre 0 (year-reset-v1.ts:116/154, gradebook-settings-page-v1.tsx:33). São cerca de 660 linhas de produção, duas suítes de teste, uma tabela e uma sequência sem valor de produto.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-Avaliar com o responsável e, confirmado, abrir issue [BN][CONTRATO] (AGENTS.md exige para contrato compartilhado: year-reset-contract-v1 muda) e remover:
-1. Apagar functions/api/gradebook/audit-treatment.ts, server/gradebook/http/import-diagnostic-treatment-routes-v1.ts, server/gradebook/application/audit/import-diagnostic-treatment-v1.ts e shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts (o diretório shared/.../audit só tem esse arquivo; server/gradebook/application/audit idem — conferir com ls antes de apagar o diretório).
-2. server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:182-203: remover o comentário 'Human treatment is current-context metadata too' e o `await transaction.executeNative(\`DELETE FROM gradebook.importacao_diagnostico_tratamento ...\`, [...])` inteiro.
-3. server/http/admin-rate-limit-v1.ts:56 remover `'/api/gradebook/audit-treatment': {...}` e :154-158 remover o `if (path === '/api/gradebook/audit-treatment' && ['context','history'].includes(...)) return 'read';`.
-4. server/gradebook/application/settings/year-reset-v1.ts: :52 tirar 'importacao_diagnostico_tratamento' da lista; :116 remover a coluna `(SELECT count(*)::integer FROM gradebook.importacao_diagnostico_tratamento t,y WHERE t.ano=y.ano) AS audit_trail,`; :154 remover `auditTrail: integer(row.audit_trail),`; :234 tirar a tabela do array de DELETE. shared/gradebook-contracts/settings/year-reset-contract-v1.ts:31 remover `auditTrail: count,`; src/features/gradebook/settings/gradebook-settings-page-v1.tsx:33 remover `['auditTrail', 'Trilha de auditoria'],`.
-5. server/gradebook/recovery/current-gradebook-schema-v1.ts:44 e :64 retirar a tabela e a sequência das listas fixas e acrescentar a nova migration à lista de migrations aplicadas; ajustar GRADEBOOK_CURRENT_CATALOG_V1 (tables −1, sequences −1, colunas/constraints conforme inspect_current_schema.sql).
-6. Nova migration migrations/gradebook-simplified/0023_drop_import_diagnostic_treatment_v1.sql no padrão da 0017: `BEGIN; SET LOCAL lock_timeout='5s'; DO $$ BEGIN IF EXISTS (SELECT 1 FROM gradebook.importacao_diagnostico_tratamento) THEN RAISE EXCEPTION 'treatment-not-empty'; END IF; END $$; DROP TABLE gradebook.importacao_diagnostico_tratamento; COMMIT;` (aplicar DEPOIS do deploy do código, porque o código atual faz DELETE nela a cada importação).
-7. Testes: apagar tests/gradebook/audit-treatment/ (2 arquivos); ajustar tests/admin-rate-limit-v1.test.ts, tests/student-portal/persistence/live-coverage-839.test.ts:25 (`['audit-treatment', false, ['admin']]`), tests/gradebook/http/postcommit-secondary-writers-v1.test.ts:5,18,71-80, testes do reset anual que esperam auditTrail e o teste de cobertura do rate limit.
-8. Docs: marcar RELATIONAL_AUDIT_TREATMENT_V1.md como histórico e corrigir REPORTS_RETIREMENT_20261010.md:19, que ainda lista 'tratamento humano' como consumidor vivo.
-Validação: `npm run typecheck`, testes de import-diagnostics, year-reset e rate-limit; após deploy, uma importação manual e o preview do reset anual sem a linha 'Trilha de auditoria'.
+Pré-requisito: confirmar com o responsável e abrir uma issue [BN][CONTRATO], porque o contrato compartilhado year-reset-contract-v1 muda.
+1. Apagar functions/api/gradebook/audit-treatment.ts, server/gradebook/http/import-diagnostic-treatment-routes-v1.ts, server/gradebook/application/audit/import-diagnostic-treatment-v1.ts e shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts. Os diretórios server/gradebook/application/audit/ e shared/gradebook-contracts/audit/ só contêm esses arquivos e podem ser removidos.
+2. server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:182-203: remover o comentário 'Human treatment is current-context metadata too...' e todo o `await transaction.executeNative(`DELETE FROM gradebook.importacao_diagnostico_tratamento ...`, [...])`.
+3. server/http/admin-rate-limit-v1.ts: remover a entrada `'/api/gradebook/audit-treatment': { methods: ['POST'], operation: 'write', bodyBytes: 96000 },` (:56) e o bloco `if (path === '/api/gradebook/audit-treatment' && ['context', 'history'].includes(String(operation))) return 'read';` (:154-158).
+4. server/gradebook/application/settings/year-reset-v1.ts: tirar 'importacao_diagnostico_tratamento' da lista (:52); remover `(SELECT count(*)::integer FROM gradebook.importacao_diagnostico_tratamento t,y WHERE t.ano=y.ano) AS audit_trail,` (:116) e `auditTrail: integer(row.audit_trail),` (:154); tirar a tabela do array de DELETE (:234). Também remover `auditTrail: count,` em shared/gradebook-contracts/settings/year-reset-contract-v1.ts:31 e `['auditTrail', 'Trilha de auditoria'],` em src/features/gradebook/settings/gradebook-settings-page-v1.tsx:33.
+5. server/gradebook/recovery/current-gradebook-schema-v1.ts: retirar a tabela (:44) e a sequência importacao_diagnostico_tratamento_id_seq (:64), acrescentar a nova migration à lista (após '0022_drop_boletim_snapshot_v1.sql', :91) e recalcular GRADEBOOK_CURRENT_CATALOG_V1 (tables −1, sequences −1, colunas, constraints e índices conforme migrations/gradebook-simplified/inspect_current_schema.sql).
+6. scripts/ci/gradebook-postgres-gate-v1.ts:73: remover 'importacao_diagnostico_tratamento' de APPEND_DELETE_ONLY_TABLES_V1.
+7. Nova migration migrations/gradebook-simplified/00NN_drop_import_diagnostic_treatment_v1.sql, com o próximo número livre (coordenar com outras retiradas, como a de conselho_anterior), no padrão da 0017: `BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s'; DO $$ BEGIN IF EXISTS (SELECT 1 FROM gradebook.importacao_diagnostico_tratamento) THEN RAISE EXCEPTION 'treatment-not-empty'; END IF; END $$; DROP TABLE gradebook.importacao_diagnostico_tratamento; COMMIT;`. Aplicar DEPOIS do deploy do código, porque o código atual faz DELETE nessa tabela a cada importação.
+8. Não mexer no valor 'audit-treatment' do enum de causa do Portal (server/student-portal/integration/year-reset/writer-v1.ts:21, usado por server/student-identity/reconciliation/storage-v1.ts:146) nem nas migrations históricas 0006/0011/0012.
+9. Testes: apagar tests/gradebook/audit-treatment/ (2 arquivos). Ajustar tests/gradebook/import/import-diagnostics-snapshot-v1.test.ts (:81 deixa de carregar a 0006 se a tabela não existir no replay; o TRUNCATE de :116; o caso de :443-501 é removido), tests/admin-rate-limit-v1.test.ts, tests/student-portal/persistence/live-coverage-839.test.ts:25 (`['audit-treatment', false, ['admin']]`), tests/gradebook/http/postcommit-secondary-writers-v1.test.ts (:5, :18, :71-80), tests/gradebook/settings/year-reset-service-v1.test.ts e year-reset-contract-v1.test.ts (auditTrail). Os testes de migration histórica (multiyear-rr-migration-v1, current-state-cleanup-863) continuam, porque o replay ainda cria a tabela antes do DROP.
+10. Documentação: marcar RELATIONAL_AUDIT_TREATMENT_V1.md como histórico e corrigir REPORTS_RETIREMENT_20261010.md:19.
+Validação: `npm run typecheck`, os testes de import-diagnostics, year-reset, rate-limit e o gate gradebook-postgres no CI; após o deploy, uma importação manual e a pré-visualização do reset anual sem a linha 'Trilha de auditoria'.
 
 **Ganho**
 
@@ -123,158 +111,121 @@ Remove ~660 linhas de produção, 1 endpoint de escrita, 1 tabela/sequência e u
 
 Baixo: não há tela nem dado vivo; exige issue de contrato (year-reset counts) e ordem código → migration.
 
----
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
 
-### ENX-002 · MÉDIA · Outbox do live: 99,5% dos eventos não têm consumidor (audiência 'admin' e canal acadêmico do aluno estão mortos)
+- **C21** — Tratamento humano da Auditoria (reconhecer/anotar) mantém contrato, rota, serviço, tabela e testes sem nenhuma tela que o use ([`shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts:1-196`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts#L1-L196))
 
-| Campo | Valor |
-|---|---|
-| Local | [`migrations/student-portal/0017_security_event_priority_v1.sql:10-58`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0017_security_event_priority_v1.sql#L10-L58) |
-| Categoria | desnecessario |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X4 |
-| Outros locais | [`workers/student-portal/index.ts:72-118`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/index.ts#L72-L118)<br>[`server/student-portal/live/live-updates-v1.ts:93-99`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-updates-v1.ts#L93-L99)<br>[`server/student-portal/live/live-updates-v1.ts:224-266`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-updates-v1.ts#L224-L266)<br>[`server/student-portal/live/live-updates-v1.ts:308-346`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-updates-v1.ts#L308-L346)<br>[`server/student-portal/composition/self-v1.ts:204-236`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/self-v1.ts#L204-L236)<br>[`shared/student-portal-contracts/live-v1.ts:33-40`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/live-v1.ts#L33-L40)<br>[`server/student-portal/composition/admin-rate-limit-v1.ts:12`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/admin-rate-limit-v1.ts#L12)<br>[`wrangler.student-portal.jsonc:70`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/wrangler.student-portal.jsonc#L70) |
+  Correção proposta por esse lote:
 
-**Evidência**
+  0) Antes de tudo, o responsável decide retirar o backend, revendo BN-DEC-046 e a #674. Se decidir retirar, abra uma issue [BN][CONTRATO] com autorização da migration e siga os passos abaixo.
+  1) Apague estes arquivos:
+  - shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts;
+  - server/gradebook/application/audit/import-diagnostic-treatment-v1.ts;
+  - server/gradebook/http/import-diagnostic-treatment-routes-v1.ts;
+  - functions/api/gradebook/audit-treatment.ts.
+  2) server/http/admin-rate-limit-v1.ts:56: remova a entrada `'/api/gradebook/audit-treatment': { methods: ['POST'], operation: 'write', bodyBytes: 96000 },`. Nas linhas 154-157, remova o ramo `if (path === '/api/gradebook/audit-treatment' && ['context','history'].includes(String(operation))) return 'read';`.
+  3) server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:182-204: remova o comentário e o `DELETE FROM gradebook.importacao_diagnostico_tratamento ...`.
+  4) Reset anual: em server/gradebook/application/settings/year-reset-v1.ts, retire 'importacao_diagnostico_tratamento' das listas (linhas 52 e 234), a subconsulta `audit_trail` (linha 116) e `auditTrail: integer(row.audit_trail)` (linha 154). Em shared/gradebook-contracts/settings/year-reset-contract-v1.ts:31, remova `auditTrail: count` (o schema é `.strict()`). Em src/features/gradebook/settings/gradebook-settings-page-v1.tsx:33, remova `['auditTrail', 'Trilha de auditoria']`. Ajuste tests/gradebook/settings/year-reset-service-v1.test.ts e tests/gradebook/settings/year-reset-contract-v1.test.ts.
+  5) Migration nova migrations/gradebook-simplified/0023_drop_import_diagnostic_treatment_v1.sql com `DROP TABLE gradebook.importacao_diagnostico_tratamento;` (a sequência identity cai junto). Atualize server/gradebook/recovery/current-gradebook-schema-v1.ts:44 e 64, scripts/ci/gradebook-postgres-gate-v1.ts:73 e os testes de schema que citam a tabela (tests/gradebook/relational-schema/multiyear-rr-migration-v1.test.ts, current-state-cleanup-863.test.ts e tests/gradebook/import/import-diagnostics-snapshot-v1.test.ts). Migrations antigas (0006, 0007, 0012) ficam como histórico.
+  6) NÃO remova o rótulo de causa 'audit-treatment' de server/student-portal/integration/year-reset/writer-v1.ts:21. Ele é usado por server/student-identity/reconciliation/storage-v1.ts:146 em student_portal.record_gradebook_change_v1 e por tests/student-portal/persistence/live-coverage-839.test.ts:25.
+  7) Testes: apague tests/gradebook/audit-treatment/ (2 arquivos). Em tests/gradebook/http/postcommit-secondary-writers-v1.test.ts, remova o import da linha 5, o mock das linhas 18-20 e o caso das linhas 71-83. Em tests/admin-rate-limit-v1.test.ts:111, remova o caso da rota.
+  8) Docs: retire docs/gradebook/RELATIONAL_AUDIT_TREATMENT_V1.md e as menções em CONTRACTS.md:97 e 116 e em CONSUMER_MAP.md:63 e 104. Na entrega, atualize PROJECT_STATE.yaml:34, 62 e 270 e registre a nova decisão em DECISIONS.md.
+  9) Validar com `npm run verify` e com o gate PostgreSQL de CI (catálogo de tabelas e sequências).
+- **V2** — API de 'tratamento' da Auditoria (reconhecer/anotar) sem nenhuma tela que a use desde a BN-DEC-046 ([`server/gradebook/application/audit/import-diagnostic-treatment-v1.ts:1-304`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/audit/import-diagnostic-treatment-v1.ts#L1-L304))
 
-`````sql
-A trigger grava dois eventos por mudança. 0017:17-20 grava sempre `'admin','gradebook'` e 22-25 grava `'student','gradebook'`; o mesmo vale para auditoria em 48-55 (`'admin','portal'` e `'student','portal'`). Não há consumidor 'admin': a única abertura do WebSocket admin é PortalAdminEntrypoint.fetch (workers/student-portal/index.ts:72-118, origem 'https://portal-admin.internal'), e `grep portal-admin.internal` só a encontra em testes (tests/student-portal/runtime/live-*.workerd.ts). O ADM usa polling (src/shared/live-data/live-refresh-v1.ts:3 `LIVE_REFRESH_INTERVAL_V1 = 30_000`, comentário 'no ... socket'). O aluno só abre o canal de segurança: student-session-v1.ts:235-240 `url.searchParams.set('purpose', 'security')` é o único `new WebSocket` em src. No Durable Object, sockets de segurança ignoram eventos não relevantes: live-updates-v1.ts:259-262 `if (identity.data.purpose === 'security') { if (event.securityRelevant) reauthorizeV1(socket, identity.data); continue; }`. Produção, 25/11/2026 (contagem agregada somente leitura): 2233 linhas na outbox, das quais 1188 são 'admin', 1033 são 'student' não relevantes e só 12 são 'student' com security_relevant.
-`````
+  Correção proposta por esse lote:
 
-**Problema**
+  1) Apague os 4 arquivos de produção:
+  - server/gradebook/application/audit/import-diagnostic-treatment-v1.ts
+  - server/gradebook/http/import-diagnostic-treatment-routes-v1.ts
+  - functions/api/gradebook/audit-treatment.ts
+  - shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts (é contrato: abra antes uma issue [BN][CONTRATO], conforme o AGENTS.md)
+  
+  2) Em server/http/admin-rate-limit-v1.ts, remova a entrada da linha 56 e o ramo das linhas 154-158.
+  
+  3) Testes:
+  - apague tests/gradebook/audit-treatment/ (2 arquivos);
+  - em postcommit-secondary-writers-v1.test.ts, remova o import da linha 5, o vi.mock das linhas 18-20 e o caso das linhas 71-83;
+  - em tests/admin-rate-limit-v1.test.ts, remova o caso das linhas 110-116.
+  
+  4) NÃO remova nada disto:
+  - a tabela e as migrations 0006, 0007, 0008, 0011 e 0012;
+  - o DELETE em import-diagnostics-snapshot-v1.ts:186;
+  - as contagens em year-reset-v1.ts:52,116,234;
+  - current-gradebook-schema-v1.ts:44,64 e scripts/ci/gradebook-postgres-gate-v1.ts:73;
+  - a causa 'audit-treatment' usada no banco em server/student-identity/reconciliation/storage-v1.ts:146, server/student-portal/integration/year-reset/writer-v1.ts:21 e tests/student-portal/persistence/live-coverage-839.test.ts:25. Ela é um evento da função SQL, não a rota.
+  
+  5) Docs: marque RELATIONAL_AUDIT_TREATMENT_V1.md como retirado e ajuste CONSUMER_MAP.md:63, CONTRACTS.md, ARCHITECTURE.md, README.md:63 e LIVE_COVERAGE_AND_OPERATIONS_839.md.
+  
+  Validação:
+  - `git grep -n "diagnostic-treatment\|ImportDiagnosticTreatment" -- src server functions shared tests` deve ficar vazio;
+  - `git grep -n audit-treatment` deve listar só os pontos do item 4;
+  - rode npm run verify;
+  - depois do deploy, confira que a Auditoria continua abrindo e que uma importação limpa os achados.
+- **C03** — Tratamento humano de diagnósticos (tabela da 0006, endpoint, serviço e contrato) sem tela consumidora ([`migrations/gradebook-simplified/0006_import_diagnostic_treatment_v1.sql:5-62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0006_import_diagnostic_treatment_v1.sql#L5-L62))
 
-Cada evento custa INSERT, claim (UPDATE com lease), RPC ao Durable Object (que também grava live_head_v1 no SQLite do DO), settle (UPDATE) e DELETE 7 dias depois. Hoje 99,5% desse trabalho não chega a nenhum navegador. Ficam mortos também: o endpoint admin /live, o contrato liveAdminContextV1, o binding PORTAL_ADMIN_LIVE, a família 'live' do rate limit, o canal acadêmico do aluno (resume/resync/change e a tabela live_head_v1) e parte do custo do cron por minuto (dispatchPortalLiveEventsV1).
+  Correção proposta por esse lote:
 
-**Correção necessária (passo a passo, linha a linha)**
+  Remover a funcionalidade é decisão do responsável, porque envolve contrato compartilhado e substitui a BN-DEC-027. Abrir issue [BN][CONTRATO].
+  Opção A, remover. Código publicado antes da migration:
+  1) Apagar functions/api/gradebook/audit-treatment.ts, server/gradebook/http/import-diagnostic-treatment-routes-v1.ts, server/gradebook/application/audit/import-diagnostic-treatment-v1.ts e shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts.
+  2) server/http/admin-rate-limit-v1.ts:56 e :155: tirar a entrada '/api/gradebook/audit-treatment' e o caso especial; ajustar tests/admin-rate-limit-v1.test.ts:111.
+  3) server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:182-202: apagar o comentário e o `DELETE FROM gradebook.importacao_diagnostico_tratamento ...`.
+  4) server/gradebook/application/settings/year-reset-v1.ts: tirar 'importacao_diagnostico_tratamento' de RESET_TABLES_V1 (l.52, usado no LOCK TABLE da l.314) e do laço (l.234); apagar a subconsulta audit_trail (l.116) e `auditTrail: integer(row.audit_trail)` (l.154). No contrato shared/gradebook-contracts/settings/year-reset-contract-v1.ts:31, retirar auditTrail; em src/features/gradebook/settings/gradebook-settings-page-v1.tsx:33, retirar a linha ['auditTrail', 'Trilha de auditoria']. Ajustar tests/gradebook/settings/year-reset-contract-v1.test.ts e year-reset-service-v1.test.ts.
+  5) scripts/ci/gradebook-postgres-gate-v1.ts:73: tirar a tabela de APPEND_DELETE_ONLY_TABLES_V1. Em server/gradebook/recovery/current-gradebook-schema-v1.ts:44 e :64, tirar a tabela e a sequência e recalcular GRADEBOOK_CURRENT_CATALOG_V1 (tables 28→27, sequences 13→12, colunas, constraints, índices e FKs pelo replay). Ajustar tests/gradebook/recovery/current-gradebook-schema-v1.test.ts:30-33.
+  6) Testes: apagar tests/gradebook/audit-treatment/*; em tests/gradebook/http/postcommit-secondary-writers-v1.test.ts, retirar o import (l.5), o mock (l.18-19) e o caso das linhas 71-80; ajustar import-diagnostics-snapshot-v1.test.ts, multiyear-rr-migration-v1.test.ts e current-state-cleanup-863.test.ts.
+  7) MANTER a causa 'audit-treatment' em server/student-portal/integration/year-reset/writer-v1.ts:21 e no CHECK do Portal (0002:157, 0006:26). server/student-identity/reconciliation/storage-v1.ts:146 a usa, e tests/student-portal/persistence/live-coverage-839.test.ts:25 não muda.
+  8) Migration depois do deploy, colocada em GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 antes de current_cross_schema_indexes_v1.sql (o teste de :39 exige esse arquivo por último, e o de :95 exige ordem crescente):
+  ```
+  BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s';
+  DO $$ BEGIN IF EXISTS (SELECT 1 FROM gradebook.importacao_diagnostico_tratamento) THEN RAISE EXCEPTION 'treatment-not-empty'; END IF; END $$;
+  DROP TABLE gradebook.importacao_diagnostico_tratamento;
+  COMMIT;
+  ```
+  A sequência identity cai junto.
+  9) Documentação: CONTRACTS.md:97 e :116, CONSUMER_MAP.md:63, RELATIONAL_AUDIT_TREATMENT_V1.md, CURRENT_SCHEMA_AND_DIAGNOSTICS.md e o README da pasta (seção nos moldes da 0017).
+  Opção B, manter: construir a ação na Auditoria, acrescentar origem à identidade do tratamento e registrar o contrato.
+  Validação (A): `grep -rn "importacao_diagnostico_tratamento\|audit-treatment" server functions shared src scripts` deve mostrar só a causa 'audit-treatment' do Portal; rodar `npm run verify`; o postflight `SELECT to_regclass('gradebook.importacao_diagnostico_tratamento')` deve voltar nulo.
+- **C02** — Rota de escrita /api/gradebook/audit-treatment e o serviço de tratamento de diagnósticos não têm mais cliente desde que a Auditoria ficou só leitura ([`functions/api/gradebook/audit-treatment.ts:1-56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/audit-treatment.ts#L1-L56))
 
-1) Migration nova `migrations/student-portal/0036_live_outbox_security_only_v1.sql`, com BEGIN, `SET LOCAL lock_timeout='5s'` e CREATE OR REPLACE das duas funções de 0017:
-- enqueue_revision_live_event_v1 (0017:15-27), DEPOIS:
-```sql
-IF NEW.academic_year <> 2026 OR NEW.cause NOT IN ('relation','academic-policy','portal-link') THEN RETURN NEW; END IF;
-INSERT INTO student_portal.live_event_outbox_v1(source_event_id,audience,domain,academic_year,version,student_ids,occurred_at,security_relevant)
-VALUES (NEW.event_id,'student','gradebook',NEW.academic_year,NEW.data_version,NEW.student_ids,NEW.occurred_at,true)
-ON CONFLICT (source_event_id,audience,domain) DO NOTHING;
-RETURN NEW;
-```
-- enqueue_portal_live_event_v1 (0017:40-56): `IF NEW.result <> 'success' OR NEW.kind NOT IN ('activated','password-reset','account-reset','qr-regenerated','blocked','unblocked','session-revoked','settings-changed','links-closed') THEN RETURN NEW; END IF;` e um único INSERT com audience 'student' e security_relevant true. Sai o INSERT 'admin' das linhas 48-51.
-- No fim da migration: `DELETE FROM student_portal.live_event_outbox_v1 WHERE delivered_at IS NULL AND (audience='admin' OR NOT security_relevant);`.
-2) workers/student-portal/index.ts: remover o override `fetch` de PortalAdminEntrypoint (75-118) e os imports agora sem uso (linha 28 liveAdminContextV1, linha 30 connectPortalLiveV1, se não restar uso). Manter limitOperation, drainLive, monitoring*, query, command e prepareReconciliationCredentials.
-3) Remover liveAdminContextV1 (shared/student-portal-contracts/live-v1.ts:33-40), 'live' de admin-rate-limit-v1.ts:12 e :18, PORTAL_ADMIN_LIVE de composition/config-v1.ts, de wrangler.student-portal.jsonc:70 e de workers/student-portal/env.d.ts:20,52, e 'admin-live' de observability/metrics-v1.ts:109. AdminOperationV1 em ports-v1 é contrato compartilhado: abrir issue [CONTRATO].
-4) Canal acadêmico: em server/student-portal/composition/self-v1.ts:206, trocar `if (purpose !== null && purpose !== 'security')` por `if (purpose !== 'security')` e simplificar 231-236 (sempre 'security'). Em live-updates-v1.ts, remover a tabela live_head_v1 (93-99), head() (136-141), a mensagem change/resync de publish (224-251) e o fluxo resume de webSocketMessage (308-346), que passa a só fechar com 1003. Manter matches (268-274), renewSecurity e presence.
-5) Como publish passará a rodar raramente, varrer sockets expirados em presence (277-306) e renewSecurity (189-222): `if (Date.parse(identity.expiresAt) <= now) { socket.close(4401, 'authorization-expired'); continue; }`.
-6) Testes: adaptar tests/student-portal/runtime/live-updates.workerd.ts e live-ordering-839.workerd.ts (deixam de testar /live admin e o canal acadêmico). Manter os testes de reautorização e presença.
-7) Validação: depois do deploy, `SELECT audience,security_relevant,count(*) FROM student_portal.live_event_outbox_v1 WHERE created_at>now()-interval '1 day' GROUP BY 1,2` deve listar só student/true. Executar 'Encerrar sessões' de uma conta de teste e conferir que a aba do aluno é desconectada. A presença no Painel continua contando.
+  Correção proposta por esse lote:
 
-**Ganho**
+  Abrir decisão/issue [BN][CONTRATO] (a BN-DEC da linha 374 manteve a rota) e executar em duas entregas.
+  Entrega A — código da rota (sem migration):
+  1. Apagar functions/api/gradebook/audit-treatment.ts. Sem o arquivo, o caminho cai em functions/[[path]].ts e nenhum roteador o atende (404).
+  2. Apagar server/gradebook/http/import-diagnostic-treatment-routes-v1.ts, server/gradebook/application/audit/import-diagnostic-treatment-v1.ts e shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts.
+  3. server/http/admin-rate-limit-v1.ts:56 remover `'/api/gradebook/audit-treatment': { methods: ['POST'], operation: 'write', bodyBytes: 96000 },` e :154-158 remover o bloco `if (path === '/api/gradebook/audit-treatment' && ['context', 'history'].includes(String(operation))) return 'read';`.
+  4. Testes: apagar tests/gradebook/audit-treatment/ (import-diagnostic-treatment-contract-schema-v1.test.ts e import-diagnostic-treatment-service-v1.test.ts); em tests/gradebook/http/postcommit-secondary-writers-v1.test.ts remover o import da linha 5, o vi.mock das linhas 18-20 e o caso 'audit treatment only notifies...' (linhas ~70-84); em tests/admin-rate-limit-v1.test.ts:110-116 remover o caso 'preserves the existing 96000-byte audit payload limit'. NÃO mexer na causa 'audit-treatment' de server/student-portal/integration/year-reset/writer-v1.ts:21 e tests/student-portal/persistence/live-coverage-839.test.ts:25: ela continua usada pela Conciliação em server/student-identity/reconciliation/storage-v1.ts:146.
+  5. Docs: docs/gradebook/CONTRACTS.md:97, docs/gradebook/CONSUMER_MAP.md:63, docs/gradebook/LIVE_COVERAGE_AND_OPERATIONS_839.md:12, docs/gradebook/RELATIONAL_AUDIT_TREATMENT_V1.md (marcar como retirado), docs/gradebook/PROJECT_STATE.yaml:62 (audit_treatment) e nova entrada em DECISIONS.md.
+  Entrega B — tabela (opcional, depois da A publicada): migration nova em migrations/gradebook-simplified/ com `DROP TABLE gradebook.importacao_diagnostico_tratamento;`, aplicada só depois do código que deixa de citá-la: remover o DELETE de server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:183-195; em server/gradebook/application/settings/year-reset-v1.ts remover :52, a contagem audit_trail de :116 e :154, e :234; em server/gradebook/recovery/current-gradebook-schema-v1.ts remover :44 e :64; scripts/ci/gradebook-postgres-gate-v1.ts:73; contrato shared/gradebook-contracts/settings/year-reset-contract-v1.ts:31 (auditTrail) e a linha ['auditTrail', 'Trilha de auditoria'] de src/features/gradebook/settings/gradebook-settings-page-v1.tsx:33; testes que inserem/leem a tabela: tests/gradebook/relational-schema/current-state-cleanup-863.test.ts:76/:149, tests/gradebook/settings/year-reset-service-v1.test.ts:45, tests/gradebook/settings/year-reset-contract-v1.test.ts:66, tests/gradebook/import/import-diagnostics-snapshot-v1.test.ts:116 e :458-500; docs/gradebook/PROJECT_STATE.yaml:34 e docs/gradebook/CURRENT_SCHEMA_AND_DIAGNOSTICS.md:11. Manter as migrations antigas e tests/gradebook/relational-schema/multiyear-rr-migration-v1.test.ts:29 (histórico).
+  Validação: `grep -rn "audit-treatment\|DiagnosticTreatment" src server shared functions` retorna só a causa de reset; POST /api/gradebook/audit-treatment → 404; tests/admin-rate-limit-coverage-v1.test.ts verde; `npm run verify` verde.
+- **C10** — Tratamento de diagnósticos (/api/gradebook/audit-treatment) segue publicado e gravável sem nenhuma tela que o use ([`server/gradebook/application/audit/import-diagnostic-treatment-v1.ts:268-304`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/audit/import-diagnostic-treatment-v1.ts#L268-L304))
 
-Cerca de 99% menos linhas, UPDATEs e DELETEs na outbox, uma RPC ao Durable Object a menos por evento, e cerca de 150 linhas de código e um binding de rate limit removidos.
+  Correção proposta por esse lote:
 
-**Risco / cuidados da correção**
+  Fase 1, sem migration (issue [BN][CONTRATO] de retirada da rota):
+  1) Apagar functions/api/gradebook/audit-treatment.ts, server/gradebook/http/import-diagnostic-treatment-routes-v1.ts, server/gradebook/application/audit/import-diagnostic-treatment-v1.ts e shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts.
+  2) server/http/admin-rate-limit-v1.ts:56: remover `'/api/gradebook/audit-treatment': { methods: ['POST'], operation: 'write', bodyBytes: 96000 },`. Em :154-158, remover o bloco `if (path === '/api/gradebook/audit-treatment' && ['context', 'history'].includes(String(operation))) return 'read';`.
+  3) Testes: apagar tests/gradebook/audit-treatment/import-diagnostic-treatment-service-v1.test.ts e import-diagnostic-treatment-contract-schema-v1.test.ts. Em tests/gradebook/http/postcommit-secondary-writers-v1.test.ts, remover o import (linha 5), o vi.mock (18-20) e o caso 'audit treatment only notifies...' (71-82). Em tests/admin-rate-limit-v1.test.ts, remover o caso 'preserves the existing 96000-byte audit payload limit' (110-116). Manter tests/student-portal/persistence/live-coverage-839.test.ts:25, server/student-portal/integration/year-reset/writer-v1.ts:21 e as migrations do Portal, porque a causa 'audit-treatment' segue usada por server/student-identity/reconciliation/storage-v1.ts:146. A asserção de relational-current-audit-ui-v2.test.ts:24 pode ficar.
+  4) Nesta fase, manter a tabela, o DELETE de import-diagnostics-snapshot-v1.ts:182-204 e as referências do reset anual.
+  Fase 2, opcional, com autorização e migration aditiva (ex.: migrations/gradebook-simplified/0023_drop_import_diagnostic_treatment_v1.sql com `DROP TABLE gradebook.importacao_diagnostico_tratamento;`), publicada depois do código da fase 1:
+  5) Remover o DELETE de import-diagnostics-snapshot-v1.ts:182-204 e ajustar tests/gradebook/import/import-diagnostics-snapshot-v1.test.ts:116 e 458-500 e tests/gradebook/relational-schema/current-state-cleanup-863.test.ts:76,149.
+  6) Reset anual (mudança de contrato): server/gradebook/application/settings/year-reset-v1.ts:52, 116 (subconsulta audit_trail), 154 (auditTrail) e 234; shared/gradebook-contracts/settings/year-reset-contract-v1.ts:31 (auditTrail); src/features/gradebook/settings/gradebook-settings-page-v1.tsx:33 (linha 'Trilha de auditoria'); tests/gradebook/settings/year-reset-contract-v1.test.ts:66 e year-reset-service-v1.test.ts:45.
+  7) server/gradebook/recovery/current-gradebook-schema-v1.ts:44,64 (tabela e sequência) e scripts/ci/gradebook-postgres-gate-v1.ts:73 (APPEND_DELETE_ONLY_TABLES_V1).
+  8) Registrar nova decisão em DECISIONS.md complementando a linha 374.
+  Validação: `grep -rn "audit-treatment\|ImportDiagnosticTreatment" server functions shared src tests` deve restar só a causa de revisão (writer-v1, storage-v1, live-coverage-839). Depois, npm run verify; um POST em /api/gradebook/audit-treatment deve retornar 404 no deploy.
 
-Médio: mexe em trigger de produção e no Durable Object. A semântica entregue ao navegador (reautorizar em eventos de segurança) fica igual.
+</details>
 
----
+<details><summary>Notas da verificação</summary>
 
-### ENX-003 · MÉDIA · Canal “live” do Centro sem consumidor: todo evento do Banco/Portal grava e entrega uma linha 'admin' que ninguém recebe
+Verificador: O problema existe. BN-DEC-046 (DECISIONS.md:374) diz: 'a rota e a tabela de tratamento (#674) ficam sem uso pela interface'. Não há referência a audit-treatment nem a DiagnosticTreatment em src/. A rota (functions/api/gradebook/audit-treatment.ts:1-56), as rotas HTTP (106 linhas), o serviço (304) e o contrato (196) seguem publicados, e import-diagnostics-snapshot-v1.ts:182-203 faz um DELETE com dois NOT EXISTS em toda transação de diagnósticos. O snapshot mostra 0 linhas vivas e 1 inserção. A severidade média se mantém: é uma funcionalidade inteira com endpoint de escrita sem consumidor. O roteiro, porém, está incompleto: (a) scripts/ci/gradebook-postgres-gate-v1.ts:73 lista a tabela em APPEND_DELETE_ONLY_TABLES_V1, e o gate de CI falha se ela sumir; (b) tests/gradebook/import/import-diagnostics-snapshot-v1.test.ts:81, :116 e :443-501 carrega a migration 0006 e testa o DELETE do tratamento; (c) o valor 'audit-treatment' do enum de causa de revisão do Portal (server/student-portal/integration/year-reset/writer-v1.ts:21, migrations 0002/0003/0006 do Portal) é outra coisa: server/student-identity/reconciliation/storage-v1.ts:146 o usa como rótulo de causa, e ele não deve ser removido junto; (d) os achados 1 e 2 propõem a mesma migration 0023, e a numeração precisa ser coordenada.
 
-| Campo | Valor |
-|---|---|
-| Local | [`migrations/student-portal/0017_security_event_priority_v1.sql:16-51`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0017_security_event_priority_v1.sql#L16-L51) |
-| Categoria | desnecessario |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X3 |
-| Outros locais | [`src/App.tsx:51-54`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L51-L54)<br>[`workers/student-portal/index.ts:75-118`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/index.ts#L75-L118)<br>[`shared/student-portal-contracts/live-v1.ts:33-40`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/live-v1.ts#L33-L40)<br>[`server/student-portal/live/live-outbox-v1.ts:84`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-outbox-v1.ts#L84)<br>[`server/http/security.ts:38-41`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/http/security.ts#L38-L41) |
-
-**Evidência**
-
-`````sql
-src/App.tsx:51-54
-/** No automatic refresh ... with no clock and no live channel ... */
-export const ADMIN_AUTOMATIC_READS_V1 = false;
-0017_security_event_priority_v1.sql:16-20 (enqueue_revision_live_event_v1): INSERT ... VALUES (NEW.event_id,'admin','gradebook',...) — incondicional; a linha 'student' só sai quando affects_academic/cause.
-0017:46-51 (enqueue_portal_live_event_v1): INSERT ... 'admin','portal' e depois 'student'.
-server/student-portal/live/live-outbox-v1.ts:84: portalLiveStubV1(env, event.audience).publish(event) → Durable Object 'admin:2026' grava live_head_v1 e percorre zero sockets.
-workers/student-portal/index.ts:75-118: PortalAdminEntrypoint.fetch só aceita https://portal-admin.internal/live; nenhum chamador em functions/ ou server/ (grep), só os testes live-ordering-839.workerd.ts e live-updates.workerd.ts.
-server/http/security.ts:38-41: ramo status 101 'The authenticated upgrade route...' — withSecurityHeaders só é usado nas Pages, que não têm rota de upgrade.
-Snapshot: student_portal.live_event_outbox_v1 ins 9714 / upd 117251.
-`````
-
-**Problema**
-
-O Centro decidiu não usar canal live (flag constante false, comentário explícito). Mesmo assim, cada revision_event e cada audit_event elegível gera uma linha 'admin' no outbox (metade ou mais das linhas, com suas tentativas/atualizações), cada uma é despachada a um Durable Object que grava estado e não tem ouvintes, e o Worker mantém um entrypoint fetch que confia em cabeçalhos x-admin-* sem nenhum chamador real — superfície e custo sem função.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Nova migration migrations/student-portal/0036_live_admin_audience_off_v1.sql: CREATE OR REPLACE das duas funções copiando a versão da 0017 sem o INSERT 'admin' (mantendo os INSERT 'student' e security_relevant); em seguida DELETE FROM student_portal.live_event_outbox_v1 WHERE audience='admin' AND delivered_at IS NULL; atualizar migrations/student-portal/README.md. Manter o CHECK de audience até o deploy do código (pode ser restringido depois).
-2) workers/student-portal/index.ts:75-118: remover o override fetch de PortalAdminEntrypoint (limitOperation, drainLive, monitoring*, query, command ficam). Remover o import da linha 28 e liveAdminContextV1 em shared/student-portal-contracts/live-v1.ts:33-40 (único uso é index.ts).
-3) server/student-portal/live/live-connect-v1.ts:26,36 e live-outbox-v1.ts:15: estreitar audience para 'student' após a migration.
-4) server/http/security.ts:38-41: remover o ramo 101 e seu comentário.
-5) Manter ADMIN_AUTOMATIC_READS_V1 (é decisão do responsável), mas registrar no comentário de src/App.tsx:51-53 que religar o relógio não religa canal live.
-6) Testes: adaptar tests/student-portal/runtime/live-ordering-839.workerd.ts e live-updates.workerd.ts para a audiência student (ou remover os casos admin); rodar os testes de outbox.
-7) Validação: após a migration, SELECT audience, count(*) FROM student_portal.live_event_outbox_v1 GROUP BY 1 deve mostrar só student; Portal do aluno continua recebendo atualizações.
-
-**Ganho**
-
-Reduz pela metade (ou mais) as linhas/updates do outbox e as gravações no Durable Object; remove um entrypoint confiado por cabeçalhos sem uso.
-
-**Risco / cuidados da correção**
-
-Se no futuro o Centro voltar a usar live, será preciso recriar a audiência; a migration toca funções SECURITY DEFINER (copiar exatamente a 0017).
-
----
-
-### ENX-004 · MÉDIA · Tratamento de diagnósticos (/api/gradebook/audit-treatment) segue publicado e gravável sem nenhuma tela que o use
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/application/audit/import-diagnostic-treatment-v1.ts:268-304`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/audit/import-diagnostic-treatment-v1.ts#L268-L304) |
-| Categoria | codigo-morto |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C10 |
-| Outros locais | [`functions/api/gradebook/audit-treatment.ts:15`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/audit-treatment.ts#L15)<br>[`server/gradebook/http/import-diagnostic-treatment-routes-v1.ts:57`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/import-diagnostic-treatment-routes-v1.ts#L57)<br>[`shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts:62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts#L62)<br>[`server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:182-204`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/import-diagnostics-snapshot-v1.ts#L182-L204)<br>[`server/http/admin-rate-limit-v1.ts:56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/http/admin-rate-limit-v1.ts#L56)<br>[`server/http/admin-rate-limit-v1.ts:154-158`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/http/admin-rate-limit-v1.ts#L154-L158)<br>[`docs/gradebook/DECISIONS.md:374`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/DECISIONS.md#L374) |
-
-**Evidência**
-
-`````ts
-docs/gradebook/DECISIONS.md:374: "Os botões Reconhecer e Adicionar anotação saem da tela; a rota e a tabela de tratamento (#674) ficam sem uso pela interface."
-tests/gradebook/audit-workspace-ui/relational-current-audit-ui-v2.test.ts:24: `expect(page).not.toContain('requestImportDiagnosticTreatmentV1');`
-Nenhum arquivo em src/ chama a rota. Mesmo assim, functions/api/gradebook/audit-treatment.ts:15,33 publica o handler, e import-diagnostic-treatment-v1.ts:226-252 ainda grava:
-  await database.executeNative(`INSERT INTO gradebook.importacao_diagnostico_tratamento ...`)
-  await recordResetWriteV1(database, request.year, 'audit-treatment');
-Cada substituição de diagnósticos também executa um DELETE nessa tabela (import-diagnostics-snapshot-v1.ts:185-204). db-snapshot: importacao_diagnostico_tratamento com 0 linhas (1 inserção e 1 remoção em toda a história).
-`````
-
-**Problema**
-
-Funcionalidade retirada da interface por decisão (BN-DEC-046) continua ativa: Pages Function, handler (107 linhas), serviço (305), contrato zod (196), regra de rate limit e testes. Usuários com a área 'importacao' ainda podem gravar tratamentos diretamente pela API, e cada gravação incrementa reset_counter e cria revision_event no Portal (record_gradebook_change_v1). Toda importação ou leitura do OneDrive com diagnósticos alterados paga um DELETE com dois NOT EXISTS sobre uma tabela que ninguém lê. É superfície de ataque e manutenção sem uso.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Abrir uma issue [BN][CONTRATO] de retirada e, nela:
-1) Apagar functions/api/gradebook/audit-treatment.ts, server/gradebook/http/import-diagnostic-treatment-routes-v1.ts, server/gradebook/application/audit/import-diagnostic-treatment-v1.ts e shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts.
-2) server/http/admin-rate-limit-v1.ts:56: remover `'/api/gradebook/audit-treatment': { methods: ['POST'], operation: 'write', bodyBytes: 96000 },`; e :154-158: remover o bloco `if (path === '/api/gradebook/audit-treatment' && ['context','history'].includes(...)) return 'read';`.
-3) Testes: apagar tests/gradebook/audit-treatment/import-diagnostic-treatment-service-v1.test.ts e import-diagnostic-treatment-contract-schema-v1.test.ts; em tests/gradebook/http/postcommit-secondary-writers-v1.test.ts remover o import (linha 5), o vi.mock (18-20) e o caso 'audit treatment...' (71-82); remover o caso de tests/admin-rate-limit-v1.test.ts:111 e a linha ['audit-treatment', false, ['admin']] de tests/student-portal/persistence/live-coverage-839.test.ts:25 se ela só cobrir a rota (a causa 'audit-treatment' continua usada por server/student-identity/reconciliation/storage-v1.ts:146, então writer-v1.ts:21 e as migrations do Portal ficam como estão).
-4) Tabela: com autorização, migration aditiva `migrations/gradebook-simplified/0023_drop_import_diagnostic_treatment_v1.sql` (`DROP TABLE gradebook.importacao_diagnostico_tratamento;`). Só depois remover o DELETE de import-diagnostics-snapshot-v1.ts:182-204 e as referências em server/gradebook/application/settings/year-reset-v1.ts:52,116,234 e server/gradebook/recovery/current-gradebook-schema-v1.ts:44,64 (tabela e sequência). Sem a migration, manter o DELETE e o reset.
-5) Registrar nova decisão em DECISIONS.md complementando a linha 374.
-6) Validar: `grep -rn "audit-treatment\|ImportDiagnosticTreatment"` deve restar só a causa de revisão; npm run verify; POST /api/gradebook/audit-treatment retorna 404.
-
-**Ganho**
-
-Remove cerca de 600 linhas de produção e de teste, um endpoint de escrita sem uso e uma regra de rate limit, além de um DELETE por substituição de diagnósticos.
-
-**Risco / cuidados da correção**
-
-Baixo. Nenhum cliente chama a rota. A remoção da tabela depende de migration autorizada e da ordem: código antes da migration.
+</details>
 
 ---
 
-### ENX-005 · MÉDIA · Operações 'center'/'context' e buscas por aluno/professor/componente do Workspace V2 sem consumidor, mantidas só pelos testes
+### ENX-002 · MÉDIA · Operações 'center'/'context' e buscas por aluno/professor/componente do Workspace V2 sem consumidor, mantidas só pelos testes
 
 | Campo | Valor |
 |---|---|
@@ -283,7 +234,8 @@ Baixo. Nenhum cliente chama a rota. A remoção da tabela depende de migration a
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | T3 |
+| PR #1559 (Conselho) | não afetado pela #1559 |
+| Lote(s) de origem | T3, X8, C10 |
 | Outros locais | [`tests/gradebook/operational-workspace/relational-council-flag-v2.test.ts:46-61`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/operational-workspace/relational-council-flag-v2.test.ts#L46-L61)<br>[`tests/gradebook/operational-workspace/relational-workspace-client-v2.test.ts:33-39`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/operational-workspace/relational-workspace-client-v2.test.ts#L33-L39)<br>[`tests/gradebook/operational-workspace/relational-workspace-client-v2.test.ts:153-166`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/operational-workspace/relational-workspace-client-v2.test.ts#L153-L166)<br>[`server/gradebook/application/operational-workspace/relational-workspace-v2.ts:100-218`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/operational-workspace/relational-workspace-v2.ts#L100-L218)<br>[`shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2.ts:65-111`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2.ts#L65-L111) |
 
 **Evidência**
@@ -349,6 +301,34 @@ Cerca de 150 linhas de SQL e validação a menos no servidor e cerca de 300 linh
 
 Médio: muda o contrato. Qualquer ferramenta interna que ainda chame 'center' passaria a receber invalid-request. O Grep não achou nenhuma em src/, workers/ nem scripts/.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **X8** — Leituras 'context' e 'center' (fichas das antigas Centrais) e buscas de aluno/professor/disciplina do workspace V2 ficaram sem consumidor após a retirada das Centrais ([`server/gradebook/application/operational-workspace/relational-workspace-v2.ts:68-217`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/operational-workspace/relational-workspace-v2.ts#L68-L217))
+
+  Correção proposta por esse lote:
+
+  Se o responsável confirmar que as Centrais não voltarão, abrir issue [BN][CONTRATO] (contrato compartilhado) e:
+  1. shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2.ts: remover WorkspaceBindingV2 (:20-27), WorkspaceOfferV2 (:28-33), WorkspaceCountsV2 (:34-42), WorkspaceCenterV2 (:47-58), os membros 'context' e 'center' das uniões OperationalWorkspaceRequestV2/ResponseV2 (:63-79, :82-111), os validadores binding/offer/counts/center (:157-213) e os ramos correspondentes em isOperationalWorkspaceRequestV2 (:222, :238-243), isOperationalWorkspaceResponseV2 (:260-261) e workspaceResponseMatchesRequestV2 (:286-296). Opcionalmente restringir WORKSPACE_KINDS_V2 a 'class-group' se a busca 'all'/'student'/'teacher'/'subject' também não tiver uso.
+  2. server/gradebook/application/operational-workspace/relational-workspace-v2.ts: apagar :68-165 e os ramos :188-217; manter bootstrap e search.
+  3. Testes: tests/gradebook/operational-workspace/relational-workspace-v2.test.ts (11 ocorrências), relational-workspace-client-v2.test.ts (4), relational-council-flag-v2.test.ts (1) e tests/gradebook/performance/relational-performance-ui-v2.test.ts.
+  4. src/adm-preview/main.tsx:98-104 continua válido (só usa a busca de turmas).
+  Validação: seletor de ano do Centro e catálogo de turmas do Painel do Aluno (inclusive turmas sem contas).
+- **C10** — Workspace operacional V2: operações 'center', 'context' e buscas por aluno/professor/disciplina sem consumidor e abertas à área 'painel-do-aluno' ([`server/gradebook/application/operational-workspace/relational-workspace-v2.ts:68-241`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/operational-workspace/relational-workspace-v2.ts#L68-L241))
+
+  Correção proposta por esse lote:
+
+  Issue [BN][CONTRATO]:
+  1) shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2.ts:63-79: remover as variantes 'context' e 'center' de OperationalWorkspaceRequestV2 e restringir 'search' a `kind: 'class-group'`; :89-109: remover as respostas 'context' e 'center'; :224 e :235-240: remover os ramos correspondentes do validador; remover os tipos de center/counts e as checagens de resposta (~291-294).
+  2) relational-workspace-v2.ts: apagar as linhas 68-165 e 188-218, e os imports de compareSourceSubjectPresentationV1 e PT_BR_COLLATOR_V1 (17-18). Substituir o CTE de busca (219-241) por:
+    SELECT 'class-group' AS kind,t.id,t.codigo AS label,t.nome AS description FROM gradebook.turma t
+    WHERE t.ano=$1 AND position(lower($2) in lower(t.codigo))>0
+    ORDER BY lower(t.codigo) COLLATE "C",t.id LIMIT $3 OFFSET $4
+    com parâmetros [request.year, request.query.trim(), request.limit + 1, request.offset].
+  3) Testes: ajustar tests/gradebook/operational-workspace/relational-workspace-v2.test.ts, relational-workspace-client-v2.test.ts e relational-council-flag-v2.test.ts, removendo os casos de 'center'/'context'. O preview (src/student-portal-admin-preview/preview-fetch-v1.tsx:269-289) já só simula class-group.
+  4) Validar com npm run verify e conferir o seletor de ano e o catálogo de turmas do Painel do Aluno.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: O código morto existe: nenhum arquivo em src/, workers/, functions/ ou scripts/ envia 'center' ou 'context'. A produção usa só 'bootstrap' (gradebook-year-provider.tsx:78-81) e 'search' com kind 'class-group' (admin-read-v2.ts:38-46). Três pontos do achado original precisavam de correção. (1) A rota não é restrita a ADMINISTRADOR: operational-workspace-routes-v1.ts:71 autoriza por área, com authorizeGradebookRuntimeV1(session, ['desempenho','importacao','painel-do-aluno']). Isso amplia o grupo de quem alcança as leituras sem uso. (2) A preservação foi uma decisão registrada, não um esquecimento: docs/gradebook/CENTERS_UI_RETIREMENT_20261009.md, tabela 'Fronteira preservada', e CONSUMER_MAP.md:13 ('operações context/center de compatibilidade ... permanecem'). Por isso a remoção precisa de issue [BN][CONTRATO] e de decisão do responsável. (3) A correção não listava os documentos nem os testes de busca por 'student'/'all' (212-256), que precisam de ajuste.
@@ -357,7 +337,7 @@ Verificador: O código morto existe: nenhum arquivo em src/, workers/, functions
 
 ---
 
-### ENX-006 · MÉDIA · Canal ao vivo 'acadêmico' (ADM e aluno) sem nenhum consumidor em produção: a outbox grava, reivindica e publica eventos que ninguém recebe
+### ENX-003 · MÉDIA · Canal ao vivo 'acadêmico' (ADM e aluno) sem consumidor: a outbox grava, reivindica e publica eventos que ninguém recebe
 
 | Campo | Valor |
 |---|---|
@@ -365,8 +345,8 @@ Verificador: O código morto existe: nenhum arquivo em src/, workers/, functions
 | Categoria | desnecessario |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C19 |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C19, X4, X7, X3, C46 |
 | Outros locais | [`workers/student-portal/index.ts:75-118`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/index.ts#L75-L118)<br>[`server/student-portal/composition/self-v1.ts:197-245`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/self-v1.ts#L197-L245)<br>[`server/student-portal/live/live-connect-v1.ts:31-62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-connect-v1.ts#L31-L62)<br>[`server/student-portal/live/live-outbox-v1.ts:139-201`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-outbox-v1.ts#L139-L201)<br>[`shared/student-portal-contracts/live-v1.ts:9-40`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/live-v1.ts#L9-L40)<br>[`shared/student-portal-contracts/ports-v1.ts:185`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/ports-v1.ts#L185)<br>[`migrations/student-portal/0017_security_event_priority_v1.sql`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0017_security_event_priority_v1.sql)<br>[`server/student-portal/composition/admin-rate-limit-v1.ts:12-19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/admin-rate-limit-v1.ts#L12-L19)<br>[`wrangler.student-portal.jsonc:70`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/wrangler.student-portal.jsonc#L70)<br>[`tests/student-portal/runtime/live-updates.workerd.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/live-updates.workerd.ts)<br>[`tests/student-portal/runtime/live-ordering-839.workerd.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/live-ordering-839.workerd.ts) |
 
 **Evidência**
@@ -377,11 +357,28 @@ O único cliente WebSocket do repositório abre apenas o canal de segurança. Em
 
 **Problema**
 
-Toda a infraestrutura do canal acadêmico funciona sem destinatário: a rota de upgrade do ADM, o caminho purpose=academic de /api/student/live, a retomada por cursor e a tabela de cabeça no DO. A maior parte das linhas da outbox é gravada no PostgreSQL, reivindicada (UPDATE), publicada por RPC num Durable Object, que ainda grava `live_head_v1` no SQLite, liquidada (outro UPDATE) e apagada depois de 7 dias, só para chegar a um DO sem sockets 'admin' ou a sockets de aluno que ignoram eventos que não são de segurança. Isso gera escrita contínua no banco, RPCs, logs de drenagem e código, além de um binding de rate limit (PORTAL_ADMIN_LIVE) mantido para uma funcionalidade inexistente. Também deixa aberta uma superfície sem uso: um aluno autenticado pode abrir um socket acadêmico (purpose ausente) e mandar 'resume' repetidamente para o DO único de toda a escola.
+Toda a parte acadêmica do canal ao vivo roda sem destinatário. O único cliente (src/features/student-portal/auth/student-session-v1.ts:235-240) abre /api/student/live com purpose=security e só trata 'reauthorize' e 'security-connected' (student-security-v1.ts:275-279). Desde 03/11/2026 o ADM não abre WebSocket (docs/student-portal/LIVE_DATA_V1.md; src/App.tsx:51-54). PortalAdminEntrypoint.fetch (workers/student-portal/index.ts:72-118) só é chamado em tests/student-portal/runtime/live-updates.workerd.ts:51 e live-ordering-839.workerd.ts:53. Mesmo assim, os triggers de migrations/student-portal/0017_security_event_priority_v1.sql gravam uma linha 'admin' para toda revisão e todo evento de portal listado (linhas 17-20 e 48-51), e uma linha 'student' para cada mudança acadêmica, inclusive de notas e conselho, que não é relevante para segurança (21-26). Cada linha é reivindicada (UPDATE), publicada por RPC no DO, que ainda grava live_head_v1 no SQLite (93-99 e 226-237), liquidada (outro UPDATE) e apagada depois de 7 dias. No DO, sockets de segurança só reagem a eventos securityRelevant (259-262), e não existem sockets 'admin' nem acadêmicos. Snapshot: live_event_outbox_v1 com ins 9714, upd 117251 e del 7481. Também ficam sem uso a retomada por cursor (liveResumeV1, head(), mensagens 'change'/'resync', 308-346), o caminho purpose ausente de self-v1.ts:204-236, o contrato liveAdminContextV1, a operação 'live' do limitador e o binding PORTAL_ADMIN_LIVE.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-Faça em etapas, numa issue própria. 1) Banco (maior ganho), com uma migration nova em migrations/student-portal/ que recria `student_portal.enqueue_revision_live_event_v1()` e `student_portal.enqueue_portal_live_event_v1()` (definidas por último em 0017_security_event_priority_v1.sql). Remova os INSERT de audiência 'admin' e mantenha só o INSERT 'student' quando o evento for relevante para segurança. ANTES (0017, revisão): `INSERT ... VALUES (NEW.event_id,'admin','gradebook',...)` + `IF NEW.affects_academic OR NEW.cause IN (...) THEN INSERT ... 'student' ...`. DEPOIS: `IF NEW.cause IN ('relation','academic-policy','portal-link') THEN INSERT ... (... ,'student','gradebook', ..., true) ON CONFLICT DO NOTHING; END IF;`. No evento de portal, faça o mesmo: só 'student' com `NEW.result='success' AND NEW.kind IN ('activated',...,'links-closed')`. 2) Código: (a) workers/student-portal/index.ts:75-118, remova `PortalAdminEntrypoint.fetch` e o import de `liveAdminContextV1`/`connectPortalLiveV1` se não houver outro uso; (b) shared/student-portal-contracts/live-v1.ts:9-15 e 33-40, remova `liveResumeV1` e `liveAdminContextV1`; ports-v1.ts:185, tire 'live' de `AdminOperationV1`, e ports-v1.ts:207, tire `fetch?`. Isso altera contrato, então registre em issue de contrato conforme AGENTS.md; (c) composition/admin-rate-limit-v1.ts:12 e 18, tire 'live'; config-v1.ts:28, `PORTAL_ADMIN_LIVE`; metrics-v1.ts:109, 'admin-live'; workers/student-portal/env.d.ts:20 e 52; (d) composition/self-v1.ts:204-207 e 231, exija `purpose === 'security'` (sem ele, 400) e remova o ramo 'academic'; live/live-connect-v1.ts:31-62, tire o parâmetro `purpose`/audiência 'admin'; (e) live-updates-v1.ts: remova `live_head_v1` (93-99), `head()` (136-141), a montagem de 'change'/'resync' (226-251) e a lógica de resume de `webSocketMessage` (308-346), que passa a fechar qualquer mensagem com 1003. `publish` fica só com o laço de reautorização dos sockets de segurança e devolve 'delivered'. Mantenha `presence`, `renewSecurity` e o buffer de sinais do DO 'admin'. 3) Testes: remova ou ajuste tests/student-portal/runtime/live-updates.workerd.ts e live-ordering-839.workerd.ts (partes acadêmicas/admin) e acrescente uma regressão pontual: um evento de notas não gera linha na outbox, e um evento 'session-revoked' gera uma única linha 'student' com security_relevant=true. 4) Retirar o binding `PORTAL_ADMIN_LIVE` de wrangler.student-portal.jsonc:70 exige autorização explícita (recurso Cloudflare): faça isso numa etapa separada. Validação: `npm run verify`. Depois do deploy, compare `n_tup_ins` de live_event_outbox_v1 por dia (deve cair para a fração de eventos de segurança) e confirme no Portal que 'Sair em todos os aparelhos' continua derrubando a sessão aberta.
+Faça numa issue própria, com registro de contrato para as mudanças em shared/.
+1) Banco: crie uma migration nova em migrations/student-portal/ (por exemplo 0036_live_outbox_security_only_v1.sql) com o mesmo cabeçalho de 0017 (BEGIN, lock_timeout, statement_timeout, SECURITY DEFINER, search_path). Ela recria student_portal.enqueue_revision_live_event_v1() e enqueue_portal_live_event_v1(), definidas por último em 0017:10-58.
+- Revisão. ANTES (0017:17-26): INSERT 'admin','gradebook' incondicional, seguido de IF NEW.affects_academic OR NEW.cause IN ('relation','council','academic-policy','portal-link') THEN INSERT 'student'. DEPOIS: IF NEW.academic_year <> 2026 OR NEW.cause NOT IN ('relation','academic-policy','portal-link') THEN RETURN NEW; END IF; INSERT ... VALUES (NEW.event_id,'student','gradebook',NEW.academic_year,NEW.data_version,NEW.student_ids,NEW.occurred_at,true) ON CONFLICT (source_event_id,audience,domain) DO NOTHING;
+- Portal (0017:48-55). Remova o INSERT 'admin'. Insira 'student' só quando NEW.result='success' AND NEW.kind IN ('activated','password-reset','account-reset','qr-regenerated','blocked','unblocked','session-revoked','settings-changed','links-closed'), com security_relevant=true.
+- Na mesma migration, descarte as pendências inúteis: DELETE FROM student_portal.live_event_outbox_v1 WHERE delivered_at IS NULL AND (audience='admin' OR NOT security_relevant);
+2) Worker, publicado depois da migration:
+(a) workers/student-portal/index.ts:72-118: remova PortalAdminEntrypoint.fetch e os imports que ficam sem uso (linhas 4, 6, 28 e 30: ERROR_HTTP_V1, portalFailureV1/portalJsonV1, liveAdminContextV1 e connectPortalLiveV1). limitAdminOperationV1 continua em uso por limitOperation.
+(b) shared/student-portal-contracts/live-v1.ts:9-15 e 33-40: remova liveResumeV1 e liveAdminContextV1. Mantenha liveAudienceV1 com 'admin', porque o DO 'admin:2026' continua guardando os sinais (signals-v1.ts:17-18). Em ports-v1.ts:185, tire 'live' de AdminOperationV1; em ports-v1.ts:207, tire fetch?.
+(c) composition/admin-rate-limit-v1.ts:12 e 18 (tirar 'live'), config-v1.ts:28 (PORTAL_ADMIN_LIVE), metrics-v1.ts:109 ('admin-live') e workers/student-portal/env.d.ts:20 e 52.
+(d) composition/self-v1.ts:204-207: exija purpose === 'security' (sem ele, 400) e simplifique 231-236 para o caso de segurança. Em live/live-connect-v1.ts:31-62, tire o ramo 'academic'.
+(e) live/live-updates-v1.ts: remova live_head_v1 (93-99), head() (136-141), a montagem change/resync (226-251) e o resume de webSocketMessage (320-345). Esse método passa a fechar qualquer mensagem com 1003; o 'security-ping' é auto-resposta e não chega ali. publish mantém o laço que fecha sockets vencidos e chama reauthorizeV1 quando event.securityRelevant, e devolve 'delivered'. Em live-connect-v1.ts:13, tire 'duplicate' do retorno. Mantenha presence, renewSecurity e o buffer de sinais.
+3) Testes (grep 'live_event_outbox_v1' e 'portal-admin.internal'):
+- Ajuste: tests/student-portal/runtime/live-updates.workerd.ts e live-ordering-839.workerd.ts (partes admin e acadêmica); tests/student-portal/admin/security-outbox-1102.postgres.ts (43, 93 e 163 esperam duas linhas por ORDER BY audience); tests/student-portal/security/security-outbox-1102.test.ts; tests/student-portal/admin/birth-fast-ack-v1.postgres.ts; tests/student-portal/runtime/live-delivery-839.postgres.ts; tests/student-portal/persistence/live-outbox-v1.test.ts, live-coverage-839.test.ts e live-drain-budget-v1.test.ts; tests/live-data/live-consumer-inventory-970.test.ts; tests/student-portal/admin/rls-859.postgres.ts; tests/student-portal/frontend-integration/fixture-v1.ts.
+- Nos harnesses que aplicam migrations por lista explícita, acrescente a nova quando o teste depender do comportamento novo.
+- Regressão pontual: um evento 'marks' não gera linha, e um 'session-revoked' gera uma única linha 'student' com security_relevant=true.
+4) Documentação: docs/student-portal/LIVE_DATA_V1.md (itens 'Push remoto' e 'Durabilidade, autorização e retomada') e migrations/student-portal/README.md.
+5) Retirar o binding PORTAL_ADMIN_LIVE de wrangler.student-portal.jsonc:70 é mudança em recurso Cloudflare e exige autorização explícita, em etapa separada.
+Validação: npm run verify. Depois do deploy, n_tup_ins e n_tup_upd de live_event_outbox_v1 devem cair para a fração de eventos de segurança, e live_retrying deve ficar em 0 no painel. Confirme no Portal que 'Sair em todos os aparelhos' continua derrubando a sessão aberta.
 
 **Ganho**
 
@@ -391,9 +388,69 @@ Elimina a maior parte das escritas e RPCs da outbox ao vivo, cerca de 250 linhas
 
 Médio: remove um contrato e uma rota privada. Se existir algum consumidor fora deste repositório para o canal admin, ele perde as notificações. O grep não encontrou nenhum.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **X4** — Outbox do live: eventos 'admin' e eventos do canal acadêmico do aluno não têm consumidor em produção ([`migrations/student-portal/0017_security_event_priority_v1.sql:10-58`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0017_security_event_priority_v1.sql#L10-L58))
+
+  Correção proposta por esse lote:
+
+  1) Migration nova migrations/student-portal/0036_live_outbox_security_only_v1.sql (BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s'), com CREATE OR REPLACE das duas funções de 0017:
+  - enqueue_revision_live_event_v1 (0017:10-29), DEPOIS:
+  ```sql
+  IF NEW.academic_year <> 2026 OR NEW.cause NOT IN ('relation','academic-policy','portal-link') THEN RETURN NEW; END IF;
+  INSERT INTO student_portal.live_event_outbox_v1(source_event_id,audience,domain,academic_year,version,student_ids,occurred_at,security_relevant)
+  VALUES (NEW.event_id,'student','gradebook',NEW.academic_year,NEW.data_version,NEW.student_ids,NEW.occurred_at,true)
+  ON CONFLICT (source_event_id,audience,domain) DO NOTHING;
+  RETURN NEW;
+  ```
+  - enqueue_portal_live_event_v1 (0017:31-58): `IF NEW.result <> 'success' OR NEW.kind NOT IN ('activated','password-reset','account-reset','qr-regenerated','blocked','unblocked','session-revoked','settings-changed','links-closed') THEN RETURN NEW; END IF;` e um único INSERT 'student','portal' com security_relevant true, mantendo o cálculo de event_account/event_class (45-47). Sai o INSERT 'admin' de 48-51.
+  - No fim: `DELETE FROM student_portal.live_event_outbox_v1 WHERE delivered_at IS NULL AND (audience='admin' OR NOT security_relevant);`. Registrar em migrations/student-portal/README.md.
+  2) workers/student-portal/index.ts: remover o override fetch de PortalAdminEntrypoint (75-118) e os imports que ficarem sem uso (28 liveAdminContextV1, 30 connectPortalLiveV1, 3 limitAdminOperationV1 só se não restar uso, mas limitOperation (119-121) ainda o usa, então ele fica). Manter limitOperation, drainLive, monitoring*, query, command e prepareReconciliationCredentials.
+  3) Remover liveAdminContextV1 (shared/student-portal-contracts/live-v1.ts:33-40), a operação 'live' de server/student-portal/composition/admin-rate-limit-v1.ts (12 e 18), PORTAL_ADMIN_LIVE de composition/config-v1.ts:28, wrangler.student-portal.jsonc:70 e workers/student-portal/env.d.ts:20 e :52, e 'admin-live' de observability/metrics-v1.ts:109. live-v1 e AdminOperationV1 são contratos compartilhados: abrir issue [CONTRATO] antes.
+  4) Canal acadêmico: em server/student-portal/composition/self-v1.ts:206, trocar `if (purpose !== null && purpose !== 'security')` por `if (purpose !== 'security')` e fixar 'security' em 231-236. Em live-updates-v1.ts, remover live_head_v1 (93-99), head() (136-141), a mensagem change/resync de publish (224-251; publish passa a só reautorizar sockets de segurança e fechar os expirados) e o fluxo resume de webSocketMessage (320-346; qualquer mensagem passa a fechar com 1003). Manter matches (268-274), renewSecurity (189-222) e presence (277-306). liveResumeV1 em live-v1.ts fica sem uso: remover na mesma issue [CONTRATO].
+  5) Como publish ficará raro, fechar sockets expirados nos laços que já leem o attachment: em presence e renewSecurity, `if (Date.parse(identity.expiresAt) <= now) { socket.close(4401, 'authorization-expired'); continue; }`.
+  6) Testes a adaptar: tests/student-portal/runtime/live-updates.workerd.ts e live-ordering-839.workerd.ts (deixam de testar /live admin e o canal acadêmico); tests/student-portal/persistence/live-outbox-v1.test.ts, live-coverage-839.test.ts, runtime/live-delivery-839.postgres.ts, smoke/composition.postgres.ts, smoke/monitoring-969.postgres.ts, admin/birth-fast-ack-v1.postgres.ts e tests/admin-rate-limit-v1.test.ts (asserções de linhas 'admin', de eventos não relevantes ou da operação 'live'). Manter tests/student-portal/security/security-outbox-1102.test.ts e admin/security-outbox-1102.postgres.ts, ajustando só a contagem de linhas. Atualizar docs/student-portal/LIVE_DATA_V1.md:17.
+  7) Validação: npm run verify. Depois do deploy, `SELECT audience,security_relevant,count(*) FROM student_portal.live_event_outbox_v1 WHERE created_at>now()-interval '1 day' GROUP BY 1,2` deve listar só student/true. 'Encerrar sessões' de uma conta de teste deve desconectar a aba do aluno, e a presença no Painel deve continuar contando.
+- **X7** — Outbox ao vivo grava, reivindica, publica e apaga eventos que nenhum socket recebe (audiência admin e avisos acadêmicos sem relevância de segurança) ([`migrations/student-portal/0017_security_event_priority_v1.sql:10-56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0017_security_event_priority_v1.sql#L10-L56))
+
+  Correção proposta por esse lote:
+
+  1) Criar migrations/student-portal/0037_live_outbox_security_only_v1.sql (BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s'). Redefinir student_portal.enqueue_revision_live_event_v1() com o mesmo cabeçalho de 0017:10-14 e corpo: `IF NEW.academic_year<>2026 OR NEW.cause NOT IN ('relation','academic-policy','portal-link') THEN RETURN NEW; END IF; INSERT INTO student_portal.live_event_outbox_v1(source_event_id,audience,domain,academic_year,version,student_ids,occurred_at,security_relevant) VALUES (NEW.event_id,'student','gradebook',NEW.academic_year,NEW.data_version,NEW.student_ids,NEW.occurred_at,true) ON CONFLICT (source_event_id,audience,domain) DO NOTHING; RETURN NEW;`. Isso remove a inserção 'admin' (0017:17-20) e restringe a 'student' (0017:21-26). Redefinir student_portal.enqueue_portal_live_event_v1() com cabeçalho igual a 0017:31-38 e: `IF NEW.result IS DISTINCT FROM 'success' OR NEW.kind NOT IN ('activated','password-reset','account-reset','qr-regenerated','blocked','unblocked','session-revoked','settings-changed','links-closed') THEN RETURN NEW; END IF;`. Manter o cálculo de event_account/event_class (0017:44-46) e só o INSERT 'student' com security_relevant=true, apagando o INSERT 'admin' (0017:48-51). Ao final: `DELETE FROM student_portal.live_event_outbox_v1 WHERE delivered_at IS NULL AND (audience='admin' OR NOT security_relevant);`. CREATE OR REPLACE preserva dono e grants. 2) Opcional, como limpeza de código morto no mesmo PR ou num separado: remover o override fetch de PortalAdminEntrypoint (workers/student-portal/index.ts:75-118) e os imports liveAdminContextV1/connectPortalLiveV1 (linhas 28 e 30); remover liveAdminContextV1 (shared/student-portal-contracts/live-v1.ts:33) e a operação 'live' de server/student-portal/composition/admin-rate-limit-v1.ts:12 e shared/student-portal-contracts/ports-v1.ts:185, conferindo antes com grep se 'live' ainda é usado em metrics-v1.ts:18/96 e self-v1.ts:212-214 (esses são do aluno e ficam). 3) Testes: ajustar as contagens de tests/student-portal/runtime/live-delivery-839.postgres.ts (dispatch passa a contar só eventos de segurança) e, se o passo 2 for feito, tests/student-portal/runtime/live-ordering-839.workerd.ts e live-updates.workerd.ts (socket admin). Acrescentar um teste: importação de notas (cause 'marks') não cria linha no outbox; 'relation' cria uma linha 'student' com security_relevant=true. 4) Validar em produção: `SELECT audience,security_relevant,count(*) FROM student_portal.live_event_outbox_v1 WHERE occurred_at>now()-interval '1 day' GROUP BY 1,2` deve listar só student/true.
+- **X3** — Canal live do Centro sem consumidor: todo evento do Banco/Portal grava e entrega uma linha 'admin' que ninguém recebe ([`migrations/student-portal/0017_security_event_priority_v1.sql:16-51`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0017_security_event_priority_v1.sql#L16-L51))
+
+  Correção proposta por esse lote:
+
+  1) Nova migration migrations/student-portal/0036_live_admin_audience_off_v1.sql (a última existente é a 0035), dentro de BEGIN/COMMIT com SET LOCAL lock_timeout/statement_timeout. Fazer CREATE OR REPLACE das duas funções copiando exatamente a versão da 0017 (LANGUAGE plpgsql, SECURITY DEFINER, SET search_path = pg_catalog, student_portal), sem os INSERT de 'admin': em enqueue_revision_live_event_v1 remover 0017:17-20 e manter o IF 21-26; em enqueue_portal_live_event_v1 remover 0017:48-51 e manter 52-55. A 0017 é a última redefinição: o grep mostra só 0011 e 0017. Em seguida, DELETE FROM student_portal.live_event_outbox_v1 WHERE audience='admin' AND delivered_at IS NULL. Manter o CHECK student_portal_live_event_audience_v1 (0011:21) até o código novo estar publicado. Atualizar migrations/student-portal/README.md.
+  2) workers/student-portal/index.ts:75-118: remover o override fetch de PortalAdminEntrypoint e manter limitOperation, drainLive, monitoring* e os demais RPC. Remover o import da linha 28 e liveAdminContextV1 em shared/student-portal-contracts/live-v1.ts:33-40, cujo único uso é index.ts.
+  3) Depois da migration: estreitar audience para 'student' em server/student-portal/live/live-connect-v1.ts:26 e 36, em live-outbox-v1.ts:15 (rowV1) e no ramo admin de consistentIdentityV1 (live-updates-v1.ts:68). Confirmar se livePublishEventV1 em shared/student-portal-contracts/live-v1.ts aceita 'admin' e estreitar.
+  4) server/http/security.ts:38-41: remover o ramo status 101 e o comentário. Atualizar tests/security.test.ts:97, que verifica esse ramo.
+  5) Manter ADMIN_AUTOMATIC_READS_V1 (decisão do responsável) e acrescentar no comentário de src/App.tsx:51-53 que religar o relógio não religa canal live.
+  6) Testes: adaptar tests/student-portal/runtime/live-ordering-839.workerd.ts (53 e 113) e live-updates.workerd.ts (51 e 114) para a audiência student ou remover os casos admin. Ajustar tests/student-portal/persistence/live-outbox-v1.test.ts:37 e 97 (linhas 'admin'), tests/student-portal/admin/birth-fast-ack-v1.postgres.ts:113 (espera linha admin no outbox) e, se necessário, a lista de caminhos em tests/admin-rate-limit-v1.test.ts:146. Rodar os testes de outbox e npm run verify.
+  7) Validação: depois da migration, SELECT audience, count(*) FROM student_portal.live_event_outbox_v1 WHERE delivered_at IS NULL GROUP BY 1 deve mostrar só 'student'. O Portal do Aluno continua recebendo atualizações (publicar uma nota e conferir no Portal).
+- **C46** — O WebSocket administrativo PortalAdminEntrypoint.fetch não tem consumidor em produção e forja authenticatedAt para passar na checagem de frescor ([`workers/student-portal/index.ts:75-118`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/index.ts#L75-L118))
+
+  Correção proposta por esse lote:
+
+  1) workers/student-portal/index.ts:75-118: remover o método `override async fetch(request)` de PortalAdminEntrypoint. A classe continua com limitOperation, drainLive, monitoring*, query, prepareReconciliationCredentials e command.
+  2) Remover os imports que ficam sem uso no arquivo: linha 4 (`ERROR_HTTP_V1`, usado só na 105), linha 6 (`portalFailureV1, portalJsonV1`, usados só nas 92 e 105), linha 28 (`liveAdminContextV1`) e linha 30 (`connectPortalLiveV1`, usado só na 111). Conferir com `npm run typecheck`.
+  3) shared/student-portal-contracts/live-v1.ts:33-40: remover `liveAdminContextV1` (o único uso é index.ts:28). shared/student-portal-contracts/ports-v1.ts:207: remover `fetch?(request: Request): Promise<Response>;`. Como é contrato compartilhado, abrir issue de contrato própria, conforme o AGENTS.md.
+  4) Num passo seguinte (outra entrega): tirar 'live' de server/student-portal/composition/admin-rate-limit-v1.ts:12 e :18, de AdminOperationV1 (ports-v1.ts:185), PORTAL_ADMIN_LIVE de composition/config-v1.ts:28 e de env.d.ts:20 e :52, e 'admin-live' de observability/metrics-v1.ts:109. Retirar o binding de wrangler.student-portal.jsonc exige autorização explícita (recurso Cloudflare).
+  5) Testes: em tests/student-portal/runtime/live-updates.workerd.ts:43-54 e live-ordering-839.workerd.ts (abertura do socket admin via x-admin-*), remover os casos de socket admin ou trocá-los por asserções no Durable Object (publish/presence) sem a rota HTTP.
+  Validação: `npm run typecheck` e `npm run test:student-portal-runtime`, depois `npm run verify`. Em produção, o Centro continua listando contas e publicação, porque não dependia dessa rota.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O problema existe. O único cliente WebSocket é student-session-v1.ts:235-240, que abre sempre com purpose=security. O ADM não abre socket desde 03/11/2026: docs/student-portal/LIVE_DATA_V1.md e src/App.tsx:51-54 (ADMIN_AUTOMATIC_READS_V1 = false). O grep de 'portal-admin.internal' só encontra os dois testes workerd. Os triggers de 0017:17-26 e 48-55, que nenhuma migration posterior redefine, gravam linhas 'admin' e 'student' que o DO ignora quando não são de segurança (live-updates-v1.ts:259-263). A severidade média é razoável. O roteiro, porém, estava incompleto em quatro pontos. (1) Deixava de lado mais de dez testes que esperam linhas 'admin'/'student', entre eles security-outbox-1102.postgres.ts:43/93/163, que ordena por audience. (2) Não tratava as pendências antigas de 'admin' e de eventos fora de segurança. (3) Não removia os imports que ficam sem uso em index.ts. (4) Não atualizava LIVE_DATA_V1.md. Também precisa manter 'admin' em liveAudienceV1, porque o DO 'admin' guarda os sinais operacionais (signals-v1.ts:17-18).
+
+</details>
+
 ---
 
-### ENX-007 · MÉDIA · Fila legada student_portal.publication_job não recebe linhas desde 14/09/2026, mas ainda alimenta a métrica 'Publicações aguardando' da Saúde (sempre 0) e várias consultas/UPDATEs
+### ENX-004 · MÉDIA · Fila legada student_portal.publication_job sem escritor desde o corte para a V2 ainda alimenta a métrica 'Publicações aguardando' da Saúde (sempre 0), UPDATEs inúteis e uma coluna sempre 0 no histórico
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 não mexe na fila publication_job, na Saúde, nos contratos de system-health nem no student-portal. Ela só acrescenta dois imports no topo de src/adm-preview/main.tsx, o que desloca as chaves backlog/exhausted/publicationDue/oldestPublicationDueMs do mock de 53-56 para 55-58. A correção continua igual; só essas linhas mudam.
 
 | Campo | Valor |
 |---|---|
@@ -401,8 +458,9 @@ Médio: remove um contrato e uma rota privada. Se existir algum consumidor fora 
 | Categoria | codigo-morto |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X8 |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | X8, C04, C20, C19 |
 | Outros locais | [`shared/student-portal-contracts/ports-v1.ts:72-80`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/ports-v1.ts#L72-L80),144<br>[`server/student-portal/persistence/postgres-persistence-v1.ts:24`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/persistence/postgres-persistence-v1.ts#L24),820-842<br>[`server/student-portal/admin/queries-v1.ts:295-316`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/queries-v1.ts#L295-L316)<br>[`server/student-portal/admin/population-v1.ts:97-99`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/population-v1.ts#L97-L99)<br>[`server/student-portal/policies/policy-service-v1.ts:482-484`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/policies/policy-service-v1.ts#L482-L484)<br>[`server/student-portal/maintenance/retention-v1.ts:28-31`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/maintenance/retention-v1.ts#L28-L31)<br>[`server/student-portal/observability/health-history-v1.ts:55-62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/health-history-v1.ts#L55-L62),87<br>[`server/student-portal/observability/health-review-v1.ts:28`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/health-review-v1.ts#L28)<br>[`shared/system-health-v1.ts:8-11`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/system-health-v1.ts#L8-L11),75-78,92-96<br>[`shared/system-health-history-v1.ts:14`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/system-health-history-v1.ts#L14),59,79<br>[`src/platform/system-health-page-v1.tsx:298-316`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-page-v1.tsx#L298-L316),345-351,451<br>[`src/platform/system-health-history-panel-v1.tsx:226`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/system-health-history-panel-v1.tsx#L226),248<br>[`src/adm-preview/main.tsx:54-56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/adm-preview/main.tsx#L54-L56)<br>[`migrations/student-portal/0009_publication_cutover_guard_v2.sql:18-20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0009_publication_cutover_guard_v2.sql#L18-L20)<br>[`migrations/student-portal/0019_remove_legacy_projection_v1.sql:110-113`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0019_remove_legacy_projection_v1.sql#L110-L113)<br>[`migrations/student-portal/0008_atomic_publication_v2.sql:198-222`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0008_atomic_publication_v2.sql#L198-L222)<br>[`migrations/observability/0001_portal_health_history_v1.sql:14`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/observability/0001_portal_health_history_v1.sql#L14),40 |
 
 **Evidência**
@@ -418,47 +476,33 @@ maintenance-health-v1.ts:74-85:
 
 **Problema**
 
-A publicação do Portal migrou para o modelo V2 (publication_source_v2/publication_release_v2) e a fila publication_job ficou congelada: nada a escreve, o próprio banco bloqueia INSERT e as 1.119 linhas são de 13–14/09/2026. Mesmo assim o código continua: (1) calculando 4 agregados sobre ela a cada leitura de saúde e a cada amostra de 5 minutos; (2) mostrando na tela Saúde uma métrica 'Publicações aguardando' e uma linha de fila que nunca sairão de 0/normal, dando a falsa impressão de que a publicação atual está monitorada ali; (3) gravando publication_due (sempre 0) em system_health.portal_sample_v1; (4) executando UPDATEs 'SET state=failed' inúteis em population-v1.ts:97-99, policy-service-v1.ts:482-484 e na função SQL synchronize_profiles_v1 (0019:110-113); (5) mantendo um JOIN em readAdminHealthV1 (queries-v1.ts:300-306) e uma família de retenção (retention-v1.ts:28-31). É código e dado sem função, com custo de manutenção e uma métrica enganosa. Observação: a tabela irmã student_portal.publication NÃO é candidata — 353 linhas ainda servem de 'piso legado' em scoped-source-v2.ts:48-49 na geração atual.
+A publicação do Portal migrou para a V2 (publication_source_v2/publication_release_v2), e a fila student_portal.publication_job ficou congelada. Nada a escreve: enqueuePublication (postgres-persistence-v1.ts:820-842, contrato ports-v1.ts:144) não tem chamador. O próprio banco recusa INSERT com a V2 ativa (gatilho student_portal_legacy_job_guard_v2, 0009:18-20), e as 1.119 linhas são do período do corte. Mesmo assim o código continua a: (1) calcular 4 agregados sobre ela (exhausted, backlog, publication_due e oldest_publication_due_ms, em maintenance-health-v1.ts:74-85) a cada leitura de saúde e a cada amostra de 5 minutos; (2) mostrar na Saúde a métrica 'Publicações aguardando' e a linha 'Publicações prontas para processamento' (system-health-page-v1.tsx:298-316, :345-351, :451), além da coluna do histórico (system-health-history-panel-v1.tsx:226/248), que nunca saem de 0/normal e dão a falsa impressão de que a publicação atual é monitorada ali; (3) gravar publication_due, sempre 0, em system_health.portal_sample_v1 (health-history-v1.ts:55-62); (4) executar UPDATEs `SET state='failed'` sem efeito em population-v1.ts:97-99, policy-service-v1.ts:482-484 e na função synchronize_profiles_v1 (0019:110-113); (5) manter um JOIN com publication_job em readAdminHealthV1 (queries-v1.ts:298-306, chamado por api-v1.ts:176 e queries-v2.ts:100). A retenção existente (retention-v1.ts:28-31, 12 meses) apagará as linhas antigas a partir de setembro de 2027, mas a estrutura, as consultas e a métrica seguem sem função. A tabela irmã student_portal.publication não é candidata, porque ainda serve de piso legado na V2.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-Roteiro em 3 passos (ordem obrigatória, como em student-portal/0019):
+Ordem obrigatória: A → B1 → B2 → C. Portal (deploy-student-portal.yml) e Pages (deploy-cloudflare-pages.yml) são publicados separadamente, e shared/system-health-v1.ts:87 e shared/system-health-history-v1.ts:59 validam chaves exatas. Por isso as chaves não podem sumir dos dois lados num só passo.
 
-Passo A — migration antes do deploy (inofensiva ao código atual): criar migrations/observability/0003_publication_due_default_v1.sql com `ALTER TABLE system_health.portal_sample_v1 ALTER COLUMN publication_due SET DEFAULT 0;` para que o código novo possa omitir a coluna.
+A — migration antes de tudo, inofensiva ao código atual: migrations/observability/0003_publication_due_default_v1.sql com `BEGIN; SET LOCAL lock_timeout='2s'; ALTER TABLE system_health.portal_sample_v1 ALTER COLUMN publication_due SET DEFAULT 0; COMMIT;`. Hoje a coluna é NOT NULL sem default (0001:14), e o INSERT concede só as colunas listadas (0001:40-42).
 
-Passo B — código (um PR):
-1. shared/student-portal-contracts/ports-v1.ts:72-80 remover `export interface PublicationJobV1 {...}` e :144 remover `enqueuePublication(job: PublicationJobV1): Promise<'created' | 'existing'>;`.
-2. server/student-portal/persistence/postgres-persistence-v1.ts:24 remover `PublicationJobV1,` do import e :820-842 remover o método `enqueuePublication` inteiro.
-3. server/student-portal/observability/maintenance-health-v1.ts: no schema (:9-12) remover `exhausted`, `backlog`, `publication_due`, `oldest_publication_due_ms`; em maintenanceStatusV1 (:24) ANTES `if (row.overdue_ip || row.exhausted)` → DEPOIS `if (row.overdue_ip)` e (:29) remover `row.backlog ||`; na consulta remover as linhas 74-85; no retorno (:97-100) remover `backlog`, `exhausted`, `publicationDue`, `oldestPublicationDueMs`.
-4. shared/system-health-v1.ts:8-11 e :75-78 remover os 4 campos do tipo e de maintenanceKeys; :92-96 tirar 'backlog','exhausted' do every de booleanos, 'publicationDue' do every de inteiros e 'oldestPublicationDueMs' do every de números.
-5. shared/system-health-history-v1.ts:14, :59 e :79 remover publicationDue; server/student-portal/observability/health-history-v1.ts:55 ANTES `(serving_enabled, credentials_configured, maintenance_state, publication_due,` → DEPOIS sem `publication_due,` e ajustar VALUES ($1..$6) removendo `maintenance.publicationDue` (:62); :87 e health-review-v1.ts:28 remover `'publicationDue', publication_due,` do jsonb_build_object.
-6. src/platform/system-health-page-v1.tsx: remover o componente PublicationMetric (:298-316), seu uso (:451) e o item `id: 'publication'` da QueueTable (:345-351); system-health-history-panel-v1.tsx: remover a coluna 'Publicações aguardando' (:226) e a célula (:248). src/adm-preview/main.tsx:54-56 remover os 3 campos do mock.
-7. server/student-portal/admin/queries-v1.ts:295-316 (readAdminHealthV1): eliminar o Promise.all e o SELECT com JOIN publication_job; DEPOIS: `const maintenance = await portalMaintenanceHealthV1(tx); return { status: maintenance.status === 'intervention' ? 'intervention' : maintenance.status === 'attention' ? 'attention' : 'normal' };` (ou simplesmente `{ status: maintenance.status }`).
-8. server/student-portal/admin/population-v1.ts:97-99 e server/student-portal/policies/policy-service-v1.ts:482-484 remover o `await tx.unsafe("UPDATE student_portal.publication_job SET state='failed'...")`.
-9. server/student-portal/maintenance/retention-v1.ts:28-31 remover a família `jobs` (o retorno deixa de ter a chave `jobs`; ajustar quem lê esse Record, se houver).
-10. Testes que referenciam publication_job/enqueuePublication e precisam de ajuste: tests/student-portal/admin/rls-859.postgres.ts, import-auto-update.postgres.ts, admin-v1.test.ts, atomic-publication-v2.postgres.ts, persistence/migrations-v1.test.ts, policies/policy-service-v1.test.ts, smoke/monitoring-969.postgres.ts, recovery/quarantine-synthetic-v1.ts.
+B1 — PR de transição (consumidores tolerantes, UI sem a métrica):
+1. shared/system-health-v1.ts:8-11: tornar opcionais `backlog?`, `exhausted?`, `publicationDue?` e `oldestPublicationDueMs?`. Em :70-85, isPortalMaintenanceSampleV1 passa a aceitar dois formatos: `exact(value, maintenanceKeys) || exact(value, currentMaintenanceKeys)`, onde currentMaintenanceKeys é a lista sem as 4 chaves. As verificações de :89-97 só se aplicam às chaves legadas quando presentes.
+2. shared/system-health-history-v1.ts:14, :59 e :79: tornar publicationDue opcional e aceitar o ponto com ou sem a chave.
+3. src/platform/system-health-page-v1.tsx: remover PublicationMetric (:298-316), seu uso (:451) e o item `id: 'publication'` de QueueTable (:345-351). src/platform/system-health-history-panel-v1.tsx: remover a coluna (:226) e a célula (:248). src/adm-preview/main.tsx:54-56: remover os campos do mock.
+4. Publicar Portal e Pages, nesta ordem ou na inversa: os dois formatos são aceitos.
 
-Passo C — migration depois do deploy: migrations/student-portal/0036_drop_publication_job_v1.sql:
-```sql
-BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s';
-DO $$ BEGIN
-  IF NOT EXISTS(SELECT 1 FROM student_portal.publication_control_v2 WHERE enabled)
-    THEN RAISE EXCEPTION 'scoped-v2-required'; END IF;
-  IF EXISTS(SELECT 1 FROM student_portal.publication_job WHERE state IN ('queued','running'))
-    THEN RAISE EXCEPTION 'publication-job-pending'; END IF;
-END $$;
--- corpo ATUAL de produção (obter com pg_get_functiondef: docs/infra/supabase-current-baseline-v1/README.md marca synchronize_profiles_v1 como 'opaca'), removendo só o bloco
---   IF v_scope_changed OR v_state<>'eligible' THEN UPDATE student_portal.publication_job ... END IF;  (0019:110-113)
-CREATE OR REPLACE FUNCTION student_portal.synchronize_profiles_v1(...) ...;
--- activate_scoped_publication_v2 (0008:185-224) ainda é chamada pelos fixtures de teste após o replay: recriá-la sem o IF EXISTS(... publication_job ...), sem o INSERT ... FROM student_portal.publication_job e sem o UPDATE publication_job (a adoção de pendências já ocorreu no cutover).
-CREATE OR REPLACE FUNCTION student_portal.activate_scoped_publication_v2() ...;
-DROP TABLE student_portal.publication_job;   -- leva junto o trigger student_portal_legacy_job_guard_v2
-ALTER TABLE system_health.portal_sample_v1 DROP COLUMN publication_due;
-COMMIT;
-```
-PL/pgSQL não registra dependência de tabela: sem os CREATE OR REPLACE, o DROP passa mas synchronize_profiles_v1 quebraria em tempo de execução (população/ciclo de vida do Portal). Manter guard_legacy_publication_writer_v2 (ainda protege student_portal.publication).
-Opcional no mesmo PR: hasLiveOutboxV1 (maintenance-health-v1.ts:36-41/47) só existe para catálogos pré-0011; em produção live_pending nunca foi nulo em 8589 amostras — avaliar removê-lo se os harnesses de teste puderem usar o catálogo atual.
-Validação: `npm run typecheck`, testes direcionados de observability/admin do Portal, `npm run test:student-portal-postgres` (replay de migrations), e na Saúde conferir que o painel continua 'Normal' sem a métrica removida.
+B2 — PR que retira o produtor e o código morto:
+5. server/student-portal/observability/maintenance-health-v1.ts: no schema (:9-12) remover exhausted, backlog, publication_due e oldest_publication_due_ms. Em maintenanceStatusV1, trocar `if (row.overdue_ip || row.exhausted)` (:24) por `if (row.overdue_ip)` e remover `row.backlog ||` (:28). Remover as linhas 74-85 da consulta e, no retorno (:97-100), backlog, exhausted, publicationDue e oldestPublicationDueMs.
+6. server/student-portal/observability/health-history-v1.ts:55-57: trocar `(serving_enabled, credentials_configured, maintenance_state, publication_due, live_pending, waiting_connections, read_duration_ms) VALUES ($1,$2,$3,$4,$5,$6,$7)` pela lista sem publication_due e `VALUES ($1,$2,$3,$4,$5,$6)`, retirando `maintenance.publicationDue` (:62). Em :87 e em health-review-v1.ts:28, remover `'publicationDue', publication_due,` do jsonb_build_object.
+7. server/student-portal/admin/queries-v1.ts:295-316: readAdminHealthV1 passa a ser `const maintenance = await portalMaintenanceHealthV1(tx); return { status: maintenance.status };`. O parâmetro `query` fica sem uso; mantê-lo com `_query`, ou ajustar os chamadores api-v1.ts:176 e queries-v2.ts:100.
+8. Remover o `await tx.unsafe("UPDATE student_portal.publication_job SET state='failed'...")` em server/student-portal/admin/population-v1.ts:97-99 e em server/student-portal/policies/policy-service-v1.ts:482-484 (o comentário da :481 sai junto).
+9. server/student-portal/maintenance/retention-v1.ts:28-31: remover a família `jobs`. Os chamadores (composition/scheduled-v1.ts:39 e os testes admin-v1.test.ts:847, runtime/migrations.postgres.ts:2255-2259 e security/audit-retention-v1.test.ts) só leem rawIp/audit ou a soma; conferir.
+10. shared/student-portal-contracts/ports-v1.ts: remover PublicationJobV1 (:72-80) e enqueuePublication (:144). server/student-portal/persistence/postgres-persistence-v1.ts: remover o import (:24) e o método (:820-842).
+11. Testes a ajustar: tests/student-portal/admin/rls-859.postgres.ts, import-auto-update.postgres.ts, admin-v1.test.ts, atomic-publication-v2.postgres.ts, persistence/migrations-v1.test.ts, policies/policy-service-v1.test.ts, smoke/monitoring-969.postgres.ts e recovery/quarantine-synthetic-v1.ts.
+12. Publicar Portal e Pages. Num PR posterior opcional, tornar os validadores estritos ao formato novo, depois que os dois lados estiverem no B2.
+
+C — migration depois do B2: migrations/student-portal/0036_drop_publication_job_v1.sql, com `BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s';` e um DO que aborta se `NOT EXISTS(SELECT 1 FROM student_portal.publication_control_v2 WHERE enabled)` ou se houver job em ('queued','running'). Recriar com CREATE OR REPLACE: student_portal.synchronize_profiles_v1, a partir do corpo atual de produção obtido por pg_get_functiondef (a função é 'opaca' segundo docs/infra/supabase-current-baseline-v1/README.md:17), removendo só o bloco `IF v_scope_changed OR v_state<>'eligible' THEN UPDATE student_portal.publication_job ... END IF;` (0019:110-113); e student_portal.activate_scoped_publication_v2, sem as referências a publication_job (0008:198-222). PL/pgSQL não registra dependência, então sem essas recriações o DROP passa mas a função quebra em execução. Depois, `DROP TABLE student_portal.publication_job;` (leva o gatilho da 0009:18-20) e `ALTER TABLE system_health.portal_sample_v1 DROP COLUMN publication_due; COMMIT;`. Manter guard_legacy_publication_writer_v2, que ainda protege student_portal.publication.
+
+Validação: `npm run typecheck`, os testes de observability/admin do Portal, `npm run test:student-portal-postgres` (replay das migrations) e, após cada deploy, abrir a Saúde e conferir que o painel e o histórico carregam sem 'indisponível'.
 
 **Ganho**
 
@@ -468,63 +512,64 @@ Remove ~120 linhas de código de produção, 1 tabela congelada com 1.119 linhas
 
 Médio: exige a ordem A→B→C e a recriação cuidadosa de synchronize_profiles_v1 a partir do corpo de produção (função opaca). Contratos shared/system-health* mudam (cliente e servidor no mesmo deploy).
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C04** — Fila legada publication_job está congelada desde o cutover, mas continua consultada pela Saúde do sistema, recebe UPDATEs sem efeito e aparece como métrica fixa ([`server/student-portal/observability/maintenance-health-v1.ts:74-84`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/maintenance-health-v1.ts#L74-L84))
+
+  Correção proposta por esse lote:
+
+  Antes de tudo, confirmar em leitura: `SELECT state,count(*),max(attempts) FROM student_portal.publication_job GROUP BY state;` (espera-se nenhum queued/running).
+  
+  Etapa 1, só código e sem mudança de contrato (Worker e Centro continuam compatíveis):
+  a) server/student-portal/observability/maintenance-health-v1.ts:74-84: trocar as quatro subconsultas por constantes. ANTES: `EXISTS(SELECT 1 FROM student_portal.publication_job WHERE state='failed' AND attempts>=5) AS exhausted, EXISTS(...) AS backlog, (SELECT count(*) ...) AS publication_due, COALESCE(...)::double precision AS oldest_publication_due_ms,` → DEPOIS: `false AS exhausted, false AS backlog, 0::integer AS publication_due, 0::double precision AS oldest_publication_due_ms,`. As chaves continuam existindo porque isPortalMaintenanceSampleV1 (shared/system-health-v1.ts:86-98) exige o conjunto exato, tanto no Worker (server/student-portal/composition/monitoring-v1.ts:66) quanto no Centro (server/platform/system-health-source-v1.ts:32).
+  b) server/student-portal/admin/queries-v1.ts:295-313: remover a consulta com JOIN em publication_job (linhas 300-306) e o Promise.all, deixando `const maintenance = await portalMaintenanceHealthV1(tx); return { status: maintenance.status };`.
+  c) Remover os UPDATEs sem efeito em server/student-portal/admin/population-v1.ts:97-99 e server/student-portal/policies/policy-service-v1.ts:481-484 (ajustar tests/student-portal/policies/policy-service-v1.test.ts:282, se verificar esse SQL).
+  d) Remover enqueuePublication (postgres-persistence-v1.ts:820-841) e a assinatura em shared/student-portal-contracts/ports-v1.ts:144. Remover também o tipo PublicationJobV1, se o grep não encontrar outro uso. Por ser contrato compartilhado, abrir a issue de contrato correspondente.
+  
+  Etapa 2, contrato e UI (só depois da etapa 1 publicada nos dois lados): primeiro tornar o validador tolerante (aceitar as quatro chaves presentes ou ausentes) e publicar o Centro. Em seguida, remover as chaves backlog, exhausted, publicationDue e oldestPublicationDueMs de shared/system-health-v1.ts:8-11, 75-78 e 90-97, maintenance-health-v1.ts (schema nas linhas 9-12, maintenanceStatusV1 nas linhas 24 e 28, retorno nas linhas 97-100), shared/system-health-history-v1.ts:14,59,79, src/platform/system-health-page-v1.tsx:298-317 (componente PublicationMetric e seu uso) e 345-351 (linha 'publication' da QueueTable), src/platform/system-health-history-panel-v1.tsx:226 e 248 e src/adm-preview/main.tsx:55-56. Em health-history-v1.ts:54-62, gravar 0 em publication_due até a etapa 3. Pela regra #846, não pôr nenhum texto no lugar dos cards removidos.
+  
+  Etapa 3, migration (student-portal/00NN_drop_legacy_publication_job_v1.sql, depois do deploy das etapas anteriores): `BEGIN; SET LOCAL lock_timeout='5s';`, abortar com RAISE EXCEPTION se existir `state IN ('queued','running')`. Recriar synchronize_profiles_v1 sem 0019:110-113. O corpo dessa função é opaco em produção (docs/infra/supabase-current-baseline-v1/README.md:11-17): exportá-lo com pg_get_functiondef exige aprovação específica de uma exportação restrita e revisada. Fazer essa recriação uma única vez, na mesma migration da remoção de lifecycle_snapshot.data_version (achado 5). Depois: `DROP FUNCTION student_portal.activate_scoped_publication_v2();` (cutover único já executado, que lê publication_job em 0008:198-222) e `DROP TABLE student_portal.publication_job;` (o trigger cai junto). Retirar a família 'jobs' de server/student-portal/maintenance/retention-v1.ts:28-31. Opcional: observability/0003 com `ALTER TABLE system_health.portal_sample_v1 DROP COLUMN publication_due` e o ajuste correspondente em health-history-v1.ts:54-62 e 87.
+  
+  Testes: trocar `SELECT student_portal.activate_scoped_publication_v2()` por `UPDATE student_portal.publication_control_v2 SET enabled=true WHERE academic_year=2026` (executado como owner) em tests/student-portal/admin/production-concurrency-v3.postgres.ts:153, import-auto-update.postgres.ts:195, atomic-publication-v2.postgres.ts:260, 688 e 683 (asserção de negação) e runtime/migrations.postgres.ts:2445; ajustar a lista de tabelas em tests/student-portal/admin/rls-859.postgres.ts e as expectativas de chaves da retenção. Validar com npm run verify, com o job postgres de deploy-student-portal.yml e, em produção, com a Saúde do sistema exibindo o Portal como disponível depois de cada etapa.
+- **C20** — Fila legada publication_job congelada desde o cutover V2 continua recebendo UPDATE em cada mudança de política e população e alimentando a Saúde do Portal ([`server/student-portal/policies/policy-service-v1.ts:474-485`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/policies/policy-service-v1.ts#L474-L485))
+
+  Correção proposta por esse lote:
+
+  1) policy-service-v1.ts:481-484: remova o comentário e o UPDATE. ANTES: `// Preserve the last published payload; ...` seguido de `await tx.unsafe("UPDATE student_portal.publication_job SET state='failed',... WHERE state IN ('queued','running')");`. DEPOIS: advancePolicyEpochV1 termina na checagem `schoolFieldCountValidV1(advanced.length)`. Na linha 600, troque o docstring por algo como "Runs in the caller's transaction; policy, receipt and audit commit together.". Teste afetado: tests/student-portal/policies/policy-service-v1.test.ts:281-292 insere um job 'queued' e espera 'failed' depois de set(SCHOOL). Remova esse trecho e mantenha só o assert de policyVersion (linhas 286-289).
+  2) admin/population-v1.ts:96-99: remova o UPDATE equivalente. O bloco `if (removed.length > 0)` fica só com o UPDATE de version e a checagem de contagem.
+  3) Em issue própria, porque mexe no contrato de saúde: os campos exhausted, publicationDue e oldestPublicationDueMs estão em shared/system-health-v1.ts:9-11, 76-78, 90 e 94, em shared/system-health-history-v1.ts:14, 59 e 79, em observability/health-history-v1.ts:62 e 87 e em health-review-v1.ts:28. Como passo intermediário sem mudar contrato, troque em maintenance-health-v1.ts:74-84 as quatro subconsultas por `false AS exhausted, false AS backlog, 0::integer AS publication_due, 0::double precision AS oldest_publication_due_ms`, como já se faz em liveColumns quando o outbox não existe (linhas 61-65). Em admin/queries-v1.ts:298-305, remova a consulta a publication_job, deixe readAdminHealthV1 só com portalMaintenanceHealthV1 e apague a variável filter e accountFilter se ficarem sem uso. Ajuste tests/student-portal/admin/admin-v1.test.ts:849-858, que espera 'attention' e 'intervention' a partir de jobs sintéticos, e tests/student-portal/observability/maintenance-health-v1.test.ts.
+  4) observability/OPERATIONS_V1.md: remova as linhas 51-52 ("Job sem lease válido" e "Job esgotado"), 57 ("Fila de publicação devida"), a menção a publicationDue/oldestPublicationDueMs na 59 e o item de claim/lease da 70.
+  5) Só depois de não sobrar leitor, e com autorização explícita para schema, crie uma migration nova que: recrie student_portal.synchronize_profiles_v1 sem o UPDATE de publication_job (corpo vigente em 0019:22 em diante; confira também a 0025, que referencia a função); remova ou recrie activate_scoped_publication_v2 (0008:198-223), que lê e atualiza a tabela; remova o trigger student_portal_legacy_job_guard_v2; e então faça DROP TABLE student_portal.publication_job. Retire junto a família `jobs` de maintenance/retention-v1.ts:28-31 e as referências de fixture em tests (rls-859.postgres.ts, migrations-v1.test.ts, admin-v1.test.ts:137 e 682, policy-service-v1.test.ts:61).
+  Validação: rode tests/student-portal/policies/policy-service-v1.test.ts, tests/student-portal/admin/admin-v1.test.ts, tests/student-portal/observability/maintenance-health-v1.test.ts e tests/observability/system-health-rpc-v1.test.ts, e depois `npm run verify` no head final.
+- **C19** — Saúde de manutenção monitora a fila legada publication_job, congelada desde a publicação scoped-v2 ([`server/student-portal/observability/maintenance-health-v1.ts:74-84`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/maintenance-health-v1.ts#L74-L84))
+
+  Correção proposta por esse lote:
+
+  1) server/student-portal/observability/maintenance-health-v1.ts:74-84: remova as quatro subconsultas sobre publication_job. Em maintenanceStatusV1 (23-35), tire row.exhausted e row.backlog. No healthRowV1 (9-12) e no retorno (97-100), tire backlog, exhausted, publicationDue e oldestPublicationDueMs. Use um indicador V2 só se já existir um equivalente (por exemplo, publication_preparation_metrics_v3), sem tabela nova.
+  2) O contrato ADM↔Portal muda em duas publicações, porque isPortalMaintenanceSampleV1 exige as chaves exatas (shared/system-health-v1.ts:70-97, `exact(value, maintenanceKeys)`) e o histórico do Portal usa o mesmo validador (health-history-v1.ts:8 e 71).
+  (a) Primeira publicação: os quatro campos passam a ser opcionais/ignorados em shared/system-health-v1.ts:10-11 e 70-97, shared/system-health-history-v1.ts:14, 59 e 79, src/platform/system-health-page-v1.tsx:302-311 e 349, src/platform/system-health-history-panel-v1.tsx:248 e src/adm-preview/main.tsx:55.
+  (b) Segunda publicação: o Portal deixa de emiti-los.
+  3) Histórico: health-history-v1.ts:55-62 e 87 e observability/health-review-v1.ts:28 gravam e leem publication_due, coluna `integer NOT NULL` (migrations/observability/0001_portal_health_history_v1.sql:14, GRANT na 40). Antes de parar de gravá-la, crie uma migration em migrations/observability/ com `ALTER TABLE system_health.portal_sample_v1 ALTER COLUMN publication_due DROP NOT NULL` (ou remova a coluna e ajuste o GRANT).
+  4) Trate na mesma entrega os outros usos da fila, senão a Saúde continua lendo publication_job:
+  - server/student-portal/admin/queries-v1.ts:297-310 (readAdminHealthV1 deriva intervention/attention dela): passe a usar só portalMaintenanceHealthV1;
+  - os UPDATEs sem efeito em server/student-portal/policies/policy-service-v1.ts:482-484 e server/student-portal/admin/population-v1.ts:97-99;
+  - a família 'jobs' de retention-v1.ts:28-31 pode ficar enquanto existirem linhas legadas.
+  5) Remova o método morto enqueuePublication (postgres-persistence-v1.ts:820-840), junto com a assinatura em shared/student-portal-contracts/ports-v1.ts:144, a interface PublicationJobV1 (ports-v1.ts:72) e o import em postgres-persistence-v1.ts:24. Sem isso, o `implements PortalTransactionV1` (postgres-persistence-v1.ts:226) não compila.
+  6) Testes a ajustar: tests/student-portal/observability/maintenance-health-v1.test.ts; tests/student-portal/admin/admin-v1.test.ts:847-860 (insere publication_job e espera 'attention'/'intervention'); tests/observability/history-fixtures-v1.ts, system-health-*-v1.test.ts, health-review-v1.test.ts, health-consolidated-ui-v1.test.tsx e system-health-ui-v1.test.tsx; tests/student-portal/admin/history-1091.postgres.ts e review-1097.postgres.ts; tests/student-portal/smoke/monitoring-969.postgres.ts.
+  7) Atualize server/student-portal/observability/OPERATIONS_V1.md e registre a mudança de contrato compartilhado em issue própria.
+  Validação: npm run verify e o painel de Saúde no ADM depois de cada uma das duas publicações.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O problema existe: o único escritor de student_portal.publication_job é enqueuePublication (postgres-persistence-v1.ts:820-842), declarado em ports-v1.ts:144 e sem nenhum chamador em server/, workers/ ou functions/. O gatilho da 0009:18-20 bloqueia INSERT com a V2 ativa. Mesmo assim, maintenance-health-v1.ts:74-85 calcula 4 agregados sobre essa fila, e a Saúde mostra 'Publicações aguardando' (system-health-page-v1.tsx:298-316, :345-351, :451) e a coluna do histórico (system-health-history-panel-v1.tsx:226/248). O snapshot confirma 1.119 linhas e del 0. Dois pontos precisam de correção. (1) O fix_risk diz 'cliente e servidor no mesmo deploy', o que é falso. O produtor (Worker do Portal, deploy-student-portal.yml) e o consumidor (Pages, server/platform/system-health-source-v1.ts:32, deploy-cloudflare-pages.yml) são publicados por workflows separados. Os dois validam com chaves exatas: shared/system-health-v1.ts:87 usa `exact(value, maintenanceKeys)`, e o histórico usa a lista em system-health-history-v1.ts:59. Remover as chaves num só PR deixa a Saúde 'indisponível' enquanto um lado estiver na versão antiga. O roteiro precisa de uma etapa tolerante. (2) Faltou dizer que a família `jobs` de retention-v1.ts:28-31 (12 meses) já apagaria sozinha as linhas a partir de 14/09/2027. O DROP continua válido, mas o argumento do 'dado eterno' cai. Há ainda um chamador a mais de readAdminHealthV1: queries-v2.ts:100. A severidade média se mantém pela métrica de monitoramento enganosa.
+
+</details>
+
 ---
 
-### ENX-008 · MÉDIA · Tratamento humano da Auditoria (reconhecer/anotar) tem contrato, rota, serviço e tabela, mas nenhuma tela o chama
-
-| Campo | Valor |
-|---|---|
-| Local | [`shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts:1-197`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts#L1-L197) |
-| Categoria | desnecessario |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C21 |
-| Outros locais | [`server/gradebook/http/import-diagnostic-treatment-routes-v1.ts:22`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/import-diagnostic-treatment-routes-v1.ts#L22)<br>[`server/gradebook/application/audit/import-diagnostic-treatment-v1.ts:121`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/audit/import-diagnostic-treatment-v1.ts#L121)<br>[`functions/api/gradebook/audit-treatment.ts:33`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/audit-treatment.ts#L33)<br>[`server/http/admin-rate-limit-v1.ts:56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/http/admin-rate-limit-v1.ts#L56)<br>[`server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:186`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/import-diagnostics-snapshot-v1.ts#L186)<br>[`server/gradebook/application/settings/year-reset-v1.ts:52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L52)<br>[`tests/gradebook/audit-workspace-ui/relational-current-audit-ui-v2.test.ts:24`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/audit-workspace-ui/relational-current-audit-ui-v2.test.ts#L24) |
-
-**Evidência**
-
-`````ts
-62: export const importDiagnosticTreatmentRequestSchemaV1 = z
-63:   .discriminatedUnion('operation', [ ... 'context' ... 'history' ... 'record' ...
-
-Rota viva: server/gradebook/http/import-diagnostic-treatment-routes-v1.ts:22  const IMPORT_DIAGNOSTIC_TREATMENT_ROUTE_V1 = '/api/gradebook/audit-treatment';
-
-Nenhum arquivo em src/ referencia 'audit-treatment' nem o contrato (grep vazio). O teste da tela afirma a ausência: tests/gradebook/audit-workspace-ui/relational-current-audit-ui-v2.test.ts:24-25
-    expect(page).not.toContain('requestImportDiagnosticTreatmentV1');
-    expect(page).not.toContain('Reconhecer');
-
-Produção: gradebook.importacao_diagnostico_tratamento: 0 linhas / ins 1 / del 1 (uso único, histórico).
-Cada fotografia de diagnóstico executa um DELETE nessa tabela: import-diagnostics-snapshot-v1.ts:186.
-`````
-
-**Problema**
-
-A funcionalidade de tratamento humano dos achados existe só no servidor: contrato compartilhado (197 linhas), serviço de aplicação (server/gradebook/application/audit/import-diagnostic-treatment-v1.ts, 304 linhas), rota (106 linhas), Pages Function functions/api/gradebook/audit-treatment.ts, entrada no limitador administrativo, migration 0006, tabela e 459 linhas de testes. A interface foi retirada de propósito, como mostra o teste de UI, e o banco mostra um único uso em toda a vida da tabela. O resultado é um endpoint de escrita exposto e mantido sem consumidor, um DELETE extra em toda gravação de diagnóstico, uma tabela incluída no reset anual e nos catálogos de recuperação e CI, e documentação que descreve um fluxo inexistente (CONSUMER_MAP.md:104 diz que 'o consumidor segue a PR #675').
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Primeiro, o responsável decide: reativar a tela (outra issue) ou retirar o backend. Se retirar, abra uma issue [BN][CONTRATO] e:
-1) Apague shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts, server/gradebook/application/audit/import-diagnostic-treatment-v1.ts, server/gradebook/http/import-diagnostic-treatment-routes-v1.ts e functions/api/gradebook/audit-treatment.ts.
-2) server/http/admin-rate-limit-v1.ts:56: remova `'/api/gradebook/audit-treatment': { methods: ['POST'], operation: 'write', bodyBytes: 96000 },` e o ramo das linhas 154-157 (`if (path === '/api/gradebook/audit-treatment' && ['context','history'].includes(...)) return 'read';`).
-3) server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:183-203: remova o `DELETE FROM gradebook.importacao_diagnostico_tratamento ...` e o comentário acima dele.
-4) Migration nova migrations/gradebook-simplified/0023_drop_import_diagnostic_treatment_v1.sql com `DROP TABLE gradebook.importacao_diagnostico_tratamento;`. Ajuste as listas de tabelas em server/gradebook/application/settings/year-reset-v1.ts:52, 116 e 234, server/gradebook/recovery/current-gradebook-schema-v1.ts:44 e 64 e scripts/ci/gradebook-postgres-gate-v1.ts:73, além da contagem 'audit_trail' do preview de reset (year-reset-v1.ts:116).
-5) NÃO remova o rótulo de causa 'audit-treatment' de server/student-portal/integration/year-reset/writer-v1.ts:21: ele é reutilizado por server/student-identity/reconciliation/storage-v1.ts:146 na chamada a student_portal.record_gradebook_change_v1. Mantenha-o, ou renomeie em conjunto com a função SQL.
-6) Testes: apague tests/gradebook/audit-treatment/ (2 arquivos) e o caso de tests/gradebook/http/postcommit-secondary-writers-v1.test.ts:5, 18 e 71-80. Ajuste tests/admin-rate-limit-v1.test.ts:111. Revise tests/student-portal/persistence/live-coverage-839.test.ts:25, que só usa o rótulo e deve permanecer.
-7) Docs: retire docs/gradebook/RELATIONAL_AUDIT_TREATMENT_V1.md e as menções em docs/gradebook/CONTRACTS.md e CONSUMER_MAP.md:63 e 104. Atualize PROJECT_STATE.yaml:34, 62 e 270 na entrega.
-8) Validar: `npm run verify` e o gate PostgreSQL de CI (catálogo de tabelas).
-
-**Ganho**
-
-Remove cerca de 600 linhas de produção e 460 de testes, uma rota de escrita sem uso, uma tabela e um DELETE por gravação de diagnóstico.
-
-**Risco / cuidados da correção**
-
-Médio. Envolve migration, catálogos de reset e recuperação e decisão do responsável (BN-DEC-038/#674 contratou a trilha).
-
----
-
-### ENX-009 · MÉDIA · Ramo de turma de StudentCredentialsV1 e todo o ClassQrV1 são inalcançáveis em produção, e os testes de QR em lote cobrem esse caminho morto
+### ENX-005 · MÉDIA · Ramo de turma de StudentCredentialsV1 e todo o ClassQrV1 são inalcançáveis em produção, e os testes de QR em lote cobrem esse caminho morto
 
 | Campo | Valor |
 |---|---|
@@ -533,7 +578,7 @@ Médio. Envolve migration, catálogos de reset e recuperação e decisão do res
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C33 |
+| Lote(s) de origem | C33, C32 |
 | Outros locais | [`src/features/student-portal-admin/credentials/class-qr-v1.tsx:1-204`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/class-qr-v1.tsx#L1-L204)<br>[`src/features/student-portal-admin/student-portal-admin-page.tsx:126-134`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/student-portal-admin-page.tsx#L126-L134)<br>[`src/features/student-portal-admin/accounts/account-detail-v1.tsx:52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/account-detail-v1.tsx#L52)<br>[`src/features/student-portal-admin/accounts/student-accounts-v1.tsx:480-526`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/accounts/student-accounts-v1.tsx#L480-L526)<br>[`tests/student-portal/ui/credentials/student-credentials-v1.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/credentials/student-credentials-v1.test.ts)<br>[`tests/student-portal/ui/credentials/fixtures-v1.ts:19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/credentials/fixtures-v1.ts#L19)<br>[`tests/live-data/credentials-live-v1.test.tsx:49-79`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/live-data/credentials-live-v1.test.tsx#L49-L79) |
 
 **Evidência**
@@ -570,6 +615,25 @@ Remove cerca de 200 linhas e cerca de 13 KB do chunk de produção. Os testes pa
 
 Médio-baixo: a remoção em si não afeta a produção, mas a migração dos testes precisa preservar os cenários (#1101, retry, autorização perdida, renderização sintética).
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C32** — ClassQrV1 (class-qr-v1.tsx) é inalcançável em produção e concentra a cobertura de QR por turma ([`src/features/student-portal-admin/credentials/class-qr-v1.tsx:1-204`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/credentials/class-qr-v1.tsx#L1-L204))
+
+  Correção proposta por esse lote:
+
+  Fazer DEPOIS da correção que passa readScopeVersion em student-accounts-v1.tsx e de portar para lá os testes de turma.
+  1) Apagar src/features/student-portal-admin/credentials/class-qr-v1.tsx.
+  2) src/features/student-portal-admin/credentials/student-credentials-v1.tsx: remover `import { ClassQrV1 } from './class-qr-v1';` (linha 7). Na interface (linha 13), trocar `scope: ScopeV1;` por `scope: Extract<ScopeV1, { kind: 'account' }>;`. Linhas 32-36, ANTES o ternário → DEPOIS `return <IndividualQrV1 key={key} {...props} />;`.
+  3) individual-qr-v1.tsx:74-76: a assinatura passa a ser `export function IndividualQrV1(props: StudentCredentialsPropsV1)`, porque o `& { scope: ... }` fica redundante.
+  4) Referências (Grep): em src, só student-credentials-v1.tsx:7 e :35. Em testes:
+  - tests/student-portal/ui/credentials/student-credentials-v1.test.ts: casos de turma nas linhas 42-263 e o caso StrictMode das linhas 373-378. Migrar para tests/student-portal/ui/accounts/student-accounts-v1.test.ts (StudentAccountsV1 com ACCOUNT_CLASS_V1, usando as opções `query`/`write` de accountsMockV1 para scopeVersion e qr-batch) os cenários que ainda valem (elegibilidade, blocos de no máximo 4, conflito no 1º bloco, nova leitura de versão no bloco seguinte, 'Baixar PDF pronto', repetição de renderização). Apagar o restante. Manter os casos de conta (265-372).
+  - tests/live-data/credentials-live-v1.test.tsx: o arquivo inteiro usa a turma. Migrar o caso de atualização ao vivo da elegibilidade para a suíte de contas, ou apagar.
+  - tests/student-portal/ui/credentials/fixtures-v1.ts: MANTER QR_CLASS_V1 (linha 19), porque as contas sintéticas têm classId 755001, o mock confere a turma no qr-batch (linha 147) e qr-operation-v1.test.ts:20 envia classId 755001. Trocar apenas o escopo padrão de props (linha 184) para `{ kind: 'account', academicYear: 2026, accountId: qrPrintIdV1(1) }`, compatível com a nova tipagem.
+  - tests/student-portal/ui/credentials/README.md: atualizar a seção 'Composição para #757', que descreve a lista por turma.
+  5) Validar com `npx tsc --noEmit -p .` (ou o typecheck do projeto), `npx vitest run tests/student-portal/ui/credentials tests/student-portal/ui/accounts tests/live-data` e `npm run verify` no head final.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: O código morto é real. StudentCredentialsV1 só é renderizado em accountSlotsV1.credentials (student-portal-admin-page.tsx:126-134), com scope tipado como Extract<ScopeV1,{kind:'account'}> (account-detail-v1.tsx:52). Logo, o ramo ClassQrV1 (student-credentials-v1.tsx:34-36) e todo o class-qr-v1.tsx são inalcançáveis. Os testes de lote usam QR_CLASS_V1 (fixtures-v1.ts:19,184) e exercitam esse caminho: student-credentials-v1.test.ts e credentials-live-v1.test.tsx:49,79. Ajuste: o número 'cerca de 13 KB' não foi comprovado. O arquivo-fonte tem 8,4 KB (wc -c), e o ganho minificado é bem menor. O texto passa a falar só em 'alguns KB'. No mais, a correção está correta, e o README dos testes (linhas 11-15) descreve a área de turma e precisa ser revisto.
@@ -578,7 +642,7 @@ Verificador: O código morto é real. StudentCredentialsV1 só é renderizado em
 
 ---
 
-### ENX-010 · MÉDIA · Área padrão 'all' de StudentSettingsV1 só existe nos testes e mantém vivo o editor legado de datas/períodos (CalendarEditorV1, PeriodsEditorV1, calendar-draft-v1)
+### ENX-006 · MÉDIA · Área padrão 'all' de StudentSettingsV1 só existe nos testes e mantém vivo o editor legado de datas/períodos (CalendarEditorV1, PeriodsEditorV1, calendar-draft-v1)
 
 | Campo | Valor |
 |---|---|
@@ -586,8 +650,8 @@ Verificador: O código morto é real. StudentCredentialsV1 só é renderizado em
 | Categoria | codigo-morto |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C35 |
+| Verificação | confirmado pelo verificador adversarial |
+| Lote(s) de origem | C35, C34 |
 | Outros locais | [`src/features/student-portal-admin/settings/settings-editors-v1.tsx:65-102`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/settings-editors-v1.tsx#L65-L102)<br>[`src/features/student-portal-admin/settings/settings-editors-v1.tsx:198-325`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/settings-editors-v1.tsx#L198-L325)<br>[`src/features/student-portal-admin/settings/settings-draft-v1.ts:14-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/settings-draft-v1.ts#L14-L36)<br>[`src/features/student-portal-admin/settings/calendar-draft-v1.ts:1-121`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/calendar-draft-v1.ts#L1-L121)<br>[`src/features/student-portal-admin/settings/student-settings-v1.tsx:66`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/student-settings-v1.tsx#L66)<br>[`src/features/student-portal-admin/settings/student-settings-v1.tsx:78-101`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/student-settings-v1.tsx#L78-L101)<br>[`src/features/student-portal-admin/settings/student-settings-v1.tsx:856`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/student-settings-v1.tsx#L856)<br>[`src/features/student-portal-admin/settings/student-settings-v1.css:96-125`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/student-settings-v1.css#L96-L125)<br>[`src/features/student-portal-admin/settings/student-settings-v1.css:181-212`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/student-settings-v1.css#L181-L212)<br>[`src/features/student-portal-admin/settings/student-settings-v1.css:291`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/student-settings-v1.css#L291)<br>[`src/features/student-portal-admin/settings/policy-layout-v1.tsx:72-80`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/policy-layout-v1.tsx#L72-L80)<br>[`tests/student-portal/ui/settings/student-settings-v1.test.ts:85-245`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/settings/student-settings-v1.test.ts#L85-L245)<br>[`tests/student-portal/ui/settings/settings-values-v1.test.ts:5-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/ui/settings/settings-values-v1.test.ts#L5-L43) |
 
 **Evidência**
@@ -628,9 +692,31 @@ Remove ~350 linhas de produção (mais CSS e testes) que nenhum usuário alcanç
 
 Médio: mexe em vários testes; confirmar antes com o responsável que o formulário legado de datas e o editor de períodos permitidos não serão reabertos (allowedPeriods só vale fora do modo agenda, grades-agenda-v1.ts:37-43).
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C34** — Editor do campo 'calendar' (calendar-draft-v1.ts) só é alcançável pelo modo area='all', usado apenas em testes ([`src/features/student-portal-admin/settings/calendar-draft-v1.ts:1-122`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal-admin/settings/calendar-draft-v1.ts#L1-L122))
+
+  Correção proposta por esse lote:
+
+  1) Confirmar por grep que StudentSettingsV1 não é renderizado com area omitida fora de tests/ (hoje: só page.tsx:258 e student-policies-v1.tsx:99).
+  2) Remover o modo 'all': student-settings-v1.tsx l.66 e l.629 (tipos → 'policies' | 'general'), default l.856 (tornar area obrigatório), blocos l.797-802.
+  3) Apagar calendar-draft-v1.ts; em settings-draft-v1.ts remover import l.2, ramo l.24 e l.35-36 e CalendarDraftV1 do union SettingsDraftV1 (l.18); em settings-editors-v1.tsx remover DATE_GROUPS (l.200-215), CalendarSectionV1 (l.216-243), CalendarEditorV1 (l.244-294), o ramo l.308-315 e o import de tipos l.27-31, redefinindo `type CalendarPeriodV1 = (typeof PERIODS_V1)[number]` localmente para PeriodsEditorV1/summary (verificar também se PeriodsEditorV1 e o FieldCard de allowedPeriods/showFinalResult ficam igualmente sem uso e removê-los juntos).
+  4) Testes: tests/student-portal/ui/settings/settings-values-v1.test.ts (casos de calendarDraftV1/parseCalendarDraftV1) e tests/student-portal/ui/settings/student-settings-v1.test.ts (renders sem area) passam a usar area='policies' ou são removidos se só cobriam o editor legado.
+  5) Validar com tsc, os testes de settings e npm run verify; conferir visualmente Políticas e Configurações gerais.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Na produção só existem area="policies" (student-policies-v1.tsx:102) e area="general" (student-portal-admin-page.tsx:263); 'all' só aparece como padrão nos testes. Em 'policies', o Calendário tem `fields: []` (policy-layout-v1.tsx:72-80), e renderField nunca recebe 'calendar' nem 'allowedPeriods'. Em 'general', renderField não é chamado. Por isso CalendarEditorV1, PeriodsEditorV1, DATE_GROUPS e calendar-draft-v1.ts só são alcançados pelos testes (student-settings-v1.test.ts:110, 190-192, 208, 234). `compact={area === 'policies'}` (685) fica sempre true em produção. O grep confirma que as classes CSS citadas só aparecem nesses componentes. As exceções a manter estão certas: DateInputV1 (auditoria e agendamentos), SettingsCheckboxV1 (link-closure-v1.tsx) e SettingsValueSummaryV1 (customization-values-v1.tsx), além de .pa-settings-calendar. A correção é completa e o risco foi descrito corretamente.
+
+</details>
+
 ---
 
-### ENX-011 · MÉDIA · Transportes HTTP V3 ('analysis') e V4 ('term-comparison') sem cliente, mantidos só pelos testes
+### ENX-007 · MÉDIA · Transportes HTTP V3 ('analysis') e V4 ('term-comparison') sem cliente, mantidos só pelos testes
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 não toca performance-routes-v1.ts nem os módulos V3/V4, e o Conselho reescrito não os usa. Em relational-recovery-contention-v2.integration.test.ts a #1559 apaga a limpeza das tabelas de histórico do Conselho, então a chamada a createPerformanceTermComparisonV4 passa das linhas 174-186 para 152-164. Ajuste essa referência no passo 3; o resto do roteiro segue igual.
 
 | Campo | Valor |
 |---|---|
@@ -639,7 +725,8 @@ Médio: mexe em vários testes; confirmar antes com o responsável que o formul�
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | T3 |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
+| Lote(s) de origem | T3, C22, C11, X8, X3 |
 | Outros locais | [`server/gradebook/http/performance-routes-v1.ts:61`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/performance-routes-v1.ts#L61)<br>[`server/gradebook/http/performance-routes-v1.ts:154-194`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/performance-routes-v1.ts#L154-L194)<br>[`server/gradebook/application/read-models/performance/performance-analysis-v3.ts:260-296`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analysis-v3.ts#L260-L296)<br>[`server/gradebook/application/read-models/performance/performance-term-comparison-v4.ts:210-250`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-term-comparison-v4.ts#L210-L250)<br>[`tests/gradebook/performance/parallel-recovery-844.test.ts:163-177`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/parallel-recovery-844.test.ts#L163-L177)<br>[`tests/gradebook/performance/parallel-visibility-848-sql.test.ts:138-172`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/parallel-visibility-848-sql.test.ts#L138-L172)<br>[`tests/gradebook/performance/performance-analysis-bounds-v3.test.ts:78-206`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/performance-analysis-bounds-v3.test.ts#L78-L206)<br>[`tests/gradebook/performance/performance-learning-read-v1.test.ts:164-180`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/performance-learning-read-v1.test.ts#L164-L180)<br>[`tests/gradebook/performance-http/performance-routes-v1.test.ts:53-118`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance-http/performance-routes-v1.test.ts#L53-L118)<br>[`tests/gradebook/performance/relational-performance-ui-v2.test.ts:185-186`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance/relational-performance-ui-v2.test.ts#L185-L186)<br>[`tests/gradebook/recovery/relational-recovery-contention-v2.integration.test.ts:174-186`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/recovery/relational-recovery-contention-v2.integration.test.ts#L174-L186) |
 
 **Evidência**
@@ -668,6 +755,61 @@ Cerca de 120 linhas de servidor e duas rotas de leitura acadêmica sem uso a men
 
 Médio: um cliente aberto em versão muito antiga (antes da #666) receberia 410 e não dados. Não existe nenhum hoje.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C22** — Transportes HTTP V3 (analysis), V4 (term-comparison) e a operação V2 'matrix' seguem expostos sem cliente; o painel usa só V5/V6 ([`shared/gradebook-contracts/performance/performance-term-comparison-v4.ts:194-232`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/performance-term-comparison-v4.ts#L194-L232))
+
+  Correção proposta por esse lote:
+
+  Abrir uma issue [BN][CONTRATO] antes de alterar.
+  1) server/gradebook/http/performance-routes-v1.ts:
+  - Remover os imports das linhas 3-4 (`performanceAnalysisRequestSchemaV3`, `createPerformanceAnalysisV3`) e 7-8 (`performanceTermComparisonRequestSchemaV4`, `createPerformanceTermComparisonV4`).
+  - Apagar as funções `handlePerformanceTermComparisonV4` (154-164) e `handlePerformanceAnalysisV3` (166-176) e as entradas das linhas 193-194 em `CURRENT_PERFORMANCE_HANDLERS_V1`.
+  - Linha 61: `type CurrentPerformanceVersionV1 = 2 | 3 | 4 | 5 | 6;` → `type CurrentPerformanceVersionV1 = 2 | 5 | 6;`. Pedidos V3/V4 passam a cair em `retiredGradebookRequestV1(payload)` (linha 236), que responde 410 `{state:'retired'}`, o padrão de retirada do projeto.
+  - Em `handleRelationalPerformanceV2`, depois do safeParse (linhas 184-185), acrescentar `if (parsed.data.operation === 'matrix') return currentPerformanceFailureV1(2, 'invalid-request', 400);`. Só a borda HTTP muda: o uso interno de `readRelationalPerformanceV2(..., {operation:'matrix'})` pelo V5/V6 continua igual.
+  2) server/http/admin-rate-limit-v1.ts:182: `[2, 3, 4, 5, 6].includes(version)` → `[2, 5, 6].includes(version)`.
+  3) Serviços: em server/gradebook/application/read-models/performance/performance-analysis-v3.ts, apagar `createPerformanceAnalysisV3` (260-296) e os imports que ficarem sem uso (`analysisMatrixRequestV2`, `performanceAnalysisMatchesV3`, `performanceAnalysisResponseSchemaV3`, `readRelationalPerformanceV2` e os tipos de transação; tsc e lint apontam quais). Manter `buildPerformanceAnalysisV3`, que o V5 usa. Em server/.../performance-term-comparison-v4.ts, apagar `createPerformanceTermComparisonV4` (210-250) e o import de `performanceTermComparisonMatchesV4` (linha 9). Na linha 122, `performanceTermComparisonResponseSchemaV4.options[0].parse(` → `performanceTermComparisonSchemaV4.parse(`.
+  4) Contratos:
+  - shared/gradebook-contracts/performance/performance-analysis-v3.ts: acrescentar `export const performanceAnalysisSchemaV3 = ready;`, manter `export type PerformanceAnalysisV3 = z.infer<typeof ready>;` e remover 199-205/207 (`failure`, `performanceAnalysisResponseSchemaV3`, `PerformanceAnalysisResponseV3`), 208-218 (`analysisMatrixRequestV2`) e 219-231 (`performanceAnalysisMatchesV3`).
+  - performance-term-comparison-v4.ts: remover os imports das linhas 8-9; na linha 94, `performanceAnalysisResponseSchemaV3.options[0]` → `performanceAnalysisSchemaV3`; acrescentar `export const performanceTermComparisonSchemaV4 = ready;`; remover 194-200/202-204 (failure, união e tipo de resposta) e 220-232 (`performanceTermComparisonMatchesV4`). Manter `termComparisonAnalysisRequestV3` (206-218), usado em server performance-term-comparison-v4.ts:85.
+  - performance-dashboard-v5.ts:2-10 e 132-133: `performanceAnalysisResponseSchemaV3.options[0]` → `performanceAnalysisSchemaV3` e `performanceTermComparisonResponseSchemaV4.options[0]` → `performanceTermComparisonSchemaV4`.
+  5) Testes: rodar Grep por `createPerformanceAnalysisV3|createPerformanceTermComparisonV4|performanceAnalysisResponseSchemaV3|performanceTermComparisonResponseSchemaV4|performanceAnalysisMatchesV3|performanceTermComparisonMatchesV4|analysisMatrixRequestV2` em tests/. Os pontos atuais são tests/gradebook/performance/relational-performance-v2.test.ts, parallel-visibility-848-sql.test.ts, parallel-recovery-844.test.ts, performance-analysis-bounds-v3.test.ts, performance-learning-read-v1.test.ts e tests/gradebook/recovery/relational-recovery-contention-v2.integration.test.ts. Migrá-los para `createPerformanceDashboardV5(db).execute({ transportVersion: 5, operation: 'dashboard', ..., referencePeriod: null|1|2 })` e ler `dashboardAnalysisV5`/`dashboardComparisonV5`. Em tests/gradebook/performance-http/performance-routes-v1.test.ts:58 e :69, os casos V3/V4 passam a esperar 410 `{state:'retired'}`.
+  6) docs/gradebook/CONTRACT_VERSION_MAP.md:79-80: mudar V3/V4 para `COMPATIBILITY` ("composto pelo V5; transporte HTTP retirado em <data>").
+  Validação: `npm run verify` no head final; no Centro, abrir Desempenho (V5, com e sem comparação trimestral) e Analytics (V6); um POST com `transportVersion: 3` deve responder 410.
+- **C11** — Os transportes HTTP V3 (analysis) e V4 (term-comparison) de /api/gradebook/performance não têm consumidor ([`server/gradebook/http/performance-routes-v1.ts:154-196`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/performance-routes-v1.ts#L154-L196))
+
+  Correção proposta por esse lote:
+
+  Abrir antes uma issue [BN][CONTRATO], porque a mudança remove exports de shared/ e versões de transporte aceitas, conforme o AGENTS.md. Depois:
+  1) server/gradebook/http/performance-routes-v1.ts: remover os imports das linhas 3-4 e 7-8, as funções das linhas 154-176 e as entradas das linhas 193-194; trocar a linha 61 por `type CurrentPerformanceVersionV1 = 2 | 5 | 6;`. Um payload com transportVersion 3 ou 4 passa a cair em `retiredGradebookRequestV1(payload)` (linha 236), com resposta 410 `{state:'retired'}`, como as demais versões aposentadas.
+  2) performance-term-comparison-v4.ts: remover createPerformanceTermComparisonV4 (linhas 210-250) e os imports que ficarem sem uso: `performanceTermComparisonRequestSchemaV4` e `performanceTermComparisonMatchesV4` (linhas 7 e 9), `type PerformanceTermComparisonResponseV4` se sobrar só no retorno do construtor (conferir), os tipos de porta das linhas 25-28 e `readRelationalPerformanceV2` (linha 31). Manter projectReferenceMatrix e buildPerformanceTermComparisonV4, que o Dashboard V5 usa.
+  3) performance-analysis-v3.ts: remover createPerformanceAnalysisV3 (linhas 260-296) e os imports `analysisMatrixRequestV2`, `performanceAnalysisRequestSchemaV3`, `performanceAnalysisResponseSchemaV3`, `performanceAnalysisMatchesV3`, `type PerformanceAnalysisResponseV3`, os tipos de porta (linhas 18-21) e `readRelationalPerformanceV2` (linha 27). Manter buildPerformanceAnalysisV3.
+  4) Contrato, na issue própria: remover `performanceTermComparisonMatchesV4` (shared/…/performance-term-comparison-v4.ts:220-232), `performanceAnalysisMatchesV3` (shared/…/performance-analysis-v3.ts:219-231) e `analysisMatrixRequestV2` (linha 208). Manter `termComparisonAnalysisRequestV3` e os schemas de request V3/V4, usados por buildPerformanceTermComparisonV4 e pelo Dashboard V5 (performance-dashboard-v5.ts:148; shared/…/performance-dashboard-v5.ts:260).
+  5) Testes. tests/gradebook/performance-http/performance-routes-v1.test.ts:53-118: tirar os itens V3 e V4 de `validCurrentRequests`, trocar `[2, 3, 4, 5, 6]` por `[2, 5, 6]` e acrescentar uma asserção de que `{transportVersion: 3, …}` e `{transportVersion: 4, …}` recebem 410 sem tocar o banco. Os testes que chamam os serviços removidos precisam passar a usar createPerformanceDashboardV5 (com referencePeriod) ou os construtores puros: tests/gradebook/performance/relational-performance-v2.test.ts (por exemplo, linha 563), parallel-visibility-848-sql.test.ts, parallel-recovery-844.test.ts, performance-analysis-bounds-v3.test.ts, performance-learning-read-v1.test.ts e tests/gradebook/recovery/relational-recovery-contention-v2.integration.test.ts.
+  6) Validar com `grep -rn "createPerformanceTermComparisonV4\|createPerformanceAnalysisV3\|performanceAnalysisMatchesV3\|performanceTermComparisonMatchesV4\|analysisMatrixRequestV2" server shared src tests`, que deve dar zero, e com `npm run verify`.
+- **X8** — Transportes v3 (análise) e v4 (comparação trimestral) de /api/gradebook/performance não têm cliente: o navegador só envia v2, v5 e v6 ([`server/gradebook/http/performance-routes-v1.ts:154-194`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/performance-routes-v1.ts#L154-L194))
+
+  Correção proposta por esse lote:
+
+  Pré-requisito: issue [BN][CONTRATO] registrando a retirada dos transportes 3/4 do POST /api/gradebook/performance. Os esquemas em shared/ não mudam, porque o v5 os reutiliza.
+  1. server/gradebook/http/performance-routes-v1.ts: remover os imports de performanceAnalysisRequestSchemaV3 e createPerformanceAnalysisV3 (:3-4) e de performanceTermComparisonRequestSchemaV4 e createPerformanceTermComparisonV4 (:7-8); em :61, trocar `2 | 3 | 4 | 5 | 6` por `2 | 5 | 6`; apagar as funções de :154-176; remover `handlePerformanceTermComparisonV4,` e `handlePerformanceAnalysisV3,` (:193-194). Requisições v3/v4 passam a cair em `retiredGradebookRequestV1(payload)` (:236), com 410, como as demais versões retiradas (BN-DEC-041).
+  2. server/http/admin-rate-limit-v1.ts:181-183: trocar `[2, 3, 4, 5, 6].includes(version)` por `[2, 5, 6].includes(version)` e o comentário da :180 para '(2, 5 ou 6)'.
+  3. Testes: migrar para createPerformanceDashboardV5 (referencePeriod null para a análise, não nulo para a comparação) ou para os construtores puros os seguintes arquivos: tests/gradebook/performance/parallel-visibility-848-sql.test.ts (:10, :139), relational-performance-v2.test.ts (:29, :62, :515-598, :750-758), parallel-recovery-844.test.ts (:11, :164), performance-analysis-bounds-v3.test.ts (:11, :81-160), performance-learning-read-v1.test.ts (:11, :165) e tests/gradebook/recovery/relational-recovery-contention-v2.integration.test.ts (:7, :174). Em tests/gradebook/performance-http/performance-routes-v1.test.ts:53-75, remover os casos transportVersion 3/4 da lista 'V2 a V6' ou passar a esperar 410 para eles.
+  4. Depois disso, apagar createPerformanceAnalysisV3 (performance-analysis-v3.ts:260-296) e createPerformanceTermComparisonV4 (performance-term-comparison-v4.ts:210-250), com os imports que ficarem órfãos (por exemplo, GradebookPostgresWritePortV1/TransactionV1, se não forem usados por outro código do arquivo).
+  5. Atualizar docs/gradebook/PERFORMANCE_LENSES_V3.md:32-34 e TERM_COMPARISON_2026_V4.md, indicando que as visões são servidas só pelo v5.
+  Validação: `npm run typecheck` e os testes de performance-http, performance e admin-rate-limit; no site, trocar a lente e o trimestre de referência no Desempenho e conferir a matriz e a comparação.
+- **X3** — Transportes HTTP de Desempenho v3 e v4 continuam servidos, mas nenhum cliente os chama ([`server/gradebook/http/performance-routes-v1.ts:154-208`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/performance-routes-v1.ts#L154-L208))
+
+  Correção proposta por esse lote:
+
+  1) performance-routes-v1.ts: remover handlePerformanceTermComparisonV4 e handlePerformanceAnalysisV3 (154-176), tirá-los de CURRENT_PERFORMANCE_HANDLERS_V1 (202-208) e remover os imports das linhas 3-4 e 7-8; versões 3/4 passam a cair em retiredGradebookRequestV1 (410).
+  2) server/http/admin-rate-limit-v1.ts:182: [2, 5, 6].includes(version).
+  3) Manter buildPerformanceAnalysisV3 e as funções de comparação usadas pelo dashboard v5/v6. createPerformanceAnalysisV3 (performance-analysis-v3.ts:260) e createPerformanceTermComparisonV4 (performance-term-comparison-v4.ts:210) passam a ser usados só por testes (tests/gradebook/performance/*.test.ts, tests/gradebook/recovery/relational-recovery-contention-v2.integration.test.ts): migrar esses testes para createPerformanceDashboardV5/createPerformanceAnalyticsV6 ou manter as fábricas marcadas como apoio de teste — decisão a registrar.
+  4) Testes: tests/gradebook/performance-http/performance-routes-v1.test.ts — casos v3/v4 passam a esperar 410.
+  5) Validação: abrir Desempenho (painel, comparação entre períodos e análise) em produção.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: Confirmado. performance-routes-v1.ts:61 declara `2 | 3 | 4 | 5 | 6`, os handlers V4 e V3 estão em 154-176 e a lista em 190-196. Nenhum arquivo em src/ envia transportVersion 3 ou 4: os clientes são V2, V5 e V6 (use-relational-performance-v2.ts:114/195/222/287, use-performance-analytics-v6.ts:31). retired-unmounted-frontends-666.test.ts:19-20 registra a remoção dos clientes V3/V4. createPerformanceAnalysisV3/createPerformanceTermComparisonV4 só são importados pela rota e por testes, enquanto o V5 (performance-dashboard-v5.ts:18-20, 142-158) usa apenas os builders. Faltou na correção atualizar a documentação: CONSUMER_MAP.md:86 ('V2/V3/V4/V5'), TERM_COMPARISON_2026_V4.md:23 e LEGACY_FRONTEND_RETIREMENT_666.md:21. O restante do roteiro, incluindo a issue [BN][CONTRATO] e o 410 para transportVersion 3/4 pelo retiredGradebookRequestV1, está correto.
@@ -676,71 +818,7 @@ Verificador: Confirmado. performance-routes-v1.ts:61 declara `2 | 3 | 4 | 5 | 6`
 
 ---
 
-### ENX-012 · BAIXA · Três workflows de ensaio sintético congelados (collector-auth-trial, supabase-reconciliation-trial, supabase-current-baseline-v1) não testam código atual
-
-| Campo | Valor |
-|---|---|
-| Local | [`.github/workflows/collector-auth-trial.yml:1-51`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/collector-auth-trial.yml#L1-L51) |
-| Categoria | desnecessario |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C01 |
-| Outros locais | [`.github/workflows/supabase-reconciliation-trial.yml:1-58`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/supabase-reconciliation-trial.yml#L1-L58)<br>[`.github/workflows/supabase-current-baseline-v1.yml:1-63`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/supabase-current-baseline-v1.yml#L1-L63)<br>[`scripts/ci/collector-auth-trial/run.mjs:9-26`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/collector-auth-trial/run.mjs#L9-L26)<br>[`docs/infra/supabase-current-baseline-v1/README.md:35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/supabase-current-baseline-v1/README.md#L35) |
-
-**Evidência**
-
-`````yaml
-collector-auth-trial.yml:3-10 dispara em qualquer mudança de 'server/collector/**', 'tests/collector/**' e 'migrations/collector/**', mas o script que ele roda (scripts/ci/collector-auth-trial/run.mjs:9-26) só lê três migrations com hash fixo: `assert.equal(sha256, 'db339aec...')` para 0001, 0002 e 0003. Não importa nada de server/ nem aplica 0004-0018 (migrations/collector/ tem 18 arquivos). Entradas congeladas (SQL com hash, `postgres:17.6`, script fixo) produzem sempre o mesmo resultado. Pelo gh, foram 5 runs verdes entre 16 e 17/11 sem informação nova. supabase-reconciliation-trial.yml:6-8 só dispara pelos próprios arquivos; o candidato é `trial_private.cache_probe` com 54 pares de ledger "synthetic_" (run.mjs:18-21). supabase-current-baseline-v1.yml:6-9 idem; reconstrói uma fotografia de outubro/2026 (docs/infra/supabase-current-baseline-v1/README.md:3, "após PR #1273"), com 1,2 MB de docs (baseline.sql com 3540 linhas, snapshot.json com 28710). AGENTS.md: "Evite construir ambientes, versões paralelas, massas ou baterias sintéticas extensas…".
-`````
-
-**Problema**
-
-collector-auth-trial.yml:3-10 dispara em qualquer mudança de 'server/collector/**', 'tests/collector/**' e 'migrations/collector/**'. O script que ele roda (scripts/ci/collector-auth-trial/run.mjs:9-26) só lê três migrations com hash fixo (`assert.equal(sha256, 'db339aec…')` para 0001, 0002 e 0003). Ele não importa nada de server/ nem aplica 0004-0018 (migrations/collector/ tem 18 arquivos). Com entradas congeladas (SQL com hash, `postgres:17.6` e script fixo), o resultado é sempre o mesmo. O schema completo do coletor já é exercitado em PostgreSQL real por tests/attendance/native-stack-v2.integration.test.ts:146-159 e tests/collector/pairing-admission-v2.integration.test.ts, ambos no frequency-postgres-v2.yml.
-
-supabase-reconciliation-trial.yml:6-8 e supabase-current-baseline-v1.yml:6-9 só disparam pelos próprios arquivos. O segundo reconstrói uma fotografia "após PR #1273" (docs/infra/supabase-current-baseline-v1/README.md:3), com 1,2 MB em docs, que fica cada vez mais distante do schema real. O grep confirma que nenhum teste, gate de deploy ou documento fora desses próprios arquivos depende deles. As únicas outras referências são .gitattributes:4 (peer-fixture) e docs/infra/supabase-reconciliation/SYNTHETIC_TRIAL.md:3 e :9.
-
-AGENTS.md: "Evite construir ambientes, versões paralelas, massas ou baterias sintéticas extensas…". São laboratórios permanentes sem consumidor. O primeiro gasta um job de PostgreSQL em cada PR do coletor e dá a falsa impressão de cobrir server/collector. Única função real dele: o hash fixo das migrations 0001-0003 é hoje a única proteção contra a edição de migrations do coletor já aplicadas.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Precisa de decisão do responsável: o ensaio da #1273 foi autorizado especificamente. Roteiro para retirar:
-
-1) Apagar .github/workflows/collector-auth-trial.yml e scripts/ci/collector-auth-trial/run.mjs. MANTER scripts/ci/collector-auth-trial/peer-fixture-v1.ts, que é ferramenta de QA citada em docs/infra/COLLECTOR_AUTH_PREPARATION.md:111-112, e a linha correspondente de .gitattributes:4.
-
-1b) Preservar a proteção de imutabilidade. Em tests/collector/access-service-v1.test.ts, que já lê 0001 e 0002 nas linhas 27-36, importe `createHash` de 'node:crypto' e acrescente asserções com os mesmos valores de run.mjs:14, :20 e :26:
-```ts
-const sha = (text: string) => createHash('sha256').update(text).digest('hex');
-expect(sha(await readFile(new URL('../../migrations/collector/0001_device_authorization.sql', import.meta.url), 'utf8'))).toBe('db339aec4068487cbe8fafc84899fdd30d0918e7e631b93e5144855b042d3114');
-// idem 0002_pending_pairings.sql → 'e6dd06affb78ae3f42d68995cea74aec9433b3cb86e73aa3afde34f7b3862db1'
-// idem 0003_runtime_access.sql → 'fdcf306b473c81249b103510a43e780993fed7d453f97d9d305627ac310185db'
-```
-
-2) Apagar .github/workflows/supabase-reconciliation-trial.yml e scripts/ci/supabase-reconciliation-trial/{run.mjs,candidate.sql}. Em docs/infra/supabase-reconciliation/SYNTHETIC_TRIAL.md:3 e :9, troque a referência ao script/workflow por "Ensaio executado na PR #1273 e retirado em <data>; evidência nos artefatos da PR".
-
-3) Apagar .github/workflows/supabase-current-baseline-v1.yml e scripts/ci/supabase-current-baseline-v1/{run.mjs,incremental.sql}. Mova docs/infra/supabase-current-baseline-v1/ para uma pasta de histórico (por exemplo docs/infra/history/supabase-current-baseline-v1/) ou apague-a. No README, remova o parágrafo da linha 33 ("Workflow dedicado usa postgres:17.6…").
-
-4) Conferência final: `grep -rn "collector-auth-trial\|supabase-reconciliation-trial\|supabase-current-baseline-v1" --exclude-dir=node_modules --exclude-dir=.git .` deve mostrar só peer-fixture/.gitattributes e o histórico movido. deploy-cloudflare-pages.yml:113-114 só consulta validate-pull-request.yml e deploy-student-portal.yml, então o deploy não é afetado.
-
-5) Validação: `bash infra/validation/run-actionlint.sh`, `npx vitest run tests/collector/access-service-v1.test.ts` e `npm run verify`/CI verdes no head final.
-
-**Ganho**
-
-Menos 3 workflows, cerca de 830 linhas de scripts e até cerca de 1,4 MB de snapshot obsoleto. Um job a menos em cada PR do coletor.
-
-**Risco / cuidados da correção**
-
-Baixo. Perde-se apenas a reexecução de um resultado já registrado; a evidência histórica continua nos PRs e artefatos.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: O diagnóstico procede. collector-auth-trial roda em todo PR do coletor, mas só lê e aplica migrations 0001-0003 com hash fixo (run.mjs:9-26) e nada de server/. Os outros dois workflows só disparam pelos próprios arquivos. O grep confirma que nenhum gate ou teste consome os três. A correção, porém, omitia um efeito: os `assert.equal(sha256, ...)` de run.mjs são a única fixação de hash das migrations do coletor já aplicadas (nenhum outro teste ou script faz hash de migrations/collector), e a remoção perderia essa proteção. Acrescentei o passo que a preserva num teste existente e corrigi o resumo de referências.
-
-</details>
-
----
-
-### ENX-013 · BAIXA · Deploy de produção: verificações e cópias duplicadas que podem ser enxugadas
+### ENX-008 · BAIXA · Deploy de produção: verificações e cópias duplicadas que podem ser enxugadas
 
 | Campo | Valor |
 |---|---|
@@ -807,7 +885,61 @@ Verificador: Confirmado. O passo das linhas 226-227 repete exatamente o `test "$
 
 ---
 
-### ENX-014 · BAIXA · Jobs 'validate-definition' redundantes ou frágeis (Entra e Cloudflare), incluindo grep que depende de 17 espaços
+### ENX-009 · BAIXA · Passo do deploy reescreve env.production e d1_databases sem efeito (resto da era D1)
+
+| Campo | Valor |
+|---|---|
+| Local | [`.github/workflows/deploy-cloudflare-pages.yml:214-223`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-cloudflare-pages.yml#L214-L223) |
+| Categoria | simplificacao |
+| Severidade | BAIXA |
+| Confiança do auditor | media |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | X6 |
+| Outros locais | [`tests/cloudflare-paid-runtime.test.ts:31-39`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/cloudflare-paid-runtime.test.ts#L31-L39)<br>[`scripts/hyperdrive-production-v1.ts:5-8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/hyperdrive-production-v1.ts#L5-L8) |
+
+**Evidência**
+
+`````yaml
+          config.env ??= {};
+          config.env.production = {
+            ...(config.env.production ?? {}),
+            vars: config.vars ?? {},
+            d1_databases: [],
+            hyperdrive,
+            services,
+          };
+          delete config.d1_databases;
+          await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
+`````
+
+**Problema**
+
+O wrangler.jsonc (linhas 1-56) não tem bloco `env` nem `d1_databases`. No Pages, a configuração de topo vale para produção quando env.production não existe, e os testes já exigem que limits e placement não sejam sobrescritos em env.production (tests/cloudflare-paid-runtime.test.ts:18 e 26). O trecho das linhas 214-223 copia para env.production exatamente as vars, hyperdrive e services do topo, zera um `d1_databases` inexistente e regrava o arquivo. É compatibilidade com o formato D1 que já não existe; o próprio teste garante que não há `database_id` nem GRADEBOOK_D1 (cloudflare-paid-runtime.test.ts:31-32). As validações das linhas 183-212 continuam úteis como guarda; só a escrita é desnecessária. Dois testes mantêm o legado vivo: cloudflare-paid-runtime.test.ts:34 e 37, que exigem as strings, e tests/collector/production-bindings.test.ts:35-43, que executa o script e exige `result.config.env.production.*`.
+
+**Correção necessária (passo a passo, linha a linha)**
+
+1) deploy-cloudflare-pages.yml: remover as linhas 213-223 (de `config.env ??= {};` até o `await writeFile(...)`). Na linha 180, ANTES `import { readFile, writeFile } from 'node:fs/promises';`, DEPOIS `import { readFile } from 'node:fs/promises';`. Manter as validações das linhas 183-212. Opcionalmente, renomear o passo (linha 176) para 'Validate private production bindings'.
+2) tests/cloudflare-paid-runtime.test.ts: remover a linha 34 (`expect(workflow).toContain('d1_databases: []');`) e a linha 37 (`expect(workflow).toContain('config.env.production = {');`); manter 31-33, 35, 36, 38 e 39.
+3) tests/collector/production-bindings.test.ts:35-43 (caso 'preserves existing services and vars…'): trocar as quatro asserções `result.config.env.production.*` por `expect(result.config).toEqual(approved);`, mantendo `expect(result.status).toBe(0);`. Os casos de rejeição (45-58) continuam válidos sem mudança, porque já exigem config inalterado.
+4) Validação: `npx vitest run tests/collector/production-bindings.test.ts tests/cloudflare-paid-runtime.test.ts` e `bash infra/validation/run-actionlint.sh`. Depois do primeiro deploy, conferir no painel do projeto Pages (ambiente Production) que existem exatamente PROD_DB, COLLECTOR_DB, PORTAL_SERVICE, PUBLIC_DEMO_CONTROL, NOTAS_SYNC_SERVICE e as vars de wrangler.jsonc:13-31, e fazer um login no Centro.
+
+**Ganho**
+
+Remove código de compatibilidade com um formato que não existe mais e deixa o deploy publicar o wrangler.jsonc versionado tal como está.
+
+**Risco / cuidados da correção**
+
+Médio-baixo. Mexe na forma como os bindings de produção chegam ao Pages; exige conferência no painel logo após o deploy.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: A escrita é de fato redundante com a configuração de topo e é resto da migração D1. A correção original, porém, estava incompleta: não citava tests/collector/production-bindings.test.ts, que executa exatamente esse script e exige `result.config.env.production.hyperdrive/services/vars/d1_databases` (linhas 40-43), e falharia com a remoção. Incluí o ajuste desse teste e corrigi o intervalo de linhas a remover.
+
+</details>
+
+---
+
+### ENX-010 · BAIXA · Jobs 'validate-definition' redundantes ou frágeis (Entra e Cloudflare), incluindo grep que depende de 17 espaços
 
 | Campo | Valor |
 |---|---|
@@ -816,7 +948,7 @@ Verificador: Confirmado. O passo das linhas 226-227 repete exatamente o `test "$
 | Severidade | BAIXA |
 | Confiança do auditor | media |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C01 |
+| Lote(s) de origem | C01, X6 |
 | Outros locais | [`.github/workflows/entra-operations-audit.yml:28-49`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/entra-operations-audit.yml#L28-L49)<br>[`.github/workflows/cloudflare-on-demand.yml:37-62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/cloudflare-on-demand.yml#L37-L62)<br>[`.github/workflows/entra-maintenance.yml:441`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/entra-maintenance.yml#L441) |
 
 **Evidência**
@@ -878,6 +1010,19 @@ Três jobs e um `npm ci` a menos por PR nesses caminhos. Os invariantes ficam nu
 
 Baixo. Os mesmos invariantes continuam cobertos pelo vitest no gate principal.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **X6** — Jobs validate-definition repetem testes que já rodam no gate principal ([`.github/workflows/cloudflare-on-demand.yml:37-62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/cloudflare-on-demand.yml#L37-L62))
+
+  Correção proposta por esse lote:
+
+  1) cloudflare-on-demand.yml: remover o bloco `pull_request:` (linhas 4-12) e o job `validate-definition` (linhas 37-62). Na concurrency (linha 33) nada muda.
+  2) entra-operations-audit.yml: remover `pull_request:` (linhas 4-9) e o job `validate-definition` (linhas 28-49). O job `audit` (linha 53) já filtra por evento.
+  3) Manter o validate-definition do entra-maintenance.yml, cujas checagens (linhas 79-85) não têm teste equivalente. Opcionalmente, migrá-las para tests/entra/ num teste estático no mesmo estilo de operations-oidc-workflow.test.ts e então remover aquele job também.
+  4) Validação: `bash infra/validation/run-actionlint.sh`. Num PR que toque scripts/cloudflare-operator-v1.ts, confirmar que os testes rodam nos shards 'Unit tests'.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: A redundância é real. entra-operations-audit.yml:41-49 repete asserções de tests/entra/operations-oidc-workflow.test.ts:9-14. cloudflare-on-demand.yml:56-62 repete testes já executados pelos 4 shards de validate-pull-request.yml. A linha 81 de entra-maintenance.yml depende dos 17 espaços da linha 441. Porém a correção perdia a única verificação não redundante: a linha 84 (`node --experimental-strip-types -e "import('./scripts/entra/validate-runtime-credential.ts')"`) prova a compatibilidade strip-only. O vitest transforma o TypeScript por conta própria, e só operations-audit.ts tem prova equivalente em teste. O novo teste precisa levar essa checagem para os 4 scripts de manutenção (todos têm guarda de main nas linhas 238, 339, 535 e 61, então podem ser importados sem executar).
@@ -886,7 +1031,7 @@ Verificador: A redundância é real. entra-operations-audit.yml:41-49 repete ass
 
 ---
 
-### ENX-015 · BAIXA · eslint.config.js desliga uma regra que nunca é ligada
+### ENX-011 · BAIXA · eslint.config.js desliga uma regra que nunca é ligada
 
 | Campo | Valor |
 |---|---|
@@ -934,7 +1079,7 @@ Verificador: Conferido no plugin instalado: '@typescript-eslint/no-unnecessary-t
 
 ---
 
-### ENX-016 · BAIXA · Fluxo OIDC com formato legado de cookie morto, selagem duplicada, condição redundante e janela v1 do envelope já expirada
+### ENX-012 · BAIXA · Fluxo OIDC com formato legado de cookie morto, selagem duplicada, condição redundante e janela v1 do envelope já expirada
 
 | Campo | Valor |
 |---|---|
@@ -943,6 +1088,7 @@ Verificador: Conferido no plugin instalado: '@typescript-eslint/no-unnecessary-t
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C02 |
 | Outros locais | [`functions/[[path]].ts:216-242`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/%5B%5Bpath%5D%5D.ts#L216-L242)<br>[`server/auth/sealed.ts:20-23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/sealed.ts#L20-L23)<br>[`server/auth/sealed.ts:72-77`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/sealed.ts#L72-L77)<br>[`tests/routes.test.ts:88-205`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/routes.test.ts#L88-L205) |
 
@@ -1004,60 +1150,7 @@ Verificador: Os três pontos procedem: readAuthTransactions aceita o formato ant
 
 ---
 
-### ENX-017 · BAIXA · Rota de escrita /api/gradebook/audit-treatment e o serviço de tratamento de diagnósticos não têm mais cliente desde que a Auditoria ficou só leitura
-
-| Campo | Valor |
-|---|---|
-| Local | [`functions/api/gradebook/audit-treatment.ts:1-56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/audit-treatment.ts#L1-L56) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C02 |
-| Outros locais | [`server/gradebook/http/import-diagnostic-treatment-routes-v1.ts:1-106`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/import-diagnostic-treatment-routes-v1.ts#L1-L106)<br>[`server/gradebook/application/audit/import-diagnostic-treatment-v1.ts:1-304`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/audit/import-diagnostic-treatment-v1.ts#L1-L304)<br>[`shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts:1-196`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts#L1-L196)<br>[`server/http/admin-rate-limit-v1.ts:56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/http/admin-rate-limit-v1.ts#L56)<br>[`server/http/admin-rate-limit-v1.ts:154-158`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/http/admin-rate-limit-v1.ts#L154-L158)<br>[`server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:183-195`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/import-diagnostics-snapshot-v1.ts#L183-L195)<br>[`server/gradebook/application/settings/year-reset-v1.ts:52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L52)<br>[`server/gradebook/recovery/current-gradebook-schema-v1.ts:44`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/recovery/current-gradebook-schema-v1.ts#L44)<br>[`docs/gradebook/DECISIONS.md:374`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/DECISIONS.md#L374) |
-
-**Evidência**
-
-`````ts
-functions/api/gradebook/audit-treatment.ts:15 `const handler = createImportDiagnosticTreatmentRequestHandlerV1();` e :33-56 publica a rota POST.
-docs/gradebook/DECISIONS.md:374: "A Auditoria vira só leitura ... Os botões Reconhecer e Adicionar anotação saem da tela; a rota e a tabela de tratamento (#674) ficam sem uso pela interface."
-tests/gradebook/audit-workspace-ui/relational-current-audit-ui-v2.test.ts:24 `expect(page).not.toContain('requestImportDiagnosticTreatmentV1');`
-Grep em src/ e workers/ por 'audit-treatment', 'DiagnosticTreatment' e 'import-diagnostic-treatment': zero ocorrências. A rota continua aceitando POST que grava em gradebook.importacao_diagnostico_tratamento (server/gradebook/application/audit/import-diagnostic-treatment-v1.ts:227). Snapshot: a tabela tem 0 linhas (1 insert e 1 delete em toda a vida).
-`````
-
-**Problema**
-
-Desde a decisão de DECISIONS.md:374 (Auditoria só leitura, botões Reconhecer/Adicionar anotação removidos), a Pages Function functions/api/gradebook/audit-treatment.ts (56 linhas), o handler server/gradebook/http/import-diagnostic-treatment-routes-v1.ts (106), o serviço server/gradebook/application/audit/import-diagnostic-treatment-v1.ts (304, com 3 leituras e o INSERT de :227) e o contrato shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts (196) continuam publicados sem nenhum consumidor. A rota ainda aceita POST de qualquer conta com a área 'importacao' e grava 'tratamentos' que nenhuma tela mostra; a tabela gradebook.importacao_diagnostico_tratamento segue tratada no reset anual, na substituição de diagnósticos e no catálogo de recuperação, e sua contagem aparece na tela de reset como 'Trilha de auditoria' (sempre 0; snapshot: 0 linhas). São ~660 linhas de manutenção e uma superfície de escrita desnecessária.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Abrir decisão/issue [BN][CONTRATO] (a BN-DEC da linha 374 manteve a rota) e executar em duas entregas.
-Entrega A — código da rota (sem migration):
-1. Apagar functions/api/gradebook/audit-treatment.ts. Sem o arquivo, o caminho cai em functions/[[path]].ts e nenhum roteador o atende (404).
-2. Apagar server/gradebook/http/import-diagnostic-treatment-routes-v1.ts, server/gradebook/application/audit/import-diagnostic-treatment-v1.ts e shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts.
-3. server/http/admin-rate-limit-v1.ts:56 remover `'/api/gradebook/audit-treatment': { methods: ['POST'], operation: 'write', bodyBytes: 96000 },` e :154-158 remover o bloco `if (path === '/api/gradebook/audit-treatment' && ['context', 'history'].includes(String(operation))) return 'read';`.
-4. Testes: apagar tests/gradebook/audit-treatment/ (import-diagnostic-treatment-contract-schema-v1.test.ts e import-diagnostic-treatment-service-v1.test.ts); em tests/gradebook/http/postcommit-secondary-writers-v1.test.ts remover o import da linha 5, o vi.mock das linhas 18-20 e o caso 'audit treatment only notifies...' (linhas ~70-84); em tests/admin-rate-limit-v1.test.ts:110-116 remover o caso 'preserves the existing 96000-byte audit payload limit'. NÃO mexer na causa 'audit-treatment' de server/student-portal/integration/year-reset/writer-v1.ts:21 e tests/student-portal/persistence/live-coverage-839.test.ts:25: ela continua usada pela Conciliação em server/student-identity/reconciliation/storage-v1.ts:146.
-5. Docs: docs/gradebook/CONTRACTS.md:97, docs/gradebook/CONSUMER_MAP.md:63, docs/gradebook/LIVE_COVERAGE_AND_OPERATIONS_839.md:12, docs/gradebook/RELATIONAL_AUDIT_TREATMENT_V1.md (marcar como retirado), docs/gradebook/PROJECT_STATE.yaml:62 (audit_treatment) e nova entrada em DECISIONS.md.
-Entrega B — tabela (opcional, depois da A publicada): migration nova em migrations/gradebook-simplified/ com `DROP TABLE gradebook.importacao_diagnostico_tratamento;`, aplicada só depois do código que deixa de citá-la: remover o DELETE de server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:183-195; em server/gradebook/application/settings/year-reset-v1.ts remover :52, a contagem audit_trail de :116 e :154, e :234; em server/gradebook/recovery/current-gradebook-schema-v1.ts remover :44 e :64; scripts/ci/gradebook-postgres-gate-v1.ts:73; contrato shared/gradebook-contracts/settings/year-reset-contract-v1.ts:31 (auditTrail) e a linha ['auditTrail', 'Trilha de auditoria'] de src/features/gradebook/settings/gradebook-settings-page-v1.tsx:33; testes que inserem/leem a tabela: tests/gradebook/relational-schema/current-state-cleanup-863.test.ts:76/:149, tests/gradebook/settings/year-reset-service-v1.test.ts:45, tests/gradebook/settings/year-reset-contract-v1.test.ts:66, tests/gradebook/import/import-diagnostics-snapshot-v1.test.ts:116 e :458-500; docs/gradebook/PROJECT_STATE.yaml:34 e docs/gradebook/CURRENT_SCHEMA_AND_DIAGNOSTICS.md:11. Manter as migrations antigas e tests/gradebook/relational-schema/multiyear-rr-migration-v1.test.ts:29 (histórico).
-Validação: `grep -rn "audit-treatment\|DiagnosticTreatment" src server shared functions` retorna só a causa de reset; POST /api/gradebook/audit-treatment → 404; tests/admin-rate-limit-coverage-v1.test.ts verde; `npm run verify` verde.
-
-**Ganho**
-
-Remove ~660 linhas de produção e 2 arquivos de teste, uma rota de escrita exposta sem uso e (opcionalmente) uma tabela vazia com seus tratamentos no reset e na recuperação.
-
-**Risco / cuidados da correção**
-
-Baixo: nenhuma tela chama a rota (confirmado por grep e pelo teste de UI que proíbe a chamada).
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Confirmado que nenhuma tela chama a rota: grep em src/ e workers/ não encontra 'audit-treatment' nem 'DiagnosticTreatment', e tests/gradebook/audit-workspace-ui/relational-current-audit-ui-v2.test.ts:24 proíbe a chamada; DECISIONS.md:374 registra que 'a rota e a tabela de tratamento (#674) ficam sem uso pela interface'. Os 4 arquivos somam 662 linhas. Ajustes: (a) severidade rebaixada para baixa — a rota exige sessão, área 'importacao', origem oficial, limite de corpo e rate limit, e a tabela é apagada junto com o diagnóstico que some (import-diagnostics-snapshot-v1.ts:183-195), então o risco de segurança é mínimo; o ganho é limpeza; (b) a correção estava incompleta para o passo da tabela: o reset anual expõe a contagem 'auditTrail' no contrato compartilhado shared/gradebook-contracts/settings/year-reset-contract-v1.ts:31 e na tela src/features/gradebook/settings/gradebook-settings-page-v1.tsx:33 ('Trilha de auditoria'), e há referências em scripts/ci/gradebook-postgres-gate-v1.ts:73 e em vários testes que o roteiro original não listava; (c) a própria decisão manteve a rota, então a retirada precisa de decisão/issue [BN][CONTRATO] nova.
-
-</details>
-
----
-
-### ENX-018 · BAIXA · Mapeamento erro → status/estado repetido à mão em cada Pages Function e em vários handlers
+### ENX-013 · BAIXA · Mapeamento erro → status/estado repetido à mão em cada Pages Function e em vários handlers
 
 | Campo | Valor |
 |---|---|
@@ -1066,6 +1159,7 @@ Verificador: Confirmado que nenhuma tela chama a rota: grep em src/ e workers/ n
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C02 |
 | Outros locais | [`functions/api/gradebook/audit-treatment.ts:17-50`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/audit-treatment.ts#L17-L50)<br>[`functions/api/gradebook/import-persistence.ts:229-246`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/import-persistence.ts#L229-L246)<br>[`functions/api/platform/bootstrap.ts:26-31`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/platform/bootstrap.ts#L26-L31)<br>[`functions/[[path]].ts:544-549`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/%5B%5Bpath%5D%5D.ts#L544-L549)<br>[`functions/api/gradebook/import-diagnostics.ts:202`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/import-diagnostics.ts#L202)<br>[`functions/api/gradebook/import-persistence.ts:222`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/import-persistence.ts#L222) |
 
@@ -1118,7 +1212,7 @@ Verificador: A duplicação existe: o mesmo ternário 'HttpError | Authenticatio
 
 ---
 
-### ENX-019 · BAIXA · Função SECURITY DEFINER attendance.read_portal_origins_v2 continua em produção sem nenhum chamador
+### ENX-014 · BAIXA · Função SECURITY DEFINER attendance.read_portal_origins_v2 continua em produção sem nenhum chamador
 
 | Campo | Valor |
 |---|---|
@@ -1186,7 +1280,7 @@ Verificador: Confirmado: attendance.read_portal_origins_v2 (0003:23-51, SECURITY
 
 ---
 
-### ENX-020 · BAIXA · A regra de sessão/identidade do Portal está copiada em vários leitores SQL, e as cópias já divergem
+### ENX-015 · BAIXA · A regra de sessão/identidade do Portal está copiada em vários leitores SQL, e as cópias já divergem
 
 | Campo | Valor |
 |---|---|
@@ -1243,7 +1337,7 @@ Verificador: Verificado: a regra de acesso do Portal está escrita à mão em re
 
 ---
 
-### ENX-021 · BAIXA · Estados de pareamento 'confirmed' e 'exchanging' morreram com o login delegado, mas continuam no CHECK, na admissão e no cron
+### ENX-016 · BAIXA · Estados de pareamento 'confirmed' e 'exchanging' morreram com o login delegado, mas continuam no CHECK, na admissão e no cron
 
 | Campo | Valor |
 |---|---|
@@ -1305,68 +1399,9 @@ Verificador: Confirmado que 'confirmed' e 'exchanging' são inalcançáveis: o s
 
 ---
 
-### ENX-022 · BAIXA · Tratamento humano de diagnósticos (tabela da 0006, endpoint, serviço e contrato) sem tela consumidora
+### ENX-017 · BAIXA · Origem 'legacy' dos diagnósticos (0019) era transitória e ainda pesa no CHECK e em quatro consultas da troca de foto
 
-| Campo | Valor |
-|---|---|
-| Local | [`migrations/gradebook-simplified/0006_import_diagnostic_treatment_v1.sql:5-62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0006_import_diagnostic_treatment_v1.sql#L5-L62) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C03 |
-| Outros locais | [`functions/api/gradebook/audit-treatment.ts:33`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/audit-treatment.ts#L33)<br>[`server/gradebook/http/import-diagnostic-treatment-routes-v1.ts:21`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/import-diagnostic-treatment-routes-v1.ts#L21)<br>[`server/gradebook/application/audit/import-diagnostic-treatment-v1.ts:1`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/audit/import-diagnostic-treatment-v1.ts#L1)<br>[`shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts:1`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts#L1)<br>[`server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:182-202`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/import-diagnostics-snapshot-v1.ts#L182-L202)<br>[`server/gradebook/application/settings/year-reset-v1.ts:52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L52)<br>[`server/gradebook/application/settings/year-reset-v1.ts:116`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L116)<br>[`server/gradebook/application/settings/year-reset-v1.ts:234`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L234)<br>[`scripts/ci/gradebook-postgres-gate-v1.ts:73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/gradebook-postgres-gate-v1.ts#L73)<br>[`docs/gradebook/PROJECT_STATE.yaml:270`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/PROJECT_STATE.yaml#L270) |
-
-**Evidência**
-
-`````sql
-0006:5-24 cria `gradebook.importacao_diagnostico_tratamento (... acao SMALLINT NOT NULL, nota TEXT NULL, chave_idempotencia TEXT NOT NULL, registrado_por UUID NOT NULL ...)` e 0006:76 dá `GRANT SELECT, INSERT ... TO gradebook_app`. O endpoint existe em functions/api/gradebook/audit-treatment.ts (56 linhas), com server/gradebook/http/import-diagnostic-treatment-routes-v1.ts (106), server/gradebook/application/audit/import-diagnostic-treatment-v1.ts (304) e shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts (196). `grep -rn "audit-treatment\|DiagnosticTreatment" src/` não encontra nada, e a lista de chamadas `/api/gradebook/*` do front (relational-current-audit-page-v2.tsx usa apenas listGradebookImportDiagnosticsAuditV1) não inclui esse endpoint. Produção: `importacao_diagnostico_tratamento: 0 / ins 1 / del 1`. PROJECT_STATE.yaml:270: `relational_current_audit_human_treatment_history: pending-explicit-contract-and-durability`. Toda troca de foto de diagnóstico roda um DELETE nessa tabela (import-diagnostics-snapshot-v1.ts:185-202). A tabela não tem `origem`, que a 0019 acrescentou à chave dos diagnósticos (UNIQUE (origem, hash, chave)).
-`````
-
-**Problema**
-
-A 0006 criou gradebook.importacao_diagnostico_tratamento, com sequência identity e índices, para reconhecimento e anotação de achados da Auditoria (#674, BN-DEC-027). O endpoint POST /api/gradebook/audit-treatment (functions/api/gradebook/audit-treatment.ts) continua ativo, apoiado em server/gradebook/http/import-diagnostic-treatment-routes-v1.ts, server/gradebook/application/audit/import-diagnostic-treatment-v1.ts e no contrato shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts, cerca de 660 linhas no total. A Auditoria V2 é deliberadamente só leitura: relational-current-audit-ui-v2.test.ts:22-28 proíbe requestImportDiagnosticTreatmentV1 e 'Reconhecer' na página, e o PROJECT_STATE.yaml:268-270 marca writes: none, com o histórico humano 'pending-explicit-contract-and-durability'. Nenhum arquivo em src/ chama o endpoint. Em produção a tabela teve uma única linha, já removida. Mesmo assim, cada troca de foto de diagnóstico com mudança roda um DELETE com jsonb_to_recordset e NOT EXISTS (import-diagnostics-snapshot-v1.ts:182-202). O reset anual bloqueia, conta e apaga a tabela (year-reset-v1.ts:52, 116, 154, 234), e a Configuração exibe uma contagem 'Trilha de auditoria' que nunca passa de zero. O desenho também já diverge da 0019: o tratamento não tem origem.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Remover a funcionalidade é decisão do responsável, porque envolve contrato compartilhado e substitui a BN-DEC-027. Abrir issue [BN][CONTRATO].
-Opção A, remover. Código publicado antes da migration:
-1) Apagar functions/api/gradebook/audit-treatment.ts, server/gradebook/http/import-diagnostic-treatment-routes-v1.ts, server/gradebook/application/audit/import-diagnostic-treatment-v1.ts e shared/gradebook-contracts/audit/import-diagnostic-treatment-v1.ts.
-2) server/http/admin-rate-limit-v1.ts:56 e :155: tirar a entrada '/api/gradebook/audit-treatment' e o caso especial; ajustar tests/admin-rate-limit-v1.test.ts:111.
-3) server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:182-202: apagar o comentário e o `DELETE FROM gradebook.importacao_diagnostico_tratamento ...`.
-4) server/gradebook/application/settings/year-reset-v1.ts: tirar 'importacao_diagnostico_tratamento' de RESET_TABLES_V1 (l.52, usado no LOCK TABLE da l.314) e do laço (l.234); apagar a subconsulta audit_trail (l.116) e `auditTrail: integer(row.audit_trail)` (l.154). No contrato shared/gradebook-contracts/settings/year-reset-contract-v1.ts:31, retirar auditTrail; em src/features/gradebook/settings/gradebook-settings-page-v1.tsx:33, retirar a linha ['auditTrail', 'Trilha de auditoria']. Ajustar tests/gradebook/settings/year-reset-contract-v1.test.ts e year-reset-service-v1.test.ts.
-5) scripts/ci/gradebook-postgres-gate-v1.ts:73: tirar a tabela de APPEND_DELETE_ONLY_TABLES_V1. Em server/gradebook/recovery/current-gradebook-schema-v1.ts:44 e :64, tirar a tabela e a sequência e recalcular GRADEBOOK_CURRENT_CATALOG_V1 (tables 28→27, sequences 13→12, colunas, constraints, índices e FKs pelo replay). Ajustar tests/gradebook/recovery/current-gradebook-schema-v1.test.ts:30-33.
-6) Testes: apagar tests/gradebook/audit-treatment/*; em tests/gradebook/http/postcommit-secondary-writers-v1.test.ts, retirar o import (l.5), o mock (l.18-19) e o caso das linhas 71-80; ajustar import-diagnostics-snapshot-v1.test.ts, multiyear-rr-migration-v1.test.ts e current-state-cleanup-863.test.ts.
-7) MANTER a causa 'audit-treatment' em server/student-portal/integration/year-reset/writer-v1.ts:21 e no CHECK do Portal (0002:157, 0006:26). server/student-identity/reconciliation/storage-v1.ts:146 a usa, e tests/student-portal/persistence/live-coverage-839.test.ts:25 não muda.
-8) Migration depois do deploy, colocada em GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 antes de current_cross_schema_indexes_v1.sql (o teste de :39 exige esse arquivo por último, e o de :95 exige ordem crescente):
-```
-BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s';
-DO $$ BEGIN IF EXISTS (SELECT 1 FROM gradebook.importacao_diagnostico_tratamento) THEN RAISE EXCEPTION 'treatment-not-empty'; END IF; END $$;
-DROP TABLE gradebook.importacao_diagnostico_tratamento;
-COMMIT;
-```
-A sequência identity cai junto.
-9) Documentação: CONTRACTS.md:97 e :116, CONSUMER_MAP.md:63, RELATIONAL_AUDIT_TREATMENT_V1.md, CURRENT_SCHEMA_AND_DIAGNOSTICS.md e o README da pasta (seção nos moldes da 0017).
-Opção B, manter: construir a ação na Auditoria, acrescentar origem à identidade do tratamento e registrar o contrato.
-Validação (A): `grep -rn "importacao_diagnostico_tratamento\|audit-treatment" server functions shared src scripts` deve mostrar só a causa 'audit-treatment' do Portal; rodar `npm run verify`; o postflight `SELECT to_regclass('gradebook.importacao_diagnostico_tratamento')` deve voltar nulo.
-
-**Ganho**
-
-Cerca de 660 linhas, uma tabela, uma sequência, dois índices e um endpoint de escrita a menos, e um DELETE a menos em cada troca de foto de diagnóstico.
-
-**Risco / cuidados da correção**
-
-Médio: remove um contrato compartilhado e depende de decisão. Não há dado a perder (0 linhas).
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Confirmado que nenhuma tela usa o recurso. O teste tests/gradebook/audit-workspace-ui/relational-current-audit-ui-v2.test.ts:24 até exige que a página NÃO contenha requestImportDiagnosticTreatmentV1 nem 'Reconhecer', e o PROJECT_STATE.yaml registra relational_current_audit_writes: none. Também confirmei a tabela com 1 inserção e 1 remoção e o DELETE em toda troca de foto alterada (só quando a foto muda: import-diagnostics-snapshot-v1.ts:169 retorna antes). A correção estava incompleta. Faltavam o limite de taxa da rota (server/http/admin-rate-limit-v1.ts:56 e 155, com teste em tests/admin-rate-limit-v1.test.ts:111), o campo auditTrail no contrato compartilhado do reset (shared/gradebook-contracts/settings/year-reset-contract-v1.ts:31) e na tela de Configurações (src/features/gradebook/settings/gradebook-settings-page-v1.tsx:33, 'Trilha de auditoria'), o teste postcommit-secondary-writers-v1.test.ts e a ressalva de manter a causa 'audit-treatment', que a Conciliação usa.
-
-</details>
-
----
-
-### ENX-023 · BAIXA · Origem 'legacy' dos diagnósticos (0019) era transitória e ainda pesa no CHECK e em quatro consultas da troca de foto
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 não toca import-diagnostics-snapshot-v1.ts ('legacy' segue nas l.48, 109, 160, 198 e 209) nem migrations/gradebook-simplified/README.md:63. Ela ocupa o número 0023 e insere 0023_council_current_state_only_v1.sql em GRADEBOOK_CURRENT_SCHEMA_PLAN_V1, que passa para as l.63-84. A nova migration deve ser a 0024 (ou a próxima livre), entrar depois da 0023 e antes de current_cross_schema_indexes_v1.sql.
 
 | Campo | Valor |
 |---|---|
@@ -1375,6 +1410,7 @@ Verificador: Confirmado que nenhuma tela usa o recurso. O teste tests/gradebook/
 | Severidade | BAIXA |
 | Confiança do auditor | media |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | C03 |
 | Outros locais | [`server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:48-49`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/import-diagnostics-snapshot-v1.ts#L48-L49)<br>[`server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:109`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/import-diagnostics-snapshot-v1.ts#L109)<br>[`server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:160`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/import-diagnostics-snapshot-v1.ts#L160)<br>[`server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:198`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/import-diagnostics-snapshot-v1.ts#L198)<br>[`server/gradebook/application/import/import-diagnostics-snapshot-v1.ts:209`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/import-diagnostics-snapshot-v1.ts#L209)<br>[`migrations/gradebook-simplified/README.md:63`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/README.md#L63)<br>[`tests/gradebook/import/import-diagnostics-snapshot-v1.test.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/import-diagnostics-snapshot-v1.test.ts) |
 
@@ -1433,52 +1469,7 @@ Verificador: O ramo 'legacy' existe nas quatro consultas (import-diagnostics-sna
 
 ---
 
-### ENX-024 · BAIXA · Fotos: colunas image_webp, CHECKs e initialize_family_v1 mortos desde a migração para o Storage
-
-| Campo | Valor |
-|---|---|
-| Local | [`migrations/student-photos/0005_supabase_storage_v1.sql:13-59`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0005_supabase_storage_v1.sql#L13-L59) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C04 |
-| Outros locais | [`migrations/student-photos/0001_private_delivery_v1.sql:17-19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0001_private_delivery_v1.sql#L17-L19)<br>[`migrations/student-photos/0001_private_delivery_v1.sql:30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0001_private_delivery_v1.sql#L30)<br>[`migrations/student-photos/0003_runtime_catalog_v1.sql:34-40`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0003_runtime_catalog_v1.sql#L34-L40)<br>[`migrations/student-photos/0006_drop_legacy_profile_photo_v1.sql:16-29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0006_drop_legacy_profile_photo_v1.sql#L16-L29)<br>[`server/student-photos/catalog-repository-v1.ts:111-121`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/catalog-repository-v1.ts#L111-L121)<br>[`server/student-photos/catalog-service-v1.ts:31`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/catalog-service-v1.ts#L31)<br>[`server/student-photos/write-repository-v1.ts:131-134`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/write-repository-v1.ts#L131-L134) |
-
-**Evidência**
-
-`````sql
-Desde a 0005, todo escritor grava image_webp=NULL: publish_storage_asset_v1 (0005:84-87 `VALUES(p_uid,p_variant,gen_random_uuid(),p_asset,NULL,object_path)` / `image_webp=NULL`; 0005:95 e 0005:100 em portal_delivery_v1) e o trigger de revogação (0005:37 `SET image_webp=NULL,storage_path=NULL`). Mesmo assim, continuam no schema: a coluna bytea e os CHECKs de asset_delivery_v1 (0003:34 e 0003:37-40 `CHECK(encode(sha256(image_webp),'hex')=...)`, `CHECK(substring(image_webp FROM 1 FOR 4)=...)`) e de portal_delivery_v1 (0001:17-19 e 0001:30 `CHECK (revoked_at IS NULL OR image_webp IS NULL)`), além de `asset_delivery_one_location_v1` (0005:15-16), que equivale a `storage_path IS NOT NULL`. Nenhum código de runtime lê image_webp (só testes: photo-write-1119.postgres.ts:102,111, student-photo-1119.postgres.ts:172,177, photo-runtime-catalog-1119.postgres.ts:185-188). Além disso, a 0006:23-24 obriga `p_legacy IS NULL AND p_asset IS NULL` em initialize_family_v1. O único chamador passa sempre NULL (server/student-photos/catalog-service-v1.ts:31 `initialize(context, null)` → catalog-repository-v1.ts:114 `initialize_family_v1($1,$2,NULL,$3)`). O advisory lock 'student-photo:' (0006:25) não é mais usado por nenhuma outra função (adopt_storage_photo_v1 foi removida na 0006:32). O efeito da função é o mesmo do INSERT direto que já existe em server/student-photos/write-repository-v1.ts:131-134 (`INSERT INTO student_photos.photo_family_v1(student_uid) VALUES ($1::uuid) ON CONFLICT DO NOTHING`), e o gradebook_app já tem INSERT na tabela (0002:60).
-`````
-
-**Problema**
-
-Desde a 0005, os bytes das fotos ficam só no Storage, mas o schema conserva os resíduos do modelo anterior. Todo escritor grava image_webp=NULL: publish_storage_asset_v1 (0005:84-88 em asset_delivery_v1; 0005:92-100 em portal_delivery_v1) e o trigger revoke_changed_portrait_v1 (0005:36-38). Mesmo assim, continuam no schema: a coluna bytea image_webp e os CHECKs de asset_delivery_v1 (0003:34 e 0003:37-40: sha256, tamanho e assinatura RIFF/WEBP), os CHECKs de portal_delivery_v1 (0001:17-19 e 0001:30 `CHECK (revoked_at IS NULL OR image_webp IS NULL)`) e asset_delivery_one_location_v1 (0005:15-16), que na prática equivale a `storage_path IS NOT NULL`. Nenhum código de runtime lê image_webp; só testes a usam (photo-write-1119.postgres.ts:102,111; student-photo-1119.postgres.ts:172,177; photo-runtime-catalog-1119.postgres.ts:185-188). initialize_family_v1 (0006:16-29) exige `p_legacy IS NULL AND p_asset IS NULL`. O único chamador sempre passa NULL (server/student-photos/catalog-service-v1.ts:31 `initialize(context, null)` → catalog-repository-v1.ts:111-121 `initialize_family_v1($1,$2,NULL,$3)`). O advisory lock 'student-photo:' (0006:25) só existia para as funções já removidas (adopt_storage_photo_v1, 0006:32). O efeito da função é o mesmo do INSERT direto que a aplicação já faz (server/student-photos/write-repository-v1.ts:131-134), e o gradebook_app tem INSERT em photo_family_v1 (0002:60). Quem lê o schema é levado a crer que os bytes ainda podem morar no banco, e os testes continuam montando dados com image_webp.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Código primeiro, publicado no Centro de Administração (Pages Functions), e não no Worker. Em server/student-photos/catalog-repository-v1.ts:111-121, trocar `async initialize(context: PhotoWriteContextV1, asset: PhotoAssetV1 | null)`, que chama `SELECT student_photos.initialize_family_v1($1::uuid,$2::uuid,NULL,$3::text::jsonb)`, por `async initialize(context: PhotoWriteContextV1)`, que executa `INSERT INTO student_photos.photo_family_v1(student_uid) VALUES ($1::uuid) ON CONFLICT DO NOTHING` com [context.studentUid] (o DEFAULT de assets em 0002:10 é o mesmo objeto da função). Ajustar server/student-photos/catalog-service-v1.ts:31 (`initialize(context)`) e tests/student-portal/admin/photo-runtime-catalog-1119.postgres.ts:152,193,238. Esse código funciona com o schema antigo. A rota que o executa é functions/api/student-photos/[[path]].ts, então publique o Centro pelo workflow oficial e verifique a abertura e a edição de uma foto no ADM antes da etapa 2. O Worker do Portal não precisa de deploy, porque não seleciona image_webp (tests/student-portal/photos/authorized-read-v1.test.ts:142).
-2) Migration migrations/student-photos/0007_drop_inline_bytes_v1.sql, depois do deploy: `BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s';`. Abortar se houver legado: `DO $$ BEGIN IF EXISTS(SELECT 1 FROM student_photos.asset_delivery_v1 WHERE image_webp IS NOT NULL OR storage_path IS NULL) OR EXISTS(SELECT 1 FROM student_photos.portal_delivery_v1 WHERE image_webp IS NOT NULL) THEN RAISE EXCEPTION 'photo-inline-bytes-present'; END IF; END $$;`. Recriar ANTES do DROP COLUMN as funções plpgsql que citam a coluna (senão quebram em runtime): revoke_changed_portrait_v1 com `SET storage_path=NULL,revoked_at=statement_timestamp()`, e publish_storage_asset_v1 sem image_webp nas listas de colunas e nos SET. ANTES (0005:84): `(student_uid,variant,revision,source_asset,image_webp,storage_path) VALUES(p_uid,p_variant,gen_random_uuid(),p_asset,NULL,object_path)` → DEPOIS: `(student_uid,variant,revision,source_asset,storage_path) VALUES(p_uid,p_variant,gen_random_uuid(),p_asset,object_path)`; idem em 0005:87 e 0005:92-100. Preservar SECURITY DEFINER, search_path, owner e as ACLs (0005:128-130). Depois: `ALTER TABLE student_photos.asset_delivery_v1 DROP CONSTRAINT asset_delivery_one_location_v1, DROP COLUMN image_webp, ALTER COLUMN storage_path SET NOT NULL; ALTER TABLE student_photos.portal_delivery_v1 DROP COLUMN image_webp;` (as CHECKs que citam a coluna caem automaticamente). Por fim, `DROP FUNCTION student_photos.initialize_family_v1(uuid,uuid,jsonb,jsonb); COMMIT;`.
-3) Testes que montam image_webp: trocar por storage_path em photo-write-1119.postgres.ts:102,111, student-photo-1119.postgres.ts:172,177 e photo-runtime-catalog-1119.postgres.ts:185-188. A checagem de photo-runtime-catalog-1119.postgres.ts:227 (publish_storage_asset_v1) continua válida.
-4) Validar com o job postgres de deploy-student-portal.yml e, em produção, abrindo e editando uma foto no ADM e lendo o retrato no Portal.
-
-**Ganho**
-
-O schema passa a refletir a arquitetura real (bytes só no Storage), com quatro CHECKs, duas colunas bytea, uma função SECURITY DEFINER e um parâmetro morto a menos.
-
-**Risco / cuidados da correção**
-
-Baixo: as colunas são sempre NULL. A migration aborta se encontrar qualquer byte inline.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: O problema é real: desde a 0005 todos os escritores gravam image_webp=NULL (0005:84-87, 92-100 e 37), nenhum código de runtime lê a coluna, a 0006:23-24 obriga os parâmetros p_legacy/p_asset a ser NULL e o único chamador (catalog-service-v1.ts:31 → catalog-repository-v1.ts:111-121) passa NULL. O INSERT direto de write-repository-v1.ts:131-134 produz o mesmo efeito, porque assets tem DEFAULT '{"portrait":null,"avatar":null}' (0002:10). Ajuste necessário: a ordem de deploy estava errada. Quem chama initialize_family_v1 é o Centro de Administração (Pages Functions: functions/api/student-photos/[[path]].ts → server/student-photos/http/runtime-v1.ts → catalog-service-v1.ts), não o Worker do Portal. Publicar só o Worker e aplicar a migration quebraria a abertura de fotos no Centro.
-
-</details>
-
----
-
-### ENX-025 · BAIXA · Restos da migração de fotos para o Storage: colunas image_webp sempre nulas e parâmetros p_legacy/p_asset de initialize_family_v1 sempre NULL
+### ENX-018 · BAIXA · Restos da migração de fotos para o Storage: colunas image_webp sempre nulas e parâmetros p_legacy/p_asset de initialize_family_v1 sempre NULL
 
 | Campo | Valor |
 |---|---|
@@ -1486,8 +1477,8 @@ Verificador: O problema é real: desde a 0005 todos os escritores gravam image_w
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X8 |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | X8, C04 |
 | Outros locais | [`migrations/student-photos/0005_supabase_storage_v1.sql:13-16`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0005_supabase_storage_v1.sql#L13-L16),31-41,84-87,93,100<br>[`migrations/student-photos/0001_private_delivery_v1.sql:17-19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0001_private_delivery_v1.sql#L17-L19),30<br>[`migrations/student-photos/0003_runtime_catalog_v1.sql:34-40`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0003_runtime_catalog_v1.sql#L34-L40)<br>[`server/student-photos/catalog-repository-v1.ts:111-121`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/catalog-repository-v1.ts#L111-L121)<br>[`server/student-photos/catalog-service-v1.ts:31`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-photos/catalog-service-v1.ts#L31) |
 
 **Evidência**
@@ -1498,12 +1489,35 @@ Verificador: O problema é real: desde a 0005 todos os escritores gravam image_w
 
 **Problema**
 
-Depois do corte para o Supabase Storage (#1119) e da limpeza 0006, sobraram duas colunas bytea que nunca mais recebem bytes (com 4–5 CHECKs de formato WebP/sha256 herdados de 0001/0003), um CHECK 'exatamente um local' que hoje equivale a storage_path NOT NULL, e uma assinatura de função com dois parâmetros mortos que obriga o código TypeScript a carregar um argumento `asset` sempre nulo. É dívida de transição sem uso.
+Depois do corte para o Supabase Storage (#1119) e da limpeza 0006, sobraram: (1) a coluna image_webp em student_photos.asset_delivery_v1 e em portal_delivery_v1, que nunca mais recebem bytes. Todas as escritas posteriores gravam NULL (0005:37, :84-87, :93, :100), e as colunas carregam os CHECKs de formato WebP/sha256/tamanho herdados de 0001:17-19, :30 e 0003:34-40, além do CHECK asset_delivery_one_location_v1 (0005:15-16), que hoje equivale a storage_path NOT NULL; (2) a assinatura initialize_family_v1(p_uid, p_actor, p_legacy, p_asset), cujos dois últimos parâmetros só podem ser NULL (0006:23-24). Isso obriga catalog-repository-v1.ts:111-121 a carregar um argumento `asset` que o único chamador sempre passa como null (catalog-service-v1.ts:31). É dívida de transição sem uso; o schema não declara a regra real (storage_path obrigatório).
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1. Código: server/student-photos/catalog-repository-v1.ts:111-121 ANTES `async initialize(context: PhotoWriteContextV1, asset: PhotoAssetV1 | null) { ... 'SELECT student_photos.initialize_family_v1($1::uuid,$2::uuid,NULL,$3::text::jsonb)', [context.studentUid, context.actorId, asset === null ? null : JSON.stringify(...)]` → DEPOIS `async initialize(context: PhotoWriteContextV1) { ... 'SELECT student_photos.initialize_family_v1($1::uuid,$2::uuid)', [context.studentUid, context.actorId]`; catalog-service-v1.ts:31 `initialize(context, null)` → `initialize(context)`. Remover imports que ficarem sem uso (photoAssetV1/PhotoAssetV1, se for o caso).
-2. Migration migrations/student-photos/0007_drop_inline_image_v1.sql (aplicar junto com o deploy: criar a função nova de 2 parâmetros ANTES do deploy e só derrubar a de 4 DEPOIS, ou fazer o deploy e a migration na mesma janela):
+Executar em duas migrations e um deploy entre elas, sem derrubar nada antes de o código novo estar publicado.
+
+Fase 1 — migration aditiva ANTES do deploy: migrations/student-photos/00NN_initialize_family_two_args_v1.sql, com o próximo número livre (coordenar com outras retiradas em student-photos):
+```sql
+BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s';
+CREATE FUNCTION student_photos.initialize_family_v1(p_uid uuid, p_actor uuid) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $function$
+BEGIN
+  IF p_actor IS NULL OR p_uid IS NULL THEN RAISE EXCEPTION 'photo-context-invalid'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('student-photo:'||p_uid::text,1119));
+  IF EXISTS(SELECT 1 FROM student_photos.photo_family_v1 WHERE student_uid=p_uid) THEN RETURN; END IF;
+  INSERT INTO student_photos.photo_family_v1(student_uid,assets) VALUES(p_uid,jsonb_build_object('portrait',NULL,'avatar',NULL));
+END $function$;
+REVOKE ALL ON FUNCTION student_photos.initialize_family_v1(uuid,uuid) FROM PUBLIC, student_portal_app;
+GRANT EXECUTE ON FUNCTION student_photos.initialize_family_v1(uuid,uuid) TO gradebook_app;
+COMMIT;
+```
+Repetir também o REVOKE para anon, authenticated e service_role, como na 0003:171-176.
+
+Deploy do código:
+1. server/student-photos/catalog-repository-v1.ts:111-121: trocar `async initialize(context: PhotoWriteContextV1, asset: PhotoAssetV1 | null) { ... 'SELECT student_photos.initialize_family_v1($1::uuid,$2::uuid,NULL,$3::text::jsonb)', [context.studentUid, context.actorId, asset === null ? null : JSON.stringify(photoAssetV1.parse(asset))]` por `async initialize(context: PhotoWriteContextV1) { ... 'SELECT student_photos.initialize_family_v1($1::uuid,$2::uuid)', [context.studentUid, context.actorId]`. PhotoAssetV1/photoAssetV1 continuam usados por publish() (:122-129).
+2. server/student-photos/catalog-service-v1.ts:31: `initialize(context, null)` → `initialize(context)`.
+3. Ajustar dublês e testes que chamem initialize com 2 argumentos (tests/student-photos/catalog-review-v1.test.ts, tests/student-portal/admin/photo-runtime-catalog-1119.postgres.ts e photo-edit-guard-1119.postgres.ts).
+
+Fase 2 — migration DEPOIS do deploy: migrations/student-photos/00NN_drop_inline_image_v1.sql:
 ```sql
 BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s';
 DO $$ BEGIN
@@ -1511,22 +1525,20 @@ DO $$ BEGIN
   OR EXISTS(SELECT 1 FROM student_photos.portal_delivery_v1 WHERE image_webp IS NOT NULL)
   THEN RAISE EXCEPTION 'photo-inline-bytes-present'; END IF;
 END $$;
--- corpos atuais (0005) sem image_webp: revoke_changed_portrait_v1 → SET storage_path=NULL,revoked_at=...;
--- publish_storage_asset_v1 → INSERT/UPDATE sem a coluna image_webp
+-- corpos atuais da 0005 sem image_webp (PL/pgSQL não registra dependência de coluna):
+-- revoke_changed_portrait_v1 (0005:31-41): SET storage_path=NULL,revoked_at=statement_timestamp()
+-- publish_storage_asset_v1 (0005:61-106): INSERT/ON CONFLICT sem a coluna image_webp nas duas tabelas
 CREATE OR REPLACE FUNCTION student_photos.revoke_changed_portrait_v1() ...;
-CREATE OR REPLACE FUNCTION student_photos.publish_storage_asset_v1(uuid,uuid,text,jsonb) ...;
+CREATE OR REPLACE FUNCTION student_photos.publish_storage_asset_v1(p_uid uuid,p_actor uuid,p_variant text,p_asset jsonb) ...;
 ALTER TABLE student_photos.asset_delivery_v1 DROP CONSTRAINT asset_delivery_one_location_v1,
   DROP COLUMN image_webp, ALTER COLUMN storage_path SET NOT NULL;
-ALTER TABLE student_photos.portal_delivery_v1 DROP COLUMN image_webp;  -- os CHECKs que citam a coluna caem junto
-CREATE FUNCTION student_photos.initialize_family_v1(p_uid uuid,p_actor uuid) RETURNS void ... (corpo da 0006 sem a verificação de p_legacy/p_asset);
-REVOKE ALL ON FUNCTION student_photos.initialize_family_v1(uuid,uuid) FROM PUBLIC,student_portal_app;
-GRANT EXECUTE ON FUNCTION student_photos.initialize_family_v1(uuid,uuid) TO gradebook_app;
+ALTER TABLE student_photos.portal_delivery_v1 DROP COLUMN image_webp;
 DROP FUNCTION student_photos.initialize_family_v1(uuid,uuid,jsonb,jsonb);
 COMMIT;
 ```
-Antes de aplicar, conferir com `SELECT * FROM pg_policies WHERE schemaname='student_photos'` que nenhuma policy cita image_webp (a de portal_delivery foi recriada na 0005 sem ela). Manter a aceitação do prefixo 'legacy/' em publish_storage_asset_v1: 358 objetos ainda usam esse caminho.
-3. Testes do catálogo de fotos e do replay de migrations (tests/student-photos/*, tests/student-portal/runtime/migrations.postgres.ts) que chamem initialize_family_v1 com 4 argumentos ou leiam image_webp.
-Validação: abrir a ficha de um aluno sem foto (cria a família), salvar/editar foto e conferir a leitura do retrato no Portal.
+Os CHECKs que citam image_webp caem com a coluna. Antes de aplicar, conferir com `SELECT policyname, qual FROM pg_policies WHERE schemaname='student_photos'` que nenhuma policy ainda cita image_webp (a de portal_delivery foi recriada na 0005:24-28 sem ela). Manter em publish_storage_asset_v1 a aceitação do prefixo 'legacy/', ainda usado por objetos existentes. Não editar as migrations 0001-0006.
+4. Testes de replay que leiam image_webp ou chamem a assinatura de 4 argumentos: tests/student-portal/runtime/migrations.postgres.ts e os testes de photo-*-1119.
+Validação: abrir a ficha de um aluno sem foto (cria a família pela assinatura nova), salvar e editar uma foto e conferir o retrato no Portal; `SELECT pg_get_function_identity_arguments(oid) FROM pg_proc WHERE proname='initialize_family_v1'` deve listar só (uuid, uuid).
 
 **Ganho**
 
@@ -1536,9 +1548,30 @@ Remove 2 colunas e ~8 CHECKs mortos, simplifica 3 funções SECURITY DEFINER e a
 
 Baixo a médio: troca de assinatura de função exige coordenação com o deploy; guarda na migration aborta se existir byte inline.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C04** — Fotos: colunas image_webp, CHECKs e initialize_family_v1 mortos desde a migração para o Storage ([`migrations/student-photos/0005_supabase_storage_v1.sql:13-59`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-photos/0005_supabase_storage_v1.sql#L13-L59))
+
+  Correção proposta por esse lote:
+
+  1) Código primeiro, publicado no Centro de Administração (Pages Functions), e não no Worker. Em server/student-photos/catalog-repository-v1.ts:111-121, trocar `async initialize(context: PhotoWriteContextV1, asset: PhotoAssetV1 | null)`, que chama `SELECT student_photos.initialize_family_v1($1::uuid,$2::uuid,NULL,$3::text::jsonb)`, por `async initialize(context: PhotoWriteContextV1)`, que executa `INSERT INTO student_photos.photo_family_v1(student_uid) VALUES ($1::uuid) ON CONFLICT DO NOTHING` com [context.studentUid] (o DEFAULT de assets em 0002:10 é o mesmo objeto da função). Ajustar server/student-photos/catalog-service-v1.ts:31 (`initialize(context)`) e tests/student-portal/admin/photo-runtime-catalog-1119.postgres.ts:152,193,238. Esse código funciona com o schema antigo. A rota que o executa é functions/api/student-photos/[[path]].ts, então publique o Centro pelo workflow oficial e verifique a abertura e a edição de uma foto no ADM antes da etapa 2. O Worker do Portal não precisa de deploy, porque não seleciona image_webp (tests/student-portal/photos/authorized-read-v1.test.ts:142).
+  2) Migration migrations/student-photos/0007_drop_inline_bytes_v1.sql, depois do deploy: `BEGIN; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='30s';`. Abortar se houver legado: `DO $$ BEGIN IF EXISTS(SELECT 1 FROM student_photos.asset_delivery_v1 WHERE image_webp IS NOT NULL OR storage_path IS NULL) OR EXISTS(SELECT 1 FROM student_photos.portal_delivery_v1 WHERE image_webp IS NOT NULL) THEN RAISE EXCEPTION 'photo-inline-bytes-present'; END IF; END $$;`. Recriar ANTES do DROP COLUMN as funções plpgsql que citam a coluna (senão quebram em runtime): revoke_changed_portrait_v1 com `SET storage_path=NULL,revoked_at=statement_timestamp()`, e publish_storage_asset_v1 sem image_webp nas listas de colunas e nos SET. ANTES (0005:84): `(student_uid,variant,revision,source_asset,image_webp,storage_path) VALUES(p_uid,p_variant,gen_random_uuid(),p_asset,NULL,object_path)` → DEPOIS: `(student_uid,variant,revision,source_asset,storage_path) VALUES(p_uid,p_variant,gen_random_uuid(),p_asset,object_path)`; idem em 0005:87 e 0005:92-100. Preservar SECURITY DEFINER, search_path, owner e as ACLs (0005:128-130). Depois: `ALTER TABLE student_photos.asset_delivery_v1 DROP CONSTRAINT asset_delivery_one_location_v1, DROP COLUMN image_webp, ALTER COLUMN storage_path SET NOT NULL; ALTER TABLE student_photos.portal_delivery_v1 DROP COLUMN image_webp;` (as CHECKs que citam a coluna caem automaticamente). Por fim, `DROP FUNCTION student_photos.initialize_family_v1(uuid,uuid,jsonb,jsonb); COMMIT;`.
+  3) Testes que montam image_webp: trocar por storage_path em photo-write-1119.postgres.ts:102,111, student-photo-1119.postgres.ts:172,177 e photo-runtime-catalog-1119.postgres.ts:185-188. A checagem de photo-runtime-catalog-1119.postgres.ts:227 (publish_storage_asset_v1) continua válida.
+  4) Validar com o job postgres de deploy-student-portal.yml e, em produção, abrindo e editando uma foto no ADM e lendo o retrato no Portal.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: Os fatos conferem. A 0006:15-28 recusa p_legacy/p_asset não nulos. catalog-repository-v1.ts:111-121 sempre passa NULL no 3º argumento, e o único chamador, catalog-service-v1.ts:31, passa `initialize(context, null)`. As escritas da 0005 (:37, :84-87, :93, :100) gravam image_webp=NULL, e nenhum código em server/shared/src/workers/functions lê image_webp. O roteiro de migration, no entanto, é inseguro como está: o SQL mostrado cria a função de 2 parâmetros E derruba a de 4 na mesma transação. Aplicado antes do deploy, quebra o código em produção, que chama a assinatura de 4 argumentos. Aplicado depois, quebra o código novo até rodar. O texto reconhece a necessidade de duas fases, mas o bloco SQL contradiz isso. É preciso separar em duas migrations. O número 0007 também colide com o proposto no achado 4. A severidade baixa é adequada: colunas bytea nulas não ocupam espaço, e o ganho é de clareza do schema.
+
+</details>
+
 ---
 
-### ENX-026 · BAIXA · inspect_year_reset_guard_v1: função SECURITY DEFINER concedida ao gradebook_app sem nenhum chamador em runtime
+### ENX-019 · BAIXA · inspect_year_reset_guard_v1: função SECURITY DEFINER concedida ao gradebook_app sem nenhum chamador em runtime
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. Só a numeração muda. A #1559 não toca a função, a migration 0005 do Portal, o README nem os testes citados. No gradebook-postgres-gate-v1.ts ela tira 5 linhas de APPEND_DELETE_ONLY_TABLES_V1, e assim a entrada 'student_portal.inspect_year_reset_guard_v1(smallint)' passa da l.270 para a l.265 (expectedPortalCoordinationFunctions, da l.266 para a l.261).
 
 | Campo | Valor |
 |---|---|
@@ -1547,6 +1580,7 @@ Baixo a médio: troca de assinatura de função exige coordenação com o deploy
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | C04 |
 | Outros locais | [`migrations/student-portal/0004_gradebook_integration_usage_v1.sql:6-31`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/0004_gradebook_integration_usage_v1.sql#L6-L31)<br>[`scripts/ci/gradebook-postgres-gate-v1.ts:270`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/gradebook-postgres-gate-v1.ts#L270)<br>[`migrations/student-portal/README.md:55-56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/student-portal/README.md#L55-L56)<br>[`tests/student-portal/persistence/integration-acl-v1.test.ts:53`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/persistence/integration-acl-v1.test.ts#L53)<br>[`tests/student-portal/runtime/migrations.postgres.ts:534`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/runtime/migrations.postgres.ts#L534) |
 
@@ -1580,50 +1614,70 @@ Verificador: Confirmei. A função está definida em 0004:6-25 e foi redefinida 
 
 ---
 
-### ENX-027 · BAIXA · O script npm test:gradebook-readiness aponta para um diretório que não existe
+### ENX-020 · BAIXA · Script npm quebrado (test:gradebook-readiness) e configurações sem uso (build, coverage)
 
 | Campo | Valor |
 |---|---|
-| Local | [`package.json:13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L13) |
+| Local | [`package.json:9-13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L9-L13) |
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C05 |
-| Outros locais | [`docs/gradebook/history/pre-final-1/PRODUCTION_READINESS.md:135`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/history/pre-final-1/PRODUCTION_READINESS.md#L135) |
+| Lote(s) de origem | X6, C05 |
+| Outros locais | [`vitest.config.ts:14`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/vitest.config.ts#L14)<br>[`docs/gradebook/history/pre-final-1/PRODUCTION_READINESS.md:135`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/history/pre-final-1/PRODUCTION_READINESS.md#L135) |
 
 **Evidência**
 
 `````json
-package.json:13: "test:gradebook-readiness": "vitest run tests/gradebook/readiness",
-find tests -path '*readiness*' não retorna nada. A única citação está em docs/gradebook/history/pre-final-1/PRODUCTION_READINESS.md:135 (memória histórica).
+    "build": "tsc -b tsconfig.app.json tsconfig.server.json && npm run build:admin",
+...
+    "test:gradebook-readiness": "vitest run tests/gradebook/readiness",
+
+$ ls tests/gradebook/readiness → No such file or directory
+
+vitest.config.ts:14:
+    coverage: { reporter: ['text', 'json-summary'] },
 `````
 
 **Problema**
 
-Sem nenhum arquivo correspondente, o vitest encerra com 'No test files found' e código 1. Quem seguir a documentação histórica recebe uma falha sem sentido. É um script morto (C5).
+O script `test:gradebook-readiness` aponta para um diretório que não existe; o vitest sai com código 1 ('No test files found'). A única menção está em docs/gradebook/history/pre-final-1/PRODUCTION_READINESS.md:135, que é histórico. O `build` não é usado por CI, deploy ou documentação; o pipeline usa `build:admin` via `verify:build`. O bloco `coverage` do vitest.config.ts é configuração morta: @vitest/coverage-v8 não está instalado (node_modules/@vitest só tem expect/mocker/runner/…), nenhum script ou workflow passa --coverage, e o Sonar não importa cobertura.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-package.json:13: remover a linha inteira. ANTES: "test:gradebook-readiness": "vitest run tests/gradebook/readiness", → DEPOIS: (linha removida). Nenhum workflow chama o script (Grep em .github sem resultados). O documento em docs/gradebook/history/ é memória e pode ficar como está. Validar: npm run (lista de scripts) e npm run verify.
+1) package.json:13: remover a linha `"test:gradebook-readiness": …`.
+2) package.json:9: remover `"build": …`, depois de confirmar com o responsável que o projeto Pages 'ecossistema-escola' não tem build por integração Git (o deploy oficial é `wrangler pages deploy dist`, deploy-cloudflare-pages.yml:279). Se houver dúvida, manter.
+3) vitest.config.ts:14: remover `coverage: { reporter: ['text', 'json-summary'] },`.
+4) Referências: `git grep -n "test:gradebook-readiness\|npm run build\b"` aponta só para o doc histórico, que não precisa mudar.
+5) Validação: `npm test` e `npm run verify` continuam verdes.
 
 **Ganho**
 
-Um comando a menos, que só falhava.
+Remove comandos que falham ou enganam quem tenta usá-los.
 
 **Risco / cuidados da correção**
 
-Nenhum.
+Muito baixo.
+
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C05** — O script npm test:gradebook-readiness aponta para um diretório que não existe ([`package.json:13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L13))
+
+  Correção proposta por esse lote:
+
+  package.json:13: remover a linha inteira. ANTES: "test:gradebook-readiness": "vitest run tests/gradebook/readiness", → DEPOIS: (linha removida). Nenhum workflow chama o script (Grep em .github sem resultados). O documento em docs/gradebook/history/ é memória e pode ficar como está. Validar: npm run (lista de scripts) e npm run verify.
+
+</details>
 
 <details><summary>Notas da verificação</summary>
 
-Verificador: Conferido: package.json:13 aponta para tests/gradebook/readiness, que não existe ('No such file or directory'; find tests -path '*readiness*' vazio). vitest.config.ts não define passWithNoTests, então o comando termina com 'No test files found' e código 1. A única citação está em docs/gradebook/history/pre-final-1/PRODUCTION_READINESS.md:135, memória histórica segundo o AGENTS.md. Nenhum workflow chama o script. A remoção da linha é segura e completa.
+Verificador: Verificado. tests/gradebook/readiness não existe, e `vitest run tests/gradebook/readiness` sai com código 1 ('No test files found', passWithNoTests não está configurado). A única menção ao script está no histórico docs/gradebook/history/pre-final-1/PRODUCTION_READINESS.md:135. O script `build` (package.json:9) não aparece em nenhum workflow, script ou documento; o CI usa build:admin via verify:build. O bloco `coverage` do vitest.config.ts:14 é configuração morta: node_modules/@vitest contém só expect/mocker/pretty-format/runner/snapshot/spy/utils, sem coverage-v8, e nenhum script ou workflow passa --coverage. A ressalva sobre o build por integração Git do Pages é prudente. Remoção de baixo risco.
 
 </details>
 
 ---
 
-### ENX-028 · BAIXA · npm run typecheck verifica duas vezes os tipos da UI do Portal (tsconfig.student-portal-ui.json é subconjunto de tsconfig.app.json com as mesmas opções)
+### ENX-021 · BAIXA · npm run typecheck verifica duas vezes os tipos da UI do Portal (tsconfig.student-portal-ui.json é subconjunto de tsconfig.app.json com as mesmas opções)
 
 | Campo | Valor |
 |---|---|
@@ -1632,7 +1686,7 @@ Verificador: Conferido: package.json:13 aponta para tests/gradebook/readiness, q
 | Severidade | BAIXA |
 | Confiança do auditor | media |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C05 |
+| Lote(s) de origem | C05, X6 |
 | Outros locais | [`tsconfig.student-portal-ui.json:1-8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tsconfig.student-portal-ui.json#L1-L8)<br>[`tsconfig.app.json:28`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tsconfig.app.json#L28) |
 
 **Evidência**
@@ -1660,6 +1714,19 @@ Cerca de 7 s a menos em cada verify/CI, sem perder cobertura de tipos.
 
 Muito baixo.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **X6** — Typecheck refaz o tsconfig.student-portal-ui.json, um subconjunto do tsconfig.app.json, e expõe vitest/globals ao código de produção ([`package.json:19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/package.json#L19))
+
+  Correção proposta por esse lote:
+
+  1) package.json:19: ANTES (a linha acima) → DEPOIS `"typecheck": "tsc -b tsconfig.app.json tsconfig.server.json tsconfig.student-portal.json tsconfig.notas-onedrive-sync.json tsconfig.public-demo.json --pretty false"`.
+  2) Manter tsconfig.student-portal-ui.json, que é usado pelos scripts build:student-portal e build:student-portal-ui (package.json:22,27). Opcionalmente, como o typecheck já cobre esses arquivos, tirar o `tsc -b tsconfig.student-portal-ui.json && tsc -b tsconfig.student-portal.json &&` de package.json:22. Esse script roda no job postgres (via test:student-portal-postgres, linha 25) e hoje repete o typecheck do job static.
+  3) tsconfig.server.json:14: ANTES `"types": ["@cloudflare/workers-types", "vitest/globals"]` → DEPOIS `"types": ["@cloudflare/workers-types"]`.
+  4) Validação: `npm run typecheck` verde, medindo o tempo antes e depois; `grep -L "from 'vitest'" $(find tests -name '*.test.ts*')` deve continuar vazio.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: A redundância existe e a correção é segura, mas a afirmação de que o subconjunto 'não verifica nada' que o projeto app já não verifique está imprecisa. src/features/gradebook/import/sheetjs-loader.ts:7-11 tem `declare global { interface Window { XLSX?: ... } }`. No programa de tsconfig.app.json, essa extensão global fica visível para o código do Portal; no subconjunto student-portal-ui, não. Só o subconjunto pegaria código do Portal que dependesse de um global do ADM. Essa proteção, porém, continua no deploy: .github/workflows/deploy-student-portal.yml:85 roda npm run test:student-portal-postgres, que chama build:student-portal (package.json:22), que executa tsc -b tsconfig.student-portal-ui.json. Retirar o subconjunto do typecheck só move essa checagem rara do PR para o deploy. Os 7 s medidos não foram reproduzidos aqui, mas são plausíveis para ~1.087 arquivos em execução fria.
@@ -1668,55 +1735,7 @@ Verificador: A redundância existe e a correção é segura, mas a afirmação d
 
 ---
 
-### ENX-029 · BAIXA · Os ensaios sintéticos supabase-reconciliation-trial e supabase-current-baseline-v1 não testam nenhum artefato do produto e mantêm uma base de catálogo congelada apresentada como 'atual'
-
-| Campo | Valor |
-|---|---|
-| Local | [`scripts/ci/supabase-reconciliation-trial/run.mjs:1-20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/supabase-reconciliation-trial/run.mjs#L1-L20) |
-| Categoria | desnecessario |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C05 |
-| Outros locais | [`scripts/ci/supabase-reconciliation-trial/candidate.sql:1-7`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/supabase-reconciliation-trial/candidate.sql#L1-L7)<br>[`scripts/ci/supabase-current-baseline-v1/run.mjs:1-367`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/supabase-current-baseline-v1/run.mjs#L1-L367)<br>[`scripts/ci/supabase-current-baseline-v1/incremental.sql:1-2`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/ci/supabase-current-baseline-v1/incremental.sql#L1-L2)<br>[`.github/workflows/supabase-reconciliation-trial.yml`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/supabase-reconciliation-trial.yml)<br>[`.github/workflows/supabase-current-baseline-v1.yml`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/supabase-current-baseline-v1.yml)<br>[`docs/infra/supabase-current-baseline-v1/`](https://github.com/mcpmieda/ecossistema/tree/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/supabase-current-baseline-v1)<br>[`docs/infra/supabase-reconciliation/SYNTHETIC_TRIAL.md:3`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/supabase-reconciliation/SYNTHETIC_TRIAL.md#L3) |
-
-**Evidência**
-
-`````js
-scripts/ci/supabase-reconciliation-trial/candidate.sql:1-3: "-- Synthetic fixture only. Never a production migration. CREATE TABLE trial_private.cache_probe (...)"; run.mjs:13-16 monta um ledger de 54 pares inventados ('synthetic_' + n).
-scripts/ci/supabase-current-baseline-v1/incremental.sql:1-2: "-- Synthetic incremental experiment; not approved for any live database. ALTER TABLE student_portal.seal_count_cache_v1 ADD COLUMN baseline_trial_marker ..."
-Os dois workflows só disparam por mudança nos próprios arquivos (.github/workflows/supabase-reconciliation-trial.yml:4-8; supabase-current-baseline-v1.yml:4-9). A base docs/infra/supabase-current-baseline-v1 (1,2 MB; README: 'após PR #1273') não contém school_calendar_v1, reconciliation_birth_v1 nem prune_publication_source_v1 (grep -c = 0), objetos que existem em produção. Nenhum teste ou código consome esses diretórios (Grep só encontra os próprios workflows e docs).
-`````
-
-**Problema**
-
-Os dois ensaios testam um mecanismo de aplicação de migrations (#1273/#1274) que não existe no produto. supabase-reconciliation-trial aplica um candidato fictício (candidate.sql:1-7: 'Synthetic fixture only. Never a production migration') sobre um ledger de 54 pares inventados (run.mjs:13-16). supabase-current-baseline-v1 reconstrói docs/infra/supabase-current-baseline-v1 (baseline.sql de 280 KB, snapshot.json de 840 KB) e aplica uma coluna sintética (incremental.sql:1-2). Os workflows só disparam quando os próprios arquivos mudam (.github/workflows/supabase-reconciliation-trial.yml:4-8; supabase-current-baseline-v1.yml:4-9), então não protegem nenhuma entrega. O README da base (docs/infra/supabase-current-baseline-v1/README.md:3) diz que ela é 'uma fotografia atual' do banco após o PR #1273, mas ela não contém objetos que existem hoje em produção (school_calendar_v1, reconciliation_birth_v1, prune_publication_source_v1: zero ocorrências). Quem a consultar pode tomá-la como retrato vigente. Nenhum teste, script de package.json ou código lê esses diretórios (Grep encontra só os próprios workflows e docs). É uma bateria sintética sem consumidor, contra AGENTS.md:34. O custo de CI hoje é nulo; o ganho é remover dois workflows, dois runners e um snapshot que engana.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Confirmar, sem alterar regras, que os jobs 'Synthetic reconciliation PostgreSQL 17.6' e 'Current baseline PostgreSQL 17.6 reconstruction' não são checks obrigatórios. Pelo filtro de paths, só rodam quando os próprios arquivos mudam.
-2) Apagar .github/workflows/supabase-reconciliation-trial.yml, .github/workflows/supabase-current-baseline-v1.yml, scripts/ci/supabase-reconciliation-trial/ (run.mjs, candidate.sql) e scripts/ci/supabase-current-baseline-v1/ (run.mjs, incremental.sql).
-3) docs/infra/supabase-current-baseline-v1/: mover para docs/infra/history/supabase-baseline-pr1273/, preferível por rastreabilidade, ou apagar. Em qualquer caso, trocar 'É uma fotografia atual' (README.md:3) por 'Fotografia de outubro/2026 (após PR #1273), sem uso operacional; não representa o banco atual'.
-4) docs/infra/supabase-reconciliation/SYNTHETIC_TRIAL.md:3 e :9: registrar que o ensaio e o workflow foram retirados. REPORT.md, APPROVAL_PLAN.md, VALIDATION.md, migration-map.json e review-evidence.json continuam como registro de proveniência das 54 versões e 11 lacunas.
-5) Validar: npm run lint (os .mjs saem do lint) e Grep por 'supabase-reconciliation-trial' e 'supabase-current-baseline-v1' fora de docs/history, sem resultados. Nenhum teste referencia esses workflows (os testes que leem .github/workflows citam só deploy-cloudflare-pages, deploy-student-portal, cloudflare-on-demand e validate-pull-request).
-
-**Ganho**
-
-Remove dois workflows e cerca de 1,4 MB de artefatos sintéticos sem consumidor. O repositório fica mais simples, e ninguém toma o snapshot congelado como retrato atual do banco.
-
-**Risco / cuidados da correção**
-
-Baixo: nenhum código de produto ou teste depende desses arquivos.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: O achado procede: os dois ensaios testam só SQL sintético (candidate.sql:1-7, incremental.sql:1-2, ledger inventado em run.mjs:13-16), os workflows só disparam pelos próprios arquivos, nenhum código ou teste usa esses diretórios (Grep), e a base congelada não tem objetos atuais (grep -c = 0 para school_calendar_v1, reconciliation_birth_v1 e prune_publication_source_v1). Três correções: a regra citada está em AGENTS.md:34, não :37. O custo de CI hoje é nulo, porque os workflows não rodam em PRs comuns, então o ganho é de clareza e manutenção. E apagar os arquivos não reduz o tamanho do clone, já que o histórico do Git mantém os 1,4 MB. Há ainda um ponto a mais a favor: o README da base se apresenta como 'fotografia atual', o que hoje engana.
-
-</details>
-
----
-
-### ENX-030 · BAIXA · cloudflare-operator-v1: envelope repetido 5 vezes, writeFile 3 vezes, guarda inalcançável e dois leitores REST com estados divergentes
+### ENX-022 · BAIXA · cloudflare-operator-v1: envelope repetido 5 vezes, writeFile 3 vezes, guarda inalcançável e dois leitores REST com estados divergentes
 
 | Campo | Valor |
 |---|---|
@@ -1798,7 +1817,7 @@ Verificador: As afirmações técnicas procedem. O envelope `contractVersion/ope
 
 ---
 
-### ENX-031 · BAIXA · Inventário de rate limits recria constantes e helpers que o operador Cloudflare já tem
+### ENX-023 · BAIXA · Inventário de rate limits recria constantes e helpers que o operador Cloudflare já tem
 
 | Campo | Valor |
 |---|---|
@@ -1856,7 +1875,7 @@ Verificador: A duplicação entre o inventário e o operador é real: API e PORT
 
 ---
 
-### ENX-032 · BAIXA · operations-audit calcula requiredResourceAccess (e outros detalhes) que nenhum consumidor lê; o campo só é usado em teste
+### ENX-024 · BAIXA · operations-audit calcula requiredResourceAccess (e outros detalhes) que nenhum consumidor lê; o campo só é usado em teste
 
 | Campo | Valor |
 |---|---|
@@ -1907,7 +1926,7 @@ Verificador: Confirmado por Grep. requiredResourceAccess só aparece em operatio
 
 ---
 
-### ENX-033 · BAIXA · Validador devolve target, slot e credentialKeyId só como eco da entrada, e o workflow confere esse eco
+### ENX-025 · BAIXA · Validador devolve target, slot e credentialKeyId só como eco da entrada, e o workflow confere esse eco
 
 | Campo | Valor |
 |---|---|
@@ -1959,7 +1978,7 @@ Verificador: Confirmado. target e slot só são validados e devolvidos como eco 
 
 ---
 
-### ENX-034 · BAIXA · Comparador de Workers W0/W1/W2 (903 linhas) não executa na main: depende de arquivos e APIs removidos
+### ENX-026 · BAIXA · Comparador de Workers W0/W1/W2 (903 linhas) não executa na main: depende de arquivos e APIs removidos
 
 | Campo | Valor |
 |---|---|
@@ -2001,49 +2020,9 @@ Verificador: Verificado em f0b1f6c. As linhas 510-519 lançam `W1/W2 were reject
 
 ---
 
-### ENX-035 · BAIXA · Laboratório dos candidatos rejeitados S1/D1 e escola-ref1 continua na main, e o teste do patch rejeitado roda em todo npm test
+### ENX-027 · BAIXA · Ferramentas de uso único da limpeza do Sonar seguem em scripts/sonar com defeitos latentes e JSON de pares desatualizado
 
-| Campo | Valor |
-|---|---|
-| Local | [`scripts/gradebook/patch-sheetjs-reference-v1.mjs:1-67`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/gradebook/patch-sheetjs-reference-v1.mjs#L1-L67) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C07 |
-| Outros locais | [`scripts/gradebook/benchmark-workbook-reader-v1.mjs:1-188`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/gradebook/benchmark-workbook-reader-v1.mjs#L1-L188)<br>[`scripts/gradebook/reader-comparison-v1.mjs:1-398`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/gradebook/reader-comparison-v1.mjs#L1-L398)<br>[`scripts/gradebook/patch-sheetjs-reference-v1.d.mts:1-12`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/gradebook/patch-sheetjs-reference-v1.d.mts#L1-L12)<br>[`tests/gradebook/import/sheetjs-reference-copy-v1.test.ts:1-566`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/sheetjs-reference-copy-v1.test.ts#L1-L566)<br>[`tests/gradebook/fixtures/reader-candidate-v1.ts:24`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/fixtures/reader-candidate-v1.ts#L24)<br>[`tests/gradebook/import/workbook-reader-equivalence-v1.test.ts:17-20`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/workbook-reader-equivalence-v1.test.ts#L17-L20)<br>[`docs/gradebook/IMPORT_PERFORMANCE_V11.md:409-489`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/IMPORT_PERFORMANCE_V11.md#L409-L489)<br>[`docs/gradebook/IMPORT_PERFORMANCE_V11.md:918-919`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/IMPORT_PERFORMANCE_V11.md#L918-L919) |
-
-**Evidência**
-
-`````js
-patch-sheetjs-reference-v1.mjs:8-9: `// Rejected candidate: reproduction only, never emitted into the site's public assets.` e `export const ARTIFACT_PATH = 'node_modules/.cache/gradebook-reader-v1/xlsx.escola-ref1.min.js';`. Linha 50: `const input = await readFile('node_modules/.cache/gradebook-reader-v1/sheetjs-0.20.3.js');`, arquivo que nenhum script do repositório cria mais; um Grep por `sheetjs-0.20.3.js` só acha esta linha, porque o download foi retirado em 79d365e. Linha 5: `export const UPSTREAM_URL = ...` não é usado em lugar nenhum. O único consumidor é tests/gradebook/import/sheetjs-reference-copy-v1.test.ts (566 linhas), que entra no `vitest run` por vitest.config.ts:6 `include: ['tests/**/*.test.{ts,tsx}']`. Esse teste avalia o SheetJS completo duas vezes em VMs e grava pastas de trabalho em 3 formatos. reader-comparison-v1.mjs:376 `compareWorkbookReadersV1` e benchmark-workbook-reader-v1.mjs só medem S0×S1×D1: a linha 7 importa `../../tests/gradebook/fixtures/reader-candidate-v1.ts` e as linhas 12-14 usam o baseline `9f95387a...`, ausente em clones rasos (`git cat-file` falha). A decisão está em docs/gradebook/IMPORT_PERFORMANCE_V11.md:482-483 ('**Decisão final: manter S0 produtivo; D1 e S1 rejeitados para promoção.**') e 905-907 ('Resultado B: candidato implementado, medido e rejeitado; nenhuma aceleração adicional incorporada ao produto').
-`````
-
-**Problema**
-
-Cerca de 665 linhas de scripts (benchmark-workbook-reader-v1.mjs 188, reader-comparison-v1.mjs 398, patch-sheetjs-reference-v1.mjs 67 e .d.mts 12), mais 566 linhas de teste, existem só para reproduzir candidatos que a decisão final rejeitou. O modo CLI do patch nem funciona num checkout limpo, porque lê um arquivo de cache que ninguém produz. O teste sheetjs-reference-copy-v1 consome tempo de CI em todo PR para validar bytes de uma derivada da biblioteca que nunca é publicada. Os scripts entram em sonar.sources, ESLint e Prettier. Um script em scripts/ ainda depende de fixture de teste (benchmark-workbook-reader-v1.mjs:7). As evidências e amostras já estão preservadas por link para o commit 3ed7bd10 (IMPORT_PERFORMANCE_V11.md:417, 921, 939).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Apagar scripts/gradebook/patch-sheetjs-reference-v1.mjs, scripts/gradebook/patch-sheetjs-reference-v1.d.mts e tests/gradebook/import/sheetjs-reference-copy-v1.test.ts. Esse teste é o único importador do patch (Grep `patch-sheetjs-reference-v1` só acha o teste e os docs). 2) Apagar scripts/gradebook/benchmark-workbook-reader-v1.mjs e scripts/gradebook/reader-comparison-v1.mjs. Os importadores de reader-comparison-v1 são apenas benchmark-workbook-reader-v1.mjs:138,145 e benchmark-workbook-workers-v1.mjs:7-13,586, este último já coberto pelo achado do comparador de Workers. 3) Em tests/gradebook/fixtures/reader-candidate-v1.ts:24, `adaptWorksheetConsumersV1` deixa de ter consumidor externo e pode perder o `export`. Mais adiante, numa tarefa [BN] própria, vale avaliar se workbook-reader-equivalence-v1.test.ts:17-20 e workbook-reader-real-codecs-v1.test.ts:20-24 devem testar o `readWorkbookData` produtivo em vez do bundle S1 rejeitado (hoje o primeiro testa só o candidato). 4) Docs: em IMPORT_PERFORMANCE_V11.md:409-413, 481-489 e 918-919, trocar os caminhos por 'disponível no commit <SHA atual> (removido da main)'. Isso também corrige a frase desatualizada 'download só quando ausente' (linha 485), que o script atual já não faz. 5) Validar: `npx vitest run tests/gradebook/import` (os testes restantes não importam os arquivos removidos), `npm run lint`, `npm run typecheck` (o .d.mts sai do tsconfig.server pelo include `scripts`) e o Grep por `reader-comparison-v1|patch-sheetjs-reference|benchmark-workbook-reader` sem ocorrências em código.
-
-**Ganho**
-
-Remove cerca de 1.230 linhas, entre scripts e teste, ligadas a candidatos rejeitados. Elimina um teste pesado do CI que não protege nada publicado e reduz a superfície analisada por Sonar e ESLint, sem tocar no importador homologado.
-
-**Risco / cuidados da correção**
-
-Baixo. Nenhum código de produção importa esses arquivos. A reprodução histórica continua possível pelo commit citado na documentação.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Verificado em f0b1f6c. patch-sheetjs-reference-v1.mjs:50 lê `node_modules/.cache/gradebook-reader-v1/sheetjs-0.20.3.js`, que nenhum arquivo do repositório cria (o Grep acha só essa linha), então o modo CLI não funciona num checkout limpo. `UPSTREAM_URL` (linha 5) aparece só na declaração e no .d.mts. O cabeçalho gerado (linha 39) cita 'PROVENANCE.md and LICENSE', mas docs/gradebook/benchmarks/ já não existe na main. O único importador é tests/gradebook/import/sheetjs-reference-copy-v1.test.ts, que entra no `vitest run` (vitest.config.ts:6). No beforeAll (85-91) ele avalia o SheetJS inteiro duas vezes em VM, e nas linhas 466-566 compara original × derivada nos 3 formatos. Todas as asserções protegem a derivada rejeitada, que nunca é publicada. O pin do pacote instalado já é conferido por sha384 em tests/gradebook/fixtures/sheetjs-real-v1.ts:16-21, então apagar o teste não tira cobertura do produto. benchmark-workbook-reader-v1.mjs importa `adaptWorksheetConsumersV1` da fixture de teste (linha 7), usa o baseline 9f95387a (12-14) via `git show`, que falha no clone raso, e só compara S0 × S1. A decisão de rejeitar D1 e S1 está em IMPORT_PERFORMANCE_V11.md:482 e 905-907. Os importadores de reader-comparison-v1.mjs são só os dois benchmarks. A correção está correta: `reader-candidate-v1.ts` continua usado por workbook-reader-equivalence-v1.test.ts:8 e workbook-reader-real-codecs-v1.test.ts:7, por isso é mantido, e só o `export` de `adaptWorksheetConsumersV1` fica sem uso externo (a linha 69 o usa internamente). A frase desatualizada 'download só quando ausente' (IMPORT_PERFORMANCE_V11.md:485) foi confirmada. Severidade baixa é justa.
-
-</details>
-
----
-
-### ENX-036 · BAIXA · Ferramentas de uso único da limpeza do Sonar seguem em scripts/sonar com defeitos latentes e JSON de pares desatualizado
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 edita scripts/sonar/css-disjoint-adm-v1.json e remove 75 pares com seletores do Conselho que deixaram de existir (.council-timeline*, .council-filterbar, .council-textarea): passam de 1.390 para 1.315 pares e de 262 para 255 seletores. Os seletores obsoletos fora do Conselho citados (.performance-stack__part--above, .performance-ranking__position, .breadcrumbs__link, .pa-list-columns) continuam, assim como os 6 scripts. Atualize os números e faça a Opção A depois de integrar a #1559, para não conflitar com a edição do JSON.
 
 | Campo | Valor |
 |---|---|
@@ -2052,6 +2031,7 @@ Verificador: Verificado em f0b1f6c. patch-sheetjs-reference-v1.mjs:50 lê `node_
 | Severidade | BAIXA |
 | Confiança do auditor | media |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | C07 |
 | Outros locais | [`scripts/sonar/css-static-disjoint.py:1-135`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/sonar/css-static-disjoint.py#L1-L135)<br>[`scripts/sonar/css-disjoint-adm-v1.json:1`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/sonar/css-disjoint-adm-v1.json#L1)<br>[`scripts/sonar/repo_files.py:1-17`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/sonar/repo_files.py#L1-L17)<br>[`scripts/sonar/native-roles.mjs:1-128`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/sonar/native-roles.mjs#L1-L128)<br>[`scripts/sonar/readonly-props.mjs:1-50`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/sonar/readonly-props.mjs#L1-L50)<br>[`scripts/sonar/ternary-to-if.mjs:1-159`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/sonar/ternary-to-if.mjs#L1-L159)<br>[`docs/sonar-limpeza.md:37`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/sonar-limpeza.md#L37)<br>[`docs/sonar-limpeza.md:60-71`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/sonar-limpeza.md#L60-L71)<br>[`.sonarcloud.properties:8`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.sonarcloud.properties#L8) |
 
@@ -2085,7 +2065,7 @@ Verificador: Os fatos centrais conferem. Nenhum workflow, script npm ou teste us
 
 ---
 
-### ENX-037 · BAIXA · Lançador PowerShell de PostgreSQL local da #1269 sem referência, preso a .codex/tmp e deixando cluster trust persistente em porta fixa
+### ENX-028 · BAIXA · Lançador PowerShell de PostgreSQL local da #1269 sem referência, preso a .codex/tmp e deixando cluster trust persistente em porta fixa
 
 | Campo | Valor |
 |---|---|
@@ -2094,7 +2074,7 @@ Verificador: Os fatos centrais conferem. Nenhum workflow, script npm ou teste us
 | Severidade | BAIXA |
 | Confiança do auditor | media |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C07 |
+| Lote(s) de origem | C07, X6 |
 | Outros locais | [`.github/workflows/deploy-student-portal.yml:64-84`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-student-portal.yml#L64-L84)<br>[`.github/workflows/deploy-student-portal.yml:136-140`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-student-portal.yml#L136-L140)<br>[`tests/student-portal/admin/read-v2.postgres.ts:14-22`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/read-v2.postgres.ts#L14-L22) |
 
 **Evidência**
@@ -2119,6 +2099,19 @@ Remove um utilitário órfão de 114 linhas preso a uma ferramenta externa, ou, 
 
 Nenhum para o produto ou o CI. Na opção A, quem usa Windows passa a subir o PostgreSQL de teste manualmente ou via container.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **X6** — Script PowerShell órfão preso a diretório de outro agente e codemods do Sonar de uso único ([`scripts/student-identity/run-local-postgres-v1.ps1:1-113`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/student-identity/run-local-postgres-v1.ps1#L1-L113))
+
+  Correção proposta por esse lote:
+
+  1) Apagar scripts/student-identity/run-local-postgres-v1.ps1. Nenhuma referência precisa de ajuste.
+  2) scripts/sonar/: apagar ternary-to-if.mjs, readonly-props.mjs e native-roles.mjs. Em docs/sonar-limpeza.md:37 e 66, trocar o caminho por 'removido; disponível no commit <SHA atual>'. Os .py de CSS e o css-disjoint-adm-v1.json ficam, salvo decisão contrária do responsável.
+  3) Não mexer no .gitignore. As linhas 14-15 e 23 não custam nada, e `gha-creds-*.json` é uma proteção contra commit acidental de arquivo de credencial; removê-la não traz ganho.
+  4) Validação: `npm run lint` e `npm run format:check`.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: O script é órfão: o Grep por `run-local-postgres-v1`, `reconciliation1269` e `.codex/tmp` só acha o próprio arquivo. O padrão `.codex/tmp/reconciliation1269-postgres` (linhas 7 e 13-17) o prende à pasta temporária de outra ferramenta. A análise de segurança, porém, estava errada. Autenticação `trust` em loopback é o padrão do projeto para bancos descartáveis com dados sintéticos: o CI usa `POSTGRES_HOST_AUTH_METHOD: trust` nos mesmos bancos (deploy-student-portal.yml:59-68 e 109-120), e o lançador documentado scripts/attendance/run-local-postgres-v2.ps1:55 usa `--auth=trust` (docs/attendance/README.md:139). O superusuário sem senha já vem do `initdb -U portal_test_admin` (linha 56), não só da linha 98. O risco que é próprio deste arquivo é outro: porta fixa 55439 e cluster que continua rodando e é preservado ('Files were preserved', linha 67). O v2 usa porta aleatória (linha 53) e apaga o cluster ao terminar (linha 88). Por isso a Opção B do achado (scram e arquivo de senha) diverge do CI e do v2 sem ganho real e foi descartada. Também havia uma ligação implícita omitida: tests/student-portal/load/RECONCILIATION_FALLBACK_1269_V1.md:70, 142 e 151 usa a mesma URL `:55439/portal705_test`, mas essa rodada foi em Linux x64 (linhas 63-64). Como o .ps1 depende de `initdb.exe` e WindowsIdentity, ele não foi usado ali, e o documento não o cita. Severidade baixa mantida.
@@ -2127,7 +2120,7 @@ Verificador: O script é órfão: o Grep por `run-local-postgres-v1`, `reconcili
 
 ---
 
-### ENX-038 · BAIXA · Proveniência do codec grava productionApproved: false fixo, embora o mesmo artefato seja publicado em produção
+### ENX-029 · BAIXA · Proveniência do codec grava productionApproved: false fixo, embora o mesmo artefato seja publicado em produção
 
 | Campo | Valor |
 |---|---|
@@ -2173,7 +2166,7 @@ Verificador: Confirmado. build.sh:65 e verify.mjs:300 gravam `productionApproved
 
 ---
 
-### ENX-039 · BAIXA · Exports sem consumidor, reexport não usado e comentário desatualizado sobre o intervalo do Coletor
+### ENX-030 · BAIXA · Exports sem consumidor, reexport não usado e comentário desatualizado sobre o intervalo do Coletor
 
 | Campo | Valor |
 |---|---|
@@ -2218,7 +2211,7 @@ Verificador: Confirmado. Nenhum arquivo importa AGENDA_LEAD_SECONDS_V2, AGENDA_T
 
 ---
 
-### ENX-040 · BAIXA · Limpeza de falhas e recibos repetida no heartbeat, no painel e a cada falha, embora o pg_cron já faça a mesma limpeza a cada 15 minutos
+### ENX-031 · BAIXA · Limpeza de falhas e recibos repetida no heartbeat, no painel e a cada falha, embora o pg_cron já faça a mesma limpeza a cada 15 minutos
 
 | Campo | Valor |
 |---|---|
@@ -2269,7 +2262,7 @@ Verificador: Confirmado no código e nas linhas citadas. insertFrequencyFailureV
 
 ---
 
-### ENX-041 · BAIXA · Operação 'monthly-summary' e service.summary(): segundo leitor de frequência usado só por testes, divergente do leitor do Portal e tomando lock exclusivo para ler
+### ENX-032 · BAIXA · Operação 'monthly-summary' e service.summary(): segundo leitor de frequência usado só por testes, divergente do leitor do Portal e tomando lock exclusivo para ler
 
 | Campo | Valor |
 |---|---|
@@ -2278,7 +2271,7 @@ Verificador: Confirmado no código e nas linhas citadas. insertFrequencyFailureV
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C08 |
+| Lote(s) de origem | C08, X9 |
 | Outros locais | [`server/attendance/service-v2.ts:395`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L395)<br>[`server/attendance/service-v2.ts:2321`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2321)<br>[`server/attendance/service-v2.ts:2383`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2383)<br>[`server/attendance/service-v2.ts:126`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L126)<br>[`shared/attendance-contracts/frequency-v2.ts:489`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/attendance-contracts/frequency-v2.ts#L489)<br>[`tests/attendance/postgres-v2.test.ts:91`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/postgres-v2.test.ts#L91)<br>[`tests/attendance/native-stack-v2.integration.test.ts:220`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/native-stack-v2.integration.test.ts#L220) |
 
 **Evidência**
@@ -2313,6 +2306,21 @@ Cerca de 70 linhas a menos em produção, um leitor de frequência a menos para 
 
 Médio no volume: são 34 chamadas a ajustar nos testes. Não há impacto funcional, porque nenhum cliente usa a operação.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **X9** — Operação administrativa 'monthly-summary' só é usada por testes e é uma segunda implementação, divergente, da leitura mensal da Frequência ([`server/attendance/service-v2.ts:280-326`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L280-L326))
+
+  Correção proposta por esse lote:
+
+  1) server/attendance/service-v2.ts: remover summaryInTx (280-317), o comentário e LESSON_DAYS_SQL_V2 (318-326), summarizeFrequencyOriginsV2 (395-414, chamado só na linha 309), o ramo 2321-2322, o item 'monthly-summary' de ADMIN_ONLY (126), a exclusão 'monthly-summary' do tipo Mutation (88) e o método summary() (2383-2403). Ajustar o tipo de retorno de runOperation (2316) para `Promise<Row | FrequencyStatusV2>`. Manter sourcesValid (usado na linha 1610), withLessonDaysV2 e summarizeFrequencyPublicOriginsV2 (usados por monthOfReadV2).
+  2) shared/attendance-contracts/frequency-v2.ts:487-494: remover a variante 'monthly-summary' de frequencyRequestV2. Abrir a issue de contrato correspondente, por ser contrato compartilhado.
+  3) docs/attendance/README.md:82-84: retirar 'monthly-summary' das listas de operações e das que exigem sessão administrativa.
+  4) Testes: substituir o helper `summary()` de tests/attendance/postgres-v2.test.ts:91-93 por uma leitura pelo caminho real. Criar conta e sessão sintéticas em student_portal, como em native-stack-v2.integration.test.ts:296-319, chamar `SELECT attendance.read_portal_frequency_v4($1,$2,'2026-01','2026-01')` e passar o resultado por portalFrequencySummaryV2(read, '2026-01'). Rever os casos 1628, 1756, 1793-1802: os que testam só a autorização do monthly-summary são apagados, e os que testam evidência passam a usar o novo helper. Atualizar native-stack-v2.integration.test.ts:220 e 530 da mesma forma. Espera-se mudança de expectativa nos casos com conflito aberto, porque o caminho real os marca como leitura incompleta.
+  5) Antes do merge, confirmar com o responsável que o Coletor Windows (código fora do repositório) não envia 'monthly-summary' com sessão administrativa.
+  6) Validar: `grep -rn "monthly-summary\|summaryInTx\|LESSON_DAYS_SQL_V2\|summarizeFrequencyOriginsV2\|service.summary(" server shared src functions workers tests docs` sem resultados e `npx vitest run tests/attendance/postgres-v2.test.ts`.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: O achado é real: summary() (2383-2403) e a operação 'monthly-summary' (2321-2322, ADMIN_ONLY:126) não têm chamador fora dos testes. O cliente do ADM (frequency-client-v2.ts) não envia a operação, o Coletor não pode enviá-la (está fora de DEVICE_ONLY) e o Portal lê por portalFrequencySummaryV2/monthOfReadV2. A divergência também está correta: summaryInTx não aplica onSchoolDaysV2 nem marca como incompleto o dia com conflito aberto (monthOfReadV2:428-434). A correção proposta, porém, tem lacunas. (1) Mover summaryInTx/summarizeFrequencyOriginsV2 para um helper de teste exige sourcesValid (service-v2.ts:262), que é privada. Exportá-la só para testes recriaria o problema C2, então o helper precisa chamar gradebook.reconciliation_evidence_valid_v2 diretamente. (2) O caminho read_portal_frequency_v4 só é viável no native-stack, que tem conta e sessão do Portal; postgres-v2.test.ts não cria esse contexto. (3) Faltaram docs/attendance/README.md:82 e 84, que listam a operação, e os tipos de retorno em 2316/2354. (4) O teste de dupla autorização (1791-1798) deixa de existir junto com o método. Severidade e categoria mantidas.
@@ -2321,130 +2329,64 @@ Verificador: O achado é real: summary() (2383-2403) e a operação 'monthly-sum
 
 ---
 
-### ENX-042 · BAIXA · Operação administrativa 'monthly-summary' só é usada por testes e é uma segunda implementação, divergente, da leitura mensal da Frequência
+### ENX-033 · BAIXA · attendance.device_status_v2.last_lease_at é gravada a cada concessão de lease e nunca é lida
 
 | Campo | Valor |
 |---|---|
-| Local | [`server/attendance/service-v2.ts:280-326`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L280-L326) |
+| Local | [`server/attendance/service-v2.ts:1523-1527`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L1523-L1527) |
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | X9 |
-| Outros locais | [`server/attendance/service-v2.ts:88`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L88)<br>[`server/attendance/service-v2.ts:126`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L126)<br>[`server/attendance/service-v2.ts:395-414`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L395-L414)<br>[`server/attendance/service-v2.ts:2321-2322`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2321-L2322)<br>[`server/attendance/service-v2.ts:2383-2403`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L2383-L2403)<br>[`shared/attendance-contracts/frequency-v2.ts:487-494`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/attendance-contracts/frequency-v2.ts#L487-L494)<br>[`tests/attendance/postgres-v2.test.ts:92`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/postgres-v2.test.ts#L92) |
+| Lote(s) de origem | X2 |
+| Outros locais | [`migrations/attendance/0019_preferred_collector_v2.sql:10-13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/attendance/0019_preferred_collector_v2.sql#L10-L13) |
 
 **Evidência**
 
 `````ts
-280 async function summaryInTx(tx, year, uid, month): Promise<FrequencySummaryV2> {
-286   const origins = await tx.query<Row>(`SELECT o.id::text AS occurrence_id, ... FROM attendance.occurrence_v2 o ...`
-301   const coverage = await tx.query<Row>(LESSON_DAYS_SQL_V2, [year, uid, `${month}-01`]);
-305     `SELECT (clock_timestamp() AT TIME ZONE COALESCE((SELECT schedule_json->>'timezone' ...
-319 const LESSON_DAYS_SQL_V2 = `SELECT DISTINCT ON(b.class_id,c.record_key,c.date) ...
-...
-2321  if (input.operation === 'monthly-summary')
-2322    return summaryInTx(tx, input.academicYear, input.studentUid, input.month);
-...
-2383    async summary(year, studentUid, month, authorize) {
-
-shared/attendance-contracts/frequency-v2.ts:489  operation: z.literal('monthly-summary'),
+service-v2.ts:1523-1527 (acquireLease):
+  `INSERT INTO attendance.device_status_v2(academic_year,device_id,last_seen_at,last_lease_at) VALUES($1,$2::uuid,clock_timestamp(),clock_timestamp())
+    ON CONFLICT(academic_year,device_id) DO UPDATE SET last_seen_at=EXCLUDED.last_seen_at,last_lease_at=EXCLUDED.last_lease_at`
+migrations/attendance/0019_preferred_collector_v2.sql:13: `ALTER TABLE attendance.device_status_v2 ADD COLUMN last_lease_at timestamptz;`
+Grep de 'last_lease_at' no repositório inteiro (server, src, shared, workers, functions, tests e funções SQL nas migrations): só essas duas ocorrências. Os leitores de device_status_v2 escolhem colunas que não a incluem (service-v2.ts:698, :1445-1452, :1551, :2215). A regra do computador preferido usa só lease_waiting_since, zerado em :1528-1531.
 `````
 
 **Problema**
 
-A Frequência do Portal é lida por attendance.read_portal_frequency_v4 (migration 0030) mais portalFrequencySummaryV2/portalFrequencyYearV2 (service-v2.ts:489-531). Em paralelo existe um caminho administrativo completo: a operação 'monthly-summary' (frequency-v2.ts:487-494; ADMIN_ONLY em service-v2.ts:126; exclusão no tipo Mutation na linha 88; ramo em 2321-2322), summaryInTx (280-317), LESSON_DAYS_SQL_V2 (319-326), summarizeFrequencyOriginsV2 (395-414) e o método summary() (2383-2403). Esse caminho repete em SQL/TS a montagem de marcas, dias de aula, validação de evidência e 'hoje'. Nenhum cliente de produção o chama: o cliente do ADM (src/features/gradebook/import/frequency-client-v2.ts:160-171) só envia status e mutações, o Coletor opera como dispositivo e ADMIN_ONLY o bloqueia, e o grep em src/, server/, functions/ e workers/ não encontra chamador. Só tests/attendance/postgres-v2.test.ts e native-stack-v2.integration.test.ts o usam. Além de duplicado, o caminho diverge: summaryInTx passa os dias sem marcar como incompletos os que têm conflito aberto, o que monthOfReadV2 faz (425-435). Os 33 testes que usam o helper `summary()` verificam, portanto, uma regra diferente da que o Portal aplica. A documentação (docs/attendance/README.md:82-84) ainda anuncia a operação.
+acquireLease grava last_lease_at (service-v2.ts:1523-1527):
+  INSERT INTO attendance.device_status_v2(academic_year,device_id,last_seen_at,last_lease_at) VALUES($1,$2::uuid,clock_timestamp(),clock_timestamp())
+  ON CONFLICT(academic_year,device_id) DO UPDATE SET last_seen_at=EXCLUDED.last_seen_at,last_lease_at=EXCLUDED.last_lease_at
+A coluna foi criada em migrations/attendance/0019_preferred_collector_v2.sql:13 ('last_lease_at: the last lease a computer was granted'), mas nenhum código, teste, contrato ou função SQL a lê. A regra do computador preferido (comentário em service-v2.ts:129-132) usa só lease_waiting_since, lido em :1445-1452 e zerado a cada lease em :1528-1531. Quem lê o schema é levado a supor uma regra baseada em last_lease_at que não existe. A escrita em si não custa nada a mais, porque o UPDATE da linha acontece de qualquer forma por causa de last_seen_at. O problema é só a coluna morta e o desenho enganoso.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) server/attendance/service-v2.ts: remover summaryInTx (280-317), o comentário e LESSON_DAYS_SQL_V2 (318-326), summarizeFrequencyOriginsV2 (395-414, chamado só na linha 309), o ramo 2321-2322, o item 'monthly-summary' de ADMIN_ONLY (126), a exclusão 'monthly-summary' do tipo Mutation (88) e o método summary() (2383-2403). Ajustar o tipo de retorno de runOperation (2316) para `Promise<Row | FrequencyStatusV2>`. Manter sourcesValid (usado na linha 1610), withLessonDaysV2 e summarizeFrequencyPublicOriginsV2 (usados por monthOfReadV2).
-2) shared/attendance-contracts/frequency-v2.ts:487-494: remover a variante 'monthly-summary' de frequencyRequestV2. Abrir a issue de contrato correspondente, por ser contrato compartilhado.
-3) docs/attendance/README.md:82-84: retirar 'monthly-summary' das listas de operações e das que exigem sessão administrativa.
-4) Testes: substituir o helper `summary()` de tests/attendance/postgres-v2.test.ts:91-93 por uma leitura pelo caminho real. Criar conta e sessão sintéticas em student_portal, como em native-stack-v2.integration.test.ts:296-319, chamar `SELECT attendance.read_portal_frequency_v4($1,$2,'2026-01','2026-01')` e passar o resultado por portalFrequencySummaryV2(read, '2026-01'). Rever os casos 1628, 1756, 1793-1802: os que testam só a autorização do monthly-summary são apagados, e os que testam evidência passam a usar o novo helper. Atualizar native-stack-v2.integration.test.ts:220 e 530 da mesma forma. Espera-se mudança de expectativa nos casos com conflito aberto, porque o caminho real os marca como leitura incompleta.
-5) Antes do merge, confirmar com o responsável que o Coletor Windows (código fora do repositório) não envia 'monthly-summary' com sessão administrativa.
-6) Validar: `grep -rn "monthly-summary\|summaryInTx\|LESSON_DAYS_SQL_V2\|summarizeFrequencyOriginsV2\|service.summary(" server shared src functions workers tests docs` sem resultados e `npx vitest run tests/attendance/postgres-v2.test.ts`.
+1) server/attendance/service-v2.ts:1523-1527:
+   ANTES: `INSERT INTO attendance.device_status_v2(academic_year,device_id,last_seen_at,last_lease_at) VALUES($1,$2::uuid,clock_timestamp(),clock_timestamp())
+    ON CONFLICT(academic_year,device_id) DO UPDATE SET last_seen_at=EXCLUDED.last_seen_at,last_lease_at=EXCLUDED.last_lease_at`
+   DEPOIS: `INSERT INTO attendance.device_status_v2(academic_year,device_id,last_seen_at) VALUES($1,$2::uuid,clock_timestamp())
+    ON CONFLICT(academic_year,device_id) DO UPDATE SET last_seen_at=EXCLUDED.last_seen_at`
+2) Publicar o código primeiro. Só depois aplicar migrations/attendance/0031_drop_device_last_lease_v2.sql (ajustar o número à sequência): `BEGIN; SET LOCAL lock_timeout='5s'; ALTER TABLE attendance.device_status_v2 DROP COLUMN last_lease_at; COMMIT;`. Aplicar o DROP antes do deploy quebraria a lease do código antigo em produção.
+3) Referências a limpar, confirmadas por Grep: só service-v2.ts:1524-1525. A 0019 é histórico e não se edita. Nenhum teste, fixture ou contrato cita a coluna.
+4) tests/attendance/synthetic-fixture-v2.ts: acrescentar a nova migration depois da linha 46. native-stack-v2.integration.test.ts lê a pasta com readdirSync e não muda.
+5) Validar com `npx vitest run tests/attendance/postgres-v2.test.ts` (casos de lease em :396 e do computador preferido) e, em produção, com leitura: `SELECT column_name FROM information_schema.columns WHERE table_schema='attendance' AND table_name='device_status_v2';`.
 
 **Ganho**
 
-Remove ~90 linhas de servidor, uma operação de API administrativa que expõe frequência por aluno sem tela, e a segunda implementação da contagem mensal; testes passam a exercitar o caminho real.
+Um campo a menos gravado em cada lease e uma coluna sem uso a menos no schema. O desenho do 'computador preferido' fica mais claro.
 
 **Risco / cuidados da correção**
 
-Baixo; exige reescrever o helper de teste. Confirmar com o responsável que nenhuma ferramenta externa usa o endpoint POST /api/gradebook/frequency/v2 com essa operação.
+Muito baixo, desde que a ordem seja deploy primeiro e DROP depois.
 
 <details><summary>Notas da verificação</summary>
 
-Verificador: Confirmado que não há chamador de produção. 'monthly-summary' e service.summary() só aparecem em service-v2.ts e em testes (postgres-v2.test.ts: helper da linha 92 com 33 usos, mais 1628, 1756, 1793-1802; native-stack-v2.integration.test.ts:220/530). O cliente do ADM (frequency-client-v2.ts:160-171) não inclui a operação. O caminho também diverge da produção: summaryInTx não marca como incompletos os dias com conflito aberto, ao contrário de monthOfReadV2 (service-v2.ts:425-435), então os testes exercitam uma regra diferente da do Portal. Ajustes: a correção não citava a documentação que anuncia a operação (docs/attendance/README.md:82-84) e subestimava a reescrita dos testes. read_portal_frequency_v4 exige conta e sessão válidas do Portal (0030:20-25 e 66-68); há precedente de montagem em native-stack-v2.integration.test.ts:296-319.
+Verificador: A coluna é escrita e nunca lida. Grep em todo o repositório, sem docs/auditoria: só 0019:11-13 e service-v2.ts:1524-1525. Os leitores de device_status_v2 (service-v2.ts:698-701, :1445-1452, :1551, :2215) escolhem colunas que não a incluem, e nenhuma função SQL nas migrations lê a coluna. Corrigi a justificativa. A menção a '274 mil UPDATEs' sugere economia de escrita que não existe: o UPDATE da linha acontece de qualquer jeito, por causa de last_seen_at, e a coluna sem índice não muda o caráter HOT da atualização. O ganho real é só a clareza do schema. Ajustei também o roteiro de testes, porque a fixture enumera as migrations explicitamente.
 
 </details>
 
 ---
 
-### ENX-043 · BAIXA · Totais de frequência (absences, justified, denominator, percentage, coverage, year) são calculados, transportados e validados sem nenhuma tela que os use; o percentual ainda arredonda errado em float
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/attendance/service-v2.ts:383-393`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L383-L393) |
-| Categoria | desnecessario |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | X9 |
-| Outros locais | [`server/attendance/service-v2.ts:499`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L499)<br>[`server/attendance/service-v2.ts:526`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L526)<br>[`server/attendance/service-v2.ts:568-569`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/attendance/service-v2.ts#L568-L569)<br>[`src/features/student-portal/frequency/client-v2.ts:92-96`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/frequency/client-v2.ts#L92-L96)<br>[`src/features/student-portal/frequency/client-v2.ts:130-150`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/frequency/client-v2.ts#L130-L150)<br>[`src/features/student-portal/redesign/frequency-page-v3.tsx:849-871`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/student-portal/redesign/frequency-page-v3.tsx#L849-L871)<br>[`src/student-portal/demo-data-v3.ts:200-207`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/student-portal/demo-data-v3.ts#L200-L207)<br>[`shared/attendance-contracts/frequency-v2.ts:641-675`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/attendance-contracts/frequency-v2.ts#L641-L675) |
-
-**Evidência**
-
-`````ts
-383    days,
-385    absences: count.reliable ? count.absences : null,
-386    justified: count.reliable ? count.justified : null,
-387    denominator: count.reliable ? count.lessons : null,
-388    percentage:
-389      count.reliable && count.lessons
-390        ? Math.round(((count.lessons - count.absences) / count.lessons) * 1000) / 10
-391        : null,
-392    coverage: count.reliable ? 'reliable' : 'incomplete',
-
-service-v2.ts:499 e 526   year: yearOfMonthsV2(months, read.today),
-src/features/student-portal/frequency/client-v2.ts:92-96 valida absences/justified/denominator/percentage/coverage
-frequency-page-v3.tsx:866-871 repassa `year: year.year` sem ler
-`````
-
-**Problema**
-
-withLessonDaysV2 (service-v2.ts:375-393) calcula para cada mês absences, justified, denominator, percentage e coverage. portalFrequencySummaryV2 (499) e portalFrequencyYearV2 (526) acrescentam `year` com yearOfMonthsV2 (467-478), que chama frequencyCountV2 de novo para cada mês, que já tinha sido contado em withLessonDaysV2. O cliente valida tudo isso (src/features/student-portal/frequency/client-v2.ts:92-96 e 130-150). Nenhum componente lê esses campos: a página da Frequência desenha a partir de `marks` e `days` (ringTotalsOf, dayOf, calendário) e o texto vem de frequencyCommentV2. frequency-page-v3.tsx:849-871 só monta objetos vazios e repassa `year: year.year` sem ler, e a demo (src/student-portal/demo-data-v3.ts:200-207) repete a forma. Além de inútil, o percentual usa arredondamento em ponto flutuante: `Math.round(((400 - 197) / 400) * 1000) / 10` dá 50,7, porque 0,5075*1000 = 507,49999999999994, em vez de 50,8. O mesmo vale para 400/199, que dá 50,2 em vez de 50,3. É um número com sentido legal (limite de 75%) caso alguém passe a exibi-lo. Observação: o endpoint mensal (?month=), único consumidor de portalFrequencySummaryV2 (composition/frequency-v2.ts:148), não é chamado pelo cliente, que só usa ?year=2026 (client-v2.ts:231).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Opção recomendada (enxugar, em duas publicações para não quebrar abas abertas):
-Publicação 1:
-- shared/attendance-contracts/frequency-v2.ts:641-662 e 669-675: tornar opcionais `absences`, `justified`, `denominator`, `percentage`, `coverage` em FrequencySummaryV2 e `year` em FrequencySummaryV2/FrequencyYearSummaryV2.
-- src/features/student-portal/frequency/client-v2.ts:92-96 e 130-150: tornar os campos `.optional()` no schema.
-- src/features/student-portal/redesign/frequency-page-v3.tsx:849-863 e 866-871: retirar os campos de emptyMonthV3 e o `year` de monthDataV3. src/student-portal/demo-data-v3.ts:200-207: idem.
-Publicação 2 (servidor):
-- server/attendance/service-v2.ts:375-393: retornar só `{ ...summary, days }` e remover o cálculo de `count`. frequencyCountV2 continua usado por frequencyCommentV2.
-- service-v2.ts:499 e 526: remover `year:`; remover yearOfMonthsV2 (467-478) se ficar sem uso. summarizeFrequencyPublicOriginsV2 (566-572) deixa de devolver os campos nulos.
-- Depois, remover os campos do contrato e do schema do cliente.
-Testes: os que conferem `percentage`/`denominator`/`year` (procurar em tests/attendance e tests/student-portal com grep) passam a conferir frequencyCountV2 diretamente.
-Opção mínima (se o responsável quiser manter o número): service-v2.ts:390 ANTES `Math.round(((count.lessons - count.absences) / count.lessons) * 1000) / 10` DEPOIS `Math.floor((2000 * (count.lessons - count.absences) + count.lessons) / (2 * count.lessons)) / 10`. Com 400/197 dá 508/10 = 50,8. Acrescentar teste com 400/197 e 400/199.
-Validar com `npx vitest run` do teste da Frequência da UI (tests/student-portal/ui/redesign/frequency-page-v3.test.tsx).
-
-**Ganho**
-
-Menos cálculo e payload por leitura da Frequência (o ano inteiro é enviado a cada login), menos validação no cliente e eliminação de um arredondamento float incorreto num número de valor legal.
-
-**Risco / cuidados da correção**
-
-Baixo; mudança de contrato do transporte da Frequência (fazer em duas publicações para não quebrar abas abertas).
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: O núcleo procede: nenhum código de src/ lê absences, justified, denominator, percentage, coverage ou year da resposta. A página usa marks/days e o comentário vem do servidor, e o grep só encontra o schema do cliente (client-v2.ts:92-96, 130-150), os objetos de frequency-page-v3.tsx:849-871 e a demo. O arredondamento em float está errado, como verificado com node: 203/400 dá 50,7 em vez de 50,8, e 201/400 dá 50,2 em vez de 50,3. Ajuste de precisão: yearOfMonthsV2 não é 'chamado duas vezes por resposta em portalFrequencySummaryV2'; é chamado uma vez em cada função (499 e 526). A recomputação real é outra: frequencyCountV2 roda por mês em withLessonDaysV2 (375-378) e de novo em yearOfMonthsV2 (471). Além disso, o endpoint mensal (?month=, que usa portalFrequencySummaryV2) não é chamado pelo cliente, que só pede ?year=2026 (client-v2.ts:231).
-
-</details>
-
----
-
-### ENX-044 · BAIXA · Mesmas verificações de 'observed-in-future' e 'older-than-last-collection' copiadas em quatro operações
+### ENX-034 · BAIXA · Mesmas verificações de 'observed-in-future' e 'older-than-last-collection' copiadas em quatro operações
 
 | Campo | Valor |
 |---|---|
@@ -2503,58 +2445,7 @@ Verificador: Confirmado: a checagem de futuro com tolerância de 5000 ms aparece
 
 ---
 
-### ENX-045 · BAIXA · Envelope selado v1 (sem finalidade) expirou em 23/11/2026 e o ramo de compatibilidade ficou inalcançável
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/auth/sealed.ts:20-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/sealed.ts#L20-L78) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C09 |
-
-**Evidência**
-
-`````ts
-sealed.ts:23 export const UNBOUND_SEAL_ACCEPTED_UNTIL_V1 = Date.UTC(2026, 10, 23);
-sealed.ts:26   v: z.union([z.literal(1), z.literal(2)]),
-sealed.ts:55   v: 2,   (seal só emite v2)
-sealed.ts:72 if (envelope.v === 1 && Date.now() >= UNBOUND_SEAL_ACCEPTED_UNTIL_V1) return null;
-sealed.ts:77 ...(envelope.v === 2 ? { additionalData: purposeData(purpose) } : {}),
-tests/session.test.ts:76-81 vi.setSystemTime(UNBOUND_SEAL_ACCEPTED_UNTIL_V1 - 1) ...
-`````
-
-**Problema**
-
-Date.UTC(2026, 10, 23) corresponde a 23/11/2026 00:00 UTC. Hoje, 25/11/2026, todo envelope v1 retorna null na linha 72, então o ramo `{}` da linha 77 nunca executa. A união de literais, a constante exportada (no deadcode, aparece como 'usada somente por testes') e o teste com relógio falso 'values sealed before the purpose binding' (tests/session.test.ts:49-83) mantêm viva uma transição que já terminou, e cada unseal em cada requisição ainda avalia esse ramo.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) sealed.ts:20-23: apagar o comentário e a constante UNBOUND_SEAL_ACCEPTED_UNTIL_V1.
-2) sealed.ts:25-29: ANTES `v: z.union([z.literal(1), z.literal(2)]),` → DEPOIS `v: z.literal(2),`.
-3) sealed.ts:72: apagar a linha.
-4) sealed.ts:73-78: ANTES `{ name: 'AES-GCM', iv: ..., ...(envelope.v === 2 ? { additionalData: purposeData(purpose) } : {}) }` → DEPOIS `{ name: 'AES-GCM', iv: Uint8Array.from(decodeBase64Url(envelope.iv)), additionalData: purposeData(purpose) }`.
-5) tests/session.test.ts:5: remover o import. Nas linhas 49-83, trocar o describe por um único teste 'recusa envelope sem finalidade (v1)', que afirma `unseal(...)` → null, sem fake timers.
-Referências (grep UNBOUND_SEAL_ACCEPTED_UNTIL_V1): só server/auth/sealed.ts e tests/session.test.ts. O comportamento de session-policy.ts (preferência antiga volta ao padrão) continua igual. Validar com `npx vitest run tests/session.test.ts`.
-
-**Ganho**
-
-Menos código e menos um ramo em todo unseal; some um teste preso a uma data.
-
-**Risco / cuidados da correção**
-
-Nenhum funcional: envelopes v1 já são recusados desde 23/11/2026.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Date.UTC(2026, 10, 23) é 23/11/2026 00:00 UTC, e hoje é 25/11/2026. Todo envelope v1 retorna null na linha 72, então o ramo `{}` da linha 77 não executa mais. seal só emite v:2 (sealed.ts:55). Trocar o schema para `v: z.literal(2)` dá o mesmo resultado (envelope v1 falha no parse e o catch devolve null). O grep confirma que UNBOUND_SEAL_ACCEPTED_UNTIL_V1 só aparece em server/auth/sealed.ts e tests/session.test.ts (5, 49-83). Os outros `v: 1` do repositório (cursor-v1.ts:75, bulk-v1.ts:165/188) são versões do payload interno, não do envelope, e não são afetados. A correção está completa, e a severidade baixa é adequada.
-
-</details>
-
----
-
-### ENX-046 · BAIXA · Código de compatibilidade expirado e código morto no núcleo de autenticação (envelope selado v1, transação OIDC única, IdTokenLifetimeError, sid opcional, teto por papel)
+### ENX-035 · BAIXA · Compatibilidade expirada e código morto no núcleo de autenticação (envelope selado v1, transação OIDC única, IdTokenLifetimeError, teto por papel para cookies antigos, sid opcional)
 
 | Campo | Valor |
 |---|---|
@@ -2562,8 +2453,9 @@ Verificador: Date.UTC(2026, 10, 23) é 23/11/2026 00:00 UTC, e hoje é 25/11/202
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X3 |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
+| Lote(s) de origem | X3, T4, C09 |
 | Outros locais | [`functions/[[path]].ts:124-129`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/%5B%5Bpath%5D%5D.ts#L124-L129)<br>[`server/auth/oidc.ts:29-38`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/oidc.ts#L29-L38)<br>[`server/auth/oidc.ts:167-177`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/oidc.ts#L167-L177)<br>[`server/auth/session.ts:29-30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/session.ts#L29-L30)<br>[`server/auth/session.ts:137-143`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/session.ts#L137-L143)<br>[`server/auth/session.ts:163-170`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/session.ts#L163-L170)<br>[`tests/session.test.ts:66-80`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/session.test.ts#L66-L80) |
 
 **Evidência**
@@ -2581,20 +2473,26 @@ session.ts:137-141 e 163-170: teto de 8 h por papel 'para cookies selados antes 
 
 **Problema**
 
-Esses ramos só existiam para cookies emitidos antes de mudanças cuja janela máxima (12 h ou 10 min) já terminou. Hoje são inalcançáveis: aumentam a superfície de parsing de dados selados, confundem a leitura e, no caso do sid opcional, mantêm aceito um formato de sessão que não pode ser revogado pelo “Sair”.
+Vários ramos só existiam para valores emitidos antes de mudanças cuja validade máxima (12 h para sessões, 10 min para os demais cookies) já terminou. (1) sealed.ts:20-23, 26, 72 e 77: o envelope v1 é recusado desde 23/11/2026 (hoje é 29/11/2026), e seal() só emite v2 (linha 55). O ramo é inalcançável e a recusa já é o comportamento atual. (2) functions/[[path]].ts:129: o formato de transação única do cookie de login. O cookie dura 600 s e só é escrito como { transactions } (linhas 140-145 e 220-239). (3) server/auth/oidc.ts:29-38 e 167-177: IdTokenLifetimeError, timeOffsetSchema e offsets() calculam deslocamentos que ninguém lê, porque o único chamador (functions/[[path]].ts:301-314) faz catch {}. (4) server/auth/session.ts:137-141 e 163-170: o teto de 8 h por papel 'para cookies selados antes do teto'. createApplicationSession (61-68 e 75) já aplica esse teto a todo cookie novo, e qualquer cookie anterior expirou. (5) session.ts:29-30: sid opcional 'para cookies antigos'. Toda sessão emitida desde 16/11/2026 tem sid (linha 84). Esses ramos aumentam a superfície de parsing de valores selados e dificultam a leitura do caminho crítico de autenticação. Não há exploração: um cookie sem sid só pode ser criado com o SESSION_SECRET.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) sealed.ts: remover UNBOUND_SEAL_ACCEPTED_UNTIL_V1 (20-23) e o comentário; envelopeSchema (25-29) com v: z.literal(2); apagar a linha 72; linha 77 passa a additionalData: purposeData(purpose) sempre.
-2) functions/[[path]].ts:124-129:
-ANTES: if (Array.isArray(candidate.transactions)) { return candidate.transactions.filter(isStoredAuthTransaction); }
+1) server/auth/sealed.ts: remover UNBOUND_SEAL_ACCEPTED_UNTIL_V1 e o comentário (20-23). No envelopeSchema (25-29), usar v: z.literal(2). Apagar a linha 72. Na linha 77, passar sempre additionalData: purposeData(purpose). O comportamento atual não muda, porque v1 já é recusado depois do corte; os cookies de preferência de duração v1 também já caem no padrão.
+2) functions/[[path]].ts:126-129:
+ANTES:
+  if (Array.isArray(candidate.transactions)) {
+    return candidate.transactions.filter(isStoredAuthTransaction);
+  }
   return isStoredAuthTransaction(value) ? [value] : [];
-DEPOIS: return Array.isArray(candidate.transactions) ? candidate.transactions.filter(isStoredAuthTransaction) : [];
-3) oidc.ts: apagar IdTokenLifetimeError (29-37), timeOffsetSchema (38) e offsets (167-174); linhas 175-177 viram throw new Error('Expired ID token') / throw new Error('ID token not yet valid').
-4) session.ts:30 sid obrigatório (remover .optional() e o comentário 29); linha 143 vira if (await isSessionRevokedV1(env, session.sid, exp)) return null; tipo SessionIdentity (40-42) mantém sid opcional só na entrada de createApplicationSession.
-5) session.ts:137-141: exp passa a ser session.exp; remover o bloco 163-170 (sem efeito para cookies atuais). Manter o teto por área (149-162), que continua necessário.
-6) Testes: tests/session.test.ts:5, 66-80 (casos do envelope v1 e da data de corte) — remover; acrescentar caso 'cookie sem sid → não autenticado'. Rodar só os testes de sessão/rotas durante o trabalho e npm run verify no fim.
-7) Validação: entrar/sair em produção; sessões existentes continuam (todas têm sid).
+DEPOIS:
+  return Array.isArray(candidate.transactions)
+    ? candidate.transactions.filter(isStoredAuthTransaction)
+    : [];
+3) server/auth/oidc.ts: apagar IdTokenLifetimeError (29-37), timeOffsetSchema (38) e offsets (167-174). As linhas 175-177 passam a: if (claims.exp <= now) throw new Error('Expired ID token'); if (claims.nbf !== undefined && claims.nbf > now + 60) throw new Error('ID token not yet valid');. O grep confirma que não há outro uso.
+4) server/auth/session.ts:137-141: const exp = session.exp;. Remover o bloco 163-170, que fica inalcançável. Manter o teto por área (149-162), que continua necessário porque as áreas vêm do banco a cada pedido.
+5) Opcional (sid obrigatório): em session.ts:29-30, remover .optional() e o comentário; na linha 143, usar if (await isSessionRevokedV1(env, session.sid, exp)) return null;. SessionIdentity (40-42) mantém sid opcional na entrada de createApplicationSession. Esse passo exige acrescentar sid aos testes que selam sessões à mão (grep "'admin-session'" em tests/: 28 arquivos, como tests/session.test.ts:94-100). Se o custo não compensar, manter sid opcional.
+6) Testes: remover o bloco 'values sealed before the purpose binding' em tests/session.test.ts:49-83 e o import da linha 5. Remover o caso 'ends a 12 h administrator cookie sealed before the cap at 8 h' em tests/admin-session-cap-and-reconciliation-reads-revisao.test.ts:43-65. Os casos de createApplicationSession nas linhas 25-41 continuam. Com o passo 5, acrescentar o caso 'cookie sem sid → não autenticado'. Durante o trabalho, rodar só os testes de sessão e rotas; no head final, npm run verify.
+7) Validação: Entrar, alterar a duração da sessão e Sair em produção. As sessões vivas continuam válidas (todas têm sid e envelope v2).
 
 **Ganho**
 
@@ -2604,9 +2502,46 @@ Menos código no caminho crítico de autenticação, nenhuma sessão não revog�
 
 Muito baixo: qualquer cookie afetado já expirou; um cookie sem sid (impossível de emitir pelo código atual) passa a ser recusado.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **T4** — Janela de compatibilidade de selo sem propósito (v1) expirou em 23/11/2026; o teste só exercita ramo morto ([`tests/session.test.ts:49-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/session.test.ts#L49-L83))
+
+  Correção proposta por esse lote:
+
+  server/auth/sealed.ts:
+  - Remover as linhas 19-23 (comentário e constante).
+  - Linhas 25-29: ANTES `v: z.union([z.literal(1), z.literal(2)]),` → DEPOIS `v: z.literal(2),`.
+  - Remover a linha 72.
+  - Linha 77: ANTES `...(envelope.v === 2 ? { additionalData: purposeData(purpose) } : {}),` → DEPOIS `additionalData: purposeData(purpose),`.
+  tests/session.test.ts:
+  - Linha 5: ANTES `import { seal, UNBOUND_SEAL_ACCEPTED_UNTIL_V1, unseal }` → DEPOIS `import { seal, unseal }`.
+  - Substituir as linhas 49-83 por um caso curto: `it('rejects an envelope without purpose (v1)', async () => { const token = encodeBase64Url(new TextEncoder().encode(JSON.stringify({ v: 1, iv: 'AAAA', ct: 'AAAA' }))); await expect(unseal(token, testEnv.SESSION_SECRET, 'admin-session')).resolves.toBeNull(); });`
+  O comportamento observável não muda: hoje v1 já devolve null, e a preferência de sessão antiga continua caindo no padrão, como diz o comentário removido. Grep: UNBOUND_SEAL_ACCEPTED_UNTIL_V1 só aparece em sealed.ts e session.test.ts.
+  Validação: `npx vitest run tests/session.test.ts tests/session-policy.test.ts tests/routes.test.ts`.
+- **C09** — Envelope selado v1 (sem finalidade) expirou em 23/11/2026 e o ramo de compatibilidade ficou inalcançável ([`server/auth/sealed.ts:20-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/sealed.ts#L20-L78))
+
+  Correção proposta por esse lote:
+
+  1) sealed.ts:20-23: apagar o comentário e a constante UNBOUND_SEAL_ACCEPTED_UNTIL_V1.
+  2) sealed.ts:25-29: ANTES `v: z.union([z.literal(1), z.literal(2)]),` → DEPOIS `v: z.literal(2),`.
+  3) sealed.ts:72: apagar a linha.
+  4) sealed.ts:73-78: ANTES `{ name: 'AES-GCM', iv: ..., ...(envelope.v === 2 ? { additionalData: purposeData(purpose) } : {}) }` → DEPOIS `{ name: 'AES-GCM', iv: Uint8Array.from(decodeBase64Url(envelope.iv)), additionalData: purposeData(purpose) }`.
+  5) tests/session.test.ts:5: remover o import. Nas linhas 49-83, trocar o describe por um único teste 'recusa envelope sem finalidade (v1)', que afirma `unseal(...)` → null, sem fake timers.
+  Referências (grep UNBOUND_SEAL_ACCEPTED_UNTIL_V1): só server/auth/sealed.ts e tests/session.test.ts. O comportamento de session-policy.ts (preferência antiga volta ao padrão) continua igual. Validar com `npx vitest run tests/session.test.ts`.
+
+</details>
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O código de compatibilidade está de fato expirado. UNBOUND_SEAL_ACCEPTED_UNTIL_V1 = 23/11/2026 já passou. O sid entrou até 16/11/2026 (merge 1d9db9c), e as sessões duram no máximo 12 h (SESSION_DURATION_OPTIONS_HOURS = [4, 8, 12]). createApplicationSession já aplica o teto de 8 h para papéis com capacidade. IdTokenLifetimeError e offsets não têm leitor, porque o catch {} em functions/[[path]].ts:304 os descarta. A correção, porém, estava incompleta nos testes. tests/admin-session-cap-and-reconciliation-reads-revisao.test.ts:43-65 testa exatamente o teto aplicado em readSession a cookies antigos. Tornar sid obrigatório quebra os testes que selam sessões à mão sem sid (há 28 arquivos com 'admin-session' em tests/, por exemplo tests/session.test.ts:94-100). Os campos foram reescritos com esses pontos e com o sid obrigatório como passo opcional.
+
+</details>
+
 ---
 
-### ENX-047 · BAIXA · Sessão administrativa ainda aceita cookie sem sid/authenticatedAt/durationHours, formato que não existe mais e ficaria fora da revogação e do teto
+### ENX-036 · BAIXA · Sessão administrativa ainda aceita cookie sem sid/authenticatedAt/durationHours, formato que não existe mais e ficaria fora da revogação e do teto
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. server/auth/session.ts e as linhas citadas de functions/[[path]].ts não mudam. O cookie selado à mão no preview, sem sid/authenticatedAt/durationHours, continua na #1559, mas passa de build/adm-preview-gradebook-v1.ts:205-217 para 276-286 (o arquivo foi reorganizado). Ajuste essa referência ao corrigir as fixtures.
 
 | Campo | Valor |
 |---|---|
@@ -2615,6 +2550,7 @@ Muito baixo: qualquer cookie afetado já expirou; um cookie sem sid (impossível
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | C09 |
 | Outros locais | [`server/collector/routes-v1.ts:257`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/routes-v1.ts#L257)<br>[`server/collector/routes-v1.ts:348`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/routes-v1.ts#L348)<br>[`build/adm-preview-gradebook-v1.ts:205-217`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/build/adm-preview-gradebook-v1.ts#L205-L217)<br>[`functions/[[path]].ts:336-346`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/%5B%5Bpath%5D%5D.ts#L336-L346) |
 
@@ -2672,7 +2608,7 @@ Verificador: O problema é real. As duas únicas selagens de 'admin-session' em 
 
 ---
 
-### ENX-048 · BAIXA · CollectorAccessServiceV1 repete três vezes a montagem e verificação do desafio e refaz à mão o prefixo do nonce que noncePrefixV1 já define
+### ENX-037 · BAIXA · CollectorAccessServiceV1 repete três vezes a montagem e verificação do desafio e refaz à mão o prefixo do nonce que noncePrefixV1 já define
 
 | Campo | Valor |
 |---|---|
@@ -2738,7 +2674,7 @@ Verificador: Conferido. noncePrefixV1 (access-service-v1.ts:97-104) só é usado
 
 ---
 
-### ENX-049 · BAIXA · Código morto ou só de teste no coletor: ownedDevice, parâmetro refreshUrl, CollectorPairingStoreV1.create, ramos null/revoke opcional e .catch inútil
+### ENX-038 · BAIXA · Código morto ou só de teste no coletor: ownedDevice, parâmetro refreshUrl, CollectorPairingStoreV1.create, ramos null/revoke opcional e .catch inútil
 
 | Campo | Valor |
 |---|---|
@@ -2747,7 +2683,7 @@ Verificador: Conferido. noncePrefixV1 (access-service-v1.ts:97-104) só é usado
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C09 |
+| Lote(s) de origem | C09, X3 |
 | Outros locais | [`server/collector/routes-v1.ts:61-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/routes-v1.ts#L61-L78)<br>[`server/collector/routes-v1.ts:230`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/routes-v1.ts#L230)<br>[`server/collector/pairing-store-v1.ts:32-56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/pairing-store-v1.ts#L32-L56)<br>[`server/collector/http-v1.ts:5-9`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/http-v1.ts#L5-L9)<br>[`server/collector/http-v1.ts:99`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/http-v1.ts#L99)<br>[`server/collector/http-v1.ts:129-137`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/http-v1.ts#L129-L137)<br>[`server/collector/device-proof-v1.ts:52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/device-proof-v1.ts#L52) |
 
 **Evidência**
@@ -2783,6 +2719,30 @@ Cerca de 45 linhas a menos e nenhum método de produção que contorne o limite 
 
 Baixo, restrito a ajustes de testes.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **X3** — Gerador de páginas do Coletor tem parâmetro refreshUrl (meta refresh com URL interpolada) nunca usado ([`server/collector/routes-v1.ts:61-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/routes-v1.ts#L61-L78))
+
+  Correção proposta por esse lote:
+
+  1) server/collector/routes-v1.ts:61-67: remover o parâmetro refreshUrl da assinatura de page().
+  ANTES:
+  function page(
+    title: string,
+    body: string,
+    status = 200,
+    headers: HeadersInit = {},
+    refreshUrl?: string,
+  ): Response {
+  DEPOIS:
+  function page(title: string, body: string, status = 200, headers: HeadersInit = {}): Response {
+  2) routes-v1.ts:73: apagar a linha `${refreshUrl ? `<meta http-equiv="refresh" content="0;url=${escaped(refreshUrl)}">` : ''}`.
+  3) Não mexer no Cache-Control do CSS (509): functions/[[path]].ts:538-542 aplica no-store a todo /frequency-collector/* e o ganho seria desprezível.
+  4) Chamadores: nenhum precisa mudar (nenhum passa o quinto argumento). tests/collector/routes-v1.test.ts não usa refreshUrl e continua igual.
+  5) Validação: rodar tests/collector/routes-v1.test.ts e, depois do deploy, abrir /frequency-collector/connect pelo Coletor e conferir a página.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: Todos os itens foram conferidos com grep. ownedDevice (authorization-store-v1.ts:131-133) não tem chamador, nem em testes. O parâmetro refreshUrl (routes-v1.ts:66 e 73) não é passado por nenhuma das 11 chamadas de page(). CollectorPairingStoreV1.create (pairing-store-v1.ts:32-56) só aparece em tests/collector/pairing-store-v1.test.ts:51 e pairing-admission-v2.integration.test.ts:83/146; a produção usa createAdmitted (routes-v1.ts:421). handleCollectorAccessRequestV1 tem um único chamador (routes-v1.ts:488), que passa runtime.access, nunca nulo e sempre com revoke, então http-v1.ts:5-6, 99 e 136-137 servem apenas ao teste de http-v1.test.ts:19-26. unseal nunca rejeita (sealed.ts:68-85, tudo no try com retorno null), o que torna inútil o `.catch` de routes-v1.ts:230. Os aliases ficam em device-proof-v1.ts:52 (usado em 53, 88, 116, 144) e http-v1.ts:9 (usado em 80). As linhas citadas estão corretas, os ajustes de teste estão listados, e a severidade baixa é adequada.
@@ -2791,7 +2751,7 @@ Verificador: Todos os itens foram conferidos com grep. ownedDevice (authorizatio
 
 ---
 
-### ENX-050 · BAIXA · http-v1 reimplementa a leitura limitada de JSON que server/http/security.ts já oferece (readBoundedJson)
+### ENX-039 · BAIXA · http-v1 reimplementa a leitura limitada de JSON que server/http/security.ts já oferece (readBoundedJson)
 
 | Campo | Valor |
 |---|---|
@@ -2841,51 +2801,7 @@ Verificador: Conferido. body() (http-v1.ts:47-72) reimplementa readBoundedJson (
 
 ---
 
-### ENX-051 · BAIXA · Gerador de páginas do Coletor tem parâmetro refreshUrl nunca usado e o CSS fixo é servido como no-store
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/collector/routes-v1.ts:61-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/routes-v1.ts#L61-L78) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X3 |
-| Outros locais | [`server/collector/routes-v1.ts:506-511`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/routes-v1.ts#L506-L511) |
-
-**Evidência**
-
-`````ts
-server/collector/routes-v1.ts:61-73
-function page(title, body, status = 200, headers = {}, refreshUrl?: string): Response {
-  ...
-    ${refreshUrl ? `<meta http-equiv="refresh" content="0;url=${escaped(refreshUrl)}">` : ''}
-grep: as 12 chamadas de page() (linhas 121, 132, 177, 197, 251, 275, 287, 303, 309, 314, 374) passam no máximo 4 argumentos.
-routes-v1.ts:506-511: '/frequency-collector/style.css' com 'Cache-Control': 'no-store' para uma constante (linha 79).
-`````
-
-**Problema**
-
-Um caminho de redirecionamento por meta refresh com URL interpolada existe sem uso (superfície e leitura desnecessárias). O CSS constante é baixado de novo a cada página do Coletor.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) routes-v1.ts:66 remover o parâmetro refreshUrl e a linha 73.
-2) routes-v1.ts:509: 'Cache-Control': 'public, max-age=3600' (o conteúdo só muda com deploy; ou acrescentar ?v=<hash> no link da linha 74 e usar immutable).
-3) Testes: tests/collector/routes-v1.test.ts sem mudança de expectativa (nenhum teste usa refreshUrl); se algum teste fixa o Cache-Control do CSS, ajustar.
-4) Validação: abrir /frequency-collector/connect em produção.
-
-**Ganho**
-
-Menos código no gerador de HTML e uma requisição a menos por página do Coletor.
-
-**Risco / cuidados da correção**
-
-Nenhum.
-
----
-
-### ENX-052 · BAIXA · Resquícios do D1: GRADEBOOK_D1 e o provedor 'd1' ainda declarados e repassados pelo env, sem binding nem leitor
+### ENX-040 · BAIXA · Resquícios do D1: GRADEBOOK_D1 e o provedor 'd1' ainda declarados e repassados pelo env, sem binding nem leitor
 
 | Campo | Valor |
 |---|---|
@@ -2894,7 +2810,7 @@ Nenhum.
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C08 |
+| Lote(s) de origem | C08, C14, T3, X8 |
 | Outros locais | [`server/gradebook/persistence/postgres/official-gradebook-database-v1.ts:59`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/official-gradebook-database-v1.ts#L59)<br>[`tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts:166`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts#L166)<br>[`tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts:41`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts#L41)<br>[`.github/workflows/deploy-cloudflare-pages.yml:217`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-cloudflare-pages.yml#L217) |
 
 **Evidência**
@@ -2923,6 +2839,41 @@ Remove compatibilidade com um formato que não existe mais, simplifica o tipo Ru
 
 Baixo. Nenhum caminho de produção lê a chave. É preciso atualizar os testes listados.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C14** — Flag legada GRADEBOOK_STORAGE_PROVIDER ('d1'|'postgres'), anulação do binding GRADEBOOK_D1 e cabeçalho X-Gradebook-Storage-Provider continuam no código, mas o valor é sempre 'postgres' ([`server/gradebook/persistence/postgres/official-gradebook-database-v1.ts:9-76`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/official-gradebook-database-v1.ts#L9-L76))
+
+  Correção proposta por esse lote:
+
+  PR própria, curta e mecânica. Ela mexe em wrangler.jsonc e no workflow de deploy, o que deve ser registrado na PR.
+  1) official-gradebook-database-v1.ts: remova o tipo da linha 9, as linhas 48-49, o `if (!configured) throw` da linha 51, a linha 59 (GRADEBOOK_D1), as linhas 64-71 e o cabeçalho da linha 29. withProviderHeader (linhas 23-37) deixa de existir e a linha 72 passa a `return response;`, com o log do índice 3 se ele for aplicado.
+  2) server/env.ts: retire 'GRADEBOOK_D1' e 'GRADEBOOK_STORAGE_PROVIDER' do Omit (linhas 17 e 19), dos tipos (linhas 31-32) e do schema zod (linhas 72-73).
+  3) Remova as condições `env.GRADEBOOK_STORAGE_PROVIDER !== 'postgres' ||` / `=== 'postgres' &&` em assessment-names-routes-v1.ts:75, council-routes-v1.ts:77, import-diagnostic-treatment-routes-v1.ts:87, operational-workspace-routes-v1.ts:40, performance-routes-v1.ts:91, view-preferences-routes-v1.ts:60, year-reset-routes-v1.ts:76, student-identity/reconciliation/http-v1.ts:67 e student-photos/runtime-database-v1.ts:10. As demais condições (ambiente, GRADEBOOK_PRODUCTION_ENABLED, binding presente) ficam como estão.
+  4) Remova a variável de wrangler.jsonc:30, regenere worker-configuration.d.ts com `npx wrangler types`, tire a checagem de deploy-cloudflare-pages.yml:184-186 (mantendo a validação de Hyperdrive logo abaixo) e apague build/adm-preview-gradebook-v1.ts:158.
+  5) Testes: rode `grep -rn GRADEBOOK_STORAGE_PROVIDER tests` (25 ocorrências em 15 arquivos). Ajuste tests/cloudflare-paid-runtime.test.ts:35 e 41-46 (que exigem a checagem e a variável) e tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts (casos 'd1'/undefined/'unconfigured' e a leitura de X-Gradebook-Storage-Provider). Retire a propriedade das fixtures.
+  6) Documentação: marque como histórico ou atualize docs/gradebook/postgres-cutover-runbook-v1.md:19-27.
+  7) Validação: `npm run verify`. Depois do deploy, faça um smoke autenticado em /api/gradebook/* e em /api/student-reconciliation/v1.
+- **T3** — Binding GRADEBOOK_D1 e provider 'd1' mantidos no env só para os testes montarem mocks que nunca podem ser chamados ([`tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts:116-216`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts#L116-L216))
+
+  Correção proposta por esse lote:
+
+  1) server/env.ts: remover a linha 17 (`| 'GRADEBOOK_D1'`) e a 32. Na linha 31, ANTES `'d1' | 'postgres'` DEPOIS `'postgres'`. Na linha 72, ANTES `z.enum(['d1', 'postgres']).optional()` DEPOIS `z.literal('postgres').optional()`. Remover a linha 73.
+  2) official-gradebook-database-v1.ts: remover a linha 59 e ajustar o comentário da linha 55.
+  3) Testes: em official-gradebook-database-v1.test.ts, apagar o defineProperty 41-46 e a linha 50. Em 116-139, reduzir o it.each a `[undefined]` e remover `legacy`. Apagar 170-205 (o caso 'provider ausente' já está em 116-139). Na linha 209, remover `GRADEBOOK_D1: database()`. Em relational-workspace-v2.test.ts:440-444, ANTES `{ GRADEBOOK_STORAGE_PROVIDER: 'd1' }` DEPOIS `{ GRADEBOOK_STORAGE_PROVIDER: undefined }`. Em legacy-retirement-1079.test.ts:81 e 150, retirar 'GRADEBOOK_D1' da lista. Em f9-shell-security-hardening.test.ts:166, remover `expect(runtime).toContain('GRADEBOOK_D1: { value: undefined')`. Os arquivos operational-workspace-http-v1, teacher-assignment-maintenance e performance-routes:127 desaparecem com o achado de duplicação.
+  4) Validar com `npx tsc --noEmit`, `npx vitest run tests/gradebook/postgres-cutover tests/gradebook/http tests/gradebook/f9-hardening tests/gradebook/operational-workspace` e com um deploy de preview (o workflow já exige 'postgres').
+- **X8** — Restos do runtime D1 aposentado (#1079) em tipos e validação de ambiente, e documentação 'atual' que descreve rotas de persistência inexistentes ([`server/env.ts:17-73`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/env.ts#L17-L73))
+
+  Correção proposta por esse lote:
+
+  1. server/env.ts: remover `| 'GRADEBOOK_D1'` (:17); em :31, trocar `GRADEBOOK_STORAGE_PROVIDER?: 'd1' | 'postgres';` por `GRADEBOOK_STORAGE_PROVIDER?: 'postgres';`; remover `GRADEBOOK_D1?: unknown;` (:32); em :72, trocar `GRADEBOOK_STORAGE_PROVIDER: z.enum(['d1', 'postgres']).optional(),` por `GRADEBOOK_STORAGE_PROVIDER: z.literal('postgres').optional(),`; remover `GRADEBOOK_D1: z.unknown().optional(),` (:73). Efeito: um ambiente com 'd1' passa a falhar em validateEnv (server/env.ts:155-158) para todas as rotas, e não só no Banco. A produção não é afetada, porque o deploy já recusa esse valor, mas .dev.vars locais com 'd1' precisam ser corrigidos.
+  2. server/gradebook/persistence/postgres/official-gradebook-database-v1.ts:55-59: remover a linha `GRADEBOOK_D1: { value: undefined, enumerable: true, configurable: true },` e o comentário 'Copy descriptors rather than evaluating a potentially live legacy-binding getter.'. A cópia de descritores com GRADEBOOK_DATABASE continua.
+  3. NÃO alterar .github/workflows/deploy-cloudflare-pages.yml:218/222: `d1_databases: []` e `delete config.d1_databases` são a trava explícita contra o binding do D1 histórico, exigida por tests/cloudflare-paid-runtime.test.ts:34 e tests/collector/production-bindings.test.ts:42.
+  4. Testes que usam provider 'd1' ou GRADEBOOK_D1 para provar o fail-closed passam a usar provider ausente: tests/gradebook/http/legacy-retirement-1079.test.ts, tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts, tests/gradebook/postgres-cutover/storage-runtime-boundary-v1.test.ts, tests/gradebook/performance-http/performance-routes-v1.test.ts, tests/gradebook/operational-workspace/relational-workspace-v2.test.ts, operational-workspace-http-v1.test.ts e teacher-assignment-maintenance-http-v1.test.ts, tests/gradebook/f9-hardening/f9-shell-security-hardening.test.ts, tests/gradebook/student-experience/names-http-v1.test.ts, tests/gradebook/postgres-schema/postgres-production-schema-v1.test.ts e tests/hyperdrive-production-v1.test.ts (conferir cada ocorrência com grep `"'d1'\|GRADEBOOK_D1"`). Testes que só verificam a ausência de D1 no wrangler/workflow ficam como estão.
+  5. docs/gradebook/STORAGE_RUNTIME_MAP.md: na linha 40, trocar 'provider ausente/inválido/`d1`' por 'provider ausente ou diferente de `postgres`'; nas linhas 45-52, substituir a seção 'Admin de persistência' por: 'As rotas /api/gradebook/admin/persistence/* foram retiradas e respondem 404; o runtime D1 está arquivado em Aprendizados/RUNTIME-D1-RETIRADO-1079.'
+  Validação: `npm run typecheck` e os testes citados; `npm run verify` no head final.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: Real: nenhum código de produção lê env.GRADEBOOK_D1. A única ocorrência é a blindagem em official-gradebook-database-v1.ts:59. O wrangler.jsonc não tem D1, e o deploy recusa provider diferente de 'postgres' (deploy-cloudflare-pages.yml:184) e zera d1_databases (217-221). A correção, porém, está incompleta e omite um efeito colateral. (1) Faltou na lista tests/gradebook/student-experience/names-http-v1.test.ts:73, que usa provider 'd1', e official-gradebook-database-v1.test.ts:116 (it.each([undefined,'d1'])). (2) teacher-assignment-maintenance-http-v1.test.ts:58 usa `satisfies RuntimeEnv` e quebra o typecheck assim que a chave sair do tipo. (3) Restringir o enum a 'postgres' troca o fail-closed por rota (503) por uma falha global de validateEnv em todas as rotas, inclusive o login, se o valor 'd1' aparecer. (4) Tirar GRADEBOOK_D1 do schema faz validateEnv descartar qualquer binding D1 residual, o que é mais seguro do que hoje, quando o schema o repassa. É isso que torna a blindagem da linha 59 redundante, já que todos os chamadores passam por validateEnv. Severidade baixa mantida.
@@ -2931,7 +2882,9 @@ Verificador: Real: nenhum código de produção lê env.GRADEBOOK_D1. A única o
 
 ---
 
-### ENX-053 · BAIXA · Comando do Conselho repete a consulta de idempotência 3 vezes e a decisão anterior 2 vezes na transação SERIALIZABLE com lock do ano
+### ENX-041 · BAIXA · Comando do Conselho repete a consulta de idempotência 3 vezes e a decisão anterior 2 vezes na transação SERIALIZABLE com lock do ano
+
+> **PR #1559 (Conselho, rascunho):** esta PR já remove ou corrige este trecho. Não aplicar esta correção se a #1559 for integrada. Na #1559, execute (l.269-328) não consulta mais conselho_idempotencia nem a decisão anterior. A única escrita, openSessionV3, faz um SELECT FOR UPDATE da turma, lê o workspace e faz um INSERT ... ON CONFLICT DO NOTHING; as leituras rodam em REPEATABLE READ READ ONLY, sem o lock do ano.
 
 | Campo | Valor |
 |---|---|
@@ -2939,7 +2892,8 @@ Verificador: Real: nenhum código de produção lê env.GRADEBOOK_D1. A única o
 | Categoria | simplificacao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | resolvido/removido pela #1559 |
 | Lote(s) de origem | C10 |
 | Outros locais | [`server/gradebook/application/council/relational-council-v3.ts:752`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L752)<br>[`server/gradebook/application/council/relational-council-v3.ts:567-571`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/council/relational-council-v3.ts#L567-L571) |
 
@@ -2975,9 +2929,15 @@ Remove 3 a 4 consultas por comando sob lock exclusivo do ano e deixa explícito 
 
 Baixo, desde que a decisão do workspace seja a mesma linha de conselho_decisao (o aluno está entre os vínculos correntes da turma, que é a condição para recordStudentV3 prosseguir).
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: As linhas conferem. execute chama idempotency em 822, lê a decisão anterior em 823-830, chama mutate em 831 (que repete idempotency em 752) e chama idempotency de novo em 833. writeDecisionV3 relê conselho_decisao em 567-571. Tudo isso acontece em SERIALIZABLE, depois de lockResetWriterV1, que toma pg_advisory_xact_lock(613, ano) exclusivo (proof-v1.ts:33). A refatoração proposta, com mutate devolvendo written e academicChange, é correta, mas precisa preservar a nuance do comentário da linha 832: written deve ficar true assim que recordIdempotency rodar, mesmo que o ready() posterior devolva falha. A decisão do workspace é a mesma linha de conselho_decisao, porque o filtro de vínculo (situação diferente de 6) é igual ao de performance.rows (ALL_STATUSES sem 6). Severidade baixa justa.
+
+</details>
+
 ---
 
-### ENX-054 · BAIXA · dropUnboundStudentsV1 duplica a detecção e remoção de aluno fora da Relação que holdNameMismatchesV1 já implementa
+### ENX-042 · BAIXA · dropUnboundStudentsV1 duplica a detecção e remoção de aluno fora da Relação que holdNameMismatchesV1 já implementa
 
 | Campo | Valor |
 |---|---|
@@ -2985,8 +2945,8 @@ Baixo, desde que a decisão do workspace seja a mesma linha de conselho_decisao 
 | Categoria | desnecessario |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C10 |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
+| Lote(s) de origem | C10, C12 |
 | Outros locais | [`server/gradebook/onedrive-sync/server-audit-v1.ts:221-284`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/server-audit-v1.ts#L221-L284)<br>[`server/gradebook/application/import/import-service.ts:46-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/import/import-service.ts#L46-L78)<br>[`functions/api/gradebook/import-persistence.ts:163-169`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/import-persistence.ts#L163-L169) |
 
 **Evidência**
@@ -3002,16 +2962,17 @@ server/gradebook/onedrive-sync/server-audit-v1.ts:227-230 (mesmo conjunto de nú
 
 **Problema**
 
-A regra 14b (aluno da planilha fora da Relação sai do envio, com aviso) tem duas implementações: uma para a importação manual e outra para o OneDrive. Na importação manual com nomes, a segunda passa a não ter efeito porque a primeira já removeu os alunos. São dois lugares a manter coerentes (formato da chave, normalização da turma, tratamento de turma ausente) e dois casts inseguros iguais. import-service.ts:46-78 (filterOffer) é uma terceira variante do mesmo filtro por número.
+A regra 14b da BN-DEC-046 diz que o aluno da planilha fora da Relação sai do envio, com aviso, e que a turma ausente fica para o banco recusar. Ela tem duas implementações. dropUnboundStudentsV1 (unbound-students-v1.ts:28-44) monta o conjunto de números de trimestres e recuperação, filtra com `present` e aplica `as unknown as typeof offer.trimestres`. server/gradebook/onedrive-sync/server-audit-v1.ts:227-230 (studentsNotInRelationV1) e 265-283 (withHeldAndMissingV1) fazem o mesmo, com o mesmo cast. holdNameMismatchesV1 (server-audit-v1.ts:164-173) já detecta e remove 'student-not-in-relation' quando relationNames não está vazio. Na importação manual (functions/api/gradebook/import-persistence.ts:166-167), dropUnboundStudentsV1 roda antes de holdManualNameMismatchesV1, que chama holdNameMismatchesV1 com o mesmo relationNames. A detecção do segundo nunca tem efeito, e sem `nomes` ele nem é chamado (unbound-students-v1.ts:62). São dois lugares a manter coerentes (formato da chave ':' versus '|', normalização da turma, turma ausente) e dois casts inseguros iguais. O filterOffer de import-service.ts:46-78 repete o mesmo padrão de filtro por número para vínculos históricos.
 
 **Correção necessária (passo a passo, linha a linha)**
 
 Unificar no helper do OneDrive, que unbound-students-v1.ts já importa (linha 7):
-1) Em holdManualNameMismatchesV1 (54-75), não retornar cedo quando `nomes` faltar: montar `sheetNames` vazio e chamar sempre `holdNameMismatchesV1(rest, sheetNames, relationNames)`; mapear para warnings os itens com `item.studentNumber` e code 'student-name-mismatch' ou 'student-not-in-relation' (`{ code: item.code, classCode: item.classCode!.trim().toUpperCase(), number: item.studentNumber! }`). Ignorar o item de turma inteira (classNotInRelationItemV1, sem studentNumber), mantendo a recusa da turma pelo writer como hoje.
-2) Apagar dropUnboundStudentsV1 (16-47) e boundStudentsFromNamesV1 (77-87).
-3) functions/api/gradebook/import-persistence.ts:166-169: ANTES `const dropped = dropUnboundStudentsV1(canonical, boundStudentsFromNamesV1(relation)); const held = holdManualNameMismatchesV1(dropped.request, relation); sent = held.request; unbound = [...dropped.warnings, ...held.warnings];` DEPOIS `const held = holdManualNameMismatchesV1(canonical, relation); sent = held.request; unbound = held.warnings;` e remover os imports (16-17).
-4) Alternativa mínima: manter dropUnboundStudentsV1, mas trocar 28-44 por um `offerStudentNumbersV1(offer)` exportado de server-audit-v1 e `withHeldAndMissingV1(offer, new Set(), missing)` (exportá-lo).
-5) Testes: os de importação manual com aluno fora da Relação (grep 'student-not-in-relation' em tests/gradebook) devem manter os mesmos avisos; a ordem pode variar.
+1) unbound-students-v1.ts:54-75 (holdManualNameMismatchesV1): não retornar cedo quando `nomes` faltar. ANTES `if (!nomes || nomes.length === 0) return { request: rest, warnings: [] };`. DEPOIS: montar `sheetNames` vazio quando não houver nomes e chamar sempre `holdNameMismatchesV1(rest, sheetNames, relationNames)`. Mapear para avisos os itens com `item.studentNumber` e code 'student-name-mismatch' ou 'student-not-in-relation': `{ code: item.code, classCode: item.classCode!.trim().toUpperCase(), number: item.studentNumber! }`. O item de turma inteira (classNotInRelationItemV1, sem studentNumber) é ignorado, e a recusa da turma continua com o writer, como hoje.
+2) Apagar dropUnboundStudentsV1 (16-47), boundStudentsFromNamesV1 (77-87) e a constante keyV1 (9), que fica sem uso.
+3) functions/api/gradebook/import-persistence.ts:166-169. ANTES: `const dropped = dropUnboundStudentsV1(canonical, boundStudentsFromNamesV1(relation)); const held = holdManualNameMismatchesV1(dropped.request, relation); sent = held.request; unbound = [...dropped.warnings, ...held.warnings];`. DEPOIS: `const held = holdManualNameMismatchesV1(canonical, relation); sent = held.request; unbound = held.warnings;`. Remover boundStudentsFromNamesV1 e dropUnboundStudentsV1 do import (linhas 16-17).
+4) Testes que referenciam o código removido: tests/gradebook/import/relational-v10-current-class-filter.test.ts:5,71,83 importa dropUnboundStudentsV1. Reescrever os dois casos com `holdManualNameMismatchesV1(request(), new Map([[studentKeyV1('7C', 1), 'NOME SINTETICO']]))`, esperando o mesmo aviso `{ code: 'student-not-in-relation', classCode: '7C', number: 2 }` e a mesma remoção nos três trimestres e na recuperação. No caso de turma ausente da Relação, esperar warnings [] e o request sem alteração. Em tests/gradebook/import/manual-name-check-v1.test.ts:4,75, remover o import de boundStudentsFromNamesV1 e o caso 'derives the bound numbers from the same Relação read'. Os demais casos desse arquivo continuam válidos.
+5) Alternativa mínima, se preferirem não mexer na rota: manter dropUnboundStudentsV1, mas trocar as linhas 28-44 por funções exportadas de server-audit-v1.ts (o conjunto de números da oferta e `withHeldAndMissingV1(offer, new Set(), missing)`), eliminando o cast duplicado.
+6) Validar com npm run verify. Numa importação manual real de planilha com um aluno fora da Relação, o aviso deve continuar aparecendo e o restante do arquivo deve ser gravado. A ordem dos avisos pode mudar (por oferta, primeiro os ausentes e depois os nomes divergentes).
 
 **Ganho**
 
@@ -3021,177 +2982,31 @@ Uma única implementação da regra 14b para manual e OneDrive, cerca de 40 linh
 
 Baixo. Os avisos continuam com o mesmo formato; só a ordem pode mudar.
 
----
-
-### ENX-055 · BAIXA · Leituras 'context' e 'center' (fichas das antigas Centrais) e buscas de aluno/professor/disciplina do workspace V2 ficaram sem consumidor após a retirada das Centrais
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/application/operational-workspace/relational-workspace-v2.ts:68-217`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/operational-workspace/relational-workspace-v2.ts#L68-L217) |
-| Categoria | desnecessario |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X8, C10 |
-| Outros locais | [`shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2.ts:20-58`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2.ts#L20-L58),63-111,157-213,222,238-243,260-261,286-296<br>[`docs/gradebook/CENTERS_UI_RETIREMENT_20261009.md`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/CENTERS_UI_RETIREMENT_20261009.md) |
-
-**Evidência**
-
-`````ts
-Únicos usos de requestOperationalWorkspaceV2 em src/: gradebook-year-provider.tsx:78-80 (operation 'bootstrap') e accounts-client-v2.ts:46-52 via adminClassCatalogRequestV2 (shared/student-portal-contracts/admin-read-v2.ts:27-47: operation 'search', kind 'class-group'). grep "operation: 'center'" / "operation: 'context'" em src/ não encontra nada. No servidor seguem vivos: relational-workspace-v2.ts:68-98 (toBinding/toOffer/orderOffers), :100-114 (ENTITY_SQL/OFFER_FILTER), :115-165 (loadCenter), :188-211 (contexto com 7 contagens) e :213-217 (center); a busca (:219-246) faz UNION de alunos (com LEFT JOIN em vinculo/turma), turmas, professores e disciplinas. docs/gradebook/CENTERS_UI_RETIREMENT_20261009.md (tabela 'Fronteira preservada') registra que context/center foram mantidos apenas por 'compatibilidade'.
-`````
-
-**Problema**
-
-A tela Centrais foi retirada em 09/10/2026, mas o servidor e o contrato mantêm ~150 linhas de leitura de fichas (vínculos, ofertas, contagens) e validações de resposta correspondentes (~110 linhas em operational-workspace-transport-v2.ts) sem nenhum chamador. É código que precisa acompanhar mudanças de schema (vinculo/oferta) e de testes sem entregar valor. A decisão de preservar foi deliberada, por isso é 'avaliar com o responsável'.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Se o responsável confirmar que as Centrais não voltarão, abrir issue [BN][CONTRATO] (contrato compartilhado) e:
-1. shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2.ts: remover WorkspaceBindingV2 (:20-27), WorkspaceOfferV2 (:28-33), WorkspaceCountsV2 (:34-42), WorkspaceCenterV2 (:47-58), os membros 'context' e 'center' das uniões OperationalWorkspaceRequestV2/ResponseV2 (:63-79, :82-111), os validadores binding/offer/counts/center (:157-213) e os ramos correspondentes em isOperationalWorkspaceRequestV2 (:222, :238-243), isOperationalWorkspaceResponseV2 (:260-261) e workspaceResponseMatchesRequestV2 (:286-296). Opcionalmente restringir WORKSPACE_KINDS_V2 a 'class-group' se a busca 'all'/'student'/'teacher'/'subject' também não tiver uso.
-2. server/gradebook/application/operational-workspace/relational-workspace-v2.ts: apagar :68-165 e os ramos :188-217; manter bootstrap e search.
-3. Testes: tests/gradebook/operational-workspace/relational-workspace-v2.test.ts (11 ocorrências), relational-workspace-client-v2.test.ts (4), relational-council-flag-v2.test.ts (1) e tests/gradebook/performance/relational-performance-ui-v2.test.ts.
-4. src/adm-preview/main.tsx:98-104 continua válido (só usa a busca de turmas).
-Validação: seletor de ano do Centro e catálogo de turmas do Painel do Aluno (inclusive turmas sem contas).
-
-**Ganho**
-
-≈260 linhas de produção e de contrato a menos e menor superfície de leitura do endpoint operational-workspace.
-
-**Risco / cuidados da correção**
-
-Baixo para o runtime; a retirada impede reativar a UI das Centrais sem reescrever o serviço (por isso depende de confirmação).
-
 <details><summary>Também apontado por outros lotes (unificado aqui)</summary>
 
-- **C10** — Workspace operacional V2: operações 'center', 'context' e buscas por aluno/professor/disciplina sem consumidor e abertas à área 'painel-do-aluno' ([`server/gradebook/application/operational-workspace/relational-workspace-v2.ts:68-241`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/operational-workspace/relational-workspace-v2.ts#L68-L241))
+- **C12** — Regra 'aluno fora da Relação' implementada duas vezes (server-audit e unbound-students); a importação manual a executa em dobro ([`server/gradebook/onedrive-sync/server-audit-v1.ts:157-284`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/server-audit-v1.ts#L157-L284))
 
   Correção proposta por esse lote:
 
-  Issue [BN][CONTRATO]:
-  1) shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2.ts:63-79: remover as variantes 'context' e 'center' de OperationalWorkspaceRequestV2 e restringir 'search' a `kind: 'class-group'`; :89-109: remover as respostas 'context' e 'center'; :224 e :235-240: remover os ramos correspondentes do validador; remover os tipos de center/counts e as checagens de resposta (~291-294).
-  2) relational-workspace-v2.ts: apagar as linhas 68-165 e 188-218, e os imports de compareSourceSubjectPresentationV1 e PT_BR_COLLATOR_V1 (17-18). Substituir o CTE de busca (219-241) por:
-    SELECT 'class-group' AS kind,t.id,t.codigo AS label,t.nome AS description FROM gradebook.turma t
-    WHERE t.ano=$1 AND position(lower($2) in lower(t.codigo))>0
-    ORDER BY lower(t.codigo) COLLATE "C",t.id LIMIT $3 OFFSET $4
-    com parâmetros [request.year, request.query.trim(), request.limit + 1, request.offset].
-  3) Testes: ajustar tests/gradebook/operational-workspace/relational-workspace-v2.test.ts, relational-workspace-client-v2.test.ts e relational-council-flag-v2.test.ts, removendo os casos de 'center'/'context'. O preview (src/student-portal-admin-preview/preview-fetch-v1.tsx:269-289) já só simula class-group.
-  4) Validar com npm run verify e conferir o seletor de ano e o catálogo de turmas do Painel do Aluno.
+  Manter holdNameMismatchesV1 (server-audit-v1.ts) como núcleo único e derivar os avisos da importação manual dos itens que ele já produz:
+  1) unbound-students-v1.ts: substituir dropUnboundStudentsV1 + holdManualNameMismatchesV1 por uma função `relationChecksV1(request, relationNames)` que: separa `nomes`; chama `holdNameMismatchesV1(rest, sheetNames /* new Map() quando não há nomes */, relationNames)`; converte os itens com studentNumber e code 'student-not-in-relation' ou 'student-name-mismatch' em GradebookRelationWarningV9 (classCode trim/upper), ordenando por número para manter a ordem atual. Remover keyV1 (:9), dropUnboundStudentsV1 (:16-46) e boundStudentsFromNamesV1 (:78-87).
+  2) import-persistence.ts:165-168 — ANTES (duas chamadas) → DEPOIS `const checked = relationChecksV1(canonical, relation); sent = checked.request; unbound = checked.warnings;` e ajustar o import (:16-20).
+  3) Testes: tests/gradebook/import/manual-name-check-v1.test.ts e tests/gradebook/import/relational-v10-current-class-filter.test.ts usam as funções removidas — portar os casos para relationChecksV1 (aluno fora da Relação sai e gera aviso; turma ausente permanece; nome diferente fica retido).
+  Validar com vitest nesses arquivos e em tests/gradebook/onedrive-sync/server-audit-v1.test.ts.
 
 </details>
-
----
-
-### ENX-056 · BAIXA · Regra 'atinge o mínimo' reimplementada fora do núcleo em 5 lugares e máximo anual (100) recalculado em 5 arquivos, um deles fixo em 100_000
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/application/read-models/performance/performance-analysis-v3.ts:29-133`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analysis-v3.ts#L29-L133) |
-| Categoria | desnecessario |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | X9 |
-| Outros locais | [`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L32)<br>[`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:371-378`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L371-L378)<br>[`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:412`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L412)<br>[`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:452-458`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L452-L458)<br>[`server/gradebook/application/results/relational-performance-facts-v2.ts:55-56`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/results/relational-performance-facts-v2.ts#L55-L56)<br>[`src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts:4-6`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1.ts#L4-L6)<br>[`server/student-portal/academic/term-closing-v1.ts:23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/term-closing-v1.ts#L23)<br>[`server/student-portal/academic/term-closing-v1.ts:83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/term-closing-v1.ts#L83)<br>[`server/student-portal/academic/term-closing-v1.ts:179`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/term-closing-v1.ts#L179)<br>[`server/gradebook/application/read-models/performance/performance-learning-v1.ts:71`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-learning-v1.ts#L71) |
-
-**Evidência**
-
-`````ts
-performance-analysis-v3.ts:30   const ANNUAL_MAXIMUM = TERMS.reduce((sum, term) => sum + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term], 0);
-performance-analysis-v3.ts:130-133  } else if (
-    BigInt(raw.valueMilli!) * BigInt(ANNUAL_MAXIMUM) >=
-    BigInt(raw.maximumMilli!) * BigInt(minimum)
-  ) {
-performance-analytics-v6.ts:32  const ANNUAL_MAXIMUM = TERMS.reduce(...)
-performance-analytics-v6.ts:376-377  BigInt(fact.valueMilli!) * BigInt(ANNUAL_MAXIMUM) < BigInt(effectiveMaximum) * BigInt(minimum),
-relational-performance-facts-v2.ts:56  const ANNUAL_MAXIMUM = TERMS.reduce(...)
-resolve-student-mark-presentation-v1.ts:4-6  const annualMaximum = BigInt(([1, 2, 3] as const).reduce(...))
-term-closing-v1.ts:23  const ANNUAL_MAXIMUM_MILLI = 100_000;
-term-closing-v1.ts:83  const minimumRatio = input.minimumApprovalMilli / ANNUAL_MAXIMUM_MILLI;
-performance-learning-v1.ts:71  facts.filter((fact) => (fact.valueMilli! / fact.maximumMilli!) * 100 < minimumPercent)
-`````
-
-**Problema**
-
-O núcleo já tem a regra em resolveStudentMarkPresentationV1 (`BigInt(value) * annualMaximum >= BigInt(maximum) * BigInt(minimum)`), mas ela é copiada à mão em performance-analysis-v3 (bucket), performance-analytics-v6 (instrumentos 'below' e gapMilli), performance-learning-v1 (em ponto flutuante) e term-closing-v1 (razões float), e a soma 30+30+40 é recalculada em cinco arquivos, um deles com o literal 100_000 desconectado de SIMPLIFIED_TERM_MAXIMUM_MILLI_V1. Hoje os resultados coincidem (testei: com inteiros até 100 000 a diferença mínima entre as razões, 1/(40 000·100 000), é muito maior que o erro do double), mas é exatamente o tipo de 'cálculo concorrente' que a regra do projeto proíbe: se um máximo de trimestre mudar no motor, term-closing-v1 continua usando 100 e passa a classificar diferente do BN.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1.ts (após a linha 7): exportar
-  export const SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1 = SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[1] + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[2] + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[3];
-  export function meetsMinimumMilliV1(valueMilli: number, maximumMilli: number, minimumApprovalMilli: number): boolean {
-    return BigInt(valueMilli) * BigInt(SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1) >= BigInt(maximumMilli) * BigInt(minimumApprovalMilli);
-  }
-2) resolve-student-mark-presentation-v1.ts:4-6 e 19: remover `annualMaximum` e retornar `meetsMinimumMilliV1(valueMilli, maximumMilli, minimumApprovalMilli)` depois do parse (o parse zod continua para entrada externa).
-3) performance-analysis-v3.ts:30 remover ANNUAL_MAXIMUM; 130-133 DEPOIS `} else if (meetsMinimumMilliV1(raw.valueMilli!, raw.maximumMilli!, minimum)) {`.
-4) performance-analytics-v6.ts:32 trocar por import da constante; 374-378 DEPOIS `recorded.filter(({ fact }) => !meetsMinimumMilliV1(fact.valueMilli!, effectiveMaximum, minimum)).length`; 412 e 452-458 passam a usar SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1.
-5) relational-performance-facts-v2.ts:55-56 e 198: usar a constante exportada.
-6) performance-learning-v1.ts:71: DEPOIS `facts.filter((fact) => !meetsMinimumMilliV1(fact.valueMilli!, fact.maximumMilli!, projection.minimumApprovalMilli)).length >= 2` (remove o float; `minimumPercent` deixa de ser necessário em termRecurrenceV1 — conferir chamadores em cellLearningV1).
-7) server/student-portal/academic/term-closing-v1.ts:23 remover ANNUAL_MAXIMUM_MILLI e usar SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1 nas linhas 83 e 179.
-8) Grep de verificação: `grep -rn "ANNUAL_MAXIMUM\|annualMaximum\|100_000" server src/gradebook-domain` deve sobrar só a constante do motor. Testes: suites de engine e performance (tests/gradebook/engine, tests/gradebook/performance) sem mudança de expectativa.
-
-**Ganho**
-
-Uma única regra de 'atinge o mínimo' e uma única fonte do máximo anual; elimina o único caminho em float (learning) e o literal desconectado (term-closing).
-
-**Risco / cuidados da correção**
-
-Muito baixo; resultados idênticos aos atuais.
 
 <details><summary>Notas da verificação</summary>
 
-Verificador: Conferido no código atual: a comparação 'valor × máximo anual ≥ máximo × mínimo' está em resolve-student-mark-presentation-v1.ts:7-9/19 (núcleo) e é copiada em performance-analysis-v3.ts:130-133, performance-analytics-v6.ts:374-377 (e a lacuna em 452-458). Aparece em ponto flutuante em performance-learning-v1.ts:71 e term-closing-v1.ts:83/179, este com o literal desconectado `const ANNUAL_MAXIMUM_MILLI = 100_000` (linha 23). A soma 30+30+40 se repete em performance-analysis-v3.ts:30, performance-analytics-v6.ts:32 e relational-performance-facts-v2.ts:56. Isso contraria a regra do AGENTS.md de uma regra acadêmica em um único núcleo. A correção é segura: PerformanceProjectionV2 já carrega minimumApprovalMilli (usado em performance-analytics-v6.ts:357), e minimumPercent continua necessário como campo de saída (analytics-v6.ts:504, learning-v1.ts:243), apenas deixa de ser usado na comparação de termRecurrenceV1. Os resultados ficam idênticos e a severidade baixa é justa.
+Verificador: A duplicação existe. dropUnboundStudentsV1 (16-47) e holdNameMismatchesV1/studentsNotInRelationV1/withHeldAndMissingV1 (server-audit-v1.ts:144-284) implementam a mesma regra 14b: o mesmo conjunto de números, o mesmo filtro `present` e o mesmo cast `as unknown as`. Na rota manual (import-persistence.ts:166-167), o segundo nunca encontra alunos fora da Relação, porque o primeiro já os removeu. A equivalência se sustenta: uma turma ausente da Relação fica no envio nos dois caminhos, e com a Relação vazia nada é removido. Ajuste necessário: a correção remove dropUnboundStudentsV1 e boundStudentsFromNamesV1, mas não lista os testes que os importam: tests/gradebook/import/relational-v10-current-class-filter.test.ts:5,71,83 e tests/gradebook/import/manual-name-check-v1.test.ts:4,75. Confirmei que o caso 'changes nothing for a tab that sends no names' (manual-name-check-v1.test.ts:67-72) continua passando com a unificação. Severidade baixa mantida.
 
 </details>
 
 ---
 
-### ENX-057 · BAIXA · Os opt-ins includeLearning e includeStudentDimensions do Analytics V6 são sempre enviados como true pelo único cliente; os ramos sem eles são legado
+### ENX-043 · BAIXA · Guarda e cast de transação reescritos em cada serviço, embora já existam GradebookPostgresTransactionalPortV1 e requireTransactionDatabaseV1
 
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:548-553`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L548-L553) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C11 |
-| Outros locais | [`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:386-391`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L386-L391)<br>[`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:564`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L564)<br>[`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:581`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L581)<br>[`server/gradebook/application/read-models/performance/performance-learning-v1.ts:229`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-learning-v1.ts#L229)<br>[`server/gradebook/application/read-models/performance/performance-learning-v1.ts:259-269`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-learning-v1.ts#L259-L269)<br>[`shared/gradebook-contracts/performance/performance-analytics-v6.ts:95-102`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/performance-analytics-v6.ts#L95-L102)<br>[`src/features/gradebook/performance/use-performance-analytics-v6.ts:36-37`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/use-performance-analytics-v6.ts#L36-L37) |
-
-**Evidência**
-
-`````ts
-performance-analytics-v6.ts:386-391: `export function buildPerformanceAnalyticsV6(matrix, projections, includeLearning = true, includeStudentDimensions = true)`.
-Linhas 548-553: `return includeLearning ? { ...result, learning: buildPerformanceLearningV1(result, projections, includeStudentDimensions) } : result;`.
-Linha 581: `includeInstrumentDescriptions: includeLearning === true,`; linhas 593-594: `includeLearning === true, includeStudentDimensions === true,`.
-performance-learning-v1.ts:229 recebe `includeStudentDimensions = true`, e as linhas 260-269 tratam o ramo condicional.
-O contrato, em shared/gradebook-contracts/performance/performance-analytics-v6.ts:95-97, diz: `// Opt-in preserves the strict response accepted by already-open older browser clients.`, seguido de `includeLearning: z.literal(true).optional()`.
-O único chamador, src/features/gradebook/performance/use-performance-analytics-v6.ts:36-37, envia sempre `includeLearning: true, includeStudentDimensions: true,`. Um grep por `operation: 'analytics'` e `requestPerformanceAnalyticsV6` não acha outro emissor.
-`````
-
-**Problema**
-
-Os ramos 'sem aprendizagem' e 'sem dimensões por aluno' só serviam para abas de navegador abertas antes da publicação da aprendizagem. Hoje nenhum cliente chega a eles, mas continuam exigindo parâmetros, condicionais no construtor, uma regra `refine` no contrato e caminhos de teste. A própria BN-DEC registrada em DECISIONS.md:300 aceita que abas antigas sejam recarregadas, em vez de manter retrocompatibilidade.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Abrir uma issue [BN][CONTRATO] antes de mexer no contrato. Sequência segura:
-1) Servidor, sem mudar o contrato: em performance-analytics-v6.ts, remover os parâmetros das linhas 389-390. ANTES das linhas 548-553: `return includeLearning ? {...} : result;`. DEPOIS: `return { ...result, learning: buildPerformanceLearningV1(result, projections) };`. Na linha 564, `const { includeLearning, includeStudentDimensions, ...matrixRequest } = request;` passa a descartar os campos. Na linha 581, usar `includeInstrumentDescriptions: true`. Nas linhas 590-595, chamar `buildPerformanceAnalyticsV6(matrix, projections)`.
-2) performance-learning-v1.ts: remover o parâmetro da linha 229 e o condicional das linhas 260-269, sempre incluindo `dimensions`.
-3) Contrato, na issue própria: tornar `learning` obrigatório na resposta, retirar os dois campos opcionais e o `.refine` (performance-analytics-v6.ts do shared, linhas 95-102), e tirar os campos de use-performance-analytics-v6.ts:36-37.
-4) Testes que constroem sem aprendizagem: procurar chamadas a `buildPerformanceAnalyticsV6(` com quatro argumentos e `includeLearning` em tests/gradebook/performance/*; validar com performance-learning-read-v1.test.ts e `npm run verify`.
-
-**Ganho**
-
-Menos parâmetros e condicionais no construtor e no contrato, e um único formato de resposta a validar.
-
-**Risco / cuidados da correção**
-
-Baixo: o único cliente já pede tudo. Uma aba muito antiga recusaria o campo `learning` extra, risco já aceito pelo responsável em BN-DEC anterior.
-
----
-
-### ENX-058 · BAIXA · Guarda e cast de transação reescritos em cada serviço, embora já existam GradebookPostgresTransactionalPortV1 e requireTransactionDatabaseV1
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A guarda e o cast continuam. Em year-reset-v1.ts o tipo segue nas l.26-28, mas a checagem passa de 286-288 para 260-262 e o cast de 303 para 277; os outros arquivos citados não mudam. A #1559 também mantém a mesma cópia em relational-council-v3.ts (tipo nas l.30-33, checagem e cast nas l.272-276), que pode entrar na mesma correção.
 
 | Campo | Valor |
 |---|---|
@@ -3199,7 +3014,8 @@ Baixo: o único cliente já pede tudo. Uma aba muito antiga recusaria o campo `l
 | Categoria | simplificacao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | C11 |
 | Outros locais | [`server/gradebook/application/read-models/performance/performance-dashboard-v5.ts:106-112`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-dashboard-v5.ts#L106-L112)<br>[`server/gradebook/application/read-models/performance/performance-term-comparison-v4.ts:215-220`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-term-comparison-v4.ts#L215-L220)<br>[`server/gradebook/application/read-models/performance/relational-performance-v2.ts:50-52`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/relational-performance-v2.ts#L50-L52)<br>[`server/gradebook/application/read-models/performance/relational-performance-v2.ts:560-562`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/relational-performance-v2.ts#L560-L562)<br>[`server/gradebook/application/settings/assessment-names-v1.ts:19-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/assessment-names-v1.ts#L19-L36)<br>[`server/gradebook/application/settings/year-reset-v1.ts:26-28`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L26-L28)<br>[`server/gradebook/application/settings/year-reset-v1.ts:286-303`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/year-reset-v1.ts#L286-L303)<br>[`server/gradebook/persistence/postgres/postgres-database-v1.ts:64-78`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/postgres-database-v1.ts#L64-L78) |
 
@@ -3244,9 +3060,15 @@ O contrato de porta transacional passa a ter uma única definição, com cerca d
 
 Muito baixo; é refatoração puramente de tipos, com o mesmo comportamento.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferido. O mesmo guarda `!('transaction' in database) || typeof database.transaction !== 'function'` seguido de cast para uma interseção redefinida localmente aparece em performance-analytics-v6.ts:561-567, performance-dashboard-v5.ts:106-112, performance-term-comparison-v4.ts:215-220, relational-performance-v2.ts:50-52 e 560-562, assessment-names-v1.ts:19-21 e 32-36, year-reset-v1.ts:26-28 e 286-303, e performance-analysis-v3.ts:264-269 (há 12 ocorrências do guarda em server/). O tipo GradebookPostgresTransactionalPortV1 e requireTransactionDatabaseV1 já existem em postgres-database-v1.ts:64-78 e são usados pelo importador. Um helper que devolve null preserva o DTO 'unavailable' de cada serviço. É refatoração apenas de tipos, e a severidade baixa é adequada.
+
+</details>
+
 ---
 
-### ENX-059 · BAIXA · Helpers duplicados entre Analytics V6 e Aprendizagem V1 (mean, numeric, TERMS, trimestre anterior) e um campo calculado sem uso
+### ENX-044 · BAIXA · Helpers duplicados entre Analytics V6 e Aprendizagem V1 (mean, numeric, TERMS, trimestre anterior) e um campo calculado sem uso
 
 | Campo | Valor |
 |---|---|
@@ -3254,7 +3076,7 @@ Muito baixo; é refatoração puramente de tipos, com o mesmo comportamento.
 | Categoria | simplificacao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C11 |
 | Outros locais | [`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:31-41`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L31-L41)<br>[`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:86-87`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L86-L87)<br>[`server/gradebook/application/read-models/performance/performance-learning-v1.ts:34`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-learning-v1.ts#L34) |
 
@@ -3296,9 +3118,17 @@ Menos duplicação e menos trabalho por célula, sem mudar nenhuma saída.
 
 Muito baixo.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferido. `TERMS`, `mean` e `numeric` são idênticos em performance-learning-v1.ts:13-18 e performance-analytics-v6.ts:31-34 e 86-87. O bloco das linhas 232-239 recalcula o trimestre de referência que já vem em `value.summary.movement.reference`, preenchido por previousTermV6 (analytics-v6.ts:306) e tipado no contrato como `term.nullable()`, compatível com `Term | null`. O campo `complete` de participationValue (linha 34) não é lido: os chamadores usam só percent, recorded, expected e unscaled; o `.complete` das linhas 111-112 pertence a cell.quantitative e cell.qualitative. Exportar os helpers a partir de performance-learning-v1.ts não cria ciclo, porque esse arquivo só importa contratos de shared/. O ganho é pequeno, compatível com a severidade baixa.
+
+</details>
+
 ---
 
-### ENX-060 · BAIXA · Rótulos de situação e de decisão do Conselho duplicados entre servidor, contrato e tela
+### ENX-045 · BAIXA · Rótulos de situação e de decisão do Conselho duplicados entre servidor, contrato e tela
+
+> **PR #1559 (Conselho, rascunho):** o problema continua, mas a #1559 muda este trecho; ajuste a correção ao código dela. A #1559 remove RELATIONAL_COUNCIL_DECISIONS_V3 do contrato compartilhado, e a página passa a ter seus próprios rótulos SITUATION_V3 ('Aprovado pelo Conselho'... em caixa normal). Por isso o passo 1 da correção (importar a constante do contrato em relational-performance-v2.ts) não funciona mais. DECISION_LABELS (relational-performance-v2.ts:81-85) e STATUS_SHORT/statusShort (performance-grid-v2.tsx), que a PR não toca, continuam duplicados: o passo 2 vale como está, e o 1 precisa de outra fonte única.
 
 | Campo | Valor |
 |---|---|
@@ -3306,7 +3136,8 @@ Muito baixo.
 | Categoria | desnecessario |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | muda com a #1559 — ajustar a correção |
 | Lote(s) de origem | C11 |
 | Outros locais | [`shared/gradebook-contracts/council/relational-council-v3.ts:15-19`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/council/relational-council-v3.ts#L15-L19)<br>[`src/features/gradebook/performance/performance-grid-v2.tsx:34-61`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/performance/performance-grid-v2.tsx#L34-L61) |
 
@@ -3343,9 +3174,15 @@ Cada rótulo passa a ter uma única fonte, sem risco de textos divergentes entre
 
 Muito baixo; os textos são idênticos.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferido. DECISION_LABELS (relational-performance-v2.ts:81-85) é idêntico a RELATIONAL_COUNCIL_DECISIONS_V3 (shared/…/relational-council-v3.ts:15-19), que o serviço e a tela do Conselho já usam. STATUS_SHORT e statusShort (performance-grid-v2.tsx:34-41 e 58-61) devolvem exatamente o que o servidor envia em `student.statusLabel` (statusLabelV2, relational-performance-v2.ts:170-175): 'Em curso' para null, o rótulo de transferência para 7 (inclusive 'Estava no' quando não há turma relacionada) e o mesmo texto de STATUS_LABELS nos demais casos. A mesma linha já usa statusLabel no title e no aria-label (linhas 109-110). Nenhum teste referencia STATUS_SHORT ou DECISION_LABELS. Os textos exibidos não mudam, e a severidade baixa é adequada.
+
+</details>
+
 ---
 
-### ENX-061 · BAIXA · Resto de compatibilidade no SQL: to_jsonb(y)->'nomes_avaliacoes' e COALESCE em colunas NOT NULL
+### ENX-046 · BAIXA · Resto de compatibilidade no SQL: to_jsonb(y)->'nomes_avaliacoes' e COALESCE redundantes
 
 | Campo | Valor |
 |---|---|
@@ -3353,7 +3190,7 @@ Muito baixo; os textos são idênticos.
 | Categoria | desnecessario |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C11 |
 | Outros locais | [`server/gradebook/application/settings/assessment-names-v1.ts:46-47`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/settings/assessment-names-v1.ts#L46-L47)<br>[`server/gradebook/application/read-models/performance/relational-performance-v2.ts:319`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/relational-performance-v2.ts#L319)<br>[`server/student-portal/academic/academic-reader-v1.ts:53`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/academic/academic-reader-v1.ts#L53)<br>[`server/student-portal/admin/seal-source-batch-v1.ts:58`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/seal-source-batch-v1.ts#L58)<br>[`server/student-portal/publication/self-projection-reader-v1.ts:61`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/publication/self-projection-reader-v1.ts#L61) |
 
@@ -3372,16 +3209,16 @@ A migration migrations/gradebook-simplified/0009_granular_observations_names_v1.
 
 **Problema**
 
-`to_jsonb(y)->'...'` só se justificava enquanto a coluna podia não existir num deploy misto anterior à migration 0009. Hoje ele serializa a linha inteira de ano_letivo em JSON a cada leitura de Desempenho e esconde do leitor que a coluna é obrigatória. Os COALESCE sobre colunas NOT NULL e o `?? {}` são verificações redundantes, sem caso real.
+relational-performance-v2.ts:405 lê `COALESCE(to_jsonb(y)->'nomes_avaliacoes','{}'::jsonb) AS assessment_names`, e a linha 411 ainda aplica `year.assessment_names ?? {}`. assessment-names-v1.ts:46-47 repete o padrão (`COALESCE(to_jsonb(y)->'nomes_avaliacoes','{}'::jsonb) AS names, COALESCE(y.nomes_avaliacoes_versao,0)::text AS version`). Esse desvio por to_jsonb só se justificava enquanto a coluna podia não existir num deploy anterior à migration migrations/gradebook-simplified/0009_granular_observations_names_v1.sql. Ela criou `nomes_avaliacoes jsonb NOT NULL DEFAULT '{}'` e `nomes_avaliacoes_versao bigint NOT NULL DEFAULT 0` (linhas 20-21, também no baseline docs/infra/supabase-current-baseline-v1/baseline.sql:25-26), e o próprio assessment-names-v1.ts:71-73 já faz UPDATE direto nessas colunas. Hoje o padrão esconde do leitor que as colunas são obrigatórias, e os COALESCE e `?? {}` sobre elas nunca atuam. Em relational-performance-v2.ts:319, `COALESCE(f.rec_rr_mask, 0)` cobre o NULL do LEFT JOIN com fechamento, mas closing() já trata esse NULL com `row.rec_rr_mask ?? 0` (linha 122). Ou seja, é verificação duplicada, e inconsistente com rec_nc_mask, lido sem COALESCE na mesma linha. O custo de execução é irrelevante, porque to_jsonb atua sobre uma linha por requisição. O ganho é legibilidade e a remoção de verificações mortas.
 
 **Correção necessária (passo a passo, linha a linha)**
 
 1) relational-performance-v2.ts:405. ANTES: `COALESCE(to_jsonb(y)->'nomes_avaliacoes','{}'::jsonb) AS assessment_names,`. DEPOIS: `y.nomes_avaliacoes AS assessment_names,`.
-2) Linha 411: `assessmentNamesSchemaV1.parse(year.assessment_names)`. Antes, conferir se os fakes de teste devolvem `assessment_names`; tests/gradebook/performance/parallel-visibility-fixture-848.ts:160 já devolve, e os demais fakes de relational-performance-v2.test.ts devem ser ajustados se necessário.
-3) Linha 319: `f.rec_rr_mask,` no lugar de `COALESCE(f.rec_rr_mask, 0) AS rec_rr_mask,`; o `?? 0` da linha 122 continua cobrindo o LEFT JOIN.
-4) assessment-names-v1.ts:46-47. DEPOIS: `y.nomes_avaliacoes AS names, y.nomes_avaliacoes_versao::text AS version`.
-5) Avaliar o mesmo padrão no Portal (`COALESCE(to_jsonb(y)->'assessment_names', ...)` em server/student-portal/academic/academic-reader-v1.ts:53, admin/seal-source-batch-v1.ts:58 e publication/self-projection-reader-v1.ts:61), onde a view já expõe `nomes_avaliacoes AS assessment_names` (migrations/student-portal/0012_granular_observations_names_v1.sql:9).
-6) Validar com tests/gradebook/performance/parallel-visibility-848-sql.test.ts, tests/gradebook/student-experience/observations-names-v1.test.ts e `npm run verify`.
+2) Linha 411. ANTES: `assessmentNamesSchemaV1.parse(year.assessment_names ?? {})`. DEPOIS: `assessmentNamesSchemaV1.parse(year.assessment_names)`. Antes, conferir se os fakes de teste devolvem `assessment_names` na consulta do ano: tests/gradebook/performance/parallel-visibility-fixture-848.ts:160 já devolve, mas os fakes de tests/gradebook/performance/relational-performance-v2.test.ts e dos testes de V5/V6 que respondem a essa consulta precisam incluir `assessment_names: {}`, ou o parse falhará.
+3) Linha 319. ANTES: `COALESCE(f.rec_rr_mask, 0) AS rec_rr_mask,`. DEPOIS: `f.rec_rr_mask,`. O `?? 0` da linha 122 continua cobrindo o LEFT JOIN, como já faz para rec_nc_mask.
+4) server/gradebook/application/settings/assessment-names-v1.ts:46-47. DEPOIS: `y.nomes_avaliacoes AS names, y.nomes_avaliacoes_versao::text AS version`.
+5) Opcional, no Portal: server/student-portal/academic/academic-reader-v1.ts:53, admin/seal-source-batch-v1.ts:58 e publication/self-projection-reader-v1.ts:61 usam `COALESCE(to_jsonb(y)->'assessment_names', …)` sobre a view student_portal.academic_year_policy_v1, que já expõe `nomes_avaliacoes AS assessment_names` (migrations/student-portal/0012_granular_observations_names_v1.sql:7-10). Dá para trocar por `y.assessment_names` sem tocar a definição da view, inclusive o filtro de ano dela, que é a trava do ano atual e fica fora de escopo.
+6) Validar com tests/gradebook/performance/parallel-visibility-848-sql.test.ts, tests/gradebook/performance/relational-performance-v2.test.ts, tests/gradebook/student-experience/observations-names-v1.test.ts e `npm run verify`.
 
 **Ganho**
 
@@ -3391,9 +3228,15 @@ SQL mais direto, que deixa de serializar a linha inteira em JSON a cada leitura,
 
 Muito baixo, porque as colunas são NOT NULL com default em produção (baseline). Os fakes de teste podem precisar devolver o campo.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O resto de compatibilidade existe: as colunas nomes_avaliacoes e nomes_avaliacoes_versao são NOT NULL com default (migration 0009:20-21 e baseline.sql:25-26), e assessment-names-v1.ts:71-73 já grava nelas diretamente. Duas afirmações, porém, estão imprecisas. (1) `COALESCE(f.rec_rr_mask, 0)` (relational-performance-v2.ts:319) não está sobre uma coluna efetivamente NOT NULL no resultado: `f` vem de LEFT JOIN, então o NULL ocorre de fato quando não há linha em fechamento. O COALESCE é apenas redundante com o `?? 0` do JS (linha 122), não 'sem caso real'; tanto que rec_nc_mask, ao lado, não tem COALESCE. (2) O custo de `to_jsonb(y)` é desprezível, porque serializa uma única linha de ano_letivo por requisição. O ganho é de clareza, não de desempenho. A severidade baixa se mantém.
+
+</details>
+
 ---
 
-### ENX-062 · BAIXA · Preferências de visão: caminho de gravação sem transação que só o fake de teste usa, e conversão Object.entries/fromEntries redundante
+### ENX-047 · BAIXA · Preferências de visão: caminho de gravação sem transação que só o fake de teste usa, e conversão Object.entries/fromEntries redundante
 
 | Campo | Valor |
 |---|---|
@@ -3401,7 +3244,7 @@ Muito baixo, porque as colunas são NOT NULL com default em produção (baseline
 | Categoria | codigo-morto |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C11 |
 | Outros locais | [`tests/gradebook/settings/view-preferences-v1.test.ts:10-46`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/settings/view-preferences-v1.test.ts#L10-L46)<br>[`server/gradebook/persistence/postgres/lazy-gradebook-database-v1.ts:32`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/lazy-gradebook-database-v1.ts#L32) |
 
@@ -3422,15 +3265,16 @@ Linha 53: `const entries = Object.entries(parsed.data.views);`, usada só na lin
 
 **Problema**
 
-O ramo `await write(database)` executa INSERT, DELETE de poda e SELECT fora de transação, e o fluxo existe apenas para acomodar o fake de teste. Isso esconde que a operação depende de atomicidade: a poda pelo OFFSET 64 deve ver o INSERT. Os demais serviços do lote devolvem 'unavailable' quando falta transação. A conversão Object.entries → Object.fromEntries recria o mesmo objeto sem necessidade.
+view-preferences-v1.ts:13-15 declara `transaction` como opcional (`transaction?<T>(…)`), e as linhas 72-76 escolhem entre `database.transaction(write)` e `write(database)`. Em produção o serviço sempre recebe o lazyGradebookDatabaseV1 injetado por withOfficialGradebookDatabaseV1, que tem `transaction` (lazy-gradebook-database-v1.ts:32). O único banco sem transação é o fake de tests/gradebook/settings/view-preferences-v1.test.ts:10-46. O ramo `await write(database)` executa INSERT, DELETE de poda (OFFSET 64) e SELECT como instruções independentes. Se a poda ou a releitura falharem, o INSERT já terá sido gravado e o serviço responde 'unavailable' (linhas 78-80). O tipo opcional esconde que a operação foi pensada como atômica, e os demais serviços do lote (assessment-names-v1.ts:32-33, year-reset-v1.ts:286-288) devolvem 'unavailable' quando falta transação, em vez de seguir sem ela. Além disso, `const entries = Object.entries(parsed.data.views)` (linha 53) só é usado em `JSON.stringify(Object.fromEntries(entries))` (linha 61), o que recria o mesmo objeto.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) view-preferences-v1.ts:13-15: tipar `database: GradebookPostgresTransactionalPortV1`, importando de '../../persistence/postgres/postgres-database-v1', ou tornar `transaction` obrigatório.
+1) view-preferences-v1.ts:7-15: importar `type GradebookPostgresTransactionalPortV1` de '../../persistence/postgres/postgres-database-v1' e remover o tipo local `Database`. Linha 38: `export function createViewPreferencesServiceV1(database: GradebookPostgresTransactionalPortV1)`.
 2) Linhas 72-76. DEPOIS: `const views = await database.transaction(write);`.
-3) Linhas 53 e 61. DEPOIS: `[actorId, postgresJsonTextV1(JSON.stringify(parsed.data.views))]`, removendo `entries`.
-4) tests/gradebook/settings/view-preferences-v1.test.ts:13: acrescentar ao fake `async transaction(run) { return run(port); }`.
-5) view-preferences-routes-v1.ts:67-69 continua com o mesmo cast. Validar com tests/gradebook/settings/view-preferences-v1.test.ts e `npm run verify`.
+3) Remover a linha 53. Linha 61. ANTES: `[actorId, postgresJsonTextV1(JSON.stringify(Object.fromEntries(entries)))]`. DEPOIS: `[actorId, postgresJsonTextV1(JSON.stringify(parsed.data.views))]`.
+4) server/gradebook/http/view-preferences-routes-v1.ts:15 e 67-69: trocar o import e o cast por `GradebookPostgresTransactionalPortV1`. ANTES: `createViewPreferencesServiceV1(env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1)`. DEPOIS: `createViewPreferencesServiceV1(env.GRADEBOOK_DATABASE as GradebookPostgresTransactionalPortV1)`. Sem essa troca, o typecheck falha.
+5) tests/gradebook/settings/view-preferences-v1.test.ts:13: acrescentar ao objeto `port` o método `async transaction<T>(run: (db: typeof port) => Promise<T>) { return run(port); }`, ajustando a tipagem do fake conforme o tsc exigir.
+6) Validar com `npx vitest run tests/gradebook/settings/view-preferences-v1.test.ts`, `npm run typecheck` e, antes da entrega, `npm run verify`.
 
 **Ganho**
 
@@ -3440,63 +3284,15 @@ A atomicidade da gravação fica garantida pelo tipo, sai um ramo usado só por 
 
 Muito baixo.
 
----
+<details><summary>Notas da verificação</summary>
 
-### ENX-063 · BAIXA · A checagem de disponibilidade do armazenamento está copiada em 7 rotas do lote, com condições sempre verdadeiras e uma flag de ativação que não cobre a importação
+Verificador: O ramo sem transação só existe para o fake de tests/gradebook/settings/view-preferences-v1.test.ts:10-46. Em produção o banco é o lazyGradebookDatabaseV1, que tem `transaction` (lazy-gradebook-database-v1.ts:32). A conversão Object.entries/fromEntries é redundante. A correção, porém, quebraria o typecheck: se o parâmetro passar a ser GradebookPostgresTransactionalPortV1, a rota view-preferences-routes-v1.ts:67-69 não pode 'continuar com o mesmo cast' `as GradebookPostgresWritePortV1`, porque esse tipo não tem `transaction`. O cast e o import da linha 15 precisam mudar. A justificativa também estava imprecisa: em autocommit, o DELETE de poda veria o INSERT do mesmo jeito. O que se perde sem transação é a atomicidade: o INSERT pode ser gravado e a poda falhar, e o serviço devolve 'unavailable' com os dados já alterados.
 
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/http/assessment-names-routes-v1.ts:73-81`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/assessment-names-routes-v1.ts#L73-L81) |
-| Categoria | desnecessario |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C11 |
-| Outros locais | [`server/gradebook/http/council-routes-v1.ts:75-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/council-routes-v1.ts#L75-L83)<br>[`server/gradebook/http/import-diagnostic-treatment-routes-v1.ts:85-93`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/import-diagnostic-treatment-routes-v1.ts#L85-L93)<br>[`server/gradebook/http/operational-workspace-routes-v1.ts:37-45`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/operational-workspace-routes-v1.ts#L37-L45)<br>[`server/gradebook/http/performance-routes-v1.ts:89-96`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/performance-routes-v1.ts#L89-L96)<br>[`server/gradebook/http/view-preferences-routes-v1.ts:58-65`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/view-preferences-routes-v1.ts#L58-L65)<br>[`server/gradebook/http/year-reset-routes-v1.ts:74-82`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/year-reset-routes-v1.ts#L74-L82)<br>[`server/student-identity/reconciliation/http-v1.ts:64-71`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-identity/reconciliation/http-v1.ts#L64-L71)<br>[`server/gradebook/persistence/postgres/official-gradebook-database-v1.ts:48-71`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/official-gradebook-database-v1.ts#L48-L71)<br>[`functions/api/gradebook/import-persistence.ts:128-150`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/api/gradebook/import-persistence.ts#L128-L150)<br>[`server/gradebook/http/onedrive-sync-routes-v1.ts:27-29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/onedrive-sync-routes-v1.ts#L27-L29)<br>[`server/gradebook/http/operational-workspace-routes-v1.ts:24-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/operational-workspace-routes-v1.ts#L24-L35) |
-
-**Evidência**
-
-`````ts
-assessment-names-routes-v1.ts:73-81:
-```
-const environment = env.RUNTIME_ENVIRONMENT ?? 'production';
-if (
-  env.GRADEBOOK_STORAGE_PROVIDER !== 'postgres' ||
-  !['production', 'local', 'preview'].includes(environment) ||
-  (environment === 'production' && env.GRADEBOOK_PRODUCTION_ENABLED !== 'true') ||
-  !env.GRADEBOOK_DATABASE
-) {
-```
-O mesmo bloco aparece em council-routes-v1.ts:75-83, import-diagnostic-treatment-routes-v1.ts:85-93, operational-workspace-routes-v1.ts:37-45, performance-routes-v1.ts:89-96, view-preferences-routes-v1.ts:58-65, year-reset-routes-v1.ts:74-82 e server/student-identity/reconciliation/http-v1.ts:64-71.
-server/env.ts:3 e 55 restringem o valor com `RUNTIME_ENVIRONMENT: z.enum(RUNTIME_ENVIRONMENTS).default('production')`.
-official-gradebook-database-v1.ts:55-59 sempre injeta `GRADEBOOK_DATABASE: { value: database, ... }` e, nas linhas 48-53 e 64-71, já recusa provider diferente de postgres. Esse wrapper envolve todas as rotas do lote (functions/[[path]].ts:503-511; functions/api/gradebook/audit-treatment.ts:35-41).
-functions/api/gradebook/import-persistence.ts:128-150 (gravação de importação) e import-diagnostics.ts não consultam GRADEBOOK_PRODUCTION_ENABLED.
-Por fim, cada rota redefine `function response(value, status) { return Response.json(value, { status, headers: NO_STORE_HEADERS_V1 }); }` (assessment-names:22-27, import-diagnostic-treatment:25-30, operational-workspace:24-29, view-preferences:19-24, year-reset:24-29), o que equivale ao `noStoreJsonV1` de server/http/security.ts:33-35.
-`````
-
-**Problema**
-
-Das quatro condições, três nunca disparam dentro do wrapper oficial: o ambiente é um enum validado, o banco é sempre injetado e o provider já é checado pelo wrapper. A única condição efetiva é GRADEBOOK_PRODUCTION_ENABLED, herança das 'janelas autorizadas' da era D1 (docs/gradebook/D1_RUNTIME.md:23), e ela é aplicada de forma incoerente. Com a flag 'false', ficariam bloqueadas as leituras de Desempenho, as preferências de visão, o Conselho e os nomes de avaliação, enquanto a importação (import-persistence) e o Worker de sincronização do OneDrive continuariam gravando notas. Ou seja, a flag não serve como interruptor de segurança e ainda obriga a manter oito cópias da mesma checagem. Os helpers `response()` repetem o `noStoreJsonV1` existente, e o cabeçalho no-store já é aplicado a todo /api/ em functions/[[path]].ts:538-542. Há ainda duas inconsistências menores: onedrive-sync-routes-v1.ts:28 usa outro Cache-Control, e operational-workspace-routes-v1.ts:30-35 responde `contractVersion: 1` numa rota que só serve V2.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Confirmar em modo somente leitura (pelo operador /cloudflare) que GRADEBOOK_PRODUCTION_ENABLED='true' em produção. Alterar a variável no Cloudflare exige autorização e não faz parte desta correção.
-2) Opção A, se a flag não for mais necessária: apagar o bloco em cada rota. ANTES (assessment-names-routes-v1.ts:73-81): o bloco acima. DEPOIS: nada, e a chamada do serviço segue direto. Repetir em council-routes-v1.ts:75-83, import-diagnostic-treatment-routes-v1.ts:85-93, view-preferences-routes-v1.ts:58-65 e year-reset-routes-v1.ts:74-82; em operational-workspace-routes-v1.ts, apagar relationalStorageReadyV2 (37-45) e o uso na 49; em performance-routes-v1.ts:89-96, `currentPerformanceDatabaseV1` vira `return (env.GRADEBOOK_DATABASE ?? null) as GradebookPostgresWritePortV1 | null;`; em student-identity/reconciliation/http-v1.ts, simplificar coreAvailableV1. Remover GRADEBOOK_PRODUCTION_ENABLED de server/env.ts:18, 30 e 71 e dos testes que o definem.
-   Opção B, se a flag precisar continuar: centralizá-la num único ponto que cubra também a importação, em official-gradebook-database-v1.ts:48-49: `const configured = provider === 'postgres' && (env.RUNTIME_ENVIRONMENT !== 'production' || env.GRADEBOOK_PRODUCTION_ENABLED === 'true');`. O banco preguiçoso falha no primeiro uso, cada handler devolve o próprio DTO 'unavailable', e as oito cópias são apagadas como na opção A.
-3) Trocar os helpers `response(value, status)` locais por `noStoreJsonV1(value, status)` (security.ts:33) em assessment-names, import-diagnostic-treatment, operational-workspace (noStoreJson), view-preferences, year-reset e onedrive-sync. Em operational-workspace-routes-v1.ts:31 e 34, usar `contractVersion: 2`.
-4) Testes: rodar os testes HTTP de cada rota (tests/gradebook/http/*, tests/gradebook/performance-http/*, tests/gradebook/settings/*) e depois `npm run verify`.
-
-**Ganho**
-
-Remove cerca de 60 linhas duplicadas em oito arquivos e uma flag que dá falsa sensação de controle; se a flag ficar, ela passa a valer de fato para todas as gravações.
-
-**Risco / cuidados da correção**
-
-Baixo, desde que se confirme o valor em produção. Na opção B, uma requisição inválida com a flag desligada passa a devolver 400 em vez de 503.
+</details>
 
 ---
 
-### ENX-064 · BAIXA · Rota de Desempenho: capacidades calculadas e descartadas, requisição validada duas vezes e status 413/415 convertido em 400
+### ENX-048 · BAIXA · Rota de Desempenho: capacidades calculadas e descartadas, requisição validada duas vezes e status 413/415 convertido em 400
 
 | Campo | Valor |
 |---|---|
@@ -3504,7 +3300,7 @@ Baixo, desde que se confirme o valor em produção. Na opção B, uma requisiç�
 | Categoria | simplificacao |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C11 |
 | Outros locais | [`server/gradebook/application/read-models/performance/performance-analytics-v6.ts:559-560`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analytics-v6.ts#L559-L560)<br>[`server/gradebook/application/read-models/performance/performance-dashboard-v5.ts:104-105`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-dashboard-v5.ts#L104-L105)<br>[`server/gradebook/application/read-models/performance/relational-performance-v2.ts:558-559`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/relational-performance-v2.ts#L558-L559)<br>[`tests/gradebook/performance-http/performance-routes-v1.test.ts:18-23`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/performance-http/performance-routes-v1.test.ts#L18-L23) |
 
@@ -3529,14 +3325,14 @@ Linhas 228-232: `try { payload = await readBoundedJson(request, 32_768); } catch
 
 **Problema**
 
-Há trabalho e código sem efeito. A interface de dependências declara dois campos (runtimeAuthorization e capabilities) que ninguém lê, e os testes precisam fabricá-los (performance-routes-v1.test.ts:20-21). Cada um dos cinco handlers repete o mesmo esqueleto (versão, safeParse, falha 400, execução) e valida o payload antes de o serviço validá-lo de novo. O erro de corpo grande ou de Content-Type errado perde o status correto, ao contrário das outras rotas do Banco.
+defaultDependencies.authorizeRequest (performance-routes-v1.ts:50-59) calcula `capabilitiesForSession(session)` e devolve `{runtimeAuthorization, capabilities}`, mas o retorno é descartado na linha 220 (`await dependencies.authorizeRequest(request, env);`). authorizeGradebookRuntimeV1 já chama capabilitiesForSession internamente (server/gradebook/authorization-v1.ts:25), e os testes precisam fabricar esses campos inúteis (tests/gradebook/performance-http/performance-routes-v1.test.ts:18-23). Os cinco handlers (linhas 130-188) repetem o mesmo esqueleto: versão, safeParse, falha 400, execução com parsed.data. Cada serviço valida o mesmo payload outra vez: performance-analytics-v6.ts:559-560, performance-dashboard-v5.ts:104-105, performance-term-comparison-v4.ts:213-214, performance-analysis-v3.ts:263-264 e relational-performance-v2.ts:558-559. Por fim, as linhas 228-232 (`catch { return retiredGradebookRequestV1(null); }`) devolvem 400 mesmo quando readBoundedJson lança HttpError 413 (corpo grande) ou 415 (Content-Type errado) (security.ts:121-122), enquanto as outras rotas do Banco preservam `cause.status` (por exemplo, year-reset-routes-v1.ts:71).
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Linhas 40-59. DEPOIS:
+1) Linhas 40-59, mantendo a compatibilidade dos fakes de teste com tipo de retorno `unknown`:
 ```
 interface PerformanceRequestHandlerDependenciesV1 {
-  authorizeRequest(request: Request, env: RuntimeEnv): Promise<void>;
+  authorizeRequest(request: Request, env: RuntimeEnv): Promise<unknown>;
 }
 const defaultDependencies: PerformanceRequestHandlerDependenciesV1 = {
   async authorizeRequest(request, env) {
@@ -3544,8 +3340,8 @@ const defaultDependencies: PerformanceRequestHandlerDependenciesV1 = {
   },
 };
 ```
-Remover os imports das linhas 12-13 (PlatformCapability, capabilitiesForSession) e `type GradebookRuntimeAuthorizationV1` (26). Os fakes dos testes seguem compatíveis, porque uma função que retorna valor pode ser atribuída a uma que retorna void.
-2) Linhas 130-207: substituir os cinco handlers e a lista por uma tabela, já sem V3 e V4 se o achado correspondente for aplicado:
+Remover os imports das linhas 12-13 (PlatformCapability e capabilitiesForSession) e `type GradebookRuntimeAuthorizationV1` (linha 26). Se preferir `Promise<void>`, ajustar o fake em tests/gradebook/performance-http/performance-routes-v1.test.ts:20-22 para `async authorizeRequest() {}`, porque com `void` ele não compila.
+2) Opcional (menos código, com mudança de comportamento): substituir os handlers das linhas 130-207 por uma tabela, já sem V3 e V4 se o achado 1 for aplicado:
 ```
 const CURRENT_PERFORMANCE_SERVICES_V1 = { 2: createRelationalPerformanceV2, 5: createPerformanceDashboardV5, 6: createPerformanceAnalyticsV6 } as const;
 async function handleCurrentPerformanceRequestV1(payload: unknown, env: RuntimeEnv) {
@@ -3554,9 +3350,9 @@ async function handleCurrentPerformanceRequestV1(payload: unknown, env: RuntimeE
   return executeCurrentPerformanceReadV1(version, env, (db) => CURRENT_PERFORMANCE_SERVICES_V1[version](db).execute(payload));
 }
 ```
-Remover os imports de schema das linhas 1, 3, 5, 7 e 9, além de hasCurrentPerformanceVersionV1 e currentPerformanceFailureV1 se ficarem sem uso. O serviço continua devolvendo `invalid-request`, convertido em 400 pela linha 105.
-3) Linhas 228-232. DEPOIS: `} catch (cause) { return noStoreResponseV1(null, cause instanceof HttpError ? cause.status : 400); }`, importando noStoreResponseV1 de security.
-4) Validar com tests/gradebook/performance-http/performance-routes-v1.test.ts e tests/gradebook/http/legacy-retirement-1079.test.ts; ajustar o teste que espera 400 para corpo grande, que passa a esperar 413.
+Remover os imports de schema (linhas 1, 3, 5, 7 e 9) e currentPerformanceFailureV1/hasCurrentPerformanceVersionV1, se ficarem sem uso. O serviço continua devolvendo 'invalid-request', convertido em 400 pela linha 105. Consequência: com o banco indisponível, uma requisição inválida passa a devolver 503. Por isso, atualizar tests/gradebook/performance-http/performance-routes-v1.test.ts:110-117 para fornecer um GRADEBOOK_DATABASE fake com `transaction`, ou para esperar 503. Se não quiser essa mudança, aplicar só os passos 1 e 3: o parse duplo custa pouco.
+3) Linhas 228-232. DEPOIS: `} catch (cause) { return noStoreResponseV1(null, cause instanceof HttpError ? cause.status : 400); }`, importando `noStoreResponseV1` de '../../http/security'. tests/gradebook/http/legacy-retirement-1079.test.ts:137 já aceita `[400, 413]` e não precisa mudar.
+4) Validar com `npx vitest run tests/gradebook/performance-http/performance-routes-v1.test.ts`, tests/gradebook/http/legacy-retirement-1079.test.ts e `npm run typecheck` (os testes entram em tsconfig.server.json). Antes da entrega, `npm run verify`.
 
 **Ganho**
 
@@ -3566,61 +3362,9 @@ Cerca de 70 linhas a menos, um parse zod a menos por requisição de Desempenho,
 
 Baixo. Com o banco indisponível, uma requisição inválida passa a devolver 503 em vez de 400, efeito irrelevante.
 
----
+<details><summary>Notas da verificação</summary>
 
-### ENX-065 · BAIXA · Os transportes HTTP V3 (analysis) e V4 (term-comparison) de /api/gradebook/performance não têm consumidor
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/http/performance-routes-v1.ts:154-196`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/performance-routes-v1.ts#L154-L196) |
-| Categoria | codigo-morto |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C11, X8 |
-| Outros locais | [`server/gradebook/application/read-models/performance/performance-term-comparison-v4.ts:210-250`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-term-comparison-v4.ts#L210-L250)<br>[`server/gradebook/application/read-models/performance/performance-analysis-v3.ts:260-296`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/application/read-models/performance/performance-analysis-v3.ts#L260-L296)<br>[`shared/gradebook-contracts/performance/performance-term-comparison-v4.ts:220-232`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/gradebook-contracts/performance/performance-term-comparison-v4.ts#L220-L232)<br>[`server/gradebook/http/performance-routes-v1.ts:61`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/performance-routes-v1.ts#L61) |
-
-**Evidência**
-
-`````ts
-performance-routes-v1.ts:154-176 define `handlePerformanceTermComparisonV4` (`if (!hasCurrentPerformanceVersionV1(payload, 4)) return null; ... createPerformanceTermComparisonV4(database).execute(parsed.data)`) e `handlePerformanceAnalysisV3` (versão 3), registrados em CURRENT_PERFORMANCE_HANDLERS_V1 (linhas 190-196).
-Os únicos clientes da rota são src/features/gradebook/performance/relational-performance-client-v2.ts (transportVersion 2), performance-dashboard-client-v5.ts (5) e performance-analytics-client-v6.ts (6). Um grep por `transportVersion: 3|4` em src, workers, scripts e build só encontra construções internas (performance-dashboard-v5.ts:149, performance-analytics-v6.ts:394 e os contratos), nunca um envio HTTP.
-performance-term-comparison-v4.ts:210-250 (`createPerformanceTermComparisonV4`) e performance-analysis-v3.ts:260-296 (`createPerformanceAnalysisV3`) só são chamados por essa rota e por testes. O Dashboard V5 já embute os construtores `buildPerformanceTermComparisonV4` e `buildPerformanceAnalysisV3` (performance-dashboard-v5.ts:142-160).
-`````
-
-**Problema**
-
-Duas versões antigas do transporte seguem expostas e mantidas ao lado da atual (V5 e V6), cada uma com seu próprio parse, transação REPEATABLE READ e verificação `*Matches*`. Isso é superfície HTTP autenticada sem uso, que lê a turma inteira no banco, mais código de serviço que só existe para os testes. Também mantém vivo `performanceTermComparisonMatchesV4` (shared/.../performance-term-comparison-v4.ts:220-232), usado apenas por createPerformanceTermComparisonV4.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Por envolver o serviço de versões de transporte, abrir antes uma issue [BN][CONTRATO], conforme o AGENTS.md. Depois:
-1) performance-routes-v1.ts: remover os imports das linhas 3-4 e 7-8, as funções das linhas 154-176 e as entradas `handlePerformanceTermComparisonV4` e `handlePerformanceAnalysisV3` das linhas 193-194; mudar a linha 61 para `type CurrentPerformanceVersionV1 = 2 | 5 | 6;`. Um payload com transportVersion 3 ou 4 passa a cair em `retiredGradebookRequestV1(payload)` (linha 236), com resposta 410 'retired', como as demais versões aposentadas.
-2) performance-term-comparison-v4.ts: remover as linhas 210-250 e os imports que ficarem sem uso (`performanceTermComparisonRequestSchemaV4` na linha 7, `performanceTermComparisonMatchesV4` na 9, os tipos de porta nas 25-28 e `readRelationalPerformanceV2` na 31). Manter `projectReferenceMatrix` e `buildPerformanceTermComparisonV4`, usados pelo Dashboard V5.
-3) performance-analysis-v3.ts:260-296: remover `createPerformanceAnalysisV3` e os imports dela (`analysisMatrixRequestV2`, `performanceAnalysisMatchesV3`, `readRelationalPerformanceV2`, os tipos de porta), mantendo `buildPerformanceAnalysisV3`.
-4) Contrato: `performanceTermComparisonMatchesV4` fica sem uso, a remover na mesma issue de contrato.
-5) Testes que usam os serviços removidos e precisam migrar para createPerformanceDashboardV5 ou para os construtores puros: tests/gradebook/performance-http/performance-routes-v1.test.ts, tests/gradebook/performance/relational-performance-v2.test.ts, tests/gradebook/recovery/relational-recovery-contention-v2.integration.test.ts, parallel-visibility-848-sql.test.ts, parallel-recovery-844.test.ts, performance-analysis-bounds-v3.test.ts e performance-learning-read-v1.test.ts.
-6) Validar com `grep -rn "createPerformanceTermComparisonV4\|createPerformanceAnalysisV3"`, que deve dar zero, e com `npm run verify`.
-
-**Ganho**
-
-Remove cerca de 90 linhas de serviço e roteamento e duas rotas de leitura pesada sem consumidor, deixando claro que só V2, V5 e V6 são servidos.
-
-**Risco / cuidados da correção**
-
-Baixo em produção, porque nenhum cliente usa V3 ou V4. O esforço está na migração dos testes.
-
-<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
-
-- **X8** — Transportes v3 (análise) e v4 (comparação trimestral) de /api/gradebook/performance não têm cliente: o navegador só envia v2, v5 e v6 ([`server/gradebook/http/performance-routes-v1.ts:154-194`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/http/performance-routes-v1.ts#L154-L194))
-
-  Correção proposta por esse lote:
-
-  1. server/gradebook/http/performance-routes-v1.ts: remover imports :3-4 (performanceAnalysisRequestSchemaV3, createPerformanceAnalysisV3) e :7-8 (performanceTermComparisonRequestSchemaV4, createPerformanceTermComparisonV4); :61 ANTES `2 | 3 | 4 | 5 | 6` → DEPOIS `2 | 5 | 6`; apagar :154-176 (as duas funções) e :193-194 do array.
-  2. Migrar os testes que usam as fábricas para o caminho real (createPerformanceDashboardV5 com referencePeriod null para a análise e não nulo para a comparação) ou para os construtores puros buildPerformanceAnalysisV3/buildPerformanceTermComparisonV4: tests/gradebook/performance/parallel-visibility-848-sql.test.ts, relational-performance-v2.test.ts, parallel-recovery-844.test.ts, performance-analysis-bounds-v3.test.ts, performance-learning-read-v1.test.ts, tests/gradebook/recovery/relational-recovery-contention-v2.integration.test.ts; e remover os casos transportVersion 3/4 de tests/gradebook/performance-http/performance-routes-v1.test.ts (:55-75).
-  3. Depois disso, apagar createPerformanceAnalysisV3 (performance-analysis-v3.ts:260-296) e createPerformanceTermComparisonV4 (performance-term-comparison-v4.ts:210-250) e os imports que ficarem órfãos nesses arquivos. Os esquemas/contratos v3/v4 em shared/ continuam (o v5 os reutiliza).
-  4. Atualizar docs/gradebook/PERFORMANCE_LENSES_V3.md e TERM_COMPARISON_2026_V4.md indicando que as visões são servidas só pelo v5.
-  Validação: `npm run typecheck`, testes de performance-http e de Desempenho; no site, trocar lente e trimestre de referência e conferir a matriz.
+Verificador: Os fatos se confirmam: o retorno de authorizeRequest é ignorado (linha 220), o payload é validado na rota e de novo em cada serviço, e as linhas 228-232 transformam 413/415 em 400. A correção, porém, tem dois erros. (1) Ela afirma que os fakes de teste continuam compatíveis com `Promise<void>`. Testei com tsc --strict: uma função que retorna `Promise<{…}>` não pode ser atribuída a `() => Promise<void>` (TS2322). Como tsconfig.server.json inclui `tests`, o fake de performance-routes-v1.test.ts:18-23 quebraria o typecheck. (2) Com o passo 2, uma requisição inválida sem banco passa a receber 503, e o teste performance-routes-v1.test.ts:110-117, que espera 400 'invalid-request' sem GRADEBOOK_DATABASE, quebraria; a correção não menciona isso. O passo 4 também erra ao dizer que existe um teste que espera 400 para corpo grande: legacy-retirement-1079.test.ts:137 já aceita `[400, 413]`.
 
 </details>
 

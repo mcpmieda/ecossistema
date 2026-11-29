@@ -4,44 +4,34 @@
 
 
 
-**Total:** 32 achados — CRÍTICA: 0 · ALTA: 2 · MÉDIA: 11 · BAIXA: 17 · INFO: 2
+**Total:** 22 achados — CRÍTICA: 0 · ALTA: 1 · MÉDIA: 6 · BAIXA: 13 · INFO: 2
 
 ## Índice desta parte
 
 | ID | Sev. | Título | Local |
 |---|---|---|---|
 | [SEG-001](01-seguranca.md#seg-001--alta--atualização-de-vínculos-lê-com-a-permissão-da-aplicação-qualquer-arquivo-do-onedrive-da-secretaria-apontado-por-uma-planilha-de-professor) | ALTA | Atualização de vínculos lê, com a permissão da aplicação, qualquer arquivo do OneDrive da secretaria apontado por uma planilha de professor | [`server/gradebook/onedrive-sync/links/refresh-links-v1.ts:231-251`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/refresh-links-v1.ts#L231-L251) |
-| [SEG-002](01-seguranca.md#seg-002--alta--revogação-de-sessão-do-adm-sair-nunca-é-lida-como-revogada-o-adaptador-converte-boolean-em-1-e-a-checagem-compara-com-true) | ALTA | Revogação de sessão do ADM ("Sair") nunca é lida como revogada: o adaptador converte boolean em 1 e a checagem compara com true | [`server/gradebook/persistence/postgres/postgres-database-v1.ts:150-153`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/postgres-database-v1.ts#L150-L153) |
-| [SEG-003](01-seguranca.md#seg-003--média--trava-de-imagens-da-demo-pública-é-ineficaz-o-hook-load-nunca-recebe-as-imagens-prova-executada) | MÉDIA | Trava de imagens da demo pública é ineficaz: o hook load nunca recebe as imagens (prova executada) | [`build/public-demo-boundary-v1.ts:25-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/build/public-demo-boundary-v1.ts#L25-L35) |
-| [SEG-004](01-seguranca.md#seg-004--média--sair-do-centro-não-encerra-a-sessão-microsoft-em-computador-compartilhado-entrar-reabre-a-conta-administrativa-sem-senha) | MÉDIA | “Sair” do Centro não encerra a sessão Microsoft: em computador compartilhado, “Entrar” reabre a conta administrativa sem senha | [`functions/[[path]].ts:359-369`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/%5B%5Bpath%5D%5D.ts#L359-L369) |
-| [SEG-005](01-seguranca.md#seg-005--média--autorização-do-coletor-em-um-clique-permite-phishing-de-pareamento-vincular-o-computador-de-um-atacante) | MÉDIA | Autorização do coletor em um clique permite phishing de pareamento (vincular o computador de um atacante) | [`server/collector/routes-v1.ts:240-373`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/routes-v1.ts#L240-L373) |
-| [SEG-006](01-seguranca.md#seg-006--média--endpoints-anônimos-do-coletor-abrem-conexão-e-executam-sql-de-escrita-em-qualquer-caminho-sem-limite-de-taxa) | MÉDIA | Endpoints anônimos do coletor abrem conexão e executam SQL de escrita em qualquer caminho, sem limite de taxa | [`server/collector/routes-v1.ts:494-531`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/routes-v1.ts#L494-L531) |
-| [SEG-007](01-seguranca.md#seg-007--média--vínculos-o-worker-segue-qualquer-origem-do-onedrive-da-secretaria-indicada-na-planilha-do-professor-confused-deputy) | MÉDIA | Vínculos: o Worker segue qualquer origem do OneDrive da secretaria indicada na planilha do professor (confused deputy) | [`server/gradebook/onedrive-sync/links/graph-links-v1.ts:72-103`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/graph-links-v1.ts#L72-L103) |
-| [SEG-008](01-seguranca.md#seg-008--média--atualização-de-vínculos-entre-planilhas-lê-qualquer-arquivo-do-onedrive-da-secretaria-com-a-identidade-do-app-a-partir-de-endereços-escritos-dentro-da-planilha-inclusive-com) | MÉDIA | Atualização de vínculos entre planilhas lê qualquer arquivo do OneDrive da secretaria com a identidade do app, a partir de endereços escritos dentro da planilha (inclusive com “..”) | [`server/gradebook/onedrive-sync/links/refresh-links-v1.ts:208-251`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/refresh-links-v1.ts#L208-L251) |
-| [SEG-009](01-seguranca.md#seg-009--média--leitor-zip-próprio-descompacta-partes-da-planilha-sem-limite-de-tamanho-zip-bomb-derruba-o-worker-de-sincronização) | MÉDIA | Leitor ZIP próprio descompacta partes da planilha sem limite de tamanho (zip bomb derruba o Worker de sincronização) | [`server/gradebook/onedrive-sync/links/zip-package-v1.ts:107-127`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/zip-package-v1.ts#L107-L127) |
-| [SEG-010](01-seguranca.md#seg-010--média--cota-administrativa-contornável-com-barra-final-ou-maiúsculas-nas-rotas-de-pages-functions-import-persistence-import-diagnostics-bootstrap) | MÉDIA | Cota administrativa contornável com barra final ou maiúsculas nas rotas de Pages Functions (import-persistence, import-diagnostics, bootstrap) | [`server/http/admin-rate-limit-v1.ts:274-280`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/http/admin-rate-limit-v1.ts#L274-L280) |
-| [SEG-011](01-seguranca.md#seg-011--média--delegado-de-área-recebe-platformsettingswrite-sem-ter-a-capability-a-checagem-no-portal-virou-tautologia) | MÉDIA | Delegado de área recebe 'platform.settings.write' sem ter a capability; a checagem no Portal virou tautologia | [`server/student-portal/admin-client/pages-context-v1.ts:25-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin-client/pages-context-v1.ts#L25-L36) |
-| [SEG-012](01-seguranca.md#seg-012--média--dados-com-aparência-real-prenomes-de-docentes-em-teste-público-de-uma-migration-pontual-já-superada) | MÉDIA | Dados com aparência real (prenomes de docentes) em teste público de uma migration pontual já superada | [`tests/gradebook/import/qualitative-corrections-855-migration.test.ts:18-162`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/qualitative-corrections-855-migration.test.ts#L18-L162) |
-| [SEG-013](01-seguranca.md#seg-013--média--nome-próprio-completo-com-aparência-de-pessoa-real-em-fixture-de-teste-repositório-público) | MÉDIA | Nome próprio completo com aparência de pessoa real em fixture de teste (repositório público) | [`tests/student-portal/admin/admin-failure-detail-v1.test.ts:8-12`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/admin-failure-detail-v1.test.ts#L8-L12) |
-| [SEG-014](01-seguranca.md#seg-014--baixa--verificação-de-cache-e-pool-do-hyperdrive-no-deploy-ignora-o-collector_db) | BAIXA | Verificação de cache e pool do Hyperdrive no deploy ignora o COLLECTOR_DB | [`.github/workflows/deploy-cloudflare-pages.yml:229-237`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-cloudflare-pages.yml#L229-L237) |
-| [SEG-015](01-seguranca.md#seg-015--baixa--endurecimento-de-workflows-token-persistido-em-jobs-que-executam-o-código-do-repositório-e-expressão--vars--interpolada-em-run) | BAIXA | Endurecimento de workflows: token persistido em jobs que executam o código do repositório e expressão ${{ vars.* }} interpolada em run: | [`.github/workflows/deploy-student-portal.yml:151-165`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-student-portal.yml#L151-L165) |
-| [SEG-016](01-seguranca.md#seg-016--baixa--sair-revoga-o-sid-só-até-o-exp-do-cookie-atual-uma-cópia-selada-antes-de-encurtar-a-duração-volta-a-valer-depois) | BAIXA | "Sair" revoga o sid só até o exp do cookie atual; uma cópia selada antes de encurtar a duração volta a valer depois | [`functions/[[path]].ts:359-369`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/%5B%5Bpath%5D%5D.ts#L359-L369) |
-| [SEG-017](01-seguranca.md#seg-017--baixa--apiplatformsettingssession-lê-o-corpo-inteiro-sem-limite-nem-checagem-de-content-type-única-rota-que-não-usa-readboundedjson) | BAIXA | /api/platform/settings/session lê o corpo inteiro sem limite nem checagem de Content-Type (única rota que não usa readBoundedJson) | [`functions/[[path]].ts:399-409`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/%5B%5Bpath%5D%5D.ts#L399-L409) |
-| [SEG-018](01-seguranca.md#seg-018--baixa--migration-0010-e-seu-teste-publicam-primeiros-nomes-reais-de-professores-e-o-nome-de-uma-planilha-real-de-notas) | BAIXA | Migration 0010 e seu teste publicam primeiros nomes reais de professores e o nome de uma planilha real de notas | [`migrations/gradebook-simplified/0010_qualitative_corrections_2026_v1.sql:21-155`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0010_qualitative_corrections_2026_v1.sql#L21-L155) |
-| [SEG-019](01-seguranca.md#seg-019--baixa--inventário-de-rate-limits-ainda-checa-colisão-só-na-faixa-da-1249-e-ignora-3101260-100715-e-200715-do-portal) | BAIXA | Inventário de rate limits ainda checa colisão só na faixa da #1249 e ignora 3101260, 100715 e 200715 do Portal | [`scripts/cloudflare-rate-limit-inventory-v1.ts:10`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/cloudflare-rate-limit-inventory-v1.ts#L10) |
-| [SEG-020](01-seguranca.md#seg-020--baixa--laço-sem-limite-sobre-o-intervalo-de-abas-de-uma-referência-xti-vinda-do-arquivo-xlsb-na-leitura-de-fórmulas) | BAIXA | Laço sem limite sobre o intervalo de abas de uma referência XTI vinda do arquivo (.xlsb) na leitura de fórmulas | [`server/gradebook/onedrive-sync/links/formula-references-v1.ts:275-285`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/formula-references-v1.ts#L275-L285) |
-| [SEG-021](01-seguranca.md#seg-021--baixa--readzipentryv1-descompacta-partes-da-planilha-sem-limite-e-só-confere-o-tamanho-declarado-no-fim-a-atualização-de-vínculos-pode-estourar-a-memória-do-worker-de-sincronização) | BAIXA | readZipEntryV1 descompacta partes da planilha sem limite e só confere o tamanho declarado no fim; a atualização de vínculos pode estourar a memória do Worker de sincronização | [`server/gradebook/onedrive-sync/links/zip-package-v1.ts:107-127`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/zip-package-v1.ts#L107-L127) |
-| [SEG-022](01-seguranca.md#seg-022--baixa--respostas-5xx-do-banco-expõem-diagnóstico-interno-do-postgresql-em-cabeçalho-http-que-nenhum-cliente-lê) | BAIXA | Respostas 5xx do Banco expõem diagnóstico interno do PostgreSQL em cabeçalho HTTP que nenhum cliente lê | [`server/gradebook/persistence/postgres/official-gradebook-database-v1.ts:22-76`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/official-gradebook-database-v1.ts#L22-L76) |
-| [SEG-023](01-seguranca.md#seg-023--baixa--busca-de-pessoa-no-entra-duplicada-acessos-e-grupos-e-só-uma-das-cópias-recusa-caracteres-que-o-graph-lê-como-parte-do-endereço) | BAIXA | Busca de pessoa no Entra duplicada (Acessos e Grupos) e só uma das cópias recusa caracteres que o Graph lê como parte do endereço | [`server/platform/groups/groups-graph-v1.ts:146-162`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/groups/groups-graph-v1.ts#L146-L162) |
-| [SEG-024](01-seguranca.md#seg-024--baixa--verifiedpagescontextv1-não-usa-write-para-autorizar-o-servidor-não-aplica-a-regra-de-somente-leitura-do-adm-falha-latente-e-a-documentação-descreve-uma-checagem-que-não-existe) | BAIXA | verifiedPagesContextV1 não usa `write` para autorizar: o servidor não aplica a regra de 'somente leitura' do ADM (falha latente) e a documentação descreve uma checagem que não existe | [`server/student-portal/admin-client/pages-context-v1.ts:25-27`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin-client/pages-context-v1.ts#L25-L27) |
-| [SEG-025](01-seguranca.md#seg-025--baixa--diagnóstico-de-front-end-usa-uma-chave-global-de-rate-limit-sem-limite-por-par-de-rede-um-cliente-esgota-a-cota-da-escola-e-injeta-falsas-falhas-de-navegador) | BAIXA | Diagnóstico de front-end usa uma chave global de rate limit sem limite por par de rede: um cliente esgota a cota da escola e injeta falsas falhas de navegador | [`server/student-portal/composition/observed-self-v1.ts:49-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/observed-self-v1.ts#L49-L83) |
-| [SEG-026](01-seguranca.md#seg-026--baixa--durable-object-único-do-live-aceita-sockets-ilimitados-por-conta-e-só-fecha-os-expirados-quando-há-publicação) | BAIXA | Durable Object único do live aceita sockets ilimitados por conta e só fecha os expirados quando há publicação | [`server/student-portal/live/live-updates-v1.ts:143-186`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-updates-v1.ts#L143-L186) |
-| [SEG-027](01-seguranca.md#seg-027--baixa--portalsessionjsonv1-entrega-frequência-horário-e-ocorrências-sem-os-cabeçalhos-de-proteção-de-portaljsonv1) | BAIXA | portalSessionJsonV1 entrega frequência, horário e ocorrências sem os cabeçalhos de proteção de portalJsonV1 | [`server/student-portal/runtime/http-v1.ts:21-30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/runtime/http-v1.ts#L21-L30) |
-| [SEG-028](01-seguranca.md#seg-028--baixa--página-de-erro-de-entrada-mostra-qualquer-texto-vindo-do-parâmetro-correlationid-da-url) | BAIXA | Página de erro de entrada mostra qualquer texto vindo do parâmetro correlationId da URL | [`src/App.tsx:57-62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L57-L62) |
-| [SEG-029](01-seguranca.md#seg-029--baixa--relatório-smecel-é-lido-por-inteiro-antes-do-limite-de-linhas-falta-sheetrows-na-leitura) | BAIXA | Relatório Smecel é lido por inteiro antes do limite de linhas: falta sheetRows na leitura | [`src/features/gradebook/import/student-report-reader-v1.ts:207-220`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/student-report-reader-v1.ts#L207-L220) |
-| [SEG-030](01-seguranca.md#seg-030--baixa--fixture-sintética-do-coletor-usa-cpf-com-dígitos-verificadores-válidos-e-telefones-plausíveis-do-ddd-73-em-repositório-público) | BAIXA | Fixture 'sintética' do Coletor usa CPF com dígitos verificadores válidos e telefones plausíveis do DDD 73 em repositório público | [`tests/attendance/synthetic-fixture-v2.ts:75-113`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/synthetic-fixture-v2.ts#L75-L113) |
-| [SEG-031](01-seguranca.md#seg-031--info--revoke_device_admin_v2-recebe-p_admin-e-só-testa-null-o-autor-da-revogação-fica-registrado-apenas-8-dias-em-attendancereceipt_v2) | INFO | revoke_device_admin_v2 recebe p_admin e só testa NULL; o autor da revogação fica registrado apenas 8 dias em attendance.receipt_v2 | [`migrations/collector/0017_revoke_device_session_v2.sql:14-26`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0017_revoke_device_session_v2.sql#L14-L26) |
-| [SEG-032](01-seguranca.md#seg-032--info--bloqueio-por-tentativas-zera-a-cada-ciclo-com-o-pin-igual-ao-ano-de-nascimento-a-ativação-depende-só-do-sigilo-do-cartão-qr) | INFO | Bloqueio por tentativas zera a cada ciclo; com o PIN igual ao ano de nascimento, a ativação depende só do sigilo do cartão QR | [`server/student-portal/auth/auth-service-v1.ts:63-91`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/auth/auth-service-v1.ts#L63-L91) |
+| [SEG-002](01-seguranca.md#seg-002--média--trava-de-imagens-da-demo-pública-é-ineficaz-o-hook-load-nunca-recebe-as-imagens-prova-executada) | MÉDIA | Trava de imagens da demo pública é ineficaz: o hook load nunca recebe as imagens (prova executada) | [`build/public-demo-boundary-v1.ts:25-35`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/build/public-demo-boundary-v1.ts#L25-L35) |
+| [SEG-003](01-seguranca.md#seg-003--média--sair-do-centro-não-encerra-a-sessão-microsoft-em-computador-compartilhado-entrar-reabre-a-conta-administrativa-sem-senha) | MÉDIA | “Sair” do Centro não encerra a sessão Microsoft: em computador compartilhado, “Entrar” reabre a conta administrativa sem senha | [`functions/[[path]].ts:359-369`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/%5B%5Bpath%5D%5D.ts#L359-L369) |
+| [SEG-004](01-seguranca.md#seg-004--média--autorização-do-coletor-em-um-clique-permite-phishing-de-pareamento-vincular-o-computador-de-um-atacante) | MÉDIA | Autorização do coletor em um clique permite phishing de pareamento (vincular o computador de um atacante) | [`server/collector/routes-v1.ts:240-373`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/routes-v1.ts#L240-L373) |
+| [SEG-005](01-seguranca.md#seg-005--média--revogação-de-sessão-do-adm-sair-nunca-é-lida-como-revogada-o-adaptador-converte-boolean-em-1-e-a-checagem-compara-com-true) | MÉDIA | Revogação de sessão do ADM ("Sair") nunca é lida como revogada: o adaptador converte boolean em 1 e a checagem compara com true | [`server/gradebook/persistence/postgres/postgres-database-v1.ts:150-153`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/postgres-database-v1.ts#L150-L153) |
+| [SEG-006](01-seguranca.md#seg-006--média--cota-administrativa-contornável-com-barra-final-ou-maiúsculas-nas-rotas-de-pages-functions-import-persistence-import-diagnostics-bootstrap) | MÉDIA | Cota administrativa contornável com barra final ou maiúsculas nas rotas de Pages Functions (import-persistence, import-diagnostics, bootstrap) | [`server/http/admin-rate-limit-v1.ts:274-280`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/http/admin-rate-limit-v1.ts#L274-L280) |
+| [SEG-007](01-seguranca.md#seg-007--média--nome-próprio-completo-com-aparência-de-pessoa-real-em-fixture-de-teste-repositório-público) | MÉDIA | Nome próprio completo com aparência de pessoa real em fixture de teste (repositório público) | [`tests/student-portal/admin/admin-failure-detail-v1.test.ts:8-12`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/student-portal/admin/admin-failure-detail-v1.test.ts#L8-L12) |
+| [SEG-008](01-seguranca.md#seg-008--baixa--checkouts-que-guardam-o-github_token-no-disco-e-workflow-de-frequência-sem-concurrency) | BAIXA | Checkouts que guardam o GITHUB_TOKEN no disco e workflow de frequência sem concurrency | [`.github/workflows/frequency-postgres-v2.yml:46`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/frequency-postgres-v2.yml#L46) |
+| [SEG-009](01-seguranca.md#seg-009--baixa--sair-revoga-o-sid-só-até-o-exp-do-cookie-atual-uma-cópia-selada-antes-de-encurtar-a-duração-volta-a-valer-depois) | BAIXA | "Sair" revoga o sid só até o exp do cookie atual; uma cópia selada antes de encurtar a duração volta a valer depois | [`functions/[[path]].ts:359-369`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/%5B%5Bpath%5D%5D.ts#L359-L369) |
+| [SEG-010](01-seguranca.md#seg-010--baixa--apiplatformsettingssession-lê-o-corpo-inteiro-sem-limite-nem-checagem-de-content-type-única-rota-que-não-usa-readboundedjson) | BAIXA | /api/platform/settings/session lê o corpo inteiro sem limite nem checagem de Content-Type (única rota que não usa readBoundedJson) | [`functions/[[path]].ts:399-409`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/%5B%5Bpath%5D%5D.ts#L399-L409) |
+| [SEG-011](01-seguranca.md#seg-011--baixa--migration-0010-e-seu-teste-publicam-primeiros-nomes-reais-de-professores-e-o-nome-de-uma-planilha-real-de-notas) | BAIXA | Migration 0010 e seu teste publicam primeiros nomes reais de professores e o nome de uma planilha real de notas | [`migrations/gradebook-simplified/0010_qualitative_corrections_2026_v1.sql:21-155`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0010_qualitative_corrections_2026_v1.sql#L21-L155) |
+| [SEG-012](01-seguranca.md#seg-012--baixa--inventário-de-rate-limits-ainda-checa-colisão-só-na-faixa-da-1249-e-ignora-3101260-100715-e-200715-do-portal) | BAIXA | Inventário de rate limits ainda checa colisão só na faixa da #1249 e ignora 3101260, 100715 e 200715 do Portal | [`scripts/cloudflare-rate-limit-inventory-v1.ts:10`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/cloudflare-rate-limit-inventory-v1.ts#L10) |
+| [SEG-013](01-seguranca.md#seg-013--baixa--laços-sem-limite-sobre-o-intervalo-de-abas-de-uma-referência-xti-vinda-do-arquivo-xlsb-leitura-de-uso-e-recálculo-dos-vínculos) | BAIXA | Laços sem limite sobre o intervalo de abas de uma referência XTI vinda do arquivo .xlsb (leitura de uso e recálculo dos vínculos) | [`server/gradebook/onedrive-sync/links/formula-references-v1.ts:275-285`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/formula-references-v1.ts#L275-L285) |
+| [SEG-014](01-seguranca.md#seg-014--baixa--leitor-zip-próprio-infla-cada-parte-da-planilha-sem-teto-e-só-depois-confere-o-tamanho-declarado-zip-bomb-derruba-a-invocação-do-vínculo) | BAIXA | Leitor ZIP próprio infla cada parte da planilha sem teto e só depois confere o tamanho declarado (zip bomb derruba a invocação do vínculo) | [`server/gradebook/onedrive-sync/links/zip-package-v1.ts:107-127`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/zip-package-v1.ts#L107-L127) |
+| [SEG-015](01-seguranca.md#seg-015--baixa--verifiedpagescontextv1-não-usa-write-para-autorizar-o-servidor-não-aplica-a-regra-de-somente-leitura-do-adm-falha-latente-e-a-documentação-descreve-uma-checagem-que-não-existe) | BAIXA | verifiedPagesContextV1 não usa `write` para autorizar: o servidor não aplica a regra de 'somente leitura' do ADM (falha latente) e a documentação descreve uma checagem que não existe | [`server/student-portal/admin-client/pages-context-v1.ts:25-27`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin-client/pages-context-v1.ts#L25-L27) |
+| [SEG-016](01-seguranca.md#seg-016--baixa--diagnóstico-de-front-end-usa-só-uma-chave-global-de-rate-limit-um-cliente-esgota-a-cota-e-injeta-falsas-falhas-de-navegador) | BAIXA | Diagnóstico de front-end usa só uma chave global de rate limit: um cliente esgota a cota e injeta falsas falhas de navegador | [`server/student-portal/composition/observed-self-v1.ts:49-83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/observed-self-v1.ts#L49-L83) |
+| [SEG-017](01-seguranca.md#seg-017--baixa--durable-object-único-do-live-aceita-sockets-ilimitados-por-conta-e-só-fecha-os-expirados-quando-há-publicação) | BAIXA | Durable Object único do live aceita sockets ilimitados por conta e só fecha os expirados quando há publicação | [`server/student-portal/live/live-updates-v1.ts:143-186`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-updates-v1.ts#L143-L186) |
+| [SEG-018](01-seguranca.md#seg-018--baixa--portalsessionjsonv1-entrega-frequência-horário-e-ocorrências-sem-os-cabeçalhos-de-proteção-de-portaljsonv1) | BAIXA | portalSessionJsonV1 entrega frequência, horário e ocorrências sem os cabeçalhos de proteção de portalJsonV1 | [`server/student-portal/runtime/http-v1.ts:21-30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/runtime/http-v1.ts#L21-L30) |
+| [SEG-019](01-seguranca.md#seg-019--baixa--página-de-erro-de-entrada-mostra-qualquer-texto-vindo-do-parâmetro-correlationid-da-url) | BAIXA | Página de erro de entrada mostra qualquer texto vindo do parâmetro correlationId da URL | [`src/App.tsx:57-62`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L57-L62) |
+| [SEG-020](01-seguranca.md#seg-020--baixa--relatório-smecel-é-lido-por-inteiro-antes-do-limite-de-linhas-falta-sheetrows-na-leitura) | BAIXA | Relatório Smecel é lido por inteiro antes do limite de linhas: falta sheetRows na leitura | [`src/features/gradebook/import/student-report-reader-v1.ts:207-220`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/features/gradebook/import/student-report-reader-v1.ts#L207-L220) |
+| [SEG-021](01-seguranca.md#seg-021--info--revoke_device_admin_v2-recebe-p_admin-e-só-testa-null-o-autor-da-revogação-fica-registrado-apenas-8-dias-em-attendancereceipt_v2) | INFO | revoke_device_admin_v2 recebe p_admin e só testa NULL; o autor da revogação fica registrado apenas 8 dias em attendance.receipt_v2 | [`migrations/collector/0017_revoke_device_session_v2.sql:14-26`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0017_revoke_device_session_v2.sql#L14-L26) |
+| [SEG-022](01-seguranca.md#seg-022--info--contador-de-falhas-zera-a-cada-fim-de-bloqueio-com-o-pin-igual-ao-ano-de-nascimento-o-primeiro-acesso-depende-só-do-sigilo-do-cartão-qr) | INFO | Contador de falhas zera a cada fim de bloqueio; com o PIN igual ao ano de nascimento, o primeiro acesso depende só do sigilo do cartão QR | [`server/student-portal/auth/auth-service-v1.ts:63-91`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/auth/auth-service-v1.ts#L63-L91) |
 
 ## Achados
 
@@ -53,8 +43,8 @@
 | Categoria | seguranca |
 | Severidade | ALTA |
 | Confiança do auditor | media |
-| Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C13 |
+| Verificação | confirmado com ajustes pelo verificador adversarial; reconfirmado por 2ª verificação independente (impacto real) |
+| Lote(s) de origem | C13, X3, C12 |
 | Outros locais | [`server/gradebook/onedrive-sync/links/refresh-links-v1.ts:218-229`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/refresh-links-v1.ts#L218-L229)<br>[`server/gradebook/onedrive-sync/links/refresh-links-v1.ts:338-392`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/refresh-links-v1.ts#L338-L392)<br>[`server/gradebook/onedrive-sync/links/run-link-refresh-v1.ts:204-212`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/run-link-refresh-v1.ts#L204-L212)<br>[`server/gradebook/onedrive-sync/links/graph-links-v1.ts:85-104`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/graph-links-v1.ts#L85-L104)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:703-714`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L703-L714)<br>[`docs/gradebook/NOTAS_ONEDRIVE_SYNC.md:149`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/NOTAS_ONEDRIVE_SYNC.md#L149) |
 
 **Evidência**
@@ -90,44 +80,62 @@ Uma lista de origens montada com as pastas de destino (settings.targets) ou com 
 
 **Correção necessária (passo a passo, linha a linha)**
 
-Usar uma lista explícita de origens permitidas, escolhida no painel do mesmo jeito que os destinos. Pelo AGENTS.md, antes é preciso abrir uma issue [BN][CONTRATO] própria.
-1) shared/gradebook-contracts/onedrive-sync/onedrive-sync-contract-v1.ts
-- Ao lado de 'links-add-target'/'links-remove-target' (≈48-56), acrescentar as ações `links-add-source` ({ itemId: graphIdV1, kind: 'folder'|'file', path }) e `links-remove-source` ({ itemId }).
-- Em oneDriveLinksStatusSchemaV1 (≈127-140), acrescentar `sources`, opcional, no mesmo formato de `targets`.
-2) link-rules-v1.ts:19-26. Acrescentar `readonly sources?: Readonly<Record<string, LinkTargetV1>>;` a LinkSettingsV1.
-3) refresh-links-v1.ts, ao lado de resolveLinkSourcesV1. Criar a função pura:
-```ts
-/** A source the panel allows: a chosen workbook (by id) or one directly inside a chosen folder. */
-export function allowedLinkSourceV1(
-  item: { readonly id: string; readonly folderPath: string | null },
-  allowed: readonly { readonly itemId: string; readonly kind: 'folder' | 'file'; readonly path: string }[],
-): boolean {
-  const norm = (path: string) => path.replace(/^\/+|\/+$/gu, '').toLocaleUpperCase('pt-BR');
-  const folder = norm(item.folderPath ?? '');
-  return allowed.some((s) => (s.kind === 'file' ? s.itemId === item.id : norm(s.path) === folder));
-}
-```
-Pasta vale só para os filhos diretos, a mesma regra de linkTargetOfV1. A comparação ignora maiúsculas, como o OneDrive.
+Lista explícita de origens permitidas, comparada por ID da Graph e reaproveitando a regra que já existe para os destinos. Pelo AGENTS.md, abra antes uma issue [BN][CONTRATO] própria.
+
+1) Contrato (shared/gradebook-contracts/onedrive-sync/onedrive-sync-contract-v1.ts)
+- Ao lado de 'links-add-target'/'links-remove-target' (linhas 48-56), acrescentar:
+  - `{ action: 'links-add-source', itemId: graphIdV1, kind: z.enum(['folder','file']), path: z.string().min(1).max(400) }`
+  - `{ action: 'links-remove-source', itemId: graphIdV1 }`
+- No status de vínculos (perto da linha 130, junto de `targets`), acrescentar `sources`, opcional, no mesmo formato de `targets`.
+
+2) link-rules-v1.ts:19-24
+- Acrescentar `readonly sources?: Readonly<Record<string, LinkTargetV1>>;` a LinkSettingsV1. `path` serve só para exibição; a comparação é sempre por ID.
+
+3) graph-links-v1.ts
+- Em GraphLinkItemV1 (linha 25), trocar `parentReference?: { path?: unknown }` por `parentReference?: { path?: unknown; id?: unknown }`.
+- Acrescentar `readonly parentId: string | null` a LinkItemV1 (7-16) e preenchê-lo em linkItemV1 (32-56) com `typeof data.parentReference?.id === 'string' ? data.parentReference.id : null`.
+- O `$select` já inclui parentReference (linha 28).
+
 4) run-link-refresh-v1.ts
-- Linhas 14-30: acrescentar `readonly allowedSources: readonly { itemId: string; kind: 'folder' | 'file'; path: string }[];` a LinkRefreshInputV1.
-- Linha 210:
-ANTES: `if (item && item.id !== this.input.itemId) return item;`
-DEPOIS: `if (item && item.id !== this.input.itemId && allowedLinkSourceV1(item, this.input.allowedSources)) return item;`
-Uma origem recusada cai no caminho atual de `!item`: unavailable++ e 'vínculo sem origem acessível', sem download.
-5) workers/notas-onedrive-sync/index.ts, em linkRefreshInputV1 (≈398-420). Validar `allowedSources` como array de { itemId, kind, path } com strings.
+- Em LinkRefreshInputV1 (14-30), acrescentar `readonly allowedSources: Readonly<Record<string, { readonly itemId: string; readonly kind: 'folder' | 'file' }>>;`.
+- Em find (linha 210), trocar:
+  - ANTES: `if (item && item.id !== this.input.itemId) return item;`
+  - DEPOIS: `if (item && item.id !== this.input.itemId && linkTargetOfV1({ id: item.id, parentId: item.parentId }, this.input.allowedSources)) return item;`
+- Ajustar a assinatura de linkTargetOfV1 para aceitar `Pick<LinkTargetV1, 'itemId' | 'kind'>`. Assim vale a mesma regra dos destinos: um arquivo pelo seu ID, uma pasta só para os filhos diretos e pelo ID da pasta.
+- O filtro fica antes do download. Uma origem recusada cai no caminho atual de `!item`: unavailable++ e 'vínculo sem origem acessível'. Ela também não entra em `sources`, porque find devolve null.
+
+5) workers/notas-onedrive-sync/index.ts, em linkRefreshInputV1 (404-424)
+- Exigir `allowedSources` como objeto cujos valores tenham `itemId` string e `kind` igual a 'folder' ou 'file'. Sem isso, responder 400 e recusar a entrada.
+
 6) sync-coordinator-v1.ts
-- Em startLinkRefreshes (703-714), passar `allowedSources: Object.values(settings.sources ?? {})`.
-- Tratar as duas ações novas junto de 'links-add-target' (≈537-562).
-- Expor `sources` em linksStatus (≈905-913).
-7) Painel (src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx). Seletor de origens igual ao de destinos, só com rótulos (regra #846).
-8) Não usar settings.targets nem this.sources() como lista implícita, porque elas mantêm a leitura cruzada entre planilhas de professores.
-9) Implantação. Com a lista vazia, todos os vínculos ficam 'sem origem acessível'. O responsável cadastra no painel a Relação 2026 e os 3 simulados. Registrar esse passo operacional no PR.
-10) Atualizar o comentário de refresh-links-v1.ts:231-235 e a seção Limites de docs/gradebook/NOTAS_ONEDRIVE_SYNC.md (≈166-168).
-11) Testes
-- links-v1.test.ts: uma origem fora da lista dá unavailableLinks 1 e nenhum download dela; uma origem na lista funciona como hoje.
-- Teste unitário de allowedLinkSourceV1: a pasta 'A/B' não aceita 'A/BC/x.xlsb' nem 'A/B/C/x.xlsb'; um arquivo só é aceito pelo id.
-- notas-sync-worker-v1.test.ts: a entrada de /vinculos sem allowedSources é recusada.
-12) Validar com o vitest de links-v1, notas-sync-worker-v1 e onedrive-sync-route-v1 e com `npm run verify`. Depois de publicar, conferir no painel que as 18 planilhas não ganharam vínculos indisponíveis.
+- Em startLinkRefreshes (703-714), passar `allowedSources: settings.sources ?? {}`.
+- Tratar 'links-add-source' e 'links-remove-source' junto de 'links-add-target' (537-562), gravando em `linkSettings.sources` com setBy e setAt. Nas duas ações, chamar `this.refreshAllLinks(now)`.
+- Expor `sources` em linksStatus (906-913).
+
+7) Painel (src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx)
+- Seletor de origens igual ao de destinos, só com rótulos e sem texto explicativo (regra #846).
+
+8) Não derivar a lista de settings.targets nem das fontes de leitura de notas. As duas incluem a pasta das planilhas dos professores e manteriam a leitura cruzada entre elas.
+
+9) Implantação
+- Com a lista vazia, todo vínculo fica 'sem origem acessível', e nada é baixado.
+- O responsável cadastra no painel a Relação 2026 e os 3 simulados, por arquivo ou pela pasta que os contém diretamente. Antes, confirmar onde eles ficam. Registrar esse passo no PR.
+- Depois de publicar, conferir no painel que as 18 planilhas não ganharam vínculos indisponíveis.
+
+10) Risco residual, a registrar na mesma issue
+- Dentro de uma origem permitida, qualquer aba ou área ainda pode ser puxada. Exemplo: a Relação inteira, com todas as turmas e situações.
+- Se isso não for aceitável, acrescentar no mesmo contrato um campo opcional `sheets` por origem e filtrar `sheets` em refreshOneLinkV1 (refresh-links-v1.ts:592) por essa lista.
+
+11) Atualizar o comentário de refresh-links-v1.ts:231-235 e as linhas 112 e 167-168 de docs/gradebook/NOTAS_ONEDRIVE_SYNC.md.
+
+12) Testes pontuais
+- links-v1:
+  - origem por `../` fora da lista: unavailableLinks 1 e nenhuma chamada de download;
+  - itemId de outro arquivo do drive: recusado;
+  - origem na lista: funciona como hoje.
+- Regra: uma pasta permitida não aceita neto nem pasta irmã; um arquivo só é aceito pelo ID.
+- notas-sync-worker-v1: /vinculos sem allowedSources responde 400.
+- Rodar o vitest desses arquivos e `npm run verify` no head final.
 
 **Ganho**
 
@@ -137,85 +145,69 @@ Impede a leitura privilegiada de arquivos arbitrários do OneDrive da secretaria
 
 Uma origem legítima fora das pastas listadas passa a aparecer como 'vínculo sem origem acessível' até ser incluída. Antes de publicar, confirmar onde ficam a Relação e os 3 simulados.
 
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **X3** — Atualização de vínculos entre planilhas lê qualquer arquivo do OneDrive da secretaria com a identidade do app, a partir de endereços escritos dentro da planilha (inclusive com “..”) ([`server/gradebook/onedrive-sync/links/refresh-links-v1.ts:208-251`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/refresh-links-v1.ts#L208-L251))
+
+  Correção proposta por esse lote:
+
+  1) Restringir fontes às pastas configuradas. Em run-link-refresh-v1.ts (tipo LinkRefreshInputV1, ~linha 17) acrescentar allowedFolders: readonly string[]; preencher em server/gradebook/onedrive-sync/sync-coordinator-v1.ts:703 (chamada refreshLinksV1) com os caminhos já guardados pelo coordenador (path de links-add-target e de add-source/set-folder do ano). Em run-link-refresh-v1.ts:210:
+  ANTES: if (item && item.id !== this.input.itemId) return item;
+  DEPOIS: if (item && item.id !== this.input.itemId && insideAllowedV1(item.folderPath, this.input.allowedFolders)) return item;
+  com insideAllowedV1 = (folder, roots) => folder !== null && roots.some((root) => folder === root || folder.startsWith(root + '/')). Fonte fora conta em unavailable (contador existente), sem texto novo de interface. Ajustar o worker workers/notas-onedrive-sync/index.ts (linkRefreshInputV1, ~linha 405) para validar o novo campo como array de strings.
+  2) Recusar travessia antes do Graph — graph-links-v1.ts:92-97:
+  ANTES: const encoded = path.split('/').filter(Boolean).map((piece) => encodeURIComponent(piece)).join('/');
+  DEPOIS: const pieces = path.split('/').filter(Boolean); if (pieces.some((p) => p === '.' || p === '..')) return Promise.resolve(null); const encoded = pieces.map(encodeURIComponent).join('/');
+  E em refresh-links-v1.ts:208-215 devolver null quando o caminho decodificado tiver segmento '..' (mesma regra de pathFromRelativeV1, linhas 218-228).
+  3) Defesa em profundidade em server/graph/request-policy-v1.ts:21-26: antes do new URL, rejeitar caminho relativo cujo trecho antes de '?' contenha segmento '.' ou '..' (throw new Error('Graph URL is outside the approved API')). Vale para todo chamador do Graph.
+  4) Testes em tests/gradebook/onedrive-sync/links-v1.test.ts: endereço absoluto com '/../', com '%2F..%2F', cache.itemId de arquivo fora das pastas → fonte indisponível; teste de graphUrlV1 com '/drives/x/root:/../../users' → lança.
+  5) Validação: antes do deploy, listar os vínculos atuais (painel de links) e confirmar que todas as fontes legítimas estão dentro de pastas configuradas; depois, um vínculo para fora aparece como indisponível.
+- **C12** — Vínculos: o Worker segue qualquer origem do OneDrive da secretaria indicada na planilha do professor (confused deputy) ([`server/gradebook/onedrive-sync/links/graph-links-v1.ts:72-103`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/graph-links-v1.ts#L72-L103))
+
+  Correção proposta por esse lote:
+
+  Restringir as origens a uma lista permitida, verificada no próprio refresh:
+  1) run-link-refresh-v1.ts (LinkRefreshInputV1, :15-…): acrescentar `allowedSources: { readonly itemIds: readonly string[]; readonly parentIds: readonly string[] }`.
+  2) graph-links-v1.ts:18-56: incluir `parentId` em LinkItemV1 (o $select já traz parentReference — ler `parentReference.id`).
+  3) run-link-refresh-v1.ts:203-212 — ANTES `if (item && item.id !== this.input.itemId) return item;` DEPOIS `if (item && item.id !== this.input.itemId && allowedSourceV1(item, this.input.allowedSources)) return item;` (com `allowedSourceV1 = (item, allowed) => allowed.itemIds.includes(item.id) || (item.parentId !== null && allowed.parentIds.includes(item.parentId))`). Origem fora da lista cai no caminho já existente de 'vínculo sem origem acessível' (unavailableLinks).
+  4) sync-coordinator-v1.ts:703-714 (startLinkRefreshes): montar allowedSources a partir da configuração. Opção sem mudar contrato: ids das fontes de leitura do tipo 'file' (this.sources(), ex.: a Relação) e das pastas de fontes/destinos do tipo 'folder'. Se os simulados ficarem em pasta não cadastrada, é preciso uma lista explícita 'Origens permitidas' em LinkSettingsV1 com ações `links-add-source`/`links-remove-source` em shared/gradebook-contracts/onedrive-sync/onedrive-sync-contract-v1.ts:44-56 — mudança de contrato compartilhado: abrir issue [BN][CONTRATO] antes.
+  5) Antes de ativar a verificação, cadastrar as 4 origens atuais e rodar 'Conferir tudo' para confirmar zero 'sem origem acessível' nas 18 planilhas.
+  Testes: tests/gradebook/onedrive-sync/links-v1.test.ts — destino com vínculo para um arquivo fora da lista: bytes inalterados e unavailableLinks = 1; dentro da lista: cache atualizado como hoje.
+
+</details>
+
 <details><summary>Notas da verificação</summary>
 
 Verificador: O problema existe. resolveLinkSourcesV1 (refresh-links-v1.ts:236-251) aceita qualquer item do drive: pelo id do cache, pelo endereço ou por caminho relativo com '..' (219-229). SourceLoaderV1.find (run-link-refresh-v1.ts:204-213) só recusa o próprio arquivo. A aplicação tem papel write em Sites.Selected sobre o site inteiro (NOTAS_ONEDRIVE_SYNC.md:149), e quem tem edição pode até subir um .xlsb montado à mão. A correção proposta, porém, é incompleta. A lista permitida que ela sugere junta settings.targets e this.sources(), e as duas incluem a própria pasta 'CONTROLE DE NOTAS 2026' com as planilhas dos professores. Assim, um professor continuaria podendo puxar a planilha de outro, que é justamente um dos exemplos de vazamento do próprio achado. Também passaria a liberar as fontes de outros anos. O correto é uma lista explícita, escolhida no painel e tratada numa issue [BN][CONTRATO]. Mantenho a severidade alta.
 
-</details>
+2ª verificação: Confirmei o problema seguindo o fluxo inteiro. O HEAD é 3eead67, mas os arquivos citados não mudaram desde f0b1f6c, então as linhas do achado continuam valendo.
 
----
+1) Destino controlado pelo atacante. O coordenador lista as planilhas das pastas escolhidas como destino (sync-coordinator-v1.ts:596-598, com linkTargetOfV1 em link-rules-v1.ts:417-425). Hoje são as 18 planilhas dos professores (NOTAS_ONEDRIVE_SYNC.md:137), e os próprios professores as editam no Excel online e no do PC (NOTAS_ONEDRIVE_SYNC.md:3 e 60-61). O drive é o do site configurado em NOTAS_SITE_ID, um site pessoal `*-my.sharepoint.com` (wrangler.notas-onedrive-sync.jsonc:41). A aplicação tem o papel `write` em Sites.Selected nesse site inteiro (NOTAS_ONEDRIVE_SYNC.md:149), ou seja, enxerga todo o OneDrive da secretaria.
 
-### SEG-002 · ALTA · Revogação de sessão do ADM ("Sair") nunca é lida como revogada: o adaptador converte boolean em 1 e a checagem compara com true
+2) A origem sai do arquivo. readDestinationLinksV1 (refresh-links-v1.ts:179-196) aceita qualquer parte `xl/externalLinks/externalLinkN` e qualquer `Target` do .rels. resolveLinkSourcesV1 (236-251) monta os candidatos de três formas: pelo itemId do cache, pelo endereço dentro do drive (208-216) ou por caminho relativo. No caminho relativo, `..` sobe até a raiz (224-225). A única restrição é ficar no mesmo drive.
 
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/persistence/postgres/postgres-database-v1.ts:150-153`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/postgres-database-v1.ts#L150-L153) |
-| Categoria | seguranca |
-| Severidade | ALTA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C14 |
-| Outros locais | [`server/auth/session-revocation-v1.ts:50-55`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/session-revocation-v1.ts#L50-L55)<br>[`server/auth/session.ts:143`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/session.ts#L143)<br>[`tests/gradebook/postgres-adapters/postgres-database-v1.test.ts:185-196`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/postgres-adapters/postgres-database-v1.test.ts#L185-L196) |
+3) Nada filtra a origem. SourceLoaderV1.find (run-link-refresh-v1.ts:204-213) só recusa o próprio arquivo: `if (item && item.id !== this.input.itemId) return item;`. Depois disso, load baixa a origem com o token da aplicação (218) e a lê com o SheetJS (224). Procurei proteção nas outras camadas e não encontrei. linkRefreshInputV1 (workers/notas-onedrive-sync/index.ts:404-424) não traz nenhuma lista de origens, e startLinkRefreshes (sync-coordinator-v1.ts:703-714) só passa driveId, webUrl e itemId do destino.
 
-**Evidência**
+4) Os valores voltam para o atacante. usedLinkCellsV1 (338-359) acrescenta ao cache toda célula que as fórmulas do destino usam, e as áreas grandes são percorridas pelas células da origem (384-387). O teto é de 50.000 células novas por parte de vínculo (307, 631), mas o atacante pode criar quantas partes quiser. O Worker grava o arquivo (334-339), e o professor vê os valores ao abrir a planilha ou ao descompactá-la.
 
-`````ts
-postgres-database-v1.ts:150-153
-  function normalizeValue(column: string, value: unknown): unknown {
-    if (value instanceof Date) return value.toISOString();
-    if (typeof value === 'bigint') return safeInteger(value);
-    if (typeof value === 'boolean') return value ? 1 : 0;
+Reprodução mental. Um professor com edição na própria planilha cria uma fórmula com referência externa a `../../ADMINISTRATIVO/<pasta>/[Arquivo.xlsx]Planilha1!A1:Z3000`, ou edita o `Target` no .rels dentro do ZIP (no .xlsb, o .rels também é XML), e salva. Salvar o próprio destino não dispara atualização (observedLinkFileV1, link-rules-v1.ts:382-393). Mas a conferência das 03:00, o 'Conferir tudo' ou uma nova planilha criada na pasta pedem a atualização completa (onlySources null). Na rodada seguinte o Worker baixa o arquivo administrativo e grava os valores na planilha do professor.
 
-server/auth/session-revocation-v1.ts:50-55 (usa createGradebookPostgresDatabaseV1, ou seja, esta fachada)
-  const rows = await db.query<{ revoked: unknown }>(
-    'SELECT EXISTS (SELECT 1 FROM admin_session.revoked_v1 WHERE sid=$1) AS revoked',
-    [sid],
-  );
-  return rows[0]?.revoked === true;
+Limites reais, que reduzem mas não eliminam o risco:
+- O atacante precisa ter edição numa planilha de destino.
+- Precisa saber o caminho e o nome da aba. Não há como listar pastas: itemByPath só devolve arquivos (graph-links-v1.ts:40), e aba inexistente dá `sheet-missing`.
+- A origem tem de ter até 8 MiB e ser legível pelo SheetJS.
+- Pode levar até cerca de 24 h.
+- O repositório é público e documenta a estrutura de pastas (por exemplo `ADMINISTRATIVO/LINHA DO TEMPO/2026/RELAÇÃO 2026.xlsb`, NOTAS_ONEDRIVE_SYNC.md:81), o que facilita adivinhar caminhos.
 
-O postgres.js 3.4.9 converte o OID 16 em boolean JS (node_modules/postgres/cf/src/types.js:23-28: `parse: x => x === 't'`). O próprio teste fixa a conversão: tests/gradebook/postgres-adapters/postgres-database-v1.test.ts:185 (`available: true`) → :196 (`available: 1`). No snapshot de produção, admin_session.revoked_v1 tem 1 linha e idx_scan 4328: as leituras acontecem, mas sempre voltam como "não revogada".
-`````
+Por que alta. Um funcionário autenticado com o menor privilégio do fluxo (edição de uma planilha) passa a ler, com a credencial da aplicação, arquivos da secretaria que o OneDrive lhe nega. Isso inclui dados pessoais de menores e documentos administrativos, sem alerta e sem trilha que aponte a origem lida. Não é crítica porque exige um interno, conhecer os caminhos e não tem escrita fora do próprio arquivo.
 
-**Problema**
-
-O EXISTS devolve true. normalizeRow → normalizeValue troca para 1, e `1 === true` é falso, então isRevoked() sempre retorna false. Só a instância que processou o "Sair" bloqueia o cookie, porque revokeSessionV1 grava `revoked: true` no cache em memória dela (session-revocation-v1.ts:176). Em qualquer outro isolate ou colo do Cloudflare, a consulta ao banco diz "não revogada". Uma cópia do cookie, por exemplo num computador compartilhado, continua aceita por session.ts:143 até o fim de `exp` (horas). Isso contradiz o objetivo declarado em session-revocation-v1.ts:5-10. Os testes não pegam a falha porque trocam a porta por um falso (setSessionRevocationPortForTestsV1). Nenhum outro consumidor da fachada compara só com `=== true`: os demais já aceitam 1 (year-reset-v1.ts:175, import-diagnostics-snapshot-v1.ts:130, relational-performance-v2.ts:339, attendance/service-v2.ts:92).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) server/auth/session-revocation-v1.ts:51-55. Pare de depender de boolean.
-ANTES:
-  const rows = await db.query<{ revoked: unknown }>(
-    'SELECT EXISTS (SELECT 1 FROM admin_session.revoked_v1 WHERE sid=$1) AS revoked',
-    [sid],
-  );
-  return rows[0]?.revoked === true;
-DEPOIS:
-  const rows = await db.query<{ revoked: unknown }>(
-    'SELECT 1 AS revoked FROM admin_session.revoked_v1 WHERE sid=$1 LIMIT 1',
-    [sid],
-  );
-  return rows.length > 0;
-2) Não mude a conversão global em postgres-database-v1.ts:153: o teste da linha 196 e vários consumidores dependem de 1/0. Basta acrescentar, acima da linha 150, um JSDoc dizendo que boolean vira 1/0 e que quem chama nunca deve comparar com `=== true`.
-3) Teste de regressão em tests/admin-session-revocation-v1.test.ts: faça `vi.mock('../server/gradebook/persistence/postgres/postgres-database-v1', ...)` de modo que createGradebookPostgresDatabaseV1 devolva `createGradebookPostgresDatabaseFromSqlV1({ unsafe: async () => Object.assign([{ revoked: true }], { count: 1 }) })`. Use env com `PROD_DB: { connectionString: 'postgres://synthetic' }` e chame setSessionRevocationPortForTestsV1(undefined). Espere isSessionRevokedV1(env, sid, exp) === true; com a resposta [] (nenhuma linha), espere false.
-4) Validação: rode `npm run verify`. Depois do deploy: faça login, copie o cookie para outro navegador ou rede, clique em "Sair" no primeiro, espere mais de 30 s (NOT_REVOKED_CACHE_MS_V1) e chame /api/me com a cópia. O esperado é 401.
-
-**Ganho**
-
-O controle de segurança passa a funcionar de fato: o logout invalida a sessão em todas as instâncias, não só na que atendeu o "Sair".
-
-**Risco / cuidados da correção**
-
-Baixo. Muda só uma consulta, e o índice PK de sid continua sendo usado.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: O bug existe. postgres.js 3.4.9 converte o OID 16 em boolean JS (node_modules/postgres/cf/src/types.js:23-28, `parse: x => x === 't'`). Os parsers padrão continuam ativos com fetch_types:false (types.js:184). Na fachada, normalizeValue (postgres-database-v1.ts:153) troca boolean por 1/0, e o teste fixa esse comportamento (postgres-database-v1.test.ts: `available: true` vira `available: 1`). session-revocation-v1.ts:55 compara `rows[0]?.revoked === true`, o que sempre dá false quando a resposta vem do banco. O cache em memória só guarda `revoked: true` na instância que atendeu o "Sair" (revokeSessionV1). Em qualquer outra instância, readSession (session.ts:143) aceita o cookie copiado até `exp`. Os testes de revogação (tests/admin-session-revocation-v1.test.ts) substituem a porta por um falso em memória e por isso não detectam o problema. Os outros `=== true` do repositório (signal-store-v1, health-history-v1, account-*) usam o SQL próprio do Portal, não esta fachada. A severidade alta é justa: um controle de segurança anunciado não funciona entre instâncias. A correção (`SELECT 1 ... LIMIT 1` mais `rows.length > 0`) é mínima e segura. No teste de regressão, use `vi.mock(path, async (importOriginal) => { const actual = await importOriginal(); return { ...actual, createGradebookPostgresDatabaseV1: async () => actual.createGradebookPostgresDatabaseFromSqlV1(...) }; })`. Sem importOriginal, a função FromSql do próprio módulo mockado fica indefinida. O defeito está na comparação em session-revocation-v1.ts:55; as linhas citadas da fachada mostram a causa.
+A correção proposta vai na direção certa, uma lista explícita de origens tratada numa issue [BN][CONTRATO], mas tem dois problemas. Primeiro, ela compara pastas pelo caminho em texto, o que quebra com renomeação e contraria a regra do projeto de guardar fontes pelo ID da Graph (NOTAS_ONEDRIVE_SYNC.md:26). Segundo, ela duplica a regra que linkTargetOfV1 já tem. Abaixo vai a versão completa.
 
 </details>
 
 ---
 
-### SEG-003 · MÉDIA · Trava de imagens da demo pública é ineficaz: o hook load nunca recebe as imagens (prova executada)
+### SEG-002 · MÉDIA · Trava de imagens da demo pública é ineficaz: o hook load nunca recebe as imagens (prova executada)
 
 | Campo | Valor |
 |---|---|
@@ -331,7 +323,7 @@ Verificador: O problema é real e foi reproduzido de novo: com o plugin real (Vi
 
 ---
 
-### SEG-004 · MÉDIA · “Sair” do Centro não encerra a sessão Microsoft: em computador compartilhado, “Entrar” reabre a conta administrativa sem senha
+### SEG-003 · MÉDIA · “Sair” do Centro não encerra a sessão Microsoft: em computador compartilhado, “Entrar” reabre a conta administrativa sem senha
 
 | Campo | Valor |
 |---|---|
@@ -339,7 +331,8 @@ Verificador: O problema é real e foi reproduzido de novo: com o plugin real (Vi
 | Categoria | seguranca |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | X3 |
 | Outros locais | [`server/auth/oidc.ts:91`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/oidc.ts#L91)<br>[`server/http/security.ts:9`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/http/security.ts#L9)<br>[`public/`](https://github.com/mcpmieda/ecossistema/tree/f0b1f6c55224595d80b9ff2590a7336d7f80581d/public)_headers:2<br>[`src/App.tsx:302`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L302)<br>[`src/App.tsx:541`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/App.tsx#L541)<br>[`tests/routes.test.ts:13`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/routes.test.ts#L13)<br>[`tests/admin-session-revocation-v1.test.ts:72`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/admin-session-revocation-v1.test.ts#L72) |
 
@@ -387,9 +380,15 @@ Fecha a reentrada sem credencial em computadores compartilhados e completa a int
 
 “Sair” passa a encerrar a sessão Microsoft do navegador inteiro (Outlook/Teams web pedem login). Se a CSP não for ajustada junto, o redirecionamento é bloqueado e o usuário vê página em branco (com os cookies já limpos).
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O problema existe no código atual. serveAuthLogoutV1 (functions/[[path]].ts:359-369) só revoga o sid e limpa os dois cookies do Centro, depois redireciona para OFFICIAL_ORIGIN. Nada encerra a sessão do Entra. authorizationUrl (server/auth/oidc.ts:91) usa prompt=select_account quando não há loginHint, e o seletor conclui por SSO enquanto o cookie do login.microsoftonline.com estiver válido. O comentário de session-revocation-v1.ts:6-9 coloca o computador compartilhado como ameaça. A correção proposta está certa: o 'Sair' é um <form method=post action=/auth/logout> (src/App.tsx:302 e :541), e o Chrome aplica form-action ao redirecionamento 303 que segue o POST. Por isso é preciso acrescentar https://login.microsoftonline.com em form-action em server/http/security.ts:9 e em public/_headers:2, sem tocar no hash do React Aria nem usar 'unsafe-inline'. Também está certa a exigência de autorização para registrar post_logout_redirect_uri no app Entra. Os testes citados (tests/routes.test.ts:13 e tests/admin-session-revocation-v1.test.ts:72) existem. O teste workerd admin-pages-rate-limit.workerd.ts:142 só confere 303 e Max-Age=0 e não muda. Severidade média é justa: exige computador compartilhado e sessão Entra ainda viva, mas entrega uma sessão ADMINISTRADOR completa. O achado não está fora de escopo.
+
+</details>
+
 ---
 
-### SEG-005 · MÉDIA · Autorização do coletor em um clique permite phishing de pareamento (vincular o computador de um atacante)
+### SEG-004 · MÉDIA · Autorização do coletor em um clique permite phishing de pareamento (vincular o computador de um atacante)
 
 | Campo | Valor |
 |---|---|
@@ -397,7 +396,7 @@ Fecha a reentrada sem credencial em computadores compartilhados e completa a int
 | Categoria | seguranca |
 | Severidade | MÉDIA |
 | Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | X4 |
 | Outros locais | [`server/collector/pairing-store-v1.ts:93-145`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/pairing-store-v1.ts#L93-L145)<br>[`migrations/collector/0009_atomic_pairing_admission_v2.sql:8-60`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/collector/0009_atomic_pairing_admission_v2.sql#L8-L60)<br>[`docs/infra/COLLECTOR_AUTH_PREPARATION.md:9-11`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/infra/COLLECTOR_AUTH_PREPARATION.md#L9-L11) |
 
@@ -409,17 +408,19 @@ connectPage (242-297) mostra a qualquer ADMINISTRADOR que abra `/frequency-colle
 
 **Problema**
 
-Este é o ataque clássico de phishing de código de dispositivo. O atacante roda o Coletor (ou um script) na própria máquina, cria um pareamento e envia o link browserUrl para um funcionário da Secretaria, por exemplo 'confira a autorização do coletor'. Um clique no botão autoriza o dispositivo do atacante, e o grant renova sozinho a cada 5 minutos enquanto o funcionário estiver no grupo. O dispositivo passa então a enviar 'collect', 'incident-collect' e 'student-report-collect' (frequency-http-v2.ts:281-282), escrevendo frequência, ocorrências e relatórios de todos os alunos: risco de integridade em dados acadêmicos. O único controle é o texto de aviso.
+connectPage (routes-v1.ts:242-297) mostra a qualquer sessão ADMINISTRADOR que abra /frequency-collector/connect?pairing=<id> o botão 'Autorizar este computador'. O código do Coletor aparece só para conferência (linha 290). confirmConnect (321-373) valida o cookie CSRF, a sessão e o diretório, mas nada liga o pedido ao computador que o criou. O pareamento é criado de forma anônima por qualquer par de chaves (pairingRequest 410-446; verifyCollectorPairingV1 só prova a posse da chave autogerada). É o phishing clássico de código de dispositivo: o atacante roda o Coletor ou um script na própria máquina, cria o pareamento e envia o browserUrl a alguém da Secretaria. Um clique autoriza o dispositivo do atacante, e o vínculo se renova a cada 5 minutos enquanto essa pessoa estiver no grupo (COLLECTOR_AUTH_PREPARATION.md:14-17). O dispositivo passa então a enviar operações do coletor por handleCollectorFrequencyRequestV2 (frequency-http-v2.ts:111-133), incluindo 'collect', 'incident-collect' e 'student-report-collect' (lista em 151-161): risco de integridade em frequência, ocorrências e relatórios. O único controle é o texto de aviso. O fluxo esperado é o Coletor abrir o navegador no mesmo computador (COLLECTOR_AUTH_PREPARATION.md:8-11), e isso permite ligar o pedido à rede de origem sem perder o clique único.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-É possível manter a decisão de um clique e ligar o pedido à rede de origem do Coletor:
-1) Migration nova `migrations/collector/0019_pairing_origin_scope_v1.sql`: `ALTER TABLE collector_auth.pairings ADD COLUMN client_scope text;` e `CREATE OR REPLACE FUNCTION collector_auth.create_pairing_limited_v2(...)` com a mesma assinatura, gravando `p_scope` (que a função já recebe, 0009:9) na nova coluna do INSERT. Grants inalterados.
-2) pairing-store-v1.ts `browserView` (93-100): incluir `client_scope` no SELECT. `authorize` (103-145): acrescentar o parâmetro `clientScope` e, no CTE `pending` (120-123), a condição `AND client_scope=$9`.
-3) routes-v1.ts: em confirmConnect, depois da linha 352, `const scope = await pairingScopeV1(request, env);` e passar `clientScope: scope` para `runtime.pairings.authorize` (372). Em connectPage (249-255), comparar `view.client_scope` com `await pairingScopeV1(request, env)`. Se forem diferentes, não mostrar o botão: devolver page('Abra este pedido no computador do Coletor', ...) com 403. Alternativa menos rígida: só nesse caso exigir que o código de 6 dígitos seja digitado. O fluxo normal continua com um clique.
-4) Risco de falso bloqueio: o cliente HTTP do Coletor e o navegador da mesma máquina podem sair por IPv4 e IPv6 diferentes (dual-stack). Medir antes, com log apenas do resultado da comparação (igual/diferente, sem IP), e preferir a variante 'digitar o código quando diferente'.
-5) Como a mudança toca a decisão do responsável de 17/11/2026, registrar na issue e pedir confirmação antes de publicar.
-6) Testes: em tests/collector/routes-v1.test.ts, caso com CF-Connecting-IP diferente entre a criação e a confirmação → recusa ou exige o código; caso com o mesmo IP → um clique continua funcionando.
+Mantém o clique único no fluxo normal e liga o pedido à rede de origem:
+1) Migration nova migrations/collector/0019_pairing_origin_scope_v1.sql (BEGIN; SET LOCAL lock_timeout='5s'): `ALTER TABLE collector_auth.pairings ADD COLUMN client_scope text;` e `CREATE OR REPLACE FUNCTION collector_auth.create_pairing_limited_v2(...)` com a mesma assinatura de 0009:8-16, gravando p_scope no INSERT da linha 62-63 (`INSERT INTO collector_auth.pairings(id,...,expires_at,client_scope) VALUES(...,p_scope)`). Grants inalterados, porque a assinatura é a mesma.
+2) server/collector/pairing-store-v1.ts: em browserView (93-100), incluir client_scope no SELECT. Em authorize (103-145), receber `clientScope: string` em CollectorPairingAuthorizationV1 (20-24) e acrescentar `AND client_scope=$9` ao CTE pending (120-123), passando o valor como 9º parâmetro.
+3) server/collector/routes-v1.ts: em connectPage, depois da linha 255, calcular `const scope = await pairingScopeV1(request, env);`. Se `view.client_scope !== scope`, não mostrar o formulário: devolver `page('Abra este pedido no computador do Coletor', ..., 403)`. Variante menos rígida: só nesse caso exigir que o código de 6 dígitos seja digitado. Em confirmConnect, depois da linha 352, calcular o mesmo scope e passá-lo a runtime.pairings.authorize (372).
+4) Pedidos pendentes no deploy ficam com client_scope NULL e seriam recusados, mas expiram em 10 minutos e basta refazer no Coletor. Registrar isso no roteiro.
+5) Risco de falso bloqueio em redes dual-stack (o cliente HTTP do Coletor e o navegador saindo por IPv4 e IPv6 diferentes): antes de impor, registrar só o resultado da comparação (igual/diferente, sem IP) e, se houver divergência legítima, preferir a variante de digitar o código.
+6) A mudança altera a decisão do responsável de 17/11/2026: registrar na issue e obter confirmação antes de publicar.
+7) Testes em tests/collector/routes-v1.test.ts: pedido criado com CF-Connecting-IP A e confirmado com B, recusado (ou exige o código); mesmo IP, um clique continua funcionando. Os testes atuais sem CF-Connecting-IP usam o escopo 'unknown' nos dois lados e continuam passando. tests/collector/pairing-store-v1.test.ts e pairing-admission-v2.integration.test.ts devem passar o clientScope em authorize.
+8) Validação: npm run verify e um pareamento real no computador do Coletor.
 
 **Ganho**
 
@@ -429,233 +430,154 @@ Impede que um link enviado por terceiros vincule um dispositivo externo com perm
 
 Médio: muda função SQL e fluxo de autorização; em redes dual-stack pode haver falso bloqueio, mitigado pela variante 'digitar o código quando o IP divergir'.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O risco existe e é inerente à decisão de um clique de 17/11/2026. connectPage (routes-v1.ts:242-297) mostra o botão a qualquer ADMINISTRADOR que abra o link, e nada liga o pedido à máquina que o criou: pairingRequest (410-446) é anônimo e só prova a posse de uma chave autogerada. A severidade média se justifica, porque o vínculo dá escrita de frequência, ocorrências e relatórios. A evidência cita uma linha que não existe: frequency-http-v2.ts tem 173 linhas. As operações aceitas pelo coletor passam por handleCollectorFrequencyRequestV2 (111-133), e a lista de operações do coletor aparece em 151-161. A correção precisa tratar os pareamentos já pendentes no deploy, que terão client_scope NULL, e exige confirmação do responsável porque altera a decisão registrada em docs/infra/COLLECTOR_AUTH_PREPARATION.md:3-13.
+
+</details>
+
 ---
 
-### SEG-006 · MÉDIA · Endpoints anônimos do coletor abrem conexão e executam SQL de escrita em qualquer caminho, sem limite de taxa
+### SEG-005 · MÉDIA · Revogação de sessão do ADM ("Sair") nunca é lida como revogada: o adaptador converte boolean em 1 e a checagem compara com true
 
 | Campo | Valor |
 |---|---|
-| Local | [`server/collector/routes-v1.ts:494-531`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/routes-v1.ts#L494-L531) |
+| Local | [`server/gradebook/persistence/postgres/postgres-database-v1.ts:150-153`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/postgres-database-v1.ts#L150-L153) |
 | Categoria | seguranca |
 | Severidade | MÉDIA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X4 |
-| Outros locais | [`server/collector/http-v1.ts:127-145`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/http-v1.ts#L127-L145)<br>[`server/collector/runtime-v1.ts:87-135`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/runtime-v1.ts#L87-L135)<br>[`server/collector/routes-v1.ts:101-111`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/routes-v1.ts#L101-L111)<br>[`server/collector/routes-v1.ts:182-211`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/collector/routes-v1.ts#L182-L211) |
+| Verificação | confirmado pelo verificador adversarial; reconfirmado por 2ª verificação independente (impacto real) |
+| Lote(s) de origem | C14 |
+| Outros locais | [`server/auth/session-revocation-v1.ts:50-55`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/session-revocation-v1.ts#L50-L55)<br>[`server/auth/session.ts:143`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/session.ts#L143)<br>[`tests/gradebook/postgres-adapters/postgres-database-v1.test.ts:185-196`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/postgres-adapters/postgres-database-v1.test.ts#L185-L196) |
 
 **Evidência**
 
 `````ts
-routes-v1.ts:500-503 trata como do coletor QUALQUER caminho que comece com '/api/frequency-collector/' ou '/frequency-collector/'. Em seguida, sem nenhuma autenticação, 517-521 faz `const runtime = await createCollectorRuntimeV1(env, dependencies, { pairingRoute });`. Essa chamada (runtime-v1.ts:97-116) abre uma conexão COLLECTOR_DB e executa `await pairings.retireExpiredUnclaimed();` (um UPDATE com CTE FOR UPDATE). Nas rotas de pareamento roda também `purgeFinished()`, que soma mais 3 consultas. Só DEPOIS disso runtimeRoute (471-491) descobre que o caminho não existe: pairingRequest devolve 405 em 407 (`if (request.method !== 'POST') return notAllowed();`) ou 404 em 468. Rotas com o mesmo custo: '/api/frequency-collector/config' (482-485), que devolve um JSON quase estático; '/challenge', '/access' e '/revoke' (http-v1.ts:127-145), que fazem SELECT com qualquer deviceId; e '/pairings/poll|cancel|claim'. 'device-status' (191-192) roda ANTES de `requireAuth` (195), embora o comentário em 101 diga 'A verified application session can only ask the revocation status'. O ADM (Pages) não tem binding RateLimit (docs/student-portal/SECURITY_1249.md: 'Pages não lista binding RateLimit'), e o papel collector_runtime tem connlimit 8 (snapshot do banco).
+postgres-database-v1.ts:150-153
+  function normalizeValue(column: string, value: unknown): unknown {
+    if (value instanceof Date) return value.toISOString();
+    if (typeof value === 'bigint') return safeInteger(value);
+    if (typeof value === 'boolean') return value ? 1 : 0;
+
+server/auth/session-revocation-v1.ts:50-55 (usa createGradebookPostgresDatabaseV1, ou seja, esta fachada)
+  const rows = await db.query<{ revoked: unknown }>(
+    'SELECT EXISTS (SELECT 1 FROM admin_session.revoked_v1 WHERE sid=$1) AS revoked',
+    [sid],
+  );
+  return rows[0]?.revoked === true;
+
+O postgres.js 3.4.9 converte o OID 16 em boolean JS (node_modules/postgres/cf/src/types.js:23-28: `parse: x => x === 't'`). O próprio teste fixa a conversão: tests/gradebook/postgres-adapters/postgres-database-v1.test.ts:185 (`available: true`) → :196 (`available: 1`). No snapshot de produção, admin_session.revoked_v1 tem 1 linha e idx_scan 4328: as leituras acontecem, mas sempre voltam como "não revogada".
 `````
 
 **Problema**
 
-Qualquer pessoa na Internet pode disparar em massa GET/POST para /api/frequency-collector/<qualquer coisa>. Cada pedido abre uma conexão Hyperdrive para o papel collector_runtime (limite de 8 conexões na origem) e roda ao menos um UPDATE antes de ser recusado. Esse flood degrada ou derruba a coleta de frequência dos computadores legítimos: as requisições deles ficam na fila, estouram o timeout e a coleta é interrompida. É um DoS barato e sem credencial. O comentário de deviceStatus está errado: a rota é anônima.
+O EXISTS devolve true. normalizeRow → normalizeValue troca para 1, e `1 === true` é falso, então isRevoked() sempre retorna false. Só a instância que processou o "Sair" bloqueia o cookie, porque revokeSessionV1 grava `revoked: true` no cache em memória dela (session-revocation-v1.ts:176). Em qualquer outro isolate ou colo do Cloudflare, a consulta ao banco diz "não revogada". Uma cópia do cookie, por exemplo num computador compartilhado, continua aceita por session.ts:143 até o fim de `exp` (horas). Isso contradiz o objetivo declarado em session-revocation-v1.ts:5-10. Os testes não pegam a falha porque trocam a porta por um falso (setSessionRevocationPortForTestsV1). Nenhum outro consumidor da fachada compara só com `=== true`: os demais já aceitam 1 (year-reset-v1.ts:175, import-diagnostics-snapshot-v1.ts:130, relational-performance-v2.ts:339, attendance/service-v2.ts:92).
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) Validar caminho e método ANTES de abrir o runtime. Em routes-v1.ts, logo depois da linha 516 (o desvio de revoke/device-status), acrescentar uma tabela estática:
-```ts
-const RUNTIME_ROUTES_V1 = new Map<string, readonly string[]>([
-  ['/frequency-collector/connect', ['GET', 'POST']],
-  ['/api/frequency-collector/config', ['GET']],
-  ['/api/frequency-collector/frequency', ['POST']],
-  ['/api/frequency-collector/challenge', ['POST']],
-  ['/api/frequency-collector/access', ['POST']],
-  ['/api/frequency-collector/revoke', ['POST']],
-  ['/api/frequency-collector/pairings', ['POST']],
-  ['/api/frequency-collector/pairings/poll', ['POST']],
-  ['/api/frequency-collector/pairings/cancel', ['POST']],
-  ['/api/frequency-collector/pairings/claim', ['POST']],
-]);
-const methods = RUNTIME_ROUTES_V1.get(url.pathname);
-if (!methods) return json({ error: 'Not found' }, 404);
-if (!methods.includes(request.method)) return notAllowed();
-if (request.method === 'POST' && foreignOrigin(request, env)) return denied();
-```
-Com isso, 405/404/origem estrangeira não tocam o banco. O `return json({ error: 'Not found' }, 404)` em 468 continua como defesa.
-2) Aplicar o achado "manutenção do pareamento a cada requisição" (runtime-v1.ts:113-116): assim cada pedido anônimo válido passa a custar uma conexão e um SELECT, sem UPDATE.
-3) Limite de taxa: como Pages não tem binding RateLimit, a forma mínima é uma regra de rate limiting do WAF da Cloudflare para `/api/frequency-collector/*` e `/frequency-collector/*`, por IP (por exemplo, 120 req/min). Pela regra do AGENTS.md, ela só pode ser criada com autorização explícita do responsável. A alternativa em código é um RPC anônimo no Portal reaproveitando checkPortalOperationV1, mas isso muda contrato (ports-v1) e exige issue própria.
-4) Em routes-v1.ts:101, corrigir o comentário para 'Rota anônima: responde só se o par deviceId+keyThumbprint está revogado'. Se não houver consumidor que precise dela anônima, mover a rota para depois de requireAuth.
-5) Testes: em tests/collector/routes-v1.test.ts, acrescentar casos 'GET /api/frequency-collector/xyz → 404' e 'GET /api/frequency-collector/challenge → 405', com uma fábrica `dependencies.database` que falha se for chamada. Os casos existentes continuam passando.
-6) Validação: npm run verify. Em produção, conferir que pg_stat_user_tables.seq_scan de collector_auth.pairings para de crescer com pedidos inválidos.
-
-**Ganho**
-
-Fecha um vetor de DoS anônimo contra a coleta de frequência e elimina conexões e escritas no banco causadas por tráfego inválido.
-
-**Risco / cuidados da correção**
-
-Baixo. O mapa precisa listar todas as rotas reais do coletor; se faltar alguma, ela passa a dar 404. A lista acima saiu de runtimeRoute/pairingRequest/http-v1.
-
----
-
-### SEG-007 · MÉDIA · Vínculos: o Worker segue qualquer origem do OneDrive da secretaria indicada na planilha do professor (confused deputy)
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/onedrive-sync/links/graph-links-v1.ts:72-103`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/graph-links-v1.ts#L72-L103) |
-| Categoria | seguranca |
-| Severidade | MÉDIA |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | C12 |
-| Outros locais | [`server/gradebook/onedrive-sync/links/run-link-refresh-v1.ts:203-219`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/run-link-refresh-v1.ts#L203-L219)<br>[`server/gradebook/onedrive-sync/links/refresh-links-v1.ts:231-252`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/refresh-links-v1.ts#L231-L252)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:703-714`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L703-L714)<br>[`docs/gradebook/NOTAS_ONEDRIVE_SYNC.md:149`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/docs/gradebook/NOTAS_ONEDRIVE_SYNC.md#L149) |
-
-**Evidência**
-
-`````ts
-graph-links-v1.ts:86-103 `export function graphLinkItemByPathV1(env, driveId, path, ...) { const encoded = path.split('/')...; return itemOrNullV1(env, `/drives/${encodeURIComponent(driveId)}/root:/${encoded}?$select=...`) }` e :72-83 graphLinkItemV1 por id — resolvem qualquer item do drive, sem lista de origens permitidas.
-refresh-links-v1.ts:231-252 resolveLinkSourcesV1: 'Anything outside the drive is not followed' — dentro do drive, o endereço/caminho relativo gravado no vínculo (Target do externalLinkPath) vira candidato.
-run-link-refresh-v1.ts:203-212 `const item = ref.kind === 'item' ? await this.ports.item(this.input.driveId, ref.itemId) : await this.ports.itemByPath(this.input.driveId, ref.path); if (item && item.id !== this.input.itemId) return item;` e :218 download da origem.
-docs/gradebook/NOTAS_ONEDRIVE_SYNC.md:149 'Papel write do app Graph Backend (Sites.Selected) no site do OneDrive da secretaria'; :105 'Uma área grande, como coluna inteira ou PROCV, é percorrida pelas células que a origem tem'; :110 até 50.000 células novas por vínculo.
-`````
-
-**Problema**
-
-As planilhas de destino (as dos professores, na pasta escolhida no painel) são editáveis pelos professores, mas quem decide de onde vêm os valores é o conteúdo da própria planilha: o Worker lê o vínculo, procura a origem por id ou caminho em todo o OneDrive da secretaria, baixa-a com a identidade do app (acesso a todo o site) e copia para o cache do vínculo as células que as fórmulas usam (acrescentando até 50.000 células). Um professor que crie, na sua planilha, uma referência externa para outro arquivo do OneDrive da secretaria ao qual ele não tem acesso (ex.: algo em ADMINISTRATIVO/, como a Relação com dados pessoais de alunos ou planilhas administrativas) recebe esses valores na próxima atualização, ao abrir a planilha. O Worker atua com privilégio maior que o do autor do vínculo, sem restrição de origem e sem trilha além do registro técnico 'links'. Hoje as origens legítimas são só a Relação 2026 e 3 simulados (doc :136).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Restringir as origens a uma lista permitida, verificada no próprio refresh:
-1) run-link-refresh-v1.ts (LinkRefreshInputV1, :15-…): acrescentar `allowedSources: { readonly itemIds: readonly string[]; readonly parentIds: readonly string[] }`.
-2) graph-links-v1.ts:18-56: incluir `parentId` em LinkItemV1 (o $select já traz parentReference — ler `parentReference.id`).
-3) run-link-refresh-v1.ts:203-212 — ANTES `if (item && item.id !== this.input.itemId) return item;` DEPOIS `if (item && item.id !== this.input.itemId && allowedSourceV1(item, this.input.allowedSources)) return item;` (com `allowedSourceV1 = (item, allowed) => allowed.itemIds.includes(item.id) || (item.parentId !== null && allowed.parentIds.includes(item.parentId))`). Origem fora da lista cai no caminho já existente de 'vínculo sem origem acessível' (unavailableLinks).
-4) sync-coordinator-v1.ts:703-714 (startLinkRefreshes): montar allowedSources a partir da configuração. Opção sem mudar contrato: ids das fontes de leitura do tipo 'file' (this.sources(), ex.: a Relação) e das pastas de fontes/destinos do tipo 'folder'. Se os simulados ficarem em pasta não cadastrada, é preciso uma lista explícita 'Origens permitidas' em LinkSettingsV1 com ações `links-add-source`/`links-remove-source` em shared/gradebook-contracts/onedrive-sync/onedrive-sync-contract-v1.ts:44-56 — mudança de contrato compartilhado: abrir issue [BN][CONTRATO] antes.
-5) Antes de ativar a verificação, cadastrar as 4 origens atuais e rodar 'Conferir tudo' para confirmar zero 'sem origem acessível' nas 18 planilhas.
-Testes: tests/gradebook/onedrive-sync/links-v1.test.ts — destino com vínculo para um arquivo fora da lista: bytes inalterados e unavailableLinks = 1; dentro da lista: cache atualizado como hoje.
-
-**Ganho**
-
-Impede que a automação com permissão de escrita em todo o site seja usada para copiar dados de arquivos administrativos para planilhas de professores; alinha o alcance do Worker ao uso aprovado (Relação e simulados).
-
-**Risco / cuidados da correção**
-
-Médio: vínculo legítimo não cadastrado deixa de ser atualizado (aparece como sem origem acessível). Mitigar cadastrando as origens atuais antes de publicar.
-
----
-
-### SEG-008 · MÉDIA · Atualização de vínculos entre planilhas lê qualquer arquivo do OneDrive da secretaria com a identidade do app, a partir de endereços escritos dentro da planilha (inclusive com “..”)
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/onedrive-sync/links/refresh-links-v1.ts:208-251`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/refresh-links-v1.ts#L208-L251) |
-| Categoria | seguranca |
-| Severidade | MÉDIA |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X3 |
-| Outros locais | [`server/gradebook/onedrive-sync/links/graph-links-v1.ts:86-103`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/graph-links-v1.ts#L86-L103)<br>[`server/graph/request-policy-v1.ts:21-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/graph/request-policy-v1.ts#L21-L36)<br>[`server/gradebook/onedrive-sync/links/run-link-refresh-v1.ts:204-218`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/run-link-refresh-v1.ts#L204-L218)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:703`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L703) |
-
-**Evidência**
-
-`````ts
-refresh-links-v1.ts:208-215 (pathFromAddressV1)
-  return raw.startsWith(base.pathname) ? decodedV1(raw.slice(base.pathname.length)) : null;   // sem normalizar: '/personal/<conta>/Documents/../../x' vira '../../x'
-refresh-links-v1.ts:242-243
-  if (link.cache.itemId && link.cache.driveId === drive.driveId)
-    candidates.push({ kind: 'item', driveId: drive.driveId, itemId: link.cache.itemId });
-graph-links-v1.ts:92-101
-  const encoded = path.split('/').filter(Boolean).map((piece) => encodeURIComponent(piece)).join('/');
-  ... `/drives/${encodeURIComponent(driveId)}/root:/${encoded}?$select=${LINK_ITEM_FIELDS_V1}`
-server/graph/request-policy-v1.ts:21-35 (graphUrlV1): new URL(...) resolve '..' e só exige url.pathname.startsWith('/v1.0/').
-Verificado com node: new URL('https://graph.microsoft.com/v1.0/drives/D/root:/../../../users/U/drive/root:/x.xlsx') → /v1.0/users/U/drive/root%3A/x.xlsx
-run-link-refresh-v1.ts:204-218: find() aceita qualquer item diferente do destino; read() faz download(this.input.driveId, item.id) e os valores são gravados no destino.
-`````
-
-**Problema**
-
-Os destinos são planilhas dos professores, editáveis por eles. Os alvos dos vínculos (xl/externalLinks/_rels/*.rels, TargetMode External) e o link.cache.itemId vêm do conteúdo do arquivo. O Worker resolve essas fontes com o app Graph Backend (papel write via Sites.Selected no OneDrive da secretaria, docs/gradebook/NOTAS_ONEDRIVE_SYNC.md:149) e copia os valores para a planilha do professor. Nada limita as fontes às pastas configuradas pelo administrador: quem edita uma planilha sincronizada pode criar um vínculo para outro arquivo do mesmo drive (planilha de outro professor, Relação com dados de alunos) e o refresh preenche as células com dados que essa pessoa não conseguiria abrir com as próprias permissões (confused deputy). Além disso, segmentos '..' escapam do drive na URL do Graph: Sites.Selected bloqueia outros drives, mas o app ainda emite GETs a endpoints arbitrários de /v1.0 (ex.: /users/{id}, /groups/{id}, cobertos por User.Read.All/GroupMember) escolhidos pelo conteúdo da planilha.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Restringir fontes às pastas configuradas. Em run-link-refresh-v1.ts (tipo LinkRefreshInputV1, ~linha 17) acrescentar allowedFolders: readonly string[]; preencher em server/gradebook/onedrive-sync/sync-coordinator-v1.ts:703 (chamada refreshLinksV1) com os caminhos já guardados pelo coordenador (path de links-add-target e de add-source/set-folder do ano). Em run-link-refresh-v1.ts:210:
-ANTES: if (item && item.id !== this.input.itemId) return item;
-DEPOIS: if (item && item.id !== this.input.itemId && insideAllowedV1(item.folderPath, this.input.allowedFolders)) return item;
-com insideAllowedV1 = (folder, roots) => folder !== null && roots.some((root) => folder === root || folder.startsWith(root + '/')). Fonte fora conta em unavailable (contador existente), sem texto novo de interface. Ajustar o worker workers/notas-onedrive-sync/index.ts (linkRefreshInputV1, ~linha 405) para validar o novo campo como array de strings.
-2) Recusar travessia antes do Graph — graph-links-v1.ts:92-97:
-ANTES: const encoded = path.split('/').filter(Boolean).map((piece) => encodeURIComponent(piece)).join('/');
-DEPOIS: const pieces = path.split('/').filter(Boolean); if (pieces.some((p) => p === '.' || p === '..')) return Promise.resolve(null); const encoded = pieces.map(encodeURIComponent).join('/');
-E em refresh-links-v1.ts:208-215 devolver null quando o caminho decodificado tiver segmento '..' (mesma regra de pathFromRelativeV1, linhas 218-228).
-3) Defesa em profundidade em server/graph/request-policy-v1.ts:21-26: antes do new URL, rejeitar caminho relativo cujo trecho antes de '?' contenha segmento '.' ou '..' (throw new Error('Graph URL is outside the approved API')). Vale para todo chamador do Graph.
-4) Testes em tests/gradebook/onedrive-sync/links-v1.test.ts: endereço absoluto com '/../', com '%2F..%2F', cache.itemId de arquivo fora das pastas → fonte indisponível; teste de graphUrlV1 com '/drives/x/root:/../../users' → lança.
-5) Validação: antes do deploy, listar os vínculos atuais (painel de links) e confirmar que todas as fontes legítimas estão dentro de pastas configuradas; depois, um vínculo para fora aparece como indisponível.
-
-**Ganho**
-
-Elimina a extração de dados entre arquivos do OneDrive da secretaria por quem edita uma planilha sincronizada e remove requisições ao Graph controladas pelo conteúdo da planilha.
-
-**Risco / cuidados da correção**
-
-Vínculos legítimos para fontes fora das pastas configuradas deixam de atualizar até o administrador cadastrar essas pastas.
-
----
-
-### SEG-009 · MÉDIA · Leitor ZIP próprio descompacta partes da planilha sem limite de tamanho (zip bomb derruba o Worker de sincronização)
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/onedrive-sync/links/zip-package-v1.ts:107-127`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/zip-package-v1.ts#L107-L127) |
-| Categoria | seguranca |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X3 |
-| Outros locais | [`server/gradebook/onedrive-sync/links/refresh-links-v1.ts:186`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/refresh-links-v1.ts#L186)<br>[`server/gradebook/onedrive-sync/links/recalc/workbook-model-v1.ts:173`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/workbook-model-v1.ts#L173)<br>[`server/gradebook/onedrive-sync/links/formula-references-v1.ts:93`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/formula-references-v1.ts#L93)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:692`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L692) |
-
-**Evidência**
-
-`````ts
-zip-package-v1.ts:107-116
-async function streamBytesV1(input, transform) {
-  const writer = transform.writable.getWriter();
-  const written = writer.write(input).then(() => writer.close());
-  const [out] = await Promise.all([new Response(transform.readable).arrayBuffer(), written]);
-  return new Uint8Array(out);
-}
-zip-package-v1.ts:118-126
-export async function readZipEntryV1(pkg, name) {
-  ...
-  const inflated = await streamBytesV1(entry.data, new DecompressionStream('deflate-raw'));
-  if (inflated.length !== entry.size || crc32V1(inflated) !== entry.crc32)
-    throw new ZipFormatError(`checksum mismatch in ${name}`);
-Chamadores com conteúdo da planilha: refresh-links-v1.ts:186,192,659,679; recalc/workbook-model-v1.ts:152,173,347,354; formula-references-v1.ts:93. O limite NOTAS_MAX_WORKBOOK_BYTES (sync-coordinator-v1.ts:692) vale só para o arquivo comprimido baixado.
-`````
-
-**Problema**
-
-O tamanho descompactado declarado (entry.size) é conhecido antes, mas o código infla a parte inteira na memória e só depois compara. Uma planilha sincronizada (professores podem subir nova versão) com uma parte xl/externalLinks/*.xml ou xl/workbook.bin comprimida 1000:1 (poucos MB → GB) estoura os 128 MB do isolate do notas-onedrive-sync, derrubando também o trabalho concorrente (outros arquivos, alarme do coordenador), e o arquivo volta à fila a cada ciclo (negação de serviço persistente). O SheetJS usado em process-workbook e readSourceValuesV1 também não tem teto de descompressão.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) zip-package-v1.ts: criar const MAX_PART_BYTES_V1 = 32 * 1024 * 1024 (ajustar ao maior part legítimo medido, com folga).
-2) readZipEntryV1 (linhas 118-127):
+1) server/auth/session-revocation-v1.ts:49-56. A decisão deixa de depender do valor boolean, que a fachada converte em 1/0 (postgres-database-v1.ts:153).
 ANTES:
-  if (entry.method === 0) return entry.data;
-  if (entry.method !== 8) throw new ZipFormatError(...);
-  const inflated = await streamBytesV1(entry.data, new DecompressionStream('deflate-raw'));
+    isRevoked: (sid) =>
+      withDatabase(async (db) => {
+        const rows = await db.query<{ revoked: unknown }>(
+          'SELECT EXISTS (SELECT 1 FROM admin_session.revoked_v1 WHERE sid=$1) AS revoked',
+          [sid],
+        );
+        return rows[0]?.revoked === true;
+      }),
 DEPOIS:
-  if (entry.size > MAX_PART_BYTES_V1) throw new ZipFormatError(`part too large: ${name}`);
-  if (entry.method === 0) return entry.data;
-  if (entry.method !== 8) throw new ZipFormatError(...);
-  const inflated = await inflateBoundedV1(entry.data, entry.size);
-onde inflateBoundedV1 lê transform.readable.getReader() em blocos, soma os bytes e faz reader.cancel() + throw ZipFormatError quando o total passa de entry.size (o tamanho declarado pode mentir). streamBytesV1 continua só para a compressão em rewriteZipPackageV1:164.
-3) Antes de XLSX.read (process-workbook-v1 e readSourceValuesV1 usado em run-link-refresh-v1.ts:225), chamar readZipPackageV1(bytes) e recusar quando a soma de entry.size passar de um teto (varre só o diretório central, sem inflar).
-4) Garantir que 'part too large' vire resultado permanente (codeOfV1 / permanentSourceErrorV1 em run-link-refresh-v1.ts) para não reprocessar a cada minuto.
-5) Testes: zip com entry.size declarado de 1 GB → ZipFormatError sem alocar; zip com size declarado pequeno e inflação maior → abortado. Rodar tests/gradebook/onedrive-sync/links-v1.test.ts.
+    isRevoked: (sid) =>
+      withDatabase(async (db) => {
+        const rows = await db.query<{ revoked: unknown }>(
+          'SELECT 1 AS revoked FROM admin_session.revoked_v1 WHERE sid=$1 LIMIT 1',
+          [sid],
+        );
+        return rows.length > 0;
+      }),
+Não acrescente filtro por expires_at: a validade já vem do `exp` do cookie, conferido em session.ts:138-142.
+
+2) Não altere normalizeValue em server/gradebook/persistence/postgres/postgres-database-v1.ts:150-153. O teste tests/gradebook/postgres-adapters/postgres-database-v1.test.ts:196 e vários consumidores dependem da conversão para 1/0. O JSDoc avisando para nunca comparar com `=== true` é opcional.
+
+3) Teste de regressão em um arquivo novo, tests/admin-session-revocation-postgres-v1.test.ts. Precisa ser um arquivo separado porque o vi.mock vale para o arquivo inteiro e não deve afetar os testes atuais com memoryPort. O teste passa pela fachada real, incluindo normalizeRow:
+
+// @vitest-environment node
+import { afterEach, expect, it, vi } from 'vitest';
+
+const driver = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[] }));
+vi.mock('../server/gradebook/persistence/postgres/postgres-database-v1', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../server/gradebook/persistence/postgres/postgres-database-v1')>();
+  return {
+    ...actual,
+    createGradebookPostgresDatabaseV1: async () =>
+      actual.createGradebookPostgresDatabaseFromSqlV1({
+        unsafe: async () => Object.assign([...driver.rows], { count: driver.rows.length }),
+        end: async () => undefined,
+      } as never),
+  };
+});
+
+import { isSessionRevokedV1, setSessionRevocationPortForTestsV1 } from '../server/auth/session-revocation-v1';
+import { testEnv } from './fixtures';
+
+const env = { ...testEnv, PROD_DB: { connectionString: 'postgres://synthetic' } } as never;
+const exp = Math.floor(Date.now() / 1000) + 3600;
+afterEach(() => setSessionRevocationPortForTestsV1(undefined));
+
+it('lê como revogada a sessão gravada no banco, atravessando a fachada real', async () => {
+  setSessionRevocationPortForTestsV1(undefined); // usa a porta Postgres e limpa o cache
+  driver.rows = [{ revoked: 1 }]; // o driver devolve int4 para SELECT 1
+  expect(await isSessionRevokedV1(env, 'AAAAAAAAAAAAAAAAAAAAAA', exp)).toBe(true);
+});
+
+it('não revoga quando o banco não tem o sid', async () => {
+  setSessionRevocationPortForTestsV1(undefined);
+  driver.rows = [];
+  expect(await isSessionRevokedV1(env, 'BBBBBBBBBBBBBBBBBBBBBB', exp)).toBe(false); // sid diferente: o cache por sid não interfere
+});
+
+Rode o primeiro caso também com `driver.rows = [{ revoked: true }]`, que é a forma que o driver entrega para EXISTS. No código atual ele falha, porque a fachada converte em 1 e a comparação é `=== true`; com a correção, passa.
+
+4) Validação: rode `npm run verify` no head final e publique pelo workflow oficial. Depois, em produção: faça login, copie o cookie para outro navegador em outra rede e clique em "Sair" no primeiro. Espere mais de 30 s (NOT_REVOKED_CACHE_MS_V1) e chame /api/me com a cópia. O esperado é 401.
 
 **Ganho**
 
-Memória limitada e previsível no Worker de sincronização; um único arquivo malicioso ou corrompido deixa de derrubar a sincronização da escola.
+O controle de segurança passa a funcionar de fato: o logout invalida a sessão em todas as instâncias, não só na que atendeu o "Sair".
 
 **Risco / cuidados da correção**
 
-Uma planilha legítima com parte acima do teto deixa de sincronizar; escolher o teto com folga e registrar o código no log.
+Baixo. Muda só uma consulta, e o índice PK de sid continua sendo usado.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: O bug existe. postgres.js 3.4.9 converte o OID 16 em boolean JS (node_modules/postgres/cf/src/types.js:23-28, `parse: x => x === 't'`). Os parsers padrão continuam ativos com fetch_types:false (types.js:184). Na fachada, normalizeValue (postgres-database-v1.ts:153) troca boolean por 1/0, e o teste fixa esse comportamento (postgres-database-v1.test.ts: `available: true` vira `available: 1`). session-revocation-v1.ts:55 compara `rows[0]?.revoked === true`, o que sempre dá false quando a resposta vem do banco. O cache em memória só guarda `revoked: true` na instância que atendeu o "Sair" (revokeSessionV1). Em qualquer outra instância, readSession (session.ts:143) aceita o cookie copiado até `exp`. Os testes de revogação (tests/admin-session-revocation-v1.test.ts) substituem a porta por um falso em memória e por isso não detectam o problema. Os outros `=== true` do repositório (signal-store-v1, health-history-v1, account-*) usam o SQL próprio do Portal, não esta fachada. A severidade alta é justa: um controle de segurança anunciado não funciona entre instâncias. A correção (`SELECT 1 ... LIMIT 1` mais `rows.length > 0`) é mínima e segura. No teste de regressão, use `vi.mock(path, async (importOriginal) => { const actual = await importOriginal(); return { ...actual, createGradebookPostgresDatabaseV1: async () => actual.createGradebookPostgresDatabaseFromSqlV1(...) }; })`. Sem importOriginal, a função FromSql do próprio módulo mockado fica indefinida. O defeito está na comparação em session-revocation-v1.ts:55; as linhas citadas da fachada mostram a causa.
+
+2ª verificação: O defeito existe e ocorre sempre em produção. A severidade justa é média, não alta: explorar a falha exige que o cookie já tenha sido roubado antes, e a janela de uso continua limitada. Conferi no HEAD 3eead67; nesses caminhos ele é idêntico ao f0b1f6c, porque o diff entre os dois não mostra mudança em server/auth nem em server/gradebook/persistence/postgres.
+
+O fluxo completo:
+1) POST /auth/logout (functions/[[path]].ts:359-364) chama readSession e, depois, revokeSessionV1(env, sid, exp).
+2) revokeSessionV1 (server/auth/session-revocation-v1.ts:176) grava `revoked: true` só no Map em memória do isolate que atendeu o pedido e insere o sid em admin_session.revoked_v1 (linhas 59-63).
+3) Em qualquer outro pedido, readSession (server/auth/session.ts:143, `if (session.sid !== undefined && (await isSessionRevokedV1(env, session.sid, exp))) return null;`) consulta postgresRevocationV1.isRevoked. Ele executa `SELECT EXISTS (...) AS revoked` e retorna `rows[0]?.revoked === true` (session-revocation-v1.ts:51-55).
+4) Essa consulta passa pela fachada createGradebookPostgresDatabaseV1. O método query chama executeNative, que monta as linhas com `Array.from(result, normalizeRow)` (postgres-database-v1.ts:236). Em normalizeRow, normalizeValue converte boolean com `if (typeof value === 'boolean') return value ? 1 : 0;` (linha 153).
+5) O driver postgres 3.4.9 continua convertendo o OID 16 em boolean JS mesmo com `fetch_types: false`. O parser `boolean: { from: 16, parse: x => x === 't' }` está em node_modules/postgres/cf/src/types.js e entra pelo mergeUserTypes em index.js:500. fetch_types só controla a busca dos tipos de array. Portanto EXISTS chega como `true`, vira `1`, e `1 === true` é falso. isRevoked devolve false para qualquer sid lido do banco.
+6) O próprio teste da fachada fixa a conversão: tests/gradebook/postgres-adapters/postgres-database-v1.test.ts:185 (`available: true`) espera :196 (`available: 1`). Os testes de revogação substituem a porta por memoryPort (tests/admin-session-revocation-v1.test.ts:26-39) e nunca exercitam esse caminho.
+7) O snapshot de produção mostra a tabela ativa: `admin_session.revoked_v1: 1 / ins 1 / del 0 / idx 4328`. As leituras acontecem, mas todas são interpretadas como "não revogada".
+
+Nenhuma outra camada compensa: não há outra checagem de revogação, e o middleware aceita o cookie selado válido até `exp`. O cache em memória só protege o isolate que atendeu o "Sair". No Cloudflare Pages Functions, pedidos de outra rede, colo ou isolate não enxergam esse cache. O resultado é que o recurso anunciado (session-revocation-v1.ts:5-10 e migrations/admin-session/0001_revoked_session_v1.sql) não funciona entre instâncias.
+
+Por que média e não alta:
+a) O ataque exige um cookie já copiado, e esse cookie é `__Host-`, HttpOnly e Secure, com CSP estrita sem 'unsafe-inline'. Para tê-lo, o atacante precisa de malware, de acesso físico ao navegador com a sessão aberta ou de outra falha. O "Sair" no próprio computador compartilhado continua apagando o cookie daquele navegador (clearCookie em functions/[[path]].ts:366-367). Quem usa o computador depois não herda a sessão.
+b) A falha só faz diferença no caso em que a vítima clica em "Sair" depois do roubo. Se a vítima não sai, o cookie roubado valeria até `exp` de qualquer forma. O sistema volta ao comportamento anterior à decisão A25, sem abrir um acesso novo.
+c) A janela é limitada. Sessões com poder de escrita, por papel ou por área, têm teto de 8 h (WRITE_SESSION_MAX_HOURS em session.ts:47, aplicado nas linhas 138-143 e 151-153). Sessões somente leitura vão no máximo a 12 h (SESSION_DURATION_OPTIONS_HOURS = [4, 8, 12]).
+
+É uma falha determinística de um controle de defesa em profundidade em um painel com dados de estudantes. Merece correção prioritária, mas não tem a explorabilidade direta de uma falha alta.
+
+A correção proposta no achado é correta no essencial: `SELECT 1 ... LIMIT 1` mais `rows.length > 0` resolve, usa o índice da PK e não altera a conversão global, da qual dependem year-reset-v1, import-diagnostics-snapshot-v1, relational-performance-v2 e attendance/service-v2. O passo 3 (teste de regressão), porém, está incompleto. Um vi.mock sem importOriginal deixa createGradebookPostgresDatabaseFromSqlV1 indefinida dentro do módulo mockado. Além disso, o cache por sid faz o segundo caso herdar o resultado do primeiro se o mesmo sid for reutilizado. O campo fix traz a versão completa.
+
+</details>
 
 ---
 
-### SEG-010 · MÉDIA · Cota administrativa contornável com barra final ou maiúsculas nas rotas de Pages Functions (import-persistence, import-diagnostics, bootstrap)
+### SEG-006 · MÉDIA · Cota administrativa contornável com barra final ou maiúsculas nas rotas de Pages Functions (import-persistence, import-diagnostics, bootstrap)
 
 | Campo | Valor |
 |---|---|
@@ -722,94 +644,7 @@ Verificador: Confirmado no código e no roteador real. public/_routes.json inclu
 
 ---
 
-### SEG-011 · MÉDIA · Delegado de área recebe 'platform.settings.write' sem ter a capability; a checagem no Portal virou tautologia
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/student-portal/admin-client/pages-context-v1.ts:25-36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin-client/pages-context-v1.ts#L25-L36) |
-| Categoria | seguranca |
-| Severidade | MÉDIA |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X4 |
-| Outros locais | [`server/student-portal/http/admin/handler-v1.ts:87-103`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/http/admin/handler-v1.ts#L87-L103)<br>[`server/student-portal/http/admin/handler-v1.ts:153-155`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/http/admin/handler-v1.ts#L153-L155)<br>[`server/student-portal/composition/admin-v1.ts:36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/admin-v1.ts#L36)<br>[`server/student-portal/admin/api-v1.ts:83`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/api-v1.ts#L83)<br>[`server/student-portal/admin/api-v1.ts:144`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/admin/api-v1.ts#L144)<br>[`server/student-portal/composition/reconciliation-v1.ts:27`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/reconciliation-v1.ts#L27)<br>[`server/auth/capabilities.ts:34-42`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/capabilities.ts#L34-L42) |
-
-**Evidência**
-
-`````ts
-pages-context-v1.ts:25-27: `const capability = write ? 'platform.settings.write' : 'platform.settings.read'; const capabilities = capabilitiesForSession(session); if (!areas.some((area) => capabilities.includes(areaCapabilityV1(area)))) return 'forbidden';`. A capability devolvida no contexto (34) é decidida pelo tipo de chamada, não pela sessão. Antes do commit fc6ceb2 (#1513) havia `if (!capabilitiesForRoles(session.roles).includes(capability)) return 'forbidden';`. handler-v1.ts:96 sempre pede write=true para comandos. Do lado do Portal, as barreiras continuam comparando esse campo: composition/admin-v1.ts:36 `(kind === 'command' && trusted.data.capability !== 'platform.settings.write')`, admin/api-v1.ts:83 e :144 (audit-detail/links-preview/bulk-preview) e composition/reconciliation-v1.ts:27. Comandos atendidos por esse caminho (admin-v1.ts contrato): 'links-close' (encerramento anual de vínculos), 'population-start', 'settings-set' em escopo escola, 'school-calendar-set', 'school-bells-set', 'qr-batch', 'sessions-revoke'.
-`````
-
-**Problema**
-
-Quem recebeu só a área 'painel-do-aluno' recebe no RPC do Portal um contexto que afirma 'platform.settings.write', capability que a sessão não tem (capabilities.ts:9-24 dá essa capability apenas ao ADMINISTRADOR). Todas as checagens do Portal que dependem desse campo ficaram sem efeito, inclusive para comandos anuais e destrutivos, como encerrar todos os vínculos ou reiniciar a população. O commit de #1513 diz 'cada rota cobra a sua área'. Se a intenção for que o delegado opere todo o Painel, o campo continua enganoso e qualquer RPC futuro que use 'platform.settings.write' como 'é administrador' ficará aberto por engano. Se a intenção não for essa, é escalonamento de privilégio.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-Confirmar com o responsável quais comandos o delegado de área pode executar. Depois:
-1) pages-context-v1.ts:25-27: devolver a capability real e o tipo de autoridade:
-```ts
-const capabilities = capabilitiesForSession(session);
-if (!areas.some((a) => capabilities.includes(areaCapabilityV1(a)))) return 'forbidden';
-const administrator = capabilities.includes('platform.settings.write');
-const capability = write && administrator ? 'platform.settings.write' : 'platform.settings.read';
-```
-Acrescentar `delegatedWrite: write && !administrator` ao contexto. Isso muda o contrato trustedAdminContextV1 (shared/student-portal-contracts/admin-v1.ts:39-49) e exige issue [CONTRATO] própria.
-2) Mais simples, sem mudar contrato: em handler-v1.ts commandBindingV1 (87-103), recusar no ADM os comandos reservados ao administrador quando `!capabilitiesForSession(session).includes('platform.settings.write')`, com uma lista fechada, por exemplo `['links-close','population-start','school-calendar-set','school-bells-set']` e `settings-set`/`settings-inherit` quando `scope.kind === 'school'`. Para isso, verifiedPagesContextV1 passa a receber `requireAdministrator: boolean`, e a linha 27 ganha `if (requireAdministrator && !capabilities.includes('platform.settings.write')) return 'forbidden';`.
-3) Nos dois casos, renomear ou comentar no Portal (composition/admin-v1.ts:36, api-v1.ts:83/144, reconciliation-v1.ts:27) que o campo significa 'chamada de escrita autorizada pela área', para não reaparecer como prova de administrador.
-4) Testes: tests/admin-access-areas-v1.test.ts ganha um caso 'delegado da área painel-do-aluno não executa links-close' (se for essa a decisão). Os testes de handler-v1 continuam válidos.
-5) Validação: npm run verify e um teste manual com uma conta delegada.
-
-**Ganho**
-
-Torna explícito e verificável quem pode executar operações anuais e destrutivas do Portal, e impede que o campo 'capability' seja usado por engano como prova de administrador.
-
-**Risco / cuidados da correção**
-
-Médio: pode retirar de delegados ações que hoje executam. Exige decisão do responsável sobre o escopo da área.
-
----
-
-### SEG-012 · MÉDIA · Dados com aparência real (prenomes de docentes) em teste público de uma migration pontual já superada
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/gradebook/import/qualitative-corrections-855-migration.test.ts:18-162`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/import/qualitative-corrections-855-migration.test.ts#L18-L162) |
-| Categoria | seguranca |
-| Severidade | MÉDIA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T2 |
-| Outros locais | [`migrations/gradebook-simplified/0010_qualitative_corrections_2026_v1.sql:21-33`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0010_qualitative_corrections_2026_v1.sql#L21-L33)<br>[`migrations/gradebook-simplified/0012_current_state_cleanup_v1.sql:40`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/migrations/gradebook-simplified/0012_current_state_cleanup_v1.sql#L40) |
-
-**Evidência**
-
-`````ts
-As linhas 20-21 inserem em gradebook.professor três prenomes próprios (não sintéticos, ao contrário do restante do repositório, que usa 'SINTETICO'/'TESTE'). Eles são idênticos aos da migration migrations/gradebook-simplified/0010_qualitative_corrections_2026_v1.sql:21-33, que corrige linhas de produção por `p.nome=c.professor` (linha 49). Por isso os nomes coincidem necessariamente com cadastros reais. O teste também afirma histórico: :106-112 `instrumento_historico` = 13 e :113-120 `nota_historico` = 12, mas a migration 0012_current_state_cleanup_v1.sql:40 executa `DELETE FROM gradebook.nota_historico` (o db-snapshot mostra nota_historico com 0 linhas). A 0010 já roda em cadeia em tests/gradebook/relational-schema/current-state-cleanup-863.test.ts:24 e function-execute-1128.test.ts.
-`````
-
-**Problema**
-
-O repositório é público e o teste replica nomes de pessoas reais da escola. A regra do AGENTS.md proíbe dados reais (o critério A7 cobre PII em código). Além disso, o teste protege uma correção pontual de 2026 já aplicada, cujo efeito de histórico foi apagado depois pela 0012. Não protege comportamento atual (critério 1).
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Apagar tests/gradebook/import/qualitative-corrections-855-migration.test.ts. A cadeia de migrations continua exercitada pelos testes 863/1128.
-2) Abrir uma issue [BN] para decidir sobre os nomes na própria migration 0010 (linhas 21-33). É uma migration aplicada e referenciada em server/gradebook/recovery/current-gradebook-schema-v1.ts, então qualquer reescrita precisa considerar a integridade da recuperação. Não alterar sem autorização.
-3) Se a correção da 0010 ainda precisar de cobertura, criar uma variante com um mapa sintético. Isso só é possível se a migration deixar de casar por nome; caso contrário, aceitar não ter o teste.
-Validar com `npx vitest run tests/gradebook/relational-schema` e grep pelos prenomes em tests/ (deve retornar vazio).
-
-**Ganho**
-
-Tira PII aparente de uma cópia pública adicional e remove um teste de código pontual já superado (162 linhas).
-
-**Risco / cuidados da correção**
-
-Baixo para o teste. A mudança na migration exige decisão do responsável.
-
----
-
-### SEG-013 · MÉDIA · Nome próprio completo com aparência de pessoa real em fixture de teste (repositório público)
+### SEG-007 · MÉDIA · Nome próprio completo com aparência de pessoa real em fixture de teste (repositório público)
 
 | Campo | Valor |
 |---|---|
@@ -850,117 +685,85 @@ Verificador: Conferido: admin-failure-detail-v1.test.ts:8 usa um prenome e sobre
 
 ---
 
-### SEG-014 · BAIXA · Verificação de cache e pool do Hyperdrive no deploy ignora o COLLECTOR_DB
+### SEG-008 · BAIXA · Checkouts que guardam o GITHUB_TOKEN no disco e workflow de frequência sem concurrency
 
 | Campo | Valor |
 |---|---|
-| Local | [`.github/workflows/deploy-cloudflare-pages.yml:229-237`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-cloudflare-pages.yml#L229-L237) |
+| Local | [`.github/workflows/frequency-postgres-v2.yml:46`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/frequency-postgres-v2.yml#L46) |
 | Categoria | seguranca |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C01 |
-| Outros locais | [`scripts/hyperdrive-production-v1.ts:4-12`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/scripts/hyperdrive-production-v1.ts#L4-L12)<br>[`wrangler.jsonc:51-54`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/wrangler.jsonc#L51-L54) |
+| Lote(s) de origem | X6, C01 |
+| Outros locais | [`.github/workflows/deploy-student-portal.yml:151-152`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-student-portal.yml#L151-L152)<br>[`.github/workflows/entra-maintenance.yml:518`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/entra-maintenance.yml#L518)<br>[`.github/workflows/frequency-postgres-v2.yml:58-64`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/frequency-postgres-v2.yml#L58-L64) |
 
 **Evidência**
 
 `````yaml
-O passo "Verify dedicated Hyperdrive cache and pool budgets" (229-237) roda `node --experimental-strip-types scripts/hyperdrive-production-v1.ts --apply`. O script cobre só duas configurações (scripts/hyperdrive-production-v1.ts:4-12): `{ name: 'gradebook', id: '476b4175…' }` e `{ name: 'portal', id: '46ac2fcb…' }`. O mesmo workflow exige o binding `COLLECTOR_DB` = '74fa00272a0b420582ccb5e55be6356f' (linha 194), e docs/infra/COLLECTOR_AUTH_PREPARATION.md:75-77 define para ele "collector_runtime, cache desligado … limite Hyperdrive de 5 conexões".
+frequency-postgres-v2.yml:46:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+deploy-student-portal.yml:151-152 (job runtime-proof, environment: production, com CLOUDFLARE_DEPLOY_TOKEN):
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+entra-maintenance.yml:518:
+          GRAPH_ACCESS_TOKEN="$token"             ENTRA_MAINTENANCE_CLIENT_ID="${{ vars.ENTRA_MAINTENANCE_CLIENT_ID }}" ...
 `````
 
 **Problema**
 
-O deploy detecta e corrige deriva (cache ligado ou pool acima do orçamento) nos Hyperdrives do Banco e do Portal, mas não no do coletor, que atende autenticação de dispositivos (challenges, oauth_grants, pairings). Se o cache for religado no painel, o deploy segue verde e leituras SELECT de autenticação podem vir do cache do Hyperdrive. Um dispositivo revogado ou um desafio consumido podem aparecer válidos até o fim do max_age.
+Todos os outros checkouts usam `persist-credentials: false`; estes dois não. Neles o GITHUB_TOKEN fica gravado em .git/config, legível por qualquer script ou dependência executada no job. No runtime-proof, o job roda `npm run verify` (todo o código e os testes do repositório) num ambiente que também recebe CLOUDFLARE_DEPLOY_TOKEN. O token é só `contents: read`, por isso a severidade é baixa, mas a exceção quebra o padrão do repositório. O frequency-postgres-v2.yml também não tem `concurrency`: cada push num PR dispara mais 3 jobs com PostgreSQL sem cancelar os anteriores. O artefato dele (linhas 58-64) fica com a retenção padrão de 90 dias. E entra-maintenance.yml:518 interpola `${{ vars.* }}` direto no `run:`, enquanto o resto do arquivo passa valores por `env:`.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) scripts/hyperdrive-production-v1.ts:4-12, acrescente ao array `configurations`:
-```ts
-  {
-    name: 'collector',
-    id: '74fa00272a0b420582ccb5e55be6356f',
-    role: 'collector_runtime',
-    maximum: 5,
-  },
-```
-`hyperdrivePatchV1` já aceita o sufixo de role `.<ref-do-projeto-supabase>` e exige limite >= 5, compatível com o limite de 5 documentado.
-2) Ajuste tests/hyperdrive-production-v1.test.ts: os mocks de fetch passam a ver 3 configurações e as asserções de `result` passam de 2 para 3 itens. A constante do ID do coletor já existe na linha 139.
-3) Atenção, AGENTS.md: com `--apply`, o deploy passa a PATCHar o Hyperdrive do coletor se ele estiver fora do padrão, o que é uma alteração em recurso Cloudflare. Obtenha autorização explícita do responsável antes, ou rode primeiro sem `--apply` (modo só verificação) via o operador read-only.
-4) Validação: `npx vitest run tests/hyperdrive-production-v1.test.ts`; no próximo deploy, o passo deve listar 3 configurações `verified`.
+1) frequency-postgres-v2.yml:46: ANTES `      - uses: actions/checkout@3d3c42e5…` → DEPOIS o mesmo `uses:` seguido de `        with:\n          persist-credentials: false`. Se o achado 'Suítes nativas…' for aplicado, isso vai junto para o novo job.
+2) deploy-student-portal.yml:152: acrescentar `        with:\n          persist-credentials: false`. O passo da linha 164 usa `git ls-remote origin`, que funciona sem credencial porque o repositório é público.
+3) frequency-postgres-v2.yml, depois da linha 17: `concurrency:\n  group: frequency-postgres-${{ github.event.pull_request.number || github.ref }}\n  cancel-in-progress: true`. Na linha 64, acrescentar `          retention-days: 14`.
+4) entra-maintenance.yml:518: acrescentar ao bloco `env:` do passo (linhas 454-459) `ENTRA_MAINTENANCE_CLIENT_ID: ${{ vars.ENTRA_MAINTENANCE_CLIENT_ID }}`, `WEB_APPLICATION_OBJECT_ID: ${{ vars.WEB_APPLICATION_OBJECT_ID }}` e `GRAPH_APPLICATION_OBJECT_ID: ${{ vars.GRAPH_APPLICATION_OBJECT_ID }}`, e trocar na linha 518 por `"$ENTRA_MAINTENANCE_CLIENT_ID"` etc.
+5) Validação: `bash infra/validation/run-actionlint.sh`. Rodar o workflow de frequência num PR e o runtime-proof por dispatch.
 
 **Ganho**
 
-A deriva do Hyperdrive dedicado à autenticação do coletor passa a ser detectada a cada deploy, com a mesma garantia já aplicada ao Banco e ao Portal.
+Padroniza a higiene de credenciais nos workflows e reduz jobs duplicados por push.
 
 **Risco / cuidados da correção**
 
-Baixo. Se o token Hyperdrive não tiver acesso a essa configuração, o resultado `permission-required` aparece no próximo deploy.
+Muito baixo.
+
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C01** — Endurecimento de workflows: token persistido em jobs que executam o código do repositório e expressão ${{ vars.* }} interpolada em run: ([`.github/workflows/deploy-student-portal.yml:151-165`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-student-portal.yml#L151-L165))
+
+  Correção proposta por esse lote:
+
+  1) deploy-student-portal.yml:152, depois de `uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1`, acrescente:
+  ```yaml
+          with:
+            persist-credentials: false
+  ```
+  (o `git ls-remote origin` da linha 164 funciona anonimamente porque o repositório é público).
+  2) frequency-postgres-v2.yml:46, a mesma alteração.
+  3) entra-maintenance.yml:455-459: acrescente ao `env:` do passo "Repair orphan certificate…":
+  ```yaml
+            ENTRA_MAINTENANCE_CLIENT_ID: ${{ vars.ENTRA_MAINTENANCE_CLIENT_ID }}
+            WEB_APPLICATION_OBJECT_ID: ${{ vars.WEB_APPLICATION_OBJECT_ID }}
+            GRAPH_APPLICATION_OBJECT_ID: ${{ vars.GRAPH_APPLICATION_OBJECT_ID }}
+  ```
+  e, na linha 518, troque `"${{ vars.ENTRA_MAINTENANCE_CLIENT_ID }}"`, `"${{ vars.WEB_APPLICATION_OBJECT_ID }}"` e `"${{ vars.GRAPH_APPLICATION_OBJECT_ID }}"` por `"$ENTRA_MAINTENANCE_CLIENT_ID"`, `"$WEB_APPLICATION_OBJECT_ID"` e `"$GRAPH_APPLICATION_OBJECT_ID"`.
+  4) Validação: actionlint (job static) e, para o item 3, um `workflow_dispatch` de `repair-orphan` em estado limpo, que deve terminar com `status=already-clean`.
+
+</details>
 
 <details><summary>Notas da verificação</summary>
 
-Verificador: Confirmado. scripts/hyperdrive-production-v1.ts:4-12 lista só 'gradebook' e 'portal'. O deploy exige o binding COLLECTOR_DB=74fa00272a0b420582ccb5e55be6356f (deploy-cloudflare-pages.yml:194), e docs/infra/COLLECTOR_AUTH_PREPARATION.md:74-77 exige cache desligado e limite de 5 conexões. O coletor tem SELECTs puros de autorização e pareamento (server/collector/authorization-store-v1.ts:22, :137, :147 e pairing-store-v1.ts:95, :152) que seriam cacheáveis se o cache fosse religado. `hyperdrivePatchV1` aceita o sufixo de role e o mínimo de 5. No teste, o helper `stored()` e os mocks que hoje distinguem só gradebook/portal pela URL precisam passar a conhecer o role 'collector_runtime'; o ID já aparece em tests/hyperdrive-production-v1.test.ts:139. A correção registra corretamente que `--apply` passaria a alterar um recurso Cloudflare e que isso exige autorização (AGENTS.md). Severidade baixa adequada.
+Verificador: Verificado. Os únicos checkouts do próprio repositório sem `persist-credentials: false` são frequency-postgres-v2.yml:46 e deploy-student-portal.yml:151-152 (job runtime-proof, environment production, que roda `npm run verify` com CLOUDFLARE_DEPLOY_TOKEN no ambiente). Todos os outros, inclusive os de terceiros em student-photo-codec-proof.yml e cloudflare-on-demand.yml, têm a opção. frequency-postgres-v2.yml não tem bloco `concurrency`, e o upload (58-64) fica sem `retention-days`. entra-maintenance.yml:518 interpola `${{ vars.* }}` direto no `run:`, enquanto o resto do arquivo usa `env:` (linhas 106-109, 148-150 etc.). O risco é baixo, já que vars são controladas pelo dono, e o achado é de padronização. O `git ls-remote origin` da linha 164 funciona sem credencial porque o repositório é público. Severidade baixa adequada.
 
 </details>
 
 ---
 
-### SEG-015 · BAIXA · Endurecimento de workflows: token persistido em jobs que executam o código do repositório e expressão ${{ vars.* }} interpolada em run:
-
-| Campo | Valor |
-|---|---|
-| Local | [`.github/workflows/deploy-student-portal.yml:151-165`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/deploy-student-portal.yml#L151-L165) |
-| Categoria | seguranca |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | confirmado pelo verificador adversarial |
-| Lote(s) de origem | C01 |
-| Outros locais | [`.github/workflows/frequency-postgres-v2.yml:46`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/frequency-postgres-v2.yml#L46)<br>[`.github/workflows/entra-maintenance.yml:518`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/.github/workflows/entra-maintenance.yml#L518) |
-
-**Evidência**
-
-`````yaml
-deploy-student-portal.yml:151-152, no job runtime-proof (`environment: production`), aparece `uses: actions/checkout@3d3c42e5…` SEM `with: persist-credentials: false`. Em seguida a linha 165 roda `npm run verify` (toda a suíte e todos os builds). O mesmo acontece em frequency-postgres-v2.yml:46 (`- uses: actions/checkout@3d3c42e5…` sem `with`). Todos os outros checkouts do lote usam `persist-credentials: false`, por exemplo validate-pull-request.yml:25-28. entra-maintenance.yml:518 interpola diretamente no shell: `ENTRA_MAINTENANCE_CLIENT_ID="${{ vars.ENTRA_MAINTENANCE_CLIENT_ID }}"  WEB_APPLICATION_OBJECT_ID="${{ vars.WEB_APPLICATION_OBJECT_ID }}" …`. Os demais passos do mesmo arquivo passam essas variáveis por `env:` (por exemplo 147-150 e 265-270).
-`````
-
-**Problema**
-
-Com as credenciais persistidas, o GITHUB_TOKEN fica gravado em .git/config, ao alcance de qualquer processo que `npm run verify` ou os testes executem (contents: read; impacto baixo porque o repositório é público, mas destoa do padrão adotado no resto). A interpolação `${{ }}` dentro de `run:` é o padrão clássico de injeção em Actions. Aqui o valor vem de variável de repositório já validada como UUID em 232-235, o que limita o risco, mas o passo foge do padrão `env:` do resto do arquivo e o lint de segurança de workflows o sinaliza.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) deploy-student-portal.yml:152, depois de `uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1`, acrescente:
-```yaml
-        with:
-          persist-credentials: false
-```
-(o `git ls-remote origin` da linha 164 funciona anonimamente porque o repositório é público).
-2) frequency-postgres-v2.yml:46, a mesma alteração.
-3) entra-maintenance.yml:455-459: acrescente ao `env:` do passo "Repair orphan certificate…":
-```yaml
-          ENTRA_MAINTENANCE_CLIENT_ID: ${{ vars.ENTRA_MAINTENANCE_CLIENT_ID }}
-          WEB_APPLICATION_OBJECT_ID: ${{ vars.WEB_APPLICATION_OBJECT_ID }}
-          GRAPH_APPLICATION_OBJECT_ID: ${{ vars.GRAPH_APPLICATION_OBJECT_ID }}
-```
-e, na linha 518, troque `"${{ vars.ENTRA_MAINTENANCE_CLIENT_ID }}"`, `"${{ vars.WEB_APPLICATION_OBJECT_ID }}"` e `"${{ vars.GRAPH_APPLICATION_OBJECT_ID }}"` por `"$ENTRA_MAINTENANCE_CLIENT_ID"`, `"$WEB_APPLICATION_OBJECT_ID"` e `"$GRAPH_APPLICATION_OBJECT_ID"`.
-4) Validação: actionlint (job static) e, para o item 3, um `workflow_dispatch` de `repair-orphan` em estado limpo, que deve terminar com `status=already-clean`.
-
-**Ganho**
-
-Padrão de endurecimento uniforme em todos os workflows: nenhum token persistido em job que executa código e nenhuma expressão interpolada em shell.
-
-**Risco / cuidados da correção**
-
-Nenhum.
-
-<details><summary>Notas da verificação</summary>
-
-Verificador: Confirmado. deploy-student-portal.yml:151-152 (job runtime-proof, environment production, roda `npm run verify` na linha 165) e frequency-postgres-v2.yml:46 fazem checkout sem `persist-credentials: false`, ao contrário de todos os outros checkouts do repositório (grep). entra-maintenance.yml:518 interpola `${{ vars.* }}` dentro de `run:`, enquanto o resto do arquivo usa `env:`. O risco real é pequeno: o token tem só `contents: read` num repositório público, e as vars são validadas como UUID em 231-235 antes de chegar a esse passo. Isso é coerente com a severidade baixa que o próprio achado atribui. O `git ls-remote origin` da linha 164 funciona anonimamente (repositório público). A correção é segura e uniformiza o endurecimento.
-
-</details>
-
----
-
-### SEG-016 · BAIXA · "Sair" revoga o sid só até o exp do cookie atual; uma cópia selada antes de encurtar a duração volta a valer depois
+### SEG-009 · BAIXA · "Sair" revoga o sid só até o exp do cookie atual; uma cópia selada antes de encurtar a duração volta a valer depois
 
 | Campo | Valor |
 |---|---|
@@ -969,6 +772,7 @@ Verificador: Confirmado. deploy-student-portal.yml:151-152 (job runtime-proof, e
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C02 |
 | Outros locais | [`server/auth/session.ts:83-98`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/session.ts#L83-L98)<br>[`server/auth/session.ts:137-170`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/session.ts#L137-L170)<br>[`server/auth/session-revocation-v1.ts:57-69`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/session-revocation-v1.ts#L57-L69)<br>[`server/auth/session-revocation-v1.ts:171-191`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/auth/session-revocation-v1.ts#L171-L191)<br>[`tests/admin-session-revocation-v1.test.ts:64`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/admin-session-revocation-v1.test.ts#L64) |
 
@@ -1023,7 +827,7 @@ Verificador: O mecanismo existe: functions/[[path]].ts:363-364 revoga até sessi
 
 ---
 
-### SEG-017 · BAIXA · /api/platform/settings/session lê o corpo inteiro sem limite nem checagem de Content-Type (única rota que não usa readBoundedJson)
+### SEG-010 · BAIXA · /api/platform/settings/session lê o corpo inteiro sem limite nem checagem de Content-Type (única rota que não usa readBoundedJson)
 
 | Campo | Valor |
 |---|---|
@@ -1031,7 +835,8 @@ Verificador: O mecanismo existe: functions/[[path]].ts:363-364 revoga até sessi
 | Categoria | seguranca |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | X3 |
 | Outros locais | [`server/http/admin-rate-limit-v1.ts:36`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/http/admin-rate-limit-v1.ts#L36)<br>[`src/platform/pages.tsx:95-99`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/src/platform/pages.tsx#L95-L99) |
 
@@ -1068,9 +873,15 @@ Fecha a última leitura de corpo sem limite do Centro e uniformiza a validação
 
 Nenhum para o cliente atual.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferido. functions/[[path]].ts:401 é a única leitura de corpo sem limite em functions/ e server/: o grep por request.json/text/arrayBuffer/formData só encontra essa linha. A rota não tem bodyBytes em ADMIN_OPERATION_ROUTES_V1 (admin-rate-limit-v1.ts:36), então a cota também não lê nem limita o corpo. O alcance é pequeno, porque platform.settings.write é exclusiva de ADMINISTRADOR (server/auth/capabilities.ts:10-19), daí severidade baixa. A correção funciona: readBoundedJson existe em server/http/security.ts:117-129 e falta só importá-lo na linha 43-48. Com bodyBytes: 256, classificationPayload exige application/json e recusa cedo com 413. O cliente já envia JSON.
+
+</details>
+
 ---
 
-### SEG-018 · BAIXA · Migration 0010 e seu teste publicam primeiros nomes reais de professores e o nome de uma planilha real de notas
+### SEG-011 · BAIXA · Migration 0010 e seu teste publicam primeiros nomes reais de professores e o nome de uma planilha real de notas
 
 | Campo | Valor |
 |---|---|
@@ -1124,7 +935,7 @@ Verificador: O problema existe. As linhas 21-33 (VALUES) e 155 (nome do arquivo)
 
 ---
 
-### SEG-019 · BAIXA · Inventário de rate limits ainda checa colisão só na faixa da #1249 e ignora 3101260, 100715 e 200715 do Portal
+### SEG-012 · BAIXA · Inventário de rate limits ainda checa colisão só na faixa da #1249 e ignora 3101260, 100715 e 200715 do Portal
 
 | Campo | Valor |
 |---|---|
@@ -1191,7 +1002,7 @@ Verificador: O problema existe, mas a severidade estava alta demais e a leitura 
 
 ---
 
-### SEG-020 · BAIXA · Laço sem limite sobre o intervalo de abas de uma referência XTI vinda do arquivo (.xlsb) na leitura de fórmulas
+### SEG-013 · BAIXA · Laços sem limite sobre o intervalo de abas de uma referência XTI vinda do arquivo .xlsb (leitura de uso e recálculo dos vínculos)
 
 | Campo | Valor |
 |---|---|
@@ -1199,7 +1010,7 @@ Verificador: O problema existe, mas a severidade estava alta demais e a leitura 
 | Categoria | seguranca |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C12 |
 | Outros locais | [`server/gradebook/onedrive-sync/links/formula-references-v1.ts:240-247`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/formula-references-v1.ts#L240-L247)<br>[`wrangler.notas-onedrive-sync.jsonc:16`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/wrangler.notas-onedrive-sync.jsonc#L16) |
 
@@ -1212,14 +1023,25 @@ formula-references-v1.ts:243-246 `out.xti.push({ book: u32(...), first: i32(data
 
 **Problema**
 
-Um .xlsb da pasta de destino com um XTI adulterado (last enorme) faz a leitura de uso iterar até ~2 bilhões de vezes por referência, estourando o limite de CPU (cpu_ms 30000 em wrangler.notas-onedrive-sync.jsonc:16) da invocação /vinculos. O vínculo falha como LINKS-UNREACHABLE e é tentado de novo com backoff, consumindo 30 s de CPU a cada tentativa. Exige arquivo forjado em pasta editável; impacto limitado à atualização de vínculos daquela planilha.
+Os valores first/last de cada XTI vêm do registro BrtExternSheet da própria planilha de destino: formula-references-v1.ts:240-247 e recalc/workbook-model-v1.ts:236-244, ambos com i32, até 2^31−1. (1) Em formula-references-v1.ts:281-283, `for (let sheet = xti.first; sheet <= Math.max(xti.first, xti.last); sheet++) collector.add(part, sheet, area);` itera por todo o intervalo, e collector.add só descarta índices fora da lista do vínculo depois de cada chamada (:44-47). Com `last` próximo de 2^31, uma única referência gasta bilhões de iterações e estoura o limite de CPU da invocação /vinculos (`"cpu_ms": 30000` em wrangler.notas-onedrive-sync.jsonc:16). (2) Em recalc/recalc-v1.ts:368-371, para referência a abas do próprio arquivo, `for (let s = xti.first; s <= xti.last; s++) store.push(s, token);` acrescenta 20 bytes por iteração ao Uint32Array de PrecedentsV1 (:120-138), que dobra de tamanho, e esgota a memória da invocação. Isso só acontece com 'Recalcular células' ligado. Nos dois casos, a atualização de vínculos daquela planilha falha (LINKS-UNREACHABLE ou falha de memória) e é tentada de novo com espera, consumindo CPU ou memória a cada tentativa. O Excel não grava esses valores: a exploração exige um arquivo adulterado numa pasta de destino editável, e o impacto se limita à atualização de vínculos daquela planilha.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-formula-references-v1.ts: limitar o intervalo ao número de abas que o vínculo lista.
-1) Em UseCollectorV1 (:37-72) acrescentar `sheetCount(part: string): number { return this.sheets.get(part)?.length ?? 0; }`.
-2) :282 ANTES `for (let sheet = xti.first; sheet <= Math.max(xti.first, xti.last); sheet++)` DEPOIS `const last = Math.min(Math.max(xti.first, xti.last), collector.sheetCount(part) - 1); for (let sheet = xti.first; sheet <= last; sheet++)`.
-Comportamento idêntico para arquivos válidos (abas fora da lista já eram descartadas). Se workbook-model-v1 tiver laço equivalente sobre xti, aplicar o mesmo limite (ou resolver junto com a unificação dos leitores). Teste em tests/gradebook/onedrive-sync/links-v1.test.ts: rgce com PtgRef3d apontando para XTI {first: 0, last: 0x7fffffff} conclui rápido e registra só a aba 0.
+1) formula-references-v1.ts — limitar ao número de abas que o vínculo lista:
+ a) Em UseCollectorV1 (:37-72), acrescentar `sheetCount(part: string): number { return this.sheets.get(part)?.length ?? 0; }`.
+ b) :282 ANTES `for (let sheet = xti.first; sheet <= Math.max(xti.first, xti.last); sheet++)` DEPOIS:
+```ts
+const last = Math.min(Math.max(xti.first, xti.last), collector.sheetCount(part) - 1);
+for (let sheet = xti.first; sheet <= last; sheet++)
+```
+O comportamento é idêntico para arquivos válidos (índices fora da lista já eram descartados).
+2) recalc/recalc-v1.ts:370 — limitar às abas do modelo. ANTES `for (let s = xti.first; s <= xti.last; s++) store.push(s, token);` DEPOIS:
+```ts
+const last = Math.min(xti.last, model.sheets.length - 1);
+for (let s = xti.first; s <= last; s++) store.push(s, token);
+```
+(model.sheets é o array de abas do WorkbookModelV1, workbook-model-v1.ts:100.)
+Testes: em tests/gradebook/onedrive-sync/links-v1.test.ts, rgce com PtgRef3d apontando para XTI {first: 0, last: 0x7fffffff} conclui rapidamente e registra só a aba 0. Em recalc-v1.test.ts, um caso equivalente para referência interna não esgota a memória. Validar com `npx vitest run` nesses dois arquivos.
 
 **Ganho**
 
@@ -1229,181 +1051,123 @@ Remove um vetor de exaustão de CPU por arquivo malformado na atualização de v
 
 Muito baixo.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O laço existe: formula-references-v1.ts:282 itera de xti.first até `Math.max(xti.first, xti.last)` com valores vindos do arquivo (:243-246, i32 até 2^31−1), e collector.add só descarta a aba depois de cada iteração (:44-47). Exige um .xlsb forjado à mão numa pasta de destino editável, então a severidade baixa é adequada. O achado deixou de fora um laço equivalente e pior em recalc/recalc-v1.ts:368-371. Para referência a abas do próprio arquivo (book não externo), `for (let s = xti.first; s <= xti.last; s++) store.push(s, token)` grava 5×u32 por iteração em PrecedentsV1 (:120-138), dobrando o Uint32Array. Com `last` enorme, a memória (128 MB) se esgota rápido. Esse caminho só roda com 'Recalcular células' ligado. A correção deve cobrir os dois pontos. Campos ajustados.
+
+</details>
+
 ---
 
-### SEG-021 · BAIXA · readZipEntryV1 descompacta partes da planilha sem limite e só confere o tamanho declarado no fim; a atualização de vínculos pode estourar a memória do Worker de sincronização
+### SEG-014 · BAIXA · Leitor ZIP próprio infla cada parte da planilha sem teto e só depois confere o tamanho declarado (zip bomb derruba a invocação do vínculo)
 
 | Campo | Valor |
 |---|---|
 | Local | [`server/gradebook/onedrive-sync/links/zip-package-v1.ts:107-127`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/zip-package-v1.ts#L107-L127) |
 | Categoria | seguranca |
 | Severidade | BAIXA |
-| Confiança do auditor | media |
+| Confiança do auditor | alta |
 | Verificação | confirmado com ajustes pelo verificador adversarial |
-| Lote(s) de origem | C14 |
-| Outros locais | [`server/gradebook/onedrive-sync/links/refresh-links-v1.ts:186`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/refresh-links-v1.ts#L186),659,679<br>[`server/gradebook/onedrive-sync/links/formula-references-v1.ts:288-294`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/formula-references-v1.ts#L288-L294)<br>[`server/gradebook/onedrive-sync/links/recalc/workbook-model-v1.ts:347-354`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/workbook-model-v1.ts#L347-L354) |
+| Lote(s) de origem | X3, C14 |
+| Outros locais | [`server/gradebook/onedrive-sync/links/refresh-links-v1.ts:186`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/refresh-links-v1.ts#L186)<br>[`server/gradebook/onedrive-sync/links/recalc/workbook-model-v1.ts:173`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/recalc/workbook-model-v1.ts#L173)<br>[`server/gradebook/onedrive-sync/links/formula-references-v1.ts:93`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/formula-references-v1.ts#L93)<br>[`server/gradebook/onedrive-sync/sync-coordinator-v1.ts:692`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/sync-coordinator-v1.ts#L692) |
 
 **Evidência**
 
 `````ts
+zip-package-v1.ts:107-116
+async function streamBytesV1(input, transform) {
+  const writer = transform.writable.getWriter();
+  const written = writer.write(input).then(() => writer.close());
+  const [out] = await Promise.all([new Response(transform.readable).arrayBuffer(), written]);
+  return new Uint8Array(out);
+}
 zip-package-v1.ts:118-126
-  if (entry.method === 0) return entry.data;
-  if (entry.method !== 8) throw new ZipFormatError(...);
+export async function readZipEntryV1(pkg, name) {
+  ...
   const inflated = await streamBytesV1(entry.data, new DecompressionStream('deflate-raw'));
-  if (inflated.length !== entry.size || crc32V1(inflated) !== entry.crc32) throw ...
-:114  const [out] = await Promise.all([new Response(transform.readable).arrayBuffer(), written]);
-O limite NOTAS_MAX_WORKBOOK_BYTES (8 MiB por padrão, sync-coordinator-v1.ts:199) vale só para o arquivo compactado. As partes descompactadas (sheets, workbook.bin, externalLink*.bin) passam por readZipEntryV1 em refresh-links-v1.ts:186,659,679, formula-references-v1.ts:288-294,463-474 e workbook-model-v1.ts:347-354.
+  if (inflated.length !== entry.size || crc32V1(inflated) !== entry.crc32)
+    throw new ZipFormatError(`checksum mismatch in ${name}`);
+Chamadores com conteúdo da planilha: refresh-links-v1.ts:186,192,659,679; recalc/workbook-model-v1.ts:152,173,347,354; formula-references-v1.ts:93. O limite NOTAS_MAX_WORKBOOK_BYTES (sync-coordinator-v1.ts:692) vale só para o arquivo comprimido baixado.
 `````
 
 **Problema**
 
-O limite NOTAS_MAX_WORKBOOK_BYTES (8 MiB por padrão, sync-coordinator-v1.ts:199, aplicado em graph-drive-v1.ts:305-322) vale só para o arquivo compactado. Na atualização de vínculos, cada parte do pacote (link parts, workbook.bin, sheets) passa por readZipEntryV1. Ali, streamBytesV1 (linhas 107-116) acumula toda a saída do DecompressionStream em `new Response(...).arrayBuffer()` antes de comparar com entry.size e o CRC (linha 124). Uma parte muito compressível, ou com tamanho declarado falso, é inflada por inteiro e pode abortar o isolate do notas-onedrive-sync (128 MB). Os chamadores são refresh-links-v1.ts:186, 192, 659 e 679, formula-references-v1.ts:288-294 e 463-474 e workbook-model-v1.ts:347-354. Hoje esse aborto aparece como falha genérica, não como 'too-large'. Limitação: as mesmas planilhas também são lidas pelo SheetJS (teacher-workbook-preparation-v1.ts:62 e source-values-v1.ts:93), que infla sem limite. A correção abaixo cobre só o leitor ZIP próprio. Uma proteção completa do Worker exigiria inflar cada planilha duas vezes antes do SheetJS, um custo de CPU que não compensa para uma ameaça que depende de alguém interno com escrita na pasta.
+readZipEntryV1 (zip-package-v1.ts:118-127) chama streamBytesV1 (107-116), que junta toda a saída do DecompressionStream em memória (new Response(transform.readable).arrayBuffer()). Só na linha 124 compara inflated.length com entry.size. O tamanho declarado (entry.size, lido do diretório central na linha 88) já é conhecido antes de inflar e nunca é usado como limite. NOTAS_MAX_WORKBOOK_BYTES (padrão 8 MiB, sync-coordinator-v1.ts:692) limita só o arquivo comprimido. Com razão de ~1000:1 do deflate, uma parte xl/externalLinks/externalLinkN.xml/.bin ou xl/workbook.bin pode exigir GB e estoura os 128 MB da invocação. Os chamadores com conteúdo vindo da planilha são refresh-links-v1.ts:186 e 192, recalc/workbook-model-v1.ts e formula-references-v1.ts:93. O XLSX.read do SheetJS (readSourceValuesV1, chamado em run-link-refresh-v1.ts:224, e a leitura de notas) também não tem teto de descompressão. O impacto é limitado. Cada atualização roda numa invocação própria (env.SELF → /vinculos, sync-coordinator-v1.ts:131-143), então o coordenador sobrevive e registra a falha. link-rules-v1.ts:281-284 tenta no máximo 4 vezes (5, 15 e 60 min) e desiste até a próxima mudança ou a conferência das 03:00. Quem edita a planilha consegue derrubar a atualização dela e, eventualmente, pedidos simultâneos no mesmo isolate. Isso é um risco de robustez, sem negação de serviço persistente da sincronização.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-zip-package-v1.ts:
-1) Acima de readZipEntryV1, defina um limite por parte e uma inflação que para no tamanho declarado:
-  const MAX_PART_BYTES_V1 = 48 * 1024 * 1024;
-  async function inflateBoundedV1(input: Uint8Array, limit: number, name: string): Promise<Uint8Array> {
-    const reader = new Blob([input as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
-    const out = new Uint8Array(limit);
-    let size = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return out.subarray(0, size);
-      if (size + value.length > limit) { await reader.cancel(); throw new ZipFormatError(`part larger than declared: ${name}`); }
-      out.set(value, size);
-      size += value.length;
-    }
-  }
-2) readZipEntryV1, linha 123:
-  ANTES: const inflated = await streamBytesV1(entry.data, new DecompressionStream('deflate-raw'));
-  DEPOIS: if (entry.size > MAX_PART_BYTES_V1) throw new ZipFormatError(`part too large: ${name}`);
-          const inflated = await inflateBoundedV1(entry.data, entry.size, name);
-  Mantenha a checagem de tamanho e CRC da linha 124. streamBytesV1 continua sendo usado só na compressão (linha 164).
-3) run-link-refresh-v1.ts:348-349 (catch): mapeie esse caso para 'too-large':
-  ANTES: return result(cause instanceof WorkbookTooLargeError ? 'too-large' : 'failed', codeOfV1(cause));
-  DEPOIS: const tooLarge = cause instanceof WorkbookTooLargeError || (cause instanceof ZipFormatError && /too large|larger than declared/u.test(cause.message)); return result(tooLarge ? 'too-large' : 'failed', codeOfV1(cause));
-4) Teste em tests/gradebook/onedrive-sync/links-v1.test.ts: monte um ZIP sintético em que o diretório central declara size 10 para uma parte cujo deflate gera 1 MB, e espere ZipFormatError ('larger than declared'). Monte outro com size acima de 48 MiB declarado, e espere 'too large' sem inflar.
-5) Validação: `npx vitest run tests/gradebook/onedrive-sync/links-v1.test.ts tests/gradebook/onedrive-sync/recalc-v1.test.ts` e `npm run verify`. Registre na PR que os caminhos SheetJS continuam sem limite próprio.
+1) server/gradebook/onedrive-sync/links/zip-package-v1.ts: criar `const MAX_PART_BYTES_V1 = 64 * 1024 * 1024;`. A medição em NOTAS_ONEDRIVE_SYNC.md:199 deu de 40 a 80 MB para a invocação inteira. Ajustar ao maior part legítimo medido nas planilhas reais, com folga e abaixo de 128 MB.
+2) readZipEntryV1 (linhas 118-127):
+ANTES:
+  if (entry.method === 0) return entry.data;
+  if (entry.method !== 8) throw new ZipFormatError(`unsupported compression in ${name}`);
+  const inflated = await streamBytesV1(entry.data, new DecompressionStream('deflate-raw'));
+DEPOIS:
+  if (entry.size > MAX_PART_BYTES_V1) throw new ZipFormatError(`part too large: ${name}`);
+  if (entry.method === 0) return entry.data;
+  if (entry.method !== 8) throw new ZipFormatError(`unsupported compression in ${name}`);
+  const inflated = await inflateBoundedV1(entry.data, entry.size);
+inflateBoundedV1 escreve entry.data no DecompressionStream, lê transform.readable.getReader() em blocos e copia para um Uint8Array(entry.size) pré-alocado. Se o total passar de entry.size (o tamanho declarado pode mentir), faz reader.cancel() e lança ZipFormatError('part too large: ' + name). A conferência de CRC da linha 124 continua. streamBytesV1 passa a ser usado só na compressão de rewriteZipPackageV1:164.
+3) Antes de XLSX.read em readSourceValuesV1 (source-values-v1.ts, chamado em run-link-refresh-v1.ts:224) e na leitura de notas, chamar readZipPackageV1(bytes) e recusar quando a soma de entry.size passar de um teto. Isso só percorre o diretório central, sem inflar.
+4) Tornar a recusa permanente para não gastar as 4 tentativas. run-link-refresh-v1.ts:349:
+ANTES: return result(cause instanceof WorkbookTooLargeError ? 'too-large' : 'failed', codeOfV1(cause));
+DEPOIS: const tooLarge = cause instanceof WorkbookTooLargeError || (cause instanceof ZipFormatError && cause.message.includes('part too large'));
+        return result(tooLarge ? 'too-large' : 'failed', tooLarge ? 'FILE-TOO-LARGE' : codeOfV1(cause));
+O ramo default de link-rules-v1.ts:296-318 deixa o arquivo ocioso até a próxima mudança. Nas fontes, read() já devolve null quando readSourceValuesV1 lança (run-link-refresh-v1.ts:223-227), e a fonte conta como indisponível.
+5) Testes em tests/gradebook/onedrive-sync/links-v1.test.ts: (a) ZIP com entry.size declarado de 1 GB → ZipFormatError sem alocar; (b) ZIP com size declarado pequeno e conteúdo que infla mais → abortado durante a leitura; (c) resultado 'too-large'/'FILE-TOO-LARGE' sem nova tentativa. Durante o trabalho, rodar só esse arquivo; no head final, npm run verify.
+6) Validação: 'Conferir tudo' no painel Vínculos entre planilhas. As 18 planilhas devem continuar 'unchanged' ou 'written' como antes, e o Histórico não deve mostrar FILE-TOO-LARGE para arquivos legítimos.
 
 **Ganho**
 
-O consumo de memória do Worker de sincronização fica limitado, com falha limpa em vez de abortar o isolate.
+Memória limitada e previsível no Worker de sincronização; um único arquivo malicioso ou corrompido deixa de derrubar a sincronização da escola.
 
 **Risco / cuidados da correção**
 
-Baixo; partes legítimas de planilhas escolares ficam muito abaixo de 48 MB.
+Uma planilha legítima com parte acima do teto deixa de sincronizar; escolher o teto com folga e registrar o código no log.
+
+<details><summary>Também apontado por outros lotes (unificado aqui)</summary>
+
+- **C14** — readZipEntryV1 descompacta partes da planilha sem limite e só confere o tamanho declarado no fim; a atualização de vínculos pode estourar a memória do Worker de sincronização ([`server/gradebook/onedrive-sync/links/zip-package-v1.ts:107-127`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/onedrive-sync/links/zip-package-v1.ts#L107-L127))
+
+  Correção proposta por esse lote:
+
+  zip-package-v1.ts:
+  1) Acima de readZipEntryV1, defina um limite por parte e uma inflação que para no tamanho declarado:
+    const MAX_PART_BYTES_V1 = 48 * 1024 * 1024;
+    async function inflateBoundedV1(input: Uint8Array, limit: number, name: string): Promise<Uint8Array> {
+      const reader = new Blob([input as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+      const out = new Uint8Array(limit);
+      let size = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return out.subarray(0, size);
+        if (size + value.length > limit) { await reader.cancel(); throw new ZipFormatError(`part larger than declared: ${name}`); }
+        out.set(value, size);
+        size += value.length;
+      }
+    }
+  2) readZipEntryV1, linha 123:
+    ANTES: const inflated = await streamBytesV1(entry.data, new DecompressionStream('deflate-raw'));
+    DEPOIS: if (entry.size > MAX_PART_BYTES_V1) throw new ZipFormatError(`part too large: ${name}`);
+            const inflated = await inflateBoundedV1(entry.data, entry.size, name);
+    Mantenha a checagem de tamanho e CRC da linha 124. streamBytesV1 continua sendo usado só na compressão (linha 164).
+  3) run-link-refresh-v1.ts:348-349 (catch): mapeie esse caso para 'too-large':
+    ANTES: return result(cause instanceof WorkbookTooLargeError ? 'too-large' : 'failed', codeOfV1(cause));
+    DEPOIS: const tooLarge = cause instanceof WorkbookTooLargeError || (cause instanceof ZipFormatError && /too large|larger than declared/u.test(cause.message)); return result(tooLarge ? 'too-large' : 'failed', codeOfV1(cause));
+  4) Teste em tests/gradebook/onedrive-sync/links-v1.test.ts: monte um ZIP sintético em que o diretório central declara size 10 para uma parte cujo deflate gera 1 MB, e espere ZipFormatError ('larger than declared'). Monte outro com size acima de 48 MiB declarado, e espere 'too large' sem inflar.
+  5) Validação: `npx vitest run tests/gradebook/onedrive-sync/links-v1.test.ts tests/gradebook/onedrive-sync/recalc-v1.test.ts` e `npm run verify`. Registre na PR que os caminhos SheetJS continuam sem limite próprio.
+
+</details>
 
 <details><summary>Notas da verificação</summary>
 
-Verificador: O ponto existe: readZipEntryV1 (zip-package-v1.ts:118-127) infla a parte inteira em memória e só depois compara com entry.size. O achado, porém, não diz que a mesma planilha também passa pelo SheetJS sem limite. As planilhas dos professores são lidas no import do sync (teacher-workbook-preparation-v1.ts:62 → createFastTeacherSheetJsV1, com fallback para xlsx.read) e as fontes dos vínculos em source-values-v1.ts:93. Por isso o limite em readZipEntryV1 só garante falha limpa na etapa de atualização de vínculos, não protege o Worker inteiro. O cenário exige alguém com escrita na pasta escolar. A severidade baixa é adequada, desde que o ganho seja descrito com esse alcance.
+Verificador: A falta de teto existe: readZipEntryV1 infla a parte inteira e só depois compara com entry.size. Mas o impacto foi exagerado. Cada atualização de vínculo roda numa invocação própria (refreshLinksV1 via env.SELF em sync-coordinator-v1.ts:131-143; NotasSyncReaderV1 em workers/notas-onedrive-sync/index.ts:427-434). O coordenador não cai: a falha vira 'LINKS-UNREACHABLE'/'failed'. Além disso, link-rules-v1.ts:85-87 e 281-284 limitam a 4 tentativas (5, 15 e 60 min) e depois desistem até a próxima mudança ou a conferência noturna. Não há reprocessamento a cada ciclo nem 'derrubar o alarme do coordenador'. O dano atinge a atualização da própria planilha manipulada e, no máximo, pedidos que dividam o mesmo isolate. A severidade passa para baixa e a correção ganha o tratamento do erro como permanente na linha real (run-link-refresh-v1.ts:349).
 
 </details>
 
 ---
 
-### SEG-022 · BAIXA · Respostas 5xx do Banco expõem diagnóstico interno do PostgreSQL em cabeçalho HTTP que nenhum cliente lê
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/gradebook/persistence/postgres/official-gradebook-database-v1.ts:22-76`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/official-gradebook-database-v1.ts#L22-L76) |
-| Categoria | seguranca |
-| Severidade | BAIXA |
-| Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X3 |
-| Outros locais | [`server/gradebook/persistence/postgres/postgres-database-v1.ts:108-142`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/gradebook/persistence/postgres/postgres-database-v1.ts#L108-L142)<br>[`tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts:110`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts#L110) |
-
-**Evidência**
-
-`````ts
-official-gradebook-database-v1.ts:22-31
-export const GRADEBOOK_POSTGRES_FAILURE_HEADER_V1 = 'X-Gradebook-Postgres-Failure';
-function withProviderHeader(response, provider, diagnostic = null) {
-  const headers = new Headers(response.headers);
-  headers.set('X-Gradebook-Storage-Provider', provider);
-  if (diagnostic !== null)
-    headers.set(GRADEBOOK_POSTGRES_FAILURE_HEADER_V1, JSON.stringify(diagnostic));
-:72-76 response.status >= 500 ? database.lastFailure() : null
-postgres-database-v1.ts:108-142 failureDiagnostic → { operation, relation (nome da tabela extraído do SQL), errorType, sqlState, category }.
-grep: nenhum uso desses cabeçalhos em src/ (só em tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts).
-`````
-
-**Problema**
-
-Em toda falha 5xx das rotas do Banco o navegador recebe nome de tabela, tipo do erro, SQLSTATE e categoria (permissão, relação inexistente, timeout). É detalhe interno de esquema entregue ao cliente (critério A7) sem nenhum consumidor; o X-Gradebook-Storage-Provider é constante ('postgres') e também não é lido.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) official-gradebook-database-v1.ts:22-37 e 72-76: remover withProviderHeader e o export GRADEBOOK_POSTGRES_FAILURE_HEADER_V1; no lugar, quando response.status >= 500 e database.lastFailure() não for null, registrar no log do servidor:
-  console.error(JSON.stringify({ message: 'gradebook_postgres_failure', ...database.lastFailure() }));
-e devolver a resposta original (return response).
-2) Linha 69: remover 'X-Gradebook-Storage-Provider': 'unconfigured' (manter Cache-Control).
-3) Testes: tests/gradebook/postgres-cutover/official-gradebook-database-v1.test.ts linhas 9, 59, 110, 113, 135, 200 — trocar as asserções de cabeçalho por spy em console.error e por status/corpo.
-4) Validação: provocar uma falha 5xx em preview e conferir que a resposta não tem X-Gradebook-* e que o log tem o diagnóstico.
-
-**Ganho**
-
-Diagnóstico continua disponível (no log) sem vazar estrutura do banco para o navegador; remove código sem consumidor.
-
-**Risco / cuidados da correção**
-
-Nenhum funcional; quem depurava pelo DevTools passa a usar os logs.
-
----
-
-### SEG-023 · BAIXA · Busca de pessoa no Entra duplicada (Acessos e Grupos) e só uma das cópias recusa caracteres que o Graph lê como parte do endereço
-
-| Campo | Valor |
-|---|---|
-| Local | [`server/platform/groups/groups-graph-v1.ts:146-162`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/groups/groups-graph-v1.ts#L146-L162) |
-| Categoria | seguranca |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | X3 |
-| Outros locais | [`server/platform/access-http-v1.ts:65-96`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/access-http-v1.ts#L65-L96)<br>[`server/platform/groups/groups-http-v1.ts:70-74`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/groups/groups-http-v1.ts#L70-L74)<br>[`server/platform/groups/groups-http-v1.ts:235-240`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/platform/groups/groups-http-v1.ts#L235-L240) |
-
-**Evidência**
-
-`````ts
-server/platform/access-http-v1.ts:65-70
-/** Characters Graph would read as part of the address, not of the name. */
-const UNSAFE_LOOKUP_V1 = /[/\\?#%$]/u;
-async function findPersonV1(env, email) {
-  if (UNSAFE_LOOKUP_V1.test(email)) return null;
-  ... path: `/users/${encodeURIComponent(email)}?$select=id,userPrincipalName` ... fallback `mail eq '...'` com $top 2
-server/platform/groups/groups-graph-v1.ts:146-162 (person):
-  await get<GraphUserV1>(`/users/${encodeURIComponent(email)}?$select=${PERSON_FIELDS_V1}`)  // sem a guarda
-  ... fallback `mail eq '${odataTextV1(email)}'`, $top '2', length === 1
-server/platform/groups/groups-http-v1.ts:70-74: email só passa por /^[^\s@]{1,64}@[^\s@]{1,255}$/u (aceita / ? # % $).
-groups-http-v1.ts:235-240: o id devolvido vai direto para graph.addMember(input.groupId, person.id).
-`````
-
-**Problema**
-
-A mesma lógica (UPN → fallback por mail com $top 2) existe em dois lugares com regras divergentes. Os autores de Acessos registraram que o Graph interpreta caracteres codificados como parte do caminho; em Grupos a mesma entrada chega ao Graph sem essa proteção e o objeto devolvido é adicionado ao grupo pelo app (GroupMember.ReadWrite.All), inclusive aos grupos de papel como o de administradores. O risco é limitado (só administradores chamam), mas a divergência permite que um texto malformado resolva um objeto diferente de um usuário.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Unificar: exportar de server/platform/groups/groups-graph-v1.ts uma função findEntraPersonV1(env, email) com a guarda if (/[/\\?#%$]/u.test(email)) return null; antes do GET, mantendo o retorno completo de personFromGraphV1.
-2) groups-graph-v1.ts:146-162 (person) passa a chamar essa função; access-http-v1.ts:65-96 remove UNSAFE_LOOKUP_V1/findPersonV1 e usa findEntraPersonV1, mapeando { oid: person.id.toLowerCase(), email: normalizeAccessEmailV1(person.email ?? email) } (person.email já vem de mail ?? userPrincipalName; para manter o UPN como hoje, acrescentar userPrincipalName ao retorno interno).
-3) Opcional: em groups-graph-v1.ts:132 (members) já se filtra isUserV1; aplicar o mesmo filtro no retorno de person() para garantir que só #microsoft.graph.user seja aceito.
-4) Testes: tests/admin-groups-v1.test.ts — add-member com email contendo '/' ou '%' → person-not-found sem chamada ao Graph; testes de Acessos continuam (setAccessPeopleForTestsV1 mantém a injeção).
-5) Validação: adicionar e remover um membro e conceder uma área em produção.
-
-**Ganho**
-
-Uma única regra de busca no Entra, com a proteção aplicada nos dois fluxos; menos código duplicado.
-
-**Risco / cuidados da correção**
-
-Baixo; endereços com esses caracteres não são e-mails válidos no tenant.
-
----
-
-### SEG-024 · BAIXA · verifiedPagesContextV1 não usa `write` para autorizar: o servidor não aplica a regra de 'somente leitura' do ADM (falha latente) e a documentação descreve uma checagem que não existe
+### SEG-015 · BAIXA · verifiedPagesContextV1 não usa `write` para autorizar: o servidor não aplica a regra de 'somente leitura' do ADM (falha latente) e a documentação descreve uma checagem que não existe
 
 | Campo | Valor |
 |---|---|
@@ -1471,7 +1235,7 @@ Verificador: O defeito existe: o commit fc6ceb2 trocou a checagem de capacidade 
 
 ---
 
-### SEG-025 · BAIXA · Diagnóstico de front-end usa uma chave global de rate limit sem limite por par de rede: um cliente esgota a cota da escola e injeta falsas falhas de navegador
+### SEG-016 · BAIXA · Diagnóstico de front-end usa só uma chave global de rate limit: um cliente esgota a cota e injeta falsas falhas de navegador
 
 | Campo | Valor |
 |---|---|
@@ -1479,7 +1243,7 @@ Verificador: O defeito existe: o commit fc6ceb2 trocou a checagem de capacidade 
 | Categoria | seguranca |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | C19 |
 | Outros locais | [`server/student-portal/observability/signal-buffer-v1.ts:59`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/signal-buffer-v1.ts#L59)<br>[`server/student-portal/observability/anonymous-peer-v1.ts:36-43`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/observability/anonymous-peer-v1.ts#L36-L43) |
 
@@ -1491,11 +1255,17 @@ observed-self-v1.ts:74-77: `const allowed = await env.PORTAL_AUTH_GLOBAL.limit({
 
 **Problema**
 
-Um único script anônimo pode (a) consumir as 3000 chamadas por minuto da chave global, fazendo os diagnósticos reais de toda a escola receberem 429 e se perderem, e (b) preencher o teto de 60 amostras 'browser-module/render/read failed' por intervalo, fazendo a revisão de saúde do ADM mostrar falhas de navegador inexistentes. O impacto se limita à telemetria, mas compromete a confiabilidade do painel usado para triagem.
+serveStudentDiagnosticV1 aceita POST anônimo. A única checagem de origem é `request.headers.get('origin') !== env.PORTAL_ORIGIN` (linha 51), que qualquer cliente fora do navegador forja. O único limite é uma chave fixa compartilhada no PORTAL_AUTH_GLOBAL (linhas 74-76, 3000/min por local da Cloudflare). As demais rotas públicas limitam por par de rede (frequency-v2.ts:116, schedule-v1.ts:106, incidents-v1.ts:95, self-v1.ts:151, 211, 253, 273 e 323); esta não. Um único script pode (a) consumir a chave e fazer os diagnósticos legítimos que passam pelo mesmo local receberem 429 e se perderem, e (b) gravar {source: 'browser-*', outcome: 'failed'} no DO (linha 79) até o teto de 60 amostras por intervalo de 5 minutos (signal-buffer-v1.ts:59). Com isso, a revisão de saúde do ADM mostra falhas de navegador inexistentes. O impacto se limita à telemetria usada na triagem.
 
 **Correção necessária (passo a passo, linha a linha)**
 
-1) observed-self-v1.ts:71-77: limite por par de rede com o mecanismo já existente, antes da chave global. DEPOIS: `if (!env.PORTAL_AUTH_GLOBAL || !env.PORTAL_LIVE) return reply(503); try { await checkPortalAnonymousV1(env, 'diagnostic-entry', request); const allowed = await env.PORTAL_AUTH_GLOBAL.limit({ key: 'student-portal:frontend-diagnostic:v1' }); ...} catch (error) { return reply(error instanceof PortalRateLimitErrorV1 && error.state === 'rate-limited' ? 429 : 503); }`. Importe `checkPortalAnonymousV1` (observability/anonymous-peer-v1) e `PortalRateLimitErrorV1`. 2) metrics-v1.ts:87-111: acrescente 'diagnostic-entry' ao enum de `portalOperationBurstMetricV1.operation`; sem isso a métrica do limite é descartada em silêncio, embora a checagem funcione. 3) Para reduzir ainda mais o efeito de uma chave compartilhada, a chave global pode virar por par: `key: 'student-portal:frontend-diagnostic:v1\0' + portalAnonymousSubjectV1(request)`. 4) Teste: em tests/student-portal (teste existente do diagnóstico), um par que excede o limite recebe 429 e outro par continua aceito. Validação: `npm run verify`.
+1) server/student-portal/composition/observed-self-v1.ts:71-83: antes da chave global, aplique um limite por par num binding de cota baixa que já existe. Não use checkPortalAnonymousV1: ele usa o PORTAL_AUTH_GLOBAL, que é 3000/60 s por chave, e não impediria um único IP de esgotar a chave global. Use o PORTAL_AUTH_SUBJECT (30/60 s por chave, wrangler.student-portal.jsonc:60). DEPOIS:
+`if (!env.PORTAL_AUTH_GLOBAL || !env.PORTAL_AUTH_SUBJECT || !env.PORTAL_LIVE) return reply(503); try { await checkPortalOperationV1(env.PORTAL_AUTH_SUBJECT, 'diagnostic-entry', portalAnonymousSubjectV1(request)); const allowed = await env.PORTAL_AUTH_GLOBAL.limit({ key: 'student-portal:frontend-diagnostic:v1' }); if (!allowed.success) return reply(429); await record(env, { source: browserSources[input.category], outcome: 'failed', elapsedMs: 0 }); return reply(204); } catch (error) { return reply(error instanceof PortalRateLimitErrorV1 && error.state === 'rate-limited' ? 429 : 503); }`
+Importe checkPortalOperationV1, PortalRateLimitErrorV1 e portalAnonymousSubjectV1 de '../observability/operation-burst-v1'. A chave gerada (sha256 de 'student-portal:operation:v1\0diagnostic-entry\0<par>') não colide com as chaves 'activation'/'qr' do mesmo binding.
+2) server/student-portal/observability/metrics-v1.ts:87-111: acrescente 'diagnostic-entry' ao enum de portalOperationBurstMetricV1.operation. Sem isso, emitPortalOperationBurstMetricV1 descarta a métrica em silêncio, embora o limite funcione.
+3) Registre a limitação residual: a 30/min por par, o teto de 60 amostras browser-* por intervalo ainda pode ser preenchido por um único par. Esse teto é a contenção existente; diagnóstico de página que falhou ao carregar não tem como ser autenticado.
+4) Teste: em tests/observability/frontend-diagnostic-v1.test.ts ou portal-signals-http-v1.test.ts, com um PORTAL_AUTH_SUBJECT falso que responde { success: false }, a resposta deve ser 429 e nada deve ser gravado no DO; outro par continua recebendo 204.
+Validação: npm run verify.
 
 **Ganho**
 
@@ -1505,9 +1275,15 @@ Diagnósticos legítimos deixam de poder ser bloqueados por um único cliente, e
 
 Baixo: usa o mesmo binding e o mesmo padrão das demais rotas públicas.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: O problema existe: a chave fixa 'student-portal:frontend-diagnostic:v1' (observed-self-v1.ts:74-76) é a única defesa além do cabeçalho Origin. A correção proposta não resolve. checkPortalAnonymousV1 usa o binding PORTAL_AUTH_GLOBAL, que é 3000/60 s por chave (wrangler.student-portal.jsonc:59), então um único par continuaria podendo gastar 3000/min e esgotar a chave global. O limite por par precisa vir de um binding de cota baixa já existente, o PORTAL_AUTH_SUBJECT (30/60 s). O impacto (b), o teto de 60 amostras por intervalo de 5 min (signal-buffer-v1.ts:59), não é eliminado por limite por par e deve ficar registrado como limitação. Severidade baixa mantida.
+
+</details>
+
 ---
 
-### SEG-026 · BAIXA · Durable Object único do live aceita sockets ilimitados por conta e só fecha os expirados quando há publicação
+### SEG-017 · BAIXA · Durable Object único do live aceita sockets ilimitados por conta e só fecha os expirados quando há publicação
 
 | Campo | Valor |
 |---|---|
@@ -1515,7 +1291,7 @@ Baixo: usa o mesmo binding e o mesmo padrão das demais rotas públicas.
 | Categoria | seguranca |
 | Severidade | BAIXA |
 | Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | X4 |
 | Outros locais | [`server/student-portal/live/live-connect-v1.ts:26-29`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-connect-v1.ts#L26-L29)<br>[`server/student-portal/composition/self-v1.ts:197-245`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/self-v1.ts#L197-L245)<br>[`server/student-portal/live/live-updates-v1.ts:277-306`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/live/live-updates-v1.ts#L277-L306) |
 
@@ -1544,9 +1320,15 @@ Limita o consumo do Durable Object compartilhado por uma única conta e mantém 
 
 Baixo: famílias com mais de 10 abas abertas veriam a mais antiga reconectar.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Conferido. Todos os alunos usam a mesma instância (live-connect-v1.ts:26-29, idFromName('student:2026')). fetch (live-updates-v1.ts:143-186) aceita a conexão sem teto por conta. O único limite por conta é PORTAL_LIVE_ACCOUNT, de 120/min (wrangler.student-portal.jsonc:63, aplicado em self-v1.ts:213-214), além do limite anônimo por IP 'live-entry'. Sockets vencidos só são fechados em publish (252-257) ou ao receber mensagem (322-325). presence (285-292) apenas os ignora, sem fechar. Sockets de segurança não disparam webSocketMessage, porque o ping é auto-resposta (90-92). A exploração exige uma conta autenticada mantendo conexões abertas, por isso a severidade baixa é adequada. A correção (tag por conta com teto e fechamento de vencidos em presence/renewSecurity) é proporcional. Detalhe menor: ordenar por authorizedAt pode escolher um socket recém-invalidado (reauthorizeV1 zera authorizedAt). Guardar um connectedAt no attachment deixa a escolha do mais antigo exata.
+
+</details>
+
 ---
 
-### SEG-027 · BAIXA · portalSessionJsonV1 entrega frequência, horário e ocorrências sem os cabeçalhos de proteção de portalJsonV1
+### SEG-018 · BAIXA · portalSessionJsonV1 entrega frequência, horário e ocorrências sem os cabeçalhos de proteção de portalJsonV1
 
 | Campo | Valor |
 |---|---|
@@ -1554,7 +1336,7 @@ Baixo: famílias com mais de 10 abas abertas veriam a mais antiga reconectar.
 | Categoria | seguranca |
 | Severidade | BAIXA |
 | Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
 | Lote(s) de origem | C20 |
 | Outros locais | [`server/student-portal/composition/frequency-v2.ts:93`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/frequency-v2.ts#L93)<br>[`server/student-portal/composition/schedule-v1.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/schedule-v1.ts)<br>[`server/student-portal/composition/incidents-v1.ts`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/composition/incidents-v1.ts)<br>[`workers/student-portal/edge/[[path]].ts:140`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/workers/student-portal/edge/%5B%5Bpath%5D%5D.ts#L140) |
 
@@ -1580,9 +1362,15 @@ Todas as respostas JSON de API do Portal passam a ter a mesma proteção e uma �
 
 Baixo. Só acrescenta cabeçalhos a respostas JSON consumidas por fetch do próprio Portal.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: portalJsonV1 (runtime/http-v1.ts:9-19) define Referrer-Policy, X-Content-Type-Options e uma CSP restritiva. portalSessionJsonV1 (21-30) define só Cache-Control, Pragma e Vary, e é a função de resposta de frequency-v2.ts:93, schedule-v1.ts:92 e incidents-v1.ts:39. A borda encaminha as APIs sem tocar nos cabeçalhos (workers/student-portal/edge/[[path]].ts:140-158), e workers/student-portal/index.ts não os acrescenta. Nenhum teste fixa o conjunto exato de cabeçalhos dessas respostas. A CSP proposta (`default-src 'none'`) vale para respostas JSON, não é um dos quatro locais de style-src do AGENTS.md e não usa 'unsafe-inline'. Risco atual baixo, como o próprio achado reconhece.
+
+</details>
+
 ---
 
-### SEG-028 · BAIXA · Página de erro de entrada mostra qualquer texto vindo do parâmetro correlationId da URL
+### SEG-019 · BAIXA · Página de erro de entrada mostra qualquer texto vindo do parâmetro correlationId da URL
 
 | Campo | Valor |
 |---|---|
@@ -1590,7 +1378,8 @@ Baixo. Só acrescenta cabeçalhos a respostas JSON consumidas por fetch do próp
 | Categoria | seguranca |
 | Severidade | BAIXA |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado pelo verificador adversarial |
+| PR #1559 (Conselho) | não afetado pela #1559 |
 | Lote(s) de origem | C24 |
 | Outros locais | [`functions/[[path]].ts:176-178`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/%5B%5Bpath%5D%5D.ts#L176-L178)<br>[`functions/[[path]].ts:535`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/functions/%5B%5Bpath%5D%5D.ts#L535) |
 
@@ -1636,9 +1425,15 @@ Remove um vetor de injeção de texto na página oficial de entrada, sem custo p
 
 Mínimo. Se o servidor um dia passar a gerar outro formato de correlação, a regex precisa acompanhar.
 
+<details><summary>Notas da verificação</summary>
+
+Verificador: Confirmei no código atual (o HEAD 3eead67 só difere de f0b1f6c em docs e .claude). Em src/App.tsx:57-62, authFailureFromUrl lê `correlationId` da query string sem validar nada, e AuthErrorExperience mostra o valor em 273-276 ('Correlação: ...'). O servidor só gera crypto.randomUUID() (functions/[[path]].ts:535) e o grava com searchParams.set em 177-178. O React escapa o HTML, então não há XSS. Ainda assim, dá para injetar texto arbitrário na página oficial de erro de entrada. A severidade baixa é justa, a regex de UUID cobre o único formato legítimo e nenhum teste ou contrato depende de outro formato (tests/routes.test.ts:182 só confere authError=1).
+
+</details>
+
 ---
 
-### SEG-029 · BAIXA · Relatório Smecel é lido por inteiro antes do limite de linhas: falta sheetRows na leitura
+### SEG-020 · BAIXA · Relatório Smecel é lido por inteiro antes do limite de linhas: falta sheetRows na leitura
 
 | Campo | Valor |
 |---|---|
@@ -1685,53 +1480,7 @@ Verificador: Confirmado. readStudentReportV1 (207-220) chama xlsx.read sem sheet
 
 ---
 
-### SEG-030 · BAIXA · Fixture 'sintética' do Coletor usa CPF com dígitos verificadores válidos e telefones plausíveis do DDD 73 em repositório público
-
-| Campo | Valor |
-|---|---|
-| Local | [`tests/attendance/synthetic-fixture-v2.ts:75-113`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/synthetic-fixture-v2.ts#L75-L113) |
-| Categoria | seguranca |
-| Severidade | BAIXA |
-| Confiança do auditor | media |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
-| Lote(s) de origem | T1 |
-| Outros locais | [`tests/attendance/postgres-v2.test.ts:1494`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/postgres-v2.test.ts#L1494)<br>[`tests/attendance/student-report-v2.test.ts:447`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/tests/attendance/student-report-v2.test.ts#L447) |
-
-**Evidência**
-
-`````ts
-80  cpf: '01234567890',
-89  mobile: '73999990000',
-90  cep: '05990000',
-97  filiation1Phone: '73999990001',
-101 guardianCpf: '00000000191',
-
-Cálculo dos dígitos de 012.345.678-90: soma 156, 156 mod 11 = 2 => 1º DV 9 ✓; soma 210, 210 mod 11 = 1 => 2º DV 0 ✓ (CPF válido). 000.000.001-91 também passa nos dois DVs.
-Contrato: shared/attendance-contracts/frequency-v2.ts:37 `cpf: profileDigits(/^\d{11}$/u)` (não valida DV).
-`````
-
-**Problema**
-
-AGENTS.md proíbe dados reais de pessoas em fixtures (repositório público). '01234567890' e '00000000191' são CPFs com dígitos verificadores válidos e, portanto, podem ter sido atribuídos a pessoas reais. '7399999000x' são celulares plausíveis no DDD 73 (sul da Bahia, região da escola). O contrato só exige 11 dígitos, então valores reconhecidamente inválidos funcionariam igual. Os mesmos valores se espalham por postgres-v2.test.ts:1494 e student-report-v2.test.ts:447.
-
-**Correção necessária (passo a passo, linha a linha)**
-
-1) Em tests/attendance/synthetic-fixture-v2.ts, troque por valores impossíveis que ainda passam no contrato: `cpf: '11111111111'` (dígitos iguais nunca são emitidos), `guardianCpf: '22222222222'`, `mobile: '0000000000'`, `filiation1Phone: '0000000001'`, `cep: '00000000'`.
-2) Em tests/attendance/postgres-v2.test.ts:1494 e tests/attendance/student-report-v2.test.ts:447, troque `'73999990002'` por `'0000000002'`.
-3) O hash fixo `'UJiS35CRBdZZ0j-atvPpsO-81chuk_CexsuqK7DbnUI'` (student-report-v2.test.ts:388-398) é compartilhado com o Coletor (tests/test_student_report.py, PROFILE_SENT, conforme o comentário nas linhas 71-74 da fixture). Recalcule-o e atualize os dois repositórios no mesmo ciclo.
-Para validar: `npx vitest run tests/attendance/student-report-v2.test.ts tests/attendance/postgres-v2.test.ts`.
-
-**Ganho**
-
-Elimina a chance de um CPF ou telefone de uma pessoa real ficar publicado como fixture.
-
-**Risco / cuidados da correção**
-
-Médio: exige mudança coordenada com o repositório do Coletor por causa do hash fixo compartilhado.
-
----
-
-### SEG-031 · INFO · revoke_device_admin_v2 recebe p_admin e só testa NULL; o autor da revogação fica registrado apenas 8 dias em attendance.receipt_v2
+### SEG-021 · INFO · revoke_device_admin_v2 recebe p_admin e só testa NULL; o autor da revogação fica registrado apenas 8 dias em attendance.receipt_v2
 
 | Campo | Valor |
 |---|---|
@@ -1801,7 +1550,7 @@ Verificador: Confirmado que p_admin só é testado contra NULL (0017:17) e não 
 
 ---
 
-### SEG-032 · INFO · Bloqueio por tentativas zera a cada ciclo; com o PIN igual ao ano de nascimento, a ativação depende só do sigilo do cartão QR
+### SEG-022 · INFO · Contador de falhas zera a cada fim de bloqueio; com o PIN igual ao ano de nascimento, o primeiro acesso depende só do sigilo do cartão QR
 
 | Campo | Valor |
 |---|---|
@@ -1809,7 +1558,7 @@ Verificador: Confirmado que p_admin só é testado contra NULL (0017:17) e não 
 | Categoria | seguranca |
 | Severidade | INFO |
 | Confiança do auditor | alta |
-| Verificação | verificação pendente (aguardando o verificador adversarial) |
+| Verificação | confirmado com ajustes pelo verificador adversarial |
 | Lote(s) de origem | X4 |
 | Outros locais | [`server/student-portal/birth-year/canonical-pin-v1.ts:62-65`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/birth-year/canonical-pin-v1.ts#L62-L65)<br>[`shared/student-portal-contracts/policy-v1.ts:22-30`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/shared/student-portal-contracts/policy-v1.ts#L22-L30)<br>[`server/student-portal/auth/auth-service-v1.ts:109-142`](https://github.com/mcpmieda/ecossistema/blob/f0b1f6c55224595d80b9ff2590a7336d7f80581d/server/student-portal/auth/auth-service-v1.ts#L109-L142) |
 
@@ -1821,15 +1570,15 @@ auth-service-v1.ts:74-88: quando `previous.blockedUntil` já passou, attempts() 
 
 **Problema**
 
-Para quem tiver o cartão QR de uma conta pendente de ativação ou com senha redefinida, os anos de nascimento plausíveis de uma turma são poucos (2 a 5). Os 5 palpites da primeira janela (Turnstile a partir do 3º) costumam bastar para criar a senha e tomar a conta antes da família. Como o contador zera a cada ciclo de 15 minutos, nem uma lista maior seria barrada. Não é falha de implementação: é consequência da decisão D-042, e a segurança real do primeiro acesso é o sigilo do cartão.
+attempts() (auth-service-v1.ts:63-91) devolve `failures: 0` quando `previous.blockedUntil` já passou (74-88), então o contador recomeça depois de cada bloqueio. O PIN do primeiro acesso, e do acesso depois de redefinir senha ou conta, é o ano de nascimento (server/student-portal/birth-year/canonical-pin-v1.ts:26-28: `cryptoPort.deriveVerifier(String(year), pepperVersion)`; decisão D-042 em docs/student-portal/MASTER_SPEC.md:107). A política padrão (shared/student-portal-contracts/policy-v1.ts:25-28) usa challengeAfter 3 (Turnstile a partir da 3ª falha), blockAfter 5 e blockSeconds 900. Para quem tem o cartão QR de uma conta pendente de ativação ou em redefinição, os anos plausíveis de uma turma são poucos, e as 5 tentativas da primeira janela costumam bastar para criar a senha antes da família. Como o contador zera a cada 15 minutos, nem uma lista maior seria barrada de forma duradoura. Não é falha de implementação: é consequência da decisão D-042, e a segurança real do primeiro acesso é o sigilo do cartão. As falhas já são auditadas como 'login-failed' com step 'pin' (failed(), 109-142).
 
 **Correção necessária (passo a passo, linha a linha)**
 
-Decisão do responsável (D-042 fica mantida). Medidas compatíveis com ela:
-1) Contador acumulado para o passo 'pin': em attempts() (74-88), não zerar `failures` quando o bloqueio expira se a conta está em 'pending-activation'/'reset-required'. Depois de N bloqueios (por exemplo, 2), exigir 'account-reset' pelo Painel, gravando a auditoria `reason: 'pin-lockout'` já suportada pelo modelo de detalhe.
-2) Sinalizar no Painel (Auditoria/Saúde) contas com falhas de PIN repetidas, usando os eventos 'login-failed' com `step: 'pin'` que já são gravados (failed() em 109-142), para a Secretaria agir antes da família.
-3) Orientar na entrega do cartão (envelope, aviso de não fotografar). Não exige código.
-Validação: testes de auth-service com 11 PINs errados em 3 janelas → a conta exige redefinição.
+Decisão do responsável; a D-042 fica mantida. Medidas compatíveis com ela:
+1) Contador acumulado no passo PIN: em attempts() (auth-service-v1.ts:74-88), não zerar failures quando o bloqueio expira se a conta estiver em ativação pendente ou em redefinição (estado da conta diferente de 'active'). Depois de N bloqueios (por exemplo 2, ou seja, failures >= 2*blockAfter), recusar até 'account-reset' pelo Painel. Na auditoria, usar o motivo já existente 'temporarily-blocked' de AUDIT_REASONS_V1 (shared/student-portal-contracts/admin-v1.ts:356-370). Um motivo novo como 'pin-lockout' não existe hoje e exige issue [CONTRATO] própria.
+2) Sinalizar no Painel (Auditoria/Saúde) as contas com falhas de PIN repetidas, a partir dos eventos 'login-failed' com detail.step='pin', que já são gravados, para a Secretaria agir antes da família.
+3) Orientação operacional na entrega do cartão (envelope, aviso para não fotografar), sem código.
+Testes (se a medida 1 for aprovada): em tests/student-portal/auth/auth-service-v1.test.ts, 11 PINs errados em 3 janelas fazem a conta pendente exigir redefinição, enquanto uma conta ativa mantém o comportamento atual. Validação: npm run verify.
 
 **Ganho**
 
@@ -1838,5 +1587,11 @@ Reduz a janela de tomada de conta com um cartão QR extraviado ou fotografado.
 **Risco / cuidados da correção**
 
 Médio: pode gerar mais pedidos de redefinição à Secretaria.
+
+<details><summary>Notas da verificação</summary>
+
+Verificador: A observação procede como consequência da decisão D-042 (MASTER_SPEC.md:107). attempts() (auth-service-v1.ts:74-88) zera failures quando blockedUntil já passou, e a política padrão é challengeAfter 3, blockAfter 5, blockSeconds 900 (policy-v1.ts:25-28). Três ajustes. (1) O trecho citado de canonical-pin-v1.ts:62-65 não existe: o arquivo tem 38 linhas, e a derivação do PIN pelo ano está em 26-28. (2) O roteiro diz que reason 'pin-lockout' já é suportado pelo modelo de detalhe, mas AUDIT_REASONS_V1 (shared/student-portal-contracts/admin-v1.ts:356-370) não o contém. É preciso usar 'temporarily-blocked', que já existe, ou abrir issue [CONTRATO] para um motivo novo. (3) Vale registrar que, com poucos anos plausíveis, a primeira janela de 5 tentativas já costuma bastar, então o contador acumulado ajuda só contra listas maiores. A proteção real continua sendo o sigilo do cartão.
+
+</details>
 
 ---
