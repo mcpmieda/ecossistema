@@ -4,8 +4,8 @@ import { joinFlightV1 } from '../http/shared-flight-v1';
 
 /**
  * "Sair" ends the ADM session on the server too: the sealed cookie
- * carries a session id (`sid`), and "Sair" records it in admin_session.revoked_v1 until the cookie
- * would expire. A copy of the cookie kept on a shared computer stops working within
+ * carries a session id (`sid`), and "Sair" records it in admin_session.revoked_v1 until any copy of
+ * the cookie would expire. A copy of the cookie kept on a shared computer stops working within
  * NOT_REVOKED_CACHE_MS on every server instance.
  */
 export const SESSION_ID_PATTERN_V1 = /^[A-Za-z0-9_-]{22}$/u;
@@ -48,11 +48,12 @@ function postgresRevocationV1(connectionString: string): SessionRevocationPortV1
   return {
     isRevoked: (sid) =>
       withDatabase(async (db) => {
-        const rows = await db.query<{ revoked: unknown }>(
-          'SELECT EXISTS (SELECT 1 FROM admin_session.revoked_v1 WHERE sid=$1) AS revoked',
+        // The facade turns booleans into 1/0: the answer is whether the row exists.
+        const rows = await db.query(
+          'SELECT 1 AS revoked FROM admin_session.revoked_v1 WHERE sid=$1 LIMIT 1',
           [sid],
         );
-        return rows[0]?.revoked === true;
+        return rows.length > 0;
       }),
     revoke: (sid, expiresAtSeconds) =>
       withDatabase(async (db) => {

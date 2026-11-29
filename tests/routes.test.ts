@@ -301,4 +301,22 @@ describe('administrative session settings', () => {
     expect(foreign.status).toBe(403);
     expect(professor.status).toBe(403);
   });
+
+  it('reads at most 256 bytes of JSON when changing the length', async () => {
+    const post = async (contentType: string, body: string) => {
+      const headers = await sessionHeaders(['ADMINISTRADOR']);
+      headers.set('Origin', testEnv.OFFICIAL_ORIGIN);
+      headers.set('Content-Type', contentType);
+      return invoke(
+        new Request(`${testEnv.OFFICIAL_ORIGIN}/api/platform/settings/session`, {
+          method: 'POST',
+          headers,
+          body,
+        }),
+      );
+    };
+    const oversized = JSON.stringify({ durationHours: 4, padding: 'x'.repeat(300) });
+    expect((await post('application/json', oversized)).status).toBe(413);
+    expect((await post('text/plain', JSON.stringify({ durationHours: 4 }))).status).toBe(415);
+  });
 });

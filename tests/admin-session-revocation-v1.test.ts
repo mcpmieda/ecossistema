@@ -33,6 +33,8 @@ function memoryPort() {
     },
     async revoke(sid, expiresAt) {
       revoked.set(sid, expiresAt);
+      // Like the table: each "Sair" deletes the ids whose recorded expiry has passed.
+      for (const [id, until] of revoked) if (until * 1000 < Date.now()) revoked.delete(id);
     },
   };
   return { port, revoked, reads: () => reads };
@@ -77,12 +79,33 @@ describe('A25: "Sair" ends the ADM session on the server', () => {
     } as never);
     expect(logout.status).toBe(303);
     expect(logout.headers.get('Set-Cookie')).toContain(`${SESSION_COOKIE}=;`);
-    expect(memory.revoked.get(session.sid!)).toBe(session.exp);
+    expect(memory.revoked.get(session.sid!)).toBe(session.authenticatedAt! + 12 * 60 * 60);
 
     // The copy on this instance, and on another one that never saw the "Sair".
     await expect(readSession(request(cookie), testEnv)).resolves.toBeNull();
     setSessionRevocationPortForTestsV1(memory.port);
     await expect(readSession(request(cookie), testEnv)).resolves.toBeNull();
+  });
+
+  it('a copy sealed before the length was shortened stays out after the shorter exp', async () => {
+    vi.useFakeTimers();
+    const memory = memoryPort();
+    setSessionRevocationPortForTestsV1(memory.port);
+    const longer = createApplicationSession({ oid, name: 'Pessoa', roles: ['ADMINISTRADOR'] }, 8);
+    const shorter = reconfigureApplicationSession(longer, 4)!;
+    const copy = await cookieFor(longer);
+    await onRequest({
+      request: new Request(`${testEnv.OFFICIAL_ORIGIN}/auth/logout`, {
+        method: 'POST',
+        headers: { Cookie: await cookieFor(shorter), Origin: testEnv.OFFICIAL_ORIGIN },
+      }),
+      env: testEnv,
+    } as never);
+    // After the shorter exp, someone else's "Sair" purges the expired ids.
+    vi.setSystemTime((shorter.exp + 60) * 1000);
+    await revokeSessionV1(testEnv, 'd'.repeat(22), shorter.exp + 3600);
+    setSessionRevocationPortForTestsV1(memory.port);
+    await expect(readSession(request(copy), testEnv)).resolves.toBeNull();
   });
 
   it('another instance trusts "not revoked" for 30 s at most, then asks again', async () => {

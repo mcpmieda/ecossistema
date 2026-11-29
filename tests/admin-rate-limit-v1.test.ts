@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { onRequest } from '../functions/_middleware';
 import {
+  ADMIN_OPERATION_ROUTES_V1,
   classifyAdminOperationV1,
   guardAdminOperationV1,
 } from '../server/http/admin-rate-limit-v1';
@@ -135,6 +136,26 @@ describe('Pages ADM quota boundary', () => {
         ?.status,
     ).toBe(405);
     expect(limitOperation).not.toHaveBeenCalled();
+  });
+  it('serves each path only as written: the other spellings Pages routes to it are refused', async () => {
+    for (const [path, { methods }] of Object.entries(ADMIN_OPERATION_ROUTES_V1)) {
+      const method = methods.at(-1)!;
+      const body = method === 'GET' ? undefined : {};
+      const limitOperation = vi.fn(async () => null);
+      expect(
+        await guardAdminOperationV1(await request(path, method, body), environment(limitOperation)),
+      ).toBeNull();
+      for (const variant of [`${path}/`, path.toUpperCase()])
+        expect(
+          (
+            await guardAdminOperationV1(
+              await request(variant, method, body),
+              environment(limitOperation),
+            )
+          )?.status,
+        ).toBe(404);
+      expect(limitOperation).toHaveBeenCalledTimes(1);
+    }
   });
   it('does not duplicate Worker quotas or prevent independent cookie-only ADM logout', async () => {
     const limitOperation = vi.fn(async () => limited);

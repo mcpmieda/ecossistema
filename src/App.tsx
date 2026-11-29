@@ -54,11 +54,13 @@ import { PlatformCapabilitiesProviderV1 } from './platform/capabilities-context-
 export const ADMIN_AUTOMATIC_READS_V1 = false;
 
 type AuthFailure = { correlationId?: string };
+/** The server only sends a UUID; any other text in the address is never shown on the page. */
+const CORRELATION_ID_V1 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 function authFailureFromUrl(): AuthFailure | null {
   const params = new URLSearchParams(window.location.search);
   if (params.get('authError') !== '1') return null;
-  const correlationId = params.get('correlationId')?.trim();
-  return { correlationId: correlationId || undefined };
+  const correlationId = params.get('correlationId')?.trim() ?? '';
+  return { correlationId: CORRELATION_ID_V1.test(correlationId) ? correlationId : undefined };
 }
 /** Read before anything rewrites the address: only an address-less opening returns to the last area. */
 const OPENED_WITHOUT_ADDRESS_V1 = /^#?\/?$/u.test(window.location.hash);
