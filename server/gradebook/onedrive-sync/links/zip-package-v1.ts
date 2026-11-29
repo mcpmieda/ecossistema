@@ -1,3 +1,5 @@
+import { WorkbookTooLargeError } from '../graph-drive-v1';
+
 /**
  * Minimal ZIP reader/rewriter for Office packages. Rewriting copies every unchanged entry byte for
  * byte (same compressed data, CRC and order) and only re-encodes the parts that were replaced, so
@@ -27,6 +29,12 @@ export type ZipPackageV1 = {
   readonly entries: readonly ZipEntryV1[];
   readonly comment: Uint8Array;
 };
+
+/**
+ * The largest part inflated, well under the Worker's 128 MB: a few kilobytes of deflate can declare
+ * (or hide) gigabytes, and the download limit only bounds the compressed file.
+ */
+export const MAX_PART_BYTES_V1 = 64 * 1024 * 1024;
 
 const EOCD_V1 = 0x06054b50;
 const CENTRAL_V1 = 0x02014b50;
@@ -104,10 +112,8 @@ export function readZipPackageV1(bytes: Uint8Array): ZipPackageV1 {
   return { entries, comment: bytes.slice(eocd + 22, eocd + 22 + commentLength) };
 }
 
-async function streamBytesV1(
-  input: Uint8Array,
-  transform: CompressionStream | DecompressionStream,
-): Promise<Uint8Array> {
+async function deflateRawV1(input: Uint8Array): Promise<Uint8Array> {
+  const transform = new CompressionStream('deflate-raw');
   const writer = transform.writable.getWriter();
   // Package bytes always live in a plain ArrayBuffer (never shared memory).
   const written = writer.write(input as Uint8Array<ArrayBuffer>).then(() => writer.close());
@@ -115,15 +121,52 @@ async function streamBytesV1(
   return new Uint8Array(out);
 }
 
+/** A part inflated into the size it declares; inflating stops as soon as it goes past it. */
+async function inflateBoundedV1(entry: ZipEntryV1): Promise<Uint8Array | null> {
+  if (entry.size > MAX_PART_BYTES_V1) throw new WorkbookTooLargeError(entry.size);
+  const out = new Uint8Array(entry.size);
+  const reader = new Blob([entry.data as Uint8Array<ArrayBuffer>])
+    .stream()
+    .pipeThrough(new DecompressionStream('deflate-raw'))
+    .getReader();
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return size === out.length ? out : null;
+    if (size + value.length > out.length) {
+      await reader.cancel();
+      return null;
+    }
+    out.set(value, size);
+    size += value.length;
+  }
+}
+
 export async function readZipEntryV1(pkg: ZipPackageV1, name: string): Promise<Uint8Array | null> {
   const entry = pkg.entries.find((candidate) => candidate.name === name);
   if (!entry) return null;
   if (entry.method === 0) return entry.data;
   if (entry.method !== 8) throw new ZipFormatError(`unsupported compression in ${name}`);
-  const inflated = await streamBytesV1(entry.data, new DecompressionStream('deflate-raw'));
-  if (inflated.length !== entry.size || crc32V1(inflated) !== entry.crc32)
+  const inflated = await inflateBoundedV1(entry);
+  if (!inflated || crc32V1(inflated) !== entry.crc32)
     throw new ZipFormatError(`checksum mismatch in ${name}`);
   return inflated;
+}
+
+/**
+ * Refuses, before SheetJS reads it, a workbook that declares a part over MAX_PART_BYTES_V1 (only the
+ * central directory is read). shortcut: SheetJS inflates with no cap of its own, so a part that
+ * understates its size still gets through, and a workbook that is not a ZIP (.xls) is left to it.
+ */
+export function refuseOversizedPartsV1(bytes: ArrayBuffer): void {
+  let entries: readonly ZipEntryV1[];
+  try {
+    entries = readZipPackageV1(new Uint8Array(bytes)).entries;
+  } catch {
+    return;
+  }
+  for (const entry of entries)
+    if (entry.size > MAX_PART_BYTES_V1) throw new WorkbookTooLargeError(entry.size);
 }
 
 export function zipEntryNamesV1(pkg: ZipPackageV1): string[] {
@@ -161,7 +204,7 @@ export async function rewriteZipPackageV1(
       entries.push(entry);
       continue;
     }
-    const deflated = await streamBytesV1(content, new CompressionStream('deflate-raw'));
+    const deflated = await deflateRawV1(content);
     entries.push({
       ...entry,
       // Sizes go in the local header below, so the data-descriptor bit is cleared.

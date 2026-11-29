@@ -3,6 +3,7 @@ import type {
   Worksheet,
 } from '../../../../src/features/gradebook/import/spreadsheet-recognizer';
 import { BLANK_V1, type LinkAreaV1, type LinkValueV1 } from './external-link-cache-v1';
+import { refuseOversizedPartsV1 } from './zip-package-v1';
 
 /**
  * The values saved in a source workbook, as Excel's "update links" reads them from a closed file:
@@ -90,6 +91,7 @@ export function readSourceValuesV1(
   bytes: ArrayBuffer,
   sheets: readonly string[],
 ): SourceValuesV1 {
+  refuseOversizedPartsV1(bytes);
   const workbook = xlsx.read(bytes, {
     type: 'array',
     sheets: [...new Set(sheets)],

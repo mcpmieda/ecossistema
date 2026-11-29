@@ -210,6 +210,8 @@ export async function readStudentReportV1(file: File, xlsx: SheetJs): Promise<Re
   }
   const workbook = xlsx.read(await file.arrayBuffer(), {
     type: 'array',
+    // One row past the limit is read, so a longer report is still refused by its dimensions.
+    sheetRows: REPORT_MAX_ROWS_V1 + 2,
     cellDates: false,
     cellFormula: true,
     cellHTML: false,

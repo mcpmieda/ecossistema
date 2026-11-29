@@ -5,6 +5,7 @@ import {
   WorkbookTooLargeError,
   type GraphAppEnvV1,
 } from './graph-drive-v1';
+import { refuseOversizedPartsV1 } from './links/zip-package-v1';
 import type { ReadResultV1, SyncMemoryV1 } from './sync-rules-v1';
 import { prepareTeacherWorkbookV1 } from './teacher-workbook-preparation-v1';
 import {
@@ -142,6 +143,7 @@ export async function processWorkbookV1(
       bytes = ports.download
         ? await ports.download(input)
         : await graphDownloadWorkbookV1(ports.env, input.driveId, input.itemId, input.maxBytes);
+      refuseOversizedPartsV1(bytes);
     } catch (cause) {
       return cause instanceof WorkbookTooLargeError
         ? result('too-large', 'FILE-TOO-LARGE')
