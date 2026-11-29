@@ -19,6 +19,7 @@ beforeAll(async () => {
     '0009_atomic_pairing_admission_v2.sql',
     '0015_session_authorization_v1.sql',
     '0018_drop_delegated_sign_in_columns_v1.sql',
+    '0019_pairing_network_scope_v1.sql',
   ])
     await db.exec(
       await readFile(new URL('../../migrations/collector/' + name, import.meta.url), 'utf8'),
@@ -219,6 +220,53 @@ describe('owner-only pending pairing and atomic initial registration', () => {
     expect(view).not.toHaveProperty('public_key');
     expect(await f.store.poll(id, 'f'.repeat(64))).toBeNull();
     expect(await f.store.poll(id, f.pollHash)).toEqual({ state: 'pending', device_id: null });
+  });
+  it('keeps the network each pairing was admitted from, also readable before collector/0019', async () => {
+    const f = await fixture(),
+      scope = 'client:' + 'a'.repeat(64),
+      admitted = crypto.randomUUID();
+    await db.exec('TRUNCATE collector_auth.pairing_rate_v1');
+    expect((await f.store.browserView(id))?.client_scope).toBeNull();
+    expect(
+      await f.store.createAdmitted(scope, {
+        id: admitted,
+        publicKey,
+        pollHash: 'e'.repeat(64),
+        displayCode: '654321',
+        createdAt: Date.now(),
+      }),
+    ).toBe(true);
+    expect((await f.store.browserView(admitted))?.client_scope).toBe(scope);
+    // D25: the server is published before the migration is applied.
+    const before = new PGlite();
+    try {
+      for (const name of [
+        '0001_device_authorization.sql',
+        '0002_pending_pairings.sql',
+        '0015_session_authorization_v1.sql',
+        '0018_drop_delegated_sign_in_columns_v1.sql',
+      ])
+        await before.exec(
+          await readFile(new URL('../../migrations/collector/' + name, import.meta.url), 'utf8'),
+        );
+      const store = new CollectorPairingStoreV1({
+        query: async <T extends Record<string, unknown>>(statement: string, values: unknown[]) =>
+          (await before.query<T>(statement, values)).rows,
+      });
+      await store.create({
+        id,
+        publicKey,
+        pollHash: f.pollHash,
+        displayCode: '123456',
+        createdAt: Date.now(),
+      });
+      expect(await store.browserView(id)).toMatchObject({
+        display_code: '123456',
+        client_scope: null,
+      });
+    } finally {
+      await before.close();
+    }
   });
   it('authorizes a pending pairing once: one new grant and device with its key and origin', async () => {
     const f = await fixture();

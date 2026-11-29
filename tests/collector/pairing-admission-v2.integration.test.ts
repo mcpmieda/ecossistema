@@ -32,6 +32,7 @@ beforeAll(async () => {
     '0009_atomic_pairing_admission_v2.sql',
     '0015_session_authorization_v1.sql',
     '0018_drop_delegated_sign_in_columns_v1.sql',
+    '0019_pairing_network_scope_v1.sql',
   ]) {
     await connection.unsafe(
       await readFile(new URL('../../migrations/collector/' + migration, import.meta.url), 'utf8'),

@@ -1,5 +1,24 @@
 # Coletor: autorização candidata, 14/10/2026
 
+## Atualização de 29/11/2026: autorização só na rede do Coletor
+
+Decisão D03 do responsável (auditoria de 25/11/2026, SEG-004). O clique continua único, mas só vale
+quando o pedido é aberto na mesma rede (mesmo IP público) do Coletor que pediu o pareamento: um link
+enviado de outro lugar não liga outro computador à escola.
+
+- **Como se compara.** O pareamento guarda o hash com chave do `CF-Connecting-IP` com que foi
+  admitido (`collector_auth.pairings.client_scope`, migration
+  `0019_pairing_network_scope_v1.sql`); a página de autorização calcula o mesmo hash. O IP nunca é
+  guardado.
+- **Observação.** Até `COLLECTOR_OTHER_NETWORK_REFUSED_FROM_V1` (14/12/2026, 00:00 de Brasília, em
+  `server/collector/routes-v1.ts`) a outra rede só é registrada no log
+  `collector_pairing_other_network` (`scoped`: se o pedido tinha rede guardada; `refused`), sem
+  endereço, pareamento ou pessoa, e o botão aparece. Depois dessa data a página recusa e pede para
+  abrir o pedido de novo pelo Coletor. Se o log mostrar recusas legítimas (rede com IPv4 e IPv6
+  saindo por endereços diferentes), adiar a constante antes da data.
+- **Banco.** Aplicar a 0019 antes de 14/12/2026: sem ela, nenhum pedido tem rede guardada e todos
+  passam a ser recusados nessa data.
+
 ## Atualização de 17/11/2026: autorização em um clique, pela sessão do Ecossistema
 
 Decisão do responsável. O que segue abaixo (de 14/10/2026) fica como histórico; estes pontos

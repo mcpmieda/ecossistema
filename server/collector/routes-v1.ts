@@ -237,6 +237,32 @@ export async function collectorSignInReturnV1(
   };
 }
 
+/** Owner decision D03 (29/11/2026, audit SEG-004): the click authorizes only from the network
+ * (public IP) of the collector that asked for the pairing, so a link sent from elsewhere cannot tie
+ * another computer to the school. Until this instant another network is only logged; from it on,
+ * the page refuses it. */
+export const COLLECTOR_OTHER_NETWORK_REFUSED_FROM_V1 = Date.parse('2026-12-14T03:00:00Z');
+
+/** The authorization form is only issued here, so this one check also guards the click. */
+async function sameNetworkV1(
+  request: Request,
+  env: RuntimeEnv,
+  view: Record<string, unknown>,
+  now: number,
+): Promise<boolean> {
+  if (view.client_scope === (await pairingScopeV1(request, env))) return true;
+  const refused = now >= COLLECTOR_OTHER_NETWORK_REFUSED_FROM_V1;
+  // No address, scope, pairing or person: only whether the pairing had a network at all.
+  console.warn(
+    JSON.stringify({
+      message: 'collector_pairing_other_network',
+      scoped: typeof view.client_scope === 'string',
+      refused,
+    }),
+  );
+  return !refused;
+}
+
 /** One click (owner decision of 17/11/2026): the person signed in to the Ecossistema confirms the
  * pairing this collector opened. Whoever is not signed in signs in first and comes back here. */
 async function connectPage(
@@ -276,6 +302,12 @@ async function connectPage(
       'Conta sem permissão',
       `<p>Você entrou como <strong>${escaped(session.name)}</strong>. Só quem faz parte do grupo da Secretaria pode autorizar o Coletor.</p>
       <p>Saia do Ecossistema, entre com uma conta da Secretaria e abra o pedido de novo pelo Coletor.</p>`,
+      403,
+    );
+  if (!(await sameNetworkV1(request, env, view, runtime.directory.now())))
+    return page(
+      'Abra o pedido no computador do Coletor',
+      '<p>Este pedido só pode ser autorizado na mesma rede do Coletor que o abriu. Abra o pedido de novo pelo Coletor, no computador que vai ser autorizado.</p>',
       403,
     );
   const csrf = random(),
@@ -390,9 +422,10 @@ async function confirmConnect(
     return connectRefusal(error);
   }
 }
-/** Cloudflare supplies CF-Connecting-IP at the edge; avoid storing raw IP.
- * Do not trust forwarded client headers for authority: the independent
- * global database budget enforces a ceiling even if this one is spoofed. */
+/** Cloudflare's edge writes CF-Connecting-IP (a client cannot set it on Pages); only this keyed
+ * hash is kept, never the address. It limits each network's pairing budget and, by decision D03,
+ * names the network a pairing may be authorized from. The global database budget does not depend
+ * on it. */
 async function pairingScopeV1(request: Request, env: RuntimeEnv): Promise<string> {
   const edgeAddress = request.headers.get('CF-Connecting-IP') ?? '';
   const source = /^[0-9a-fA-F:.]{3,48}$/u.test(edgeAddress) ? edgeAddress.toLowerCase() : 'unknown';

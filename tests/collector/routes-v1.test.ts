@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { beforeAll, beforeEach, afterAll, describe, it, expect, vi } from 'vitest';
 import type { RuntimeEnv } from '../../server/env';
 import {
+  COLLECTOR_OTHER_NETWORK_REFUSED_FROM_V1,
   collectorSignInReturnV1,
   handleCollectorRequestV1,
 } from '../../server/collector/routes-v1';
@@ -60,6 +61,7 @@ beforeAll(async () => {
     '0009_atomic_pairing_admission_v2.sql',
     '0015_session_authorization_v1.sql',
     '0018_drop_delegated_sign_in_columns_v1.sql',
+    '0019_pairing_network_scope_v1.sql',
   ])
     await db.exec(
       await readFile(new URL('../../migrations/collector/' + name, import.meta.url), 'utf8'),
@@ -106,6 +108,8 @@ async function fixture() {
     throw new Error('unexpected-synthetic-provider');
   });
   const closed = vi.fn(async () => undefined);
+  /** The server's clock; the database keeps its own. */
+  const clock: { at?: number } = {};
   const dependencies: CollectorRuntimeDependenciesV1 = {
     database: async () => ({
       query: async <T extends Record<string, unknown>>(sql: string, parameters: unknown[]) =>
@@ -113,6 +117,7 @@ async function fixture() {
       close: closed,
     }),
     graph,
+    now: () => clock.at ?? Date.now(),
   };
   async function sessionCookie(oid = actor, roles: Role[] = ['ADMINISTRADOR']) {
     return (
@@ -152,7 +157,7 @@ async function fixture() {
       ),
     );
   }
-  async function begin() {
+  async function begin(headers: Record<string, string> = {}) {
     const id = crypto.randomUUID(),
       thumb = await collectorKeyThumbprintV1(publicKey),
       nonce = 'n'.repeat(43),
@@ -171,14 +176,11 @@ async function fixture() {
         expiresAt,
       ]),
     );
-    const response = await request(prefix + 'pairings', {
-      id,
-      publicKey,
-      nonce,
-      issuedAt,
-      expiresAt,
-      signature: await sign(bytes),
-    });
+    const response = await request(
+      prefix + 'pairings',
+      { id, publicKey, nonce, issuedAt, expiresAt, signature: await sign(bytes) },
+      headers,
+    );
     expect(response.status).toBe(200);
     return (await response.json()) as {
       id: string;
@@ -188,9 +190,14 @@ async function fixture() {
     };
   }
   /** The authorization page as the signed-in person sees it: its form fields and its cookie. */
-  async function open(pair: Awaited<ReturnType<typeof begin>>, session?: string) {
+  async function open(
+    pair: Awaited<ReturnType<typeof begin>>,
+    session?: string,
+    headers: Record<string, string> = {},
+  ) {
     const page = await request('/frequency-collector/connect?pairing=' + pair.id, undefined, {
         Cookie: session ?? (await sessionCookie()),
+        ...headers,
       }),
       html = await page.text();
     expect(page.status).toBe(200);
@@ -288,6 +295,7 @@ async function fixture() {
     directory,
     closed,
     publicKey,
+    clock,
   };
 }
 
@@ -765,6 +773,58 @@ describe('Pages collector orchestration, no real network/credentials', () => {
       expect(refused?.cookie).toMatch(/Max-Age=0/u);
     }
     expect(f.graph).not.toHaveBeenCalled();
+  });
+  it('authorizes with one click only from the network of the collector that asked (D03)', async () => {
+    const f = await fixture(),
+      collector = { 'CF-Connecting-IP': '198.51.100.7' },
+      warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const logged = () =>
+      warn.mock.calls
+        .map(([line]) => JSON.parse(String(line)) as Record<string, unknown>)
+        .filter((line) => line.message === 'collector_pairing_other_network');
+    try {
+      const pair = await f.begin(collector);
+      f.clock.at = COLLECTOR_OTHER_NETWORK_REFUSED_FROM_V1;
+      const visit = async (ip: string) =>
+        f.request('/frequency-collector/connect?pairing=' + pair.id, undefined, {
+          Cookie: await f.sessionCookie(),
+          'CF-Connecting-IP': ip,
+        });
+      const elsewhere = await visit('203.0.113.9'),
+        body = await elsewhere.text();
+      expect(elsewhere.status).toBe(403);
+      expect(body).toContain('Abra o pedido no computador do Coletor');
+      expect(body).not.toContain('<form');
+      expect(body).not.toContain(pair.displayCode);
+      expect(elsewhere.headers.get('Set-Cookie')).toBeNull();
+      // The same network keeps the single click.
+      await f.open(pair, undefined, collector);
+      // A pairing without a network (asked before collector/0019) cannot prove it either.
+      await db.query('UPDATE collector_auth.pairings SET client_scope=NULL WHERE id=$1', [pair.id]);
+      expect((await visit('198.51.100.7')).status).toBe(403);
+      expect(logged()).toEqual([
+        { message: 'collector_pairing_other_network', scoped: true, refused: true },
+        { message: 'collector_pairing_other_network', scoped: false, refused: true },
+      ]);
+      expect(JSON.stringify(warn.mock.calls)).not.toMatch(/198\.51|203\.0|client:/u);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(pair.id);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+  it('only logs another network until the refusal starts', async () => {
+    const f = await fixture(),
+      warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const pair = await f.begin({ 'CF-Connecting-IP': '2001:db8::7' });
+      f.clock.at = COLLECTOR_OTHER_NETWORK_REFUSED_FROM_V1 - 1;
+      await f.open(pair, undefined, { 'CF-Connecting-IP': '198.51.100.7' });
+      expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
+        { message: 'collector_pairing_other_network', scoped: true, refused: false },
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
   });
   it('tells a signed-in person outside the Secretaria why the collector cannot be authorized', async () => {
     const f = await fixture(),
