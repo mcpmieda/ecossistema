@@ -240,7 +240,8 @@ export async function collectorSignInReturnV1(
 /** Owner decision D03 (29/11/2026, audit SEG-004): the click authorizes only from the network
  * (public IP) of the collector that asked for the pairing, so a link sent from elsewhere cannot tie
  * another computer to the school. Until this instant another network is only logged; from it on,
- * the page refuses it. */
+ * the page refuses it. Pages keeps no Functions logs (live tail only), so this date holds only after
+ * the real pairing check in docs/infra/COLLECTOR_AUTH_PREPARATION.md. */
 export const COLLECTOR_OTHER_NETWORK_REFUSED_FROM_V1 = Date.parse('2026-12-14T03:00:00Z');
 
 /** The authorization form is only issued here, so this one check also guards the click. */

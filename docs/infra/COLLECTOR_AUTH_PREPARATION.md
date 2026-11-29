@@ -9,15 +9,36 @@ enviado de outro lugar não liga outro computador à escola.
 - **Como se compara.** O pareamento guarda o hash com chave do `CF-Connecting-IP` com que foi
   admitido (`collector_auth.pairings.client_scope`, migration
   `0019_pairing_network_scope_v1.sql`); a página de autorização calcula o mesmo hash. O IP nunca é
-  guardado.
+  guardado. A comparação usa o endereço inteiro: se o Coletor sai por IPv4 e o navegador por IPv6,
+  ou por outro endereço IPv6 da mesma rede, as redes contam como diferentes.
 - **Observação.** Até `COLLECTOR_OTHER_NETWORK_REFUSED_FROM_V1` (14/12/2026, 00:00 de Brasília, em
   `server/collector/routes-v1.ts`) a outra rede só é registrada no log
   `collector_pairing_other_network` (`scoped`: se o pedido tinha rede guardada; `refused`), sem
   endereço, pareamento ou pessoa, e o botão aparece. Depois dessa data a página recusa e pede para
-  abrir o pedido de novo pelo Coletor. Se o log mostrar recusas legítimas (rede com IPv4 e IPv6
-  saindo por endereços diferentes), adiar a constante antes da data.
+  abrir o pedido de novo pelo Coletor. Esse log não fica guardado: o ADM é um projeto Pages, cujo
+  log das Functions só existe ao vivo (`wrangler pages deployment tail` ou o painel), sem histórico,
+  Logpush ou leitura pelo operador Cloudflare. Por isso a data depende da verificação abaixo.
 - **Banco.** Aplicar a 0019 antes de 14/12/2026: sem ela, nenhum pedido tem rede guardada e todos
   passam a ser recusados nessa data.
+
+**Verificação obrigatória antes de 14/12/2026**, com o código publicado e a 0019 aplicada:
+
+1. Abrir o log ao vivo do projeto, sem filtros:
+   `npx wrangler pages deployment tail --project-name ecossistema-escola --environment production --format json`,
+   ou no painel da Cloudflare: Workers & Pages > `ecossistema-escola` > implantação de produção >
+   View details > Functions.
+2. No computador do Coletor, abrir um pedido pelo Coletor (**Entrar no Ecossistema**) e, no
+   navegador que ele abrir, entrar com uma conta da Secretaria até aparecer **Autorizar este
+   computador**. A comparação acontece quando essa página abre: não é preciso autorizar, e o pedido
+   não autorizado vence em 10 minutos. Não retirar o computador já autorizado só para o teste.
+3. Guardar a saída do log em local privado (ela tem endereços IP; não vai para o repositório nem
+   para issues) e registrar na issue só a data, o commit publicado e o resultado.
+4. Ler a saída:
+   - sem `GET` de `/frequency-collector/connect` com status 200, o log não pegou o pedido: repetir;
+   - sem `collector_pairing_other_network`, é a mesma rede: a data fica;
+   - com `"scoped":false`, o pedido foi aberto sem a 0019: aplicá-la e repetir;
+   - com `"scoped":true`, o Coletor e o navegador saem por endereços diferentes: adiar
+     `COLLECTOR_OTHER_NETWORK_REFUSED_FROM_V1` antes de 14/12/2026, publicar e registrar na issue.
 
 ## Atualização de 17/11/2026: autorização em um clique, pela sessão do Ecossistema
 
