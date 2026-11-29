@@ -398,6 +398,8 @@ it('continues by itself once the security check passes, with no extra tap', asyn
     }),
   );
   expect(await screen.findByRole('heading', { name: 'Verificação rápida' })).toBeTruthy();
+  // The widget mounts in an effect after the heading paints; a slow runner reaches here first.
+  await waitFor(() => expect(riskMount).toHaveBeenCalled());
   act(() => callbacks.token('synthetic-risk-token'));
   expect(await screen.findByLabelText('Senha de 6 números')).toBeTruthy();
   expect(client.challenge.mock.calls[1]?.[0]).toMatchObject({ riskToken: 'synthetic-risk-token' });

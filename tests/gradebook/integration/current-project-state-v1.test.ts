@@ -79,6 +79,8 @@ const idleCleanupCandidate = '0033_reconciliation_cleanup_idle_v1.sql';
 const publicationWorkMemCandidate = '0034_publication_work_mem_v1.sql';
 /** Year coordination returns early for an existing year; drops publication_source_rows_v2. */
 const yearCoordinationCandidate = '0035_year_coordination_exists_first_v1.sql';
+/** One-time reset of wrong-attempt counts of accounts not yet (re)activated (audit SEG-022, D07). */
+const preActivationResetCandidate = '0036_pre_activation_attempt_reset_v1.sql';
 
 describe('current canonical project state', () => {
   it('preserves the latest applied Gradebook migration separately from draft candidates', () => {
@@ -135,6 +137,7 @@ describe('current canonical project state', () => {
             idleCleanupCandidate,
             publicationWorkMemCandidate,
             yearCoordinationCandidate,
+            preActivationResetCandidate,
           ]).has(file),
       )
       .at(-1);
@@ -236,6 +239,7 @@ describe('current canonical project state', () => {
       idleCleanupCandidate,
       publicationWorkMemCandidate,
       yearCoordinationCandidate,
+      preActivationResetCandidate,
     ]);
     const contract = source('docs/student-identity/RECONCILIATION_V1.md');
     const order = [
