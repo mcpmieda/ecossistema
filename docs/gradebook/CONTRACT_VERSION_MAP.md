@@ -4,7 +4,7 @@
 
 `shared/student-identity/reconciliation-v1.ts` é contrato novo da entrega em branch, consumido por Relatório, Alunos e o orquestrador central. Normalização V1 é compartilhada com Relação V9. O transporte V9 ganha somente `warnings` aditivo para grafia em movimentação segura; reset V1 ganha contagem `reconciliation`. Os comandos antigos `birth-write`/`birth-batch`, a resposta `batch` e o campo `savedBirth` saíram do contrato ADM (auditoria 2026-11-25, ENX-115, D19): o parse os recusa como `invalid-request` antes da cota de escrita. [Contrato e condição de retirada do legado](../student-identity/RECONCILIATION_V1.md). Essa extensão não declara publicação ou substituição da baseline produtiva.
 
-Data da varredura: 20/09/2026. Baseline: `main@6800d18ee3c7fdd6042076d7e4dc51962ba45a5a` (já inclui #964/#965).
+Data da varredura: 20/09/2026. Baseline: `main@6800d18ee3c7fdd6042076d7e4dc51962ba45a5a` (já inclui #964/#965). Revisão de 30/11/2026 (auditoria, ENX-107): as linhas de arquivos que já não existem na árvore passaram a REMOVIDO; quando a data da retirada não está no histórico local, a linha registra só que o arquivo estava ausente em 30/11/2026.
 
 Este documento classifica **vigência de código**, não idade de arquivo. O maior sufixo `vN` não é, por si só, a fonte de verdade.
 
@@ -25,13 +25,13 @@ Buscas de consumidor neste mapa **excluem `Aprendizados/**` como autoridade oper
 | `import-persistence-transport-v2.ts` | REMOVIDO 10/11/2026 | — | v9 usava só o tipo do resumo | resumo movido para a v9 |
 | `import-persistence-transport-v3.ts` | REMOVIDO 16/11/2026 | — | só o leitor usava 1 tipo de observação | tipo movido para a v9 |
 | `import-persistence-transport-v4.ts` | REMOVIDO 16/11/2026 | — | leitor, canônico e diagnósticos usavam 2 tipos de observação | tipos movidos para a v9 |
-| `import-persistence-transport-v5.ts` | COMPATIBILITY | v6 | cadeia de transportes | retirar somente após v6 deixar de depender |
-| `import-persistence-transport-v6.ts` | COMPATIBILITY | v7/v8 | cadeia V8 | retirar somente após v8 e eventual v7 saírem |
-| `import-persistence-transport-v7.ts` | HISTORICAL/MEMORY | **nenhum consumidor vivo encontrado fora de `Aprendizados/**`** | referências encontradas só no arquivo histórico D1-V8 | BN-04 deve revalidar e só então remover/mover |
+| `import-persistence-transport-v5.ts` | REMOVIDO (ausente em 30/11/2026) | — | — | — |
+| `import-persistence-transport-v6.ts` | REMOVIDO (ausente em 30/11/2026) | — | — | — |
+| `import-persistence-transport-v7.ts` | REMOVIDO (ausente em 30/11/2026) | — | candidato da BN-04; `historical-memory-boundary-v1.test.ts` garante a ausência | — |
 | `import-persistence-transport-v8.ts` | REMOVIDO 16/11/2026 | — | só o leitor usava o tipo da célula do retrato | tipo movido para a v9 |
 | `import-persistence-transport-v9.ts` | **CURRENT** | client V9, API `import-persistence`, serviço de importação, canonical import, batch/import hooks | `relational-v9-contract`, multiyear, revisions, PostgreSQL | só por nova decisão de contrato explícita |
 
-**Interpretação:** v1–v6/v8 não são “código morto” apenas por terem número menor. V9 é a fronteira externa atual, mas reutiliza tipos das versões anteriores.
+**Interpretação:** V9 é a única versão do transporte na árvore; os tipos ainda usados das versões anteriores foram movidos para ela.
 
 ## 2. Source contracts
 
@@ -39,8 +39,8 @@ Buscas de consumidor neste mapa **excluem `Aprendizados/**` como autoridade oper
 | --- | --- | --- | --- |
 | `source-contract-v1.ts` | **CURRENT** (reduzido 30/11/2026) | extensões aceitas, valor bruto e proveniência da célula (manifesto, reconhecedor, transporte V9) | o mapa de células, as etapas, a classificação e `SourceCellEvidenceV1` saíram sem consumidor; o reconhecedor lê os endereços direto |
 | `source-contract-v2.ts` | **CURRENT** (reduzido 30/11/2026) | slots R/S e AA–AJ, definições e classificadores, `SOURCE_CONTRACT_VERSION_V2` (reconhecedor, canonical import, diagnostics, Auditoria) | `SOURCE_CONTRACT_V2`, o mapa e as etapas saíram sem consumidor |
-| `source-contract-v3.ts` | COMPATIBILITY | v4 e materializer v3 | retirar após prova de que materializer v3 não é consumidor vigente e v4 não depender |
-| `source-contract-v4.ts` | **CURRENT** | assessment materializer v4 e contrato de source vigente | nova versão expressamente substituta |
+| `source-contract-v3.ts` | REMOVIDO (ausente em 30/11/2026) | — | — |
+| `source-contract-v4.ts` | REMOVIDO (ausente em 30/11/2026) | — | a regra V4 (máximo qualitativo ausente não suspende notas) é aplicada por `canonical-import-v9.ts`; ver [contrato da fonte](SOURCE_CONTRACT.md) |
 | `source-values-contract-v5.ts` | REMOVIDO 30/11/2026 | — | não tinha importador |
 
 ## 3. Result contracts
@@ -63,7 +63,7 @@ Até 16/11/2026 eram três camadas (V11 → V10 → V9), unidas sem mudança de 
 
 | Contrato | Estado | Consumidores |
 | --- | --- | --- |
-| `operational-workspace-transport-v1.ts` | COMPATIBILITY/DTO | #1079: somente validacao e resposta de retirada HTTP 410, sem runtime D1 |
+| `operational-workspace-transport-v1.ts` | REMOVIDO (ausente em 30/11/2026) | #1079: pedido V1 recebe HTTP 410 por `server/gradebook/http/retired-request-v1.ts`, sem o DTO |
 | `operational-workspace-transport-v2.ts` | **CURRENT** | year context/provider, Centro BN V2, contas Portal admin e rota V2 |
 
 A #1079 autoriza explicitamente a retirada operacional V1 em todos os ambientes.
@@ -74,7 +74,7 @@ Estas versões representam **capacidades aditivas**, não uma fila em que V6 inv
 
 | Contrato | Estado | Papel |
 | --- | --- | --- |
-| `performance-transport-v1.ts` | COMPATIBILITY/DTO | #1079: somente validacao e resposta HTTP 410; tipos base reutilizados preservados |
+| `performance-transport-v1.ts` | REMOVIDO (ausente em 30/11/2026) | #1079: pedido V1 recebe HTTP 410 por `server/gradebook/http/retired-request-v1.ts`, sem o DTO |
 | `relational-performance-v2.ts` | **CURRENT** | base relacional de performance |
 | `performance-analysis-v3.ts` | **CURRENT-ADDITIVE** | análise descritiva |
 | `performance-term-comparison-v4.ts` | **CURRENT-ADDITIVE** | comparação trimestral |
@@ -112,12 +112,10 @@ Contratos institucionais V1/V2 e seus consumidores exclusivos retirados nesta ca
 4. Remoção de COMPATIBILITY exige issue própria, busca estática fora de `Aprendizados/**`, testes e CI.
 5. Documentação histórica pode continuar citando versões retiradas; isso não as reativa.
 
-## 11. Candidatos para BN-04
+## 11. Candidatos da BN-04 (retirados)
 
-A varredura independente encontrou estes candidatos sem consumidor vivo confirmado:
+Os candidatos sem consumidor vivo desta varredura já saíram da árvore; `tests/gradebook/integration/historical-memory-boundary-v1.test.ts` garante que não voltem:
 - `shared/gradebook-contracts/imports/import-persistence-transport-v7.ts`;
 - `shared/gradebook-contracts/current-academic-year-v1.ts`;
 - `shared/gradebook-contracts/imports/import-known-content-transport-v1.ts`;
 - `server/gradebook/persistence/d1/runtime/d1-benchmark-instrumentation-v1.ts`.
-
-**Este documento não os remove.** BN-04 faz a prova final e executa a retirada/movimentação, se segura.

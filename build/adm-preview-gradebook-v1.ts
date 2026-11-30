@@ -161,6 +161,14 @@ async function createBackend(server: ViteDevServer) {
     observation: unknown,
   ) => Promise<Response>;
   const importObservation = importRoute.createImportObservationV1 as () => unknown;
+  // Errors the route throws get the same V9 status and body as in production (onRequest).
+  const importError = (error: unknown) => {
+    const answer = (importRoute.importPersistenceErrorResponseV9 as (e: unknown) => Response)(
+      error,
+    );
+    if (answer.status >= 500) server.config.logger.error(`[adm-preview] ${describeError(error)}`);
+    return answer;
+  };
   const env = {
     ...testEnv,
     RUNTIME_ENVIRONMENT: 'local',
@@ -193,7 +201,9 @@ async function createBackend(server: ViteDevServer) {
           body: method === 'GET' || method === 'HEAD' ? undefined : new Uint8Array(body),
         });
       if (pathname === '/api/gradebook/import-persistence')
-        return importHandler(request(), env, () => undefined, importObservation());
+        return importHandler(request(), env, () => undefined, importObservation()).catch(
+          importError,
+        );
       for (const route of routes) {
         const response = await route(request(), env, () => undefined);
         if (response) return response;
@@ -202,6 +212,9 @@ async function createBackend(server: ViteDevServer) {
     },
   };
 }
+
+const describeError = (error: unknown) =>
+  error instanceof Error ? (error.stack ?? error.message) : String(error);
 
 const readBody = (request: IncomingMessage) =>
   new Promise<Buffer>((resolve, reject) => {
@@ -241,13 +254,20 @@ export function admPreviewGradebookV1(): Plugin {
               response.end(JSON.stringify(await platformSnapshot(server)));
               return;
             }
-            backend ??= createBackend(server).then((ready) => {
-              if (ready.skipped.length)
-                server.config.logger.info(
-                  `[adm-preview] migrações puladas: ${ready.skipped.join(' | ')}`,
-                );
-              return ready;
-            });
+            // Only a failed start is retried: a failed request keeps the data already imported.
+            backend ??= createBackend(server).then(
+              (ready) => {
+                if (ready.skipped.length)
+                  server.config.logger.info(
+                    `[adm-preview] migrações puladas: ${ready.skipped.join(' | ')}`,
+                  );
+                return ready;
+              },
+              (error: unknown) => {
+                backend = undefined;
+                throw error;
+              },
+            );
             const ready = await backend;
             const result = await ready.handle(
               url.pathname,
@@ -259,10 +279,7 @@ export function admPreviewGradebookV1(): Plugin {
             response.writeHead(result.status, Object.fromEntries(result.headers));
             response.end(Buffer.from(await result.arrayBuffer()));
           } catch (error) {
-            backend = undefined;
-            server.config.logger.error(
-              `[adm-preview] ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
-            );
+            server.config.logger.error(`[adm-preview] ${describeError(error)}`);
             fail(500, error instanceof Error ? error.message : 'erro');
           }
         })();

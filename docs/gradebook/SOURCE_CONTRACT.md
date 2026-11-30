@@ -1,6 +1,6 @@
 # Contrato da fonte — planilhas de notas
 
-**Estado:** `SourceContractV1` e `SourceContractV2` permanecem históricos e interpretáveis sob suas próprias semânticas. A #427 introduz `SourceContractV3` para formalizar a decisão institucional sobre os cabeçalhos qualitativos `AA3:AJ4`, sem reescrever evidência anterior.
+**Estado:** o contrato da fonte na árvore é `source-contract-v1.ts` (extensões, valor bruto e proveniência da célula) mais `source-contract-v2.ts` (slots R/S e AA–AJ e classificadores dos cabeçalhos). A regra vigente dos cabeçalhos qualitativos `AA3:AJ4` é a V4 (ver abaixo), aplicada pela importação canônica V9, sem reescrever evidência anterior.
 
 Esta evolução não reabre nem reescreve retroativamente a evidência histórica da F1. Também não autoriza D1 produtivo, migration remota, piloto real ou mudança de `authorityMode`.
 
@@ -75,7 +75,7 @@ As linhas de estudante continuam começando em **5**. Cabeçalhos e lançamentos
 
 - `AA3:AJ3` preserva a configuração bruta de máximo de cada slot. Somente número finito positivo define um máximo e torna o slot aplicável.
 - Qualquer outro conteúdo em `AA3:AJ3` — `*`, vazio, ausente, texto, booleano, zero, negativo ou número não finito — significa `maximum-not-defined`; não significa `not-applicable`.
-- Sem lançamento de estudante, o slot não configurado preserva esse estado explícito e não gera componente nem nota. Com qualquer lançamento presente, a evidência é conflitante e permanece `insufficient-data`/bloqueada, sem escrita parcial.
+- Sem lançamento nem nome, o slot não configurado não gera instrumento nem nota. Com lançamento presente, as notas são importadas e o instrumento fica sem máximo (regra V4).
 - `AA4:AJ4` preserva texto livre de exibição informado pelo usuário. Nome vazio, ausente ou inválido não muda a aplicabilidade; quando o máximo é válido, o sistema usa rótulo estrutural de exibição como fallback.
 - `AA5:AJ...` contém os lançamentos individuais dos estudantes.
 - `*`, vazio, campo ausente e conteúdo não reconhecido continuam preservados como observação bruta; nenhum deles é convertido em `maximum = 0`.
@@ -85,7 +85,7 @@ As linhas de estudante continuam começando em **5**. Cabeçalhos e lançamentos
 
 ### V1 — histórico
 
-`shared/gradebook-contracts/source/source-contract-v1.ts` guarda só as extensões aceitas, o valor bruto e a proveniência da célula; o mapa de células, as etapas e a evidência V1 saíram em 30/11/2026 por não terem consumidor. O helper histórico `isSourceQualitativeActivityApplicableV1(...)` não é a semântica prospectiva dos cabeçalhos V2.
+`shared/gradebook-contracts/source/source-contract-v1.ts` guarda só as extensões aceitas, o valor bruto e a proveniência da célula; o mapa de células, as etapas e a evidência V1 saíram em 30/11/2026 por não terem consumidor.
 
 Não converter nem reinterpretar snapshots, registros ou validações V1 como se tivessem sido produzidos pelo conhecimento posterior da #365.
 
@@ -102,33 +102,21 @@ Não converter nem reinterpretar snapshots, registros ou validações V1 como se
 - `not-applicable` somente mediante evidência explícita suficiente; os sinais atualmente conhecidos vazio/`*` não são suficientes;
 - preservação dos agregados oficiais `T`, `Z`, `AK`, `AM` e `AN`, sem recomposição a partir dos slots.
 
-### V3 — semântica institucional vigente para AA:AJ
+### V3 — histórico
 
-`shared/gradebook-contracts/source/source-contract-v3.ts` reutiliza integralmente a observação V2 e acrescenta contexto de presença/ausência de lançamentos no slot:
+A V3 (#427) bloqueava a importação quando havia lançamento sob máximo qualitativo indefinido. A V4 substituiu essa interpretação. `source-contract-v3.ts`, `source-contract-v4.ts`, os materializadores e os transportes V4/V5 que os usavam já não existem na árvore (conferido em 30/11/2026).
 
-- máximo qualitativo numérico finito e positivo → `configured/applicable`;
-- qualquer outro máximo qualitativo sem lançamento → `maximum-not-defined`, sem fabricar máximo, componente ou nota;
-- qualquer outro máximo qualitativo com lançamento → `insufficient-data` e bloqueio atômico;
-- nome qualitativo → atributo livre somente de exibição, com fallback estrutural quando ausente/inválido;
-- R/S → semântica V2 inalterada.
+### V4 — máximo ausente não suspende notas (vigente)
 
-O Transport V4 já contém slot, configuração bruta, nome, valores observados e trimestre. Portanto nenhuma nova observação nem nova versão de transporte é necessária. O inspector V4 permanece histórico; o fluxo V5 só executa a adaptação semântica depois que a requisição original passou toda validação estrutural, de limites, identidade e trust boundary e foi recusada exclusivamente pela política histórica de definição.
+`src/features/gradebook/import/canonical-import-v9.ts` aplica a regra no instrumento do transporte V9 (`[slot, máximo | null, descrição?]`):
 
-No resumo público V4/V5, o campo legado `assessmentDefinitions.resolved` é mantido como agregado compatível de definições classificadas sem bloqueio (`configured` + `maximum-not-defined`). Ele não afirma que todas foram configuradas; `assessmentComponents` expressa quantas definições foram efetivamente materializadas.
-
-### SourceContract V4 — máximo ausente não suspende notas
-
-`shared/gradebook-contracts/source/source-contract-v4.ts` mantém a observação V2 e substitui a interpretação V3 nas novas importações:
-
-- máximo qualitativo finito e positivo → componente V3 com máximo `defined`;
-- qualquer outro estado de máximo → componente V3 com máximo `not-defined`;
-- em ambos os casos, todos os lançamentos presentes são materializados e persistidos;
-- máximo `not-defined` é aviso visual, não pendência acadêmica;
-- indicadores que exigem denominador ficam indisponíveis sem impedir a leitura e o uso da nota bruta;
-- reimportação com máximo definido usa a mesma identidade estável e os mesmos IDs de nota, acrescentando a nova versão do componente;
+- máximo qualitativo finito e positivo → instrumento com esse máximo;
+- qualquer outro estado de máximo → máximo `null`; não existe máximo zero, infinito ou fictício para representar ausência;
+- em ambos os casos, todos os lançamentos presentes são enviados e persistidos;
+- nome qualitativo → atributo livre somente de exibição;
+- slot sem máximo legível, nome nem lançamento fica fora do pedido e vai em `unavailableMaximumSlots`, preservando o último metadado conhecido;
+- R/S exigem máximo numérico; sem ele, a turma/disciplina é retida;
 - T/Z/AK/AM/AN continuam observações autoritativas e não são recompostos.
-
-`AssessmentComponentV3.maximum` é discriminado (`defined` ou `not-defined`), portanto não existe máximo zero, infinito ou fictício para representar ausência.
 
 ## Identidade estável da definição de avaliação
 
@@ -197,8 +185,8 @@ ausente ou fórmula sem cache com valor/erro visível continuam exigindo revisã
 
 A proveniência de uma flag válida é reconstruída server-side pelo manifesto/hash, guia, linha e coluna
 estrutural AC/AD/AE. Fórmulas válidas preservam ainda a expressão e o valor em cache como evidência. Uma
-observação inválida permanece no request sanitizado para diagnóstico, mas não autoriza um
-`FinalRecoveryV1` como se fosse evidência resolvida.
+observação inválida permanece no request sanitizado para diagnóstico, mas não autoriza uma
+recuperação final como se fosse evidência resolvida.
 
 Para o total anual original, T1/T2-AN são somente acumulados intermediários. Os candidatos finais são
 T3-AN e REC-AB: igualdade preserva as duas evidências; divergência exige revisão; apenas um disponível é
@@ -227,7 +215,7 @@ Essa tabela continua tratando células de **lançamento**. A classificação esp
 
 A interface nunca converte ausência em zero. `Não lançada`, `não aplicável`, zero real e campo inexistente são estados diferentes.
 
-A função `src/gradebook-domain/source/interpret-source-cell.ts`, integrada pela #201, materializa a semântica V1 de lançamentos em código puro e determinístico. O recognizer/materializador V2 integrado pela #366 preserva a mesma separação de estados sem reinterpretar V1.
+O reconhecedor (`src/features/gradebook/import/spreadsheet-recognizer.ts`) classifica cada célula de lançamento e a importação canônica (`canonical-import-v9.ts`) decide o valor enviado. A função `interpret-source-cell.ts` (#201) e os materializadores V2/V3 (#366) já não existem na árvore.
 
 ## Estudantes e movimentações
 
@@ -323,17 +311,16 @@ O mesmo aluno/matrícula é reutilizado entre componentes da mesma turma e ano. 
 autoriza fusão global de estudantes.
 
 - Tipos básicos da fonte: `shared/gradebook-contracts/source/source-contract-v1.ts`.
-- Contratos prospectivos das definições: `shared/gradebook-contracts/source/source-contract-v2.ts`, `shared/gradebook-contracts/source/source-contract-v3.ts` e `shared/gradebook-contracts/source/source-contract-v4.ts`.
-- Testes V2/V3/V4: `tests/gradebook/source-contract/source-contract-v2.test.ts`, `tests/gradebook/source-contract/source-contract-v3.test.ts`, `tests/gradebook/source-contract/source-contract-v4.test.ts`, `tests/gradebook/result-contracts/results-contract-v2.test.ts` e `tests/gradebook/result-contracts/results-contract-v3.test.ts`.
+- Slots e classificadores das definições: `shared/gradebook-contracts/source/source-contract-v2.ts`.
+- Testes: `tests/gradebook/source-contract/source-contract-v2.test.ts` e `tests/gradebook/source/synthetic-source.test.ts`.
 - Contrato do manifesto/lote: `shared/gradebook-contracts/imports/import-contract-v1.ts`.
-- Transporte vigente de cadastro/persistência V5: `shared/gradebook-contracts/imports/import-persistence-transport-v5.ts`.
+- Transporte vigente de cadastro/persistência V9: `shared/gradebook-contracts/imports/import-persistence-transport-v9.ts`.
 - Manifesto runtime: `src/features/gradebook/import/file-manifest.ts`.
 - Orquestração vigente: `src/features/gradebook/import/import-batch.ts`.
 - Massa sintética vigente: `tests/gradebook/fixtures/synthetic-teacher-workbooks.ts`.
-- Recognizer V2: `src/features/gradebook/import/spreadsheet-recognizer.ts`.
-- Materializações versionadas: `src/features/gradebook/import/assessment-definition-materializer-v2.ts` e `src/features/gradebook/import/assessment-definition-materializer-v3.ts`.
-- Reconciliação V2 sobre o planejador/executor oficial: `server/gradebook/application/import/assessment-import-reconciliation-v2.ts`.
-- Projeções provider-independent de Term/REC/Annual: `server/gradebook/application/import/academic-result-projection-v1.ts`.
+- Reconhecedor: `src/features/gradebook/import/spreadsheet-recognizer.ts`.
+- Pedido canônico V9 (máximos, células e retenções): `src/features/gradebook/import/canonical-import-v9.ts`.
+- Serviço de importação e escritor relacional: `server/gradebook/application/import/import-service.ts` e `server/gradebook/application/import/relational-import-writer.ts`.
 - Regressão transversal: `tests/gradebook/integration/wave-21-assessment-fidelity-integration.test.ts`.
 - Protocolo privado histórico F1: `docs/gradebook/REAL_DATA_VALIDATION.md`.
 

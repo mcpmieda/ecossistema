@@ -205,6 +205,30 @@ export async function handleGradebookImportPersistenceV9(
     observation.handlerMs = performance.now() - started;
   }
 }
+/** The V9 answer to an error the route throws (method, size, origin, session, role, failure). */
+export function importPersistenceErrorResponseV9(error: unknown): Response {
+  const status =
+    error instanceof HttpError ||
+    error instanceof AuthenticationError ||
+    error instanceof AuthorizationError
+      ? error.status
+      : 500;
+  let value: GradebookImportPersistenceResponseV9;
+  if (status === 401 || status === 403) {
+    value = { transportVersion: 9, state: 'not-authorized' };
+  } else if (status < 500) {
+    value = {
+      transportVersion: 9,
+      state: 'invalid-request',
+      reason: error instanceof Error ? error.message : 'Pedido inválido.',
+    };
+  } else {
+    value = { transportVersion: 9, state: 'unavailable' };
+  }
+  if (status >= 500)
+    console.error(JSON.stringify({ message: 'gradebook_relational_import_failed' }));
+  return Response.json(value, { status });
+}
 export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {
   const started = performance.now();
   const observation = createImportObservationV1();
@@ -230,28 +254,8 @@ export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {
     );
   } catch (error) {
     if (observation.observer) observation.outcome = 'unavailable';
-    const status =
-      error instanceof HttpError ||
-      error instanceof AuthenticationError ||
-      error instanceof AuthorizationError
-        ? error.status
-        : 500;
-    let value: GradebookImportPersistenceResponseV9;
-    if (status === 401 || status === 403) {
-      value = { transportVersion: 9, state: 'not-authorized' };
-    } else if (status < 500) {
-      value = {
-        transportVersion: 9,
-        state: 'invalid-request',
-        reason: error instanceof Error ? error.message : 'Pedido inválido.',
-      };
-    } else {
-      value = { transportVersion: 9, state: 'unavailable' };
-    }
-    if (status >= 500)
-      console.error(JSON.stringify({ message: 'gradebook_relational_import_failed' }));
     return withSecurityHeaders(
-      withCommitDiagnostics(Response.json(value, { status }), observation),
+      withCommitDiagnostics(importPersistenceErrorResponseV9(error), observation),
       true,
     );
   } finally {
