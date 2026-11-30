@@ -23,7 +23,7 @@ export type LinkRefreshInputV1 = {
   readonly settleMs: number;
   /** The last try found it open: ask whether it still is before downloading anything. */
   readonly probeLockFirst?: boolean;
-  /** Also recalculate the cells that depend on the links (#1541, "Recalcular células"). */
+  /** Also recalculate the cells that depend on the links (BN-DEC-048; not after an unfinished try). */
   readonly recalculate?: boolean;
   /** Link values Excel's saved results still follow, kept since the write of version `hash`. */
   readonly pending?: StoredPendingLinkValuesV1 | null;
@@ -41,7 +41,11 @@ export function pendingForVersionV1(
   hash: string | null,
 ): PendingLinkValuesV1 | null {
   if (!pending?.hash || pending.hash !== hash) return null;
-  return { overflow: pending.overflow, cells: pending.cells };
+  return {
+    overflow: pending.overflow,
+    cells: pending.cells,
+    ...(pending.stale ? { stale: pending.stale } : {}),
+  };
 }
 
 export type LinkRefreshOutcomeV1 =
@@ -64,6 +68,8 @@ export type LinkRefreshResultV1 = {
   readonly sourceHashes: Readonly<Record<string, string | null>>;
   /** Links whose source is outside the drive, missing, too large or unreadable. */
   readonly unavailableLinks: number;
+  /** The links were read: `sources` and `unavailableLinks` are complete. */
+  readonly linksRead?: boolean;
   readonly changedCells: number;
   /** The workbook as seen before writing (name, hash, date). */
   readonly seen: {
@@ -74,7 +80,7 @@ export type LinkRefreshResultV1 = {
   /** The workbook after this write: its own save, not a person's. */
   readonly written: { readonly hash: string | null; readonly modifiedAt: string | null } | null;
   readonly ms: number;
-  /** What the recalculation did (written cells, cells left as they are and why); null when off. */
+  /** What the recalculation did (written cells, cells left as they are and why); null when not done. */
   readonly recalc?: LinkRecalcSummaryV1 | null;
   /** The link values pending from now on (null: none); absent: kept as they were. */
   readonly pending?: PendingLinkValuesV1 | null;
@@ -93,6 +99,13 @@ export type LinkRecalcSummaryV1 = {
 const REASONS_PT_V1: ReadonlyArray<readonly [RegExp, string]> = [
   [/^depends on a cell left as it is$/u, 'depende de uma célula deixada como estava'],
   [/^function (.+)$/u, 'função $1 não calculada aqui'],
+  [/^calculation failed \((\w+)\)$/u, 'falha no cálculo ($1)'],
+  [/^text that Excel may read as a number$/u, 'texto que o Excel pode ler como número'],
+  [/^left as it is in an earlier update$/u, 'deixada como estava numa atualização anterior'],
+  [
+    /^(token 0x[0-9a-f]+|truncated tokens|attribute \d+|relative 3D reference|array or shared formula without its group|formula could not be read|name could not be read)$/u,
+    'fórmula que o motor não lê',
+  ],
   [/^volatile function$/u, 'função volátil (HOJE, AGORA…)'],
   [/^INDIRECT with a computed address$/u, 'INDIRETO com endereço calculado'],
   [/^OFFSET.*$/u, 'DESLOC'],
@@ -281,6 +294,7 @@ export async function runLinkRefreshV1(
   const started = ports.now();
   const loader = new SourceLoaderV1(input, ports);
   let seen: LinkRefreshResultV1['seen'] = null;
+  let linksRead = false;
   const result = (
     outcome: LinkRefreshOutcomeV1,
     code: string | null = null,
@@ -293,6 +307,7 @@ export async function runLinkRefreshV1(
     sources: [...loader.sources].sort((a, b) => a.localeCompare(b)),
     sourceHashes: loader.hashes,
     unavailableLinks: loader.unavailable,
+    linksRead,
     changedCells: extra.changedCells ?? 0,
     recalc: extra.recalc ?? null,
     seen,
@@ -324,6 +339,7 @@ export async function runLinkRefreshV1(
       recalculate: input.recalculate === true,
       pending,
     });
+    linksRead = true;
     loader.unavailable += refreshed.parts.filter(
       (part) =>
         part.source === null || part.status === 'sheet-missing' || part.status === 'unsupported',

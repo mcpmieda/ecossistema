@@ -67,7 +67,6 @@ const status: OneDriveSyncStatusV1 = {
   files: empty ? [] : syntheticFiles,
   links: {
     enabled: !empty,
-    recalc: false,
     targets: empty
       ? []
       : [
@@ -160,8 +159,6 @@ function controlLinks(
 ): void {
   if (action === 'links-on') links.enabled = true;
   if (action === 'links-off') links.enabled = false;
-  if (action === 'links-recalc-on') links.recalc = true;
-  if (action === 'links-recalc-off') links.recalc = false;
   if (action === 'links-add-target')
     links.targets = [
       ...links.targets.filter((item) => item.itemId !== command.itemId),

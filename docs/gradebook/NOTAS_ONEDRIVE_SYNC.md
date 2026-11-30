@@ -123,7 +123,7 @@ Fórmulas, macros, proteção, formato e o resto do pacote não mudam. As partes
 - O Excel para a Web salva o recálculo ao fechar, mesmo sem edição (testado em 19/11/2026).
 - Até alguém abrir, quem lê a planilha fechada (por exemplo, a leitura automática) vê os resultados do último salvamento.
 - Por isso a gravação do Worker não faz a leitura automática reler uma planilha de professor cujas notas já tinham sido lidas na versão sobrescrita; o salvamento do recálculo, ao abrir, é lido normalmente.
-- Com o **Recálculo das células** ligado (seção abaixo), a gravação que recalculou células é lida como qualquer salvamento.
+- A gravação que recalculou células (seção abaixo) é lida como qualquer salvamento.
 
 **Painel.** Banco de notas › Importação › OneDrive › **Vínculos entre planilhas**:
 - ligar e desligar;
@@ -171,19 +171,20 @@ A atualização só roda com a leitura automática ligada e não pausada.
 - No `.xlsb`, um nome da origem que passe da linha 65.536 é gravado pelo Excel como erro, sem a área. As células dele só são atualizadas se já estiverem no cache.
 - No `.xlsx`, uma referência a várias abas de outra pasta (`[1]A:C!B2`) não é lida. Então vale o preenchimento de buracos.
 
-## Recálculo das células (19/11/2026, #1541) — em teste, começa desligado
+## Recálculo das células (19/11/2026, #1541) — adotado de vez em 29/11/2026 (D10)
 
-Ao atualizar um vínculo, o Worker pode recalcular também as fórmulas que dependem dele e gravar os resultados novos na planilha. Assim a leitura automática recebe as notas sem ninguém abrir o arquivo. Só grava o que tem certeza de que o Excel daria igual. As fórmulas nunca mudam: só o resultado guardado de cada uma.
+Ao atualizar um vínculo, o Worker recalcula também as fórmulas que dependem dele e grava os resultados novos na planilha. Assim a leitura automática recebe as notas sem ninguém abrir o arquivo. Só grava o que tem certeza de que o Excel daria igual. As fórmulas nunca mudam: só o resultado guardado de cada uma.
 
 **Como decide (sem nenhum endereço de planilha no código).**
 - Parte das células do vínculo que mudaram e segue, pelas próprias fórmulas do arquivo, tudo o que depende delas, em qualquer aba e em qualquer planilha com vínculos.
 - **Prova:** antes de gravar, recalcula tudo com os valores antigos do vínculo. Cada resultado tem de ser igual ao que o Excel salvou. Fórmula que não bate fica como estava, e tudo o que a lê também.
-- Fica como estava, e aparece no painel e no Histórico: função que o motor não calcula (por exemplo `TEXTO`, `VALOR`, `PROCX`, `MÁXIMOSES`), função volátil (`HOJE`, `AGORA`), referência circular, matriz que mudaria de tamanho e o que depende de qualquer uma delas.
+- Fica como estava, e aparece no painel e no Histórico: função que o motor não calcula (por exemplo `TEXTO`, `VALOR`, `PROCX`, `MÁXIMOSES`), função volátil (`HOJE`, `AGORA`), referência circular, matriz que mudaria de tamanho, fórmula que o motor não consegue ler (constante de matriz `{…}`, referência a tabela) e o que depende de qualquer uma delas.
+- Texto que o Excel poderia converter em número numa conta (data, hora, `1E3`, moeda) não é adivinhado: a fórmula fica como estava.
 - `INDIRETO` ou `DESLOC` com endereço calculado, fora da cadeia, pode ler uma célula que mudou: aí nada é recalculado naquele arquivo (o vínculo é atualizado como antes).
 - Só `.xlsb`. `.xlsx` e outros formatos ficam como antes, e o painel avisa.
 - Funções calculadas: `SOMA`, `MÉDIA`, `MÍNIMO`, `MÁXIMO`, `CONT.NÚM`, `CONT.VALORES`, `CONTAR.VAZIO`, `E`, `OU`, `NÃO`, `SE`, `SEERRO`, `SENÃO.DISP`, `SES`, `É.CÉL.VAZIA` e demais `É…`, `INT`, `ABS`, `MOD`, `ARRED`, `ARREDONDAR.PARA.CIMA`, `ARREDONDAR.PARA.BAIXO`, `NÚM.CARACT`, `ARRUMAR`, `MAIÚSCULA`, `MINÚSCULA`, `ESQUERDA`, `DIREITA`, `EXT.TEXTO`, `CONCATENAR`, `&`, `CONT.SE`, `CONT.SES`, `SOMASE`, `SOMASES`, `PROCV`, `CORRESP`, `ÍNDICE`, `MAIOR`, `MENOR`, `ESCOLHER`, `SOMARPRODUTO`, `LIN`, matrizes (`{=…}` e `A1#`) e nomes definidos. Texto e números seguem o Excel em português (vírgula decimal, `VERDADEIRO`/`FALSO`).
 
-**Painel.** Em **Vínculos entre planilhas**, o quadro **Recalcular células** liga e desliga (chip "Ligado (teste)"). Em cada planilha aparece "N célula(s) recalculada(s)" e, quando algo ficou como estava, a linha "Recálculo: …" com o motivo principal e uma célula de exemplo. O mesmo texto vai para o Histórico.
+**Painel.** Em **Vínculos entre planilhas** não há liga/desliga do recálculo (D10). Em cada planilha aparece "N célula(s) recalculada(s)" e, quando algo ficou como estava, a linha "Recálculo: …" com o motivo principal e uma célula de exemplo. O mesmo texto vai para o Histórico.
 
 **Validação (19/11/2026), em cópias apagadas depois.**
 - Prova nas 18 planilhas dos professores: as 446.415 fórmulas que dependem dos vínculos, recalculadas com os valores atuais, deram todas o que o Excel salvou (nenhuma deixada de lado, nenhuma diferença).
@@ -200,25 +201,24 @@ Ao atualizar um vínculo, o Worker pode recalcular também as fórmulas que depe
 - **Resultado:** igual ao do motor anterior, byte a byte, nas 18 cópias e em 3 cenários.
 - **Proteção:** se uma tentativa com recálculo não terminar (CPU ou memória da invocação, ou sem resposta), a próxima tentativa daquela planilha atualiza só o vínculo e avisa no Histórico ("Nada recalculado: a tentativa anterior não terminou"). A mudança seguinte tenta o recálculo de novo.
 
-**Valores pendentes para o Excel (20/11/2026).** Às vezes uma gravação muda o vínculo sem recalcular: recálculo desligado, bloqueado ou com tentativa que não terminou. Nesse caso, os resultados salvos continuam sendo os da última conta do Excel. A gravação devolve, só para as células do vínculo que mudaram, o valor que o Excel usou, mantendo sempre o mais antigo. O coordenador guarda essa lista na planilha (`pendingLinks`), junto com a versão que gravou.
+**Valores pendentes para o Excel (20/11/2026).** Às vezes uma gravação muda o vínculo sem recalcular: recálculo bloqueado ou tentativa que não terminou. Nesse caso, os resultados salvos continuam sendo os da última conta do Excel. A gravação devolve, só para as células do vínculo que mudaram, o valor que o Excel usou, mantendo sempre o mais antigo. O coordenador guarda essa lista na planilha (`pendingLinks`), junto com a versão que gravou.
 - **Uso:** a próxima atualização com recálculo faz a prova com esses valores.
 - **Caso que motivou:** um nome incluído e depois tirado da Relação enquanto o recálculo estava desligado. Antes, a prova recusava tudo, com "N fórmula(s) não bateram com o Excel". Agora não há o que recalcular nem aviso.
 - **Descarte:** se alguém salvar a planilha, o Excel a recalculou ao abrir, e a lista é descartada pela versão. Ela também some quando um recálculo deixa os resultados em dia.
+- **Fórmulas deixadas como estavam (29/11/2026):** um recálculo parcial guarda na mesma lista (`stale`) o endereço das fórmulas que deixou como estavam. Nas gravações seguintes elas e o que as lê continuam como estavam ("deixada como estava numa atualização anterior"), até alguém salvar a planilha. Assim uma gravação seguinte nunca calcula sobre um resultado antigo.
 - **Limite:** acima de 2.000 células pendentes, a planilha espera o Excel recalcular ("a planilha espera o Excel recalcular uma atualização anterior").
 - **Formato:** só vale para `.xlsb`.
 
-**Rastreamento (para desfazer, se não der certo).** Tudo o que esta entrega acrescentou:
+**Rastreamento.** Tudo o que esta entrega acrescentou (a liga/desliga saiu em 29/11/2026, D10):
 - Motor: pasta `server/gradebook/onedrive-sync/links/recalc/` (`workbook-model-v1.ts`, `formula-tokens-v1.ts`, `values-v1.ts`, `evaluate-v1.ts`, `functions-v1.ts`, `recalc-v1.ts`).
 - `links/refresh-links-v1.ts`: entrada `recalculate`, campo `recalc` do resultado e a função `recalculateCellsV1`.
 - `links/run-link-refresh-v1.ts`: entrada `recalculate`, campo `recalc` do resultado, `recalcSummaryV1` e os textos em português dos motivos.
-- `links/link-rules-v1.ts`: `LinkSettingsV1.recalc`, a regra `recalculateOnThisTryV1` (sem recálculo depois de uma tentativa que não terminou) e, em cada planilha, `recalcCells`, `recalcSkipped`, `recalcNote` e `pendingLinks` (valores pendentes para o Excel).
+- `links/link-rules-v1.ts`: a regra `recalculateOnThisTryV1` (sem recálculo depois de uma tentativa que não terminou) e, em cada planilha, `recalcCells`, `recalcSkipped`, `recalcNote` e `pendingLinks` (valores pendentes para o Excel).
 - `links/refresh-links-v1.ts` e `links/run-link-refresh-v1.ts`: `PendingLinkValuesV1`, a prova com os valores pendentes e `pendingForVersionV1` (descarte quando outra pessoa salva).
-- `sync-coordinator-v1.ts`: ações `links-recalc-on`/`links-recalc-off`; a marca `linkSettings.recalc` no armazenamento do coordenador; o evento `links-recalc-skipped`; a regra de reler a planilha quando houve recálculo (`acknowledgeLinkWrite`); os campos `recalcCells`, `recalcSkipped` e `recalcMismatches` no log `notas-sync-links`.
+- `sync-coordinator-v1.ts`: o evento `links-recalc-skipped`; a regra de reler a planilha quando houve recálculo (`acknowledgeLinkWrite`); os campos `recalcCells`, `recalcSkipped` e `recalcMismatches` no log `notas-sync-links`.
 - `workers/notas-onedrive-sync/index.ts`: aceita `recalculate` na rota interna `/vinculos`.
-- Contrato `shared/gradebook-contracts/onedrive-sync/onedrive-sync-contract-v1.ts`: as duas ações, `links.recalc` e os três campos por planilha (todos opcionais).
-- Painel `src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx`: quadro **Recalcular células**, linhas por planilha e textos do Histórico. Prévia local em `src/adm-preview/onedrive-sync-preview-v1.ts`.
+- Contrato `shared/gradebook-contracts/onedrive-sync/onedrive-sync-contract-v1.ts`: os três campos por planilha (todos opcionais). As ações `links-recalc-on`/`links-recalc-off` e `links.recalc` saíram em 29/11/2026 (D10); uma marca `linkSettings.recalc` que sobrar no armazenamento do coordenador é ignorada.
+- Painel `src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx`: linhas por planilha e textos do Histórico. Prévia local em `src/adm-preview/onedrive-sync-preview-v1.ts`.
 - Testes: `tests/gradebook/onedrive-sync/recalc-v1.test.ts`, planilhas em `tests/gradebook/fixtures/recalc-excel-v1.ts` e casos novos em `onedrive-sync-links-page-v1.test.tsx` e `notas-sync-worker-v1.test.ts`.
 
-**Como desligar ou remover.**
-- Desligar: **Desligar recálculo** no painel. Volta na hora ao comportamento anterior. As células já recalculadas continuam certas, e o Excel recalcula tudo ao abrir.
-- Remover: desligar no painel, reverter o PR desta entrega e publicar. A marca `linkSettings.recalc` e os campos por planilha que sobrarem no armazenamento são ignorados pelo código antigo. Nada fica no banco.
+**Adoção (29/11/2026, D10).** O recálculo deixou de ser opcional: não há botão para desligar. Desligar os **Vínculos entre planilhas** continua parando a atualização inteira. Nada fica no banco.

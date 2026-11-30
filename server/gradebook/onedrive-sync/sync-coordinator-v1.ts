@@ -23,6 +23,7 @@ import {
 import { graphDriveWebUrlV1 } from './links/graph-links-v1';
 import {
   changedSourcesV1,
+  chosenOfV1,
   DEFAULT_LINK_SETTINGS_V1,
   expiredLinkLeasesV1,
   expiredLinkResultV1,
@@ -35,6 +36,7 @@ import {
   nextLinkWakeV1,
   observedLinkFileV1,
   recalculateOnThisTryV1,
+  removedLinkFileV1,
   requestLinkRefreshV1,
   startLinkRefreshV1,
   type LinkFileV1,
@@ -507,8 +509,6 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
       case 'links-remove-target':
       case 'links-check-all':
       case 'links-refresh-now':
-      case 'links-recalc-on':
-      case 'links-recalc-off':
         this.controlLinks(command, actor);
         break;
     }
@@ -534,12 +534,6 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
       case 'links-off':
         this.setMeta('linkSettings', { ...settings, enabled: false });
         break;
-      case 'links-recalc-on':
-        this.setMeta('linkSettings', { ...settings, recalc: true });
-        break;
-      case 'links-recalc-off':
-        this.setMeta('linkSettings', { ...settings, recalc: false });
-        break;
       case 'links-add-target':
         this.setMeta('linkSettings', {
           ...settings,
@@ -561,7 +555,7 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
         delete targets[command.itemId];
         this.setMeta('linkSettings', { ...settings, targets });
         for (const file of this.linkFiles())
-          if (file.targetId === command.itemId) this.saveLinkFile({ ...file, removed: true });
+          if (file.targetId === command.itemId) this.saveLinkFile(removedLinkFileV1(file));
         break;
       }
       case 'links-check-all':
@@ -616,13 +610,7 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     for (const file of this.linkFiles()) {
       if (present.has(file.id)) {
         if (everything) this.saveLinkFile(requestLinkRefreshV1(file, null, now, 0, true));
-      } else if (!file.removed)
-        this.saveLinkFile({
-          ...file,
-          removed: true,
-          state: file.state === 'working' ? 'working' : 'idle',
-          dueAt: null,
-        });
+      } else if (!file.removed) this.saveLinkFile(removedLinkFileV1(file));
     }
   }
 
@@ -680,7 +668,7 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     if (now < this.meta('linksBackoffUntil', 0)) return;
     const driveId = this.knownDriveId();
     if (!driveId) return;
-    const due = linkFilesToStartV1(this.linkFiles(), now, true);
+    const due = linkFilesToStartV1(this.linkFiles(), now);
     if (due.length === 0) return;
     let webUrl = this.meta<string | null>('driveWebUrl', null);
     if (!webUrl) {
@@ -693,12 +681,11 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
       }
     }
     const maxBytes = Number(this.env.NOTAS_MAX_WORKBOOK_BYTES) || DEFAULT_MAX_BYTES;
-    const settings = this.linkSettings();
     for (const file of due) {
       const lease = crypto.randomUUID();
       this.saveLinkFile(startLinkRefreshV1(file, lease, now));
-      const recalculate = recalculateOnThisTryV1(settings, file);
-      if (settings.recalc === true && !recalculate)
+      const recalculate = recalculateOnThisTryV1(file);
+      if (!recalculate)
         this.event('links-recalc-skipped', {
           file: file.name,
           note: 'Nada recalculado: a tentativa anterior não terminou; só o vínculo é atualizado',
@@ -912,7 +899,6 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     const settings = this.linkSettings();
     return {
       enabled: settings.enabled,
-      recalc: settings.recalc === true,
       targets: Object.values(settings.targets).sort((a, b) =>
         PT_BR_COLLATOR_V1.compare(a.path, b.path),
       ),
@@ -1432,15 +1418,10 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
 }
 
 /** The source a workbook belongs to: itself (a single-file source) or its folder; null for anything else. */
-export function sourceOfV1(
+export const sourceOfV1 = (
   item: Pick<DriveWorkbookV1, 'id' | 'parentId'>,
   sources: Record<string, SourceV1>,
-): SourceV1 | null {
-  const own = sources[item.id];
-  if (own?.kind === 'file') return own;
-  const folder = item.parentId === null ? undefined : sources[item.parentId];
-  return folder?.kind === 'folder' ? folder : null;
-}
+): SourceV1 | null => chosenOfV1(item, sources);
 
 /** A deployed code version, as the version-metadata binding gives it. */
 export type CodeVersionV1 = { readonly id: string; readonly timestamp: string };

@@ -410,3 +410,5 @@ Começa desligado. O inventário do que foi acrescentado e de como remover está
 
 **Alternativa descartada.** Converter as planilhas para `.xlsm` e recalcular pela API do Excel na nuvem: a API não aceita acesso só do aplicativo (exige uma pessoa conectada).
 
+**Atualização (29/11/2026, decisão D10 do responsável na auditoria de 25/11/2026).** O recálculo é adotado de vez e substitui o "começa desligado": não há mais liga/desliga. Toda atualização de vínculo em `.xlsb` recalcula as células que dependem dele, com as mesmas condições acima; só a tentativa que vem logo depois de uma que não terminou (CPU, memória ou sem resposta) atualiza apenas o vínculo. Saem do contrato `onedrive-sync` as ações `links-recalc-on`/`links-recalc-off` e o campo `links.recalc`, e do painel o quadro **Recalcular células**. Na mesma entrega foram corrigidos os defeitos do motor apontados pela auditoria (BUG-006 a BUG-011 e BUG-058 a BUG-060); detalhes em `NOTAS_ONEDRIVE_SYNC.md`.
+

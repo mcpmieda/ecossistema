@@ -1,4 +1,5 @@
 import { scanBiff12RecordsV1 } from './biff12-records-v1';
+import { columnOfLettersV1, decodeXmlV1 } from './external-link-cache-v1';
 import { readZipEntryV1, zipEntryNamesV1, type ZipPackageV1 } from './zip-package-v1';
 
 /**
@@ -77,22 +78,16 @@ class UseCollectorV1 {
 
 /* ---------------------------------------------------------------- package relationships */
 
-function decodeXmlTextV1(text: string): string {
-  return text
-    .replaceAll('&quot;', '"')
-    .replaceAll('&apos;', "'")
-    .replaceAll('&lt;', '<')
-    .replaceAll('&gt;', '>')
-    .replaceAll('&amp;', '&');
-}
-
 function attributeOfV1(tag: string, name: string): string | null {
   const match = new RegExp(String.raw`(?:^|\s)(?:\w+:)?${name}="([^"]*)"`, 'u').exec(tag);
-  return match ? decodeXmlTextV1(match[1]!) : null;
+  return match ? decodeXmlV1(match[1]!) : null;
 }
 
 /** Relationship id → part name, for the relationships of `owner` (e.g. "xl/workbook.bin"). */
-async function relationshipsV1(pkg: ZipPackageV1, owner: string): Promise<Map<string, string>> {
+export async function relationshipsV1(
+  pkg: ZipPackageV1,
+  owner: string,
+): Promise<Map<string, string>> {
   const folder = owner.slice(0, owner.lastIndexOf('/') + 1);
   const rels = await readZipEntryV1(pkg, `${folder}_rels/${owner.slice(folder.length)}.rels`);
   const targets = new Map<string, string>();
@@ -137,6 +132,8 @@ const PTG_SIZE_V1 = new Map<number, number>([
   [0x24, 7],
   [0x25, 13],
   [0x26, 7],
+  [0x27, 7], // PtgMemErr
+  [0x28, 7], // PtgMemNoMem
   [0x29, 3],
   [0x2a, 7],
   [0x2b, 13],
@@ -321,18 +318,12 @@ type A1RefV1 = {
   readonly colFixed: boolean;
 };
 
-function columnNumberV1(letters: string): number {
-  let col = 0;
-  for (const char of letters) col = col * 26 + (char.codePointAt(0)! - 64);
-  return col - 1;
-}
-
 /** "$B$7", "B", "7" → its row and column (null when the part has none). */
 function a1PartV1(text: string): A1RefV1 | null {
   const match = /^(\$?)([A-Z]{1,3})?(\$?)(\d+)?$/u.exec(text);
   if (!match || (!match[2] && !match[4])) return null;
   return {
-    col: match[2] ? columnNumberV1(match[2]) : null,
+    col: match[2] ? columnOfLettersV1(match[2]) : null,
     row: match[4] ? Number(match[4]) - 1 : null,
     colFixed: match[1] === '$',
     rowFixed: match[3] === '$' || (!match[2] && match[1] === '$'),
@@ -420,7 +411,7 @@ const FORMULA_V1 = /<f\b([^>]*?)(?:\/>|>([\s\S]*?)<\/f>)/u;
 
 function cellPositionV1(ref: string | null): { row: number; col: number } | null {
   const match = ref === null ? null : /^([A-Z]{1,3})(\d+)$/u.exec(ref);
-  return match ? { row: Number(match[2]) - 1, col: columnNumberV1(match[1]!) } : null;
+  return match ? { row: Number(match[2]) - 1, col: columnOfLettersV1(match[1]!) } : null;
 }
 
 function collectXlsxSheetV1(
@@ -432,7 +423,7 @@ function collectXlsxSheetV1(
   for (const cell of xml.matchAll(CELL_V1)) {
     const formula = cell[2] === undefined ? null : FORMULA_V1.exec(cell[2]);
     if (!formula) continue;
-    const text = formula[2] === undefined ? '' : decodeXmlTextV1(formula[2]);
+    const text = formula[2] === undefined ? '' : decodeXmlV1(formula[2]);
     const moved = sharedFormulaV1(shared, formula[1]!, cell[1]!, text);
     if (moved) collectXlsxV1(collector, books, moved.formula, moved.shift);
     else if (text) collectXlsxV1(collector, books, text);
@@ -473,7 +464,7 @@ async function readXlsxUseV1(pkg: ZipPackageV1, collector: UseCollectorV1): Prom
     (match) => rels.get(attributeOfV1(match[1]!, 'id') ?? '') ?? null,
   );
   for (const name of xml.matchAll(/<(?:\w+:)?definedName\b[^>]*>([^<]*)</gu))
-    collectXlsxV1(collector, books, decodeXmlTextV1(name[1]!));
+    collectXlsxV1(collector, books, decodeXmlV1(name[1]!));
   const sheets = zipEntryNamesV1(pkg).filter((name) => /^xl\/worksheets\/[^/]+\.xml$/u.test(name));
   for (const name of sheets) {
     const bytes = await readZipEntryV1(pkg, name);

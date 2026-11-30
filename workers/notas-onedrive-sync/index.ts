@@ -397,7 +397,9 @@ function pendingLinksInputV1(value: unknown): boolean {
   return (
     typeof pending.overflow === 'boolean' &&
     Array.isArray(pending.cells) &&
-    (pending.hash === null || typeof pending.hash === 'string')
+    (pending.hash === null || typeof pending.hash === 'string') &&
+    (pending.stale === undefined ||
+      (Array.isArray(pending.stale) && pending.stale.every((key) => typeof key === 'string')))
   );
 }
 

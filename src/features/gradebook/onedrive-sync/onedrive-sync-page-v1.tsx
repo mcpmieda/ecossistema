@@ -730,8 +730,8 @@ function LinkFileRow({
 
 /**
  * Links between workbooks (#1541): the sync keeps the copy of the source cells that Excel stores
- * for each link up to date, in the folders (or workbooks) chosen here; Excel recalculates when the
- * file is opened.
+ * for each link up to date, in the folders (or workbooks) chosen here, and the results of the
+ * formulas that depend on them (BN-DEC-048).
  */
 function LinksSection({
   status,
@@ -799,30 +799,6 @@ function LinksSection({
           </div>
         </div>
         <div className="grid min-w-0 grid-cols-1 gap-4 px-5 py-4">
-          <section
-            className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 px-3 py-2"
-            aria-labelledby="onedrive-links-recalc-title"
-          >
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h4 id="onedrive-links-recalc-title" className="text-sm font-semibold">
-                Recalcular células
-              </h4>
-              <Chip size="sm" variant="soft" color={links.recalc ? 'success' : 'default'}>
-                <Chip.Label>{links.recalc ? 'Ligado (teste)' : 'Desligado'}</Chip.Label>
-              </Chip>
-            </div>
-            <Button
-              size="sm"
-              variant="secondary"
-              isDisabled={busy}
-              onPress={() =>
-                void send({ action: links.recalc ? 'links-recalc-off' : 'links-recalc-on' })
-              }
-            >
-              <Power className="size-4" aria-hidden="true" />
-              {links.recalc ? 'Desligar recálculo' : 'Ligar recálculo'}
-            </Button>
-          </section>
           <section
             className="grid min-w-0 grid-cols-1 gap-2"
             aria-labelledby="onedrive-links-title"

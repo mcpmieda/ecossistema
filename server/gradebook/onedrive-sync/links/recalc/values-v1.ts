@@ -18,6 +18,8 @@ export type RefV1 = {
   readonly r2: number;
   readonly c1: number;
   readonly c2: number;
+  /** An array-class operand (PtgAreaA…, a SUMPRODUCT argument): read whole even outside an array formula. */
+  readonly forceArray?: boolean;
 };
 
 /** An array value (row-major). */
@@ -106,8 +108,8 @@ function textToNumberV1(text: string): number | ExcelErrorV1 {
   if (text.trim() === '') return VALUE_ERROR_V1();
   const number = parseNumberTextV1(text);
   if (number !== null) return number;
-  if (/^[+-]?[\d.,]+%?$/u.test(text.trim()))
-    return unsupportedV1('number written as text with separators');
+  // Dates, times, scientific notation, currency, separators…: Excel may read them as a number.
+  if (/\d/u.test(text)) return unsupportedV1('text that Excel may read as a number');
   return VALUE_ERROR_V1();
 }
 
