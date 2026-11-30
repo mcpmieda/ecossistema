@@ -115,40 +115,48 @@ function arrivalTextV1(
   return after ? `${time(file.lastAppliedAt)} · ${after} após salvar` : time(file.lastAppliedAt);
 }
 
+type EventDetailV1 = Record<string, unknown>;
+const EVENT_TEXTS_V1 = new Map<string, (detail: EventDetailV1) => string>([
+  [
+    'control',
+    (detail) => {
+      const action = typeof detail.action === 'string' ? detail.action : '';
+      const extra = CONTROL_DETAILS[action]?.(detail) ?? '';
+      return `${ACTION_LABELS[action] ?? action}${extra}`;
+    },
+  ],
+  ['webhook-subscribed', () => 'aviso da Graph ativado'],
+  ['webhook-renewed', () => 'aviso da Graph renovado'],
+  ['delta-resync', () => 'OneDrive pediu nova listagem das fontes'],
+  ['source-listing', (detail) => `fontes listadas (${String(detail.files)} arquivos)`],
+  ['webhook-error', () => 'não foi possível ativar o aviso da Graph; conferência a cada minuto'],
+  ['breaker-open', () => 'disjuntor: leitura pausada por 15 minutos após falhas seguidas'],
+  ['graph-error', () => 'falha ao consultar o OneDrive'],
+  ['full-check', (detail) => `conferência completa da pasta (${String(detail.files)} arquivos)`],
+  [
+    'parallel',
+    (detail) => `leituras ao mesmo tempo: ${String(detail.from)} → ${String(detail.to)}`,
+  ],
+  [
+    'relation-changed',
+    (detail) => `Relação mudou: ${String(detail.reread)} planilha(s) lidas de novo`,
+  ],
+  ['links-failed', (detail) => `não foi possível atualizar os vínculos de ${String(detail.file)}`],
+  ['links-listing', (detail) => `vínculos: ${String(detail.files)} planilha(s) conferida(s)`],
+  [
+    'links-recalc-skipped',
+    (detail) => `recálculo de ${String(detail.file)}: ${String(detail.note)}`,
+  ],
+]);
+
 function eventText(event: OneDriveSyncStatusV1['events'][number]): string {
-  let detail: Record<string, unknown>;
+  let detail: EventDetailV1;
   try {
-    detail = JSON.parse(event.detail) as Record<string, unknown>;
+    detail = JSON.parse(event.detail) as EventDetailV1;
   } catch {
     detail = {};
   }
-  if (event.kind === 'control') {
-    const action = typeof detail.action === 'string' ? detail.action : '';
-    const extra = CONTROL_DETAILS[action]?.(detail) ?? '';
-    return `${ACTION_LABELS[action] ?? action}${extra}`;
-  }
-  if (event.kind === 'webhook-subscribed') return 'aviso da Graph ativado';
-  if (event.kind === 'webhook-renewed') return 'aviso da Graph renovado';
-  if (event.kind === 'delta-resync') return 'OneDrive pediu nova listagem das fontes';
-  if (event.kind === 'source-listing') return `fontes listadas (${String(detail.files)} arquivos)`;
-  if (event.kind === 'webhook-error')
-    return 'não foi possível ativar o aviso da Graph; conferência a cada minuto';
-  if (event.kind === 'breaker-open')
-    return 'disjuntor: leitura pausada por 15 minutos após falhas seguidas';
-  if (event.kind === 'graph-error') return 'falha ao consultar o OneDrive';
-  if (event.kind === 'full-check')
-    return `conferência completa da pasta (${String(detail.files)} arquivos)`;
-  if (event.kind === 'parallel')
-    return `leituras ao mesmo tempo: ${String(detail.from)} → ${String(detail.to)}`;
-  if (event.kind === 'relation-changed')
-    return `Relação mudou: ${String(detail.reread)} planilha(s) lidas de novo`;
-  if (event.kind === 'links-failed')
-    return `não foi possível atualizar os vínculos de ${String(detail.file)}`;
-  if (event.kind === 'links-listing')
-    return `vínculos: ${String(detail.files)} planilha(s) conferida(s)`;
-  if (event.kind === 'links-recalc-skipped')
-    return `recálculo de ${String(detail.file)}: ${String(detail.note)}`;
-  return event.kind;
+  return EVENT_TEXTS_V1.get(event.kind)?.(detail) ?? event.kind;
 }
 
 function StateChip({ status }: Readonly<{ status: OneDriveSyncStatusV1 }>) {

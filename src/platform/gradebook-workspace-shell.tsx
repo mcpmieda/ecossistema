@@ -298,8 +298,7 @@ const WorkspaceSurfaceV1 = memo(function WorkspaceSurfaceV1({
   readonly onLeave: () => void;
 }) {
   return (
-    <div
-      role={surface.id === 'importacao' ? undefined : 'region'}
+    <section
       aria-label={surface.id === 'importacao' ? undefined : surface.label}
       hidden={!active}
       className="min-w-0"
@@ -324,6 +323,6 @@ const WorkspaceSurfaceV1 = memo(function WorkspaceSurfaceV1({
           </GradebookSurfaceBoundary>
         )}
       </LiveRefreshScopeV1>
-    </div>
+    </section>
   );
 });

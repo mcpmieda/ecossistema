@@ -18,22 +18,35 @@ export function wrapPdfTextV1(
   let current = '';
   for (const char of content) {
     if (current && measure(current + char) > width) {
-      const space = char === ' ' ? current.length : current.lastIndexOf(' ');
-      if (space > 0) {
-        result.push(current.slice(0, space).trim());
-        current = current.slice(space + 1);
-      }
+      current = breakPdfLineV1(current, char, width, measure, result);
       if (char === ' ') continue;
-      // The moved word still does not fit with the next char: it is wider than the column.
-      if (current && measure(current + char) > width) {
-        result.push(current.trim());
-        current = '';
-      }
     }
     current += char;
   }
   if (current || !result.length) result.push(current.trim());
   return result;
+}
+
+/** Pushes the finished line(s) into `result` and returns what stays before `char`. */
+function breakPdfLineV1(
+  current: string,
+  char: string,
+  width: number,
+  measure: (text: string) => number,
+  result: string[],
+): string {
+  const space = char === ' ' ? current.length : current.lastIndexOf(' ');
+  let rest = current;
+  if (space > 0) {
+    result.push(current.slice(0, space).trim());
+    rest = current.slice(space + 1);
+  }
+  // The moved word still does not fit with the next char: it is wider than the column.
+  if (char !== ' ' && rest && measure(rest + char) > width) {
+    result.push(rest.trim());
+    return '';
+  }
+  return rest;
 }
 
 /** Explicit user export of the current authorized snapshot. No new query or academic calculation. */

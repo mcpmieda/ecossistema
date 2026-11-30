@@ -83,7 +83,7 @@ function auditRecord(row: Row): GradebookImportDiagnosticsAuditRecordV1 {
     // The column accepts NULL; such a row reads as a file-level finding, not as the text "null".
     fieldKind: (row.campo === null
       ? 'file'
-      : String(row.campo)) as GradebookImportDiagnosticsAuditRecordV1['fieldKind'],
+      : scalarTextV1(row.campo)) as GradebookImportDiagnosticsAuditRecordV1['fieldKind'],
     ...(row.rotulo === null ? {} : { fieldLabel: scalarTextV1(row.rotulo) }),
     ...(row.valor_encontrado === null ? {} : { foundValue: scalarTextV1(row.valor_encontrado) }),
     ...(row.causa === null ? {} : { cause: scalarTextV1(row.causa) }),

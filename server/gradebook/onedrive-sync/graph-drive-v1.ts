@@ -122,25 +122,33 @@ export async function graphFolderChildrenV1(
     if (seen.has(url) || seen.size >= 50)
       throw new Error('Graph folder pagination capacity exceeded');
     seen.add(url);
-    const { data, correlationId } = await graphRequest<{
-      value?: GraphDriveItemV1[];
-      '@odata.nextLink'?: unknown;
-    }>({
-      env: asEnvV1(env),
-      path: url,
-      token,
-      dependencies,
-    });
-    if (!Array.isArray(data?.value)) throw new GraphError(502, correlationId);
-    for (const item of data.value) {
-      const folder = childFolderV1(item);
-      if (folder) folders.push(folder);
-      const workbook = driveWorkbookFromItemV1(item);
-      if (workbook && !workbook.deleted) workbooks.push(workbook);
-    }
-    next = typeof data['@odata.nextLink'] === 'string' ? data['@odata.nextLink'] : null;
+    next = await readFolderChildrenPageV1(env, url, token, dependencies, folders, workbooks);
   }
-  return { folders: folders.sort((a, b) => PT_BR_COLLATOR_V1.compare(a.name, b.name)), workbooks };
+  folders.sort((a, b) => PT_BR_COLLATOR_V1.compare(a.name, b.name));
+  return { folders, workbooks };
+}
+
+/** Adds one listing page to `folders`/`workbooks` and returns the next page link, if any. */
+async function readFolderChildrenPageV1(
+  env: GraphAppEnvV1,
+  path: string,
+  token: string,
+  dependencies: GraphDependencies,
+  folders: DriveChildFolderV1[],
+  workbooks: DriveWorkbookV1[],
+): Promise<string | null> {
+  const { data, correlationId } = await graphRequest<{
+    value?: GraphDriveItemV1[];
+    '@odata.nextLink'?: unknown;
+  }>({ env: asEnvV1(env), path, token, dependencies });
+  if (!Array.isArray(data?.value)) throw new GraphError(502, correlationId);
+  for (const item of data.value) {
+    const folder = childFolderV1(item);
+    if (folder) folders.push(folder);
+    const workbook = driveWorkbookFromItemV1(item);
+    if (workbook && !workbook.deleted) workbooks.push(workbook);
+  }
+  return typeof data['@odata.nextLink'] === 'string' ? data['@odata.nextLink'] : null;
 }
 
 /** The workbooks of a folder. */

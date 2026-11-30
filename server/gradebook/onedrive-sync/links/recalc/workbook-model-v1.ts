@@ -1,5 +1,5 @@
 import { scanBiff12RecordsV1 } from '../biff12-records-v1';
-import { cellKeyV1, MAX_COLUMNS_V1, relationshipsV1 } from '../formula-references-v1';
+import { cellKeyV1, relationshipsV1 } from '../formula-references-v1';
 import { readZipEntryV1, type ZipPackageV1 } from '../zip-package-v1';
 
 /**
@@ -104,7 +104,7 @@ export type WorkbookModelV1 = {
   readonly xti: XtiV1[];
 };
 
-export { cellKeyV1, MAX_COLUMNS_V1 };
+export { cellKeyV1, MAX_COLUMNS_V1 } from '../formula-references-v1';
 
 const u32 = (d: Uint8Array, at: number): number =>
   (d[at]! | (d[at + 1]! << 8) | (d[at + 2]! << 16)) + d[at + 3]! * 0x1000000;

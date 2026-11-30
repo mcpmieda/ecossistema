@@ -68,12 +68,7 @@ export function createAssessmentNamesEditorV1(options: {
         controller.signal,
       );
       if (disposed || controller.signal.aborted) return;
-      if (result.state !== 'ready') {
-        // A background re-read keeps what is on screen; the live clock retries with backoff.
-        if (state.base && !discard && result.state === 'unavailable') return false;
-        fail(result.state);
-        return false;
-      }
+      if (result.state !== 'ready') return readFailed(result.state, discard);
       // Editing during a background read wins; don't overwrite a fresh local draft.
       if (state.dirty && !discard) {
         emit({ phase: 'ready' });
@@ -83,14 +78,16 @@ export function createAssessmentNamesEditorV1(options: {
       emit({ base: result, draft: result.names, dirty: false, phase: 'ready', failure: null });
       return true;
     } catch {
-      if (!disposed && !controller.signal.aborted) {
-        if (!state.base || discard) fail('unavailable');
-        return false;
-      }
+      if (!disposed && !controller.signal.aborted) return readFailed('unavailable', discard);
     } finally {
       if (active === controller) active = undefined;
       if (state.phase === 'ready') schedule();
     }
+  }
+  /** A background re-read keeps what is on screen; the live clock retries with backoff. */
+  function readFailed(failure: Failure, discard: boolean) {
+    if (!state.base || discard || failure !== 'unavailable') fail(failure);
+    return false;
   }
   function schedule() {
     clearTimeout(timer);
