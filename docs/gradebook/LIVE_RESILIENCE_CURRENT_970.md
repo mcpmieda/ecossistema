@@ -32,7 +32,7 @@ O aviso não transporta nota, nome, nascimento, QR, senha ou payload acadêmico.
 | causas BN → outbox | `tests/student-portal/persistence/live-coverage-839.test.ts` | PROVADO EM TESTE |
 | replay do mesmo evento não duplica | `live-coverage-839.test.ts` | PROVADO EM TESTE |
 | roteamento admin/aluno por causa (0011/0017) | `live-coverage-839.test.ts` | HISTÓRICO: retirado pela ENX-003/0044 |
-| só aviso de segurança do aluno entra no outbox (0044) | `tests/student-portal/security/security-outbox-1102.test.ts` | PROVADO EM TESTE (0044 ainda não aplicada) |
+| só aviso de segurança do aluno entra no outbox (0044) | `tests/student-portal/admin/security-outbox-1102.postgres.ts` | PROVADO EM POSTGRESQL LOCAL |
 | login/login-failed não viram mudança de dados | `live-coverage-839.test.ts` | PROVADO EM TESTE |
 | claim/ack/retry com postgres.js real | `tests/student-portal/runtime/live-delivery-839.postgres.ts` | PROVADO EM POSTGRESQL LOCAL |
 | drainers concorrentes/lease | `live-delivery-839.postgres.ts` | PROVADO EM POSTGRESQL LOCAL |
