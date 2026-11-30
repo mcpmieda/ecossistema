@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { gzipSync } from 'node:zlib';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { learningFixtureV1 } from './learning-fixture-v1';
 import { buildPerformanceAnalyticsV6 } from '../../../server/gradebook/application/read-models/performance/performance-analytics-v6';
 import {
@@ -15,9 +15,7 @@ import {
   analyticsDeltaV6 as delta,
   analyticsPercentV6 as percent,
 } from '../../../src/features/gradebook/performance/analytics-format-v6';
-import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

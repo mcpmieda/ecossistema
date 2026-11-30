@@ -22,7 +22,6 @@ import {
   operationsMockV1,
   opJsonV1,
 } from '../ui/overview/fixtures-v1';
-import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
 import { emptyReconciliationReadV1 } from '../ui/accounts/fixtures-v1';
 
 const identity = (write = true, key = 'synthetic-757-session') => ({
@@ -37,11 +36,6 @@ const identity = (write = true, key = 'synthetic-757-session') => ({
 });
 const originalAnimations = Object.getOwnPropertyDescriptor(Element.prototype, 'getAnimations');
 beforeEach(() => {
-  Object.defineProperty(Element.prototype, 'getAnimations', {
-    configurable: true,
-    value: () => [],
-  });
-  setupOperationsDomV1();
   window.history.replaceState(null, '', '/#/painel-do-aluno');
 });
 afterEach(() => {

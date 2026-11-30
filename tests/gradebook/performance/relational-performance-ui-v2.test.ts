@@ -127,10 +127,6 @@ const scrollIntoViewDescriptor = Object.getOwnPropertyDescriptor(
 );
 let scrollIntoView: ReturnType<typeof vi.fn>;
 beforeEach(() => {
-  Object.defineProperty(Element.prototype, 'getAnimations', {
-    configurable: true,
-    value: () => [],
-  });
   scrollIntoView = vi.fn();
   Object.defineProperty(Element.prototype, 'scrollIntoView', {
     configurable: true,

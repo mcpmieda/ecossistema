@@ -12,6 +12,27 @@ import { afterEach } from 'vitest';
 // what each query has to find is unchanged.
 configure({ asyncUtilTimeout: 5_000 });
 
+// jsdom lacks these browser APIs that HeroUI and the shell read. A test that needs another
+// behavior stubs its own with vi.stubGlobal; vi.unstubAllGlobals brings these back.
+if (typeof window !== 'undefined') {
+  window.matchMedia ??= ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  Element.prototype.getAnimations ??= () => [];
+}
+
 // Screens keep the operator's last view in the tab (src/shared/ui/session-view-v1.ts); one
 // test must not open on what another one picked.
 afterEach(() => {

@@ -3,7 +3,6 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { StudentPortalWorkspaceV1 } from '../../../../src/features/student-portal/workspace/student-workspace-v1';
 import { gradesFixtureV1, score } from '../grades/fixtures-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 
 /*
  * "Mín. 18 · Máx. 30" (owner request 01/11/2026) states the 60% line. PR 1317 review: the
@@ -11,7 +10,6 @@ import { setupOperationsDomV1 } from '../overview/dom-v1';
  * published trimester mark agrees with 60%; otherwise the tab reads "Máx. 30" only.
  */
 beforeEach(() => {
-  setupOperationsDomV1();
   window.history.replaceState(null, '', window.location.href);
 });
 afterEach(cleanup);

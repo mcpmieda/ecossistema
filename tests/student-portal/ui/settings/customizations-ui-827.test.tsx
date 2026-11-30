@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { StudentPortalAdminPage } from '../../../../src/features/student-portal-admin/student-portal-admin-page';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 import { customizationsUiFixture827 } from './customizations-ui-fixture-827';
 
 // The Painel loads every area, and the student drawer, as separate bundles, so the
@@ -12,7 +11,6 @@ import { customizationsUiFixture827 } from './customizations-ui-fixture-827';
 // queries: each one below still has to find the real accessible node.
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 30_000 });
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

@@ -7,7 +7,6 @@ import { SystemHealthSignalsPanelV1 } from '../../src/platform/system-health-sig
 import { SystemHealthReviewPanelV1 } from '../../src/platform/system-health-review-panel-v1';
 import { SystemHealthProvidersPanelV1 } from '../../src/platform/system-health-providers-panel-v1';
 import { buildHealthReviewV1 } from '../../shared/health-review-v1';
-import { setupOperationsDomV1 } from '../student-portal/ui/overview/dom-v1';
 const NOW = Date.parse('2026-09-22T03:00:00.000Z'),
   at = (t: number) => new Date(t).toISOString();
 const point = (i: number, maintenanceState = 'normal') => ({
@@ -38,7 +37,6 @@ let read: ReturnType<typeof vi.fn<typeof fetch>>;
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
-  setupOperationsDomV1();
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
   read = vi.fn<typeof fetch>(async () => Response.json(buildHealthReviewV1(at(NOW), [], [])));
   vi.stubGlobal('fetch', read);

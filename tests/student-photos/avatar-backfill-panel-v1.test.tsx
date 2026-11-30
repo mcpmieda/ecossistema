@@ -54,21 +54,6 @@ it('waits for the complete list and tells when the session is lost', async () =>
 });
 
 it('appears in the student list only when the address asks for it and the operator may write', async () => {
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
   const mock = accountsMockV1();
   const first = render(createElement(StudentAccountsV1, mock.props));
   await screen.findByRole('button', { name: 'Abrir ficha de SYNTHETIC ACCOUNT 001' });

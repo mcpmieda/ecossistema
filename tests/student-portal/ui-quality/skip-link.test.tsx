@@ -4,10 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { StudentPortalApp } from '../../../src/student-portal/app';
 import { createPortalSelfClientV1 } from '../../../src/features/student-portal/shared/self-client-v1';
 import { SYNTHETIC_ID_V1, SYNTHETIC_SELF_V1 } from '../fixtures/contracts-fixtures-v1';
-import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
 
 beforeEach(() => {
-  setupOperationsDomV1();
   window.history.replaceState(null, '', '/');
 });
 afterEach(() => {

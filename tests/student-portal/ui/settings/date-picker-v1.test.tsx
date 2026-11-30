@@ -1,10 +1,8 @@
-import { it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { it, expect, afterEach, vi } from 'vitest';
 import { act, render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DateInputV1 } from '../../../../src/features/student-portal-admin/settings/settings-editors-v1';
 import { useState } from 'react';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

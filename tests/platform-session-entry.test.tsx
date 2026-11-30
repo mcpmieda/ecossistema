@@ -9,21 +9,6 @@ const login = () => screen.queryByRole('button', { name: 'Entrar com conta insti
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/');
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
 });
 
 afterEach(() => {

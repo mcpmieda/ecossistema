@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { AdminCommandV1 } from '../../../../shared/student-portal-contracts/admin-v1';
 import type { ShiftSummaryV1 } from '../../../../shared/student-portal-contracts/admin-read-v2';
 import type { EffectiveSettingsV1 } from '../../../../shared/student-portal-contracts/policy-v1';
@@ -13,13 +13,11 @@ import {
 import { createPortalAdminClientV1 } from '../../../../src/features/student-portal-admin/shared/admin-client-v1';
 import { createPortalAdminReadClientV2 } from '../../../../src/features/student-portal-admin/accounts/accounts-client-v2';
 import type { PortalFetchV1 } from '../../../../src/features/student-portal/shared/transport-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 import { SETTINGS_CLASS_V1, settingsFixtureV1 } from './fixtures-v1';
 import { StudentPortalAdminPage } from '../../../../src/features/student-portal-admin/student-portal-admin-page';
 import { customizationsUiFixture827 } from './customizations-ui-fixture-827';
 import { LiveRefreshAutomaticV1Provider } from '../../../../src/shared/live-data/live-refresh-scope-v1';
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

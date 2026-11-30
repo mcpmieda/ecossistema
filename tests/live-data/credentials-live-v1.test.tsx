@@ -9,25 +9,6 @@ import { LiveRefreshAutomaticV1Provider } from '../../src/shared/live-data/live-
 import { QR_CLASS_V1, qrMockV1 } from '../student-portal/ui/credentials/fixtures-v1';
 
 beforeEach(() => {
-  Object.defineProperty(Element.prototype, 'getAnimations', {
-    configurable: true,
-    value: () => [],
-  });
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
 });
@@ -49,11 +30,10 @@ it.each([0, 0.999])(
     const { renderArtifact: _synthetic, ...props } = mock.props;
     // As in the ADM (ADMIN_AUTOMATIC_READS_V1 = false): no read on notices, only on focus.
     render(
-      createElement(
-        LiveRefreshAutomaticV1Provider,
-        { enabled: false },
-        createElement(StudentAccountsV1, { ...props, scope: QR_CLASS_V1 }),
-      ),
+      createElement(LiveRefreshAutomaticV1Provider, {
+        enabled: false,
+        children: createElement(StudentAccountsV1, { ...props, scope: QR_CLASS_V1 }),
+      }),
     );
     await screen.findByRole('button', { name: 'Abrir ficha de SYNTHETIC PRINT 001' });
     const qrBoxes = () => screen.getAllByRole('checkbox', { name: /^Selecionar para QR/ });

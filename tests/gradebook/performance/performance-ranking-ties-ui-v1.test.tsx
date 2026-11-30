@@ -1,15 +1,13 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { learningFixtureV1 } from './learning-fixture-v1';
-import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 import { PerformanceDashboardWidgetsV5 } from '../../../src/features/gradebook/performance/performance-dashboard-widgets-v5';
 import { buildPerformanceAnalysisV3 } from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
 import { buildPerformanceDashboardOverviewV5 } from '../../../server/gradebook/application/read-models/performance/performance-dashboard-v5';
 import { performanceAnalysisRequestSchemaV3 } from '../../../shared/gradebook-contracts/performance/performance-analysis-v3';
 import type { PerformanceDashboardV5 } from '../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
 
-beforeEach(setupOperationsDomV1);
 afterEach(cleanup);
 
 it('students with the same total share the place and the medal in the Top 10', () => {

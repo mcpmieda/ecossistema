@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   StudentPortalPageV1,
   StudentProfileV1,
@@ -9,15 +9,11 @@ import {
 } from '../../../../src/features/student-portal/shell/student-shell-v1';
 import { SYNTHETIC_SELF_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { PortalClientErrorV1 } from '../../../../src/features/student-portal/shared/transport-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 import { selfResponseV1 } from '../../../../shared/student-portal-contracts/self-v1';
 
 const ready = { state: 'ready', data: SYNTHETIC_SELF_V1 } as const;
 const page = (props: Partial<StudentPagePropsV1> = {}) =>
   createElement(StudentPortalPageV1, { load: ready, ...props });
-beforeEach(() => {
-  setupOperationsDomV1();
-});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

@@ -12,14 +12,6 @@ vi.mock('../../../src/features/gradebook/onedrive-sync/onedrive-sync-client-v1')
 
 beforeEach(() => {
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
   vi.mocked(requestOneDriveSyncV1).mockImplementation(async (request) =>
     previewOneDriveSyncV1(JSON.stringify(request)),
   );

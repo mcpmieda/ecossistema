@@ -3,12 +3,10 @@ import { enterDateV1 } from '../settings/date-input-v1';
 import { createElement } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudentAuditV1 } from '../../../../src/features/student-portal-admin/audit/student-audit-v1';
 import { operationsMockV1, opJsonV1, OP_META_V1, OP_CLASS_V1 } from '../overview/fixtures-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 import { controlledContinuousObserverV1 } from '../continuous-observer-v1';
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

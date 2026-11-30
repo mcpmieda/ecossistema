@@ -6,7 +6,6 @@ import type {
 } from '../../shared/student-identity/reconciliation-v1';
 import { StudentReconciliationV1 } from '../../src/features/student-portal-admin/accounts/student-reconciliation-v1';
 import type { ReconciliationClientV1 } from '../../src/features/student-portal-admin/shared/reconciliation-client-v1';
-import { setupOperationsDomV1 } from '../student-portal/ui/overview/dom-v1';
 import {
   accountJsonV1,
   accountsMockV1,
@@ -14,7 +13,6 @@ import {
 } from '../student-portal/ui/accounts/fixtures-v1';
 
 beforeEach(() => {
-  setupOperationsDomV1();
   vi.useFakeTimers();
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
 });

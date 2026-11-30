@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudentBulkV1 } from '../../../../src/features/student-portal-admin/accounts/student-bulk-v1';
 import {
   BULK_CONCURRENCY_V1,
@@ -9,7 +9,6 @@ import {
 } from '../../../../src/features/student-portal-admin/accounts/student-bulk-controller-v1';
 import { createPortalAdminClientV1 } from '../../../../src/features/student-portal-admin/shared/admin-client-v1';
 import { opIdV1, OP_CLASS_V1, OP_META_V1, opJsonV1 } from '../overview/fixtures-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 const query = {
   contractVersion: 1,
   operation: 'bulk-preview',
@@ -49,7 +48,6 @@ const issuedNow = (serverOffset = 0) => {
     expiresAt: new Date(at + 300_000).toISOString(),
   };
 };
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

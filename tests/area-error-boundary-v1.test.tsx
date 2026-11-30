@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PageContent } from '../src/platform/pages';
 import { StudentPortalAdminPage } from '../src/features/student-portal-admin/student-portal-admin-page';
-import { setupOperationsDomV1 } from './student-portal/ui/overview/dom-v1';
 import {
   CLASS_CATALOG_PATH_V1,
   classCatalogV1,
@@ -23,7 +22,6 @@ vi.mock('../src/features/student-portal-admin/sessions/student-sessions-v1', () 
 }));
 
 beforeEach(() => {
-  setupOperationsDomV1();
   // The error React reports for the failed area is expected here.
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });

@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import { PolicyLayoutV1 } from '../../../../src/features/student-portal-admin/settings/policy-layout-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 
 /*
  * Owner request 23/10/2026: the Calendário policy opens read-only, so nothing changes by an
@@ -11,7 +10,6 @@ import { setupOperationsDomV1 } from '../overview/dom-v1';
  * then); "Sair da edição" locks them again and discards unsaved drafts. The Horário switch has its
  * own tab since 09/11/2026 and is never locked.
  */
-beforeEach(() => setupOperationsDomV1());
 afterEach(cleanup);
 
 const layout = (editable: boolean) => {

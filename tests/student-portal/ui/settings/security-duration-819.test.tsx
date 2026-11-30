@@ -2,13 +2,11 @@
 import { useState } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { it, expect, afterEach, vi } from 'vitest';
 import {
   DurationEditorV1,
   durationLabelV1,
 } from '../../../../src/features/student-portal-admin/settings/security-duration-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

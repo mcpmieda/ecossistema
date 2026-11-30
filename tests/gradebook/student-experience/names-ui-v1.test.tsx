@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { StrictMode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, cleanup, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AssessmentNamesV1 } from '../../../src/features/gradebook/settings/assessment-names-v1';
@@ -8,7 +8,6 @@ import {
   GradebookYearContext,
   type GradebookYearContextValue,
 } from '../../../src/platform/gradebook-year-context';
-import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 const context = (year = 2026): GradebookYearContextValue => ({
   year,
   years: [],
@@ -27,7 +26,6 @@ const ready = (year = 2026, version = 0, names = {}) => ({
   version,
   names,
 });
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

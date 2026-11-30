@@ -1,12 +1,10 @@
 import { createElement, StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudentSessionsV1 } from '../../../../src/features/student-portal-admin/sessions/student-sessions-v1';
 import { operationsMockV1, opJsonV1, OP_META_V1, OP_ACCOUNT_V1 } from '../overview/fixtures-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 import { controlledContinuousObserverV1 } from '../continuous-observer-v1';
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

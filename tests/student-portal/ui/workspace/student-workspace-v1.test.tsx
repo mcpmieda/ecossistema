@@ -4,10 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { StudentPortalWorkspaceV1 } from '../../../../src/features/student-portal/workspace/student-workspace-v1';
 import { gradesFixtureV1, score } from '../grades/fixtures-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 
 beforeEach(() => {
-  setupOperationsDomV1();
   window.history.replaceState(null, '', window.location.href);
 });
 

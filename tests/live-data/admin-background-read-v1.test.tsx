@@ -23,7 +23,6 @@ import {
   operationsMockV1,
   opJsonV1,
 } from '../student-portal/ui/overview/fixtures-v1';
-import { setupOperationsDomV1 } from '../student-portal/ui/overview/dom-v1';
 import { emptyReconciliationReadV1 } from '../student-portal/ui/accounts/fixtures-v1';
 import userEvent from '@testing-library/user-event';
 import { StudentPortalAdminPage } from '../../src/features/student-portal-admin/student-portal-admin-page';
@@ -74,7 +73,6 @@ function heldAnswers() {
 beforeEach(() => {
   vi.useFakeTimers();
   mockSecureJitterV1(0);
-  setupOperationsDomV1();
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
 });

@@ -64,21 +64,6 @@ beforeEach(() => {
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
   window.history.replaceState(null, '', '/#/banco-de-notas');
   vi.stubGlobal('WebSocket', Socket);
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
   const expiresAt = new Date(Date.now() + 3_600_000).toISOString();
   fetcher = vi.fn<typeof fetch>(async (path) => {
     if (path === '/api/me')

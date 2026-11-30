@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FrequencyPageV3 } from '../../../../src/features/student-portal/redesign/frequency-page-v3';
 import { IncidentsPageV3 } from '../../../../src/features/student-portal/redesign/incidents-page-v3';
 import { PortalPagesV3 } from '../../../../src/features/student-portal/redesign/portal-pages-v3';
@@ -12,7 +12,6 @@ import { createStudentScheduleClientV1 } from '../../../../src/features/student-
 import { createStudentIncidentsClientV1 } from '../../../../src/features/student-portal/incidents/client-v1';
 import { requestSignalV1 } from '../../../../src/features/student-portal/shared/request-signal-v1';
 import { portalFrequencyYearV2 } from '../../../../server/attendance/service-v2';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 
 const setVisibility = (value: 'hidden' | 'visible') =>
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value });
@@ -33,7 +32,6 @@ const pages = (client: unknown) => (
   />
 );
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.useRealTimers();

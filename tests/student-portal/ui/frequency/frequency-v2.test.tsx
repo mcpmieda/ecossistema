@@ -1,13 +1,11 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import {
   createStudentFrequencyClientV2,
   FrequencyClientErrorV2,
 } from '../../../../src/features/student-portal/frequency/client-v2';
 import { useFrequencyReadV2 } from '../../../../src/features/student-portal/frequency/use-frequency-read-v2';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

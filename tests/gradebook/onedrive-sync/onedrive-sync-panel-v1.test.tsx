@@ -21,14 +21,6 @@ function answerWith(overrides: Partial<Record<RequestV1['action'], OneDriveSyncR
 
 beforeEach(() => {
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
   answerWith({});
 });
 afterEach(() => {

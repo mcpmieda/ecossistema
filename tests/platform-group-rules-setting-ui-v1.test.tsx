@@ -11,10 +11,6 @@ beforeEach(async () => {
   vi.resetModules();
   const { previewGroupsV1 } = await import('../src/adm-preview/groups-preview-v1');
   calls = [];
-  Object.defineProperty(Element.prototype, 'getAnimations', {
-    configurable: true,
-    value: () => [],
-  });
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {

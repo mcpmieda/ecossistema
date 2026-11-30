@@ -1,16 +1,14 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import {
   collectCursorPagesV1,
   useContinuousReadV1,
   ContinuousEndV1,
 } from '../../../src/features/student-portal-admin/shared/continuous-read-v1';
 import { PortalClientErrorV1 } from '../../../src/features/student-portal/shared/transport-v1';
-import { setupOperationsDomV1 } from './overview/dom-v1';
 const signal = () => new AbortController().signal;
 const row = (id: number) => ({ id, name: `SYNTHETIC ${id}` });
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
