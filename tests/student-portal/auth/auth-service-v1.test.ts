@@ -937,7 +937,12 @@ describe('auth with real schema, policies, birth service and scrypt', () => {
     expect(
       (await call('/api/student/auth/login', {}, { origin: 'https://attacker.invalid' })).status,
     ).toBe(403);
-    expect((await call('/api/student/auth/login', { data: 'x'.repeat(8192) })).status).toBe(413);
+    const oversized = await call('/api/student/auth/login', { data: 'x'.repeat(8192) });
+    expect(oversized.status).toBe(413);
+    expect(await oversized.json()).toMatchObject({ state: 'body-too-large' });
+    const wrongType = await call('/api/student/auth/login', {}, { 'Content-Type': 'text/plain' });
+    expect(wrongType.status).toBe(400);
+    expect(await wrongType.json()).toMatchObject({ state: 'invalid-request' });
     const persistent = await call('/api/student/auth/login', {
       contractVersion: 1,
       qr,

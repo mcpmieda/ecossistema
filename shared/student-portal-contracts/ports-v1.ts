@@ -133,7 +133,6 @@ export interface PortalTransactionV1 {
   readIdempotency(key: string, actorId: string): Promise<IdempotencyRecordV1 | null>;
   saveIdempotency(record: IdempotencyRecordV1): Promise<void>;
   appendAudit(event: z.infer<typeof auditEventV1>): Promise<void>;
-  compareAndSetSettings(settings: EffectiveSettingsV1, expectedVersion: number): Promise<boolean>;
   closeAcademicLinks(year: 2026, expectedCount: number, closedAt: string): Promise<number>;
   closeUnusedAccountLink(
     accountId: string,

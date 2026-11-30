@@ -431,7 +431,9 @@ describe('private administrative API with real persistence', () => {
     expect((await accountsRead({ accountState: 'active' })).items).toHaveLength(0);
     expect((await accountsRead({ blocked: true })).items).toHaveLength(0);
     expect((await accountsRead({ scope: { ...CLASS, classId: 910002 } })).items).toHaveLength(0);
-    expect(JSON.stringify(first)).not.toMatch(/credential|password|token|verifier|PRIVATE TEACHER/);
+    expect(JSON.stringify(first)).not.toMatch(
+      /credential|password|token|verifier|birthYear|birth_year|"year"|PRIVATE TEACHER/,
+    );
   });
 
   it('issues, reprints, rotates and resets with account CAS, distinct semantics and explicit confirmation', async () => {

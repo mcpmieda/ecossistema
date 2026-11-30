@@ -4,14 +4,9 @@ import {
   eligibilityStateV1,
   scopeV1,
   type AcademicLinkV1,
-  type PolicyScopeV1,
   type ScopeV1,
 } from '../../../shared/student-portal-contracts/core-v1';
 import { auditEventV1 } from '../../../shared/student-portal-contracts/admin-v1';
-import {
-  effectiveSettingsV1,
-  type EffectiveSettingsV1,
-} from '../../../shared/student-portal-contracts/policy-v1';
 import type {
   AccountRecordV1,
   AttemptRecordV1,
@@ -124,30 +119,6 @@ function verifier(value: unknown, field: string): VerifierV1 | null {
     pepperVersion: integer(record.pepperVersion, `${field}-pepper-version`),
     digest: text(record.digest, `${field}-digest`),
   };
-}
-
-function scopeKey(scope: PolicyScopeV1): string {
-  switch (scope.kind) {
-    case 'school':
-      return `school:${String(scope.academicYear)}`;
-    case 'class':
-      return `class:${String(scope.academicYear)}:${String(scope.classId)}`;
-    case 'shift':
-      return `shift:${String(scope.academicYear)}:${scope.shift}`;
-    case 'account':
-      return `account:${String(scope.academicYear)}:${scope.accountId}`;
-  }
-}
-
-function scopeColumns(
-  scope: PolicyScopeV1,
-): readonly [string, number, number | null, string | null] {
-  return [
-    scope.kind,
-    scope.academicYear,
-    scope.kind === 'class' ? scope.classId : null,
-    scope.kind === 'account' ? scope.accountId : null,
-  ];
 }
 
 function sameLink(left: AcademicLinkV1 | null, right: AcademicLinkV1 | null): boolean {
@@ -611,71 +582,6 @@ class StudentPortalTransaction implements PortalTransactionV1 {
         ...(detail ? [detail] : []),
       ],
     );
-  }
-
-  async compareAndSetSettings(
-    settings: EffectiveSettingsV1,
-    expectedVersion: number,
-  ): Promise<boolean> {
-    this.requireYearWriter();
-    const parsed = effectiveSettingsV1.parse(settings);
-    const key = scopeKey(parsed.scope);
-    const existing = await rows(
-      this.sql,
-      'SELECT field_key,version FROM student_portal.setting WHERE scope_key=$1 FOR UPDATE',
-      [key],
-    );
-    if (
-      existing.length === 0
-        ? expectedVersion !== 0
-        : existing.some((row) => integer(row.version, 'setting-version') !== expectedVersion)
-    )
-      return false;
-    await rows(this.sql, 'DELETE FROM student_portal.setting WHERE scope_key=$1', [key]);
-    const [kind, year, classId, accountId] = scopeColumns(parsed.scope);
-    const fields = [
-      'accessEnabled',
-      'accessSchedule',
-      'showPartials',
-      'autoUpdate',
-      'showFinalResult',
-      'showTermClosing',
-      'termClosingConclusive',
-      'showFrequency',
-      'showSchedule',
-      'showIncidents',
-      'allowedPeriods',
-      'risk',
-      'calendar',
-    ] as const;
-    for (const field of fields) {
-      // No schedule is stored as no row (migration 0021 may not be applied yet).
-      if (field === 'accessSchedule' && parsed.value.accessSchedule === null) continue;
-      // Hidden frequency is also no row (migration 0027 may not be applied yet).
-      if (field === 'showFrequency' && !parsed.value.showFrequency) continue;
-      // Hidden schedule too (migration 0028 may not be applied yet).
-      if (field === 'showSchedule' && !parsed.value.showSchedule) continue;
-      // And hidden incidents (migration 0032 may not be applied yet).
-      if (field === 'showIncidents' && !parsed.value.showIncidents) continue;
-      await rows(
-        this.sql,
-        `INSERT INTO student_portal.setting
-           (scope_key,field_key,scope_kind,academic_year,class_id,account_id,value_json,source_scope_json,version)
-         VALUES ($1,$2,$3,$4,$5,$6::uuid,$7::text::jsonb,$8::text::jsonb,$9)`,
-        [
-          key,
-          field,
-          kind,
-          year,
-          classId,
-          accountId,
-          JSON.stringify(parsed.value[field]),
-          JSON.stringify(parsed.sources[field]),
-          parsed.version,
-        ],
-      );
-    }
-    return true;
   }
 
   async closeAcademicLinks(year: 2026, expectedCount: number, closedAt: string): Promise<number> {

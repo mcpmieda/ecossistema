@@ -136,7 +136,10 @@ function database(fixtures: Fixture[]) {
         // Production disables dynamic array type discovery; IDs must cross as JSON text.
         expect(sql).toContain('jsonb_array_elements_text($1::text::jsonb)');
         expect(values).toEqual([JSON.stringify(fixtures.map((item) => item.row.id))]);
-        // As the statement's WHERE: open, unblocked, eligible and linked accounts only.
+        // The statement's WHERE is the only filter for open, unblocked, eligible and linked accounts.
+        expect(sql).toMatch(
+          /a\.closed_at IS NULL AND NOT a\.blocked\s+AND a\.eligibility='eligible' AND a\.gradebook_student_id IS NOT NULL/,
+        );
         rows = fixtures
           .map((item) => item.row)
           .filter(

@@ -12,7 +12,7 @@ import { accessGateV1, sessionExpiryV1 } from '../policies/calendar-v1';
 import { adminInstantV1 } from './common-v1';
 
 /** Shared bounded account/policy snapshot; never a second academic rule. Birth and PIN state are
- * one scalar subquery each, which a page still evaluates only for the rows past its limit. */
+ * one scalar subquery each, evaluated only for the rows the page's LIMIT keeps. */
 export const ADMIN_ACCOUNT_FIELDS_V2 = `a.id,a.gradebook_student_id,a.auth_state,a.eligibility,a.blocked,
     a.version::text AS account_version,a.security_version::text,a.closed_at,
     COALESCE(s.name,'') AS name,COALESCE(b.class_name,'') AS class_name,b.class_id,
