@@ -23,7 +23,6 @@ export type GradebookImportResultCellObservationV4 =
   | { readonly classification: 'manual-positive-number'; readonly rawValue: number }
   | { readonly classification: 'manual-negative-number'; readonly rawValue: number }
   | { readonly classification: 'manual-legacy-zero'; readonly rawValue: 0 }
-  | { readonly classification: 'manual-official-zero-marker'; readonly rawValue: 0.1 }
   | {
       readonly classification: 'formula-nonzero';
       readonly rawValue: SourceCellRawValueV1;

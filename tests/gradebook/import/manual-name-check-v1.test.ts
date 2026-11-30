@@ -64,6 +64,16 @@ describe('rule 14 in the manual import', () => {
     expect('nomes' in checked).toBe(false);
   });
 
+  it('reports a swapped student once when two subjects of the class list them', () => {
+    const source = request([['SYN-A', 12, 'JOAO SINTETICO PEREIRA']]);
+    const twoSubjects = {
+      ...source,
+      ofertas: [source.ofertas[0]!, { ...source.ofertas[0]!, disciplina: 'ARTE' }],
+    };
+    const { warnings } = holdManualNameMismatchesV1(twoSubjects, relation);
+    expect(warnings).toEqual([{ code: 'student-name-mismatch', classCode: 'SYN-A', number: 12 }]);
+  });
+
   it('changes nothing for a tab that sends no names', () => {
     const original = request();
     const { request: checked, warnings } = holdManualNameMismatchesV1(original, relation);

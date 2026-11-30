@@ -174,7 +174,7 @@ describe('gradebook importer structure', () => {
       'XLSB',
       'XLS',
     ]);
-    expect(result.failures).toEqual([
+    expect(result.failureDetails.map(({ fileName, message }) => ({ fileName, message }))).toEqual([
       { fileName: 'invalido.xlsx', message: 'A planilha não contém abas reconhecíveis.' },
       { fileName: 'ignorado.csv', message: 'Formato não suportado.' },
     ]);

@@ -33,7 +33,8 @@ vi.mock('../../../src/features/gradebook/import/sheetjs-loader', () => ({
 }));
 vi.mock('../../../src/features/gradebook/import/import-batch', () => ({
   importWorkbookBatch: mocks.read,
-  countWorkbookOperationalClassesV1: () => 1,
+  failureMessage: (cause: unknown, fallback: string) =>
+    cause instanceof Error ? cause.message : fallback,
   validateBatchSize: (files: readonly File[]) =>
     files.length > 50 ? 'Limite de 50 arquivos.' : null,
 }));
@@ -154,7 +155,7 @@ function recognized(values: BatchSuccess[]) {
   return {
     successes: values,
     failureDetails: [],
-    batch: { files: values.map((value) => ({ id: value.id })) },
+    fileIds: values.map((value) => value.id),
   };
 }
 function report() {
@@ -521,7 +522,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
       return {
         successes: [result(2)],
         failureDetails: [{ id: 'failure-0' }, { id: 'failure-1' }],
-        batch: { files: [{ id: 'failure-0' }, { id: 'failure-1' }, { id: result(2).id }] },
+        fileIds: ['failure-0', 'failure-1', result(2).id],
       };
     });
     await act(async () => flow.handleFiles(files(3)));
@@ -706,7 +707,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
         mocks.read.mockResolvedValueOnce({
           successes: [],
           failureDetails: [],
-          batch: { files: [] },
+          fileIds: [],
         });
       await act(async () => flow.handleFiles(files(2)));
       const run = report().runs[0]!;
@@ -808,7 +809,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
 
   it('recognizes the entire selection before dispatch and overlaps only one local next item with the first write', async () => {
     vi.useFakeTimers();
-    const recognition = deferred<{ successes: BatchSuccess[]; failureDetails: [] }>();
+    const recognition = deferred<ReturnType<typeof recognized>>();
     const firstWrite = deferred<ReturnType<typeof confirmed>>();
     mocks.read.mockReturnValue(recognition.promise);
     mocks.audit.mockImplementation(async (value) => {
@@ -825,7 +826,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(mocks.audit).not.toHaveBeenCalled();
     expect(mocks.compact).not.toHaveBeenCalled();
     await act(async () => {
-      recognition.resolve({ successes: [result(0), result(1), result(2)], failureDetails: [] });
+      recognition.resolve(recognized([result(0), result(1), result(2)]));
     });
     expect(mocks.persist).toHaveBeenCalledTimes(1);
     expect(mocks.audit).toHaveBeenCalledTimes(1);
@@ -964,10 +965,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
   it.each(['blocked', 'conflict', 'invalid-request', 'review-required'] as const)(
     'never releases teachers after a relation response %s without academic confirmation',
     async (state) => {
-      mocks.read.mockResolvedValue({
-        successes: [relationResult(0), result(1)],
-        failureDetails: [],
-      });
+      mocks.read.mockResolvedValue(recognized([relationResult(0), result(1)]));
       mocks.compact.mockImplementation((value) =>
         value.id === 'file:0' ? relationRequest(value) : request(value),
       );
@@ -1045,10 +1043,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
       ...result(0),
       summary: { ...result(0).summary, academicYear: null },
     } as unknown as BatchSuccess;
-    mocks.read.mockResolvedValue({
-      successes: [result(1), unknown, result(2), result(3)],
-      failureDetails: [],
-    });
+    mocks.read.mockResolvedValue(recognized([result(1), unknown, result(2), result(3)]));
     const diagnostic = { severity: 'blocking-error', code: 'invalid-text', message: 'synthetic' };
     mocks.diagnostics.mockImplementation((value) => (value.id === 'file:2' ? [diagnostic] : []));
     mocks.blocking.mockImplementation((diagnostics) =>
@@ -1417,10 +1412,9 @@ describe('Bounded per-file canonical queue (V9)', () => {
   );
 
   it('allows different academic years to use separate bounded lanes', async () => {
-    mocks.read.mockResolvedValue({
-      successes: [result(0, 2026), result(1, 2027), result(2, 2026), result(3, 2027)],
-      failureDetails: [],
-    });
+    mocks.read.mockResolvedValue(
+      recognized([result(0, 2026), result(1, 2027), result(2, 2026), result(3, 2027)]),
+    );
     const activeByYear = new Map<number, number>();
     let totalActive = 0;
     let maximumTotal = 0;

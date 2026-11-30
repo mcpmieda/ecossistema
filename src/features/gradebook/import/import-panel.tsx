@@ -16,6 +16,7 @@ import { FrequencyPanelV2 } from './frequency-panel-v2';
 import type { FrequencyAdminClientV2 } from './frequency-client-v2';
 import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
 import { usePlatformCapabilitiesV1 } from '../../../platform/capabilities-context-v1';
+import { auditHrefV1 } from '../../../platform/notes-module';
 import type { GradebookRelationWarningV9 } from '../../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 
 const PROGRESS_STAGE = {
@@ -29,26 +30,14 @@ const PROGRESS_STAGE = {
   completed: ['Concluído', 100],
 } as const;
 
+const STAGE_ORDER = Object.keys(PROGRESS_STAGE) as (keyof typeof PROGRESS_STAGE)[];
+
+/** From the stage's percentage toward the next one's; 'completed' is 100. */
 function progressValue(progress: ImportFlowProgressV9): number {
-  const [, base] = PROGRESS_STAGE[progress.stage];
-  if (progress.stage === 'completed') return 100;
+  const base = PROGRESS_STAGE[progress.stage][1];
+  const following = STAGE_ORDER[STAGE_ORDER.indexOf(progress.stage) + 1] ?? 'completed';
+  const next = PROGRESS_STAGE[following][1];
   const fraction = progress.total > 0 ? Math.min(1, progress.current / progress.total) : 0;
-  let next: 20 | 35 | 65 | 75 | 85 | 95 | 100;
-  if (progress.stage === 'preparing') {
-    next = 20;
-  } else if (progress.stage === 'recognizing') {
-    next = 35;
-  } else if (progress.stage === 'roster') {
-    next = 65;
-  } else if (progress.stage === 'grades') {
-    next = 75;
-  } else if (progress.stage === 'recovery') {
-    next = 85;
-  } else if (progress.stage === 'compacting') {
-    next = 95;
-  } else {
-    next = 100;
-  }
   return Math.round(base + (next - base) * fraction);
 }
 
@@ -145,9 +134,7 @@ function PersistenceResult({ state }: Readonly<{ state: ImportPersistenceStateV9
   if (state.state !== 'completed') return null;
   const response = state.response;
   const success = response.state === 'applied' || response.state === 'no-changes';
-  const warnings = relationWarningsV1(response).filter(
-    (warning) => !AUDITED_WARNING_CODES_V1.has(warning.code),
-  );
+  const warnings = relationWarningsV1(response).filter(isMovementSpellingV1);
   const warned = warnings.length > 0;
   // A saved file says it all in its line; only a refusal or a warning needs more.
   if (success && !warned) return null;
@@ -160,10 +147,10 @@ function PersistenceResult({ state }: Readonly<{ state: ImportPersistenceStateV9
         {warned ? (
           <ul className="mt-2 space-y-1 text-sm">
             {warnings.map((warning) => (
-              <RelationWarningV1
-                key={`${warning.code}:${warning.classCode}:${warning.number}:${'relatedClassCode' in warning ? warning.relatedClassCode : ''}`}
-                warning={warning}
-              />
+              <li key={`${warning.classCode}:${warning.number}:${warning.relatedClassCode}`}>
+                Movimentação ligada entre {warning.classCode} e {warning.relatedClassCode}. Confira
+                a grafia.
+              </li>
             ))}
           </ul>
         ) : null}
@@ -172,26 +159,17 @@ function PersistenceResult({ state }: Readonly<{ state: ImportPersistenceStateV9
   );
 }
 
-/** Students held by the Relação checks: they go to the Auditoria with the other problems. */
-const AUDITED_WARNING_CODES_V1: ReadonlySet<string> = new Set([
-  'student-name-mismatch',
-  'student-not-in-relation',
-]);
+type MovementSpellingV1 = Extract<GradebookRelationWarningV9, { code: 'movement-spelling' }>;
+
+/** Only the movement spelling is shown here; the other warnings are students the Relação checks
+ * held, and they go to the Auditoria with the other problems. */
+const isMovementSpellingV1 = (warning: GradebookRelationWarningV9): warning is MovementSpellingV1 =>
+  warning.code === 'movement-spelling';
 
 function relationWarningsV1(
   response: { readonly warnings?: readonly GradebookRelationWarningV9[] } | object,
 ): readonly GradebookRelationWarningV9[] {
   return 'warnings' in response ? (response.warnings ?? []) : [];
-}
-
-function RelationWarningV1({ warning }: Readonly<{ warning: GradebookRelationWarningV9 }>) {
-  if (warning.code === 'student-name-mismatch' || warning.code === 'student-not-in-relation')
-    return null;
-  return (
-    <li>
-      Movimentação ligada entre {warning.classCode} e {warning.relatedClassCode}. Confira a grafia.
-    </li>
-  );
 }
 
 /** The run's state; anything but running or paused reads as finished. */
@@ -310,7 +288,11 @@ export function TimingDiagnostics({
   );
 }
 
-/** The three server refusals a Relação resolves: missing year, class or student number. */
+/**
+ * The server refusals a Relação resolves: year, class or student missing from the Relação.
+ * shortcut: reads the word 'Relação' in the refusal text of relational-import-writer.ts; a
+ * structured marker needs a [BN][CONTRATO] change to the V9 response.
+ */
 const waitsForRelationV1 = (state: ImportPersistenceStateV9 | undefined) =>
   state?.state === 'completed' &&
   state.response.state === 'blocked' &&
@@ -606,11 +588,14 @@ function resultChipV1(state: ImportPersistenceStateV9 | undefined): readonly [st
 /** The problems of a file that the Auditoria keeps: the actionable findings and the held students. */
 function auditedProblemsV1(result: ImportResultV1, batch: ImportBatchV1): number {
   const state = batch.persistence[result.id];
+  // One problem per student, even if a warning came repeated.
   const held =
     state?.state === 'completed'
-      ? relationWarningsV1(state.response).filter((warning) =>
-          AUDITED_WARNING_CODES_V1.has(warning.code),
-        ).length
+      ? new Set(
+          relationWarningsV1(state.response)
+            .filter((warning) => !isMovementSpellingV1(warning))
+            .map((warning) => `${warning.code}:${warning.classCode}:${warning.number}`),
+        ).size
       : 0;
   return (
     actionableGradebookImportDiagnosticsV1(batch.sourceDiagnostics[result.id] ?? []).length + held
@@ -628,7 +613,7 @@ function AuditLinkV1({ problems, failed }: Readonly<{ problems: number; failed: 
     );
   }
   return (
-    <a href="#/banco-de-notas?area=audit" className="import-audit-link no-underline">
+    <a href={auditHrefV1} className="import-audit-link no-underline">
       <ShieldAlert className="size-3.5" aria-hidden="true" />
       {label} · ver na Auditoria
     </a>

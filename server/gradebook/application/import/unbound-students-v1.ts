@@ -22,6 +22,8 @@ export function dropUnboundStudentsV1(
 } {
   const classes = new Set([...bound].map((key) => key.slice(0, key.lastIndexOf(':'))));
   const warnings: GradebookRelationWarningV9[] = [];
+  // One warning per student, even when several subjects of the class list them.
+  const reported = new Set<string>();
   const ofertas = request.ofertas.map((offer) => {
     const classCode = offer.turmaCodigo.trim().toUpperCase();
     if (!classes.has(classCode)) return offer;
@@ -31,8 +33,11 @@ export function dropUnboundStudentsV1(
     ]);
     const missing = new Set([...numbers].filter((numero) => !bound.has(keyV1(classCode, numero))));
     if (missing.size === 0) return offer;
-    for (const numero of [...missing].sort((a, b) => a - b))
+    for (const numero of [...missing].sort((a, b) => a - b)) {
+      if (reported.has(keyV1(classCode, numero))) continue;
+      reported.add(keyV1(classCode, numero));
       warnings.push({ code: 'student-not-in-relation', classCode, number: numero });
+    }
     const present = <T extends readonly [number, ...unknown[]]>(row: T) => !missing.has(row[0]);
     return {
       ...offer,
@@ -64,14 +69,18 @@ export function holdManualNameMismatchesV1(
     nomes.map(([classCode, number, name]) => [studentKeyV1(classCode, number), name] as const),
   );
   const checked = holdNameMismatchesV1(rest, sheetNames, relationNames);
-  const warnings = checked.items
-    .filter((item) => item.code === 'student-name-mismatch' && item.classCode && item.studentNumber)
-    .map((item): GradebookRelationWarningV9 => ({
+  // One warning per student, even when several subjects of the class list them.
+  const warnings = new Map<string, GradebookRelationWarningV9>();
+  for (const item of checked.items) {
+    if (item.code !== 'student-name-mismatch' || !item.classCode || !item.studentNumber) continue;
+    const classCode = item.classCode.trim().toUpperCase();
+    warnings.set(keyV1(classCode, item.studentNumber), {
       code: 'student-name-mismatch',
-      classCode: item.classCode!.trim().toUpperCase(),
-      number: item.studentNumber!,
-    }));
-  return { request: checked.request, warnings };
+      classCode,
+      number: item.studentNumber,
+    });
+  }
+  return { request: checked.request, warnings: [...warnings.values()] };
 }
 
 /** The bound students (`TURMA:número`) of a Relação read with names. */

@@ -706,10 +706,14 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
   );
   const live = truth(clock!.live);
   const paused = truth(row.paused);
-  const [report] = await tx.query<Row>(
-    `SELECT last_observed_at::text,last_received_at::text,last_changed_at::text,outcome,rows,notes_json FROM attendance.student_report_state_v2 WHERE academic_year=$1`,
-    [year],
-  );
+  // Only the Coletor reads the report's state here; the ADM sees the left-out rows in the Conciliação.
+  const [report] =
+    actor.mode === 'device'
+      ? await tx.query<Row>(
+          `SELECT last_observed_at::text,last_received_at::text,last_changed_at::text,outcome,rows,notes_json FROM attendance.student_report_state_v2 WHERE academic_year=$1`,
+          [year],
+        )
+      : [];
   return {
     contractVersion: 2,
     state: 'ready',
@@ -722,7 +726,9 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
       reportSchedule,
       preferredDeviceId: textOrNull(row.preferred_device ?? null),
     },
-    studentReport: report ? studentReportView(report, actor.mode === 'admin') : null,
+    ...(actor.mode === 'device'
+      ? { studentReport: report ? studentReportView(report) : null }
+      : {}),
     lease: live
       ? {
           deviceId: text(row.lease_device),
@@ -1913,7 +1919,7 @@ async function collectIncidents(
   return { changed: true, changedIncidents: changed, removedIncidents: removed, ...summary };
 }
 /** A device sees what the report did, never the names of the rows left for the Conciliação. */
-function studentReportView(row: Row, names: boolean): FrequencyStudentReportStateV2 {
+function studentReportView(row: Row): FrequencyStudentReportStateV2 {
   const notes = json<FrequencyStudentReportNotesV2>(row.notes_json);
   return {
     observedAt: iso(row.last_observed_at),
@@ -1921,7 +1927,7 @@ function studentReportView(row: Row, names: boolean): FrequencyStudentReportStat
     changedAt: iso(row.last_changed_at),
     outcome: text(row.outcome) as FrequencyStudentReportStateV2['outcome'],
     rows: Number(row.rows),
-    notes: names ? notes : { ...notes, invalid: [] },
+    notes: { ...notes, invalid: [] },
   };
 }
 /**

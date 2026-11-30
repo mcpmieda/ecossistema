@@ -1,8 +1,5 @@
 import type {
-  ImportBatchFileResultV1,
-  ImportBatchResultV1,
   ImportFileDiagnosticV1,
-  SourceFileDescriptorV1,
   SourceFileManifestV1,
 } from '../../../../shared/gradebook-contracts/imports/import-contract-v1';
 import type {
@@ -10,21 +7,18 @@ import type {
   ImportFileDiagnosticId,
   ImportFileId,
 } from '../../../../shared/gradebook-contracts/imports/import-ids-v1';
-import { comparePtBrNumericLabelsV1 } from '../../../../shared/gradebook-contracts/string-order-v1';
-import { PT_BR_COLLATOR_V1 } from '../../../../shared/locale-format-v1';
 import { createSourceFileManifest, type FileManifestRuntime } from './file-manifest';
 import {
   ACCEPTED_EXTENSIONS,
   fileExtension,
-  type ClassRecognition,
-  type GradeSheetRecognition,
   type SheetJs,
   type WorkbookSummary,
 } from './spreadsheet-recognizer';
-import { readWorkbookData, type WorkbookReadTimingV1 } from './workbook-reader';
-import { normalizeStudentNameV1 as normalizeOperationalLabel } from '../../../../shared/student-identity/reconciliation-normalization-v1';
+import { elapsedMs, nowMs, readWorkbookData, type WorkbookReadTimingV1 } from './workbook-reader';
 
 export const MAX_NOTES_IMPORT_FILES = 50;
+/** Same ceiling as the Relatório reader: a larger file is refused before it is read into memory. */
+export const MAX_NOTES_IMPORT_FILE_BYTES = 25 * 1024 * 1024;
 
 export type BatchSuccess = {
   id: ImportFileId;
@@ -32,27 +26,22 @@ export type BatchSuccess = {
   manifest: SourceFileManifestV1;
 };
 
-export type BatchFailure = {
-  fileName: string;
-  message: string;
-};
-
 export type BatchFailureStage = 'preparation' | 'recognition';
 
-export type BatchFailureDetail = BatchFailure & {
+export type BatchFailureDetail = {
   id: ImportFileId;
+  fileName: string;
+  message: string;
   stage: BatchFailureStage;
   manifest: SourceFileManifestV1 | null;
   diagnostic: ImportFileDiagnosticV1;
 };
 
-type BatchProgressStage = 'preparing' | 'recognizing';
-
 type BatchProgress = {
   current: number;
   total: number;
   fileName: string;
-  stage: BatchProgressStage;
+  stage: 'preparing';
 };
 
 export interface ImportWorkbookFileTimingV1 {
@@ -77,21 +66,15 @@ export interface ImportWorkbookFileTimingV1 {
     | null;
 }
 
-interface WorkbookOperationalComponentV1 {
-  readonly discipline: string;
-  readonly disciplineIndex: string;
-}
-
 type BatchResult = {
   successes: BatchSuccess[];
-  failures: BatchFailure[];
   failureDetails: BatchFailureDetail[];
-  batch: ImportBatchResultV1;
+  /** Every file in selection order, recognized or not. */
+  fileIds: ImportFileId[];
 };
 
 interface ImportBatchRuntime extends FileManifestRuntime {
   readonly captureValues?: boolean;
-  readonly onStageProgress?: (progress: BatchProgress) => void;
   readonly yieldBeforeRecognition?: () => Promise<void>;
   readonly onFileTiming?: (timing: ImportWorkbookFileTimingV1) => void;
 }
@@ -102,73 +85,8 @@ export function validateBatchSize(files: File[]): string | null {
     : null;
 }
 
-function isOperationalTermSheet(sheet: GradeSheetRecognition): boolean {
-  return (
-    sheet.stage === 'trimester-1' || sheet.stage === 'trimester-2' || sheet.stage === 'trimester-3'
-  );
-}
-
-function operationalComponentKey(sheet: GradeSheetRecognition): string {
-  return JSON.stringify([
-    normalizeOperationalLabel(sheet.className),
-    normalizeOperationalLabel(sheet.discipline),
-    sheet.disciplineIndex.trim().toUpperCase(),
-  ]);
-}
-
-export function countWorkbookOperationalClassesV1(summary: WorkbookSummary): number {
-  return new Set(summary.gradeSheets.filter(isOperationalTermSheet).map(operationalComponentKey))
-    .size;
-}
-
-export function workbookClassComponentsV1(
-  classroom: ClassRecognition,
-): readonly WorkbookOperationalComponentV1[] {
-  const unique = new Map<string, WorkbookOperationalComponentV1>();
-  for (const sheet of classroom.sheets) {
-    if (!isOperationalTermSheet(sheet)) continue;
-    const component = {
-      discipline: sheet.discipline.trim(),
-      disciplineIndex: sheet.disciplineIndex.trim().toUpperCase(),
-    };
-    const key = JSON.stringify([
-      normalizeOperationalLabel(component.discipline),
-      component.disciplineIndex,
-    ]);
-    if (!unique.has(key)) unique.set(key, component);
-  }
-  return [...unique.values()].sort(
-    (a, b) =>
-      comparePtBrNumericLabelsV1(a.disciplineIndex, b.disciplineIndex) ||
-      PT_BR_COLLATOR_V1.compare(a.discipline, b.discipline),
-  );
-}
-
-function sourceFileDescriptor(file: File): SourceFileDescriptorV1 {
-  const extension = fileExtension(file.name);
-  const modifiedAt = new Date(file.lastModified);
-
-  return {
-    fileName: file.name,
-    extension: extension || null,
-    reportedMimeType: file.type || null,
-    sizeBytes: file.size,
-    lastModifiedAt: Number.isNaN(modifiedAt.getTime()) ? null : modifiedAt.toISOString(),
-  };
-}
-
-function failureMessage(cause: unknown, fallback: string): string {
+export function failureMessage(cause: unknown, fallback: string): string {
   return cause instanceof Error ? cause.message : fallback;
-}
-
-function nowMs(): number {
-  return typeof globalThis.performance?.now === 'function'
-    ? globalThis.performance.now()
-    : Date.now();
-}
-
-function elapsedMs(startedAt: number): number {
-  return Math.round((nowMs() - startedAt) * 10) / 10;
 }
 
 function observeDiagnostic<Value>(
@@ -208,7 +126,6 @@ function createDiagnostic(
 type FailureRecord = {
   readonly batchId: ImportBatchId;
   readonly importFileId: ImportFileId;
-  readonly descriptor: SourceFileDescriptorV1;
   readonly fileName: string;
   readonly message: string;
   readonly stage: BatchFailureStage;
@@ -216,82 +133,20 @@ type FailureRecord = {
   readonly code: string;
 };
 
-type FailureCollections = {
-  readonly failures: BatchFailure[];
-  readonly failureDetails: BatchFailureDetail[];
-  readonly diagnostics: ImportFileDiagnosticV1[];
-  readonly fileResults: ImportBatchFileResultV1[];
-};
-
-function recordFailure(record: FailureRecord, collections: FailureCollections): void {
-  const diagnostic = createDiagnostic(
-    record.batchId,
-    record.importFileId,
-    record.manifest,
-    record.code,
-    record.message,
-  );
-  collections.failures.push({ fileName: record.fileName, message: record.message });
-  collections.failureDetails.push({
+function failureDetail(record: FailureRecord): BatchFailureDetail {
+  return {
     id: record.importFileId,
     fileName: record.fileName,
     message: record.message,
     stage: record.stage,
     manifest: record.manifest,
-    diagnostic,
-  });
-  collections.diagnostics.push(diagnostic);
-  collections.fileResults.push({
-    id: record.importFileId,
-    sourceFile: record.descriptor,
-    manifest: record.manifest,
-    status: 'failed',
-    diagnosticIds: [diagnostic.id],
-  });
-}
-
-function createBatchResult(
-  batchId: ImportBatchId,
-  files: ImportBatchFileResultV1[],
-  diagnostics: ImportFileDiagnosticV1[],
-  receivedAt: string,
-  updatedAt: string,
-): ImportBatchResultV1 {
-  const approvedFileCount = files.filter((file) => file.status === 'approved').length;
-  const failedFileCount = files.filter((file) => file.status === 'failed').length;
-  const commonSummary = {
-    totalFileCount: files.length,
-    processedFileCount: files.length,
-    approvedFileCount,
-    reviewRequiredFileCount: 0,
-    rejectedFileCount: 0,
-    failedFileCount,
-    informationCount: 0,
-    warningCount: 0,
-    blockingErrorCount: diagnostics.length,
-    criticalErrorCount: 0,
-  };
-  const common = { id: batchId, files, diagnostics, receivedAt, updatedAt };
-
-  if (failedFileCount === 0) {
-    return {
-      ...common,
-      status: 'approved',
-      summary: {
-        ...commonSummary,
-        reviewRequiredFileCount: 0,
-        rejectedFileCount: 0,
-        failedFileCount: 0,
-        blockingErrorCount: 0,
-        criticalErrorCount: 0,
-      },
-    };
-  }
-
-  return {
-    ...common,
-    status: approvedFileCount > 0 ? 'review-required' : 'failed',
-    summary: commonSummary,
+    diagnostic: createDiagnostic(
+      record.batchId,
+      record.importFileId,
+      record.manifest,
+      record.code,
+      record.message,
+    ),
   };
 }
 
@@ -304,24 +159,17 @@ export async function importWorkbookBatch(
   const receivedAt = (runtime.now?.() ?? new Date()).toISOString();
   const batchId = `import-batch:${receivedAt}:${files.length}` as ImportBatchId;
   const successes: BatchSuccess[] = [];
-  const failures: BatchFailure[] = [];
   const failureDetails: BatchFailureDetail[] = [];
-  const fileResults: ImportBatchFileResultV1[] = [];
-  const diagnostics: ImportFileDiagnosticV1[] = [];
-  const failureCollections = { failures, failureDetails, fileResults, diagnostics };
+  const fileIds: ImportFileId[] = [];
 
   for (const [index, file] of files.entries()) {
     const current = index + 1;
     const importFileId = `import-file:${String(batchId)}:${index}` as ImportFileId;
-    const descriptor = sourceFileDescriptor(file);
-    const preparationProgress = {
-      current,
-      total: files.length,
-      fileName: file.name,
-      stage: 'preparing',
-    } satisfies BatchProgress;
-    onProgress(preparationProgress);
-    observeDiagnostic(runtime.onStageProgress, preparationProgress);
+    fileIds.push(importFileId);
+    const fail = (record: Pick<FailureRecord, 'message' | 'stage' | 'manifest' | 'code'>) => {
+      failureDetails.push(failureDetail({ batchId, importFileId, fileName: file.name, ...record }));
+    };
+    onProgress({ current, total: files.length, fileName: file.name, stage: 'preparing' });
 
     let fileReadMs: number | null = null;
     let manifestMs: number | null = null;
@@ -352,20 +200,22 @@ export async function importWorkbookBatch(
 
     const extension = fileExtension(file.name);
     if (!ACCEPTED_EXTENSIONS.includes(extension as (typeof ACCEPTED_EXTENSIONS)[number])) {
-      const message = 'Formato não suportado.';
-      recordFailure(
-        {
-          batchId,
-          importFileId,
-          descriptor,
-          fileName: file.name,
-          message,
-          stage: 'preparation',
-          manifest: null,
-          code: 'UNSUPPORTED-FILE-FORMAT',
-        },
-        failureCollections,
-      );
+      fail({
+        message: 'Formato não suportado.',
+        stage: 'preparation',
+        manifest: null,
+        code: 'UNSUPPORTED-FILE-FORMAT',
+      });
+      emitFileTiming('failed', 'unsupported-format');
+      continue;
+    }
+    if (file.size > MAX_NOTES_IMPORT_FILE_BYTES) {
+      fail({
+        message: 'Arquivo maior que 25 MB.',
+        stage: 'preparation',
+        manifest: null,
+        code: 'FILE-SIZE-REJECTED',
+      });
       emitFileTiming('failed', 'unsupported-format');
       continue;
     }
@@ -376,20 +226,12 @@ export async function importWorkbookBatch(
       data = await file.arrayBuffer();
     } catch (cause) {
       fileReadMs = elapsedMs(fileReadStartedAt);
-      const message = failureMessage(cause, 'Não foi possível ler o arquivo.');
-      recordFailure(
-        {
-          batchId,
-          importFileId,
-          descriptor,
-          fileName: file.name,
-          message,
-          stage: 'preparation',
-          manifest: null,
-          code: 'FILE-READ-FAILED',
-        },
-        failureCollections,
-      );
+      fail({
+        message: failureMessage(cause, 'Não foi possível ler o arquivo.'),
+        stage: 'preparation',
+        manifest: null,
+        code: 'FILE-READ-FAILED',
+      });
       emitFileTiming('failed', 'file-read');
       continue;
     }
@@ -401,31 +243,17 @@ export async function importWorkbookBatch(
       manifest = await createSourceFileManifest(file, data, xlsx.version, runtime);
     } catch (cause) {
       manifestMs = elapsedMs(manifestStartedAt);
-      const message = failureMessage(cause, 'Não foi possível calcular o SHA-256 do arquivo.');
-      recordFailure(
-        {
-          batchId,
-          importFileId,
-          descriptor,
-          fileName: file.name,
-          message,
-          stage: 'preparation',
-          manifest: null,
-          code: 'FILE-HASH-FAILED',
-        },
-        failureCollections,
-      );
+      fail({
+        message: failureMessage(cause, 'Não foi possível calcular o SHA-256 do arquivo.'),
+        stage: 'preparation',
+        manifest: null,
+        code: 'FILE-HASH-FAILED',
+      });
       emitFileTiming('failed', 'manifest');
       continue;
     }
     manifestMs = elapsedMs(manifestStartedAt);
 
-    observeDiagnostic(runtime.onStageProgress, {
-      current,
-      total: files.length,
-      fileName: file.name,
-      stage: 'recognizing',
-    });
     const yieldStartedAt = nowMs();
     await (runtime.yieldBeforeRecognition?.() ?? yieldToBrowser());
     yieldMs = elapsedMs(yieldStartedAt);
@@ -444,29 +272,14 @@ export async function importWorkbookBatch(
         runtime.captureValues,
       );
       successes.push({ id: importFileId, summary, manifest });
-      fileResults.push({
-        id: importFileId,
-        sourceFile: descriptor,
-        manifest,
-        status: 'approved',
-        diagnosticIds: [],
-      });
       outcome = 'recognized';
     } catch (cause) {
-      const message = failureMessage(cause, 'Não foi possível reconhecer a planilha.');
-      recordFailure(
-        {
-          batchId,
-          importFileId,
-          descriptor,
-          fileName: file.name,
-          message,
-          stage: 'recognition',
-          manifest,
-          code: 'WORKBOOK-RECOGNITION-FAILED',
-        },
-        failureCollections,
-      );
+      fail({
+        message: failureMessage(cause, 'Não foi possível reconhecer a planilha.'),
+        stage: 'recognition',
+        manifest,
+        code: 'WORKBOOK-RECOGNITION-FAILED',
+      });
     } finally {
       const measuredWorkbookTiming = workbookTiming as WorkbookReadTimingV1 | null;
       recognitionMs = elapsedMs(recognitionStartedAt);
@@ -479,11 +292,5 @@ export async function importWorkbookBatch(
     }
   }
 
-  const updatedAt = (runtime.now?.() ?? new Date()).toISOString();
-  return {
-    successes,
-    failures,
-    failureDetails,
-    batch: createBatchResult(batchId, fileResults, diagnostics, receivedAt, updatedAt),
-  };
+  return { successes, failureDetails, fileIds };
 }

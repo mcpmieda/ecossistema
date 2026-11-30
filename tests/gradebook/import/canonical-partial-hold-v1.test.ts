@@ -150,6 +150,46 @@ describe('partial hold (BN-DEC-045)', () => {
     expect(build(teacher((workbook) => withSecondOffer(workbook))).request.ofertas).toHaveLength(2);
   });
 
+  it('a repeated number in the REC holds only that class/subject', () => {
+    const { request, held } = build(
+      teacher((workbook) => {
+        withSecondOffer(workbook);
+        workbook.Sheets['6AREC']!.J6 = structuredClone(workbook.Sheets['6AREC']!.J5);
+      }),
+    );
+    expect(request.ofertas.map((offer) => offer.disciplina)).toEqual(['Ciências Sintéticas']);
+    expect(held).toEqual([
+      expect.objectContaining({
+        kind: 'offer',
+        sheetNames: expect.arrayContaining(['6AREC']),
+        reason: expect.stringContaining('duplicado'),
+      }),
+    ]);
+  });
+
+  it('a maximum with more than three decimals holds the activity column, or the offer for AV1', () => {
+    const activity = build(
+      teacher((workbook) => {
+        workbook.Sheets['6A1º']!.AA3 = { t: 'n', v: 10 / 3 };
+      }),
+    );
+    expect(activity.request.ofertas).toHaveLength(1);
+    const firstTerm = activity.request.ofertas[0]!.trimestres[0];
+    expect(firstTerm.instrumentos.find(([slot]) => slot === 11)?.[1]).toBeNull();
+    expect(activity.held.some((item) => item.kind === 'offer')).toBe(false);
+
+    const av1 = build(
+      teacher((workbook) => {
+        withSecondOffer(workbook);
+        workbook.Sheets['6A1º']!.R3 = { t: 'n', v: 10 / 3 };
+      }),
+    );
+    expect(av1.request.ofertas.map((offer) => offer.disciplina)).toEqual(['Ciências Sintéticas']);
+    expect(av1.held).toEqual([
+      expect.objectContaining({ kind: 'offer', reason: expect.stringContaining('AV1/AV2') }),
+    ]);
+  });
+
   it('a file is refused only when no class can be written', () => {
     const workbook = teacher((value) => {
       value.SheetNames = value.SheetNames.filter((name) => name !== '6A3º');
