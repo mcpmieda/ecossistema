@@ -487,8 +487,9 @@ it('stops ticking on the card step once the wait is over', async () => {
     client.challenge.mockRejectedValueOnce(new PortalClientErrorV1('rate-limited', 429, 2));
     view(client);
     await screen.findByText('Tente novamente em 2 segundos.');
+    // The interval starts in a passive effect, which can flush after the text is committed.
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
     const ticking = vi.getTimerCount();
-    expect(ticking).toBeGreaterThan(0);
     vi.spyOn(Date, 'now').mockReturnValue(NOW + 3000);
     act(() => vi.advanceTimersByTime(1000));
     expect(document.querySelector('output.pa-auth-countdown')).toBeNull();
