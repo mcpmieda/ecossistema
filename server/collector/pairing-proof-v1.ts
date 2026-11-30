@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { decodeBase64Url } from '../auth/base64url';
-import { collectorPublicKeyV1, collectorKeyThumbprintV1 } from './device-proof-v1';
+import {
+  COLLECTOR_AUDIENCE_V1,
+  collectorPublicKeyV1,
+  collectorKeyThumbprintV1,
+  verifyCollectorSignatureV1,
+} from './device-proof-v1';
 const collectorPairingRequestV1 = z
   .object({
     id: z.string().uuid(),
@@ -25,7 +30,7 @@ export async function verifyCollectorPairingV1(value: unknown, now: number) {
       input.id,
       thumbprint,
       input.nonce,
-      'https://admin.escolaieda.com',
+      COLLECTOR_AUDIENCE_V1,
       'POST',
       '/api/frequency-collector/pairings',
       'collector-pairing',
@@ -33,25 +38,7 @@ export async function verifyCollectorPairingV1(value: unknown, now: number) {
       input.expiresAt,
     ]),
   );
-  const prefix = new TextEncoder().encode('Ecossistema.Coletor.DeviceProof.v1\0'),
-    signed = new Uint8Array(prefix.length + body.length);
-  signed.set(prefix);
-  signed.set(body, prefix.length);
-  const key = await crypto.subtle.importKey(
-    'jwk',
-    input.publicKey,
-    { name: 'ECDSA', namedCurve: 'P-256' },
-    false,
-    ['verify'],
-  );
-  if (
-    !(await crypto.subtle.verify(
-      { name: 'ECDSA', hash: 'SHA-256' },
-      key,
-      Uint8Array.from(decodeBase64Url(input.signature)).buffer,
-      signed.buffer,
-    ))
-  )
+  if (!(await verifyCollectorSignatureV1(input.publicKey, body, decodeBase64Url(input.signature))))
     throw new Error('pairing-denied');
   return input;
 }

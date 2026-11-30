@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { listGradebookImportDiagnosticsAuditV1 } from '../features/gradebook/import/import-diagnostics-client-v1';
-import { useLiveRefreshV1 } from '../shared/live-data/use-live-refresh-v1';
 
 /**
  * The count beside the Auditoria tab (and in the Importação's sum in the side column): the current
  * problems of the Banco's year, the same number the Auditoria lists. The Auditoria publishes its own
- * count when it reads; the side column reads it otherwise (on moving between areas, on a change of
- * the Banco and every five minutes while visible).
+ * count when it reads; the side column reads it otherwise (on moving between areas or coming back
+ * to the window, at most every 30 s; and every five minutes while visible).
  */
 type AuditPendingStateV1 = { readonly year: number | null; readonly count: number | null };
 
 const READ_EVERY_MS_V1 = 5 * 60_000;
+const READ_AFTER_VISIT_MS_V1 = 30_000;
 /** The year the Conciliação and the Portal work on. */
 const CURRENT_SCHOOL_YEAR_V1 = 2026;
 let state: AuditPendingStateV1 = { year: null, count: null };
@@ -32,10 +32,6 @@ export function publishAuditPendingV1(year: number, count: number): void {
   if (year === state.year || state.year === null) setState({ year, count });
 }
 
-export function auditPendingSnapshotV1(): AuditPendingStateV1 {
-  return state;
-}
-
 export function auditPendingLabelV1(count: number | null): string | null {
   if (count === null || count === 0) return null;
   return count > 999 ? '999+' : String(count);
@@ -54,41 +50,49 @@ export function useAuditPendingCountV1(): number | null {
   );
 }
 
+/** Before the Banco has chosen its year (another area opened first), the current school year. */
+const readYear = () => state.year ?? CURRENT_SCHOOL_YEAR_V1;
+
 /**
- * The one reader, kept by the side column. Before the Banco has chosen its year (another area
- * opened first), the current school year is read; the Banco's choice replaces it.
+ * The one reader, kept by the side column. Only the year read is followed: the first count of the
+ * current year does not read it again (DES-042).
  */
 export function useAuditPendingReaderV1(enabled: boolean, visit: string): void {
-  const current = useSyncExternalStore(
-    subscribe,
-    () => state,
-    () => state,
-  );
+  const year = useSyncExternalStore(subscribe, readYear, readYear);
   const active = useRef<AbortController | null>(null);
-  const read = useCallback(async () => {
-    const year = state.year ?? CURRENT_SCHOOL_YEAR_V1;
-    if (!enabled || document.visibilityState === 'hidden' || active.current) return;
-    const controller = new AbortController();
-    active.current = controller;
-    try {
-      const response = await listGradebookImportDiagnosticsAuditV1(
-        { academicYear: year, limit: 1 },
-        controller.signal,
-      );
-      if (response.state === 'ready' && response.total !== undefined)
-        publishAuditPendingV1(year, response.total);
-    } catch {
-      // The count stays as it was; the Auditoria itself shows a failed read.
-    } finally {
-      if (active.current === controller) active.current = null;
-    }
-  }, [enabled]);
+  const last = useRef<{ at: number; year: number } | null>(null);
+  /** `gap`: no new read of the same year within it; the clock asks none. */
+  const read = useCallback(
+    async (gap = 0) => {
+      const year = readYear();
+      if (!enabled || document.visibilityState === 'hidden' || active.current) return;
+      if (last.current?.year === year && Date.now() - last.current.at < gap) return;
+      const controller = new AbortController();
+      active.current = controller;
+      try {
+        const response = await listGradebookImportDiagnosticsAuditV1(
+          { academicYear: year, limit: 1 },
+          controller.signal,
+        );
+        last.current = { at: Date.now(), year };
+        if (response.state === 'ready' && response.total !== undefined)
+          publishAuditPendingV1(year, response.total);
+      } catch {
+        // Only a read that ended counts as done: one cut short by a move is read again at once.
+        // The count stays as it was; the Auditoria itself shows a failed read.
+        if (!controller.signal.aborted) last.current = { at: Date.now(), year };
+      } finally {
+        if (active.current === controller) active.current = null;
+      }
+    },
+    [enabled],
+  );
 
   useEffect(() => {
     if (!enabled) return undefined;
-    void read();
+    void read(READ_AFTER_VISIT_MS_V1);
     const timer = window.setInterval(() => void read(), READ_EVERY_MS_V1);
-    const visible = () => void read();
+    const visible = () => void read(READ_AFTER_VISIT_MS_V1);
     document.addEventListener('visibilitychange', visible);
     return () => {
       window.clearInterval(timer);
@@ -96,7 +100,5 @@ export function useAuditPendingReaderV1(enabled: boolean, visit: string): void {
       active.current?.abort();
       active.current = null;
     };
-  }, [enabled, read, visit, current.year]);
-
-  useLiveRefreshV1(read, { domains: ['gradebook'], enabled });
+  }, [enabled, read, visit, year]);
 }

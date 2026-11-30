@@ -102,7 +102,11 @@ A retirada via navegador exige sessão validada e dono tenant/actor/device/key,
 CSRF e confirmação; não autoriza acesso nem retira credencial de outra pessoa.
 
 O PC salva device.json público antes do claim. Até o claim, acesso é negado.
-Pareamentos vencidos sem claim são aposentados junto com device e refresh.
+Pareamentos vencidos sem claim são aposentados junto com device e refresh pela tarefa
+`collector-frequency-retention-v2` (pg_cron, a cada 15 min); desde a auditoria DES-002 nenhuma
+requisição repete essa limpeza. Uma falha de banco no meio de uma requisição (conexão, tempo de
+comando ou de trava) responde 503 `ACCESS_UNAVAILABLE` e gera o log `collector_storage_failed`
+(só o tipo do erro e o SQLSTATE), em vez de 400/403 (auditoria BUG-003).
 Cancelar cobre a corrida de conclusão; a origem de autenticação nunca é reescrita.
 
 ## Configuração e limites
@@ -113,8 +117,10 @@ existentes Web para a transação exclusiva. Não usa PROD_DB como fallback nem 
 grants SQL. Verifica schema e privilégios antes de oferecer ativação. Retirada
 própria usa somente o store e a sessão existente. COLLECTOR_DB aponta para o
 Hyperdrive exclusivo 74fa00272a0b420582ccb5e55be6356f, collector_runtime, cache
-desligado e TLS require. O limite Hyperdrive de 5 conexões é soft; a role também
-possui CONNECTION LIMIT 5. Nenhum recurso existente foi reaproveitado como acesso
+desligado e TLS require. O limite Hyperdrive de 5 conexões é soft e cada deploy do Centro o
+confere, com o cache, em `scripts/hyperdrive-production-v1.ts` (só verifica; não corrige este
+Hyperdrive); a role possui CONNECTION LIMIT 8 (migration collector 0014, #1484), com 3 conexões de
+folga. Nenhum recurso existente foi reaproveitado como acesso
 amplo. O cliente postgres 3.4.9 mantém prepared statements para Hyperdrive.
 
 O responsável forneceu evidência visual autenticada do Dashboard com Deploy to
@@ -151,6 +157,9 @@ A revisão interna independente não encontrou achado concreto restante no escop
 revisado; TPM e persistência real no Windows permanecem sem prova.
 peer-fixture-v1.ts compila os verificadores atuais para QA CNG por stdin, somente
 chaves públicas/desafios/assinaturas. Não é serviço nem parte do pacote desktop.
+O ensaio sintético `collector-auth-trial` saiu na auditoria 2026-11-25 (VOL-001): a trava
+de bytes das migrations aplicadas 0001–0003 está em `tests/collector/access-service-v1.test.ts`
+e a cadeia completa roda no PostgreSQL nativo do job `native-frequency`.
 
 Fontes: [Microsoft: scopes OIDC](https://learn.microsoft.com/en-us/entra/identity-platform/scopes-oidc)
 e [OpenID Connect: max_age/auth_time](https://openid.net/specs/openid-connect-core-1_0.html).

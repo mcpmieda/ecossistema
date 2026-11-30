@@ -30,11 +30,11 @@ A fotografia persistida e a apresentação operacional do preflight retêm apena
 
 Mapa atual e critérios de classificação: [STORAGE_RUNTIME_MAP.md](STORAGE_RUNTIME_MAP.md).
 
-`withOfficialGradebookDatabaseV1` seleciona provider e, no caminho PostgreSQL, injeta um facade compatível em `GRADEBOOK_D1`. Isso permite que tipos ou nomes `D1ReadDatabaseV1`, `D1WriteDatabaseV1` e `d1-*` apareçam em código que executa em PostgreSQL.
+`withOfficialGradebookDatabaseV1` exige `GRADEBOOK_STORAGE_PROVIDER=postgres` e `PROD_DB` e injeta a fachada PostgreSQL em `GRADEBOOK_DATABASE`. `GRADEBOOK_D1` saiu do ambiente em 30/11/2026 (auditoria ENX-040): não está no `RuntimeEnv` nem no schema de `validateEnv`, que descarta qualquer binding com esse nome antes das rotas. Tipos ou nomes `D1ReadDatabaseV1`, `D1WriteDatabaseV1` e `d1-*` que restem no código executam em PostgreSQL.
 
 O facade traduz sintaxe/parametrização; não reconstrói tabelas `academic_*_streams`, `*_versions`, snapshots ou sessões removidas. Consumidor que consulta essas relações não está migrado apenas porque recebe PostgreSQL. Não retirar o facade/portas ainda usados pelo importador.
 
-O parser de ambiente ainda possui default `d1` quando a variável não é informada; isso é uma dívida separada (#970/B-08), **não um fallback físico de produção**. O wrapper oficial só permite D1 em local/preview e falha fechado em produção sem `provider=postgres` + `PROD_DB`. As rotas administrativas históricas também usam PostgreSQL em produção; migrations pelo caminho antigo estão retiradas.
+O schema de ambiente ainda aceita o valor `d1`, tratado como provider ausente (#970/B-08), **não como fallback físico**: o wrapper oficial falha fechado em todos os ambientes sem `provider=postgres` + `PROD_DB`. As rotas administrativas históricas também usam PostgreSQL em produção; migrations pelo caminho antigo estão retiradas.
 
 ## Projeções relacionais e motor
 

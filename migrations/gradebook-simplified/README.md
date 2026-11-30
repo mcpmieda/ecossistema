@@ -33,7 +33,7 @@ Para um ambiente PostgreSQL 17 **vazio e autorizado**, executar a baseline trans
 
 A baseline não cria extensões, contas Supabase, bindings Hyperdrive, secrets, políticas de backup nem snapshots institucionais ainda não contratados. As migrations antigas de streams/versions são memória e **não** devem ser reaplicadas sobre o modelo simplificado.
 
-As extensões `0003`–`0022`, `0024` e `0025` estão aplicadas em produção (a `0023` é da PR #1559, ainda não integrada; a `0026` ainda não foi aplicada).
+As extensões `0003`–`0022` e `0024`–`0026` estão aplicadas em produção (a `0023` é da PR #1559, ainda não integrada).
 O replay do Banco (`GRADEBOOK_CURRENT_SCHEMA_PLAN_V1`, em
 `server/gradebook/recovery/current-gradebook-schema-v1.ts`) aplica `0003`–`0014`,
 `0017`, `0019`, `0021`, `0022`, `0024`, `0026` e `current_cross_schema_indexes_v1.sql`, em
@@ -93,6 +93,6 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 
 `0025_drop_granular_history_and_unused_indexes_v1.sql` (auditoria BD-005 e BD-006, decisão D19) remove `gradebook.nota_historico` e `gradebook.instrumento_historico`, vazias e fechadas para escrita desde a #863 (BN-DEC-039), e três índices de `student_source_observation_v1` que nenhuma consulta usa (`reconciliation_observation_hash_v1`, `_person_v1`, `_inep_birth_v1`). Aborta se um dos históricos tiver qualquer linha. Aplicar depois do deploy do código que deixou de contar, travar e apagar os históricos no reset anual. Fica no plano da conciliação, depois da linhagem do Portal, porque o Portal `0010` ainda cria índices em `nota_historico`. `current_cross_schema_indexes_v1.sql` e o catálogo base continuam descrevendo o estado anterior a ela. Aplicada em produção em 30/11/2026 como `20261129223158`, depois da publicação do #1563 (texto do ledger igual ao do arquivo).
 
-## 0026 — Trilha humana da Auditoria (não aplicada)
+## 0026 — Trilha humana da Auditoria (aplicada em 30/11/2026)
 
-`0026_drop_import_diagnostic_treatment_v1.sql` (auditoria ENX-001, decisão D19 de 29/11/2026) remove `gradebook.importacao_diagnostico_tratamento` (#674, `0006`) com sua sequência, chaves e índices. Sem tela desde a BN-DEC-046, a rota, o serviço e o contrato saíram junto com o `DELETE` que cada fotografia da Auditoria fazia nela e com a contagem "Trilha de auditoria" do reset anual. Aborta se a tabela tiver qualquer linha. Aplicar depois do deploy do código que deixou de citá-la; o código funciona antes e depois. A `0006` continua como histórico aplicado.
+`0026_drop_import_diagnostic_treatment_v1.sql` (auditoria ENX-001, decisão D19 de 29/11/2026) remove `gradebook.importacao_diagnostico_tratamento` (#674, `0006`) com sua sequência, chaves e índices. Sem tela desde a BN-DEC-046, a rota, o serviço e o contrato saíram junto com o `DELETE` que cada fotografia da Auditoria fazia nela e com a contagem "Trilha de auditoria" do reset anual. Aborta se a tabela tiver qualquer linha. Aplicar depois do deploy do código que deixou de citá-la; o código funciona antes e depois. A `0006` continua como histórico aplicado. Aplicada em produção em 30/11/2026 como `20261130115243`, depois da publicação do #1565 (tabela vazia; texto do ledger igual ao do arquivo).

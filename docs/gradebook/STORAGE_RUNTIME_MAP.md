@@ -22,7 +22,7 @@ O `wrangler.jsonc` da aplicação oficial declara `GRADEBOOK_STORAGE_PROVIDER=po
 Os nomes agora distinguem o banco selecionado da compatibilidade histórica:
 
 1. **`GRADEBOOK_DATABASE`** — banco injetado por `withOfficialGradebookDatabaseV1`; somente PostgreSQL em todos os ambientes. Serviços atuais usam `query`/`executeNative` e tipos PostgreSQL;
-2. **`GRADEBOOK_D1`** — entrada legada rejeitada/ocultada, nunca lida pelo wrapper nem pelos transportes retirados;
+2. **`GRADEBOOK_D1`** — retirado do ambiente em 30/11/2026 (auditoria ENX-040): não está no `RuntimeEnv` nem no schema de `validateEnv`, que descarta qualquer binding com esse nome antes das rotas;
 3. **`D1WriteDatabaseV1` e `d1-*`** — protocolo e adaptadores arquivados em `Aprendizados/RUNTIME-D1-RETIRADO-1079`, fora do runtime atual.
 
 No caminho oficial PostgreSQL, `withOfficialGradebookDatabaseV1` injeta a fachada em `GRADEBOOK_DATABASE`, sem ler o binding físico antigo. A autorização compartilhada está em `server/gradebook/authorization-v1.ts`; capability, autenticação e permissões não mudaram.
@@ -41,6 +41,8 @@ Em todos os ambientes:
 - não existe fallback automático para D1 físico.
 
 Desde a BN-08, o parser de ambiente **não injeta mais `d1` por default**. Provider ausente permanece `undefined`; produção continua fail-closed e exige `postgres` explicitamente.
+
+Auditoria 2026-11-25 (MAN-095): o interruptor `GRADEBOOK_PRODUCTION_ENABLED`, que só existia como secret do projeto Pages fora do repositório, saiu das rotas de Desempenho, Área Operacional, nomes de avaliação, tratamento de diagnósticos, preferências de visão, virada de ano e conciliação de identidade. Produção passa a depender apenas de `provider=postgres` e do banco oficial. O Conselho (`council-routes-v1.ts`) ainda o lê até a integração da #1559; depois saem a última leitura, a chave de `server/env.ts` e, com autorização, o secret.
 
 ## Admin de persistência
 

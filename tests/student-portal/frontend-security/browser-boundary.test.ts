@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { build } from 'vite';
 import { expect, it } from 'vitest';
-import { browserBoundaryV1 } from '../../../build/browser-boundary-v1';
+import { browserBoundaryV1, repositoryModuleIdV1 } from '../../../build/browser-boundary-v1';
 
 function bundle(surface: 'student' | 'admin', dependency: string) {
   const modules: Record<string, string> = {
@@ -64,4 +64,18 @@ it('allows public contracts and administrative presentation in their intended br
   await expect(
     bundle('admin', '/synthetic/src/features/student-portal-admin/page.js'),
   ).resolves.toBeDefined();
+});
+
+it('checks module ids relative to the clone, so a clone under a /workers/ folder still builds', () => {
+  const root = 'C:\\workers\\eco'.replaceAll('\\', '/');
+  expect(repositoryModuleIdV1('/home/u/workers/eco/src/main.tsx', '/home/u/workers/eco')).toBe(
+    '/src/main.tsx',
+  );
+  expect(repositoryModuleIdV1('/home/u/workers/eco/server/a.ts', '/home/u/workers/eco')).toBe(
+    '/server/a.ts',
+  );
+  expect(repositoryModuleIdV1('C:\\workers\\eco\\src\\main.tsx', root)).toBe('/src/main.tsx');
+  expect(repositoryModuleIdV1('/synthetic/server/private.js', '/home/u/workers/eco')).toBe(
+    '/synthetic/server/private.js',
+  );
 });

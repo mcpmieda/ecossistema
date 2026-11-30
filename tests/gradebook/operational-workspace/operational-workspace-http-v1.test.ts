@@ -13,12 +13,21 @@ import { testEnv } from '../../fixtures';
 const LOCAL_ORIGIN = 'http://localhost:8788';
 type TestRole = 'ADMINISTRADOR' | 'PROFESSOR';
 
-function localEnv(database: unknown): RuntimeEnv {
+/** The official database binding, trapped: reading its connection string calls `trap`. */
+const trappedStorage = (trap: () => string) => ({
+  PROD_DB: {
+    get connectionString() {
+      return trap();
+    },
+  },
+});
+
+function localEnv(trap?: () => string): RuntimeEnv {
   return {
     ...testEnv,
     RUNTIME_ENVIRONMENT: 'local',
     OFFICIAL_ORIGIN: LOCAL_ORIGIN,
-    GRADEBOOK_D1: database,
+    ...(trap ? trappedStorage(trap) : {}),
   };
 }
 
@@ -64,7 +73,7 @@ describe('operational workspace HTTP bridge v1', () => {
     const prepare = vi.fn(() => {
       throw new Error('synthetic-sensitive-binding');
     });
-    const env = localEnv({ prepare, exec: vi.fn() });
+    const env = localEnv(prepare);
 
     const unauthenticated = await invoke(
       await request({ contractVersion: 1, operation: 'bootstrap' }),
@@ -77,9 +86,10 @@ describe('operational workspace HTTP bridge v1', () => {
       state: 'not-authorized',
     });
 
+    // A signed-in person other than the administrator has the area grants read from PROD_DB.
     const forbidden = await invoke(
       await request({ contractVersion: 1, operation: 'bootstrap' }, { role: 'PROFESSOR' }),
-      env,
+      localEnv(),
     );
     expect(forbidden.status).toBe(403);
     await expect(forbidden.json()).resolves.toEqual({
@@ -96,7 +106,7 @@ describe('operational workspace HTTP bridge v1', () => {
     const env = {
       ...testEnv,
       RUNTIME_ENVIRONMENT: 'production',
-      GRADEBOOK_D1: { prepare, exec: vi.fn() },
+      ...trappedStorage(prepare),
     } satisfies RuntimeEnv;
 
     const response = await invoke(
@@ -116,8 +126,8 @@ describe('operational workspace HTTP bridge v1', () => {
     const binding = vi.fn(() => {
       throw new Error('retired-binding');
     });
-    const env = localEnv(undefined);
-    Object.defineProperty(env, 'GRADEBOOK_D1', { get: binding });
+    const env = localEnv();
+    Object.defineProperty(env, 'PROD_DB', { get: binding });
     const handled = await handleOperationalWorkspaceRequestV1(
       await request({ contractVersion: 1, operation: 'bootstrap' }, { role: 'ADMINISTRADOR' }),
       env,
@@ -137,7 +147,7 @@ describe('operational workspace HTTP bridge v1', () => {
         { contractVersion: 1, operation: 'bootstrap', authorized: true, grade: 10 },
         { role: 'ADMINISTRADOR' },
       ),
-      localEnv({ prepare, exec: vi.fn() }),
+      localEnv(prepare),
     );
     expect(response.status).toBe(410);
     expect(response.headers.get('Cache-Control')).toContain('no-store');
@@ -150,7 +160,7 @@ describe('operational workspace HTTP bridge v1', () => {
       method: 'GET',
       headers: await headers('ADMINISTRADOR'),
     });
-    const response = await invoke(wrongMethod, localEnv(undefined));
+    const response = await invoke(wrongMethod, localEnv());
     expect(response.status).toBe(405);
     expect(response.headers.get('Cache-Control')).toContain('no-store');
   });

@@ -1,8 +1,11 @@
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { graphReadUrlV1 } from './graph-read-url-v1.ts';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+import {
+  ENTRA_TARGETS_V1,
+  ENTRA_UUID_V1 as UUID,
+  graphGetJsonV1,
+  graphReadUrlV1,
+} from './graph-read-url-v1.ts';
 
 type GraphFetcher = typeof fetch;
 
@@ -23,11 +26,6 @@ type PasswordCredential = {
   endDateTime?: string | null;
 };
 
-type RequiredResourceAccess = {
-  resourceAppId?: string;
-  resourceAccess?: Array<{ id?: string; type?: string }>;
-};
-
 type ApplicationResponse = {
   id?: string;
   appId?: string;
@@ -38,7 +36,6 @@ type ApplicationResponse = {
   publicClient?: { redirectUris?: string[] };
   keyCredentials?: KeyCredential[];
   passwordCredentials?: PasswordCredential[];
-  requiredResourceAccess?: RequiredResourceAccess[];
 };
 
 type ServicePrincipalResponse = {
@@ -97,10 +94,6 @@ export type EntraApplicationAudit = {
     displayName: string | null;
     startDateTime: string | null;
     endDateTime: string | null;
-  }>;
-  requiredResourceAccess: Array<{
-    resourceAppId: string;
-    resourceAccess: Array<{ id: string; type: string }>;
   }>;
   servicePrincipal: {
     id: string;
@@ -183,8 +176,7 @@ export class EntraOperationsAuditError extends Error {
 
 const EXPECTED_APPLICATIONS = {
   web: {
-    appId: '78185e20-c824-4acc-9ccd-41b9f7509a6f',
-    displayName: 'Ecossistema Escolar - Web',
+    ...ENTRA_TARGETS_V1.web,
     signInAudience: 'AzureADMyOrg',
     redirectUris: {
       web: ['https://admin.escolaieda.com/auth/callback'],
@@ -193,8 +185,7 @@ const EXPECTED_APPLICATIONS = {
     },
   },
   graph: {
-    appId: '7d565352-1f77-4a7c-a4a4-4ae1b55b5c0c',
-    displayName: 'Ecossistema Escolar - Graph Backend',
+    ...ENTRA_TARGETS_V1.graph,
     signInAudience: 'AzureADMyOrg',
     redirectUris: {
       web: [],
@@ -441,29 +432,19 @@ function requiredUuid(value: string, name: string): string {
   return normalized;
 }
 
-async function graphJson<T>(
+function graphJson<T>(
   fetcher: GraphFetcher,
   token: string,
   path: string,
   stage: string,
 ): Promise<T> {
-  const init: RequestInit = {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/json',
-    },
-    redirect: 'error',
-    signal: AbortSignal.timeout(15_000),
-  };
-  // graphReadUrlV1 allows only fixed Graph read paths on the Graph origin.
-  const response = await fetcher(graphReadUrlV1(path), init); // NOSONAR
-  if (!response.ok) throw new EntraOperationsAuditError(stage, response.status);
-  try {
-    return (await response.json()) as T;
-  } catch {
-    throw new EntraOperationsAuditError(`${stage}-invalid-json`);
-  }
+  return graphGetJsonV1<T>(
+    fetcher,
+    token,
+    path,
+    stage,
+    (failed, status) => new EntraOperationsAuditError(failed, status),
+  );
 }
 
 async function graphStatus(
@@ -472,9 +453,15 @@ async function graphStatus(
   path: string,
   stage: string,
 ): Promise<number> {
+  let url: string;
+  try {
+    url = graphReadUrlV1(path);
+  } catch {
+    throw new EntraOperationsAuditError(`${stage}-url`);
+  }
   let response: Response;
   try {
-    response = await fetcher(graphReadUrlV1(path), {
+    response = await fetcher(url, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -657,7 +644,7 @@ function sanitizeApplication(
   app: ApplicationResponse,
   servicePrincipal: ServicePrincipalResponse | null,
   appRoleAssignments: AppRoleAssignmentResponse[],
-  delegatedGrants: EntraDelegatedGrants = [],
+  delegatedGrants: EntraDelegatedGrants,
 ): EntraApplicationAudit {
   if (!app.id || !app.appId || !app.displayName)
     throw new EntraOperationsAuditError('invalid-application-response');
@@ -686,20 +673,6 @@ function sanitizeApplication(
       startDateTime: credential.startDateTime ?? null,
       endDateTime: credential.endDateTime ?? null,
     })),
-    requiredResourceAccess: (app.requiredResourceAccess ?? []).flatMap((entry) =>
-      entry.resourceAppId
-        ? [
-            {
-              resourceAppId: entry.resourceAppId,
-              resourceAccess: (entry.resourceAccess ?? []).flatMap((permission) =>
-                permission.id && permission.type
-                  ? [{ id: permission.id, type: permission.type }]
-                  : [],
-              ),
-            },
-          ]
-        : [],
-    ),
     servicePrincipal:
       servicePrincipal?.id && servicePrincipal.appId && servicePrincipal.displayName
         ? {
@@ -735,7 +708,6 @@ async function readExactApplication(
     'publicClient',
     'keyCredentials',
     'passwordCredentials',
-    'requiredResourceAccess',
   ].join(',');
   const app = await graphJson<ApplicationResponse>(
     fetcher,

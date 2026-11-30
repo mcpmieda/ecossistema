@@ -27,7 +27,6 @@ A saída sanitizada contém:
 - redirect URIs Web/SPA/Public Client;
 - metadados de certificados (sem material de chave privada);
 - metadados de password credentials (sem secretText/hint);
-- `requiredResourceAccess`;
 - estado básico do service principal.
 
 Erros Graph retornam apenas estágio + status HTTP, sem corpo bruto do provider.

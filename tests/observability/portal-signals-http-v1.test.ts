@@ -16,13 +16,7 @@ vi.mock('../../server/auth/session', () => ({
   AuthenticationError: class extends Error {},
 }));
 const origin = 'https://aluno.escolaieda.com';
-const input = {
-  version: 1,
-  area: 'student-portal',
-  category: 'render',
-  release: 'SYNTHETIC-PRIVATE',
-  correlationId: '11111111-1111-4111-8111-111111111111',
-};
+const input = { version: 1, category: 'render' };
 function fixture() {
   const recordOperationalSignal = vi.fn(async (_input: unknown) => true);
   const limit = vi.fn(async () => ({ success: true }));
@@ -45,7 +39,7 @@ const diagnostic = (body = JSON.stringify(input), headers: Record<string, string
     headers: { Origin: origin, 'Content-Type': 'application/json', ...headers },
   });
 beforeEach(() => vi.resetAllMocks());
-it('accepts only the enum into the existing admin coordinator, not identity/release/correlation', async () => {
+it('accepts only the enum into the existing admin coordinator', async () => {
   const { env, recordOperationalSignal, limit, idFromName } = fixture();
   expect((await serveStudentDiagnosticV1(diagnostic(), env)).status).toBe(204);
   expect(recordOperationalSignal).toHaveBeenCalledWith({
@@ -53,7 +47,6 @@ it('accepts only the enum into the existing admin coordinator, not identity/rele
     outcome: 'failed',
     elapsedMs: 0,
   });
-  expect(JSON.stringify(recordOperationalSignal.mock.calls)).not.toContain('SYNTHETIC-PRIVATE');
   expect(limit).toHaveBeenCalledWith({ key: 'student-portal:frontend-diagnostic:v1' });
   expect(idFromName).toHaveBeenCalledWith('admin:2026');
 });
@@ -61,7 +54,7 @@ it.each([
   '{}',
   'null',
   JSON.stringify({ ...input, name: 'private' }),
-  JSON.stringify({ ...input, area: 'platform' }),
+  JSON.stringify({ ...input, release: 'SYNTHETIC-PRIVATE' }),
   ' '.repeat(1025),
 ])('rejects malformed or excessive diagnostic bodies', async (body) => {
   const { env, recordOperationalSignal } = fixture();

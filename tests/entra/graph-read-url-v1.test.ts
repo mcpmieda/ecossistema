@@ -111,7 +111,7 @@ describe('Entra Graph read destination boundary', () => {
         graphApplicationObjectId: OTHER,
         fetcher,
       }),
-    ).rejects.toMatchObject({ stage: 'maintenance-app-role-assignments-transport' });
+    ).rejects.toMatchObject({ stage: 'maintenance-app-role-assignments-url' });
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
@@ -165,7 +165,7 @@ describe('Entra Graph read destination boundary', () => {
             graphApplicationObjectId: OTHER,
             fetcher,
           }),
-        ).rejects.toThrow('entra-graph-read-url-not-allowed');
+        ).rejects.toMatchObject({ stage: expect.stringMatching(/-url$/u) });
         expect(rejectedPathReached).toBe(false);
       }
     },

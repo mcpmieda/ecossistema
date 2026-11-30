@@ -6,6 +6,15 @@ export function frequencySyntheticSetupSqlV2(): string[] {
     /CREATE FUNCTION gradebook\.reconciliation_evidence_valid_v2[\s\S]*?\$\$;/u,
   )?.[0];
   if (!validity) throw new Error('frequency-central-validity-function-missing');
+  // The Portal's reader as it is (its current body), behind stand-ins for the Portal's session and
+  // roster: the synthetic "account" is the student's uid, every class the student appears in counts.
+  const portalReader = readFileSync(
+    'migrations/attendance/0033_portal_frequency_school_day_v2.sql',
+    'utf8',
+  ).match(
+    /CREATE OR REPLACE FUNCTION attendance\.read_portal_frequency_v4[\s\S]*? END \$\$;/u,
+  )?.[0];
+  if (!portalReader) throw new Error('frequency-portal-reader-missing');
   return [
     readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'),
     `CREATE ROLE gradebook_app NOLOGIN NOSUPERUSER NOBYPASSRLS;
@@ -45,11 +54,34 @@ export function frequencySyntheticSetupSqlV2(): string[] {
     readFileSync('migrations/attendance/0028_evidence_check_stored_absences_v2.sql', 'utf8'),
     readFileSync('migrations/attendance/0029_coverage_pending_v2.sql', 'utf8'),
     readFileSync('migrations/attendance/0032_frequency_trail_cleanup_v2.sql', 'utf8'),
+    readFileSync('migrations/attendance/0034_drop_device_last_lease_v2.sql', 'utf8'),
     `${validity} REVOKE ALL ON FUNCTION gradebook.reconciliation_evidence_valid_v2(smallint,uuid,integer,jsonb,jsonb) FROM PUBLIC; GRANT EXECUTE ON FUNCTION gradebook.reconciliation_evidence_valid_v2(smallint,uuid,integer,jsonb,jsonb) TO gradebook_app;`,
     `CREATE FUNCTION attendance.record_reset_write_v2(smallint) RETURNS text LANGUAGE sql AS $$ UPDATE student_portal.frequency_test_coordination SET counter=counter+1 WHERE year=$1 RETURNING 'frequency:'||counter::text $$;
    REVOKE ALL ON FUNCTION attendance.record_reset_write_v2(smallint) FROM PUBLIC;
    GRANT EXECUTE ON FUNCTION attendance.record_reset_write_v2(smallint) TO gradebook_app;`,
+    `CREATE FUNCTION attendance.portal_session_student_v1(uuid,uuid) RETURNS uuid LANGUAGE sql AS $$ SELECT $1 $$;
+   CREATE FUNCTION attendance.portal_current_rows_v1(uuid) RETURNS TABLE(academic_year smallint,class_id integer,record_key text) LANGUAGE sql AS $$
+   SELECT DISTINCT b.academic_year,b.class_id,s.record_key FROM attendance.source_row_v2 s JOIN attendance.batch_v2 b ON b.id=s.batch_id WHERE s.student_uid=$1 $$;
+   ${portalReader}`,
   ];
+}
+/**
+ * Parts (CTEs, by name) of the retention job pg_cron runs every 15 minutes, from its current text
+ * (collector/0022): no request repeats that cleanup, so its rules are tested on this text.
+ */
+export function retentionJobSqlV2(...names: string[]): string {
+  const job =
+    readFileSync('migrations/collector/0022_scheduled_retention_states_v2.sql', 'utf8').match(
+      /\$task\$([\s\S]*?)\$task\$/u,
+    )?.[1] ?? '';
+  const parts = names.map(
+    (name) =>
+      job.match(
+        new RegExp(String.raw`^ *(?:WITH )?(${name} AS (?:MATERIALIZED )?\([\s\S]*?^ *\))`, 'mu'),
+      )?.[1],
+  );
+  if (parts.some((part) => !part)) throw new Error('retention-job-part-missing');
+  return `WITH ${parts.join(',\n')} SELECT 1`;
 }
 export const FREQUENCY_SYNTHETIC_SEED_SQL_V2 = `
 TRUNCATE attendance.school_state_v2,attendance.device_status_v2,attendance.class_state_v2,attendance.batch_v2,attendance.source_row_v2,attendance.coverage_v2,attendance.source_mark_v2,attendance.occurrence_v2,attendance.origin_v2,attendance.conflict_v2,attendance.correction_v2,attendance.receipt_v2,attendance.retired_request_v2,attendance.failure_v2,attendance.pruned_origin_v2,attendance.prune_run_v2,attendance.schedule_state_v2,attendance.schedule_version_v2,attendance.incident_ack_v2,attendance.incident_state_v2,attendance.incident_v2,attendance.incident_version_v2,attendance.student_report_state_v2,attendance.student_report_profile_v2;

@@ -89,6 +89,37 @@ const isUserV1 = (item: GraphUserV1) =>
 const statusOfV1 = (error: unknown): number | null =>
   error instanceof GraphError ? error.status : null;
 
+/** Characters Graph would read as part of the address, not of the name. */
+const UNSAFE_LOOKUP_V1 = /[/\\?#%$]/u;
+
+/**
+ * The account with this sign-in name (or id), or with this e-mail when only one account has it;
+ * Grupos and Acessos look people up the same way.
+ */
+export async function findUserByEmailV1<T>(
+  env: RuntimeEnv,
+  email: string,
+  select: string,
+): Promise<T | null> {
+  if (UNSAFE_LOOKUP_V1.test(email)) return null;
+  try {
+    return (
+      await graphRequest<T>({ env, path: `/users/${encodeURIComponent(email)}?$select=${select}` })
+    ).data;
+  } catch (error) {
+    // 400: Graph does not take this text as a sign-in name.
+    const status = statusOfV1(error);
+    if (status !== 404 && status !== 400) throw error;
+  }
+  const query = new URLSearchParams({
+    $filter: `mail eq '${odataTextV1(email)}'`,
+    $select: select,
+    $top: '2',
+  });
+  const page = (await graphRequest<PageV1<T>>({ env, path: `/users?${query.toString()}` })).data;
+  return page.value.length === 1 ? page.value[0]! : null;
+}
+
 export function graphGroupsPortV1(env: RuntimeEnv): GroupsGraphPortV1 {
   const get = <T>(path: string, consistencyLevel?: 'eventual') =>
     graphRequest<T>({ env, path, consistencyLevel }).then((answer) => answer.data);
@@ -144,21 +175,8 @@ export function graphGroupsPortV1(env: RuntimeEnv): GroupsGraphPortV1 {
       return answer.value.map(personFromGraphV1);
     },
     async person(email) {
-      try {
-        return personFromGraphV1(
-          await get<GraphUserV1>(`/users/${encodeURIComponent(email)}?$select=${PERSON_FIELDS_V1}`),
-        );
-      } catch (error) {
-        if (statusOfV1(error) !== 404) throw error;
-      }
-      // The e-mail may differ from the sign-in name.
-      const query = new URLSearchParams({
-        $filter: `mail eq '${odataTextV1(email)}'`,
-        $select: PERSON_FIELDS_V1,
-        $top: '2',
-      });
-      const answer = await get<PageV1<GraphUserV1>>(`/users?${query.toString()}`);
-      return answer.value.length === 1 ? personFromGraphV1(answer.value[0]!) : null;
+      const user = await findUserByEmailV1<GraphUserV1>(env, email, PERSON_FIELDS_V1);
+      return user ? personFromGraphV1(user) : null;
     },
     async isMember(groupId, personId) {
       const answer = await graphRequest<{ value: string[] }>({

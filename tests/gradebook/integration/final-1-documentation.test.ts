@@ -197,10 +197,10 @@ describe('FINAL-1 documentation distinguishes facts, migration debt and historic
     expect(integrationGate).toContain('/frequency-collector/*');
     // The checks run side by side (lint/types, four unit-test parts, build); the final
     // "Lint, types, tests and build" gate still fails unless every part passed.
-    expect(integrationGate).toContain('needs: [scope, static, unit-tests, verify]');
+    expect(integrationGate).toContain('needs: [scope, static, unit-tests, verify, stage]');
     expect(integrationGate).toContain('run: npx vitest run --shard=${{ matrix.shard }}/4');
     expect(blobHash('.github/workflows/validate-pull-request.yml')).toBe(
-      'c575634fb58dcdb9099edf00f1cfa94dc90ccf88',
+      'c8c485de6a9108f248bdf78a59535aeefc4c8051',
     );
   });
   it('keeps the canonical local documentation links resolvable', () => {

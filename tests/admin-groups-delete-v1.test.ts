@@ -53,6 +53,7 @@ beforeEach(() => {
       changes.push(change);
     },
     serializeRuleSaves,
+    close: async () => undefined,
   } as unknown as GroupsStorePortV1);
   setSessionRevocationPortForTestsV1(null);
   vi.mocked(exchangeCode).mockResolvedValue({

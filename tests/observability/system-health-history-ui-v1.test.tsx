@@ -16,15 +16,12 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+/** The panel reads as soon as its tab is shown (ENX-221). */
 function open(onDenied = vi.fn()) {
-  const view = render(<SystemHealthHistoryPanelV1 onDenied={onDenied} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Ver histórico' }));
-  return view;
+  return render(<SystemHealthHistoryPanelV1 onDenied={onDenied} />);
 }
-it('reads only when requested, renders aggregates and aborts when closed', async () => {
-  render(<SystemHealthHistoryPanelV1 onDenied={vi.fn()} />);
-  expect(fetcher).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Ver histórico' }));
+it('reads when shown, renders aggregates and clears when the page hides', async () => {
+  open();
   expect(await screen.findByText('10 ms')).toBeTruthy();
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(fetcher.mock.calls[0]?.[1]).toMatchObject({
@@ -33,7 +30,7 @@ it('reads only when requested, renders aggregates and aborts when closed', async
     cache: 'no-store',
     redirect: 'error',
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Fechar histórico' }));
+  fireEvent(window, new Event('pagehide'));
   expect(screen.queryByText('10 ms')).toBeNull();
 });
 it.each([401, 403])(

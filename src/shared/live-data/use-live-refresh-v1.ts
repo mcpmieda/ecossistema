@@ -4,11 +4,7 @@ import {
   type LiveDomainV1,
   type LiveRefreshSubscriptionV1,
 } from './live-refresh-v1';
-import {
-  useLiveRefreshAutomaticV1,
-  useLiveRefreshIntervalV1,
-  useLiveRefreshScopeV1,
-} from './live-refresh-scope-v1';
+import { useLiveRefreshAutomaticV1, useLiveRefreshScopeV1 } from './live-refresh-scope-v1';
 
 /** Readers own scope, authorization, cancellation and dirty fields. Pausing a workspace
  * retains its subscription/cooldown and does not interrupt any write or destroy its state.
@@ -27,7 +23,6 @@ export function useLiveRefreshV1(
   const scopeActive = useLiveRefreshScopeV1();
   const automatic = useLiveRefreshAutomaticV1();
   const active = scopeActive && options.active !== false;
-  const scopeInterval = useLiveRefreshIntervalV1();
   const current = useRef({ refresh, canRefresh: options.canRefresh, active, automatic });
   const subscription = useRef<LiveRefreshSubscriptionV1 | null>(null);
   useEffect(() => {
@@ -40,7 +35,7 @@ export function useLiveRefreshV1(
   }, [active]);
   const domainsKey = options.domains.join(','),
     enabled = options.enabled !== false;
-  const interval = options.intervalMs ?? scopeInterval;
+  const interval = options.intervalMs;
   useEffect(() => {
     if (!enabled) return;
     const control = subscribeLiveRefreshV1({

@@ -3,6 +3,9 @@ import type { AccessArea } from './platform-contract';
 /** Configurações › Acessos (#1513). */
 export const ACCESS_PATH_V1 = '/api/platform/access';
 
+/** An e-mail the Centro accepts for a grant or a group member, the same in the screens and the API. */
+export const ACCOUNT_EMAIL_PATTERN_V1 = /^[^\s@]{1,64}@[^\s@]{1,255}$/u;
+
 export type AccessGrantViewV1 = {
   /** The person's Entra id: the grant follows the person, not the sign-in name (#1530 A3). */
   id: string;

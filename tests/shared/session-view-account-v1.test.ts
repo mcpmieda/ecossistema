@@ -125,4 +125,40 @@ describe('account views v1', () => {
     });
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
   });
+
+  it.each(['refused', 'network'])(
+    'sends a choice again after a %s save, never a newer one twice',
+    async (failure) => {
+      let puts = 0;
+      const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method !== 'PUT') return ready({});
+        puts += 1;
+        if (puts > 1) return ready({});
+        if (failure === 'network') throw new TypeError('Failed to fetch');
+        return Response.json({ contractVersion: 1, state: 'unavailable' }, { status: 503 });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      const views = await load();
+      await views.startAccountViewsV1('owner-a', false);
+      vi.useFakeTimers();
+      views.writeSessionViewV1('gradebook-performance-view', { perspective: 'notes' });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(puts).toBe(1);
+      // The account does not hold it: the same choice goes again.
+      views.writeSessionViewV1('gradebook-performance-view', { perspective: 'notes' });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(puts).toBe(2);
+      // Saved now: the same choice is not sent a third time.
+      views.writeSessionViewV1('gradebook-performance-view', { perspective: 'notes' });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(puts).toBe(2);
+      const bodies = fetchMock.mock.calls
+        .filter(([, init]) => init?.method === 'PUT')
+        .map(([, init]) => JSON.parse(String(init?.body)) as unknown);
+      expect(bodies).toEqual([
+        { views: { 'gradebook-performance-view': { perspective: 'notes' } } },
+        { views: { 'gradebook-performance-view': { perspective: 'notes' } } },
+      ]);
+    },
+  );
 });

@@ -30,13 +30,17 @@ describe('Cloudflare Workers Paid runtime configuration', () => {
     const workflow = source('.github/workflows/deploy-cloudflare-pages.yml');
     expect(config).not.toContain('database_id');
     expect(config).not.toContain('GRADEBOOK_D1');
+    expect(config).not.toContain('"env"');
     expect(workflow).not.toContain('GRADEBOOK_D1_BINDING_CONFIG');
-    expect(workflow).toContain('d1_databases: []');
     expect(workflow).toContain("config.vars?.GRADEBOOK_STORAGE_PROVIDER !== 'postgres'");
     expect(workflow).not.toMatch(/wrangler\s+d1\s+(delete|execute)/u);
-    expect(workflow).toContain('config.env.production = {');
     expect(workflow).not.toContain('cpu_ms');
     expect(workflow).not.toContain('placement');
+  });
+  it('lets a started production deploy finish instead of cancelling it between targets', () => {
+    expect(source('.github/workflows/deploy-cloudflare-pages.yml')).toMatch(
+      /group: deploy-cloudflare-pages\n {2}cancel-in-progress: false\n/u,
+    );
   });
   it('selects the dedicated Postgres Hyperdrive for official gradebook traffic', () => {
     const config = JSON.parse(source('wrangler.jsonc')) as {

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
-import { shouldReloadFailedModuleV1 } from '../../../src/platform/gradebook-workspace-shell';
+import { shouldReloadFailedModuleV1 } from '../../../src/shared/live-data/route-load-failure-v1';
 
 it('reloads a missing deployed module once and retains the fallback for repeated failure', () => {
   let state: unknown = { existing: 'preserved' };

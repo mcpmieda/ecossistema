@@ -1,4 +1,4 @@
-import { isPlainRecordV1 as record } from './plain-record-v1';
+import { hasExactKeysV1 as exact, isPlainRecordV1 as record } from './plain-record-v1';
 /** Closed, aggregate-only DTOs. Never add student, session, credential or raw-error fields. */
 export type HealthStateV1 = 'normal' | 'attention' | 'critical' | 'unknown';
 export type PortalMaintenanceSampleV1 = {
@@ -39,11 +39,6 @@ export const SYSTEM_HEALTH_TTL_MS_V1 = 30_000;
 const SYSTEM_HEALTH_STALE_MS_V1 = 120_000;
 export const SYSTEM_HEALTH_BODY_BYTES_V1 = 16_384;
 
-function exact(value: Record<string, unknown>, names: readonly string[]): boolean {
-  return (
-    Object.keys(value).length === names.length && names.every((name) => Object.hasOwn(value, name))
-  );
-}
 function oneOf(value: unknown, choices: readonly string[]): boolean {
   return typeof value === 'string' && choices.includes(value);
 }
@@ -165,15 +160,22 @@ export function sampleIsFreshV1(
   const age = now - Date.parse(at);
   return Number.isFinite(age) && age >= -5_000 && age <= maxAge;
 }
+/** Waiting this long for a lock makes the maintenance a point of attention. */
+export const PORTAL_LOCK_WAIT_ATTENTION_MS_V1 = 1000;
+/** Every sample of the reading is recent enough to be judged. */
+export function healthSnapshotFreshV1(snapshot: SystemHealthSnapshotV1, now: number): boolean {
+  const portal = snapshot.portal;
+  const entry = snapshot.publicEntry;
+  return (
+    sampleIsFreshV1(snapshot.generatedAt, now) &&
+    (!portal || sampleIsFreshV1(portal.observedAt, now)) &&
+    (!entry.observedAt || sampleIsFreshV1(entry.observedAt, now))
+  );
+}
 export function systemHealthStateV1(snapshot: SystemHealthSnapshotV1, now: number): HealthStateV1 {
   const portal = snapshot.portal;
   const entry = snapshot.publicEntry;
-  if (
-    !sampleIsFreshV1(snapshot.generatedAt, now) ||
-    (portal && !sampleIsFreshV1(portal.observedAt, now)) ||
-    (entry.observedAt && !sampleIsFreshV1(entry.observedAt, now))
-  )
-    return 'unknown';
+  if (!healthSnapshotFreshV1(snapshot, now)) return 'unknown';
   if (
     entry.outcome === 'http-error' ||
     entry.outcome === 'unexpected-response' ||

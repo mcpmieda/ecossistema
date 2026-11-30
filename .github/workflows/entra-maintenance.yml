@@ -1,18 +1,6 @@
 name: Entra Maintenance
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/entra-maintenance.yml'
-      - 'scripts/entra/maintenance-plan.ts'
-      - 'scripts/entra/certificate-validity.ts'
-      - 'scripts/entra/maintenance-rotate.ts'
-      - 'scripts/entra/validate-runtime-credential.ts'
-      - 'tests/entra/certificate-validity.test.ts'
-      - 'tests/entra/maintenance-plan.test.ts'
-      - 'tests/entra/maintenance-rotate.test.ts'
-      - 'tests/entra/validate-runtime-credential.test.ts'
-      - 'docs/infra/ENTRA_MAINTENANCE_OIDC.md'
   workflow_dispatch:
     inputs:
       action:
@@ -49,41 +37,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  validate-definition:
-    name: Validate Entra Maintenance workflow definition
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout pull request
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: Verify bounded Maintenance workflow
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -f scripts/entra/maintenance-plan.ts
-          test -f scripts/entra/certificate-validity.ts
-          test -f scripts/entra/maintenance-rotate.ts
-          test -f scripts/entra/validate-runtime-credential.ts
-          test -f tests/entra/certificate-validity.test.ts
-          test -f tests/entra/maintenance-plan.test.ts
-          test -f tests/entra/maintenance-rotate.test.ts
-          test -f tests/entra/validate-runtime-credential.test.ts
-          test -f docs/infra/ENTRA_MAINTENANCE_OIDC.md
-          grep -Fq 'environment: maintenance' .github/workflows/entra-maintenance.yml
-          grep -Fq 'id-token: write' .github/workflows/entra-maintenance.yml
-          grep -Fq 'Application.ReadWrite.OwnedBy' docs/infra/ENTRA_MAINTENANCE_OIDC.md
-          grep -Fq 'pages secret put' .github/workflows/entra-maintenance.yml
-          grep -Fq -- 'secret put "$SECRET_NAME"                 --config wrangler.notas-onedrive-sync.jsonc' .github/workflows/entra-maintenance.yml
-          grep -Fq 'deploy-cloudflare-pages.yml' .github/workflows/entra-maintenance.yml
-          grep -Fq 'repair-orphan' .github/workflows/entra-maintenance.yml
-          node --experimental-strip-types -e "import('./scripts/entra/validate-runtime-credential.ts')"
-          ! grep -Eq "method: ['\"](POST|PATCH|DELETE)['\"]" scripts/entra/maintenance-plan.ts
-
   dry-run:
     name: Plan Maintenance via OIDC
     if: github.event_name == 'workflow_dispatch' && inputs.action == 'dry-run'
@@ -99,6 +52,11 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 22
 
       - name: Enforce trusted main and required variables
         shell: bash
@@ -384,6 +342,9 @@ jobs:
                 echo "::warning::Automatic certificate rollback did not complete; use repair-orphan before another rotate."
               fi
             fi
+            if [ "$status" -ne 0 ] && [ "$secret_written" = "true" ]; then
+              echo "::error::Pages secret $SECRET_NAME was already written; do not run repair-orphan. Re-run the official deploy, then finalize."
+            fi
             rm -rf "$dir"
             exit "$status"
           }
@@ -405,7 +366,7 @@ jobs:
 
           validated=false
           for _attempt in {1..60}; do
-            if ROTATION_TARGET="$TARGET" ROTATION_SLOT="$SLOT" ENTRA_TENANT_ID="$ENTRA_TENANT_ID"               TARGET_CLIENT_ID="$TARGET_CLIENT_ID" CREDENTIAL_FILE="$dir/credential.json"               node --experimental-strip-types scripts/entra/validate-runtime-credential.ts > "$RUNNER_TEMP/validation.json"; then
+            if ENTRA_TENANT_ID="$ENTRA_TENANT_ID"               TARGET_CLIENT_ID="$TARGET_CLIENT_ID" CREDENTIAL_FILE="$dir/credential.json"               node --experimental-strip-types scripts/entra/validate-runtime-credential.ts > "$RUNNER_TEMP/validation.json"; then
               validated=true
               break
             fi
@@ -429,11 +390,12 @@ jobs:
             sleep 10
           done
           test "$validated" = "true"
-          jq -e --arg target "$TARGET" --arg slot "$SLOT" --arg key "$graph_key_id"             '.status == "ok" and .target == $target and .slot == $slot and .credentialKeyId == $key'             "$RUNNER_TEMP/validation.json" >/dev/null
+          jq -e '.status == "ok"' "$RUNNER_TEMP/validation.json" >/dev/null
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
 
           cat "$dir/credential.json" | ./node_modules/.bin/wrangler pages secret put "$SECRET_NAME"             --project-name ecossistema-escola >/dev/null
           secret_written=true
+          printf '%s-%s\n' "$TARGET" "$SLOT" > "$RUNNER_TEMP/pages-secret-written"
           # The Notas OneDrive sync Worker uses the same Graph application: give it the same slot.
           # It is published by deploy-cloudflare-pages.yml; never create it from here.
           if [ "$TARGET" = "graph" ]; then
@@ -503,6 +465,13 @@ jobs:
           if (ageMs < 0 || ageMs > 24 * 60 * 60 * 1000) process.exit(1);
           NODE
 
+          marker="$(gh api --method GET "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=entra-pages-secret-written-${TARGET}-${SLOT}&per_page=20")"
+          written_after="$(jq -r --arg started "$candidate_start" '[.artifacts[] | select(.created_at > $started)] | length' <<<"$marker")"
+          test "$written_after" = "0" || {
+            echo "::error::Refusing orphan repair because the Pages secret for this slot was written after the candidate certificate; run the official deploy and finalize instead."
+            exit 1
+          }
+
           response="$(gh api --method GET "repos/${GITHUB_REPOSITORY}/actions/workflows/deploy-cloudflare-pages.yml/runs?event=workflow_dispatch&branch=main&per_page=50")"
           post_candidate_success="$(jq -r --arg started "$candidate_start" '
             [.workflow_runs[] | select(.conclusion == "success" and .created_at > $started)] | length
@@ -545,6 +514,15 @@ jobs:
           test -n "$run_id"
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           gh run watch "$run_id" --exit-status
+
+      - name: Record Pages secret write marker
+        if: always() && inputs.action == 'rotate'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: entra-pages-secret-written-${{ inputs.target }}-${{ inputs.slot }}
+          path: ${{ runner.temp }}/pages-secret-written
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Verify a successful post-rotation production deployment before finalize
         if: inputs.action == 'finalize'
@@ -627,4 +605,4 @@ jobs:
         shell: bash
         run: |
           rm -rf "$RUNNER_TEMP/maintenance-rotation"
-          rm -f             "$RUNNER_TEMP/graph-access-token"             "$RUNNER_TEMP/entra-maintenance-plan.json"             "$RUNNER_TEMP/add-result.json"             "$RUNNER_TEMP/validation.json"             "$RUNNER_TEMP/finalize-result.json"             "$RUNNER_TEMP/repair-result.json"             "$RUNNER_TEMP/rollback-result.json"             "$RUNNER_TEMP/entra-maintenance-after-repair.json"
+          rm -f             "$RUNNER_TEMP/graph-access-token"             "$RUNNER_TEMP/entra-maintenance-plan.json"             "$RUNNER_TEMP/add-result.json"             "$RUNNER_TEMP/validation.json"             "$RUNNER_TEMP/finalize-result.json"             "$RUNNER_TEMP/repair-result.json"             "$RUNNER_TEMP/rollback-result.json"             "$RUNNER_TEMP/entra-maintenance-after-repair.json"             "$RUNNER_TEMP/pages-secret-written"

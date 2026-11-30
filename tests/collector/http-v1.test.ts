@@ -14,16 +14,9 @@ function request(body: unknown, path = 'access', headers: Record<string, string>
   });
 }
 const input = { deviceId: device, nonce: 'a'.repeat(43), signature: 'b'.repeat(86) };
-const port = () => ({ challenge: vi.fn(), authorize: vi.fn() }) as unknown as CollectorAccessPortV1;
+const port = () =>
+  ({ challenge: vi.fn(), authorize: vi.fn(), revoke: vi.fn() }) as unknown as CollectorAccessPortV1;
 describe('collector-only HTTP adapter', () => {
-  it('is unavailable by default, never accepts an existing session as collector access', async () => {
-    const result = await handleCollectorAccessRequestV1(
-      request(input, 'access', { Cookie: 'session=synthetic', Authorization: 'Bearer synthetic' }),
-      null,
-    );
-    expect(result?.status).toBe(503);
-    expect(await result?.json()).toHaveProperty('code', 'ACCESS_NOT_CONFIGURED');
-  });
   it('rejects cross-origin browser access before touching the broker', async () => {
     const service = port(),
       result = await handleCollectorAccessRequestV1(
@@ -44,6 +37,15 @@ describe('collector-only HTTP adapter', () => {
       expect(result?.status).toBe(400);
       expect(await result?.text()).not.toContain('PRIVATE_SENTINEL');
     }
+    // Only JSON itself: a media type that merely starts with it is refused.
+    expect(
+      (
+        await handleCollectorAccessRequestV1(
+          request(input, 'access', { 'Content-Type': 'application/jsonx' }),
+          service,
+        )
+      )?.status,
+    ).toBe(400);
     expect(service.authorize).not.toHaveBeenCalled();
     expect(
       (
@@ -89,5 +91,10 @@ describe('collector-only HTTP adapter', () => {
     expect(await result?.json()).toEqual(reply);
     vi.mocked(service.authorize).mockRejectedValue(new CollectorAccessErrorV1('denied'));
     expect((await handleCollectorAccessRequestV1(request(input), service))?.status).toBe(403);
+    // A database failure (runtime-v1) asks the collector to retry, never to start over.
+    vi.mocked(service.authorize).mockRejectedValue(new CollectorAccessErrorV1('unavailable'));
+    const unavailable = await handleCollectorAccessRequestV1(request(input), service);
+    expect(unavailable?.status).toBe(503);
+    expect(await unavailable?.json()).toHaveProperty('code', 'ACCESS_UNAVAILABLE');
   });
 });

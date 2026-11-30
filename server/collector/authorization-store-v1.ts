@@ -131,10 +131,6 @@ export class CollectorAuthorizationStoreV1 {
     );
   }
 
-  async ownedDevice(deviceId: string, tenantId: string, actorId: string): Promise<boolean> {
-    return (await this.ownedKey(deviceId, tenantId, actorId)) !== null;
-  }
-
   async ownedKey(deviceId: string, tenantId: string, actorId: string): Promise<string | null> {
     const rows = await this.sql.query<{ key_thumbprint: string }>(
       `SELECT d.key_thumbprint FROM collector_auth.devices d

@@ -119,6 +119,7 @@ function memoryStore() {
       changes.push(change);
     },
     serializeRuleSaves: (run) => run(),
+    close: async () => undefined,
     history: async (groupId, limit) =>
       changes
         .filter((change) => groupId === null || change.groupId === groupId)
@@ -450,6 +451,19 @@ describe('#1513 Grupos: only the Secretaria manages, and only the reachable grou
       }),
     ).toMatchObject({ status: 503, body: { state: 'unavailable' } });
     expect(store.changes.at(-1)).toMatchObject({ action: 'add-member', outcome: 'failed' });
+    // The log tells a Graph answer apart from any other failure, by its status and request id.
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(entra.port.addMember).mockRejectedValueOnce(new GraphError(503, 'request-id'));
+    await groups({ operation: 'add-member', groupId: testEnv.GROUP_APOIO_ID, email: person.email });
+    expect(log.mock.calls.map(([line]) => JSON.parse(String(line)) as unknown)).toContainEqual(
+      expect.objectContaining({
+        event: 'groups_failed',
+        message: 'GraphError',
+        graphStatus: 503,
+        graphRequestId: 'request-id',
+      }),
+    );
+    log.mockRestore();
   });
 
   it('shows the history, newest first, and refuses malformed requests', async () => {

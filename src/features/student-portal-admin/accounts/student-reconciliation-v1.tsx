@@ -541,7 +541,8 @@ export function StudentReconciliationV1({
                   ...reconciliationMutationV1(detail.context),
                   operation: 'remove-student',
                   studentUid: current.studentUid,
-                  accountId: current.accountId,
+                  // A closed account no longer holds the student (a removal left halfway).
+                  accountId: current.portal === 'with-portal' ? current.accountId : null,
                 })
               }
             />

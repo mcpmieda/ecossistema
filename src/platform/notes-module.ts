@@ -94,20 +94,3 @@ export function notesSectionCapabilityV1(sectionId: string): PlatformCapability 
   if (sectionId === 'reconciliation') return 'area.painel-do-aluno';
   return sectionId === 'settings' ? 'gradebook.persistence.admin' : 'area.desempenho';
 }
-
-/**
- * The Banco de notas as this person may open it (#1513): its capabilities say which of its areas
- * (Banco de notas, Importação) and whether its year settings show. Nothing without either area.
- */
-export function withNotesAccessV1(
-  modules: CoreModuleContract[],
-  capabilities: readonly PlatformCapability[],
-): CoreModuleContract[] {
-  const existing = modules.filter((module) => module.route !== notesModule.route);
-  const granted = notesModule.capabilities.filter((capability) =>
-    capabilities.includes(capability),
-  );
-  return granted.some((capability) => capability.startsWith('area.'))
-    ? [...existing, { ...notesModule, capabilities: granted }]
-    : existing;
-}

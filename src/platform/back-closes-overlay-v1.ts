@@ -42,7 +42,7 @@ const OPEN_SELECTOR_V1 = [
  * The step back of a window with steps; the first one marked in the window is pressed. Its value
  * is how many steps are open inside the window, so each step gets an entry of its own.
  */
-export const BACK_STEP_ATTRIBUTE_V1 = 'data-back-step';
+const BACK_STEP_ATTRIBUTE_V1 = 'data-back-step';
 const TRACKED_SELECTOR_V1 = `${OPEN_SELECTOR_V1}, [${BACK_STEP_ATTRIBUTE_V1}]`;
 
 /** The open layers, bottom to top. A window playing its closing animation is already closed. */

@@ -1,4 +1,4 @@
-import { isPlainRecordV1 as record } from '../../plain-record-v1';
+import { hasExactKeysV1 as exactKeys, isPlainRecordV1 as record } from '../../plain-record-v1';
 
 /** Optional technical header; independent from the academic V9 response body. */
 export const IMPORT_COMMIT_DIAGNOSTICS_HEADER_V1 = 'X-Gradebook-Commit-Diagnostics';
@@ -42,10 +42,6 @@ export function emptyImportCommitAffectedRowsV1(): Record<
   ) as Record<ImportCommitCategoryV1, Record<ImportCommitActionV1, number>>;
 }
 
-function exactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
-  const actual = Object.keys(value);
-  return actual.length === keys.length && keys.every((key) => Object.hasOwn(value, key));
-}
 function count(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }

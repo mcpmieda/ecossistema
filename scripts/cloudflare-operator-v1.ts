@@ -1,6 +1,8 @@
 import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 
 export type CloudflareTokenKindV1 = 'deploy' | 'hyperdrive';
 export type CloudflareCapabilityStateV1 =
@@ -67,9 +69,9 @@ export type CloudflarePortalHyperdriveResultV1 = {
 type Fetcher = typeof fetch;
 type JsonObject = Record<string, unknown>;
 
-const API_BASE = 'https://api.cloudflare.com/client/v4';
+export const API_BASE = 'https://api.cloudflare.com/client/v4';
 const ACCOUNT_ID = /^[a-f0-9]{32}$/u;
-const PORTAL_WORKER = 'student-portal-production';
+export const PORTAL_WORKER = 'student-portal-production';
 const PORTAL_PAGES = 'student-portal-edge';
 const PORTAL_HYPERDRIVE_ID = '46ac2fcb25ad4ad5b5662d536ccd968a';
 
@@ -84,15 +86,15 @@ const definitions = [
 function stateForStatusV1(status: number): CloudflareCapabilityStateV1 {
   if (status === 401 || status === 403) return 'permission-required';
   if (status === 429 || status >= 500) return 'unavailable';
-  return status >= 200 && status < 300 ? 'accessible' : 'unavailable';
+  return status >= 200 && status < 300 ? 'accessible' : 'inconclusive';
 }
 
-function resourceStateForStatusV1(status: number): CloudflareResourceStateV1 {
+export function resourceStateForStatusV1(status: number): CloudflareResourceStateV1 {
   if (status === 404) return 'not-found';
   return stateForStatusV1(status);
 }
 
-function asObjectV1(value: unknown): JsonObject | null {
+export function asObjectV1(value: unknown): JsonObject | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as JsonObject) : null;
 }
 
@@ -112,31 +114,6 @@ async function readJsonV1(response: Response): Promise<JsonObject | null> {
   }
 }
 
-async function restProbeV1(
-  url: string,
-  token: string,
-  fetcher: Fetcher,
-): Promise<CloudflareCapabilityStateV1> {
-  try {
-    const response = await fetcher(url, {
-      method: 'GET',
-      headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
-      redirect: 'error',
-      signal: AbortSignal.timeout(15_000),
-    });
-    const state = stateForStatusV1(response.status);
-    if (state !== 'accessible') {
-      await response.body?.cancel();
-      return state;
-    }
-    const body = await readJsonV1(response);
-    if (body?.success === false) return 'inconclusive';
-    return 'accessible';
-  } catch {
-    return 'unavailable';
-  }
-}
-
 async function readRestResourceV1(
   url: string,
   token: string,
@@ -151,7 +128,8 @@ async function readRestResourceV1(
     });
     const state = resourceStateForStatusV1(response.status);
     if (state !== 'accessible') {
-      await response.body?.cancel();
+      // Cleanup failure must not erase a proven HTTP permission/not-found result.
+      await response.body?.cancel().catch(() => undefined);
       return { state, body: null };
     }
     const body = await readJsonV1(response);
@@ -160,6 +138,15 @@ async function readRestResourceV1(
   } catch {
     return { state: 'unavailable', body: null };
   }
+}
+
+async function restProbeV1(
+  url: string,
+  token: string,
+  fetcher: Fetcher,
+): Promise<CloudflareCapabilityStateV1> {
+  const { state } = await readRestResourceV1(url, token, fetcher);
+  return state === 'not-found' ? 'inconclusive' : state;
 }
 
 function capabilityAnalyticsBodyV1(accountId: string, now: Date) {
@@ -194,12 +181,10 @@ function portalAnalyticsBodyV1(accountId: string, now: Date) {
 }
 
 async function graphqlV1(
-  accountId: string,
   token: string,
   fetcher: Fetcher,
   body: JsonObject,
 ): Promise<{ state: CloudflareCapabilityStateV1; body: JsonObject | null }> {
-  if (!accountId || !token) return { state: 'credential-missing', body: null };
   try {
     const response = await fetcher(API_BASE + '/graphql', {
       method: 'POST',
@@ -214,7 +199,7 @@ async function graphqlV1(
     });
     const state = stateForStatusV1(response.status);
     if (state !== 'accessible') {
-      await response.body?.cancel();
+      await response.body?.cancel().catch(() => undefined);
       return { state, body: null };
     }
     const parsed = await readJsonV1(response);
@@ -233,12 +218,7 @@ async function analyticsProbeV1(
   fetcher: Fetcher,
   now: Date,
 ): Promise<CloudflareCapabilityStateV1> {
-  const result = await graphqlV1(
-    accountId,
-    token,
-    fetcher,
-    capabilityAnalyticsBodyV1(accountId, now),
-  );
+  const result = await graphqlV1(token, fetcher, capabilityAnalyticsBodyV1(accountId, now));
   if (result.state !== 'accessible' || !result.body) return result.state;
   const data = asObjectV1(result.body.data);
   const viewer = asObjectV1(data?.viewer);
@@ -246,7 +226,7 @@ async function analyticsProbeV1(
   return Array.isArray(accounts) ? 'accessible' : 'inconclusive';
 }
 
-function validateAccountV1(accountId: string) {
+export function validateAccountV1(accountId: string) {
   if (!ACCOUNT_ID.test(accountId)) throw new Error('Invalid Cloudflare account selector');
 }
 
@@ -418,7 +398,6 @@ export async function diagnoseCloudflarePortalDeployV1(input: {
   const pages = portalPagesV1(pagesRead);
 
   const analyticsRead = await graphqlV1(
-    input.accountId,
     input.token,
     fetcher,
     portalAnalyticsBodyV1(input.accountId, now),
@@ -444,15 +423,16 @@ export async function diagnoseCloudflarePortalHyperdriveV1(input: {
   const now = input.now ?? new Date();
   const fetcher = input.fetcher ?? fetch;
   validateAccountV1(input.accountId);
+  const envelope = (
+    hyperdrive: CloudflarePortalHyperdriveResultV1['hyperdrive'],
+  ): CloudflarePortalHyperdriveResultV1 => ({
+    contractVersion: 1,
+    operation: 'portal-hyperdrive',
+    checkedAt: now.toISOString(),
+    hyperdrive,
+  });
 
-  if (!input.token) {
-    return {
-      contractVersion: 1,
-      operation: 'portal-hyperdrive',
-      checkedAt: now.toISOString(),
-      hyperdrive: { state: 'credential-missing' },
-    };
-  }
+  if (!input.token) return envelope({ state: 'credential-missing' });
 
   const account = encodeURIComponent(input.accountId);
   const read = await readRestResourceV1(
@@ -460,58 +440,33 @@ export async function diagnoseCloudflarePortalHyperdriveV1(input: {
     input.token,
     fetcher,
   );
-  if (read.state === 'not-found') {
-    return {
-      contractVersion: 1,
-      operation: 'portal-hyperdrive',
-      checkedAt: now.toISOString(),
-      hyperdrive: { state: 'not-found', present: false },
-    };
-  }
-  if (read.state !== 'accessible' || !read.body) {
-    return {
-      contractVersion: 1,
-      operation: 'portal-hyperdrive',
-      checkedAt: now.toISOString(),
-      hyperdrive: { state: read.state },
-    };
-  }
+  if (read.state === 'not-found') return envelope({ state: 'not-found', present: false });
+  if (read.state !== 'accessible' || !read.body) return envelope({ state: read.state });
 
   const config = asObjectV1(read.body.result);
   const caching = asObjectV1(config?.caching);
   const cacheDisabled = caching?.disabled;
   const originConnections = asNonNegativeNumberV1(config?.origin_connection_limit);
-  if (!config || typeof cacheDisabled !== 'boolean' || originConnections === null) {
-    return {
-      contractVersion: 1,
-      operation: 'portal-hyperdrive',
-      checkedAt: now.toISOString(),
-      hyperdrive: { state: 'inconclusive' },
-    };
-  }
-
-  return {
-    contractVersion: 1,
-    operation: 'portal-hyperdrive',
-    checkedAt: now.toISOString(),
-    hyperdrive: {
-      state: 'accessible',
-      present: true,
-      cacheDisabled,
-      originConnections,
-    },
-  };
+  if (!config || typeof cacheDisabled !== 'boolean' || originConnections === null)
+    return envelope({ state: 'inconclusive' });
+  return envelope({ state: 'accessible', present: true, cacheDisabled, originConnections });
 }
 
 type CliOperationV1 = 'capabilities' | 'portal-deploy' | 'portal-hyperdrive';
 
-function parseArgsV1(argv: readonly string[]) {
-  const kindIndex = argv.indexOf('--token-kind');
-  const outputIndex = argv.indexOf('--output');
-  const operationIndex = argv.indexOf('--operation');
-  const tokenKind = argv[kindIndex + 1];
-  const output = argv[outputIndex + 1];
-  const operation = (argv[operationIndex + 1] ?? 'capabilities') as CliOperationV1;
+export function parseArgsV1(argv: readonly string[]) {
+  const { values } = parseArgs({
+    args: [...argv],
+    options: {
+      'token-kind': { type: 'string' },
+      output: { type: 'string' },
+      operation: { type: 'string', default: 'capabilities' },
+    },
+    strict: true,
+  });
+  const tokenKind = values['token-kind'];
+  const output = values.output;
+  const operation = values.operation as CliOperationV1;
   if ((tokenKind !== 'deploy' && tokenKind !== 'hyperdrive') || !output)
     throw new Error('Expected --token-kind <deploy|hyperdrive> and --output <path>');
   if (!['capabilities', 'portal-deploy', 'portal-hyperdrive'].includes(operation))
@@ -520,58 +475,58 @@ function parseArgsV1(argv: readonly string[]) {
     throw new Error('portal-deploy requires deploy token');
   if (operation === 'portal-hyperdrive' && tokenKind !== 'hyperdrive')
     throw new Error('portal-hyperdrive requires hyperdrive token');
-  return { tokenKind, output, operation } as const;
+  return { tokenKind, output: reportPathV1(output), operation } as const;
+}
+
+/** The report files the on-demand workflow reads; the report goes only to one of them, in the
+ * runner's temp folder (or the current one). */
+const REPORT_FILES_V1 = [
+  'cloudflare-deploy.json',
+  'cloudflare-hyperdrive.json',
+  'cloudflare-portal-deploy.json',
+  'cloudflare-portal-hyperdrive.json',
+] as const;
+function reportPathV1(output: string): string {
+  const base = path.resolve(process.env.RUNNER_TEMP ?? process.cwd());
+  const target = path.resolve(base, output);
+  const name = REPORT_FILES_V1.find((file) => path.join(base, file) === target);
+  if (!name) throw new Error('--output must be a known report file in the runner temp folder');
+  return path.join(base, name);
+}
+
+async function runOperationV1(
+  operation: CliOperationV1,
+  tokenKind: CloudflareTokenKindV1,
+  common: { accountId: string; token: string },
+): Promise<{ result: unknown; summary: unknown }> {
+  if (operation === 'capabilities') {
+    const result = await probeCloudflareCapabilitiesV1({ ...common, tokenKind });
+    const capabilities = result.capabilities.map(({ id, state }) => ({ id, state }));
+    return { result, summary: { event: 'cloudflare-readonly-probe-v1', tokenKind, capabilities } };
+  }
+  if (operation === 'portal-deploy') {
+    const result = await diagnoseCloudflarePortalDeployV1(common);
+    const state = {
+      worker: result.worker.state,
+      pages: result.pages.state,
+      analytics: result.analytics.state,
+    };
+    return { result, summary: { event: 'cloudflare-readonly-diagnostic-v1', operation, state } };
+  }
+  const result = await diagnoseCloudflarePortalHyperdriveV1(common);
+  const state = { hyperdrive: result.hyperdrive.state };
+  return { result, summary: { event: 'cloudflare-readonly-diagnostic-v1', operation, state } };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { tokenKind, output, operation } = parseArgsV1(process.argv.slice(2));
-  const common = {
+  const { result, summary } = await runOperationV1(operation, tokenKind, {
     accountId: process.env.CLOUDFLARE_ACCOUNT_ID ?? '',
     token: process.env.CLOUDFLARE_API_TOKEN ?? '',
-  };
-
-  if (operation === 'capabilities') {
-    const result = await probeCloudflareCapabilitiesV1({ ...common, tokenKind });
-    await writeFile(output, JSON.stringify(result, null, 2) + '\n', {
-      encoding: 'utf8',
-      mode: 0o600,
-    });
-    console.log(
-      JSON.stringify({
-        event: 'cloudflare-readonly-probe-v1',
-        tokenKind,
-        capabilities: result.capabilities.map(({ id, state }) => ({ id, state })),
-      }),
-    );
-  } else if (operation === 'portal-deploy') {
-    const result = await diagnoseCloudflarePortalDeployV1(common);
-    await writeFile(output, JSON.stringify(result, null, 2) + '\n', {
-      encoding: 'utf8',
-      mode: 0o600,
-    });
-    console.log(
-      JSON.stringify({
-        event: 'cloudflare-readonly-diagnostic-v1',
-        operation,
-        state: {
-          worker: result.worker.state,
-          pages: result.pages.state,
-          analytics: result.analytics.state,
-        },
-      }),
-    );
-  } else {
-    const result = await diagnoseCloudflarePortalHyperdriveV1(common);
-    await writeFile(output, JSON.stringify(result, null, 2) + '\n', {
-      encoding: 'utf8',
-      mode: 0o600,
-    });
-    console.log(
-      JSON.stringify({
-        event: 'cloudflare-readonly-diagnostic-v1',
-        operation,
-        state: { hyperdrive: result.hyperdrive.state },
-      }),
-    );
-  }
+  });
+  await writeFile(output, JSON.stringify(result, null, 2) + '\n', {
+    encoding: 'utf8',
+    mode: 0o600,
+  });
+  console.log(JSON.stringify(summary));
 }

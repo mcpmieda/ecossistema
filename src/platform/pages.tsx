@@ -1,16 +1,5 @@
 import { memo, Suspense, useEffect, useMemo, useState } from 'react';
-import {
-  Alert,
-  Button,
-  Card,
-  Chip,
-  Label,
-  ListBox,
-  Select,
-  Skeleton,
-  Spinner,
-  Surface,
-} from '@heroui/react';
+import { Alert, Button, Card, Chip, Label, ListBox, Select, Spinner, Surface } from '@heroui/react';
 import { Clock3 } from 'lucide-react';
 import { normalizePlatformRoute, type PlatformRoute } from '../../shared/platform-contract';
 import { usePlatformCapabilitiesV1 } from './capabilities-context-v1';
@@ -324,45 +313,7 @@ export const PageContent = memo(function PageContent({
         </AreaErrorBoundaryV1>
       );
     default:
-      return (
-        <AreaErrorBoundaryV1 key="banco-de-notas" label="Banco de notas">
-          <NotesPage />
-        </AreaErrorBoundaryV1>
-      );
+      // The Banco keeps its own boundary (BN-CARGA/BN-TELA), which never reloads by itself.
+      return <NotesPage />;
   }
 });
-
-export function LoadingWorkspace() {
-  return (
-    <Surface
-      variant="default"
-      className="platform-card-surface platform-loading-panel rounded-3xl p-5 sm:p-7"
-      role="status"
-      aria-label="Carregando dados institucionais"
-    >
-      <div className="flex flex-col items-center py-8 text-center">
-        <div className="loading-orbit">
-          <Spinner color="accent" size="lg" />
-        </div>
-        <Chip color="accent" variant="soft" size="sm" className="mt-5">
-          Preparando o Centro
-        </Chip>
-        <h2 className="mt-4 text-2xl font-semibold tracking-[-0.04em]">
-          Carregando dados institucionais
-        </h2>
-        <p className="mt-2 max-w-md text-sm leading-6 text-muted">
-          O shell já está disponível enquanto o snapshot autorizado é preparado.
-        </p>
-      </div>
-      <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(280px,.55fr)]">
-        <Skeleton className="stagger-item min-h-64 rounded-3xl" />
-        <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
-          <Skeleton className="stagger-item h-24 rounded-3xl" />
-          <Skeleton className="stagger-item h-24 rounded-3xl" />
-          <Skeleton className="stagger-item h-24 rounded-3xl" />
-        </div>
-      </div>
-      <Skeleton className="stagger-item mt-4 h-60 rounded-3xl" />
-    </Surface>
-  );
-}

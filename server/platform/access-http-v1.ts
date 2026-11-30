@@ -2,11 +2,11 @@ import { z } from 'zod';
 import { ACCESS_AREA_IDS } from '../../shared/platform-contract';
 import {
   ACCESS_PATH_V1,
+  ACCOUNT_EMAIL_PATTERN_V1,
   type AccessFailureStateV1,
   type AccessGrantsResponseV1,
 } from '../../shared/platform-access-v1';
 import {
-  ACCESS_EMAIL_PATTERN_V1,
   accessGrantsPortV1,
   forgetAccessGrantV1,
   normalizeAccessEmailV1,
@@ -15,7 +15,8 @@ import { capabilitiesForSession, requireCapability } from '../auth/capabilities'
 import { AuthorizationError } from '../auth/roles';
 import { AuthenticationError, requireAuth } from '../auth/session';
 import type { RuntimeEnv } from '../env';
-import { GraphError, graphRequest } from '../graph/client';
+import { graphFailureLogV1 } from '../graph/client';
+import { findUserByEmailV1 } from './groups/groups-graph-v1';
 import {
   enforceOfficialOrigin,
   enforceWriteOrigin,
@@ -62,37 +63,12 @@ function failureV1(error: unknown): { state: AccessFailureStateV1; status: numbe
 type PersonV1 = { oid: string; email: string };
 type GraphUserV1 = { id: string; userPrincipalName?: string | null };
 
-/** Characters Graph would read as part of the address, not of the name. */
-const UNSAFE_LOOKUP_V1 = /[/\\?#%$]/u;
-
 /** The Entra account with this sign-in name, or with this e-mail when only one has it. */
 async function findPersonV1(env: RuntimeEnv, email: string): Promise<PersonV1 | null> {
-  if (UNSAFE_LOOKUP_V1.test(email)) return null;
-  const person = (user: GraphUserV1): PersonV1 => ({
-    oid: user.id.toLowerCase(),
-    email: normalizeAccessEmailV1(user.userPrincipalName ?? email),
-  });
-  try {
-    const answer = await graphRequest<GraphUserV1>({
-      env,
-      path: `/users/${encodeURIComponent(email)}?$select=id,userPrincipalName`,
-    });
-    return person(answer.data);
-  } catch (error) {
-    // 400: Graph does not take this text as a sign-in name.
-    if (!(error instanceof GraphError && (error.status === 404 || error.status === 400)))
-      throw error;
-  }
-  const query = new URLSearchParams({
-    $filter: `mail eq '${email.replaceAll("'", "''")}'`,
-    $select: 'id,userPrincipalName',
-    $top: '2',
-  });
-  const answer = await graphRequest<{ value: GraphUserV1[] }>({
-    env,
-    path: `/users?${query.toString()}`,
-  });
-  return answer.data.value.length === 1 ? person(answer.data.value[0]!) : null;
+  const user = await findUserByEmailV1<GraphUserV1>(env, email, 'id,userPrincipalName');
+  return user
+    ? { oid: user.id.toLowerCase(), email: normalizeAccessEmailV1(user.userPrincipalName ?? email) }
+    : null;
 }
 
 let findPersonOverrideV1: typeof findPersonV1 | undefined;
@@ -127,7 +103,7 @@ export async function handleAccessRequestV1(
       const parsed = changeSchemaV1.safeParse(await readBoundedJson(request, 2048));
       if (!parsed.success) throw new HttpError(400, 'Invalid request');
       const email = normalizeAccessEmailV1(parsed.data.email);
-      if (!ACCESS_EMAIL_PATTERN_V1.test(email)) throw new HttpError(400, 'Invalid request');
+      if (!ACCOUNT_EMAIL_PATTERN_V1.test(email)) throw new HttpError(400, 'Invalid request');
       const areas = ACCESS_AREA_IDS.filter((area) => parsed.data.areas.includes(area));
       const actor = { oid: session.oid, name: session.name };
       let oid: string;
@@ -161,6 +137,7 @@ export async function handleAccessRequestV1(
         JSON.stringify({
           event: 'access_grants_failed',
           message: error instanceof Error ? error.name : 'unknown',
+          ...graphFailureLogV1(error),
         }),
       );
     return reply({ state }, status);

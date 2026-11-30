@@ -6,7 +6,6 @@ import {
   readStudentReportWorkbookV1,
   STUDENT_REPORT_HEADERS_V1,
 } from '../../src/features/gradebook/import/student-report-reader-v1';
-import { classReferenceV1 } from '../../server/student-identity/reconciliation/prepare-v1';
 import { reportClassReferenceV1 } from '../../shared/student-identity/reconciliation-normalization-v1';
 import { REPORT_MAX_ROWS_V1 } from '../../shared/student-identity/reconciliation-v1';
 import type {
@@ -73,7 +72,7 @@ describe('leitor do Relatório Smecel V1', () => {
       '7A 2026 - MATUTINO',
     ]);
     const item = parsed.classes[0]!;
-    expect(item.key).toBe(classReferenceV1(item.classLabel, item.shift, item.stageLabel));
+    expect(item.key).toBe(reportClassReferenceV1(item.classLabel, item.shift, item.stageLabel));
     expect(reportClassReferenceV1('7A 2026 - MATUTINO', 'MATUTINO', item.stageLabel)).toBe(
       item.key,
     );

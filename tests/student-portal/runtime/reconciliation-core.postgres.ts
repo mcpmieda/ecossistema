@@ -175,6 +175,23 @@ const applyRequest = (p: Prepared) => ({
   batchId: p.batchId,
   confirmDifferences: true,
 });
+/** What the last write published to the Portal: the cause and the academic ids (DES-022). */
+async function lastPublication() {
+  const [event] = await owner.unsafe(
+    `SELECT cause,affects_academic,ARRAY(SELECT unnest(student_ids) ORDER BY 1) AS ids FROM student_portal.revision_event
+     ORDER BY split_part(reset_version,':',2)::numeric DESC LIMIT 1`,
+  );
+  return {
+    cause: event!.cause,
+    academic: event!.affects_academic,
+    ids: (event!.ids as number[]).map(Number),
+  };
+}
+async function yearIds() {
+  return (await owner.unsafe('SELECT id FROM gradebook.aluno WHERE ano=2026 ORDER BY id')).map(
+    (r) => Number(r.id),
+  );
+}
 async function count(table: string) {
   return Number(
     (await owner.unsafe('SELECT count(*)::integer AS n FROM gradebook.' + table))[0]!.n,
@@ -373,6 +390,12 @@ it('rejects stale preparation and payload reuse of an idempotency key without pa
       })
     ).state,
   ).toBe('committed');
+  // The adopted name of every student may change.
+  expect(await lastPublication()).toEqual({
+    cause: 'relation',
+    academic: true,
+    ids: await yearIds(),
+  });
   expect((await service.execute(applyRequest(p))).state).toBe('conflict');
   expect(await count('student_report_profile_v1')).toBe(1);
 });
@@ -464,6 +487,8 @@ it('records manual separation durably, recognizes changed hashes, requires expli
       })
     ).state,
   ).toBe('committed');
+  // Only the separated student's publication changes.
+  expect(await lastPublication()).toEqual({ cause: 'relation', academic: true, ids: [710002] });
   const changed = prepared(
     await service.execute(
       await request([
@@ -508,6 +533,8 @@ it('records manual separation durably, recognizes changed hashes, requires expli
       })
     ).state,
   ).toBe('committed');
+  // A release only records the decision: nothing is published.
+  expect(await lastPublication()).toEqual({ cause: 'audit-treatment', academic: false, ids: [] });
   const relink = prepared(
     await mutate({
       operation: 'resolve',
@@ -520,6 +547,8 @@ it('records manual separation durably, recognizes changed hashes, requires expli
   );
   await stage(relink);
   expect((await service.execute(applyRequest(relink))).state).toBe('committed');
+  // An applied decision publishes its student only.
+  expect(await lastPublication()).toEqual({ cause: 'relation', academic: true, ids: [710002] });
   const [alpha] = await owner.unsafe(
     'SELECT source_id,version,decision_id FROM gradebook.student_source_link_v1 WHERE student_uid=$1',
     [firstUid],
@@ -571,6 +600,22 @@ it('resolves historical source evidence only to one central UID and marks affect
       })
     ).state,
   ).toBe('committed');
+  // The students linked through that report class (their birth confirmation goes back to review).
+  const linked = await owner.unsafe(
+    `SELECT DISTINCT a.id FROM gradebook.student_source_link_v1 l
+     JOIN gradebook.student_source_record_v1 r ON r.id=l.source_id
+     JOIN gradebook.student_source_observation_v1 o ON o.id=r.current_observation_id
+     JOIN gradebook.aluno a ON a.ano=l.academic_year AND a.student_uid=l.student_uid
+     WHERE o.report_class_id=$1 ORDER BY a.id`,
+    [reportClass!.id],
+  );
+  expect(await lastPublication()).toEqual({
+    cause: 'relation',
+    academic: true,
+    ids: linked.map((r) => Number(r.id)),
+  });
+  expect(linked.map((r) => Number(r.id))).toContain(710001);
+  expect(linked.length).toBeLessThan((await yearIds()).length);
   const list = await service.execute({ ...base, operation: 'list' });
   if (list.state !== 'ready' || list.operation !== 'list') throw new Error('list missing');
   expect(list.items.find((i) => i.kind === 'person' && i.studentUid === firstUid)).toMatchObject({
@@ -593,6 +638,7 @@ it('resolves historical source evidence only to one central UID and marks affect
       })
     ).state,
   ).toBe('committed');
+  expect(await lastPublication()).toEqual({ cause: 'relation', academic: true, ids: [710001] });
   expect((await db.transaction((tx) => resolveOneSource(tx, evidence))).state).toBe('resolved');
 });
 
@@ -1071,3 +1117,86 @@ it.each([false, true])(
     ).toHaveLength(2);
   },
 );
+
+it('compares a changed report with the current one only and never offers a student without a class', async () => {
+  await exec(`INSERT INTO gradebook.aluno(id,ano,nome) VALUES(750001,2026,'SYNTHETIC WITHOUT CLASS'),(750002,2026,'SYNTHETIC CLASS B PERSON');
+    INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero,situacao) VALUES(2026,710002,750002,961,NULL);`);
+  const classLabel = '7Z 2026 - MATUTINO';
+  const people = [
+    row({
+      name: 'SYNTHETIC REPORT ONLY X',
+      enrollmentHash: 'synthetic-x',
+      inep: '7500001',
+      classLabel,
+    }),
+    row({
+      sourceRow: 3,
+      name: 'SYNTHETIC REPORT ONLY Y',
+      enrollmentHash: 'synthetic-y',
+      inep: '7500002',
+      classLabel,
+    }),
+  ];
+  async function report(rows: ReportRowV1[], generatedAt: string) {
+    const input = await request(rows);
+    input.classLinks = [{ ...mapping[0]!, classLabel }];
+    return prepared(await service.execute({ ...input, sourceGeneratedAt: generatedAt }));
+  }
+  async function apply(p: Prepared) {
+    await stage(p);
+    expect((await service.execute(applyRequest(p))).state).toBe('committed');
+  }
+  await apply(await report(people, '2026-02-01T10:00:00Z'));
+  const withoutY = await report([people[0]!], '2026-02-02T10:00:00Z');
+  expect(withoutY.differences).toEqual(['1 origem(ns) não encontrada(s) no relatório.']);
+  await apply(withoutY);
+  // Y left in the previous report: a later change of X alone has nothing to confer.
+  const changed = await report(
+    [{ ...people[0]!, birthDate: '2012-02-05' }],
+    '2026-02-03T10:00:00Z',
+  );
+  expect(changed.differences).toEqual([]);
+  expect(changed.batchState).toBe('preparing');
+  await apply(changed);
+
+  // A report class without a class in the Relação offers nobody, never the students without one.
+  const [reportClass] = await owner.unsafe(
+    `SELECT id FROM gradebook.student_report_class_v1 WHERE label=$1`,
+    [classLabel],
+  );
+  expect(
+    (
+      await mutate({
+        operation: 'class-link',
+        reportClassId: reportClass!.id,
+        gradebookClassId: null,
+      })
+    ).state,
+  ).toBe('committed');
+  // No student is linked through it: nothing is published.
+  expect(await lastPublication()).toEqual({ cause: 'audit-treatment', academic: false, ids: [] });
+  const [source] = await owner.unsafe(
+    `SELECT r.id FROM gradebook.student_source_record_v1 r JOIN gradebook.student_source_observation_v1 o ON o.id=r.current_observation_id
+     WHERE o.name='SYNTHETIC REPORT ONLY X'`,
+  );
+  const external = await service.execute({ ...base, operation: 'detail', sourceId: source!.id });
+  if (external.state !== 'ready' || external.operation !== 'detail') throw new Error('detail');
+  expect(external.candidates).toEqual([]);
+  // A student asked for is its own candidate, with its class.
+  for (const [id, name, classLabel] of [
+    [750001, 'SYNTHETIC WITHOUT CLASS', ''],
+    [750002, 'SYNTHETIC CLASS B PERSON', '7B'],
+  ] as const) {
+    const [student] = await owner.unsafe(
+      'SELECT student_uid::text FROM gradebook.aluno WHERE id=$1',
+      [id],
+    );
+    const person = await service.execute({
+      ...base,
+      operation: 'detail',
+      studentUid: student!.student_uid,
+    });
+    if (person.state !== 'ready' || person.operation !== 'detail') throw new Error('detail');
+    expect(person.candidates).toEqual([{ studentUid: student!.student_uid, name, classLabel }]);
+  }
+});

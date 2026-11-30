@@ -20,8 +20,30 @@ import {
   harness,
   preview,
 } from './http-fixture-v1';
+import { onRequest as photosRoute } from '../../functions/api/student-photos/[[path]]';
 
-afterEach(() => vi.useRealTimers());
+// The Pages route loads the built WebP codec; its failure path never reaches it.
+vi.mock('../../server/student-photos/runtime-codec-v1', () => ({ runtimePhotoCodecV1: {} }));
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+describe('photo Pages route', () => {
+  it('answers 503 and logs the cause of a failure outside the photo service', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const response = await photosRoute({
+      request: new Request(`${ORIGIN}/api/student-photos/admin/state`, { method: 'POST' }),
+      env: {},
+    } as never);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ state: 'unavailable' });
+    expect(JSON.parse(String(error.mock.calls[0]?.[0]))).toEqual({
+      message: 'student_photos_runtime_failed',
+      error: 'Runtime environment is invalid.',
+    });
+  });
+});
 describe('photo ADM HTTP boundary with real sealed sessions', () => {
   it('derives the actor from the sealed cookie and resolves one student before invoking the service', async () => {
     const h = harness();

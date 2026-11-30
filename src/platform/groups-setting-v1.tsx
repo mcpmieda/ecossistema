@@ -24,8 +24,10 @@ import {
   type GroupRoleV1,
   type GroupViewV1,
 } from '../../shared/platform-groups-v1';
+import { ACCOUNT_EMAIL_PATTERN_V1 } from '../../shared/platform-access-v1';
 import { failureTextV1, requestGroupsV1 } from './groups-client-v1';
 import { formatDate } from './presentation';
+import { normalizeSearch } from './search-model';
 
 const ROLE_LABELS_V1: Record<GroupRoleV1, string> = {
   ADMINISTRADOR: 'Secretaria',
@@ -47,8 +49,6 @@ const OUTCOME_LABELS_V1: Record<GroupChangeV1['outcome'], string | null> = {
   unchanged: 'sem mudança',
   failed: 'falhou',
 };
-const EMAIL_V1 = /^[^\s@]{1,64}@[^\s@]{1,255}$/u;
-const normalizedV1 = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/gu, '').toLowerCase();
 
 type Notice = { tone: 'success' | 'warning' | 'danger'; text: string } | null;
 
@@ -80,7 +80,8 @@ function takeDeleteResultV1(): Notice {
   return DELETE_NOTICES_V1[result as GroupDeleteResultV1];
 }
 
-function NoticeV1({ notice }: Readonly<{ notice: Notice }>) {
+/** The result of a change in Grupos and Regras de grupos. */
+export function NoticeV1({ notice }: Readonly<{ notice: Notice }>) {
   if (!notice) return null;
   return (
     <Alert status={notice.tone}>
@@ -338,12 +339,12 @@ function GroupDetailV1({
 
   const memberIds = useMemo(() => new Set(members?.map((member) => member.id)), [members]);
   const shown = useMemo(() => {
-    const text = normalizedV1(filter.trim());
+    const text = normalizeSearch(filter.trim());
     if (!members || !text) return members ?? [];
     return members.filter((member) =>
-      normalizedV1(`${member.name ?? ''} ${member.email ?? ''} ${member.jobTitle ?? ''}`).includes(
-        text,
-      ),
+      normalizeSearch(
+        `${member.name ?? ''} ${member.email ?? ''} ${member.jobTitle ?? ''}`,
+      ).includes(text),
     );
   }, [members, filter]);
 
@@ -607,7 +608,10 @@ function AddPersonV1({
     });
   };
   const nobody =
-    searched !== null && searched === text.trim() && people.length === 0 && !EMAIL_V1.test(typed);
+    searched !== null &&
+    searched === text.trim() &&
+    people.length === 0 &&
+    !ACCOUNT_EMAIL_PATTERN_V1.test(typed);
 
   return (
     <div className="grid gap-2">
@@ -622,7 +626,7 @@ function AddPersonV1({
           spellCheck={false}
         />
       </TextField>
-      {people.length > 0 || (EMAIL_V1.test(typed) && !typedIsListed) ? (
+      {people.length > 0 || (ACCOUNT_EMAIL_PATTERN_V1.test(typed) && !typedIsListed) ? (
         <ul className="grid divide-y divide-border/60 rounded-xl border border-border">
           {people.map((person) => {
             const email = person.email ?? '';
@@ -656,7 +660,7 @@ function AddPersonV1({
               </li>
             );
           })}
-          {EMAIL_V1.test(typed) && !typedIsListed ? (
+          {ACCOUNT_EMAIL_PATTERN_V1.test(typed) && !typedIsListed ? (
             <li className="flex flex-wrap items-center gap-3 px-3 py-2">
               <p className="min-w-0 flex-1 truncate text-sm">{typed}</p>
               <Button

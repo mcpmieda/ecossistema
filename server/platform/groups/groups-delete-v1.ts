@@ -137,32 +137,37 @@ export async function handleGroupDeleteCallbackV1(
   } catch {
     return finishV1('falhou', 'session');
   }
-  if (isRoleGroupV1(env, transaction.groupId)) return finishV1('recusado', 'role-group');
-  const managed = await context.store
-    ?.managedGroups()
-    .then((groups) => groups.some((group) => sameIdV1(group.id, transaction.groupId)))
-    .catch(() => false);
-  if (!managed) return finishV1('falhou', 'not-managed');
-  const change = { groupId: transaction.groupId, groupName: transaction.groupName, target: null };
-
-  let accessToken: string;
+  // The request's connections end with it.
   try {
-    const tokens = await exchangeCode(env, code, transaction.verifier);
-    const claims = await verifyIdToken(tokens.id_token, env, transaction.nonce);
-    // The sign-in for the deletion is the person signed in to the Centro, not another account.
-    if (!sameIdV1(claims.oid, transaction.oid)) {
+    if (isRoleGroupV1(env, transaction.groupId)) return finishV1('recusado', 'role-group');
+    const managed = await context.store
+      ?.managedGroups()
+      .then((groups) => groups.some((group) => sameIdV1(group.id, transaction.groupId)))
+      .catch(() => false);
+    if (!managed) return finishV1('falhou', 'not-managed');
+    const change = { groupId: transaction.groupId, groupName: transaction.groupName, target: null };
+
+    let accessToken: string;
+    try {
+      const tokens = await exchangeCode(env, code, transaction.verifier);
+      const claims = await verifyIdToken(tokens.id_token, env, transaction.nonce);
+      // The sign-in for the deletion is the person signed in to the Centro, not another account.
+      if (!sameIdV1(claims.oid, transaction.oid)) {
+        await recordV1(context, { action: 'delete-group', ...change, outcome: 'failed' });
+        return finishV1('recusado', 'other-account');
+      }
+      accessToken = tokens.access_token;
+    } catch (cause) {
       await recordV1(context, { action: 'delete-group', ...change, outcome: 'failed' });
-      return finishV1('recusado', 'other-account');
+      return finishV1('falhou', `token:${cause instanceof Error ? cause.name : 'unknown'}`);
     }
-    accessToken = tokens.access_token;
-  } catch (cause) {
-    await recordV1(context, { action: 'delete-group', ...change, outcome: 'failed' });
-    return finishV1('falhou', `token:${cause instanceof Error ? cause.name : 'unknown'}`);
+    // Under the rules lock, so no rule is saved for the group between this check and the deletion.
+    return await withRulesLockV1(context, () =>
+      deleteUnlessRulesV1(context, transaction, accessToken),
+    ).catch(() => finishV1('falhou', 'rules-lock'));
+  } finally {
+    await context.store?.close();
   }
-  // Under the rules lock, so no rule is saved for the group between this check and the deletion.
-  return withRulesLockV1(context, () =>
-    deleteUnlessRulesV1(context, transaction, accessToken),
-  ).catch(() => finishV1('falhou', 'rules-lock'));
 }
 
 async function deleteUnlessRulesV1(

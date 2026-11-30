@@ -9,7 +9,11 @@ import type { RuntimeEnv } from '../env';
 import { requireAuth, AuthenticationError } from '../auth/session';
 import { requireRole, AuthorizationError } from '../auth/roles';
 import { readBoundedJson, enforceWriteOrigin, HttpError } from '../http/security';
-import { createFrequencyServiceV2, FrequencyErrorV2 } from '../attendance/service-v2';
+import {
+  createFrequencyServiceV2,
+  DEVICE_ONLY_OPERATIONS_V2,
+  FrequencyErrorV2,
+} from '../attendance/service-v2';
 import {
   frequencyFailureDetailV2,
   recordFrequencyFailureV2,
@@ -107,7 +111,8 @@ async function execute(
   return result ?? reply({ contractVersion: 2, state: 'unavailable' }, 503);
 }
 
-/** Payload-bound device proof is the only desktop authority. No browser cookie authorizes a device. */
+/** Payload-bound device proof is the only desktop authority. No browser cookie authorizes a device.
+ * Reached only through handleCollectorRequestV1, which already admits only the official origin. */
 export async function handleCollectorFrequencyRequestV2(
   request: Request,
   env: RuntimeEnv,
@@ -116,12 +121,8 @@ export async function handleCollectorFrequencyRequestV2(
   try {
     if (request.method !== 'POST')
       return reply({ contractVersion: 2, state: 'invalid-request' }, 405);
-    const official =
-      new URL(request.url).origin === 'https://admin.escolaieda.com' &&
-      env.OFFICIAL_ORIGIN === 'https://admin.escolaieda.com';
-    const foreign =
-      request.headers.has('Origin') && request.headers.get('Origin') !== env.OFFICIAL_ORIGIN;
-    if (!official || foreign) return reply({ contractVersion: 2, state: 'not-authorized' }, 403);
+    if (request.headers.has('Origin') && request.headers.get('Origin') !== env.OFFICIAL_ORIGIN)
+      return reply({ contractVersion: 2, state: 'not-authorized' }, 403);
     const input = collectorRequestSchema.parse(
       await readBoundedJson(request, FREQUENCY_BODY_BYTES_V2),
     );
@@ -132,34 +133,21 @@ export async function handleCollectorFrequencyRequestV2(
   }
 }
 
-/** Same service and rules; the site's verified ADMINISTRADOR session is independent of the device grant. */
+/** Same service and rules; the site's verified ADMINISTRADOR session is independent of the device grant.
+ * The router (functions/[[path]].ts) already refused any other origin (enforceOfficialOrigin). */
 export async function handleFrequencyAdminRequestV2(
   request: Request,
   env: RuntimeEnv,
 ): Promise<Response | null> {
   if (new URL(request.url).pathname !== '/api/gradebook/frequency/v2') return null;
   try {
-    if (new URL(request.url).origin !== env.OFFICIAL_ORIGIN)
-      return reply({ contractVersion: 2, state: 'not-authorized' }, 403);
     if (request.method !== 'POST')
       return reply({ contractVersion: 2, state: 'invalid-request' }, 405);
     enforceWriteOrigin(request, env);
     const session = await requireAuth(request, env);
     requireRole(session.roles, 'ADMINISTRADOR');
     const input = frequencyRequestV2.parse(await readBoundedJson(request, FREQUENCY_BODY_BYTES_V2));
-    if (
-      [
-        'lease',
-        'heartbeat',
-        'release',
-        'collect',
-        'collect-unchanged',
-        'schedule-collect',
-        'incident-collect',
-        'student-report-collect',
-        'student-report-unchanged',
-      ].includes(input.operation)
-    )
+    if (DEVICE_ONLY_OPERATIONS_V2.has(input.operation))
       return reply({ contractVersion: 2, state: 'not-authorized' }, 403);
     return await execute(env, 'admin', input, {
       mode: 'admin',

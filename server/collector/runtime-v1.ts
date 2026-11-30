@@ -3,7 +3,7 @@ import type { RuntimeEnv } from '../env';
 import { graphRequest } from '../graph/client';
 import { CollectorAuthorizationStoreV1, type CollectorSqlV1 } from './authorization-store-v1';
 import { CollectorPairingStoreV1 } from './pairing-store-v1';
-import { CollectorAccessServiceV1 } from './access-service-v1';
+import { CollectorAccessErrorV1, CollectorAccessServiceV1 } from './access-service-v1';
 import type { CollectorDirectoryDependenciesV1 } from './directory-v1';
 
 export type CollectorDatabaseV1 = CollectorSqlV1 & { close: () => Promise<void> };
@@ -51,6 +51,29 @@ async function database(connectionString: string): Promise<CollectorDatabaseV1> 
 function unavailable(stage: string): void {
   console.error(JSON.stringify({ message: 'collector_runtime_unavailable', stage }));
 }
+/** A database failure in a request (lost connection, statement or lock timeout) answers 503 and is
+ * logged, instead of reading as a refused proof or pairing. Only the error's name and SQLSTATE are
+ * logged, never the statement, parameters or message. */
+function guardedV1(db: CollectorDatabaseV1): CollectorDatabaseV1 {
+  return {
+    close: () => db.close(),
+    query: async <T extends Record<string, unknown>>(text: string, parameters: unknown[]) => {
+      try {
+        return await db.query<T>(text, parameters);
+      } catch (error) {
+        const code = (error as { code?: unknown } | null)?.code;
+        console.error(
+          JSON.stringify({
+            message: 'collector_storage_failed',
+            errorType: error instanceof Error ? error.name : 'unknown',
+            ...(typeof code === 'string' && /^[0-9A-Z]{5}$/u.test(code) ? { sqlState: code } : {}),
+          }),
+        );
+        throw new CollectorAccessErrorV1('unavailable');
+      }
+    },
+  };
+}
 
 export async function createCollectorWithdrawalStoreV1(
   env: RuntimeEnv,
@@ -61,21 +84,19 @@ export async function createCollectorWithdrawalStoreV1(
     if (env.OFFICIAL_ORIGIN !== 'https://admin.escolaieda.com') return null;
     const connection = databaseBindingSchema.parse(env.COLLECTOR_DB);
     db = await (dependencies.database ?? database)(connection.connectionString);
-    return { store: new CollectorAuthorizationStoreV1(db), close: () => db!.close() };
+    return { store: new CollectorAuthorizationStoreV1(guardedV1(db)), close: () => db!.close() };
   } catch {
     unavailable('withdrawal-storage');
     if (db) await db.close().catch(() => undefined);
     return null;
   }
 }
-/** Before every collector request, the storage check and the cleanups would cost 5 queries each,
- * ~31 thousand times a day for two computers. The grants do not change between requests: once
- * seen, they are not asked again in this isolate (if a migration took one away, the next real
- * query fails and the request answers unavailable). Retiring abandoned pairings stays on every
- * request (it revokes credentials). The retention cleanup runs only on the pairing pages: the
- * database job collector-frequency-retention-v2 (pg_cron, every 15 min) does the same everywhere
- * else. "At most once a minute" per isolate still meant ~12 runs a minute across the Pages
- * instances. */
+/** The grants do not change between requests: once seen, they are not asked again in this isolate
+ * (if a migration took one away, the next real query fails and the request answers unavailable).
+ * Retiring expired pairings and the retention belong to the database job
+ * collector-frequency-retention-v2 (pg_cron, every 15 min, migrations/collector/0022): a request
+ * runs no cleanup. An unclaimed pairing never authorizes (the snapshot and consumeAndAuthorize
+ * require claimed_at) and an expired one cannot be claimed. */
 let collectorStorageReadyV1 = false;
 /** For tests: forget what this isolate already checked. */
 export function resetCollectorRuntimeMemoryV1(): void {
@@ -87,7 +108,6 @@ export function resetCollectorRuntimeMemoryV1(): void {
 export async function createCollectorRuntimeV1(
   env: RuntimeEnv,
   dependencies: CollectorRuntimeDependenciesV1 = {},
-  options: { readonly pairingRoute?: boolean } = {},
 ): Promise<CollectorRuntimeV1 | null> {
   if (env.COLLECTOR_ENABLED !== 'true' || env.OFFICIAL_ORIGIN !== 'https://admin.escolaieda.com')
     return null;
@@ -109,11 +129,7 @@ export async function createCollectorRuntimeV1(
       if (ready[0]?.ready !== true) throw new Error('storage-unavailable');
       collectorStorageReadyV1 = true;
     }
-    stage = 'pairing-cleanup';
-    const pairings = new CollectorPairingStoreV1(db);
-    // Security first: an abandoned pairing loses its credentials on the very next request.
-    await pairings.retireExpiredUnclaimed();
-    if (options.pairingRoute === true) await pairings.purgeFinished();
+    const storage = guardedV1(db);
     const directory: CollectorDirectoryDependenciesV1 = {
       now: dependencies.now ?? Date.now,
       graph:
@@ -122,11 +138,16 @@ export async function createCollectorRuntimeV1(
           (await graphRequest<unknown>({ env, ...input, budgetMs: DIRECTORY_BUDGET_MS })).data),
     };
     const access = new CollectorAccessServiceV1(
-      new CollectorAuthorizationStoreV1(db),
+      new CollectorAuthorizationStoreV1(storage),
       { tenantId: env.TENANT_ID, clientId: env.WEB_CLIENT_ID, adminGroupId: env.GROUP_ADMIN_ID },
       directory,
     );
-    return { access, pairings, directory, close: () => db!.close() };
+    return {
+      access,
+      pairings: new CollectorPairingStoreV1(storage),
+      directory,
+      close: () => db!.close(),
+    };
   } catch {
     unavailable(stage);
     if (db) await db.close().catch(() => undefined);

@@ -4,7 +4,6 @@ import { comparePtBrNumericLabelsV1 } from '../../shared/gradebook-contracts/str
 import {
   localDayMonthTimeTextV1,
   PT_BR_COLLATOR_V1,
-  PT_BR_LOCAL_SHORT_DATE_TIME_V1,
   PT_BR_UP_TO_1_DECIMAL_V1,
   PT_BR_UP_TO_2_DECIMALS_V1,
   PT_BR_UP_TO_3_DECIMALS_V1,
@@ -144,12 +143,6 @@ describe('datas pt-BR com DateTimeFormat reutilizado', () => {
   });
 
   it('fuso do aparelho: igual ao formatter montado por chamada', () => {
-    for (const value of instants) {
-      const date = new Date(value);
-      expect(PT_BR_LOCAL_SHORT_DATE_TIME_V1.format(date)).toBe(
-        new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(date),
-      );
-    }
     for (const value of [...instants, ...invalid])
       expect(localDayMonthTimeTextV1(value), String(value)).toBe(
         new Date(value).toLocaleString('pt-BR', {

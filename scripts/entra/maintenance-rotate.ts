@@ -2,23 +2,12 @@ import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { ENTRA_TARGETS_V1, ENTRA_UUID_V1 as UUID, graphGetJsonV1 } from './graph-read-url-v1.ts';
 
 const GRAPH_BASE = 'https://graph.microsoft.com/v1.0';
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
 export type MaintenanceRotationTarget = 'web' | 'graph';
 export type MaintenanceRotationSlot = 'A' | 'B';
-
-const EXPECTED_TARGETS = {
-  web: {
-    appId: '78185e20-c824-4acc-9ccd-41b9f7509a6f',
-    displayName: 'Ecossistema Escolar - Web',
-  },
-  graph: {
-    appId: '7d565352-1f77-4a7c-a4a4-4ae1b55b5c0c',
-    displayName: 'Ecossistema Escolar - Graph Backend',
-  },
-} as const;
 
 type GraphFetcher = typeof fetch;
 
@@ -140,35 +129,19 @@ function normalizeExistingKey(
   };
 }
 
-async function graphJson<T>(
+function graphJson<T>(
   fetcher: GraphFetcher,
   token: string,
   path: string,
   stage: string,
 ): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetcher(`${GRAPH_BASE}${path}`, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-      },
-      redirect: 'error',
-      signal: AbortSignal.timeout(15_000),
-    });
-  } catch {
-    throw new MaintenanceRotationError(`${stage}-transport`);
-  }
-  if (!response.ok) {
-    await response.body?.cancel().catch(() => undefined);
-    throw new MaintenanceRotationError(stage, response.status);
-  }
-  try {
-    return (await response.json()) as T;
-  } catch {
-    throw new MaintenanceRotationError(`${stage}-invalid-json`);
-  }
+  return graphGetJsonV1<T>(
+    fetcher,
+    token,
+    path,
+    stage,
+    (failed, status) => new MaintenanceRotationError(failed, status),
+  );
 }
 
 async function readTarget(
@@ -187,7 +160,7 @@ async function readTarget(
     `/applications/${encodeURIComponent(objectId)}?$select=${encodeURIComponent(select)}`,
     `${target}-application`,
   );
-  const expected = EXPECTED_TARGETS[target];
+  const expected = ENTRA_TARGETS_V1[target];
   if (
     application.id !== objectId ||
     application.appId !== expected.appId ||
@@ -282,13 +255,12 @@ export async function addRotationCertificate(input: {
   startDateTime: string;
   endDateTime: string;
   fetcher?: GraphFetcher;
+  pause?: (ms: number) => Promise<void>;
 }): Promise<{
   status: 'added';
   target: MaintenanceRotationTarget;
   slot: MaintenanceRotationSlot;
   previousActiveSlot: MaintenanceRotationSlot;
-  previousActiveKeyId: string;
-  staleSameSlotKeyId: string;
   newGraphKeyId: string;
 }> {
   const token = input.accessToken.trim();
@@ -329,16 +301,15 @@ export async function addRotationCertificate(input: {
   };
   await patchKeys(fetcher, token, objectId, [...preserved, newKey], 'add-certificate');
 
+  // Same convergence window as remove and finalize: Graph reads lag behind the PATCH.
+  const pause = input.pause ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const isNew = (key: NormalizedKey) => certificateIdentity(key) === certificateIdentity(newKey);
   let after = await readTarget(fetcher, token, input.target, objectId);
-  let created = after.keys.find(
-    (key) => key.displayName === input.displayName && key.key === input.certificateDerBase64,
-  );
-  for (let attempt = 0; !created && attempt < 5; attempt++) {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+  let created = after.keys.find(isNew);
+  for (let attempt = 0; !created && attempt < 9; attempt++) {
+    await pause(1000);
     after = await readTarget(fetcher, token, input.target, objectId);
-    created = after.keys.find(
-      (key) => key.displayName === input.displayName && key.key === input.certificateDerBase64,
-    );
+    created = after.keys.find(isNew);
   }
   if (
     after.keys.length !== 3 ||
@@ -354,8 +325,6 @@ export async function addRotationCertificate(input: {
     target: input.target,
     slot: input.slot,
     previousActiveSlot,
-    previousActiveKeyId: previousActive.keyId,
-    staleSameSlotKeyId: staleSameSlot.keyId,
     newGraphKeyId: created.keyId,
   };
 }

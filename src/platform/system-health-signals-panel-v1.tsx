@@ -1,16 +1,16 @@
 import { schoolDateTimeTextV1 } from '../../shared/locale-format-v1';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button, Card, Table } from '@heroui/react';
-import { healthDeadlineV1, readHealthJsonV1 } from '../../shared/health-io-v1';
 import {
   isPortalSignalsPageV1,
   signalKeyV1,
   SIGNAL_BODY_BYTES_V1,
-  type PortalSignalsPageV1,
   type PortalSignalPointV1,
 } from '../../shared/portal-signals-v1';
 import { HEALTH_HISTORY_RETENTION_MS_V1 } from '../../shared/system-health-history-v1';
 import { HealthCompactRowsV1 } from './system-health-compact-rows-v1';
+import { postHealthV1 } from './system-health-controller-v1';
+import { useHealthReadV1 } from './system-health-on-demand-v1';
 const names: Record<PortalSignalPointV1['source'], string> = {
   challenge: 'Leitura do acesso',
   login: 'Entrada com senha',
@@ -27,81 +27,21 @@ const outcomes = {
   limited: 'Limite de tentativas',
   failed: 'Falha / indisponível',
 };
-class SignalAccessError extends Error {}
-type State = {
-  data: PortalSignalsPageV1 | null;
-  loading: boolean;
-  error: 'denied' | 'unavailable' | null;
-};
-const initial = (): State => ({ data: null, loading: false, error: null });
-function SignalReader({ onDenied }: Readonly<{ onDenied: () => void }>) {
-  const [state, setState] = useState<State>(initial),
-    [now, setNow] = useState(Date.now);
-  const [important, setImportant] = useState(false);
-  const active = useRef<AbortController | null>(null),
-    denied = useRef(false);
-  const read = useCallback(
-    async (before: string | null) => {
-      if (active.current || denied.current) return;
-      const controller = new AbortController();
-      active.current = controller;
-      setState({ data: null, loading: true, error: null });
-      try {
-        const data = await healthDeadlineV1(
-          async (signal) => {
-            const response = await fetch('/api/platform/system-health/signals', {
-              method: 'POST',
-              credentials: 'same-origin',
-              cache: 'no-store',
-              redirect: 'error',
-              signal,
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ before }),
-            });
-            if (response.status === 401 || response.status === 403) throw new SignalAccessError();
-            if (!response.ok) throw new Error('signals-unavailable');
-            const value = await readHealthJsonV1(response, signal, SIGNAL_BODY_BYTES_V1);
-            if (
-              !isPortalSignalsPageV1(value) ||
-              (before !== null && value.points.some((point) => point.bucketAt >= before))
-            )
-              throw new Error('signals-invalid');
-            return value;
-          },
-          5000,
-          controller.signal,
-        );
-        if (controller.signal.aborted || active.current !== controller) return;
-        setNow(Date.now());
-        setState({ data, loading: false, error: null });
-      } catch (error) {
-        if (controller.signal.aborted || active.current !== controller) return;
-        const lost = error instanceof SignalAccessError;
-        denied.current = lost;
-        setState({ data: null, loading: false, error: lost ? 'denied' : 'unavailable' });
-        if (lost) onDenied();
-      } finally {
-        if (active.current === controller) active.current = null;
-      }
-    },
-    [onDenied],
+async function fetchSignals(before: string | null, signal: AbortSignal) {
+  const value = await postHealthV1(
+    '/api/platform/system-health/signals',
+    { before },
+    isPortalSignalsPageV1,
+    signal,
+    SIGNAL_BODY_BYTES_V1,
   );
-  useEffect(() => {
-    void read(null);
-    const hide = () => {
-      active.current?.abort();
-      active.current = null;
-      setState({ ...initial(), error: denied.current ? 'denied' : null });
-    };
-    window.addEventListener('pagehide', hide);
-    const timer = setInterval(() => setNow(Date.now()), 15_000);
-    return () => {
-      active.current?.abort();
-      active.current = null;
-      clearInterval(timer);
-      window.removeEventListener('pagehide', hide);
-    };
-  }, [read]);
+  if (before !== null && value.points.some((point) => point.bucketAt >= before))
+    throw new Error('signals-invalid');
+  return value;
+}
+function SignalReader({ onDenied }: Readonly<{ onDenied: () => void }>) {
+  const { state, now, read } = useHealthReadV1(fetchSignals, null, onDenied);
+  const [important, setImportant] = useState(false);
   let message = 'Observações recebidas; não representam todos os acessos nem quantidade de alunos.';
   if (state.loading) message = 'Consultando ocorrências…';
   else if (state.error === 'denied') message = 'Acesso às ocorrências não autorizado.';
@@ -133,7 +73,7 @@ function SignalReader({ onDenied }: Readonly<{ onDenied: () => void }>) {
           <Button
             size="sm"
             variant="secondary"
-            isDisabled={state.loading || denied.current}
+            isDisabled={state.loading || state.error === 'denied'}
             onPress={() => {
               void read(null);
             }}
@@ -225,30 +165,15 @@ function SignalReader({ onDenied }: Readonly<{ onDenied: () => void }>) {
 const maxMsText = (ms: number) => `${ms}${ms === 60_000 ? '+' : ''} ms`;
 
 export function SystemHealthSignalsPanelV1({ onDenied }: Readonly<{ onDenied: () => void }>) {
-  const [open, setOpen] = useState(false);
   return (
     <Card variant="default" className="mt-3 min-w-0 overflow-hidden">
       <Card.Header>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Card.Title>Entrada e carregamento</Card.Title>
-          <Button
-            size="sm"
-            variant="secondary"
-            aria-expanded={open}
-            onPress={() => setOpen((value) => !value)}
-          >
-            {open ? 'Fechar ocorrências' : 'Ver ocorrências'}
-          </Button>
-        </div>
-        <Card.Description>
-          Últimos 30 dias · observações parciais · 6 registros por página
-        </Card.Description>
+        <Card.Title>Entrada e carregamento</Card.Title>
+        <Card.Description>Últimos 30 dias · observações parciais</Card.Description>
       </Card.Header>
-      {open ? (
-        <Card.Content className="p-0">
-          <SignalReader onDenied={onDenied} />
-        </Card.Content>
-      ) : null}
+      <Card.Content className="p-0">
+        <SignalReader onDenied={onDenied} />
+      </Card.Content>
     </Card>
   );
 }

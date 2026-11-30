@@ -27,13 +27,7 @@ export function enableStudentDiagnosticsV1(fetcher: typeof fetch = fetch): () =>
           keepalive: true,
           signal: controller.signal,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            version: 1,
-            area: 'student-portal',
-            category,
-            release: 'portal-signals-v1',
-            correlationId: crypto.randomUUID(),
-          }),
+          body: JSON.stringify({ version: 1, category }),
         }),
       )
       .catch(() => undefined)

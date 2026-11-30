@@ -51,8 +51,8 @@ jobs:
     if: needs.scope.outputs.has_changes == 'true'
     uses: ./.github/workflows/student-photo-codec-proof.yml
 
-  # Lint, types, the unit tests (in four parts) and the builds run side by side; only the build
-  # waits for the photo codec. "Lint, types, tests and build" at the end keeps the single gate.
+  # Lint, types, the unit tests (in four parts) and the builds run side by side; only the Pages
+  # Functions bundle waits for the photo codec. "Lint, types, tests and build" keeps the single gate.
   static:
     needs: scope
     if: needs.scope.outputs.has_changes == 'true'
@@ -115,11 +115,51 @@ jobs:
         run: npx vitest run --shard=${{ matrix.shard }}/4
 
   verify:
-    needs: [scope, photo-codec]
+    needs: scope
     if: needs.scope.outputs.has_changes == 'true'
     name: Build and runtime checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build and runtime checks
+        run: npm run verify:build
+
+      - name: Package production Portal Worker exactly as deployed
+        run: ./node_modules/.bin/wrangler deploy --config wrangler.student-portal.jsonc --env production --dry-run --outdir node_modules/.cache/student-portal-production
+
+      - name: Keep build outputs for staging
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verify-build-outputs
+          path: |
+            dist/
+            node_modules/.cache/student-portal-edge/
+            node_modules/.cache/public-portal-demo/
+            node_modules/.cache/public-demo-worker/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 1
+
+  stage:
+    needs: [scope, photo-codec, verify]
+    if: needs.scope.outputs.has_changes == 'true'
+    name: Bundle Functions and stage production inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -141,17 +181,24 @@ jobs:
           name: student-photo-codec-proof-v1
           path: node_modules/.cache/student-photo-codec-v1
 
+      - name: Restore build outputs from this exact workflow
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verify-build-outputs
+          path: .
+
       - name: Verify codec provenance before bundling
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: node scripts/student-photos/verify-codec-artifact-v1.mjs
 
-      - name: Build and runtime checks
-        run: npm run verify:build
-
       - name: Bundle administrative Pages Functions with the actual codec
-        run: ./node_modules/.bin/wrangler pages functions build --outdir node_modules/.cache/photo-pages-build --compatibility-date 2026-08-24 --compatibility-flags nodejs_compat
+        run: |
+          set -euo pipefail
+          compat_args="$(node -p "const c = JSON.parse(require('node:fs').readFileSync('wrangler.jsonc', 'utf8')); ['--compatibility-date', c.compatibility_date, '--compatibility-flags', ...c.compatibility_flags].join(' ')")"
+          read -r -a compat <<< "$compat_args"
+          ./node_modules/.bin/wrangler pages functions build --outdir node_modules/.cache/photo-pages-build "${compat[@]}"
 
       - name: Stage exact validated production inputs
         if: github.event_name == 'pull_request'
@@ -163,10 +210,9 @@ jobs:
           rm -rf production-inputs
           mkdir -p production-inputs/node_modules/.cache
           cp -a dist production-inputs/dist
-          cp -a node_modules/.cache/student-photo-codec-v1 production-inputs/node_modules/.cache/student-photo-codec-v1
-          cp -a node_modules/.cache/student-portal-edge production-inputs/node_modules/.cache/student-portal-edge
-          cp -a node_modules/.cache/public-portal-demo production-inputs/node_modules/.cache/public-portal-demo
-          cp -a node_modules/.cache/public-demo-worker production-inputs/node_modules/.cache/public-demo-worker
+          for cache in student-photo-codec-v1 student-portal-edge public-portal-demo public-demo-worker; do
+            cp -a "node_modules/.cache/$cache" "production-inputs/node_modules/.cache/$cache"
+          done
           node --experimental-strip-types scripts/ci/provenance-v1.ts write validate-pull-request production-inputs/validate-provenance.json
           test -f production-inputs/dist/index.html
           # Verify the ACTUAL Pages artifact invokes the collector browser handlers.
@@ -186,17 +232,21 @@ jobs:
           retention-days: 90
 
   gate:
-    needs: [scope, static, unit-tests, verify]
-    if: always() && needs.scope.outputs.has_changes == 'true'
+    needs: [scope, static, unit-tests, verify, stage]
+    if: always()
     name: Lint, types, tests and build
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Every part passed
         env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          HAS_CHANGES: ${{ needs.scope.outputs.has_changes }}
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           set -euo pipefail
+          [ "$SCOPE_RESULT" = success ] || { echo "::error::Scope detection failed (${SCOPE_RESULT})."; exit 1; }
+          [ "$HAS_CHANGES" = true ] || { echo 'No effective changes.'; exit 0; }
           echo "Results: ${RESULTS}"
           for result in ${RESULTS}; do
             if [ "$result" != "success" ]; then

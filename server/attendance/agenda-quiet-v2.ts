@@ -8,13 +8,13 @@ import type {
  * or report time until 5 after it, every 30 s. Same numbers as AGENDA_LEAD_SECONDS,
  * AGENDA_TAIL_SECONDS and QUIET_REFRESH_SECONDS in the Coletor's frequency_runtime.py.
  */
-export const AGENDA_LEAD_SECONDS_V2 = 600;
-export const AGENDA_TAIL_SECONDS_V2 = 300;
+const AGENDA_LEAD_SECONDS_V2 = 600;
+const AGENDA_TAIL_SECONDS_V2 = 300;
 // Shorter than the 10 min lead: a collection time created or moved in the ADM at least 10 min
 // ahead is always seen before its near window starts.
-export const QUIET_REFRESH_SECONDS_V2 = 540;
+const QUIET_REFRESH_SECONDS_V2 = 540;
 /** A computer is online when seen within this many seconds: 2 min near the agenda, one quiet refresh plus 2 min away from it. */
-export const ONLINE_NEAR_SECONDS_V2 = 120;
+const ONLINE_NEAR_SECONDS_V2 = 120;
 export const ONLINE_QUIET_SECONDS_V2 = QUIET_REFRESH_SECONDS_V2 + ONLINE_NEAR_SECONDS_V2;
 
 const DAY_MS = 86_400_000;

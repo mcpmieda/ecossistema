@@ -41,14 +41,7 @@ it('does no startup traffic and sends at most one report per category without cr
       keepalive: true,
     });
     const body = JSON.parse(String(init!.body));
-    expect(Object.keys(body).sort()).toEqual([
-      'area',
-      'category',
-      'correlationId',
-      'release',
-      'version',
-    ]);
-    expect(body.area).toBe('student-portal');
+    expect(Object.keys(body).sort()).toEqual(['category', 'version']);
   }
 });
 it('does not retry a broken receiver or send while offline', async () => {
