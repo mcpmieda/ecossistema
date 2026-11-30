@@ -1,9 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import {
-  boundStudentsFromNamesV1,
-  holdManualNameMismatchesV1,
-} from '../../../server/gradebook/application/import/unbound-students-v1';
+import { holdManualRelationChecksV1 } from '../../../server/gradebook/application/import/unbound-students-v1';
 import { studentKeyV1 } from '../../../server/gradebook/onedrive-sync/server-audit-v1';
 import {
   inspectGradebookImportPersistenceRequestV9,
@@ -43,7 +40,7 @@ const relation = new Map([
 
 describe('rule 14 in the manual import', () => {
   it('holds the grades of two students swapped in the workbook and reports each one', () => {
-    const { request: checked, warnings } = holdManualNameMismatchesV1(
+    const { request: checked, warnings } = holdManualRelationChecksV1(
       request([
         ['SYN-A', 12, 'JOAO SINTETICO PEREIRA'],
         ['SYN-A', 13, 'MARIA SINTETICA SOUZA'],
@@ -66,17 +63,27 @@ describe('rule 14 in the manual import', () => {
 
   it('changes nothing for a tab that sends no names', () => {
     const original = request();
-    const { request: checked, warnings } = holdManualNameMismatchesV1(original, relation);
+    const { request: checked, warnings } = holdManualRelationChecksV1(original, relation);
     expect(warnings).toEqual([]);
     expect(checked).toEqual(original);
   });
 
-  it('derives the bound numbers from the same Relação read', () => {
-    expect([...boundStudentsFromNamesV1(relation)].sort()).toEqual([
-      'SYN-A:12',
-      'SYN-A:13',
-      'SYN-A:14',
+  it('leaves out a student the Relação does not have and holds a swapped name, reported in that order', () => {
+    const { request: checked, warnings } = holdManualRelationChecksV1(
+      request([['SYN-A', 12, 'JOAO SINTETICO PEREIRA']]),
+      new Map([...relation].filter(([key]) => key !== studentKeyV1('SYN-A', 13))),
+    );
+    expect(warnings).toEqual([
+      { code: 'student-not-in-relation', classCode: 'SYN-A', number: 13 },
+      { code: 'student-name-mismatch', classCode: 'SYN-A', number: 12 },
     ]);
+    const offer = checked.ofertas[0]!;
+    expect(offer.trimestres.map((term) => term.alunos.map(([numero]) => numero))).toEqual([
+      [12, 14],
+      [12, 14],
+      [12, 14],
+    ]);
+    expect(offer.recuperacao).toEqual([]);
   });
 
   it('accepts the names in the transport and refuses malformed ones', () => {

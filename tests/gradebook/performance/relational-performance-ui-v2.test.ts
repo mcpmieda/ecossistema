@@ -44,7 +44,6 @@ const cell = {
   sourceReferenceMilli: 24000,
   sourceComparison: 'match',
   recoveryApplicable: false,
-  warningCodes: [],
 };
 const student = {
   id: 1,
@@ -92,13 +91,8 @@ const matrix = {
   statistics: {
     classRows: 2,
     visibleRows: 2,
-    eligibleRows: 2,
-    recoveryUnknownRows: 0,
     consideredCells: 2,
     completeCells: 1,
-    noShowCells: 0,
-    incompleteCells: 1,
-    attentionRows: 1,
   },
 };
 const request: PerformanceRequestV2 = {

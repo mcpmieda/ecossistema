@@ -87,21 +87,13 @@ describe('year reset V1 HTTP and UI boundary', () => {
     }
   });
 
-  it('is admin-only, no-store and fail-closed behind the PostgreSQL production gate', async () => {
+  it('is admin-only, no-store and fail-closed without the PostgreSQL database', async () => {
     expect((await http(null)).status).toBe(401);
     expect((await http('PROFESSOR')).status).toBe(403);
     const allowed = await http('ADMINISTRADOR');
     expect(allowed.status).toBe(503);
     expect(allowed.headers.get('Cache-Control')).toContain('no-store');
     expect(await allowed.json()).toEqual({ contractVersion: 1, state: 'unavailable' });
-    expect(
-      (
-        await http('ADMINISTRADOR', {
-          RUNTIME_ENVIRONMENT: 'production',
-          GRADEBOOK_PRODUCTION_ENABLED: 'false',
-        })
-      ).status,
-    ).toBe(503);
   });
 
   it('validates requests and responses without trusting malformed network payloads', async () => {

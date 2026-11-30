@@ -1,7 +1,6 @@
 import { ACCESS_AREA_IDS } from '../../../shared/platform-contract';
 import type { ViewPreferencesResponseV1 } from '../../../shared/gradebook-contracts/settings/view-preferences-v1';
-import { AuthenticationError, requireAuth } from '../../auth/session';
-import { AuthorizationError } from '../../auth/roles';
+import { requireAuth } from '../../auth/session';
 import type { RuntimeEnv } from '../../env';
 import {
   enforceOfficialOrigin,
@@ -10,9 +9,10 @@ import {
   NO_STORE_HEADERS_V1,
   readBoundedJson,
 } from '../../http/security';
+import { failureStateOfV1, requestErrorStatusV1 } from '../../http/request-error-v1';
 import { createViewPreferencesServiceV1 } from '../application/settings/view-preferences-v1';
 import { authorizeGradebookRuntimeV1 } from '../authorization-v1';
-import type { GradebookPostgresWritePortV1 } from '../persistence/postgres/postgres-database-v1';
+import type { GradebookPostgresTransactionalPortV1 } from '../persistence/postgres/postgres-database-v1';
 
 export const VIEW_PREFERENCES_ROUTE_V1 = '/api/gradebook/view-preferences';
 
@@ -50,22 +50,13 @@ export async function handleViewPreferencesRequestV1(
     authorizeGradebookRuntimeV1(session, ACCESS_AREA_IDS);
     actorId = session.oid;
   } catch (cause) {
-    if (cause instanceof AuthenticationError) return failure('not-authorized', 401);
-    if (cause instanceof AuthorizationError) return failure('not-authorized', 403);
-    return failure('unavailable', 503);
+    const status = requestErrorStatusV1(cause, 503);
+    return failure(failureStateOfV1(status), status);
   }
 
-  const environment = env.RUNTIME_ENVIRONMENT ?? 'production';
-  if (
-    env.GRADEBOOK_STORAGE_PROVIDER !== 'postgres' ||
-    !['production', 'local', 'preview'].includes(environment) ||
-    (environment === 'production' && env.GRADEBOOK_PRODUCTION_ENABLED !== 'true') ||
-    !env.GRADEBOOK_DATABASE
-  )
-    return failure('unavailable', 503);
-
+  if (!env.GRADEBOOK_DATABASE) return failure('unavailable', 503);
   const service = createViewPreferencesServiceV1(
-    env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
+    env.GRADEBOOK_DATABASE as GradebookPostgresTransactionalPortV1,
   );
   if (request.method === 'GET') {
     const value = await service.read(actorId);

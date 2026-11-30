@@ -217,7 +217,7 @@ describe('materialização multi-ano e R/R terminal', () => {
           calculatedAnnual: { label: 'REPROVADO' },
         },
       ],
-      statistics: { incompleteCells: 0, attentionRows: 1 },
+      statistics: { consideredCells: 1, completeCells: 0 },
     });
 
     const dashboard = await createPerformanceDashboardV5(database).execute({

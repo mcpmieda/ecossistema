@@ -1,7 +1,6 @@
 import type { RuntimeEnv } from '../../../env';
 import {
   createGradebookPostgresDatabaseV1,
-  type GradebookPostgresFailureDiagnosticV1,
   type GradebookPostgresDatabaseV1,
 } from './postgres-database-v1';
 import { lazyGradebookDatabaseV1 } from './lazy-gradebook-database-v1';
@@ -19,16 +18,12 @@ function requireHyperdriveConnectionString(env: RuntimeEnv): string {
     throw new Error('gradebook-official-postgres-binding-missing');
   return binding.connectionString;
 }
-export const GRADEBOOK_POSTGRES_FAILURE_HEADER_V1 = 'X-Gradebook-Postgres-Failure';
 function withProviderHeader(
   response: Response,
   provider: GradebookStorageProviderV1 | 'unconfigured',
-  diagnostic: GradebookPostgresFailureDiagnosticV1 | null = null,
 ): Response {
   const headers = new Headers(response.headers);
   headers.set('X-Gradebook-Storage-Provider', provider);
-  if (diagnostic !== null)
-    headers.set(GRADEBOOK_POSTGRES_FAILURE_HEADER_V1, JSON.stringify(diagnostic));
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -69,11 +64,17 @@ export async function withOfficialGradebookDatabaseV1(
           headers: { 'Cache-Control': 'no-store', 'X-Gradebook-Storage-Provider': 'unconfigured' },
         },
       );
-    return withProviderHeader(
-      response,
-      configured ? 'postgres' : 'unconfigured',
-      response.status >= 500 ? database.lastFailure() : null,
-    );
+    // The handlers answer 503 without the cause; the closed PostgreSQL diagnostic goes to the logs.
+    const diagnostic = response.status >= 500 ? database.lastFailure() : null;
+    if (diagnostic !== null)
+      console.error(
+        JSON.stringify({
+          message: 'gradebook_postgres_failure',
+          status: response.status,
+          ...diagnostic,
+        }),
+      );
+    return withProviderHeader(response, configured ? 'postgres' : 'unconfigured');
   } finally {
     await database.close();
   }

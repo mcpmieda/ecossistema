@@ -3,8 +3,7 @@ import {
   assessmentNamesRequestSchemaV1,
   type AssessmentNamesResponseV1,
 } from '../../../shared/gradebook-contracts/settings/assessment-names-v1';
-import { AuthenticationError, requireAuth } from '../../auth/session';
-import { AuthorizationError } from '../../auth/roles';
+import { requireAuth } from '../../auth/session';
 import type { RuntimeEnv } from '../../env';
 import {
   enforceOfficialOrigin,
@@ -13,6 +12,7 @@ import {
   NO_STORE_HEADERS_V1,
   readBoundedJson,
 } from '../../http/security';
+import { failureStateOfV1, requestErrorStatusV1 } from '../../http/request-error-v1';
 import { createAssessmentNamesServiceV1 } from '../application/settings/assessment-names-v1';
 import { authorizeGradebookRuntimeV1 } from '../authorization-v1';
 import type { GradebookPostgresWritePortV1 } from '../persistence/postgres/postgres-database-v1';
@@ -58,9 +58,8 @@ export function createAssessmentNamesRequestHandlerV1() {
       session = await requireAuth(request, env);
       authorizeGradebookRuntimeV1(session);
     } catch (cause) {
-      if (cause instanceof AuthenticationError) return failure('not-authorized', 401);
-      if (cause instanceof AuthorizationError) return failure('not-authorized', 403);
-      return failure('unavailable', 503);
+      const status = requestErrorStatusV1(cause, 503);
+      return failure(failureStateOfV1(status), status);
     }
 
     let payload: unknown;
@@ -68,16 +67,6 @@ export function createAssessmentNamesRequestHandlerV1() {
       payload = await readBoundedJson(request, 8192);
     } catch (cause) {
       return failure('invalid-request', cause instanceof HttpError ? cause.status : 400);
-    }
-
-    const environment = env.RUNTIME_ENVIRONMENT ?? 'production';
-    if (
-      env.GRADEBOOK_STORAGE_PROVIDER !== 'postgres' ||
-      !['production', 'local', 'preview'].includes(environment) ||
-      (environment === 'production' && env.GRADEBOOK_PRODUCTION_ENABLED !== 'true') ||
-      !env.GRADEBOOK_DATABASE
-    ) {
-      return failure('unavailable', 503);
     }
 
     try {

@@ -188,10 +188,8 @@ describe('applicable parallel coverage with BN-DEC-035 numeric exception', () =>
           ...eligible.matrix.statistics,
           classRows: 2,
           visibleRows: 2,
-          eligibleRows: 2,
           consideredCells: 2,
           completeCells: 2,
-          incompleteCells: 0,
         },
       };
       const projections = new Map([...eligible.projections, ...exempt.projections]);

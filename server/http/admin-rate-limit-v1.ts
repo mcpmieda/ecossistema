@@ -57,7 +57,6 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   '/api/gradebook/council-workspace': { methods: ['POST'], operation: 'write', bodyBytes: 16384 },
   '/api/gradebook/assessment-names': { methods: ['POST'], operation: 'write', bodyBytes: 8192 },
   '/api/gradebook/year-reset': { methods: ['POST'], operation: 'write', bodyBytes: 2048 },
-  '/api/gradebook/audit-treatment': { methods: ['POST'], operation: 'write', bodyBytes: 96000 },
   '/api/gradebook/onedrive-sync': { methods: ['POST'], operation: 'write' },
   '/api/gradebook/frequency/v2': { methods: ['POST'], operation: 'write' },
   '/api/gradebook/view-preferences': { methods: ['GET', 'PUT'], operation: 'read' },
@@ -155,11 +154,6 @@ export function classifyAdminOperationV1(
     return 'read';
   if (path === PUBLIC_DEMO_ADMIN_PATH_V1 && Object.keys(payload).length === 0) return 'read';
   if (path === '/api/gradebook/year-reset' && operation === 'preview') return 'read';
-  if (
-    path === '/api/gradebook/audit-treatment' &&
-    ['context', 'history'].includes(String(operation))
-  )
-    return 'read';
   return routes[path]?.operation ?? 'write';
 }
 

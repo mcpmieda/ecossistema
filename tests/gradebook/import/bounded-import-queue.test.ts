@@ -66,15 +66,6 @@ vi.mock('../../../src/features/gradebook/import/import-persistence-client-v9', (
   persistGradebookCanonicalImportV9: mocks.persist,
 }));
 
-const emptyWrites = {
-  logicalSources: 0,
-  sourceFileVersions: 0,
-  importBatchVersions: 0,
-  assessmentComponentVersions: 0,
-  academicRecordVersions: 0,
-  logicalSourceRecordAssociationVersions: 0,
-  total: 0,
-};
 function confirmed(): {
   readonly response: GradebookImportPersistenceResponseV9;
   readonly serverMs: null;
@@ -83,19 +74,7 @@ function confirmed(): {
     response: {
       transportVersion: 9,
       state: 'no-changes',
-      summary: {
-        assessmentDefinitions: { total: 0, resolved: 0, blocked: 0 },
-        assessmentComponents: { unchanged: 0, new: 0, changed: 0, blocked: 0 },
-        academicRecords: {
-          unchanged: 0,
-          new: 0,
-          changed: 0,
-          missingFromNewSource: 0,
-          blocked: 0,
-        },
-        plannedWrites: emptyWrites,
-        committedWrites: emptyWrites,
-      },
+      summary: { committedWrites: { academicRecordVersions: 0, total: 0 } },
     },
     serverMs: null,
   };

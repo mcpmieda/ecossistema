@@ -14,13 +14,11 @@ import {
   type AnalysisReadingV3,
 } from '../../../../../shared/gradebook-contracts/performance/performance-analysis-v3';
 
-import {
-  SIMPLIFIED_TERM_MAXIMUM_MILLI_V1,
-  simplifiedQualitativeRecordedMaximumV1,
-} from '../../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
+import { simplifiedQualitativeRecordedMaximumV1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
+import { meetsAnnualMinimumMilliV1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
 import {
   type GradebookPostgresWritePortV1,
-  type GradebookPostgresTransactionV1,
+  transactionalDatabaseV1,
 } from '../../../persistence/postgres/postgres-database-v1';
 
 import {
@@ -30,7 +28,6 @@ import {
 import { readRelationalPerformanceV2 } from './relational-performance-v2';
 
 const TERMS = [1, 2, 3] as const;
-const ANNUAL_MAXIMUM = TERMS.reduce((sum, term) => sum + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term], 0);
 type Column = PerformanceAnalysisV3['columns'][number];
 type RawReading = Pick<
   AnalysisReadingV3,
@@ -129,10 +126,7 @@ function reading(
     bucket = 'incomplete';
   } else if (percent === null) {
     bucket = 'unscaled';
-  } else if (
-    BigInt(raw.valueMilli!) * BigInt(ANNUAL_MAXIMUM) >=
-    BigInt(raw.maximumMilli!) * BigInt(minimum)
-  ) {
+  } else if (meetsAnnualMinimumMilliV1(raw.valueMilli!, raw.maximumMilli!, minimum)) {
     bucket = 'above';
   } else {
     bucket = 'below';
@@ -264,12 +258,9 @@ export function createPerformanceAnalysisV3(database: GradebookPostgresWritePort
     async execute(input: unknown): Promise<PerformanceAnalysisResponseV3> {
       const parsed = performanceAnalysisRequestSchemaV3.safeParse(input);
       if (!parsed.success) return { transportVersion: 3, state: 'invalid-request' };
-      if (!('transaction' in database) || typeof database.transaction !== 'function')
-        return { transportVersion: 3, state: 'unavailable' };
+      const db = transactionalDatabaseV1(database);
+      if (!db) return { transportVersion: 3, state: 'unavailable' };
       const request = parsed.data;
-      const db = database as GradebookPostgresWritePortV1 & {
-        transaction<T>(operation: (tx: GradebookPostgresTransactionV1) => Promise<T>): Promise<T>;
-      };
       return db.transaction(async (tx) => {
         await tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
         let projections: ReadonlyMap<number, readonly PerformanceProjectionV2[]> = new Map();

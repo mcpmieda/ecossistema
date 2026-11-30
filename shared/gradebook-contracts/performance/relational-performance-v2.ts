@@ -3,10 +3,7 @@ import {
   GRADEBOOK_ACADEMIC_YEAR_MAX_V2,
   GRADEBOOK_ACADEMIC_YEAR_MIN_V2,
 } from '../academic-year-v2';
-import {
-  SIMPLIFIED_ENGINE_WARNING_CODES_V1,
-  SIMPLIFIED_INSTRUMENT_SLOTS_V1,
-} from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
+import { SIMPLIFIED_INSTRUMENT_SLOTS_V1 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import { SIMPLIFIED_VISIBLE_ANNUAL_RESULTS_V1 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1';
 import { INSTRUMENT_DESCRIPTION_MAX_CHARS_V9 } from '../imports/import-persistence-transport-v9';
 
@@ -128,7 +125,6 @@ const cell = z
     sourceReferenceMilli: milli.nullable(),
     sourceComparison: comparison,
     recoveryApplicable: z.boolean().nullable(),
-    warningCodes: z.array(z.enum(SIMPLIFIED_ENGINE_WARNING_CODES_V1)).max(32),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -184,13 +180,8 @@ const statistics = z
   .object({
     classRows: count,
     visibleRows: count,
-    eligibleRows: count,
-    recoveryUnknownRows: count,
     consideredCells: count,
     completeCells: count,
-    noShowCells: count,
-    incompleteCells: count,
-    attentionRows: count,
   })
   .strict();
 const ready = {

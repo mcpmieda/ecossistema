@@ -12,7 +12,7 @@ import type { PerformanceAnalysisV3 } from '../../../../../shared/gradebook-cont
 import type { PerformanceProjectionV2 } from '../../results/relational-performance-facts-v2';
 import {
   type GradebookPostgresWritePortV1,
-  type GradebookPostgresTransactionV1,
+  transactionalDatabaseV1,
 } from '../../../persistence/postgres/postgres-database-v1';
 
 import { buildPerformanceAnalysisV3 } from './performance-analysis-v3';
@@ -103,13 +103,9 @@ export function createPerformanceDashboardV5(database: GradebookPostgresWritePor
     async execute(input: unknown): Promise<PerformanceDashboardResponseV5> {
       const parsed = performanceDashboardRequestSchemaV5.safeParse(input);
       if (!parsed.success) return { transportVersion: 5, state: 'invalid-request' };
-      if (!('transaction' in database) || typeof database.transaction !== 'function') {
-        return { transportVersion: 5, state: 'unavailable' };
-      }
+      const db = transactionalDatabaseV1(database);
+      if (!db) return { transportVersion: 5, state: 'unavailable' };
       const request = parsed.data;
-      const db = database as GradebookPostgresWritePortV1 & {
-        transaction<T>(operation: (tx: GradebookPostgresTransactionV1) => Promise<T>): Promise<T>;
-      };
       return db.transaction(async (tx) => {
         await tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
         let projections: ReadonlyMap<number, readonly PerformanceProjectionV2[]> = new Map();

@@ -291,6 +291,8 @@ Consequências aceitas pelo responsável:
 - Portal do Aluno: a edição aprovada usa a mesma cobertura; a autoridade final continua exigindo concordância com AM/U da fonte.
 - Conselho: a elegibilidade segue o resultado anual calculado.
 
+Desde 30/11/2026 (auditoria ENX-207, decisão D19), o motor não tem mais a classificação de componente `in-progress` nem os estados nulos de `recoveryRequired` e `applicable`, que só existiam para a cobertura incompleta; o resultado anual fica EM CURSO apenas sem componentes. `coverage.complete` continua no transporte.
+
 Não muda: zero digitado continua zero; AM/U importadas não são sobrescritas; snapshots e boletins já emitidos não são reinterpretados; as leituras por instrumento (lente Avaliações e atividades para revisar) continuam considerando apenas notas lançadas.
 
 Participação segue a mesma leitura: instrumento de participação com máximo conhecido e sem nota mantém seu máximo no denominador e soma zero; instrumento sem máximo conhecido continua fora. A variação entre trimestres não exige mais preenchimento completo.
@@ -371,7 +373,7 @@ Sem alteração de contrato HTTP, schema, migration, cálculo acadêmico ou publ
 
 Não entram: recalcular o AM (a planilha já calcula) e nota que sumiu (pode ser correção do professor).
 
-**Tela.** A Auditoria vira só leitura, com uma aba por problema, contagem em cada aba e lista curta por planilha. O Centro ADM não corrige nem trata achados: o professor corrige a planilha e a próxima importação, automática ou manual, tira o problema da lista. Os botões Reconhecer e Adicionar anotação saem da tela; a rota e a tabela de tratamento (#674) ficam sem uso pela interface.
+**Tela.** A Auditoria vira só leitura, com uma aba por problema, contagem em cada aba e lista curta por planilha. O Centro ADM não corrige nem trata achados: o professor corrige a planilha e a próxima importação, automática ou manual, tira o problema da lista. Os botões Reconhecer e Adicionar anotação saem da tela; a rota e a tabela de tratamento (#674) ficam sem uso pela interface. (Rota, serviço e contrato retirados em 30/11/2026 — auditoria ENX-001, decisão D19 de 29/11/2026; a `gradebook-simplified/0026` remove a tabela depois do deploy.)
 
 Sem alteração de contrato HTTP, schema, migration ou publicação do Portal.
 

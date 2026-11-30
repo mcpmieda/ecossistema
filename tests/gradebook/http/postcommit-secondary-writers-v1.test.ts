@@ -2,7 +2,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { RuntimeEnv } from '../../../server/env';
 import { createAssessmentNamesRequestHandlerV1 } from '../../../server/gradebook/http/assessment-names-routes-v1';
-import { createImportDiagnosticTreatmentRequestHandlerV1 } from '../../../server/gradebook/http/import-diagnostic-treatment-routes-v1';
 
 const mocks = vi.hoisted(() => ({ execute: vi.fn(), authorize: vi.fn(), auth: vi.fn() }));
 vi.mock('../../../server/auth/session', async (importOriginal) => ({
@@ -14,9 +13,6 @@ vi.mock('../../../server/gradebook/authorization-v1', () => ({
 }));
 vi.mock('../../../server/gradebook/application/settings/assessment-names-v1', () => ({
   createAssessmentNamesServiceV1: () => ({ execute: mocks.execute }),
-}));
-vi.mock('../../../server/gradebook/application/audit/import-diagnostic-treatment-v1', () => ({
-  createImportDiagnosticTreatmentServiceV1: () => ({ execute: mocks.execute }),
 }));
 const env = {
   OFFICIAL_ORIGIN: 'https://admin.example.test',
@@ -66,18 +62,4 @@ it('assessment save notifies only after committed service completion and skips r
     await handler(request('assessment-names', payload), env, notify);
   }
   expect(notify).not.toHaveBeenCalled();
-});
-
-it('audit treatment only notifies a successful committed record, not a history read or rejection', async () => {
-  const handler = createImportDiagnosticTreatmentRequestHandlerV1(),
-    notify = vi.fn();
-  for (const result of [
-    { state: 'ready', operation: 'history' },
-    { state: 'not-found' },
-    { state: 'ready', operation: 'record' },
-  ]) {
-    mocks.execute.mockResolvedValueOnce(result);
-    await handler(request('audit-treatment', {}), env, notify);
-  }
-  expect(notify).toHaveBeenCalledExactlyOnceWith(session);
 });

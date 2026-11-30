@@ -53,37 +53,12 @@ export interface GradebookImportTermResultObservationsV4 {
   readonly annualAccumulatedTotal: GradebookImportResultCellObservationV4;
 }
 
-/** Counts of one import, planned and written. */
-interface ImportWriteCountsV9 {
-  readonly logicalSources: number;
-  readonly sourceFileVersions: number;
-  readonly importBatchVersions: number;
-  readonly assessmentComponentVersions: number;
-  readonly academicRecordVersions: number;
-  readonly logicalSourceRecordAssociationVersions: number;
-  readonly total: number;
-}
+/** Rows one import wrote: notes and closings (shown as new grades) and everything in total. */
 interface ImportPersistenceSummaryV9 {
-  readonly assessmentDefinitions: {
+  readonly committedWrites: {
+    readonly academicRecordVersions: number;
     readonly total: number;
-    readonly resolved: number;
-    readonly blocked: number;
   };
-  readonly assessmentComponents: {
-    readonly unchanged: number;
-    readonly new: number;
-    readonly changed: number;
-    readonly blocked: number;
-  };
-  readonly academicRecords: {
-    readonly unchanged: number;
-    readonly new: number;
-    readonly changed: number;
-    readonly missingFromNewSource: number;
-    readonly blocked: number;
-  };
-  readonly plannedWrites: ImportWriteCountsV9;
-  readonly committedWrites: ImportWriteCountsV9;
 }
 export const GRADEBOOK_IMPORT_PERSISTENCE_BODY_BYTES_V9 = 2_000_000;
 

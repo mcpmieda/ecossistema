@@ -239,7 +239,7 @@ describe('H1/H2: real V11 idempotency against ordered relational and Portal fact
     const beforeNotes = await currentNotes();
     const first = await stableThree({ ...notes(), professor: '  Synthetic Teacher  ' });
     expect(first.response).toMatchObject({
-      summary: { committedWrites: { total: 1, academicRecordVersions: 1 } },
+      summary: { committedWrites: { total: 1, academicRecordVersions: 0 } },
     });
     expect(first.counts.dml).toEqual({ 'professor:update': { statements: 1, affectedRows: 1 } });
     expect(first.diagnostics.confirmed?.professor.update).toBe(1);
@@ -666,8 +666,11 @@ describe('H1/H2: real V11 idempotency against ordered relational and Portal fact
       );
       expect(first.response).toMatchObject({ summary: { committedWrites: { total: dmlRows } } });
       expect(dmlRows).toBe(expectedNotes + students * 4 + slots.length * 3 + 4);
-      // Legacy academicRecordVersions counts all committed writes except importacao,
-      // including catalogs/history; it is not the number of notes.
+      // academicRecordVersions counts only the note and closing rows, not the closing history
+      // (three AM rows per student) nor catalogs (BUG-057).
+      expect(first.response).toMatchObject({
+        summary: { committedWrites: { academicRecordVersions: expectedNotes + students } },
+      });
       expect(first.metrics.bufferedLogicalMutations).toBe(expectedNotes + students * 4);
       expect(JSON.stringify(first.counts)).not.toContain('SYNTHETIC');
     },

@@ -17,7 +17,7 @@ Solicitação do responsável em 09/10/2026: retirar Centrais e adaptar seus con
 | `operational-workspace-client-v2.ts`, operação `bootstrap` | `GradebookYearProvider`                                              | Preservado: lista de anos, recarga e isolamento global       |
 | Mesmo cliente, operação `search` de turmas                 | `createPortalClassCatalogV2` / Painel do Aluno                       | Preservado: inclui turmas sem contas                         |
 | `operational-workspace-request-gate.ts`                    | `useRelationalPerformanceV2` e `usePerformanceAnalyticsV6`           | Preservado: cancelamento e descarte de respostas obsoletas   |
-| Contrato V2 e `/api/gradebook/operational-workspace`       | Consumidores acima e compatibilidade das leituras `context`/`center` | Preservados sem mudança de formato ou autorização            |
+| Contrato V2 e `/api/gradebook/operational-workspace`       | Consumidores acima e compatibilidade das leituras `context`/`center` | Preservados sem mudança de formato ou autorização; `context`/`center` saíram em 30/11/2026 (ENX-002, D19) |
 | Relação/cadastros anuais, vínculos e ofertas               | Importação, Desempenho, Conselho, Boletins, Relatórios e Portal      | Preservados; não há DDL, DML, migration ou exclusão de dados |
 
 Arquivos retirados: `src/platform/gradebook-operational-surface.tsx`, `src/features/gradebook/operational-workspace/relational-workspace-page-v2.tsx` e `src/features/gradebook/operational-workspace/use-relational-workspace-v2.ts`. Não remover o diretório inteiro pelo nome: o cliente e o request-gate ainda possuem consumidores.

@@ -43,7 +43,13 @@ function fakeDatabase() {
       return { rows: [], changes: 0 };
     },
   };
-  return { port, rows };
+  return {
+    port: {
+      ...port,
+      transaction: <T>(run: (db: typeof port) => Promise<T>): Promise<T> => run(port),
+    },
+    rows,
+  };
 }
 
 describe('view preferences v1', () => {
@@ -108,6 +114,11 @@ describe('view preferences v1', () => {
     expect((await service.save(ACTOR, { views: { big: 'x'.repeat(3000) } })).state).toBe(
       'invalid-request',
     );
+    // Counted in UTF-8 bytes, as the table's CHECK does: 1400 three-byte characters do not fit.
+    expect((await service.save(ACTOR, { views: { big: '€'.repeat(1400) } })).state).toBe(
+      'invalid-request',
+    );
+    expect((await service.save(ACTOR, { views: { fits: '€'.repeat(600) } })).state).toBe('ready');
     expect((await service.save(ACTOR, { views: {} })).state).toBe('invalid-request');
     expect((await service.save(ACTOR, { views: { a: 1 }, extra: true })).state).toBe(
       'invalid-request',
@@ -119,6 +130,7 @@ describe('view preferences v1', () => {
     const failing = {
       query: () => Promise.reject(new Error('down')),
       executeNative: () => Promise.reject(new Error('down')),
+      transaction: () => Promise.reject(new Error('down')),
     };
     const service = createViewPreferencesServiceV1(failing);
     expect((await service.read(ACTOR)).state).toBe('unavailable');

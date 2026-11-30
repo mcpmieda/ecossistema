@@ -30,7 +30,6 @@ const COUNT_ITEMS = [
   ['closures', 'Fechamentos'],
   ['imports', 'Importações'],
   ['diagnostics', 'Diagnósticos atuais'],
-  ['auditTrail', 'Trilha de auditoria'],
   ['council', 'Registros de Conselho'],
   ['histories', 'Demais históricos'],
   ['reconciliation', 'Conciliação e relatórios cadastrais'],

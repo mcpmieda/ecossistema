@@ -1,6 +1,5 @@
 import {
   performanceResultCountsV2,
-  performanceResponseSchemaV2,
   type PerformanceMatrixV2,
 } from '../../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import {
@@ -19,16 +18,18 @@ import {
 } from '../../../../../shared/gradebook-contracts/performance/performance-analysis-v3';
 import {
   performanceCellV2,
-  performanceRecoveryCellIsRelevantV2,
   type PerformanceProjectionV2,
 } from '../../results/relational-performance-facts-v2';
 import {
   type GradebookPostgresWritePortV1,
-  type GradebookPostgresTransactionV1,
+  transactionalDatabaseV1,
 } from '../../../persistence/postgres/postgres-database-v1';
 
 import { buildPerformanceAnalysisV3 } from './performance-analysis-v3';
-import { readRelationalPerformanceV2 } from './relational-performance-v2';
+import {
+  performanceMatrixStatisticsV2,
+  readRelationalPerformanceV2,
+} from './relational-performance-v2';
 
 /** The same class read projected on another trimester; no query. */
 export function projectReferenceMatrix(
@@ -47,34 +48,13 @@ export function projectReferenceMatrix(
       ),
     };
   });
-  const eligible = rows.filter((row) => row.student.indicatorEligible);
-  const consideredCells = eligible
-    .flatMap((row) => row.cells)
-    .filter((cell) => matrix.mode === 'regular' || performanceRecoveryCellIsRelevantV2(cell));
-  return performanceResponseSchemaV2.parse({
+  // The caller's response schema validates the projection; it is not parsed twice here.
+  return {
     ...matrix,
     period,
     rows,
-    statistics: {
-      classRows: matrix.statistics.classRows,
-      visibleRows: rows.length,
-      eligibleRows: eligible.length,
-      recoveryUnknownRows: rows.filter(
-        (row) =>
-          row.student.indicatorEligible &&
-          row.cells.some((cell) => cell.recoveryApplicable === null),
-      ).length,
-      consideredCells: consideredCells.length,
-      completeCells: consideredCells.filter((cell) => cell.state === 'complete').length,
-      noShowCells: consideredCells.filter((cell) => cell.state === 'no-show').length,
-      incompleteCells: consideredCells.filter(
-        (cell) =>
-          cell.state !== 'complete' && cell.state !== 'no-show' && cell.state !== 'repeat-failure',
-      ).length,
-      attentionRows: eligible.filter((row) => row.cells.some((cell) => cell.level === 'below'))
-        .length,
-    },
-  }) as PerformanceMatrixV2;
+    statistics: performanceMatrixStatisticsV2(rows, matrix.statistics.classRows, matrix.mode),
+  };
 }
 
 export function buildPerformanceTermComparisonV4(
@@ -212,12 +192,9 @@ export function createPerformanceTermComparisonV4(database: GradebookPostgresWri
     async execute(input: unknown): Promise<PerformanceTermComparisonResponseV4> {
       const parsed = performanceTermComparisonRequestSchemaV4.safeParse(input);
       if (!parsed.success) return { transportVersion: 4, state: 'invalid-request' };
-      if (!('transaction' in database) || typeof database.transaction !== 'function')
-        return { transportVersion: 4, state: 'unavailable' };
+      const db = transactionalDatabaseV1(database);
+      if (!db) return { transportVersion: 4, state: 'unavailable' };
       const request = parsed.data;
-      const db = database as GradebookPostgresWritePortV1 & {
-        transaction<T>(operation: (tx: GradebookPostgresTransactionV1) => Promise<T>): Promise<T>;
-      };
       return db.transaction(async (tx) => {
         await tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
         let projections: ReadonlyMap<number, readonly PerformanceProjectionV2[]> = new Map();

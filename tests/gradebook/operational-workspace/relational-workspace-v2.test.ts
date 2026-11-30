@@ -10,6 +10,7 @@ import {
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { createRelationalWorkspaceV2 } from '../../../server/gradebook/application/operational-workspace/relational-workspace-v2';
 import { handleOperationalWorkspaceRequestV1 } from '../../../server/gradebook/http/operational-workspace-routes-v1';
+import { withOfficialGradebookDatabaseV1 } from '../../../server/gradebook/persistence/postgres/official-gradebook-database-v1';
 import {
   isOperationalWorkspaceRequestV2,
   isOperationalWorkspaceResponseV2,
@@ -48,7 +49,10 @@ beforeAll(async () => {
   await pg.exec(`
     INSERT INTO gradebook.ano_letivo VALUES (2026,60000,2),(2025,65000,3);
     INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno) VALUES
-      (10,2026,'A1','TURMA SINTETICA A',6,'M'),(20,2026,'B1','TURMA SINTETICA B',6,'T'),(30,2025,'A1','OUTRO ANO SINTETICO',6,'M');
+      (10,2026,'A1','TURMA SINTETICA A',6,'M'),(20,2026,'B1','TURMA SINTETICA B',6,'T'),(30,2025,'A1','OUTRO ANO SINTETICO',6,'M'),
+      (40,2026,'L%_','TURMA LITERAL',6,'M');
+    INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno)
+      SELECT 100+n,2026,'Z'||lpad(n::text,3,'0'),'TURMA PAGINADA',6,'M' FROM generate_series(1,250) n;
     INSERT INTO gradebook.professor (id,ano,nome) VALUES (11,2026,'DOCENTE SINTETICO'),(21,2025,'DOCENTE SINTETICO');
     INSERT INTO gradebook.disciplina (id,ano,nome) VALUES
       (11,2026,'PORTUGUÊS'),(12,2026,'MATEMÁTICA'),(13,2026,'HISTÓRIA'),(14,2026,'GEOGRAFIA'),(15,2026,'CIÊNCIAS'),
@@ -105,24 +109,11 @@ const search = (
   contractVersion: 2,
   operation: 'search',
   year: 2026,
-  kind: 'all',
+  kind: 'class-group',
   query: '',
   offset: 0,
   limit: 50,
   ...extra,
-});
-const center = (
-  kind: 'student' | 'class-group' | 'teacher' | 'subject',
-  id: number,
-  offset = 0,
-): Extract<OperationalWorkspaceRequestV2, { operation: 'center' }> => ({
-  contractVersion: 2,
-  operation: 'center',
-  year: 2026,
-  kind,
-  id,
-  offset,
-  limit: 200,
 });
 
 async function http(
@@ -180,53 +171,25 @@ describe('relational operational workspace with the complete schema and PostgreS
     expect(queries[0]).toBe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
     expect(transactions).toBe(1);
   });
-  it('returns scoped counts without conflating current bindings and eligible population', async () => {
-    expect(
-      await service().execute({ contractVersion: 2, operation: 'context', year: 2026 }),
-    ).toMatchObject({
-      context: { year: 2026 },
-      counts: {
-        students: 255,
-        classes: 2,
-        teachers: 1,
-        subjects: 5,
-        offers: 6,
-        currentBindings: 254,
-        historicalBindings: 2,
-      },
-    });
-    expect(queries).toHaveLength(3);
-  });
-  it('loads another materialized year in an isolated transaction', async () => {
-    expect(
-      await service().execute({ contractVersion: 2, operation: 'context', year: 2025 }),
-    ).toMatchObject({
+  it('searches the classes of the selected year only', async () => {
+    const result = await service().execute(search({ query: 'A1' }));
+    expect(result).toEqual({
       contractVersion: 2,
       state: 'ready',
-      operation: 'context',
-      context: { year: 2025 },
+      operation: 'search',
+      context: { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 },
+      items: [
+        { entity: { kind: 'class-group', id: 10, label: 'A1' }, description: 'TURMA SINTETICA A' },
+      ],
+      nextOffset: null,
     });
     expect(queries).toHaveLength(3);
     expect(transactions).toBe(1);
   });
-  it('keeps homonyms distinct and returns only the selected year', async () => {
-    const result = await service().execute(search({ kind: 'student', query: 'ALUNO SINTETICO' }));
-    expect(result).toMatchObject({
-      state: 'ready',
-      items: [
-        { entity: { id: 1, kind: 'student' }, description: 'A1 · Nº 1' },
-        { entity: { id: 2, kind: 'student' }, description: 'B1 · Nº 1' },
-      ],
-      nextOffset: null,
-    });
-    if (result.state !== 'ready' || result.operation !== 'search')
-      throw new Error('unexpected-result');
-    expect(result.items).toHaveLength(2);
-  });
   it('preserves literal percent/underscore rather than treating the query as a SQL pattern', async () => {
     const result = await service().execute(search({ query: '%_' }));
     expect(result).toMatchObject({
-      items: [{ entity: { id: 4, kind: 'student' } }],
+      items: [{ entity: { id: 40, kind: 'class-group' } }],
       nextOffset: null,
     });
     expect(queries[2]).not.toContain('%_');
@@ -239,140 +202,46 @@ describe('relational operational workspace with the complete schema and PostgreS
     });
     expect(queries.join('\n')).not.toContain("' OR 1=1 --");
   });
-  it('pages all entity kinds deterministically without deduplicating shared numeric IDs across kinds', async () => {
+  it('pages the class catalog deterministically', async () => {
     const items = [];
-    for (let offset = 0; offset < 260; offset += 100) {
+    for (let offset = 0; offset < 300; offset += 100) {
       const result = await service().execute(search({ limit: 100, offset }));
       if (result.state !== 'ready' || result.operation !== 'search')
         throw new Error('unexpected-result');
       items.push(...result.items);
+      expect(result.nextOffset).toBe(offset + 100 < 253 ? offset + 100 : null);
     }
-    expect(items).toHaveLength(263);
-    expect(new Set(items.map((item) => `${item.entity.kind}:${item.entity.id}`)).size).toBe(263);
-    expect(items.filter((item) => item.entity.id === 11).map((item) => item.entity.kind)).toEqual([
-      'teacher',
-      'subject',
-    ]);
+    expect(items).toHaveLength(253);
+    expect(new Set(items.map((item) => item.entity.id)).size).toBe(253);
+    expect(items.slice(0, 3).map((item) => item.entity.label)).toEqual(['A1', 'B1', 'L%_']);
   });
-  it('shows current and historical bindings without inventing dates or merging transfers', async () => {
-    const result = await service().execute(center('student', 2));
-    expect(result).toMatchObject({
-      center: {
-        bindings: [
-          {
-            classGroup: { id: 20 },
-            number: 1,
-            status: 7,
-            position: 'current',
-            relatedClass: { id: 10 },
-          },
-          {
-            classGroup: { id: 10 },
-            number: 2,
-            status: 6,
-            position: 'historical',
-            relatedClass: { id: 20 },
-          },
-        ],
-        offers: [{ id: 20 }],
-      },
-    });
-    expect(queries).toHaveLength(5);
-    expect(JSON.stringify(result)).not.toMatch(/occurredOn|currentVersion|authorityMode/u);
-  });
-  it('keeps ASSISTIDO in the roster without calculating or fabricating an annual result', async () => {
-    const result = await service().execute(center('student', 3));
-    expect(result).toMatchObject({ center: { bindings: [{ status: 2, position: 'current' }] } });
-    if (result.state !== 'ready' || result.operation !== 'center')
-      throw new Error('unexpected-result');
-    expect(result.center.offers.map((offer) => offer.id)).toEqual([10, 11, 12, 13, 14]);
-    expect(JSON.stringify(result)).not.toContain('visibleResult');
-  });
-  it('does not manufacture a current class or offerings for a historical-only student', async () => {
-    expect(await service().execute(center('student', 5))).toMatchObject({
-      center: { bindings: [{ position: 'historical' }], offers: [] },
-    });
-  });
-  it('paginates a class larger than 200 and keeps the query count bounded', async () => {
-    const a = await service().execute(center('class-group', 10));
-    expect(queries).toHaveLength(5);
-    queries.length = 0;
-    const b = await service().execute(center('class-group', 10, 200));
-    expect(queries).toHaveLength(5);
-    if (
-      a.state !== 'ready' ||
-      a.operation !== 'center' ||
-      b.state !== 'ready' ||
-      b.operation !== 'center'
-    )
-      throw new Error('unexpected-result');
-    expect(a.center.bindings).toHaveLength(200);
-    expect(a.center.nextOffset).toBe(200);
-    expect(b.center.bindings).toHaveLength(54);
-    expect(b.center.nextOffset).toBeNull();
-    expect(
-      [...a.center.bindings, ...b.center.bindings].filter((row) => row.position === 'historical'),
-    ).toHaveLength(1);
-  });
-  it.each(['teacher', 'subject'] as const)(
-    'reads the %s center through current offerings',
-    async (kind) => {
-      const result = await service().execute(center(kind, 11));
-      expect(result).toMatchObject({
-        center: {
-          entity: { kind, id: 11 },
-          bindings: [],
-          offers:
-            kind === 'teacher'
-              ? [{ id: 10 }, { id: 11 }, { id: 12 }, { id: 13 }, { id: 14 }, { id: 20 }]
-              : [{ id: 10 }, { id: 20 }],
-          classInfo: null,
-        },
-      });
-      expect(queries).toHaveLength(4);
-    },
-  );
-  it('presents class offers in the teacher-configuration order instead of alphabetically', async () => {
-    const result = await service().execute(center('class-group', 10));
-    if (result.state !== 'ready' || result.operation !== 'center')
-      throw new Error('unexpected-result');
-    expect(result.center.offers.map((offer) => offer.subject.label)).toEqual([
-      'PORTUGUÊS',
-      'MATEMÁTICA',
-      'HISTÓRIA',
-      'GEOGRAFIA',
-      'CIÊNCIAS',
-    ]);
-  });
-  it('returns not-found for an entity from another year without disclosing its facts', async () => {
-    expect(await service().execute(center('student', 99))).toEqual({
+  it('returns not-found for a year that is not materialized', async () => {
+    expect(await service().execute(search({ year: 2024 }))).toEqual({
       contractVersion: 2,
       state: 'not-found',
     });
-    expect(queries).toHaveLength(3);
   });
-  it('never changes academic tables or import histories while reading all centers', async () => {
-    for (const [kind, id] of [
-      ['student', 1],
-      ['class-group', 10],
-      ['teacher', 11],
-      ['subject', 11],
-    ] as const)
-      await service().execute(center(kind, id));
-    expect(queries.every((query) => /^SET TRANSACTION|^SELECT|^WITH/u.test(query))).toBe(true);
-    const counts = (
-      await pg.query(
-        'SELECT (SELECT count(*)::integer FROM gradebook.importacao) AS imports,(SELECT count(*)::integer FROM gradebook.nota_historico) AS histories',
-      )
-    ).rows;
-    expect(counts).toEqual([{ imports: 0, histories: 0 }]);
+  it('never changes academic tables while reading', async () => {
+    await service().execute(search());
+    expect(queries.every((query) => /^SET TRANSACTION|^SELECT/u.test(query))).toBe(true);
   });
   it.each([
     search({ limit: 201 }),
     search({ offset: -1 }),
     search({ query: 'a'.repeat(81) }),
     { contractVersion: 2, operation: 'bootstrap', year: 2026 },
-    { ...center('student', 1), id: 'student:1' },
+    { ...search(), kind: 'student' },
+    { ...search(), kind: 'all' },
+    { contractVersion: 2, operation: 'context', year: 2026 },
+    {
+      contractVersion: 2,
+      operation: 'center',
+      year: 2026,
+      kind: 'student',
+      id: 1,
+      offset: 0,
+      limit: 10,
+    },
     { ...search(), maintenanceVersion: 1 },
     null,
   ])('rejects malformed or ambiguous requests before starting a transaction', async (input) => {
@@ -385,20 +254,17 @@ describe('relational operational workspace with the complete schema and PostgreS
     expect(transactions).toBe(0);
   });
   it('validates complete response structure and cross-checks request context', async () => {
-    const request = center('student', 2);
+    const request = search({ query: 'A1' });
     const result = await service().execute(request);
     expect(isOperationalWorkspaceResponseV2(result)).toBe(true);
     expect(workspaceResponseMatchesRequestV2(request, result)).toBe(true);
     expect(workspaceResponseMatchesRequestV2({ ...request, year: 2025 }, result)).toBe(false);
-    if (result.state !== 'ready' || result.operation !== 'center')
+    if (result.state !== 'ready' || result.operation !== 'search')
       throw new Error('unexpected-result');
     expect(
       isOperationalWorkspaceResponseV2({
         ...result,
-        center: {
-          ...result.center,
-          bindings: [{ ...result.center.bindings[0], position: 'historical' }],
-        },
+        items: [{ ...result.items[0], entity: { ...result.items[0]!.entity, kind: 'student' } }],
       }),
     ).toBe(false);
     expect(isOperationalWorkspaceResponseV2({ ...result, context: { year: '2026' } })).toBe(false);
@@ -407,13 +273,13 @@ describe('relational operational workspace with the complete schema and PostgreS
 
 describe('existing HTTP endpoint, real sealed synthetic sessions and relational SQL', () => {
   it('routes V2 without creating the legacy entity/version runtime', async () => {
-    const result = await http(center('student', 2));
+    const result = await http(search({ query: 'B1' }));
     expect(result.status).toBe(200);
     expect(result.headers.get('Cache-Control')).toContain('no-store');
     expect(await result.json()).toMatchObject({
       contractVersion: 2,
-      operation: 'center',
-      center: { entity: { id: 2 } },
+      operation: 'search',
+      items: [{ entity: { id: 20 } }],
     });
     expect(queries.join('\n')).not.toMatch(
       /academic_record|academic_year_versions|gradebook_runtime_probe/u,
@@ -429,17 +295,17 @@ describe('existing HTTP endpoint, real sealed synthetic sessions and relational 
     expect(transactions).toBe(0);
     expect(result.headers.get('Cache-Control')).toContain('no-store');
   });
-  it('enforces the original productive runtime gate', async () => {
-    const result = await http(search(), 'ADMINISTRADOR', {
-      RUNTIME_ENVIRONMENT: 'production',
-      GRADEBOOK_PRODUCTION_ENABLED: 'false',
-    });
-    expect(result.status).toBe(503);
-    expect(queries).toHaveLength(0);
-  });
   it('does not fall back to legacy D1 for V2', async () => {
-    const result = await http(search(), 'ADMINISTRADOR', { GRADEBOOK_STORAGE_PROVIDER: 'd1' });
-    expect(result.status).toBe(503);
+    // The official wrapper owns the provider: with 'd1' its database never opens.
+    const result = await withOfficialGradebookDatabaseV1(
+      { ...testEnv, GRADEBOOK_STORAGE_PROVIDER: 'd1' },
+      (execution) =>
+        http(search(), 'ADMINISTRADOR', {
+          GRADEBOOK_STORAGE_PROVIDER: 'd1',
+          GRADEBOOK_DATABASE: execution.GRADEBOOK_DATABASE,
+        }),
+    );
+    expect(result?.status).toBe(503);
     expect(queries).toHaveLength(0);
   });
   it('rejects a foreign origin', async () => {
@@ -448,14 +314,14 @@ describe('existing HTTP endpoint, real sealed synthetic sessions and relational 
     ).rejects.toMatchObject({ status: 403 });
     expect(queries).toHaveLength(0);
   });
-  it('maps an unknown entity to a non-disclosing 404', async () => {
-    const result = await http(center('student', 99));
+  it('maps a year that is not materialized to a non-disclosing 404', async () => {
+    const result = await http(search({ year: 2024 }));
     expect(result.status).toBe(404);
     expect(await result.json()).toEqual({ contractVersion: 2, state: 'not-found' });
   });
   it('fails opaquely when a read fails, never returning partial detail or SQL', async () => {
     failRead = true;
-    const result = await http(center('student', 1));
+    const result = await http(search());
     expect(result.status).toBe(503);
     expect(await result.json()).toEqual({ contractVersion: 2, state: 'unavailable' });
     expect(result.headers.get('Cache-Control')).toContain('no-store');

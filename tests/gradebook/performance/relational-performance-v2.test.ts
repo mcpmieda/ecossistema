@@ -252,7 +252,7 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
     expect(result.offers).toHaveLength(2);
     expect(result).toMatchObject({
       authority: 'calculated-preview',
-      statistics: { classRows: 8, visibleRows: 8, eligibleRows: 6 },
+      statistics: { classRows: 8, visibleRows: 8 },
     });
     expect(performanceResponseSchemaV2.safeParse(result).success).toBe(true);
     expect(gzipSync(JSON.stringify(result)).length).toBeLessThan(500_000);
@@ -327,11 +327,8 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
       formalCouncilDecision: null,
     });
   });
-  it('preserves warnings and refuses to invent comparability', async () => {
+  it('refuses to invent comparability', async () => {
     const result = await matrix();
-    expect(result.rows.find((r) => r.student.id === 8)!.cells[0]!.warningCodes).toContain(
-      'value-above-maximum',
-    );
     expect(result.comparison).toEqual({ available: false, reason: 'comparability-not-contracted' });
   });
   it.each([1, 2, 3, 'annual'])('keeps period %s in the returned request scope', async (period) => {
@@ -517,14 +514,6 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
       expect(queries).toHaveLength(0);
     },
   );
-  it('does not bypass the production runtime gate', async () => {
-    const response = await http(matrixRequest(), 'ADMINISTRADOR', {
-      RUNTIME_ENVIRONMENT: 'production',
-      GRADEBOOK_PRODUCTION_ENABLED: 'false',
-    });
-    expect(response.status).toBe(503);
-    expect(queries).toHaveLength(0);
-  });
   it('keeps database failures opaque and never converts them to an empty success', async () => {
     readsFail = true;
     const response = await http(matrixRequest());
@@ -792,18 +781,9 @@ describe('analytical lenses V3 preserve V2 facts and one read snapshot', () => {
     result.columns[0]!.summary.groups.above.push(9999);
     expect(performanceAnalysisResponseSchemaV3.safeParse(result).success).toBe(false);
   });
-  it('preserves the original HTTP boundary, no-store, production gate and opaque failure', async () => {
+  it('preserves the original HTTP boundary, no-store and opaque failure', async () => {
     for (const role of [null, 'PROFESSOR'] as const)
       expect([401, 403]).toContain((await http(analysisRequest(), role)).status);
-    expect(queries).toHaveLength(0);
-    expect(
-      (
-        await http(analysisRequest(), 'ADMINISTRADOR', {
-          RUNTIME_ENVIRONMENT: 'production',
-          GRADEBOOK_PRODUCTION_ENABLED: 'false',
-        })
-      ).status,
-    ).toBe(503);
     expect(queries).toHaveLength(0);
     const response = await http(analysisRequest());
     expect(response.status).toBe(200);
@@ -969,18 +949,9 @@ describe('performance dashboard V5', () => {
     fresh.overview.ranking.reverse();
     expect(performanceDashboardResponseSchemaV5.safeParse(fresh).success).toBe(false);
   });
-  it('routes through the authenticated no-store boundary and preserves the production gate', async () => {
+  it('routes through the authenticated no-store boundary', async () => {
     for (const role of [null, 'PROFESSOR'] as const)
       expect([401, 403]).toContain((await http(dashboardRequest(), role)).status);
-    expect(queries).toHaveLength(0);
-    expect(
-      (
-        await http(dashboardRequest(), 'ADMINISTRADOR', {
-          RUNTIME_ENVIRONMENT: 'production',
-          GRADEBOOK_PRODUCTION_ENABLED: 'false',
-        })
-      ).status,
-    ).toBe(503);
     expect(queries).toHaveLength(0);
     const response = await http(dashboardRequest());
     expect(response.status).toBe(200);

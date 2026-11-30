@@ -5,17 +5,15 @@ import {
 import type { RuntimeEnv } from '../../../server/env';
 import { readBoundedTextV1 } from '../../../server/http/bounded-text-v1';
 import { validateEnv } from '../../../server/env';
-import { requireAuth, AuthenticationError } from '../../../server/auth/session';
-import { AuthorizationError } from '../../../server/auth/roles';
+import { requireAuth } from '../../../server/auth/session';
+import { failureStateOfV1, requestErrorStatusV1 } from '../../../server/http/request-error-v1';
 import { authorizeGradebookRuntimeV1 } from '../../../server/gradebook/authorization-v1';
 import type { GradebookPostgresWritePortV1 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { withOfficialGradebookDatabaseV1 } from '../../../server/gradebook/persistence/postgres/official-gradebook-database-v1';
 import type { OneDriveSyncServiceBindingV1 } from '../../../server/gradebook/http/onedrive-sync-routes-v1';
 import { createGradebookImportService } from '../../../server/gradebook/application/import/import-service';
 import {
-  boundStudentsFromNamesV1,
-  dropUnboundStudentsV1,
-  holdManualNameMismatchesV1,
+  holdManualRelationChecksV1,
   isNotesRequestV1,
   withUnboundWarningsV1,
 } from '../../../server/gradebook/application/import/unbound-students-v1';
@@ -163,10 +161,9 @@ async function handle(
     if (isNotesRequestV1(canonical)) {
       // One read of the Relação, with names: the numbers it has and, for rule 14, who they are.
       const relation = await relationNamesV1(database, canonical.ano);
-      const dropped = dropUnboundStudentsV1(canonical, boundStudentsFromNamesV1(relation));
-      const held = holdManualNameMismatchesV1(dropped.request, relation);
-      sent = held.request;
-      unbound = [...dropped.warnings, ...held.warnings];
+      const checked = holdManualRelationChecksV1(canonical, relation);
+      sent = checked.request;
+      unbound = checked.warnings;
     }
     const result = withUnboundWarningsV1(
       await createGradebookImportService(observer.wrap(database), observer, session.oid).execute(
@@ -226,24 +223,16 @@ export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {
     );
   } catch (error) {
     if (observation.observer) observation.outcome = 'unavailable';
-    const status =
-      error instanceof HttpError ||
-      error instanceof AuthenticationError ||
-      error instanceof AuthorizationError
-        ? error.status
-        : 500;
-    let value: GradebookImportPersistenceResponseV9;
-    if (status === 401 || status === 403) {
-      value = { transportVersion: 9, state: 'not-authorized' };
-    } else if (status < 500) {
-      value = {
-        transportVersion: 9,
-        state: 'invalid-request',
-        reason: error instanceof Error ? error.message : 'Pedido inválido.',
-      };
-    } else {
-      value = { transportVersion: 9, state: 'unavailable' };
-    }
+    const status = requestErrorStatusV1(error, 500);
+    const state = failureStateOfV1(status);
+    const value: GradebookImportPersistenceResponseV9 =
+      state === 'invalid-request'
+        ? {
+            transportVersion: 9,
+            state,
+            reason: error instanceof Error ? error.message : 'Pedido inválido.',
+          }
+        : { transportVersion: 9, state };
     if (status >= 500)
       console.error(JSON.stringify({ message: 'gradebook_relational_import_failed' }));
     return withSecurityHeaders(

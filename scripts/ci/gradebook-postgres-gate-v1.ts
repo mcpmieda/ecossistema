@@ -71,7 +71,6 @@ const APPEND_DELETE_ONLY_TABLES_V1 = new Set<string>([
   'conselho_idempotencia',
   'conselho_sessao_historico',
   'conselho_votacao_historico',
-  'importacao_diagnostico_tratamento',
   'student_source_observation_v1',
   'student_reconciliation_decision_v1',
 ]);

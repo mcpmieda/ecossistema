@@ -61,15 +61,6 @@ function responseV1(value: ReconciliationResponseV1, status?: number): Response 
     headers: { 'Cache-Control': 'no-store, private', Pragma: 'no-cache', Expires: '0' },
   });
 }
-function coreAvailableV1(env: RuntimeEnv): boolean {
-  const environment = env.RUNTIME_ENVIRONMENT ?? 'production';
-  return (
-    env.GRADEBOOK_STORAGE_PROVIDER === 'postgres' &&
-    ['production', 'local', 'preview'].includes(environment) &&
-    (environment !== 'production' || env.GRADEBOOK_PRODUCTION_ENABLED === 'true') &&
-    Boolean(env.GRADEBOOK_DATABASE)
-  );
-}
 export type StagedCredentialsV1 =
   | { state: 'ready' | 'preparing'; remaining: number }
   | { state: 'conflict' | 'expired' | 'unavailable' };
@@ -230,7 +221,7 @@ export async function handleStudentReconciliationRequestV1(
         : readContext;
     if (typeof context === 'string')
       return responseV1({ contractVersion: 1, state: 'not-authorized' });
-    if (!coreAvailableV1(env)) return responseV1({ contractVersion: 1, state: 'unavailable' });
+    if (!env.GRADEBOOK_DATABASE) return responseV1({ contractVersion: 1, state: 'unavailable' });
     const service = new StudentReconciliationServiceV1(
       env.GRADEBOOK_DATABASE as GradebookPostgresDatabaseV1,
       context.actorId,

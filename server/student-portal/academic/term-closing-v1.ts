@@ -7,6 +7,7 @@ import {
   type TermClosingV1,
 } from '../../../shared/student-portal-contracts/term-closing-v1';
 import {
+  SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1,
   SIMPLIFIED_TERM_MAXIMUM_MILLI_V1,
   simplifiedQualitativeRecordedMaximumV1,
   type SimplifiedTermOutcomeV1,
@@ -23,7 +24,6 @@ import {
  * The activities are measured against the points the teacher actually gave (D14), with the same
  * engine sum as Desempenho's qualitative lens; the 5.8% above was measured against the 55% ceiling.
  */
-const ANNUAL_MAXIMUM_MILLI = 100_000;
 /** "Logo acima do mínimo" (D14, R10): within ten percentage points of the minimum ratio. */
 const POINT_BAND_MARGIN = 0.1;
 /** A recognized qualitative strength is high and clearly above the student's own assessments. */
@@ -83,7 +83,7 @@ export function evaluateTermClosingV1(input: TermClosingInputV1): TermClosingEva
     input.officialTotalMilli ?? (outcome.coverage.complete ? outcome.roundedMilli : null);
   if (!assessmentsRecorded || total === null) return null;
 
-  const minimumRatio = input.minimumApprovalMilli / ANNUAL_MAXIMUM_MILLI;
+  const minimumRatio = input.minimumApprovalMilli / SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1;
   const totalRatio = total / SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term];
   const assessmentRatio =
     ratio(outcome.quantitativeOriginalMilli, outcome.quantitativeMaximumMilli) ?? 0;
@@ -184,7 +184,7 @@ export function evaluateTermProgressV1(input: TermClosingInputV1): TermClosingEv
   const assessments = recorded.filter((item) => item.slot === 1 || item.slot === 2);
   const qualitative = recorded.filter((item) => item.slot >= 11);
   if (assessments.length === 0) return null;
-  const minimumRatio = input.minimumApprovalMilli / ANNUAL_MAXIMUM_MILLI;
+  const minimumRatio = input.minimumApprovalMilli / SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1;
   const assessmentRatio = sum(assessments, 'value') / sum(assessments, 'maximum');
   const qualitativeRatio = qualitative.length
     ? sum(qualitative, 'value') / sum(qualitative, 'maximum')
