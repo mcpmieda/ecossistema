@@ -742,7 +742,7 @@ describe('a coordinator that never kept its drive (the first panel kept it only 
       inflight: new Set(),
       writer: null,
       writeQueue: [],
-    }) as { alarm(): Promise<void> };
+    }) as unknown as { alarm(): Promise<void> };
     const now = Date.now();
     const meta = (key: string, value: unknown) => tables.meta!.set(key, JSON.stringify(value));
     meta('settings', { enabled: true, paused: false });
@@ -772,7 +772,7 @@ describe('a coordinator that never kept its drive (the first panel kept it only 
   }
 
   it('waits for the drive (after the Graph wait) instead of waking again at once, then reads', async () => {
-    const read = vi.fn(async () =>
+    const read = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
       Response.json({
         outcome: 'no-changes',
         code: null,
