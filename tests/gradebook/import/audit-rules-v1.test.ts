@@ -221,8 +221,6 @@ describe('audit rules (BN-DEC-046)', () => {
       bytes,
       createFixtureSheetJsV1(workbook.workbook),
       manifest,
-      undefined,
-      true,
     );
     expect(auditWorkbookV1(summary)).toBe(auditWorkbookV1(summary));
   });
