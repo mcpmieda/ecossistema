@@ -121,10 +121,6 @@ body {
   box-shadow: var(--platform-shadow);
 }
 
-.login-intro {
-  background: color-mix(in oklab, var(--surface-secondary) 82%, #f4f4f5);
-}
-
 .platform-page-header {
   min-height: 164px;
   margin-bottom: 1.5rem;
@@ -695,12 +691,6 @@ body {
   gap: 0.6rem;
   min-width: 0;
 }
-.shell-brand__name {
-  font-size: 0.9rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
 .shell-tools {
   display: flex;
   grid-area: tools;
@@ -741,9 +731,6 @@ body {
     gap: 0.25rem 0.6rem;
     padding-inline: 0.75rem;
   }
-  .shell-brand__name,
-  .shell-tools .profile-menu-trigger > span:not(.avatar),
-  .shell-tools .profile-menu-trigger > svg,
   .shell-tools .platform-search-shortcut {
     display: none;
   }
@@ -814,9 +801,6 @@ body {
   display: none;
 }
 @media (max-width: 900px) {
-  .shell-brand__name {
-    display: none;
-  }
   .shell-body--service {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1163,24 +1147,6 @@ body {
   min-width: 0;
   gap: 0.5rem;
 }
-.platform-shell--v2 .shell-brand__name {
-  display: block;
-  color: var(--muted);
-  font-size: inherit;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.platform-shell--v2 .shell-brand__name > small {
-  display: none;
-}
 .shell-path__area {
   display: flex;
   min-width: 0;
@@ -1424,11 +1390,6 @@ body {
     height: auto;
     padding: 0;
     border: 0;
-  }
-  .platform-shell--v2 .shell-brand__name {
-    color: var(--foreground);
-    font-size: 0.95rem;
-    font-weight: 700;
   }
   .shell-path__area {
     display: none;
@@ -1682,10 +1643,6 @@ body {
     min-height: 0;
     padding: 0;
     border-radius: 999px;
-  }
-  .platform-shell--v2 .shell-tools .profile-menu-trigger > span:not(.avatar),
-  .platform-shell--v2 .shell-tools .profile-menu-trigger > svg {
-    display: none;
   }
   .platform-shell--v2 .shell-tools .profile-menu-trigger .avatar {
     width: 2.4rem;

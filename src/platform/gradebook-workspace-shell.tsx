@@ -176,7 +176,8 @@ class GradebookSurfaceBoundary extends Component<SurfaceBoundaryProps, SurfaceBo
 
   override componentDidCatch(error: Error): void {
     try {
-      if (shouldReloadFailedModuleV1(error, window.history, Date.now())) window.location.reload();
+      if (allowDraftNavigationV1() && shouldReloadFailedModuleV1(error, window.history, Date.now()))
+        window.location.reload();
     } catch {
       // The existing area error remains available if navigation is blocked.
     }

@@ -3,6 +3,12 @@ import { createRoot } from 'react-dom/client';
 import { App } from '../App';
 import '../styles.css';
 import { PLATFORM_CAPABILITIES } from '../../shared/platform-contract';
+import type { SystemHealthSnapshotV1 } from '../../shared/system-health-v1';
+import {
+  RECONCILIATION_PENDING_CAP_V1,
+  type ReconciliationResponseV1,
+} from '../../shared/student-identity/reconciliation-v1';
+import type { PlatformIdentityV1 } from '../platform/platform-identity-v1';
 import {
   previewFetch,
   previewReconciliationV1,
@@ -22,16 +28,16 @@ const identity = {
   authenticated: true,
   identityKey: 'preview-local',
   name: 'Preview Local',
-  email: 'preview@example.invalid',
+  roles: ['ADMINISTRADOR'],
   expiresAt,
   capabilities: [...PLATFORM_CAPABILITIES],
-};
+} satisfies PlatformIdentityV1;
 const unanswered = new Set<string>();
 // The Portal client refuses an administrative answer that a cache could keep.
 const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
-function syntheticHealth() {
+function syntheticHealth(): SystemHealthSnapshotV1 {
   const at = new Date().toISOString();
   const status = new URLSearchParams(window.location.search).get('saude');
   return {
@@ -45,18 +51,22 @@ function syntheticHealth() {
       credentialsConfigured: true,
       database: status === 'critical' ? 'unavailable' : 'ok',
       readDurationMs: 40,
-      maintenance: {
-        status: status === 'attention' ? 'attention' : 'normal',
-        liveOutboxAvailable: true,
-        expiredIp: 0,
-        expiredAudit: 0,
-        liveBacklog: false,
-        livePending: 0,
-        liveRetrying: 0,
-        oldestLiveDueMs: 0,
-        waitingConnections: 0,
-        oldestWaitingQueryMs: 0,
-      },
+      // Without its database the Portal reports no maintenance, as the contract requires.
+      maintenance:
+        status === 'critical'
+          ? null
+          : {
+              status: status === 'attention' ? 'attention' : 'normal',
+              liveOutboxAvailable: true,
+              expiredIp: 0,
+              expiredAudit: 0,
+              liveBacklog: false,
+              livePending: 0,
+              liveRetrying: 0,
+              oldestLiveDueMs: 0,
+              waitingConnections: 0,
+              oldestWaitingQueryMs: 0,
+            },
     },
     publicEntry: { outcome: 'ok', status: 200, durationMs: 120, observedAt: at },
   };
@@ -124,21 +134,23 @@ const automaticReportV1 = () =>
         },
       ],
     },
-  });
+  } satisfies ReconciliationResponseV1);
 
 /** The Conciliação: rows waiting (`?pendencias=` changes the number), its records without a
  * class (the same accounts as the Painel) and the Coletor's report. */
 function reconciliationV1(body: string): Response | null {
-  if (body.includes('"operation":"pending-count"'))
+  if (body.includes('"operation":"pending-count"')) {
+    const asked = Number(new URLSearchParams(window.location.search).get('pendencias') ?? 12);
     return json({
       contractVersion: 1,
       state: 'ready',
       operation: 'pending-count',
-      pending: Math.min(
-        51,
-        Number(new URLSearchParams(window.location.search).get('pendencias') ?? 12),
-      ),
-    });
+      pending:
+        Number.isSafeInteger(asked) && asked >= 0
+          ? Math.min(RECONCILIATION_PENDING_CAP_V1 + 1, asked)
+          : 12,
+    } satisfies ReconciliationResponseV1);
+  }
   const answer = previewReconciliationV1(body);
   if (answer) return json(answer);
   if (body.includes('"operation":"automatic-report"')) return automaticReportV1();

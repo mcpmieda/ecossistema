@@ -1,5 +1,6 @@
 import { createElement, useEffect, useSyncExternalStore } from 'react';
 import { subscribeLiveChangesV1 } from '../live-data/live-refresh-v1';
+import { returnToShownEntryV1 } from '../ui/history-step-v1';
 const EVENT = 'ecossistema-before-navigation';
 const pending = new Set<object>();
 const listeners = new Set<() => void>();
@@ -67,9 +68,10 @@ export function allowLeavingToV1(href: string): boolean {
   return true;
 }
 /*
- * The phone's back (or forward) to another address of the Centro passes through the edits too:
- * if one refuses, no screen hears of it and the address goes forward again to the one shown. An
- * entry added here, with no tap, would make Chrome skip entries, so it never pushes one.
+ * The phone's back (or forward, or a jump from the back button's list) to another address of the
+ * Centro passes through the edits too: if one refuses, no screen hears of it and the history moves
+ * again to the entry shown. An entry added here, with no tap, would make Chrome skip entries, so it
+ * never pushes one.
  */
 function onTraverse(event: Event): void {
   const hash = window.location.hash;
@@ -85,7 +87,7 @@ function onTraverse(event: Event): void {
   event.stopImmediatePropagation();
   refusedHash = hash;
   restoringHash = shownHash;
-  window.history.forward();
+  returnToShownEntryV1();
   window.clearTimeout(restoreTimer);
   restoreTimer = window.setTimeout(() => {
     // No entry ahead (an address changed in place): the shown address takes its place.
@@ -127,11 +129,11 @@ export function useDraftNavigationGuardV1(blocked: boolean): void {
     if (!blocked) return;
     shownHash = window.location.hash;
     const token = {};
-    const unsubscribe = subscribeLiveChangesV1(() => {
-      if (!pending.has(token)) {
-        pending.add(token);
-        emit();
-      }
+    // This tab's own save is no update to review; a change from another tab or the server is.
+    const unsubscribe = subscribeLiveChangesV1((_domain, local) => {
+      if (local || pending.has(token)) return;
+      pending.add(token);
+      emit();
     });
     const prevent = (event: Event) => event.preventDefault();
     const unload = (event: BeforeUnloadEvent) => {

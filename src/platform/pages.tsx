@@ -311,11 +311,8 @@ export const PageContent = memo(function PageContent({
         </AreaErrorBoundaryV1>
       );
     default:
-      return (
-        <AreaErrorBoundaryV1 key="banco-de-notas" label="Banco de notas">
-          <NotesPage />
-        </AreaErrorBoundaryV1>
-      );
+      // The Banco keeps its own boundary (BN-CARGA/BN-TELA), which never reloads by itself.
+      return <NotesPage />;
   }
 });
 
