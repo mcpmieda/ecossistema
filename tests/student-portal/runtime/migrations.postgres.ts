@@ -1679,10 +1679,9 @@ describe('native authentication locks with real scrypt and separate connections'
     await auth.activate(first.activate, crypto.randomUUID());
     const initial = await auth.activate(second.activate, crypto.randomUUID());
     if (!('token' in initial)) throw new Error('Synthetic activation failed');
-    const pause = pausedPortalQueryV1(
-      primary,
-      (query) =>
-        query.includes('SELECT id FROM student_portal.account') && query.includes('FOR UPDATE'),
+    // The account lock of the persistence port (lockAccounts), one statement for every account.
+    const pause = pausedPortalQueryV1(primary, (query) =>
+      query.includes('ORDER BY a.id FOR UPDATE OF a'),
     );
     const delayed = new AuthServiceV1(pause.sql, cryptography, 1, { verify: async () => true });
     const pending = delayed.login(
