@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { GradebookWorkspaceShell } from '../../src/platform/gradebook-workspace-shell';
+import { SectionLinksV1 } from '../../src/platform/section-links-v1';
 
 const probe = vi.hoisted(() => ({
   epoch: 0,
@@ -55,8 +56,27 @@ vi.mock('../../src/features/gradebook/performance/relational-performance-page-v2
     },
   };
 });
+// An area with an edit of its own, kept mounted out of sight like the real ones.
+vi.mock('../../src/features/gradebook/settings/gradebook-settings-page-v1', async () => {
+  const { useState } = await import('react');
+  const { useDraftNavigationGuardV1 } = await import('../../src/shared/forms/draft-navigation-v1');
+  return {
+    GradebookSettingsPageV1() {
+      const [value, setValue] = useState('');
+      useDraftNavigationGuardV1(value !== '');
+      return (
+        <input
+          aria-label="Nome sintético"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+        />
+      );
+    },
+  };
+});
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   window.history.replaceState(null, '', '#/banco-de-notas');
 });
 
@@ -114,4 +134,39 @@ it('loads only the active academic area in a new year and preserves an already m
   expect(importInput.value).toBe('lote parcialmente processado');
   expect(probe.importMounts).toBe(1);
   expect(probe.reads).toHaveLength(4);
+});
+
+it('closes the area whose edit was discarded, so the next link of the Banco does not ask again', async () => {
+  window.history.replaceState(null, '', '#/banco-de-notas?area=settings');
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  render(
+    <>
+      <SectionLinksV1
+        label="Seções sintéticas"
+        section="settings"
+        sections={[
+          { id: 'performance', label: 'Desempenho', href: '#/banco-de-notas?area=performance' },
+          { id: 'audit', label: 'Auditoria', href: '#/banco-de-notas?area=audit' },
+        ]}
+      />
+      <GradebookWorkspaceShell />
+    </>,
+  );
+  const draft = await screen.findByLabelText('Nome sintético');
+  fireEvent.change(draft, { target: { value: 'unsaved' } });
+  // Keeping the edit leaves the area and the address as they are.
+  fireEvent.click(screen.getByRole('link', { name: 'Desempenho' }));
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(window.location.hash).toBe('#/banco-de-notas?area=settings');
+  expect(screen.getByLabelText('Nome sintético')).toBe(draft);
+  // Discarding it closes the area left instead of hiding it with the edit still open.
+  confirm.mockReturnValue(true);
+  fireEvent.click(screen.getByRole('link', { name: 'Desempenho' }));
+  await waitFor(() => expect(screen.getByTestId('synthetic-performance')).toBeTruthy());
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(screen.queryByLabelText('Nome sintético')).toBeNull();
+  fireEvent.click(screen.getByRole('link', { name: 'Auditoria' }));
+  await waitFor(() => expect(screen.getByTestId('synthetic-audit')).toBeTruthy());
+  expect(window.location.hash).toBe('#/banco-de-notas?area=audit');
+  expect(confirm).toHaveBeenCalledTimes(2);
 });

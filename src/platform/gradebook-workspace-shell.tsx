@@ -283,10 +283,15 @@ function GradebookWorkspaceShellContent() {
     const onHashChange = () => {
       const requested = workspaceSurfaceFromHash();
       normalizeRetiredWorkspaceSurfaceHash();
+      // An address that reaches here past an open edit was confirmed as its discard: the area
+      // left closes with it, instead of keeping the edit and its guard out of sight.
+      const discarded =
+        requested !== activeSurface && !allowDraftNavigationV1() ? activeSurface : null;
       setVisits((current) => {
-        if (current.surfaces.has(requested)) return current;
+        if (current.surfaces.has(requested) && discarded === null) return current;
         const next = new Set(current.surfaces);
         next.add(requested);
+        if (discarded !== null) next.delete(discarded);
         return { ...current, surfaces: next };
       });
       setActiveSurface(requested);
@@ -294,7 +299,7 @@ function GradebookWorkspaceShellContent() {
     normalizeRetiredWorkspaceSurfaceHash();
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+  }, [activeSurface]);
 
   const handleTabKeyDown = (
     surfaceId: GradebookWorkspaceSurfaceId,
