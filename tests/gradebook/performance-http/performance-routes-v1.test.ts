@@ -124,7 +124,6 @@ describe('Performance HTTP V1 retirement', () => {
     const guarded = Object.defineProperties(
       { ...env },
       {
-        GRADEBOOK_D1: { get: access },
         GRADEBOOK_DATABASE: { get: access },
         PROD_DB: { get: access },
       },

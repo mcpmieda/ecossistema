@@ -709,7 +709,7 @@ describe('diagnostic HTTP integration with synthetic identity and real SQL trans
       expect(await result.json()).toEqual({ version: 1, state: 'unavailable' });
       expect(await state()).toEqual(previous);
       expect(log).toHaveBeenCalledWith(
-        JSON.stringify({ message: 'gradebook_import_diagnostics_failed' }),
+        JSON.stringify({ message: 'gradebook_import_diagnostics_failed', error: 'Error' }),
       );
     } finally {
       log.mockRestore();

@@ -185,7 +185,16 @@ async function handle(
         waitUntil(
           Promise.resolve()
             .then(() => sync.handle(actor, { action: 'reread-year', year: sent.ano }))
-            .catch(() => undefined),
+            // The nightly check rereads every workbook anyway; the delay is logged, not hidden.
+            .catch((cause: unknown) =>
+              console.warn(
+                JSON.stringify({
+                  message: 'gradebook_relation_reread_failed',
+                  year: sent.ano,
+                  error: cause instanceof Error ? cause.name : 'unknown',
+                }),
+              ),
+            ),
         );
     }
     return response(result, performance.now() - started);
@@ -245,7 +254,13 @@ export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {
       value = { transportVersion: 9, state: 'unavailable' };
     }
     if (status >= 500)
-      console.error(JSON.stringify({ message: 'gradebook_relational_import_failed' }));
+      console.error(
+        JSON.stringify({
+          message: 'gradebook_relational_import_failed',
+          // Only the error class: a message here may carry academic data.
+          error: error instanceof Error ? error.name : 'unknown',
+        }),
+      );
     return withSecurityHeaders(
       withCommitDiagnostics(Response.json(value, { status }), observation),
       true,

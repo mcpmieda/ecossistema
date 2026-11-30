@@ -7,8 +7,6 @@ export const PLATFORM_ROUTES = [
 
 export const PLATFORM_CAPABILITIES = [
   'platform.snapshot.read',
-  'platform.health.read',
-  'platform.audit.read',
   'platform.settings.read',
   'platform.settings.write',
   'platform.groups.manage',
@@ -47,7 +45,7 @@ export const areaWriteAllowedV1 = (
   capabilities.includes('platform.settings.write') ||
   (areas.some((area) => capabilities.includes(areaCapabilityV1(area))) &&
     !capabilities.includes('platform.settings.read'));
-export type ModuleState = 'ready' | 'planned';
+export type ModuleState = 'ready';
 
 export type CoreModuleContract = {
   id: string;

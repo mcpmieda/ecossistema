@@ -152,7 +152,7 @@ describe('F9 — privacidade, auth e transporte', () => {
     }
   });
 
-  it('mantém PostgreSQL lazy e não expõe o binding legado em nenhum ambiente', () => {
+  it('mantém PostgreSQL lazy em todos os ambientes', () => {
     const runtime = source(
       'server/gradebook/persistence/postgres/official-gradebook-database-v1.ts',
     );
@@ -163,7 +163,6 @@ describe('F9 — privacidade, auth e transporte', () => {
 
     expect(runtime).toContain('const database = lazyGradebookDatabaseV1(async () =>');
     expect(runtime).toContain('Object.getOwnPropertyDescriptors(env)');
-    expect(runtime).toContain('GRADEBOOK_D1: { value: undefined');
     expect(providerGate).toBeGreaterThanOrEqual(0);
     expect(bindingAccess).toBeGreaterThan(providerGate);
   });

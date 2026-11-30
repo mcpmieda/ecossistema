@@ -71,8 +71,7 @@ export async function serveStudentDiagnosticV1(
   } catch {
     return reply(400);
   }
-  if (!inspectFrontendDiagnosticSubmissionV1(input) || input.area !== 'student-portal')
-    return reply(400);
+  if (!inspectFrontendDiagnosticSubmissionV1(input)) return reply(400);
   if (!env.PORTAL_AUTH_GLOBAL || !env.PORTAL_AUTH_SUBJECT || !env.PORTAL_LIVE) return reply(503);
   try {
     // The low per-peer budget first, so one client cannot spend the shared key below.
@@ -88,7 +87,6 @@ export async function serveStudentDiagnosticV1(
       key: 'student-portal:frontend-diagnostic:v1',
     });
     if (!allowed.success) return reply(429);
-    // Ignore correlation/release after validation. Only a fixed enum crosses the accumulator boundary.
     await record(env, { source: browserSources[input.category], outcome: 'failed', elapsedMs: 0 });
     return reply(204);
   } catch (error) {

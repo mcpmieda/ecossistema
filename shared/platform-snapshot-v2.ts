@@ -20,7 +20,7 @@ export const platformSnapshotSchemaV2 = z.object({
       name: text,
       description: text,
       route: z.enum(PLATFORM_ROUTES),
-      state: z.enum(['ready', 'planned']),
+      state: z.literal('ready'),
       requiredRole: z.literal('ADMINISTRADOR'),
       capabilities,
     }),

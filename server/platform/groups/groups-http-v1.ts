@@ -5,6 +5,7 @@ import {
   GROUP_RULE_CARGO_MAX_V1,
   GROUP_RULE_NOTE_MAX_V1,
   GROUPS_PATH_V1,
+  GROUPS_READ_OPERATIONS_V1,
   type GroupRoleV1,
   type GroupsFailureStateV1,
   type GroupsResponseV1,
@@ -22,7 +23,6 @@ import {
   withSecurityHeaders,
 } from '../../http/security';
 import {
-  groupNameV1,
   groupsContextV1,
   GroupsRefusalV1,
   reachableV1,
@@ -33,7 +33,7 @@ import {
 import { canDeleteGroupsV1, startGroupDeleteV1 } from './groups-delete-v1';
 import { cargoKeyV1, sameIdV1 } from './group-rules-graph-v1';
 import { deleteRuleV1, listRulesV1, rulesPortV1, saveRuleV1 } from './group-rules-v1';
-import { GraphError } from '../../graph/client';
+import { GraphError, graphFailureLogV1 } from '../../graph/client';
 import { mailNicknameV1, type GroupsGraphPortV1 } from './groups-graph-v1';
 
 export { roleGroupsV1, setGroupsGraphForTestsV1 } from './groups-context-v1';
@@ -170,6 +170,8 @@ async function runV1(context: ContextV1, input: GroupsRequestV1): Promise<Groups
   const { graph, store, env, session } = context;
   switch (input.operation) {
     case 'list': {
+      // Asked at once: it does not depend on the groups (it answers false on any failure).
+      const canDelete = canDeleteGroupsV1(context);
       // Without the database the role groups are still listed.
       const managed = await (store?.managedGroups() ?? Promise.resolve([])).catch((error) => {
         console.error(
@@ -189,7 +191,7 @@ async function runV1(context: ContextV1, input: GroupsRequestV1): Promise<Groups
         state: 'ok',
         operation: 'list',
         groups,
-        canDelete: await canDeleteGroupsV1(context),
+        canDelete: await canDelete,
       };
     }
     case 'members': {
@@ -234,7 +236,7 @@ async function runV1(context: ContextV1, input: GroupsRequestV1): Promise<Groups
       const reach = await reachableV1(context, input.groupId);
       const person = await graph.person(input.email);
       if (!person) throw new GroupsRefusalV1('person-not-found', 404);
-      const groupName = await groupNameV1(context, input.groupId, reach.name ?? reach.role);
+      const groupName = reach.name ?? reach.role;
       const target = person.email ?? input.email;
       try {
         const result = await graph.addMember(input.groupId, person.id).catch(groupGoneV1);
@@ -262,7 +264,7 @@ async function runV1(context: ContextV1, input: GroupsRequestV1): Promise<Groups
       // Nobody removes themselves from the admin group: they would lose the Centro at once.
       if (sameIdV1(input.groupId, env.GROUP_ADMIN_ID) && sameIdV1(input.personId, session.oid))
         throw new GroupsRefusalV1('self-removal', 409);
-      const groupName = await groupNameV1(context, input.groupId, reach.name ?? reach.role);
+      const groupName = reach.name ?? reach.role;
       const target =
         (await graph.person(input.personId).catch(() => null))?.email ?? input.personId;
       try {
@@ -443,21 +445,26 @@ export async function handleGroupsRequestV1(
     operation = parsed.data.operation;
     const context = groupsContextV1(env, session);
     correlationId = context.correlationId;
-    if (parsed.data.operation === 'delete-start') {
-      const started = await startGroupDeleteV1(context, parsed.data);
-      const response = reply({
-        contractVersion: 1,
-        state: 'ok',
-        operation: 'delete-start',
-        authorizeUrl: started.authorizeUrl,
-      });
-      response.headers.append('Set-Cookie', started.cookie);
-      return response;
+    // The request's connections end with it.
+    try {
+      if (parsed.data.operation === 'delete-start') {
+        const started = await startGroupDeleteV1(context, parsed.data);
+        const response = reply({
+          contractVersion: 1,
+          state: 'ok',
+          operation: 'delete-start',
+          authorizeUrl: started.authorizeUrl,
+        });
+        response.headers.append('Set-Cookie', started.cookie);
+        return response;
+      }
+      const answer = await runV1(context, parsed.data);
+      if (!(GROUPS_READ_OPERATIONS_V1 as readonly string[]).includes(operation))
+        console.log(JSON.stringify({ event: 'groups_changed', operation, correlationId }));
+      return reply(answer);
+    } finally {
+      await context.store?.close();
     }
-    const answer = await runV1(context, parsed.data);
-    if (!['list', 'members', 'find-people', 'history', 'rules'].includes(operation))
-      console.log(JSON.stringify({ event: 'groups_changed', operation, correlationId }));
-    return reply(answer);
   } catch (error) {
     const { state, status } = failureV1(error);
     if (status >= 500)
@@ -467,6 +474,7 @@ export async function handleGroupsRequestV1(
           operation,
           correlationId,
           message: error instanceof Error ? error.name : 'unknown',
+          ...graphFailureLogV1(error),
         }),
       );
     return reply({ contractVersion: 1, state }, status);

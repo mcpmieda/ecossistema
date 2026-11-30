@@ -1,4 +1,5 @@
-import { isHealthInstantV1, type HealthStateV1 } from './system-health-v1';
+import { hasExactKeysV1, isPlainRecordV1 } from './plain-record-v1';
+import { isHealthInstantV1, sampleIsFreshV1, type HealthStateV1 } from './system-health-v1';
 
 export const HEALTH_HISTORY_INTERVAL_MS_V1 = 300_000;
 export const HEALTH_HISTORY_RETENTION_MS_V1 = 30 * 24 * 60 * 60_000;
@@ -24,13 +25,7 @@ export type PortalHistoryV1 = {
   nextBefore: string | null;
 };
 function exact(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.keys(value).length === keys.length &&
-    keys.every((key) => Object.hasOwn(value, key))
-  );
+  return isPlainRecordV1(value) && hasExactKeysV1(value, keys);
 }
 function count(value: unknown, max = 2_147_483_647): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= max;
@@ -149,13 +144,10 @@ export function portalHistoryChangeV1(
 }
 export function portalHistoryFreshV1(data: PortalHistoryV1, now: number): boolean {
   const point = data.points[0];
-  if (data.state !== 'ok' || !point) return false;
-  const readAge = now - Date.parse(data.generatedAt),
-    sampleAge = now - Date.parse(point.observedAt);
   return (
-    readAge >= -5000 &&
-    readAge <= 120_000 &&
-    sampleAge >= -5000 &&
-    sampleAge <= HEALTH_HISTORY_STALE_MS_V1
+    data.state === 'ok' &&
+    !!point &&
+    sampleIsFreshV1(data.generatedAt, now) &&
+    sampleIsFreshV1(point.observedAt, now, HEALTH_HISTORY_STALE_MS_V1)
   );
 }

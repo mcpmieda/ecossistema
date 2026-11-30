@@ -198,6 +198,9 @@ describe('optional diagnostics after the official wrapper close boundary', () =>
     });
     expect(mocks.close).toHaveBeenCalledOnce();
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('PRIVATE');
+    expect(
+      vi.mocked(console.error).mock.calls.map(([raw]) => JSON.parse(String(raw)) as unknown),
+    ).toContainEqual({ message: 'gradebook_relational_import_failed', error: 'Error' });
   });
   it('keeps rollback attempts visible but never confirmed, without changing a refusal or its HTTP status', async () => {
     const refused = { transportVersion: 9, state: 'blocked', reason: 'synthetic' };

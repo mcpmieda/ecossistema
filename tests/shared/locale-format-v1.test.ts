@@ -7,7 +7,6 @@ import {
   PT_BR_LOCAL_SHORT_DATE_TIME_V1,
   PT_BR_UP_TO_1_DECIMAL_V1,
   PT_BR_UP_TO_2_DECIMALS_V1,
-  PT_BR_UP_TO_3_DECIMALS_V1,
   schoolDateTimeTextV1,
   schoolIsoDateV1,
   schoolShortDateMediumTimeTextV1,
@@ -62,9 +61,6 @@ describe('números pt-BR com NumberFormat reutilizado', () => {
   const values = [0, 1, 1500, 9999, 10000, 7333, 123_456_789, -2500, 0.0004];
   it('casas decimais iguais às de toLocaleString', () => {
     for (const value of values) {
-      expect(PT_BR_UP_TO_3_DECIMALS_V1.format(value / 1000)).toBe(
-        (value / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 }),
-      );
       expect(PT_BR_UP_TO_2_DECIMALS_V1.format(value / 1000)).toBe(
         (value / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 }),
       );

@@ -2,7 +2,7 @@ import { Chip, Surface } from '@heroui/react';
 import { Boxes, type LucideIcon } from 'lucide-react';
 import { PT_BR_LOCAL_SHORT_DATE_TIME_V1 } from '../../shared/locale-format-v1';
 
-export { BrandMark } from '../lib/brand-mark';
+export { BrandMark } from '../shared/brand/school-mark-v1';
 
 export function EmptyState({
   icon: Icon = Boxes,

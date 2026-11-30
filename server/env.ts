@@ -14,7 +14,6 @@ export type RuntimeSecrets = {
 
 export type RuntimeEnv = Omit<
   Cloudflare.Env,
-  | 'GRADEBOOK_D1'
   | 'GRADEBOOK_PRODUCTION_ENABLED'
   | 'GRADEBOOK_STORAGE_PROVIDER'
   | 'OFFICIAL_ORIGIN'
@@ -29,7 +28,6 @@ export type RuntimeEnv = Omit<
     RUNTIME_ENVIRONMENT?: RuntimeEnvironment;
     GRADEBOOK_PRODUCTION_ENABLED?: 'true' | 'false';
     GRADEBOOK_STORAGE_PROVIDER?: 'd1' | 'postgres';
-    GRADEBOOK_D1?: unknown;
     GRADEBOOK_DATABASE?: unknown;
     PROD_DB?: unknown;
     PORTAL_SERVICE?: unknown;
@@ -70,7 +68,6 @@ const envSchema = z
     SESSION_SECRET: z.string().min(43),
     GRADEBOOK_PRODUCTION_ENABLED: z.enum(['true', 'false']).optional(),
     GRADEBOOK_STORAGE_PROVIDER: z.enum(['d1', 'postgres']).optional(),
-    GRADEBOOK_D1: z.unknown().optional(),
     GRADEBOOK_DATABASE: z.unknown().optional(),
     PROD_DB: z.unknown().optional(),
     PORTAL_SERVICE: z.unknown().optional(),

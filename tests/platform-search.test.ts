@@ -26,7 +26,7 @@ const snapshot = {
       route: 'operacao',
       state: 'ready',
       requiredRole: 'ADMINISTRADOR',
-      capabilities: ['platform.health.read'],
+      capabilities: ['area.saude'],
     },
     notesModule,
   ],

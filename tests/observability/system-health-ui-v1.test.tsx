@@ -35,7 +35,7 @@ const sample = (): SystemHealthSnapshotV1 => ({
 const identity = (key = 'synthetic-health-admin') => ({
   authenticated: true,
   identityKey: key,
-  capabilities: ['platform.health.read', 'platform.settings.read', 'area.saude'],
+  capabilities: ['platform.settings.read', 'area.saude'],
 });
 let readIdentity: ReturnType<typeof vi.fn<typeof fetch>>;
 let readHealth: ReturnType<typeof vi.fn<typeof fetch>>;

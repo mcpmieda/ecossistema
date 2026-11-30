@@ -5,20 +5,14 @@ import {
   inspectFrontendDiagnosticSubmissionV1,
 } from '../../shared/frontend-diagnostic-v1';
 
-const valid = {
-  version: 1,
-  area: 'gradebook',
-  category: 'read',
-  release: '2026.09.20-136979be',
-  correlationId: '11111111-1111-4111-8111-111111111111',
-} as const;
+const valid = { version: 1, category: 'read' } as const;
 
 describe('frontend diagnostic contract V1', () => {
   it('fixes one shared route', () => {
     expect(FRONTEND_DIAGNOSTIC_ROUTE_V1).toBe('/api/observability/frontend-diagnostic');
   });
 
-  it('accepts only the bounded metadata contract', () => {
+  it('accepts only the version and the category', () => {
     expect(inspectFrontendDiagnosticSubmissionV1(valid)).toBe(true);
   });
 
@@ -35,34 +29,15 @@ describe('frontend diagnostic contract V1', () => {
     ['requestBody', { private: 'SYNTHETIC_BODY_MARKER' }],
     ['formDraft', 'SYNTHETIC_DRAFT_MARKER'],
     ['recordedAt', '2026-09-20T00:00:00.000Z'],
+    ['area', 'student-portal'],
+    ['release', '2026.09.20-136979be'],
+    ['correlationId', '11111111-1111-4111-8111-111111111111'],
   ])('rejects forbidden or server-owned field %s', (field, value) => {
     expect(inspectFrontendDiagnosticSubmissionV1({ ...valid, [field]: value })).toBe(false);
   });
 
-  it('rejects arbitrary release text, non-opaque correlation and unknown enums', () => {
-    expect(
-      inspectFrontendDiagnosticSubmissionV1({
-        ...valid,
-        release: 'https://example.invalid/release',
-      }),
-    ).toBe(false);
-    expect(
-      inspectFrontendDiagnosticSubmissionV1({
-        ...valid,
-        correlationId: 'student-123',
-      }),
-    ).toBe(false);
-    expect(
-      inspectFrontendDiagnosticSubmissionV1({
-        ...valid,
-        category: 'raw-error',
-      }),
-    ).toBe(false);
-    expect(
-      inspectFrontendDiagnosticSubmissionV1({
-        ...valid,
-        area: 'student-123',
-      }),
-    ).toBe(false);
+  it('rejects an unknown category or version', () => {
+    expect(inspectFrontendDiagnosticSubmissionV1({ ...valid, category: 'raw-error' })).toBe(false);
+    expect(inspectFrontendDiagnosticSubmissionV1({ ...valid, version: 2 })).toBe(false);
   });
 });

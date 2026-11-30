@@ -8,7 +8,7 @@ import {
 
 const platformRouteSchema = z.enum(PLATFORM_ROUTES);
 const platformCapabilitySchema = z.enum(PLATFORM_CAPABILITIES);
-const moduleStateSchema = z.enum(['ready', 'planned']);
+const moduleStateSchema = z.literal('ready');
 
 export const coreModuleSchema = z.object({
   id: z.string().min(1),
@@ -34,7 +34,7 @@ export const coreModules: CoreModuleContract[] = z.array(coreModuleSchema).parse
   {
     id: 'platform.settings',
     name: 'Configurações',
-    description: 'Leitura segura das chaves e metadados de configuração da plataforma.',
+    description: 'Ano letivo, duração da sessão, acessos e grupos do Centro.',
     route: 'configuracoes',
     state: 'ready',
     requiredRole: 'ADMINISTRADOR',

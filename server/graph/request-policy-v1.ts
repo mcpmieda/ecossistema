@@ -8,6 +8,7 @@ export const graphDefaultsV1: GraphDependencies = {
   sleep: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
 };
 export class GraphError extends Error {
+  override readonly name = 'GraphError';
   constructor(
     readonly status: number,
     readonly correlationId: string,
@@ -59,6 +60,9 @@ async function waitV1(milliseconds: number, dependencies: GraphDependencies, sig
   }
 }
 
+/** One attempt never waits longer than this. */
+const GRAPH_ATTEMPT_TIMEOUT_MS_V1 = 12_000;
+
 /** One request: the response when it succeeds, or the status (and Retry-After) of a failure that
  * may be retried. Anything else throws. */
 async function graphAttemptV1(
@@ -69,7 +73,7 @@ async function graphAttemptV1(
 ): Promise<Response | { status: number; retryMs: number | undefined }> {
   try {
     const timeout = AbortSignal.timeout(
-      Math.max(1, Math.floor(Math.min(input.attemptTimeoutMs ?? 12_000, remaining))),
+      Math.max(1, Math.floor(Math.min(GRAPH_ATTEMPT_TIMEOUT_MS_V1, remaining))),
     );
     const response = await input.dependencies.fetch(input.url, {
       ...input.init,
@@ -103,7 +107,6 @@ export async function graphFetchV1(input: {
   correlationId: string;
   dependencies: GraphDependencies;
   signal?: AbortSignal;
-  attemptTimeoutMs?: number;
   budgetMs?: number;
   allowContentRedirect?: boolean;
 }): Promise<Response> {

@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { encodeBase64Url } from '../server/auth/base64url';
 import { clearCookie, readCookie, secureCookie } from '../server/auth/cookies';
-import { seal, UNBOUND_SEAL_ACCEPTED_UNTIL_V1, unseal } from '../server/auth/sealed';
+import { seal, unseal } from '../server/auth/sealed';
 import {
   createApplicationSession,
   readSession,
@@ -46,40 +46,24 @@ describe('sealed cookies and sessions', () => {
     });
     await expect(readSession(request, testEnv)).resolves.toBeNull();
   });
-  describe('values sealed before the purpose binding', () => {
-    afterEach(() => vi.useRealTimers());
-    async function unboundToken(value: unknown): Promise<string> {
-      const digest = await crypto.subtle.digest(
-        'SHA-256',
-        new TextEncoder().encode(testEnv.SESSION_SECRET),
-      );
-      const key = await crypto.subtle.importKey('raw', digest, 'AES-GCM', false, ['encrypt']);
-      const iv = crypto.getRandomValues(new Uint8Array(12));
-      const ct = await crypto.subtle.encrypt(
-        { name: 'AES-GCM', iv },
-        key,
-        new TextEncoder().encode(JSON.stringify(value)),
-      );
-      return encodeBase64Url(
-        new TextEncoder().encode(
-          JSON.stringify({
-            v: 1,
-            iv: encodeBase64Url(iv),
-            ct: encodeBase64Url(new Uint8Array(ct)),
-          }),
-        ),
-      );
-    }
-    it('still open during the transition and stop opening after it', async () => {
-      const token = await unboundToken({ ok: true });
-      vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(UNBOUND_SEAL_ACCEPTED_UNTIL_V1 - 1);
-      await expect(unseal(token, testEnv.SESSION_SECRET, 'admin-session')).resolves.toEqual({
-        ok: true,
-      });
-      vi.setSystemTime(UNBOUND_SEAL_ACCEPTED_UNTIL_V1);
-      await expect(unseal(token, testEnv.SESSION_SECRET, 'admin-session')).resolves.toBeNull();
-    });
+  it('never opens an envelope without a purpose (v1)', async () => {
+    const digest = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(testEnv.SESSION_SECRET),
+    );
+    const key = await crypto.subtle.importKey('raw', digest, 'AES-GCM', false, ['encrypt']);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv },
+      key,
+      new TextEncoder().encode(JSON.stringify({ ok: true })),
+    );
+    const token = encodeBase64Url(
+      new TextEncoder().encode(
+        JSON.stringify({ v: 1, iv: encodeBase64Url(iv), ct: encodeBase64Url(new Uint8Array(ct)) }),
+      ),
+    );
+    await expect(unseal(token, testEnv.SESSION_SECRET, 'admin-session')).resolves.toBeNull();
   });
   it('reads a named cookie', () =>
     expect(

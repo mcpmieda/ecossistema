@@ -125,11 +125,8 @@ async function readAuthTransactions(
   if (!authCookie) return [];
   const value = await unseal<unknown>(authCookie, secret, 'admin-auth');
   if (!value || typeof value !== 'object') return [];
-  const candidate = value as { transactions?: unknown };
-  if (Array.isArray(candidate.transactions)) {
-    return candidate.transactions.filter(isStoredAuthTransaction);
-  }
-  return isStoredAuthTransaction(value) ? [value] : [];
+  const { transactions } = value as { transactions?: unknown };
+  return Array.isArray(transactions) ? transactions.filter(isStoredAuthTransaction) : [];
 }
 
 async function temporaryAuthCookie(
@@ -220,26 +217,16 @@ async function serveAuthLoginV1(request: Request, env: ValidEnvV1): Promise<Resp
   method(request, ['GET']);
   const transaction = await newAuthTransaction();
   const existing = await readAuthTransactions(request, env.SESSION_SECRET);
-  const cookie = await seal(
-    {
-      transactions: [
-        ...existing.filter((item) => item.exp > Math.floor(Date.now() / 1000)),
-        {
-          state: transaction.state,
-          nonce: transaction.nonce,
-          verifier: transaction.verifier,
-          exp: transaction.exp,
-        },
-      ].slice(-MAX_AUTH_TRANSACTIONS),
-    } satisfies AuthTransactionEnvelope,
-    env.SESSION_SECRET,
-    'admin-auth',
-  );
+  const { state, nonce, verifier, exp } = transaction;
   return new Response(null, {
     status: 302,
     headers: {
       Location: authorizationUrl(env, transaction),
-      'Set-Cookie': secureCookie(AUTH_COOKIE, cookie, { maxAge: 600 }),
+      // The new transaction is live, so this is always the sealed cookie, never a clear one.
+      'Set-Cookie': await temporaryAuthCookie(
+        [...existing, { state, nonce, verifier, exp }],
+        env.SESSION_SECRET,
+      ),
     },
   });
 }
@@ -274,7 +261,7 @@ async function serveAuthCallbackV1(
       authCookie: remainingAuthCookie,
     });
   }
-  if (!code || !state || !transaction || transaction.exp <= now || state !== transaction.state) {
+  if (!code || !transaction || transaction.exp <= now) {
     return authFailureResponse({
       env,
       correlationId,

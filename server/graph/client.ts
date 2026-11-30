@@ -17,12 +17,20 @@ export type { GraphDependencies } from './request-policy-v1';
 const tokenSchema = z.object({ access_token: z.string(), expires_in: z.number() });
 type GraphTokenFailureStage = 'assertion' | 'transport' | 'response-contract';
 export class GraphTokenError extends Error {
+  override readonly name = 'GraphTokenError';
   constructor(
     readonly stage: GraphTokenFailureStage,
     readonly slot: GraphCredentialSlot | null,
   ) {
     super('Graph token preparation failed');
   }
+}
+/** What a log may say of a failure on the way to Graph: never a person, only where it stopped. */
+export function graphFailureLogV1(error: unknown) {
+  if (error instanceof GraphError)
+    return { graphStatus: error.status, graphRequestId: error.correlationId };
+  if (error instanceof GraphTokenError) return { tokenStage: error.stage, slot: error.slot };
+  return {};
 }
 type IssuedTokenV1 = { readonly token: string; readonly expiresIn: number };
 
@@ -66,23 +74,19 @@ const TOKEN_REUSE_MARGIN_S_V1 = 300;
 /** A token request in flight is shared only this long; the issuance normally takes under 1 s. */
 const TOKEN_PENDING_SHARE_MS_V1 = 10_000;
 
-const tokenKeyV1 = (env: RuntimeEnv, slot?: GraphCredentialSlot) =>
-  `${env.TENANT_ID}|${env.GRAPH_CLIENT_ID}|${slot ?? '*'}`;
+const tokenKeyV1 = (env: RuntimeEnv) => `${env.TENANT_ID}|${env.GRAPH_CLIENT_ID}`;
 
 /** A 401 from Graph: the next call asks for a fresh token. */
 export function forgetGraphTokensV1(env: RuntimeEnv): void {
-  const prefix = `${env.TENANT_ID}|${env.GRAPH_CLIENT_ID}|`;
-  for (const key of tokenCacheV1.keys()) if (key.startsWith(prefix)) tokenCacheV1.delete(key);
+  tokenCacheV1.delete(tokenKeyV1(env));
 }
 
 export async function getGraphToken(
   env: RuntimeEnv,
   dependencies: GraphDependencies = graphDefaultsV1,
-  slot?: GraphCredentialSlot,
 ): Promise<string> {
-  if (dependencies !== graphDefaultsV1)
-    return (await issueGraphTokenV1(env, dependencies, slot)).token;
-  const key = tokenKeyV1(env, slot);
+  if (dependencies !== graphDefaultsV1) return (await issueGraphTokenV1(env, dependencies)).token;
+  const key = tokenKeyV1(env);
   const now = Date.now();
   const hit = tokenCacheV1.get(key);
   if (hit && hit.until > now) {
@@ -90,12 +94,12 @@ export async function getGraphToken(
     // Issued by another request still in flight: joined only briefly.
     return (
       await joinFlightV1(hit.value, Math.min(TOKEN_PENDING_SHARE_MS_V1, hit.until - now), () =>
-        issueGraphTokenV1(env, dependencies, slot),
+        issueGraphTokenV1(env, dependencies),
       )
     ).token;
   }
   const entry: TokenCacheEntryV1 = {
-    value: issueGraphTokenV1(env, dependencies, slot),
+    value: issueGraphTokenV1(env, dependencies),
     until: now + TOKEN_PENDING_SHARE_MS_V1,
     issued: false,
   };
@@ -114,12 +118,11 @@ export async function getGraphToken(
 async function issueGraphTokenV1(
   env: RuntimeEnv,
   dependencies: GraphDependencies,
-  slot?: GraphCredentialSlot,
 ): Promise<IssuedTokenV1> {
   const endpoint = `https://login.microsoftonline.com/${env.TENANT_ID}/oauth2/v2.0/token`;
   let lastStatus = 0;
   let lastAssertionSlot: GraphCredentialSlot | undefined;
-  for (const credential of graphCredentials(env, slot)) {
+  for (const credential of graphCredentials(env)) {
     let assertion: string;
     try {
       assertion = await createClientAssertion({
@@ -130,7 +133,6 @@ async function issueGraphTokenV1(
       });
     } catch {
       lastAssertionSlot = credential.slot;
-      if (slot) throw new GraphTokenError('assertion', credential.slot);
       continue;
     }
     let response: Response;
@@ -159,11 +161,11 @@ async function issueGraphTokenV1(
     if (token !== null) return token;
   }
   if (lastStatus === 0) {
-    throw new GraphTokenError('assertion', lastAssertionSlot ?? slot ?? null);
+    throw new GraphTokenError('assertion', lastAssertionSlot ?? null);
   }
   // Keep the identity provider response body private, but retain the status and an
   // opaque correlation id so callers can classify an outage without parsing text.
-  throw new GraphError(lastStatus || 503, crypto.randomUUID());
+  throw new GraphError(lastStatus, crypto.randomUUID());
 }
 
 export async function graphRequest<T>(input: {
@@ -172,20 +174,18 @@ export async function graphRequest<T>(input: {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   body?: unknown;
   etag?: string;
-  prefer?: 'bypass-shared-lock';
   /** Advanced queries ($count, $search) need it. */
   consistencyLevel?: 'eventual';
   correlationId?: string;
   dependencies?: GraphDependencies;
   token?: string;
-  credentialSlot?: GraphCredentialSlot;
   signal?: AbortSignal;
   budgetMs?: number;
 }): Promise<{ data: T; etag: string | null; correlationId: string }> {
   const url = graphUrlV1(input.path);
   const dependencies = input.dependencies ?? graphDefaultsV1;
   input.signal?.throwIfAborted();
-  const token = input.token ?? (await getGraphToken(input.env, dependencies, input.credentialSlot));
+  const token = input.token ?? (await getGraphToken(input.env, dependencies));
   const correlationId = input.correlationId ?? crypto.randomUUID();
   const headers = new Headers({
     Authorization: `Bearer ${token}`,
@@ -195,7 +195,6 @@ export async function graphRequest<T>(input: {
   });
   if (input.body !== undefined) headers.set('Content-Type', 'application/json');
   if (input.etag) headers.set('If-Match', input.etag);
-  if (input.prefer) headers.set('Prefer', input.prefer);
   if (input.consistencyLevel) headers.set('ConsistencyLevel', input.consistencyLevel);
   let response: Response;
   try {
