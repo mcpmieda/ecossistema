@@ -17,14 +17,6 @@ export const oneDriveSyncRequestSchemaV1 = z.discriminatedUnion('action', [
   z
     .object({ action: z.literal('preview'), folderId: graphIdV1, testWebhook: z.boolean() })
     .strict(),
-  z
-    .object({
-      action: z.literal('set-folder'),
-      year: yearV1,
-      folderId: graphIdV1,
-      folderPath: z.string().min(1).max(400),
-    })
-    .strict(),
   z.object({ action: z.enum(['enable', 'disable', 'pause', 'resume', 'read-all']) }).strict(),
   z.object({ action: z.literal('read-now'), fileId: graphIdV1 }).strict(),
   // A source of an academic year: a whole folder (its workbooks) or one workbook (e.g. the Relação).
@@ -142,38 +134,27 @@ export const oneDriveSyncStatusSchemaV1 = z.object({
     maxParallel: z.number(),
   }),
   activeYear: yearV1.nullable(),
-  folders: z.array(
+  /** Every folder or workbook read, each tied to its academic year. */
+  sources: z.array(
     z.object({
+      itemId: z.string(),
+      kind: z.enum(['folder', 'file']),
+      path: z.string(),
       year: yearV1,
-      folderId: z.string(),
-      folderPath: z.string(),
       setBy: z.string(),
       setAt: z.number(),
     }),
   ),
-  /** Every folder or workbook read, each tied to its academic year (absent before sources existed). */
-  sources: z
-    .array(
-      z.object({
-        itemId: z.string(),
-        kind: z.enum(['folder', 'file']),
-        path: z.string(),
-        year: yearV1,
-        setBy: z.string(),
-        setAt: z.number(),
-      }),
-    )
-    .optional(),
   breakerUntil: z.number().nullable(),
   /** The deployed code version the coordinator runs (first 8 characters), when known. */
   codeVersion: z.string().max(64).nullable().optional(),
-  /** Most reads at once; settings.maxParallel is the limit the sync uses now (absent in older records). */
-  parallelCeiling: z.number().int().min(1).optional(),
+  /** Most reads at once; settings.maxParallel is the limit the sync uses now. */
+  parallelCeiling: z.number().int().min(1),
   webhook: z.object({ active: z.boolean(), expiresAt: z.string().nullable() }),
   lastDeltaAt: z.number().nullable(),
   files: z.array(oneDriveSyncFileSchemaV1),
-  /** Links between workbooks (#1541); absent in older records. */
-  links: oneDriveLinksStatusSchemaV1.optional(),
+  /** Links between workbooks (#1541). */
+  links: oneDriveLinksStatusSchemaV1,
   events: z.array(
     z.object({
       at: z.number(),

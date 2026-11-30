@@ -35,7 +35,7 @@ type GraphDriveItemV1 = {
   lastModifiedDateTime?: unknown;
   eTag?: unknown;
   file?: { hashes?: { quickXorHash?: unknown } };
-  folder?: unknown;
+  folder?: { childCount?: unknown };
   deleted?: unknown;
   parentReference?: { id?: unknown };
 };
@@ -98,16 +98,24 @@ export async function graphDriveIdV1(
   return data.id;
 }
 
-export async function graphFolderWorkbooksV1(
+export type DriveChildFolderV1 = { id: string; name: string; childFolders: number };
+
+/**
+ * The children of a folder (the drive root when `parentId` is null) in one listing: its
+ * sub-folders, by name, and its workbooks.
+ */
+export async function graphFolderChildrenV1(
   env: GraphAppEnvV1,
   driveId: string,
-  folderId: string,
+  parentId: string | null,
   dependencies: GraphDependencies = graphDefaultsV1,
-): Promise<DriveWorkbookV1[]> {
+): Promise<{ folders: DriveChildFolderV1[]; workbooks: DriveWorkbookV1[] }> {
   const token = await getGraphToken(asEnvV1(env), dependencies);
-  const files: DriveWorkbookV1[] = [];
+  const parent = parentId === null ? 'root' : `items/${encodeURIComponent(parentId)}`;
+  const folders: DriveChildFolderV1[] = [];
+  const workbooks: DriveWorkbookV1[] = [];
   let next: string | null =
-    `/drives/${encodeURIComponent(driveId)}/items/${encodeURIComponent(folderId)}/children?$select=${ITEM_FIELDS_V1}&$top=200`;
+    `/drives/${encodeURIComponent(driveId)}/${parent}/children?$select=${ITEM_FIELDS_V1}&$top=200`;
   const seen = new Set<string>();
   while (next) {
     const url = graphUrlV1(next);
@@ -125,12 +133,24 @@ export async function graphFolderWorkbooksV1(
     });
     if (!Array.isArray(data?.value)) throw new GraphError(502, correlationId);
     for (const item of data.value) {
+      const folder = childFolderV1(item);
+      if (folder) folders.push(folder);
       const workbook = driveWorkbookFromItemV1(item);
-      if (workbook && !workbook.deleted) files.push(workbook);
+      if (workbook && !workbook.deleted) workbooks.push(workbook);
     }
     next = typeof data['@odata.nextLink'] === 'string' ? data['@odata.nextLink'] : null;
   }
-  return files;
+  return { folders: folders.sort((a, b) => PT_BR_COLLATOR_V1.compare(a.name, b.name)), workbooks };
+}
+
+/** The workbooks of a folder. */
+export async function graphFolderWorkbooksV1(
+  env: GraphAppEnvV1,
+  driveId: string,
+  folderId: string,
+  dependencies: GraphDependencies = graphDefaultsV1,
+): Promise<DriveWorkbookV1[]> {
+  return (await graphFolderChildrenV1(env, driveId, folderId, dependencies)).workbooks;
 }
 
 /** One workbook by its Graph id (a single-file source), or null when it is gone or not a workbook. */
@@ -155,11 +175,7 @@ export async function graphWorkbookItemV1(
 }
 
 /** A folder of a children listing, or null for files and malformed items. */
-function childFolderV1(item: {
-  id?: unknown;
-  name?: unknown;
-  folder?: { childCount?: unknown };
-}): { id: string; name: string; childFolders: number } | null {
+function childFolderV1(item: GraphDriveItemV1): DriveChildFolderV1 | null {
   if (!item.folder || typeof item.id !== 'string' || typeof item.name !== 'string') return null;
   const childFolders = typeof item.folder.childCount === 'number' ? item.folder.childCount : 0;
   return { id: item.id, name: item.name, childFolders };
@@ -185,52 +201,19 @@ export async function graphLatestDeltaLinkV1(
   return graphUrlV1(link);
 }
 
-/** Sub-folders of a folder (the drive root when `parentId` is null), for the admin folder picker. */
-export async function graphChildFoldersV1(
-  env: GraphAppEnvV1,
-  driveId: string,
-  parentId: string | null,
-  dependencies: GraphDependencies = graphDefaultsV1,
-): Promise<Array<{ id: string; name: string; childFolders: number }>> {
-  const token = await getGraphToken(asEnvV1(env), dependencies);
-  const parent = parentId === null ? 'root' : `items/${encodeURIComponent(parentId)}`;
-  const folders: Array<{ id: string; name: string; childFolders: number }> = [];
-  let next: string | null =
-    `/drives/${encodeURIComponent(driveId)}/${parent}/children?$select=id,name,folder&$top=200`;
-  const seen = new Set<string>();
-  while (next) {
-    const url = graphUrlV1(next);
-    if (seen.has(url) || seen.size >= 20)
-      throw new Error('Graph folder pagination capacity exceeded');
-    seen.add(url);
-    const { data, correlationId } = await graphRequest<{
-      value?: Array<{ id?: unknown; name?: unknown; folder?: { childCount?: unknown } }>;
-      '@odata.nextLink'?: unknown;
-    }>({ env: asEnvV1(env), path: url, token, dependencies });
-    if (!Array.isArray(data?.value)) throw new GraphError(502, correlationId);
-    for (const item of data.value) {
-      const folder = childFolderV1(item);
-      if (folder) folders.push(folder);
-    }
-    next = typeof data['@odata.nextLink'] === 'string' ? data['@odata.nextLink'] : null;
-  }
-  return folders.sort((a, b) => PT_BR_COLLATOR_V1.compare(a.name, b.name));
-}
-
 /**
- * Changes since `deltaLink` (or the full current state when absent). OneDrive for Business only
- * offers delta on the drive root, so callers keep the items whose parent is their folder.
+ * Changes since `deltaLink` (a cursor from graphLatestDeltaLinkV1 or a previous delta; a cursor
+ * from scratch would enumerate the whole OneDrive). OneDrive for Business only offers delta on the
+ * drive root, so callers keep the items whose parent is their folder.
  */
 export async function graphDriveDeltaV1(
   env: GraphAppEnvV1,
-  driveId: string,
-  deltaLink: string | null,
+  deltaLink: string,
   dependencies: GraphDependencies = graphDefaultsV1,
 ): Promise<{ changes: DriveWorkbookV1[]; deltaLink: string }> {
   const token = await getGraphToken(asEnvV1(env), dependencies);
   const changes: DriveWorkbookV1[] = [];
-  let next: string =
-    deltaLink ?? `/drives/${encodeURIComponent(driveId)}/root/delta?$select=${ITEM_FIELDS_V1}`;
+  let next = deltaLink;
   const seen = new Set<string>();
   for (;;) {
     const url = graphUrlV1(next);

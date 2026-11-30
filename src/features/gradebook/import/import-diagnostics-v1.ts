@@ -739,19 +739,31 @@ export function gradebookImportDiagnosticsAuditRequestV1(
       : null,
     fileName: result.manifest.fileName.slice(0, 255),
     sha256: result.manifest.sha256,
-    diagnostics: diagnostics.map(({ studentName: _studentName, ...value }) => ({
-      ...value,
-      key: value.key.slice(0, 320),
-      message: value.message.slice(0, 300),
-      recommendedAction: value.recommendedAction.slice(0, 500),
-      ...(value.classCode ? { classCode: bounded(value.classCode, 24) } : {}),
-      ...(value.subject ? { subject: bounded(value.subject, 160) } : {}),
-      ...(value.period ? { period: bounded(value.period, 64) } : {}),
-      ...(value.fieldLabel ? { fieldLabel: bounded(value.fieldLabel, 240) } : {}),
-      ...(value.foundValue ? { foundValue: bounded(value.foundValue, 240) } : {}),
-      ...(value.cause ? { cause: bounded(value.cause, 240) } : {}),
-      ...(value.sheetName ? { sheetName: bounded(value.sheetName, 80) } : {}),
-      ...(value.cellAddress ? { cellAddress: bounded(value.cellAddress, 24) } : {}),
-    })),
+    diagnostics: diagnostics.map(({ studentName: _studentName, ...value }) =>
+      boundAuditItemV1(value),
+    ),
+  };
+}
+
+/**
+ * An Auditoria item within the contract's limits (display fields cut; the key stays whole up to 320,
+ * so it stays unique). Also applied to the items the sync adds on the server (#1462).
+ */
+export function boundAuditItemV1(
+  value: GradebookImportDiagnosticAuditItemV1,
+): GradebookImportDiagnosticAuditItemV1 {
+  return {
+    ...value,
+    key: value.key.slice(0, 320),
+    message: value.message.slice(0, 300),
+    recommendedAction: value.recommendedAction.slice(0, 500),
+    ...(value.classCode ? { classCode: bounded(value.classCode, 24) } : {}),
+    ...(value.subject ? { subject: bounded(value.subject, 160) } : {}),
+    ...(value.period ? { period: bounded(value.period, 64) } : {}),
+    ...(value.fieldLabel ? { fieldLabel: bounded(value.fieldLabel, 240) } : {}),
+    ...(value.foundValue ? { foundValue: bounded(value.foundValue, 240) } : {}),
+    ...(value.cause ? { cause: bounded(value.cause, 240) } : {}),
+    ...(value.sheetName ? { sheetName: bounded(value.sheetName, 80) } : {}),
+    ...(value.cellAddress ? { cellAddress: bounded(value.cellAddress, 24) } : {}),
   };
 }

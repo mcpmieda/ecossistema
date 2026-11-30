@@ -1,4 +1,4 @@
-import { schoolIsoDateV1 } from '../../../../shared/locale-format-v1';
+import { schoolInstantOfV1, schoolIsoDateV1 } from '../../../../shared/locale-format-v1';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -123,12 +123,12 @@ type MarkersV1 = Record<MarkerKeyV1, string | null>;
 /** The school day an instant names: an end is the day before its moment (its last day). */
 const dateOfInstant = (instant: string | null, end: boolean) =>
   instant ? schoolIsoDateV1(new Date(Date.parse(instant) - Number(end))) : null;
-/** Back to the instant, at the day's first moment in Brasília (UTC−3, no daylight saving). */
+/** Back to the instant, at the day's first moment in the school's time zone. */
 const instantOfDate = (date: string, end: boolean) => {
   const day = end
     ? new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
     : date;
-  return `${day}T03:00:00Z`;
+  return new Date(schoolInstantOfV1(`${day}T00:00:00`)).toISOString().replace('.000Z', 'Z');
 };
 const markersOf = (calendar: CalendarV1): MarkersV1 =>
   Object.fromEntries(

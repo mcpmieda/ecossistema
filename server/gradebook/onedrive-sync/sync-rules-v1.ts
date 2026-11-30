@@ -1,3 +1,5 @@
+import { schoolInstantOfV1, schoolIsoDateV1 } from '../../../shared/locale-format-v1';
+
 /**
  * Pure rules of the Notas OneDrive sync. The coordinator (a Durable Object) stores this state
  * and applies these functions; nothing here touches Graph, the database or the clock.
@@ -320,7 +322,9 @@ export function rereadFileV1(file: SyncFileV1, now: number): SyncFileV1 {
 
 /**
  * Ties a file to its source and that source's year. A file whose year changed (the source's year
- * was corrected) or that the old reader skipped as "not a teacher's" (the Relação) is read again whole.
+ * was corrected) is read again whole, and so is one left `ignored` (a Relação inside a folder) when
+ * it now comes through another source (the Relação chosen as a source of its own); an `ignored`
+ * file seen again through the same source would only be ignored again.
  */
 export function placeFileV1(
   file: SyncFileV1,
@@ -329,8 +333,12 @@ export function placeFileV1(
 ): SyncFileV1 {
   if (!source) return file;
   const yearChanged = file.year !== undefined && file.year !== source.year;
-  const kept = yearChanged || file.lastOutcome === 'ignored' ? rereadFileV1(file, now) : file;
-  if (kept === file && file.sourceId === source.itemId && file.year === source.year) return file;
+  const sourceChanged = file.sourceId !== source.itemId;
+  const kept =
+    yearChanged || (file.lastOutcome === 'ignored' && sourceChanged)
+      ? rereadFileV1(file, now)
+      : file;
+  if (kept === file && !sourceChanged && file.year === source.year) return file;
   return { ...kept, sourceId: source.itemId, year: source.year };
 }
 
@@ -355,9 +363,9 @@ const POLL_MARGIN_BEFORE_MS_V1 = 30 * 60_000;
 const POLL_MARGIN_AFTER_MS_V1 = 60 * 60_000;
 const HHMM_V1 = /^([01]\d|2[0-3]):([0-5]\d)$/u;
 
-/** The school's day (America/Bahia, UTC−3, no daylight saving) of an instant. */
+/** The school's day (SCHOOL_TIME_ZONE_V1) of an instant. */
 export function schoolDayOfV1(now: number): string {
-  return new Date(now - 3 * 3_600_000).toISOString().slice(0, 10);
+  return schoolIsoDateV1(new Date(now));
 }
 
 /**
@@ -369,7 +377,8 @@ export function pollWindowV1(
   read: SchoolDayWindowV1 | null,
   now: number,
 ): PollWindowV1 {
-  const at = (time: string) => Date.parse(`${day}T${HHMM_V1.test(time) ? time : '07:00'}:00-03:00`);
+  const at = (time: string) =>
+    schoolInstantOfV1(`${day}T${HHMM_V1.test(time) ? time : '07:00'}:00`);
   if (read) {
     const ends = HHMM_V1.test(read.ends) ? read.ends : '18:00';
     return {
@@ -381,7 +390,8 @@ export function pollWindowV1(
       retryAfter: null,
     };
   }
-  const weekday = new Date(`${day}T12:00:00-03:00`).getUTCDay();
+  // The weekday of a calendar date does not depend on the time zone.
+  const weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
   return {
     day,
     schoolDay: weekday >= 1 && weekday <= 5,
@@ -422,10 +432,15 @@ export function nextBreakerV1(
     : { consecutiveFailures: failures, breakerUntil: null };
 }
 
-/** When a file needs the coordinator: its due read, or the end of its read's lease. */
-function wakeMomentsV1(file: SyncFileV1): number[] {
-  if (file.state === 'pending' && file.dueAt !== null) return [file.dueAt];
+/**
+ * When a file needs the coordinator: the end of its read's lease, or its due read under the same
+ * gates as filesToStartV1 (a removed file is never read; while the breaker is open nothing starts
+ * before it closes, and its end is a moment of its own).
+ */
+function wakeMomentsV1(file: SyncFileV1, tripped: boolean): number[] {
   if (file.state === 'reading' && file.leaseUntil !== null) return [file.leaseUntil];
+  if (file.state === 'pending' && !file.removed && file.dueAt !== null && !tripped)
+    return [file.dueAt];
   return [];
 }
 
@@ -435,8 +450,9 @@ export function nextWakeV1(
   breakerUntil: number | null,
   now: number,
 ): number | null {
-  const moments = files.flatMap(wakeMomentsV1);
-  if (breakerUntil !== null && breakerUntil > now) moments.push(breakerUntil);
+  const trippedUntil = breakerUntil !== null && breakerUntil > now ? breakerUntil : null;
+  const moments = files.flatMap((file) => wakeMomentsV1(file, trippedUntil !== null));
+  if (trippedUntil !== null) moments.push(trippedUntil);
   return moments.length === 0 ? null : Math.max(now, Math.min(...moments));
 }
 

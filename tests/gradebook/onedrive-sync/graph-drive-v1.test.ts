@@ -5,6 +5,7 @@ import {
   graphCreateDriveSubscriptionV1,
   graphDownloadWorkbookV1,
   graphDriveDeltaV1,
+  graphFolderChildrenV1,
   graphFolderWorkbooksV1,
   graphLatestDeltaLinkV1,
   graphRenewSubscriptionV1,
@@ -104,6 +105,34 @@ describe('Graph drive access for the Notas sync', () => {
     expect(files.map((file) => file.id)).toEqual(['a', 'b']);
   });
 
+  it('the folder picker gets sub-folders and workbooks from one listing (audit DES-047)', async () => {
+    const graph = graphMockV1({
+      '/root/children': () =>
+        Response.json({
+          value: [
+            workbookItem('a', 'a.xlsx'),
+            workbookItem('c', 'nota.docx'),
+            { id: 'z', name: 'Zeta', folder: { childCount: 2 } },
+            { id: 'b', name: 'Beta', folder: {} },
+          ],
+        }),
+    });
+    const children = await graphFolderChildrenV1(
+      await syntheticEnvV1(),
+      'd',
+      null,
+      graph.dependencies,
+    );
+    expect(children.folders).toEqual([
+      { id: 'b', name: 'Beta', childFolders: 0 },
+      { id: 'z', name: 'Zeta', childFolders: 2 },
+    ]);
+    expect(children.workbooks.map((file) => file.id)).toEqual(['a']);
+    expect(graph.calls).toEqual([
+      expect.stringContaining('GET https://graph.microsoft.com/v1.0/drives/d/root/children?'),
+    ]);
+  });
+
   it('follows delta pages to the next deltaLink', async () => {
     const graph = graphMockV1({
       'token=page2': () =>
@@ -117,7 +146,11 @@ describe('Graph drive access for the Notas sync', () => {
           '@odata.nextLink': 'https://graph.microsoft.com/v1.0/drives/d/root/delta?token=page2',
         }),
     });
-    const result = await graphDriveDeltaV1(await syntheticEnvV1(), 'd', null, graph.dependencies);
+    const result = await graphDriveDeltaV1(
+      await syntheticEnvV1(),
+      'https://graph.microsoft.com/v1.0/drives/d/root/delta?token=t',
+      graph.dependencies,
+    );
     expect(result.changes.map((item) => [item.id, item.deleted])).toEqual([
       ['a', false],
       ['gone', true],
@@ -132,7 +165,6 @@ describe('Graph drive access for the Notas sync', () => {
     await expect(
       graphDriveDeltaV1(
         await syntheticEnvV1(),
-        'd',
         'https://graph.microsoft.com/v1.0/drives/d/root/delta?token=old',
         graph.dependencies,
       ),
