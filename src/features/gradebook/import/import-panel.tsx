@@ -19,26 +19,20 @@ import { usePlatformCapabilitiesV1 } from '../../../platform/capabilities-contex
 import { auditHrefV1 } from '../../../platform/notes-module';
 import type { GradebookRelationWarningV9 } from '../../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 
+/**
+ * Label and the bar's start and end for each stage. Preparing covers hashing and recognition of
+ * each file in turn, so the bar never moves back between files; saving covers audit and writes.
+ */
 const PROGRESS_STAGE = {
-  preparing: ['Preparando e calculando SHA-256', 10],
-  recognizing: ['Reconhecendo estrutura', 20],
-  roster: ['Organizando alunos', 35],
-  grades: ['Processando notas', 65],
-  recovery: ['Processando recuperação', 75],
-  compacting: ['Preparando dados', 85],
-  saving: ['Salvando no Banco', 95],
-  completed: ['Concluído', 100],
+  preparing: ['Preparando e calculando SHA-256', 0, 50],
+  saving: ['Salvando no Banco', 50, 100],
+  completed: ['Concluído', 100, 100],
 } as const;
 
-const STAGE_ORDER = Object.keys(PROGRESS_STAGE) as (keyof typeof PROGRESS_STAGE)[];
-
-/** From the stage's percentage toward the next one's; 'completed' is 100. */
 function progressValue(progress: ImportFlowProgressV9): number {
-  const base = PROGRESS_STAGE[progress.stage][1];
-  const following = STAGE_ORDER[STAGE_ORDER.indexOf(progress.stage) + 1] ?? 'completed';
-  const next = PROGRESS_STAGE[following][1];
+  const [, start, end] = PROGRESS_STAGE[progress.stage];
   const fraction = progress.total > 0 ? Math.min(1, progress.current / progress.total) : 0;
-  return Math.round(base + (next - base) * fraction);
+  return Math.round(start + (end - start) * fraction);
 }
 
 function persistenceLabel(state: ImportPersistenceStateV9 | undefined): string {
@@ -260,12 +254,6 @@ export function TimingDiagnostics({
       <p className="mt-2 text-xs text-muted">
         {importStatusText(summary.status)}
         {summary.diagnosticFailures > 0 ? ' · Diagnóstico parcial' : ''}
-        {summary.discardedEvents > 0
-          ? ` · ${summary.discardedEvents} eventos recentes descartados`
-          : ''}
-        {summary.omittedResumes > 0
-          ? ` · ${summary.omittedResumes} retomadas intermediárias omitidas`
-          : ''}
       </p>
       <p className="mt-2 text-sm">
         <output className="contents" aria-live="polite">

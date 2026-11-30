@@ -185,7 +185,6 @@ describe('massa sintética — lote integrado', () => {
       'xlsxReadMs',
       'masterRelationRecognitionMs',
       'recognizeWorkbookMs',
-      'canonicalRostersMs',
     ] as const) {
       expect(typeof timings[0]?.[key]).toBe('number');
       expect(timings[0]?.[key]).toBeGreaterThanOrEqual(0);
@@ -280,7 +279,6 @@ describe('massa sintética — lote integrado', () => {
           xlsxReadMs: beforeWorkbook ? null : 17,
           masterRelationRecognitionMs: beforeRelation ? null : 19,
           recognizeWorkbookMs: beforeRecognition ? null : 23,
-          canonicalRostersMs: null,
         },
       ]);
       expect(JSON.stringify(timings)).not.toMatch(
@@ -289,7 +287,7 @@ describe('massa sintética — lote integrado', () => {
     },
   );
 
-  it('G-T16: mede uma única passagem da Relação e mantém opções, captura e dimensões no cronômetro legado', async () => {
+  it('G-T16: mede uma única passagem da Relação e mantém opções e captura no cronômetro', async () => {
     let clock = 0;
     vi.spyOn(globalThis.performance, 'now').mockImplementation(() => clock);
     const baseFile = createSyntheticFile(SYNTHETIC_FILES.xlsx);
@@ -300,24 +298,13 @@ describe('massa sintética — lote integrado', () => {
         return baseFile.arrayBuffer();
       },
     } as File;
-    const workbook: Workbook = {
-      ...SYNTHETIC_FILES.xlsx.workbook,
-      Sheets: {
-        ...SYNTHETIC_FILES.xlsx.workbook.Sheets,
-        '6A1º': { ...SYNTHETIC_FILES.xlsx.workbook.Sheets['6A1º'], '!fullref': 'A1:AN100' },
-      },
-    };
+    const workbook: Workbook = SYNTHETIC_FILES.xlsx.workbook;
     const xlsx = createSyntheticSheetJs();
     xlsx.read = vi.fn((_, options) => {
       expect(options).toEqual(WORKBOOK_READ_OPTIONS);
       clock += 17;
       return workbook;
     });
-    const decode = xlsx.utils.decode_range;
-    xlsx.utils.decode_range = (range) => {
-      if (range === 'A1:AN100') clock += 29;
-      return decode(range);
-    };
     const originalRelation = relationRecognition.recognizeMasterRelationV9;
     const relationSpy = vi
       .spyOn(relationRecognition, 'recognizeMasterRelationV9')
@@ -334,7 +321,6 @@ describe('massa sintética — lote integrado', () => {
 
     const result = await importWorkbookBatch([file], xlsx, () => {}, {
       now: fixedNow,
-      captureValues: true,
       digestSha256: async () => {
         clock += 11;
         return syntheticDigest();
@@ -358,16 +344,14 @@ describe('massa sintética — lote integrado', () => {
         fileReadMs: 7,
         manifestMs: 11,
         yieldMs: 13,
-        recognitionMs: 88,
-        workbookReadMs: 88,
+        recognitionMs: 59,
+        workbookReadMs: 59,
         xlsxReadMs: 17,
         masterRelationRecognitionMs: 19,
-        recognizeWorkbookMs: 52,
-        canonicalRostersMs: 0,
+        recognizeWorkbookMs: 23,
       },
     ]);
     const sheet = result.successes[0]?.summary.gradeSheets.find((entry) => entry.name === '6A1º');
-    expect(sheet).toMatchObject({ rows: 100, columns: 40, range: 'A1:AN100' });
     expect(sheet?.snapshotCellsV8).toBeDefined();
   });
 
@@ -389,7 +373,6 @@ describe('massa sintética — lote integrado', () => {
         },
         {
           now: fixedNow,
-          captureValues: true,
           digestSha256: syntheticDigest,
           yieldBeforeRecognition: async () => undefined,
           ...(observe ? { onFileTiming: throwingObserver } : {}),
@@ -422,12 +405,12 @@ describe('massa sintética — lote integrado', () => {
       now: fixedNow,
       digestSha256: syntheticDigest,
     });
-    const plain = readWorkbookData(file, data, xlsx, manifest, undefined, true);
+    const plain = readWorkbookData(file, data, xlsx, manifest);
     const observer = vi.fn(() => {
       throw new Error('sentinela-observador-privado');
     });
 
-    expect(readWorkbookData(file, data, xlsx, manifest, observer, true)).toEqual(plain);
+    expect(readWorkbookData(file, data, xlsx, manifest, observer)).toEqual(plain);
     const parserError = new Error('sentinela-parser-original');
     xlsx.read = () => {
       throw parserError;
@@ -463,7 +446,6 @@ describe('massa sintética — lote integrado', () => {
     expect(timings[0]).toMatchObject({
       outcome: 'recognized',
       failureStage: null,
-      canonicalRostersMs: 0,
     });
     expect(timings[0]?.masterRelationRecognitionMs).toBeGreaterThanOrEqual(0);
   });

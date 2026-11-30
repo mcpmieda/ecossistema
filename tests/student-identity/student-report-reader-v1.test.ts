@@ -5,9 +5,9 @@ import {
   readStudentReportV1,
   readStudentReportWorkbookV1,
   STUDENT_REPORT_HEADERS_V1,
-  reportClassKeyV1,
 } from '../../src/features/gradebook/import/student-report-reader-v1';
 import { classReferenceV1 } from '../../server/student-identity/reconciliation/prepare-v1';
+import { reportClassReferenceV1 } from '../../shared/student-identity/reconciliation-normalization-v1';
 import { REPORT_MAX_ROWS_V1 } from '../../shared/student-identity/reconciliation-v1';
 import type {
   SheetJs,
@@ -74,7 +74,9 @@ describe('leitor do Relatório Smecel V1', () => {
     ]);
     const item = parsed.classes[0]!;
     expect(item.key).toBe(classReferenceV1(item.classLabel, item.shift, item.stageLabel));
-    expect(reportClassKeyV1('7A 2026 - MATUTINO', item.stageLabel, 'MATUTINO')).toBe(item.key);
+    expect(reportClassReferenceV1('7A 2026 - MATUTINO', 'MATUTINO', item.stageLabel)).toBe(
+      item.key,
+    );
   });
   it('extrai somente a allowlist, mantém tipos brutos e não deduz data pelo arquivo', () => {
     const parsed = readStudentReportWorkbookV1(workbook(), reader);
@@ -152,5 +154,16 @@ describe('leitor do Relatório Smecel V1', () => {
         reader,
       ),
     ).toBe(false);
+  });
+  it('identifica sem lançar quando um cabeçalho aparece duas vezes', () => {
+    const twoClasses: Workbook = {
+      SheetNames: ['Notas'],
+      Sheets: { Notas: { '!ref': 'A1:L2', A1: { v: 'Turma' }, B1: { v: 'Turma' } } },
+    };
+    expect(isStudentReportWorkbookV1(twoClasses, reader)).toBe(false);
+    const report = workbook();
+    report.Sheets.Relatório!.L1 = { v: 'Turma' };
+    expect(isStudentReportWorkbookV1(report, reader)).toBe(true);
+    expect(() => readStudentReportWorkbookV1(report, reader)).toThrow('Coluna repetida: Turma.');
   });
 });

@@ -43,7 +43,7 @@ Retirada na auditoria 2026-11-25 (ENX-126, decisão D19 de 29/11/2026): a varian
 | `source-contract-v2.ts` | COMPATIBILITY | v3/v4, canonical import, diagnostics, materializers | retirar só após esses consumidores |
 | `source-contract-v3.ts` | COMPATIBILITY | v4 e materializer v3 | retirar após prova de que materializer v3 não é consumidor vigente e v4 não depender |
 | `source-contract-v4.ts` | **CURRENT** | assessment materializer v4 e contrato de source vigente | nova versão expressamente substituta |
-| `source-values-contract-v5.ts` | **CURRENT-ADDITIVE** | interpretação de célula, audit/results, adapters de importação | não é substituto simples de v4; remover só após migrar vocabulário de valores |
+| `source-values-contract-v5.ts` | REMOVIDO 30/11/2026 | — | sem importador em código ou teste (auditoria 2026-11-25, VOL-019, D19; commit `1ba3bc48`; registro na issue `[BN][CONTRATO]` própria pendente) |
 
 ## 3. Result contracts
 

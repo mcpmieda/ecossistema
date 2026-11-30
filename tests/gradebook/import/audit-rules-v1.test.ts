@@ -44,7 +44,7 @@ function run(mutate: (sheets: WorkbookFixtureV1['Sheets']) => void = () => {}) {
   mutate(workbook.Sheets);
   const result = syntheticResultV1(
     manifest,
-    readWorkbookData(file, bytes, createFixtureSheetJsV1(workbook), manifest, undefined, true),
+    readWorkbookData(file, bytes, createFixtureSheetJsV1(workbook), manifest),
   );
   const diagnostics = collectGradebookImportDiagnosticsV1(result);
   let request: GradebookNotesImportRequestV9 | null;

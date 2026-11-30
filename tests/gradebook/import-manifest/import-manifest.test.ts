@@ -266,7 +266,6 @@ describe('manifesto e proveniência do lote de importação', () => {
 
     expect(panel).toContain("from '@heroui/react'");
     expect(panel).toContain('Preparando e calculando SHA-256');
-    expect(panel).toContain('Reconhecendo estrutura');
     expect(panel).toContain('result.manifest.fileName');
     expect(panel).not.toMatch(/localPath|file\.path/u);
   });

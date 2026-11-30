@@ -51,14 +51,7 @@ function teacher(mutate: (workbook: WorkbookFixtureV1) => void = () => {}): Work
 }
 
 function build(workbook: WorkbookFixtureV1) {
-  const summary = readWorkbookData(
-    file,
-    bytes,
-    createFixtureSheetJsV1(workbook),
-    manifest,
-    undefined,
-    true,
-  );
+  const summary = readWorkbookData(file, bytes, createFixtureSheetJsV1(workbook), manifest);
   const held: CanonicalImportHeldV9[] = [];
   const request = createGradebookCanonicalImportRequestV9(syntheticResultV1(manifest, summary), {
     onHeld: (item) => held.push(item),

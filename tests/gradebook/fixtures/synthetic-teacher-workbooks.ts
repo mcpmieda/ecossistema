@@ -313,11 +313,13 @@ export const SYNTHETIC_EXPECTATIONS = {
     d1HistoricalPositions: 6,
   },
   cells: {
-    officialZero: { source: 0.1, value: 0, kind: 'official-zero' },
-    legacyZero: { source: 0, value: 0, kind: 'legacy-zero' },
-    formulaNonzero: { source: 7.5, value: 7.5, kind: 'formula', formula: 'SUM(R5:S5)' },
-    manualNegative: { source: -1, value: -1, kind: 'negative' },
-    manualPositive: { source: 8, value: 8, kind: 'manual' },
+    formulaNonzero: {
+      classification: 'formula-nonzero',
+      rawValue: 7.5,
+      formula: 'SUM(R5:S5)',
+      cachedValue: 7.5,
+    },
+    manualPositive: { classification: 'manual-positive-number', rawValue: 8 },
   },
   transfer: {
     originStatus: 'FOI PARA 6B',
@@ -327,7 +329,6 @@ export const SYNTHETIC_EXPECTATIONS = {
   recovery: {
     original: [15, 18, 20, 53],
     replacement: [12, 13, 14, 62],
-    eligible: [true, false, true],
   },
 } as const;
 

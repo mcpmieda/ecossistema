@@ -253,7 +253,7 @@ describe('relatório de tempo — botão real de cópia', () => {
     expect(remoteRequest).not.toHaveBeenCalled();
   });
 
-  it('G-T11/G-T20: informa descarte da cauda, retomadas omitidas e cobertura parcial', () => {
+  it('G-T11/G-T20: informa cobertura parcial sem contadores internos na tela', () => {
     const value = report();
     value.begin(2, 'resume', [17]);
     value.record(2, { stage: 'batch-complete', outcome: 'auth-required' });
@@ -266,11 +266,9 @@ describe('relatório de tempo — botão real de cópia', () => {
 
     render(<TimingDiagnostics visible summary={value.summary()} getReport={getReport} />);
 
-    expect(screen.getByText(/Pausado · Diagnóstico parcial/u).textContent).toContain(
-      `${value.summary().discardedEvents} eventos recentes descartados`,
-    );
-    expect(screen.getByText(/Pausado · Diagnóstico parcial/u).textContent).toContain(
-      '2 retomadas intermediárias omitidas',
+    expect(value.snapshot().retention.omittedResumes).toBe(2);
+    expect(screen.getByText(/Pausado · Diagnóstico parcial/u).textContent).not.toMatch(
+      /descartados|omitidas/u,
     );
     expect(screen.getByText(/Tempos e contagens ficam somente em memória/u).textContent).toContain(
       'recarregar ou fechar a tela apaga o histórico',

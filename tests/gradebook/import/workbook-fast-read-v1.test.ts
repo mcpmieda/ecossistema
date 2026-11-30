@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createGradebookCanonicalImportRequestV9 } from '../../../src/features/gradebook/import/canonical-import-v9';
 import { createSourceFileManifest } from '../../../src/features/gradebook/import/file-manifest';
 import {
@@ -45,7 +45,13 @@ function teacherWithAuxiliaryTabsV1(): WorkbookFixtureV1 {
     WORKBOOK_READER_EQUIVALENCE_CASES_V1.find((item) => item.id === 'teacher')!.workbook,
   );
   const extra: Record<string, WorkbookFixtureV1['Sheets'][string]> = {
-    '6AVG': { '!ref': 'A1:C3', A1: { t: 's', v: 'VISÃO GERAL SINTÉTICA' }, C3: { t: 'n', v: 9.5 } },
+    // R10 is a number in a row without student: rule 10 reads no overview, in either path.
+    '6AVG': {
+      '!ref': 'A1:AN10',
+      A1: { t: 's', v: 'VISÃO GERAL SINTÉTICA' },
+      C3: { t: 'n', v: 9.5 },
+      R10: { t: 'n', v: 7 },
+    },
     RELAÇÃO: { '!ref': 'A1:B2', A1: { t: 's', v: 'Nº' }, B2: { t: 's', v: 'ESTUDANTE SINTÉTICO' } },
     INICIO: { '!ref': 'A1:Q2', Q2: { t: 'n', v: 2026 } },
   };
@@ -120,9 +126,7 @@ describe('fast teacher read V1 — same import as the full SheetJS read', () => 
     });
     const manifest = await createSourceFileManifest(file, bytes, xlsx.version, { now: fixedNow });
     const prepare = (library: SheetJs) => {
-      const summary = structuredClone(
-        readWorkbookData(file, bytes, library, manifest, undefined, true),
-      );
+      const summary = structuredClone(readWorkbookData(file, bytes, library, manifest));
       const result = syntheticResultV1(manifest, summary);
       const diagnostics = collectGradebookImportDiagnosticsV1(result);
       return {
@@ -130,24 +134,30 @@ describe('fast teacher read V1 — same import as the full SheetJS read', () => 
         audit: gradebookImportDiagnosticsAuditRequestV1(result, diagnostics),
       };
     };
-    expect(prepare(createFastTeacherSheetJsV1(xlsx))).toEqual(prepare(xlsx));
+    const full = prepare(xlsx);
+    expect(full.audit.diagnostics.map(({ code }) => code)).not.toContain('grade-without-student');
+    expect(prepare(createFastTeacherSheetJsV1(xlsx))).toEqual(full);
   });
 
   it('falls back to the full read for other formats and for the master Relação workbook', () => {
-    const fast = createFastTeacherSheetJsV1(xlsx);
+    const counted: SheetJs = { ...xlsx, read: vi.fn(xlsx.read) };
+    const fast = createFastTeacherSheetJsV1(counted);
     const teacher = teacherWithAuxiliaryTabsV1();
     const xlsxBytes = writeRealWorkbookV1(xlsx, teacher, 'xlsx');
     expect(fast.read(xlsxBytes, { ...WORKBOOK_READ_OPTIONS })).toEqual(
       xlsx.read(xlsxBytes, { ...WORKBOOK_READ_OPTIONS }),
     );
+    // A non-.xlsb file is opened once, by the full read.
+    expect(counted.read).toHaveBeenCalledTimes(1);
 
     const master = structuredClone(teacher);
-    master.SheetNames.push('VÍNCULO AGENDA');
-    master.Sheets['VÍNCULO AGENDA'] = { '!ref': 'A1', A1: { t: 's', v: 'SINTÉTICO' } };
+    // A doubled space in the agenda tab's name still marks the master Relação.
+    master.SheetNames.push('VÍNCULO  AGENDA');
+    master.Sheets['VÍNCULO  AGENDA'] = { '!ref': 'A1', A1: { t: 's', v: 'SINTÉTICO' } };
     const masterBytes = writeRealWorkbookV1(xlsx, master, 'xlsb');
-    expect(fast.read(masterBytes, { ...WORKBOOK_READ_OPTIONS })).toEqual(
-      xlsx.read(masterBytes, { ...WORKBOOK_READ_OPTIONS }),
-    );
+    const fastMaster = fast.read(masterBytes, { ...WORKBOOK_READ_OPTIONS });
+    expect(fastMaster).toEqual(xlsx.read(masterBytes, { ...WORKBOOK_READ_OPTIONS }));
+    expect(fastMaster.Sheets.INICIO).toBeDefined();
   });
 
   it('falls back to the full read when a sheet part cannot be scanned', () => {

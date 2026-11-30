@@ -47,16 +47,9 @@ function measure(reader, xlsx, variant, item, manifest, bytes) {
   };
   const start = performance.now();
   try {
-    summary = reader.readWorkbookData(
-      item.file,
-      bytes,
-      library,
-      manifest,
-      (value) => {
-        timing = value;
-      },
-      true,
-    );
+    summary = reader.readWorkbookData(item.file, bytes, library, manifest, (value) => {
+      timing = value;
+    });
   } catch (error) {
     readError = errorText(error);
   }

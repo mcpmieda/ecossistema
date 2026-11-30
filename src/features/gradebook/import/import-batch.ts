@@ -8,13 +8,14 @@ import type {
   ImportFileId,
 } from '../../../../shared/gradebook-contracts/imports/import-ids-v1';
 import { createSourceFileManifest, type FileManifestRuntime } from './file-manifest';
+import { ACCEPTED_EXTENSIONS, fileExtension, type SheetJs } from './spreadsheet-recognizer';
 import {
-  ACCEPTED_EXTENSIONS,
-  fileExtension,
-  type SheetJs,
-  type WorkbookSummary,
-} from './spreadsheet-recognizer';
-import { elapsedMs, nowMs, readWorkbookData, type WorkbookReadTimingV1 } from './workbook-reader';
+  elapsedMs,
+  nowMs,
+  readWorkbookData,
+  type WorkbookReadTimingV1,
+  type WorkbookSummaryWithRelationV9,
+} from './workbook-reader';
 
 export const MAX_NOTES_IMPORT_FILES = 50;
 /** Same ceiling as the Relatório reader: a larger file is refused before it is read into memory. */
@@ -22,7 +23,7 @@ export const MAX_NOTES_IMPORT_FILE_BYTES = 25 * 1024 * 1024;
 
 export type BatchSuccess = {
   id: ImportFileId;
-  summary: WorkbookSummary;
+  summary: WorkbookSummaryWithRelationV9;
   manifest: SourceFileManifestV1;
 };
 
@@ -56,7 +57,6 @@ export interface ImportWorkbookFileTimingV1 {
   readonly xlsxReadMs: number | null;
   readonly masterRelationRecognitionMs: number | null;
   readonly recognizeWorkbookMs: number | null;
-  readonly canonicalRostersMs: number | null;
   readonly outcome: 'recognized' | 'failed';
   readonly failureStage:
     | 'unsupported-format'
@@ -74,7 +74,6 @@ type BatchResult = {
 };
 
 interface ImportBatchRuntime extends FileManifestRuntime {
-  readonly captureValues?: boolean;
   readonly yieldBeforeRecognition?: () => Promise<void>;
   readonly onFileTiming?: (timing: ImportWorkbookFileTimingV1) => void;
 }
@@ -192,7 +191,6 @@ export async function importWorkbookBatch(
         xlsxReadMs: workbookTiming?.xlsxReadMs ?? null,
         masterRelationRecognitionMs: workbookTiming?.masterRelationRecognitionMs ?? null,
         recognizeWorkbookMs: workbookTiming?.recognizeWorkbookMs ?? null,
-        canonicalRostersMs: workbookTiming?.canonicalRostersMs ?? null,
         outcome,
         failureStage,
       });
@@ -261,16 +259,9 @@ export async function importWorkbookBatch(
     const recognitionStartedAt = nowMs();
     let outcome: ImportWorkbookFileTimingV1['outcome'] = 'failed';
     try {
-      const summary = readWorkbookData(
-        file,
-        data,
-        xlsx,
-        manifest,
-        (timing) => {
-          workbookTiming = timing;
-        },
-        runtime.captureValues,
-      );
+      const summary = readWorkbookData(file, data, xlsx, manifest, (timing) => {
+        workbookTiming = timing;
+      });
       successes.push({ id: importFileId, summary, manifest });
       outcome = 'recognized';
     } catch (cause) {

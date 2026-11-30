@@ -30,9 +30,6 @@ function termSheet(
   const aaSnapshot = maximumState === 'numeric' ? null : null;
   return {
     name: `6A${trimester}º`,
-    range: 'A1:AN50',
-    rows: 50,
-    columns: 40,
     className: '6A',
     discipline: 'SINTETICA',
     disciplineIndex: 'D1',
@@ -75,13 +72,6 @@ function termSheet(
         number: '1',
         name: 'ALUNO SINTETICO',
         status: '',
-        quantitativeAssessments: [null, null],
-        quantitativeTotal: null,
-        parallel: null,
-        qualitative: [],
-        qualitativeTotal: null,
-        official: null,
-        annual: null,
         termResultObservations: {
           quantitativeTotal: { classification: 'empty', rawValue: null },
           parallelAssessment: { classification: 'empty', rawValue: null },
@@ -92,8 +82,6 @@ function termSheet(
         recovery: null,
       },
     ],
-    formulas: 0,
-    officialZeros: 0,
     snapshotCellsV8: { R5: 2, S5: 3, Z5: null, AA5: aaSnapshot, AM5: null },
   };
 }
@@ -119,9 +107,7 @@ function result(): BatchSuccess {
       parserVersion: 'synthetic',
       academicYear: 2026,
       teacherName: 'DOCENTE SINTETICO',
-      sheets: [],
       gradeSheets: [termSheet(1, 'empty'), termSheet(2, 'missing'), termSheet(3, 'numeric')],
-      classes: [],
       auxiliarySheets: [],
       unrecognizedSheets: [],
     },

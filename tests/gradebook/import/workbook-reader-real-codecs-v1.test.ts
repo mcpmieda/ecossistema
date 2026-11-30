@@ -47,8 +47,6 @@ async function prepareReader(id: string, format: (typeof formats)[number]) {
         bytes,
         library,
         manifest,
-        undefined,
-        true,
       ),
     );
     const result = syntheticResultV1(manifest, summary);
@@ -64,7 +62,7 @@ async function prepareReader(id: string, format: (typeof formats)[number]) {
 
 describe('H-R17/H-R22 — real pinned codecs and V11/V10/V9', () => {
   for (const format of formats) {
-    it(`${format}: real sheetRows keeps fullref dimensions without extending capture`, async () => {
+    it(`${format}: real sheetRows does not extend capture past the template rows`, async () => {
       const source = structuredClone(
         WORKBOOK_READER_EQUIVALENCE_CASES_V1.find((item) => item.id === 'teacher')!.workbook,
       );
@@ -74,18 +72,13 @@ describe('H-R17/H-R22 — real pinned codecs and V11/V10/V9', () => {
       const bytes = writeRealWorkbookV1(xlsx, source, format);
       const file = new File([bytes], `SYNTHETIC-dimensions.${format}`);
       const manifest = await createSourceFileManifest(file, bytes, xlsx.version, { now: fixedNow });
-      const original = structuredClone(
-        readWorkbookData(file, bytes, xlsx, manifest, undefined, true),
-      );
+      const original = structuredClone(readWorkbookData(file, bytes, xlsx, manifest));
       const dense: SheetJs = {
         ...xlsx,
         read: (data, options) => xlsx.read(data, { ...options, dense: true }),
       };
-      expect(
-        candidate.readWorkbookData(file, bytes, dense, manifest, undefined, true),
-      ).toStrictEqual(original);
+      expect(candidate.readWorkbookData(file, bytes, dense, manifest)).toStrictEqual(original);
       const recognition = original.gradeSheets.find((value) => value.name === '6A1º');
-      expect(recognition).toMatchObject({ range: 'A1:AZ120', rows: 120, columns: 52 });
       expect(recognition?.students.every((student) => student.row <= 50)).toBe(true);
       expect(recognition?.snapshotCellsV8).not.toHaveProperty('AZ120');
     });
