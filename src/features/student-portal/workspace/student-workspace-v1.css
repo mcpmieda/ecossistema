@@ -631,57 +631,59 @@
  * another subject is picked in its bar): the calculator taps, the book turns a page, the globe
  * spins, and so on. Transform-only, under a second, never looping.
  */
-.pa-subject-icon--animated > svg {
-  /* Starts after the discipline view has slid in (220 ms), so the whole motion is seen. */
-  animation: pa-icon-pop 850ms cubic-bezier(0.34, 1.3, 0.64, 1) 300ms both;
-  transform-origin: center;
-}
-.pa-subject-icon--animated[data-motion='press'] > svg {
-  animation-name: pa-icon-press;
-}
-.pa-subject-icon--animated[data-motion='page'] > svg {
-  animation-name: pa-icon-page;
-  animation-duration: 1200ms;
-  animation-timing-function: ease-in-out;
-}
-.pa-subject-icon--animated[data-motion='rise'] > svg {
-  animation-name: pa-icon-rise;
-}
-.pa-subject-icon--animated[data-motion='spin'] > svg {
-  animation-name: pa-icon-spin;
-  animation-duration: 900ms;
-}
-.pa-subject-icon--animated[data-motion='chat'] > svg {
-  animation-name: pa-icon-chat;
-}
-.pa-subject-icon--animated[data-motion='lift'] > svg {
-  animation-name: pa-icon-lift;
-  animation-duration: 850ms;
-}
-.pa-subject-icon--animated[data-motion='write'] > svg {
-  animation-name: pa-icon-write;
-  transform-origin: 15% 85%;
-}
-.pa-subject-icon--animated[data-motion='beat'] > svg {
-  animation-name: pa-icon-beat;
-}
-.pa-subject-icon--animated[data-motion='balance'] > svg {
-  animation-name: pa-icon-balance;
-  transform-origin: 50% 15%;
-  animation-duration: 900ms;
-}
-.pa-subject-icon--animated[data-motion='swirl'] > svg {
-  animation-name: pa-icon-swirl;
-}
-.pa-subject-icon--animated[data-motion='glow'] > svg {
-  animation-name: pa-icon-glow;
-}
-.pa-subject-icon--animated[data-motion='shake'] > svg {
-  animation-name: pa-icon-shake;
-  transform-origin: 50% 90%;
-}
-.pa-subject-icon--animated[data-motion='pop'] > svg {
-  animation-name: pa-icon-pop;
+@media (prefers-reduced-motion: no-preference) {
+  .pa-subject-icon--animated > svg {
+    /* Starts after the discipline view has slid in (220 ms), so the whole motion is seen. */
+    animation: pa-icon-pop 850ms cubic-bezier(0.34, 1.3, 0.64, 1) 300ms both;
+    transform-origin: center;
+  }
+  .pa-subject-icon--animated[data-motion='press'] > svg {
+    animation-name: pa-icon-press;
+  }
+  .pa-subject-icon--animated[data-motion='page'] > svg {
+    animation-name: pa-icon-page;
+    animation-duration: 1200ms;
+    animation-timing-function: ease-in-out;
+  }
+  .pa-subject-icon--animated[data-motion='rise'] > svg {
+    animation-name: pa-icon-rise;
+  }
+  .pa-subject-icon--animated[data-motion='spin'] > svg {
+    animation-name: pa-icon-spin;
+    animation-duration: 900ms;
+  }
+  .pa-subject-icon--animated[data-motion='chat'] > svg {
+    animation-name: pa-icon-chat;
+  }
+  .pa-subject-icon--animated[data-motion='lift'] > svg {
+    animation-name: pa-icon-lift;
+    animation-duration: 850ms;
+  }
+  .pa-subject-icon--animated[data-motion='write'] > svg {
+    animation-name: pa-icon-write;
+    transform-origin: 15% 85%;
+  }
+  .pa-subject-icon--animated[data-motion='beat'] > svg {
+    animation-name: pa-icon-beat;
+  }
+  .pa-subject-icon--animated[data-motion='balance'] > svg {
+    animation-name: pa-icon-balance;
+    transform-origin: 50% 15%;
+    animation-duration: 900ms;
+  }
+  .pa-subject-icon--animated[data-motion='swirl'] > svg {
+    animation-name: pa-icon-swirl;
+  }
+  .pa-subject-icon--animated[data-motion='glow'] > svg {
+    animation-name: pa-icon-glow;
+  }
+  .pa-subject-icon--animated[data-motion='shake'] > svg {
+    animation-name: pa-icon-shake;
+    transform-origin: 50% 90%;
+  }
+  .pa-subject-icon--animated[data-motion='pop'] > svg {
+    animation-name: pa-icon-pop;
+  }
 }
 
 /* Calculator: two key taps. */

@@ -354,6 +354,8 @@
 }
 .pa3-day-detail .pa3-day-detail-title {
   overflow: hidden;
+  color: var(--pa3-ink);
+  font-weight: 750;
   font-size: min(1rem, 5cqi);
   text-align: center;
   text-overflow: ellipsis;
@@ -460,11 +462,6 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-
-.pa3-day-detail .pa3-day-detail-title {
-  color: var(--pa3-ink);
-  font-weight: 750;
 }
 
 /* Filled: the pill in the state's colour, the word in white. */
