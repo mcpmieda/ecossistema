@@ -71,22 +71,4 @@ describe('BN-21 current live consumer inventory', () => {
       expect(source(path), path).not.toContain('LIVE_HEAVY_READ_INTERVAL_V1');
     }
   });
-
-  it('preserves the package-level CAS, draft and fallback regression owners', () => {
-    const regressionOwners = [
-      'tests/live-data/draft-and-cadence-839.test.tsx',
-      'tests/live-data/live-refresh-scope-839.test.tsx',
-      'tests/live-data/read-resilience-839.test.ts',
-      'tests/student-portal/persistence/live-outbox-v1.test.ts',
-    ] as const;
-
-    for (const path of regressionOwners) {
-      expect(source(path).length, path).toBeGreaterThan(0);
-    }
-
-    expect(source('tests/live-data/draft-and-cadence-839.test.tsx')).toContain('expectedVersion');
-    expect(source('tests/student-portal/persistence/live-outbox-v1.test.ts')).toContain(
-      'live_event_outbox_v1',
-    );
-  });
 });

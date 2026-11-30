@@ -8,6 +8,9 @@ import {
 } from '../../src/shared/live-data/live-refresh-v1';
 import { routeLoadFailureV1 } from '../../src/shared/live-data/route-load-failure-v1';
 
+// Automatic mode: cadence and notices. The ADM keeps it off (ADMIN_AUTOMATIC_READS_V1).
+const automatic = () => true;
+
 const disposers: Array<() => void> = [];
 beforeEach(() => {
   vi.useFakeTimers();
@@ -26,6 +29,7 @@ it('limits heavy polling to two minutes but keeps committed-change invalidation'
   const refresh = vi.fn(async () => true);
   disposers.push(
     subscribeLiveRefreshV1({
+      automatic,
       domains: ['gradebook'],
       refresh,
       intervalMs: LIVE_HEAVY_READ_INTERVAL_V1,
@@ -42,7 +46,13 @@ it('limits heavy polling to two minutes but keeps committed-change invalidation'
 
 it('preserves the default cadence for interactive readers', async () => {
   const refresh = vi.fn(async () => undefined);
-  disposers.push(subscribeLiveRefreshV1({ domains: ['portal'], refresh }));
+  disposers.push(
+    subscribeLiveRefreshV1({
+      automatic,
+      domains: ['portal'],
+      refresh,
+    }),
+  );
   await vi.advanceTimersByTimeAsync(30_000);
   expect(refresh).toHaveBeenCalledTimes(1);
 });
@@ -55,7 +65,13 @@ it('does not enqueue another read for focus/pageshow while a read is pending', a
         resolve = done;
       }),
   );
-  disposers.push(subscribeLiveRefreshV1({ domains: ['gradebook'], refresh }));
+  disposers.push(
+    subscribeLiveRefreshV1({
+      automatic,
+      domains: ['gradebook'],
+      refresh,
+    }),
+  );
   notifyLiveChangeV1('gradebook');
   await vi.advanceTimersByTimeAsync(250);
   expect(refresh).toHaveBeenCalledTimes(1);
@@ -74,7 +90,13 @@ it('backs off typed failures, honors cooldown during events and resets after suc
     .mockResolvedValueOnce(false)
     .mockResolvedValueOnce(false)
     .mockResolvedValue(true);
-  disposers.push(subscribeLiveRefreshV1({ domains: ['gradebook'], refresh }));
+  disposers.push(
+    subscribeLiveRefreshV1({
+      automatic,
+      domains: ['gradebook'],
+      refresh,
+    }),
+  );
   notifyLiveChangeV1('gradebook');
   await vi.advanceTimersByTimeAsync(250);
   expect(refresh).toHaveBeenCalledTimes(1);
@@ -98,6 +120,7 @@ it('caps consecutive failure delay at five minutes for heavy analytics', async (
   const refresh = vi.fn(async () => false);
   disposers.push(
     subscribeLiveRefreshV1({
+      automatic,
       domains: ['gradebook'],
       refresh,
       intervalMs: LIVE_HEAVY_READ_INTERVAL_V1,
@@ -121,7 +144,13 @@ it('a rejected read with a pending invalidation respects cooldown instead of loo
         reject = fail;
       }),
   );
-  disposers.push(subscribeLiveRefreshV1({ domains: ['gradebook'], refresh }));
+  disposers.push(
+    subscribeLiveRefreshV1({
+      automatic,
+      domains: ['gradebook'],
+      refresh,
+    }),
+  );
   notifyLiveChangeV1('gradebook');
   await vi.advanceTimersByTimeAsync(250);
   notifyLiveChangeV1('gradebook');
@@ -133,7 +162,11 @@ it('a rejected read with a pending invalidation respects cooldown instead of loo
 it('spreads event-driven reads without adding a polling clock', async () => {
   mockSecureJitterV1(800);
   const refresh = vi.fn(async () => undefined);
-  const dispose = subscribeLiveRefreshV1({ domains: ['gradebook'], refresh });
+  const dispose = subscribeLiveRefreshV1({
+    automatic,
+    domains: ['gradebook'],
+    refresh,
+  });
   disposers.push(dispose);
   notifyLiveChangeV1('gradebook');
   await vi.advanceTimersByTimeAsync(1_000);
