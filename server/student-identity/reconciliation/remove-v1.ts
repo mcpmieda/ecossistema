@@ -22,7 +22,6 @@ type RemoveRequestV1 = Extract<ReconciliationRequestV1, { operation: 'remove-stu
  */
 const BY_STUDENT_ID_V1 = [
   'gradebook.nota',
-  'gradebook.nota_historico',
   'gradebook.fechamento',
   'gradebook.fechamento_historico',
   'gradebook.conselho_decisao',

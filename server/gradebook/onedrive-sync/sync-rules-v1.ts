@@ -41,6 +41,8 @@ export type SyncFileV1 = {
   /** Read again because the Relação changed, not because the teacher saved: no save-to-write time. */
   readonly rereading?: boolean;
   readonly removed: boolean;
+  /** When it left its folder (absent in older records); the record goes REMOVED_FILE_KEPT_MS_V1 later. */
+  readonly removedAt?: number | null;
   /** What was last written for this file, so an unchanged part is not written again. */
   readonly memory?: SyncMemoryV1 | null;
   /** The source (folder or workbook) this file was seen through, and that source's academic year. */
@@ -160,6 +162,7 @@ export function observeFileV1(
       ? {
           ...current,
           removed: true,
+          removedAt: current.removedAt ?? now,
           state: current.state === 'reading' ? 'reading' : 'idle',
           dueAt: null,
           dirty: false,
@@ -173,6 +176,7 @@ export function observeFileV1(
     modifiedAt: observed.modifiedAt,
     hash: observed.hash,
     removed: false,
+    removedAt: null,
   };
   const unchanged = observed.hash !== null && observed.hash === base.processedHash;
   if (unchanged && base.state !== 'reading') return { ...updated, state: 'idle', dueAt: null };
@@ -188,6 +192,22 @@ export function observeFileV1(
     dueAt: Math.max(now, base.state === 'pending' ? (base.dueAt ?? now) : now),
     attempts: 0,
   };
+}
+
+/** A file removed from its folder stays listed ("Removido da pasta") this long, like the Histórico. */
+export const REMOVED_FILE_KEPT_MS_V1 = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * The record of a removed file can go: grades already written stay, and a file that comes back is
+ * read whole. Never during a read; a record older than removedAt waits until it gets the date.
+ */
+export function removedFileExpiredV1(file: SyncFileV1, now: number): boolean {
+  return (
+    file.removed &&
+    file.state !== 'reading' &&
+    file.removedAt != null &&
+    file.removedAt <= now - REMOVED_FILE_KEPT_MS_V1
+  );
 }
 
 /** Files to start now, oldest due first, within the parallel limit; none while paused or tripped. */

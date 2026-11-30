@@ -87,9 +87,6 @@ function auditRecord(row: Row): GradebookImportDiagnosticsAuditRecordV1 {
     ...(row.causa === null ? {} : { cause: scalarTextV1(row.causa) }),
     ...(row.guia === null ? {} : { sheetName: scalarTextV1(row.guia) }),
     ...(row.celula === null ? {} : { cellAddress: scalarTextV1(row.celula) }),
-    firstObservedAt: new Date(String(row.primeiro_em)).toISOString(),
-    lastObservedAt: new Date(String(row.ultimo_em)).toISOString(),
-    observations: asInteger(row.ocorrencias),
   };
 }
 async function listDiagnostics(
@@ -109,7 +106,7 @@ async function listDiagnostics(
   const result = await database.query<Row>(
     `SELECT d.id,d.ano,d.arquivo,d.chave,d.nivel,d.codigo,d.turma_codigo,d.disciplina,
             d.periodo,d.aluno_numero,d.campo,d.rotulo,d.valor_encontrado,d.causa,d.guia,
-            d.celula,d.primeiro_em,d.ultimo_em,d.ocorrencias,a.nome AS aluno_nome,
+            d.celula,a.nome AS aluno_nome,
             count(*) OVER () AS total
      FROM (
        SELECT DISTINCT ON (x.ano,x.arquivo,x.chave) x.*

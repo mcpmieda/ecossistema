@@ -18,6 +18,10 @@ Esta pasta reconstrói o schema observado por inspeção **somente leitura** em 
 - `0012_current_state_cleanup_v1.sql`: limpeza #863 após a BN-DEC-038; apaga histórico granular de nota/instrumento, resíduos qualitativos sem definição/observação, tratamentos órfãos e importações sem referência retida; revoga INSERT/UPDATE de `gradebook_app` nos dois históricos legados.
 - `0013_default_privileges_hardening_v1.sql`: hardening BN-12/#1036; remove grants automáticos de `gradebook_app` para tabelas/sequências/funções futuras. Como o `EXECUTE` padrão de `PUBLIC` para funções é global ao owner (não subtraível por schema), a migration também revoga esse default global para funções futuras criadas pelo mesmo migration owner; cada função futura deve conceder `EXECUTE` explicitamente. Não altera ACL dos objetos existentes nem dados.
 - `0014_function_execute_hardening_v1.sql`: **APLICADA E POSTFLIGHT VERIFICADO (05/10/2026)** #1128/#1249; revoga `EXECUTE` de `PUBLIC` e, se existentes, `anon`/`authenticated` somente nas quatro funções originais. Preserva grants explícitos de `gradebook_app`, owner e demais consumidores; preflight completo e postflight efetivo (incluindo membership/`SET ROLE`) abortam a transação em caso de drift. Não muda funções, dados, RLS, schema ACL, memberships ou defaults. [Inventário, pre/postflight e recuperação sem reabrir PUBLIC](../../docs/gradebook/FUNCTION_EXECUTE_1128.md). Presença no Git não autoriza nem prova aplicação produtiva.
+- `0015_student_reconciliation_v1.sql` e `0016_reconciliation_year_reset_v1.sql`: conciliação dos alunos com o relatório do Smecel (#1269/#1276) e sua limpeza no reset anual. Aplicadas em produção. Dependem do Portal `0025` e seguem `GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1`.
+- `0018_smecel_only_source_v1.sql`: marca "Somente no Smecel" da Conciliação. Aplicada em produção, no plano da conciliação.
+- `0017`, `0019`–`0022`, `0024` e `0025`: ver as seções abaixo.
+- `current_cross_schema_indexes_v1.sql`: **não** é migration de produção. Reproduz, numa reconstrução vazia, os quatro índices do Banco criados pelo Portal `0010`.
 - `inspect_current_schema.sql`: consulta read-only e fingerprints estruturais por categoria. O JSON de referência é `catalog_20260910.json`, coletado do catálogo, não de notas ou arquivos. MD5 é checksum de drift, não garantia criptográfica. O comparador cobre tabelas/RLS, colunas/tipos/defaults/identidade, constraints, índices, funções e triggers. Não cobre dados, sequence counters, grants, proprietários, extensions ou infraestrutura.
 - `application_role_grants.sql`: concessões para a role backend já provisionada, sem criar senha/login/superuser. Aplicar separadamente somente no ambiente autorizado e pelo proprietário de objetos previsto; default privileges valem para esse proprietário. Revisar grants/defaults herdados ao reconstruir em Supabase, em vez de presumir que a role anon/authenticated está bloqueada.
 
@@ -25,12 +29,19 @@ Esta pasta reconstrói o schema observado por inspeção **somente leitura** em 
 
 Os testes `tests/gradebook/relational-schema/current-schema-v1.test.ts` criam banco PGlite descartável, executam a baseline completa e comparam os seis fingerprints do catálogo observado. Exercitam constraints, triggers, FK diferida e grants. Executar `npm run verify` antes de aceitar a entrega. Nenhum teste usa conexão de produção.
 
-Para um ambiente PostgreSQL 17 **vazio e autorizado**, executar a baseline transacional por uma conexão privada. `CREATE SCHEMA gradebook` falha se o schema já existir: não há DROP/TRUNCATE/recriação silenciosa. Depois inspecionar com o SQL read-only, comparar o JSON e validar ACL efetiva. Usar o search_path padrão sem gradebook ao comparar as representações canônicas do catálogo. Manter timezone de operação America/Sao_Paulo por configuração autorizada; este arquivo não altera globalmente o banco.
+Para um ambiente PostgreSQL 17 **vazio e autorizado**, executar a baseline transacional por uma conexão privada. `CREATE SCHEMA gradebook` falha se o schema já existir: não há DROP/TRUNCATE/recriação silenciosa. Depois inspecionar com o SQL read-only, comparar o JSON e validar ACL efetiva. Usar o search_path padrão sem gradebook ao comparar as representações canônicas do catálogo. O fuso padrão do banco é America/Bahia ([attendance `0024`](../attendance/0024_school_time_zone_bahia_v2.sql)); este arquivo não altera globalmente o banco.
 
 A baseline não cria extensões, contas Supabase, bindings Hyperdrive, secrets, políticas de backup nem snapshots institucionais ainda não contratados. As migrations antigas de streams/versions são memória e **não** devem ser reaplicadas sobre o modelo simplificado.
 
-As extensões correntes `0003` a `0014` são aplicadas em ordem, somente sobre
-um schema já conferido contra a baseline. A aplicação autorizada de `0014` está
+As extensões `0003`–`0022` estão aplicadas em produção; `0024` e `0025` ainda não.
+O replay do Banco (`GRADEBOOK_CURRENT_SCHEMA_PLAN_V1`, em
+`server/gradebook/recovery/current-gradebook-schema-v1.ts`) aplica `0003`–`0014`,
+`0017`, `0019`, `0021`, `0022`, `0024` e `current_cross_schema_indexes_v1.sql`, em
+ordem, sobre a baseline. A conciliação (`0015`, `0016`, `0018`, `0020`) e a `0025`
+dependem do Portal e seguem `GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1`. Cabeçalhos
+"Candidate" ou "CANDIDATO NAO APLICADO" registram o momento da autoria; o estado
+aplicado é o deste README. Não editar uma migration aplicada: o ledger e os testes
+de integridade conferem o conteúdo. A aplicação autorizada de `0014` está
 registrada no [postflight](../../docs/gradebook/POSTFLIGHT_0014.md). `0002` não integra essa sequência porque sua
 relação já existe em `0001`. Para `0003`, o preflight deve confirmar
 as oito tabelas-alvo ausentes e preservar uma cópia lógica recuperável das 20
@@ -60,7 +71,7 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 
 ## 0019 — Auditoria por origem (15/11/2026)
 
-`0019_import_diagnostics_origin_v1.sql` acrescenta `origem` a `gradebook.importacao_diagnostico` (#1462, achado 16 da #1450): `manual` (navegador) ou `onedrive:<id do item na Graph>`. A foto de cada planilha é trocada por ano, origem e nome; duas planilhas do mesmo ano com o mesmo nome, de pastas diferentes ou do OneDrive e da importação manual, não apagam mais os achados uma da outra. A chave única passa a ser `(origem, hash, chave)`. As linhas anteriores ficam como `legacy` e são trocadas pela próxima foto do mesmo arquivo, de qualquer origem; a conferência noturna do OneDrive regrava todas em até um dia. Aplicar pelo conector antes do deploy do código que grava a origem.
+`0019_import_diagnostics_origin_v1.sql` acrescenta `origem` a `gradebook.importacao_diagnostico` (#1462, achado 16 da #1450): `manual` (navegador) ou `onedrive:<id do item na Graph>`. A foto de cada planilha é trocada por ano, origem e nome; duas planilhas do mesmo ano com o mesmo nome, de pastas diferentes ou do OneDrive e da importação manual, não apagam mais os achados uma da outra. A chave única passa a ser `(origem, hash, chave)`. As linhas anteriores ficam como `legacy` e são trocadas pela próxima foto do mesmo arquivo, de qualquer origem; a conferência noturna do OneDrive regrava todas em até um dia. A `0024` encerra essa origem. Aplicar pelo conector antes do deploy do código que grava a origem.
 
 ## 0020 — Excluir aluno lançado por engano (20/11/2026)
 
@@ -73,3 +84,11 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 ## 0022 — Remoção da aba Boletins (20/11/2026)
 
 `0022_drop_boletim_snapshot_v1.sql` remove `gradebook.boletim_snapshot` junto com a aba Boletins do Banco de Notas, que será refeita mais simples. A tabela tinha 3 boletins emitidos (128 kB) e nenhuma view, função, gatilho ou chave estrangeira dependente; os registros foram descartados com autorização do responsável. A `0005` permanece como histórico aplicado. Aplicada em produção antes de publicar o código.
+
+## 0024 — Auditoria só com o estado atual (ainda não aplicada)
+
+`0024_import_diagnostics_current_only_v1.sql` (auditoria BD-019 e ENX-017, decisão D19 de 29/11/2026) remove `primeiro_em` e `ocorrencias` de `gradebook.importacao_diagnostico`: cada foto apaga e regrava a anterior, então eram sempre o instante da última mudança e 1, e nenhuma tela os lia. `ultimo_em` continua ordenando a Auditoria. Também encerra a origem `legacy` da `0019`: uma linha `legacy` que outra foto do mesmo arquivo já substituiu sai, como saía antes; as demais passam a `manual`, que a próxima foto do mesmo arquivo, manual ou do OneDrive, continua substituindo. O CHECK passa a aceitar só `manual` e `onedrive:<id>`. Aplicar depois do deploy do código que deixou de ler as duas colunas e a origem `legacy`.
+
+## 0025 — Históricos granulares e índices sem uso (ainda não aplicada)
+
+`0025_drop_granular_history_and_unused_indexes_v1.sql` (auditoria BD-005 e BD-006, decisão D19) remove `gradebook.nota_historico` e `gradebook.instrumento_historico`, vazias e fechadas para escrita desde a #863 (BN-DEC-039), e três índices de `student_source_observation_v1` que nenhuma consulta usa (`reconciliation_observation_hash_v1`, `_person_v1`, `_inep_birth_v1`). Aborta se um dos históricos tiver qualquer linha. Aplicar depois do deploy do código que deixou de contar, travar e apagar os históricos no reset anual. Fica no plano da conciliação, depois da linhagem do Portal, porque o Portal `0010` ainda cria índices em `nota_historico`. `current_cross_schema_indexes_v1.sql` e o catálogo base continuam descrevendo o estado anterior a ela.

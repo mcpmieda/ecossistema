@@ -59,7 +59,7 @@ DELETE FROM gradebook.instrumento_historico;
 1. **Decisão normativa.** BN-DEC-039 determina que as duas relações deixam de ser parte operacional e que seus dados acumulados são apagados.
 2. **Execução atômica e exclusiva.** Tudo roda entre `BEGIN` e `COMMIT`, sob `pg_advisory_xact_lock(613,0)`, que bloqueia todos os writers do Banco durante a limpeza.
 3. **Pós-condições que abortam.** Antes e depois dos `DELETE`, a migration compara notas atuais, notas numéricas, soma numérica, fechamentos, boletins e Conselho. Qualquer diferença dispara `RAISE EXCEPTION` e desfaz a transação inteira. Os `DELETE` só podem atingir o histórico.
-4. **Impossibilidade de reenchimento.** A migration revoga `INSERT` e `UPDATE` dessas tabelas para `gradebook_app`, e o buffer de importação (`relational-import-write-buffer-v11.ts`) lança `gradebook-import-granular-history-retired` diante de qualquer tentativa de gravação. As tabelas não voltam a acumular dados, então a limpeza não precisa ser repetida.
+4. **Impossibilidade de reenchimento.** A migration revoga `INSERT` e `UPDATE` dessas tabelas para `gradebook_app`. As tabelas não voltam a acumular dados, então a limpeza não precisa ser repetida. A `0025` remove as duas tabelas (auditoria BD-005); a guarda que o buffer de importação mantinha contra essa gravação saiu junto.
 
 ### O que não fazer
 

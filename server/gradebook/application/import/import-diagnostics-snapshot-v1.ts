@@ -45,8 +45,7 @@ export async function replaceGradebookImportDiagnosticsSnapshotV1(
   // Capture all scalar input before the first await; later caller mutation is irrelevant.
   const { academicYear, fileName } = request;
   const sha256 = request.sha256.toLowerCase();
-  // Each origin keeps its own snapshot; 'legacy' rows predate the origin and are
-  // replaced by the next snapshot of the same file from any origin.
+  // Each origin keeps its own snapshot.
   const origin = request.origin ?? 'manual';
   // The OneDrive reading is the file as it is now: it also replaces what a manual import of the
   // same file left, so a problem fixed in the spreadsheet leaves the Auditoria once.
@@ -106,7 +105,7 @@ export async function replaceGradebookImportDiagnosticsSnapshotV1(
             await transaction.query<{ ano: number }>(
               `SELECT DISTINCT ano FROM gradebook.importacao_diagnostico
        WHERE ((ano IS NOT DISTINCT FROM $1 AND arquivo = $2) OR hash = decode($3, 'hex'))
-         AND origem IN ($4, 'legacy', $5) AND ano IS NOT NULL ORDER BY ano`,
+         AND origem IN ($4, $5) AND ano IS NOT NULL ORDER BY ano`,
               [academicYear, fileName, sha256, origin, alsoReplaced],
             )
           ).map((row) => row.ano);
@@ -144,6 +143,8 @@ export async function replaceGradebookImportDiagnosticsSnapshotV1(
         // Never acquire an additional annual lock after the content lock: restart instead.
         // Both aggregates observe the same rows once, after the source/content locks.
         // JSON uses the adapter's explicit *_json normalization, not a driver array cast.
+        // shortcut: 'primeiro_em' and 'ocorrencias' leave with migration 0024 (removing an absent key
+        // changes nothing); take them out of the subtraction once 0024 is applied in production.
         const current = (
           await transaction.executeNative<{
             previous_years_json: string;
@@ -157,7 +158,7 @@ export async function replaceGradebookImportDiagnosticsSnapshotV1(
          ORDER BY d.chave COLLATE "C"), '[]'::jsonb) = $1::jsonb AS unchanged
        FROM gradebook.importacao_diagnostico d
        WHERE ((ano IS NOT DISTINCT FROM $2 AND arquivo = $3) OR hash = decode($4, 'hex'))
-         AND origem IN ($5, 'legacy', $6)`,
+         AND origem IN ($5, $6)`,
             [postgresJsonTextV1(serialized), academicYear, fileName, sha256, origin, alsoReplaced],
           )
         ).rows[0];
@@ -195,7 +196,7 @@ export async function replaceGradebookImportDiagnosticsSnapshotV1(
          )
          AND NOT EXISTS (
            SELECT 1 FROM gradebook.importacao_diagnostico other
-           WHERE other.origem NOT IN ($5, 'legacy', $6)
+           WHERE other.origem NOT IN ($5, $6)
              AND other.ano IS NOT DISTINCT FROM a.ano
              AND other.arquivo = a.arquivo
              AND other.chave = a.chave
@@ -206,7 +207,7 @@ export async function replaceGradebookImportDiagnosticsSnapshotV1(
         const cleared = await transaction.executeNative(
           `DELETE FROM gradebook.importacao_diagnostico
        WHERE ((ano IS NOT DISTINCT FROM $1 AND arquivo = $2) OR hash = decode($3, 'hex'))
-         AND origem IN ($4, 'legacy', $5)`,
+         AND origem IN ($4, $5)`,
           [academicYear, fileName, sha256, origin, alsoReplaced],
         );
         const clearedCount = cleared.changes;
