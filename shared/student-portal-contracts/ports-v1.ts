@@ -133,7 +133,6 @@ export interface PortalTransactionV1 {
   readIdempotency(key: string, actorId: string): Promise<IdempotencyRecordV1 | null>;
   saveIdempotency(record: IdempotencyRecordV1): Promise<void>;
   appendAudit(event: z.infer<typeof auditEventV1>): Promise<void>;
-  compareAndSetSettings(settings: EffectiveSettingsV1, expectedVersion: number): Promise<boolean>;
   closeAcademicLinks(year: 2026, expectedCount: number, closedAt: string): Promise<number>;
   closeUnusedAccountLink(
     accountId: string,
@@ -166,9 +165,6 @@ export interface AcademicStudentReaderPortV1 {
     profile: SelfResponseV1['profile'];
     subjects: SelfResponseV1['subjects'];
   } | null>;
-}
-export interface PublishedProjectionPortV1 {
-  readAuthorized(accountId: string, expected: RevisionsV1): Promise<SelfResponseV1 | null>;
 }
 export type TrustedAdminContextV1 = z.infer<typeof trustedAdminContextV1>;
 export interface PortalAdminEntrypointV1 {

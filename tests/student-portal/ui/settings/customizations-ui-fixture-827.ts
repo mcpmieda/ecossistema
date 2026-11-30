@@ -8,7 +8,7 @@ import {
   customizationsResponseV1,
   type PublicationContextItemV1,
 } from '../../../../shared/student-portal-contracts/customizations-v1';
-import { initialPolicyDefaultsV1 } from '../../../../server/student-portal/policies/defaults-v1';
+import { initialPolicyDefaultsV1 } from '../../policies/policy-defaults-fixture';
 import type { PortalFetchV1 } from '../../../../src/features/student-portal/shared/transport-v1';
 import {
   accountFixtureV1,

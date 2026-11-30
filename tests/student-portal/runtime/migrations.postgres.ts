@@ -16,6 +16,7 @@ import { SelfProjectionReaderV1 } from '../../../server/student-portal/publicati
 import { AuthServiceV1 } from '../../../server/student-portal/auth/auth-service-v1';
 import { QrServiceV1 } from '../../../server/student-portal/auth/qr-service-v1';
 import { SessionServiceV1 } from '../../../server/student-portal/auth/session-service-v1';
+import { accountsScopeVersionV1 } from '../../../server/student-portal/admin/common-v1';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
 import {
   AcademicStudentReaderPostgresV1,
@@ -41,11 +42,12 @@ import {
 } from '../../../server/student-portal/integration/year-reset/proof-v1';
 import { provePortalHyperdriveV1 } from '../../../server/student-portal/runtime/hyperdrive-proof-v1';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { withPortalPersistenceV1 } from '../../../server/student-portal/runtime/database-v1';
+import { withPortalSqlV1 } from '../../../server/student-portal/runtime/database-v1';
 import {
-  createStudentPortalPostgresPersistenceV1,
+  StudentPortalPostgresPersistenceV1,
   type StudentPortalPostgresSqlV1,
 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
+import { initializePolicyDefaultsFixtureV1 } from '../policies/policy-defaults-fixture';
 
 // This suite intentionally requires a fresh, disposable local database.
 const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://missing.invalid');
@@ -70,7 +72,7 @@ const gradebook = asRole('gradebook_app');
 const anonymous = asRole('anon');
 const authenticated = asRole('authenticated');
 const migrator = asRole('portal_migration_admin');
-const persistence = createStudentPortalPostgresPersistenceV1(
+const persistence = new StudentPortalPostgresPersistenceV1(
   portal as unknown as StudentPortalPostgresSqlV1,
 );
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
@@ -573,8 +575,8 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
     const connection = new URL(target);
     connection.username = 'student_portal_app';
     expect(
-      await withPortalPersistenceV1({ connectionString: connection.toString() }, (port) =>
-        port.transaction((tx) => tx.findAccount(ACCOUNT)),
+      await withPortalSqlV1({ connectionString: connection.toString() }, (sql) =>
+        new StudentPortalPostgresPersistenceV1(sql).transaction((tx) => tx.findAccount(ACCOUNT)),
       ),
     ).toMatchObject({ id: ACCOUNT, blocked: false });
     expect(
@@ -588,7 +590,7 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
   it('refuses a privileged connection before calling the application', async () => {
     let called = false;
     await expect(
-      withPortalPersistenceV1({ connectionString: target.toString() }, async () => {
+      withPortalSqlV1({ connectionString: target.toString() }, async () => {
         called = true;
       }),
     ).rejects.toThrow('student-portal-database-unavailable');
@@ -602,8 +604,10 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
       await held`SELECT id FROM student_portal.account WHERE id=${ACCOUNT} FOR UPDATE`;
       const started = Date.now();
       await expect(
-        withPortalPersistenceV1({ connectionString: connection.toString() }, (port) =>
-          port.transaction((tx) => tx.lockAccounts([ACCOUNT])),
+        withPortalSqlV1({ connectionString: connection.toString() }, (sql) =>
+          new StudentPortalPostgresPersistenceV1(sql).transaction((tx) =>
+            tx.lockAccounts([ACCOUNT]),
+          ),
         ),
       ).rejects.toThrow('student-portal-database-unavailable');
       expect(Date.now() - started).toBeLessThan(5000);
@@ -1430,7 +1434,9 @@ describe('native policy persistence and concurrency', () => {
   const policy = new PolicyServiceV1(portal as unknown as StudentPortalPostgresSqlV1);
 
   it('persists complete defaults as JSON and serializes competing CAS commands on real connections', async () => {
-    const initialized = await policy.initializeDefaults();
+    const initialized = await initializePolicyDefaultsFixtureV1(
+      portal as unknown as StudentPortalPostgresSqlV1,
+    );
     expect(initialized.settings.version).toBe(1);
     expect(
       (
@@ -1963,7 +1969,7 @@ describe('native authentication locks with real scrypt and separate connections'
       operation: 'sessions-revoke',
       scope: data.scope,
       sessionId,
-      expectedVersion: (await sessions.readRevocationScope(data.scope)).version,
+      expectedVersion: await data.version(),
       confirmed: true,
       idempotencyKey: crypto.randomUUID(),
     });
@@ -1973,12 +1979,11 @@ describe('native authentication locks with real scrypt and separate connections'
       state: 'authenticated',
     });
     const classScope = { kind: 'class', academicYear: 2026, classId: 900011 } as const;
-    const scopeSnapshot = await sessions.readRevocationScope(classScope);
     await sessions.revoke(actor, {
       contractVersion: 1,
       operation: 'sessions-revoke',
       scope: classScope,
-      expectedVersion: scopeSnapshot.version,
+      expectedVersion: await accountsScopeVersionV1(primary),
       confirmed: true,
       idempotencyKey: crypto.randomUUID(),
     });
@@ -2023,12 +2028,12 @@ describe('native administrative facade and atomic batch receipts', () => {
 
   it('executes the accounts SQL under the restricted role and commits one QR batch across competing connections', async () => {
     const accounts = await api.query(context(), {
-      contractVersion: 1,
-      operation: 'accounts',
+      contractVersion: 2,
+      operation: 'accounts-read',
       scope,
       page: { limit: 100 },
     });
-    if (accounts.state !== 'accounts')
+    if (accounts.state !== 'accounts-read')
       throw new Error(`synthetic-native-accounts-${accounts.state}`);
     expect(accounts.items).toHaveLength(2);
     accountIds = accounts.items.map((item) => item.accountId);
@@ -2077,12 +2082,12 @@ describe('native administrative facade and atomic batch receipts', () => {
     });
     expect(births.state).toBe('birth-years');
     const sessions = await api.query(context(), {
-      contractVersion: 1,
-      operation: 'sessions',
+      contractVersion: 2,
+      operation: 'sessions-read',
       scope,
       page: {},
     });
-    expect(sessions.state).toBe('sessions');
+    expect(sessions.state).toBe('sessions-read');
   });
 
   it('keeps timestamp microseconds in scoped audit cursors and exposes raw IP only within retention', async () => {
@@ -2150,7 +2155,7 @@ describe('native administrative facade and atomic batch receipts', () => {
           }),
           api.query(context(), {
             contractVersion: 1,
-            operation: 'accounts',
+            operation: 'birth-years',
             scope,
             page: { limit: 100 },
           }),
@@ -2161,7 +2166,11 @@ describe('native administrative facade and atomic batch receipts', () => {
             page: {},
           }),
         ]);
-        expect(reads.map((read) => read.state)).toEqual(['audit', 'accounts', 'school-calendar']);
+        expect(reads.map((read) => read.state)).toEqual([
+          'audit',
+          'birth-years',
+          'school-calendar',
+        ]);
       } finally {
         await portal.unsafe('RESET lock_timeout');
       }
@@ -2226,7 +2235,7 @@ describe('H audit retention through native restricted PostgreSQL connections', (
       }) as const;
     await Promise.all(
       [portal, other].map((connection, i) =>
-        createStudentPortalPostgresPersistenceV1(
+        new StudentPortalPostgresPersistenceV1(
           withAuditSqlV1(
             connection as unknown as StudentPortalPostgresSqlV1,
             i ? '2001:db8:abcd:1234::1' : '192.0.2.55',
@@ -2252,7 +2261,7 @@ describe('H audit retention through native restricted PostgreSQL connections', (
     ).toBeNull();
     const failed = crypto.randomUUID();
     await expect(
-      createStudentPortalPostgresPersistenceV1(
+      new StudentPortalPostgresPersistenceV1(
         withAuditSqlV1(portal as unknown as StudentPortalPostgresSqlV1, '192.0.2.99'),
       ).transaction(async (tx) => {
         await tx.appendAudit(make(failed));

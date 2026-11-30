@@ -81,7 +81,7 @@ describe('opt-in administrative read contract', () => {
   });
   it('keeps V1 envelopes strict and accepts either version only at the read boundary', () => {
     expect(adminReadQueryV2.parse(query).page.limit).toBe(50);
-    const legacy = { ...query, contractVersion: 1, operation: 'accounts' };
+    const legacy = { ...query, contractVersion: 1, operation: 'birth-years' };
     expect(adminQueryRequestV2.safeParse(legacy).success).toBe(true);
     expect(adminQueryRequestV2.safeParse(query).success).toBe(true);
     expect(adminQueryV1.safeParse(query).success).toBe(false);

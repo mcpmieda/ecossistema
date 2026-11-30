@@ -6,7 +6,7 @@ import {
   TERM_CLOSING_MODES_V1,
   TERM_CLOSING_PERIODS_V1,
 } from './term-closing-v1';
-import { policyFieldV1, POLICY_FIELDS_V1, settingsOverrideV1 } from './policy-v1';
+import { policyFieldV1, POLICY_FIELDS_V1 } from './policy-v1';
 import { accountSummaryV1, adminQueryV1 } from './admin-v1';
 import { customizationsResponseV1 } from './customizations-v1';
 import {
@@ -54,7 +54,6 @@ export const adminReadQueryV2 = z
       'accounts-read',
       'overview',
       'sessions-read',
-      'settings-overrides',
       'customizations-read',
       'closing-preview',
       'shifts-read',
@@ -103,7 +102,7 @@ export const adminReadQueryV2 = z
   .refine((value) => value.operation !== 'overview' || !value.page.cursor, 'Overview has no cursor')
   .refine(
     (value) =>
-      !['sessions-read', 'settings-overrides'].includes(value.operation) ||
+      value.operation !== 'sessions-read' ||
       [value.accountState, value.blocked, value.nameSearch].every((field) => field === undefined),
     'Session scope must match the complete revocation scope',
   )
@@ -198,20 +197,6 @@ export const adminAccountReadV2 = accountSummaryV1
 const base = { contractVersion: z.literal(2), requestId: portalIdV1, observedAt: instantV1 };
 const count = z.number().int().nonnegative().safe();
 export const ADMIN_OVERVIEW_ACCOUNT_LIMIT_V2 = 5_000;
-const customizedSettingsRowV1 = z
-  .object({
-    id: z
-      .string()
-      .regex(
-        /^(?:class:2026:[1-9]\d*|shift:2026:(?:MATUTINO|VESPERTINO|NOTURNO)|account:2026:[0-9a-f-]{36})$/u,
-      ),
-    scope: policyScopeV1.refine((s) => s.kind !== 'school'),
-    label: z.string().max(STUDENT_NAME_MAX_LENGTH_V1),
-    classLabel: z.string().max(80),
-    value: settingsOverrideV1,
-    updatedAt: instantV1,
-  })
-  .strict();
 /**
  * One shift that has classes this year: the options it sets itself, and each of its classes with
  * the options that class sets itself (those the shift also sets are inactive while it does).
@@ -307,15 +292,6 @@ export const adminReadResponseV2 = z.discriminatedUnion('state', [
         )
         .max(100),
       summary: termClosingSummaryV1.optional(),
-    })
-    .strict(),
-  z
-    .object({
-      ...base,
-      state: z.literal('settings-overrides'),
-      scope: scopeV1,
-      items: z.array(customizedSettingsRowV1).max(100),
-      nextCursor: pageCursorV1.nullable(),
     })
     .strict(),
   z

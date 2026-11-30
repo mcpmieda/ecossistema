@@ -39,7 +39,7 @@ async function sealRowsV1(tx: StudentPortalPostgresQueryV1, query: AdminReadQuer
     rows = [{ id: query.scope.accountId.toLowerCase() }];
   } else {
     rows = await tx.unsafe(
-      `SELECT a.id ${ACCOUNT_JOIN_V1} WHERE a.academic_year=2026 AND a.closed_at IS NULL
+      `SELECT a.id ${ACCOUNT_JOIN_V1} WHERE a.academic_year=2026
             AND ${ENROLLED_ACCOUNT_SQL_V1} AND b.class_id=$1 ORDER BY a.id LIMIT 201`,
       [query.scope.classId],
     );

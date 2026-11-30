@@ -123,6 +123,18 @@ export function accessEndV1(input: PolicyValueV1, now: Date): number {
   return end ? Date.parse(end) : Number.NEGATIVE_INFINITY;
 }
 
+/** When a session stops authenticating by itself (ms): its stored expiry or its duration under
+ * the current risk policy, whichever comes first. The Portal check and the ADM reads share it. */
+export function sessionTokenEndV1(
+  value: PolicyValueV1,
+  createdAt: number,
+  expiresAt: number,
+  persistent: boolean,
+): number {
+  const seconds = persistent ? value.risk.persistentSeconds : value.risk.shortSeconds;
+  return Math.min(expiresAt, createdAt + seconds * 1000);
+}
+
 export function sessionExpiryV1(
   input: PolicyValueV1,
   now: Date,

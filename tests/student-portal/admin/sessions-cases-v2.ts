@@ -134,7 +134,8 @@ export function sessionsCasesV2(
         'revoked',
         'expired',
       ]);
-      expect(response.revocableCount).toBe(4);
+      // An expired session is not revocable: the revocation leaves it as it is.
+      expect(response.revocableCount).toBe(3);
       expect(Date.parse(response.items[0]!.effectiveExpiresAt!)).toBeLessThan(
         Date.parse(response.items[0]!.expiresAt),
       );
@@ -142,7 +143,30 @@ export function sessionsCasesV2(
         ...query(account),
         operation: 'accounts-read',
       });
-      expect(summary.state === 'accounts-read' && summary.items[0]!.validSessionCount).toBe(1);
+      // The SQL count and the per-session rule agree on the same sessions.
+      expect(summary.state === 'accounts-read' && summary.items[0]!.validSessionCount).toBe(
+        response.items.filter((s) => s.validity === 'valid').length,
+      );
+      const revoked = await readApiV2(get().sql).command(
+        { ...readContextV2(), capability: 'platform.settings.write' },
+        {
+          contractVersion: 1,
+          operation: 'sessions-revoke',
+          scope: account,
+          expectedVersion: response.version,
+          idempotencyKey: crypto.randomUUID(),
+          confirmed: true,
+        },
+      );
+      expect(revoked.state).toBe('committed');
+      expect((await read(account)).items.map((s) => s.validity)).toEqual([
+        'revoked',
+        'revoked',
+        'revoked',
+        'revoked',
+        'expired',
+      ]);
+      await get().admin.unsafe('UPDATE student_portal.session SET revoked_at=NULL');
       await get().admin.unsafe('UPDATE student_portal.account SET blocked=true WHERE id=$1::uuid', [
         account.accountId,
       ]);
@@ -151,6 +175,43 @@ export function sessionsCasesV2(
         "UPDATE student_portal.setting SET value_json=jsonb_set(value_json,'{yearEndsAt}',to_jsonb(to_char(statement_timestamp()-interval '1 second','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'))) WHERE scope_key='school:2026' AND field_key='calendar'",
       );
       expect((await read(account)).items[0]!.validity).toBe('expired');
+    });
+    it('counts the sessions of an assistido student that the class revocation also ends', async () => {
+      await seed(1);
+      const other = readAccountIdV2(2);
+      await get().admin.unsafe(
+        `INSERT INTO student_portal.session(id,account_id,token_hash,security_version,created_at,expires_at,persistent)
+        VALUES ('75600000-0000-4000-8000-000000009999',$1::uuid,'synthetic-756-assistido',0,
+          now()-interval '1 hour',now()+interval '1 day',false)`,
+        [other],
+      );
+      await get().admin.unsafe('UPDATE gradebook.vinculo SET situacao=2 WHERE aluno_id=746002');
+      try {
+        const before = await read();
+        expect(before.items.map((s) => s.accountId)).toEqual([account.accountId]);
+        expect(before.revocableCount).toBe(2);
+        const result = await readApiV2(get().sql).command(
+          { ...readContextV2(), capability: 'platform.settings.write' },
+          {
+            contractVersion: 1,
+            operation: 'sessions-revoke',
+            scope: READ_CLASS_V2,
+            expectedVersion: before.version,
+            idempotencyKey: crypto.randomUUID(),
+            confirmed: true,
+          },
+        );
+        expect(result.state).toBe('committed');
+        const left = await get().admin.unsafe(
+          'SELECT count(*)::integer AS n FROM student_portal.session WHERE revoked_at IS NULL',
+        );
+        expect(left[0]!.n).toBe(0);
+        expect((await read()).revocableCount).toBe(0);
+      } finally {
+        await get().admin.unsafe(
+          'UPDATE gradebook.vinculo SET situacao=NULL WHERE aluno_id=746002',
+        );
+      }
     });
     it('keeps ambiguous class members visible and revocable while denying validity', async () => {
       await enable();

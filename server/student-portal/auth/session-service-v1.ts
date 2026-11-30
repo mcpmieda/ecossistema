@@ -13,11 +13,13 @@ import type {
   CryptoPortV1,
   PortalTransactionV1,
 } from '../../../shared/student-portal-contracts/ports-v1';
-import type {
-  StudentPortalPostgresQueryV1,
-  StudentPortalPostgresSqlV1,
+import {
+  receiptExpiresAtV1,
+  replayReceiptV1,
+  type StudentPortalPostgresQueryV1,
+  type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
-import { accessEndV1, sessionExpiryV1 } from '../policies/calendar-v1';
+import { accessEndV1, sessionExpiryV1, sessionTokenEndV1 } from '../policies/calendar-v1';
 import { readPortalSnapshotV2 } from './read-snapshot-v2';
 import { scopeParametersV1 } from '../publication/state-v1';
 import {
@@ -112,14 +114,6 @@ export class SessionServiceV1 {
     return { accounts, version: versionV1.parse(Number(revision[0]!.version)) };
   }
 
-  /** This administrative read may be nested in the V1 facade's already-started transaction. */
-  async readRevocationScope(scope: ScopeV1) {
-    return authTransactionV1(this.sql, async (tx) => {
-      const snapshot = await this.revocationScope(tx, scope);
-      return { version: snapshot.version, count: snapshot.accounts.length };
-    });
-  }
-
   async revoke(actorId: string, input: unknown) {
     const actor = z.uuid().parse(actorId).toLowerCase();
     const command = adminCommandV1.parse(input);
@@ -135,17 +129,16 @@ export class SessionServiceV1 {
     const receiptActor = `sessions-revoke:${actor}`;
     return authTransactionV1(this.sql, async (tx, store) => {
       const now = await authNowV1(tx);
-      const receipt = await store.readIdempotency(command.idempotencyKey, receiptActor);
-      if (receipt && Date.parse(receipt.expiresAt) > now.getTime()) {
-        if (receipt.requestDigest !== digest)
-          throw new Error('student-portal-session-idempotency-conflict');
-        return { operationId: receipt.operationId, version: receipt.version };
-      }
-      if (receipt)
-        await tx.unsafe(
-          'DELETE FROM student_portal.operation_receipt WHERE idempotency_key=$1 AND actor_id=$2',
-          [command.idempotencyKey, receiptActor],
-        );
+      const replay = await replayReceiptV1(
+        tx,
+        store,
+        command.idempotencyKey,
+        receiptActor,
+        digest,
+        now,
+        'student-portal-session-idempotency-conflict',
+      );
+      if (replay) return replay;
       const snapshot = await this.revocationScope(tx, scope);
       if (snapshot.version !== command.expectedVersion)
         throw new Error('student-portal-session-version-conflict');
@@ -175,7 +168,7 @@ export class SessionServiceV1 {
         requestDigest: digest,
         operationId,
         version,
-        expiresAt: new Date(now.getTime() + 86_400_000).toISOString(),
+        expiresAt: receiptExpiresAtV1(now),
       });
       return { operationId, version };
     });
@@ -226,12 +219,11 @@ export class SessionServiceV1 {
       )
         return null;
       const persistent = z.boolean().parse(row.persistent);
-      const ttl = persistent
-        ? context.policy.enforcedValue.risk.persistentSeconds
-        : context.policy.enforcedValue.risk.shortSeconds;
-      const tokenEnd = Math.min(
+      const tokenEnd = sessionTokenEndV1(
+        context.policy.enforcedValue,
+        authInstantV1(row.created_at).getTime(),
         authInstantV1(row.expires_at).getTime(),
-        authInstantV1(row.created_at).getTime() + ttl * 1000,
+        persistent,
       );
       if (tokenEnd <= context.now.getTime()) return null;
       await this.onVerifiedAccount?.(context.account.id);

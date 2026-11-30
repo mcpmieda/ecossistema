@@ -30,7 +30,7 @@ Visão geral usa somente contagens reais existentes, com cores moderadas e ícon
 
 ## Contrato aditivo de personalizações
 
-`settings-overrides` integra a consulta administrativa V2 existente. Resposta: `observedAt`, `items` agrupados por proprietário e `nextCursor`; cada item traz `id`, `scope`, `label`, `classLabel` e `value` parcial validado. Retorna somente campos efetivamente definidos pelo próprio escopo, excluindo anotações herdadas e padrões da escola. Filtro de turma inclui sua configuração e as personalizações de alunos vinculados; filtro de aluno não inclui outros alunos.
+A consulta `settings-overrides` foi retirada na auditoria de 25/11/2026 (D19) e substituída por `customizations-read`, a leitura usada pelo ADM; o contrato antigo fica no histórico do Git.
 
 O cursor é vinculado a operação, consulta, escopo e administrador. O novo formato de chave de personalização não é aceito em cursores de outras operações. A execução permanece no dispatcher autenticado, somente leitura, com snapshot e limites existentes; nenhuma migration, nova tabela, ACL ou mudança de autorização. A lista abre o mesmo editor de escola/turma/aluno em ficha lateral e atualiza após confirmação.
 

@@ -1,5 +1,6 @@
 import { ZodError } from 'zod';
 import type { RuntimeEnv } from '../../env';
+import { centroApiRequestAllowedV1 } from '../../http/security';
 import { verifiedPagesContextV1 } from '../../student-portal/admin-client/pages-context-v1';
 import { PHOTO_AREAS_V1 } from '../photo-areas-v1';
 import { portalJsonV1 } from '../../student-portal/runtime/http-v1';
@@ -68,30 +69,6 @@ function response(body: PhotoAdminResponseV1, status: number): Response {
   result.headers.set('Cache-Control', 'private, no-store');
   result.headers.set('Vary', 'Cookie');
   return result;
-}
-function allowed(request: Request, env: RuntimeEnv): boolean {
-  const url = new URL(request.url),
-    environment = env.RUNTIME_ENVIRONMENT ?? 'production';
-  if (environment === 'production' && env.OFFICIAL_ORIGIN !== 'https://admin.escolaieda.com')
-    return false;
-  if (
-    environment !== 'production' &&
-    (environment !== 'local' || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
-  )
-    return false;
-  if (url.origin !== env.OFFICIAL_ORIGIN || url.search || url.hash || url.username || url.password)
-    return false;
-  const host = request.headers.get('host');
-  if (host && host.toLowerCase() !== url.host.toLowerCase()) return false;
-  if (request.headers.has('x-forwarded-host') || request.headers.has('x-original-url'))
-    return false;
-  if (
-    request.headers.get('origin') !== env.OFFICIAL_ORIGIN ||
-    request.headers.get('x-student-photo-request') !== '1'
-  )
-    return false;
-  const site = request.headers.get('sec-fetch-site');
-  return site === null || site === 'same-origin' || site === 'none';
 }
 async function identity(
   request: Request,
@@ -168,7 +145,7 @@ export async function servePhotoAdminV1(
     return fail('not-found');
   if (options.enabled !== true) return fail('disabled');
   if (request.method !== 'POST') return fail('invalid');
-  if (!allowed(request, env)) return fail('forbidden');
+  if (!centroApiRequestAllowedV1(request, env, 'x-student-photo-request')) return fail('forbidden');
   try {
     const initial = await identity(request, env, traceId);
     const raw = await readPhotoJsonV1(request, request.signal);

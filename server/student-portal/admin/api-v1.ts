@@ -1,6 +1,10 @@
 import { closeUnusedAccountV1 } from './account-closure-v1';
-import { readSchoolCalendarV1, setSchoolCalendarV1 } from './school-calendar-v1';
-import { readSchoolBellsV1, setSchoolBellsV1 } from './school-bells-v1';
+import {
+  readSchoolBellsV1,
+  readSchoolCalendarV1,
+  setSchoolBellsV1,
+  setSchoolCalendarV1,
+} from './school-documents-v1';
 import { withAuditSqlV1 } from '../observability/audit-context-v1';
 import { z } from 'zod';
 import {
@@ -37,7 +41,7 @@ import { LinkClosureServiceV1 } from '../integration/lifecycle/link-closure-v1';
 import { authNowV1, authTransactionV1 } from '../auth/transaction-v1';
 import { AdminCursorV1 } from './cursor-v1';
 import { adminFailureDetailV1, adminFailureStateV1, boundSqlV1 } from './common-v1';
-import { readAccountListV1, readAdminHealthV1, readAuditV1 } from './queries-v1';
+import { readAdminHealthV1, readAuditV1, readBirthYearsV1 } from './queries-v1';
 import { closeLinksIdempotentlyV1, qrBatchV1 } from './batches-v1';
 import { readPopulationV1, startPopulationV1 } from './population-v1';
 import { BulkAdminV1 } from './bulk-v1';
@@ -173,40 +177,24 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
         return await this.sql.begin(async (tx) =>
           adminResponseV1.parse({
             ...base,
-            ...(await readAdminHealthV1(tx, query)),
+            ...(await readAdminHealthV1(tx)),
           }),
         );
       // Reads share the year lock with each other and with family sign-ins (the Auditoria opens
-      // several reads at once, and one would otherwise time out waiting for the others). Only
-      // Sessões (it re-enters the revocation scope) and the link-closure preview (it writes) keep it whole.
-      const yearMode =
-        query.operation === 'sessions' || query.operation === 'links-preview'
-          ? 'exclusive'
-          : 'shared';
+      // several reads at once, and one would otherwise time out waiting for the others). Only the
+      // link-closure preview (it writes) keeps it whole.
+      const yearMode = query.operation === 'links-preview' ? 'exclusive' : 'shared';
       return await authTransactionV1(
         withAuditSqlV1(this.sql, context.clientIp ?? null, context),
         async (tx) => {
           const sql = boundSqlV1(tx);
           const now = await authNowV1(tx);
           switch (query.operation) {
-            case 'accounts':
             case 'birth-years':
               return adminResponseV1.parse({
                 ...base,
-                ...(await readAccountListV1(tx, query, context.actorId, now, this.cursor)),
+                ...(await readBirthYearsV1(tx, query, context.actorId, now, this.cursor)),
               });
-            case 'sessions': {
-              const version = (
-                await new SessionServiceV1(sql, this.options.cryptoPort).readRevocationScope(
-                  plainScopeV1(query.scope),
-                )
-              ).version;
-              return adminResponseV1.parse({
-                ...base,
-                version,
-                ...(await readAccountListV1(tx, query, context.actorId, now, this.cursor)),
-              });
-            }
             case 'settings':
               return adminResponseV1.parse({
                 ...base,
@@ -270,7 +258,7 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
   }
   private queryFieldsAllowed(query: AdminQueryV1) {
     if (query.operation === 'bulk-preview') return true;
-    const accountList = ['accounts', 'birth-years', 'sessions'].includes(query.operation);
+    const accountList = query.operation === 'birth-years';
     const audit = ['audit', 'audit-detail'].includes(query.operation);
     if (
       !accountList &&

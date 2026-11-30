@@ -7,17 +7,14 @@ import {
 import { type SelfResponseV1 } from '../../../shared/student-portal-contracts/self-v1';
 import type {
   AccountRecordV1,
-  PublishedProjectionPortV1,
   PortalTransactionV1,
 } from '../../../shared/student-portal-contracts/ports-v1';
-import { revisionsV1, type RevisionsV1 } from '../../../shared/student-portal-contracts/core-v1';
 import {
   StudentPortalPostgresPersistenceV1,
   type StudentPortalPostgresQueryV1,
   type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
 import { accountScopeV1, authNowV1 } from '../auth/transaction-v1';
-import { readPortalSnapshotV2 } from '../auth/read-snapshot-v2';
 import { sessionExpiryV1 } from '../policies/calendar-v1';
 import { PolicyServiceV1 } from '../policies/policy-service-v1';
 import { AcademicEligibilityReaderPostgresV1 } from '../integration/lifecycle/academic-eligibility-v1';
@@ -127,14 +124,8 @@ export function publicationContextFromRowsV1(
   return { ...context, profile, assessmentLabels };
 }
 /** Serves Self only from scoped V2 prepared editions (the legacy stored projection was removed). */
-export class SelfProjectionReaderV1 implements PublishedProjectionPortV1 {
+export class SelfProjectionReaderV1 {
   constructor(private readonly sql: StudentPortalPostgresSqlV1) {}
-  async read(accountId: string, requestId: string): Promise<SelfResponseV1 | null> {
-    z.uuid().parse(accountId);
-    return readPortalSnapshotV2(this.sql, (tx, store) =>
-      this.authorized(tx, store, accountId, requestId, true),
-    );
-  }
   async readInTransaction(
     tx: StudentPortalPostgresQueryV1,
     accountId: string,
@@ -148,16 +139,6 @@ export class SelfProjectionReaderV1 implements PublishedProjectionPortV1 {
       if (!snapshot) await store.lockAcademicYear(2026, 'shared');
       return this.authorized(tx, store, accountId, requestId, snapshot);
     });
-  }
-  async readAuthorized(accountId: string, expected: RevisionsV1): Promise<SelfResponseV1 | null> {
-    revisionsV1.parse(expected);
-    const result = await this.read(accountId, crypto.randomUUID());
-    return result &&
-      (['dataVersion', 'policyVersion', 'publicationVersion'] as const).every(
-        (key) => result.revisions[key] === expected[key],
-      )
-      ? result
-      : null;
   }
   private async authorized(
     tx: StudentPortalPostgresQueryV1,

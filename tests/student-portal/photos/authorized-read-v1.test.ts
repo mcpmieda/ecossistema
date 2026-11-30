@@ -17,6 +17,7 @@ import {
   photoSourceV1,
   photoActorV1,
 } from './fixture-v1';
+import { initializePolicyDefaultsFixtureV1 } from '../policies/policy-defaults-fixture';
 
 let pg: PGlite;
 let sql: StudentPortalPostgresSqlV1;
@@ -76,7 +77,7 @@ beforeEach(async () => {
     student_portal.operation_receipt,student_portal.audit_event;
     UPDATE student_portal.account SET auth_state='active',blocked=false,eligibility='eligible',security_version=0;
     UPDATE gradebook.vinculo SET situacao=NULL;`);
-  await policy.initializeDefaults();
+  await initializePolicyDefaultsFixtureV1(sql);
   const current = await policy.read(school),
     now = Math.floor(Date.now() / 1000) * 1000;
   await policy.mutate(photoActorV1, {

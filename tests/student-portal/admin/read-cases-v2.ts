@@ -3,9 +3,7 @@ import { sessionsCasesV2 } from './sessions-cases-v2';
 import {
   adminClassCatalogRequestV2,
   adminReadQueryV2,
-  adminReadResponseV2,
 } from '../../../shared/student-portal-contracts/admin-read-v2';
-import { adminResponseV1 } from '../../../shared/student-portal-contracts/admin-v1';
 import { createRelationalWorkspaceV2 } from '../../../server/gradebook/application/operational-workspace/relational-workspace-v2';
 import {
   createGradebookPostgresDatabaseFromSqlV1,
@@ -76,16 +74,6 @@ export function adminReadCasesV2(
           adminReadQueryV2.safeParse(input({ operation: 'sessions-read', page: { limit: 400 } }))
             .success,
         ).toBe(false);
-        expect(
-          adminResponseV1.safeParse({
-            contractVersion: 1,
-            state: 'accounts',
-            requestId: readContextV2().requestId,
-            scopeVersion: 0,
-            items: first.items,
-            nextCursor: null,
-          }).success,
-        ).toBe(false);
       } finally {
         await admin.unsafe(
           'DELETE FROM student_portal.account WHERE gradebook_student_id BETWEEN 746107 AND 746406',
@@ -96,7 +84,7 @@ export function adminReadCasesV2(
         await admin.unsafe('DELETE FROM gradebook.aluno WHERE id BETWEEN 746107 AND 746406');
       }
     });
-    it('returns complete keyset pages without N+1 and preserves V1 response shape', async () => {
+    it('returns complete keyset pages without N+1 and refuses the retired V1 account list', async () => {
       const first = await read();
       const firstCalls = get().calls();
       expect(first.items).toHaveLength(100);
@@ -125,13 +113,62 @@ export function adminReadCasesV2(
       expect(first.items[1]).toMatchObject({
         firstAccess: { state: 'birth-missing', qrIssued: false, recoveryReady: false },
       });
+      // Birth (one view read) and PIN state (one credential read) still drive each step.
+      const pending = first.items[1]!.accountId;
+      const admin = get().admin;
+      try {
+        await admin.unsafe(
+          `INSERT INTO student_portal.account_access_data(account_id,birth_year,confirmation)
+          VALUES ($1::uuid,2012,'unconfirmed-test')`,
+          [pending],
+        );
+        const firstAccess = async () =>
+          (await read()).items.find((item) => item.accountId === pending)!.firstAccess;
+        expect(await firstAccess()).toEqual({
+          state: 'birth-unconfirmed',
+          qrIssued: false,
+          recoveryReady: false,
+        });
+        await admin.unsafe(
+          `UPDATE student_portal.account_access_data SET confirmation='confirmed' WHERE account_id=$1::uuid`,
+          [pending],
+        );
+        expect((await firstAccess()).state).toBe('pin-missing');
+        await admin.unsafe(
+          `INSERT INTO student_portal.password_credential(account_id,pin_verifier,pin_version)
+          VALUES ($1::uuid,'{"algorithm":"synthetic","parameters":{},"salt":"s","pepperVersion":1,"digest":"d"}',1)`,
+          [pending],
+        );
+        expect(await firstAccess()).toEqual({
+          state: 'pin-outdated',
+          qrIssued: false,
+          recoveryReady: false,
+        });
+        await admin.unsafe(
+          'UPDATE student_portal.password_credential SET pin_version=0 WHERE account_id=$1::uuid',
+          [pending],
+        );
+        expect(await firstAccess()).toEqual({
+          state: 'qr-missing',
+          qrIssued: false,
+          recoveryReady: true,
+        });
+      } finally {
+        await admin.unsafe(
+          'DELETE FROM student_portal.password_credential WHERE account_id=$1::uuid',
+          [pending],
+        );
+        await admin.unsafe(
+          'DELETE FROM student_portal.account_access_data WHERE account_id=$1::uuid',
+          [pending],
+        );
+      }
       const legacy = await readApiV2(get().sql).query(readContextV2(), {
         ...input(),
         contractVersion: 1,
         operation: 'accounts',
       });
-      expect(adminResponseV1.safeParse(legacy).success).toBe(true);
-      expect(adminReadResponseV2.safeParse(legacy).success).toBe(false);
+      expect(legacy.state).toBe('invalid-request');
     });
     it('adds read context only when requested, preserving strict responses for open older clients', async () => {
       const api = readApiV2(get().sql);

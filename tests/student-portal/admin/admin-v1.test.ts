@@ -8,7 +8,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PortalAdminApiV1 } from '../../../server/student-portal/admin/api-v1';
 import { readAccountOriginV1 } from '../../../server/student-portal/admin/account-closure-v1';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
-import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
 import { AdminCursorV1 } from '../../../server/student-portal/admin/cursor-v1';
 import {
   adminQueryV1,
@@ -19,6 +18,7 @@ import type { FailureV1 } from '../../../shared/student-portal-contracts/core-v1
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
 import { ACADEMIC_FIXTURE_SQL_V1 } from '../academic/academic-fixture-v1';
+import { initializePolicyDefaultsFixtureV1 } from '../policies/policy-defaults-fixture';
 
 const ACTOR = '11111111-1111-4111-8111-111111111111';
 const TENANT = '22222222-2222-4222-8222-222222222222';
@@ -73,7 +73,30 @@ const command = (
   idempotencyKey: crypto.randomUUID(),
   ...extra,
 });
-const version = async () => (await query('accounts', { scope: accountScope() })).items[0]!.version;
+async function accountsRead(extra: Record<string, unknown> = {}) {
+  const result = await api.query(context(), {
+    contractVersion: 2,
+    operation: 'accounts-read',
+    scope: CLASS,
+    page: {},
+    ...extra,
+  });
+  expect(result.state).toBe('accounts-read');
+  if (result.state !== 'accounts-read') throw new Error(`synthetic-unexpected-${result.state}`);
+  return result;
+}
+async function sessionsRead(scope: Record<string, unknown>) {
+  const result = await api.query(context(), {
+    contractVersion: 2,
+    operation: 'sessions-read',
+    scope,
+    page: {},
+  });
+  expect(result.state).toBe('sessions-read');
+  if (result.state !== 'sessions-read') throw new Error(`synthetic-unexpected-${result.state}`);
+  return result;
+}
+const version = async () => (await accountsRead({ scope: accountScope() })).items[0]!.version;
 const accountCommand = async (operation: string, extra: Record<string, unknown> = {}) =>
   command(operation, await version(), { accountId: accounts[0]!.id, ...extra });
 async function setting(value: Record<string, unknown>) {
@@ -99,6 +122,7 @@ beforeAll(async () => {
   await pg.exec(readFileSync('migrations/student-portal/0029_school_calendar_v1.sql', 'utf8'));
   await pg.exec(readFileSync('migrations/student-portal/0030_school_bells_v1.sql', 'utf8'));
   await pg.exec(readFileSync('migrations/student-portal/0031_school_bells_parada_v1.sql', 'utf8'));
+  await pg.exec(readFileSync('migrations/student-portal/0032_incident_policy_v1.sql', 'utf8'));
   accounts = (
     await pg.query<{ id: string; student: number }>(
       'SELECT id,gradebook_student_id AS student FROM student_portal.account ORDER BY gradebook_student_id',
@@ -145,7 +169,7 @@ beforeEach(async () => {
       [account.id, account.student],
     );
   await pg.exec('SELECT * FROM student_portal.synchronize_profiles_v1(false)');
-  await new PolicyServiceV1(sql).initializeDefaults();
+  await initializePolicyDefaultsFixtureV1(sql);
   calls = 0;
 });
 afterAll(async () => {
@@ -323,7 +347,7 @@ describe('private administrative API with real persistence', () => {
           ]);
         await seedRecovery();
         for (const mode of ['qr-name', 'qr-name-class']) {
-          const snapshot = await query('accounts');
+          const snapshot = await accountsRead();
           const input = command('qr-batch', snapshot.scopeVersion, {
             classId: CLASS.classId,
             accountIds: accounts.map((account) => account.id),
@@ -334,31 +358,17 @@ describe('private administrative API with real persistence', () => {
           expect(result.cards.map((card) => ('name' in card ? card.name : null))).toEqual(names);
           expect(state(await api.command(context(), input), 'qr').cards).toEqual(result.cards);
         }
-        for (const contractVersion of [1, 2]) {
-          const operation = contractVersion === 1 ? 'accounts' : 'accounts-read';
-          const read = async (cursor?: string) => {
-            const result = await api.query(context(), {
-              contractVersion,
-              operation,
-              scope: CLASS,
-              page: { limit: 1, ...(cursor ? { cursor } : {}) },
-            });
-            if (result.state !== 'accounts' && result.state !== 'accounts-read')
-              throw new Error(`synthetic-long-name-page-${result.state}`);
-            return result;
-          };
-          const first = await read();
-          expect(first.items).toHaveLength(1);
-          if (contractVersion === 2) expect(first.nextCursor!.length).toBeGreaterThan(512);
-          const second = await read(first.nextCursor!);
-          expect(second.items).toHaveLength(1);
-          const pageNames = [...first.items, ...second.items].map((item) => item.name);
-          expect([...pageNames].sort()).toEqual(names);
-          if (contractVersion === 2) expect(pageNames).toEqual(names);
-          expect(second.items[0]!.accountId).not.toBe(first.items[0]!.accountId);
-          expect(second.nextCursor).toBeNull();
-          expect((await read(first.nextCursor!)).items).toEqual(second.items);
-        }
+        const read = (cursor?: string) =>
+          accountsRead({ page: { limit: 1, ...(cursor ? { cursor } : {}) } });
+        const first = await read();
+        expect(first.items).toHaveLength(1);
+        expect(first.nextCursor!.length).toBeGreaterThan(512);
+        const second = await read(first.nextCursor!);
+        expect(second.items).toHaveLength(1);
+        expect([...first.items, ...second.items].map((item) => item.name)).toEqual(names);
+        expect(second.items[0]!.accountId).not.toBe(first.items[0]!.accountId);
+        expect(second.nextCursor).toBeNull();
+        expect((await read(first.nextCursor!)).items).toEqual(second.items);
       } finally {
         for (const row of original)
           await pg.query('UPDATE gradebook.aluno SET nome=$2 WHERE id=$1', [row.id, row.nome]);
@@ -367,7 +377,7 @@ describe('private administrative API with real persistence', () => {
   );
 
   it('rejects absent, forged, stale, wrong-tenant or insufficient contexts before database access', async () => {
-    const request = { contractVersion: 1, operation: 'accounts', scope: SCHOOL, page: {} };
+    const request = { contractVersion: 1, operation: 'birth-years', scope: SCHOOL, page: {} };
     for (const invalid of [
       null,
       {},
@@ -387,7 +397,7 @@ describe('private administrative API with real persistence', () => {
       ).state,
     ).toBe('forbidden');
     expect(calls).toBe(0);
-    expect((await api.query(context('platform.settings.read'), request)).state).toBe('accounts');
+    expect((await api.query(context('platform.settings.read'), request)).state).toBe('birth-years');
     expect((await api.query(context(), { ...request, role: 'ADMINISTRADOR' })).state).toBe(
       'invalid-request',
     );
@@ -397,16 +407,16 @@ describe('private administrative API with real persistence', () => {
   });
 
   it('lists only the requested accounts, state, name and class, with bounded scoped keyset cursors', async () => {
-    const first = await query('accounts', { page: { limit: 1 } });
+    const first = await accountsRead({ page: { limit: 1 } });
     expect(first.items).toHaveLength(1);
     expect(first.nextCursor).not.toBeNull();
-    const second = await query('accounts', { page: { limit: 1, cursor: first.nextCursor } });
+    const second = await accountsRead({ page: { limit: 1, cursor: first.nextCursor } });
     expect(second.items).toHaveLength(1);
     expect(second.items[0]!.accountId).not.toBe(first.items[0]!.accountId);
     expect(second.nextCursor).toBeNull();
     const base = {
-      contractVersion: 1,
-      operation: 'accounts',
+      contractVersion: 2,
+      operation: 'accounts-read',
       scope: CLASS,
       page: { limit: 1, cursor: first.nextCursor },
     };
@@ -417,14 +427,12 @@ describe('private administrative API with real persistence', () => {
     expect(
       (await api.query(context(), { ...base, page: { limit: 1, cursor: 'a'.repeat(43) } })).state,
     ).toBe('invalid-request');
-    expect((await query('accounts', { nameSearch: 'ONE' })).items).toHaveLength(1);
-    expect((await query('accounts', { accountState: 'active' })).items).toHaveLength(0);
-    expect((await query('accounts', { blocked: true })).items).toHaveLength(0);
-    expect((await query('accounts', { scope: { ...CLASS, classId: 910002 } })).items).toHaveLength(
-      0,
-    );
+    expect((await accountsRead({ nameSearch: 'ONE' })).items).toHaveLength(1);
+    expect((await accountsRead({ accountState: 'active' })).items).toHaveLength(0);
+    expect((await accountsRead({ blocked: true })).items).toHaveLength(0);
+    expect((await accountsRead({ scope: { ...CLASS, classId: 910002 } })).items).toHaveLength(0);
     expect(JSON.stringify(first)).not.toMatch(
-      /credential|password|birth|token|verifier|PRIVATE TEACHER/,
+      /credential|password|token|verifier|birthYear|birth_year|"year"|PRIVATE TEACHER/,
     );
   });
 
@@ -453,7 +461,7 @@ describe('private administrative API with real persistence', () => {
         await api.command(context(), await accountCommand(operation, { confirmed: true })),
         'committed',
       );
-      expect((await query('accounts', { scope: accountScope() })).items[0]!.state).toBe(
+      expect((await accountsRead({ scope: accountScope() })).items[0]!.state).toBe(
         operation === 'password-reset' ? 'reset-required' : 'pending-activation',
       );
     }
@@ -462,7 +470,7 @@ describe('private administrative API with real persistence', () => {
         await api.command(context(), await accountCommand('block', { blocked, confirmed: true })),
         'committed',
       );
-      expect((await query('accounts', { scope: accountScope() })).items[0]!.blocked).toBe(blocked);
+      expect((await accountsRead({ scope: accountScope() })).items[0]!.blocked).toBe(blocked);
     }
     expect(
       (await api.command(context(), command('qr-issue', 0, { accountId: crypto.randomUUID() })))
@@ -474,7 +482,7 @@ describe('private administrative API with real persistence', () => {
     await seedRecovery();
     let previous: string[] | null = null;
     for (const mode of ['qr-only', 'qr-name', 'qr-name-class']) {
-      const snapshot = await query('accounts');
+      const snapshot = await accountsRead();
       const input = command('qr-batch', snapshot.scopeVersion, {
         classId: CLASS.classId,
         accountIds: accounts.map((account) => account.id),
@@ -519,7 +527,7 @@ describe('private administrative API with real persistence', () => {
 
   it('rejects another class or duplicate ids and rolls back the entire QR batch when the receipt cannot commit', async () => {
     await seedRecovery();
-    const snapshot = await query('accounts');
+    const snapshot = await accountsRead();
     const input = command('qr-batch', snapshot.scopeVersion, {
       classId: CLASS.classId,
       accountIds: accounts.map((account) => account.id),
@@ -544,7 +552,7 @@ describe('private administrative API with real persistence', () => {
         )
       ).rows[0]!.n,
     ).toBe(0);
-    expect((await query('accounts')).scopeVersion).toBe(snapshot.scopeVersion);
+    expect((await accountsRead()).scopeVersion).toBe(snapshot.scopeVersion);
     state(await api.command(context(), input), 'qr');
     await api.command(context(), await accountCommand('qr-regenerate', { confirmed: true }));
     expect((await api.command(context(), input)).state).toBe('conflict');
@@ -589,7 +597,7 @@ describe('private administrative API with real persistence', () => {
       VALUES ($1,$2,$3,0,statement_timestamp()+interval '1 day',false)`,
         [ids[index], accounts[index]!.id, `synthetic-only-hash-${index}`.padEnd(43, 'x')],
       );
-    const list = await query('sessions', { scope: accountScope() });
+    const list = await sessionsRead(accountScope());
     expect(list.items.map((item) => item.sessionId)).toEqual([ids[0]]);
     expect(JSON.stringify(list)).not.toContain('hash');
     state(
@@ -603,9 +611,7 @@ describe('private administrative API with real persistence', () => {
       ),
       'committed',
     );
-    expect(
-      (await query('sessions', { scope: SCHOOL })).items.every((item) => item.revokedAt === null),
-    ).toBe(true);
+    expect((await sessionsRead(SCHOOL)).items.every((item) => item.revokedAt === null)).toBe(true);
     state(
       await api.command(
         context(),
@@ -617,7 +623,7 @@ describe('private administrative API with real persistence', () => {
       ),
       'committed',
     );
-    const current = await query('sessions', { scope: SCHOOL });
+    const current = await sessionsRead(SCHOOL);
     expect(current.items.find((item) => item.sessionId === ids[0])!.revokedAt).not.toBeNull();
     expect(current.items.find((item) => item.sessionId === ids[1])!.revokedAt).toBeNull();
   });
@@ -705,6 +711,8 @@ describe('private administrative API with real persistence', () => {
       ),
       'committed',
     );
+    // A school that also saved the later options keeps more than the first nine rows.
+    await setting({ showFrequency: true, showSchedule: true, showIncidents: true });
     const before = await query('population', { scope: SCHOOL });
     expect(before).toMatchObject({
       enabled: false,
@@ -746,7 +754,7 @@ describe('private administrative API with real persistence', () => {
           "SELECT count(*)::integer AS n FROM student_portal.audit_event WHERE kind='settings-changed'",
         )
       ).rows,
-    ).toEqual([{ n: 2 }]);
+    ).toEqual([{ n: 3 }]);
   });
 
   it('paginates audit tuples precisely, masks lists and restricts raw IP to write capability within ninety days', async () => {
@@ -797,7 +805,7 @@ describe('private administrative API with real persistence', () => {
   it('rejects expired cursors, irrelevant query filters and unavailable databases without returning partial data', async () => {
     const parsed = adminQueryV1.parse({
       contractVersion: 1,
-      operation: 'accounts',
+      operation: 'birth-years',
       scope: CLASS,
       page: { limit: 1 },
     });
@@ -883,9 +891,9 @@ describe('private administrative API with real persistence', () => {
     const replay = state(await api.command(context(), input), 'committed');
     expect(replay.operationId).toBe(first.operationId);
     expect(replay.version).toBe(first.version);
-    expect(
-      (await query('accounts', { scope: SCHOOL })).items.every((item) => item.link === null),
-    ).toBe(true);
+    expect((await accountsRead({ scope: SCHOOL })).items.every((item) => item.link === null)).toBe(
+      true,
+    );
     expect(
       (await pg.query<{ n: number }>('SELECT count(*)::integer AS n FROM gradebook.aluno')).rows[0]!
         .n,
@@ -947,7 +955,7 @@ describe('private administrative API with real persistence', () => {
     expect(audit).toEqual([{ kind: 'links-closed', account_id: accounts[0]!.id }]);
     // It leaves the lists and the totals; a second close (new request) is refused.
     expect(
-      (await query('accounts', { scope: SCHOOL })).items.map((item) => item.accountId),
+      (await accountsRead({ scope: SCHOOL })).items.map((item) => item.accountId),
     ).not.toContain(accounts[0]!.id);
     expect(
       (
@@ -964,14 +972,14 @@ describe('private administrative API with real persistence', () => {
       INSERT INTO gradebook.aluno(id,ano,nome) SELECT 930000+n,2026,'SYNTHETIC BATCH '||n FROM generate_series(1,100) n;
       INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) SELECT 2026,910003,n,930000+n FROM generate_series(1,100) n;
       SELECT * FROM student_portal.synchronize_profiles_v1(true);`);
-    let list = await query('accounts', {
+    let list = await accountsRead({
       scope: { ...CLASS, classId: 910003 },
       page: { limit: 100 },
     });
     expect(list.items).toHaveLength(100);
     expect(list.nextCursor).toBeNull();
     await seedRecovery(list.items.map((item) => item.accountId));
-    list = await query('accounts', { scope: { ...CLASS, classId: 910003 }, page: { limit: 100 } });
+    list = await accountsRead({ scope: { ...CLASS, classId: 910003 }, page: { limit: 100 } });
     const input = command('qr-batch', list.scopeVersion, {
       classId: 910003,
       accountIds: list.items.map((item) => item.accountId),

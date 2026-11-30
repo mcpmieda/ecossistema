@@ -10,6 +10,7 @@ import postgres from 'postgres';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { beforeAll, afterAll, expect, it } from 'vitest';
 import { adminResponseV1 } from '../../../shared/student-portal-contracts/admin-v1';
+import { adminReadResponseV2 } from '../../../shared/student-portal-contracts/admin-read-v2';
 import {
   challengeResponseV1,
   sessionResponseV1,
@@ -242,8 +243,15 @@ it('uses real sealed ADM identity, named RPC and restricted Hyperdrive for the c
       })
     ).state,
   ).toBe('committed');
-  const accounts = await query('accounts');
-  if (accounts.state !== 'accounts') throw new Error('synthetic-accounts-state');
+  const listed = await call('/api/student-portal/admin/query', {
+    contractVersion: 2,
+    operation: 'accounts-read',
+    scope,
+    page: { limit: 100 },
+  });
+  expect(listed.status).toBe(200);
+  const accounts = adminReadResponseV2.parse(await listed.json());
+  if (accounts.state !== 'accounts-read') throw new Error('synthetic-accounts-state');
   const qr = await command({
     operation: 'qr-batch',
     classId: 970001,

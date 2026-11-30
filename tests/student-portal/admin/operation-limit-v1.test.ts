@@ -26,7 +26,7 @@ const env: PortalCompositionEnvV1 = {
   PORTAL_SERVING_ENABLED: 'true',
 };
 const scope = { kind: 'school', academicYear: 2026 };
-const query = { contractVersion: 1, operation: 'accounts', scope, page: {} };
+const query = { contractVersion: 1, operation: 'birth-years', scope, page: {} };
 const revoke = () => ({
   contractVersion: 1,
   operation: 'sessions-revoke',

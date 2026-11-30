@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
+import { initialPolicyDefaultsV1 } from './policy-defaults-fixture';
 import {
   applyPublishedVisibilityV1,
   mayDiscloseFinalV1,

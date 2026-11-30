@@ -2,12 +2,11 @@ import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publication/scoped-publication-service-v2';
-import { SelfProjectionReaderV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
 import { AcademicStudentReaderPostgresV1 } from '../../../server/student-portal/academic/academic-reader-v1';
 import { currentRevisionV1 } from '../../../server/student-portal/publication/state-v1';
 import { scopedPublicationEnabledV2 } from '../../../server/student-portal/publication/scoped-source-v2';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
-import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
+import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
 import { withAuditSqlV1 } from '../../../server/student-portal/observability/audit-context-v1';
 import { PortalAdminApiV1 } from '../../../server/student-portal/admin/api-v1';
 import { readSealsV1 } from '../../../server/student-portal/admin/seals-read-v1';
@@ -37,6 +36,7 @@ import {
   READ_TENANT_V2,
   READ_CLASS_V2,
   READ_SCHOOL_V2,
+  readSelfV2,
 } from './read-fixture-v2';
 
 // Destructive synthetic fixture: validate the disposable database before opening any connection.
@@ -166,8 +166,7 @@ async function release(
     await command(scope, operation, period),
   );
 }
-const self = (account = own) =>
-  new SelfProjectionReaderV1(portal).read(account, crypto.randomUUID());
+const self = (account = own) => readSelfV2(portal, account);
 const score = async () =>
   (await self())?.subjects[0]?.periods.find((item) => item.period === 'T1')?.final;
 const editions = async () =>

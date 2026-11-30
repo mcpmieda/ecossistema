@@ -1,6 +1,7 @@
 import { photoFallbackHueV1 } from '../../../shared/student-photos/crop-v1';
 import { z } from 'zod';
 import type { RuntimeEnv } from '../../env';
+import { centroFetchAllowedV1 } from '../../http/security';
 import { verifiedPagesContextV1 } from '../../student-portal/admin-client/pages-context-v1';
 import { PHOTO_AREAS_V1 } from '../photo-areas-v1';
 import { studentUidV1 } from '../../../shared/student-identity/student-identity-v1';
@@ -64,19 +65,14 @@ class AccessDenied extends Error {
     super('photo-access-denied');
   }
 }
+/** An image is a plain same-origin GET (its query names the photo); the rest are Centro API POSTs,
+ * here without the environment limit of the other Centro routes. */
 function requestAllowed(request: Request, env: RuntimeEnv, image: boolean) {
-  const url = new URL(request.url);
-  if (url.origin !== env.OFFICIAL_ORIGIN || url.hash || url.username || url.password) return false;
-  const host = request.headers.get('host');
-  if (host && host.toLowerCase() !== url.host.toLowerCase()) return false;
-  if (request.headers.has('x-forwarded-host') || request.headers.has('x-original-url'))
-    return false;
-  const site = request.headers.get('sec-fetch-site');
-  if (site !== null && site !== 'same-origin' && site !== 'none') return false;
+  if (!centroFetchAllowedV1(request, env)) return false;
   if (image) return request.method === 'GET';
   return (
     request.method === 'POST' &&
-    !url.search &&
+    !new URL(request.url).search &&
     request.headers.get('origin') === env.OFFICIAL_ORIGIN &&
     request.headers.get('x-student-photo-request') === '1'
   );

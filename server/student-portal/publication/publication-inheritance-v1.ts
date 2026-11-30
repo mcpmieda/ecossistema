@@ -2,12 +2,14 @@ import { z } from 'zod';
 import { publicationInheritCommandV1 } from '../../../shared/student-portal-contracts/customizations-v1';
 import { versionV1 } from '../../../shared/student-portal-contracts/core-v1';
 import {
+  receiptExpiresAtV1,
+  replayReceiptV1,
   StudentPortalPostgresPersistenceV1,
   type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
 import { authNowV1 } from '../auth/transaction-v1';
 import { publicationDigestV1 } from './state-v1';
-import { scopedKeyV2 } from './scoped-source-v2';
+import { policyScopeKeyV1 } from '../../../shared/student-portal-contracts/policy-v1';
 
 /** Same brief publication mutex, CAS and receipt discipline as explicit releases.
  * The strict command schema excludes the school. No DELETE or privileged routine. */
@@ -36,17 +38,16 @@ export async function inheritPublicationV1(
     };
     return new StudentPortalPostgresPersistenceV1(bound).transaction(async (store) => {
       const now = await authNowV1(tx);
-      const receipt = await store.readIdempotency(command.idempotencyKey, receiptActor);
-      if (receipt && Date.parse(receipt.expiresAt) > now.getTime()) {
-        if (receipt.requestDigest !== digest)
-          throw new Error('student-portal-publication-idempotency-conflict');
-        return { operationId: receipt.operationId, version: receipt.version };
-      }
-      if (receipt)
-        await tx.unsafe(
-          'DELETE FROM student_portal.operation_receipt WHERE idempotency_key=$1 AND actor_id=$2',
-          [command.idempotencyKey, receiptActor],
-        );
+      const replay = await replayReceiptV1(
+        tx,
+        store,
+        command.idempotencyKey,
+        receiptActor,
+        digest,
+        now,
+        'student-portal-publication-idempotency-conflict',
+      );
+      if (replay) return replay;
       const current = versionV1.parse(Number(rows[0]!.version));
       if (current !== command.expectedVersion)
         throw new Error('student-portal-publication-version-conflict');
@@ -55,7 +56,7 @@ export async function inheritPublicationV1(
         SET inherit_version=version
         WHERE academic_year=2026 AND scope_key=$1 AND scope_kind=$2 AND period=$3
           AND version=$4 AND inherit_version<version RETURNING version`,
-        [scopedKeyV2(scope), scope.kind, command.period, command.expectedDecisionVersion],
+        [policyScopeKeyV1(scope), scope.kind, command.period, command.expectedDecisionVersion],
       );
       if (changed.length !== 1) throw new Error('student-portal-publication-version-conflict');
       const version = versionV1.parse(current + 1);
@@ -82,7 +83,7 @@ export async function inheritPublicationV1(
         requestDigest: digest,
         operationId,
         version,
-        expiresAt: new Date(now.getTime() + 86_400_000).toISOString(),
+        expiresAt: receiptExpiresAtV1(now),
       });
       return { operationId, version };
     });

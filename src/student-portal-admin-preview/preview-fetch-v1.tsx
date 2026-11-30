@@ -513,16 +513,6 @@ async function previewSettingsQueryV1(
         query.page.limit,
       ),
     });
-  if (query.operation === 'settings-overrides')
-    return opJsonV1({
-      ...meta,
-      contractVersion: 2,
-      state: 'settings-overrides',
-      observedAt,
-      scope,
-      items: [],
-      nextCursor: null,
-    });
   return undefined;
 }
 
@@ -736,28 +726,6 @@ async function previewAccountsQueryV1(
       nextCursor: null,
     });
   }
-  if (query.operation === 'accounts')
-    return opJsonV1({
-      ...meta,
-      state: 'accounts',
-      scopeVersion: 7,
-      ...pageOf(
-        inScope(scope).map(
-          ({ accountId, link, name, classLabel, state, eligibility, blocked, version }) => ({
-            accountId,
-            link,
-            name,
-            classLabel,
-            state,
-            eligibility,
-            blocked,
-            version,
-          }),
-        ),
-        query.page.cursor,
-        query.page.limit,
-      ),
-    });
   return undefined;
 }
 

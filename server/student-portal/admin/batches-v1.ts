@@ -10,7 +10,11 @@ import {
 import { PORTAL_ORIGIN_V1 } from '../../../shared/student-portal-contracts/core-v1';
 import { qrUrlV1 } from '../../../shared/student-portal-contracts/auth-v1';
 import type { CryptoPortV1 } from '../../../shared/student-portal-contracts/ports-v1';
-import type { StudentPortalPostgresSqlV1 } from '../persistence/postgres-persistence-v1';
+import {
+  receiptExpiresAtV1,
+  replayReceiptV1,
+  type StudentPortalPostgresSqlV1,
+} from '../persistence/postgres-persistence-v1';
 import { authNowV1, authTransactionV1 } from '../auth/transaction-v1';
 import { LinkClosureServiceV1 } from '../integration/lifecycle/link-closure-v1';
 import { accountsScopeVersionV1, adminDigestV1, boundSqlV1 } from './common-v1';
@@ -223,7 +227,7 @@ export async function qrBatchV1(
       requestDigest: digest,
       operationId: crypto.randomUUID(),
       version,
-      expiresAt: new Date(now.getTime() + 86_400_000).toISOString(),
+      expiresAt: receiptExpiresAtV1(now),
     });
     return { cards, version };
   });
@@ -238,17 +242,16 @@ export async function closeLinksIdempotentlyV1(
     const now = await authNowV1(tx);
     const digest = adminDigestV1(command);
     const receiptActor = `links-close:${actor}`;
-    const receipt = await store.readIdempotency(command.idempotencyKey, receiptActor);
-    if (receipt && Date.parse(receipt.expiresAt) > now.getTime()) {
-      if (receipt.requestDigest !== digest)
-        throw new Error('student-portal-links-idempotency-conflict');
-      return { operationId: receipt.operationId, version: receipt.version };
-    }
-    if (receipt)
-      await tx.unsafe(
-        'DELETE FROM student_portal.operation_receipt WHERE idempotency_key=$1 AND actor_id=$2',
-        [command.idempotencyKey, receiptActor],
-      );
+    const replay = await replayReceiptV1(
+      tx,
+      store,
+      command.idempotencyKey,
+      receiptActor,
+      digest,
+      now,
+      'student-portal-links-idempotency-conflict',
+    );
+    if (replay) return replay;
     const result = await new LinkClosureServiceV1(boundSqlV1(tx)).execute(actor, command);
     const operationId = crypto.randomUUID();
     await store.saveIdempotency({
@@ -257,7 +260,7 @@ export async function closeLinksIdempotentlyV1(
       requestDigest: digest,
       operationId,
       version: result.version,
-      expiresAt: new Date(now.getTime() + 86_400_000).toISOString(),
+      expiresAt: receiptExpiresAtV1(now),
     });
     return { operationId, version: result.version };
   });
