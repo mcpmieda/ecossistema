@@ -12,7 +12,7 @@ import {
   AcademicStudentReaderPostgresV1,
   academicToSelfV1,
 } from '../../../server/student-portal/academic/academic-reader-v1';
-import { SYNTHETIC_SELF_V1 } from '../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_SELF_V1 } from '../../student-portal/fixtures/contracts-fixtures-v1';
 import { selfResponseV1 } from '../../../shared/student-portal-contracts/self-v1';
 import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 import {

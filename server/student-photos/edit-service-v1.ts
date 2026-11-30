@@ -3,6 +3,7 @@ import {
   photoWriteContextV1,
   photoWriteCommandV1,
   photoVariantMetadataV1,
+  samePhotoMetadataV1,
   type PhotoWriteContextV1,
   type PhotoWriteCommandV1,
   type PhotoWritePlanV1,
@@ -13,7 +14,6 @@ import {
   photoQualitiesV1,
   assertPhotoQualitiesV1,
   assertPhotoPreviewContextV1,
-  samePhotoMetadataV1,
   type PhotoPreviewApprovalV1,
 } from '../../shared/student-photos/preview-v1';
 import { probePhotoSourceV1 } from '../../shared/student-photos/source-probe-v1';

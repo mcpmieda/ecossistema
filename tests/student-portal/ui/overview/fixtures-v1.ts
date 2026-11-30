@@ -201,6 +201,7 @@ export function operationsMockV1(
           ).length,
         },
         health: options.health ?? 'normal',
+        classes: [],
       });
     if (query.operation === 'health')
       return opJsonV1({ ...OP_META_V1, state: 'health', status: 'normal' });

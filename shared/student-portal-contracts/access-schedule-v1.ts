@@ -13,9 +13,12 @@ import { instantV1 } from './core-v1';
  */
 const accessActionV1 = z.enum(['open', 'close']);
 export const accessEventV1 = z.object({ at: instantV1, action: accessActionV1 }).strict();
+/** What one level may save (checked on `settings-set`). */
+export const ACCESS_SCHEDULE_INPUT_MAX_V1 = 40;
+// A derived plan (school and class/student both open) keeps at most the actions of both levels.
 export const accessScheduleV1 = z
   .array(accessEventV1)
-  .max(40)
+  .max(2 * ACCESS_SCHEDULE_INPUT_MAX_V1)
   .refine(
     (events) =>
       events.every(

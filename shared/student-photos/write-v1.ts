@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import { studentUidV1 } from '../student-identity/student-identity-v1';
+import { PHOTO_AVATAR_MAX_BYTES_V1, PHOTO_AVATAR_MAX_SIDE_V1 } from './crop-v1';
+import {
+  STUDENT_PHOTO_MAX_BYTES_V1,
+  STUDENT_PHOTO_MAX_HEIGHT_V1,
+  STUDENT_PHOTO_MAX_WIDTH_V1,
+} from './portrait-v1';
 
 export const photoWriteContextV1 = z
   .object({ studentUid: studentUidV1, actorId: studentUidV1 })
@@ -20,9 +26,9 @@ const locator = z
 export const photoVariantMetadataV1 = z
   .object({
     sha256: digest,
-    byteSize: z.number().int().min(20).max(131072),
-    width: z.number().int().min(1).max(900),
-    height: z.number().int().min(1).max(1200),
+    byteSize: z.number().int().min(20).max(STUDENT_PHOTO_MAX_BYTES_V1),
+    width: z.number().int().min(1).max(STUDENT_PHOTO_MAX_WIDTH_V1),
+    height: z.number().int().min(1).max(STUDENT_PHOTO_MAX_HEIGHT_V1),
   })
   .strict();
 export const photoAssetV1 = photoVariantMetadataV1.extend({
@@ -75,20 +81,44 @@ export function photoAssetKeyV1(asset: PhotoAssetV1): string {
   return `${asset.driveId}/${asset.itemId}`;
 }
 
-/** Validates final variant budgets. This is NOT image decoding or authorization. */
-export function assertPhotoWritePlanV1(command: PhotoWriteCommandV1, plan: PhotoWritePlanV1): void {
+/** Explicit comparison ignores property order but never ignores the base revision. */
+export function samePhotoCommandV1(a: PhotoWriteCommandV1, b: PhotoWriteCommandV1): boolean {
+  return (
+    a.requestId === b.requestId && a.expectedRevision === b.expectedRevision && a.kind === b.kind
+  );
+}
+
+export function samePhotoMetadataV1(a: PhotoVariantMetadataV1, b: PhotoVariantMetadataV1): boolean {
+  return (
+    a.sha256 === b.sha256 &&
+    a.byteSize === b.byteSize &&
+    a.width === b.width &&
+    a.height === b.height
+  );
+}
+
+/** `replace` carries portrait and avatar, `avatar` only the avatar, `remove` neither. */
+export function assertPhotoVariantsV1(
+  kind: PhotoWriteCommandV1['kind'],
+  pair: { portrait: unknown; avatar: unknown },
+): void {
   if (
-    (command.kind === 'replace') !== (plan.portrait !== null) ||
-    (command.kind !== 'remove') !== (plan.avatar !== null)
+    (kind === 'replace') !== (pair.portrait !== null) ||
+    (kind !== 'remove') !== (pair.avatar !== null)
   )
     throw new PhotoWriteErrorV1('invalid');
+}
+
+/** Validates final variant budgets. This is NOT image decoding or authorization. */
+export function assertPhotoWritePlanV1(command: PhotoWriteCommandV1, plan: PhotoWritePlanV1): void {
+  assertPhotoVariantsV1(command.kind, plan);
   if (plan.portrait && plan.portrait.width * 4 !== plan.portrait.height * 3)
     throw new PhotoWriteErrorV1('invalid');
   if (
     plan.avatar &&
     (plan.avatar.width !== plan.avatar.height ||
-      plan.avatar.width > 320 ||
-      plan.avatar.byteSize > 65536)
+      plan.avatar.width > PHOTO_AVATAR_MAX_SIDE_V1 ||
+      plan.avatar.byteSize > PHOTO_AVATAR_MAX_BYTES_V1)
   )
     throw new PhotoWriteErrorV1('invalid');
 }
@@ -131,14 +161,7 @@ export function assertPhotoUploadedAssetsV1(
       if (actual) throw new PhotoWriteErrorV1('invalid');
       continue;
     }
-    if (
-      !actual ||
-      actual.sha256 !== wanted.sha256 ||
-      actual.byteSize !== wanted.byteSize ||
-      actual.width !== wanted.width ||
-      actual.height !== wanted.height
-    )
-      throw new PhotoWriteErrorV1('invalid');
+    if (!actual || !samePhotoMetadataV1(actual, wanted)) throw new PhotoWriteErrorV1('invalid');
     const key = photoAssetKeyV1(actual);
     if (
       used.has(key) ||

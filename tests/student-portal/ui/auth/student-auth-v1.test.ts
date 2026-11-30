@@ -11,7 +11,7 @@ import { useStudentSessionV1 } from '../../../../src/features/student-portal/aut
 import { StudentQrReaderV1 } from '../../../../src/features/student-portal/auth/qr-reader-v1';
 import * as qrMediaV1 from '../../../../src/features/student-portal/auth/qr-media-v1';
 import { QrInputErrorV1 } from '../../../../src/features/student-portal/auth/qr-input-v1';
-import { SYNTHETIC_QR_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_QR_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { clientFixtureV1, NOW, PROOF, REQUIRED, SESSION } from './fixtures-v1';
 import { PortalClientErrorV1 } from '../../../../src/features/student-portal/shared/transport-v1';
 beforeEach(() => {

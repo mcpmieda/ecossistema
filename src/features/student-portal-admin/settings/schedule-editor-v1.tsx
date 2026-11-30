@@ -2,7 +2,10 @@ import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button, Label, ListBox, Select } from '@heroui/react';
 import { Plus, Trash2 } from 'lucide-react';
-import type { AccessEventV1 } from '../../../../shared/student-portal-contracts/access-schedule-v1';
+import {
+  ACCESS_SCHEDULE_INPUT_MAX_V1,
+  type AccessEventV1,
+} from '../../../../shared/student-portal-contracts/access-schedule-v1';
 import { DateInputV1 } from './settings-editors-v1';
 import { calendarInputV1, calendarInstantV1 } from './settings-values-v1';
 
@@ -54,7 +57,8 @@ export function parseScheduleRowsV1(rows: readonly ScheduleRowV1[], now: number)
   events.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   if (events.some((event, index) => index > 0 && event.at === events[index - 1]!.at))
     throw new Error('Dois agendamentos não podem ter o mesmo horário.');
-  if (events.length > 40) throw new Error('Use no máximo 40 agendamentos.');
+  if (events.length > ACCESS_SCHEDULE_INPUT_MAX_V1)
+    throw new Error(`Use no máximo ${ACCESS_SCHEDULE_INPUT_MAX_V1} agendamentos.`);
   return events;
 }
 
@@ -179,7 +183,7 @@ export function ScheduleEditorV1({
           <Button
             size="sm"
             variant="tertiary"
-            isDisabled={disabled || rows.length >= 40}
+            isDisabled={disabled || rows.length >= ACCESS_SCHEDULE_INPUT_MAX_V1}
             onPress={() => {
               const last = rows.at(-1);
               let action: 'close' | 'open';

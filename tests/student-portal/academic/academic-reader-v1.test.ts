@@ -235,6 +235,19 @@ describe('official academic snapshot and self allowlist', () => {
     ).toEqual({ kind: 'score', valueMilli: 0, maximumMilli: null, meetsMinimum: null });
   });
 
+  it('shortens an activity description longer than the Portal label instead of failing', async () => {
+    const description = 'SYNTHETIC LONG ACTIVITY '.repeat(20).trim();
+    await pg.exec(`INSERT INTO gradebook.instrumento(id,oferta_id,trimestre,slot,maximo,descricao) VALUES
+      (919101,910001,1,12,1000,'${description}');
+      INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor) VALUES (919101,910001,500);`);
+    const result = await readOfficialV1(sql, link, revision);
+    const label = result?.subjects
+      .flatMap((subject) => subject.periods.flatMap((period) => period.partials ?? []))
+      .find((partial) => partial.assessmentId === 919101)?.label;
+    expect(label).toHaveLength(120);
+    expect(label).toBe(`${description.slice(0, 119)}…`);
+  });
+
   it('omits nonapplicable recovery even when a source value exists', async () => {
     await pg.exec(`UPDATE gradebook.nota n SET valor=i.maximo FROM gradebook.instrumento i WHERE n.instrumento_id=i.id AND n.aluno_id=910001;
       UPDATE gradebook.fechamento SET rec1=1000;`);

@@ -156,6 +156,6 @@ describe('private ADM limiter', () => {
     expect(adminCommandOperationV1('sessions-revoke')).toBe('revoke');
     expect(adminCommandOperationV1('qr-batch')).toBe('export');
     expect(adminCommandOperationV1('publish')).toBe('write');
-    expect(adminCommandOperationV1('birth-batch')).toBe('write');
+    expect(adminCommandOperationV1('block')).toBe('write');
   });
 });

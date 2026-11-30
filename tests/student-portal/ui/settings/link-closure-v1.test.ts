@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LinkClosureV1 } from '../../../../src/features/student-portal-admin/settings/link-closure-v1';
 import { createPortalAdminClientV1 } from '../../../../src/features/student-portal-admin/shared/admin-client-v1';
-import { SYNTHETIC_ID_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_ID_V1 } from '../../fixtures/contracts-fixtures-v1';
 import type {
   AdminCommandV1,
   AdminQueryV1,

@@ -81,7 +81,6 @@ function OverviewBodyV1(props: Readonly<OverviewPropsV1>) {
             operation: 'overview',
             scope: SCHOOL_V1,
             page: { limit: 100 },
-            byClass: true,
           },
           signal,
         ),
@@ -214,7 +213,7 @@ function OverviewBodyV1(props: Readonly<OverviewPropsV1>) {
               <>
                 <OverviewDashboardV1 counts={data.overview.counts} />
                 {data.overview.counts.accounts === 0 ? <p>Nenhuma conta neste recorte.</p> : null}
-                {data.overview.classes && data.overview.classes.length > 0 && props.classLabels ? (
+                {data.overview.classes.length > 0 && props.classLabels ? (
                   <OverviewClassesV1
                     classes={data.overview.classes}
                     labels={props.classLabels}

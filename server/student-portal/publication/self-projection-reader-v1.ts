@@ -4,6 +4,7 @@ import {
   assessmentLabelV1,
   assessmentNamesSchemaV1,
 } from '../../../shared/gradebook-contracts/settings/assessment-names-v1';
+import { academicLabelV1 } from '../../../shared/gradebook-contracts/student-portal/academic-student-reader-v1';
 import { type SelfResponseV1 } from '../../../shared/student-portal-contracts/self-v1';
 import type {
   AccountRecordV1,
@@ -123,7 +124,7 @@ export function publicationContextFromRowsV1(
   const assessmentLabels = new Map(
     assessments.map((item) => [
       item.id,
-      assessmentLabelV1(item.slot, item.term, names, item.label),
+      academicLabelV1(assessmentLabelV1(item.slot, item.term, names, item.label)),
     ]),
   );
   return { ...context, profile, assessmentLabels };

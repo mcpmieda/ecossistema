@@ -12,6 +12,7 @@ import { customizationsResponseV1 } from './customizations-v1';
 import {
   accountStateV1,
   instantV1,
+  nameSearchV1,
   pageCursorV1,
   pageRequestV1,
   policyScopeV1,
@@ -66,7 +67,7 @@ export const adminReadQueryV2 = z
     }),
     accountState: accountStateV1.optional(),
     blocked: z.boolean().optional(),
-    nameSearch: z.string().min(1).max(200).optional(),
+    nameSearch: nameSearchV1.optional(),
     sessionView: z.enum(['active', 'history']).optional(),
     accountIds: z
       .array(portalIdV1)
@@ -74,17 +75,11 @@ export const adminReadQueryV2 = z
       .max(ADMIN_ACCOUNTS_PAGE_SIZE_V2)
       .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length)
       .optional(),
-    // Visão geral: only a client that asks gets the per-class totals, so a tab opened
-    // before the deploy keeps reading the summary it knows.
+    // shortcut: accepted and ignored so a tab opened before the deploy that removed it does not
+    // fail the Visão geral; remove in the next delivery (ENX-114).
     byClass: z.literal(true).optional(),
   })
   .strict()
-  .refine(
-    (value) =>
-      value.byClass === undefined ||
-      (value.operation === 'overview' && value.scope.kind === 'school'),
-    'Per-class totals are only read for the school overview',
-  )
   .refine(
     (value) =>
       value.accountIds === undefined ||
@@ -109,9 +104,7 @@ export const adminReadQueryV2 = z
   .refine(
     (value) =>
       value.operation !== 'customizations-read' ||
-      (value.accountState === undefined &&
-        value.blocked === undefined &&
-        !value.nameSearch?.includes('\0')),
+      (value.accountState === undefined && value.blocked === undefined),
     'Customization inventory accepts only scope and name search',
   )
   // Fechamento do trimestre preview (D12): one student's record only.
@@ -120,13 +113,9 @@ export const adminReadQueryV2 = z
     (value) =>
       value.operation !== 'account-origin' ||
       (value.scope.kind === 'account' &&
-        [
-          value.accountState,
-          value.blocked,
-          value.nameSearch,
-          value.sessionView,
-          value.byClass,
-        ].every((field) => field === undefined)),
+        [value.accountState, value.blocked, value.nameSearch, value.sessionView].every(
+          (field) => field === undefined,
+        )),
     'Account origin is read for one account',
   )
   .refine(
@@ -352,8 +341,7 @@ export const adminReadResponseV2 = z.discriminatedUnion('state', [
             })
             .strict(),
         )
-        .max(500)
-        .optional(),
+        .max(500),
     })
     .strict(),
 ]);

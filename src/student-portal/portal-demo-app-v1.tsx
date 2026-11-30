@@ -945,7 +945,7 @@ function simulateAdminV1(data: SelfResponseV1, admin: AdminSimulationV1): SelfRe
     ...data,
     state: withClosings.length > 0 ? 'ready' : 'no-publication',
     ...(closingsOn && withClosings.some((subject) => subject.closings)
-      ? { closingSummary: summaries.at(-1), closingSummaries: summaries }
+      ? { closingSummaries: summaries }
       : {}),
     profile: {
       ...data.profile,

@@ -7,7 +7,7 @@ import {
   SYNTHETIC_ID_V1,
   SYNTHETIC_QR_V1,
   SYNTHETIC_SELF_V1,
-} from '../../../shared/student-portal-contracts/fixtures-v1';
+} from '../fixtures/contracts-fixtures-v1';
 import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
 import { clientFixtureV1, REQUIRED, SESSION } from '../ui/auth/fixtures-v1';
 

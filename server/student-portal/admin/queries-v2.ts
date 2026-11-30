@@ -125,7 +125,7 @@ async function readAccountsV2(
           : null,
       lastAuthenticationWindowMonths: 12,
     });
-  return overviewResponseV2(base, items, health!.status, query.byClass === true);
+  return overviewResponseV2(base, items, health!.status);
 }
 
 type SessionPolicyV2 = {
@@ -248,13 +248,12 @@ function overviewResponseV2(
   base: { contractVersion: number; requestId: string; observedAt: string; scopeVersion: unknown },
   items: readonly AdminAccountItemV2[],
   health: unknown,
-  byClass: boolean,
 ) {
   return adminReadResponseV2.parse({
     ...base,
     state: 'overview',
     counts: overviewCountsV2(items),
     health,
-    ...(byClass ? { classes: overviewClassesV2(items) } : {}),
+    classes: overviewClassesV2(items),
   });
 }

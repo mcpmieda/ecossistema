@@ -5,7 +5,7 @@ import { AuthServiceV1 } from '../../../server/student-portal/auth/auth-service-
 import { QrServiceV1 } from '../../../server/student-portal/auth/qr-service-v1';
 import { SessionServiceV1 } from '../../../server/student-portal/auth/session-service-v1';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
-import { BirthYearServiceV1 } from '../birth-year/legacy-birth-fixture-v1';
+import { writeBirthFixtureV1 } from '../smoke/legacy-seed-fixture-v1';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import type { CryptoPortV1 } from '../../../shared/student-portal-contracts/ports-v1';
@@ -27,7 +27,6 @@ let sql: StudentPortalPostgresSqlV1;
 let auth: AuthServiceV1;
 let qrService: QrServiceV1;
 let sessions: SessionServiceV1;
-let birth: BirthYearServiceV1;
 let policy: PolicyServiceV1;
 let accountId: string;
 let qr: string;
@@ -93,7 +92,6 @@ beforeAll(async () => {
   auth = new AuthServiceV1(sql, cryptoPort, 1, risk);
   qrService = new QrServiceV1(sql, cryptoPort, 1);
   sessions = new SessionServiceV1(sql, cryptoPort);
-  birth = new BirthYearServiceV1(sql, cryptoPort, 1);
   policy = new PolicyServiceV1(sql);
 }, 30_000);
 
@@ -117,25 +115,11 @@ async function command(operation: string, extra: Record<string, unknown> = {}) {
     ...extra,
   };
 }
-async function birthWrite(action = 'set', year = '2001', confirmation = 'confirmed') {
-  const rows = (
-    await pg.query<{ version: string }>(
-      'SELECT version::text FROM student_portal.account_access_data WHERE account_id=$1',
-      [accountId],
-    )
-  ).rows;
-  return birth.write(ACTOR, {
-    contractVersion: 1,
-    operation: 'birth-write',
-    expectedVersion: await version(),
-    idempotencyKey: id(),
-    item: {
-      accountId,
-      expectedVersion: Number(rows[0]?.version ?? 0),
-      action,
-      ...(action === 'set' ? { year, confirmation } : {}),
-    },
-  });
+async function birthWrite(
+  year: string | null = '2001',
+  confirmation: 'confirmed' | 'unconfirmed-test' = 'confirmed',
+) {
+  await writeBirthFixtureV1(sql, cryptoPort, accountId, year, confirmation);
 }
 async function proof() {
   const result = await auth.challenge({ contractVersion: 1, qr, pin: '2001' }, id());
@@ -517,7 +501,7 @@ describe('auth with real schema, policies, birth service and scrypt', () => {
 
   it('birth correction/clear rejects old proofs without revoking a valid session, and unconfirmed birth cannot activate', async () => {
     const old = await proof();
-    await birthWrite('set', '2002');
+    await birthWrite('2002');
     expect(
       await auth.activate(
         {
@@ -532,14 +516,14 @@ describe('auth with real schema, policies, birth service and scrypt', () => {
     ).toMatchObject({ state: 'unauthenticated' });
     await birthWrite();
     const signed = await activate();
-    await birthWrite('clear');
+    await birthWrite(null);
     expect(await new SessionServiceV1(sql, cryptoPort).read(signed.token, id())).toHaveProperty(
       'state',
       'authenticated',
     );
     await birthWrite();
     await qrService.command(ACTOR, await command('password-reset', { confirmed: true }));
-    await birthWrite('set', '2001', 'unconfirmed-test');
+    await birthWrite('2001', 'unconfirmed-test');
     const failuresBefore = Number(
       (
         await pg.query<{ count: string }>(

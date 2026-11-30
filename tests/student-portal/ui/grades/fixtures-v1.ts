@@ -1,4 +1,4 @@
-import { SYNTHETIC_SELF_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_SELF_V1 } from '../../fixtures/contracts-fixtures-v1';
 import {
   selfResponseV1,
   type SelfResponseV1,

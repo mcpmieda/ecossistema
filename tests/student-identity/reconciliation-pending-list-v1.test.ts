@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import type {
-  ReconciliationListItemV1,
-  ReconciliationRequestV1,
-  ReconciliationResponseV1,
+import {
+  reconciliationRequestV1,
+  type ReconciliationListItemV1,
+  type ReconciliationRequestV1,
+  type ReconciliationResponseV1,
 } from '../../shared/student-identity/reconciliation-v1';
 import { readReconciliationListV1 } from '../../src/features/student-portal-admin/accounts/reconciliation-list-read-v1';
 import type { ReconciliationClientV1 } from '../../src/features/student-portal-admin/shared/reconciliation-client-v1';
@@ -70,6 +71,10 @@ const mock = (...pages: ReconciliationResponseV1[]) => {
 const signal = () => new AbortController().signal;
 
 describe('pending-only reconciliation reads over the existing opaque cursor', () => {
+  it('refuses a search with NUL as an invalid request', () => {
+    expect(reconciliationRequestV1.safeParse({ ...input, search: 'ana' }).success).toBe(true);
+    expect(reconciliationRequestV1.safeParse({ ...input, search: 'a\0b' }).success).toBe(false);
+  });
   it('removes only reconciled people and keeps every other canonical situation and external pending record', async () => {
     const pending = [
       person('without-report'),

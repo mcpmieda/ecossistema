@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StudentAccountsV1 } from '../../../../src/features/student-portal-admin/accounts/student-accounts-v1';
 import type { AccountSlotContextV1 } from '../../../../src/features/student-portal-admin/accounts/account-detail-v1';
-import { SYNTHETIC_QR_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_QR_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { clearPhotoMemoryV1 } from '../../../../src/features/student-photos/photo-memory-v1';
 import {
   PHOTO_AVATAR_BATCH_PATH_V1,

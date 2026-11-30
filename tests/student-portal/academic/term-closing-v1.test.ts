@@ -15,8 +15,10 @@ import {
   renderTermClosingMessageV1,
   subjectSentenceLabelV1,
   TERM_CLOSING_CATALOG_V1,
+  termClosingSummaryV1 as termClosingSummarySchemaV1,
   termClosingV1,
 } from '../../../shared/student-portal-contracts/term-closing-v1';
+import { selfResponseV1 } from '../../../shared/student-portal-contracts/self-v1';
 
 // Synthetic T1 shaped like production: AV1 8.5 + AV2 5 (45%) and qualitative 16.5 (55%).
 type FactV1 = readonly [
@@ -228,7 +230,11 @@ describe('Fechamento do trimestre engine (#1132)', () => {
   it('never carries numbers in the catalog, and renders only names and the trimester (R1)', () => {
     for (const variants of Object.values(TERM_CLOSING_CATALOG_V1)) {
       expect(variants.length).toBeGreaterThanOrEqual(3);
-      for (const text of variants) expect(text.replace(/\{[a-z]+\}/g, '')).not.toMatch(/\d|%/);
+      for (const text of variants) {
+        expect(text.replace(/\{[a-z]+\}/g, '')).not.toMatch(/\d|%/);
+        // Rendering never changes case: each approved phrase starts capitalized.
+        expect(text).toMatch(/^\p{Lu}/u);
+      }
     }
     expect(TERM_CLOSING_CATALOG_V1['line.good'].length).toBeGreaterThanOrEqual(6);
     expect(
@@ -384,14 +390,30 @@ describe('variants and summary (decision 7, D4)', () => {
     });
     expect(termClosingSummaryV1('uid-c', 'T2', closings)).toBeUndefined();
   });
+
+  it('refuses a summary whose message belongs to the other mode', () => {
+    const summary = {
+      period: 'T1',
+      mode: 'conclusion',
+      message: { code: 'summary.all-good', variant: 0 },
+      attentionSubjectIds: [],
+    };
+    expect(termClosingSummarySchemaV1.safeParse(summary).success).toBe(true);
+    expect(
+      termClosingSummarySchemaV1.safeParse({
+        ...summary,
+        message: { code: 'progress.summary.all-good', variant: 0 },
+      }).success,
+    ).toBe(false);
+    expect(selfResponseV1.shape.closingSummaries.safeParse([summary, summary]).success).toBe(false);
+  });
 });
 
 describe('Self display rules (D2, D8, D9, R2, R3)', async () => {
   const { attachTermClosingsV1, endedPeriodsV1, termClosingTargetsV1 } =
     await import('../../../server/student-portal/publication/term-closing-self-v1');
   const { initialPolicyDefaultsV1 } = await import('../policies/policy-defaults-fixture');
-  const { SYNTHETIC_SELF_V1 } =
-    await import('../../../shared/student-portal-contracts/fixtures-v1');
+  const { SYNTHETIC_SELF_V1 } = await import('../fixtures/contracts-fixtures-v1');
   const now = new Date('2026-06-01T12:00:00Z');
   const policy = (patch: Record<string, unknown> = {}, calendar: Record<string, unknown> = {}) => {
     const value = initialPolicyDefaultsV1();
@@ -550,12 +572,14 @@ describe('Self display rules (D2, D8, D9, R2, R3)', async () => {
         closings: [expect.objectContaining({ period: 'T1', level: 'good' })],
       }),
     ]);
-    expect(result.closingSummary).toMatchObject({
-      period: 'T1',
-      message: { code: 'summary.all-good' },
-      attentionSubjectIds: [],
-    });
-    expect(result.closingSummaries).toEqual([result.closingSummary]);
+    expect(result.closingSummaries).toEqual([
+      expect.objectContaining({
+        period: 'T1',
+        message: expect.objectContaining({ code: 'summary.all-good' }),
+        attentionSubjectIds: [],
+      }),
+    ]);
+    expect(result).not.toHaveProperty('closingSummary');
   });
 
   it('sends one summary per closed trimester, each about its own closings (owner, 2026-09-24)', () => {
@@ -585,7 +609,5 @@ describe('Self display rules (D2, D8, D9, R2, R3)', async () => {
       ['T2', 'summary.all-good'],
     ]);
     expect(result.closingSummaries?.[0]?.attentionSubjectIds).toEqual([77]);
-    // The single field keeps the most recent one for pages that only know it.
-    expect(result.closingSummary).toEqual(result.closingSummaries?.[1]);
   });
 });

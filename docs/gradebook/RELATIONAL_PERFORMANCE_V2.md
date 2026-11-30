@@ -22,7 +22,7 @@ Detalhe do aluno traz T1/T2/T3 separadamente, Conselho anterior desconhecido/Sim
 
 ## Contrato e composição
 
-`shared/gradebook-contracts/performance/relational-performance-v2.ts`: operações `classes`, `matrix`, `student-detail`, `cell-detail`. Zod valida entrada/saída, campos extras, limites, ano/identidade/período/modo, duplicatas e correspondência entre colunas/células. O mesmo POST `/api/gradebook/performance` faz dispatch explícito por `transportVersion: 2`; V1 permanece compatibilidade separada, sem fallback no caminho novo.
+`shared/gradebook-contracts/performance/relational-performance-v2.ts`: operações `classes`, `matrix`, `student-detail`, `cell-detail`. Zod valida entrada/saída, campos extras, limites, ano/identidade/período/modo, duplicatas e correspondência entre colunas/células. O rótulo de avaliação/atividade aceita até `INSTRUMENT_DESCRIPTION_MAX_CHARS_V9` (512), o mesmo limite da importação; antes o limite de 500 derrubava o detalhe e o Analytics V6 com cabeçalhos entre 501 e 512 caracteres (auditoria 2026-11-25, BUG-022). O mesmo POST `/api/gradebook/performance` faz dispatch explícito por `transportVersion: 2`; V1 permanece compatibilidade separada, sem fallback no caminho novo.
 
 Handler preserva autenticação, capability administrativa, verificação de origem, limite de corpo, gate de produção e `no-store`. V2 usa diretamente `createRelationalPerformanceV2` sobre o facade PostgreSQL; não consulta streams/versions nem grava dados. Falha SQL não vira matriz vazia e erros internos não são expostos.
 

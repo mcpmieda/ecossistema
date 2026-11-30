@@ -2,7 +2,7 @@
 
 ## Extensão candidata — #1269 / #1276
 
-`shared/student-identity/reconciliation-v1.ts` é contrato novo da entrega em branch, consumido por Relatório, Alunos e o orquestrador central. Normalização V1 é compartilhada com Relação V9. O transporte V9 ganha somente `warnings` aditivo para grafia em movimentação segura; reset V1 ganha contagem `reconciliation`. Os comandos antigos `birth-write`/`birth-batch` permanecem como tombstones autenticados, sem escritor produtivo. [Contrato e condição de retirada do legado](../student-identity/RECONCILIATION_V1.md). Essa extensão não declara publicação ou substituição da baseline produtiva.
+`shared/student-identity/reconciliation-v1.ts` é contrato novo da entrega em branch, consumido por Relatório, Alunos e o orquestrador central. Normalização V1 é compartilhada com Relação V9. O transporte V9 ganha somente `warnings` aditivo para grafia em movimentação segura; reset V1 ganha contagem `reconciliation`. Os comandos antigos `birth-write`/`birth-batch`, a resposta `batch` e o campo `savedBirth` saíram do contrato ADM (auditoria 2026-11-25, ENX-115, D19): o parse os recusa como `invalid-request` antes da cota de escrita. [Contrato e condição de retirada do legado](../student-identity/RECONCILIATION_V1.md). Essa extensão não declara publicação ou substituição da baseline produtiva.
 
 Data da varredura: 20/09/2026. Baseline: `main@6800d18ee3c7fdd6042076d7e4dc51962ba45a5a` (já inclui #964/#965).
 
@@ -80,6 +80,8 @@ Estas versões representam **capacidades aditivas**, não uma fila em que V6 inv
 | `performance-term-comparison-v4.ts` | **CURRENT-ADDITIVE** | comparação trimestral |
 | `performance-dashboard-v5.ts` | **CURRENT-ADDITIVE** | widgets/dashboard |
 | `performance-analytics-v6.ts` | **CURRENT-ADDITIVE** | perspectivas analíticas/exports atuais |
+
+Limite do rótulo de atividade (auditoria 2026-11-25, BUG-022; registro na issue `[BN][CONTRATO]` própria pendente): o rótulo de avaliação/atividade do detalhe em `relational-performance-v2.ts` e o de `performance-analytics-v6.ts` passaram de 500 para `INSTRUMENT_DESCRIPTION_MAX_CHARS_V9` (512), novo export de `import-persistence-transport-v9.ts` e o mesmo limite que a importação aceita; a leitura do V6 usa a mesma constante para escolher entre a descrição e o rótulo genérico. `academic-student-reader-v1.ts` ganhou `academicLabelV1`, que encurta para 120 caracteres apenas a exibição no Portal. Só amplia limites: toda resposta válida antes continua válida.
 
 ## 7. Conselho
 

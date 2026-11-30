@@ -6,7 +6,7 @@ import {
   type SettingsCommandV1,
   type SettingsMutationStateV1,
 } from '../../../../src/features/student-portal-admin/settings/settings-mutation-v1';
-import { SYNTHETIC_ID_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_ID_V1 } from '../../fixtures/contracts-fixtures-v1';
 const command = (): SettingsCommandV1 => ({
   contractVersion: 1,
   operation: 'settings-set',

@@ -1,6 +1,6 @@
 import type { AdminResponseV1 } from '../../../../shared/student-portal-contracts/admin-v1';
 import type { ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
-import { SYNTHETIC_ID_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_ID_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { PERIODS_V1 } from '../../../../src/features/student-portal-admin/settings/settings-values-v1';
 import type { PublicationSnapshotV1 } from '../../../../src/features/student-portal-admin/publication/publication-values-v1';
 import { SETTINGS_CLASS_V1, settingsFixtureV1 } from '../settings/fixtures-v1';

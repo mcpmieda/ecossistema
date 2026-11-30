@@ -6,6 +6,7 @@ import {
   commandMetaV1,
   eligibilityStateV1,
   instantV1,
+  nameSearchV1,
   opaqueV1,
   pageCursorV1,
   pageRequestV1,
@@ -18,6 +19,7 @@ import {
   policyScopeV1,
 } from './core-v1';
 import { qrUrlV1 } from './auth-v1';
+import { ACCESS_SCHEDULE_INPUT_MAX_V1 } from './access-schedule-v1';
 import {
   effectiveSettingsV1,
   policyFieldV1,
@@ -52,20 +54,6 @@ export const birthYearV1 = z
   .string()
   .regex(/^\d{4}$/u)
   .refine((s) => Number(s) >= 1900 && Number(s) <= 2026, 'Birth year outside V1 range');
-export const birthWriteV1 = z.discriminatedUnion('action', [
-  z
-    .object({
-      action: z.literal('set'),
-      accountId: portalIdV1,
-      expectedVersion: versionV1,
-      year: birthYearV1,
-      confirmation: z.enum(['confirmed', 'unconfirmed-test']),
-    })
-    .strict(),
-  z
-    .object({ action: z.literal('clear'), accountId: portalIdV1, expectedVersion: versionV1 })
-    .strict(),
-]);
 const account = { ...commandMetaV1, accountId: portalIdV1 };
 const printModeV1 = z.enum(['qr-only', 'qr-name', 'qr-name-class']);
 export const adminCommandV1 = z
@@ -101,24 +89,6 @@ export const adminCommandV1 = z
         operation: z.literal('sessions-revoke'),
         scope: scopeV1,
         sessionId: portalIdV1.optional(),
-        confirmed: z.literal(true),
-      })
-      .strict(),
-    z
-      .object({
-        ...commandMetaV1,
-        operation: z.literal('birth-write'),
-        item: birthWriteV1,
-        includeSavedBirth: z.literal(true).optional(),
-      })
-      .strict(),
-    z
-      .object({
-        ...commandMetaV1,
-        operation: z.literal('birth-batch'),
-        classId: z.number().int().positive(),
-        expectedCount: z.number().int().min(1).max(100),
-        items: z.array(birthWriteV1).min(1).max(100),
         confirmed: z.literal(true),
       })
       .strict(),
@@ -215,16 +185,6 @@ export const adminCommandV1 = z
       .strict(),
   ])
   .superRefine((v, ctx) => {
-    if (
-      v.operation === 'birth-batch' &&
-      (v.expectedCount !== v.items.length ||
-        new Set(v.items.map((i) => i.accountId)).size !== v.items.length)
-    )
-      ctx.addIssue({
-        code: 'custom',
-        path: ['items'],
-        message: 'Scope count or duplicate account',
-      });
     if (v.operation === 'sessions-revoke' && v.sessionId && v.scope.kind !== 'account')
       ctx.addIssue({
         code: 'custom',
@@ -233,6 +193,19 @@ export const adminCommandV1 = z
       });
     if (v.operation === 'qr-batch' && new Set(v.accountIds).size !== v.accountIds.length)
       ctx.addIssue({ code: 'custom', path: ['accountIds'], message: 'Duplicate account' });
+    if (v.operation === 'settings-set') {
+      const { accessSchedule, calendar } = v.value;
+      const disclosure = calendar?.disclosure;
+      const schedules = [
+        accessSchedule,
+        calendar?.finalAgenda?.schedule,
+        ...(disclosure?.mode === 'agenda'
+          ? Object.values(disclosure.periods).map((plan) => plan.schedule)
+          : []),
+      ];
+      if (schedules.some((schedule) => (schedule?.length ?? 0) > ACCESS_SCHEDULE_INPUT_MAX_V1))
+        ctx.addIssue({ code: 'custom', path: ['value'], message: 'Too many scheduled actions' });
+    }
   });
 export const auditKindV1 = z.enum([
   'login',
@@ -282,7 +255,7 @@ export const adminQueryV1 = z
     eventId: portalIdV1.optional(),
     accountState: accountStateV1.optional(),
     blocked: z.boolean().optional(),
-    nameSearch: z.string().min(1).max(200).optional(),
+    nameSearch: nameSearchV1.optional(),
   })
   .strict()
   .refine(
@@ -408,19 +381,6 @@ export const auditEventV1 = z
       .optional(),
   })
   .strict();
-/** Opt-in acknowledgement read inside the write transaction; no credential material.
- * A replay after a later account change omits this snapshot and retains the original receipt.
- */
-export const savedBirthV1 = z
-  .object({
-    accountId: portalIdV1,
-    classId: z.number().int().positive().safe(),
-    accountVersion: versionV1,
-    version: versionV1,
-    year: birthYearV1.nullable(),
-    confirmation: z.enum(['confirmed', 'unconfirmed-test']).nullable(),
-  })
-  .strict();
 const base = { contractVersion: z.literal(1), requestId: portalIdV1 };
 const paging = { nextCursor: pageCursorV1.nullable() };
 export const adminResponseV1 = z.discriminatedUnion('state', [
@@ -540,7 +500,6 @@ export const adminResponseV1 = z.discriminatedUnion('state', [
       state: z.literal('committed'),
       operationId: portalIdV1,
       version: versionV1,
-      savedBirth: savedBirthV1.optional(),
     })
     .strict(),
   z
@@ -549,24 +508,6 @@ export const adminResponseV1 = z.discriminatedUnion('state', [
       state: z.literal('qr'),
       cards: z.array(printCardV1).min(1).max(100),
       version: versionV1,
-    })
-    .strict(),
-  z
-    .object({
-      ...base,
-      state: z.literal('batch'),
-      operationId: portalIdV1,
-      items: z
-        .array(
-          z
-            .object({
-              accountId: portalIdV1,
-              state: z.enum(['committed', 'conflict', 'forbidden', 'unavailable']),
-              version: versionV1,
-            })
-            .strict(),
-        )
-        .max(100),
     })
     .strict(),
 ]);

@@ -119,12 +119,14 @@ export const selfResponseV1 = z
     revisions: revisionsV1,
     generatedAt: instantV1,
     subjects: z.array(subjectV1).max(100),
-    closingSummary: termClosingSummaryV1.optional(),
-    // One summary per closed trimester. Accepted first, emitted by the server in
-    // a later deploy, so a page still open with the previous bundle never sees an unknown key.
-    closingSummaries: z.array(termClosingSummaryV1).max(3).optional(),
+    // One summary per trimester with closings, oldest first; never two for the same trimester.
+    closingSummaries: z
+      .array(termClosingSummaryV1)
+      .max(3)
+      .refine((v) => new Set(v.map((s) => s.period)).size === v.length, 'Duplicate summary')
+      .optional(),
     // Trimesters whose end date in the calendar has passed (seals from assessments count only
-    // then). Accepted first, emitted by the server in a later deploy.
+    // then).
     endedPeriods: z
       .array(z.enum(['T1', 'T2', 'T3']))
       .max(3)

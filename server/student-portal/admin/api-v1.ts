@@ -48,7 +48,6 @@ import { closeLinksIdempotentlyV1, qrBatchV1 } from './batches-v1';
 import { readPopulationV1, startPopulationV1 } from './population-v1';
 import { BulkAdminV1 } from './bulk-v1';
 
-export { trustedAdminContextV1 } from '../../../shared/student-portal-contracts/admin-v1';
 type AdminApiOptionsV1 = {
   tenantId: string;
   cryptoPort: CryptoPortV1;
@@ -58,14 +57,13 @@ type AdminApiOptionsV1 = {
   scopedPublication?: boolean;
 };
 
-/** Only the dedicated server-to-server ADM binding may invoke this facade. Shape validation is not authentication. */
-
 /** A shift is a policy level only: the query contract allows it for settings reads alone. */
 function plainScopeV1(scope: PolicyScopeV1): ScopeV1 {
   if (scope.kind === 'shift') throw new Error('student-portal-admin-scope-invalid');
   return scope;
 }
 
+/** Only the dedicated server-to-server ADM binding may invoke this facade. Shape validation is not authentication. */
 export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
   private readonly cursor: AdminCursorV1;
   constructor(
@@ -345,9 +343,6 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
               command,
             ),
           );
-        case 'birth-write':
-        case 'birth-batch':
-          return this.failure(context.requestId, 'invalid-request');
         case 'settings-set':
         case 'settings-inherit':
           return committed(await new PolicyServiceV1(sql).mutate(context.actorId, command));

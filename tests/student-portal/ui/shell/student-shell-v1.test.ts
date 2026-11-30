@@ -7,7 +7,7 @@ import {
   StudentProfileV1,
   type StudentPagePropsV1,
 } from '../../../../src/features/student-portal/shell/student-shell-v1';
-import { SYNTHETIC_SELF_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_SELF_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { PortalClientErrorV1 } from '../../../../src/features/student-portal/shared/transport-v1';
 import { setupOperationsDomV1 } from '../overview/dom-v1';
 import { selfResponseV1 } from '../../../../shared/student-portal-contracts/self-v1';

@@ -9,6 +9,7 @@ import {
 import { createPerformanceAnalyticsV6 } from '../../../server/gradebook/application/read-models/performance/performance-analytics-v6';
 import { performanceAnalyticsResponseSchemaV6 } from '../../../shared/gradebook-contracts/performance/performance-analytics-v6';
 import { createPerformanceAnalysisV3 } from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
+import { INSTRUMENT_DESCRIPTION_MAX_CHARS_V9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 
 let pg: PGlite;
 let database: GradebookPostgresDatabaseV1;
@@ -159,6 +160,20 @@ it('does not truncate oversized compound text into a participation alias or muta
     ).toEqual([{ descricao: description }]);
   } finally {
     await pg.exec("UPDATE gradebook.instrumento SET descricao='PART I' WHERE id=151");
+  }
+});
+it('keeps an activity description up to the import limit as its label', async () => {
+  const description = 'D'.repeat(INSTRUMENT_DESCRIPTION_MAX_CHARS_V9);
+  await pg.query('UPDATE gradebook.instrumento SET descricao=$1 WHERE id=153', [description]);
+  try {
+    const value = await read();
+    expect(value.components[0]!.instruments.find((item) => item.slot === 13)?.label).toBe(
+      description,
+    );
+  } finally {
+    await pg.exec(
+      "UPDATE gradebook.instrumento SET descricao='EXPERIÊNCIA — texto livre' WHERE id=153",
+    );
   }
 });
 it('preserves the existing single-offer description query and its bound parameter', async () => {
