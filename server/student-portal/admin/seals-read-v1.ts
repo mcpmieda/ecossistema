@@ -4,12 +4,7 @@ import {
   type AdminReadQueryV2,
 } from '../../../shared/student-portal-contracts/admin-read-v2';
 import { brilliantSealCountV1 } from '../../../shared/student-portal-contracts/brilliant-seal-v1';
-import {
-  boundSqlV1,
-  portalStoreV1,
-  type StudentPortalPostgresQueryV1,
-  type StudentPortalPostgresSqlV1,
-} from '../persistence/postgres-persistence-v1';
+import { type StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
 import { publicationContextV1 } from '../publication/self-projection-reader-v1';
 import { scopedSelfV2 } from '../publication/scoped-self-v2';
 import { ACCOUNT_JOIN_V1, ENROLLED_ACCOUNT_SQL_V1 } from './queries-v1';
@@ -54,7 +49,7 @@ async function sealRowsV1(tx: StudentPortalPostgresQueryV1, query: AdminReadQuer
 async function loadSealContextsV1(
   tx: StudentPortalPostgresQueryV1,
   rows: readonly Readonly<Record<string, unknown>>[],
-  cacheTime: Date | undefined,
+  cacheTime: Date,
 ) {
   const contexts = new Map<string, SealContextV1>();
   for (let offset = 0; offset < rows.length; offset += 200) {
@@ -74,13 +69,13 @@ async function batchSealsOfV1(
   accountId: string,
   batch: {
     contexts: ReadonlyMap<string, SealContextV1>;
-    plans: SealPlansV1 | null;
+    plans: SealPlansV1;
     sources: Awaited<ReturnType<typeof sealSourcesBatchV1>> | undefined;
     requestId: string;
-    pendingCacheWrites: SealCacheWriteV1[] | undefined;
+    pendingCacheWrites: SealCacheWriteV1[];
   },
 ): Promise<number | null> {
-  const plan = batch.plans?.get(accountId);
+  const plan = batch.plans.get(accountId);
   if (plan?.hit) return plan.hit.seals;
   const context = batch.contexts.get(accountId);
   if (!context) return null;
@@ -88,7 +83,7 @@ async function batchSealsOfV1(
     const self = await scopedSelfV2(tx, context, batch.requestId, batch.sources);
     const seals =
       self.state === 'ready' ? brilliantSealCountV1(self.subjects, self.endedPeriods) : null;
-    if (plan && batch.pendingCacheWrites) batch.pendingCacheWrites.push({ ...plan.write, seals });
+    if (plan) batch.pendingCacheWrites.push({ ...plan.write, seals });
     return seals;
   } catch {
     /* Unprepared publications expose no marks or seals, as in the one-account read. */
@@ -106,31 +101,17 @@ export async function readSealsV1(
   query: AdminReadQueryV2,
   requestId: string,
   now: Date,
-  pendingCacheWrites?: SealCacheWriteV1[],
+  pendingCacheWrites: SealCacheWriteV1[],
 ) {
   const rows = await sealRowsV1(tx, query);
-  const sql = boundSqlV1(tx);
   const items: { accountId: string; seals: number | null }[] = [];
-  const useBatch =
-    rows.length > 1 || pendingCacheWrites !== undefined || query.scope.kind === 'school';
-  if (!useBatch) {
-    for (const row of rows) {
-      const accountId = accountIdV1.parse(row.id);
-      items.push({ accountId, seals: await sealsOfV1(sql, tx, accountId, requestId) });
-    }
-    return sealsResponseV1(requestId, now, items);
-  }
-  const contexts = await loadSealContextsV1(
-    tx,
-    rows,
-    pendingCacheWrites !== undefined ? now : undefined,
-  );
-  const plans = pendingCacheWrites ? await readSealCacheV1(tx, [...contexts.values()]) : null;
+  const contexts = await loadSealContextsV1(tx, rows, now);
+  const plans = await readSealCacheV1(tx, [...contexts.values()]);
   for (let offset = 0; offset < rows.length; offset += 200) {
     const selected = rows.slice(offset, offset + 200);
     const misses = selected.flatMap((row) => {
       const context = contexts.get(accountIdV1.parse(row.id));
-      return context && !plans?.get(context.account.id)?.hit ? [context] : [];
+      return context && !plans.get(context.account.id)?.hit ? [context] : [];
     });
     const sources = misses.length ? await sealSourcesBatchV1(tx, misses) : undefined;
     for (const row of selected) {
@@ -160,21 +141,4 @@ function sealsResponseV1(
     state: 'seals-read',
     items,
   });
-}
-
-async function sealsOfV1(
-  sql: StudentPortalPostgresSqlV1,
-  tx: StudentPortalPostgresQueryV1,
-  accountId: string,
-  requestId: string,
-): Promise<number | null> {
-  const context = await publicationContextV1(sql, tx, portalStoreV1(tx), accountId, false, false);
-  if (!context) return null;
-  try {
-    const self = await scopedSelfV2(tx, context, requestId);
-    return self.state === 'ready' ? brilliantSealCountV1(self.subjects, self.endedPeriods) : null;
-  } catch {
-    // A student whose publication is not prepared sees no marks, hence no seals.
-    return null;
-  }
 }

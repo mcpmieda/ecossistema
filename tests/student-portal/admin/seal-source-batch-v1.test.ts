@@ -171,6 +171,9 @@ function database(fixtures: Fixture[]) {
           .map(({ row }) => row);
       else if (sql.includes('FROM student_portal.account WHERE id='))
         rows = selected ? [selected.row] : [];
+      else if (sql.includes("to_regclass('student_portal.seal_count_cache_v1')"))
+        // The seal cache's metadata read: no cache table yet, so every count is computed.
+        rows = [{ cache_table: null }];
       else throw new Error('unexpected-test-query');
       return rows as R[];
     },
@@ -202,7 +205,7 @@ describe('bounded seal source batches', () => {
     async (size) => {
       const fixtures = Array.from({ length: size }, (_, index) => fixture(index));
       const { tx, calls } = database(fixtures);
-      const result = await readSealsV1(tx, query, requestId, now);
+      const result = await readSealsV1(tx, query, requestId, now, []);
       expect(result.state).toBe('seals-read');
       expect('items' in result && result.items).toHaveLength(size);
       expect(calls).toHaveLength(4);
@@ -225,7 +228,7 @@ describe('bounded seal source batches', () => {
       fixtures[2]!.row.blocked = true;
       const expected = await Promise.all(fixtures.map((item) => canonical(item)));
       const { tx, calls } = database(fixtures);
-      const result = await readSealsV1(tx, query, requestId, now);
+      const result = await readSealsV1(tx, query, requestId, now, []);
       expect(result).toMatchObject({
         state: 'seals-read',
         items: fixtures.map(({ row }, index) => ({ accountId: row.id, seals: expected[index] })),
@@ -250,7 +253,7 @@ describe('bounded seal source batches', () => {
     });
     const expected = await Promise.all(fixtures.map((item) => canonical(item)));
     const { tx } = database(fixtures);
-    expect(await readSealsV1(tx, query, requestId, now)).toMatchObject({
+    expect(await readSealsV1(tx, query, requestId, now, [])).toMatchObject({
       items: fixtures.map(({ row }, index) => ({ accountId: row.id, seals: expected[index] })),
     });
     expect(expected).toEqual([null, null, null, null]);
@@ -279,7 +282,7 @@ describe('bounded seal source batches', () => {
     });
     const expected = await Promise.all(fixtures.map((item) => canonical(item)));
     const { tx, calls } = database(fixtures);
-    expect(await readSealsV1(tx, query, requestId, now)).toMatchObject({
+    expect(await readSealsV1(tx, query, requestId, now, [])).toMatchObject({
       items: fixtures.map(({ row }, index) => ({ accountId: row.id, seals: expected[index] })),
     });
     expect(expected[0]).toBeGreaterThan(0);

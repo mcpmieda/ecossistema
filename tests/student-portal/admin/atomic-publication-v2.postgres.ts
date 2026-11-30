@@ -326,7 +326,7 @@ it.each([200, 201, 300])(
     }
   },
 );
-it('reads class seals with real prepared SQL and app ACLs in four queries, preserving private publication', async () => {
+it('reads class seals with real prepared SQL and app ACLs in five queries, cache included, preserving private publication', async () => {
   await release();
   const second = readAccountIdV2(2);
   const canonical = async (accountId: string) => {
@@ -335,7 +335,8 @@ it('reads class seals with real prepared SQL and app ACLs in four queries, prese
       ? brilliantSealCountV1(projection.subjects, projection.endedPeriods)
       : null;
   };
-  const batch = (expectedCalls = 4) =>
+  // Contexts, the seal cache's metadata, sources: the production path always reads the cache.
+  const batch = (expectedCalls = 5) =>
     portal.begin(async (tx) => {
       await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
       queries.length = 0;
@@ -344,6 +345,7 @@ it('reads class seals with real prepared SQL and app ACLs in four queries, prese
         { contractVersion: 2, operation: 'seals-read', scope: READ_CLASS_V2, page: { limit: 100 } },
         crypto.randomUUID(),
         new Date(),
+        [],
       );
       expect(queries).toHaveLength(expectedCalls);
       expect(queries.some((text) => /FOR UPDATE|INSERT|UPDATE student_portal/u.test(text))).toBe(
@@ -360,7 +362,7 @@ it('reads class seals with real prepared SQL and app ACLs in four queries, prese
   expect(visible.find((item) => item.accountId === second)?.seals).toBe(expected[1]);
   await policy({ showTermClosing: true });
   try {
-    const withClosings = await batch(5);
+    const withClosings = await batch(6);
     expect(withClosings.find((item) => item.accountId === own)?.seals).toBe(await canonical(own));
     expect(withClosings.find((item) => item.accountId === second)?.seals).toBe(
       await canonical(second),

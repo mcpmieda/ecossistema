@@ -8,7 +8,7 @@ import {
   accountFromRowV1,
   type StudentPortalPostgresQueryV1,
 } from '../persistence/postgres-persistence-v1';
-import { accountScopeV1, authNowV1 } from '../auth/transaction-v1';
+import { accountScopeV1 } from '../auth/transaction-v1';
 import {
   createPolicyResolutionMemoV1,
   resolvePolicySnapshotRowsV1,
@@ -36,7 +36,7 @@ const profilesV1 = z.array(z.record(z.string(), z.unknown()));
 export async function sealContextsBatchV1(
   tx: StudentPortalPostgresQueryV1,
   input: readonly string[],
-  snapshotNow?: Date,
+  now: Date,
 ) {
   const ids = batchIdsV1.parse(input);
   const rows = await tx.unsafe(
@@ -75,7 +75,6 @@ export async function sealContextsBatchV1(
       AND a.eligibility='eligible' AND a.gradebook_student_id IS NOT NULL ORDER BY a.id`,
     [JSON.stringify(ids)],
   );
-  const now = snapshotNow ?? (await authNowV1(tx));
   const contexts = new Map<string, ContextV1>();
   const policies = createPolicyResolutionMemoV1();
   for (const row of rows) {

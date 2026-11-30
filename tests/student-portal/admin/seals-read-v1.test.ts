@@ -2,7 +2,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  context: vi.fn(),
   self: vi.fn(),
   batchContexts: vi.fn(),
   batchSources: vi.fn(),
@@ -11,15 +10,12 @@ vi.mock('../../../server/student-portal/admin/seal-source-batch-v1', () => ({
   sealContextsBatchV1: mocks.batchContexts,
   sealSourcesBatchV1: mocks.batchSources,
 }));
-vi.mock('../../../server/student-portal/publication/self-projection-reader-v1', () => ({
-  publicationContextV1: mocks.context,
+// Every read goes through the seal cache; here nothing is cached yet.
+vi.mock('../../../server/student-portal/admin/seal-cache-v1', () => ({
+  readSealCacheV1: async () => new Map(),
 }));
 vi.mock('../../../server/student-portal/publication/scoped-self-v2', () => ({
   scopedSelfV2: mocks.self,
-}));
-vi.mock('../../../server/student-portal/persistence/postgres-persistence-v1', () => ({
-  boundSqlV1: (tx: unknown) => tx,
-  portalStoreV1: () => ({}),
 }));
 const { readSealsV1 } = await import('../../../server/student-portal/admin/seals-read-v1');
 
@@ -71,16 +67,21 @@ describe('readSealsV1 (owner request 29/09/2026)', () => {
 
   it('counts with the shared rule, per student of a class, null when no marks are shown', async () => {
     const tx = { unsafe: vi.fn(async () => ids.map((id) => ({ id }))) };
-    mocks.batchContexts.mockResolvedValue(new Map(ids.slice(0, 2).map((id) => [id, { id }])));
+    mocks.batchContexts.mockResolvedValue(
+      new Map(ids.slice(0, 2).map((id) => [id, { id, account: { id } }])),
+    );
     mocks.batchSources.mockResolvedValue({});
     mocks.self.mockImplementation(async (_tx, context: { id: string }) =>
       context.id === ids[0] ? self(28) : self(20),
     );
+    const now = new Date();
+    const writes: unknown[] = [];
     const result = await readSealsV1(
       tx as never,
       { ...query, scope: { kind: 'class', academicYear: 2026, classId: 3 } },
       request,
-      new Date(),
+      now,
+      writes as never,
     );
     expect(result).toMatchObject({
       state: 'seals-read',
@@ -91,29 +92,34 @@ describe('readSealsV1 (owner request 29/09/2026)', () => {
       ],
     });
     // Read-only snapshot: no account lock, access not required.
-    expect(mocks.batchContexts).toHaveBeenCalledWith(tx, ids, undefined);
-    expect(mocks.context).not.toHaveBeenCalled();
+    expect(mocks.batchContexts).toHaveBeenCalledWith(tx, ids, now);
   });
 
   it('reads one record without listing the class and never the whole school', async () => {
     const tx = { unsafe: vi.fn() };
-    mocks.context.mockResolvedValue({ id: ids[0] });
+    const now = new Date();
+    mocks.batchContexts.mockResolvedValue(
+      new Map([[ids[0], { id: ids[0], account: { id: ids[0] } }]]),
+    );
+    mocks.batchSources.mockResolvedValue({});
     mocks.self.mockRejectedValue(new Error('student-portal-preparation-unavailable'));
     const result = await readSealsV1(
       tx as never,
       { ...query, scope: { kind: 'account', academicYear: 2026, accountId: ids[0]! } },
       request,
-      new Date(),
+      now,
+      [],
     );
     expect(result).toMatchObject({ items: [{ accountId: ids[0], seals: null }] });
     expect(tx.unsafe).not.toHaveBeenCalled();
-    expect(mocks.context.mock.calls[0]?.slice(4)).toEqual([false, false]);
+    expect(mocks.batchContexts).toHaveBeenCalledWith(tx, [ids[0]], now);
     await expect(
       readSealsV1(
         tx as never,
         { ...query, scope: { kind: 'school', academicYear: 2026 } },
         request,
-        new Date(),
+        now,
+        [],
       ),
     ).rejects.toThrow();
   });
