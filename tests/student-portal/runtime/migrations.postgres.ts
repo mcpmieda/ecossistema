@@ -76,10 +76,6 @@ const persistence = new StudentPortalPostgresPersistenceV1(
   portal as unknown as StudentPortalPostgresSqlV1,
 );
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
-const withPortalPersistenceV1 = <T>(
-  binding: { connectionString: string },
-  operation: (port: StudentPortalPostgresPersistenceV1) => Promise<T>,
-) => withPortalSqlV1(binding, (sql) => operation(new StudentPortalPostgresPersistenceV1(sql)));
 
 describe('reset proof through the application PostgreSQL facade', () => {
   it('persists only the digest and rejects a different authenticated actor', async () => {

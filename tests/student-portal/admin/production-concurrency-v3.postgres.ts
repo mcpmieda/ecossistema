@@ -3,10 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
 import { SessionServiceV1 } from '../../../server/student-portal/auth/session-service-v1';
-import {
-  readSelfForAccessContextV1,
-  SelfProjectionReaderV1,
-} from '../../../server/student-portal/publication/self-projection-reader-v1';
+import { readSelfForAccessContextV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
 import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publication/scoped-publication-service-v2';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
 import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';

@@ -364,7 +364,7 @@ describe('Portal V1 calendar, inheritance and birth', () => {
     expect(settingsOverrideV1.safeParse({ accessSchedule: events(80) }).success).toBe(true);
   });
   it('refuses a name search with NUL before it reaches the database', () => {
-    const query = { contractVersion: 1, operation: 'accounts', scope, page: {} };
+    const query = { contractVersion: 1, operation: 'birth-years', scope, page: {} };
     expect(adminQueryV1.safeParse({ ...query, nameSearch: 'ana' }).success).toBe(true);
     expect(adminQueryV1.safeParse({ ...query, nameSearch: 'a\0b' }).success).toBe(false);
   });

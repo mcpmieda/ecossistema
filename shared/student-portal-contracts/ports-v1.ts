@@ -11,7 +11,6 @@ import type {
 import type {
   AcademicLinkV1,
   ScopeV1,
-  RevisionsV1,
   FailureV1,
   accountStateV1,
   eligibilityStateV1,
