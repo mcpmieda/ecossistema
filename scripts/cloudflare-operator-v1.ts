@@ -180,7 +180,6 @@ function portalAnalyticsBodyV1(accountId: string, now: Date) {
 }
 
 async function graphqlV1(
-  accountId: string,
   token: string,
   fetcher: Fetcher,
   body: JsonObject,
@@ -218,12 +217,7 @@ async function analyticsProbeV1(
   fetcher: Fetcher,
   now: Date,
 ): Promise<CloudflareCapabilityStateV1> {
-  const result = await graphqlV1(
-    accountId,
-    token,
-    fetcher,
-    capabilityAnalyticsBodyV1(accountId, now),
-  );
+  const result = await graphqlV1(token, fetcher, capabilityAnalyticsBodyV1(accountId, now));
   if (result.state !== 'accessible' || !result.body) return result.state;
   const data = asObjectV1(result.body.data);
   const viewer = asObjectV1(data?.viewer);
@@ -403,7 +397,6 @@ export async function diagnoseCloudflarePortalDeployV1(input: {
   const pages = portalPagesV1(pagesRead);
 
   const analyticsRead = await graphqlV1(
-    input.accountId,
     input.token,
     fetcher,
     portalAnalyticsBodyV1(input.accountId, now),
