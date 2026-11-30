@@ -8,7 +8,8 @@ import type {
   ImportFileId,
 } from '../../../../shared/gradebook-contracts/imports/import-ids-v1';
 import { createSourceFileManifest, type FileManifestRuntime } from './file-manifest';
-import { ACCEPTED_EXTENSIONS, fileExtension, type SheetJs } from './spreadsheet-recognizer';
+import { SOURCE_FILE_EXTENSIONS_V1 } from '../../../../shared/gradebook-contracts/source/source-contract-v1';
+import { fileExtension, type SheetJs } from './spreadsheet-recognizer';
 import {
   elapsedMs,
   nowMs,
@@ -197,7 +198,9 @@ export async function importWorkbookBatch(
     };
 
     const extension = fileExtension(file.name);
-    if (!ACCEPTED_EXTENSIONS.includes(extension as (typeof ACCEPTED_EXTENSIONS)[number])) {
+    if (
+      !SOURCE_FILE_EXTENSIONS_V1.includes(extension as (typeof SOURCE_FILE_EXTENSIONS_V1)[number])
+    ) {
       fail({
         message: 'Formato não suportado.',
         stage: 'preparation',

@@ -10,6 +10,7 @@ import {
   studentNotInRelationDiagnosticV1,
 } from '../../../src/features/gradebook/import/import-diagnostics-v1';
 import { persistGradebookImportDiagnosticsAuditV1 } from '../../../src/features/gradebook/import/import-diagnostics-client-v1';
+import { isGradebookImportDiagnosticsAuditRequestV1 } from '../../../shared/gradebook-contracts/imports/import-diagnostics-v1';
 
 function syntheticResult(): BatchSuccess {
   const qualitativeDefinitions = Array.from({ length: 10 }, (_, index) => {
@@ -329,6 +330,26 @@ describe('import diagnostics v1', () => {
     expect(diagnose('AA')).toEqual([
       expect.objectContaining({ severity: 'warning', cellAddress: 'AA3', foundValue: '3.3333' }),
     ]);
+  });
+
+  it('sends the Auditoria only what it keeps, so technical warnings never exceed its limits', () => {
+    const result = syntheticResult();
+    const diagnostics = collectGradebookImportDiagnosticsV1(result);
+    const [unavailable] = sourceUnavailableGradebookImportDiagnosticsV1(diagnostics);
+    const technical = Array.from({ length: 6000 }, (_, index) => ({
+      ...unavailable!,
+      key: `${unavailable!.key}|${index}`,
+    }));
+    const request = gradebookImportDiagnosticsAuditRequestV1(result, [
+      ...diagnostics,
+      ...technical,
+    ]);
+
+    expect(request.diagnostics.some((value) => value.code === 'source-unavailable')).toBe(false);
+    expect(request.diagnostics).toHaveLength(
+      actionableGradebookImportDiagnosticsV1(diagnostics).length,
+    );
+    expect(isGradebookImportDiagnosticsAuditRequestV1(request)).toBe(true);
   });
 });
 

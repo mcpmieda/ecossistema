@@ -695,9 +695,8 @@ export function blockingGradebookImportDiagnosticsV1(
   return diagnostics.filter((value) => value.severity === 'blocking-error');
 }
 
-/** User-facing preflight stays intentionally narrower than the internal source diagnostics.
- * Technical/unavailable states still drive canonical preservation and audit replacement, but
- * only blocking errors and above-maximum warnings require operator attention.
+/** What the Auditoria keeps: blocking errors and the actionable warnings. Technical states (as
+ * a formula without a saved result) still drive canonical preservation, never the Auditoria.
  */
 export function actionableGradebookImportDiagnosticsV1(
   diagnostics: readonly GradebookImportDiagnosticV1[],
@@ -731,10 +730,14 @@ export function gradebookImportDiagnosticsAuditRequestV1(
       : null,
     fileName: result.manifest.fileName.slice(0, 255),
     sha256: result.manifest.sha256,
-    // One item per key: the server refuses a snapshot with a repeated key.
-    diagnostics: [...new Map(diagnostics.map((item) => [item.key, item])).values()].map(
-      ({ studentName: _studentName, ...value }) => boundAuditItemV1(value),
-    ),
+    // Only what the Auditoria keeps travels: thousands of technical warnings would pass the
+    // request limits and lose the whole file's findings. One item per key: the server refuses a
+    // snapshot with a repeated key.
+    diagnostics: [
+      ...new Map(
+        actionableGradebookImportDiagnosticsV1(diagnostics).map((item) => [item.key, item]),
+      ).values(),
+    ].map(({ studentName: _studentName, ...value }) => boundAuditItemV1(value)),
   };
 }
 

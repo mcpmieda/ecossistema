@@ -537,17 +537,16 @@ function validSheetNames(value: unknown): boolean {
   );
 }
 
+/** `knownBytes`: the size of the JSON body when the caller already has it, so it is not encoded again. */
 export function inspectGradebookImportPersistenceRequestV9(
   value: unknown,
+  knownBytes?: number,
 ): 'ready' | 'invalid-request' | 'payload-too-large' {
   try {
     if (!record(value) || value.transportVersion !== 9 || !validManifest(value.manifest))
       return 'invalid-request';
-    if (
-      new TextEncoder().encode(JSON.stringify(value)).byteLength >
-      GRADEBOOK_IMPORT_PERSISTENCE_BODY_BYTES_V9
-    )
-      return 'payload-too-large';
+    const bytes = knownBytes ?? new TextEncoder().encode(JSON.stringify(value)).byteLength;
+    if (bytes > GRADEBOOK_IMPORT_PERSISTENCE_BODY_BYTES_V9) return 'payload-too-large';
     if (value.operation === 'persist-relacao')
       return validRelation(value) ? 'ready' : 'invalid-request';
     if (value.operation === 'persist-notas') return validNotes(value) ? 'ready' : 'invalid-request';

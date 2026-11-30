@@ -4,12 +4,10 @@ import {
   Component,
   memo,
   Suspense,
-  type ComponentType,
-  type KeyboardEvent,
   type ReactNode,
   useCallback,
   useEffect,
-  useRef,
+  useMemo,
   useState,
 } from 'react';
 import { Alert, Button, Spinner, Surface } from '@heroui/react';
@@ -18,52 +16,23 @@ import { useGradebookYear } from './gradebook-year-context';
 import { NotesImportPanel } from '../features/gradebook/import/import-panel';
 import { preloadedSectionV1, usePreloadedSectionsV1 } from '../shared/ui/preloaded-section-v1';
 import { shouldReloadFailedModuleV1 } from '../shared/live-data/route-load-failure-v1';
+import { usePlatformCapabilitiesV1 } from './capabilities-context-v1';
+import { notesSectionCapabilityV1 } from './notes-module';
 
 export { shouldReloadFailedModuleV1 };
 
 export const GRADEBOOK_WORKSPACE_SURFACES = [
-  {
-    id: 'importacao',
-    label: 'Importação',
-    description: 'Importe e reconheça planilhas sem persistir dados acadêmicos no navegador.',
-  },
-  {
-    id: 'performance',
-    label: 'Desempenho',
-    description: 'Explore as lentes oficiais de desempenho sem recalcular resultados na interface.',
-  },
-  {
-    id: 'council',
-    label: 'Conselho',
-    description:
-      'Abra a fila oficial, registre decisões humanas e feche a turma institucionalmente.',
-  },
-  {
-    id: 'audit',
-    label: 'Auditoria',
-    description:
-      'Entenda pendências atuais da fonte e as ações sugeridas, sem correção automática.',
-  },
-  {
-    id: 'onedrive',
-    label: 'OneDrive',
-    description: 'Leitura automática das planilhas salvas na pasta do OneDrive da secretaria.',
-  },
-  {
-    id: 'reconciliation',
-    label: 'Conciliação',
-    description: 'Conferir pendências e conciliar alunos.',
-  },
-  {
-    id: 'settings',
-    label: 'Configurações',
-    description: 'Administre com segurança o ciclo de vida dos anos letivos materializados.',
-  },
+  { id: 'importacao', label: 'Importação' },
+  { id: 'performance', label: 'Desempenho' },
+  { id: 'council', label: 'Conselho' },
+  { id: 'audit', label: 'Auditoria' },
+  { id: 'onedrive', label: 'OneDrive' },
+  { id: 'reconciliation', label: 'Conciliação' },
+  { id: 'settings', label: 'Configurações' },
 ] as const;
 
 type GradebookWorkspaceSurfaceV1 = (typeof GRADEBOOK_WORKSPACE_SURFACES)[number];
 type GradebookWorkspaceSurfaceId = GradebookWorkspaceSurfaceV1['id'];
-const NOTES_TABS_V1 = GRADEBOOK_WORKSPACE_SURFACES.filter((surface) => surface.id !== 'importacao');
 
 const DEFAULT_SURFACE: GradebookWorkspaceSurfaceId = 'importacao';
 
@@ -128,36 +97,21 @@ const OneDriveSyncPage = preloadedSectionV1<{ isActive?: boolean }>(() =>
   ),
 );
 
-// The area in the address is the first one shown: ask for it at once.
-if (typeof window !== 'undefined') {
-  const opened = workspaceSurfaceFromHash();
-  if (opened === 'onedrive') OneDriveSyncPage.preload();
-  else if (opened === 'audit') GradebookAuditSurface.preload();
-  else if (opened === 'performance') PerformancePage.preload();
-  else if (opened === 'council') CouncilWorkspaceSurface.preload();
-  else if (opened === 'settings') SettingsPage.preload();
-  else if (opened === 'reconciliation') ReconciliationSurface.preload();
-}
-
-const WORKSPACE_SECTIONS_V1 = [
-  GradebookAuditSurface,
-  PerformancePage,
-  CouncilWorkspaceSurface,
-  SettingsPage,
-  OneDriveSyncPage,
-  ReconciliationSurface,
-];
-const SURFACE_COMPONENTS: Record<
-  Exclude<GradebookWorkspaceSurfaceId, 'importacao'>,
-  ComponentType
-> = {
+/** Every area besides the Importação, by its id: the one place an area is registered. */
+const SURFACE_SECTIONS_V1 = {
   audit: GradebookAuditSurface,
   performance: PerformancePage,
   council: CouncilWorkspaceSurface,
   settings: SettingsPage,
   onedrive: OneDriveSyncPage,
   reconciliation: ReconciliationSurface,
-};
+} as const satisfies Record<Exclude<GradebookWorkspaceSurfaceId, 'importacao'>, unknown>;
+
+// The area in the address is the first one shown: ask for it at once.
+if (typeof window !== 'undefined') {
+  const opened = workspaceSurfaceFromHash();
+  if (opened !== 'importacao') SURFACE_SECTIONS_V1[opened].preload();
+}
 
 type SurfaceBoundaryProps = {
   readonly label: string;
@@ -220,20 +174,6 @@ function SurfaceLoading({ label }: { readonly label: string }) {
   );
 }
 
-function nextSurfaceFromKey(
-  current: GradebookWorkspaceSurfaceId,
-  event: KeyboardEvent<HTMLButtonElement>,
-): GradebookWorkspaceSurfaceId | null {
-  const index = NOTES_TABS_V1.findIndex((surface) => surface.id === current);
-  if (index < 0) return null;
-  if (event.key === 'Home') return NOTES_TABS_V1[0]?.id ?? null;
-  if (event.key === 'End') return NOTES_TABS_V1.at(-1)?.id ?? null;
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return null;
-  const direction = event.key === 'ArrowRight' ? 1 : -1;
-  const nextIndex = (index + direction + NOTES_TABS_V1.length) % NOTES_TABS_V1.length;
-  return NOTES_TABS_V1[nextIndex]?.id ?? null;
-}
-
 export function GradebookWorkspaceShell() {
   return (
     <GradebookYearProvider>
@@ -244,7 +184,18 @@ export function GradebookWorkspaceShell() {
 
 function GradebookWorkspaceShellContent() {
   const scope = useGradebookYear();
-  usePreloadedSectionsV1(WORKSPACE_SECTIONS_V1);
+  const capabilities = usePlatformCapabilitiesV1();
+  // Only the areas this person may open come down while the browser is idle (#1513).
+  const preloadable = useMemo(
+    () =>
+      Object.entries(SURFACE_SECTIONS_V1)
+        .filter(
+          ([id]) => capabilities === null || capabilities.includes(notesSectionCapabilityV1(id)),
+        )
+        .map(([, section]) => section),
+    [capabilities],
+  );
+  usePreloadedSectionsV1(preloadable);
   const [activeSurface, setActiveSurface] = useState<GradebookWorkspaceSurfaceId>(() =>
     workspaceSurfaceFromHash(),
   );
@@ -263,7 +214,6 @@ function GradebookWorkspaceShellContent() {
     // Importation is independent of the selected year and can still be running.
     setVisits({ epoch, surfaces: visitedSurfaces });
   }
-  const tabRefs = useRef(new Map<GradebookWorkspaceSurfaceId, HTMLButtonElement>());
 
   // Stable: it reads only setters and the address, so the areas kept mounted can skip renders.
   const activateSurface = useCallback((surfaceId: GradebookWorkspaceSurfaceId) => {
@@ -298,17 +248,6 @@ function GradebookWorkspaceShellContent() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  const handleTabKeyDown = (
-    surfaceId: GradebookWorkspaceSurfaceId,
-    event: KeyboardEvent<HTMLButtonElement>,
-  ) => {
-    const next = nextSurfaceFromKey(surfaceId, event);
-    if (next === null) return;
-    event.preventDefault();
-    activateSurface(next);
-    window.requestAnimationFrame(() => tabRefs.current.get(next)?.focus());
-  };
-
   return (
     <section
       aria-labelledby="gradebook-workspace-heading"
@@ -317,38 +256,8 @@ function GradebookWorkspaceShellContent() {
       <h2 id="gradebook-workspace-heading" className="sr-only">
         {activeSurface === 'importacao' ? 'Importação' : 'Banco de notas'}
       </h2>
+      {/* The areas are chosen in the top bar; this row keeps the year warning. */}
       <div className="gradebook-area-nav">
-        {activeSurface !== 'importacao' && (
-          <div
-            role="tablist"
-            aria-label="Áreas do Banco de notas"
-            className="gradebook-area-tabs max-w-full overflow-x-auto"
-          >
-            {NOTES_TABS_V1.map((surface) => {
-              const selected = surface.id === activeSurface;
-              return (
-                <button
-                  key={surface.id}
-                  ref={(element) => {
-                    if (element) tabRefs.current.set(surface.id, element);
-                    else tabRefs.current.delete(surface.id);
-                  }}
-                  id={`gradebook-tab-${surface.id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  aria-controls={`gradebook-panel-${surface.id}`}
-                  tabIndex={selected ? 0 : -1}
-                  className={`gradebook-area-tab ${selected ? 'gradebook-area-tab--selected' : ''}`}
-                  onClick={() => activateSurface(surface.id)}
-                  onKeyDown={(event) => handleTabKeyDown(surface.id, event)}
-                >
-                  {surface.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
         {/* Desempenho carries the year in its own header. */}
         {activeSurface === 'performance' ? null : <GradebookYearContextBanner failureOnly />}
       </div>
@@ -390,27 +299,25 @@ const WorkspaceSurfaceV1 = memo(function WorkspaceSurfaceV1({
 }) {
   return (
     <div
-      id={`gradebook-panel-${surface.id}`}
-      role={surface.id === 'importacao' ? undefined : 'tabpanel'}
-      aria-labelledby={surface.id === 'importacao' ? undefined : `gradebook-tab-${surface.id}`}
+      role={surface.id === 'importacao' ? undefined : 'region'}
+      aria-label={surface.id === 'importacao' ? undefined : surface.label}
       hidden={!active}
       className="min-w-0"
     >
       <LiveRefreshScopeV1 active={active}>
-        <p className="sr-only">{surface.description}</p>
         {surface.id === 'importacao' ? (
           <NotesImportPanel />
         ) : (
           <GradebookSurfaceBoundary label={surface.label} onLeave={onLeave}>
             <Suspense fallback={<SurfaceLoading label={surface.label} />}>
               {(() => {
-                const SurfaceComponent = SURFACE_COMPONENTS[surface.id];
                 if (surface.id === 'performance')
                   return <PerformancePage key={scopeKey} isActive={active} />;
                 if (surface.id === 'settings')
                   return <SettingsPage key={scopeKey} isActive={active} />;
                 if (surface.id === 'onedrive')
                   return <OneDriveSyncPage key={scopeKey} isActive={active} />;
+                const SurfaceComponent = SURFACE_SECTIONS_V1[surface.id];
                 return <SurfaceComponent key={scopeKey} />;
               })()}
             </Suspense>

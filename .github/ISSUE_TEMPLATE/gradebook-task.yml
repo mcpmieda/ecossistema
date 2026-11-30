@@ -10,20 +10,17 @@ body:
         Uma tarefa deve caber em uma branch curta e declarar limites claros.
 
   - type: dropdown
-    id: phase
+    id: area
     attributes:
-      label: Fase
+      label: Área
       options:
-        - F0 — Fundação e coordenação
-        - F1 — Contrato da fonte e importação
-        - F2 — Modelo normalizado e persistência
-        - F3 — Motor nativo
-        - F4 — Reconciliação e Auditoria
-        - F5 — Contexto e centrais
-        - F6 — Desempenho
-        - F7 — Conselho de Classe
-        - F8 — Boletins e relatórios
-        - F9 — Piloto e produção
+        - Importação
+        - Sincronização OneDrive
+        - Desempenho
+        - Conselho
+        - Auditoria
+        - Configurações
+        - Infra/CI
     validations:
       required: true
 
@@ -61,8 +58,8 @@ body:
       label: Contratos consumidos e produzidos
       description: Cite versões e indique se algum contrato será alterado.
       placeholder: |
-        Consome: SourceContractV1
-        Produz: SourceCellEvidenceV1
+        Consome: import-persistence-transport-v9
+        Produz: nenhum contrato novo
         Não altera contratos compartilhados.
     validations:
       required: true
@@ -110,7 +107,7 @@ body:
     id: publication
     attributes:
       label: Condição de publicação
-      description: Informe rota, feature flag ou “sem mudança visual”.
+      description: Informe a rota/fluxo afetado ou “sem mudança visual”.
     validations:
       required: true
 
@@ -123,5 +120,5 @@ body:
           required: true
         - label: Não ampliarei caminhos ou contratos sem registrar a necessidade na issue.
           required: true
-        - label: Executarei `npm run verify` antes de solicitar integração.
+        - label: Confirmarei `npm run verify`/CI no head final antes de integrar (BN-DEC-023).
           required: true

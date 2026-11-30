@@ -409,8 +409,8 @@ não fundamenta ganho de navegador nem redução dos 20.874,7 ms reais.
 Paths auxiliares além dos propostos: `reader-candidate-v1.ts` isola S1/D1 dos módulos
 produtivos sem cópia integral do reconhecedor; `sheetjs-real-v1.ts` valida pin/bytes para
 as regressões de codecs; `workbook-reader-real-codecs-v1.test.ts` cobre dimensões reais e
-aplica requests produzidos à composição PGlite; `reader-comparison-v1.mjs` contém a lógica
-do comparador browser do CLI local. Não criam rota, dependência ou serviço produtivo.
+aplica requests produzidos à composição PGlite; `reader-comparison-v1.mjs` continha a lógica
+do comparador browser do CLI local ([removido da main](https://github.com/mcpmieda/ecossistema/blob/bb12865347cb73c65957952ee8377de40e6f5e1c/scripts/gradebook/reader-comparison-v1.mjs) em 30/11/2026). Não criam rota, dependência ou serviço produtivo.
 
 ### H4/H5 — amostras finais do navegador e rejeição
 
@@ -479,7 +479,7 @@ entre variantes lendo os mesmos bytes gerados não prova equivalência com todas
 reais. Casos de fórmula/cache/erro/fallback continuam protegidos nas fixtures de objetos.
 
 Reprodução: `node --experimental-strip-types scripts/gradebook/benchmark-workbook-reader-v1.mjs`
-na raiz; abrir somente URL local emitida e executar o comparador. `--baseline=<SHA>` fixa
+no [commit em que o script ainda existe](https://github.com/mcpmieda/ecossistema/blob/bb12865347cb73c65957952ee8377de40e6f5e1c/scripts/gradebook/benchmark-workbook-reader-v1.mjs) (removido da main em 30/11/2026), na raiz; abrir somente URL local emitida e executar o comparador. `--baseline=<SHA>` fixa
 a referência. O CLI final executa o experimento somente no navegador; o modo Node opcional
 preliminar foi retirado. Git usa caminho absoluto fixo (`C:\Program Files\Git\cmd\git.exe`
 no Windows, `/usr/bin/git` em Unix), sem resolver executável pelo PATH. Saída em
@@ -734,9 +734,11 @@ cálculo, biblioteca ou produto. O novo head exige seus próprios gates; nenhuma
 condição do Sonar foi ignorada e nenhuma medição foi repetida para obter PASS.
 
 O comparador `scripts/gradebook/benchmark-workbook-workers-v1.mjs` foi retirado na
-auditoria de 25/11/2026 (ENX-129): lia arquivos que não existem mais e dependia do
-progresso por etapa (`onStageProgress`) que saiu do lote. Para reproduzir, usar o
-checkout do SHA candidato, que o contém no histórico do Git. Não se copia outro
+auditoria de 25/11/2026 (ENX-026, ENX-129): lia arquivos que não existem mais e
+dependia do progresso por etapa (`onStageProgress`) que saiu do lote. Reprodução
+opcional em checkout isolado do commit candidato `feddac78`, que ainda o contém:
+instalar dependências pelo fluxo normal, `npx vite build`, depois Node 22 com esse
+script; abrir o endereço loopback e usar uma janela exclusiva. Não se copia outro
 importador nem se habilita Worker/dense em produção para reproduzir. Nenhuma nova
 rodada é necessária para o aceite desta rejeição.
 
@@ -913,7 +915,7 @@ solicitar ao responsável para esta tentativa, nem ciclo de pesquisa automático
 
 ### Patch e revisão
 
-`scripts/gradebook/patch-sheetjs-reference-v1.mjs` preserva a reprodução isolada
+[`scripts/gradebook/patch-sheetjs-reference-v1.mjs`](https://github.com/mcpmieda/ecossistema/blob/bb12865347cb73c65957952ee8377de40e6f5e1c/scripts/gradebook/patch-sheetjs-reference-v1.mjs) (removido da main em 30/11/2026 com o teste `sheetjs-reference-copy-v1`; o histórico do Git preserva a reprodução) fazia a reprodução isolada
 na cache local, com digest de entrada/saída e exatamente duas âncoras verificadas.
 [Proveniência e licença](https://github.com/mcpmieda/ecossistema/blob/3ed7bd107069f08a738feb41d71de2acb7b30403/docs/gradebook/benchmarks/sheetjs-reference-rejected/PROVENANCE.md).
 A variante `0.20.3-escola-ref1` especializa somente a cópia de referência em `Pa`;

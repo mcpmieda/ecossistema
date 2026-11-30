@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { gradebookAcademicYearSchemaV2 as yearV1 } from '../academic-year-v2';
 
 /** Admin panel ↔ Pages ↔ notas-onedrive-sync Worker. No grades or student names ever travel here. */
 export const ONEDRIVE_SYNC_CONTRACT_VERSION_V1 = 1;
@@ -9,7 +10,6 @@ const graphIdV1 = z
   .min(1)
   .max(256)
   .regex(/^[A-Za-z0-9!_.:-]+$/u);
-const yearV1 = z.number().int().min(2000).max(9999);
 
 export const oneDriveSyncRequestSchemaV1 = z.discriminatedUnion('action', [
   z.object({ action: z.literal('status') }).strict(),

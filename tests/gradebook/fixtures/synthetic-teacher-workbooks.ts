@@ -1,4 +1,3 @@
-import { SOURCE_CELL_MAP_V1 } from '../../../shared/gradebook-contracts/source/source-contract-v1';
 import type {
   SheetJs,
   Workbook,
@@ -25,7 +24,31 @@ type SyntheticFileDescriptor = {
   workbook: Workbook;
 };
 
-const { metadata, studentColumns, termColumns, recoveryColumns } = SOURCE_CELL_MAP_V1;
+// The teacher workbook layout the recognizer reads.
+const metadata = { declaredStudentCount: 'J1', subject: 'K2', classGroup: 'K3', stage: 'K4' };
+const studentColumns = { status: 'G', number: 'J', name: 'K' };
+const termColumns = {
+  writtenAssessment: 'R',
+  secondAssessment: 'S',
+  quantitativeTotal: 'T',
+  parallelAssessment: 'Z',
+  qualitativeTotal: 'AK',
+  officialTermGrade: 'AM',
+  annualAccumulatedTotal: 'AN',
+};
+const recoveryColumns = {
+  recoveryTerm1: 'R',
+  recoveryTerm2: 'S',
+  recoveryTerm3: 'T',
+  annualTotalAfterRecovery: 'U',
+  originalTerm1: 'X',
+  originalTerm2: 'Y',
+  originalTerm3: 'AA',
+  originalAnnualTotal: 'AB',
+  recoveryAppliesToTerm1: 'AC',
+  recoveryAppliesToTerm2: 'AD',
+  recoveryAppliesToTerm3: 'AE',
+};
 
 function address(column: string, row: number): string {
   return `${column}${row}`;

@@ -78,7 +78,7 @@ function NamesEditorV1({
   useEffect(() => {
     if (isActive) void editor.current?.load();
   }, [isActive, year]);
-  useLiveRefreshV1(() => editor.current?.refresh(), {
+  useLiveRefreshV1(() => editor.current?.load(), {
     enabled: isActive,
     domains: ['gradebook'],
     canRefresh: () => editor.current?.canRefresh() ?? false,
@@ -154,7 +154,9 @@ function NamesEditorV1({
                 size="sm"
                 variant="secondary"
                 onPress={() => {
-                  if (state.failure === 'conflict' || !state.base) void editor.current?.reload();
+                  // Without a pending draft there is nothing to save: read again.
+                  if (state.failure === 'conflict' || !state.base || !state.dirty)
+                    void editor.current?.reload();
                   else void editor.current?.save();
                 }}
               >

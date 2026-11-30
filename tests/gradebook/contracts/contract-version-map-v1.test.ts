@@ -12,7 +12,7 @@ describe('canonical Gradebook contract version map', () => {
       expect(map).toContain(`import-persistence-transport-v${version}.ts`);
     }
     expect(map).toContain('import-persistence-transport-v9.ts` | **CURRENT**');
-    expect(map).toContain('import-persistence-transport-v7.ts` | HISTORICAL/MEMORY');
+    expect(map).toContain('import-persistence-transport-v7.ts` | REMOVIDO');
   });
 
   it('classifies the single import service over the relational writer', () => {

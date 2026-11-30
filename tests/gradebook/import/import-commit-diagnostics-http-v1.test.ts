@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { onRequest } from '../../../functions/api/gradebook/import-persistence';
+import {
+  createImportObservationV1,
+  handleGradebookImportPersistenceV9,
+  importPersistenceErrorResponseV9,
+  onRequest,
+} from '../../../functions/api/gradebook/import-persistence';
+import { AuthenticationError } from '../../../server/auth/session';
 import * as contract from '../../../shared/gradebook-contracts/imports/import-commit-diagnostics-v1';
 import * as observations from '../../../server/gradebook/persistence/postgres/import-performance-observer-v1';
 import type { RuntimeEnv } from '../../../server/env';
@@ -224,6 +230,29 @@ describe('optional diagnostics after the official wrapper close boundary', () =>
     expect(result.headers.get(contract.IMPORT_COMMIT_DIAGNOSTICS_HEADER_V1)).toBeNull();
     expect(mocks.execute).toHaveBeenCalledOnce();
     expect(mocks.close).toHaveBeenCalledOnce();
+  });
+  it('answers errors the bare route throws with the V9 status and body, as the local preview calls it', async () => {
+    const call = (request: Request) =>
+      handleGradebookImportPersistenceV9(
+        request,
+        testEnv as RuntimeEnv,
+        () => undefined,
+        createImportObservationV1(),
+      ).catch(importPersistenceErrorResponseV9);
+    const get = await call(
+      new Request(testEnv.OFFICIAL_ORIGIN + '/api/gradebook/import-persistence'),
+    );
+    expect(get.status).toBe(405);
+    expect(await get.json()).toEqual({
+      transportVersion: 9,
+      state: 'invalid-request',
+      reason: 'Method not allowed',
+    });
+    mocks.auth.mockRejectedValueOnce(new AuthenticationError());
+    const anonymous = await call(context().request);
+    expect(anonymous.status).toBe(401);
+    expect(await anonymous.json()).toEqual({ transportVersion: 9, state: 'not-authorized' });
+    expect(mocks.execute).not.toHaveBeenCalled();
   });
   it('keeps the existing origin rejection and does not emit a diagnostic or execute persistence', async () => {
     const result = await onRequest(context('https://untrusted.example'));

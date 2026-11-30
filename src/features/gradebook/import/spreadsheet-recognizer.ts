@@ -25,8 +25,6 @@ function errorTextOf(cell: { v?: unknown; w?: unknown }) {
   return typeof cell.w === 'string' && cell.w.trim() ? cell.w : null;
 }
 
-export const ACCEPTED_EXTENSIONS = ['xlsx', 'xlsb', 'xls'] as const;
-
 type Cell = {
   v?: unknown;
   w?: string;

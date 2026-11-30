@@ -259,6 +259,7 @@ describe('massa sintética — lote integrado', () => {
       expect(result.failureDetails.map(({ fileName, message }) => ({ fileName, message }))).toEqual(
         [{ fileName: file.name, message }],
       );
+      expect(result.fileIds).toEqual([result.failureDetails[0]?.id]);
       const unsupported = stage === 'unsupported-format';
       const beforeWorkbook = unsupported || stage === 'file-read' || stage === 'manifest';
       const beforeRelation =

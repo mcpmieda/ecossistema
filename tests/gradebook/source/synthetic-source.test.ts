@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { GradebookImportResultCellObservationV4 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
-import { SOURCE_CONTRACT_V1 } from '../../../shared/gradebook-contracts/source/source-contract-v1';
 import { type SourceAssessmentSlotV2 } from '../../../shared/gradebook-contracts/source/source-contract-v2';
 import { createGradebookCanonicalImportRequestV9 } from '../../../src/features/gradebook/import/canonical-import-v9';
 import {
@@ -118,9 +117,6 @@ describe('massa sintética — semântica observável das células', () => {
   it('CELL-001/CELL-010: vazio e campo ausente não viram zero no leitor atual', () => {
     expect(snapshotCell('6A1º', 'AD5')).toBeNull();
     expect(snapshotCell('6A1º', 'AF5')).toBeNull();
-    expect(SOURCE_CONTRACT_V1.semantics.empty).toBe('absence');
-    expect(SOURCE_CONTRACT_V1.semantics.notApplicable).toBe('not-applicable');
-    expect(SOURCE_CONTRACT_V1.semantics.missingField).toBe('missing-field');
   });
 
   it('CELL-002/#837: preserva 0,1 como nota decimal comum no leitor atual', () => {

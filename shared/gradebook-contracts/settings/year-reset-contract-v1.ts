@@ -1,17 +1,9 @@
 import { z } from 'zod';
-import {
-  GRADEBOOK_ACADEMIC_YEAR_MAX_V2,
-  GRADEBOOK_ACADEMIC_YEAR_MIN_V2,
-} from '../academic-year-v2';
+import { gradebookAcademicYearSchemaV2 as year } from '../academic-year-v2';
 
 export const YEAR_RESET_CONTRACT_VERSION_V1 = 1 as const;
 export const YEAR_RESET_BODY_BYTES_V1 = 2_048;
 
-const year = z
-  .number()
-  .int()
-  .min(GRADEBOOK_ACADEMIC_YEAR_MIN_V2)
-  .max(GRADEBOOK_ACADEMIC_YEAR_MAX_V2);
 const count = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 
 export const yearResetCountsSchemaV1 = z

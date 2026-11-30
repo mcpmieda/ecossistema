@@ -52,6 +52,17 @@ type ImportObservationV1 = {
   lifecycleCompleted: boolean;
 };
 
+export function createImportObservationV1(): ImportObservationV1 {
+  return {
+    observer: null,
+    operation: null,
+    outcome: null,
+    handlerMs: null,
+    payloadBytes: null,
+    offerCount: null,
+    lifecycleCompleted: false,
+  };
+}
 function commitDiagnostics(observation: ImportObservationV1) {
   try {
     return (
@@ -115,7 +126,8 @@ async function readPayload(request: Request): Promise<{ value: unknown; bytes: n
     return { value: null, bytes };
   }
 }
-async function handle(
+/** The route without the official database wrapper; the local ADM preview calls it directly. */
+export async function handleGradebookImportPersistenceV9(
   request: Request,
   env: RuntimeEnv,
   afterCommit: GradebookAfterCommitV1,
@@ -129,7 +141,7 @@ async function handle(
   const session = await requireAuth(request, env);
   authorizeGradebookRuntimeV1(session, ['importacao']);
   const { value: payload, bytes } = await readPayload(request);
-  const inspection = inspectGradebookImportPersistenceRequestV9(payload);
+  const inspection = inspectGradebookImportPersistenceRequestV9(payload, bytes);
   if (inspection !== 'ready') {
     return response(
       {
@@ -190,21 +202,29 @@ async function handle(
     observation.handlerMs = performance.now() - started;
   }
 }
+/** The V9 answer to an error the route throws (method, size, origin, session, role, failure). */
+export function importPersistenceErrorResponseV9(error: unknown): Response {
+  const status = requestErrorStatusV1(error, 500);
+  const state = failureStateOfV1(status);
+  const value: GradebookImportPersistenceResponseV9 =
+    state === 'invalid-request'
+      ? {
+          transportVersion: 9,
+          state,
+          reason: error instanceof Error ? error.message : 'Pedido inválido.',
+        }
+      : { transportVersion: 9, state };
+  if (status >= 500)
+    console.error(JSON.stringify({ message: 'gradebook_relational_import_failed' }));
+  return Response.json(value, { status });
+}
 export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {
   const started = performance.now();
-  const observation: ImportObservationV1 = {
-    observer: null,
-    operation: null,
-    outcome: null,
-    handlerMs: null,
-    payloadBytes: null,
-    offerCount: null,
-    lifecycleCompleted: false,
-  };
+  const observation = createImportObservationV1();
   try {
     const env = validateEnv((context as Context).env);
     const routed = await withOfficialGradebookDatabaseV1(env, (executionEnv) =>
-      handle(
+      handleGradebookImportPersistenceV9(
         (context as Context).request,
         executionEnv,
         gradebookAfterCommitV1(env, (work) => context.waitUntil(work)),
@@ -223,20 +243,8 @@ export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {
     );
   } catch (error) {
     if (observation.observer) observation.outcome = 'unavailable';
-    const status = requestErrorStatusV1(error, 500);
-    const state = failureStateOfV1(status);
-    const value: GradebookImportPersistenceResponseV9 =
-      state === 'invalid-request'
-        ? {
-            transportVersion: 9,
-            state,
-            reason: error instanceof Error ? error.message : 'Pedido inválido.',
-          }
-        : { transportVersion: 9, state };
-    if (status >= 500)
-      console.error(JSON.stringify({ message: 'gradebook_relational_import_failed' }));
     return withSecurityHeaders(
-      withCommitDiagnostics(Response.json(value, { status }), observation),
+      withCommitDiagnostics(importPersistenceErrorResponseV9(error), observation),
       true,
     );
   } finally {

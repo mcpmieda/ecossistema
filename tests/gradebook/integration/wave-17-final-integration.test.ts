@@ -40,8 +40,6 @@ describe('integração final da onda 17 — PDF canônico + F9', () => {
     }
     expect(shell).not.toContain('gradebook-operational-surface');
     expect(shell).toContain('class GradebookSurfaceBoundary');
-    expect(shell).toContain('role="tablist"');
-    expect(shell).toContain('aria-selected={selected}');
   });
 
   it('mantém os três bridges dedicados restantes, auth server-side e no-store', () => {

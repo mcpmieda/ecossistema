@@ -70,18 +70,11 @@ describe('F9 — shell, isolamento e code splitting', () => {
 
     expect(shell).toContain('visitedSurfaces');
     expect(shell).toContain('hidden={!active}');
-    expect(shell).toContain('role="tablist"');
-    expect(shell).toContain('role="tab"');
-    expect(shell).toContain("role={surface.id === 'importacao' ? undefined : 'tabpanel'}");
-    expect(shell).toContain("activeSurface !== 'importacao'");
-    expect(shell).toContain('tabIndex={selected ? 0 : -1}');
-    expect(shell).toContain("event.key !== 'ArrowLeft'");
-    expect(shell).toContain("event.key === 'ArrowRight'");
-    expect(shell).toContain("event.key === 'Home'");
-    expect(shell).toContain("event.key === 'End'");
+    // The top bar chooses the area: no hidden tab list of its own (audit ENX-211).
+    expect(shell).not.toContain('role="tablist"');
+    expect(shell).toContain("role={surface.id === 'importacao' ? undefined : 'region'}");
     expect(shell).toContain('aria-live="polite"');
     expect(shell).toContain('aria-busy="true"');
-    expect(shell).toContain('overflow-x-auto');
   });
 
   it('isola falha de carregamento/renderização sem logar erro bruto nem prender spinner global', () => {
@@ -107,8 +100,6 @@ describe('F9 — shell, isolamento e code splitting', () => {
     const shell = source('src/platform/gradebook-workspace-shell.tsx');
 
     expect(styles).toContain('@media (prefers-reduced-motion: reduce)');
-    expect(shell).toContain('max-w-full');
-    expect(shell).toContain('overflow-x-auto');
     expect(shell).toContain('min-w-0');
     expect(shell).not.toContain('min-w-[1024px]');
   });

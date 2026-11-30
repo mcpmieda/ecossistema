@@ -1,8 +1,5 @@
 import { z } from 'zod';
-import {
-  GRADEBOOK_ACADEMIC_YEAR_MIN_V2,
-  GRADEBOOK_ACADEMIC_YEAR_MAX_V2,
-} from '../academic-year-v2';
+import { gradebookAcademicYearSchemaV2 as year } from '../academic-year-v2';
 
 const ASSESSMENT_NAME_KEYS_V1 = ['1:1', '1:2', '2:1', '2:2', '3:1', '3:2'] as const;
 const name = z
@@ -29,11 +26,6 @@ export const assessmentNamesSchemaV1 = z
   })
   .strict();
 export type AssessmentNamesV1 = z.infer<typeof assessmentNamesSchemaV1>;
-const year = z
-  .number()
-  .int()
-  .min(GRADEBOOK_ACADEMIC_YEAR_MIN_V2)
-  .max(GRADEBOOK_ACADEMIC_YEAR_MAX_V2);
 const version = z.number().int().nonnegative().safe();
 export const assessmentNamesRequestSchemaV1 = z.discriminatedUnion('operation', [
   z.object({ contractVersion: z.literal(1), operation: z.literal('read'), year }).strict(),
