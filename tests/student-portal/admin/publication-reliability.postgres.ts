@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { authTransactionV1 } from '../../../server/student-portal/auth/transaction-v1';
@@ -26,6 +27,7 @@ if (!/^portal801_publication_[a-f0-9]{12}$/u.test(databaseName))
 const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
 const clients: ReturnType<typeof postgres>[] = [];
 let created = false;
+let ownerSql: ReturnType<typeof postgres>;
 let portal: StudentPortalPostgresSqlV1;
 let peer: StudentPortalPostgresSqlV1;
 const queries: { query: string; values: readonly unknown[] }[] = [];
@@ -62,6 +64,7 @@ beforeAll(async () => {
   await cluster.unsafe('CREATE DATABASE ' + databaseName);
   created = true;
   const owner = client();
+  ownerSql = owner;
   await installAdminReadFixtureV2(
     { exec: (query) => owner.unsafe(query, [], { prepare: false }) },
     owner as unknown as StudentPortalPostgresSqlV1,
@@ -104,7 +107,7 @@ async function withYearHeld(mode: 'shared' | 'exclusive', run: () => Promise<voi
   }
 }
 
-it('allows the real admin settings query while another account holds a shared year', async () => {
+it('allows the settings query with scoped publication off while another account holds a shared year', async () => {
   await withYearHeld('shared', async () => {
     const result = await readApiV2(portal).query(readContextV2(), {
       contractVersion: 1,
@@ -115,7 +118,7 @@ it('allows the real admin settings query while another account holds a shared ye
     expect(result.state).toBe('settings');
   });
 });
-it('keeps writer/reset barriers effective for admin readers', async () => {
+it('keeps writer/reset barriers for the fallback reader (scoped publication off)', async () => {
   await withYearHeld('exclusive', async () => {
     const result = await readApiV2(portal).query(readContextV2(), {
       contractVersion: 1,
@@ -126,3 +129,26 @@ it('keeps writer/reset barriers effective for admin readers', async () => {
     expect(result.state).toBe('unavailable');
   });
 });
+// Production reads publication and settings with scoped publication on (scoped-v2): one snapshot
+// SELECT that does not wait for the academic-year lock. Last: it installs 0008 and 0013.
+it.each(['publication', 'settings'] as const)(
+  'answers %s with scoped publication on even while the year is held exclusively',
+  async (operation) => {
+    if (operation === 'publication') {
+      for (const name of ['0008_atomic_publication_v2.sql', '0013_publication_inheritance_v1.sql'])
+        await ownerSql.unsafe(readFileSync('migrations/student-portal/' + name, 'utf8'), [], {
+          prepare: false,
+        });
+      await ownerSql.unsafe('UPDATE student_portal.publication_control_v2 SET enabled=true');
+    }
+    await withYearHeld('exclusive', async () => {
+      const result = await readApiV2(portal, { scopedPublication: true }).query(readContextV2(), {
+        contractVersion: 1,
+        operation,
+        scope: READ_CLASS_V2,
+        page: { limit: 50 },
+      });
+      expect(result.state).toBe(operation);
+    });
+  },
+);
