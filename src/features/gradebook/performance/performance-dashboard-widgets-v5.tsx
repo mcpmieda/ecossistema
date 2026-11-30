@@ -177,16 +177,14 @@ function shortSubjectsV5(texts: readonly string[]): string[] {
   });
 }
 
-/** The change of one bar since the trimester before, over its number, in the colour of the bar. */
+/** The change of one bar since the trimester before, over its number: blue up, red down. */
 function DeltaV5({
   now,
   before,
-  bucket,
   period,
 }: {
   readonly now: number;
   readonly before: number | undefined;
-  readonly bucket: 'above' | 'below';
   readonly period: number;
 }) {
   if (before === undefined) return null;
@@ -196,7 +194,7 @@ function DeltaV5({
   else if (change < 0) direction = 'down';
   return (
     <span
-      className={`performance-delta performance-delta--${bucket}`}
+      className="performance-delta"
       data-change={direction}
       title={`${change > 0 ? '+' : ''}${change} em relação ao ${period}º trimestre`}
     >
@@ -317,7 +315,7 @@ function ComponentBarsV5({
           </header>
           <div className="performance-bars__student-groups">
             <section
-              className={`performance-bars__student-group performance-bars__student-group--${selectedBucket}`}
+              className="performance-bars__student-group"
               aria-label={`${selectedStudents.length} estudante(s) ${bucketText}`}
             >
               {selectedStudents.length > 0 ? (
@@ -400,12 +398,7 @@ function ComponentBarsV5({
                       >
                         <span>
                           {previousPeriod !== null ? (
-                            <DeltaV5
-                              now={count}
-                              before={priorCount}
-                              bucket={bucket}
-                              period={previousPeriod}
-                            />
+                            <DeltaV5 now={count} before={priorCount} period={previousPeriod} />
                           ) : null}
                           {count}
                         </span>
@@ -667,12 +660,7 @@ function ClassPanoramaV5({
                 <i className={`performance-legend performance-legend--${tone}`} />
                 <strong>{String(stats[group]).padStart(2, '0')}</strong>
                 {before && previousPeriod !== null ? (
-                  <DeltaV5
-                    now={stats[group]}
-                    before={before[group]}
-                    bucket={tone === 'below' ? 'below' : 'above'}
-                    period={previousPeriod}
-                  />
+                  <DeltaV5 now={stats[group]} before={before[group]} period={previousPeriod} />
                 ) : null}
               </button>
             ))}

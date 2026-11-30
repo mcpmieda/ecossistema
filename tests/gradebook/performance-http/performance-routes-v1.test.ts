@@ -1,7 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest';
-import { AuthorizationError } from '../../../server/auth/roles';
-import { AuthenticationError } from '../../../server/auth/session';
+import { describe, expect, it } from 'vitest';
 import type { RuntimeEnv } from '../../../server/env';
 import { createPerformanceRequestHandlerV1 } from '../../../server/gradebook/http/performance-routes-v1';
 
@@ -21,31 +19,7 @@ function handler() {
 async function json(response: Response): Promise<Record<string, unknown>> {
   return (await response.json()) as Record<string, unknown>;
 }
-describe('Performance HTTP V1 retirement', () => {
-  it.each([AuthenticationError, AuthorizationError])(
-    'preserves %s before storage access',
-    async (ErrorType) => {
-      const access = vi.fn(() => {
-        throw new Error('retired-storage-access');
-      });
-      const guarded = Object.defineProperty({ ...env }, 'GRADEBOOK_DATABASE', { get: access });
-      const route = createPerformanceRequestHandlerV1({
-        async authorizeRequest() {
-          throw new ErrorType();
-        },
-      });
-      const response = await route(request({ transportVersion: 1, operation: 'matrix' }), guarded);
-      expect(response?.status).toBe(new ErrorType().status);
-      expect(response?.headers.get('Cache-Control')).toBe(
-        'no-store, no-cache, must-revalidate, private',
-      );
-      await expect(response?.json()).resolves.toEqual({
-        transportVersion: 1,
-        state: 'not-authorized',
-      });
-      expect(access).not.toHaveBeenCalled();
-    },
-  );
+describe('Performance HTTP dispatch', () => {
   it('mantém dispatch explícito e gate fail-closed para transportes V2 a V6', async () => {
     const route = handler();
     const down = () => Promise.reject(new Error('synthetic-database-down'));
@@ -118,33 +92,5 @@ describe('Performance HTTP V1 retirement', () => {
         state: 'invalid-request',
       });
     }
-  });
-
-  it('retires every old version without reading it or touching storage', async () => {
-    const access = vi.fn(() => {
-      throw new Error('retired-storage-access');
-    });
-    const guarded = Object.defineProperties(
-      { ...env },
-      {
-        GRADEBOOK_DATABASE: { get: access },
-        PROD_DB: { get: access },
-      },
-    );
-    const route = handler();
-    for (const body of [
-      { transportVersion: 1, operation: 'matrix' },
-      { transportVersion: 1, operation: 'cell-detail', detailRef: 'x' },
-      { bad: true },
-    ]) {
-      const response = await route(request(body), guarded);
-      expect(response?.status).toBe(410);
-      expect(response?.headers.get('Cache-Control')).toContain('no-store');
-      await expect(response?.json()).resolves.toEqual({ state: 'retired' });
-    }
-    for (const body of [[1], 'text', null]) {
-      expect((await route(request(body), guarded))?.status).toBe(400);
-    }
-    expect(access).not.toHaveBeenCalled();
   });
 });

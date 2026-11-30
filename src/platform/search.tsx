@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Chip, Kbd, Label, SearchField, Surface } from '@heroui/react';
+import { Button, Chip, Label, SearchField, Surface } from '@heroui/react';
 import { Search, X } from 'lucide-react';
 import type { CoreModuleContract } from '../../shared/platform-contract';
 import { buildSearchItems, filterSearchItems, type PlatformSearchItem } from './search-model';
@@ -70,13 +70,11 @@ function InlineSearchField({
   query,
   setQuery,
   onFocus,
-  showShortcut = false,
 }: Readonly<{
   inputRef: React.RefObject<HTMLInputElement | null>;
   query: string;
   setQuery: (value: string) => void;
   onFocus: () => void;
-  showShortcut?: boolean;
 }>) {
   return (
     <SearchField
@@ -91,11 +89,6 @@ function InlineSearchField({
         <SearchField.SearchIcon />
         <SearchField.Input ref={inputRef} placeholder="Buscar no Centro" onFocus={onFocus} />
         <SearchField.ClearButton />
-        {showShortcut && (
-          <Kbd variant="light" className="platform-search-shortcut shrink-0">
-            <Kbd.Content>Ctrl K</Kbd.Content>
-          </Kbd>
-        )}
       </SearchField.Group>
     </SearchField>
   );
@@ -181,7 +174,6 @@ export function PlatformSearch({ modules }: Readonly<{ modules: readonly CoreMod
           query={query}
           setQuery={setQuery}
           onFocus={() => setDesktopOpen(true)}
-          showShortcut
         />
         {desktopOpen && hasQuery && (
           <Surface

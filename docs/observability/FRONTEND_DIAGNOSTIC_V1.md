@@ -36,7 +36,7 @@ Qualquer mudança desses limites exige versão/decisão explícita, não relaxam
 ## O que não deve ser reutilizado como receptor
 
 - `server/student-portal/observability/metrics-v1.ts`: métricas numéricas/log-only e fail-open; serve como princípio de minimização, não como armazenamento de falha frontend.
-- `shared/gradebook-import-diagnostics-v1.ts`: diagnóstico enumerado de importação em header; é domínio específico e não recebe eventos genéricos.
+- `shared/gradebook-contracts/imports/import-diagnostics-v1.ts`: diagnóstico enumerado de importação em header; é domínio específico e não recebe eventos genéricos.
 - logs estruturados com `correlationId`: ajudam rastreabilidade, mas não constituem receptor persistente.
 
 ## Hard stop externo

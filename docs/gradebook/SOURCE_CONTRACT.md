@@ -293,7 +293,7 @@ A identidade estrutural das avaliações V2 segue a mesma política: fonte lógi
 
 Nos slots 11–20, o ordinal impresso da coluna não é nome de atividade. Cabeçalho vazio ou igual a `slot - 10`, com parte decimal zero opcional, é metadado sem significado somente quando não há máximo nem nota em nenhum aluno. Máximo, zero, indisponibilidade persistida, descrição não ordinal ou nota de outro aluno preservam o instrumento. O importador normaliza a descrição, não remove slot/valor/histórico; a leitura relacional ignora linhas antigas sem evidência por predicado, sem `DELETE`.
 
-As siglas de apresentação vêm exclusivamente das linhas preenchidas observadas em `CONFIGURAÇÃO`/`CONFIGURAÇÕES!H3:I16`. Ausência no catálogo resulta em sigla ausente, não truncamento ou inicial inventada. Ver [contrato da entrega #646](FINAL2_SOURCE_DESKTOP_646.md).
+As siglas de apresentação vêm exclusivamente das linhas preenchidas observadas em `CONFIGURAÇÃO`/`CONFIGURAÇÕES!H3:I16`. Ausência no catálogo resulta em sigla ausente, não truncamento ou inicial inventada.
 
 ## Implementação e testes
 
@@ -322,7 +322,7 @@ autoriza fusão global de estudantes.
 - Pedido canônico V9 (máximos, células e retenções): `src/features/gradebook/import/canonical-import-v9.ts`.
 - Serviço de importação e escritor relacional: `server/gradebook/application/import/import-service.ts` e `server/gradebook/application/import/relational-import-writer.ts`.
 - Regressão transversal: `tests/gradebook/integration/wave-21-assessment-fidelity-integration.test.ts`.
-- Protocolo privado histórico F1: `docs/gradebook/REAL_DATA_VALIDATION.md`.
+- Protocolo de validação com planilhas reais: `docs/gradebook/REAL_DATA_VALIDATION.md`.
 
 A massa sintética foi ampliada pela #366 exclusivamente com dados sintéticos. #365–#367 não leram arquivo real.
 

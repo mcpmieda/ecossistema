@@ -1,6 +1,5 @@
 import { emptyImportCommitAffectedRowsV1 } from '../../../shared/gradebook-contracts/imports/import-commit-diagnostics-v1';
 import { act, createElement } from 'react';
-import { appendFileSync } from 'node:fs';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -42,7 +41,10 @@ vi.mock('../../../src/features/gradebook/import/canonical-import-v9', () => ({
   createGradebookCanonicalImportRequestV9: mocks.compact,
   unavailableCellsV9: () => 0,
 }));
-vi.mock('../../../src/features/gradebook/import/import-diagnostics-v1', () => ({
+vi.mock('../../../src/features/gradebook/import/import-diagnostics-v1', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../../src/features/gradebook/import/import-diagnostics-v1')
+  >()),
   collectGradebookImportDiagnosticsV1: mocks.diagnostics,
   blockingGradebookImportDiagnosticsV1: mocks.blocking,
   sourceUnavailableGradebookImportDiagnosticsV1: () => [],
@@ -264,9 +266,7 @@ let root: Root;
 let host: HTMLDivElement;
 let flow: ReturnType<typeof useImportBatch>;
 let sequence: string[];
-let probeRenders = 0;
 function Probe({ showTiming = false }: { showTiming?: boolean }) {
-  probeRenders++;
   flow = useImportBatch();
   return showTiming
     ? createElement(TimingDiagnostics, {
@@ -282,7 +282,6 @@ beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.spyOn(console, 'info').mockImplementation(() => undefined);
   sequence = [];
-  probeRenders = 0;
   mocks.diagnostics.mockReturnValue([]);
   mocks.blocking.mockReturnValue([]);
   mocks.refreshYears.mockResolvedValue(undefined);
@@ -519,21 +518,12 @@ describe('Bounded per-file canonical queue (V9)', () => {
       await act(async () => flow.handleFiles(files(count)));
       const fullCount = () =>
         stringify.mock.calls.filter(([value]) => value?.reportVersion === 1).length;
-      const eventSerializations = stringify.mock.calls.filter(
-        ([value]) => value?.version === 2,
-      ).length;
       expect(fullCount()).toBe(0);
-      const startedAt = performance.now();
-      const legacyTail = (flow as unknown as { timingDiagnostics?: string[] }).timingDiagnostics;
-      const text = legacyTail ? legacyTail.join('\n') : flow.getTimingReport();
-      const exportMs = performance.now() - startedAt;
-      const copied = legacyTail
-        ? null
-        : (JSON.parse(text) as ReturnType<ImportTimingReportV1['snapshot']>);
-      if (copied) {
-        expect(fullCount()).toBe(1);
-        expect(copied.runs[0]!.files).toHaveLength(count);
-      }
+      const copied = JSON.parse(flow.getTimingReport()) as ReturnType<
+        ImportTimingReportV1['snapshot']
+      >;
+      expect(fullCount()).toBe(1);
+      expect(copied.runs[0]!.files).toHaveLength(count);
       expect(mocks.persist).toHaveBeenCalledTimes(count);
       expect(mocks.audit).toHaveBeenCalledTimes(count);
       expect(mocks.persist.mock.calls.map(([value]) => value)).toEqual(
@@ -544,26 +534,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
           (value) => value.state === 'completed' && value.response.state === 'no-changes',
         ),
       ).toBe(true);
-      const measurement = JSON.stringify({
-        scenario: 'G6-observability',
-        files: count,
-        n: 1,
-        implementation: legacyTail ? 'baseline' : 'candidate',
-        reports: copied?.runs.length ?? 0,
-        essentialPositions: copied?.runs[0]!.files.length ?? 0,
-        recentEvents: copied?.runs[0]!.recentEvents.length ?? legacyTail!.length,
-        exportBytes: new TextEncoder().encode(text).byteLength,
-        eventSerializations,
-        fullSerializationsBeforeCopy: 0,
-        fullSerializationsAfterCopy: fullCount(),
-        exportMs: Math.round(exportMs * 1000) / 1000,
-        probeRenders,
-        auditCalls: mocks.audit.mock.calls.length,
-        persistenceCalls: mocks.persist.mock.calls.length,
-      });
-      console.log(measurement);
-      if (process.env.IMPORT_TIMING_MEASUREMENT_PATH_V1)
-        appendFileSync(process.env.IMPORT_TIMING_MEASUREMENT_PATH_V1, measurement + '\n');
     },
   );
 
@@ -772,17 +742,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(flow.pendingPersistenceCount).toBe(0);
     expect(mocks.persist.mock.calls.map(([value]) => value.manifest.fileName)).toEqual(
       Array.from({ length: 18 }, (_, index) => `sintetico-${index}.xlsb`),
-    );
-    // This controlled clock proves scheduling under equal injected costs, not real network latency.
-    console.log(
-      JSON.stringify({
-        scenario: 'M07-browser-controlled-clock',
-        executions: 1,
-        localCostMs: 3,
-        auditCostMs: 80,
-        persistenceCostMs: 5,
-        ...measured,
-      }),
     );
   });
 
@@ -1306,6 +1265,37 @@ describe('Bounded per-file canonical queue (V9)', () => {
       ),
     ).toBe(true);
     expect(flow.pendingPersistenceCount).toBe(0);
+  });
+
+  it('records students the database left out in the Auditoria after the write answers', async () => {
+    mocks.persist.mockResolvedValueOnce({
+      response: {
+        transportVersion: 9,
+        state: 'applied',
+        summary: { committedWrites: { academicRecordVersions: 0, total: 0 } },
+        warnings: [
+          { code: 'student-not-in-relation', classCode: '6A', number: 7 },
+          { code: 'student-name-mismatch', classCode: '6A', number: 8 },
+        ],
+      },
+      serverMs: null,
+    });
+    await act(async () => flow.handleFiles(files(1)));
+    expect(mocks.audit).toHaveBeenCalledTimes(2);
+    expect(mocks.audit.mock.calls[0]![0].diagnostics).toEqual([]);
+    expect(
+      mocks.audit.mock.calls[1]![0].diagnostics.map(
+        (value: { code: string; classCode: string; studentNumber: number }) => [
+          value.code,
+          value.classCode,
+          value.studentNumber,
+        ],
+      ),
+    ).toEqual([
+      ['student-not-in-relation', '6A', 7],
+      ['student-name-mismatch', '6A', 8],
+    ]);
+    expect(flow.persistence['file:0']?.state).toBe('completed');
   });
 
   it('audits a Relação only after its first materialization is confirmed', async () => {

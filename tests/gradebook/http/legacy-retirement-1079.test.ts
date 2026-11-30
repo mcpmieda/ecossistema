@@ -20,6 +20,13 @@ const cases = [
     expected: retired,
   },
   {
+    name: 'workspace-maintenance-v1',
+    path: 'operational-workspace',
+    handler: handleOperationalWorkspaceRequestV1,
+    body: { maintenanceVersion: 1, operation: 'teacher-state' },
+    expected: retired,
+  },
+  {
     name: 'performance-v1',
     path: 'performance',
     handler: handlePerformanceRequestV1,
@@ -159,4 +166,23 @@ describe.each(cases)('legacy retirement #1079 $name', ({ path, handler, body, ex
     await expect(response.json()).resolves.toEqual(expected);
     expect(access).not.toHaveBeenCalled();
   });
+});
+
+describe('retired Gradebook endpoints without a route', () => {
+  it.each(['audit-workspace', 'bulletins', 'reports'])(
+    'answers 404 for %s without opening storage',
+    async (path) => {
+      const { env, access } = environment('production');
+      const binding = new Proxy({}, { get: access });
+      for (const key of ['GRADEBOOK_D1', 'GRADEBOOK_DATABASE', 'PROD_DB']) {
+        Object.defineProperty(env, key, { value: binding, configurable: true, enumerable: true });
+      }
+      const response = await onRequest({
+        env,
+        request: request(path, env.OFFICIAL_ORIGIN, { contractVersion: 1 }),
+      } as never);
+      expect(response.status).toBe(404);
+      expect(access).not.toHaveBeenCalled();
+    },
+  );
 });

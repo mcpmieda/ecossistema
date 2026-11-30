@@ -12,18 +12,10 @@
   align-items: center;
   gap: 0.5rem 0.75rem;
 }
-.pa-admin-header > :last-child:not(button) {
-  flex-basis: 100%;
-}
 .pa-admin-page > header h1 {
   font-size: clamp(1.4rem, 2.2vw, 2rem);
   font-weight: 650;
   letter-spacing: -0.03em;
-}
-.pa-admin-page > header p {
-  margin-top: 0.4rem;
-  color: var(--muted);
-  font-size: 0.9rem;
 }
 .pa-admin-content {
   min-width: 0;

@@ -1,9 +1,10 @@
 // @vitest-environment node
 import {
+  installCurrentGradebookSchemaV1,
   installResetSchemaFixtureV1,
   installReconciliationSchemaFixtureV1,
+  pgliteGradebookSqlV1,
 } from '../../student-portal/year-reset/schema-fixture';
-import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGradebookImportService } from '../../../server/gradebook/application/import/import-service';
@@ -13,16 +14,12 @@ import { createPerformanceDashboardV5 } from '../../../server/gradebook/applicat
 import {
   createGradebookPostgresDatabaseFromSqlV1,
   type GradebookPostgresDatabaseV1,
-  type GradebookPostgresQuerySqlV1,
-  type GradebookPostgresSqlV1,
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import type {
   GradebookNotesImportRequestV9,
   GradebookRelationImportRequestV9,
 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 
-type Row = Record<string, unknown>;
-const migrations = 'migrations/gradebook-simplified/';
 const manifest = (fileName: string, digit: string) => ({
   fileName,
   sha256: digit.repeat(64),
@@ -32,43 +29,19 @@ const manifest = (fileName: string, digit: string) => ({
 let pg: PGlite;
 let database: GradebookPostgresDatabaseV1;
 
-async function execute(
-  client: Pick<PGlite, 'query'>,
-  query: string,
-  values: readonly unknown[] = [],
-) {
-  const result = await client.query<Row>(query, [...values]);
-  return Object.assign(result.rows, { count: result.affectedRows ?? result.rows.length });
-}
-
 beforeAll(async () => {
   pg = new PGlite();
-  await pg.exec(readFileSync(`${migrations}0001_current_schema.sql`, 'utf8'));
-  await pg.exec('CREATE ROLE gradebook_app NOLOGIN NOSUPERUSER NOBYPASSRLS;');
-  for (const migration of [
-    '0003_council_session_v3.sql',
-    '0004_council_v3_least_privilege.sql',
-    '0005_relational_bulletin_snapshot_v2.sql',
-    '0006_import_diagnostic_treatment_v1.sql',
-    '0007_multiyear_rr_v1.sql',
-    '0009_granular_observations_names_v1.sql',
-    '0021_vinculo_fora_da_relacao_v1.sql',
-  ])
-    await pg.exec(readFileSync(`${migrations}${migration}`, 'utf8'));
-  const sql: GradebookPostgresSqlV1 = {
-    unsafe: (query, values = []) => execute(pg, query, values),
-    begin: (operation) =>
-      pg.transaction((client) => {
-        const transaction: GradebookPostgresQuerySqlV1 = {
-          unsafe: (query, values = []) => execute(client, query, values),
-        };
-        return operation(transaction);
-      }),
-    end: () => pg.close(),
-  };
+  await installCurrentGradebookSchemaV1(pg);
   await installResetSchemaFixtureV1(pg);
   await installReconciliationSchemaFixtureV1(pg);
-  database = createGradebookPostgresDatabaseFromSqlV1(sql);
+  database = createGradebookPostgresDatabaseFromSqlV1(pgliteGradebookSqlV1(pg));
+  const service = createGradebookImportService(database);
+  await expect(service.execute(relation(2026, 'T26', 'a'))).resolves.toMatchObject({
+    state: 'applied',
+  });
+  await expect(service.execute(relation(2025, 'T25', 'b'))).resolves.toMatchObject({
+    state: 'applied',
+  });
 }, 30_000);
 
 afterAll(async () => {
@@ -135,14 +108,6 @@ function notes2025(): GradebookNotesImportRequestV9 {
 
 describe('materialização multi-ano e R/R terminal', () => {
   it('materializa anos pela Relação e mantém homônimos com IDs anuais distintos', async () => {
-    const service = createGradebookImportService(database);
-    await expect(service.execute(relation(2026, 'T26', 'a'))).resolves.toMatchObject({
-      state: 'applied',
-    });
-    await expect(service.execute(relation(2025, 'T25', 'b'))).resolves.toMatchObject({
-      state: 'applied',
-    });
-
     const rows = (
       await pg.query<{ id: number; ano: number }>(
         "SELECT id,ano FROM gradebook.aluno WHERE nome='ALUNO HOMONIMO TESTE' ORDER BY ano DESC",

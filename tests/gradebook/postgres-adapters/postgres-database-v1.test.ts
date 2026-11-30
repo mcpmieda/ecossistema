@@ -1,10 +1,11 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createGradebookPostgresDatabaseFromSqlV1,
   type GradebookPostgresQuerySqlV1,
   type GradebookPostgresSqlV1,
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
+import { lazyGradebookDatabaseV1 } from '../../../server/gradebook/persistence/postgres/lazy-gradebook-database-v1';
 import { postgresJsonTextV1 } from '../../../server/gradebook/persistence/postgres/postgres-values-v1';
 
 type Row = Record<string, unknown>;
@@ -76,15 +77,51 @@ class SyntheticPostgresSqlV1 implements GradebookPostgresSqlV1 {
 }
 
 describe('gradebook native PostgreSQL database adapter', () => {
-  it('exposes only native ports on the database and transaction', async () => {
-    const database = createGradebookPostgresDatabaseFromSqlV1(new SyntheticPostgresSqlV1());
-    for (const target of [database, await database.transaction(async (tx) => tx)]) {
-      for (const retired of ['prepare', 'bind', 'exec', 'batch']) {
-        expect(retired in target).toBe(false);
+  it('exposes only native ports on the database, transaction and lazy connection', async () => {
+    const sql = new SyntheticPostgresSqlV1();
+    const database = createGradebookPostgresDatabaseFromSqlV1(sql);
+    const create = vi.fn(async () => database);
+    const lazy = lazyGradebookDatabaseV1(create);
+    for (const target of [database, await database.transaction(async (tx) => tx), lazy]) {
+      for (const retired of ['prepare', 'bind', 'exec', 'batch', 'execute']) {
+        expect(retired in target, retired).toBe(false);
       }
       expect(typeof target.query).toBe('function');
       expect(typeof target.executeNative).toBe('function');
     }
+    expect(create).not.toHaveBeenCalled();
+    expect(sql.calls).toEqual([]);
+    await lazy.close();
+  });
+
+  it('retains sanitized failure diagnostics through the lazy connection', async () => {
+    const cause = Object.assign(new Error('permission denied for table example'), {
+      code: '42501',
+    });
+    const sql = new SyntheticPostgresSqlV1();
+    sql.failNext(cause);
+    let opens = 0;
+    const database = lazyGradebookDatabaseV1(async () => {
+      opens++;
+      return createGradebookPostgresDatabaseFromSqlV1(sql);
+    });
+    expect(opens).toBe(0);
+    await expect(
+      database.executeNative('DELETE FROM gradebook.example WHERE version=$1', [4]),
+    ).rejects.toBe(cause);
+    expect(opens).toBe(1);
+    expect(database.lastFailure()).toEqual({
+      operation: 'DELETE',
+      relation: 'example',
+      errorType: 'Error',
+      sqlState: '42501',
+      category: 'permission',
+    });
+    await database.close();
+    expect(sql.closed).toBe(true);
+    await expect(database.executeNative('SELECT 1', [])).rejects.toThrow(
+      'gradebook-request-database-closed',
+    );
   });
 
   it('passes SQL byte for byte without rewriting literals, whitespace or bound values', async () => {

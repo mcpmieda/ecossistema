@@ -143,7 +143,7 @@ describe('rule 14 in the manual import', () => {
       isGradebookImportPersistenceResponseV9({
         transportVersion: 9,
         state: 'applied',
-        summary: {},
+        summary: { committedWrites: { academicRecordVersions: 0, total: 0 } },
         warnings: [{ code: 'student-name-mismatch', classCode: 'SYN-A', number: 12 }],
       }),
     ).toBe(true);

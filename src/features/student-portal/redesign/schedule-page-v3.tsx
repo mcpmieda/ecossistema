@@ -43,6 +43,7 @@ import { PAGE_LOADING_V3 } from './page-loading-v3';
 import { subjectStyleV3 } from './subject-style-v3';
 import { CoffeeIconV3, FlagIconV3, type ScheduleIconV3 } from './schedule-icons-v3';
 import { officialSubjectV1 } from '../../../../shared/student-portal-contracts/official-subjects-v1';
+import './schedule-page-v3.css';
 
 /*
  * Horário in a page of its own: the weekly grid of the student's class as the Smecel has it, read
@@ -459,7 +460,7 @@ const rowStateClassV3 = (clock: RowClockV3, item: { start: string; end: string }
 /*
  * A row of the day: on the left, the day's timeline, one line from the
  * first row to the last, a dot on what is already over today and the red one, beating, on what goes
- * on now (redesign-v3.css, .pa3-schedule-rail); then the card in the subject's colour (the break's
+ * on now (schedule-page-v3.css, .pa3-schedule-rail); then the card in the subject's colour (the break's
  * amber, the parada's slate): its icon, moving while it goes on, "3ª aula" over the name, the time on
  * the right. A free position is an empty dashed card.
  */

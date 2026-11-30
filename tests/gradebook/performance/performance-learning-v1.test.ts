@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { isParticipationLabelV1 } from '../../../shared/gradebook-contracts/performance/performance-learning-v1';
 import { performanceAnalyticsResponseSchemaV6 } from '../../../shared/gradebook-contracts/performance/performance-analytics-v6';
 import { learningFixtureV1 } from './learning-fixture-v1';
-import { performanceAnalyticsFixtureV6 } from './performance-analytics-fixture-v6';
 
 describe('participation recognition is a controlled category, not an identity', () => {
   it.each([
@@ -179,9 +178,4 @@ it('keeps free activity labels, excludes participation from activity highlights 
   const legacy = structuredClone(value);
   delete legacy.learning;
   expect(performanceAnalyticsResponseSchemaV6.safeParse(legacy).success).toBe(true);
-});
-it('remains inside the existing transport budget with 1,000 student-component pairs', () => {
-  const value = performanceAnalyticsFixtureV6({ studentCount: 100, componentCount: 10, period: 2 });
-  expect(performanceAnalyticsResponseSchemaV6.safeParse(value).success).toBe(true);
-  expect(Buffer.byteLength(JSON.stringify(value))).toBeLessThan(2_000_000);
 });

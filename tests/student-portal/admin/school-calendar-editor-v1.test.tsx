@@ -46,6 +46,9 @@ const confirmImmediate = async () => {
 const chip = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}`, 'u') });
 const day = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}:`, 'u') });
 
+// jsdom has no pointer capture, which a touch on a day releases.
+Element.prototype.releasePointerCapture ??= () => undefined;
+
 afterEach(() => {
   cleanup();
 });

@@ -30,7 +30,7 @@ Evitar ambientes paralelos e baterias sintéticas extensas que dupliquem trabalh
 
 Mesmo repositório, shell, identidade e autorização do Centro. A #613 concluiu a reconstrução e o cutover da persistência simplificada; isso não equivale a homologar todos os painéis.
 
-Comece por [`AGENTS.md`](AGENTS.md), [`docs/gradebook/README.md`](docs/gradebook/README.md) e [`COMECE_AQUI.md`](docs/gradebook/COMECE_AQUI.md).
+Comece por [`AGENTS.md`](AGENTS.md) e [`docs/gradebook/README.md`](docs/gradebook/README.md).
 
 Programa #182: FINAL-1 #633 (runtime e documentação), FINAL-2 #634 (Desempenho), FINAL-3 #635 (Conselho), FINAL-4 #406 (piloto integral). Aceite acadêmico #347; entrega institucional #596. Não reiniciar as primeiras issues históricas #193–#195.
 
@@ -43,7 +43,6 @@ O [mapa dos consumidores](docs/gradebook/CONSUMER_MAP.md) separa caminhos relaci
 - `server/`: backend, Microsoft Graph, serviços e persistência acadêmica.
 - `shared/`: contratos compartilhados.
 - `tests/`: testes sintéticos de domínio, integração e interfaces.
-- `docs/gradebook/`: memória técnica e operacional vigente.
-- `Aprendizados/`: conhecimento e código arquivado fora do runtime.
+- `docs/gradebook/`: documentação técnica e operacional vigente do Banco; o histórico fica no Git.
 
 Dados acadêmicos reais, credenciais e arquivos privados não entram no Git, na CI nem em evidências públicas.

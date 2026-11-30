@@ -86,6 +86,7 @@ nome e tentativas de reassociação. Não reparar duplicatas trocando UUIDs.
   `studentIdentityRequestV1`).
 - Resolução: `student_photos.resolve_student_v1`, chamada por
   `PhotoCatalogRepositoryV1.resolve` (`server/student-photos/catalog-repository-v1.ts`).
+- Até 500 referências por chamada, um ano explícito, um SELECT parametrizado.
 - Origem Banco: `{source:'gradebook', academicYear, studentIds:[inteiros]}`.
 - Origem Portal: `{source:'portal', academicYear, accountIds:[UUIDs de conta]}`.
 - Ambas devolvem o mesmo `studentUid`.

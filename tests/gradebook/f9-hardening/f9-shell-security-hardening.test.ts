@@ -26,6 +26,18 @@ const surfaceRoots = [
 
 const academicFrontendFiles = surfaceRoots.flatMap(sourceFiles);
 const academicFrontend = academicFrontendFiles.map(source).join('\n');
+// Academic consumers outside the surface roots: year, shell, settings, Painel accounts and Auditoria.
+const importDiagnosticsClient = 'src/features/gradebook/import/import-diagnostics-client-v1.ts';
+const otherAcademicFrontend = [
+  'src/platform/gradebook-year-provider.tsx',
+  'src/platform/gradebook-workspace-shell.tsx',
+  'src/platform/gradebook-council-surface.tsx',
+  'src/platform/pages.tsx',
+  'src/features/student-portal-admin/accounts/accounts-client-v2.ts',
+  importDiagnosticsClient,
+]
+  .map(source)
+  .join('\n');
 
 const handlers = [
   'server/gradebook/http/operational-workspace-routes-v1.ts',
@@ -103,17 +115,31 @@ describe('F9 — shell, isolamento e code splitting', () => {
     expect(shell).toContain('min-w-0');
     expect(shell).not.toContain('min-w-[1024px]');
   });
+
+  it('mantém o Desempenho em HeroUI e sem regra acadêmica nos widgets', () => {
+    const widgets = source(
+      'src/features/gradebook/performance/performance-dashboard-widgets-v5.tsx',
+    );
+
+    expect(
+      source('src/features/gradebook/performance/relational-performance-page-v2.tsx'),
+    ).not.toContain('<select');
+    expect(widgets).not.toContain('minimumApprovalMilli');
+    expect(widgets).not.toContain('valueMilli >=');
+  });
 });
 
 describe('F9 — privacidade, auth e transporte', () => {
   it('proíbe storage acadêmico persistente e service worker/cache nos consumidores acadêmicos', () => {
-    expect(academicFrontend).not.toMatch(
+    expect(`${academicFrontend}\n${otherAcademicFrontend}`).not.toMatch(
       /localStorage|sessionStorage|indexedDB|IDBDatabase|CacheStorage|caches\.open|navigator\.serviceWorker|serviceWorker\.register/u,
     );
   });
 
   it('mantém fetch acadêmico no-store em todo cliente dos consumidores acadêmicos', () => {
-    const clients = academicFrontendFiles.filter((path) => source(path).includes('fetch('));
+    const clients = [...academicFrontendFiles, importDiagnosticsClient].filter((path) =>
+      source(path).includes('fetch('),
+    );
 
     // Operational workspace, Council and the one fetch shared by the three performance reads.
     expect(clients.length).toBeGreaterThanOrEqual(3);
@@ -138,7 +164,7 @@ describe('F9 — privacidade, auth e transporte', () => {
     for (const path of handlers) {
       const handler = source(path);
       expect(handler, path).toContain('requireAuth');
-      expect(handler, path).toContain('authorizeGradebookRuntimeV1');
+      expect(handler, path).toMatch(/authorizeGradebookRuntimeV1\(session, \[[^\]]*'desempenho'/u);
       expect(handler, path).toContain('enforceOfficialOrigin');
       expect(handler, path).toContain('enforceWriteOrigin');
       expect(handler, path).toMatch(/\b(?:NO_STORE_HEADERS_V1|noStoreJsonV1|noStoreResponseV1)\b/u);
@@ -163,9 +189,12 @@ describe('F9 — privacidade, auth e transporte', () => {
     expect(bindingAccess).toBeGreaterThan(providerGate);
   });
 
-  it('não introduz retry automático de decisão do Conselho', () => {
+  it('não introduz retry automático de escrita acadêmica', () => {
     const council = source('src/features/gradebook/council/relational-council-page-v3.tsx');
 
-    expect(council).not.toMatch(/setInterval|retryDecision|retryEmit|autoRetry/u);
+    expect(council).not.toContain('setInterval');
+    expect(`${academicFrontend}\n${otherAcademicFrontend}`).not.toMatch(
+      /retryDecision|retryEmit|autoRetry/u,
+    );
   });
 });

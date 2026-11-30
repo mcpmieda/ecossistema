@@ -4,7 +4,7 @@ A Parte 1 (#701/#715) e as 18 entregas da Parte 2 (#743–#760, mãe #742) estã
 
 **Estado operacional deliberado:** o produto está publicado e tecnicamente aceito, mas permanece fechado para abertura escolar geral. População global desabilitada, nenhum acesso explicitamente habilitado, nenhuma sessão válida e nenhum período publicado ou pendente. As três projeções históricas da massa de teste foram preservadas, sem ficarem acessíveis enquanto essas guardas estiverem fechadas.
 
-G-C passou. G-B foi aceito pelo responsável após o fluxo produtivo real de redefinição, QR, PIN, senha, entrada, saída e reentrada; testes físicos de câmera, impressão, Narrador e a matriz ampla de dispositivos ficaram explicitamente adiados, sem PASS presumido. G-P passou para a publicação técnica fechada por política; isso não autoriza população, períodos, distribuição de QR ou acesso geral. Uma abertura futura exige decisão institucional específica e o roteiro de [operação](../../server/student-portal/observability/OPERATIONS_V1.md).
+G-C passou. G-B foi aceito pelo responsável após o fluxo produtivo real de redefinição, QR, PIN, senha, entrada, saída e reentrada; testes físicos de câmera, impressão, Narrador e a matriz ampla de dispositivos ficaram explicitamente adiados, sem PASS presumido. G-P passou para a publicação técnica fechada por política; isso não autoriza população, períodos, distribuição de QR ou acesso geral. Uma abertura futura exige decisão institucional específica e o roteiro de [operação](OPERATIONS_V1.md).
 
 ## Baseline e evidência
 

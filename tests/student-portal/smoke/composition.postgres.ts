@@ -16,6 +16,12 @@ import {
   sessionResponseV1,
 } from '../../../shared/student-portal-contracts/auth-v1';
 
+// The production Worker's date and flags (audit MAN-087).
+const PORTAL_CONFIG_V1 = JSON.parse(readFileSync('wrangler.student-portal.jsonc', 'utf8')) as {
+  compatibility_date: string;
+  compatibility_flags: string[];
+};
+
 const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
 if (
   target.protocol !== 'postgres:' ||
@@ -116,8 +122,8 @@ beforeAll(async () => {
           name: 'portal',
           modules: true,
           script: readFileSync(join(directory, 'index.js'), 'utf8'),
-          compatibilityDate: '2026-09-11',
-          compatibilityFlags: ['nodejs_compat'],
+          compatibilityDate: PORTAL_CONFIG_V1.compatibility_date,
+          compatibilityFlags: PORTAL_CONFIG_V1.compatibility_flags,
           hyperdrives: { PORTAL_DB: restricted.toString() },
           bindings: {
             PORTAL_ENVIRONMENT: 'production',
@@ -155,8 +161,8 @@ beforeAll(async () => {
           name: 'caller',
           modules: true,
           script: readFileSync(join(directory, 'caller-worker.js'), 'utf8'),
-          compatibilityDate: '2026-09-11',
-          compatibilityFlags: ['nodejs_compat'],
+          compatibilityDate: PORTAL_CONFIG_V1.compatibility_date,
+          compatibilityFlags: PORTAL_CONFIG_V1.compatibility_flags,
           serviceBindings: {
             SELF: { name: 'portal', entrypoint: 'PortalSelfEntrypoint' },
             ADMIN: { name: 'portal', entrypoint: 'PortalAdminEntrypoint' },

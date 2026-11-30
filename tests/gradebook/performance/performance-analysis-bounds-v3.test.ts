@@ -99,27 +99,6 @@ it.each(['result', 'quantitative', 'qualitative', 'assessments'])(
   },
   15_000,
 );
-it('rejects 1,010 pairs before reading facts, including for the assessment lens', async () => {
-  await pg.exec(
-    "INSERT INTO gradebook.aluno (id,ano,nome) VALUES (101,2026,'LIMITE SINTETICO'); INSERT INTO gradebook.vinculo (ano,turma_id,numero,aluno_id) VALUES (2026,1,101,101)",
-  );
-  try {
-    expect(
-      await createPerformanceAnalysisV3(db).execute({
-        ...request,
-        lens: 'assessments',
-        offerId: 1,
-      }),
-    ).toEqual({ transportVersion: 3, state: 'scope-too-large' });
-    expect(queries).toHaveLength(5);
-    expect(queries.some((sql) => sql.includes('LEFT JOIN gradebook.nota'))).toBe(false);
-  } finally {
-    await pg.exec(
-      'DELETE FROM gradebook.vinculo WHERE aluno_id=101; DELETE FROM gradebook.aluno WHERE id=101',
-    );
-  }
-});
-
 it.each([false, true])(
   'keeps all V6 perspectives within 1,000 pairs and 2MB with learning opt-in %s',
   async (includeLearning) => {

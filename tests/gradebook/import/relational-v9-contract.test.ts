@@ -125,7 +125,7 @@ describe('gradebook relational import v9', () => {
     const response = {
       transportVersion: 9,
       state: 'applied',
-      summary: {},
+      summary: { committedWrites: { academicRecordVersions: 0, total: 1 } },
       warnings: [{ code: 'movement-spelling', classCode: '7A', number: 2, relatedClassCode: '7B' }],
     };
     expect(isGradebookImportPersistenceResponseV9(response)).toBe(true);
@@ -135,6 +135,12 @@ describe('gradebook relational import v9', () => {
         warnings: [{ ...response.warnings[0], studentName: 'SYNTHETIC NAME' }],
       }),
     ).toBe(false);
+  });
+  it('rejects a written answer without the counts the screen shows', () => {
+    for (const summary of [{}, { committedWrites: { total: 1 } }, { committedWrites: null }])
+      expect(
+        isGradebookImportPersistenceResponseV9({ transportVersion: 9, state: 'applied', summary }),
+      ).toBe(false);
   });
   it('normalizes relation statuses without persisting NOVATO', () => {
     expect(parseRelationStatusV9(' NOVATO ')).toEqual([0]);

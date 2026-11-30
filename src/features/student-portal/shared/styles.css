@@ -5,15 +5,11 @@
 @import 'tw-animate-css';
 @import '@heroui/styles/base' layer(base);
 @import '@heroui/styles/base/scrollbar.css' layer(base);
-@import '@heroui/styles/components/close-button.css' layer(components);
 @import '@heroui/styles/components/description.css' layer(components);
-@import '@heroui/styles/components/field-error.css' layer(components);
 @import '@heroui/styles/components/label.css' layer(components);
-@import '@heroui/styles/components/link.css' layer(components);
 @import '@heroui/styles/components/tabs.css' layer(components);
 @import '@heroui/styles/components/button.css' layer(components);
 @import '@heroui/styles/components/toggle-button.css' layer(components);
-@import '@heroui/styles/components/toggle-button-group.css' layer(components);
 @import '@heroui/styles/components/list-box-item.css' layer(components);
 @import '@heroui/styles/components/list-box-section.css' layer(components);
 @import '@heroui/styles/components/list-box.css' layer(components);
@@ -24,8 +20,6 @@
 @import '@heroui/styles/components/checkbox.css' layer(components);
 @import '@heroui/styles/components/input-otp.css' layer(components);
 @import '@heroui/styles/components/card.css' layer(components);
-@import '@heroui/styles/components/header.css' layer(components);
-@import '@heroui/styles/components/separator.css' layer(components);
 @import '@heroui/styles/components/surface.css' layer(components);
 @import '@heroui/styles/components/scroll-shadow.css' layer(components);
 @import '@heroui/styles/themes/default' layer(theme);

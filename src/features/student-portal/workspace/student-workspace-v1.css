@@ -5,10 +5,6 @@
   padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
 }
 
-.pa-student-workspace > [role='tabpanel'] {
-  min-width: 0;
-}
-
 .pa-workspace-view,
 .pa-subject-body {
   display: grid;
@@ -70,7 +66,7 @@
 
 .pa-boletim-section {
   width: 100%;
-  max-width: 58rem;
+  max-width: 56rem;
   min-width: 0;
   margin-inline: auto;
 }
@@ -125,7 +121,6 @@
 
 .pa-workspace-eyebrow {
   margin: 0 0 0.2rem;
-  color: #2563eb;
   font-size: 0.72rem;
   line-height: 1.3;
   font-weight: 700;
@@ -140,45 +135,11 @@
   overflow: visible;
 }
 
-/* Boletim entrance: each subject rises in slightly after the previous one (up to ~0.5 s). */
+/* Boletim entrance: each subject rises in slightly after the previous one (up to ~0.5 s; --row is
+   the row's place, capped by the list). Once risen the row is free again, so its press shows. */
 .pa-list-enter .pa-workspace-list [role='option'] {
-  animation: pa-list-row-in 420ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
-}
-.pa-list-enter .pa-workspace-list [role='option']:nth-child(2) {
-  animation-delay: 95ms;
-}
-.pa-list-enter .pa-workspace-list [role='option']:nth-child(3) {
-  animation-delay: 130ms;
-}
-.pa-list-enter .pa-workspace-list [role='option']:nth-child(4) {
-  animation-delay: 165ms;
-}
-.pa-list-enter .pa-workspace-list [role='option']:nth-child(5) {
-  animation-delay: 200ms;
-}
-.pa-list-enter .pa-workspace-list [role='option']:nth-child(6) {
-  animation-delay: 235ms;
-}
-.pa-list-enter .pa-workspace-list [role='option']:nth-child(7) {
-  animation-delay: 270ms;
-}
-.pa-list-enter .pa-workspace-list [role='option']:nth-child(8) {
-  animation-delay: 305ms;
-}
-.pa-list-enter .pa-workspace-list [role='option']:nth-child(9) {
-  animation-delay: 340ms;
-}
-.pa-list-enter .pa-workspace-list [role='option']:nth-child(10) {
-  animation-delay: 375ms;
-}
-.pa-list-enter .pa-workspace-list [role='option']:nth-child(11) {
-  animation-delay: 410ms;
-}
-.pa-list-enter .pa-workspace-list [role='option']:nth-child(12) {
-  animation-delay: 445ms;
-}
-.pa-list-enter .pa-workspace-list [role='option']:nth-child(n + 13) {
-  animation-delay: 445ms;
+  animation: pa-list-row-in 420ms cubic-bezier(0.22, 1, 0.36, 1) calc(60ms + var(--row, 0) * 35ms)
+    backwards;
 }
 @keyframes pa-list-row-in {
   from {
@@ -211,8 +172,8 @@
 }
 .pa-workspace-list [data-hovered='true'] .pa-list-chevron,
 .pa-workspace-list [data-pressed='true'] .pa-list-chevron {
-  color: #1d4ed8;
-  transform: translateX(2px);
+  color: var(--chevron-peak) !important; /* NOSONAR hover and press win over the arrows' wave */
+  transform: translateX(2px) !important; /* NOSONAR hover and press win over the arrows' wave */
 }
 
 .pa-subject-icon {
@@ -235,7 +196,7 @@
 
 .pa-workspace-list {
   width: 100%;
-  margin-top: 0.8rem;
+  margin-top: 0.4rem;
 }
 
 .pa-workspace-list-copy {
@@ -245,11 +206,7 @@
 
 /* Quiet tinted header: the tone lives in the number and chip, not in a saturated fill. */
 .pa-score-card {
-  --pa-score-accent: #1d4ed8;
-  --pa-score-surface: #fff;
   --pa-score-border: #e2e8f0;
-  --pa-score-status-surface: #f1f5f9;
-  --pa-score-status-border: #cbd5e1;
   width: 100%;
   min-width: 0;
   max-width: 40rem;
@@ -263,15 +220,9 @@
   box-shadow: 0 10px 28px -22px rgb(15 46 101 / 0.4);
 }
 
-/* Stronger blue header for marks at/above the minimum, matching the amber one; text darkened
-   with it (WCAG AA on the darkest stop): mark #1e40af 6.1:1, maximum #3b4f7d 5.7:1, chip 8.7:1. */
+/* The header's colours: blue at or above the minimum, red below it, grey without one. The mark block
+   stays a step above the fill; the texts keep WCAG AA (4.5:1) on both. */
 .pa-score-card--positive {
-  --pa-score-accent: #1e40af;
-  --pa-score-surface: linear-gradient(135deg, #eaf3ff 0%, #d8eaff 100%);
-  --pa-score-maximum: #3b4f7d;
-  --pa-score-status-surface: #fff;
-  --pa-score-status-border: #bcd4ff;
-  /* A notch stronger; the mark block stays a step above the fill. */
   --pa-head-fill: #eaf3fc;
   --pa-head-line: #cfe2f6;
   --pa-head-surface: #d8e9f9;
@@ -279,14 +230,7 @@
   --pa-head-soft: #185fa5;
 }
 
-/* Stronger amber header; text darkened with it (WCAG AA ≥ 4.5:1 on the darkest stop):
-   mark #92400e 5.2:1, maximum #7a4b12 5.4:1, status chip on white 7.1:1. */
 .pa-score-card--negative {
-  --pa-score-accent: #92400e;
-  --pa-score-surface: linear-gradient(135deg, #fde9b5 0%, #fbd88c 100%);
-  --pa-score-maximum: #7a4b12;
-  --pa-score-status-surface: #fff;
-  --pa-score-status-border: #f5d38b;
   --pa-head-fill: #fcefef;
   --pa-head-line: #f2cfcf;
   --pa-head-surface: #f9e0e0;
@@ -295,7 +239,6 @@
 }
 
 .pa-score-card--neutral {
-  --pa-score-accent: #475569;
   --pa-head-fill: #f8fafc;
   --pa-head-surface: #f1f5f9;
   --pa-head-ink: #334155;
@@ -307,8 +250,7 @@
 }
 
 .pa-score-card-partials-title {
-  margin: 0 0 0.35rem;
-  margin-bottom: 0.3rem;
+  margin: 0 0 0.3rem;
   color: #64748b;
   font-size: 0.64rem;
   font-weight: 750;
@@ -345,10 +287,12 @@
 /* Two lines by default; "Ver tudo" reveals the rest (see PartialLabelV1). */
 .pa-partial-label {
   display: -webkit-box;
+  width: 100%;
   overflow: hidden;
-  color: var(--foreground);
-  font-size: 0.84rem;
-  line-height: 1.3;
+  color: #0b1f3a;
+  font-size: 0.88rem;
+  font-weight: 650;
+  line-height: 1.4;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -360,7 +304,7 @@
 }
 
 .pa-partial-more {
-  margin-top: 0.15rem;
+  margin: 0;
   padding: 0.1rem 0;
   border: 0;
   background: none;
@@ -433,20 +377,6 @@
   margin: 0;
   color: #94a3b8;
   font-size: 0.74rem;
-}
-
-.pa-student-workspace
-  .tabs[data-orientation='horizontal']
-  > .tabs__list-container
-  > .tabs__list-container__scroller
-  > .tabs__list[data-orientation='horizontal']
-  > .pa-period-tab {
-  flex-direction: column;
-  line-height: 1.1;
-  height: 2rem;
-  min-height: 2rem;
-  gap: 0;
-  padding-block: 0;
 }
 
 .pa-period-tab-label {
@@ -560,29 +490,6 @@
   font-weight: 600;
 }
 
-.pa-workspace-nav-surface {
-  position: fixed;
-  left: 50%;
-  /* Keep the 0.75rem gap *above* any system bar/gesture pill when the page is drawn edge to
-     edge (installed app, viewport-fit=cover); in a normal browser tab the inset is 0. */
-  bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
-  z-index: 50;
-  width: min(calc(100% - 1rem), 22rem);
-  transform: translateX(-50%);
-  padding: 0.35rem;
-  border-radius: 999px;
-  box-shadow: 0 12px 32px rgb(15 46 101 / 0.16);
-  backdrop-filter: blur(14px);
-}
-
-.pa-workspace-nav-surface > * {
-  max-width: 100%;
-}
-
-.pa-workspace-nav-surface .tabs__tab {
-  gap: 0.42rem;
-}
-
 .pa-tab-motion {
   will-change: transform, opacity;
 }
@@ -671,20 +578,6 @@
   }
 }
 
-@media (min-width: 760px) {
-  .pa-student-workspace {
-    padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
-  }
-
-  .pa-workspace-nav-surface {
-    width: 22rem;
-  }
-
-  .pa-boletim-section {
-    max-width: 56rem;
-  }
-}
-
 @media (max-width: 420px) {
   .pa-workspace-view,
   .pa-subject-body {
@@ -700,10 +593,6 @@
     min-height: 2.35rem;
     padding-inline: 0.35rem;
     font-size: 0.68rem;
-  }
-
-  .pa-workspace-nav-surface {
-    width: calc(100% - 1rem);
   }
 }
 
@@ -742,57 +631,59 @@
  * another subject is picked in its bar): the calculator taps, the book turns a page, the globe
  * spins, and so on. Transform-only, under a second, never looping.
  */
-.pa-subject-icon--animated > svg {
-  /* Starts after the discipline view has slid in (220 ms), so the whole motion is seen. */
-  animation: pa-icon-pop 850ms cubic-bezier(0.34, 1.3, 0.64, 1) 300ms both;
-  transform-origin: center;
-}
-.pa-subject-icon--animated[data-motion='press'] > svg {
-  animation-name: pa-icon-press;
-}
-.pa-subject-icon--animated[data-motion='page'] > svg {
-  animation-name: pa-icon-page;
-  animation-duration: 1200ms;
-  animation-timing-function: ease-in-out;
-}
-.pa-subject-icon--animated[data-motion='rise'] > svg {
-  animation-name: pa-icon-rise;
-}
-.pa-subject-icon--animated[data-motion='spin'] > svg {
-  animation-name: pa-icon-spin;
-  animation-duration: 900ms;
-}
-.pa-subject-icon--animated[data-motion='chat'] > svg {
-  animation-name: pa-icon-chat;
-}
-.pa-subject-icon--animated[data-motion='lift'] > svg {
-  animation-name: pa-icon-lift;
-  animation-duration: 850ms;
-}
-.pa-subject-icon--animated[data-motion='write'] > svg {
-  animation-name: pa-icon-write;
-  transform-origin: 15% 85%;
-}
-.pa-subject-icon--animated[data-motion='beat'] > svg {
-  animation-name: pa-icon-beat;
-}
-.pa-subject-icon--animated[data-motion='balance'] > svg {
-  animation-name: pa-icon-balance;
-  transform-origin: 50% 15%;
-  animation-duration: 900ms;
-}
-.pa-subject-icon--animated[data-motion='swirl'] > svg {
-  animation-name: pa-icon-swirl;
-}
-.pa-subject-icon--animated[data-motion='glow'] > svg {
-  animation-name: pa-icon-glow;
-}
-.pa-subject-icon--animated[data-motion='shake'] > svg {
-  animation-name: pa-icon-shake;
-  transform-origin: 50% 90%;
-}
-.pa-subject-icon--animated[data-motion='pop'] > svg {
-  animation-name: pa-icon-pop;
+@media (prefers-reduced-motion: no-preference) {
+  .pa-subject-icon--animated > svg {
+    /* Starts after the discipline view has slid in (220 ms), so the whole motion is seen. */
+    animation: pa-icon-pop 850ms cubic-bezier(0.34, 1.3, 0.64, 1) 300ms both;
+    transform-origin: center;
+  }
+  .pa-subject-icon--animated[data-motion='press'] > svg {
+    animation-name: pa-icon-press;
+  }
+  .pa-subject-icon--animated[data-motion='page'] > svg {
+    animation-name: pa-icon-page;
+    animation-duration: 1200ms;
+    animation-timing-function: ease-in-out;
+  }
+  .pa-subject-icon--animated[data-motion='rise'] > svg {
+    animation-name: pa-icon-rise;
+  }
+  .pa-subject-icon--animated[data-motion='spin'] > svg {
+    animation-name: pa-icon-spin;
+    animation-duration: 900ms;
+  }
+  .pa-subject-icon--animated[data-motion='chat'] > svg {
+    animation-name: pa-icon-chat;
+  }
+  .pa-subject-icon--animated[data-motion='lift'] > svg {
+    animation-name: pa-icon-lift;
+    animation-duration: 850ms;
+  }
+  .pa-subject-icon--animated[data-motion='write'] > svg {
+    animation-name: pa-icon-write;
+    transform-origin: 15% 85%;
+  }
+  .pa-subject-icon--animated[data-motion='beat'] > svg {
+    animation-name: pa-icon-beat;
+  }
+  .pa-subject-icon--animated[data-motion='balance'] > svg {
+    animation-name: pa-icon-balance;
+    transform-origin: 50% 15%;
+    animation-duration: 900ms;
+  }
+  .pa-subject-icon--animated[data-motion='swirl'] > svg {
+    animation-name: pa-icon-swirl;
+  }
+  .pa-subject-icon--animated[data-motion='glow'] > svg {
+    animation-name: pa-icon-glow;
+  }
+  .pa-subject-icon--animated[data-motion='shake'] > svg {
+    animation-name: pa-icon-shake;
+    transform-origin: 50% 90%;
+  }
+  .pa-subject-icon--animated[data-motion='pop'] > svg {
+    animation-name: pa-icon-pop;
+  }
 }
 
 /* Calculator: two key taps. */
@@ -1032,12 +923,6 @@
     animation: none;
   }
 }
-/* Approved trimester, score, activity and motion presentation. */
-.pa-student-workspace .pa-period-tab {
-  min-width: clamp(3.5rem, 17.5vw, 6rem);
-  padding-inline: clamp(0.35rem, 1.6vw, 0.8rem);
-}
-
 .pa-partials-list .pa-workspace-list-copy {
   display: flex;
   grid-column: 1;
@@ -1046,41 +931,18 @@
   gap: 0.15rem;
 }
 
-.pa-partials-list .pa-partial-label {
-  width: 100%;
-  color: #0b1f3a;
-  font-size: 0.88rem;
-  font-weight: 650;
-  line-height: 1.4;
-}
-
-.pa-partials-list .pa-partial-more {
-  margin: 0;
-}
-
 .pa-partials-list > li > strong {
   grid-column: 2;
   justify-self: end;
   margin-top: -0.15rem;
 }
-/* The two loud chips come down a notch inside the list: Precisa melhorar turns soft red with a
-   firm edge (still the strongest red), and Brilhante keeps its gold, star and glint but loses the
-   pulsing halo — its big moment is the trimester header. */
+/* Precisa melhorar comes down a notch inside the list: soft red with a firm edge (still the
+   strongest red). */
 .pa-partials-list > li .pa-partial-feedback[data-band='needs-work'] {
   background: #fcebeb;
   box-shadow: inset 0 0 0 1.5px #e28b8b;
   color: #791f1f;
   font-weight: 650;
-}
-.pa-partials-list .pa-partial-feedback--brilliant {
-  box-shadow: 0 1px 5px -2px rgb(186 117 23 / 0.7);
-  font-weight: 700;
-  animation:
-    pa-brilliant-rise 1.1s cubic-bezier(0.34, 1.56, 0.64, 1) 250ms both,
-    pa-gold-drift 14s ease-in-out infinite alternate;
-}
-.pa-partials-list .pa-partial-second-chance {
-  font-size: 0.68rem;
 }
 
 .pa-partials-list .pa-mark {
@@ -1093,10 +955,7 @@
   animation: pa-workspace-flag-cloth 4.8s ease-in-out infinite;
 }
 
-.pa-closing-sparkles > path:first-child,
-.pa-closing-sparkles > path:nth-child(2),
-.pa-closing-sparkles > path:nth-child(3),
-.pa-closing-sparkles > circle {
+.pa-closing-sparkles > * {
   animation: pa-workspace-twinkle 3s ease-in-out infinite;
 }
 
@@ -1173,6 +1032,7 @@
 /* The arrows' wave: on entering the Boletim, and then again every 15 s
    while the list is on screen, so the rows keep saying "tap to open". Each row waits its turn. */
 .pa-workspace-list [role='option'] .pa-list-chevron {
+  --chevron-delay: calc(390ms + var(--row, 0) * 75ms);
   animation: pa-workspace-chevron-repeat 15s ease-in-out calc(var(--chevron-delay, 0ms) + 15s)
     infinite;
 }
@@ -1180,43 +1040,6 @@
   animation:
     pa-workspace-chevron-emphasis 430ms ease-in-out var(--chevron-delay, 0ms) backwards,
     pa-workspace-chevron-repeat 15s ease-in-out calc(var(--chevron-delay, 0ms) + 15s) infinite;
-}
-
-.pa-workspace-list [role='option']:nth-child(1) .pa-list-chevron {
-  --chevron-delay: 390ms;
-}
-.pa-workspace-list [role='option']:nth-child(2) .pa-list-chevron {
-  --chevron-delay: 465ms;
-}
-.pa-workspace-list [role='option']:nth-child(3) .pa-list-chevron {
-  --chevron-delay: 540ms;
-}
-.pa-workspace-list [role='option']:nth-child(4) .pa-list-chevron {
-  --chevron-delay: 615ms;
-}
-.pa-workspace-list [role='option']:nth-child(5) .pa-list-chevron {
-  --chevron-delay: 690ms;
-}
-.pa-workspace-list [role='option']:nth-child(6) .pa-list-chevron {
-  --chevron-delay: 765ms;
-}
-.pa-workspace-list [role='option']:nth-child(7) .pa-list-chevron {
-  --chevron-delay: 840ms;
-}
-.pa-workspace-list [role='option']:nth-child(8) .pa-list-chevron {
-  --chevron-delay: 915ms;
-}
-.pa-workspace-list [role='option']:nth-child(9) .pa-list-chevron {
-  --chevron-delay: 990ms;
-}
-.pa-workspace-list [role='option']:nth-child(10) .pa-list-chevron {
-  --chevron-delay: 1065ms;
-}
-.pa-workspace-list [role='option']:nth-child(11) .pa-list-chevron {
-  --chevron-delay: 1140ms;
-}
-.pa-workspace-list [role='option']:nth-child(n + 12) .pa-list-chevron {
-  --chevron-delay: 1215ms;
 }
 
 @keyframes pa-workspace-chevron-emphasis {
@@ -1309,7 +1132,9 @@
   > .tabs__list-container__scroller
   > .tabs__list[data-orientation='horizontal']
   > .pa-period-tab {
+  flex-direction: column;
   gap: 0.1rem;
+  line-height: 1.1;
   border: 1px solid #dbe3ef;
   border-radius: 0.85rem;
   background: rgb(255 255 255 / 0.9);
@@ -1422,22 +1247,6 @@
   > .tabs__list-container
   > .tabs__list-container__scroller
   > .tabs__list[data-orientation='horizontal']
-  > .pa-period-tab[aria-selected='true'][data-tone='good'] {
-  background: #eaf3fc;
-}
-.pa-student-workspace
-  .pa-period-tabs.tabs[data-orientation='horizontal']
-  > .tabs__list-container
-  > .tabs__list-container__scroller
-  > .tabs__list[data-orientation='horizontal']
-  > .pa-period-tab[aria-selected='true'][data-tone='excellent'] {
-  background: #dcebfa;
-}
-.pa-student-workspace
-  .pa-period-tabs.tabs[data-orientation='horizontal']
-  > .tabs__list-container
-  > .tabs__list-container__scroller
-  > .tabs__list[data-orientation='horizontal']
   > .pa-period-tab[aria-selected='true'][data-tone='below'],
 .pa-student-workspace
   .pa-period-tabs.tabs[data-orientation='horizontal']
@@ -1446,7 +1255,6 @@
   > .tabs__list[data-orientation='horizontal']
   > .pa-period-tab[aria-selected='true'][data-tone='needs-work'] {
   border-color: #a32d2d;
-  background: #fcefef;
   box-shadow:
     inset 0 0 0 1px #a32d2d,
     0 6px 16px -10px rgb(163 45 45 / 0.5);
@@ -1459,17 +1267,6 @@
   > .tabs__list[data-orientation='horizontal']
   > .pa-period-tab[aria-selected='true'][data-tone='brilliant'] {
   border-color: #ba7517;
-  background: linear-gradient(
-    120deg,
-    #fff3d6,
-    #fde9b5,
-    #fac775,
-    #fde9b5,
-    #fff8e8,
-    #fde9b5,
-    #fff3d6
-  );
-  background-size: 400% 100%;
   box-shadow:
     inset 0 0 0 1px #ba7517,
     0 6px 16px -10px rgb(186 117 23 / 0.6);
@@ -1540,7 +1337,7 @@
 }
 .pa-student-workspace
   .pa-period-tabs
-  .tabs__list-container__scroller[data-left-scroll='true'][data-right-scroll='true'] {
+  .tabs__list-container__scroller[data-left-right-scroll='true'] {
   -webkit-mask-image: linear-gradient(
     90deg,
     transparent,
@@ -1577,7 +1374,6 @@
 .pa-partial-feedback--excellent {
   position: relative;
   overflow: hidden;
-  gap: 0.25rem;
   border: 1px solid rgb(24 95 165 / 0.45);
   /* Option B: a clear-to-mid blue gradient with a thin white highlight on
      top and a soft shadow — beauty back, still under the description. It fades in, no bounce. */
@@ -1586,7 +1382,6 @@
     inset 0 1px 0 rgb(255 255 255 / 0.9),
     0 1px 4px -1px rgb(24 95 165 / 0.45);
   color: #06325f;
-  font-size: 0.7rem;
   font-weight: 600;
   animation: pa-tag-fade 500ms ease-out 200ms both;
 }
@@ -1623,12 +1418,11 @@
 
 /* Brilhante (95%+, only a trimester mark and its assessments): gold, and the most special motion.
    It rises in with a turn, gold light keeps flowing, the star spins and flares, two glints cross
-   in turn, four tiny sparkles blink inside and a warm halo pulses. */
+   in turn and four tiny sparkles blink inside; its big moment is the trimester header. */
 .pa-partial-feedback--brilliant {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  gap: 0.25rem;
   border: 1px solid #ba7517;
   background: linear-gradient(
     115deg,
@@ -1642,15 +1436,13 @@
   );
   background-size: 400% 100%;
   color: #412402;
-  font-weight: 800;
-  box-shadow: 0 2px 12px -4px rgb(186 117 23 / 0.9);
-  /* Slow and natural: the gold drifts across and eases back
-     (alternate), so the loop never cuts; the halo breathes slowly. */
+  font-weight: 700;
+  box-shadow: 0 1px 5px -2px rgb(186 117 23 / 0.7);
+  /* Slow and natural: the gold drifts across and eases back (alternate), so the loop never cuts. */
   background-position: 0% 50%;
   animation:
     pa-brilliant-rise 1.1s cubic-bezier(0.34, 1.56, 0.64, 1) 250ms both,
-    pa-gold-drift 14s ease-in-out infinite alternate,
-    pa-brilliant-halo 7s ease-in-out 1.2s infinite;
+    pa-gold-drift 14s ease-in-out infinite alternate;
 }
 /* Two glints, the second a beat after the first. */
 .pa-partial-feedback--brilliant::after {
@@ -1684,10 +1476,6 @@
   color: #ba7517;
   filter: drop-shadow(0 0 3px rgb(255 243 214 / 0.95));
   animation: pa-brilliant-flare 10s cubic-bezier(0.45, 0, 0.55, 1) 1.2s infinite;
-}
-/* In the trimester header the star sits on a light surface: a warmer gold reads better. */
-.pa-score-head-status .pa-brilliant-star {
-  color: #ef9f27;
 }
 @keyframes pa-tag-fade {
   from {
@@ -1753,19 +1541,6 @@
     transform: none;
   }
 }
-@keyframes pa-brilliant-halo {
-  0%,
-  100% {
-    box-shadow:
-      0 2px 12px -4px rgb(186 117 23 / 0.9),
-      0 0 0 0 rgb(250 199 117 / 0);
-  }
-  50% {
-    box-shadow:
-      0 2px 16px -2px rgb(239 159 39 / 0.95),
-      0 0 0 5px rgb(250 199 117 / 0.3);
-  }
-}
 @keyframes pa-brilliant-glint {
   0% {
     transform: translateX(-140%);
@@ -1823,7 +1598,7 @@
   align-items: center;
   gap: 0.3rem;
   color: #92400e;
-  font-size: 0.74rem;
+  font-size: 0.68rem;
   font-weight: 600;
   line-height: 1.2;
 }
@@ -1843,19 +1618,10 @@
   line-height: 1.25;
 }
 
-/* Four bands in the portal's two colours: blue reached the minimum, red is below it (amber
-   competed with the Brilhante gold); the stronger shade marks the ends (Excelente, Precisa
-   melhorar). Brilhante, above them all, is gold. */
-[data-band='brilliant'] {
-  --pa-band-surface: #fac775;
-  --pa-band-text: #412402;
-  --pa-band-line: #ba7517;
-  --pa-band-ink: #854f0b;
-}
+/* The bands in the portal's two colours: blue reached the minimum, red is below it. --pa-band-ink
+   colours the header's reading; the chips of Foi bem and Não foi muito bem (and Não fez, Tirou
+   zero) also wear the surface, text and line. */
 [data-band='excellent'] {
-  --pa-band-surface: #185fa5;
-  --pa-band-text: #fff;
-  --pa-band-line: #0c447c;
   --pa-band-ink: #185fa5;
 }
 [data-band='good'] {
@@ -1871,9 +1637,6 @@
   --pa-band-ink: #a32d2d;
 }
 [data-band='needs-work'] {
-  --pa-band-surface: #a32d2d;
-  --pa-band-text: #fff;
-  --pa-band-line: #791f1f;
   --pa-band-ink: #a32d2d;
 }
 /* An activity's tag wears its band. */
@@ -1976,7 +1739,7 @@
   position: absolute;
   bottom: 88%;
   left: 0.05em;
-  color: #a2620f;
+  color: #7a4a0a;
   font-size: 0.48em;
   font-weight: 750;
   letter-spacing: 0.06em;
@@ -2007,7 +1770,7 @@
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: inherit;
-  background: var(--pa-band-ink, var(--pa-head-soft));
+  background: var(--pa-head-soft);
   animation: pa-meter-grow 900ms cubic-bezier(0.22, 1, 0.36, 1) 250ms both;
   transform-origin: left center;
 }
@@ -2024,12 +1787,11 @@
 .pa-score-meter-minimum-label {
   position: absolute;
   top: calc(100% + 0.2rem);
-  color: var(--pa-head-ink, #0f2747);
+  color: var(--pa-head-soft, #475569);
   font-size: 0.55rem;
   font-weight: 650;
   letter-spacing: 0.02em;
   line-height: 1;
-  opacity: 0.6;
   transform: translateX(-50%);
   white-space: nowrap;
 }
@@ -2044,7 +1806,7 @@
 }
 .pa-score-head--brilliant .pa-score-meter-value,
 .pa-score-head--brilliant .pa-score-meter-minimum-label {
-  color: #854f0b;
+  color: #7a4a0a;
 }
 .pa-score-head--brilliant .pa-score-meter-minimum {
   background: #854f0b;
@@ -2259,7 +2021,7 @@
 .pa-score-head--brilliant .pa-score-head-mark > span,
 .pa-score-head--brilliant .pa-score-head-label,
 .pa-score-head--brilliant .pa-score-head-trend {
-  color: #854f0b;
+  color: #7a4a0a;
 }
 .pa-score-head--brilliant .pa-score-head-status {
   color: #633806;
@@ -2531,12 +2293,6 @@
 .pa-swipe-peek *::after {
   animation: none !important; /* NOSONAR stills every descendant, whatever its own rule */
 }
-/* With the margin kept inside the sliding list, it no longer overlaps the 0.4rem under the column
-   labels; 0.4rem here keeps the list exactly where it was (0.8rem from the labels). */
-.pa-boletim-section .pa-slide-stage .pa-workspace-list {
-  margin-top: 0.4rem;
-}
-
 /* The Boletim/Disciplina stage is a grid item: without this it grows to the width of the strip of
    trimester cards and the whole page scrolls sideways on a phone. */
 .pa-student-workspace > .pa-slide-stage {
@@ -2613,27 +2369,5 @@
   }
   .pa-student-workspace .pa-period-tabs {
     --pa-period-panel-pad: 0rem;
-  }
-}
-
-/* The same motions, by the exact selectors that start them: a reduced-motion rule with a less
-   specific selector would lose to them. */
-@media (prefers-reduced-motion: reduce) {
-  .pa-subject-icon--animated > svg,
-  .pa-subject-icon--animated[data-motion='balance'] > svg,
-  .pa-subject-icon--animated[data-motion='beat'] > svg,
-  .pa-subject-icon--animated[data-motion='chat'] > svg,
-  .pa-subject-icon--animated[data-motion='glow'] > svg,
-  .pa-subject-icon--animated[data-motion='lift'] > svg,
-  .pa-subject-icon--animated[data-motion='page'] > svg,
-  .pa-subject-icon--animated[data-motion='pop'] > svg,
-  .pa-subject-icon--animated[data-motion='press'] > svg,
-  .pa-subject-icon--animated[data-motion='rise'] > svg,
-  .pa-subject-icon--animated[data-motion='shake'] > svg,
-  .pa-subject-icon--animated[data-motion='spin'] > svg,
-  .pa-subject-icon--animated[data-motion='swirl'] > svg,
-  .pa-subject-icon--animated[data-motion='write'] > svg,
-  .pa-partials-list .pa-partial-feedback--brilliant {
-    animation: none;
   }
 }

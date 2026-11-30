@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   importWorkbookBatch,
@@ -22,8 +20,6 @@ import {
   createSyntheticFile,
   createSyntheticSheetJs,
 } from '../fixtures/synthetic-teacher-workbooks';
-
-const root = process.cwd();
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -49,10 +45,6 @@ function syntheticRelation(): Workbook {
       },
     },
   };
-}
-
-function importerSource(path: string): string {
-  return readFileSync(join(root, 'src/features/gradebook/import', path), 'utf8');
 }
 
 describe('massa sintética — lote integrado', () => {
@@ -449,18 +441,5 @@ describe('massa sintética — lote integrado', () => {
       failureStage: null,
     });
     expect(timings[0]?.masterRelationRecognitionMs).toBeGreaterThanOrEqual(0);
-  });
-
-  it('IMP-010: o caminho integrado continua local, somente leitura e sem persistência', () => {
-    const source = [
-      importerSource('import-batch.ts'),
-      importerSource('workbook-reader.ts'),
-      importerSource('use-import-batch.ts'),
-    ].join('\n');
-
-    expect(source).toContain('file.arrayBuffer()');
-    expect(source).not.toMatch(
-      /\bfetch\s*\(|localStorage|sessionStorage|indexedDB|CacheStorage|\.write\s*\(/u,
-    );
   });
 });

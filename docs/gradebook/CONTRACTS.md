@@ -1,16 +1,25 @@
 # Contratos — vigência, compatibilidade e lacunas
 
-## Conciliação anual candidata — #1269 / #1276
+## Conciliação anual — #1269 / #1276
 
-[Conciliação V1](../student-identity/RECONCILIATION_V1.md) especifica o DTO discriminado, validação integral C3, continuidade de origem distinta de identidade, decisões duráveis, CAS/idempotência, ativação do lote e PIN numa transação, transição de nascimento/QR, retenção e reset. Contrato compartilhado registrado na #1276; implementação candidata sem merge, produção ou frequência desta fase. UIDs, notas, contas, fotos e autorização conservam seus contratos.
+[Conciliação V1](../student-identity/RECONCILIATION_V1.md) especifica o DTO discriminado, validação integral C3, continuidade de origem distinta de identidade, decisões duráveis, CAS/idempotência, ativação do lote e PIN numa transação, transição de nascimento/QR, retenção e reset. Contrato compartilhado registrado na #1276. UIDs, notas, contas, fotos e autorização conservam seus contratos.
 
-Retirada solicitada em 10/10/2026, registrada na #1271 e BN-DEC-043: remove a aba Relatórios e seu módulo institucional V1/V2, substituindo somente sua preservação/compatibilidade na BN-DEC-041. O endpoint antigo responde 410 autenticado com `{ state: 'retired' }`; Desempenho/PDF docente, Conselho e Auditoria permanecem; a aba Boletins foi removida depois, em 20/11/2026. [Escopo e consumidores](REPORTS_RETIREMENT_20261010.md). Estado de integração/publicação e SHA efetivo são registrados na #1271/PR #1270; não inferir homologação real.
+A aba Relatórios e o módulo institucional V1/V2 saíram pela BN-DEC-043; `POST /api/gradebook/reports` não tem rota e responde 404. A aba Boletins saiu em 20/11/2026.
 
-A classificação canônica de versões `CURRENT / COMPATIBILITY / HISTORICAL` está em [CONTRACT_VERSION_MAP.md](CONTRACT_VERSION_MAP.md). **Não inferir vigência pelo maior sufixo `vN`.**
+A classificação canônica de versões `CURRENT / COMPATIBILITY / REMOVIDO` está em [CONTRACT_VERSION_MAP.md](CONTRACT_VERSION_MAP.md). **Não inferir vigência pelo maior sufixo `vN`.**
 
 ## Desempenho analítico #815
 
-Transporte V6 aditivo, cinco perspectivas descritivas sobre a mesma projeção relacional e PDF docente disponível em Desempenho. V1–V5, autoridade, núcleo acadêmico e schema preservados. Contrato, sincronização, semântica, escopo por turma e limitações de validação em [PERFORMANCE_ANALYTICS_V6.md](PERFORMANCE_ANALYTICS_V6.md).
+Transporte V6 aditivo, cinco perspectivas descritivas sobre a mesma projeção relacional e PDF docente disponível em Desempenho. V1–V5, autoridade, núcleo acadêmico e schema preservados. A extensão `includeLearning: true` da Visão geral (#831) é opt-in; clientes que não a pedem recebem a forma anterior.
+
+Leitura dos indicadores (decisão D16 de 29/11/2026: ressalvas e detalhes de cálculo saem das telas e ficam aqui):
+
+- Nos resultados e na participação, instrumentos exigidos em branco contam como não feitos e somam zero (BN-DEC-042), sem alterar os dados originais. A participação usa instrumentos com pontuação máxima válida e é comparada entre trimestres mesmo com campos em branco; instrumentos sem escala válida ficam fora do percentual. Avaliações e atividades para revisar consideram apenas notas lançadas.
+- O ganho médio da recuperação paralela descreve a nota, não prova a causa da melhora; aplicabilidade e substituição vêm do núcleo acadêmico.
+- Como todo resultado é final desde a BN-DEC-042, quase nenhum aluno fica sem conclusão.
+- As notas são calculadas para acompanhamento, não para diagnóstico cognitivo, disciplinar, de presença ou evasão; os destaques "Onde olhar primeiro" servem para abrir o detalhe.
+- A diferença quantitativo × qualitativo mostra onde o desempenho é maior, não o motivo.
+- Participação avaliada resume as notas de participação dadas pelos professores; não mede presença nem comportamento.
 
 ## Portal P2 — classificação de apresentação #745
 
@@ -87,7 +96,7 @@ replay e rollback. A simulação prova capacidade do mecanismo, não um endpoint
 edição de perfil nem concorrência PostgreSQL nativa. Implementação/adapter e
 aceite visual permanecem #747/#750/#757–#759.
 
-Base: BN-DEC-022, #613 e programa #182. O [índice anterior completo](history/pre-final-1/CONTRACTS.md) é preservado; seus estados pertencem à época/modelo anteriores.
+Base: BN-DEC-022, #613 e programa #182.
 
 ## Caminho relacional
 
@@ -97,8 +106,8 @@ Base: BN-DEC-022, #613 e programa #182. O [índice anterior completo](history/pr
 | Diagnósticos                      | `shared/gradebook-contracts/imports/import-diagnostics-v1.ts`                                                                                                            | evidência atual #629; atomicidade reforçada na #636 integrada/publicada                                                 |
 | Serviço incremental               | `server/gradebook/application/import/import-service.ts`                                                                                                                  | serviço interno único sobre `relational-import-writer.ts`, sem nova versão HTTP                                         |
 | Cálculo simplificado              | `src/gradebook-domain/calculations/simplified/`                                                                                                                          | núcleo em milésimos                                                                                                     |
-| Projeção anual                    | `server/gradebook/application/results/relational-student-annual-projection-v1.ts`                                                                                        | turma atual, decisão humana separada; não transporte UI                                                                 |
-| Contexto/pesquisa/Centrais V2     | `shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2.ts`                                                                                 | contrato #639; implementação integrada na PR #640                                                                       |
+| Projeção anual                    | `src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1.ts`, via `server/gradebook/application/read-models/performance/relational-performance-v2.ts` e `server/student-portal/academic/academic-reader-v1.ts` | turma atual, decisão humana separada; não transporte UI                                                                 |
+| Workspace operacional V2          | `shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2.ts`                                                                                 | `bootstrap` (anos materializados) e `search` de turmas; `context`/`center` saíram (ENX-002)                             |
 | Desempenho relacional V2/V3/V4/V5 | `shared/gradebook-contracts/performance/relational-performance-v2.ts`, `performance-analysis-v3.ts`, `performance-term-comparison-v4.ts` e `performance-dashboard-v5.ts` | matriz/lentes/detalhe integrados; comparação trimestral no mesmo ano; panorama e ranking descritivo no servidor na #672 |
 | Conselho relacional V3            | `shared/gradebook-contracts/council/relational-council-v3.ts`                                                                                                            | contrato #648; sessão/CAS/idempotência/votos/histórico/fotografias, com decisão humana explícita                        |
 | Auditoria atual V2                | `shared/gradebook-contracts/imports/import-diagnostics-v1.ts`                                                                                                            | #658/#676 reutiliza o contrato vigente para leitura corrente do ano global                                              |
@@ -109,13 +118,9 @@ Comparação relacional `match | mismatch | unavailable` e reconciliação hist�
 
 Diagnósticos V1 admitem observação vazia. A #636 envia esse vazio e substitui o conjunto em transação, sem limpeza paralela pelas notas. Última observação confirmada pelo servidor; sem ordem cronológica entre abas nem histórico de resolvidos. Histórico acadêmico continua separado. Pela auditoria BD-019 (decisão D19 de 29/11/2026), o registro da Auditoria perdeu `firstObservedAt`, `lastObservedAt` e `observations`: cada observação substitui a anterior, então eram sempre constantes, e nenhuma tela os lia. A `0024` remove `primeiro_em` e `ocorrencias`; `ultimo_em` continua ordenando a lista. Uma aba aberta com a versão anterior mostra a Auditoria indisponível até recarregar.
 
-## Contexto e Centrais V2 — contratos #639/#676
+## Workspace operacional V2 — contratos #639/#676
 
-O mesmo endpoint operacional distingue `contractVersion: 2`. São exclusivamente consultas: catálogo dos anos materializados, contexto/contagens, pesquisa e detalhe de aluno/turma/professor/componente no ano global. O bootstrap V2 retorna os anos que a Relação materializou, mais recente primeiro; o runtime antigo não governa a interface. Identidade inteira e ano explícito; nenhuma versão, lifecycle, data ou resultado acadêmico é fabricado. Vínculos atuais/históricos e ofertas vêm das tabelas atuais, sem carregar o runtime antigo.
-
-Contrato inclui validação de entrada/saída, limites de página, busca literal e snapshot por requisição somente leitura/repeatable-read. O browser cancela/descarta respostas obsoletas, confere o contexto retornado e limpa informações quando perde autorização. Detalhes e limites em [RELATIONAL_CENTERS_V2.md](RELATIONAL_CENTERS_V2.md).
-
-V1 não foi alterado para simular equivalência. A interface de Centrais passa a V2 na #640; a #660 define a Central de professor como configuração docente importada e recusa o transporte de escrita V1 incompatível antes de instanciar seu runtime. A #676 substitui o contexto fixo da #649 por seleção global em memória de anos materializados pela Relação. A antiga criação administrativa de anos continua removida; trocar contexto não cria ano e nenhum consumidor compara anos.
+O endpoint operacional distingue `contractVersion: 2` e só oferece consultas: `bootstrap` retorna os anos que a Relação materializou, mais recente primeiro; `search` lista turmas do ano global para o Painel do Aluno. Identidade inteira e ano explícito; nenhuma versão, data ou resultado acadêmico é fabricado. Contrato com validação de entrada/saída, limites de página, busca literal e snapshot somente leitura/repeatable-read por requisição. O browser cancela/descarta respostas obsoletas, confere o contexto retornado e limpa informações quando perde autorização. A seleção global de ano fica em memória; trocar contexto não cria ano e nenhum consumidor compara anos. O transporte V1 recebe HTTP 410 (#1079).
 
 ## Retiradas da auditoria de 25/11/2026 — decisão D19
 
@@ -125,26 +130,19 @@ O responsável decidiu em 29/11/2026 (D19) retirar dos contratos as peças sem c
 - Tratamento humano da Auditoria: rota, serviço e contrato saem; `year-reset-contract-v1` perde a contagem `auditTrail` (ENX-001).
 - `relational-performance-v2`: as estatísticas da matriz ficam com `classRows`, `visibleRows`, `consideredCells` e `completeCells`, calculadas numa função só para a matriz e a projeção de outro trimestre (MAN-029); saem `eligibleRows`, `recoveryUnknownRows`, `noShowCells`, `incompleteCells` e `attentionRows`; a célula perde `warningCodes`, e o motor deixa de montar avisos que nenhuma tela lia (ENX-206).
 - Motor simplificado (`resolve-simplified-academic-engine-v1`): saem `SIMPLIFIED_ENGINE_WARNING_CODES_V1`, `SimplifiedEngineWarningV1` e os campos `warnings` (ENX-206); saem `originalComplete`, a classificação `in-progress` de componente e os estados nulos de `recoveryRequired`/`applicable`, inalcançáveis desde a BN-DEC-042 (ENX-207).
-- `import-persistence-transport-v9`: o resumo fica `committedWrites: { academicRecordVersions, total }`, sem `plannedWrites`, `assessmentDefinitions`, `assessmentComponents` e `academicRecords`; `academicRecordVersions` passa a contar só notas e fechamentos gravados, então uma Relação mostra "Dados atualizados" (BUG-057).
+- `import-persistence-transport-v9`: o resumo fica `committedWrites: { academicRecordVersions, total }`, sem `plannedWrites`, `assessmentDefinitions`, `assessmentComponents` e `academicRecords`; `academicRecordVersions` passa a contar só notas e fechamentos gravados, então uma Relação mostra "Dados atualizados" (BUG-057). A guarda `isGradebookImportPersistenceResponseV9` passa a exigir esses dois inteiros nas respostas `applied`/`no-changes`, que a tela lê: uma resposta sem eles vira "Resposta incompatível" em vez de erro na renderização (TST-027).
 - `view-preferences-v1`: o limite de cada valor passa a ser 2.048 bytes UTF-8 em vez de 2.048 caracteres, medido em bytes como o CHECK de 4.096 bytes do banco (BUG-116).
+- Detalhe de Desempenho: nenhum cliente pede mais `includeRawSum` (ENX-148); o campo e `rawMilli` continuam aceitos no contrato até uma publicação seguinte retirá-los do contrato e do servidor. `scope-too-large` corresponde a `PERFORMANCE_LIMITS_V2` (150 alunos, 40 ofertas, 1.000 pares); a matriz nunca é truncada (ENX-149).
 
-## Consumidores que exigem adaptação
+## Consumidores
 
-Conselho usa V3 relacional; Relatórios usa V2 relacional da #656; a #658 usa somente diagnósticos atuais; a #660 conclui a configuração docente como leitura das ofertas importadas. A #666 retira os frontends anteriores não montados, sem alterar seus contratos/endpoints de compatibilidade externa; o write docente V1 e a UI/rota dedicada do Audit Workspace V1 não são mais servidos. O ano global não converte consumidores restantes; apenas invalida e refaz suas leituras no mesmo contexto selecionado. Desempenho usa a projeção relacional V2/V3/V4. Ver [mapa](CONSUMER_MAP.md), [Configuração docente](RELATIONAL_TEACHER_CONFIGURATION_660.md), [Auditoria atual V2](RELATIONAL_CURRENT_AUDIT_V2.md), [retirada Audit V1](LEGACY_AUDIT_RETIREMENT_664.md), [retirada dos frontends antigos](LEGACY_FRONTEND_RETIREMENT_666.md), [Relatórios V2](RELATIONAL_REPORTS_V2.md), [Conselho V3](RELATIONAL_COUNCIL_V3.md), [contrato #646](FINAL2_SOURCE_DESKTOP_646.md), [comparação #649](TERM_COMPARISON_2026_V4.md) e [multi-ano #676](MULTIYEAR_RR_676.md).
+Conselho usa V3 relacional; Auditoria usa somente diagnósticos atuais; Desempenho usa a projeção relacional V2–V6; professor, componente e oferta vêm da importação (#660), sem cadastro manual. O ano global invalida e refaz as leituras no contexto selecionado. Ver [mapa](CONSUMER_MAP.md), [Conselho V3](RELATIONAL_COUNCIL_V3.md) e [comparação entre trimestres](TERM_COMPARISON_2026_V4.md).
 
-## Auditoria atual V2 e tratamento humano V1 — #658/#674
+## Auditoria atual V2 — #658
 
-A superfície ativa reutiliza `import-diagnostics-v1` somente para listar a fotografia corrente de `gradebook.importacao_diagnostico` no ano global. Ela detecta, explica e sugere; não resolve, descarta ou corrige registros. `AuditWorkspacePage` e o endpoint dedicado V1 foram retirados pela #664 após prova de ausência de consumidor. O contrato/núcleo V1 permanece porque Relatórios V1 ainda o usa internamente e não é fallback.
-
-A trilha humana abaixo foi retirada em 30/11/2026 (ENX-001); o parágrafo fica como histórico. Achado corrente e trilha humana não são equivalentes. O snapshot corrente é substituído pelo fluxo de nova observação da fonte, inclusive vazio. O contrato #674 acrescenta somente `RECONHECIDO` e `ANOTAÇÃO` append-only; não existe resolução manual. A trilha não é apagada quando o achado desaparece e não muda fatos ou autoridade. A autorização explícita da BN-DEC-027 permitiu aplicar a migration aditiva; integração e publicação do código seguem a PR #675. Detalhes em [Auditoria atual V2](RELATIONAL_CURRENT_AUDIT_V2.md) e [trilha humana V1](RELATIONAL_AUDIT_TREATMENT_V1.md).
+A superfície ativa reutiliza `import-diagnostics-v1` somente para listar a fotografia corrente de `gradebook.importacao_diagnostico` no ano global. Ela detecta, explica e sugere; não resolve, descarta ou corrige registros. O snapshot corrente é substituído pela nova observação da fonte, inclusive vazia. A trilha humana da #674 saiu em 30/11/2026 (ENX-001).
 
 A política de retenção corrente é server-side: somente diagnósticos `blocking-error` e o warning `above-maximum` são materializados em `gradebook.importacao_diagnostico`. O contrato de transporte continua aceitando os demais códigos para compatibilidade e preflight; eles não ganham autoridade nem persistência apenas por serem enviados pelo cliente.
-
-## Relatórios institucionais V2 — contrato #656
-
-`contractVersion: 2` oferece catálogo, desempenho, Conselho, Auditoria atual e histórico/reimpressão de Boletins para o ano global explícito. É uma composição limitada de serviços relacionais vigentes: Resultado/Quantitativo/Qualitativo e comparação trimestral descritiva vêm de Desempenho; decisões e votos vêm do Conselho V3; achados atuais vêm de `importacao_diagnostico`; documentos históricos vêm exclusivamente de snapshots imutáveis V2.
-
-O endpoint permanece `POST` por compatibilidade de transporte, mas as operações V2 não executam DML. Não há comparação entre anos, voto de diretor, correção automática, exclusão automática de vestígio humano nem relatório detalhado de avaliações sem oferta explícita. A investigação por avaliação continua na tela de Desempenho. Detalhes e limites em [RELATIONAL_REPORTS_V2.md](RELATIONAL_REPORTS_V2.md).
 
 ## Boletins
 
@@ -156,7 +154,7 @@ Preservar interpretação histórica, ano explícito, identidade server-side, co
 
 `PAINEL DESEMPENHO`, 29/08/2026: §§2–6 contexto/matriz/Recuperação/situação; §§7–14 lentes/investigação; §§15–19 leitura/segurança/frescor/HeroUI; §20 aceite. Execução #634.
 
-Metas de §16.1: payload inicial até 500 KB compactados; backend inicial p95 até 600 ms aquecido; detalhe p95 até 400 ms; matriz utilizável até 2 s no cenário documentado. A #668 registrou medição autenticada verde dessas quatro metas em um recorte sanitizado publicado; o resultado não autoriza inventar regras/métricas nem se converte em SLA universal. Ver [cenário e números](PERFORMANCE_MEASUREMENTS_668.md).
+Metas de §16.1: payload inicial até 500 KB compactados; backend inicial p95 até 600 ms aquecido; detalhe p95 até 400 ms; matriz utilizável até 2 s no cenário documentado. A #668 registrou medição autenticada verde dessas quatro metas num recorte publicado; não é SLA universal.
 
 O campo V2 legado permanece `comparability-not-contracted` para não reinterpretar clientes anteriores. A operação V4 da #649/#676 contrata separadamente apenas a comparação proporcional T2→T1 e T3→T1/T2 dentro do mesmo ano, nas lentes Resultado/Quantitativo/Qualitativo e no mesmo snapshot. Não compara anos, slots de avaliação nem herda configuração do runtime antigo.
 
@@ -172,7 +170,7 @@ A baseline `migrations/gradebook-simplified/` foi reconstruída do catálogo e r
 
 ## Anos materializados e R/R — contrato #676
 
-`academic-year-v2` admite anos de 2000 a 9999, mas somente uma Relação importada pode materializar o contexto. Todos os transportes ativos carregam ano explícito e nunca comparam anos. `R/R` atravessa importação V9 como `['r']`, persistência como máscara própria, projeções como `RR`, componente como `failed-repeat` e resultado anual como `REPROVADO`; o Conselho deve recusá-lo como não elegível. Ver [MULTIYEAR_RR_676.md](MULTIYEAR_RR_676.md).
+`academic-year-v2` admite anos de 2000 a 9999, mas somente uma Relação importada pode materializar o contexto. Todos os transportes ativos carregam ano explícito e nunca comparam anos. `R/R` atravessa importação V9 como `['r']`, persistência como máscara própria, projeções como `RR`, componente como `failed-repeat` e resultado anual como `REPROVADO`; o Conselho deve recusá-lo como não elegível.
 
 ## Configurações e reset anual — contrato #688
 
@@ -189,7 +187,6 @@ Baseline inspecionada: `9ac131b6be55f265b224c5096e45b63fbf37374a`, com #702 inte
 | `academic-revision-v1.ts` — AcademicRevisionV1 | Ano 2026, geração aleatória durável de 128 bits + contador decimal positivo (até 20 dígitos), serializados `generation:counter`; nunca `readAt`. D/S persistem; publicação compara por igualdade, sem ordenar strings. |
 | `eligibility-v1.ts` — EligibilityV1 | Chave exclusivamente `(2026, aluno.id)`; vínculo corrente único, excluindo situação 6. S/Auth/Self usam a mesma versão e transação. |
 | `academic-student-reader-v1.ts` — academicStudentSchemaV1 | Forma interna individual, estrita e mínima, projetada só a partir da edição aprovada (`projectPreparedSourceV2`). Não aceita escolha de aluno pelo navegador; Self entrega somente publicação autorizada. A interface de leitura ao vivo `AcademicStudentReaderV1` foi retirada na auditoria de 25/11/2026 (D19): não tinha consumidor; a consulta ao vivo ficou só como oráculo de teste. |
-| `year-reset-portal-guard-v1.ts` — YearResetPortalGuardV1 | Mesmo handle/conexão/transação do reset; resultado sem lista individual. G implementa ambas as operações; erro/ausência do adapter falha fechado. |
 
 Os ports genéricos recebem o handle transacional real, não iniciam outra conexão. `null` no reader significa indisponível, versão divergente, vínculo ambíguo/inexistente ou saída; nunca libera projeção antiga como fallback. Ano ausente/fora de 2026 não produz identidade Portal. Os contratos BN não recebem conta, senha, QR, nascimento, token nem políticas Portal.
 

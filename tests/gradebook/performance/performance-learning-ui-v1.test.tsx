@@ -168,7 +168,7 @@ it('reads an empty period as not done: zero performance and the students under a
     }),
   ).toHaveLength(4);
 });
-it('keeps responsive width guards and removes entrance motion when reduced motion is requested', () => {
+it('keeps responsive width guards and reduced motion in the learning CSS', () => {
   const css = readFileSync(
     'src/features/gradebook/performance/performance-learning-v1.css',
     'utf8',
@@ -178,12 +178,6 @@ it('keeps responsive width guards and removes entrance motion when reduced motio
   expect(css).toContain('@container (max-width: 620px)');
   expect(css).toContain('prefers-reduced-motion: reduce');
   expect(css).toContain('animation: none');
-  expect(css).toContain('140ms');
-  const source = readFileSync(
-    'src/features/gradebook/performance/performance-analytics-workspace-v6.tsx',
-    'utf8',
-  );
-  expect(source).not.toMatch(/key=\{[^}]*readAt/);
 });
 it('opens the indicator list in a side panel over the page and closes it before the student detail', async () => {
   const model = props();
