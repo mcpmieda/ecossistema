@@ -82,10 +82,10 @@ function collection(overrides: Partial<FrequencyCollectionV2> = {}): FrequencyCo
 async function execute(operation: string, fields: Record<string, unknown> = {}, who = admin) {
   return service.execute({ operation, academicYear: 2026, requestId: id(), ...fields }, who);
 }
-async function status() {
+async function status(who = admin) {
   return service.execute(
     { operation: 'status', academicYear: 2026 },
-    admin,
+    who,
   ) as Promise<FrequencyStatusV2>;
 }
 async function summary() {
@@ -1351,20 +1351,21 @@ describe('frequency V2 private PostgreSQL service', () => {
     });
     // The receipt answers a repeat of the same request.
     expect(await service.execute(first, actor)).toEqual(finished);
-    // The administrator sees the rows left out; a device only what happened.
-    expect((await status()).studentReport).toMatchObject({ outcome: 'applied', rows: 2, notes });
-    const seen = (await service.execute(
-      { operation: 'status', academicYear: 2026 },
-      actor,
-    )) as FrequencyStatusV2;
-    expect(seen.studentReport?.notes.invalid).toEqual([]);
+    // A device sees what happened, without the rows left out; the administrator reads them in the
+    // Conciliação, not in the 30 s status.
+    expect((await status(actor)).studentReport).toMatchObject({
+      outcome: 'applied',
+      rows: 2,
+      notes: { ...notes, invalid: [] },
+    });
+    expect((await status()).studentReport).toBeUndefined();
     // The same rows (any order) later: dates only, nothing heavy.
     const again = await service.execute(
       report([row(3), row(2)], { observedAt: '2026-01-11T12:00:00Z' }),
       actor,
     );
     expect(again).toMatchObject({ changed: false, outcome: 'applied', invalid: 1 });
-    expect((await status()).studentReport?.observedAt).toBe('2026-01-11T12:00:00.000Z');
+    expect((await status(actor)).studentReport?.observedAt).toBe('2026-01-11T12:00:00.000Z');
     // The Coletor's local copy: only the hash. The right one is freshness; another asks for the report.
     const short = (contentHash: string, observedAt: string) => ({
       operation: 'student-report-unchanged',
@@ -1449,7 +1450,7 @@ describe('frequency V2 private PostgreSQL service', () => {
       student_report_state_v2: 1,
     });
     await database.transaction((tx) => resetFrequencyYearV2(tx, 2026));
-    expect((await status()).studentReport).toBeNull();
+    expect((await status(actor)).studentReport).toBeNull();
   });
   it("the student report's enrolment form data: kept by enrolment, replaced without the Conciliação when only it changes", async () => {
     const profile = STUDENT_REPORT_PROFILE_SYNTHETIC_V2;

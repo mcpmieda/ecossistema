@@ -572,7 +572,8 @@ export type FrequencyStatusV2 = {
     /** The computer chosen in the ADM to send the frequency; null = whichever asks first. */
     preferredDeviceId?: string | null;
   };
-  /** The last automatic student report (attendance 0015), or null before the first one. */
+  /** The last automatic student report (attendance 0015), or null before the first one; sent only
+   * to the Coletor (the ADM reads the left-out rows in the Conciliação). */
   studentReport?: FrequencyStudentReportStateV2 | null;
   lease: { deviceId: string; expiresAt: string; fencingToken: number } | null;
   classes: FrequencyClassV2[];

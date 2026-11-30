@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BatchSuccess } from '../../../src/features/gradebook/import/import-batch';
 import {
   actionableGradebookImportDiagnosticsV1,
@@ -7,7 +7,9 @@ import {
   collectGradebookImportDiagnosticsV1,
   gradebookImportDiagnosticsAuditRequestV1,
   sourceUnavailableGradebookImportDiagnosticsV1,
+  studentNotInRelationDiagnosticV1,
 } from '../../../src/features/gradebook/import/import-diagnostics-v1';
+import { persistGradebookImportDiagnosticsAuditV1 } from '../../../src/features/gradebook/import/import-diagnostics-client-v1';
 
 function syntheticResult(): BatchSuccess {
   const qualitativeDefinitions = Array.from({ length: 10 }, (_, index) => {
@@ -294,5 +296,79 @@ describe('import diagnostics v1', () => {
     expect(request.fileName).toBe('NOTAS DOCENTE 2026.xlsb');
     expect(JSON.stringify(request)).not.toContain('ALUNO TESTE');
     expect(request.diagnostics.some((value) => value.studentNumber === 17)).toBe(true);
+  });
+
+  it('sends one audit item per key, so a warning repeated by two subjects keeps the snapshot', () => {
+    const result = syntheticResult();
+    const request = gradebookImportDiagnosticsAuditRequestV1(result, [
+      studentNotInRelationDiagnosticV1('7C', 2),
+      studentNotInRelationDiagnosticV1('7C', 2),
+    ]);
+    expect(request.diagnostics).toHaveLength(1);
+  });
+
+  it('refuses a maximum with more than three decimals, as the import does', () => {
+    const result = syntheticResult();
+    const sheet = result.summary.gradeSheets[0]!;
+    const withMaximum = (slot: string, rawValue: number) =>
+      sheet.assessmentDefinitions.map((definition) =>
+        definition.sourceSlot === slot
+          ? {
+              ...definition,
+              maximumConfiguration: { ...definition.maximumConfiguration, rawValue },
+            }
+          : definition,
+      );
+    const diagnose = (slot: string) =>
+      collectGradebookImportDiagnosticsV1({
+        ...result,
+        summary: {
+          ...result.summary,
+          gradeSheets: [
+            {
+              ...sheet,
+              assessmentDefinitions: withMaximum(
+                slot,
+                3.3333,
+              ) as typeof sheet.assessmentDefinitions,
+              snapshotCellsV8: { AA21: 1 },
+            },
+          ],
+        },
+      }).filter((value) => value.code === 'invalid-maximum');
+
+    expect(diagnose('R')).toEqual([
+      expect.objectContaining({ severity: 'blocking-error', cellAddress: 'R3' }),
+    ]);
+    expect(diagnose('AA')).toEqual([
+      expect.objectContaining({ severity: 'warning', cellAddress: 'AA3', foundValue: '3.3333' }),
+    ]);
+  });
+});
+
+describe('import diagnostics audit client', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('gives up after 120 s on a stalled connection, so the batch lane moves on', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_input: string, init: RequestInit) =>
+          new Promise((_resolve, reject) =>
+            init.signal!.addEventListener('abort', () => reject(init.signal!.reason)),
+          ),
+      ),
+    );
+    const result = syntheticResult();
+    const pending = persistGradebookImportDiagnosticsAuditV1(
+      gradebookImportDiagnosticsAuditRequestV1(result, []),
+    );
+    const settled = expect(pending).rejects.toMatchObject({ name: 'TimeoutError' });
+    await vi.advanceTimersByTimeAsync(120_000);
+    await settled;
   });
 });

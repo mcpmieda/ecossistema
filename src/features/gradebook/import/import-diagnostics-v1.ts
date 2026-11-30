@@ -19,7 +19,7 @@ import type {
 } from './spreadsheet-recognizer';
 import type { MasterRelationRecognitionV9 } from './master-relation-v9';
 import { scalarTextV1 } from '../../../../shared/scalar-text-v1';
-import { auditWorkbookV1 } from './audit-rules-v1';
+import { auditWorkbookV1, decimalTextV1, validMaximumMilliV1 } from './audit-rules-v1';
 import { isNcTextV9, isRrTextV9 } from './canonical-import-v9';
 
 export interface GradebookImportDiagnosticV1 extends GradebookImportDiagnosticAuditItemV1 {
@@ -139,10 +139,8 @@ function displayValue(value: unknown): string | undefined {
 function numericValue(value: unknown): number | null {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  if (!/^[+-]?\d+(?:[.,]\d+)?$/u.test(trimmed)) return null;
-  const parsed = Number(trimmed.replace(',', '.'));
-  return Number.isFinite(parsed) ? parsed : null;
+  const parsed = decimalTextV1(value);
+  return parsed !== null && Number.isFinite(parsed) ? parsed : null;
 }
 
 function hasExactThousandths(value: number): boolean {
@@ -275,9 +273,7 @@ function inspectCell(input: {
 
 function maximumMilli(sheet: GradeSheetRecognition, sourceSlot: string): number | null {
   const definition = sheet.assessmentDefinitions.find((value) => value.sourceSlot === sourceSlot);
-  const configuration = definition?.maximumConfiguration;
-  if (configuration?.state !== 'numeric' || configuration.rawValue <= 0) return null;
-  return Math.round(configuration.rawValue * 1000);
+  return validMaximumMilliV1(definition?.maximumConfiguration);
 }
 
 function qualitativeLabel(sheet: GradeSheetRecognition, index: number): string {
@@ -299,7 +295,7 @@ function inspectRequiredMaximum(
 ): readonly GradebookImportDiagnosticV1[] {
   const definition = sheet.assessmentDefinitions.find((value) => value.sourceSlot === sourceSlot);
   const configuration = definition?.maximumConfiguration;
-  if (configuration?.state === 'numeric' && configuration.rawValue > 0) return [];
+  if (validMaximumMilliV1(configuration) !== null) return [];
   const technical = configuration?.provenance;
   return [
     diagnostic({
@@ -393,7 +389,8 @@ function qualitativeNameDiagnosticV1(
   });
 }
 
-const QUALITATIVE_MAXIMUM_INVALID_V1 = 'O máximo informado não é um número positivo.';
+const QUALITATIVE_MAXIMUM_INVALID_V1 =
+  'O máximo informado não é um número positivo com até três casas decimais.';
 const QUALITATIVE_MAXIMUM_CAUSES_V1: Partial<Record<string, string>> = {
   'ambiguous-empty':
     'A atividade ainda possui nome ou lançamento, mas a célula de máximo está vazia.',
@@ -421,7 +418,7 @@ function qualitativeMaximumDiagnosticV1(
     });
   }
 
-  if (configuration.state === 'numeric' && configuration.rawValue > 0) return undefined;
+  if (validMaximumMilliV1(configuration) !== null) return undefined;
 
   const trulyDeleted = configuration.state === 'ambiguous-empty' && !name && !hasStudentValue;
   if (trulyDeleted) return undefined;
@@ -739,8 +736,9 @@ export function gradebookImportDiagnosticsAuditRequestV1(
       : null,
     fileName: result.manifest.fileName.slice(0, 255),
     sha256: result.manifest.sha256,
-    diagnostics: diagnostics.map(({ studentName: _studentName, ...value }) =>
-      boundAuditItemV1(value),
+    // One item per key: the server refuses a snapshot with a repeated key.
+    diagnostics: [...new Map(diagnostics.map((item) => [item.key, item])).values()].map(
+      ({ studentName: _studentName, ...value }) => boundAuditItemV1(value),
     ),
   };
 }

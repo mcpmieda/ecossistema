@@ -2,19 +2,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  countWorkbookOperationalClassesV1,
   importWorkbookBatch,
+  MAX_NOTES_IMPORT_FILE_BYTES,
   MAX_NOTES_IMPORT_FILES,
   validateBatchSize,
-  workbookClassComponentsV1,
   type ImportWorkbookFileTimingV1,
 } from '../../../src/features/gradebook/import/import-batch';
-import type {
-  ClassRecognition,
-  GradeSheetRecognition,
-  WorkbookSummary,
-  Workbook,
-} from '../../../src/features/gradebook/import/spreadsheet-recognizer';
+import type { Workbook } from '../../../src/features/gradebook/import/spreadsheet-recognizer';
 import * as workbookRecognition from '../../../src/features/gradebook/import/spreadsheet-recognizer';
 import * as relationRecognition from '../../../src/features/gradebook/import/master-relation-v9';
 import { createSourceFileManifest } from '../../../src/features/gradebook/import/file-manifest';
@@ -61,29 +55,6 @@ function importerSource(path: string): string {
   return readFileSync(join(root, 'src/features/gradebook/import', path), 'utf8');
 }
 
-function operationalSheet(
-  discipline: string,
-  disciplineIndex: string,
-  term: 1 | 2 | 3,
-): GradeSheetRecognition {
-  return {
-    name: `6A${term}º${disciplineIndex}`,
-    range: 'A1:AN50',
-    rows: 50,
-    columns: 40,
-    className: '6A',
-    discipline,
-    disciplineIndex,
-    stage: `trimester-${term}`,
-    declaredStage: `${term}º trimestre`,
-    declaredStudents: 2,
-    assessmentDefinitions: [],
-    students: [],
-    formulas: 0,
-    officialZeros: 0,
-  };
-}
-
 describe('massa sintética — lote integrado', () => {
   it.each([1, 20, 50])(
     'IMP-001: processa %i arquivo(s) estritamente em sequência',
@@ -96,7 +67,7 @@ describe('massa sintética — lote integrado', () => {
       const result = await importWorkbookBatch(files, createSyntheticSheetJs(events), () => {});
 
       expect(result.successes).toHaveLength(count);
-      expect(result.failures).toHaveLength(0);
+      expect(result.failureDetails).toHaveLength(0);
       expect(events).toHaveLength(count * 3);
       for (let index = 0; index < count; index += 1) {
         expect(events.slice(index * 3, index * 3 + 3)).toEqual([
@@ -132,7 +103,7 @@ describe('massa sintética — lote integrado', () => {
     });
 
     expect(result.successes.map((success) => success.summary.format)).toEqual(['XLSX', 'XLSB']);
-    expect(result.failures).toEqual([
+    expect(result.failureDetails.map(({ fileName, message }) => ({ fileName, message }))).toEqual([
       {
         fileName: SYNTHETIC_FILES.empty.name,
         message: 'A planilha não contém abas reconhecíveis.',
@@ -152,7 +123,7 @@ describe('massa sintética — lote integrado', () => {
 
     const result = await importWorkbookBatch(files, createSyntheticSheetJs(), () => {});
 
-    expect(result.failures).toEqual([]);
+    expect(result.failureDetails).toEqual([]);
     expect(result.successes.map((success) => success.summary.format)).toEqual([
       'XLSB',
       'XLSX',
@@ -160,38 +131,16 @@ describe('massa sintética — lote integrado', () => {
     ]);
   });
 
-  it('UI: conta qualquer D<n> como componente distinto sem duplicar a turma física', () => {
-    const sheets = [
-      ...([1, 2, 3] as const).map((term) => operationalSheet('Matemática', 'D1', term)),
-      ...([1, 2, 3] as const).map((term) => operationalSheet('Ciências', 'D2', term)),
-      ...([1, 2, 3] as const).map((term) => operationalSheet('Arte', 'D4', term)),
-    ];
-    const classroom: ClassRecognition = {
-      name: '6A',
-      students: 2,
-      declaredStudents: 2,
-      disciplines: ['Arte', 'Ciências', 'Matemática'],
-      trimesters: ['1º', '2º', '3º'],
-      recovery: false,
-      sheets,
-    };
-    const summary: WorkbookSummary = {
-      fileName: 'fonte-sintetica.xlsb',
-      format: 'XLSB',
-      size: 1,
-      parserVersion: 'synthetic',
-      sheets: [],
-      gradeSheets: sheets,
-      classes: [classroom],
-      auxiliarySheets: [],
-      unrecognizedSheets: [],
-    };
+  it('BUG-080: recusa um arquivo acima de 25 MB antes de lê-lo', async () => {
+    const file = createSyntheticFile(SYNTHETIC_FILES.xlsx);
+    Object.defineProperty(file, 'size', { value: MAX_NOTES_IMPORT_FILE_BYTES + 1 });
+    const read = vi.spyOn(file, 'arrayBuffer');
 
-    expect(countWorkbookOperationalClassesV1(summary)).toBe(3);
-    expect(
-      workbookClassComponentsV1(classroom).map((component) => component.disciplineIndex),
-    ).toEqual(['D1', 'D2', 'D4']);
-    expect(summary.classes).toHaveLength(1);
+    const result = await importWorkbookBatch([file], createSyntheticSheetJs(), () => {});
+
+    expect(result.successes).toEqual([]);
+    expect(result.failureDetails[0]?.diagnostic.code).toBe('FILE-SIZE-REJECTED');
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('IMP-005: arquivo sem guia de nota produz falha individual explicável', async () => {
@@ -200,7 +149,7 @@ describe('massa sintética — lote integrado', () => {
     const result = await importWorkbookBatch([file], createSyntheticSheetJs(), () => {});
 
     expect(result.successes).toEqual([]);
-    expect(result.failures).toEqual([
+    expect(result.failureDetails.map(({ fileName, message }) => ({ fileName, message }))).toEqual([
       {
         fileName: SYNTHETIC_FILES.noGradeSheet.name,
         message: 'Nenhuma guia corresponde ao padrão de notas configurado.',
@@ -218,7 +167,7 @@ describe('massa sintética — lote integrado', () => {
     });
 
     expect(result.successes).toHaveLength(1);
-    expect(result.failures).toEqual([]);
+    expect(result.failureDetails).toEqual([]);
     expect(timings).toHaveLength(1);
     expect(timings[0]).toMatchObject({
       fileIndex: 0,
@@ -308,8 +257,9 @@ describe('massa sintética — lote integrado', () => {
       });
 
       expect(result.successes).toEqual([]);
-      expect(result.failures).toEqual([{ fileName: file.name, message }]);
-      expect(result.batch.status).toBe('failed');
+      expect(result.failureDetails.map(({ fileName, message }) => ({ fileName, message }))).toEqual(
+        [{ fileName: file.name, message }],
+      );
       const unsupported = stage === 'unsupported-format';
       const beforeWorkbook = unsupported || stage === 'file-read' || stage === 'manifest';
       const beforeRelation =
@@ -395,7 +345,7 @@ describe('massa sintética — lote integrado', () => {
       onFileTiming: (timing) => timings.push(timing),
     });
 
-    expect(result.failures).toEqual([]);
+    expect(result.failureDetails).toEqual([]);
     expect(xlsx.read).toHaveBeenCalledTimes(1);
     expect(relationSpy).toHaveBeenCalledTimes(1);
     expect(timings).toEqual([
@@ -442,7 +392,7 @@ describe('massa sintética — lote integrado', () => {
           captureValues: true,
           digestSha256: syntheticDigest,
           yieldBeforeRecognition: async () => undefined,
-          ...(observe ? { onStageProgress: throwingObserver, onFileTiming: throwingObserver } : {}),
+          ...(observe ? { onFileTiming: throwingObserver } : {}),
         },
       );
       return { result, events, progress, throwingObserver };
@@ -454,11 +404,13 @@ describe('massa sintética — lote integrado', () => {
     expect(observed.result).toEqual(plain.result);
     expect(observed.events).toEqual(plain.events);
     expect(observed.progress).toEqual(plain.progress);
-    expect(observed.throwingObserver).toHaveBeenCalledTimes(9);
-    expect(observed.result.failures[0]?.message).toBe('A planilha não contém abas reconhecíveis.');
+    expect(observed.throwingObserver).toHaveBeenCalledTimes(3);
+    expect(observed.result.failureDetails[0]?.message).toBe(
+      'A planilha não contém abas reconhecíveis.',
+    );
     expect(observed.result.successes.map(({ id }) => id)).toEqual([
-      observed.result.batch.files[0]?.id,
-      observed.result.batch.files[2]?.id,
+      observed.result.fileIds[0],
+      observed.result.fileIds[2],
     ]);
   });
 

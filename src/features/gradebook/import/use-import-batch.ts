@@ -8,6 +8,7 @@ import type {
 import type { GradebookImportDiagnosticsAuditRequestV1 } from '../../../../shared/gradebook-contracts/imports/import-diagnostics-v1';
 import { isGradebookAcademicYearV2 } from '../../../../shared/gradebook-contracts/academic-year-v2';
 import {
+  failureMessage,
   importWorkbookBatch,
   validateBatchSize,
   type BatchFailureDetail,
@@ -31,6 +32,7 @@ import {
 } from './import-diagnostics-v1';
 import { persistGradebookImportDiagnosticsAuditV1 } from './import-diagnostics-client-v1';
 import { createFastTeacherSheetJsV1 } from './workbook-fast-read-v1';
+import { elapsedMs, nowMs } from './workbook-reader';
 import { gradebookSheetStudentNamesV1 } from './sheet-student-names-v1';
 import { persistGradebookCanonicalImportV9 } from './import-persistence-client-v9';
 import type { MasterRelationRecognitionV9 } from './master-relation-v9';
@@ -237,20 +239,6 @@ type SummaryWithRelationV9 = BatchSuccess['summary'] & {
 };
 
 export const GRADEBOOK_IMPORT_FILE_CONCURRENCY_V1 = 4;
-
-function failureMessage(cause: unknown, fallback: string): string {
-  return cause instanceof Error ? cause.message : fallback;
-}
-
-function nowMs(): number {
-  return typeof globalThis.performance?.now === 'function'
-    ? globalThis.performance.now()
-    : Date.now();
-}
-
-function elapsedMs(startedAt: number): number {
-  return Math.round((nowMs() - startedAt) * 10) / 10;
-}
 
 // A property cannot be a type predicate target; callers read the summary as the relation one.
 export function isMasterRelationResult(result: BatchSuccess): boolean /* NOSONAR */ {
@@ -1322,13 +1310,7 @@ export function useImportBatch() {
       observation.recognitionCallMs = elapsedMs(recognitionStartedAt);
       observation.recognitionFinishedAtMs = elapsedMs(observation.startedAt);
       // Recognition returns all positions in selection order, including failures.
-      try {
-        result.batch?.files
-          .slice(0, 50)
-          .forEach((file, index) => sourcePositions.current.set(file.id, index));
-      } catch {
-        collectorFailures.current++;
-      }
+      result.fileIds.slice(0, 50).forEach((id, index) => sourcePositions.current.set(id, index));
       setResults(result.successes);
       setFailures(result.failureDetails);
       setPersistence(

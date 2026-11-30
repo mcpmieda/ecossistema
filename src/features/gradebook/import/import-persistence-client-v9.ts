@@ -19,12 +19,6 @@ export interface ImportPersistenceHttpTimingV1 {
   readonly commitDiagnostics?: ImportCommitDiagnosticsV1 | null;
 }
 
-function nowMs(): number {
-  return typeof globalThis.performance?.now === 'function'
-    ? globalThis.performance.now()
-    : Date.now();
-}
-
 /** Retry-After in whole seconds, 1 s to one day; 60 s when missing or unreadable. */
 function retryAfterSecondsV9(raw: string | null) {
   const seconds = raw !== null && /^\d+$/u.test(raw) ? Number(raw) : 60;
@@ -86,11 +80,11 @@ export async function persistGradebookCanonicalImportV9(
   let outcome: ImportPersistenceHttpTimingV1['outcome'] = 'confirmation-required';
   let commitDiagnostics: ImportCommitDiagnosticsV1 | null = null;
   try {
-    const serializationStartedAt = nowMs();
+    const serializationStartedAt = performance.now();
     const body = JSON.stringify(request);
-    serializationMs = nowMs() - serializationStartedAt;
+    serializationMs = performance.now() - serializationStartedAt;
     payloadBytes = new TextEncoder().encode(body).byteLength;
-    requestStartedAt = nowMs();
+    requestStartedAt = performance.now();
     try {
       onDispatch?.();
     } catch {
@@ -139,7 +133,7 @@ export async function persistGradebookCanonicalImportV9(
     reportTimingV9(onTiming, {
       serializationMs,
       payloadBytes,
-      persistRequestMs: requestStartedAt === null ? null : nowMs() - requestStartedAt,
+      persistRequestMs: requestStartedAt === null ? null : performance.now() - requestStartedAt,
       outcome,
       commitDiagnostics,
     });

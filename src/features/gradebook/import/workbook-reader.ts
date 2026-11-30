@@ -29,13 +29,10 @@ export interface WorkbookSummaryWithRelationV9 extends WorkbookSummary {
   readonly masterRelationV9?: MasterRelationRecognitionV9;
 }
 
-function nowMs(): number {
-  return typeof globalThis.performance?.now === 'function'
-    ? globalThis.performance.now()
-    : Date.now();
-}
+/** The import's timing clock, shared by the reader, the batch and the hook. */
+export const nowMs = (): number => performance.now();
 
-function elapsedMs(startedAt: number): number {
+export function elapsedMs(startedAt: number): number {
   return Math.round((nowMs() - startedAt) * 10) / 10;
 }
 

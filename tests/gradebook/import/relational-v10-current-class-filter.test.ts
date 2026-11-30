@@ -79,6 +79,20 @@ describe('student missing from the system Relação (manual import)', () => {
     expect(offer.recuperacao?.map(([numero]) => numero)).toEqual([1]);
   });
 
+  it('reports a student once when two subjects of the class list them', () => {
+    const source = request();
+    const twoSubjects = {
+      ...source,
+      ofertas: [source.ofertas[0]!, { ...source.ofertas[0]!, disciplina: 'CIENCIAS' }],
+    };
+    const { request: present, warnings } = dropUnboundStudentsV10(twoSubjects, new Set(['7C:1']));
+    expect(warnings).toEqual([{ code: 'student-not-in-relation', classCode: '7C', number: 2 }]);
+    expect(present.ofertas.map((offer) => offer.recuperacao?.map(([numero]) => numero))).toEqual([
+      [1],
+      [1],
+    ]);
+  });
+
   it('a class the Relação does not have at all is left for the database to refuse', () => {
     const { request: present, warnings } = dropUnboundStudentsV10(request(), new Set(['8A:1']));
     expect(warnings).toEqual([]);

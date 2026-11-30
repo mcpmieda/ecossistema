@@ -733,14 +733,12 @@ executável Git pelo PATH. A correção fixa os caminhos protegidos já usados p
 cálculo, biblioteca ou produto. O novo head exige seus próprios gates; nenhuma
 condição do Sonar foi ignorada e nenhuma medição foi repetida para obter PASS.
 
-Reprodução opcional em checkout isolado do SHA candidato: instalar dependências
-pelo fluxo normal, `npx vite build`, depois Node 22
-`scripts/gradebook/benchmark-workbook-workers-v1.mjs`; abrir o endereço loopback
-e usar uma janela exclusiva. A árvore final informa a rejeição se esse comparador
-for chamado sem os arquivos candidatos. Não se copia outro importador nem se
-habilita Worker/dense em produção para reproduzir. Os helpers H exportados mantêm
-as mesmas implementações. Nenhuma nova rodada é necessária para o aceite desta
-rejeição.
+O comparador `scripts/gradebook/benchmark-workbook-workers-v1.mjs` foi retirado na
+auditoria de 25/11/2026 (ENX-129): lia arquivos que não existem mais e dependia do
+progresso por etapa (`onStageProgress`) que saiu do lote. Para reproduzir, usar o
+checkout do SHA candidato, que o contém no histórico do Git. Não se copia outro
+importador nem se habilita Worker/dense em produção para reproduzir. Nenhuma nova
+rodada é necessária para o aceite desta rejeição.
 
 Reversão B remove somente documentação/comparador/evidência desta avaliação;
 W0 produtivo permanece intacto. Reversão A/C continua separada e não desfaz dados

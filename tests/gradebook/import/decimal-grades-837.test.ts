@@ -96,7 +96,7 @@ it('does not prefer the old zero interpretation over a newly captured decimal so
   ];
   sheet.students[0]!.termResultObservations = {
     ...sheet.students[0]!.termResultObservations!,
-    officialTermGrade: { classification: 'manual-official-zero-marker', rawValue: 0.1 },
+    officialTermGrade: { classification: 'manual-positive-number', rawValue: 0.1 },
   };
   expect(request(batch).ofertas[0]!.trimestres[0].alunos[0]![1][0]).toBe(100);
   expect(request(batch).ofertas[0]!.trimestres[0].alunos[0]![2]).toBe(100);

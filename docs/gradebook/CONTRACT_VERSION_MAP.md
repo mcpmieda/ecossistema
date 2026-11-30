@@ -33,6 +33,8 @@ Buscas de consumidor neste mapa **excluem `Aprendizados/**` como autoridade oper
 
 **Interpretação:** v1–v6/v8 não são “código morto” apenas por terem número menor. V9 é a fronteira externa atual, mas reutiliza tipos das versões anteriores.
 
+Retirada na auditoria 2026-11-25 (ENX-126, decisão D19 de 29/11/2026): a variante `manual-official-zero-marker` saiu de `GradebookImportResultCellObservationV4` (`import-persistence-transport-v9.ts`). O leitor nunca a produzia (0 é `manual-legacy-zero` e 0,1 é `manual-positive-number`) e o tipo não trafega no pacote V9; com ela saíram o ramo do construtor canônico e a entrada na regra 12 da Auditoria. O vocabulário histórico de `source-contract-v1.ts` fica como está.
+
 ## 2. Source contracts
 
 | Artefato | Estado | Consumidores vivos | Condição de retirada |

@@ -20,8 +20,13 @@ import type {
   WorkbookSummary,
 } from './spreadsheet-recognizer';
 import type { MasterRelationRecognitionV9 } from './master-relation-v9';
-import { EMPTY_HOLDS_V1, auditWorkbookV1, type AuditHoldsV1 } from './audit-rules-v1';
-import { normalizeStudentNameV1 as normalize } from '../../../../shared/student-identity/reconciliation-normalization-v1';
+import {
+  auditWorkbookV1,
+  decimalTextV1,
+  offerKeyV1,
+  validMaximumMilliV1,
+  type AuditHoldsV1,
+} from './audit-rules-v1';
 
 type CanonicalImportProgressStageV9 = 'roster' | 'grades' | 'recovery' | 'compacting';
 interface CanonicalImportProgressV9 {
@@ -130,19 +135,13 @@ function snapshot(sheet: GradeSheetRecognition, address: string): unknown {
 
 function cellFromSnapshot(sheet: GradeSheetRecognition, address: string): GradebookImportCellV9 {
   const raw = snapshot(sheet, address);
-  if (Array.isArray(raw)) return ['u'];
-  if (raw === undefined) return ['u'];
+  if (unavailableSource(raw)) return ['u'];
   if (raw === null || (typeof raw === 'string' && raw.trim() === '')) return null;
   if (typeof raw === 'boolean')
     throw new Error(`Texto/valor inválido em ${sheet.name}!${address}.`);
-  let numeric;
-  if (typeof raw === 'number') {
-    numeric = raw;
-  } else if (typeof raw === 'string' && /^[+-]?\d+(?:[.,]\d+)?$/u.test(raw.trim())) {
-    numeric = Number(raw.trim().replace(',', '.'));
-  } else {
-    numeric = null;
-  }
+  let numeric: number | null = null;
+  if (typeof raw === 'number') numeric = raw;
+  else if (typeof raw === 'string') numeric = decimalTextV1(raw);
   if (numeric === null || !Number.isFinite(numeric)) {
     throw new Error(`Texto inválido em ${sheet.name}!${address}.`);
   }
@@ -170,10 +169,8 @@ function textCellV9(
 ): GradebookImportCellV9 | GradebookImportRecoveryCellV9 {
   if (isRecovery && isNcTextV9(rawValue)) return ['n'];
   if (isRecovery && isRrTextV9(rawValue)) return ['r'];
-  if (/^[+-]?\d+(?:[.,]\d+)?$/u.test(rawValue.trim())) {
-    const numeric = Number(rawValue.trim().replace(',', '.'));
-    return numeric === 0 && !isRecovery ? null : canonicalMilliV9(numeric);
-  }
+  const numeric = decimalTextV1(rawValue);
+  if (numeric !== null) return numeric === 0 && !isRecovery ? null : canonicalMilliV9(numeric);
   throw new Error(`Texto inválido em ${sheet.name}!${address}.`);
 }
 
@@ -194,9 +191,6 @@ function cellFromObservation(
     case 'formula-zero':
       // AM/U and formulas keep their separate zero/blank convention (BN-DEC-031).
       return null;
-    case 'manual-official-zero-marker':
-      // Compatibility with a previously recognized in-memory observation, not stored history.
-      return canonicalMilliV9(observation.rawValue);
     case 'manual-negative-number':
       throw new Error(`Nota negativa em ${sheet.name}!${address}.`);
     case 'invalid-text':
@@ -215,11 +209,7 @@ function cellFromObservation(
 }
 
 function maximum(definition: SourceAssessmentDefinitionV2 | undefined): number | null {
-  if (!definition) return null;
-  const configuration = definition.maximumConfiguration;
-  if (configuration.state !== 'numeric') return null;
-  if (!Number.isFinite(configuration.rawValue) || configuration.rawValue <= 0) return null;
-  return canonicalMilliV9(configuration.rawValue);
+  return validMaximumMilliV1(definition?.maximumConfiguration);
 }
 
 function description(definition: SourceAssessmentDefinitionV2 | undefined): string | undefined {
@@ -390,8 +380,8 @@ function term(
   sheet: GradeSheetRecognition,
   trimester: 1 | 2 | 3,
   runtime: CanonicalImportRuntimeV9,
-  heldStudents: Set<number> = new Set(),
-  holds: AuditHoldsV1 = EMPTY_HOLDS_V1,
+  heldStudents: Set<number>,
+  holds: AuditHoldsV1,
 ): GradebookImportTermV9 {
   const definitionSnapshot = definitionSnapshotV1(sheet);
   const definitions = definitionSnapshot.instrumentos;
@@ -477,19 +467,11 @@ function sameNumbers(terms: readonly GradebookImportTermV9[]): boolean {
   return terms.every((value) => signature(value) === signature(terms[0]!));
 }
 
-function groupKey(sheet: GradeSheetRecognition): string {
-  return JSON.stringify([
-    normalize(sheet.className),
-    normalize(sheet.discipline),
-    sheet.disciplineIndex.trim().toUpperCase(),
-  ]);
-}
-
 function courseGroups(summary: WorkbookSummary): readonly GradeSheetRecognition[][] {
   const groups = new Map<string, GradeSheetRecognition[]>();
   for (const sheet of summary.gradeSheets) {
     if (sheet.stage === 'overview') continue;
-    const key = groupKey(sheet);
+    const key = offerKeyV1(sheet);
     groups.set(key, [...(groups.get(key) ?? []), sheet]);
   }
   return [...groups.values()];
@@ -510,11 +492,11 @@ function offer(
       .map((sheet) => [Number(sheet.stage.at(-1)), sheet]),
   );
   if (termSheets.size !== 3) throw new Error('Conjunto de disciplina sem os três trimestres.');
+  // Three sheets keyed by 'trimester-1/2/3': the three terms exist.
+  const first = termSheets.get(1)!;
   const heldStudents = new Set<number>();
-  const first = termSheets.get(1);
-  if (!first) throw new Error('1º trimestre ausente.');
   const trimestres = [
-    term(termSheets.get(1)!, 1, runtime, heldStudents, holds),
+    term(first, 1, runtime, heldStudents, holds),
     term(termSheets.get(2)!, 2, runtime, heldStudents, holds),
     term(termSheets.get(3)!, 3, runtime, heldStudents, holds),
   ] as const;
@@ -525,13 +507,18 @@ function offer(
   }
 
   const recovery = sheets.find((sheet) => sheet.stage === 'recovery') ?? null;
+  const heldRecovery = recovery ? holds.recoveryCells.get(recovery.name) : undefined;
+  const recoveryNumbers = new Set<number>();
   const recuperacao = recovery
     ? templateStudentsV9(recovery)
         .filter((student) => student.recovery !== null)
         .map((student) => {
           const numero = studentNumber(student, recovery);
+          // Same as the terms: a repeated number holds this class/subject, not the file.
+          if (recoveryNumbers.has(numero))
+            throw new Error(`Número de aluno duplicado em ${recovery.name}: ${numero}.`);
+          recoveryNumbers.add(numero);
           const observations = student.recovery!.resultObservations;
-          const heldRecovery = holds.recoveryCells.get(recovery.name);
           const recoveryCell = (
             column: 'R' | 'S' | 'T',
             observation: typeof observations.trimester1,
