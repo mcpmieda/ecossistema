@@ -1,6 +1,6 @@
 # Retomada das correções da auditoria
 
-Estado em **30/11/2026, 23h UTC**. Use este arquivo para continuar o trabalho em outra conversa ou por outra pessoa, sem depender do histórico do chat. As decisões do responsável estão em `DECISOES.md` (D01–D27) e prevalecem sobre o relatório. Cada achado está nos arquivos `0X-*.md` desta pasta: procure `### <ID> ·` para ver a evidência e a correção passo a passo.
+Estado em **30/11/2026, 19h40 UTC**, depois das PRs #1568 e #1570. Use este arquivo para continuar o trabalho em outra conversa ou por outra pessoa, sem depender do histórico do chat. As decisões do responsável estão em `DECISOES.md` (D01–D27) e prevalecem sobre o relatório. Cada achado está nos arquivos `0X-*.md` desta pasta: procure `### <ID> ·` para ver a evidência e a correção passo a passo.
 
 ## Entregas (D22: uma PR por área, em fila, no branch `claude/ecosystem-audit-cza7hs`)
 
@@ -14,6 +14,7 @@ Estado em **30/11/2026, 23h UTC**. Use este arquivo para continuar o trabalho em
 | #1566 | 5/6 ADM e plataforma | Publicada (abertura do Centro só com `/api/me`, D20) |
 | #1567 | 6/6 Testes, CSS e documentação, parte 1 | Publicada |
 | #1568 | 6/6 parte 2: testes restantes | Publicada |
+| #1570 | Registro da decisão D27 (Coletor) | Publicada |
 
 Implementação publicada não é validação real: o teste de uso com o responsável segue pendente em todas as áreas.
 
@@ -65,4 +66,4 @@ Feita no branch e descrita na PR, grupo a grupo (carga, plataforma, Portal na te
 
 ## Backup no GitHub
 
-O branch `claude/ecosystem-audit-cza7hs-backup` guardou o trabalho dos agentes antes das integrações. Tudo o que ele tinha de pronto já entrou na `main`; os parciais restantes da área 6/6 estão descritos na tabela acima e podem ser refeitos pelos IDs.
+O branch `claude/ecosystem-audit-cza7hs-backup` guardou o trabalho dos agentes antes das integrações. Tudo o que ele tinha já entrou na `main`, e o responsável autorizou apagá-lo em 30/11/2026. A sessão do agente não tem permissão para apagar branches; a exclusão é feita pelo GitHub (Branches → lixeira ao lado do nome).
