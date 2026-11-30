@@ -30,7 +30,7 @@ Cada aplicação está registrada no README da pasta da migration.
 
 ## Área 5/6 — ADM e plataforma (pendente de integração)
 
-Os achados estão divididos em sete grupos, todos com a implementação pronta. Os commits ficam nas worktrees locais `.claude/worktrees/wf_b8f84f3a-ee7-*` da sessão de origem. Se elas se perderem, refazer pelos IDs abaixo, a partir da `main`.
+Os achados estão divididos em sete grupos, todos com a implementação pronta. **Já estão neste branch:** adm-telas, scripts e frequencia-coletor. **Ainda só locais**, nas worktrees `.claude/worktrees/wf_b8f84f3a-ee7-*` da sessão de origem: adm-centro, ci, conciliacao e plataforma-servidor. Os quatro conflitam com o Banco de Notas já publicado. Se essas worktrees se perderem, refazer os quatro pelos IDs abaixo, a partir deste branch.
 
 | Grupo | Achados |
 |---|---|
@@ -44,7 +44,7 @@ Os achados estão divididos em sete grupos, todos com a implementação pronta. 
 
 **D20, a prioridade:** o erro "Não foi possível carregar o Centro" vinha do pedido extra `GET /api/platform/bootstrap`, que tinha cota própria e não tentava de novo. A correção abre o Centro só com `/api/me`; as áreas saem das capacidades e a autorização de cada API continua no servidor.
 
-Três grupos (adm-centro, ci, conciliacao) conflitam com o Banco de Notas já publicado. Resolver os conflitos mantendo as duas intenções e rodar o CI.
+Ao integrar, resolver os conflitos mantendo as duas intenções e rodar o CI.
 
 Migrations novas desta área, para aplicar **depois do deploy**, nesta ordem:
 
