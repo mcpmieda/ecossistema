@@ -24,7 +24,7 @@ import {
 /** Time for a window to close on Escape before it is taken as one that refuses to. */
 const REFUSED_MS_V1 = 350;
 /** Quiet time after a layer closes on the page before its released entry is taken away. */
-const RELEASE_MS_V1 = 400;
+export const RELEASE_MS_V1 = 400;
 const OPEN_SELECTOR_V1 = [
   '[role="dialog"][aria-modal="true"]',
   '[role="alertdialog"][aria-modal="true"]',
