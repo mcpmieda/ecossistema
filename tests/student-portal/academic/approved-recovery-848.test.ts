@@ -3,19 +3,16 @@ import { expect, it } from 'vitest';
 import { AcademicStudentReaderPostgresV1 } from '../../../server/student-portal/academic/academic-reader-v1';
 import { scopedSelfV2 } from '../../../server/student-portal/publication/scoped-self-v2';
 import { dataVectorV1, PERIODS_V1 } from '../../../server/student-portal/publication/state-v1';
-import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
 import type { StudentPortalPostgresQueryV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
-import { SYNTHETIC_SELF_V1 } from '../fixtures/contracts-fixtures-v1';
-import { settingsValueV1 } from '../../../shared/student-portal-contracts/policy-v1';
 import {
   resolveSimplifiedTermV1,
   type SimplifiedInstrumentSlotV1,
 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import {
-  PARALLEL_ACCOUNT_848,
   PARALLEL_VERSION_848,
   parallelFixture848,
 } from '../../gradebook/performance/parallel-visibility-fixture-848';
+import { selfContext848, selfPolicy848 } from './scoped-self-fixture-848';
 
 function approvedSource848(
   kind: 'score' | 'nc' | 'rr' | 'recovery-pending' = 'score',
@@ -145,50 +142,7 @@ it('keeps the selected older edition and published REC through scopedSelfV2 with
       return structuredClone(rows) as unknown as R[];
     },
   };
-  const defaults = initialPolicyDefaultsV1();
-  const value = settingsValueV1.parse({
-    ...defaults,
-    accessEnabled: true,
-    showPartials: true,
-    showFinalResult: true,
-    showTermClosing: false,
-    termClosingConclusive: true,
-    autoUpdate: false,
-    allowedPeriods: [...PERIODS_V1],
-    calendar: {
-      ...defaults.calendar,
-      yearStartsAt: '2026-01-01T00:00:00Z',
-      t1EndsAt: '2026-04-01T00:00:00Z',
-      t2StartsAt: '2026-04-02T00:00:00Z',
-      t2EndsAt: '2026-07-01T00:00:00Z',
-      t3StartsAt: '2026-07-02T00:00:00Z',
-      t3EndsAt: '2026-08-31T00:00:00Z',
-      recoveriesStartAt: '2026-09-01T00:00:00Z',
-      finalDisclosureAt: '2026-09-17T00:00:00Z',
-      yearEndsAt: '2026-12-31T23:59:59Z',
-      disclosure: { mode: 'single', at: null, periods: [...PERIODS_V1] },
-    },
-  });
-  // This unit starts after authentication; authorization and SQL selection have separate integration gates.
-  const context = {
-    account: { id: PARALLEL_ACCOUNT_848, link },
-    policy: {
-      enforcedValue: value,
-      classId: 848001,
-      policyVersion: SYNTHETIC_SELF_V1.revisions.policyVersion,
-      settings: { value },
-    },
-    profile: {
-      ...SYNTHETIC_SELF_V1.profile,
-      accountId: PARALLEL_ACCOUNT_848,
-      link,
-      name: 'ESTUDANTE SINTETICO',
-      classLabel: 'TURMA SINTETICA',
-      academicState: 'regular',
-      result: 'in-progress',
-    },
-    now: new Date('2026-09-18T00:00:00Z'),
-  } as unknown as Parameters<typeof scopedSelfV2>[1];
+  const context = selfContext848(selfPolicy848({ showFinalResult: true }), link);
   const result = await scopedSelfV2(tx, context, '84800000-0000-4000-8000-000000000099');
   expect(queries).toHaveLength(1);
   expect(queries[0]).toContain('publication_source_v2');
@@ -243,50 +197,7 @@ async function selfWith848(
       latest_revision: '1',
     };
   });
-  const defaults = initialPolicyDefaultsV1();
-  const value = settingsValueV1.parse({
-    ...defaults,
-    accessEnabled: true,
-    showPartials: true,
-    showFinalResult: false,
-    showTermClosing: true,
-    termClosingConclusive: true,
-    autoUpdate: false,
-    allowedPeriods: [...PERIODS_V1],
-    calendar: {
-      ...defaults.calendar,
-      yearStartsAt: '2026-01-01T00:00:00Z',
-      t1EndsAt: '2026-04-01T00:00:00Z',
-      t2StartsAt: '2026-04-02T00:00:00Z',
-      t2EndsAt: '2026-07-01T00:00:00Z',
-      t3StartsAt: '2026-07-02T00:00:00Z',
-      t3EndsAt: '2026-08-31T00:00:00Z',
-      recoveriesStartAt: '2026-09-01T00:00:00Z',
-      finalDisclosureAt: '2026-09-17T00:00:00Z',
-      yearEndsAt: '2026-12-31T23:59:59Z',
-      disclosure: { mode: 'single', at: null, periods: [...PERIODS_V1] },
-    },
-    ...policy,
-  });
-  const context = {
-    account: { id: PARALLEL_ACCOUNT_848, link: fixture.link },
-    policy: {
-      enforcedValue: value,
-      classId: 848001,
-      policyVersion: SYNTHETIC_SELF_V1.revisions.policyVersion,
-      settings: { value },
-    },
-    profile: {
-      ...SYNTHETIC_SELF_V1.profile,
-      accountId: PARALLEL_ACCOUNT_848,
-      link: fixture.link,
-      name: 'ESTUDANTE SINTETICO',
-      classLabel: 'TURMA SINTETICA',
-      academicState: 'regular',
-      result: 'in-progress',
-    },
-    now: new Date('2026-09-18T00:00:00Z'),
-  } as unknown as Parameters<typeof scopedSelfV2>[1];
+  const context = selfContext848(selfPolicy848({ showTermClosing: true, ...policy }), fixture.link);
   const tx = {
     unsafe: async () => {
       throw new Error('unexpected-query');
