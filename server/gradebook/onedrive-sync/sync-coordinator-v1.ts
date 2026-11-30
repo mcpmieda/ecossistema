@@ -1162,31 +1162,39 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     this.observe(listed, now);
     // Without the cursor, saves of link sources among them are seen here.
     this.observeLinks(listed, now);
-    for (const file of this.files()) {
-      if (!present.has(file.id) && !file.removed)
-        this.saveFile({
-          ...file,
-          removed: true,
-          removedAt: now,
-          state: file.state === 'reading' ? 'reading' : 'idle',
-          dueAt: null,
-        });
-      // Listed as removed for 30 days, then forgotten (grades stay).
-      else if (nightly && removedFileExpiredV1(file, now))
-        this.ctx.storage.sql.exec('DELETE FROM files WHERE id = ?', file.id);
-      // Once a day the next read of each file writes everything again (memory forgotten). A removed
-      // file recorded before removedAt existed gets the date now.
-      else if (nightly && (file.memory || (file.removed && file.removedAt == null)))
-        this.saveFile({
-          ...file,
-          memory: null,
-          ...(file.removed ? { removedAt: file.removedAt ?? now } : {}),
-        });
-    }
+    for (const file of this.files()) this.reconcileFile(file, present.has(file.id), now, nightly);
     this.setMeta('deltaLink', deltaLink);
     this.setMeta('deltaRequested', false);
     this.setMeta('lastDeltaAt', now);
     this.event(nightly ? 'full-check' : 'source-listing', { files: listed.length });
+  }
+
+  /** One known file against the source listing: marked removed when it is no longer listed. */
+  private reconcileFile(file: SyncFileV1, listed: boolean, now: number, nightly: boolean): void {
+    if (!listed && !file.removed) {
+      this.saveFile({
+        ...file,
+        removed: true,
+        removedAt: now,
+        state: file.state === 'reading' ? 'reading' : 'idle',
+        dueAt: null,
+      });
+      return;
+    }
+    if (!nightly) return;
+    // Listed as removed for 30 days, then forgotten (grades stay).
+    if (removedFileExpiredV1(file, now)) {
+      this.ctx.storage.sql.exec('DELETE FROM files WHERE id = ?', file.id);
+      return;
+    }
+    // Once a day the next read of each file writes everything again (memory forgotten). A removed
+    // file recorded before removedAt existed gets the date now.
+    if (file.memory || (file.removed && file.removedAt == null))
+      this.saveFile({
+        ...file,
+        memory: null,
+        ...(file.removed ? { removedAt: file.removedAt ?? now } : {}),
+      });
   }
 
   /** The workbooks of one source; a folder deleted in OneDrive lists none (its files end up removed). */
