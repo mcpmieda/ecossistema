@@ -13,17 +13,12 @@ import {
 } from './read-fixture-v2';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import { portalAdminRpcV1 } from '../../../server/student-portal/composition/admin-v1';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
 // Never use a production URL or an existing database for the destructive fixture.
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('The admin-read suite requires the disposable local portal705_test cluster.');
+const target = portalTestDatabaseUrlV1(
+  'The admin-read suite requires the disposable local portal705_test cluster.',
+);
 const databaseName = 'portal746_read_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 if (!/^portal746_read_[a-f0-9]{12}$/u.test(databaseName))
   throw new Error('Invalid disposable database name.');

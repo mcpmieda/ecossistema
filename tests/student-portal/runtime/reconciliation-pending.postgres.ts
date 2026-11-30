@@ -16,16 +16,9 @@ import type {
   ReconciliationResponseV1,
   ReportRowV1,
 } from '../../../shared/student-identity/reconciliation-v1';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Pending report tests require disposable local PostgreSQL');
+const target = portalTestDatabaseUrlV1('Pending report tests require disposable local PostgreSQL');
 const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
 const actor = '11111111-1111-4111-8111-111111111111';
 const base = { contractVersion: 1 as const, academicYear: 2026 as const };

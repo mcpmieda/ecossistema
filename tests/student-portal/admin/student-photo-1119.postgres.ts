@@ -15,16 +15,9 @@ import {
   syntheticPhotoHashV1,
   syntheticWebpV1,
 } from '../photos/fixture-v1';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Photo tests require disposable local PostgreSQL');
+const target = portalTestDatabaseUrlV1('Photo tests require disposable local PostgreSQL');
 const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
 const name = 'portal1119_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 let created = false;

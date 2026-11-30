@@ -19,16 +19,9 @@ import {
 } from '../../../shared/student-photos/write-v1';
 import { probePhotoSourceV1 } from '../../../shared/student-photos/source-probe-v1';
 import { syntheticWebpHeaderV1 } from '../photos/fixture-v1';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Photo edit tests require disposable local PostgreSQL');
+const target = portalTestDatabaseUrlV1('Photo edit tests require disposable local PostgreSQL');
 const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
 const name = 'photo_edit_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 let db: ReturnType<typeof postgres>;

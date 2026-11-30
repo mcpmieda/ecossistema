@@ -10,16 +10,9 @@ import type {
 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
 import { ACADEMIC_FIXTURE_SQL_V1 } from '../academic/academic-fixture-v1';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Bulk regressions require disposable local PostgreSQL.');
+const target = portalTestDatabaseUrlV1('Bulk regressions require disposable local PostgreSQL.');
 const name = 'portal1102bulk_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
 const clients: ReturnType<typeof postgres>[] = [];

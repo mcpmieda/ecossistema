@@ -9,17 +9,12 @@ import {
   readContextV2,
   READ_CLASS_V2,
 } from './read-fixture-v2';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
 // Destructive synthetic fixture: reject every production or non-local target before opening SQL.
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Publication reliability requires the disposable local portal705_test cluster.');
+const target = portalTestDatabaseUrlV1(
+  'Publication reliability requires the disposable local portal705_test cluster.',
+);
 const databaseName =
   'portal801_publication_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 if (!/^portal801_publication_[a-f0-9]{12}$/u.test(databaseName))

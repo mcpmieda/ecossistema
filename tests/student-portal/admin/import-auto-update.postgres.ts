@@ -24,17 +24,12 @@ import {
   READ_SCHOOL_V2,
   readSelfV2,
 } from './read-fixture-v2';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
 // Never connect this destructive fixture to an external or production database.
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Import regression requires the disposable local portal705_test cluster.');
+const target = portalTestDatabaseUrlV1(
+  'Import regression requires the disposable local portal705_test cluster.',
+);
 const databaseName = 'portal_import_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 if (!/^portal_import_[a-f0-9]{12}$/u.test(databaseName))
   throw new Error('Invalid disposable database name.');

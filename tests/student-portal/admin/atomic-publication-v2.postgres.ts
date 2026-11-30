@@ -38,17 +38,12 @@ import {
   READ_SCHOOL_V2,
   readSelfV2,
 } from './read-fixture-v2';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
 // Destructive synthetic fixture: validate the disposable database before opening any connection.
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Atomic publication requires the disposable local portal705_test cluster.');
+const target = portalTestDatabaseUrlV1(
+  'Atomic publication requires the disposable local portal705_test cluster.',
+);
 const databaseName = 'portal803_atomic_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 if (!/^portal803_atomic_[a-f0-9]{12}$/u.test(databaseName))
   throw new Error('Invalid disposable database name.');

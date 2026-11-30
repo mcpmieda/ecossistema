@@ -8,16 +8,11 @@ import {
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { createYearResetServiceV1 } from '../../../server/gradebook/application/settings/year-reset-v1';
 import { lockResetWriterV1 } from '../../../server/student-portal/integration/year-reset/writer-v1';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Reconciliation reset tests require disposable local PostgreSQL');
+const target = portalTestDatabaseUrlV1(
+  'Reconciliation reset tests require disposable local PostgreSQL',
+);
 const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
 const name = 'portal1269_reset_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 const actor = '11111111-1111-4111-8111-111111111111';
