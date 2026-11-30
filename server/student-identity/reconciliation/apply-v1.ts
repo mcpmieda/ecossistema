@@ -11,6 +11,7 @@ import {
   contextV1,
   digestV1,
   ReconciliationConflictV1,
+  studentIdsV1,
   type TxV1,
 } from './storage-v1';
 import { applyDecisionV1 } from './decisions-v1';
@@ -150,8 +151,10 @@ export async function applyReportV1(
     `UPDATE gradebook.student_report_batch_v1 SET state='preparing' WHERE id=$1::uuid`,
     [request.batchId],
   );
-  if (batch.purpose === 'decision') await applyDecisionV1(tx, actorId, batch, context);
-  else {
+  // A decision is about one student; a report may change any student of the year.
+  const decided =
+    batch.purpose === 'decision' ? await applyDecisionV1(tx, actorId, batch, context) : null;
+  if (decided === null) {
     await activateReportRowsV1(tx, actorId, request.batchId, context);
     await reviveSmecelOnlyV1(tx, request.academicYear);
   }
@@ -192,7 +195,11 @@ export async function applyReportV1(
     `DELETE FROM gradebook.student_report_pending_row_v1 WHERE batch_id=$1::uuid`,
     [request.batchId],
   );
-  await advanceV1(tx, request.academicYear, true);
+  await advanceV1(
+    tx,
+    request.academicYear,
+    decided === null ? 'all' : await studentIdsV1(tx, request.academicYear, [decided]),
+  );
   return {
     contractVersion: 1,
     state: 'committed',

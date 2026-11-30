@@ -22,26 +22,5 @@ export const studentIdentityRequestV1 = z.discriminatedUnion('source', [
     })
     .strict(),
 ]);
-
-export const studentIdentityResolutionV1 = z.discriminatedUnion('source', [
-  z
-    .object({
-      source: z.literal('gradebook'),
-      studentUid: studentUidV1,
-      academicYear,
-      gradebookStudentId: academicStudentId,
-    })
-    .strict(),
-  z
-    .object({
-      source: z.literal('portal'),
-      studentUid: studentUidV1,
-      academicYear,
-      accountId: studentUidV1,
-      gradebookStudentId: academicStudentId.nullable(),
-    })
-    .strict(),
-]);
-export type StudentIdentityResolutionV1 = z.infer<typeof studentIdentityResolutionV1>;
 /** Presentation names preserve the complete authorized report value. */
 export const STUDENT_NAME_MAX_LENGTH_V1 = 300;

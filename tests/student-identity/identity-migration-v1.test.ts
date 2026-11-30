@@ -6,7 +6,6 @@ import {
   installResetSchemaFixtureV1,
   installReconciliationSchemaFixtureV1,
 } from '../student-portal/year-reset/schema-fixture';
-import { resolveStudentIdentitiesV1 } from './resolve-student-identity-helper';
 import { createGradebookImportService } from '../../server/gradebook/application/import/import-service';
 import {
   createGradebookPostgresDatabaseFromSqlV1,
@@ -105,21 +104,12 @@ describe('shared identity migration on the actual private schema', () => {
     expect((await pg.query('SELECT id FROM gradebook.student_identity')).rows).toHaveLength(3);
   });
 
-  it('returns the same UID through both authorized lookup paths', async () => {
-    const query = async (sql: string, parameters: readonly (string | number)[]) =>
-      (await pg.query<Record<string, unknown>>(sql, [...parameters])).rows;
-    const fromGradebook = await resolveStudentIdentitiesV1(query, {
-      source: 'gradebook',
-      academicYear: 2026,
-      studentIds: [101],
-    });
-    const fromPortal = await resolveStudentIdentitiesV1(query, {
-      source: 'portal',
-      academicYear: 2026,
-      accountIds: [accountId],
-    });
-    expect(fromGradebook[0]!.studentUid).toBe(fromPortal[0]!.studentUid);
-    expect(fromGradebook[0]!.studentUid).toBe(accountId);
+  it('returns the same UID through the academic student and its Portal account', async () => {
+    const account = await pg.query<{ student_uid: string }>(
+      'SELECT student_uid::text FROM student_portal.account WHERE academic_year=2026 AND id=$1',
+      [accountId],
+    );
+    expect(account.rows[0]!.student_uid).toBe(await uidOf(101));
   });
 
   it('keeps homonyms separate and preserves identity after a name correction or replay', async () => {

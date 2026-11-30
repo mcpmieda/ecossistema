@@ -13,6 +13,7 @@ import {
   digestV1,
   ReconciliationConflictV1,
   scalarTextV1,
+  studentIdsV1,
   type DbRowV1,
   type TxV1,
 } from './storage-v1';
@@ -40,6 +41,8 @@ interface DecisionRecordV1 {
   readonly observation?: string;
   readonly before?: Record<string, unknown>;
   readonly after?: Record<string, unknown>;
+  /** Whose Portal publication it changes: nobody, every student of the year, or these UIDs. */
+  readonly publish: false | 'all' | readonly string[];
 }
 /** A decision either is recorded now or becomes a prepared batch that the operator still applies. */
 type DecisionStepV1 = DecisionRecordV1 | ReconciliationResponseV1;
@@ -92,6 +95,7 @@ async function nameSourceDecisionV1(
     reason: request.operation,
     before: { nameSource: context.nameSource },
     after: { nameSource: request.nameSource },
+    publish: 'all',
   };
 }
 
@@ -137,6 +141,7 @@ async function smecelOnlyDecisionV1(
         : scalarTextV1(source.current_observation_id),
     before: { smecelOnly: !request.smecelOnly },
     after: { smecelOnly: request.smecelOnly },
+    publish: false,
   };
 }
 
@@ -161,9 +166,10 @@ async function classLinkDecisionV1(
     `UPDATE gradebook.student_report_class_v1 SET gradebook_class_id=$3,version=version+1,review_required=true WHERE academic_year=$1 AND id=$2::uuid`,
     [request.academicYear, reportClass, request.gradebookClassId],
   );
-  await tx.executeNative(
+  // Links and profiles sent back to review change those students' birth confirmation in the Portal.
+  const links = await tx.executeNative(
     `UPDATE gradebook.student_source_link_v1 l SET review_required=true,version=l.version+1 FROM gradebook.student_source_record_v1 r,gradebook.student_source_observation_v1 o
-      WHERE l.source_id=r.id AND o.id=r.current_observation_id AND o.report_class_id=$1::uuid`,
+      WHERE l.source_id=r.id AND o.id=r.current_observation_id AND o.report_class_id=$1::uuid RETURNING l.student_uid::text`,
     [reportClass],
   );
   await tx.executeNative(
@@ -171,9 +177,9 @@ async function classLinkDecisionV1(
       WHERE o.id=r.current_observation_id AND o.report_class_id=$1::uuid`,
     [reportClass],
   );
-  await tx.executeNative(
+  const profiles = await tx.executeNative(
     `UPDATE gradebook.student_report_profile_v1 p SET review_required=true,version=p.version+1 FROM gradebook.student_source_observation_v1 o
-      WHERE o.id=p.observation_id AND o.report_class_id=$1::uuid`,
+      WHERE o.id=p.observation_id AND o.report_class_id=$1::uuid RETURNING p.student_uid::text`,
     [reportClass],
   );
   return {
@@ -182,6 +188,7 @@ async function classLinkDecisionV1(
     reportClass,
     before: { classId: c.gradebook_class_id, version: Number(c.version) },
     after: { classId: request.gradebookClassId },
+    publish: [...links.rows, ...profiles.rows].map((r) => String(r.student_uid)),
   };
 }
 
@@ -273,6 +280,8 @@ async function separateDecisionV1(
       studentUid: uid,
       observationId: target.observation,
     },
+    // Its profile may be gone, and with it the name the Portal shows.
+    publish: [uid],
   };
 }
 
@@ -322,12 +331,20 @@ async function resolveDecisionV1(
   if (!link || Number(link.link_version) !== request.expectedLinkVersion)
     throw new ReconciliationConflictV1();
   const target = { source, observation: scalarTextV1(link.current_observation_id) };
-  const record: DecisionRecordV1 = { action: request.action, reason: 'operator', uid, ...target };
+  // A rejection or a release only records the decision: nothing the Portal shows changes.
+  const record: DecisionRecordV1 = {
+    action: request.action,
+    reason: 'operator',
+    uid,
+    ...target,
+    publish: false,
+  };
   if (request.action === 'associate') return associateDecisionV1(scope, link, target);
   if (request.action === 'separate') return separateDecisionV1(scope, link, target, record);
   if (request.action === 'reject' && link.student_uid === uid) throw new ReconciliationConflictV1();
-  if (request.action === 'confirm') await confirmDecisionV1(scope, link, target);
-  return record;
+  if (request.action !== 'confirm') return record;
+  await confirmDecisionV1(scope, link, target);
+  return { ...record, publish: [uid] };
 }
 
 function decisionStepV1(scope: DecisionScopeV1): Promise<DecisionStepV1> {
@@ -383,7 +400,13 @@ export async function decideV1(
       digest,
     ],
   );
-  await advanceV1(tx, request.academicYear, true);
+  await advanceV1(
+    tx,
+    request.academicYear,
+    typeof step.publish === 'object'
+      ? await studentIdsV1(tx, request.academicYear, step.publish)
+      : step.publish,
+  );
   return {
     contractVersion: 1,
     state: 'committed',
@@ -432,12 +455,13 @@ async function prepareDecisionV1(
   );
   return preparedResponseV1(tx, id, await contextV1(tx, request.academicYear));
 }
+/** Applies a prepared decision about one student; returns that student's UID. */
 export async function applyDecisionV1(
   tx: TxV1,
   actor: string,
   batch: DbRowV1,
   context: ReconciliationContextV1,
-) {
+): Promise<string> {
   const resolution = (
     typeof batch.resolution === 'string' ? JSON.parse(batch.resolution) : batch.resolution
   ) as {
@@ -503,7 +527,7 @@ export async function applyDecisionV1(
       `UPDATE gradebook.student_source_record_v1 SET review_required=true,pending_reason='separated',version=version+1 WHERE id=$1::uuid`,
       [resolution.sourceId],
     );
-    return;
+    return resolution.studentUid;
   }
   await tx.executeNative(
     `INSERT INTO gradebook.student_source_link_v1(academic_year,source_id,student_uid,version,decision_id)
@@ -532,4 +556,5 @@ export async function applyDecisionV1(
     )
   )
     throw new ReconciliationConflictV1();
+  return resolution.studentUid;
 }
