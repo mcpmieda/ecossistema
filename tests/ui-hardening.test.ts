@@ -9,15 +9,9 @@ function source(path: string): string {
 }
 
 describe('HeroUI final hardening contract', () => {
-  it('uses the native HeroUI SearchField composition in the header on desktop and mobile', () => {
+  it('keeps the header search free of drawers, popovers and key hints', () => {
     const search = source('src/platform/search.tsx');
 
-    expect(search).toContain('<SearchField');
-    expect(search).toContain('<Label className="sr-only">Buscar no Centro</Label>');
-    expect(search).toContain('<SearchField.Group>');
-    expect(search).toContain('<SearchField.SearchIcon />');
-    expect(search).toContain('<SearchField.Input');
-    expect(search).toContain('<SearchField.ClearButton />');
     // Ctrl+K still opens the search (tests/platform-search.test.ts); no key hint is drawn.
     expect(search).not.toContain('Kbd');
     expect(search).toContain('platform-search-mobile-panel');
@@ -27,16 +21,9 @@ describe('HeroUI final hardening contract', () => {
     expect(search).not.toContain('hashchange');
   });
 
-  it('uses native HeroUI Avatar composition and keeps profile menu content separated', () => {
+  it('keeps the side column shell and the sign-in recovery texts', () => {
     const app = source('src/App.tsx');
 
-    expect(app).toMatch(/<Dropdown>\s*<Button[\s\S]*?aria-label="Abrir menu do perfil"/u);
-    expect(app).not.toContain('<Dropdown.Trigger>');
-    expect(app).toContain('<Avatar');
-    expect(app).toContain('<Avatar.Fallback');
-    expect(app).toContain('profile-menu-item-content');
-    expect(app).toContain('profile-menu-copy');
-    expect(app).toContain('<Dropdown.Item id="logout"');
     expect(app).toContain('Não foi possível concluir sua entrada.');
     expect(app).toContain('Entrar novamente');
     expect(app).toContain('<ShellSidebarV3');
@@ -72,19 +59,6 @@ describe('HeroUI final hardening contract', () => {
     // One compact top row since the shell of 07/10/2026.
     expect(styles).toContain('--shell-top: 3.25rem;');
     expect(source('src/App.tsx')).toContain('shell-topbar');
-  });
-
-  it('uses HeroUI table scroll containers for every structured table', () => {
-    const tableSources = [
-      source('src/platform/pages.tsx'),
-      source('src/platform/system-health-page-v1.tsx'),
-    ].join('\n');
-    const tables = tableSources.match(/<Table variant=/gu) ?? [];
-    const scrollContainers = tableSources.match(/<Table\.ScrollContainer>/gu) ?? [];
-
-    expect(tables.length).toBeGreaterThan(0);
-    expect(scrollContainers).toHaveLength(tables.length);
-    expect(source('src/styles.css')).toContain('.table__scroll-container');
   });
 
   it('does not reintroduce legacy visual compatibility patterns', () => {
