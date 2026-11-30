@@ -4,10 +4,9 @@ import type {
   PerformanceCellV2,
   PerformanceOfferV2,
 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import { analyticsGradeV6 as gradeText } from './analytics-format-v6';
 
-const formatter = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 });
-export const gradeText = (value: number | null) =>
-  value === null ? '—' : formatter.format(value / 1000);
+export { gradeText };
 const stateText: Record<PerformanceCellV2['state'], string> = {
   complete: 'Completo',
   partial: 'Parcial',

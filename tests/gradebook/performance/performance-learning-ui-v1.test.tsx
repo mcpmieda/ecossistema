@@ -111,7 +111,9 @@ it('opens and closes quality on demand and exposes a focused information explana
   await user.tab({ shift: true });
   await user.tab();
   expect(document.activeElement).toBe(hint);
-  expect((await screen.findByRole('tooltip')).textContent).toContain('Não mede presença');
+  const tooltip = (await screen.findByRole('tooltip')).textContent;
+  expect(tooltip).toContain('A nota média de participação dada pelos professores.');
+  expect(tooltip).not.toContain('Não mede presença');
 });
 it('preserves DOM, search, focus and filter when the same scope revalidates', async () => {
   const model = props();

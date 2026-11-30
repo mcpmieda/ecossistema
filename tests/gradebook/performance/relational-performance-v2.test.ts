@@ -2,6 +2,7 @@
 import {
   analyticsGradeV6,
   analyticsDeltaV6,
+  analyticsMeanBelowV6,
 } from '../../../src/features/gradebook/performance/analytics-format-v6';
 import {
   analyticsStatsV6,
@@ -13,7 +14,10 @@ import {
   performanceAnalyticsResponseSchemaV6,
   performanceAnalyticsMatchesV6,
 } from '../../../shared/gradebook-contracts/performance/performance-analytics-v6';
-import { buildPerformanceTeacherPdfV6 } from '../../../src/features/gradebook/performance/performance-analytics-pdf-v6';
+import {
+  buildPerformanceTeacherPdfV6,
+  wrapPdfTextV1,
+} from '../../../src/features/gradebook/performance/performance-analytics-pdf-v6';
 import { PDFDocument } from 'pdf-lib';
 import * as performanceAnalysisModuleV3 from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
 import {
@@ -1303,4 +1307,31 @@ it('preserves granular milli precision and does not print a tiny change as zero'
   expect(analyticsGradeV6(0)).toBe('0');
   expect(analyticsGradeV6(null)).toBe('—');
   expect(analyticsDeltaV6(0.01)).toBe('+<0,1 p.p.');
+  // Same ASCII sign as the Intl negatives; Helvetica in the PDF has no U+2212.
+  expect(analyticsDeltaV6(-0.01)).toBe('-<0,1 p.p.');
+  expect(analyticsDeltaV6(-3.2)).toBe('-3,2 p.p.');
+});
+
+it('highlights a component only when its class mean is under the school minimum', () => {
+  expect(analyticsMeanBelowV6(59.9, 60)).toBe(true);
+  expect(analyticsMeanBelowV6(60, 60)).toBe(false);
+  expect(analyticsMeanBelowV6(null, 60)).toBe(false);
+});
+
+it('wraps PDF text at word boundaries and splits only a word wider than the column', () => {
+  const measure = (text: string) => text.length;
+  expect(wrapPdfTextV1('Avaliação diagnóstica final', 12, measure)).toEqual([
+    'Avaliação',
+    'diagnóstica',
+    'final',
+  ]);
+  expect(wrapPdfTextV1('Curto', 12, measure)).toEqual(['Curto']);
+  expect(wrapPdfTextV1('ab 123456789', 6, measure)).toEqual(['ab', '123456', '789']);
+  expect(wrapPdfTextV1('', 12, measure)).toEqual(['']);
+  // Proportional font: the word moved after the last space is measured again with the next char.
+  const proportional = (text: string) =>
+    [...text].reduce((sum, char) => sum + ({ i: 1, ' ': 1, W: 3 }[char] ?? 2), 0);
+  const lines = wrapPdfTextV1('i aaaaWbb', 10, proportional);
+  expect(lines).toEqual(['i', 'aaaa', 'Wbb']);
+  for (const line of lines) expect(proportional(line)).toBeLessThanOrEqual(10);
 });

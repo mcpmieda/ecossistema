@@ -6,6 +6,7 @@ import {
   analyticsPercentV6 as percent,
   analyticsDeltaV6 as delta,
   analyticsGradeV6 as grade,
+  analyticsNumberV6 as number,
 } from './analytics-format-v6';
 import { AnalyticsPanelV6 } from './performance-analytics-charts-v6';
 
@@ -385,9 +386,7 @@ export function AnalyticsInstrumentsV6({
                   </Table.Cell>
                   <Table.Cell>{percent(item.stats.median)}</Table.Cell>
                   <Table.Cell>
-                    {item.stats.deviation === null
-                      ? '—'
-                      : `${Number(item.stats.deviation.toFixed(1)).toLocaleString('pt-BR')} p.p.`}
+                    {item.stats.deviation === null ? '—' : `${number(item.stats.deviation)} p.p.`}
                   </Table.Cell>
                   <Table.Cell>
                     {item.coverage.recorded}/{item.coverage.expected}

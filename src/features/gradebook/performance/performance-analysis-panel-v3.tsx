@@ -8,6 +8,7 @@ import type {
 import type { PerformanceStatusV2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import type { PerformanceDashboardV5 } from '../../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
 import { gradeText, subjectText } from './performance-display-v2';
+import { analyticsPercentV6 as percent } from './analytics-format-v6';
 import {
   PerformanceDashboardWidgetsV5,
   type PerformanceDashboardSelectionV5,
@@ -15,8 +16,6 @@ import {
 import { PerformanceGridV2 } from './performance-grid-v2';
 import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
 
-const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
-const percent = (value: number | null) => (value === null ? '—' : `${number.format(value)}%`);
 const STATE: Record<AnalysisReadingV3['state'], string> = {
   complete: '',
   partial: 'Parcial',
@@ -30,7 +29,7 @@ const STATE: Record<AnalysisReadingV3['state'], string> = {
 
 const BUCKET_TONE: Partial<Record<string, string>> = { below: 'text-danger', above: 'text-accent' };
 
-/** A cell: "não fez" or zero on an assessment, N/C for a no-show, otherwise the grade. */
+/** A cell: "não fez" or zero on an assessment (granular), N/C for a no-show, otherwise the grade. */
 function readingContent(
   reading: {
     notDone?: boolean;
@@ -38,9 +37,9 @@ function readingContent(
     state: string;
     valueMilli: number | null;
   },
-  assessments: boolean,
+  granular: boolean,
 ): ReactNode {
-  if (assessments && (reading.notDone || reading.recordedMilli === 0))
+  if (granular)
     return <GranularStatusV1 notDone={reading.notDone} zero={reading.recordedMilli === 0} />;
   return reading.state === 'no-show' ? 'N/C' : gradeText(reading.valueMilli);
 }
@@ -123,21 +122,24 @@ export function PerformanceAnalysisPanelV3({
       rows.map((row) => ({
         student: students.get(row.studentId)!,
         below: row.values.map((reading) => reading.bucket === 'below'),
-        values: row.values.map((reading) => (
-          <span key={reading.key} className="inline-flex flex-col items-center gap-0.5">
-            <span className={`font-semibold tabular-nums ${BUCKET_TONE[reading.bucket] ?? ''}`}>
-              {readingContent(reading, value.lens === 'assessments')}
+        values: row.values.map((reading) => {
+          const granular =
+            value.lens === 'assessments' &&
+            (reading.notDone === true || reading.recordedMilli === 0);
+          return (
+            <span key={reading.key} className="inline-flex flex-col items-center gap-0.5">
+              <span className={`font-semibold tabular-nums ${BUCKET_TONE[reading.bucket] ?? ''}`}>
+                {readingContent(reading, granular)}
+              </span>
+              {!granular && STATE[reading.state] ? (
+                <span className="text-[10px]">{STATE[reading.state]}</span>
+              ) : null}
+              {!granular && reading.percent !== null ? (
+                <span className="text-[10px] text-muted">{percent(reading.percent)}</span>
+              ) : null}
             </span>
-            {STATE[reading.state] &&
-            !(value.lens === 'assessments' && (reading.notDone || reading.recordedMilli === 0)) ? (
-              <span className="text-[10px]">{STATE[reading.state]}</span>
-            ) : null}
-            {reading.percent !== null &&
-            !(value.lens === 'assessments' && (reading.notDone || reading.recordedMilli === 0)) ? (
-              <span className="text-[10px] text-muted">{percent(reading.percent)}</span>
-            ) : null}
-          </span>
-        )),
+          );
+        }),
       })),
     [rows, students, value.lens],
   );
