@@ -21,9 +21,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-function setup(
-  options: { write?: (command: AdminCommandV1) => Promise<Response>; materialize?: boolean } = {},
-) {
+function setup(options: { write?: (command: AdminCommandV1) => Promise<Response> } = {}) {
   const fixture = publicationFixtureV1(),
     writes: AdminCommandV1[] = [],
     bodies: string[] = [];
@@ -46,9 +44,6 @@ function setup(
         if (command.operation === 'unpublish') {
           item.publishedRevision = null;
           item.state = 'available';
-        } else if (options.materialize && 'targetDataVersion' in command) {
-          item.publishedRevision = command.targetDataVersion;
-          item.state = 'published';
         }
       }
       return json({
