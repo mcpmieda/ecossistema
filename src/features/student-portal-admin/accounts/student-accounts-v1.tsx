@@ -707,6 +707,24 @@ function primeAvatarPhotosV1(accountIds: readonly string[]) {
   }
 }
 
+/** One page of accounts; the first page also asks for the photos of the rows about to show. */
+async function readAccountsPageV1(
+  reader: AccountsBodyPropsV1['reader'],
+  query: AdminReadQueryV2,
+  cursor: string | undefined,
+  signal: AbortSignal,
+  onFirstPage: (items: readonly AdminAccountReadV2[]) => void,
+) {
+  const result = await reader.query(
+    { ...query, page: { limit: ADMIN_ACCOUNTS_PAGE_SIZE_V2, ...(cursor ? { cursor } : {}) } },
+    signal,
+  );
+  if (result.state !== 'accounts-read') throw new PortalClientErrorV1('invalid-response');
+  const page = accountPageMatchesV1(result, query.scope);
+  if (!cursor && !signal.aborted) onFirstPage(page.items);
+  return page;
+}
+
 /** The class chosen in the school list is a view of the same collection, with its own tools. */
 function resultsScopeV1(scope: ScopeV1, classId: number | null): ScopeV1 {
   return scope.kind === 'school' && classId !== null
@@ -786,19 +804,10 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
     primeAvatarPhotosV1(first.map((account) => account.accountId));
   };
   const load = useCallback(
-    async (cursor: string | undefined, signal: AbortSignal) => {
-      const result = await props.reader.query(
-        {
-          ...props.query,
-          page: { limit: ADMIN_ACCOUNTS_PAGE_SIZE_V2, ...(cursor ? { cursor } : {}) },
-        },
-        signal,
-      );
-      if (result.state !== 'accounts-read') throw new PortalClientErrorV1('invalid-response');
-      const page = accountPageMatchesV1(result, props.query.scope);
-      if (!cursor && !signal.aborted) askPhotosAhead.current(page.items);
-      return page;
-    },
+    (cursor: string | undefined, signal: AbortSignal) =>
+      readAccountsPageV1(props.reader, props.query, cursor, signal, (items) =>
+        askPhotosAhead.current(items),
+      ),
     [props.reader, props.query],
   );
   const read = useContinuousReadV1(
