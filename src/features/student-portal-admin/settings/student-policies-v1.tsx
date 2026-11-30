@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useCallback, useContext, useState } from 'react';
 import type { ShiftSummaryV1 } from '../../../../shared/student-portal-contracts/admin-read-v2';
 import {
   StudentSettingsV1,
@@ -61,7 +61,7 @@ function ShiftNoticeV1({
   return shared === undefined ? (
     <ShiftNoticeReadV1 reader={reader} shift={shift} />
   ) : (
-    <ShiftNoticeTextV1 data={shiftOfV1(shared, shift)} />
+    <ShiftNoticeTextV1 data={shiftOfV1(shared.items, shift)} />
   );
 }
 /** The publication list of a class or the school, with the Notas tab's slots placed in it. */
@@ -85,6 +85,16 @@ function personalizedPublicationV1(
 export function StudentPoliciesV1(
   props: StudentSettingsPropsV1 & { reader: PortalAdminReadClientV2 },
 ) {
+  const shifts = useContext(PolicyShiftsContextV1);
+  const [revision, setRevision] = useState(0);
+  const { onCommitted } = props;
+  // The ADM has no automatic reads: a saved rule can suspend or free class rules, so the shifts
+  // are read again now (the tabs' read, or the drawer's notice remounted).
+  const committed = useCallback(() => {
+    if (shifts) shifts.reloadNow();
+    else setRevision((value) => value + 1);
+    onCommitted?.();
+  }, [shifts, onCommitted]);
   const scope = props.scope;
   return (
     <section className="pa-policies" aria-label="Políticas do Portal">
@@ -93,12 +103,13 @@ export function StudentPoliciesV1(
         label={props.scopeLabel ?? settingsScopeLabelV1(scope)}
         note={
           scope.kind === 'shift' ? (
-            <ShiftNoticeV1 reader={props.reader} shift={scope.shift} />
+            <ShiftNoticeV1 key={revision} reader={props.reader} shift={scope.shift} />
           ) : undefined
         }
       />
       <StudentSettingsV1
         {...props}
+        onCommitted={committed}
         publication={scope.kind === 'shift' ? undefined : personalizedPublicationV1(props, scope)}
       />
     </section>

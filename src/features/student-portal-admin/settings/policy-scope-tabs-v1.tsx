@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ComponentProps,
@@ -51,17 +52,20 @@ export function useShiftsReadV1(reader: PortalAdminReadClientV2) {
 
 /**
  * The shifts these tabs read, for the shift's notice in the policies below them (one read):
- * null while reading, undefined outside the tabs.
+ * items null while reading, undefined outside the tabs. A saved policy reads them again.
  */
-export const PolicyShiftsContextV1 = createContext<readonly ShiftSummaryV1[] | null | undefined>(
-  undefined,
-);
+export const PolicyShiftsContextV1 = createContext<
+  { readonly items: readonly ShiftSummaryV1[] | null; readonly reloadNow: () => void } | undefined
+>(undefined);
 
 /** Turnos only select policy scope; account and publication operations keep their own scopes. */
 export function PolicyScopeTabsV1({ reader, selectedShift, onShiftChange, ...props }: Props) {
   const read = useShiftsReadV1(reader);
   const items = read.state.state === 'ready' ? read.state.data : null;
   const shifts = items ?? [];
+  const reloadNow = useRef(read.reloadNow);
+  reloadNow.current = read.reloadNow;
+  const shared = useMemo(() => ({ items, reloadNow: () => reloadNow.current() }), [items]);
   const unavailableSelection = useRef<ShiftV1 | null>(null);
   useEffect(() => {
     if (read.state.state !== 'ready' || read.state.refreshError) return;
@@ -88,8 +92,11 @@ export function PolicyScopeTabsV1({ reader, selectedShift, onShiftChange, ...pro
       onSelectionChange={(key) => {
         if (key === selected) return;
         const shift = shifts.find((item) => item.shift === key);
-        if (shift) onShiftChange(shift.shift);
-        else if (key === 'all' || props.items.some((item) => String(item.id) === key))
+        if (shift) {
+          // Its notice counts the classes as they are now (a drawer may have changed them).
+          read.reload();
+          onShiftChange(shift.shift);
+        } else if (key === 'all' || props.items.some((item) => String(item.id) === key))
           props.onChange(key === 'all' ? null : Number(key));
       }}
     >
@@ -136,7 +143,7 @@ export function PolicyScopeTabsV1({ reader, selectedShift, onShiftChange, ...pro
           />
         ) : null}
         <LiveReadNoticeV1 failed={Boolean(read.refreshError)} />
-        <PolicyShiftsContextV1.Provider value={items}>
+        <PolicyShiftsContextV1.Provider value={shared}>
           {props.children}
         </PolicyShiftsContextV1.Provider>
       </Tabs.Panel>

@@ -301,6 +301,34 @@ it('mounts actual operational modules, keeps 2026 independent of the BN hash and
     ),
   ).toBe(true);
 });
+it.each([false, true])(
+  'shows the closing of the year links in Configurações only to a writer (write: %s)',
+  async (write) => {
+    const operations: string[] = [];
+    // The public demo control reads its own endpoint.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => opJsonV1({}, 503)),
+    );
+    const fetcher: PortalFetchV1 = async (path, init) => {
+      if (path === '/api/me') return opJsonV1(identity(write));
+      if (path === CLASS_CATALOG_PATH_V1) return opJsonV1(classCatalogV1());
+      operations.push(JSON.parse(String(init.body)).operation);
+      return opJsonV1({ contractVersion: 1, state: 'unavailable' }, 503);
+    };
+    window.history.replaceState(null, '', '/#/painel-do-aluno?area=settings');
+    render(<StudentPortalAdminPage fetcher={fetcher} />);
+    // Same suspense boundary as the closing: once the demo control shows, the area is drawn.
+    await screen.findByRole('heading', { name: 'Demonstração pública' });
+    expect(Boolean(screen.queryByRole('heading', { name: 'Encerrar vínculos de 2026' }))).toBe(
+      write,
+    );
+    expect(Boolean(screen.queryByRole('button', { name: 'Preparar prévia de encerramento' }))).toBe(
+      write,
+    );
+    expect(operations).not.toContain('links-preview');
+  },
+);
 it('registers one permission-filtered module and searches its sections without changing existing navigation', () => {
   const modules = withStudentPortalModule([], ['area.painel-do-aluno']);
   expect(withStudentPortalModule(modules, ['area.painel-do-aluno'])).toHaveLength(1);
