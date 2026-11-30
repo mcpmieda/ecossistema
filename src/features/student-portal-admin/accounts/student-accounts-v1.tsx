@@ -707,6 +707,13 @@ function primeAvatarPhotosV1(accountIds: readonly string[]) {
   }
 }
 
+/** The class chosen in the school list is a view of the same collection, with its own tools. */
+function resultsScopeV1(scope: ScopeV1, classId: number | null): ScopeV1 {
+  return scope.kind === 'school' && classId !== null
+    ? { kind: 'class', academicYear: 2026, classId }
+    : scope;
+}
+
 const AccountsResultsV1 = memo(function AccountsResultsV1(
   props: AccountsBodyPropsV1 & {
     query: AdminReadQueryV2;
@@ -723,12 +730,8 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   },
 ) {
   const [rowWindow] = useState(rowWindowV1);
-  // The class chosen in the school list is a view of the same collection, with its own tools.
-  const scope = useMemo<ScopeV1>(
-    () =>
-      props.query.scope.kind === 'school' && props.classId !== null
-        ? { kind: 'class', academicYear: 2026, classId: props.classId }
-        : props.query.scope,
+  const scope = useMemo(
+    () => resultsScopeV1(props.query.scope, props.classId),
     [props.query.scope, props.classId],
   );
   const narrowed = narrowedKeyV1(props);
