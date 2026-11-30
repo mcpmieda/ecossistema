@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { PGlite } from '@electric-sql/pglite';
-import { afterAll, beforeAll } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import { installAdminReadFixtureV2 } from './read-fixture-v2';
 import { adminReadCasesV2 } from './read-cases-v2';
@@ -29,6 +29,17 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(async () => {
   await pg?.close();
+});
+// The same read cases run on native PostgreSQL (read-v2.postgres.ts); this copy runs them anywhere.
+it('installs the synthetic read class: 106 enrolled students and their accounts', async () => {
+  expect(
+    (
+      await pg.query<{ students: number; accounts: number }>(
+        `SELECT (SELECT count(*)::integer FROM gradebook.vinculo WHERE turma_id=746001) AS students,
+          (SELECT count(*)::integer FROM student_portal.account) AS accounts`,
+      )
+    ).rows,
+  ).toEqual([{ students: 106, accounts: 106 }]);
 });
 adminReadCasesV2(() => ({
   sql,
