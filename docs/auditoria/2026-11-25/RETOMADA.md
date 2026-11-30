@@ -98,3 +98,23 @@ Testes só saem quando outro teste de comportamento cobre o mesmo risco.
    1. Conferir antes as pré-condições e, quando a migration recria uma função, se o corpo atual em produção é igual ao do repositório.
    2. Comparar o MD5 do texto gravado no ledger com o do arquivo, sem a quebra de linha final.
    3. Registrar a aplicação no README da pasta e rodar os avisos de segurança do Supabase.
+
+## Backup no GitHub
+
+O branch `claude/ecosystem-audit-cza7hs-backup` (commit `b2e72d96`) guarda o estado de cada worktree em 30/11/2026, 15h30 UTC. **Não mesclar o branch inteiro.** Cada grupo é um pai desse commit. Para retomar um grupo, faça merge do commit dele (os prontos) ou copie dele os arquivos (os parciais, marcados "WIP backup").
+
+| Grupo | Commit | Situação |
+|---|---|---|
+| 5/6 adm-telas | `bcfd0546` | Pronto e revisado; já está no branch principal |
+| 5/6 scripts | `b8ff2a32` | Pronto, revisado e ajustado; já está no branch principal |
+| 5/6 frequencia-coletor | `dc84551f` | Pronto; já está no branch principal. O ajuste da revisão em andamento está em `458f6879` (WIP) |
+| 5/6 adm-centro | `2bcd4b4c` | Pronto, revisado e ajustado; conflita com o Banco de Notas |
+| 5/6 ci | `b5f11178` | Pronto; conflita com o Banco de Notas |
+| 5/6 conciliacao | `14d33f9b` | Pronto; conflita num teste. O ajuste da revisão em andamento está em `6fd6d1e4` (WIP) |
+| 5/6 plataforma-servidor | `6acc3b0b` | Pronto, em revisão; conflita com o Banco de Notas |
+| 6/6 css-adm-bn | `fd854349` | Pronto, em revisão |
+| 6/6 css-portal | `a3f7062c` | Pronto, em revisão |
+| 6/6 docs-memoria | `f1a4a323` | Pronto, em revisão |
+| 6/6 testes-bn-import | `a4f7e86d` | WIP (parcial) |
+| 6/6 testes-bn-leitura | `4b4367f0` | WIP (parcial) |
+| 6/6 demais grupos | — | Não começados no momento do backup: refazer pelos IDs acima |
