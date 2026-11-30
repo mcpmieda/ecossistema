@@ -13,18 +13,9 @@ import {
   isAmbiguousPortalResponseV1,
   PortalClientErrorV1,
   portalRequestBodyV1,
+  retryAfterSecondsV1,
   type PortalTransportOptionsV1,
 } from '../../student-portal/shared/transport-v1';
-
-/** Seconds the server asked to wait, bounded to one day. */
-function retryDelayV1(response: Response): number | undefined {
-  const retry = response.headers.get('Retry-After');
-  if (!retry) return undefined;
-  const seconds = /^\d+$/u.test(retry)
-    ? Number(retry)
-    : Math.ceil((Date.parse(retry) - Date.now()) / 1000);
-  return Number.isFinite(seconds) ? Math.max(1, Math.min(86400, seconds)) : undefined;
-}
 
 const STATUS_BY_STATE_V1: Readonly<Record<string, number>> = {
   'invalid-request': 400,
@@ -94,9 +85,9 @@ export function createReconciliationClientV1(options: PortalTransportOptionsV1 =
     }
     signal?.throwIfAborted();
     assertAuthorizedV1(response.status, options.onUnauthorized);
-    const delay = retryDelayV1(response);
+    const delay = retryAfterSecondsV1(response.headers.get('Retry-After'));
     if (response.status === 429) {
-      const seconds = delay && Number.isFinite(delay) ? delay : 60;
+      const seconds = delay ?? 60;
       retryAt = Date.now() + seconds * 1000;
       throw new PortalClientErrorV1('rate-limited', 429, seconds);
     }
@@ -143,7 +134,6 @@ export function reconciliationMutationV1(context: ReconciliationContextV1) {
 export function reconciliationMessageV1(response: ReconciliationResponseV1): string {
   if (response.state === 'conflict') return 'Dados alterados. Confira novamente.';
   if (response.state === 'expired') return 'Prazo encerrado. Prepare novamente.';
-  if (response.state === 'not-authorized') return 'Acesso não autorizado.';
   if (response.state === 'invalid-request') return 'Confira os dados e tente novamente.';
   return 'Não foi possível concluir. Tente novamente.';
 }

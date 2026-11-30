@@ -1,26 +1,59 @@
 import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Label, ListBox, Select } from '@heroui/react';
 import { Plus, Trash2 } from 'lucide-react';
 import {
   ACCESS_SCHEDULE_INPUT_MAX_V1,
+  settleAccessPlanV1,
   type AccessEventV1,
+  type AccessPlanV1,
 } from '../../../../shared/student-portal-contracts/access-schedule-v1';
 import { DateInputV1 } from './settings-editors-v1';
 import { calendarInputV1, calendarInstantV1 } from './settings-values-v1';
 
 /*
  * The agenda editor shared by Acesso (Abrir/Fechar), Notas and Resultado anual (Mostrar/Ocultar):
- * rows of an action and a São Paulo date, validated into a time-ordered schedule.
+ * rows of an action and a date in the school's time zone (SCHOOL_TIME_ZONE_V1), validated into a
+ * time-ordered schedule.
  */
 type ScheduleRowV1 = { id: number; at: string; action: AccessEventV1['action'] };
 type ScheduleLabelsV1 = { open: string; close: string; noEffect: string };
 
 let nextRowId = 1;
-export const scheduleRowsOfV1 = (events: readonly AccessEventV1[]): ScheduleRowV1[] =>
+const scheduleRowsOfV1 = (events: readonly AccessEventV1[]): ScheduleRowV1[] =>
   events.map((event) => ({ id: nextRowId++, at: calendarInputV1(event.at), action: event.action }));
-export const scheduleRowsKeyV1 = (rows: readonly ScheduleRowV1[]) =>
+const scheduleRowsKeyV1 = (rows: readonly ScheduleRowV1[]) =>
   JSON.stringify(rows.map(({ at, action }) => [at, action]));
+
+/**
+ * The rows of a saved plan: what is still ahead of `now` (the clock). Settled again once an action
+ * happens while the page is open, so it leaves the rows; an edit in progress is kept. `pending`
+ * drops from the rows the saved actions already past at the moment of saving.
+ */
+export function useScheduleRowsV1(plan: AccessPlanV1, now: number) {
+  const happened = plan.schedule.filter((event) => Date.parse(event.at) <= now).length;
+  const saved = useMemo(
+    () =>
+      settleAccessPlanV1(plan, happened ? Date.parse(plan.schedule[happened - 1]!.at) : Date.now()),
+    [plan, happened],
+  );
+  const sourceRows = useMemo(() => scheduleRowsOfV1(saved.schedule), [saved]);
+  const [rows, setRows] = useState(sourceRows);
+  const sourceKey = scheduleRowsKeyV1(sourceRows);
+  const precedingSource = useRef(sourceKey);
+  useEffect(() => {
+    const wasDirty = scheduleRowsKeyV1(rows) !== precedingSource.current;
+    precedingSource.current = sourceKey;
+    if (!wasDirty) setRows(sourceRows);
+  }, [sourceRows, sourceKey]);
+  const pending = (current: number) => {
+    const done = scheduleRowsOfV1(plan.schedule.filter((event) => Date.parse(event.at) <= current));
+    return rows.filter(
+      (row) => !done.some((item) => item.at === row.at && item.action === row.action),
+    );
+  };
+  return { saved, rows, setRows, dirty: scheduleRowsKeyV1(rows) !== sourceKey, pending };
+}
 
 /**
  * Rows followed by the same action: following the agenda, the state before an action is already

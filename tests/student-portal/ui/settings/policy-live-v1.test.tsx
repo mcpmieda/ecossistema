@@ -39,7 +39,6 @@ it('loads customizations only on the first visit to their tab and pauses them on
       reader={mock.props.reader}
       scope={settings.scope}
       canWrite
-      area="policies"
       onOpenCustomization={vi.fn()}
     />,
   );

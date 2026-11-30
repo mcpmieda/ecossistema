@@ -15,7 +15,10 @@ import {
 } from '../../../shared/student-portal-contracts/notices-v1';
 import {
   accessOpenAtV1,
+  disclosurePairPlanV1,
+  finalPlanV1,
   nextAccessChangeV1,
+  periodStartV1,
   type AccessPlanV1,
 } from '../../../shared/student-portal-contracts/access-schedule-v1';
 
@@ -163,19 +166,6 @@ export function sessionExpiryV1(
   return new Date(Math.min(current + seconds * 1000, end)).toISOString();
 }
 
-function periodStartV1(calendar: CalendarV1, period: PeriodV1): string | null {
-  if (period === 'T1') {
-    return calendar.yearStartsAt;
-  }
-  if (period === 'T2') {
-    return calendar.t2StartsAt ?? calendar.t1EndsAt;
-  }
-  if (period === 'T3') {
-    return calendar.t3StartsAt ?? calendar.t2EndsAt;
-  }
-  return calendar.recoveriesStartAt;
-}
-
 type DatedDisclosureV1 = Exclude<PolicyValueV1['calendar']['disclosure'], { mode: 'agenda' }>;
 
 /** A period's "Liberar" and "Ocultar" instants: the single dates, or the period's own. */
@@ -220,13 +210,7 @@ export function periodDisclosureV1(
  * "Liberar" after an "Ocultar" shows them again at its time.
  */
 function disclosureShownAtV1(at: number | null, end: number | null, time: number): boolean {
-  const schedule = [
-    ...(at === null ? [] : [{ at, action: 'open' as const }]),
-    ...(end === null ? [] : [{ at: end, action: 'close' as const }]),
-  ]
-    .sort((left, right) => left.at - right.at)
-    .map((event) => ({ at: new Date(event.at).toISOString(), action: event.action }));
-  return accessOpenAtV1({ enabled: true, schedule }, time);
+  return accessOpenAtV1(disclosurePairPlanV1(at, end), time);
 }
 
 /** The earliest grade release still ahead and the latest disclosure end already past. */
@@ -333,23 +317,11 @@ export function mayDiscloseFinalV1(
   officialSourceAuthorized: boolean,
 ): boolean {
   const value = settingsValueV1.parse(input);
-  const agenda = value.calendar.finalAgenda;
   // Aba Notas: the Resultado anual agenda replaces showFinalResult and its two dates.
-  if (agenda)
-    return (
-      officialSourceAuthorized &&
-      Number.isFinite(now.getTime()) &&
-      accessOpenAtV1(agenda, now.getTime())
-    );
-  const at = timestamp(value.calendar.finalDisclosureAt);
-  const end = timestamp(value.calendar.finalDisclosureEndsAt ?? null);
   return (
-    (end === null || now.getTime() < end) &&
     officialSourceAuthorized &&
-    value.showFinalResult &&
-    at !== null &&
     Number.isFinite(now.getTime()) &&
-    now.getTime() >= at
+    accessOpenAtV1(finalPlanV1(value), now.getTime())
   );
 }
 

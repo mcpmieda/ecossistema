@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { StudentPortalAdminPage } from '../../../../src/features/student-portal-admin/student-portal-admin-page';
 import { setupOperationsDomV1 } from '../overview/dom-v1';
-import { accountJsonV1 } from '../accounts/fixtures-v1';
 import { customizationsUiFixture827 } from './customizations-ui-fixture-827';
 
 // The Painel loads every area, and the student drawer, as separate bundles, so the
@@ -20,10 +19,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 function mount(mock = customizationsUiFixture827(), area = 'policies') {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => accountJsonV1(mock.catalog)),
-  );
   window.history.replaceState(null, '', '/#/painel-do-aluno?area=' + area);
   const view = render(<StudentPortalAdminPage fetcher={mock.fetcher} />);
   return { mock, view, user: userEvent.setup() };

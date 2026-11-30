@@ -37,6 +37,16 @@ export function scopeSubjectV1(kind: PolicyScopeV1['kind']) {
   return 'Este aluno';
 }
 export const PERIODS_V1 = ['T1', 'T2', 'T3', 'REC1', 'REC2', 'REC3'] as const;
+export type CalendarPeriodV1 = (typeof PERIODS_V1)[number];
+/** "1º trimestre", "Recuperação 1". */
+export const periodLabelV1 = (period: string) =>
+  period.startsWith('REC') ? `Recuperação ${period.slice(3)}` : `${period.slice(1)}º trimestre`;
+/** The labels of a yes/no option: the orientation type has its own. */
+export function booleanLabelsV1(field: SettingsFieldV1) {
+  return field === 'termClosingConclusive'
+    ? (['Trimestre encerrado', 'Trimestre em andamento'] as const)
+    : (['Ativado', 'Desativado'] as const);
+}
 export const CALENDAR_LABELS_V1 = {
   accessStartsAt: 'Permitir acesso a partir de',
   accessEndsAt: 'Encerrar acesso em',
@@ -52,6 +62,7 @@ export const CALENDAR_LABELS_V1 = {
   yearEndsAt: 'Encerramento do ano letivo',
   finalDisclosureAt: 'Divulgação do resultado final',
 } as const;
+export type CalendarDateKeyV1 = keyof typeof CALENDAR_LABELS_V1;
 export function settingsScopeKeyV1(input: PolicyScopeV1): string {
   return policyScopeKeyV1(policyScopeV1.parse(input));
 }

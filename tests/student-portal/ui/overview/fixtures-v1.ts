@@ -19,6 +19,16 @@ export const opJsonV1 = (value: unknown, status = 200, headers: Record<string, s
     status,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers },
   });
+/** The class catalog the Painel reads through its own fetcher: the Gradebook's class search. */
+export const CLASS_CATALOG_PATH_V1 = '/api/gradebook/operational-workspace';
+export const classCatalogV1 = (id = 756001, label = 'SYNTHETIC OP CLASS') => ({
+  contractVersion: 2,
+  state: 'ready',
+  operation: 'search',
+  context: { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 },
+  items: [{ entity: { kind: 'class-group', id, label }, description: null }],
+  nextOffset: null,
+});
 export function operationsMockV1(
   options: {
     count?: number;

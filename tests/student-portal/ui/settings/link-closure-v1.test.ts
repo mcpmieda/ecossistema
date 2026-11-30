@@ -42,8 +42,6 @@ function fixture(count = 2, lifetime = 300_000, failFirst = false) {
   const queries: AdminQueryV1[] = [],
     writes: AdminCommandV1[] = [],
     bodies: string[] = [];
-  const onClosed = vi.fn(),
-    onBusyChange = vi.fn();
   const client = createPortalAdminClientV1({
     fetch: async (path, init) => {
       if (path.endsWith('/query')) {
@@ -63,8 +61,8 @@ function fixture(count = 2, lifetime = 300_000, failFirst = false) {
       return json({ ...base, state: 'committed', version: 10, operationId: SYNTHETIC_ID_V1 });
     },
   });
-  render(createElement(LinkClosureV1, { client, disabled: false, onClosed, onBusyChange }));
-  return { queries, writes, bodies, onClosed, onBusyChange };
+  render(createElement(LinkClosureV1, { client }));
+  return { queries, writes, bodies };
 }
 async function confirm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(
@@ -91,7 +89,8 @@ describe('separate link closure risk area', () => {
         .disabled,
     ).toBe(true);
     await confirm(user);
-    await vi.waitFor(() => expect(mock.onClosed).toHaveBeenCalledOnce());
+    await screen.findByText('Vínculos de 2026 encerrados. O histórico foi preservado.');
+    expect(mock.writes).toHaveLength(1);
     expect(mock.writes[0]).toMatchObject({
       operation: 'links-close',
       academicYear: 2026,
@@ -131,7 +130,7 @@ describe('separate link closure risk area', () => {
       'O resultado do encerramento ainda não foi confirmado. Repetir mantém exatamente a mesma operação.',
     );
     await user.click(screen.getByRole('button', { name: 'Repetir o mesmo encerramento' }));
-    await vi.waitFor(() => expect(mock.onClosed).toHaveBeenCalledOnce());
+    await screen.findByText('Vínculos de 2026 encerrados. O histórico foi preservado.');
     expect(new Set(mock.bodies).size).toBe(1);
     expect(mock.writes).toHaveLength(3);
   });

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { allowDraftNavigationV1 } from '../../../src/shared/forms/draft-navigation-v1';
 import { SchoolCalendarEditorV1 } from '../../../src/features/student-portal-admin/settings/school-calendar-editor-v1';
 import type { PortalAdminClientV1 } from '../../../src/features/student-portal-admin/shared/admin-client-v1';
 import { officialCalendar2026V1 } from '../../../shared/student-portal-contracts/school-calendar-2026-start-v1';
@@ -27,7 +28,7 @@ const calendar = {
 };
 const clientOf = () => {
   const command = vi.fn(async (_input: unknown) => ({ state: 'committed' }));
-  const query = vi.fn(async (input: { operation: string }) =>
+  const query = vi.fn(async (input: { operation: string }): Promise<unknown> =>
     input.operation === 'settings'
       ? { state: 'settings', settings: { version: 7, value: { calendar } } }
       : {
@@ -36,6 +37,11 @@ const clientOf = () => {
         },
   );
   return { client: { query, command } as unknown as PortalAdminClientV1, query, command };
+};
+/** Marking a pending date or clearing one takes effect at once, like a date already reached. */
+const confirmImmediate = async () => {
+  await screen.findByText(/Estas datas mudam no Portal/u);
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar mesmo assim' }));
 };
 const chip = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}`, 'u') });
 const day = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}:`, 'u') });
@@ -73,6 +79,7 @@ it('marks a pending date on a click and saves only the dates that changed, keepi
   // The click marked the date and painted nothing.
   expect(day('15/12').getAttribute('aria-label')).toBe('15/12: Dia letivo · Fim do 3º trimestre');
   fireEvent.click(screen.getByRole('button', { name: 'Salvar calendário' }));
+  await confirmImmediate();
   await waitFor(() => expect(command).toHaveBeenCalledTimes(1));
   expect(command.mock.calls[0]![0]).toMatchObject({
     operation: 'settings-set',
@@ -114,8 +121,10 @@ it('saves the days once: when only the main dates fail, trying again sends just 
   fireEvent.click(chip('Fim do 3º trimestre'));
   fireEvent.pointerDown(day('15/12'));
   fireEvent.click(screen.getByRole('button', { name: 'Salvar calendário' }));
+  await confirmImmediate();
   await screen.findByText(/Os dias foram salvos, mas as datas principais não/u);
   fireEvent.click(screen.getByRole('button', { name: 'Salvar calendário' }));
+  await confirmImmediate();
   await waitFor(() => expect(command).toHaveBeenCalledTimes(3));
   expect(command.mock.calls.map(([input]) => (input as { operation: string }).operation)).toEqual([
     'school-calendar-set',
@@ -141,6 +150,7 @@ it('saves the main dates on the policy version read at save time', async () => {
   fireEvent.click(chip('Fim do 3º trimestre'));
   fireEvent.pointerDown(day('15/12'));
   fireEvent.click(screen.getByRole('button', { name: 'Salvar calendário' }));
+  await confirmImmediate();
   await waitFor(() => expect(command).toHaveBeenCalledTimes(1));
   expect(command.mock.calls[0]![0]).toMatchObject({
     operation: 'settings-set',
@@ -156,7 +166,7 @@ it('asks before changing a main date that already came', async () => {
   fireEvent.click(chip('Fim do 1º trimestre'));
   fireEvent.pointerDown(day('14/05'));
   fireEvent.click(screen.getByRole('button', { name: 'Salvar calendário' }));
-  await screen.findByText(/Estas datas já chegaram/u);
+  await screen.findByText(/Estas datas mudam no Portal/u);
   expect(screen.getByText('Fim do 1º trimestre.')).toBeTruthy();
   expect(command).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Salvar mesmo assim' }));
@@ -201,4 +211,73 @@ it('takes only the enrollment in December of the year before', async () => {
   fireEvent.click(chip('Início das matrículas'));
   fireEvent.pointerDown(day('15/12/2025'));
   expect(chip('Início das matrículas').textContent).toContain('15/12/2025');
+});
+
+it('asks before clearing a main date still ahead: the Portal changes at once', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-03T12:00:00Z'));
+  const { client, command } = clientOf();
+  render(<SchoolCalendarEditorV1 client={client} canWrite />);
+  await screen.findByText('Datas principais');
+  fireEvent.click(screen.getByRole('button', { name: 'Apagar Fim do ano letivo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar calendário' }));
+  await screen.findByText('Fim do ano letivo.');
+  expect(command).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar mesmo assim' }));
+  await waitFor(() => expect(command).toHaveBeenCalledTimes(1));
+  expect(command.mock.calls[0]![0]).toMatchObject({
+    value: { calendar: { yearEndsAt: null } },
+    acknowledgeImmediateEffect: true,
+  });
+});
+
+it('reads the calendar and the main dates at once', async () => {
+  const { client, query } = clientOf();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  query.mockImplementation(async (input: { operation: string }) => {
+    await held;
+    return input.operation === 'settings'
+      ? { state: 'settings', settings: { version: 7, value: { calendar } } }
+      : {
+          state: 'school-calendar',
+          calendar: { academicYear: 2026, version: 1, days: officialCalendar2026V1() },
+        };
+  });
+  render(<SchoolCalendarEditorV1 client={client} canWrite />);
+  await waitFor(() => expect(query).toHaveBeenCalledTimes(2));
+  release();
+  await screen.findByText('Datas principais');
+});
+
+it('keeps an unsaved calendar from being left without asking', async () => {
+  const { client } = clientOf();
+  render(<SchoolCalendarEditorV1 client={client} canWrite />);
+  await screen.findByText('Datas principais');
+  expect(allowDraftNavigationV1()).toBe(true);
+  fireEvent.pointerDown(day('14/12'));
+  expect(allowDraftNavigationV1()).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Desfazer alterações' }));
+  expect(allowDraftNavigationV1()).toBe(true);
+});
+
+it('undoes back to the official calendar when nothing was saved yet', async () => {
+  const { client, query } = clientOf();
+  query.mockImplementation(async (input: { operation: string }) =>
+    input.operation === 'settings'
+      ? { state: 'settings', settings: { version: 7, value: { calendar } } }
+      : { state: 'school-calendar', calendar: null },
+  );
+  render(<SchoolCalendarEditorV1 client={client} canWrite />);
+  await screen.findByText(/Este é o calendário oficial de 2026/u);
+  // The official calendar on screen is not an edit of its own: leaving needs no confirmation.
+  expect(allowDraftNavigationV1()).toBe(true);
+  const official = screen.getByRole('progressbar').textContent;
+  fireEvent.pointerDown(day('14/12'));
+  expect(screen.getByRole('progressbar').textContent).not.toBe(official);
+  expect(allowDraftNavigationV1()).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Desfazer alterações' }));
+  expect(screen.getByRole('progressbar').textContent).toBe(official);
+  expect(allowDraftNavigationV1()).toBe(true);
 });

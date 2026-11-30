@@ -8,14 +8,17 @@ import {
 
 const ENDPOINT = '/api/gradebook/operational-workspace';
 
+/** `fetcher` lets a caller observe the answer first (the Painel do Aluno's lost-session check). */
 export async function requestOperationalWorkspaceV2(
   request: OperationalWorkspaceRequestV2,
   signal?: AbortSignal,
+  fetcher: (path: string, init: RequestInit) => Promise<Response> = (path, init) =>
+    fetch(path, init),
 ): Promise<OperationalWorkspaceResponseV2> {
   if (!isOperationalWorkspaceRequestV2(request)) {
     return { contractVersion: 2, state: 'invalid-request' };
   }
-  const response = await fetch(ENDPOINT, {
+  const response = await fetcher(ENDPOINT, {
     method: 'POST',
     credentials: 'same-origin',
     cache: 'no-store',

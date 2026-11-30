@@ -1,4 +1,3 @@
-import { enterDateV1 } from './date-input-v1';
 import { createElement, StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -12,29 +11,14 @@ import type {
 } from '../../../../shared/student-portal-contracts/admin-v1';
 import type { EffectiveSettingsV1 } from '../../../../shared/student-portal-contracts/policy-v1';
 import { SETTINGS_CLASS_V1, SETTINGS_SCHOOL_V1, settingsFixtureV1 } from './fixtures-v1';
+import { setupOperationsDomV1 } from '../overview/dom-v1';
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
     status,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
 const base = { contractVersion: 1, requestId: SYNTHETIC_ID_V1 } as const;
-beforeEach(() => {
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-});
+beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -81,45 +65,9 @@ function setup(
   };
 }
 async function ready() {
-  await screen.findByRole('heading', { name: 'Entrada no Portal' });
+  await screen.findAllByRole('heading', { name: 'Entrada no Portal' });
 }
 describe('administrative settings UI', () => {
-  it('keeps the Notas agendas untouched when the Calendário is saved', async () => {
-    const plan = (at: string) => ({ enabled: false, schedule: [{ at, action: 'open' as const }] });
-    const fixture = settingsFixtureV1();
-    fixture.value.calendar = {
-      ...fixture.value.calendar,
-      finalAgenda: plan('2026-12-20T13:00:00Z'),
-      disclosure: {
-        mode: 'agenda',
-        periods: {
-          T1: plan('2026-10-01T13:00:00Z'),
-          T2: plan('2026-11-01T13:00:00Z'),
-          T3: { enabled: false, schedule: [] },
-          REC1: { enabled: false, schedule: [] },
-          REC2: { enabled: false, schedule: [] },
-          REC3: { enabled: false, schedule: [] },
-        },
-      },
-    };
-    const user = userEvent.setup({ delay: null }),
-      mock = setup(fixture);
-    render(createElement(StudentSettingsV1, mock.props));
-    await ready();
-    await enterDateV1(user, 'Início do ano e 1º trimestre', '2026-02-23T08:00');
-    await user.click(screen.getByRole('button', { name: 'Revisar Datas' }));
-    await user.click(screen.getByRole('button', { name: 'Confirmar alteração' }));
-    await vi.waitFor(() => expect(mock.writes).toHaveLength(1));
-    expect(mock.writes[0]).toMatchObject({
-      value: {
-        calendar: {
-          yearStartsAt: '2026-02-23T11:00:00Z',
-          disclosure: fixture.value.calendar.disclosure,
-          finalAgenda: fixture.value.calendar.finalAgenda,
-        },
-      },
-    });
-  }, 20_000);
   it('removes protected settings and the review when write authorization expires', async () => {
     const user = userEvent.setup(),
       mock = setup(undefined, async () => json({ ...base, state: 'unauthenticated' }, 401));
@@ -140,7 +88,8 @@ describe('administrative settings UI', () => {
       mock = setup(inherited);
     render(createElement(StudentSettingsV1, mock.props));
     await ready();
-    expect(screen.getAllByText('Padrão da escola')).toHaveLength(12);
+    // Acesso, the two of Relatório de notas, Frequência, Ocorrências, Horário and Segurança.
+    expect(screen.getAllByText('Padrão da escola')).toHaveLength(7);
     await user.click(screen.getByRole('switch', { name: 'Portal aberto agora' }));
     expect(mock.writes).toHaveLength(0);
     const dialog = screen.getByRole('dialog');
@@ -182,65 +131,20 @@ describe('administrative settings UI', () => {
     await ready();
     expect(screen.queryByRole('button', { name: /Usar padrão/u })).toBeNull();
   });
-  it('preserves an explicitly empty allowed-period list', async () => {
+  it('rejects risk-limit errors without dispatching a command', async () => {
     const user = userEvent.setup(),
       mock = setup();
     render(createElement(StudentSettingsV1, mock.props));
     await ready();
-    const group = screen.getByRole('group', { name: 'Notas disponíveis' });
-    for (const checkbox of within(group).getAllByRole('checkbox')) await user.click(checkbox);
-    await user.click(screen.getByRole('button', { name: 'Revisar Períodos permitidos' }));
-    expect(within(screen.getByRole('dialog')).getByText('Nenhum período')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Confirmar alteração' }));
-    await vi.waitFor(() => expect(mock.writes).toHaveLength(1));
-    expect(mock.writes[0]).toMatchObject({
-      operation: 'settings-set',
-      value: { allowedPeriods: [] },
-    });
-  });
-  it('reviews a past calendar change with a full atomic payload, preserving nulls', async () => {
-    const user = userEvent.setup(),
-      mock = setup();
-    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-13T12:00:00Z'));
-    render(createElement(StudentSettingsV1, mock.props));
-    await ready();
-    await enterDateV1(user, 'Início do ano e 1º trimestre', '2026-02-23T08:00');
-    await user.click(screen.getByRole('button', { name: 'Revisar Datas' }));
-    expect(
-      within(screen.getByRole('dialog')).getByText(
-        'Há mudança ou remoção de datas que já chegaram:',
-      ),
-    ).toBeTruthy();
-    expect(mock.writes).toHaveLength(0);
-    await user.click(screen.getByRole('button', { name: 'Confirmar alteração' }));
-    await vi.waitFor(() => expect(mock.writes).toHaveLength(1));
-    expect(mock.writes[0]).toMatchObject({
-      value: {
-        calendar: {
-          timezone: 'America/Bahia', // saved as the school's zone (issue #1426, 41)
-          yearStartsAt: '2026-02-23T11:00:00Z',
-          t1EndsAt: null,
-        },
-      },
-    });
-  }, 20_000);
-  it('rejects chronological and risk-limit errors without dispatching a command', async () => {
-    const user = userEvent.setup(),
-      mock = setup();
-    render(createElement(StudentSettingsV1, mock.props));
-    await ready();
-    await enterDateV1(user, 'Início do ano e 1º trimestre', '2026-03-01T00:00');
-    await enterDateV1(user, 'Encerramento do 1º trimestre', '2026-02-01T00:00');
-    await user.click(screen.getByRole('button', { name: 'Revisar Datas' }));
-    expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Segurança' }));
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Pedir verificação após' }), {
-      target: { value: '10' },
+      target: { value: 'x' },
     });
     await user.click(screen.getByRole('button', { name: 'Revisar Segurança do acesso' }));
-    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(mock.writes).toHaveLength(0);
-  }, 20_000);
+  });
   it('exposes a conflict outside the modal and requires explicit reload rather than overwriting the version', async () => {
     const user = userEvent.setup(),
       mock = setup(undefined, async () => json({ ...base, state: 'conflict' }, 409));
@@ -294,13 +198,7 @@ describe('administrative settings UI', () => {
   });
   it('opens the policies on the tab asked for', async () => {
     const mock = setup();
-    render(
-      createElement(StudentSettingsV1, {
-        ...mock.props,
-        area: 'policies',
-        initialCategory: 'grades',
-      }),
-    );
+    render(createElement(StudentSettingsV1, { ...mock.props, initialCategory: 'grades' }));
     await screen.findByRole('heading', { name: 'Notas' });
     expect(screen.getByRole('tab', { name: 'Notas' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('tab', { name: 'Acesso' }).getAttribute('aria-selected')).toBe('false');
@@ -329,16 +227,16 @@ describe('administrative settings UI', () => {
     await act(async () => {
       resolve(json({ ...base, state: 'settings', settings: settingsFixtureV1(SETTINGS_CLASS_V1) }));
     });
-    expect(screen.getByText('Escola · 2026')).toBeTruthy();
+    // The school's own access help, and no class origin.
+    expect(screen.getByText(/Turmas e alunos podem ter a própria chave/u)).toBeTruthy();
     expect(screen.queryByText('Padrão da escola')).toBeNull();
-    expect(screen.queryByText('Turma 900001 · 2026')).toBeNull();
   });
   it('has no editing or dangerous preview for a read-only operator, and no invented settings on failure', async () => {
     const mock = setup(settingsFixtureV1());
     const view = render(createElement(StudentSettingsV1, { ...mock.props, canWrite: false }));
     await ready();
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Preparar prévia de encerramento' })).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
     const client = createPortalAdminClientV1({
       fetch: async () => json({ ...base, state: 'unavailable' }, 503),
     });

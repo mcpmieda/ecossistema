@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   UserCog,
 } from 'lucide-react';
-import type { SettingsFieldV1 } from './settings-values-v1';
+import type { CardFieldV1 } from './settings-draft-v1';
 import { LiveRefreshScopeV1 } from '../../../shared/live-data/live-refresh-scope-v1';
 import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
 import { allowDraftNavigationV1 } from '../../../shared/forms/draft-navigation-v1';
@@ -100,7 +100,7 @@ export function PolicyLayoutV1({
   calendarEditable = false,
   initialCategory = 'access',
 }: Readonly<{
-  field: (name: SettingsFieldV1) => ReactNode;
+  field: (name: CardFieldV1) => ReactNode;
   /** The Notas tab: periods (publication and agenda), Resultado anual and options. */
   grades?: ReactNode;
   disabled: boolean;
@@ -118,7 +118,12 @@ export function PolicyLayoutV1({
 }>) {
   const [selected, setSelected] = useState<string>(initialCategory);
   const [publicationVisited, setPublicationVisited] = useState(initialCategory === 'grades');
+  const [calendarVisited, setCalendarVisited] = useState(initialCategory === 'calendar');
   const [customizationsVisited, setCustomizationsVisited] = useState(false);
+  // Calendário has content only at school level (its calendar and lesson times).
+  const shown = categories.filter(
+    (category) => category.id !== 'calendar' || schoolCalendar || schoolBells,
+  );
   // Calendário opens read-only, so nothing changes by an accidental click; "Editar" unlocks it
   // and shows the save buttons. Leaving discards unsaved changes.
   const [calendarEditing, setCalendarEditing] = useState(false);
@@ -126,6 +131,7 @@ export function PolicyLayoutV1({
   const choose = (key: string) => {
     setSelected(key);
     if (key === 'grades') setPublicationVisited(true);
+    if (key === 'calendar') setCalendarVisited(true);
     if (key === 'customizations') setCustomizationsVisited(true);
   };
   // On the page, the phone's back button returns to the category seen before. Inside a window
@@ -140,6 +146,11 @@ export function PolicyLayoutV1({
     { category: inWindow ? null : selected },
     (restored) => {
       if (restored.category === null || restored.category === selected) return;
+      if (
+        restored.category !== 'customizations' &&
+        !shown.some((category) => category.id === restored.category)
+      )
+        return;
       if (disabled || calendarEditing || !allowDraftNavigationV1()) return false;
       choose(restored.category);
     },
@@ -157,7 +168,7 @@ export function PolicyLayoutV1({
       >
         <Tabs.ListContainer className="pa-policy-navigation">
           <Tabs.List aria-label="Categorias de políticas">
-            {categories.map(({ id, label, icon: Icon }) => (
+            {shown.map(({ id, label, icon: Icon }) => (
               <Tabs.Tab key={id} id={id} isDisabled={disabled}>
                 <Icon size={16} aria-hidden />
                 {label}
@@ -173,7 +184,7 @@ export function PolicyLayoutV1({
             ) : null}
           </Tabs.List>
         </Tabs.ListContainer>
-        {categories.map((category) => (
+        {shown.map((category) => (
           <Tabs.Panel
             key={category.id}
             id={category.id}
@@ -223,7 +234,7 @@ export function PolicyLayoutV1({
                 )}
               </div>
             ) : null}
-            {category.id === 'calendar' ? (
+            {category.id === 'calendar' && calendarVisited ? (
               <div key={calendarSession} className="pa-policy-calendar">
                 {schoolCalendar?.(calendarEditing)}
                 {/* Each lesson's time, under the school calendar; the switch that shows the weekly grid

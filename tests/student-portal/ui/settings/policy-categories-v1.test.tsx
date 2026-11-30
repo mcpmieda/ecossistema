@@ -91,7 +91,6 @@ function setup(
       client={client}
       scope={initial.scope}
       canWrite
-      area="policies"
       scopeLabel="Turma sintética"
     />,
   );

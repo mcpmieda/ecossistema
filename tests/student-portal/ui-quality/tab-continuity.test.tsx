@@ -9,7 +9,12 @@ import { PortalClientErrorV1 } from '../../../src/features/student-portal/shared
 import { SYNTHETIC_QR_V1 } from '../fixtures/contracts-fixtures-v1';
 import { clientFixtureV1 } from '../ui/auth/fixtures-v1';
 import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
-import { opJsonV1, operationsMockV1 } from '../ui/overview/fixtures-v1';
+import {
+  CLASS_CATALOG_PATH_V1,
+  classCatalogV1,
+  opJsonV1,
+  operationsMockV1,
+} from '../ui/overview/fixtures-v1';
 import { emptyReconciliationReadV1 } from '../ui/accounts/fixtures-v1';
 
 beforeEach(setupOperationsDomV1);
@@ -40,6 +45,7 @@ it.each(['accounts', 'credentials', 'birth'])(
     const mock = operationsMockV1();
     const fetcher = vi.fn(async (path: string, init: RequestInit) => {
       if (path === '/api/me') return opJsonV1(identity('synthetic-original-' + area, true));
+      if (path === CLASS_CATALOG_PATH_V1) return opJsonV1(classCatalogV1());
       if (path === '/api/student-reconciliation/v1')
         throw new Error('Alunos must not read reconciliation');
       const input = JSON.parse(String(init.body));
@@ -98,6 +104,7 @@ it.each([false, true])(
     );
     const fetcher = vi.fn(async (path: string, init: RequestInit) => {
       if (path === '/api/me') return opJsonV1(identity('synthetic-students', canWrite));
+      if (path === CLASS_CATALOG_PATH_V1) return opJsonV1(classCatalogV1());
       const input = JSON.parse(String(init.body));
       if (path === '/api/student-reconciliation/v1') {
         if (input.operation === 'detail') {
@@ -180,6 +187,7 @@ it.each(['identity', 'capability'] as const)(
     let canWrite = true;
     const fetcher = vi.fn(async (path: string, init: RequestInit) => {
       if (path === '/api/me') return opJsonV1(identity(key, canWrite));
+      if (path === CLASS_CATALOG_PATH_V1) return opJsonV1(classCatalogV1());
       const input = JSON.parse(String(init.body));
       if (path === '/api/student-reconciliation/v1')
         return opJsonV1(emptyReconciliationReadV1(input.operation));
