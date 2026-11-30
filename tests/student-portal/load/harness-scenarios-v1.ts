@@ -378,11 +378,13 @@ export async function runPortalHarnessScenariosV1(
         expect(result.p99).toBeLessThanOrEqual(1500);
         expect(result.maxQueries).toBeLessThanOrEqual(40);
       }
-      if (kind.startsWith('login-')) {
+      // D13 (audit TST-008): only one student logging in at a time gates the deploy. Concurrent
+      // logins share the runner's CPU for scrypt, so their percentiles stay in the report only.
+      if (kind === 'login-1') {
         expect(result.p95, `${kind} p95`).toBeLessThanOrEqual(1500);
         expect(result.p99, `${kind} p99`).toBeLessThanOrEqual(2500);
-        expect(result.maxQueries).toBeLessThanOrEqual(40);
       }
+      if (kind.startsWith('login-')) expect(result.maxQueries).toBeLessThanOrEqual(40);
       if (kind === 'reconciliation-stage') {
         expect(result.p95).toBeLessThanOrEqual(2000);
         expect(result.p99).toBeLessThanOrEqual(3000);
