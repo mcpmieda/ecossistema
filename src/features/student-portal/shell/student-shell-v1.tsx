@@ -431,7 +431,7 @@ export function StudentPortalPageV1({
                 <StudentPortalMessageV1 kind="empty" />
               </section>
             ) : (
-              <StudentPortalWorkspaceV1 data={data} profile={null} />
+              <StudentPortalWorkspaceV1 data={data} />
             )}
           </>
         }

@@ -10,6 +10,9 @@ export const markV1 = z.discriminatedUnion('kind', [
       value: z.number().finite().nonnegative(),
       maximum: z.number().finite().nonnegative().nullable(),
       meetsMinimum: z.boolean().nullable(),
+      // The trimester's passing mark in points, from the BN's minimum (never worked out in the
+      // browser); null when not exact. Accepted first, emitted by the server in a later deploy.
+      minimum: z.number().finite().nonnegative().nullable().optional(),
     })
     .strict(),
   z.object({ kind: z.literal('nc') }).strict(),

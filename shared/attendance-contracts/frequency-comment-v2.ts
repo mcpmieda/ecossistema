@@ -53,8 +53,10 @@ const dateLabel = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}`;
 /** Each day already over: its lessons (every shift's positions) and its absences without
  * justification, most recent first; days without lessons are left out. `open`: some shift of the day
  * was not read in full (or had a mark in conflict) in the last 30 days, as the ring and the
- * calendar show it. Only days already over: an FP there is a lesson without absence
- * (pendingTodayV2), as the Portal shows it. */
+ * calendar show it. A mark on a position the day's lessons do not hold (kept from an older reading)
+ * adds that position and leaves the day open, as frequencyCountV2 and the calendar read it: never
+ * "sem falta". Only days already over: an FP there is a lesson without absence (pendingTodayV2), as
+ * the Portal shows it. */
 function pastSchoolDaysV2(
   months: readonly Pick<FrequencySummaryV2, 'marks' | 'days'>[],
   today: string,
@@ -74,7 +76,14 @@ function pastSchoolDaysV2(
   const absent = new Map<string, number>();
   const marked = new Set<string>();
   for (const mark of months.flatMap((month) => month.marks)) {
-    if (!lessons.get(mark.date)?.has(`${mark.shift}:${mark.slot}`)) continue;
+    if (mark.date >= today) continue;
+    const set = lessons.get(mark.date) ?? new Set<string>();
+    const position = `${mark.shift}:${mark.slot}`;
+    if (!set.has(position)) {
+      set.add(position);
+      lessons.set(mark.date, set);
+      if (mark.date >= openSince) open.add(mark.date);
+    }
     marked.add(mark.date);
     if (mark.mark === 'X') absent.set(mark.date, (absent.get(mark.date) ?? 0) + 1);
   }
@@ -153,7 +162,11 @@ export function frequencyCommentV2({
   });
   if (absenceDays > limit)
     return alert('over-limit', `Já faltou cerca de ${days(shown)}. Pode reprovar por falta.`);
-  if (absenceDays + recentRate * remainingSchoolDays > limit)
+  // The pace needs about two days missed at least: "cerca de 0 dias" contradicts the warning, and
+  // one day missed is no pace (owner decision 29/11/2026, D15). It holds all year: with a short
+  // history (a student transferred in, or whose reading starts late) a single day may still project
+  // past the limit, and shows no warning either.
+  if (shown >= 2 && absenceDays + recentRate * remainingSchoolDays > limit)
     return alert(
       'will-pass',
       `Já faltou cerca de ${days(shown)}. Faltando assim, pode reprovar por falta.`,

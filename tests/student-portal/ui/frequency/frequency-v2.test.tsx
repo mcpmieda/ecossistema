@@ -33,6 +33,47 @@ it('reads the year from a private endpoint and rejects unknown payloads', async 
   });
 });
 
+it('reads the year with or without the totals the page never shows, so the server can drop them', async () => {
+  const mark = { date: '2026-01-05', slot: 1, shift: 'MATUTINO', mark: 'X' };
+  const month = {
+    contractVersion: 2,
+    state: 'ready',
+    month: '2026-01',
+    marks: [mark],
+    conflicts: 0,
+    days: [{ date: '2026-01-05', shift: 'MATUTINO', slots: [1], complete: true }],
+  };
+  const lean = {
+    contractVersion: 2,
+    state: 'ready',
+    academicYear: 2026,
+    today: '2026-01-06',
+    lastReadAt: null,
+    months: [month],
+  };
+  const full = {
+    ...lean,
+    year: { lessons: 1, absences: 1 },
+    months: [
+      {
+        ...month,
+        ...{ absences: 1, justified: 0, denominator: 1, percentage: 0, coverage: 'reliable' },
+        ...{ observedAt: null, receivedAt: null },
+        marks: [{ ...mark, classLabels: ['SYNTHETIC CLASS'] }],
+      },
+    ],
+  };
+  for (const body of [full, lean]) {
+    const client = createStudentFrequencyClientV2(
+      async () =>
+        new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } }),
+    );
+    await expect(client.readYear(new AbortController().signal)).resolves.toMatchObject({
+      months: [{ month: '2026-01', marks: [{ slot: 1, mark: 'X' }], conflicts: 0 }],
+    });
+  }
+});
+
 it('pauses hidden reads, avoids overlap, backs off errors and fences late visibility responses', async () => {
   vi.useFakeTimers();
   let finish!: (value: string) => void;

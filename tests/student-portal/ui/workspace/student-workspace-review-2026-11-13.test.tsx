@@ -30,7 +30,7 @@ async function openFirstOn(periods: PeriodsV1, tab: number) {
   const data = gradesFixtureV1(false);
   const first = data.subjects.find((subject) => subject.order === 1)!;
   first.periods = periods;
-  render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+  render(<StudentPortalWorkspaceV1 data={data} />);
   const user = userEvent.setup();
   await user.click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
   const bar = screen.getByRole('tablist', { name: 'Períodos de ' + first.label });
@@ -92,7 +92,7 @@ it('A17: a drop of less than 10 points stays plain', async () => {
 it('A10: opening a discipline from far down the Boletim brings the top into view and focuses its title', async () => {
   const data = gradesFixtureV1(false);
   const first = [...data.subjects].sort((a, b) => a.order - b.order)[0]!;
-  render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+  render(<StudentPortalWorkspaceV1 data={data} />);
   const scrollTo = vi.fn();
   vi.stubGlobal('scrollTo', scrollTo);
   Object.defineProperty(window, 'scrollY', { configurable: true, value: 900 });
@@ -112,7 +112,7 @@ it('A10: opening a discipline from far down the Boletim brings the top into view
 it('A10: a window already above the sheet is left where it is', async () => {
   const data = gradesFixtureV1(false);
   const first = [...data.subjects].sort((a, b) => a.order - b.order)[0]!;
-  render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+  render(<StudentPortalWorkspaceV1 data={data} />);
   const scrollTo = vi.fn();
   vi.stubGlobal('scrollTo', scrollTo);
   await userEvent.setup().click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));

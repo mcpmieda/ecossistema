@@ -22,7 +22,7 @@ const STAR_POINTS = Array.from({ length: 10 }, (_, index) => {
 }).join(' ');
 
 export function BrilliantSealBadgeV1() {
-  const id = useId().replaceAll(':', '');
+  const id = useId();
   const gold = `${id}-gold`;
   const face = `${id}-face`;
   const edge = `${id}-edge`;
