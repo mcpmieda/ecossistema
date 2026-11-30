@@ -159,7 +159,9 @@ describe('administrative photo write contracts', () => {
     const abort = new AbortController();
     abort.abort();
     vi.mocked(adapters.authorize).mockClear();
-    await expect(coordinator.execute(context, command, empty, abort.signal)).rejects.toThrow();
+    await expect(coordinator.execute(context, command, empty, abort.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
     expect(adapters.authorize).not.toHaveBeenCalled();
   });
 });

@@ -108,7 +108,7 @@ describe('photo editor HTTP client', () => {
     const fetcher = vi.fn<typeof fetch>(async () => Response.json(changed));
     await expect(
       createPhotoAdminClientV1(fetcher).preview(subject, command, qualities, images(), signal()),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: 'conflict' });
     fetcher.mockResolvedValueOnce(
       Response.json({
         version: 1,
@@ -141,7 +141,7 @@ describe('photo editor HTTP client', () => {
         images(),
         controller.signal,
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ name: 'AbortError' });
     expect(fetcher).not.toHaveBeenCalled();
   });
 });

@@ -18,6 +18,7 @@ import {
   type PhotoAssetsV1,
 } from '../../../shared/student-photos/write-v1';
 import { probePhotoSourceV1 } from '../../../shared/student-photos/source-probe-v1';
+import { syntheticWebpHeaderV1 } from '../photos/fixture-v1';
 
 const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
 if (
@@ -105,19 +106,6 @@ function database(): PhotoWriteDatabaseV1 {
       return box.value;
     },
   };
-}
-function inputBytes(width: number, height: number): Uint8Array {
-  // Synthetic codec port below isolates orchestration. This is not a decoder fixture.
-  const b = new Uint8Array(30),
-    v = new DataView(b.buffer);
-  b.set(new TextEncoder().encode('RIFF'));
-  v.setUint32(4, 22, true);
-  b.set(new TextEncoder().encode('WEBPVP8 '), 8);
-  v.setUint32(16, 10, true);
-  b.set([0x9d, 1, 0x2a], 23);
-  v.setUint16(26, width, true);
-  v.setUint16(28, height, true);
-  return b;
 }
 
 beforeAll(async () => {
@@ -316,7 +304,7 @@ it('composes preview, real journal and per-transfer guard, with no database tran
   const ctx = await context(),
     cmd = command('replace'),
     sent: Uint8Array[] = [];
-  const input = { portrait: inputBytes(24, 32), avatar: inputBytes(16, 16) };
+  const input = { portrait: syntheticWebpHeaderV1(24, 32), avatar: syntheticWebpHeaderV1(16, 16) };
   const codec: PhotoEditServiceOptionsV1['codec'] = {
     normalize: async (b, _variant, quality) => {
       const probe = probePhotoSourceV1(b),
