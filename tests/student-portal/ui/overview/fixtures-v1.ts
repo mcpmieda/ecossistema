@@ -252,6 +252,7 @@ export function operationsMockV1(
       return opJsonV1({
         ...OP_META_V1,
         state: 'audit-detail',
+        ...(query.includeReadContext ? { observedAt: at() } : {}),
         event: events.find((e) => e.eventId === query.eventId),
         ip: '192.0.2.42',
         ipExpiresAt: new Date(now() + (options.ipExpiry ?? 10_000)).toISOString(),

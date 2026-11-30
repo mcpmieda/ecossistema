@@ -9,6 +9,7 @@ import {
   type PreparedReconciliationV1,
   type ReconciliationClientV1,
 } from '../../src/features/student-portal-admin/shared/reconciliation-client-v1';
+import { PortalClientErrorV1 } from '../../src/features/student-portal/shared/transport-v1';
 import type {
   ReconciliationRequestV1,
   ReconciliationResponseV1,
@@ -1191,4 +1192,123 @@ describe('Somente no Smecel', () => {
       );
     },
   );
+});
+
+describe('Conciliação: leituras e gravações', () => {
+  const pendingPerson = {
+    kind: 'person' as const,
+    studentUid: uid,
+    academicStudentId: 1,
+    academicYear: 2026 as const,
+    name: 'SYNTHETIC PENDING PERSON',
+    relationName: 'SYNTHETIC PENDING PERSON',
+    classId: null,
+    classLabel: null,
+    version: 1,
+    reconciliation: 'pending' as const,
+    portal: 'without-portal' as const,
+    accountId: null,
+    possibleSamePerson: false,
+  };
+  const ready = { contractVersion: 1 as const, state: 'ready' as const, context };
+  const catalogResponse: ReconciliationResponseV1 = {
+    ...ready,
+    operation: 'catalog',
+    classes: [{ id: 7, label: '7A', stage: 7 }],
+    reportClasses: [
+      {
+        id: 'synthetic-report-class',
+        label: 'SYNTHETIC REPORT CLASS',
+        shift: 'MATUTINO',
+        stageLabel: '7º Ano',
+        classId: 7,
+        reviewRequired: false,
+      },
+    ],
+  };
+  const listResponse: ReconciliationResponseV1 = {
+    ...ready,
+    operation: 'list',
+    nextCursor: null,
+    items: [pendingPerson],
+  };
+  const count = (request: ReturnType<typeof vi.fn>, operation: string) =>
+    request.mock.calls.filter(([input]) => input.operation === operation).length;
+
+  it('keeps a decision in flight when the class changes, and reads the catalog once', async () => {
+    const decision = deferredV1<ReconciliationResponseV1>();
+    let decisionSignal: AbortSignal | undefined;
+    const request = vi.fn(async (input: ReconciliationRequestV1, signal?: AbortSignal) => {
+      if (input.operation === 'catalog') return catalogResponse;
+      if (input.operation === 'list') return listResponse;
+      decisionSignal = signal;
+      return decision.promise;
+    });
+    // One client for the screen, as the page keeps it.
+    const client = { request };
+    const view = (classId: number | null) => (
+      <StudentReconciliationV1
+        client={client}
+        scope={
+          classId === null
+            ? { kind: 'school', academicYear: 2026 }
+            : { kind: 'class', academicYear: 2026, classId }
+        }
+        canWrite
+      />
+    );
+    const { rerender } = render(view(null));
+    fireEvent.change(await screen.findByLabelText('Fonte do nome exibido'), {
+      target: { value: 'relation' },
+    });
+    await waitFor(() => expect(decisionSignal).toBeDefined());
+    rerender(view(7));
+    await waitFor(() => expect(count(request, 'list')).toBe(2));
+    await screen.findByRole('button', { name: 'SYNTHETIC PENDING PERSON' });
+    expect(decisionSignal!.aborted).toBe(false);
+    expect(count(request, 'catalog')).toBe(1);
+    // The new list read ended, the decision did not: no second copy of it can be sent.
+    expect(screen.queryByRole('button', { name: 'Repetir mesma solicitação' })).toBeNull();
+    expect(screen.getByText('Carregando…')).toBeTruthy();
+    expect(count(request, 'name-source')).toBe(1);
+    await act(async () =>
+      decision.resolve({ contractVersion: 1, state: 'committed', context, operationId: batchId }),
+    );
+    await waitFor(() => expect(count(request, 'list')).toBe(3));
+    expect(screen.queryByText('Resposta não confirmada. Tente novamente.')).toBeNull();
+    // "Atualizar" and a committed decision read the catalog again.
+    expect(count(request, 'catalog')).toBe(2);
+  });
+
+  it('says a transport failure in words, and a failed list keeps the class links', async () => {
+    let failList = true;
+    const request = vi.fn(async (input: ReconciliationRequestV1) => {
+      if (input.operation === 'catalog') return catalogResponse;
+      if (input.operation === 'list' && failList) throw new PortalClientErrorV1('network-error');
+      return listResponse;
+    });
+    // One client for the screen, as the page keeps it.
+    const client = { request };
+    const view = (classId: number | null) => (
+      <StudentReconciliationV1
+        client={client}
+        scope={
+          classId === null
+            ? { kind: 'school', academicYear: 2026 }
+            : { kind: 'class', academicYear: 2026, classId }
+        }
+        canWrite
+      />
+    );
+    const { rerender } = render(view(null));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Consulta indisponível. Tente novamente.',
+    );
+    expect(screen.queryByText('network-error')).toBeNull();
+    failList = false;
+    rerender(view(7));
+    expect(await screen.findByRole('button', { name: 'SYNTHETIC PENDING PERSON' })).toBeTruthy();
+    expect(screen.getByText('Ligações de turmas')).toBeTruthy();
+    expect(count(request, 'catalog')).toBe(1);
+  });
 });

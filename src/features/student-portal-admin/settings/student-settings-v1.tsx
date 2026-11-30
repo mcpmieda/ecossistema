@@ -69,7 +69,6 @@ export interface StudentSettingsPropsV1 {
   readonly scope: PolicyScopeV1;
   readonly canWrite: boolean;
   readonly scopeLabel?: string;
-  readonly describeScope?: (scope: PolicyScopeV1) => string;
   readonly onCommitted?: () => void;
   readonly onOpenCustomization?: OpenCustomizationV1;
   /** Policies area: the tab shown first. */
@@ -126,14 +125,9 @@ function mutationErrorLabelV1(error: PortalClientErrorV1) {
   return 'Não foi possível confirmar o resultado da operação. Tente a mesma operação novamente ou recarregue o estado antes de uma nova alteração.';
 }
 
-function sourceLabelV1(
-  source: PolicyScopeV1,
-  fixedScope: PolicyScopeV1,
-  label: string,
-  describeScope?: (scope: PolicyScopeV1) => string,
-) {
+function sourceLabelV1(source: PolicyScopeV1, fixedScope: PolicyScopeV1, label: string) {
   if (settingsScopeKeyV1(source) === settingsScopeKeyV1(fixedScope)) return label;
-  return describeScope?.(source) ?? settingsScopeLabelV1(source);
+  return settingsScopeLabelV1(source);
 }
 /** The labels of a yes/no option: the orientation type has its own. */
 function booleanLabelsV1(field: SettingsFieldV1) {
@@ -859,7 +853,6 @@ function SettingsScopeV1({
   scope,
   canWrite,
   scopeLabel,
-  describeScope,
   onCommitted,
   onOpenCustomization,
   initialCategory,
@@ -1017,8 +1010,7 @@ function SettingsScopeV1({
       setNotice('Não foi possível preparar a alteração. Recarregue e revise os valores.');
     }
   }
-  const sourceLabel = (source: PolicyScopeV1) =>
-    sourceLabelV1(source, fixedScope, label, describeScope);
+  const sourceLabel = (source: PolicyScopeV1) => sourceLabelV1(source, fixedScope, label);
   return (
     <section
       className={`pa-settings${area === 'policies' ? ' pa-settings--policies' : ''}`}

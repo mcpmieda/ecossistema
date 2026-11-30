@@ -116,6 +116,7 @@ it.each([false, true])(
           });
         }
         const response = emptyReconciliationReadV1(input.operation);
+        // The server lists pending rows only (the pending-count rule).
         if (response.state === 'ready' && response.operation === 'list')
           response.items = [
             {
@@ -133,21 +134,6 @@ it.each([false, true])(
               accountId,
               possibleSamePerson: false,
             },
-            {
-              kind: 'person',
-              studentUid: '44444444-4444-4444-8444-444444444444',
-              academicStudentId: 2,
-              academicYear: 2026,
-              name: 'SYNTHETIC RECONCILED ACCOUNT',
-              relationName: 'SYNTHETIC RECONCILED ACCOUNT',
-              classId: null,
-              classLabel: null,
-              version: 1,
-              reconciliation: 'reconciled',
-              portal: 'without-portal',
-              accountId: null,
-              possibleSamePerson: false,
-            },
           ];
         return opJsonV1(response);
       }
@@ -161,7 +147,6 @@ it.each([false, true])(
     const source = await screen.findByLabelText('Fonte do nome exibido');
     expect(source.hasAttribute('disabled')).toBe(!canWrite);
     expect(screen.getByRole('region', { name: 'Conciliação' })).toBeTruthy();
-    expect(screen.queryByText('SYNTHETIC RECONCILED ACCOUNT')).toBeNull();
     expect(await screen.findByText('1 pendência carregada')).toBeTruthy();
     expect(screen.queryByRole('tablist', { name: 'Áreas do Painel do Aluno' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Acessos e QR' })).toBeNull();

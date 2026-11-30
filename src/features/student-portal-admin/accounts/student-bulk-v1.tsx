@@ -256,6 +256,7 @@ export function StudentBulkV1({
   scopeLabel,
   canWrite,
   selected,
+  selectionLapsed = false,
   onAuthorizationLost,
   onCommitted,
 }: Readonly<{
@@ -264,6 +265,8 @@ export function StudentBulkV1({
   scopeLabel: string;
   canWrite: boolean;
   selected?: ReadonlySet<string>;
+  /** The ticks all lost eligibility: a new selection is needed, never the whole class. */
+  selectionLapsed?: boolean;
   /** With how many accounts a run had already written, when access ended in the middle of it. */
   onAuthorizationLost: (error: PortalClientErrorV1, interrupted?: BulkInterruptedV1) => void;
   /** Once per stop of a run that wrote at least one account, never per item. */
@@ -303,12 +306,13 @@ export function StudentBulkV1({
   const locked = ['loading', 'review', 'running', 'paused', 'unknown'].includes(state.phase);
   useDraftNavigationGuardV1(locked);
   const selection = selected?.size ?? 0;
+  const unselected = selection === 0 && selectionLapsed;
   const targets = state.targets ?? 0;
   const { skipped, completed, failed, unclear, processed, percent } = bulkCountsV1(state, targets);
   const required = actions[action].toUpperCase();
   const executing = ['running', 'paused', 'unknown', 'done'].includes(state.phase);
   const start = (next: BulkPreviewQueryV1['action']) => {
-    if (!canWrite || locked) return;
+    if (!canWrite || locked || unselected) return;
     setAction(next);
     setConfirmation('');
     setOnlySelected(selection > 0);
@@ -330,7 +334,7 @@ export function StudentBulkV1({
       <h3>Operações em massa</h3>
       <div className="pa-account-bulk-content">
         <p>
-          {scopeLabel} · {selection ? `${selection} selecionados` : 'Turma inteira'}
+          {scopeLabel} · {selection || unselected ? `${selection} selecionados` : 'Turma inteira'}
         </p>
         <div className="flex flex-wrap gap-2" aria-label="Operação em massa">
           {Object.entries(actions).map(([key, label]) => (
@@ -338,7 +342,7 @@ export function StudentBulkV1({
               key={key}
               size="sm"
               variant="secondary"
-              isDisabled={!canWrite || locked}
+              isDisabled={!canWrite || locked || unselected}
               onPress={() => start(key as BulkPreviewQueryV1['action'])}
             >
               {label}

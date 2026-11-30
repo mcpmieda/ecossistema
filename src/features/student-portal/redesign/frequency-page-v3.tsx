@@ -1,5 +1,4 @@
-import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
-import { schoolShortDateTimeTextV1 } from '../../../../shared/locale-format-v1';
+import { schoolIsoDateV1, schoolShortDateTimeTextV1 } from '../../../../shared/locale-format-v1';
 import {
   useCallback,
   useEffect,
@@ -579,17 +578,16 @@ function DayRingV3({ totals, label }: Readonly<{ totals: RingTotalsV3; label: st
   );
 }
 
+/** The phone's date in the school's time zone (America/Bahia), until the server's today arrives. */
+export const schoolDateOnDeviceV3 = () => schoolIsoDateV1();
+const SCHOOL_UTC_OFFSET_MS = -3 * 3_600_000;
+const DAY_MS = 86_400_000;
 /**
  * Today, kept current while the page stays open: a phone left on the
  * portal overnight moves "HOJE" (and, on the 1st, the month) when the parent comes back to it, and
  * at midnight. The school's clock: America/Bahia, always UTC−3 (no daylight saving since 2012).
  * Used only until the server's today arrives (a phone with a wrong clock never moves "HOJE").
  */
-const SCHOOL_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: SCHOOL_TIME_ZONE_V1 });
-/** The phone's date in the school's time zone (America/Bahia), until the server's today arrives. */
-export const schoolDateOnDeviceV3 = () => SCHOOL_DATE.format(new Date());
-const SCHOOL_UTC_OFFSET_MS = -3 * 3_600_000;
-const DAY_MS = 86_400_000;
 function useTodayV3() {
   const [today, setToday] = useState(schoolDateOnDeviceV3);
   useEffect(() => {
@@ -982,7 +980,7 @@ function useMonthDaysV3(
     return lessons ? dayOf(lessons, marksByDay.get(date) ?? []) : null;
   };
   // The school date of the diary's last reading: a day from it on is not read in full yet.
-  const readOn = data.lastReadAt ? SCHOOL_DATE.format(new Date(data.lastReadAt)) : null;
+  const readOn = data.lastReadAt ? schoolIsoDateV1(new Date(data.lastReadAt)) : null;
   const stateOf = (date: string): DayStateV3 => {
     const lessons = lessonsAt(date);
     // A holiday, a recess or an event without school (ADM calendar), past or to come: it says why.

@@ -83,6 +83,11 @@ it('checks the write capability again for every mutation and rejects unrecognize
   ).toBe(400);
   expect(mocks.execute).not.toHaveBeenCalled();
 });
+it('refuses a list search with NUL as an invalid request before reaching the database', async () => {
+  const list = { ...base, operation: 'list', search: 'a\0b' };
+  expect((await handleStudentReconciliationRequestV1(request(list), env))?.status).toBe(400);
+  expect(mocks.execute).not.toHaveBeenCalled();
+});
 it('returns short CAS failures and never echoes or logs database errors', async () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const conflict = await handleStudentReconciliationRequestV1(

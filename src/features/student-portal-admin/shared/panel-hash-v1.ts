@@ -20,9 +20,16 @@ export function writePanelHashParamsV1(values: Record<string, string | null>) {
 }
 
 const ACCOUNT_ID_V1 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+/** An account id kept by the view (address, history or storage): a UUID, in lower case. */
+export function panelAccountIdV1(value: unknown): string | null {
+  return typeof value === 'string' && ACCOUNT_ID_V1.test(value) ? value.toLowerCase() : null;
+}
 export function panelHashAccountIdV1(key: string): string | null {
-  const value = readPanelHashParamV1(key);
-  return value && ACCOUNT_ID_V1.test(value) ? value.toLowerCase() : null;
+  return panelAccountIdV1(readPanelHashParamV1(key));
+}
+/** A class id kept by the view: a positive safe integer. */
+export function panelClassIdV1(value: unknown): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
 const PANEL_OWNER_KEY_V1 = 'pa-panel-owner-v1';
@@ -65,10 +72,7 @@ export function readPanelFirstRowsV1(view: string, limit: number): string[] {
     if (typeof saved !== 'object' || saved === null) return [];
     const { view: owner, accountIds } = saved as { view?: unknown; accountIds?: unknown };
     if (owner !== fingerprintV1(view) || !Array.isArray(accountIds)) return [];
-    return accountIds
-      .filter((id): id is string => typeof id === 'string' && ACCOUNT_ID_V1.test(id))
-      .slice(0, limit)
-      .map((id) => id.toLowerCase());
+    return accountIds.flatMap((id: unknown) => panelAccountIdV1(id) ?? []).slice(0, limit);
   } catch {
     return [];
   }

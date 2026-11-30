@@ -128,7 +128,7 @@ function AuditBodyV1(props: Readonly<OperationsPropsV1>) {
   );
   const detailReader = useMemo(
     () => createAuditDetailV1(props, setDetail),
-    [props.client, props.reader, props.canWrite],
+    [props.client, props.canWrite],
   );
   useEffect(() => () => detailReader.clear(), [detailReader]);
   useEffect(() => {

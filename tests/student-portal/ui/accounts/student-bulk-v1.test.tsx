@@ -40,6 +40,15 @@ const preview = (ids: number[], total = ids.length, extra = {}) => ({
 });
 const committed = () =>
   opJsonV1({ ...OP_META_V1, state: 'committed', operationId: opIdV1(9000), version: 4 });
+/** The validity the server gives a preview it issues now (five minutes, bulk-v1.ts), shifted by
+ * how far the server's clock is from this one. */
+const issuedNow = (serverOffset = 0) => {
+  const at = Date.now() + serverOffset;
+  return {
+    createdAt: new Date(at).toISOString(),
+    expiresAt: new Date(at + 300_000).toISOString(),
+  };
+};
 beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
@@ -256,10 +265,13 @@ describe('bulk preview and execution', () => {
   });
   it('sends nothing once the preview expired, unless a write still needs confirming', async () => {
     let writes = 0;
-    let expiresAt = new Date(Date.now() + 300_000).toISOString();
+    let expiresAt = '';
     const s = setup(async (_path, init) => {
-      if (JSON.parse(init.body as string).operation === 'bulk-preview')
-        return opJsonV1(preview([1, 2], 2, { expiresAt }));
+      if (JSON.parse(init.body as string).operation === 'bulk-preview') {
+        const issued = issuedNow();
+        expiresAt = issued.expiresAt;
+        return opJsonV1(preview([1, 2], 2, issued));
+      }
       writes++;
       return committed();
     });
@@ -271,10 +283,12 @@ describe('bulk preview and execution', () => {
     vi.restoreAllMocks();
     // An unconfirmed write is repeated with the same command; the server answers from its receipt.
     let lost = true;
-    expiresAt = new Date(Date.now() + 300_000).toISOString();
     const t = setup(async (_path, init) => {
-      if (JSON.parse(init.body as string).operation === 'bulk-preview')
-        return opJsonV1(preview([1], 1, { expiresAt }));
+      if (JSON.parse(init.body as string).operation === 'bulk-preview') {
+        const issued = issuedNow();
+        expiresAt = issued.expiresAt;
+        return opJsonV1(preview([1], 1, issued));
+      }
       writes++;
       if (lost) throw new Error('synthetic network loss');
       return committed();
@@ -293,13 +307,16 @@ describe('bulk preview and execution', () => {
   });
   it('past the expiry repeats only the unconfirmed write and leaves the pending ones unsent', async () => {
     const sent: string[] = [];
-    const expiresAt = new Date(Date.now() + 300_000).toISOString();
+    let expiresAt = '';
     let lost = true;
     const ids = Array.from({ length: BULK_CONCURRENCY_V1 + 1 }, (_, i) => i + 1);
     const s = setup(async (_path, init) => {
       const body = JSON.parse(init.body as string);
-      if (body.operation === 'bulk-preview')
-        return opJsonV1(preview(ids, ids.length, { expiresAt }));
+      if (body.operation === 'bulk-preview') {
+        const issued = issuedNow();
+        expiresAt = issued.expiresAt;
+        return opJsonV1(preview(ids, ids.length, issued));
+      }
       sent.push(body.accountId);
       if (body.accountId === opIdV1(1) && lost) throw new Error('synthetic network loss');
       await new Promise((done) => setTimeout(done, 5));
@@ -318,6 +335,42 @@ describe('bulk preview and execution', () => {
     await s.controller.run();
     expect(sent).toHaveLength(before + 1);
     expect(s.state()).toMatchObject({ phase: 'done', error: 'expired' });
+    s.controller.dispose();
+  });
+  it('counts the validity on this computer: a clock ahead of the server still sends', async () => {
+    let writes = 0;
+    const s = setup(async (_path, init) => {
+      // The server's clock is ten minutes behind: its validity already ended on this clock.
+      if (JSON.parse(init.body as string).operation === 'bulk-preview')
+        return opJsonV1(preview([1, 2], 2, issuedNow(-600_000)));
+      writes++;
+      return committed();
+    });
+    await s.controller.preview(query);
+    expect(s.state().phase).toBe('review');
+    await s.controller.run();
+    expect(writes).toBe(2);
+    expect(s.state().phase).toBe('done');
+    s.controller.dispose();
+  });
+  it('counts the validity on this computer: a clock behind the server stops at the real deadline', async () => {
+    let writes = 0;
+    let askedAt = 0;
+    const s = setup(async (_path, init) => {
+      // The server's clock is ten minutes ahead: its expiry is still far away on this clock.
+      if (JSON.parse(init.body as string).operation === 'bulk-preview') {
+        askedAt = Date.now();
+        return opJsonV1(preview([1, 2], 2, issuedNow(600_000)));
+      }
+      writes++;
+      return committed();
+    });
+    await s.controller.preview(query);
+    expect(s.state().phase).toBe('review');
+    vi.spyOn(Date, 'now').mockReturnValue(askedAt + 300_001);
+    await s.controller.run();
+    expect(writes).toBe(0);
+    expect(s.state()).toMatchObject({ phase: 'error', error: 'expired' });
     s.controller.dispose();
   });
   it('tells how many accounts were already written when access ends mid-run, without names', async () => {

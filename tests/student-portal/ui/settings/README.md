@@ -7,7 +7,7 @@ menu, contrato compartilhado ou configuração produtiva foi alterada nesta entr
 
 Recebe um `PortalAdminClientV1` estável, `scope` oficial de 2026 e `canWrite`
 derivado das capacidades atuais do ADM. A seleção escola/turma/aluno e seus nomes
-pertencem ao catálogo e ao shell da #757; `scopeLabel` e `describeScope` permitem
+pertencem ao catálogo e ao shell da #757; `scopeLabel` permite
 exibir esses nomes sem inventar dados. `onCommitted` permite atualizar outros
 consumidores após confirmação do servidor. Trocar a identidade autenticada deve
 desmontar a área protegida, como os demais módulos do ADM. Capacidade visual não

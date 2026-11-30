@@ -1,5 +1,7 @@
+import { useCallback } from 'react';
 import type { PortalClassCatalogV2, ClassCatalogPageV2 } from './accounts-client-v2';
 import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
+import { useAccountsReadV1 } from './accounts-read-v1';
 
 /** Complete, bounded catalog. Repeated cursors and silent truncation are rejected. */
 export async function readClassOptionsV1(catalog: PortalClassCatalogV2, signal: AbortSignal) {
@@ -20,4 +22,11 @@ export async function readClassOptionsV1(catalog: PortalClassCatalogV2, signal: 
     offset = result.nextOffset;
   }
   throw new PortalClientErrorV1('unavailable');
+}
+
+/** The class tabs: the catalog's read state and its items (none until it is ready). */
+export function useClassOptionsV1(catalog: PortalClassCatalogV2) {
+  const load = useCallback((signal: AbortSignal) => readClassOptionsV1(catalog, signal), [catalog]);
+  const read = useAccountsReadV1(load);
+  return { read, items: read.state.state === 'ready' ? read.state.data : [] };
 }

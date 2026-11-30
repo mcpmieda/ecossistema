@@ -1,4 +1,4 @@
-import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
+import { schoolShortDateTimeTextV1 } from '../../../../shared/locale-format-v1';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button, Card, Chip, Modal, Spinner } from '@heroui/react';
 import { Tooltip } from '../../../shared/ui/tap-tooltip-v1';
@@ -40,13 +40,8 @@ export interface StudentPublicationPropsV1 {
   readonly periodStatus?: (item: PublicationItemV1) => ReactNode;
   readonly periodExtra?: (item: PublicationItemV1) => ReactNode;
 }
-const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: SCHOOL_TIME_ZONE_V1,
-  dateStyle: 'short',
-  timeStyle: 'short',
-});
 const dateLabel = (date: string | null) =>
-  date === null ? 'Não definida' : dateFormatter.format(new Date(date));
+  date === null ? 'Não definida' : schoolShortDateTimeTextV1(date);
 type RestrictionV1 = ReturnType<typeof publicationRestrictionV1>;
 /** "Liberar a partir de": the date, or why there is none. */
 function releaseText(restriction: RestrictionV1, disclosure: string | null) {

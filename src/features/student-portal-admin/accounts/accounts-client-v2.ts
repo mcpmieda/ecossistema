@@ -60,15 +60,11 @@ export function createPortalClassCatalogV2(request = requestOperationalWorkspace
       result.operation !== 'search'
     )
       throw new PortalClientErrorV1('unavailable');
+    // Repeated ids and a cursor that does not advance are rejected by readClassOptionsV1.
     const items = result.items.map((item) => {
       if (item.entity.kind !== 'class-group') throw new PortalClientErrorV1('invalid-response');
       return { id: item.entity.id, label: item.entity.label };
     });
-    if (
-      new Set(items.map((item) => item.id)).size !== items.length ||
-      (result.nextOffset !== null && result.nextOffset <= offset)
-    )
-      throw new PortalClientErrorV1('invalid-response');
     return { items, nextOffset: result.nextOffset };
   };
 }

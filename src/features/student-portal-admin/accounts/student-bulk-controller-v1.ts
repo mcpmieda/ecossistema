@@ -31,7 +31,7 @@ export const BULK_CONCURRENCY_V1 = 6;
 
 type PreviewEntryV1 = { item: BulkItemV1; proof: string };
 
-/** Each page belongs to the same, still valid preview: its action and scope, version and size. */
+/** Each page belongs to the same preview: its action and scope, version, size and validity. */
 function checkPreviewPageV1(
   response: Preview,
   query: Omit<BulkPreviewQueryV1, 'page'>,
@@ -47,8 +47,7 @@ function checkPreviewPageV1(
     response.scopeVersion !== base.scopeVersion ||
     response.totalCount !== base.totalCount ||
     response.createdAt !== base.createdAt ||
-    response.expiresAt !== base.expiresAt ||
-    Date.parse(response.expiresAt) <= Date.now()
+    response.expiresAt !== base.expiresAt
   )
     throw new PortalClientErrorV1('conflict');
   return base;
@@ -100,7 +99,8 @@ export function createStudentBulkControllerV1(
   let state: BulkStateV1 = { phase: 'idle', items: [], total: 0 };
   let disposed = false,
     stop = false;
-  /** The preview's proof expires on the server; past it every write would come back a conflict. */
+  /** The preview's proof expires on the server; past it every write would come back a conflict.
+   * Kept on this device's clock: the server's validity counted from the moment it was asked. */
   let expiresAt = 0;
   let active: AbortController | undefined;
   let prepared: { index: number; command: ReturnType<PortalAdminClientV1['prepareCommand']> }[] =
@@ -131,6 +131,7 @@ export function createStudentBulkControllerV1(
       const ids = new Set<string>(),
         cursors = new Set<string>();
       const all: PreviewEntryV1[] = [];
+      const requestedAt = Date.now();
       do {
         const response = bulkPreviewResponseV1.parse(
           await client.query(
@@ -147,7 +148,12 @@ export function createStudentBulkControllerV1(
         if (cursor) cursors.add(cursor);
       } while (cursor);
       if (all.length !== first?.totalCount) throw new PortalClientErrorV1('invalid-response');
-      expiresAt = Date.parse(first.expiresAt);
+      // A computer clock ahead or behind the server's must not shorten or stretch the validity:
+      // only its length is used, and the request precedes the server's createdAt.
+      const validity = Date.parse(first.expiresAt) - Date.parse(first.createdAt);
+      if (!(validity > 0)) throw new PortalClientErrorV1('invalid-response');
+      expiresAt = requestedAt + validity;
+      if (Date.now() >= expiresAt) throw new PortalClientErrorV1('conflict');
       const chosen = selected?.size ? all.filter(({ item }) => selected.has(item.accountId)) : all;
       prepared = chosen.flatMap(({ item, proof }, index) =>
         item.ineligibility
