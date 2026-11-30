@@ -370,6 +370,9 @@ export function applyPublishedVisibilityV1(
   const situationVisible = (situation: string | undefined, earlyValue: string) =>
     situation !== undefined && (final || (recoveryDisclosed && situation === earlyValue));
   const accessOn = accessGateV1(value, now);
+  const shownPeriods = new Set(
+    periodV1.options.filter((period) => periodDisclosureV1(value, period, now) === 'allowed'),
+  );
   const subjects = accessOn
     ? projection.subjects
         .map((subject) => {
@@ -379,7 +382,7 @@ export function applyPublishedVisibilityV1(
             ...(final && officialOutcome !== undefined ? { officialOutcome } : {}),
             ...(situationVisible(annualSituation, 'recovery-pending') ? { annualSituation } : {}),
             periods: subject.periods
-              .filter((period) => periodDisclosureV1(value, period.period, now) === 'allowed')
+              .filter((period) => shownPeriods.has(period.period))
               .map((period) => {
                 const { partials, ...basePeriod } = period;
                 return {

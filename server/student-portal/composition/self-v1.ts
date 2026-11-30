@@ -22,14 +22,13 @@ import {
 } from '../observability/operation-burst-v1';
 import { checkPortalAnonymousV1, portalAnonymousPeerV1 } from '../observability/anonymous-peer-v1';
 import { portalAuthBurstV1 } from '../observability/auth-burst-v1';
-import { SelfProjectionReaderV1 } from '../publication/self-projection-reader-v1';
+import { readSelfForAccessContextV1 } from '../publication/self-projection-reader-v1';
 import { scopedPublicationEnabledV2 } from '../publication/scoped-source-v2';
 import { portalFailureV1, portalJsonV1, portalRequestOriginAllowedV1 } from '../runtime/http-v1';
 import { portalKeysV1, type PortalCompositionEnvV1 } from './config-v1';
 import { portalStatusResponseV1 } from '../../../shared/student-portal-contracts/notices-v1';
 import { PolicyServiceV1 } from '../policies/policy-service-v1';
 import { portalNoticesForPolicyV1 } from '../policies/calendar-v1';
-import { accountScopeV1, authNowV1 } from '../auth/transaction-v1';
 import { portalDatabaseV1 } from './database-v1';
 import {
   connectPortalLiveV1,
@@ -194,7 +193,7 @@ function readSessionV1(self: SelfContextV1): SessionServiceV1['read'] {
   };
 }
 
-/** The live channel: a WebSocket for the signed-in student (security purpose or academic). */
+/** The live channel: the signed-in student's security WebSocket (the only live consumer). */
 async function serveLiveV1(self: SelfContextV1): Promise<Response> {
   const { request, env, connectionId } = self;
   if (request.method !== 'GET' || request.headers.get('upgrade')?.toLowerCase() !== 'websocket')
@@ -203,8 +202,7 @@ async function serveLiveV1(self: SelfContextV1): Promise<Response> {
     return portalJsonV1(portalFailureV1('unavailable'), 503);
   const purpose = new URL(request.url).searchParams.get('purpose');
   const expectedAccount = new URL(request.url).searchParams.get('accountId');
-  if (purpose !== null && purpose !== 'security')
-    return portalJsonV1(portalFailureV1('invalid-request'), 400);
+  if (purpose !== 'security') return portalJsonV1(portalFailureV1('invalid-request'), 400);
   const token = sessionCookieTokenV1(request);
   if (!token) return portalJsonV1(portalFailureV1('unauthenticated'), 401);
   const keys = portalKeysV1(env);
@@ -226,14 +224,11 @@ async function serveLiveV1(self: SelfContextV1): Promise<Response> {
       );
       if (classes.length > 1) throw new Error('student-portal-live-class-ambiguous');
       return {
-        audience: 'student' as const,
         ...(connectionId === null ? {} : { connectionId, sessionId: session.id }),
-        purpose: purpose === 'security' ? ('security' as const) : ('academic' as const),
-        expiresAt:
-          purpose === 'security'
-            ? new Date(Math.min(Date.parse(session.expiresAt), Date.now() + 60_000)).toISOString()
-            : session.expiresAt,
-        effectiveExpiresAt: purpose === 'security' ? session.expiresAt : undefined,
+        expiresAt: new Date(
+          Math.min(Date.parse(session.expiresAt), Date.now() + 60_000),
+        ).toISOString(),
+        effectiveExpiresAt: session.expiresAt,
         accountId: context.account.id,
         studentId: context.account.link.studentId,
         classId: classes[0]?.class_id === undefined ? null : Number(classes[0].class_id),
@@ -278,12 +273,8 @@ async function serveStatusV1(self: SelfContextV1): Promise<Response> {
       ? await new SessionServiceV1(sql, keys.cryptoPort, clientIp, snapshotReads, (accountId) =>
           checkPortalOperationV1(env.PORTAL_STATUS_ACCOUNT, 'status', accountId),
         )
-          .withAuthorized(token, async (context, tx) =>
-            portalNoticesForPolicyV1(
-              (await policies.readSnapshotInTransaction(tx, accountScopeV1(context.account.id)))
-                .enforcedValue,
-              await authNowV1(tx),
-            ),
+          .withAuthorized(token, async (context) =>
+            portalNoticesForPolicyV1(context.policy.enforcedValue, context.now),
           )
           .catch((error) => {
             if (error instanceof PortalRateLimitErrorV1) throw error;
@@ -328,12 +319,7 @@ async function serveMeV1(self: SelfContextV1): Promise<Response> {
       // Scoped V2 editions are the only published source; without them Self fails closed.
       if (env.PORTAL_PUBLICATION_MODE !== 'scoped-v2' || !(await scopedPublicationEnabledV2(tx)))
         throw new Error('student-portal-scoped-publication-unavailable');
-      return new SelfProjectionReaderV1(sql).readInTransaction(
-        tx,
-        context.account.id,
-        crypto.randomUUID(),
-        snapshotReads,
-      );
+      return readSelfForAccessContextV1(tx, context, crypto.randomUUID());
     }),
   );
   return result ? portalJsonV1(result, 200) : portalJsonV1(portalFailureV1('unauthenticated'), 401);

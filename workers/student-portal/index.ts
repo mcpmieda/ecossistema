@@ -1,9 +1,7 @@
 import { sessionCookieTokenV1 } from '../../server/student-portal/http/auth/handler-v1';
 import { SESSION_COOKIE_V1 } from '../../shared/student-portal-contracts/auth-v1';
 import { limitAdminOperationV1 } from '../../server/student-portal/composition/admin-rate-limit-v1';
-import { ERROR_HTTP_V1 } from '../../shared/student-portal-contracts/core-v1';
 import { WorkerEntrypoint } from 'cloudflare:workers';
-import { portalFailureV1, portalJsonV1 } from '../../server/student-portal/runtime/http-v1';
 import { serveObservedPortalSelfV1 } from '../../server/student-portal/composition/observed-self-v1';
 import { portalAdminRpcV1 } from '../../server/student-portal/composition/admin-v1';
 import { portalReconciliationCredentialsRpcV1 } from '../../server/student-portal/composition/reconciliation-v1';
@@ -25,9 +23,6 @@ import {
 } from '../../server/student-portal/composition/poll-window-v1';
 import { portalDatabaseV1 } from '../../server/student-portal/composition/database-v1';
 import type { PortalCompositionEnvV1 } from '../../server/student-portal/composition/config-v1';
-import { liveAdminContextV1 } from '../../shared/student-portal-contracts/live-v1';
-
-import { connectPortalLiveV1 } from '../../server/student-portal/live/live-connect-v1';
 import { allowPortalLiveDrainV1 } from '../../server/student-portal/composition/live-drain-v1';
 import { dispatchPortalLiveEventsV1 } from '../../server/student-portal/live/live-outbox-v1';
 type PortalEnvV1 = PortalWorkerEnv &
@@ -72,50 +67,6 @@ export class PortalSelfEntrypoint extends WorkerEntrypoint<
 export class PortalAdminEntrypoint extends WorkerEntrypoint<
   PortalWorkerEnv & PortalCompositionEnvV1
 > {
-  override async fetch(request: Request): Promise<Response> {
-    const url = new URL(request.url);
-    const parsed = liveAdminContextV1.safeParse({
-      actorId: request.headers.get('x-admin-actor-id'),
-      tenantId: request.headers.get('x-admin-tenant-id'),
-      capability: request.headers.get('x-admin-capability'),
-      expiresAt: request.headers.get('x-admin-expires-at'),
-    });
-    if (
-      url.origin !== 'https://portal-admin.internal' ||
-      url.pathname !== '/live' ||
-      request.method !== 'GET' ||
-      request.headers.get('upgrade')?.toLowerCase() !== 'websocket' ||
-      !parsed.success ||
-      parsed.data.tenantId !== this.env.PORTAL_ADMIN_TENANT_ID ||
-      Date.parse(parsed.data.expiresAt) <= Date.now()
-    )
-      return portalJsonV1(portalFailureV1('forbidden'), 403);
-    const limited = await limitAdminOperationV1(
-      this.env,
-      {
-        actorId: parsed.data.actorId,
-        tenantId: parsed.data.tenantId,
-        capability: parsed.data.capability,
-        authenticatedAt: new Date().toISOString(),
-        requestId: crypto.randomUUID(),
-      },
-      'live',
-    );
-    if (limited) {
-      const response = portalJsonV1(limited, ERROR_HTTP_V1[limited.state]);
-      if (limited.retryAfterSeconds)
-        response.headers.set('Retry-After', String(limited.retryAfterSeconds));
-      return response;
-    }
-    this.ctx.waitUntil(dispatchPortalLiveEventsV1(this.env).catch(() => undefined));
-    return connectPortalLiveV1(this.env, request, {
-      audience: 'admin',
-      expiresAt: parsed.data.expiresAt,
-      accountId: null,
-      studentId: null,
-      classId: null,
-    });
-  }
   async limitOperation(context: unknown, operation: unknown) {
     return limitAdminOperationV1(this.env, context, operation);
   }

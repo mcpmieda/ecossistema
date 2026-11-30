@@ -181,7 +181,7 @@ it('reimports actual decimal evidence, preserves history/idempotence and exposes
   ).rows[0]!;
   const version = revision.generation + ':' + revision.data_counter;
   const accountId = '83700000-0000-4000-8000-000000000001';
-  const reader = new AcademicStudentReaderPostgresV1({ unsafe: async () => [] });
+  const reader = new AcademicStudentReaderPostgresV1();
   const academic = reader.projectPreparedSourceV2(
     { academicYear: 2026, studentId: pair.studentId },
     version,

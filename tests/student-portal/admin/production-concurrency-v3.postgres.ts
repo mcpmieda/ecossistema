@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
 import { SessionServiceV1 } from '../../../server/student-portal/auth/session-service-v1';
-import { SelfProjectionReaderV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
+import {
+  readSelfForAccessContextV1,
+  SelfProjectionReaderV1,
+} from '../../../server/student-portal/publication/self-projection-reader-v1';
 import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publication/scoped-publication-service-v2';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
 import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
@@ -106,12 +109,7 @@ async function release(operation: 'publish' | 'unpublish' = 'publish') {
 }
 const self = () =>
   new SessionServiceV1(sql, cryptoPort, null, true).withAuthorized(token, (context, tx) =>
-    new SelfProjectionReaderV1(sql).readInTransaction(
-      tx,
-      context.account.id,
-      crypto.randomUUID(),
-      true,
-    ),
+    readSelfForAccessContextV1(tx, context, crypto.randomUUID()),
   );
 const score = async () => (await self())?.subjects[0]?.periods[0]?.final;
 const metrics = async () =>

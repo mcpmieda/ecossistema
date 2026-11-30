@@ -7,7 +7,8 @@ import type { StudentPortalPostgresQueryV1 } from '../../../server/student-porta
 import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
 
 let pg: PGlite;
-let reader: AcademicEligibilityReaderPostgresV1;
+const reader = new AcademicEligibilityReaderPostgresV1();
+let sql: StudentPortalPostgresQueryV1;
 const link = { academicYear: 2026 as const, studentId: 900001 };
 
 beforeAll(async () => {
@@ -24,7 +25,7 @@ beforeAll(async () => {
     INSERT INTO gradebook.vinculo (ano,turma_id,numero,aluno_id)
       VALUES (2026,900001,1,900001);
   `);
-  const sql: StudentPortalPostgresQueryV1 = {
+  sql = {
     async unsafe<R extends Record<string, unknown>>(
       query: string,
       parameters: readonly unknown[] = [],
@@ -32,7 +33,6 @@ beforeAll(async () => {
       return (await pg.query<R>(query, [...parameters])).rows;
     },
   };
-  reader = new AcademicEligibilityReaderPostgresV1(sql);
 }, 30_000);
 
 beforeEach(async () => {
@@ -51,7 +51,10 @@ describe('fresh eligibility from the private academic views', () => {
       'UPDATE gradebook.vinculo SET situacao=$1,turma_relacionada_id=$2 WHERE aluno_id=900001',
       [status, status === 7 ? 900002 : null],
     );
-    expect(await reader.readCurrent(link)).toMatchObject({ state: 'eligible', classId: 900001 });
+    expect(await reader.readInTransaction(sql, link)).toMatchObject({
+      state: 'eligible',
+      current: { classId: 900001 },
+    });
   });
 
   it.each([3, 4, 5])(
@@ -61,25 +64,31 @@ describe('fresh eligibility from the private academic views', () => {
         'UPDATE gradebook.vinculo SET situacao=$1,turma_relacionada_id=$2 WHERE aluno_id=900001',
         [status, status === 7 ? 900002 : null],
       );
-      expect(await reader.readCurrent(link)).toMatchObject({ state: 'exit', classId: 900001 });
+      expect(await reader.readInTransaction(sql, link)).toMatchObject({
+        state: 'exit',
+        current: { classId: 900001 },
+      });
     },
   );
 
   it('never substitutes a new ID with the same name', async () => {
-    expect(await reader.readCurrent({ ...link, studentId: 900002 })).toMatchObject({
+    expect(await reader.readInTransaction(sql, { ...link, studentId: 900002 })).toMatchObject({
       state: 'unresolved',
-      classId: null,
+      current: null,
     });
-    expect(await reader.readCurrent({ ...link, studentId: 999999 })).toMatchObject({
+    expect(await reader.readInTransaction(sql, { ...link, studentId: 999999 })).toMatchObject({
       state: 'unresolved',
-      classId: null,
+      current: null,
     });
   });
 
   it('excludes historical FOI PARA, resolves the new class and rejects ambiguous current links', async () => {
     await pg.exec(`UPDATE gradebook.vinculo SET situacao=6,turma_relacionada_id=900002 WHERE aluno_id=900001;
       INSERT INTO gradebook.vinculo (ano,turma_id,numero,aluno_id,situacao,turma_relacionada_id) VALUES (2026,900002,1,900001,7,900001);`);
-    expect(await reader.readCurrent(link)).toMatchObject({ state: 'eligible', classId: 900002 });
+    expect(await reader.readInTransaction(sql, link)).toMatchObject({
+      state: 'eligible',
+      current: { classId: 900002 },
+    });
     await expect(
       pg.exec(
         'UPDATE gradebook.vinculo SET situacao=NULL,turma_relacionada_id=NULL WHERE aluno_id=900001',
@@ -88,18 +97,21 @@ describe('fresh eligibility from the private academic views', () => {
     await pg.exec(
       'UPDATE gradebook.vinculo SET situacao=6,turma_relacionada_id=CASE WHEN turma_id=900001 THEN 900002 ELSE 900001 END WHERE aluno_id=900001',
     );
-    expect(await reader.readCurrent(link)).toMatchObject({ state: 'unresolved', classId: null });
+    expect(await reader.readInTransaction(sql, link)).toMatchObject({
+      state: 'unresolved',
+      current: null,
+    });
   });
 
   it('reads using only the granted Portal role and fails closed if coordination is missing', async () => {
     await pg.exec('SET ROLE student_portal_app');
     try {
-      expect(await reader.readCurrent(link)).toMatchObject({ state: 'eligible' });
+      expect(await reader.readInTransaction(sql, link)).toMatchObject({ state: 'eligible' });
     } finally {
       await pg.exec('RESET ROLE');
     }
     await pg.exec('DELETE FROM student_portal.academic_revision WHERE academic_year=2026');
-    await expect(reader.readCurrent(link)).rejects.toThrow(
+    await expect(reader.readInTransaction(sql, link)).rejects.toThrow(
       'student-portal-academic-revision-unavailable',
     );
   });

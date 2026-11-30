@@ -12,7 +12,7 @@ import {
   recordResetWriteV1,
 } from '../../../server/student-portal/integration/year-reset/writer-v1';
 import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publication/scoped-publication-service-v2';
-import { currentRevisionV1 } from '../../../server/student-portal/publication/state-v1';
+import { currentRevisionV1 } from '../academic/live-academic-source-fixture-v1';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
 import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';

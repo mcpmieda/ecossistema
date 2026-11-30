@@ -672,16 +672,23 @@ describe('private administrative API with real persistence', () => {
         disclosure: { mode: 'single', at: at(-10), periods: ['T1'] },
       },
     });
-    // Scoped V2 is the only publisher; without it the legacy commands fail closed.
+    // Scoped V2 is the only publication model; without it the read and the commands fail closed.
+    expect(
+      (
+        await api.query(context(), {
+          contractVersion: 1,
+          operation: 'publication',
+          scope: accountScope(),
+          page: {},
+        })
+      ).state,
+    ).toBe('unavailable');
     for (const operation of ['publish', 'publish-update', 'unpublish']) {
-      const t1 = (await query('publication', { scope: accountScope() })).items[0]!;
       const extra =
-        operation === 'unpublish'
-          ? { confirmed: true }
-          : { targetDataVersion: t1.availableRevision ?? 'synthetic:1' };
+        operation === 'unpublish' ? { confirmed: true } : { targetDataVersion: 'synthetic:1' };
       const result = await api.command(
         context(),
-        command(operation, t1.version, { scope: accountScope(), period: 'T1', ...extra }),
+        command(operation, 0, { scope: accountScope(), period: 'T1', ...extra }),
       );
       expect(result.state).toBe('unavailable');
     }

@@ -1,14 +1,8 @@
 import { z } from 'zod';
 import { publicationInheritCommandV1 } from '../../../shared/student-portal-contracts/customizations-v1';
-import { versionV1 } from '../../../shared/student-portal-contracts/core-v1';
-import {
-  receiptExpiresAtV1,
-  replayReceiptV1,
-  StudentPortalPostgresPersistenceV1,
-  type StudentPortalPostgresSqlV1,
-} from '../persistence/postgres-persistence-v1';
-import { authNowV1 } from '../auth/transaction-v1';
+import type { StudentPortalPostgresSqlV1 } from '../persistence/postgres-persistence-v1';
 import { publicationDigestV1 } from './state-v1';
+import { withPublicationDecisionV2 } from './scoped-publication-service-v2';
 import { policyScopeKeyV1 } from '../../../shared/student-portal-contracts/policy-v1';
 
 /** Same brief publication mutex, CAS and receipt discipline as explicit releases.
@@ -26,31 +20,18 @@ export async function inheritPublicationV1(
       : command.scope;
   const digest = publicationDigestV1({ ...command, scope });
   const receiptActor = `publication-inherit:${actor}`;
-  return sql.begin(async (tx) => {
-    const rows = await tx.unsafe(
-      'SELECT enabled,version::text FROM student_portal.publication_control_v2 WHERE academic_year=2026 FOR UPDATE',
-    );
-    if (rows.length !== 1 || rows[0]!.enabled !== true)
-      throw new Error('student-portal-scoped-publication-unavailable');
-    const bound: StudentPortalPostgresSqlV1 = {
-      unsafe: (q, v) => tx.unsafe(q, v),
-      begin: (run) => run(tx),
-    };
-    return new StudentPortalPostgresPersistenceV1(bound).transaction(async (store) => {
-      const now = await authNowV1(tx);
-      const replay = await replayReceiptV1(
-        tx,
-        store,
-        command.idempotencyKey,
-        receiptActor,
-        digest,
-        now,
-        'student-portal-publication-idempotency-conflict',
-      );
-      if (replay) return replay;
-      const current = versionV1.parse(Number(rows[0]!.version));
-      if (current !== command.expectedVersion)
-        throw new Error('student-portal-publication-version-conflict');
+  return withPublicationDecisionV2(
+    sql,
+    {
+      actor,
+      scope,
+      idempotencyKey: command.idempotencyKey,
+      receiptActor,
+      digest,
+      expectedVersion: command.expectedVersion,
+      auditKind: 'settings-changed',
+    },
+    async (tx) => {
       const changed = await tx.unsafe(
         `UPDATE student_portal.publication_release_v2
         SET inherit_version=version
@@ -59,33 +40,6 @@ export async function inheritPublicationV1(
         [policyScopeKeyV1(scope), scope.kind, command.period, command.expectedDecisionVersion],
       );
       if (changed.length !== 1) throw new Error('student-portal-publication-version-conflict');
-      const version = versionV1.parse(current + 1);
-      await tx.unsafe(
-        'UPDATE student_portal.publication_control_v2 SET version=$1 WHERE academic_year=2026',
-        [version],
-      );
-      const operationId = crypto.randomUUID();
-      await store.appendAudit({
-        eventId: crypto.randomUUID(),
-        at: now.toISOString(),
-        actorId: actor,
-        accountId: scope.kind === 'account' ? scope.accountId : null,
-        scope,
-        kind: 'settings-changed',
-        result: 'success',
-        requestId: command.idempotencyKey,
-        version,
-        maskedIp: null,
-      });
-      await store.saveIdempotency({
-        key: command.idempotencyKey,
-        actorId: receiptActor,
-        requestDigest: digest,
-        operationId,
-        version,
-        expiresAt: receiptExpiresAtV1(now),
-      });
-      return { operationId, version };
-    });
-  });
+    },
+  );
 }

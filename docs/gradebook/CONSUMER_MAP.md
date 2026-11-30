@@ -68,7 +68,7 @@ Todas as mutações do conjunto do reset participam da coordenação, mesmo que 
 
 Owners devem reservar os caminhos de implementação acima nas respectivas issues antes de editá-los; a #703 não amplia allowlists G/S por si só. I verifica cobertura completa antes de ativar qualquer criação de conta. Enquanto faltar produtor de resetRevision/coordenação, G deve manter criação/vinculação Portal desabilitada, em vez de declarar a guarda completa.
 
-Consumidores: Eligibility → Auth/Self; AcademicStudentReader/AcademicRevision → S/publicação; YearResetPortalGuard → preview/execute BN. Os adapters PA mantêm interfaces da #702: `lockAcademicYear` inclui aquisição prévia do global compartilhado; `countLinkedInTransaction` conta qualquer vínculo e compartilha a conexão recebida; `readOfficial` projeta allowlist, injeta conta autenticada e preserva versão. Não chamar `countLinkedInTransaction` fora do reset nem usar zero por indisponibilidade. Ver [contratos](CONTRACTS.md) e [protocolo](YEAR_RESET_SETTINGS.md).
+Consumidores: Eligibility → Auth/Self; AcademicStudentReader/AcademicRevision → S/publicação; YearResetPortalGuard → preview/execute BN. Os adapters PA mantêm interfaces da #702: `lockAcademicYear` inclui aquisição prévia do global compartilhado; `countLinkedInTransaction` conta qualquer vínculo e compartilha a conexão recebida; `projectPreparedSourceV2` projeta só a edição aprovada, com allowlist, conta autenticada e versão preservada (não há leitura ao vivo das notas). Não chamar `countLinkedInTransaction` fora do reset nem usar zero por indisponibilidade. Ver [contratos](CONTRACTS.md) e [protocolo](YEAR_RESET_SETTINGS.md).
 
 ## Escopo e evidência
 

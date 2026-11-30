@@ -11,13 +11,14 @@ import { PORTAL_ORIGIN_V1 } from '../../../shared/student-portal-contracts/core-
 import { qrUrlV1 } from '../../../shared/student-portal-contracts/auth-v1';
 import type { CryptoPortV1 } from '../../../shared/student-portal-contracts/ports-v1';
 import {
+  boundSqlV1,
   receiptExpiresAtV1,
   replayReceiptV1,
   type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
 import { authNowV1, authTransactionV1 } from '../auth/transaction-v1';
 import { LinkClosureServiceV1 } from '../integration/lifecycle/link-closure-v1';
-import { accountsScopeVersionV1, adminDigestV1, boundSqlV1 } from './common-v1';
+import { accountsScopeVersionV1, adminDigestV1 } from './common-v1';
 import { ACCOUNT_JOIN_V1, ENROLLED_ACCOUNT_SQL_V1 } from './queries-v1';
 
 type QrBatch = Extract<AdminCommandV1, { operation: 'qr-batch' }>;

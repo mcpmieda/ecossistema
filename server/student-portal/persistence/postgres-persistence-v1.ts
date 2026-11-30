@@ -121,11 +121,6 @@ function verifier(value: unknown, field: string): VerifierV1 | null {
   };
 }
 
-function sameLink(left: AcademicLinkV1 | null, right: AcademicLinkV1 | null): boolean {
-  if (left === null || right === null) return left === right;
-  return left.academicYear === right.academicYear && left.studentId === right.studentId;
-}
-
 export function accountFromRowV1(row: SqlRowV1): AccountRecordV1 {
   const studentId =
     row.gradebook_student_id === null ? null : integer(row.gradebook_student_id, 'student-id');
@@ -228,11 +223,16 @@ class StudentPortalTransaction implements PortalTransactionV1 {
     if (sorted.some((value, index) => value !== accountIdsSorted[index])) {
       throw new Error('student-portal-account-lock-order');
     }
-    for (const accountId of sorted) {
-      await rows(this.sql, 'SELECT id FROM student_portal.account WHERE id=$1::uuid FOR UPDATE', [
-        accountId,
-      ]);
-    }
+    if (sorted.length === 0) return;
+    // One round trip; ORDER BY runs below the row locks, so they are taken in uuid order, which is
+    // the same as this sorted lowercase text. JSON, not a JS array (see integerArrayLiteralV1).
+    await rows(
+      this.sql,
+      `SELECT a.id FROM student_portal.account a
+         JOIN jsonb_array_elements_text($1::text::jsonb) x(id) ON a.id=x.id::uuid
+        ORDER BY a.id FOR UPDATE OF a`,
+      [JSON.stringify(sorted)],
+    );
   }
 
   async findAccount(id: string): Promise<AccountRecordV1 | null> {
@@ -286,9 +286,8 @@ class StudentPortalTransaction implements PortalTransactionV1 {
     return 'created';
   }
 
+  /** Version and link are checked by the UPDATE itself (the academic year is fixed by a CHECK). */
   async compareAndSetAccount(record: AccountRecordV1, expectedVersion: number): Promise<boolean> {
-    const current = await this.findAccount(record.id);
-    if (current?.version !== expectedVersion || !sameLink(current.link, record.link)) return false;
     const result = await rows(
       this.sql,
       `UPDATE student_portal.account
@@ -746,6 +745,16 @@ class StudentPortalTransaction implements PortalTransactionV1 {
     return inserted[0] ? 'created' : 'existing';
   }
 }
+
+/** The store over a transaction the caller already holds (no new transaction or savepoint). */
+export const portalStoreV1 = (tx: StudentPortalPostgresQueryV1): PortalTransactionV1 =>
+  new StudentPortalTransaction(tx);
+
+/** An open transaction seen as a StudentPortalPostgresSqlV1: `begin` runs inline, no savepoint. */
+export const boundSqlV1 = (tx: StudentPortalPostgresQueryV1): StudentPortalPostgresSqlV1 => ({
+  unsafe: (query, parameters) => tx.unsafe(query, parameters),
+  begin: (operation) => operation(tx),
+});
 
 export class StudentPortalPostgresPersistenceV1 implements PersistencePortV1 {
   constructor(private readonly sql: StudentPortalPostgresSqlV1) {}

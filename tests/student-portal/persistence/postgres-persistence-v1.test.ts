@@ -285,6 +285,19 @@ describe('StudentPortalPostgresPersistenceV1', () => {
     expect(after).toBe(before);
   });
 
+  it('locks several accounts in one sorted statement and refuses an unsorted list', async () => {
+    await expect(
+      persistence.transaction(async (tx) => {
+        await tx.lockAccounts([]);
+        await tx.lockAccounts([ACCOUNT, ACCOUNT_TWO]);
+        return 'locked';
+      }),
+    ).resolves.toBe('locked');
+    await expect(
+      persistence.transaction(async (tx) => tx.lockAccounts([ACCOUNT_TWO, ACCOUNT])),
+    ).rejects.toThrow('student-portal-account-lock-order');
+  });
+
   it('updates account state with CAS but refuses a stale version', async () => {
     const current = await persistence.transaction(async (tx) => tx.findAccount(ACCOUNT));
     expect(current).not.toBeNull();

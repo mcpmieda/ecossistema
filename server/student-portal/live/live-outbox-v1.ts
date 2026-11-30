@@ -165,7 +165,7 @@ async function deliverLiveEventsV1(
 
 /** At most four batches and 20 seconds of delivery work, below each 30-second lease.
  * Database settlement can exceed that budget; token guards prevent acknowledging a new owner.
- * A timed-out RPC may finish remotely: the existing cursor deduplication handles its retry.
+ * A timed-out RPC may finish remotely: its retry only asks the same sockets to reauthorize again.
  * JSON boundaries preserve production fetch_types:false compatibility.
  */
 export async function dispatchPortalLiveEventsV1(

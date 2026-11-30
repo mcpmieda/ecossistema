@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   AcademicStudentReaderPostgresV1,
   academicToSelfV1,
@@ -16,10 +16,7 @@ import {
 
 function project(options: Parameters<typeof parallelFixture848>[0] = {}) {
   const fixture = parallelFixture848(options);
-  const unsafe = vi.fn(async () => {
-    throw new Error('unexpected-query');
-  });
-  const reader = new AcademicStudentReaderPostgresV1({ unsafe });
+  const reader = new AcademicStudentReaderPostgresV1();
   const before = structuredClone(fixture.portalSource);
   const projected = reader.projectPreparedSourceV2(
     fixture.link,
@@ -28,12 +25,11 @@ function project(options: Parameters<typeof parallelFixture848>[0] = {}) {
   );
   if (!projected) throw new Error('expected-projection');
   expect(fixture.portalSource).toEqual(before);
-  expect(unsafe).not.toHaveBeenCalled();
   const self = selfResponseV1.parse({
     ...SYNTHETIC_SELF_V1,
     ...academicToSelfV1(projected.student, PARALLEL_ACCOUNT_848),
   });
-  return { fixture, reader, unsafe, projected, self };
+  return { fixture, reader, projected, self };
 }
 
 describe('Portal PARA from the approved edition', () => {
@@ -114,7 +110,6 @@ describe('Portal PARA from the approved edition', () => {
         (item) => item.assessmentId === 8480203,
       ),
     ).toBe(false);
-    expect(older.unsafe).not.toHaveBeenCalled();
   });
 
   it('keeps publication, partial visibility and calendar gates independent of PARA eligibility', () => {

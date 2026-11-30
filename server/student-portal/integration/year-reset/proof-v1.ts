@@ -1,19 +1,12 @@
 import type { GradebookPostgresReadPortV1 } from '../../../gradebook/persistence/postgres/postgres-database-v1';
+import { bytesToHexV1, sha256HexV1 } from '../../../../shared/sha256-hex-v1';
 
 type ProofState = 'clear' | 'portal-linked-accounts' | 'not-found' | 'preview-changed';
 
-function hex(bytes: Uint8Array): string {
-  return [...bytes].map((value) => value.toString(16).padStart(2, '0')).join('');
-}
-
-export async function yearResetDigestV1(value: string): Promise<string> {
-  return hex(
-    new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))),
-  );
-}
+export const yearResetDigestV1 = sha256HexV1;
 
 export function newYearResetTokenV1(): string {
-  return hex(crypto.getRandomValues(new Uint8Array(32)));
+  return bytesToHexV1(crypto.getRandomValues(new Uint8Array(32)));
 }
 
 // Receives the caller's physical transaction. It never opens another connection.

@@ -104,25 +104,22 @@ async function withYearHeld(mode: 'shared' | 'exclusive', run: () => Promise<voi
   }
 }
 
-it.each(['publication', 'settings'] as const)(
-  'allows the real admin %s query while another account holds a shared year',
-  async (operation) => {
-    await withYearHeld('shared', async () => {
-      const result = await readApiV2(portal).query(readContextV2(), {
-        contractVersion: 1,
-        operation,
-        scope: READ_CLASS_V2,
-        page: { limit: 50 },
-      });
-      expect(result.state).toBe(operation);
+it('allows the real admin settings query while another account holds a shared year', async () => {
+  await withYearHeld('shared', async () => {
+    const result = await readApiV2(portal).query(readContextV2(), {
+      contractVersion: 1,
+      operation: 'settings',
+      scope: READ_CLASS_V2,
+      page: { limit: 50 },
     });
-  },
-);
-it('keeps writer/reset barriers effective for publication readers', async () => {
+    expect(result.state).toBe('settings');
+  });
+});
+it('keeps writer/reset barriers effective for admin readers', async () => {
   await withYearHeld('exclusive', async () => {
     const result = await readApiV2(portal).query(readContextV2(), {
       contractVersion: 1,
-      operation: 'publication',
+      operation: 'settings',
       scope: READ_CLASS_V2,
       page: { limit: 50 },
     });

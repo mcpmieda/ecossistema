@@ -1,5 +1,6 @@
 import { enforceSchoolAccessV1 } from './school-access-v1';
 import { z } from 'zod';
+import { sha256HexV1 } from '../../../shared/sha256-hex-v1';
 import {
   adminCommandV1,
   type AdminCommandV1,
@@ -25,9 +26,9 @@ import type {
   PortalTransactionV1,
 } from '../../../shared/student-portal-contracts/ports-v1';
 import {
+  portalStoreV1,
   receiptExpiresAtV1,
   replayReceiptV1,
-  StudentPortalPostgresPersistenceV1,
   type StudentPortalPostgresQueryV1,
   type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
@@ -77,12 +78,7 @@ function canonical(input: unknown): string {
   return JSON.stringify(input);
 }
 
-async function hash(input: unknown): Promise<string> {
-  const bytes = new Uint8Array(
-    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical(input))),
-  );
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
+const hash = (input: unknown) => sha256HexV1(canonical(input));
 
 async function lockYear(tx: StudentPortalPostgresQueryV1) {
   await tx.unsafe('SELECT pg_advisory_xact_lock_shared(613,0)');
@@ -540,64 +536,59 @@ export class PolicyServiceV1 implements EffectivePolicyPortV1 {
       throw new Error('student-portal-school-cannot-inherit');
 
     await lockYear(tx);
-    const store = new StudentPortalPostgresPersistenceV1({
-      unsafe: (query, parameters) => tx.unsafe(query, parameters),
-      begin: (operation) => operation(tx),
-    });
-    return store.transaction(async (persistence) => {
-      const now = await statementNowV1(tx);
-      const receiptActor = `policy:${actor}`;
-      const requestDigest = await hash({ ...command, scope });
-      const replay = await replayReceiptV1(
-        tx,
-        persistence,
-        command.idempotencyKey,
-        receiptActor,
-        requestDigest,
-        now,
-        'student-portal-policy-idempotency-conflict',
-      );
-      if (replay) return replay;
+    const persistence = portalStoreV1(tx);
+    const now = await statementNowV1(tx);
+    const receiptActor = `policy:${actor}`;
+    const requestDigest = await hash({ ...command, scope });
+    const replay = await replayReceiptV1(
+      tx,
+      persistence,
+      command.idempotencyKey,
+      receiptActor,
+      requestDigest,
+      now,
+      'student-portal-policy-idempotency-conflict',
+    );
+    if (replay) return replay;
 
-      if (scope.kind === 'shift' && command.operation === 'settings-set') {
-        const existing = await tx.unsafe(
-          'SELECT 1 FROM student_portal.academic_class_v1 WHERE academic_year=2026 AND shift=$1 LIMIT 1',
-          [scope.shift],
-        );
-        if (existing.length === 0) throw new Error('student-portal-shift-invalid-request');
-      }
-      if (scope.kind === 'account') await persistence.lockAccounts([scope.accountId]);
-      const before = await this.readSnapshotInTransaction(tx, scope);
-      if (before.settings.version !== command.expectedVersion)
-        throw new Error('student-portal-policy-version-conflict');
-
-      const stored = await tx.unsafe(
-        'SELECT field_key,value_json,source_scope_json FROM student_portal.setting WHERE scope_key=$1 FOR UPDATE',
-        [policyScopeKeyV1(scope)],
+    if (scope.kind === 'shift' && command.operation === 'settings-set') {
+      const existing = await tx.unsafe(
+        'SELECT 1 FROM student_portal.academic_class_v1 WHERE academic_year=2026 AND shift=$1 LIMIT 1',
+        [scope.shift],
       );
-      const nextEpoch = versionV1.parse(before.epoch + 1);
-      const changed = await applySettingsCommandV1(
-        tx,
-        scope,
-        command,
-        stored,
-        nextEpoch,
-        before.settings.value.calendar,
-        now,
-      );
-      if (changed) await advancePolicyEpochV1(tx, nextEpoch);
+      if (existing.length === 0) throw new Error('student-portal-shift-invalid-request');
+    }
+    if (scope.kind === 'account') await persistence.lockAccounts([scope.accountId]);
+    const before = await this.readSnapshotInTransaction(tx, scope);
+    if (before.settings.version !== command.expectedVersion)
+      throw new Error('student-portal-policy-version-conflict');
 
-      const after = await this.readSnapshotInTransaction(tx, scope);
-      return savePolicyMutationV1(persistence, {
-        actor,
-        scope,
-        command,
-        receiptActor,
-        requestDigest,
-        now,
-        version: after.settings.version,
-        changed,
-      });
+    const stored = await tx.unsafe(
+      'SELECT field_key,value_json,source_scope_json FROM student_portal.setting WHERE scope_key=$1 FOR UPDATE',
+      [policyScopeKeyV1(scope)],
+    );
+    const nextEpoch = versionV1.parse(before.epoch + 1);
+    const changed = await applySettingsCommandV1(
+      tx,
+      scope,
+      command,
+      stored,
+      nextEpoch,
+      before.settings.value.calendar,
+      now,
+    );
+    if (changed) await advancePolicyEpochV1(tx, nextEpoch);
+
+    const after = await this.readSnapshotInTransaction(tx, scope);
+    return savePolicyMutationV1(persistence, {
+      actor,
+      scope,
+      command,
+      receiptActor,
+      requestDigest,
+      now,
+      version: after.settings.version,
+      changed,
     });
   }
 }

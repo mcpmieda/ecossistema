@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sha256HexV1 } from '../../shared/sha256-hex-v1';
 import type { CollectorSqlV1 } from './authorization-store-v1';
 import type { CollectorDirectoryEvidenceV1, CollectorGrantBindingV1 } from './directory-v1';
 import {
@@ -7,13 +8,7 @@ import {
   type CollectorPublicKeyV1,
 } from './device-proof-v1';
 
-export async function collectorOpaqueHashV1(value: string): Promise<string> {
-  return Array.from(
-    new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))),
-  )
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
-}
+export const collectorOpaqueHashV1 = sha256HexV1;
 const uuid = z.string().uuid(),
   hash = z.string().regex(/^[a-f0-9]{64}$/u);
 

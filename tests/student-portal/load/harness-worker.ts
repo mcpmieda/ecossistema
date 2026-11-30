@@ -9,7 +9,7 @@ import {
   servePortalAuthV1,
   sessionCookieTokenV1,
 } from '../../../server/student-portal/http/auth/handler-v1';
-import { SelfProjectionReaderV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
+import { readSelfForAccessContextV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
 import { measurePortalSqlV1 } from '../../../server/student-portal/observability/metrics-v1';
 import { portalJsonV1 } from '../../../server/student-portal/runtime/http-v1';
 import { portalServingGateV1 } from '../../../server/student-portal/maintenance/serving-gate-v1';
@@ -91,12 +91,7 @@ export default {
           if (path === '/api/student/me') {
             const value = await sessions.withAuthorized(
               sessionCookieTokenV1(request),
-              (context, tx) =>
-                new SelfProjectionReaderV1(sql).readInTransaction(
-                  tx,
-                  context.account.id,
-                  crypto.randomUUID(),
-                ),
+              (context, tx) => readSelfForAccessContextV1(tx, context, crypto.randomUUID()),
             );
             response = portalJsonV1(value ?? { state: 'unauthenticated' }, value ? 200 : 401);
           } else {

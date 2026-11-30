@@ -10,14 +10,12 @@ import type {
   PortalTransactionV1,
 } from '../../../shared/student-portal-contracts/ports-v1';
 import {
-  StudentPortalPostgresPersistenceV1,
+  portalStoreV1,
   type StudentPortalPostgresQueryV1,
   type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
-import { accountScopeV1, authNowV1 } from '../auth/transaction-v1';
-import { sessionExpiryV1 } from '../policies/calendar-v1';
-import { PolicyServiceV1 } from '../policies/policy-service-v1';
-import { AcademicEligibilityReaderPostgresV1 } from '../integration/lifecycle/academic-eligibility-v1';
+import { accessContextV1, type AccessContextV1 } from '../auth/transaction-v1';
+import type { PolicyServiceV1 } from '../policies/policy-service-v1';
 import { scopedSelfV2 } from './scoped-self-v2';
 import type { EligibilityV1 } from '../../../shared/gradebook-contracts/student-portal/eligibility-v1';
 
@@ -33,27 +31,14 @@ export async function publicationContextV1(
   lockAccount = true,
 ) {
   if (lockAccount) await store.lockAccounts([accountId]);
-  const account = await store.findAccount(accountId);
-  if (
-    !account?.link ||
-    account.closedAt !== null ||
-    account.blocked ||
-    account.eligibility !== 'eligible'
-  )
-    return null;
-  const eligibility = await new AcademicEligibilityReaderPostgresV1(tx).readInTransaction(
-    tx,
-    account.link,
-  );
-  if (eligibility.state !== 'eligible') return null;
-  const policy = await new PolicyServiceV1(sql).readSnapshotInTransaction(
-    tx,
-    accountScopeV1(accountId),
-  );
-  const now = await authNowV1(tx);
-  if (requireAccess && sessionExpiryV1(policy.enforcedValue, now, false) === null) return null;
-  const context = { account, eligibility, policy, now };
-  const rows = await tx.unsafe(
+  const access = await accessContextV1(sql, tx, store, accountId, !requireAccess);
+  if (!access) return null;
+  return publicationContextFromRowsV1(access, await readPublicationProfileRowsV1(tx, accountId));
+}
+
+/** The profile the projection is scoped by: names, class, status and assessment labels. */
+function readPublicationProfileRowsV1(tx: StudentPortalPostgresQueryV1, accountId: string) {
+  return tx.unsafe(
     `SELECT s.name,b.class_name,b.status,l.class_id AS observed_class,
     COALESCE(to_jsonb(y)->'assessment_names','{}'::jsonb) AS assessment_names,
     COALESCE((SELECT jsonb_agg(jsonb_build_object('id',i.assessment_id,'term',i.term,'slot',i.slot,'label',i.label))
@@ -67,7 +52,27 @@ export async function publicationContextV1(
     WHERE a.id=$1::uuid AND b.status IS DISTINCT FROM 6`,
     [accountId],
   );
-  return publicationContextFromRowsV1(context, rows);
+}
+
+/**
+ * /me: the session already resolved account, eligibility, policy and clock in this same snapshot
+ * (withSession, access open), so only the profile is read before the projection.
+ */
+export async function readSelfForAccessContextV1(
+  tx: StudentPortalPostgresQueryV1,
+  context: AccessContextV1,
+  requestId: string,
+): Promise<SelfResponseV1 | null> {
+  if (context.account.state !== 'active') return null;
+  const publication = publicationContextFromRowsV1(
+    context,
+    await readPublicationProfileRowsV1(tx, context.account.id),
+  );
+  if (!publication) return null;
+  return labelPublishedAssessmentsV1(
+    await scopedSelfV2(tx, publication, requestId),
+    publication.assessmentLabels,
+  );
 }
 
 // Built once: a schema created for each student costs more than the validation it performs.
@@ -132,13 +137,9 @@ export class SelfProjectionReaderV1 {
     requestId: string,
     snapshot = false,
   ) {
-    return new StudentPortalPostgresPersistenceV1({
-      unsafe: (query, parameters) => tx.unsafe(query, parameters),
-      begin: (operation) => operation(tx),
-    }).transaction(async (store) => {
-      if (!snapshot) await store.lockAcademicYear(2026, 'shared');
-      return this.authorized(tx, store, accountId, requestId, snapshot);
-    });
+    const store = portalStoreV1(tx);
+    if (!snapshot) await store.lockAcademicYear(2026, 'shared');
+    return this.authorized(tx, store, accountId, requestId, snapshot);
   }
   private async authorized(
     tx: StudentPortalPostgresQueryV1,

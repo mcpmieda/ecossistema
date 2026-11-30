@@ -30,17 +30,19 @@ import type {
   CryptoPortV1,
   PortalAdminEntrypointV1,
 } from '../../../shared/student-portal-contracts/ports-v1';
-import type { StudentPortalPostgresSqlV1 } from '../persistence/postgres-persistence-v1';
+import {
+  boundSqlV1,
+  type StudentPortalPostgresSqlV1,
+} from '../persistence/postgres-persistence-v1';
 import { QrServiceV1 } from '../auth/qr-service-v1';
 import { SessionServiceV1 } from '../auth/session-service-v1';
 import { PolicyServiceV1 } from '../policies/policy-service-v1';
-import { PublicationServiceV1 } from '../publication/publication-service-v1';
 import { ScopedPublicationServiceV2 } from '../publication/scoped-publication-service-v2';
 import { inheritPublicationV1 } from '../publication/publication-inheritance-v1';
 import { LinkClosureServiceV1 } from '../integration/lifecycle/link-closure-v1';
 import { authNowV1, authTransactionV1 } from '../auth/transaction-v1';
 import { AdminCursorV1 } from './cursor-v1';
-import { adminFailureDetailV1, adminFailureStateV1, boundSqlV1 } from './common-v1';
+import { adminFailureDetailV1, adminFailureStateV1 } from './common-v1';
 import { readAdminHealthV1, readAuditV1, readBirthYearsV1 } from './queries-v1';
 import { closeLinksIdempotentlyV1, qrBatchV1 } from './batches-v1';
 import { readPopulationV1, startPopulationV1 } from './population-v1';
@@ -201,10 +203,8 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
                 settings: await new PolicyServiceV1(sql).read(query.scope),
               });
             case 'publication':
-              return adminResponseV1.parse({
-                ...base,
-                items: (await new PublicationServiceV1(sql).read(plainScopeV1(query.scope))).items,
-              });
+              // Publication is scoped V2 only; without it there is no state to show.
+              throw new Error('student-portal-scoped-publication-unavailable');
             case 'audit':
             case 'audit-detail':
               return adminResponseV1.parse({

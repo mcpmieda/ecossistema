@@ -3,7 +3,7 @@ import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publication/scoped-publication-service-v2';
 import { AcademicStudentReaderPostgresV1 } from '../../../server/student-portal/academic/academic-reader-v1';
-import { currentRevisionV1 } from '../../../server/student-portal/publication/state-v1';
+import { currentRevisionV1, readLiveSourceV1 } from '../academic/live-academic-source-fixture-v1';
 import { scopedPublicationEnabledV2 } from '../../../server/student-portal/publication/scoped-source-v2';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
 import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
@@ -685,9 +685,9 @@ it('runs the capture only when the academic revision is set', async () => {
 });
 it('uses exactly the existing canonical academic engine for the prepared source', async () => {
   const revision = await currentRevisionV1(portal);
-  const reader = new AcademicStudentReaderPostgresV1(portal);
+  const reader = new AcademicStudentReaderPostgresV1();
   const link = { academicYear: 2026 as const, studentId: 746001 };
-  const expected = await reader.readPublicationSourceInTransaction(portal, link, revision);
+  const expected = await readLiveSourceV1(portal, link, revision);
   const raw = await owner.unsafe(
     'SELECT payload_json FROM student_portal.publication_source_v2 WHERE student_id=746001 ORDER BY revision DESC LIMIT 1',
   );

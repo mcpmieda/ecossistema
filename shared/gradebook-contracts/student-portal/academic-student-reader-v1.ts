@@ -1,11 +1,7 @@
 import { z } from 'zod';
 import { STUDENT_NAME_MAX_LENGTH_V1 } from '../../student-identity/student-identity-v1';
 import { academicMeetsMinimumSchemaV1 } from './academic-presentation-v1';
-import {
-  academicVersionSchemaV1,
-  portalAcademicLinkSchemaV1,
-  type PortalAcademicLinkV1,
-} from './academic-revision-v1';
+import { academicVersionSchemaV1, portalAcademicLinkSchemaV1 } from './academic-revision-v1';
 
 const milli = z.number().int().nonnegative().safe();
 export const academicMarkSchemaV1 = z.discriminatedUnion('kind', [
@@ -171,11 +167,3 @@ export const academicStudentSchemaV1 = z
       });
   });
 export type AcademicStudentV1 = z.infer<typeof academicStudentSchemaV1>;
-/** Trusted server-only reader. Failure/stale/exit/ambiguous binding returns null, never another student's data. */
-export interface AcademicStudentReaderV1<TTransaction> {
-  readOfficialInTransaction(
-    tx: TTransaction,
-    link: PortalAcademicLinkV1,
-    expectedDataVersion: string,
-  ): Promise<AcademicStudentV1 | null>;
-}
