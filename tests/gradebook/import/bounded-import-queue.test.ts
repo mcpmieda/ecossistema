@@ -33,7 +33,6 @@ vi.mock('../../../src/features/gradebook/import/sheetjs-loader', () => ({
 }));
 vi.mock('../../../src/features/gradebook/import/import-batch', () => ({
   importWorkbookBatch: mocks.read,
-  countWorkbookOperationalClassesV1: () => 1,
   validateBatchSize: (files: readonly File[]) =>
     files.length > 50 ? 'Limite de 50 arquivos.' : null,
 }));
@@ -1083,6 +1082,29 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(Object.keys(flow.diagnosticAuditFailures)).toEqual(['file:1']);
   });
 
+  it('measures the canonical build of a blocked workbook too', async () => {
+    let clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    const diagnostic = { severity: 'blocking-error', code: 'invalid-text', message: 'synthetic' };
+    mocks.diagnostics.mockReturnValue([diagnostic]);
+    mocks.blocking.mockImplementation((diagnostics) => diagnostics);
+    mocks.compact.mockImplementation(() => {
+      clock += 3;
+      throw new Error('synthetic: no class can be written');
+    });
+    await act(async () => flow.handleFiles(files(1)));
+    const timings = vi
+      .mocked(console.info)
+      .mock.calls.map((call) => JSON.parse(String(call[1])) as Record<string, unknown>);
+    expect(timings.find((value) => value.stage === 'canonical-local')).toMatchObject({
+      kind: 'blocked',
+      canonicalBuildMs: 3,
+    });
+    expect(timings.find((value) => value.stage === 'canonical-file-blocked')).toMatchObject({
+      canonicalBuildMs: 3,
+    });
+  });
+
   it('stops on authorization from audit without a false receipt or academic POST', async () => {
     mocks.audit.mockResolvedValue({ version: 1, state: 'not-authorized' });
     await act(async () => flow.handleFiles(files(3)));
@@ -1315,7 +1337,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
     const base = result(0);
     const relation = {
       ...base,
-      summary: { ...base.summary, masterRelationV9: { turmas: [] } },
+      summary: { ...base.summary, masterRelationV9: { ano: 2026, turmas: [] } },
     } as BatchSuccess;
     mocks.read.mockResolvedValue(recognized([relation]));
     mocks.compact.mockImplementationOnce((input: BatchSuccess) => ({

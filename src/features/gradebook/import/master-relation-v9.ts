@@ -77,6 +77,7 @@ export function parseRelationStatusV9(
 /** One class's students in VINCULO AGENDA: its pair of columns (situation, name), rows 3 to 48. */
 function relationStudentsV9(
   agenda: NonNullable<Workbook['Sheets'][string]>,
+  agendaName: string,
   relationIndex: number,
 ) {
   const statusColumn = columnName(9 + relationIndex * 2); // I, K, M ... AY
@@ -85,6 +86,9 @@ function relationStudentsV9(
   for (let agendaRow = 3; agendaRow <= 48; agendaRow += 1) {
     const studentName = text(agenda, `${nameColumn}${agendaRow}`).trim();
     if (!studentName || studentName === '0') continue;
+    // The transport accepts names up to 256 characters; say which cell to fix.
+    if (studentName.length > 256)
+      throw new Error(`Nome longo demais em ${agendaName}!${nameColumn}${agendaRow}.`);
     const numero = agendaRow - 2;
     const [situacao, relacionada] = parseRelationStatusV9(
       text(agenda, `${statusColumn}${agendaRow}`),
@@ -99,8 +103,10 @@ function relationStudentsV9(
 }
 
 /** A transfer (6) or a "was in" (7) must name a class of this Relação. */
-function checkRelationMovementsV9(turmas: readonly GradebookRelationClassV9[]) {
-  const codes = new Set(turmas.map((turma) => turma.codigo.trim().toUpperCase()));
+function checkRelationMovementsV9(
+  turmas: readonly GradebookRelationClassV9[],
+  codes: ReadonlySet<string>,
+) {
   for (const turma of turmas) {
     for (const aluno of turma.alunos) {
       if ((aluno[2] === 6 || aluno[2] === 7) && !codes.has(aluno[3]!.trim().toUpperCase())) {
@@ -121,22 +127,29 @@ export function recognizeMasterRelationV9(workbook: Workbook): MasterRelationRec
   const ano = resolveAcademicYear(inicio);
 
   const turmas: GradebookRelationClassV9[] = [];
+  const codes = new Set<string>();
   for (let sourceRow = 7; sourceRow <= 28; sourceRow += 1) {
     const codigo = text(inicio, `E${sourceRow}`).trim().toUpperCase();
     const nome = text(inicio, `F${sourceRow}`).trim();
     if (!codigo && !nome) continue;
     if (!codigo || !nome) throw new Error(`Turma incompleta na linha ${sourceRow} de INICIO.`);
+    if (codes.has(codigo))
+      throw new Error(`Turma ${codigo} repetida na linha ${sourceRow} de INICIO.`);
     const etapa = integer(inicio, `D${sourceRow}`);
     const turno = text(inicio, `I${sourceRow}`).trim();
     if (etapa === null || etapa <= 0 || !turno) {
       throw new Error(`Metadados incompletos da turma ${codigo} em INICIO.`);
     }
+    // The transport limits: code 32, name 128 and shift 64 characters.
+    if (codigo.length > 32 || nome.length > 128 || turno.length > 64)
+      throw new Error(`Código, nome ou turno longo demais na linha ${sourceRow} de INICIO.`);
+    codes.add(codigo);
 
-    const alunos = relationStudentsV9(agenda, sourceRow - 7);
+    const alunos = relationStudentsV9(agenda, agendaName, sourceRow - 7);
     turmas.push({ codigo, nome, etapa, turno, alunos });
   }
 
   if (turmas.length === 0) throw new Error('Nenhuma turma foi encontrada na Relação.');
-  checkRelationMovementsV9(turmas);
+  checkRelationMovementsV9(turmas, codes);
   return { ano, turmas };
 }

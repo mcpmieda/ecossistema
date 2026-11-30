@@ -191,7 +191,7 @@ diagnósticas são limpas; callbacks de geração antiga não escrevem no lote s
 | `fileReadMs`, `manifestMs`, `yieldMs`            | Leitura de bytes; construção de manifesto incluindo SHA; devolução de controle, respectivamente. Manifesto não mede exclusivamente hash. |
 | `recognitionMs`, `workbookReadMs`, `xlsxReadMs`  | Durações inclusivas sobrepostas; não somar pai e filho.                                                                                  |
 | `masterRelationRecognitionMs`                    | Chamada única já existente ao reconhecedor de Relação, inclusive quando não há Relação reconhecida.                                      |
-| `recognizeWorkbookMs`, `canonicalRostersMs`      | Legado inclui preservação das dimensões; passagem retirada continua zero quando medido, sem recriá-la.                                   |
+| `recognizeWorkbookMs`                            | Reconhecimento das guias de notas da planilha.                                                                                           |
 | `canonical-local` / `localPreparationMs`         | Preparação exclusivamente local, preservada antes de esperar Auditoria.                                                                  |
 | `canonical-file.totalMs`, `preparationElapsedMs` | Legados: local + Auditoria; elapsed incluindo retenção/espera. Nenhum significa CPU.                                                     |
 | `persistence-dispatch` / `queueWaitMs`           | Fronteira legada na entrada do cliente, antes da serialização; preservada como registro de fila.                                         |
@@ -381,7 +381,7 @@ O comparador local usa bytes da biblioteca oficial fixada no loader (0.20.3 + SR
 verifica ZIP/CFB e a parte `xl/workbook.xml`, `xl/workbook.bin` ou Workbook/Book BIFF.
 S0 original versus S1/D1 é comparado por tipos, chaves próprias, ausência/undefined,
 buracos/ordem de arrays, valores e datas; JSON não é o oráculo. Resumo completo,
-diagnósticos completos, pedido canônico e erros são comparados. `captureValues:true`.
+diagnósticos completos, pedido canônico e erros são comparados.
 
 O writer não é o arquivo original: nas fixtures medidas, XLSX conserva fórmulas,
 mas XLSB/XLS gerados perdem `f`. Contagens não demonstram fidelidade dos caches,

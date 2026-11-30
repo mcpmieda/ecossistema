@@ -131,6 +131,15 @@ export function reconciliationMutationV1(context: ReconciliationContextV1) {
     idempotencyKey: crypto.randomUUID(),
   };
 }
+/** A transport failure carries an internal code: the operator reads words, never the code. */
+export function reconciliationFailureMessageV1(cause: unknown, fallback: string): string {
+  if (!(cause instanceof PortalClientErrorV1))
+    return cause instanceof Error ? cause.message : fallback;
+  if (cause.state === 'unauthenticated') return 'Sessão administrativa expirada. Entre novamente.';
+  if (cause.state === 'forbidden') return 'Sem permissão para esta consulta.';
+  if (cause.state === 'rate-limited') return 'Limite temporário. Aguarde para consultar novamente.';
+  return 'Consulta indisponível. Tente novamente.';
+}
 export function reconciliationMessageV1(response: ReconciliationResponseV1): string {
   if (response.state === 'conflict') return 'Dados alterados. Confira novamente.';
   if (response.state === 'expired') return 'Prazo encerrado. Prepare novamente.';

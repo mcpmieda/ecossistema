@@ -338,7 +338,6 @@ async function compareWorkbookWorkersV1(reader, xlsx, workerUrl, onProgress, rep
           () => {},
           {
             now,
-            captureValues: true,
             ...(client ? { localExecutor: client } : {}),
             onLocalTiming: (value) => {
               maximumActiveLocalInputs = value.maximumActiveLocalInputs;

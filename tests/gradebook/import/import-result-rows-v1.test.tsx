@@ -4,7 +4,8 @@ import { NotesImportPanel } from '../../../src/features/gradebook/import/import-
 import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 
 /** Issue #1450, 109: after a manual import, one line per workbook saying whether grades went in. */
-const { writes, result } = vi.hoisted(() => ({
+const { writes, result, flow } = vi.hoisted(() => ({
+  flow: { progress: null as unknown },
   writes: (academicRecordVersions: number) => ({
     logicalSources: 0,
     sourceFileVersions: 0,
@@ -41,7 +42,9 @@ vi.mock('../../../src/features/gradebook/import/use-import-batch', () => {
     handleFiles: vi.fn(),
     loading: false,
     pendingPersistenceCount: 0,
-    progress: null,
+    get progress() {
+      return flow.progress;
+    },
     persistence: {
       novas: {
         state: 'completed',
@@ -84,7 +87,10 @@ vi.mock('../../../src/features/gradebook/import/use-import-batch', () => {
 });
 
 beforeEach(setupOperationsDomV1);
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  flow.progress = null;
+});
 
 it('shows one line per workbook and only a link to the Auditoria for its problems', () => {
   render(<NotesImportPanel frequencyClient={{ status: vi.fn(), mutate: vi.fn() } as never} />);
@@ -105,4 +111,16 @@ it('shows one line per workbook and only a link to the Auditoria for its problem
   expect(rows[3]?.textContent).toContain('Erro');
   expect(screen.queryByText(/SHA-256 /u)).toBeNull();
   expect(screen.queryByText(/lote atômico/u)).toBeNull();
+});
+
+it.each([
+  ['preparing', 1, 2, 'Preparando e calculando SHA-256', '10%'],
+  ['recognizing', 2, 2, 'Reconhecendo estrutura', '50%'],
+  ['saving', 1, 2, 'Salvando no Banco', '75%'],
+  ['completed', 2, 2, 'Concluído', '100%'],
+])('the bar spends half its length saving (%s %i/%i)', (stage, current, total, label, value) => {
+  flow.progress = { stage, current, total, fileName: 'sintetica.xlsb' };
+  render(<NotesImportPanel frequencyClient={{ status: vi.fn(), mutate: vi.fn() } as never} />);
+  expect(screen.getByText(label)).toBeTruthy();
+  expect(screen.getByText(value)).toBeTruthy();
 });

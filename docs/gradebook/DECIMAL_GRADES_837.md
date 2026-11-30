@@ -8,8 +8,8 @@ Esta decisão substitui a convenção de marcador 0,1 das BN-DEC-022/031 no prod
 
 ## Implementação e limites
 
-- `spreadsheet-recognizer.ts`: nova leitura de 0,1 é manual/positivo ou fórmula com valor 0,1; não gera `official-zero`. O tipo antigo permanece interpretável para evidência histórica.
-- `canonical-import-v9.ts`: usa o escalar bruto observado, incluindo texto decimal `0,1`/`0.1`, para produzir **100 milésimos**. Um `NoteValue` antigo normalizado como zero não substitui o novo valor observado. Fórmula com cache numérico 0,1 mantém 100; fórmula sem cache/erro continua indisponível.
+- `spreadsheet-recognizer.ts`: 0,1 é capturado como o escalar observado (digitado ou cache de fórmula); a antiga leitura paralela `NoteValue`/`official-zero` foi retirada (auditoria 2026-11-25, ENX-134).
+- `canonical-import-v9.ts`: usa o escalar bruto observado, incluindo texto decimal `0,1`/`0.1`, para produzir **100 milésimos**. Fórmula com cache numérico 0,1 mantém 100; fórmula sem cache/erro continua indisponível.
 - O mesmo valor decimal é preservado em AM/REC/U. Os estados e a convenção separada de zero/vazio desses campos não são ampliados pela presente mudança; os rótulos Não fez/Tirou zero continuam exclusivos das notas granulares.
 - `parserVersion` acrescenta `:decimal-grades-v1` ao produtor V9 observado. O formato externo V9 já representa todos os estados necessários; não há novo endpoint, campo, schema, DML direto ou dependência.
 - O diagnóstico aplica a 0,1 a mesma precisão e o mesmo aviso de máximo dos outros números. Textos do importador/inspector não ensinam mais a convenção antiga.

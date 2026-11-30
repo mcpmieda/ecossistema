@@ -17,7 +17,6 @@ import type {
   StudentRecognition,
   WorkbookSummary,
 } from './spreadsheet-recognizer';
-import type { MasterRelationRecognitionV9 } from './master-relation-v9';
 import { scalarTextV1 } from '../../../../shared/scalar-text-v1';
 import { auditWorkbookV1 } from './audit-rules-v1';
 import { isNcTextV9, isRrTextV9 } from './canonical-import-v9';
@@ -25,10 +24,6 @@ import { isNcTextV9, isRrTextV9 } from './canonical-import-v9';
 export interface GradebookImportDiagnosticV1 extends GradebookImportDiagnosticAuditItemV1 {
   readonly studentName?: string;
 }
-
-type SummaryWithRelationV9 = WorkbookSummary & {
-  readonly masterRelationV9?: MasterRelationRecognitionV9;
-};
 
 type DiagnosticBase = {
   readonly severity: GradebookImportDiagnosticSeverityV1;
@@ -679,7 +674,7 @@ function auditRuleDiagnosticsV1(summary: WorkbookSummary): GradebookImportDiagno
 export function collectGradebookImportDiagnosticsV1(
   result: BatchSuccess,
 ): readonly GradebookImportDiagnosticV1[] {
-  const summary = result.summary as SummaryWithRelationV9;
+  const summary = result.summary;
   if (summary.masterRelationV9) return [];
   const diagnostics: GradebookImportDiagnosticV1[] = [];
   for (const sheet of summary.gradeSheets) {
@@ -731,7 +726,7 @@ export function gradebookImportDiagnosticsAuditRequestV1(
   result: BatchSuccess,
   diagnostics: readonly GradebookImportDiagnosticV1[],
 ): GradebookImportDiagnosticsAuditRequestV1 {
-  const summary = result.summary as SummaryWithRelationV9;
+  const summary = result.summary;
   return {
     version: GRADEBOOK_IMPORT_DIAGNOSTICS_VERSION_V1,
     academicYear: Number.isSafeInteger(summary.academicYear)

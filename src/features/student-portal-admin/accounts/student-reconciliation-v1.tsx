@@ -9,8 +9,8 @@ import type {
   ReportClassLinkV1,
 } from '../../../../shared/student-identity/reconciliation-v1';
 import type { ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
-import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
 import {
+  reconciliationFailureMessageV1,
   reconciliationMessageV1,
   reconciliationMutationV1,
   type PreparedReconciliationV1,
@@ -47,14 +47,8 @@ const statusV1: Record<string, string> = {
   smecel_only: 'Somente no Smecel',
 };
 const stateLabelV1 = (value: string) => statusV1[value] ?? 'Pendente';
-/** A transport failure carries an internal code: the operator reads words, never the code. */
-function failureMessageV1(cause: unknown) {
-  if (cause instanceof PortalClientErrorV1)
-    return cause.state === 'rate-limited'
-      ? 'Limite temporário. Aguarde para consultar novamente.'
-      : 'Consulta indisponível. Tente novamente.';
-  return cause instanceof Error ? cause.message : 'Consulta indisponível.';
-}
+const failureMessageV1 = (cause: unknown) =>
+  reconciliationFailureMessageV1(cause, 'Consulta indisponível.');
 const dateLabelV1 = (value: string) =>
   value.includes('T')
     ? new Date(value).toLocaleString('pt-BR')

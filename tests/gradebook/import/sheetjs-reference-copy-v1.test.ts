@@ -408,9 +408,7 @@ async function readerOutput(realm: LibraryRealm, file: File, bytes: ArrayBuffer)
   });
   let summary: ReturnType<typeof readWorkbookData>;
   try {
-    summary = structuredClone(
-      readWorkbookData(file, bytes, realm.library, manifest, undefined, true),
-    );
+    summary = structuredClone(readWorkbookData(file, bytes, realm.library, manifest));
   } catch (error) {
     return { kind: 'reader-error' as const, error: failure(error) };
   }

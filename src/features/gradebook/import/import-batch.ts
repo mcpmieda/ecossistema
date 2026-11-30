@@ -10,25 +10,19 @@ import type {
   ImportFileDiagnosticId,
   ImportFileId,
 } from '../../../../shared/gradebook-contracts/imports/import-ids-v1';
-import { comparePtBrNumericLabelsV1 } from '../../../../shared/gradebook-contracts/string-order-v1';
-import { PT_BR_COLLATOR_V1 } from '../../../../shared/locale-format-v1';
 import { createSourceFileManifest, type FileManifestRuntime } from './file-manifest';
+import { ACCEPTED_EXTENSIONS, fileExtension, type SheetJs } from './spreadsheet-recognizer';
 import {
-  ACCEPTED_EXTENSIONS,
-  fileExtension,
-  type ClassRecognition,
-  type GradeSheetRecognition,
-  type SheetJs,
-  type WorkbookSummary,
-} from './spreadsheet-recognizer';
-import { readWorkbookData, type WorkbookReadTimingV1 } from './workbook-reader';
-import { normalizeStudentNameV1 as normalizeOperationalLabel } from '../../../../shared/student-identity/reconciliation-normalization-v1';
+  readWorkbookData,
+  type WorkbookReadTimingV1,
+  type WorkbookSummaryWithRelationV9,
+} from './workbook-reader';
 
 export const MAX_NOTES_IMPORT_FILES = 50;
 
 export type BatchSuccess = {
   id: ImportFileId;
-  summary: WorkbookSummary;
+  summary: WorkbookSummaryWithRelationV9;
   manifest: SourceFileManifestV1;
 };
 
@@ -67,7 +61,6 @@ export interface ImportWorkbookFileTimingV1 {
   readonly xlsxReadMs: number | null;
   readonly masterRelationRecognitionMs: number | null;
   readonly recognizeWorkbookMs: number | null;
-  readonly canonicalRostersMs: number | null;
   readonly outcome: 'recognized' | 'failed';
   readonly failureStage:
     | 'unsupported-format'
@@ -75,11 +68,6 @@ export interface ImportWorkbookFileTimingV1 {
     | 'manifest'
     | NonNullable<WorkbookReadTimingV1['failureStage']>
     | null;
-}
-
-interface WorkbookOperationalComponentV1 {
-  readonly discipline: string;
-  readonly disciplineIndex: string;
 }
 
 type BatchResult = {
@@ -90,7 +78,6 @@ type BatchResult = {
 };
 
 interface ImportBatchRuntime extends FileManifestRuntime {
-  readonly captureValues?: boolean;
   readonly onStageProgress?: (progress: BatchProgress) => void;
   readonly yieldBeforeRecognition?: () => Promise<void>;
   readonly onFileTiming?: (timing: ImportWorkbookFileTimingV1) => void;
@@ -100,48 +87,6 @@ export function validateBatchSize(files: File[]): string | null {
   return files.length > MAX_NOTES_IMPORT_FILES
     ? `Selecione no máximo ${MAX_NOTES_IMPORT_FILES} planilhas por lote.`
     : null;
-}
-
-function isOperationalTermSheet(sheet: GradeSheetRecognition): boolean {
-  return (
-    sheet.stage === 'trimester-1' || sheet.stage === 'trimester-2' || sheet.stage === 'trimester-3'
-  );
-}
-
-function operationalComponentKey(sheet: GradeSheetRecognition): string {
-  return JSON.stringify([
-    normalizeOperationalLabel(sheet.className),
-    normalizeOperationalLabel(sheet.discipline),
-    sheet.disciplineIndex.trim().toUpperCase(),
-  ]);
-}
-
-export function countWorkbookOperationalClassesV1(summary: WorkbookSummary): number {
-  return new Set(summary.gradeSheets.filter(isOperationalTermSheet).map(operationalComponentKey))
-    .size;
-}
-
-export function workbookClassComponentsV1(
-  classroom: ClassRecognition,
-): readonly WorkbookOperationalComponentV1[] {
-  const unique = new Map<string, WorkbookOperationalComponentV1>();
-  for (const sheet of classroom.sheets) {
-    if (!isOperationalTermSheet(sheet)) continue;
-    const component = {
-      discipline: sheet.discipline.trim(),
-      disciplineIndex: sheet.disciplineIndex.trim().toUpperCase(),
-    };
-    const key = JSON.stringify([
-      normalizeOperationalLabel(component.discipline),
-      component.disciplineIndex,
-    ]);
-    if (!unique.has(key)) unique.set(key, component);
-  }
-  return [...unique.values()].sort(
-    (a, b) =>
-      comparePtBrNumericLabelsV1(a.disciplineIndex, b.disciplineIndex) ||
-      PT_BR_COLLATOR_V1.compare(a.discipline, b.discipline),
-  );
 }
 
 function sourceFileDescriptor(file: File): SourceFileDescriptorV1 {
@@ -344,7 +289,6 @@ export async function importWorkbookBatch(
         xlsxReadMs: workbookTiming?.xlsxReadMs ?? null,
         masterRelationRecognitionMs: workbookTiming?.masterRelationRecognitionMs ?? null,
         recognizeWorkbookMs: workbookTiming?.recognizeWorkbookMs ?? null,
-        canonicalRostersMs: workbookTiming?.canonicalRostersMs ?? null,
         outcome,
         failureStage,
       });
@@ -433,16 +377,9 @@ export async function importWorkbookBatch(
     const recognitionStartedAt = nowMs();
     let outcome: ImportWorkbookFileTimingV1['outcome'] = 'failed';
     try {
-      const summary = readWorkbookData(
-        file,
-        data,
-        xlsx,
-        manifest,
-        (timing) => {
-          workbookTiming = timing;
-        },
-        runtime.captureValues,
-      );
+      const summary = readWorkbookData(file, data, xlsx, manifest, (timing) => {
+        workbookTiming = timing;
+      });
       successes.push({ id: importFileId, summary, manifest });
       fileResults.push({
         id: importFileId,

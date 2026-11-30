@@ -2,19 +2,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  countWorkbookOperationalClassesV1,
   importWorkbookBatch,
   MAX_NOTES_IMPORT_FILES,
   validateBatchSize,
-  workbookClassComponentsV1,
   type ImportWorkbookFileTimingV1,
 } from '../../../src/features/gradebook/import/import-batch';
-import type {
-  ClassRecognition,
-  GradeSheetRecognition,
-  WorkbookSummary,
-  Workbook,
-} from '../../../src/features/gradebook/import/spreadsheet-recognizer';
+import type { Workbook } from '../../../src/features/gradebook/import/spreadsheet-recognizer';
 import * as workbookRecognition from '../../../src/features/gradebook/import/spreadsheet-recognizer';
 import * as relationRecognition from '../../../src/features/gradebook/import/master-relation-v9';
 import { createSourceFileManifest } from '../../../src/features/gradebook/import/file-manifest';
@@ -59,29 +52,6 @@ function syntheticRelation(): Workbook {
 
 function importerSource(path: string): string {
   return readFileSync(join(root, 'src/features/gradebook/import', path), 'utf8');
-}
-
-function operationalSheet(
-  discipline: string,
-  disciplineIndex: string,
-  term: 1 | 2 | 3,
-): GradeSheetRecognition {
-  return {
-    name: `6A${term}º${disciplineIndex}`,
-    range: 'A1:AN50',
-    rows: 50,
-    columns: 40,
-    className: '6A',
-    discipline,
-    disciplineIndex,
-    stage: `trimester-${term}`,
-    declaredStage: `${term}º trimestre`,
-    declaredStudents: 2,
-    assessmentDefinitions: [],
-    students: [],
-    formulas: 0,
-    officialZeros: 0,
-  };
 }
 
 describe('massa sintética — lote integrado', () => {
@@ -160,40 +130,6 @@ describe('massa sintética — lote integrado', () => {
     ]);
   });
 
-  it('UI: conta qualquer D<n> como componente distinto sem duplicar a turma física', () => {
-    const sheets = [
-      ...([1, 2, 3] as const).map((term) => operationalSheet('Matemática', 'D1', term)),
-      ...([1, 2, 3] as const).map((term) => operationalSheet('Ciências', 'D2', term)),
-      ...([1, 2, 3] as const).map((term) => operationalSheet('Arte', 'D4', term)),
-    ];
-    const classroom: ClassRecognition = {
-      name: '6A',
-      students: 2,
-      declaredStudents: 2,
-      disciplines: ['Arte', 'Ciências', 'Matemática'],
-      trimesters: ['1º', '2º', '3º'],
-      recovery: false,
-      sheets,
-    };
-    const summary: WorkbookSummary = {
-      fileName: 'fonte-sintetica.xlsb',
-      format: 'XLSB',
-      size: 1,
-      parserVersion: 'synthetic',
-      sheets: [],
-      gradeSheets: sheets,
-      classes: [classroom],
-      auxiliarySheets: [],
-      unrecognizedSheets: [],
-    };
-
-    expect(countWorkbookOperationalClassesV1(summary)).toBe(3);
-    expect(
-      workbookClassComponentsV1(classroom).map((component) => component.disciplineIndex),
-    ).toEqual(['D1', 'D2', 'D4']);
-    expect(summary.classes).toHaveLength(1);
-  });
-
   it('IMP-005: arquivo sem guia de nota produz falha individual explicável', async () => {
     const file = createSyntheticFile(SYNTHETIC_FILES.noGradeSheet);
 
@@ -236,7 +172,6 @@ describe('massa sintética — lote integrado', () => {
       'xlsxReadMs',
       'masterRelationRecognitionMs',
       'recognizeWorkbookMs',
-      'canonicalRostersMs',
     ] as const) {
       expect(typeof timings[0]?.[key]).toBe('number');
       expect(timings[0]?.[key]).toBeGreaterThanOrEqual(0);
@@ -330,7 +265,6 @@ describe('massa sintética — lote integrado', () => {
           xlsxReadMs: beforeWorkbook ? null : 17,
           masterRelationRecognitionMs: beforeRelation ? null : 19,
           recognizeWorkbookMs: beforeRecognition ? null : 23,
-          canonicalRostersMs: null,
         },
       ]);
       expect(JSON.stringify(timings)).not.toMatch(
@@ -339,7 +273,7 @@ describe('massa sintética — lote integrado', () => {
     },
   );
 
-  it('G-T16: mede uma única passagem da Relação e mantém opções, captura e dimensões no cronômetro legado', async () => {
+  it('G-T16: mede uma única passagem da Relação e mantém opções e captura no cronômetro', async () => {
     let clock = 0;
     vi.spyOn(globalThis.performance, 'now').mockImplementation(() => clock);
     const baseFile = createSyntheticFile(SYNTHETIC_FILES.xlsx);
@@ -350,24 +284,13 @@ describe('massa sintética — lote integrado', () => {
         return baseFile.arrayBuffer();
       },
     } as File;
-    const workbook: Workbook = {
-      ...SYNTHETIC_FILES.xlsx.workbook,
-      Sheets: {
-        ...SYNTHETIC_FILES.xlsx.workbook.Sheets,
-        '6A1º': { ...SYNTHETIC_FILES.xlsx.workbook.Sheets['6A1º'], '!fullref': 'A1:AN100' },
-      },
-    };
+    const workbook: Workbook = SYNTHETIC_FILES.xlsx.workbook;
     const xlsx = createSyntheticSheetJs();
     xlsx.read = vi.fn((_, options) => {
       expect(options).toEqual(WORKBOOK_READ_OPTIONS);
       clock += 17;
       return workbook;
     });
-    const decode = xlsx.utils.decode_range;
-    xlsx.utils.decode_range = (range) => {
-      if (range === 'A1:AN100') clock += 29;
-      return decode(range);
-    };
     const originalRelation = relationRecognition.recognizeMasterRelationV9;
     const relationSpy = vi
       .spyOn(relationRecognition, 'recognizeMasterRelationV9')
@@ -384,7 +307,6 @@ describe('massa sintética — lote integrado', () => {
 
     const result = await importWorkbookBatch([file], xlsx, () => {}, {
       now: fixedNow,
-      captureValues: true,
       digestSha256: async () => {
         clock += 11;
         return syntheticDigest();
@@ -408,16 +330,14 @@ describe('massa sintética — lote integrado', () => {
         fileReadMs: 7,
         manifestMs: 11,
         yieldMs: 13,
-        recognitionMs: 88,
-        workbookReadMs: 88,
+        recognitionMs: 59,
+        workbookReadMs: 59,
         xlsxReadMs: 17,
         masterRelationRecognitionMs: 19,
-        recognizeWorkbookMs: 52,
-        canonicalRostersMs: 0,
+        recognizeWorkbookMs: 23,
       },
     ]);
     const sheet = result.successes[0]?.summary.gradeSheets.find((entry) => entry.name === '6A1º');
-    expect(sheet).toMatchObject({ rows: 100, columns: 40, range: 'A1:AN100' });
     expect(sheet?.snapshotCellsV8).toBeDefined();
   });
 
@@ -439,7 +359,6 @@ describe('massa sintética — lote integrado', () => {
         },
         {
           now: fixedNow,
-          captureValues: true,
           digestSha256: syntheticDigest,
           yieldBeforeRecognition: async () => undefined,
           ...(observe ? { onStageProgress: throwingObserver, onFileTiming: throwingObserver } : {}),
@@ -470,12 +389,12 @@ describe('massa sintética — lote integrado', () => {
       now: fixedNow,
       digestSha256: syntheticDigest,
     });
-    const plain = readWorkbookData(file, data, xlsx, manifest, undefined, true);
+    const plain = readWorkbookData(file, data, xlsx, manifest);
     const observer = vi.fn(() => {
       throw new Error('sentinela-observador-privado');
     });
 
-    expect(readWorkbookData(file, data, xlsx, manifest, observer, true)).toEqual(plain);
+    expect(readWorkbookData(file, data, xlsx, manifest, observer)).toEqual(plain);
     const parserError = new Error('sentinela-parser-original');
     xlsx.read = () => {
       throw parserError;
@@ -511,7 +430,6 @@ describe('massa sintética — lote integrado', () => {
     expect(timings[0]).toMatchObject({
       outcome: 'recognized',
       failureStage: null,
-      canonicalRostersMs: 0,
     });
     expect(timings[0]?.masterRelationRecognitionMs).toBeGreaterThanOrEqual(0);
   });

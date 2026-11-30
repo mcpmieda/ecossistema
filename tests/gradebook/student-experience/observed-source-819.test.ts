@@ -13,7 +13,7 @@ import {
   createSyntheticSheetJs,
 } from '../fixtures/synthetic-teacher-workbooks';
 
-function observed(cells: Record<string, Worksheet[string]> = {}, captureValues = true) {
+function observed(cells: Record<string, Worksheet[string]> = {}) {
   const workbook = structuredClone(SYNTHETIC_TEACHER_WORKBOOK);
   const sheet = workbook.Sheets['6A1º']!;
   for (const address of [
@@ -37,7 +37,7 @@ function observed(cells: Record<string, Worksheet[string]> = {}, captureValues =
     createSyntheticFile(SYNTHETIC_FILES.xlsx),
     workbook,
     createSyntheticSheetJs(),
-    { fileSha256: 'a'.repeat(64), captureValues },
+    { fileSha256: 'a'.repeat(64) },
   );
   const term = summary.gradeSheets.find((s) => s.name === '6A1º')!;
   expect(term).toBeTruthy();
@@ -61,7 +61,7 @@ describe('actual workbook observation #819', () => {
       createSyntheticFile(SYNTHETIC_FILES.xlsx),
       workbook,
       createSyntheticSheetJs(),
-      { fileSha256: 'a'.repeat(64), captureValues: true },
+      { fileSha256: 'a'.repeat(64) },
     );
     const term = summary.gradeSheets.find((item) => item.name === '6A1º')!;
     const definition = term.assessmentDefinitions.find((item) => item.sourceSlot === 'AA');
@@ -80,7 +80,7 @@ describe('actual workbook observation #819', () => {
       createSyntheticFile(SYNTHETIC_FILES.xlsx),
       workbook,
       createSyntheticSheetJs(),
-      { fileSha256: 'a'.repeat(64), captureValues: true },
+      { fileSha256: 'a'.repeat(64) },
     );
     const term = summary.gradeSheets.find((item) => item.name === '6A1º')!;
     const definition = term.assessmentDefinitions.find((item) => item.sourceSlot === 'AA');
@@ -108,7 +108,6 @@ describe('actual workbook observation #819', () => {
       Z5: { v: NaN },
     });
     expect(term.snapshotCellsV8).toMatchObject({ R5: ['u'], S5: ['u'], Z5: ['u'] });
-    expect(observed({}, false).term.snapshotCellsV8).toBeUndefined();
   });
   it('sends the observed blank and zero through the official canonical V9 producer with a fresh parser version', () => {
     const { summary, term } = observed({ S5: { v: 0 }, Z5: { v: 0, f: '0' }, AM5: { v: 8.25 } });

@@ -40,14 +40,7 @@ const manifest: SourceFileManifestV1 = {
 function output(workbook: WorkbookFixtureV1, provenance = manifest) {
   let summary: ReturnType<typeof readWorkbookData>;
   try {
-    summary = readWorkbookData(
-      file,
-      bytes,
-      createFixtureSheetJsV1(workbook),
-      provenance,
-      undefined,
-      true,
-    );
+    summary = readWorkbookData(file, bytes, createFixtureSheetJsV1(workbook), provenance);
   } catch (error) {
     return {
       kind: 'reader-error' as const,
@@ -140,21 +133,9 @@ describe('equivalência funcional do leitor — objetos, sem benchmark de parsin
       throw new Error('Fixtures devem produzir pedidos docentes.');
     }
     const manualSheet = manual.summary.gradeSheets.find((value) => value.name === '6A1º');
-    expect(manualSheet?.students[0]?.quantitativeAssessments[0]).toStrictEqual({
-      source: 0.1,
-      value: 0.1,
-      kind: 'manual',
-    });
     expect(manualSheet?.snapshotCellsV8?.R5).toBe(0.1);
     expect(manualSheet?.snapshotCellsV8?.S5).toBe(0);
     const formulaSheet = formulas.summary.gradeSheets.find((value) => value.name === '6A1º');
-    expect(formulaSheet?.students[0]?.quantitativeAssessments[0]).toBeNull();
-    expect(formulaSheet?.students[0]?.quantitativeAssessments[1]).toStrictEqual({
-      source: 7.5,
-      value: 7.5,
-      kind: 'formula',
-      formula: 'SUM(S6:S7)',
-    });
     expect(formulaSheet?.snapshotCellsV8).toMatchObject({
       R5: 0,
       S5: 7.5,
@@ -188,12 +169,11 @@ describe('equivalência funcional do leitor — objetos, sem benchmark de parsin
     expect(result.diagnostics.some((value) => value.code === 'source-unavailable')).toBe(true);
   });
 
-  it('H-R09: fullref é dimensão original e não amplia o domínio de captura', () => {
+  it('H-R09: fullref não amplia o domínio de captura', () => {
     const result = output(densifyFixtureV1(fixture('dimensions-fullref')));
     expect(result.kind).toBe('request');
     if (result.kind !== 'request') throw new Error('Fixture docente deve produzir pedido.');
     const sheet = result.summary.gradeSheets.find((value) => value.name === '6A1º');
-    expect(sheet).toMatchObject({ range: 'A1:AZ100000', rows: 100000, columns: 52 });
     expect(sheet?.students.every((student) => student.row <= 50)).toBe(true);
     expect(
       Object.keys(sheet?.snapshotCellsV8 ?? {}).some((address) => address.endsWith('100000')),
@@ -228,23 +208,16 @@ describe('equivalência funcional do leitor — objetos, sem benchmark de parsin
       throw new Error('Falha diagnóstica sintética');
     });
     const workbook = fixture('teacher');
-    const expected = readWorkbookData(
-      file,
-      bytes,
-      createFixtureSheetJsV1(workbook),
-      manifest,
-      undefined,
-      true,
-    );
+    const expected = readWorkbookData(file, bytes, createFixtureSheetJsV1(workbook), manifest);
     expect(
-      readWorkbookData(file, bytes, createFixtureSheetJsV1(workbook), manifest, callback, true),
+      readWorkbookData(file, bytes, createFixtureSheetJsV1(workbook), manifest, callback),
     ).toStrictEqual(expected);
     const parser = createFixtureSheetJsV1(workbook);
     const original = new Error('Falha original de bytes sintéticos');
     parser.read = () => {
       throw original;
     };
-    expect(() => readWorkbookData(file, bytes, parser, manifest, callback, true)).toThrow(original);
+    expect(() => readWorkbookData(file, bytes, parser, manifest, callback)).toThrow(original);
     expect(callback).toHaveBeenCalledTimes(2);
   });
 });

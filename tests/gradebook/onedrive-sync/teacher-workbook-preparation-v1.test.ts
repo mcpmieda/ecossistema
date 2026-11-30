@@ -37,10 +37,7 @@ describe('server-side teacher workbook preparation', () => {
       [new File([bytes], 'SINTETICO.xlsb', { lastModified: 0 })],
       xlsx,
       () => {},
-      {
-        captureValues: true,
-        yieldBeforeRecognition: async () => {},
-      },
+      { yieldBeforeRecognition: async () => {} },
     );
     const expected = createGradebookCanonicalImportRequestV9(browser.successes[0]!);
     if (prepared.outcome !== 'ready') throw new Error('unexpected');

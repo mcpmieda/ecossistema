@@ -64,10 +64,7 @@ export async function prepareTeacherWorkbookV1(input: {
     [file],
     createFastTeacherSheetJsV1(input.xlsx),
     () => {},
-    {
-      captureValues: true,
-      yieldBeforeRecognition: async () => {},
-    },
+    { yieldBeforeRecognition: async () => {} },
   );
   const readMs = now() - started;
   const base = {

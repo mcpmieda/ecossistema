@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import type { GradebookImportResultCellObservationV4 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import { SOURCE_CONTRACT_V1 } from '../../../shared/gradebook-contracts/source/source-contract-v1';
 import { type SourceAssessmentSlotV2 } from '../../../shared/gradebook-contracts/source/source-contract-v2';
 import {
@@ -41,6 +42,15 @@ function requiredSheet(name: string): GradeSheetRecognition {
   );
   if (!sheet) throw new Error(`Fixture sintética perdeu a guia obrigatória ${name}.`);
   return sheet;
+}
+
+/** The observed scalar of a student cell, as the canonical builder reads it. */
+function snapshotCell(sheetName: string, address: string) {
+  return requiredSheet(sheetName).snapshotCellsV8?.[address];
+}
+
+function rawValue(observation: GradebookImportResultCellObservationV4 | undefined) {
+  return observation && 'rawValue' in observation ? observation.rawValue : undefined;
 }
 
 function requiredStudent(sheetName: string, row: number): StudentRecognition {
@@ -104,48 +114,44 @@ describe('massa sintética — contrato e guias da fonte', () => {
 
 describe('massa sintética — semântica observável das células', () => {
   it('CELL-001/CELL-010: vazio e campo ausente não viram zero no leitor atual', () => {
-    const student = requiredStudent('6A1º', 5);
-    expect(student.qualitative[3]).toBeNull();
-    expect(student.qualitative[5]).toBeNull();
+    expect(snapshotCell('6A1º', 'AD5')).toBeNull();
+    expect(snapshotCell('6A1º', 'AF5')).toBeNull();
     expect(SOURCE_CONTRACT_V1.semantics.empty).toBe('absence');
     expect(SOURCE_CONTRACT_V1.semantics.notApplicable).toBe('not-applicable');
     expect(SOURCE_CONTRACT_V1.semantics.missingField).toBe('missing-field');
   });
 
   it('CELL-002/#837: preserva 0,1 como nota decimal comum no leitor atual', () => {
-    expect(requiredStudent('6A1º', 5).quantitativeAssessments[0]).toEqual({
-      source: 0.1,
-      value: 0.1,
-      kind: 'manual',
-    });
+    expect(snapshotCell('6A1º', 'R5')).toBe(0.1);
   });
 
   it('CELL-003: mantém zero manual legado distinto', () => {
-    expect(requiredStudent('6A1º', 5).quantitativeAssessments[1]).toEqual(
-      SYNTHETIC_EXPECTATIONS.cells.legacyZero,
-    );
+    expect(snapshotCell('6A1º', 'S5')).toBe(0);
   });
 
   it('CELL-004/CELL-005: preserva números manuais positivos e negativos', () => {
-    const student = requiredStudent('6A1º', 5);
-    expect(student.qualitativeTotal).toEqual(SYNTHETIC_EXPECTATIONS.cells.manualPositive);
-    expect(student.qualitative[0]).toEqual(SYNTHETIC_EXPECTATIONS.cells.manualNegative);
+    expect(requiredStudent('6A1º', 5).termResultObservations?.qualitativeTotal).toEqual(
+      SYNTHETIC_EXPECTATIONS.cells.manualPositive,
+    );
+    expect(snapshotCell('6A1º', 'AA5')).toBe(-1);
   });
 
   it('CELL-006: conserva fórmula e cache não zero', () => {
-    expect(requiredStudent('6A1º', 5).quantitativeTotal).toEqual(
+    expect(requiredStudent('6A1º', 5).termResultObservations?.quantitativeTotal).toEqual(
       SYNTHETIC_EXPECTATIONS.cells.formulaNonzero,
     );
   });
 
   it('CELL-007: fórmula com cache zero permanece ausência', () => {
-    expect(requiredStudent('6A1º', 5).parallel).toBeNull();
+    expect(requiredStudent('6A1º', 5).termResultObservations?.parallelAssessment).toMatchObject({
+      classification: 'formula-zero',
+      cachedValue: 0,
+    });
   });
 
   it('CELL-008/CELL-009: fórmula sem cache e texto inválido não inventam nota', () => {
-    const student = requiredStudent('6A1º', 5);
-    expect(student.qualitative[2]).toBeNull();
-    expect(student.qualitative[1]).toBeNull();
+    expect(snapshotCell('6A1º', 'AC5')).toEqual(['u']);
+    expect(snapshotCell('6A1º', 'AB5')).toBe('texto-sintetico-invalido');
   });
 });
 
@@ -162,8 +168,10 @@ describe('massa sintética — posições, movimentações e recuperação', () 
 
     expect(origin.status).toBe(SYNTHETIC_EXPECTATIONS.transfer.originStatus);
     expect(destination.status).toBe(SYNTHETIC_EXPECTATIONS.transfer.destinationStatus);
-    expect(origin.official?.value).toBe(SYNTHETIC_EXPECTATIONS.transfer.replicatedOfficialValue);
-    expect(destination.official?.value).toBe(
+    expect(rawValue(origin.termResultObservations?.officialTermGrade)).toBe(
+      SYNTHETIC_EXPECTATIONS.transfer.replicatedOfficialValue,
+    );
+    expect(rawValue(destination.termResultObservations?.officialTermGrade)).toBe(
       SYNTHETIC_EXPECTATIONS.transfer.replicatedOfficialValue,
     );
   });
@@ -171,13 +179,17 @@ describe('massa sintética — posições, movimentações e recuperação', () 
   it('ID-004/ID-005: mantém notas de novato e de posição histórica', () => {
     expect(requiredStudent('6A1º', 6)).toMatchObject({
       status: 'NOVATO',
-      official: { value: 7 },
-      annual: { value: 18 },
+      termResultObservations: {
+        officialTermGrade: { rawValue: 7 },
+        annualAccumulatedTotal: { rawValue: 18 },
+      },
     });
     expect(requiredStudent('6A1º', 8)).toMatchObject({
       status: 'TRANSFERIDO',
-      official: { value: 5.5 },
-      annual: { value: 14 },
+      termResultObservations: {
+        officialTermGrade: { rawValue: 5.5 },
+        annualAccumulatedTotal: { rawValue: 14 },
+      },
     });
   });
 
@@ -200,53 +212,39 @@ describe('massa sintética — posições, movimentações e recuperação', () 
       { fileSha256: SYNTHETIC_SHA256 },
     );
 
+    const reading = (summary: typeof first) =>
+      summary.gradeSheets.map(({ className, discipline, disciplineIndex, stage, students }) => ({
+        className,
+        discipline,
+        disciplineIndex,
+        stage,
+        students,
+      }));
     expect(first.fileName).not.toBe(second.fileName);
-    expect(
-      first.classes.map(
-        ({ name, students, declaredStudents, disciplines, trimesters, recovery }) => ({
-          name,
-          students,
-          declaredStudents,
-          disciplines,
-          trimesters,
-          recovery,
-        }),
-      ),
-    ).toEqual(
-      second.classes.map(
-        ({ name, students, declaredStudents, disciplines, trimesters, recovery }) => ({
-          name,
-          students,
-          declaredStudents,
-          disciplines,
-          trimesters,
-          recovery,
-        }),
-      ),
-    );
+    expect(reading(first)).toEqual(reading(second));
   });
 
   it('REC-001/REC-002/REC-003/REC-004: lê originais, aplicabilidade, REC e total pós-REC', () => {
     const recovery = requiredStudent('6AREC', 5).recovery;
     if (!recovery) throw new Error('Fixture sintética perdeu a leitura de recuperação da linha 5.');
 
-    expect([
-      recovery.originalTrimester1?.value,
-      recovery.originalTrimester2?.value,
-      recovery.originalTrimester3?.value,
-      recovery.originalAnnual?.value,
-    ]).toEqual(SYNTHETIC_EXPECTATIONS.recovery.original);
-    expect([
-      recovery.trimester1?.value,
-      recovery.trimester2?.value,
-      recovery.trimester3?.value,
-      recovery.totalAfterRecovery?.value,
-    ]).toEqual(SYNTHETIC_EXPECTATIONS.recovery.replacement);
-    expect([
-      recovery.eligibleTrimester1,
-      recovery.eligibleTrimester2,
-      recovery.eligibleTrimester3,
-    ]).toEqual(SYNTHETIC_EXPECTATIONS.recovery.eligible);
+    const observed = recovery.resultObservations;
+    expect(
+      [
+        observed.originalTrimester1,
+        observed.originalTrimester2,
+        observed.originalTrimester3,
+        observed.originalAnnual,
+      ].map(rawValue),
+    ).toEqual(SYNTHETIC_EXPECTATIONS.recovery.original);
+    expect(
+      [
+        observed.trimester1,
+        observed.trimester2,
+        observed.trimester3,
+        observed.totalAfterRecovery,
+      ].map(rawValue),
+    ).toEqual(SYNTHETIC_EXPECTATIONS.recovery.replacement);
     expect([
       recovery.applicabilityTrimester1,
       recovery.applicabilityTrimester2,
@@ -261,7 +259,10 @@ describe('massa sintética — posições, movimentações e recuperação', () 
   it('REC-005: ausência de nota REC permanece ausência, não zero', () => {
     const recovery = requiredStudent('6AREC', 6).recovery;
     if (!recovery) throw new Error('Fixture sintética perdeu a leitura de recuperação da linha 6.');
-    expect(recovery.trimester2).toBeNull();
+    expect(recovery.resultObservations.trimester2).toEqual({
+      classification: 'empty',
+      rawValue: null,
+    });
     expect(recovery.applicabilityTrimester2).toEqual({
       classification: 'empty',
       rawValue: null,
@@ -286,7 +287,6 @@ describe('massa sintética — posições, movimentações e recuperação', () 
       formula: '1+0',
       cachedValue: null,
     });
-    expect(recovery?.eligibleTrimester2).toBe(false);
   });
 });
 
@@ -305,16 +305,14 @@ describe('massa sintética — definições trimestrais V2', () => {
       rawValue: 'Pesquisa sobre frações',
       provenance: { cellAddress: 'AA4' },
     });
-    expect(requiredStudent('6A1º', 5).qualitative[0]).toEqual(
-      SYNTHETIC_EXPECTATIONS.cells.manualNegative,
-    );
+    expect(snapshotCell('6A1º', 'AA5')).toBe(-1);
   });
 
   it('preserva T, AK, AM e AN do estudante sem recomposição pelos novos detalhes', () => {
-    const student = requiredStudent('6A1º', 5);
-    expect(student.quantitativeTotal).toEqual(SYNTHETIC_EXPECTATIONS.cells.formulaNonzero);
-    expect(student.qualitativeTotal).toEqual(SYNTHETIC_EXPECTATIONS.cells.manualPositive);
-    expect(student.official?.value).toBe(9.5);
-    expect(student.annual?.value).toBe(20);
+    const observed = requiredStudent('6A1º', 5).termResultObservations;
+    expect(observed?.quantitativeTotal).toEqual(SYNTHETIC_EXPECTATIONS.cells.formulaNonzero);
+    expect(observed?.qualitativeTotal).toEqual(SYNTHETIC_EXPECTATIONS.cells.manualPositive);
+    expect(rawValue(observed?.officialTermGrade)).toBe(9.5);
+    expect(rawValue(observed?.annualAccumulatedTotal)).toBe(20);
   });
 });

@@ -41,7 +41,7 @@ Buscas de consumidor neste mapa **excluem `Aprendizados/**` como autoridade oper
 | `source-contract-v2.ts` | COMPATIBILITY | v3/v4, canonical import, diagnostics, materializers | retirar só após esses consumidores |
 | `source-contract-v3.ts` | COMPATIBILITY | v4 e materializer v3 | retirar após prova de que materializer v3 não é consumidor vigente e v4 não depender |
 | `source-contract-v4.ts` | **CURRENT** | assessment materializer v4 e contrato de source vigente | nova versão expressamente substituta |
-| `source-values-contract-v5.ts` | **CURRENT-ADDITIVE** | interpretação de célula, audit/results, adapters de importação | não é substituto simples de v4; remover só após migrar vocabulário de valores |
+| `source-values-contract-v5.ts` | REMOVIDO 30/11/2026 | — | sem importador em código ou teste (auditoria 2026-11-25, VOL-019, D19) |
 
 ## 3. Result contracts
 
