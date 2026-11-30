@@ -51,6 +51,12 @@ const GRADE_WORDS_V1: PlanWordsV1 = {
   becameClosed: 'Os alunos deixam de ver agora.',
 };
 
+/** What students see of an agenda now: shown, shown from a later moment, or hidden. */
+export function gradeVisibilityV1(plan: AccessPlanV1, now: number) {
+  if (accessOpenAtV1(plan, now)) return { open: true as const };
+  return { open: false as const, opens: nextAccessChangeV1(plan, now, true) };
+}
+
 /**
  * One sentence of what students see for a period: publication and its agenda together.
  * Nothing is shown without a publication, whatever the agenda says.
@@ -81,7 +87,8 @@ export function GradeStatusChipV1({
         Ainda não publicadas
       </Chip>
     );
-  if (accessOpenAtV1(plan, now))
+  const visibility = gradeVisibilityV1(plan, now);
+  if (visibility.open)
     return partial ? (
       <Chip size="sm" variant="soft" color="warning">
         <Eye size={14} aria-hidden="true" /> Só {partial.published} de {partial.total} alunos veem
@@ -92,10 +99,9 @@ export function GradeStatusChipV1({
         <Eye size={14} aria-hidden="true" /> Os alunos veem agora
       </Chip>
     );
-  const opens = nextAccessChangeV1(plan, now, true);
-  return opens !== null ? (
+  return visibility.opens !== null ? (
     <Chip size="sm" variant="soft" color="warning">
-      <CalendarClock size={14} aria-hidden="true" /> Aparece em {scheduleWhenV1(opens)}
+      <CalendarClock size={14} aria-hidden="true" /> Aparece em {scheduleWhenV1(visibility.opens)}
     </Chip>
   ) : (
     <Chip size="sm" variant="soft">

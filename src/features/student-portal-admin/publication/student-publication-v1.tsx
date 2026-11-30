@@ -1,4 +1,3 @@
-import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button, Card, Chip, Modal, Spinner } from '@heroui/react';
 import { Tooltip } from '../../../shared/ui/tap-tooltip-v1';
@@ -9,8 +8,10 @@ import { settingsScopeKeyV1, settingsScopeLabelV1 } from '../settings/settings-v
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
 import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
+import { GradeStatusChipV1, gradeVisibilityV1 } from '../settings/grades-tab-v1';
+import { gradePlanOfV1 } from '../settings/grades-agenda-v1';
+import { scheduleWhenV1, useScheduleClockV1 } from '../settings/schedule-editor-v1';
 import {
-  PUBLICATION_CHECKS_V1,
   createPublicationControllerV1,
   initialPublicationViewV1,
   type PublicationMutationV1,
@@ -18,8 +19,6 @@ import {
 } from './publication-controller-v1';
 import {
   PUBLICATION_LABELS_V1,
-  disclosureAtV1,
-  publicationRestrictionV1,
   publicationCommandV1,
   publicationPartialV1,
   type PublicationCommandV1,
@@ -34,34 +33,9 @@ export interface StudentPublicationPropsV1 {
   readonly scope: ScopeV1;
   readonly canWrite: boolean;
   readonly scopeLabel?: string;
-  readonly onOpenSettings?: () => void;
-  readonly onOpenHealth?: () => void;
   /** Aba Notas: what students see now (chip) and the "Mostrar para os alunos" part per period. */
   readonly periodStatus?: (item: PublicationItemV1) => ReactNode;
   readonly periodExtra?: (item: PublicationItemV1) => ReactNode;
-}
-const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: SCHOOL_TIME_ZONE_V1,
-  dateStyle: 'short',
-  timeStyle: 'short',
-});
-const dateLabel = (date: string | null) =>
-  date === null ? 'Não definida' : dateFormatter.format(new Date(date));
-type RestrictionV1 = ReturnType<typeof publicationRestrictionV1>;
-/** "Liberar a partir de": the date, or why there is none. */
-function releaseText(restriction: RestrictionV1, disclosure: string | null) {
-  if (restriction === 'outside-single-schedule') return 'Fora da divulgação única';
-  return disclosure ? dateLabel(disclosure) : 'Sem data definida';
-}
-/** "Regra de exibição": hidden by the policy, left out of the calendar, or included. */
-function ruleText(restriction: RestrictionV1) {
-  if (restriction === 'period-disabled') return 'Oculto pela política';
-  return restriction === 'outside-single-schedule' ? 'Excluído do calendário' : 'Incluído';
-}
-
-function revisionLabel(revision: string | null) {
-  if (revision === null) return 'Nenhuma';
-  return revision.startsWith('mixed:') ? 'Mais de uma versão' : revision;
 }
 const termLabel = (period: string) =>
   period.startsWith('REC') ? `Recuperação ${period.slice(3)}` : `${period.slice(1)}º trimestre`;
@@ -174,18 +148,6 @@ function PublicationPeriodV1({
   status?: ReactNode;
   extra?: ReactNode;
 }>) {
-  const disclosure = disclosureAtV1(data.settings, item.period);
-  const restriction = publicationRestrictionV1(data.settings, item.period);
-  const versions = (
-    <Tooltip>
-      <Tooltip.Trigger className="w-fit text-xs text-muted">Versões das notas</Tooltip.Trigger>
-      <Tooltip.Content>
-        Disponível: {revisionLabel(item.availableRevision)}
-        <br />
-        Publicada: {revisionLabel(item.publishedRevision)}
-      </Tooltip.Content>
-    </Tooltip>
-  );
   // Aba Notas: two steps side by side, publish then show. A period without any data is one line.
   if (extra !== undefined) {
     const empty = item.state === 'no-data' && item.publishedRevision === null;
@@ -220,7 +182,6 @@ function PublicationPeriodV1({
                   review={review}
                 />
               ) : null}
-              {versions}
             </section>
             <section className="pa-grade-step" aria-label={`Mostrar ${termLabel(item.period)}`}>
               <p className="pa-grade-step-title">2 · Mostrar para os alunos</p>
@@ -242,17 +203,12 @@ function PublicationPeriodV1({
         </div>
       </Card.Header>
       <Card.Content>
-        <dl className="pa-publication-details">
-          <div>
-            <dt>Liberar a partir de</dt>
-            <dd>{releaseText(restriction, disclosure)}</dd>
-          </div>
-          <div>
-            <dt>Regra de exibição</dt>
-            <dd>{ruleText(restriction)}</dd>
-          </div>
-        </dl>
-        {versions}
+        <GradeStatusChipV1
+          settings={data.settings}
+          period={item.period}
+          state={item.state}
+          partial={publicationPartialV1(item)}
+        />
       </Card.Content>
       {canWrite ? (
         <PublicationActionsV1
@@ -329,14 +285,12 @@ function PublicationAcceptedFeedbackV1({
   scope,
   onCancel,
   reload,
-  onOpenHealth,
   reloadDisabled,
 }: Readonly<{
   mutation: AcceptedPublicationMutationV1;
   scope: ScopeV1;
   onCancel: () => void;
   reload: () => void;
-  onOpenHealth?: () => void;
   reloadDisabled: boolean;
 }>) {
   const removed = mutation.command.operation === 'unpublish';
@@ -344,9 +298,6 @@ function PublicationAcceptedFeedbackV1({
     return (
       <>
         <p>{observationPendingTextV1(removed)}</p>
-        <p>
-          Consultas de acompanhamento: {mutation.checks} de até {PUBLICATION_CHECKS_V1}.
-        </p>
         <Button size="sm" variant="outline" onPress={onCancel}>
           Parar acompanhamento
         </Button>
@@ -376,11 +327,6 @@ function PublicationAcceptedFeedbackV1({
         <Button size="sm" variant="secondary" isDisabled={reloadDisabled} onPress={reload}>
           Consultar estado atual
         </Button>
-        {onOpenHealth ? (
-          <Button size="sm" variant="ghost" onPress={onOpenHealth}>
-            Ver saúde operacional
-          </Button>
-        ) : null}
       </div>
     </>
   );
@@ -392,7 +338,6 @@ function PublicationFeedbackV1({
   onCancel,
   onRetry,
   reload,
-  onOpenHealth,
   reloadDisabled,
 }: Readonly<{
   mutation: PublicationMutationV1;
@@ -400,7 +345,6 @@ function PublicationFeedbackV1({
   onCancel: () => void;
   onRetry: () => void;
   reload: () => void;
-  onOpenHealth?: () => void;
   reloadDisabled: boolean;
 }>) {
   if (mutation.state === 'idle') return null;
@@ -425,7 +369,6 @@ function PublicationFeedbackV1({
         scope={scope}
         onCancel={onCancel}
         reload={reload}
-        onOpenHealth={onOpenHealth}
         reloadDisabled={reloadDisabled}
       />
     </div>
@@ -462,11 +405,6 @@ function PublicationReviewV1({
             <p>
               <strong>{termLabel(command.period)}</strong> em {label}.
             </p>
-            {'targetDataVersion' in command ? (
-              <p>
-                Revisão dos dados aprovada: <strong>{command.targetDataVersion}</strong>.
-              </p>
-            ) : null}
             {command.operation === 'unpublish' ? (
               <p>
                 A retirada bloqueia a consulta deste período e pode ocultar também o resultado
@@ -485,10 +423,7 @@ function PublicationReviewV1({
                     publicações anteriores abrangidas.
                   </p>
                 ) : null}
-                <p>
-                  Datas futuras adiam a exibição. Sem data definida, a publicação manual libera as
-                  notas conforme as permissões de acesso.
-                </p>
+                <p>A exibição para os alunos segue “Mostrar para os alunos” deste período.</p>
               </>
             )}
           </Modal.Body>
@@ -519,17 +454,15 @@ function publicationLoadErrorMessageV1(error: ErrorPublicationLoadV1['error']) {
   return 'Consulta indisponível. Tente novamente.';
 }
 
-function PublicationPolicyV1({
-  data,
-  busy,
-  reviewing,
-  onOpenSettings,
-}: Readonly<{
-  data: PublicationSnapshotV1;
-  busy: boolean;
-  reviewing: boolean;
-  onOpenSettings?: () => void;
-}>) {
+/** The Resultado anual as students see it now: the same agenda the aba Notas saves. */
+function finalResultTextV1(data: PublicationSnapshotV1, now: number) {
+  const visibility = gradeVisibilityV1(gradePlanOfV1(data.settings.value, 'final'), now);
+  if (visibility.open) return 'Visível agora';
+  return visibility.opens === null ? 'Oculto' : `Aparece em ${scheduleWhenV1(visibility.opens)}`;
+}
+
+function PublicationPolicyV1({ data }: Readonly<{ data: PublicationSnapshotV1 }>) {
+  const now = useScheduleClockV1();
   return (
     <Card className="pa-publication-policy">
       <Card.Header>
@@ -546,12 +479,8 @@ function PublicationPolicyV1({
             <dd>{data.settings.value.showPartials ? 'Finais e parciais' : 'Somente finais'}</dd>
           </div>
           <div>
-            <dt>Divulgação de resultado final</dt>
-            <dd>{data.settings.value.showFinalResult ? 'Ligada' : 'Desligada'}</dd>
-          </div>
-          <div>
-            <dt>Resultado final a partir de</dt>
-            <dd>{dateLabel(data.settings.value.calendar.finalDisclosureAt)}</dd>
+            <dt>Resultado anual</dt>
+            <dd>{finalResultTextV1(data, now)}</dd>
           </div>
         </dl>
         <Tooltip>
@@ -562,18 +491,6 @@ function PublicationPolicyV1({
           </Tooltip.Content>
         </Tooltip>
       </Card.Content>
-      {onOpenSettings ? (
-        <Card.Footer>
-          <Button
-            size="sm"
-            variant="secondary"
-            isDisabled={busy || reviewing}
-            onPress={onOpenSettings}
-          >
-            Acesso e datas
-          </Button>
-        </Card.Footer>
-      ) : null}
     </Card>
   );
 }
@@ -587,7 +504,6 @@ function PublicationReadyV1({
   canWrite,
   busy,
   review,
-  onOpenSettings,
   prepare,
 }: Readonly<{
   embedded?: boolean;
@@ -596,7 +512,6 @@ function PublicationReadyV1({
   canWrite: boolean;
   busy: boolean;
   review: PublicationCommandV1 | null;
-  onOpenSettings?: () => void;
   prepare: (item: PublicationItemV1, operation: PublicationCommandV1['operation']) => void;
   periodStatus?: (item: PublicationItemV1) => ReactNode;
   periodExtra?: (item: PublicationItemV1) => ReactNode;
@@ -604,14 +519,7 @@ function PublicationReadyV1({
   const disabled = busy || view.refreshing || review !== null || view.mutation.state === 'error';
   return (
     <>
-      {!embedded ? (
-        <PublicationPolicyV1
-          data={load.data}
-          busy={busy}
-          reviewing={review !== null}
-          onOpenSettings={onOpenSettings}
-        />
-      ) : null}
+      {!embedded ? <PublicationPolicyV1 data={load.data} /> : null}
       <StableReadStatusV1 busy={view.refreshing}>
         Atualizando consulta do servidor
       </StableReadStatusV1>
@@ -643,7 +551,6 @@ function PublicationLoadV1({
   review,
   retryReady,
   reload,
-  onOpenSettings,
   prepare,
 }: Readonly<{
   embedded?: boolean;
@@ -653,7 +560,6 @@ function PublicationLoadV1({
   review: PublicationCommandV1 | null;
   retryReady: boolean;
   reload: () => void;
-  onOpenSettings?: () => void;
   prepare: (item: PublicationItemV1, operation: PublicationCommandV1['operation']) => void;
   periodStatus?: (item: PublicationItemV1) => ReactNode;
   periodExtra?: (item: PublicationItemV1) => ReactNode;
@@ -685,7 +591,6 @@ function PublicationLoadV1({
         canWrite={canWrite}
         busy={busy}
         review={review}
-        onOpenSettings={onOpenSettings}
         prepare={prepare}
       />
     );
@@ -700,8 +605,6 @@ function PublicationScopeV1({
   scope,
   canWrite,
   scopeLabel,
-  onOpenSettings,
-  onOpenHealth,
 }: StudentPublicationPropsV1) {
   const [fixedScope] = useState(() => structuredClone(scope));
   const [view, setView] = useState(initialPublicationViewV1);
@@ -762,12 +665,6 @@ function PublicationScopeV1({
         <div>
           <h2>{periodExtra ? 'Trimestres e recuperações' : 'Notas publicadas'}</h2>
           {embedded ? null : <p>{label}</p>}
-          {embedded && !periodExtra ? (
-            <p>
-              Publicar disponibiliza uma versão das notas. A exibição respeita as políticas e o
-              calendário.
-            </p>
-          ) : null}
         </div>
         <LiveReadNoticeV1 failed={view.load.state === 'ready' && Boolean(view.load.refreshError)} />
       </header>
@@ -782,7 +679,6 @@ function PublicationScopeV1({
         onCancel={() => controller.cancelObservation()}
         onRetry={() => void controller.retry()}
         reload={reload}
-        onOpenHealth={onOpenHealth}
         reloadDisabled={!retryReady}
       />
       <PublicationLoadV1
@@ -795,7 +691,6 @@ function PublicationScopeV1({
         review={review}
         retryReady={retryReady}
         reload={reload}
-        onOpenSettings={onOpenSettings}
         prepare={prepare}
       />
       {review && canWrite ? (

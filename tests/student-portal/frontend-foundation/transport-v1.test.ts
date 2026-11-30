@@ -7,7 +7,9 @@ import {
   type PortalLoadStateV1,
 } from '../../../src/features/student-portal/shared/latest-request-v1';
 import {
+  PortalClientErrorV1,
   createPortalTransportV1,
+  portalFailureV1,
   type PortalFetchV1,
 } from '../../../src/features/student-portal/shared/transport-v1';
 import { sessionResponseV1 } from '../../../shared/student-portal-contracts/auth-v1';
@@ -25,6 +27,25 @@ const session = {
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 
+it.each([
+  ['network-error', true],
+  ['invalid-response', true],
+  ['unavailable', true],
+  ['rate-limited', true],
+  ['conflict', false],
+  ['forbidden', false],
+  ['unauthenticated', false],
+  ['invalid-request', false],
+] as const)('a failed write with %s may be repeated: %s', (state, retryable) => {
+  const failed = portalFailureV1(new PortalClientErrorV1(state, 0, 30), 1_000);
+  expect(failed).toMatchObject({ retryable, retryAt: 31_000 });
+  expect(failed.failure.state).toBe(state);
+});
+it('treats an unknown write failure as a lost answer, repeatable at once', () => {
+  const failed = portalFailureV1(new Error('synthetic'), 1_000);
+  expect(failed).toMatchObject({ retryable: true, retryAt: 1_000 });
+  expect(failed.failure.state).toBe('network-error');
+});
 it('uses fixed same-origin paths and rejects unexpected versions, fields and response kinds', async () => {
   const fetch = vi.fn<PortalFetchV1>(async () => json(session));
   const client = createPortalSelfClientV1({ fetch });

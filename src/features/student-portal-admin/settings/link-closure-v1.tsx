@@ -166,10 +166,7 @@ export function LinkClosureV1({
               <strong>{load.data.count.toLocaleString('pt-BR')} vínculos</strong> no escopo Escola ·
               2026.
             </p>
-            <p>
-              Versão da prévia: {load.data.version}. Válida até{' '}
-              {dateFormatter.format(new Date(load.data.expiresAt))} (São Paulo).
-            </p>
+            <p>Válida até {dateFormatter.format(new Date(load.data.expiresAt))} (São Paulo).</p>
             {expired ? (
               <p role="alert" className="pa-settings-error">
                 A prévia expirou. Prepare uma nova antes de confirmar.

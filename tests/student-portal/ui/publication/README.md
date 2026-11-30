@@ -1,8 +1,11 @@
 # Publicação administrativa — #752
 
 `StudentPublicationV1` recebe cliente tipado estável, escopo de 2026,
-capacidade de escrita e rótulo do catálogo. Os callbacks opcionais
-`onOpenSettings` e `onOpenHealth` pertencem à composição #757.
+capacidade de escrita e rótulo do catálogo. Os callbacks `onOpenSettings` e
+`onOpenHealth` saíram na auditoria de 25/11/2026: nenhuma composição os usava.
+Fora da aba Notas, cada período mostra o que os alunos veem agora pela mesma
+agenda da aba Notas (`GradeStatusChipV1`), e o Resultado anual segue a agenda
+final; as datas e regras antigas de divulgação não são mais exibidas.
 A navegação, o catálogo e a autenticação não são recriados neste módulo.
 Troca de escopo ou capacidade desmonta os dados e a decisão anterior antes
 da pintura; a integração também deve desmontar a área ao trocar identidade.

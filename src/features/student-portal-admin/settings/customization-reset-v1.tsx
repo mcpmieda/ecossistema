@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Modal } from '@heroui/react';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
-import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
 import type { CustomizationResetChoiceV1 } from './customization-values-v1';
+import { createCommandMutationV1, type CommandMutationStateV1 } from './settings-mutation-v1';
 
 function resetFailureTextV1(denied: boolean, conflict: boolean, retryable: boolean) {
   if (denied) return 'A autorização terminou. Feche e entre novamente.';
@@ -32,51 +32,27 @@ export function CustomizationResetV1({
   onCommitted: () => void;
 }>) {
   const [selected, setSelected] = useState(choices.length === 1 ? choices[0]!.id : '');
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<PortalClientErrorV1 | null>(null);
-  const active = useRef<AbortController | null>(null);
-  const prepared = useRef<ReturnType<PortalAdminClientV1['prepareCommand']> | null>(null);
-  const retryAt = useRef(0);
-  const committed = useRef(onCommitted);
-  committed.current = onCommitted;
-  const choice = choices.find((item) => item.id === selected);
-  const retryable =
-    failure !== null &&
-    ['network-error', 'unavailable', 'invalid-response', 'rate-limited'].includes(failure.state);
-  const denied = failure?.state === 'forbidden' || failure?.state === 'unauthenticated';
-  useEffect(
-    () => () => {
-      active.current?.abort();
-      prepared.current = null;
-    },
+  const [mutation, setMutation] = useState<CommandMutationStateV1>({ state: 'idle' });
+  const writer = useMemo(
+    () => createCommandMutationV1(client, setMutation, { canWrite }),
     [client, canWrite],
   );
-  const retryReady = useRetryReadyV1(failure ? retryAt.current : 0);
-  async function submit(retry = false) {
-    if (!canWrite || busy || active.current || !choice || Date.now() < retryAt.current) return;
-    if (retry && (!retryable || !prepared.current)) return;
-    if (!retry && failure) return;
-    const controller = new AbortController();
-    active.current = controller;
-    setBusy(true);
-    setFailure(null);
-    try {
-      if (!retry) prepared.current = client.prepareCommand(choice.command(crypto.randomUUID()));
-      const result = await prepared.current!.execute(controller.signal);
-      if (controller.signal.aborted) return;
-      if (result.state !== 'committed') throw new PortalClientErrorV1('invalid-response');
-      prepared.current = null;
-      committed.current();
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      const value =
-        error instanceof PortalClientErrorV1 ? error : new PortalClientErrorV1('network-error');
-      retryAt.current = Date.now() + (value.retryAfterSeconds ?? 0) * 1000;
-      setFailure(value);
-    } finally {
-      if (active.current === controller) active.current = null;
-      if (!controller.signal.aborted) setBusy(false);
-    }
+  useEffect(() => () => writer.clear(), [writer]);
+  const committed = useRef(onCommitted);
+  committed.current = onCommitted;
+  useEffect(() => {
+    if (mutation.state === 'committed') committed.current();
+  }, [mutation]);
+  const choice = choices.find((item) => item.id === selected);
+  const busy = mutation.state === 'pending';
+  const failure = mutation.state === 'error' ? mutation.error : null;
+  const retryable = mutation.state === 'error' && mutation.retryable;
+  const denied = failure?.state === 'forbidden' || failure?.state === 'unauthenticated';
+  const retryReady = useRetryReadyV1(mutation.state === 'error' ? mutation.retryAt : 0);
+  function submit() {
+    // A refused change is never sent again from here: close and review the updated data.
+    if (!choice || mutation.state !== 'idle') return;
+    void writer.submit(choice.command(crypto.randomUUID()));
   }
   const failureText = resetFailureTextV1(denied, failure?.state === 'conflict', retryable);
   // One action button: retry the same request, or confirm while nothing has failed.
@@ -86,7 +62,7 @@ export function CustomizationResetV1({
       <Button
         isDisabled={!canWrite || busy || !retryReady}
         isPending={busy}
-        onPress={() => void submit(true)}
+        onPress={() => void writer.retry()}
       >
         Tentar novamente
       </Button>
@@ -97,7 +73,7 @@ export function CustomizationResetV1({
         variant="danger"
         isDisabled={!canWrite || !choice || busy}
         isPending={busy}
-        onPress={() => void submit()}
+        onPress={submit}
       >
         Confirmar retorno ao padrão
       </Button>

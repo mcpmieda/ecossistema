@@ -2,9 +2,10 @@ import type { ScopeV1 } from '../../../../shared/student-portal-contracts/core-v
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import {
   createLatestPortalRequestV1,
+  loadErrorV1,
   type PortalLoadStateV1,
 } from '../../student-portal/shared/latest-request-v1';
-import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
+import { PortalClientErrorV1, portalFailureV1 } from '../../student-portal/shared/transport-v1';
 import { settingsScopeKeyV1 } from '../settings/settings-values-v1';
 import {
   publicationObservationV1,
@@ -46,12 +47,6 @@ export const initialPublicationViewV1 = (): PublicationViewV1 => ({
   mutation: { state: 'idle' },
 });
 /** Read observation is bounded; it never retries a mutation or invents job completion. */
-/** The read's failure: its error, or the error of a refresh that kept the last content. */
-function loadErrorV1<T>(load: PortalLoadStateV1<T>) {
-  if (load.state === 'error') return load.error;
-  return load.state === 'ready' ? load.refreshError : undefined;
-}
-
 export function createPublicationControllerV1(
   client: PortalAdminClientV1,
   scope: ScopeV1,
@@ -74,14 +69,7 @@ export function createPublicationControllerV1(
   let intended: PublicationCommandV1 | undefined;
   const emit = () => publish({ ...view });
   const reader = createLatestPortalRequestV1<PublicationSnapshotV1>((next) => {
-    let error;
-    if (next.state === 'error') {
-      error = next.error;
-    } else if (next.state === 'ready') {
-      error = next.refreshError;
-    } else {
-      error = undefined;
-    }
+    const error = loadErrorV1(next);
     view = {
       ...view,
       load: next,
@@ -199,14 +187,7 @@ export function createPublicationControllerV1(
       void observe(++observationGeneration);
     } catch (error) {
       if (current !== mutationGeneration || controller.signal.aborted) return;
-      const failure =
-        error instanceof PortalClientErrorV1 ? error : new PortalClientErrorV1('network-error');
-      const retryable = [
-        'network-error',
-        'invalid-response',
-        'unavailable',
-        'rate-limited',
-      ].includes(failure.state);
+      const { failure, retryable, retryAt } = portalFailureV1(error, now());
       if (!retryable) {
         prepared = undefined;
         intended = undefined;
@@ -218,7 +199,7 @@ export function createPublicationControllerV1(
           command,
           error: failure,
           retryable,
-          retryAt: now() + (failure.retryAfterSeconds ?? 0) * 1000,
+          retryAt,
         },
       };
       emit();
