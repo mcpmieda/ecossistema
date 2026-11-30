@@ -478,13 +478,20 @@ export function parseArgsV1(argv: readonly string[]) {
   return { tokenKind, output: reportPathV1(output), operation } as const;
 }
 
-/** The report goes only to a .json file directly in the runner's temp folder (or the current one). */
+/** The report files the on-demand workflow reads; the report goes only to one of them, in the
+ * runner's temp folder (or the current one). */
+const REPORT_FILES_V1 = [
+  'cloudflare-deploy.json',
+  'cloudflare-hyperdrive.json',
+  'cloudflare-portal-deploy.json',
+  'cloudflare-portal-hyperdrive.json',
+] as const;
 function reportPathV1(output: string): string {
   const base = path.resolve(process.env.RUNNER_TEMP ?? process.cwd());
   const target = path.resolve(base, output);
-  if (path.dirname(target) !== base || path.extname(target) !== '.json')
-    throw new Error('--output must be a .json file in the runner temp folder');
-  return target;
+  const name = REPORT_FILES_V1.find((file) => path.join(base, file) === target);
+  if (!name) throw new Error('--output must be a known report file in the runner temp folder');
+  return path.join(base, name);
 }
 
 async function runOperationV1(
