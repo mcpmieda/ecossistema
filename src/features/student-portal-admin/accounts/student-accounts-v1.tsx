@@ -401,14 +401,23 @@ function liveReadFailedV1(
 }
 
 /** A selection that belongs to one view: another view shows none, and the old keys are
- * discarded so returning to that view cannot restore a previous selection. */
-function useOwnedSelectionV1(owner: string) {
-  const [selection, setSelection] = useState({ owner: '', keys: NO_SELECTION_V1 });
-  if (selection.owner !== owner && selection.keys.size > 0)
-    setSelection({ owner, keys: NO_SELECTION_V1 });
-  const selected = selection.owner === owner ? selection.keys : NO_SELECTION_V1;
-  const setSelected = (keys: Set<string>) => setSelection({ owner, keys });
-  return [selected, setSelected] as const;
+ * discarded so returning to that view cannot restore a previous selection. A tick that loses
+ * eligibility leaves it; when none is left, `lapsed` asks for a new selection, never the whole
+ * list. */
+function useOwnedSelectionV1(owner: string, eligible: ReadonlySet<string>) {
+  const [selection, setSelection] = useState({ owner: '', keys: NO_SELECTION_V1, lapsed: false });
+  const mine = selection.owner === owner;
+  if (!mine && (selection.keys.size > 0 || selection.lapsed))
+    setSelection({ owner, keys: NO_SELECTION_V1, lapsed: false });
+  else if (mine && [...selection.keys].some((id) => !eligible.has(id))) {
+    const keys = new Set([...selection.keys].filter((id) => eligible.has(id)));
+    setSelection({ owner, keys, lapsed: keys.size === 0 });
+  }
+  return {
+    selected: mine ? selection.keys : NO_SELECTION_V1,
+    lapsed: mine && selection.lapsed,
+    setSelected: (keys: Set<string>) => setSelection({ owner, keys, lapsed: false }),
+  };
 }
 
 /** Seals are counted only to order by them, once the accounts are listed. */
@@ -481,6 +490,7 @@ function AccountsQrSectionV1({
   reader,
   accounts,
   selected,
+  selectionLapsed,
   label,
   canWrite,
   pendingBirth,
@@ -493,6 +503,7 @@ function AccountsQrSectionV1({
   reader: PortalAdminReadClientV2;
   accounts: Parameters<typeof QrBatchToolsV1>[0]['accounts'];
   selected: Set<string>;
+  selectionLapsed: boolean;
   label: string;
   canWrite: boolean;
   pendingBirth: boolean;
@@ -536,7 +547,8 @@ function AccountsQrSectionV1({
           label={label}
           canWrite={canWrite}
           pendingBirth={pendingBirth}
-          hasMore={Boolean(current.nextCursor)}
+          // Ticks that all lost eligibility ask for a new selection, as a partial list does.
+          hasMore={Boolean(current.nextCursor) || selectionLapsed}
           onCommitted={onCommitted}
           onAuthorizationLost={onAuthorizationLost}
           readScopeVersion={readScopeVersion}
@@ -804,7 +816,6 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   // A row hidden by a filter never stays selected for a QR or bulk operation. A live re-read (the
   // version counts every account of the school) keeps the ticks; a lost list drops them.
   const selectionOwner = (current ? 'list|' : 'none|') + narrowed;
-  const [ticked, setSelectedQr] = useOwnedSelectionV1(selectionOwner);
   const classItems = useMemo(
     () => inClassV1(current?.items ?? [], props.classId, props.withoutClass),
     [current?.items, props.classId, props.withoutClass],
@@ -895,12 +906,12 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
       ),
     [orderedItems],
   );
-  // The table shows the ticks still eligible. The tools get the ticks as made: a tick that lost
-  // eligibility counts nothing, but never turns the selection into the whole list.
-  const selectedQr = useMemo(
-    () => new Set([...ticked].filter((id) => eligibleQr.has(id))),
-    [ticked, eligibleQr],
-  );
+  // The table, the QR and the bulk operations share these ticks.
+  const {
+    selected: selectedQr,
+    lapsed: selectionLapsed,
+    setSelected: setSelectedQr,
+  } = useOwnedSelectionV1(selectionOwner, eligibleQr);
   const disabledRows = useMemo(
     () =>
       visibleItems
@@ -970,7 +981,8 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
             client={props.client}
             reader={props.reader}
             accounts={orderedItems}
-            selected={ticked}
+            selected={selectedQr}
+            selectionLapsed={selectionLapsed}
             label={props.bulkScopeLabel}
             canWrite={props.canWrite && !authorizationError && !protectedFailure}
             pendingBirth={Boolean(read.refreshing || read.refreshError)}
@@ -990,7 +1002,8 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
             scope={scope}
             scopeLabel={props.bulkScopeLabel}
             canWrite={props.canWrite}
-            selected={ticked}
+            selected={selectedQr}
+            selectionLapsed={selectionLapsed}
             onAuthorizationLost={onBulkAuthorizationLost}
             onCommitted={onChanged}
           />,

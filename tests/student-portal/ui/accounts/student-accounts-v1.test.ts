@@ -11,6 +11,7 @@ import {
   PHOTO_AVATAR_BATCH_TYPE_V1,
   encodePhotoAvatarBatchV1,
 } from '../../../../shared/student-photos/avatar-batch-v1';
+import { notifyLiveChangeV1 } from '../../../../src/shared/live-data/live-refresh-v1';
 import { controlledContinuousObserverV1 } from '../continuous-observer-v1';
 import {
   accountsMockV1,
@@ -811,6 +812,46 @@ describe('PDF of QR from the class list', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Baixar PDF pronto' }));
     expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(2);
     expect(mock.writes).toHaveLength(1);
+  });
+  it('drops a tick that lost eligibility from the table, the QR and the bulk operations alike', async () => {
+    const mock = qrMockV1();
+    await renderClassV1(mock);
+    const boxes = () =>
+      screen.getAllByRole<HTMLInputElement>('checkbox', { name: /^Selecionar para QR/ });
+    const bulk = () => within(screen.getByRole('region', { name: 'Operações em massa' }));
+    const reread = async (index: number) => {
+      const reads = mock.queries.length;
+      Object.assign(mock.accounts[index]!, {
+        firstAccess: { state: 'birth-unconfirmed', qrIssued: true, recoveryReady: true },
+      });
+      act(() => notifyLiveChangeV1('portal', { broadcast: false }));
+      await waitFor(() => expect(mock.queries.length).toBeGreaterThan(reads));
+      await waitFor(() => expect(boxes()[index]!.disabled).toBe(true));
+    };
+    const user = userEvent.setup();
+    await user.click(boxes()[0]!);
+    await user.click(boxes()[1]!);
+    expect(screen.getByText('2 selecionados')).toBeTruthy();
+    expect(bulk().getByText(/· 2 selecionados$/)).toBeTruthy();
+    await reread(0);
+    expect(boxes().map((box) => box.checked)).toEqual([false, true, false]);
+    expect(screen.getByText('1 selecionados')).toBeTruthy();
+    expect(bulk().getByText(/· 1 selecionados$/)).toBeTruthy();
+    // With every tick gone, neither tool turns into the whole class: a new selection is needed.
+    await reread(1);
+    expect(boxes().every((box) => !box.checked)).toBe(true);
+    expect(screen.getByText('0 selecionados')).toBeTruthy();
+    expect(pdf().hasAttribute('disabled')).toBe(true);
+    expect(bulk().getByText(/· 0 selecionados$/)).toBeTruthy();
+    expect(bulk().getByRole('button', { name: 'Bloquear acesso' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    await user.click(boxes()[2]!);
+    expect(screen.getByText('1 selecionados')).toBeTruthy();
+    expect(bulk().getByRole('button', { name: 'Bloquear acesso' }).hasAttribute('disabled')).toBe(
+      false,
+    );
+    expect(mock.writes).toHaveLength(0);
   });
   it('drops the ticks when access is lost, and they do not return with the list', async () => {
     const mock = qrMockV1({

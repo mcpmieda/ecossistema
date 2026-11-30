@@ -1264,8 +1264,13 @@ describe('Conciliação: leituras e gravações', () => {
     await waitFor(() => expect(decisionSignal).toBeDefined());
     rerender(view(7));
     await waitFor(() => expect(count(request, 'list')).toBe(2));
+    await screen.findByRole('button', { name: 'SYNTHETIC PENDING PERSON' });
     expect(decisionSignal!.aborted).toBe(false);
     expect(count(request, 'catalog')).toBe(1);
+    // The new list read ended, the decision did not: no second copy of it can be sent.
+    expect(screen.queryByRole('button', { name: 'Repetir mesma solicitação' })).toBeNull();
+    expect(screen.getByText('Carregando…')).toBeTruthy();
+    expect(count(request, 'name-source')).toBe(1);
     await act(async () =>
       decision.resolve({ contractVersion: 1, state: 'committed', context, operationId: batchId }),
     );

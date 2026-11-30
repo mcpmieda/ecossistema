@@ -239,6 +239,8 @@ export function StudentReconciliationV1({
   const [prepared, setPrepared] = useState<PreparedReconciliationV1 | null>(null);
   const [pendingBatch, setPendingBatch] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A decision in flight is apart from the list read, which a search or a class change restarts.
+  const [mutating, setMutating] = useState(false);
   const [error, setError] = useState('');
   const [mutationRetry, setMutationRetry] = useState<ReconciliationRequestV1 | null>(null);
   const [notice, setNotice] = useState('');
@@ -250,6 +252,7 @@ export function StudentReconciliationV1({
   const returnFocus = useRef<string | null>(null);
   const classId = scope.kind === 'class' ? scope.classId : null;
   const locked = busy || Boolean(mutationRetry);
+  const working = busy || mutating;
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 250);
     return () => clearTimeout(timer);
@@ -414,8 +417,8 @@ export function StudentReconciliationV1({
     setError(reconciliationMessageV1(result));
   }
   async function mutate(request: ReconciliationRequestV1) {
-    if (busy || (mutationRetry && mutationRetry !== request)) return;
-    setBusy(true);
+    if (working || (mutationRetry && mutationRetry !== request)) return;
+    setMutating(true);
     setMutationRetry(request);
     setNotice('');
     setError('');
@@ -430,7 +433,7 @@ export function StudentReconciliationV1({
         setError('Resposta não confirmada. Tente novamente.');
       }
     } finally {
-      if (!signal?.aborted) setBusy(false);
+      if (!signal?.aborted) setMutating(false);
     }
   }
   // The closed record leaves the list: the Conciliação counts it as settled.
@@ -621,7 +624,7 @@ export function StudentReconciliationV1({
               <SearchField.ClearButton aria-label="Limpar busca" />
             </SearchField.Group>
           </SearchField>
-          <Button variant="secondary" isDisabled={busy} onPress={reload}>
+          <Button variant="secondary" isDisabled={working} onPress={reload}>
             Atualizar
           </Button>
           {context ? (
@@ -651,16 +654,16 @@ export function StudentReconciliationV1({
         <ReconciliationFeedbackV1
           key={error || notice}
           message={error || notice}
-          busy={busy}
+          busy={working}
           focus={focusFeedback}
         />
       ) : null}
-      {mutationRetry && !busy ? (
+      {mutationRetry && !working ? (
         <Button variant="secondary" onPress={() => void mutate(mutationRetry)}>
           Repetir mesma solicitação
         </Button>
       ) : null}
-      {busy ? <output className="block">Carregando…</output> : null}
+      {working ? <output className="block">Carregando…</output> : null}
       {selected ? selectedCard(selected) : listSection()}
     </section>
   );
