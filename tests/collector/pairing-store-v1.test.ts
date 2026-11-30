@@ -8,7 +8,10 @@ import {
   type CollectorPairingAuthorizationV1,
 } from '../../server/collector/pairing-store-v1';
 import type { CollectorSqlV1 } from '../../server/collector/authorization-store-v1';
-import type { CollectorPublicKeyV1 } from '../../server/collector/device-proof-v1';
+import {
+  collectorKeyThumbprintV1,
+  type CollectorPublicKeyV1,
+} from '../../server/collector/device-proof-v1';
 let db: PGlite, publicKey: CollectorPublicKeyV1;
 beforeAll(async () => {
   db = new PGlite();
@@ -34,6 +37,30 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.close();
 });
+/** Pending pairing without network admission, as written before collector/0009. */
+async function insertPairing(
+  sql: CollectorSqlV1,
+  input: {
+    id: string;
+    publicKey: CollectorPublicKeyV1;
+    pollHash: string;
+    displayCode: string;
+    createdAt: number;
+  },
+) {
+  await sql.query(
+    `INSERT INTO collector_auth.pairings(id,public_key,key_thumbprint,poll_hash,display_code,created_at,expires_at)
+    VALUES($1,$2::text::jsonb,$3,$4,$5,$6,$6::timestamptz+interval '10 minutes')`,
+    [
+      input.id,
+      JSON.stringify(input.publicKey),
+      await collectorKeyThumbprintV1(input.publicKey),
+      input.pollHash,
+      input.displayCode,
+      new Date(input.createdAt).toISOString(),
+    ],
+  );
+}
 const id = '11111111-1111-4111-8111-111111111111',
   tenant = '22222222-2222-4222-8222-222222222222';
 const actor = '33333333-3333-4333-8333-333333333333',
@@ -49,7 +76,13 @@ async function fixture(age = 0) {
   const store = new CollectorPairingStoreV1(sql),
     now = Date.now(),
     pollHash = await collectorOpaqueHashV1('synthetic-private-poll-secret');
-  await store.create({ id, publicKey, pollHash, displayCode: '123456', createdAt: now - age });
+  await insertPairing(sql, {
+    id,
+    publicKey,
+    pollHash,
+    displayCode: '123456',
+    createdAt: now - age,
+  });
   const grantId = crypto.randomUUID(),
     binding = {
       tenantId: tenant,
@@ -249,11 +282,12 @@ describe('owner-only pending pairing and atomic initial registration', () => {
         await before.exec(
           await readFile(new URL('../../migrations/collector/' + name, import.meta.url), 'utf8'),
         );
-      const store = new CollectorPairingStoreV1({
+      const beforeSql: CollectorSqlV1 = {
         query: async <T extends Record<string, unknown>>(statement: string, values: unknown[]) =>
           (await before.query<T>(statement, values)).rows,
-      });
-      await store.create({
+      };
+      const store = new CollectorPairingStoreV1(beforeSql);
+      await insertPairing(beforeSql, {
         id,
         publicKey,
         pollHash: f.pollHash,

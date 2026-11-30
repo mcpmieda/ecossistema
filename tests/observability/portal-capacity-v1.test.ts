@@ -122,8 +122,15 @@ describe('capacity cache', () => {
     expect(stale).toHaveBeenCalledTimes(2);
     await expect(
       cache(async () => ({ ...fixture(), raw: 'private' }) as unknown as PortalCapacitySampleV1),
-    ).rejects.toThrow('capacity-invalid-sample');
+    ).rejects.toThrow('sample-invalid');
     expect(await cache(async () => fixture())).toEqual(fixture());
+  });
+  it('does not wait forever on a read of a cancelled request', async () => {
+    let now = instant;
+    const cache = createCapacityCacheV1(() => now);
+    void cache(() => new Promise<PortalCapacitySampleV1>(() => undefined));
+    now += 3_000;
+    expect(await cache(async () => fixture(now))).toEqual(fixture(now));
   });
 });
 describe('capacity SQL', () => {
@@ -155,13 +162,12 @@ describe('capacity SQL', () => {
     const data = await readPortalCapacityV1(client);
     expect(data).toEqual(fixture());
     expect(JSON.stringify(data)).not.toContain('SYNTHETIC-PRIVATE');
-    expect(unsafe.mock.calls.map(([query]) => query).slice(0, 3)).toEqual([
+    expect(unsafe.mock.calls.map(([query]) => query).slice(0, 2)).toEqual([
       'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY',
-      "SET LOCAL statement_timeout = '1500ms'",
-      "SET LOCAL lock_timeout = '250ms'",
+      "SELECT set_config('statement_timeout','1500ms',true), set_config('lock_timeout','250ms',true)",
     ]);
-    expect(unsafe).toHaveBeenCalledTimes(4);
-    const query = unsafe.mock.calls[3]![0];
+    expect(unsafe).toHaveBeenCalledTimes(3);
+    const query = unsafe.mock.calls[2]![0];
     expect(query).toContain('pg_database_size(current_database())');
     expect(query).toContain('usename=current_user');
     expect(query).toContain("backend_type='client backend'");

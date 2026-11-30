@@ -7,13 +7,17 @@ export interface SecurityRenewalV1 {
   verifiedAt: number;
   expiresAt: string;
 }
-interface LiveStubV1 {
+/** What the composition calls on the Durable Object; PortalLiveUpdatesV1 implements it, so a
+ * renamed or changed method fails to compile instead of failing in silence. */
+export interface LiveStubV1 {
   fetch(request: Request): Promise<Response>;
   renewSecurity(input: SecurityRenewalV1): Promise<boolean>;
   publish(input: unknown): Promise<'delivered' | 'duplicate'>;
   presence(
     input: unknown,
   ): Promise<{ connectedStudents: number; observedAt: string; windowSeconds: number }>;
+  recordOperationalSignal(input: unknown): Promise<boolean>;
+  operationalSignals(): Promise<unknown>;
 }
 interface LiveNamespaceV1 {
   idFromName(name: string): DurableObjectId;

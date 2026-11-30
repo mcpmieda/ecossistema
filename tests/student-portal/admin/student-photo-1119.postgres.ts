@@ -109,12 +109,13 @@ it('maps account to permanent UID even when those UUIDs are different', async ()
   expect(photoAccountV1).not.toBe(photoUidV1);
   const result = await native().begin(async (tx) => {
     await tx.unsafe('SET LOCAL ROLE student_portal_app');
-    return readPublishedPortraitV1(adapter(tx), photoAccountV1, photoRevisionFixtureV1, async () =>
-      syntheticWebpV1(),
-    );
+    return readPublishedPortraitV1(adapter(tx), photoAccountV1, photoRevisionFixtureV1);
   });
-  expect(result.state).toBe('content');
-  if (result.state === 'content') expect(result.bytes).toEqual(syntheticWebpV1());
+  expect(result).toMatchObject({
+    state: 'located',
+    metadata: { accountId: photoAccountV1 },
+    object: { sha256: syntheticPhotoHashV1, byteSize: syntheticWebpV1().length },
+  });
 });
 
 it('denies an unauthorized photo and another account revision through the actual SQL reader', async () => {

@@ -134,7 +134,7 @@ beforeEach(async () => {
   failReceipt = false;
   await pg.exec(`TRUNCATE student_portal.operation_receipt,student_portal.audit_event,student_portal.qr_credential,
     student_portal.password_credential,student_portal.session,student_portal.auth_challenge,student_portal.auth_attempt,
-    student_portal.account_access_data,student_portal.setting,student_portal.publication,student_portal.publication_job,
+    student_portal.account_access_data,student_portal.setting,student_portal.publication,
     student_portal.link_closure,student_portal.link_close_preview;
     UPDATE gradebook.vinculo SET turma_id=910001,situacao=NULL;
     UPDATE student_portal.lifecycle_control SET population_enabled=false;`);
@@ -679,7 +679,6 @@ describe('private administrative API with real persistence', () => {
       );
       expect(result.state).toBe('unavailable');
     }
-    expect((await pg.query('SELECT 1 FROM student_portal.publication_job')).rows).toHaveLength(0);
   });
 
   it('starts the school population idempotently and removes pilot policy overrides', async () => {
@@ -845,16 +844,6 @@ describe('private administrative API with real persistence', () => {
     );
     expect(await query('health')).toMatchObject({ status: 'intervention' });
     await cleanupPortalV1(sql);
-    expect(await query('health')).toMatchObject({ status: 'normal' });
-    await pg.query(
-      `INSERT INTO student_portal.publication_job(id,account_id,data_version,policy_version,publication_version,state,attempts,next_attempt_at)
-      VALUES ($1,$2,'synthetic-data','synthetic-policy','synthetic-publication','queued',0,statement_timestamp()-interval '6 minutes')`,
-      [crypto.randomUUID(), accounts[0]!.id],
-    );
-    expect(await query('health')).toMatchObject({ status: 'attention' });
-    await pg.exec("UPDATE student_portal.publication_job SET state='failed',attempts=5");
-    expect(await query('health')).toMatchObject({ status: 'intervention' });
-    await pg.exec('UPDATE student_portal.publication_job SET attempts=0');
     expect(await query('health')).toMatchObject({ status: 'normal' });
     expect(
       (

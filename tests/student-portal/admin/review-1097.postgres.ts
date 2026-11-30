@@ -47,7 +47,11 @@ beforeAll(async () => {
   created = true;
   owner = connect();
   await owner.unsafe('SET ROLE ' + role);
-  for (const name of ['0001_portal_health_history_v1.sql', '0002_portal_signals_v1.sql'])
+  for (const name of [
+    '0001_portal_health_history_v1.sql',
+    '0002_portal_signals_v1.sql',
+    '0003_publication_due_default_v1.sql',
+  ])
     await owner.unsafe(readFileSync('migrations/observability/' + name, 'utf8'), [], {
       prepare: false,
     });

@@ -116,7 +116,7 @@ Proposta de locks a ratificar exclusivamente #703: ordem ano→tabelas acadêmic
 | setting | scope+field key única, valor validado e versão; índice escopo |
 | publication | scope/período, revisão aprovada/disponível, estado e versão; chave única escopo/período |
 | auth_attempt / auth_challenge | conta/credencial+janela/counter/bloqueio; tokenHash único, expires/consumed e security/pinVersion; índices expiry |
-| publication_job | unique conta/revisões/ação, lease/estado/tentativas/nextAt; índice estado/nextAt |
+| publication_job | unique conta/revisões/ação, lease/estado/tentativas/nextAt; índice estado/nextAt. Sem escritor desde a publicação V2 e sem leitor no código desde a auditoria ENX-004 (25/11/2026); fica congelada até ser removida |
 | academic_revision / revision_event | revisão durável e evento idempotente na mesma transação de produtor BN; não readAt |
 | audit_event | UUID/ator/escopo/tipo/resultado/correlação/versão/timestamp, IP restrito com expiry; índice data/conta/tipo |
 | operation_receipt / link_closure | idempotência+digest sem secrets; tombstone/preview/escopo/versão para encerramento explícito preservando histórico |

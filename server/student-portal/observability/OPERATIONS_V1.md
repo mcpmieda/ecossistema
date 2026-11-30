@@ -32,7 +32,7 @@ Depois da contenção, confirmar por agregados: acesso habilitado=0 no escopo, s
 
 P-10/P-11 adicionam dois eventos igualmente fechados:
 - `student-portal-auth-burst-v1`: somente `allowed | global-limited | subject-limited | invalid-subject | unavailable`; nunca inclui subject, QR, challenge, IP ou hash;
-- `student-portal-db-lifecycle-v1` (até 14/11/2026; desde a issue #1426, 22c, os campos vêm em `student-portal-operation-v1`): operação, outcome, `openRoleMs`, `applicationMs` e attempts (1–2). `openRoleMs` cobre a primeira consulta `SELECT current_user` **mais** eventual estabelecimento lazy da conexão postgres.js; não representa custo puro do SQL nem deve ser usado para remover a role check.
+- `student-portal-db-lifecycle-v1`: não é emitido desde a issue #1426 (22c, 14/11/2026), e o esquema saiu do código na auditoria de 25/11/2026 (ENX-093). Os campos `openRoleMs`, `applicationMs` e attempts (1–2) vêm em `student-portal-operation-v1`. `openRoleMs` cobre a primeira consulta `SELECT current_user` **mais** eventual estabelecimento lazy da conexão postgres.js; não representa custo puro do SQL nem deve ser usado para remover a role check.
 
 Esses eventos servem para volume/correlação. Sem collector/dashboard/threshold externo, log emitido não equivale a alerta operacional.
 
@@ -48,26 +48,25 @@ O ledger `revision_event`, autoridade de revisões e tombstones de encerramento 
 |---|---|---|
 | IP expirado/auditoria antiga | qualquer pendência | attention; executar mais passagens de cleanup e confirmar redução |
 | IP expirado há mais de5min | qualquer pendência | intervention; restabelecer expurgo, investigar falha de cron e verificar retenção |
-| Job sem lease válido e atrasado | mais de5min | attention; verificar cron/DB/política e consumir a fila pelo handler com lease |
-| Job esgotado | failed e attempts≥5 | intervention; corrigir a causa, preservar evidência e reencaminhar por operação autorizada |
 | Consulta aguardando lock | idade da consulta≥1000ms | attention; verificar operação concorrente; não retirar locks ou executar reset para liberar |
 | Lock timeout/statement timeout | contador>0 | observar SQLSTATE agregado55P03/57014, reduzir concorrência e investigar; resposta deve continuar503 sem detalhes do driver |
 | Falha de chave, driver ou integridade | unavailable | manter fail-closed; conferir configuração/versões, sem fallback ou reativação |
 | Outbox live pendente | profundidade agregada + idade do item devido mais antigo | observar drenagem; >5min sem lease válido entra em attention |
-| Fila de publicação devida | profundidade agregada + idade do item devido mais antigo | acompanhar consumo/leases; não inferir CPU ou capacidade apenas pelo atraso |
 
-`livePending`, `liveRetrying`, `oldestLiveDueMs`, `publicationDue` e `oldestPublicationDueMs` são agregados sanitizados e limitados. Contagens são capadas em 1001 para diagnóstico operacional; não são inventário exato acima desse teto. Idade é calculada a partir do próximo instante devido, não tempo de CPU. Nenhum desses campos contém conta, aluno, turma, payload ou erro bruto. Eles tornam backlog observável no endpoint interno, mas **não criam dashboard nem alerta externo** por si só.
+`livePending`, `liveRetrying` e `oldestLiveDueMs` são agregados sanitizados e limitados. Contagens são capadas em 1001 para diagnóstico operacional; não são inventário exato acima desse teto. Idade é calculada a partir do próximo instante devido, não tempo de CPU. Nenhum desses campos contém conta, aluno, turma, payload ou erro bruto. Eles tornam backlog observável no endpoint interno, mas **não criam dashboard nem alerta externo** por si só.
 
-`oldestWaitingQueryMs` é idade da consulta atualmente aguardando lock, não medição exata do início da espera. `pg_stat_activity` consulta apenas sessões do próprio papel e retorna agregados. O endpoint health não adquire o lock anual que precisa diagnosticar. Jobs cancelados com attempts0 não geram alerta de tentativas esgotadas.
+`oldestWaitingQueryMs` é idade da consulta atualmente aguardando lock, não medição exata do início da espera. `pg_stat_activity` consulta apenas sessões do próprio papel e retorna agregados. O endpoint health não adquire o lock anual que precisa diagnosticar.
+
+A fila legada `student_portal.publication_job` não recebe trabalho desde a publicação V2 (o gatilho da migration 0009 recusa INSERT). Desde a auditoria de 25/11/2026 (ENX-004) o código não a lê nem grava, e a Saúde deixou de mostrar `backlog`, `exhausted`, `publicationDue` e `oldestPublicationDueMs`; os validadores ainda aceitam essas chaves de um Portal publicado antes da troca. A coluna `system_health.portal_sample_v1.publication_due` segue gravada como 0 até a migration `observability/0003` lhe dar valor padrão. A remoção da tabela depende de recriar `synchronize_profiles_v1`, cujo corpo em produção não é público.
 
 ## Composição obrigatória na #715
 
 - Transportar IP original explicitamente e usar os serviços reais; nenhum mock no caminho habilitado.
 - Emitir métricas sanitizadas fora do resultado transacional. Falhas de factory/conexão também precisam produzir unavailable, sem log do driver.
 - Aplicar o gate externo de manutenção antes do negócio e da materialização; a ausência do valor explícito `true` mantém fechado. Liveness/diagnóstico autorizado permanecem úteis.
-- Fornecer bindings de rate limit com namespaces únicos na conta. Proposta: global600/min e sujeito30/min; confirmar IDs antes de provisionar. O guard deve ser aplicado na borda, antes de abrir a conexão, sobre payload previamente limitado/validado. O guard opcional no serviço protege transações/KDF; sozinho não impede a conexão inicial da factory. Não contar duas vezes o mesmo pedido ao compor as duas camadas.
+- Fornecer bindings de rate limit com namespaces únicos na conta. Limites vigentes em `wrangler.student-portal.jsonc` (`PORTAL_AUTH_GLOBAL` e `PORTAL_AUTH_SUBJECT`). O guard é aplicado na composição, antes de abrir a conexão, sobre payload previamente limitado/validado; o serviço de autenticação não tem guard próprio.
 - Rate limit de borda é local à região e eventual. O contador por conta no PostgreSQL continua autoritativo. Não usar IP como único limitador para evitar bloquear toda a escola atrás de NAT.
-- Consumir publicação por claim/lease, com limite de trabalho por invocação e observação de backlog. Não executar lote100 de KDF, nem converter as100 entradas em100 derivações numa chamada. Birth-batch usa até1KDF e até2 itens novos sem KDF, com retomada pelo mesmo payload/ator/idempotencyKey.
+- Não executar lote100 de KDF, nem converter as100 entradas em100 derivações numa chamada. Birth-batch usa até1KDF e até2 itens novos sem KDF, com retomada pelo mesmo payload/ator/idempotencyKey.
 - Planejar frequência/volume de cron contra o backlog do escopo piloto. A carga H mede até5 chamadas simultâneas, um job por chamada e5 contas no fluxo de autenticação; não é prova de throughput ilimitado da escola inteira.
 
 O lock anual exclusivo foi preservado: a carga delimitada ficou dentro do orçamento e a prova de timeout/diagnóstico cobre contenção. Escala além da amostra requer nova medição; não introduzir upgrade de lock compartilhado/exclusivo sem prova de corridas com escritores/reset.

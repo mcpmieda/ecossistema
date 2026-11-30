@@ -13,10 +13,12 @@ import type {
   CryptoPortV1,
   PortalTransactionV1,
 } from '../../../shared/student-portal-contracts/ports-v1';
-import type {
-  StudentPortalPostgresQueryV1,
-  StudentPortalPostgresSqlV1,
+import {
+  appendAuditEventsV1,
+  type StudentPortalPostgresQueryV1,
+  type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
+import { accountsScopeVersionV1 } from '../admin/common-v1';
 import { accessEndV1, sessionExpiryV1 } from '../policies/calendar-v1';
 import { readPortalSnapshotV2 } from './read-snapshot-v2';
 import { scopeParametersV1 } from '../publication/state-v1';
@@ -63,6 +65,63 @@ export async function createSessionV1(
   };
 }
 
+/** Set-based: one lock, one revocation, one CAS update and one audit insert for the whole scope,
+ * so a class or the school holds the exclusive year lock for a few round trips, not a few per account. */
+async function revokeAccountSessionsV1(
+  tx: StudentPortalPostgresQueryV1,
+  accounts: readonly { id: string; version: number }[],
+  now: Date,
+  command: { idempotencyKey: string; sessionId?: string },
+  actor: string,
+) {
+  if (accounts.length === 0) return;
+  const ids = JSON.stringify(accounts.map((account) => account.id));
+  const expected = new Map(accounts.map((account) => [account.id, account.version]));
+  // Same immutable UUID lock order as the persistence port.
+  const locked = await tx.unsafe(
+    `SELECT id,version::text FROM student_portal.account
+    WHERE id IN (SELECT value::uuid FROM jsonb_array_elements_text($1::text::jsonb)) ORDER BY id FOR UPDATE`,
+    [ids],
+  );
+  if (
+    locked.length !== accounts.length ||
+    locked.some((row) => expected.get(String(row.id)) !== Number(row.version))
+  )
+    throw new Error('student-portal-session-version-conflict');
+  const revoked = await tx.unsafe(
+    `UPDATE student_portal.session s SET revoked_at=$2::timestamptz
+    WHERE s.account_id IN (SELECT value::uuid FROM jsonb_array_elements_text($1::text::jsonb))
+      AND s.revoked_at IS NULL${command.sessionId ? ' AND s.id=$3::uuid' : ''}
+    RETURNING s.account_id`,
+    [ids, now.toISOString(), ...(command.sessionId ? [command.sessionId] : [])],
+  );
+  const touched = new Set(revoked.map((row) => String(row.account_id)));
+  const changed = accounts.filter((account) => touched.has(account.id));
+  if (changed.length === 0) return;
+  const updated = await tx.unsafe(
+    `UPDATE student_portal.account a SET version=a.version+1,updated_at=now()
+    FROM jsonb_to_recordset($1::text::jsonb) AS c(id uuid,version bigint)
+    WHERE a.id=c.id AND a.version=c.version RETURNING a.id`,
+    [JSON.stringify(changed)],
+  );
+  if (updated.length !== changed.length) throw new Error('student-portal-session-version-conflict');
+  await appendAuditEventsV1(
+    tx,
+    changed.map((account) => ({
+      eventId: crypto.randomUUID(),
+      at: now.toISOString(),
+      actorId: actor,
+      accountId: account.id,
+      scope: accountScopeV1(account.id),
+      kind: 'session-revoked',
+      result: 'success',
+      requestId: command.idempotencyKey,
+      version: account.version + 1,
+      maskedIp: null,
+    })),
+  );
+}
+
 export class SessionServiceV1 {
   constructor(
     private readonly sql: StudentPortalPostgresSqlV1,
@@ -78,23 +137,13 @@ export class SessionServiceV1 {
 
   private async revocationScope(tx: StudentPortalPostgresQueryV1, input: ScopeV1) {
     const scope = scopeV1.parse(input);
-    let predicate:
-      | 'a.id=$1::uuid'
-      | 'true'
-      | `a.id IN (
-      SELECT a2.id FROM student_portal.account a2 JOIN student_portal.academic_binding_v1 b
-        ON b.student_id=a2.gradebook_student_id AND b.academic_year=a2.academic_year
-      WHERE b.class_id=$1 AND b.status IS DISTINCT FROM 6)`;
-    if (scope.kind === 'account') {
-      predicate = 'a.id=$1::uuid';
-    } else if (scope.kind === 'school') {
-      predicate = 'true';
-    } else {
+    let predicate = 'true';
+    if (scope.kind === 'account') predicate = 'a.id=$1::uuid';
+    else if (scope.kind === 'class')
       predicate = `a.id IN (
       SELECT a2.id FROM student_portal.account a2 JOIN student_portal.academic_binding_v1 b
         ON b.student_id=a2.gradebook_student_id AND b.academic_year=a2.academic_year
       WHERE b.class_id=$1 AND b.status IS DISTINCT FROM 6)`;
-    }
     const rows = await tx.unsafe(
       `SELECT a.id,a.version::text FROM student_portal.account a
       WHERE a.academic_year=2026 AND ${predicate} ORDER BY a.id`,
@@ -105,11 +154,8 @@ export class SessionServiceV1 {
       version: versionV1.parse(Number(row.version)),
     }));
     if (scope.kind === 'account') return { accounts, version: accounts[0]?.version ?? 0 };
-    const revision = await tx.unsafe(`SELECT (r.academic_counter+r.portal_link_counter+
-      COALESCE((SELECT sum(version) FROM student_portal.account WHERE academic_year=2026),0))::text AS version
-      FROM student_portal.academic_revision r WHERE r.academic_year=2026`);
-    if (revision.length !== 1) throw new Error('student-portal-session-scope-unavailable');
-    return { accounts, version: versionV1.parse(Number(revision[0]!.version)) };
+    // The same version the administrative session read (sessions-read-v2) hands to this command.
+    return { accounts, version: await accountsScopeVersionV1(tx) };
   }
 
   /** This administrative read may be nested in the V1 facade's already-started transaction. */
@@ -149,24 +195,7 @@ export class SessionServiceV1 {
       const snapshot = await this.revocationScope(tx, scope);
       if (snapshot.version !== command.expectedVersion)
         throw new Error('student-portal-session-version-conflict');
-      await store.lockAccounts(snapshot.accounts.map((account) => account.id));
-      for (const item of snapshot.accounts) {
-        const account = await store.findAccount(item.id);
-        if (!account || account.version !== item.version)
-          throw new Error('student-portal-session-version-conflict');
-        const changed = await store.revokeSessions(
-          accountScopeV1(item.id),
-          now.toISOString(),
-          command.sessionId,
-        );
-        if (changed === 0) continue;
-        const next = { ...account, version: account.version + 1 };
-        if (!(await store.compareAndSetAccount(next, account.version)))
-          throw new Error('student-portal-session-version-conflict');
-        await authAuditV1(store, next, 'session-revoked', now, command.idempotencyKey, {
-          actorId: actor,
-        });
-      }
+      await revokeAccountSessionsV1(tx, snapshot.accounts, now, command, actor);
       const version = (await this.revocationScope(tx, scope)).version;
       const operationId = crypto.randomUUID();
       await store.saveIdempotency({

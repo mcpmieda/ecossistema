@@ -173,7 +173,7 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
         return await this.sql.begin(async (tx) =>
           adminResponseV1.parse({
             ...base,
-            ...(await readAdminHealthV1(tx, query)),
+            ...(await readAdminHealthV1(tx)),
           }),
         );
       // Reads share the year lock with each other and with family sign-ins (the Auditoria opens

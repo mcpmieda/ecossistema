@@ -9,8 +9,7 @@ import {
 } from '../../shared/health-review-v1';
 import { HealthOnDemandPanelV1 } from './system-health-on-demand-v1';
 const guidance: Record<string, string> = {
-  maintenance:
-    'Houve atenção na manutenção. Consulte os horários no Histórico e confira as publicações aguardando.',
+  maintenance: 'Houve atenção na manutenção. Consulte os horários no Histórico.',
   server:
     'Houve respostas com falha. Confira Entrada e carregamento e compare os horários com o Histórico.',
   limits:

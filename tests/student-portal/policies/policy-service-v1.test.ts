@@ -57,8 +57,7 @@ beforeAll(async () => {
 }, 30_000);
 
 beforeEach(async () => {
-  await pg.exec(`TRUNCATE student_portal.setting,student_portal.operation_receipt,student_portal.audit_event,
-    student_portal.publication_job;
+  await pg.exec(`TRUNCATE student_portal.setting,student_portal.operation_receipt,student_portal.audit_event;
     UPDATE student_portal.account SET version=0,eligibility='eligible';
     DELETE FROM gradebook.vinculo;
     INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,900001,1,900001);
@@ -267,7 +266,7 @@ describe('durable inherited policy', () => {
     );
   });
 
-  it('keeps calendar and risk atomic and invalidates jobs with the old policy version', async () => {
+  it('keeps calendar and risk atomic and advances the policy version', async () => {
     await service.initializeDefaults();
     const original = await service.read(accountScope());
     const calendar = {
@@ -278,18 +277,10 @@ describe('durable inherited policy', () => {
     await set(SCHOOL, { calendar });
     await set(CLASS, { calendar: { ...calendar, yearEndsAt: null } });
     expect((await service.read(accountScope())).value.calendar.yearEndsAt).toBeNull();
-    await pg.query(
-      `INSERT INTO student_portal.publication_job(id,account_id,data_version,policy_version,publication_version,state,next_attempt_at)
-      VALUES (gen_random_uuid(),$1,'academic:1','policy:old','publication:1','queued',now())`,
-      [accountId],
-    );
     const before = await service.readSnapshot(accountScope());
     await set(SCHOOL, { autoUpdate: true });
     const after = await service.readSnapshot(accountScope());
     expect(after.policyVersion).not.toBe(before.policyVersion);
-    expect((await pg.query('SELECT state FROM student_portal.publication_job')).rows).toEqual([
-      { state: 'failed' },
-    ]);
   });
 
   it('rolls back policy, receipt and audit if the surrounding publication transaction fails', async () => {

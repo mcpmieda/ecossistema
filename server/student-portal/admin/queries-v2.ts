@@ -96,9 +96,7 @@ async function readAccountsV2(
       values,
     ),
     accountsScopeVersionV1(tx),
-    query.operation === 'overview'
-      ? readAdminHealthV1(tx, { ...query, contractVersion: 1, operation: 'health' })
-      : Promise.resolve(null),
+    query.operation === 'overview' ? readAdminHealthV1(tx) : Promise.resolve(null),
   ] as const);
   const [rows, scopeVersion, health] = await pending;
   if (query.operation === 'overview' && rows.length > limit)

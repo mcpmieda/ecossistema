@@ -478,10 +478,6 @@ async function advancePolicyEpochV1(tx: StudentPortalPostgresQueryV1, nextEpoch:
   );
   if (!schoolFieldCountValidV1(advanced.length))
     throw new Error('student-portal-policy-defaults-unavailable');
-  // Preserve the last published payload; the new policyVersion invalidates its authorization.
-  await tx.unsafe(
-    "UPDATE student_portal.publication_job SET state='failed',lease_until=NULL,updated_at=statement_timestamp() WHERE state IN ('queued','running')",
-  );
 }
 
 /** One settings change to record: who, where, the command and its receipt, and the new version. */
@@ -597,7 +593,7 @@ export class PolicyServiceV1 implements EffectivePolicyPortV1 {
     return this.sql.begin((tx) => this.mutateInTransaction(tx, actorId, input));
   }
 
-  /** Composition can enqueue publication work on this same physical transaction before commit. */
+  /** Runs in the caller's transaction; policy, receipt and audit commit together. */
   async mutateInTransaction(tx: StudentPortalPostgresQueryV1, actorId: string, input: unknown) {
     const actor = z.uuid().parse(actorId).toLowerCase();
     const command = settingsCommandV1(input);

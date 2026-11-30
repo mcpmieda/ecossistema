@@ -94,9 +94,6 @@ export async function startPopulationV1(
       // 7 school fields before migration 0020, 9 after it.
       if (advanced.length < 7 || advanced.length > 9)
         throw new Error('student-portal-policy-defaults-unavailable');
-      await tx.unsafe(
-        "UPDATE student_portal.publication_job SET state='failed',lease_until=NULL,updated_at=statement_timestamp() WHERE state IN ('queued','running')",
-      );
     }
     const synchronized = await tx.unsafe(
       'SELECT * FROM student_portal.synchronize_profiles_v1(true)',

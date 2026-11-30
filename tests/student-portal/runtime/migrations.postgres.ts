@@ -41,9 +41,9 @@ import {
 } from '../../../server/student-portal/integration/year-reset/proof-v1';
 import { provePortalHyperdriveV1 } from '../../../server/student-portal/runtime/hyperdrive-proof-v1';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { withPortalPersistenceV1 } from '../../../server/student-portal/runtime/database-v1';
+import { withPortalSqlV1 } from '../../../server/student-portal/runtime/database-v1';
 import {
-  createStudentPortalPostgresPersistenceV1,
+  StudentPortalPostgresPersistenceV1,
   type StudentPortalPostgresSqlV1,
 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 
@@ -70,10 +70,14 @@ const gradebook = asRole('gradebook_app');
 const anonymous = asRole('anon');
 const authenticated = asRole('authenticated');
 const migrator = asRole('portal_migration_admin');
-const persistence = createStudentPortalPostgresPersistenceV1(
+const persistence = new StudentPortalPostgresPersistenceV1(
   portal as unknown as StudentPortalPostgresSqlV1,
 );
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
+const withPortalPersistenceV1 = <T>(
+  binding: { connectionString: string },
+  operation: (port: StudentPortalPostgresPersistenceV1) => Promise<T>,
+) => withPortalSqlV1(binding, (sql) => operation(new StudentPortalPostgresPersistenceV1(sql)));
 
 describe('reset proof through the application PostgreSQL facade', () => {
   it('persists only the digest and rejects a different authenticated actor', async () => {
@@ -449,24 +453,18 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
   });
   it('connects as the dedicated role and commits through the actual postgres.js adapter', async () => {
     expect((await portal`SELECT current_user AS role`)[0]?.role).toBe('student_portal_app');
-    expect(
-      await persistence.transaction((tx) =>
-        tx.insertAccount({
-          id: ACCOUNT,
-          link: { academicYear: 2026, studentId: 1 },
-          state: 'pending-activation',
-          eligibility: 'eligible',
-          blocked: false,
-          version: 0,
-          securityVersion: 0,
-          pinVersion: 0,
-          closedAt: null,
-        }),
-      ),
-    ).toBe('created');
-    expect(
-      await persistence.transaction((tx) => tx.findByLink({ academicYear: 2026, studentId: 1 })),
-    ).toMatchObject({ id: ACCOUNT, version: 0 });
+    await portal.begin(
+      (
+        tx,
+      ) => tx`INSERT INTO student_portal.account(id,academic_year,gradebook_student_id,auth_state,
+        eligibility,blocked,version,security_version,pin_version)
+        VALUES(${ACCOUNT},2026,1,'pending-activation','eligible',false,0,0,0)`,
+    );
+    expect(await persistence.transaction((tx) => tx.findAccount(ACCOUNT))).toMatchObject({
+      id: ACCOUNT,
+      version: 0,
+      link: { academicYear: 2026, studentId: 1 },
+    });
   });
 
   it('rolls back failed work on the real connection', async () => {
@@ -2214,7 +2212,7 @@ describe('H audit retention through native restricted PostgreSQL connections', (
       }) as const;
     await Promise.all(
       [portal, other].map((connection, i) =>
-        createStudentPortalPostgresPersistenceV1(
+        new StudentPortalPostgresPersistenceV1(
           withAuditSqlV1(
             connection as unknown as StudentPortalPostgresSqlV1,
             i ? '2001:db8:abcd:1234::1' : '192.0.2.55',
@@ -2240,7 +2238,7 @@ describe('H audit retention through native restricted PostgreSQL connections', (
     ).toBeNull();
     const failed = crypto.randomUUID();
     await expect(
-      createStudentPortalPostgresPersistenceV1(
+      new StudentPortalPostgresPersistenceV1(
         withAuditSqlV1(portal as unknown as StudentPortalPostgresSqlV1, '192.0.2.99'),
       ).transaction(async (tx) => {
         await tx.appendAudit(make(failed));

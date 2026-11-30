@@ -58,11 +58,10 @@ beforeAll(async () => {
   await owner.unsafe(
     'ALTER DEFAULT PRIVILEGES GRANT ALL ON TABLES TO student_portal_app, anon, authenticated, service_role, gradebook_app',
   );
-  await owner.unsafe(
-    readFileSync('migrations/observability/0001_portal_health_history_v1.sql', 'utf8'),
-    [],
-    { prepare: false },
-  );
+  for (const name of ['0001_portal_health_history_v1.sql', '0003_publication_due_default_v1.sql'])
+    await owner.unsafe(readFileSync('migrations/observability/' + name, 'utf8'), [], {
+      prepare: false,
+    });
   portal = connect();
   second = connect();
   await portal.unsafe('SET ROLE student_portal_app');
@@ -111,9 +110,9 @@ it('records at most one sample across concurrent collectors and replays', async 
   await collect(portal);
   const data = await readPortalHistoryV1(adapter(portal), null);
   expect(data.points).toHaveLength(1);
+  expect(data.points[0]).not.toHaveProperty('publicationDue');
   expect(data.points[0]).toMatchObject({
     servingEnabled: true,
-    publicationDue: 0,
     livePending: 0,
     maintenanceState: 'normal',
   });

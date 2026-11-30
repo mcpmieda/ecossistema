@@ -25,10 +25,6 @@ export async function cleanupPortalV1(sql: StudentPortalPostgresSqlV1, limit = 1
     resetPreviews: `WITH expired AS (SELECT token_digest FROM student_portal.year_reset_preview_proof
       WHERE expires_at<=statement_timestamp() ORDER BY expires_at,token_digest LIMIT $1 FOR UPDATE SKIP LOCKED)
       DELETE FROM student_portal.year_reset_preview_proof a USING expired e WHERE a.token_digest=e.token_digest RETURNING 1`,
-    jobs: `WITH expired AS (SELECT id FROM student_portal.publication_job
-      WHERE state IN ('done','failed') AND updated_at<=statement_timestamp()-interval '12 months'
-      ORDER BY updated_at,id LIMIT $1 FOR UPDATE SKIP LOCKED)
-      DELETE FROM student_portal.publication_job a USING expired e WHERE a.id=e.id RETURNING 1`,
   } as const;
   const families = Object.keys(statements) as (keyof typeof statements)[];
   const results = await Promise.allSettled(

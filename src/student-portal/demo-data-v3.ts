@@ -176,7 +176,7 @@ function daysOf(month: string, today: string): DemoFrequencyV3['days'] {
 }
 
 /**
- * The month as the Portal's frequency API answers it (portalFrequencySummaryV2 in
+ * One month as the Portal's yearly frequency API answers it (a month of portalFrequencyYearV2 in
  * server/attendance/service-v2.ts), so the page is built against the real shape: the totals by
  * frequencyCountV2 (a lesson still FP is left out; today counts once read in full), the school's
  * today, the year so far

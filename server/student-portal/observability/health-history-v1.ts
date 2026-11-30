@@ -50,16 +50,17 @@ export async function recordPortalHistoryV1(
     const maintenance = await readMaintenance(tx);
     if (!isPortalMaintenanceSampleV1(maintenance)) throw new Error('health-history-unavailable');
     const duration = Math.min(2_147_483_647, Math.max(0, Date.now() - started));
+    // shortcut: publication_due (legacy queue) is written as 0 until observability/0003 gives the
+    // column a default; after it, drop it from this INSERT and then the column itself.
     await tx.unsafe(
       `INSERT INTO system_health.portal_sample_v1
       (serving_enabled, credentials_configured, maintenance_state, publication_due,
        live_pending, waiting_connections, read_duration_ms)
-      VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (bucket_at) DO NOTHING`,
+      VALUES ($1,$2,$3,0,$4,$5,$6) ON CONFLICT (bucket_at) DO NOTHING`,
       [
         config.servingEnabled,
         config.credentialsConfigured,
         maintenance.status,
-        maintenance.publicationDue,
         maintenance.liveOutboxAvailable ? maintenance.livePending : null,
         maintenance.waitingConnections,
         duration,
@@ -74,8 +75,7 @@ export async function readPortalHistoryV1(
 ): Promise<PortalHistoryV1> {
   if (!isHistoryBeforeV1(before)) throw new Error('health-history-invalid-request');
   return sql.begin(async (tx) => {
-    await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
-    await timeouts(tx);
+    await timeouts(tx, true);
     const clock = await tx.unsafe(`SELECT ${instantSql('transaction_timestamp()')} AS now`);
     const generatedAt = clock[0]?.now;
     if (typeof generatedAt !== 'string') throw new Error('health-history-unavailable');
@@ -84,7 +84,7 @@ export async function readPortalHistoryV1(
       `SELECT jsonb_build_object(
       'bucketAt', ${instantSql('bucket_at')}, 'observedAt', ${instantSql('observed_at')},
       'servingEnabled', serving_enabled, 'credentialsConfigured', credentials_configured,
-      'maintenanceState', maintenance_state, 'publicationDue', publication_due,
+      'maintenanceState', maintenance_state,
       'livePending', live_pending, 'waitingConnections', waiting_connections,
       'readDurationMs', read_duration_ms) AS point
       FROM system_health.portal_sample_v1

@@ -3,6 +3,7 @@ import {
   type PortalCapacitySampleV1,
 } from '../../../shared/portal-capacity-v1';
 import type { StudentPortalPostgresSqlV1 } from '../persistence/postgres-persistence-v1';
+import { boundedHealthTransactionV1 } from './signal-store-v1';
 
 /** Catalogs only. The size is the current database, not disk capacity or a plan quota.
  * Normal client connections span databases, matching rolconnlimit, and include this reader.
@@ -11,9 +12,7 @@ export async function readPortalCapacityV1(
   sql: StudentPortalPostgresSqlV1,
 ): Promise<PortalCapacitySampleV1> {
   return sql.begin(async (tx) => {
-    await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
-    await tx.unsafe("SET LOCAL statement_timeout = '1500ms'");
-    await tx.unsafe("SET LOCAL lock_timeout = '250ms'");
+    await boundedHealthTransactionV1(tx, true);
     const rows = await tx.unsafe(`WITH connections AS (
       SELECT count(*)::integer AS total,
         count(*) FILTER (WHERE state='active')::integer AS active,

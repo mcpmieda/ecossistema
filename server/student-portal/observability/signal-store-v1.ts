@@ -12,10 +12,16 @@ import type {
 } from '../persistence/postgres-persistence-v1';
 const instant = (name: 'transaction_timestamp()' | 'bucket_at') =>
   `to_char(${name} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
-/** Health writes and reads never wait long on the database or on a lock. */
-export async function boundedHealthTransactionV1(tx: StudentPortalPostgresQueryV1): Promise<void> {
-  await tx.unsafe("SET LOCAL statement_timeout = '1500ms'");
-  await tx.unsafe("SET LOCAL lock_timeout = '250ms'");
+/** Health writes and reads never wait long on the database or on a lock. A read-only snapshot is
+ * set first, as SET TRANSACTION must be the transaction's first statement. */
+export async function boundedHealthTransactionV1(
+  tx: StudentPortalPostgresQueryV1,
+  readOnly = false,
+): Promise<void> {
+  if (readOnly) await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+  await tx.unsafe(
+    "SELECT set_config('statement_timeout','1500ms',true), set_config('lock_timeout','250ms',true)",
+  );
 }
 async function available(tx: StudentPortalPostgresQueryV1): Promise<boolean> {
   const rows = await tx.unsafe(
@@ -81,8 +87,7 @@ export async function readPortalSignalsV1(
 ): Promise<PortalSignalsPageV1> {
   if (!isHistoryBeforeV1(before)) throw new Error('signal-invalid-cursor');
   return sql.begin(async (tx) => {
-    await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
-    await boundedHealthTransactionV1(tx);
+    await boundedHealthTransactionV1(tx, true);
     const clock = await tx.unsafe(`SELECT ${instant('transaction_timestamp()')} AS now`);
     const generatedAt = clock[0]?.now;
     if (typeof generatedAt !== 'string') throw new Error('signal-clock-unavailable');

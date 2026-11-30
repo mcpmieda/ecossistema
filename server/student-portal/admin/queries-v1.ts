@@ -292,23 +292,6 @@ export async function readAuditV1(
   };
 }
 
-export async function readAdminHealthV1(tx: StudentPortalPostgresQueryV1, query: AdminQueryV1) {
-  const parameters: unknown[] = [];
-  const filter = accountFilter(query, parameters);
-  // Both reads are independent: they share the connection without waiting for each other.
-  const [rows, maintenance] = await Promise.all([
-    tx.unsafe(
-      `SELECT
-    COALESCE(bool_or(j.state='failed' AND j.attempts>=5),false) AS intervention,
-    COALESCE(bool_or(j.state IN ('queued','running') AND j.next_attempt_at<statement_timestamp()-interval '5 minutes'
-      AND (j.lease_until IS NULL OR j.lease_until<statement_timestamp())),false) AS attention
-    ${ACCOUNT_JOIN_V1} JOIN student_portal.publication_job j ON j.account_id=a.id WHERE ${filter}`,
-      parameters,
-    ),
-    portalMaintenanceHealthV1(tx),
-  ]);
-  let status: 'intervention' | 'attention' | 'normal' = 'normal';
-  if (rows[0]?.intervention || maintenance.status === 'intervention') status = 'intervention';
-  else if (rows[0]?.attention || maintenance.status === 'attention') status = 'attention';
-  return { status };
+export async function readAdminHealthV1(tx: StudentPortalPostgresQueryV1) {
+  return { status: (await portalMaintenanceHealthV1(tx)).status };
 }

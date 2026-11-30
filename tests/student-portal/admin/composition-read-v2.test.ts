@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
 import { portalAdminRpcV1 } from '../../../server/student-portal/composition/admin-v1';
+import { assertPortalMonitoringContextV1 } from '../../../server/student-portal/composition/monitoring-v1';
+import { portalReconciliationCredentialsRpcV1 } from '../../../server/student-portal/composition/reconciliation-v1';
 import { readContextV2, READ_CLASS_V2, READ_TENANT_V2 } from './read-fixture-v2';
 const env = {
   PORTAL_ENVIRONMENT: 'production',
@@ -46,4 +48,15 @@ it('recognizes V2 at the actual RPC boundary while preserving the serving, tenan
       )
     ).state,
   ).toBe('invalid-request');
+});
+it('refuses a context signed more than five minutes ago at every private RPC', async () => {
+  const stale = {
+    ...readContextV2(),
+    capability: 'platform.settings.write' as const,
+    authenticatedAt: new Date(Date.now() - 301_000).toISOString(),
+  };
+  const serving = { ...env, PORTAL_SERVING_ENABLED: 'true' };
+  expect((await portalAdminRpcV1(serving, 'query', stale, input)).state).toBe('forbidden');
+  expect((await portalReconciliationCredentialsRpcV1(serving, stale, {})).state).toBe('forbidden');
+  expect(() => assertPortalMonitoringContextV1(serving, stale)).toThrow('portal-monitor-forbidden');
 });

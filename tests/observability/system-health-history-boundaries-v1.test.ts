@@ -33,7 +33,6 @@ it('fits the worst permitted page inside the transport budget', () => {
     ...historyFixtureV1(),
     points: Array.from({ length: 48 }, (_, i) => ({
       ...historyPointV1(i),
-      publicationDue: 1001,
       livePending: 1001,
       waitingConnections: 2_147_483_647,
       readDurationMs: 2_147_483_647,
