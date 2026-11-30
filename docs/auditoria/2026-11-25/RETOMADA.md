@@ -30,7 +30,7 @@ Cada aplicação está registrada no README da pasta da migration.
 
 ## Área 5/6 — ADM e plataforma (pendente de integração)
 
-Os achados estão divididos em sete grupos, todos com a implementação pronta. **Já estão neste branch:** adm-telas, scripts e frequencia-coletor. **Ainda só locais**, nas worktrees `.claude/worktrees/wf_b8f84f3a-ee7-*` da sessão de origem: adm-centro, ci, conciliacao e plataforma-servidor. Os quatro conflitam com o Banco de Notas já publicado. Se essas worktrees se perderem, refazer os quatro pelos IDs abaixo, a partir deste branch.
+Os achados estão divididos em sete grupos, todos com a implementação pronta. **Já estão neste branch:** adm-telas, scripts e frequencia-coletor (com o ajuste da revisão). **Ainda só locais**, nas worktrees `.claude/worktrees/wf_b8f84f3a-ee7-*` da sessão de origem: adm-centro, ci, conciliacao e plataforma-servidor. Os quatro conflitam com o Banco de Notas já publicado. Se essas worktrees se perderem, refazer os quatro pelos IDs abaixo, a partir deste branch.
 
 | Grupo | Achados |
 |---|---|
@@ -101,20 +101,32 @@ Testes só saem quando outro teste de comportamento cobre o mesmo risco.
 
 ## Backup no GitHub
 
-O branch `claude/ecosystem-audit-cza7hs-backup` (commit `b2e72d96`) guarda o estado de cada worktree em 30/11/2026, 15h30 UTC. **Não mesclar o branch inteiro.** Cada grupo é um pai desse commit. Para retomar um grupo, faça merge do commit dele (os prontos) ou copie dele os arquivos (os parciais, marcados "WIP backup").
+Os agentes foram pausados em 30/11/2026, por volta das 16h UTC. O branch `claude/ecosystem-audit-cza7hs-backup` (commit `689213b6`) guarda o estado final de cada worktree.
 
-| Grupo | Commit | Situação |
+**Não mescle esse branch inteiro.** Cada grupo é um pai do commit de backup:
+- grupo pronto: faça merge do commit dele;
+- grupo parcial ("WIP backup"): copie dele os arquivos e termine o trabalho.
+
+O `frequencia-coletor`, já com o ajuste da revisão, e os grupos `adm-telas` e `scripts` já estão neste branch.
+
+| Grupo | Commit | O que falta |
 |---|---|---|
-| 5/6 adm-telas | `bcfd0546` | Pronto e revisado; já está no branch principal |
-| 5/6 scripts | `b8ff2a32` | Pronto, revisado e ajustado; já está no branch principal |
-| 5/6 frequencia-coletor | `dc84551f` | Pronto; já está no branch principal. O ajuste da revisão em andamento está em `458f6879` (WIP) |
-| 5/6 adm-centro | `2bcd4b4c` | Pronto, revisado e ajustado; conflita com o Banco de Notas |
-| 5/6 ci | `b5f11178` | Pronto; conflita com o Banco de Notas |
-| 5/6 conciliacao | `14d33f9b` | Pronto; conflita num teste. O ajuste da revisão em andamento está em `6fd6d1e4` (WIP) |
-| 5/6 plataforma-servidor | `6acc3b0b` | Pronto, em revisão; conflita com o Banco de Notas |
-| 6/6 css-adm-bn | `fd854349` | Pronto, em revisão |
-| 6/6 css-portal | `a3f7062c` | Pronto, em revisão |
-| 6/6 docs-memoria | `f1a4a323` | Pronto, em revisão |
-| 6/6 testes-bn-import | `a4f7e86d` | WIP (parcial) |
-| 6/6 testes-bn-leitura | `4b4367f0` | WIP (parcial) |
-| 6/6 demais grupos | — | Não começados no momento do backup: refazer pelos IDs acima |
+| 5/6 adm-centro | `2bcd4b4c` | Revisado e ajustado. Integrar: conflita com o Banco de Notas em `pages.tsx`, `App.tsx`, `locale-format-v1.ts` e no preview |
+| 5/6 ci | `b5f11178` | Revisado. Integrar: conflita nas rotas `server/gradebook/http/*` e em `entra-maintenance.yml` |
+| 5/6 conciliacao | `de20f657` | Revisado e ajustado. Integrar: conflita em `tests/student-identity/student-report-reader-v1.test.ts` |
+| 5/6 plataforma-servidor | `6acc3b0b` + WIP `76a4c66f` | A revisão apontou 3 problemas, e o ajuste ficou pela metade no WIP: (1) manter `PT_BR_UP_TO_3_DECIMALS_V1`, que o Desempenho usa desde a #1565; (2) criar o teste `.postgres` de BUG-013 com duas gravações concorrentes de regras de grupo; (3) trocar `GRADEBOOK_D1` por `GRADEBOOK_DATABASE` em `docs/gradebook/ARCHITECTURE.md` |
+| 6/6 css-adm-bn | `fd854349` | Pronto; falta a revisão |
+| 6/6 css-portal | `a3f7062c` | Pronto; falta a revisão |
+| 6/6 docs-memoria | `f1a4a323` | Pronto; falta a revisão |
+| 6/6 testes-bn-import | WIP `a1721e11` | Parcial: leitor e lote feitos; faltam fila e escritor, schema, contratos e configurações, ENX-007/ENX-232 e a validação |
+| 6/6 testes-bn-leitura | WIP `9d11ee57` | Quase pronto: falta o OneDrive (TST-032, TST-033) e a validação |
+| 6/6 testes-portal-banco, testes-portal-ui, testes-plataforma, testes-carga | — | Não começados: fazer pelos IDs da tabela da área 6/6 |
+
+Os WIPs `f75ff8ed` e `83433105` são versões antigas de css-adm-bn e css-portal. Os commits prontos de cada um já as substituem.
+
+### Ordem sugerida para terminar
+
+1. Integrar os quatro grupos restantes da área 5/6 neste branch, resolvendo os conflitos e corrigindo os três pontos do plataforma-servidor.
+2. Rodar `npm run verify` e abrir a PR 5/6.
+3. Fazer o merge e o deploy, e aplicar `attendance/0033` e depois `attendance/0034`.
+4. Terminar e integrar a área 6/6 e abrir a PR 6/6.
