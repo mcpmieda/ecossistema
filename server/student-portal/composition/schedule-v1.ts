@@ -3,13 +3,11 @@ import { z } from 'zod';
 import type { PortalCompositionEnvV1 } from './config-v1';
 import { portalKeysV1 } from './config-v1';
 import { portalDatabaseV1 } from './database-v1';
+import { portalServingV1 } from '../maintenance/serving-gate-v1';
 import { SessionServiceV1 } from '../auth/session-service-v1';
 import { sessionCookieTokenV1 } from '../http/auth/handler-v1';
 import { portalRequestOriginAllowedV1, portalSessionJsonV1 } from '../runtime/http-v1';
-import {
-  checkPortalOperationV1,
-  PortalRateLimitErrorV1,
-} from '../observability/operation-burst-v1';
+import { checkPortalOperationV1, portalRouteFailureV1 } from '../observability/operation-burst-v1';
 import { checkPortalAnonymousV1 } from '../observability/anonymous-peer-v1';
 import {
   bellShiftOfLabelV1,
@@ -20,6 +18,7 @@ import {
   schoolCalendarDaysV1,
   schoolDaysOffOfV1,
   schoolYearSpanOfV1,
+  type SchoolCalendarDayV1,
 } from '../../../shared/student-portal-contracts/school-calendar-v1';
 import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
 
@@ -49,7 +48,21 @@ const readSchema = z
   })
   .strict();
 const HIDDEN = Symbol('schedule-hidden');
-const jsonOf = (raw: unknown) => (typeof raw === 'string' ? JSON.parse(raw) : raw);
+export const jsonOf = (raw: unknown) => (typeof raw === 'string' ? JSON.parse(raw) : raw);
+/** The weekly grid of the student's own class(es), for the Horário and the Frequência; null when the
+ * session no longer reads it. */
+export async function readPortalScheduleClassesV1(
+  tx: StudentPortalPostgresQueryV1,
+  accountId: string,
+  sessionId: string,
+) {
+  const rows = await tx.unsafe(
+    'SELECT attendance.read_portal_schedule_v1($1::uuid,$2::uuid) AS schedule',
+    [accountId, sessionId],
+  );
+  const raw = rows[0]?.schedule;
+  return raw === null || raw === undefined ? null : readSchema.parse(jsonOf(raw)).classes;
+}
 /**
  * What the school marked in the ADM (student-portal 0029 and 0030), for the Horário and the
  * Frequência: the time of each lesson by shift and weekday and from when those times hold, the days
@@ -60,25 +73,27 @@ const jsonOf = (raw: unknown) => (typeof raw === 'string' ? JSON.parse(raw) : ra
  */
 export async function schoolBellsAndCalendarV1(
   tx: StudentPortalPostgresQueryV1,
-  known?: { readonly days: unknown },
+  known?: { readonly days: readonly SchoolCalendarDayV1[] | null },
 ) {
   // Saved by the system (student-portal 0030/0031, the official sheets) or by a person in the ADM.
   const bells = await tx.unsafe(
     `SELECT bells_json,updated_by='00000000-0000-4000-8000-000000000000' AS by_system,(updated_at AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS saved_on FROM student_portal.school_bells_v1 WHERE academic_year=2026`,
     [],
   );
-  // A caller that already read the calendar passes its days: one query less per Portal entry.
-  const rawDays = known
-    ? known.days
-    : (
-        await tx.unsafe(
-          'SELECT days_json FROM student_portal.school_calendar_v1 WHERE academic_year=2026',
-          [],
-        )
-      )?.[0]?.days_json;
+  // A caller that already read and validated the calendar passes its days: one query and one
+  // parse less per Portal entry.
+  let days = known ? known.days : null;
+  if (!known) {
+    const rawDays = (
+      await tx.unsafe(
+        'SELECT days_json FROM student_portal.school_calendar_v1 WHERE academic_year=2026',
+        [],
+      )
+    )?.[0]?.days_json;
+    if (rawDays != null) days = schoolCalendarDaysV1.parse(jsonOf(rawDays));
+  }
   const bellsRow = bells?.[0],
     rawBells = bellsRow?.bells_json;
-  const days = rawDays == null ? null : schoolCalendarDaysV1.parse(jsonOf(rawDays));
   return {
     bells: rawBells == null ? null : schoolBellsDaysV1.parse(jsonOf(rawBells)),
     bellsValidFrom:
@@ -99,7 +114,7 @@ export async function servePortalScheduleV1(
     return fail('forbidden', 403);
   if (request.method !== 'GET') return fail('invalid-request', 405);
   if ([...new URL(request.url).searchParams.keys()].length) return fail('invalid-request', 400);
-  if (env.PORTAL_SERVING_ENABLED !== 'true') return fail('unavailable', 503);
+  if (!portalServingV1(env.PORTAL_SERVING_ENABLED)) return fail('unavailable', 503);
   const token = sessionCookieTokenV1(request);
   if (!token) return fail('unauthenticated', 401);
   try {
@@ -111,13 +126,8 @@ export async function servePortalScheduleV1(
       ).withAuthorized(token, async (context, tx, session) => {
         // Política Horário: off for this student's level hides the grid entirely.
         if (!context.policy.enforcedValue.showSchedule) return HIDDEN;
-        const rows = await tx.unsafe(
-          'SELECT attendance.read_portal_schedule_v1($1::uuid,$2::uuid) AS schedule',
-          [context.account.id, session.id],
-        );
-        const raw = rows[0]?.schedule;
-        if (raw === null || raw === undefined) return null;
-        const value = readSchema.parse(jsonOf(raw));
+        const classes = await readPortalScheduleClassesV1(tx, context.account.id, session.id);
+        if (!classes) return null;
         // The school's today and the database's clock (the lesson going on now and its countdown
         // run on the server's time, never on a phone with a wrong clock).
         const clock = await tx.unsafe(
@@ -130,7 +140,7 @@ export async function servePortalScheduleV1(
           // Each class with its shift's bells (the shift named in its label), or null. The reading's
           // moment as ISO: Postgres text ("2026-10-30 07:34:38.049-03") is not a format every
           // browser parses (Safari).
-          classes: value.classes.map(({ validFrom: _validFrom, ...item }) => {
+          classes: classes.map(({ validFrom: _validFrom, ...item }) => {
             const shift = bellShiftOfLabelV1(item.label);
             return {
               ...item,
@@ -150,8 +160,6 @@ export async function servePortalScheduleV1(
       ? fail('unauthenticated', 401)
       : response({ contractVersion: 1, state: 'ready', ...read });
   } catch (error) {
-    return error instanceof PortalRateLimitErrorV1
-      ? fail('unavailable', 429)
-      : fail('unavailable', 503);
+    return portalRouteFailureV1(error, fail);
   }
 }

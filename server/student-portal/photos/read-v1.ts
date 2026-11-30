@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type { CryptoPortV1 } from '../../../shared/student-portal-contracts/ports-v1';
 import { portalIdV1 } from '../../../shared/student-portal-contracts/core-v1';
 import {
@@ -17,6 +16,7 @@ export type PortraitReadV1 =
   | { state: 'absent' }
   | { state: 'metadata'; metadata: PortraitMetadataV1 }
   | { state: 'content'; metadata: PortraitMetadataV1; bytes: Uint8Array };
+/** The approved object the session may read; its bytes are fetched after the snapshot ends. */
 type PortraitStorageObjectV1 = {
   path: string;
   byteSize: number;
@@ -24,31 +24,21 @@ type PortraitStorageObjectV1 = {
   width: number;
   height: number;
 };
-type PortraitStorageReaderV1 = (object: PortraitStorageObjectV1) => Promise<Uint8Array>;
+export type PortraitLookupV1 =
+  | Exclude<PortraitReadV1, { state: 'content' }>
+  | { state: 'located'; metadata: PortraitMetadataV1; object: PortraitStorageObjectV1 };
 
-/** Integrity check for an already approved delivery, NOT a decoder or upload validator.
- * The administrative publisher must decode, re-encode and strip metadata before approval.
- */
-export function storedPortraitBytesV1(value: unknown, checksum: unknown): Uint8Array {
+/** A bound on what reaches the response, NOT the integrity check: the reader (PhotoStorageV1.read)
+ * must deliver bytes already verified against the object's SHA-256, size, WebP type and
+ * dimensions. Nor is it a decoder or upload validator: the publisher re-encodes before approval. */
+export function storedPortraitBytesV1(value: unknown): Uint8Array {
   if (
     !(value instanceof Uint8Array) ||
     value.byteLength < 20 ||
-    value.byteLength > STUDENT_PHOTO_MAX_BYTES_V1 ||
-    typeof checksum !== 'string' ||
-    !/^[a-f0-9]{64}$/u.test(checksum)
+    value.byteLength > STUDENT_PHOTO_MAX_BYTES_V1
   )
     throw new Error('student-photo-content-invalid');
-  const view = new DataView(value.buffer, value.byteOffset, value.byteLength);
-  const tag = (offset: number) => String.fromCodePoint(...value.subarray(offset, offset + 4));
-  if (
-    tag(0) !== 'RIFF' ||
-    tag(8) !== 'WEBP' ||
-    view.getUint32(4, true) + 8 !== value.byteLength ||
-    !['VP8 ', 'VP8L', 'VP8X'].includes(tag(12)) ||
-    createHash('sha256').update(value).digest('hex') !== checksum
-  )
-    throw new Error('student-photo-content-invalid');
-  return new Uint8Array(value);
+  return value;
 }
 
 /** Internal only. The caller must already hold an authorized session snapshot.
@@ -58,8 +48,7 @@ export async function readPublishedPortraitV1(
   tx: StudentPortalPostgresQueryV1,
   accountId: string,
   revision: string | null,
-  storageRead?: PortraitStorageReaderV1,
-): Promise<PortraitReadV1> {
+): Promise<PortraitLookupV1> {
   const account = portalIdV1.parse(accountId).toLowerCase();
   const expected = revision === null ? null : photoRevisionV1.parse(revision);
   const rows = await tx.unsafe(
@@ -86,33 +75,32 @@ export async function readPublishedPortraitV1(
   });
   if (expected === null) return { state: 'metadata', metadata };
   if (metadata.revision !== expected) throw new Error('student-photo-revision-mismatch');
-  if (
-    !storageRead ||
-    typeof row.storage_path !== 'string' ||
-    typeof row.portrait_sha256 !== 'string'
-  )
+  if (typeof row.storage_path !== 'string' || typeof row.portrait_sha256 !== 'string')
     throw new Error('student-photo-storage-unavailable');
-  const bytes = await storageRead({
-    path: row.storage_path,
-    byteSize: Number(row.byte_size),
-    sha256: row.portrait_sha256,
-    width: metadata.width,
-    height: metadata.height,
-  });
-  return { state: 'content', metadata, bytes: storedPortraitBytesV1(bytes, row.portrait_sha256) };
+  return {
+    state: 'located',
+    metadata,
+    object: {
+      path: row.storage_path,
+      byteSize: Number(row.byte_size),
+      sha256: row.portrait_sha256,
+      width: metadata.width,
+      height: metadata.height,
+    },
+  };
 }
 
-/** Fresh accessEnabled/calendar/block/security-version/session checks share the data snapshot. */
+/** Fresh accessEnabled/calendar/block/security-version/session checks share the data snapshot.
+ * Bytes already in flight cannot be revoked; the Storage read happens after this snapshot ends. */
 export async function readOwnPortraitV1(
   sql: StudentPortalPostgresSqlV1,
   cryptoPort: CryptoPortV1,
   token: string,
   revision: string | null,
-  storageRead?: PortraitStorageReaderV1,
   onVerifiedAccount?: (accountId: string) => Promise<void>,
-): Promise<PortraitReadV1 | null> {
+): Promise<PortraitLookupV1 | null> {
   return new SessionServiceV1(sql, cryptoPort, undefined, true, onVerifiedAccount).withAuthorized(
     token,
-    (context, tx) => readPublishedPortraitV1(tx, context.account.id, revision, storageRead),
+    (context, tx) => readPublishedPortraitV1(tx, context.account.id, revision),
   );
 }

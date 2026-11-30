@@ -2,15 +2,14 @@ import { z } from 'zod';
 import type { PortalCompositionEnvV1 } from './config-v1';
 import { portalKeysV1 } from './config-v1';
 import { portalDatabaseV1 } from './database-v1';
+import { portalServingV1 } from '../maintenance/serving-gate-v1';
 import { SessionServiceV1 } from '../auth/session-service-v1';
 import { sessionCookieTokenV1 } from '../http/auth/handler-v1';
 import { portalRequestOriginAllowedV1, portalSessionJsonV1 } from '../runtime/http-v1';
 import { readBoundedJson } from '../../http/security';
-import {
-  checkPortalOperationV1,
-  PortalRateLimitErrorV1,
-} from '../observability/operation-burst-v1';
+import { checkPortalOperationV1, portalRouteFailureV1 } from '../observability/operation-burst-v1';
 import { checkPortalAnonymousV1 } from '../observability/anonymous-peer-v1';
+import { jsonOf } from './schedule-v1';
 
 // The student's own Smecel records and the family's "Estou ciente" (attendance 0016). The whole
 // description, as the Smecel has it; the session decides the student.
@@ -35,7 +34,6 @@ const ackSchema = z.discriminatedUnion('state', [
 const bodySchema = z.object({ id: z.uuid() }).strict();
 const HIDDEN = Symbol('incidents-hidden');
 const ACK_BODY_BYTES = 256;
-const jsonOf = (raw: unknown) => (typeof raw === 'string' ? JSON.parse(raw) : raw);
 const instant = (value: string | null) => (value === null ? null : new Date(value).toISOString());
 const response = portalSessionJsonV1;
 const fail = (state: string, status: number) => response({ contractVersion: 1, state }, status);
@@ -58,7 +56,7 @@ export async function servePortalIncidentsV1(
     return fail('forbidden', 403);
   const acknowledging = new URL(request.url).pathname === '/api/student/incidents/acknowledge';
   if (request.method !== (acknowledging ? 'POST' : 'GET')) return fail('invalid-request', 405);
-  if (env.PORTAL_SERVING_ENABLED !== 'true') return fail('unavailable', 503);
+  if (!portalServingV1(env.PORTAL_SERVING_ENABLED)) return fail('unavailable', 503);
   const token = sessionCookieTokenV1(request);
   if (!token) return fail('unauthenticated', 401);
   const version = acknowledging ? await acknowledgedIdOf(request) : null;
@@ -119,8 +117,6 @@ export async function servePortalIncidentsV1(
     if (result.state === 'changed') return fail('changed', 409);
     return response({ contractVersion: 1, ...result });
   } catch (error) {
-    return error instanceof PortalRateLimitErrorV1
-      ? fail('unavailable', 429)
-      : fail('unavailable', 503);
+    return portalRouteFailureV1(error, fail);
   }
 }

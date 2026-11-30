@@ -225,7 +225,6 @@ export async function readAuditV1(
   };
 }
 
-/** The school maintenance health already covers every publication job of any scope. */
 export async function readAdminHealthV1(tx: StudentPortalPostgresQueryV1) {
   return { status: (await portalMaintenanceHealthV1(tx)).status };
 }

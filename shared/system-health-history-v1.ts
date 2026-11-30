@@ -11,7 +11,6 @@ export type PortalHistoryPointV1 = {
   servingEnabled: boolean;
   credentialsConfigured: boolean;
   maintenanceState: 'normal' | 'attention' | 'intervention';
-  publicationDue: number;
   livePending: number | null;
   waitingConnections: number;
   readDurationMs: number;
@@ -48,21 +47,23 @@ export function isHistoryBeforeV1(value: unknown): value is string | null {
 export function isHistoryRequestV1(value: unknown): value is { before: string | null } {
   return exact(value, ['before']) && isHistoryBeforeV1(value.before);
 }
+const pointKeys = [
+  'bucketAt',
+  'observedAt',
+  'servingEnabled',
+  'credentialsConfigured',
+  'maintenanceState',
+  'livePending',
+  'waitingConnections',
+  'readDurationMs',
+];
 export function isPortalHistoryPointV1(value: unknown): value is PortalHistoryPointV1 {
-  if (
-    !exact(value, [
-      'bucketAt',
-      'observedAt',
-      'servingEnabled',
-      'credentialsConfigured',
-      'maintenanceState',
-      'publicationDue',
-      'livePending',
-      'waitingConnections',
-      'readDurationMs',
-    ])
-  )
-    return false;
+  // shortcut: accepts a point with or without 'publicationDue' (legacy queue, always 0). The Portal
+  // still sends it for the Centro's previous validators; a later release drops it from the Portal
+  // and, once that is published, from here.
+  const legacy = exact(value, [...pointKeys, 'publicationDue']);
+  if (!legacy && !exact(value, pointKeys)) return false;
+  if (legacy && !count(value.publicationDue, 1001)) return false;
   if (
     typeof value.bucketAt !== 'string' ||
     !isHistoryBeforeV1(value.bucketAt) ||
@@ -76,7 +77,6 @@ export function isPortalHistoryPointV1(value: unknown): value is PortalHistoryPo
     typeof value.servingEnabled === 'boolean' &&
     typeof value.credentialsConfigured === 'boolean' &&
     oneOf(value.maintenanceState, ['normal', 'attention', 'intervention']) &&
-    count(value.publicationDue, 1001) &&
     (value.livePending === null || count(value.livePending, 1001)) &&
     count(value.waitingConnections) &&
     count(value.readDurationMs)

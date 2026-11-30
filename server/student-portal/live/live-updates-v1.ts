@@ -8,6 +8,7 @@ import {
 import type { PortalCompositionEnvV1 } from '../composition/config-v1';
 import { PortalSignalBufferV1 } from '../observability/signal-buffer-v1';
 import { answerLiveCloseV1, failLiveSocketV1 } from './live-close-v1';
+import type { LiveStubV1 } from './live-connect-v1';
 
 /** The student's security socket: the only live consumer (no admin or academic channel). */
 const socketIdentityV1 = z
@@ -76,7 +77,10 @@ function reauthorizeV1(socket: WebSocket, identity: SocketIdentityV1) {
   sendOrCloseV1(socket, JSON.stringify({ contractVersion: 1, type: 'reauthorize' }));
 }
 
-export class PortalLiveUpdatesV1 extends DurableObject<PortalCompositionEnvV1> {
+export class PortalLiveUpdatesV1
+  extends DurableObject<PortalCompositionEnvV1>
+  implements LiveStubV1
+{
   private signals: PortalSignalBufferV1 | undefined;
   constructor(ctx: DurableObjectState, env: PortalCompositionEnvV1) {
     super(ctx, env);

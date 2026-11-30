@@ -295,26 +295,6 @@ function DatabaseMetric({ portal }: Readonly<{ portal: PortalMonitorSampleV1 | n
     />
   );
 }
-function PublicationMetric({
-  maintenance,
-}: Readonly<{ maintenance: PortalMaintenanceSampleV1 | null }>) {
-  let state: HealthStateV1 = 'unknown';
-  if (maintenance) state = maintenance.backlog ? 'attention' : 'normal';
-  if (maintenance?.exhausted) state = 'critical';
-  return (
-    <Metric
-      icon={Activity}
-      title="Publicações aguardando"
-      value={maintenance ? cappedHealthCountV1(maintenance.publicationDue) : '—'}
-      state={state}
-      detail={
-        maintenance?.exhausted
-          ? 'Há publicação que esgotou as tentativas e exige verificação.'
-          : 'Itens disponíveis para processamento, sem contar tarefas futuras ou ocupadas.'
-      }
-    />
-  );
-}
 function LiveMetric({ maintenance }: Readonly<{ maintenance: PortalMaintenanceSampleV1 | null }>) {
   let state: HealthStateV1 = 'unknown';
   if (maintenance?.liveOutboxAvailable) state = maintenance.liveBacklog ? 'attention' : 'normal';
@@ -343,13 +323,6 @@ function LockMetric({ maintenance }: Readonly<{ maintenance: PortalMaintenanceSa
 }
 function QueueTable({ maintenance }: Readonly<{ maintenance: PortalMaintenanceSampleV1 | null }>) {
   const queueRows = [
-    {
-      id: 'publication',
-      name: 'Publicações prontas para processamento',
-      value: maintenance ? cappedHealthCountV1(maintenance.publicationDue) : '—',
-      age: maintenance ? wait(maintenance.oldestPublicationDueMs) : '—',
-      detail: 'Itens já vencidos e sem execução protegida por outra operação.',
-    },
     {
       id: 'live',
       name: 'Avisos de atualização pendentes',
@@ -448,7 +421,6 @@ function Workspace({ onDenied }: Readonly<{ onDenied: () => void }>) {
         <PublicEntryMetric entry={current?.publicEntry ?? null} />
         <PortalAccessMetric portal={portal} />
         <DatabaseMetric portal={portal} />
-        <PublicationMetric maintenance={maintenance} />
         <LiveMetric maintenance={maintenance} />
         <LockMetric maintenance={maintenance} />
       </div>

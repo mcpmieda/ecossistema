@@ -28,10 +28,6 @@ const m = (): PortalMaintenanceSampleV1 => ({
   liveOutboxAvailable: true,
   expiredIp: 0,
   expiredAudit: 0,
-  backlog: false,
-  exhausted: false,
-  publicationDue: 0,
-  oldestPublicationDueMs: 0,
   liveBacklog: false,
   livePending: 0,
   liveRetrying: 0,
@@ -60,6 +56,12 @@ const delay = (ms = 8) => new Promise<void>((resolve) => setTimeout(resolve, ms)
 test('closed aggregate contract accepts valid zeros', () => {
   assert.ok(isSystemHealthSnapshotV1(snapshot()));
   assert.ok(isPortalMaintenanceSampleV1(m()));
+});
+test('accepts a sample with or without the four constant legacy queue keys', () => {
+  const legacy = { backlog: false, exhausted: false, publicationDue: 0, oldestPublicationDueMs: 0 };
+  assert.ok(isPortalMaintenanceSampleV1({ ...m(), ...legacy }));
+  assert.equal(isPortalMaintenanceSampleV1({ ...m(), ...legacy, publicationDue: 1002 }), false);
+  assert.equal(isPortalMaintenanceSampleV1({ ...m(), publicationDue: 0 }), false);
 });
 for (const field of ['studentId', 'name', 'cookie', 'sql', 'token', 'rawError', 'ip'])
   test(`rejects unexpected private field ${field}`, () => {

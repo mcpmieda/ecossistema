@@ -55,6 +55,19 @@ it('still reads a calendar saved before the rule', () => {
   expect(schoolCalendarDaysV1.safeParse([{ date: '2026-06-07', kind: 'letivo' }]).success).toBe(
     true,
   );
+  // The legacy Sunday is not a school day, so it does not count against the 200 either.
+  const weekdays: { date: string; kind: 'letivo' }[] = [];
+  for (let day = Date.UTC(2026, 1, 2); weekdays.length < 200; day += 86_400_000) {
+    const date = new Date(day);
+    if (date.getUTCDay() >= 1 && date.getUTCDay() <= 5)
+      weekdays.push({ date: date.toISOString().slice(0, 10), kind: 'letivo' });
+  }
+  expect(
+    schoolCalendarDaysV1.safeParse([...weekdays, { date: '2026-01-04', kind: 'letivo' }]).success,
+  ).toBe(true);
+  expect(
+    schoolCalendarDaysV1.safeParse([...weekdays, { date: '2026-01-05', kind: 'letivo' }]).success,
+  ).toBe(false);
 });
 
 it('refuses an evento com aula on a Sunday', () => {

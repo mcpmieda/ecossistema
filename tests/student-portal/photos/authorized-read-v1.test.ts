@@ -31,7 +31,6 @@ const cryptography = new PortalCryptoV1(
 const tokenA = cryptography.randomToken(32),
   tokenB = cryptography.randomToken(32);
 const school = { kind: 'school', academicYear: 2026 } as const;
-const storageRead = async () => syntheticWebpV1();
 
 beforeAll(async () => {
   pg = new PGlite();
@@ -141,31 +140,33 @@ it('uses the real SessionService for metadata and content, with independent acco
     .find((query) => query.includes('JOIN student_photos.portal_delivery_v1'))!
     .split('FROM')[0]!;
   expect(selection).not.toContain('authorization_reference');
-  const image = await readOwnPortraitV1(
-    sql,
-    cryptography,
-    tokenA,
-    photoRevisionFixtureV1,
-    storageRead,
-  );
-  expect(image?.state).toBe('content');
-  if (image?.state === 'content') expect(image.bytes).toEqual(syntheticWebpV1());
+  // Only the approved object to read: its bytes are fetched after this snapshot ends.
+  expect(await readOwnPortraitV1(sql, cryptography, tokenA, photoRevisionFixtureV1)).toEqual({
+    state: 'located',
+    metadata: expect.objectContaining({ accountId: owners[0]!.id }),
+    object: {
+      path: `legacy/${owners[0]!.student_uid}/${syntheticPhotoHashV1}.webp`,
+      byteSize: syntheticWebpV1().length,
+      sha256: syntheticPhotoHashV1,
+      width: 3,
+      height: 4,
+    },
+  });
 });
 
 it('does not authorize another student by UID knowledge or another valid photo revision', async () => {
-  expect(
-    await readOwnPortraitV1(sql, cryptography, tokenA, otherPhotoRevisionV1, storageRead),
-  ).toEqual({ state: 'absent' });
-  expect(
-    await readOwnPortraitV1(sql, cryptography, tokenB, photoRevisionFixtureV1, storageRead),
-  ).toEqual({ state: 'absent' });
+  expect(await readOwnPortraitV1(sql, cryptography, tokenA, otherPhotoRevisionV1)).toEqual({
+    state: 'absent',
+  });
+  expect(await readOwnPortraitV1(sql, cryptography, tokenB, photoRevisionFixtureV1)).toEqual({
+    state: 'absent',
+  });
   expect(
     await readOwnPortraitV1(
       sql,
       cryptography,
       cryptography.randomToken(32),
       photoRevisionFixtureV1,
-      storageRead,
     ),
   ).toBeNull();
 });
@@ -182,9 +183,7 @@ it.each([
   'UPDATE gradebook.vinculo SET situacao=5',
 ])('refuses delivery after %s, before selecting photo data', async (statement) => {
   await pg.exec(statement);
-  expect(
-    await readOwnPortraitV1(sql, cryptography, tokenA, photoRevisionFixtureV1, storageRead),
-  ).toBeNull();
+  expect(await readOwnPortraitV1(sql, cryptography, tokenA, photoRevisionFixtureV1)).toBeNull();
   expect(statements.some((query) => query.includes('JOIN student_photos.portal_delivery_v1'))).toBe(
     false,
   );
@@ -202,9 +201,7 @@ it('refuses accessEnabled=false with the existing policy service, not a separate
     value: { accessEnabled: false },
   });
   statements = [];
-  expect(
-    await readOwnPortraitV1(sql, cryptography, tokenA, photoRevisionFixtureV1, storageRead),
-  ).toBeNull();
+  expect(await readOwnPortraitV1(sql, cryptography, tokenA, photoRevisionFixtureV1)).toBeNull();
   expect(statements.some((query) => query.includes('JOIN student_photos.portal_delivery_v1'))).toBe(
     false,
   );
@@ -217,13 +214,6 @@ it.each([
 ])('withholds delivery for %s without revoking the student session', async (change) => {
   await pg.exec('UPDATE student_photos.portal_delivery_v1 SET ' + change);
   expect(await readOwnPortraitV1(sql, cryptography, tokenA, null)).toEqual({ state: 'absent' });
-});
-
-it('rejects corrupt stored bytes without returning them as an image', async () => {
-  await pg.exec("UPDATE student_photos.portal_delivery_v1 SET portrait_sha256=repeat('0',64)");
-  await expect(
-    readOwnPortraitV1(sql, cryptography, tokenA, photoRevisionFixtureV1, storageRead),
-  ).rejects.toThrow('student-photo-content-invalid');
 });
 
 it('aggregates verified sessions of A, keeps B independent and leaves logout usable after a read block', async () => {
@@ -241,35 +231,31 @@ it('aggregates verified sessions of A, keeps B independent and leaves logout usa
     }),
   };
   const gate = (accountId: string) => checkPortalOperationV1(limiter, 'photo', accountId);
-  expect((await readOwnPortraitV1(sql, cryptography, tokenA, null, storageRead, gate))?.state).toBe(
-    'metadata',
-  );
+  expect((await readOwnPortraitV1(sql, cryptography, tokenA, null, gate))?.state).toBe('metadata');
   statements = [];
   await expect(
-    readOwnPortraitV1(sql, cryptography, secondTokenA, null, storageRead, gate),
+    readOwnPortraitV1(sql, cryptography, secondTokenA, null, gate),
   ).rejects.toMatchObject({ state: 'rate-limited' });
   expect(statements.some((query) => query.includes('JOIN student_photos.portal_delivery_v1'))).toBe(
     false,
   );
-  expect((await readOwnPortraitV1(sql, cryptography, tokenB, null, storageRead, gate))?.state).toBe(
-    'metadata',
-  );
+  expect((await readOwnPortraitV1(sql, cryptography, tokenB, null, gate))?.state).toBe('metadata');
   expect(new Set(limiter.limit.mock.calls.map(([input]) => input.key)).size).toBe(2);
   const logoutGuard = vi.fn(async (id: string) => {
     expect(id).toBe(owners[0]!.id);
   });
   await new SessionServiceV1(sql, cryptography).logout(tokenA, crypto.randomUUID(), logoutGuard);
   expect(logoutGuard).toHaveBeenCalledTimes(1);
-  expect(await readOwnPortraitV1(sql, cryptography, tokenA, null, storageRead, gate)).toBeNull();
+  expect(await readOwnPortraitV1(sql, cryptography, tokenA, null, gate)).toBeNull();
   expect(limiter.limit).toHaveBeenCalledTimes(3);
 });
 
 it('does not leak content or revoke the session when its required limiter is unavailable', async () => {
   const missing = (id: string) => checkPortalOperationV1(undefined, 'photo', id);
   statements = [];
-  await expect(
-    readOwnPortraitV1(sql, cryptography, tokenA, null, storageRead, missing),
-  ).rejects.toMatchObject({ state: 'unavailable' });
+  await expect(readOwnPortraitV1(sql, cryptography, tokenA, null, missing)).rejects.toMatchObject({
+    state: 'unavailable',
+  });
   expect(statements.some((query) => query.includes('JOIN student_photos.portal_delivery_v1'))).toBe(
     false,
   );

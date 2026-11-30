@@ -60,23 +60,6 @@ export interface ChallengeRecordV1 {
   expiresAt: string;
   consumedAt: string | null;
 }
-export interface RevisionEventV1 {
-  eventId: string;
-  academicYear: 2026;
-  studentIds: readonly number[];
-  dataVersion: string;
-  cause: 'relation' | 'marks' | 'council' | 'academic-policy';
-  occurredAt: string;
-}
-export interface PublicationJobV1 {
-  id: string;
-  accountId: string;
-  target: RevisionsV1;
-  state: 'queued' | 'running' | 'done' | 'failed';
-  attempts: number;
-  nextAttemptAt: string;
-  leaseUntil: string | null;
-}
 export interface CredentialRecordV1 {
   accountId: string;
   credentialId: string;
@@ -112,8 +95,6 @@ export interface PortalTransactionV1 {
   lockAcademicYear(year: 2026, mode?: 'exclusive' | 'shared'): Promise<void>;
   lockAccounts(accountIdsSorted: readonly string[]): Promise<void>;
   findAccount(id: string): Promise<AccountRecordV1 | null>;
-  findByLink(link: AcademicLinkV1): Promise<AccountRecordV1 | null>;
-  insertAccount(record: AccountRecordV1): Promise<'created' | 'existing'>;
   compareAndSetAccount(record: AccountRecordV1, expectedVersion: number): Promise<boolean>;
   saveSession(record: SessionRecordV1): Promise<void>;
   revokeSessions(scope: ScopeV1, revokedAt: string, sessionId?: string): Promise<number>;
@@ -138,12 +119,9 @@ export interface PortalTransactionV1 {
     expectedVersion: number,
     closedAt: string,
   ): Promise<{ studentId: number; version: number }>;
-  appendRevision(event: RevisionEventV1): Promise<void>;
-  enqueuePublication(job: PublicationJobV1): Promise<'created' | 'existing'>;
 }
 export interface PersistencePortV1 {
   transaction<T>(operation: (tx: PortalTransactionV1) => Promise<T>): Promise<T>;
-  findSessionByHash(hash: string): Promise<SessionRecordV1 | null>;
 }
 export interface EffectivePolicyPortV1 {
   read(scope: ScopeV1): Promise<EffectiveSettingsV1>;

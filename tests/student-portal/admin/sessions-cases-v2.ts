@@ -271,6 +271,45 @@ export function sessionsCasesV2(
       );
       expect(get().calls()).toBe(0);
     });
+    it('revokes a class of 30 accounts in a bounded number of queries, auditing each account once', async () => {
+      await get().admin.unsafe(
+        `INSERT INTO student_portal.session(id,account_id,token_hash,security_version,created_at,expires_at,persistent)
+        SELECT ('75610000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,
+          ('74600000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,'synthetic-756-class-'||n,0,
+          now()-interval '1 hour',now()+interval '1 day',false FROM generate_series(1,30) n`,
+      );
+      const total = async () =>
+        Number(
+          (
+            await get().admin.unsafe('SELECT sum(version)::text AS v FROM student_portal.account')
+          )[0]!.v,
+        );
+      const before = await read();
+      const versions = await total();
+      get().resetCalls();
+      const result = await readApiV2(get().sql).command(
+        { ...readContextV2(), capability: 'platform.settings.write' },
+        {
+          contractVersion: 1,
+          operation: 'sessions-revoke',
+          scope: READ_CLASS_V2,
+          expectedVersion: before.version,
+          idempotencyKey: crypto.randomUUID(),
+          confirmed: true,
+        },
+      );
+      expect(result.state).toBe('committed');
+      expect(get().calls()).toBeLessThanOrEqual(16);
+      expect(await total()).toBe(versions + 30);
+      expect(
+        (
+          await get().admin.unsafe(
+            "SELECT count(DISTINCT account_id)::integer AS n FROM student_portal.audit_event WHERE kind='session-revoked'",
+          )
+        )[0]!.n,
+      ).toBe(30);
+      expect((await read()).revocableCount).toBe(0);
+    });
     it.each(['individual', 'account', 'class'] as const)(
       'rechecks real revocation CAS, write permission and receipt replay for %s',
       async (mode) => {

@@ -1078,12 +1078,15 @@ describe('terminal auth result and audited refusal reasons (#1207)', () => {
       expect(serialized).not.toContain(secret);
   });
 
-  it('reports the service rate limit as blocked and an unknown card as denied', async () => {
-    const limited = new AuthServiceV1(sql, cryptoPort, 1, risk, undefined, async () => false);
+  it('reports the durable attempt block as blocked and an unknown card as denied', async () => {
+    await activate();
+    await pg.exec(`INSERT INTO student_portal.auth_attempt(account_id,failures,window_started_at,blocked_until)
+      SELECT id,5,statement_timestamp(),statement_timestamp()+interval '1 hour' FROM student_portal.account
+      ON CONFLICT (account_id) DO UPDATE SET failures=5,blocked_until=excluded.blocked_until`);
     expect(
       (
         await capture(() =>
-          limited.login({ contractVersion: 1, qr, password: '482913', keepConnected: false }, id()),
+          auth.login({ contractVersion: 1, qr, password: '482913', keepConnected: false }, id()),
         )
       ).logged,
     ).toEqual([{ event, step: 'login', outcome: 'blocked' }]);

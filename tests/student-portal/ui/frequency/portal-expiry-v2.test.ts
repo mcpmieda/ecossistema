@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   effectiveExpiry: '2026-10-14T13:00:00.000Z',
   showFrequency: true,
   showSchedule: false,
+  limit: null as null | 'rate-limited' | 'unavailable',
 }));
 const accountId = '11111111-1111-4111-8111-111111111111';
 const sessionId = '22222222-2222-4222-8222-222222222222';
@@ -33,7 +34,12 @@ vi.mock(
       await importOriginal<
         typeof import('../../../../server/student-portal/observability/operation-burst-v1')
       >();
-    return { ...actual, checkPortalOperationV1: async () => {} };
+    return {
+      ...actual,
+      checkPortalOperationV1: async () => {
+        if (mocks.limit) throw new actual.PortalRateLimitErrorV1(mocks.limit);
+      },
+    };
   },
 );
 vi.mock('../../../../server/student-portal/auth/session-service-v1', () => ({
@@ -70,10 +76,31 @@ const env = {
 } satisfies PortalCompositionEnvV1;
 // The school's today in every read (attendance 0012); after the synthetic days of October.
 const TODAY = '2026-10-22';
-const request = () => new Request(env.PORTAL_ORIGIN + '/api/student/frequency?month=2026-10');
+const request = () => new Request(env.PORTAL_ORIGIN + '/api/student/frequency?year=2026');
+/** October of the yearly answer, with the year's own fields (today, year, last reading). */
+async function october(response: Response) {
+  const { months, ...year } = (await response.json()) as {
+    months: { month: string }[];
+  } & Record<string, unknown>;
+  return { ...year, ...months.find((month) => month.month === '2026-10') };
+}
 beforeEach(() => {
   mocks.unsafe.mockReset();
   mocks.showFrequency = true;
+  mocks.limit = null;
+});
+
+it('answers 429 with Retry-After only for a reached limit and 503 for an unavailable limiter', async () => {
+  mocks.limit = 'rate-limited';
+  const limited = await servePortalFrequencyV2(request(), env);
+  expect(limited.status).toBe(429);
+  expect(limited.headers.get('Retry-After')).toBe('60');
+  expect(await limited.json()).toEqual({ contractVersion: 2, state: 'unavailable' });
+  mocks.limit = 'unavailable';
+  const unavailable = await servePortalFrequencyV2(request(), env);
+  expect(unavailable.status).toBe(503);
+  expect(unavailable.headers.get('Retry-After')).toBeNull();
+  expect(mocks.unsafe).not.toHaveBeenCalled();
 });
 
 it('refuses the read without touching attendance data when the Frequência policy is off', async () => {
@@ -132,7 +159,7 @@ it('returns a private incomplete summary only while the effective session remain
     .mockResolvedValueOnce([{ active: true }]);
   const result = await servePortalFrequencyV2(request(), env);
   expect(result.status).toBe(200);
-  expect(await result.json()).toMatchObject({
+  expect(await october(result)).toMatchObject({
     contractVersion: 2,
     state: 'ready',
     coverage: 'unavailable',
@@ -178,7 +205,7 @@ it('counts lessons, absences and justified absences from complete Smecel lesson 
     ])
     .mockResolvedValueOnce([{ active: true }]);
   const result = await servePortalFrequencyV2(request(), env);
-  expect(await result.json()).toMatchObject({
+  expect(await october(result)).toMatchObject({
     coverage: 'reliable',
     denominator: 11,
     absences: 1,
@@ -202,7 +229,7 @@ it('counts lessons, absences and justified absences from complete Smecel lesson 
       },
     ])
     .mockResolvedValueOnce([{ active: true }]);
-  expect(await (await servePortalFrequencyV2(request(), env)).json()).toMatchObject({
+  expect(await october(await servePortalFrequencyV2(request(), env))).toMatchObject({
     coverage: 'incomplete',
     denominator: null,
     percentage: null,
@@ -227,7 +254,7 @@ it('counts lessons, absences and justified absences from complete Smecel lesson 
       },
     ])
     .mockResolvedValueOnce([{ active: true }]);
-  const tombstoned = (await (await servePortalFrequencyV2(request(), env)).json()) as {
+  const tombstoned = (await october(await servePortalFrequencyV2(request(), env))) as {
     days: { date: string }[];
   };
   expect(tombstoned).toMatchObject({
@@ -241,7 +268,7 @@ it('counts lessons, absences and justified absences from complete Smecel lesson 
 
 it('rejects a caller-provided student UID before reading any private origins', async () => {
   const result = await servePortalFrequencyV2(
-    new Request(env.PORTAL_ORIGIN + '/api/student/frequency?month=2026-10&studentUid=' + accountId),
+    new Request(env.PORTAL_ORIGIN + '/api/student/frequency?year=2026&studentUid=' + accountId),
     env,
   );
   expect(result.status).toBe(403);
@@ -296,7 +323,7 @@ it("never counts today, adds the year up to now and gives the class's last readi
   // Today (07/10) is half read and has an absence and a justified one: neither its lessons nor its
   // marks count, and the month stays reliable. The year: September's 5 lessons and 1 X plus
   // October's 5. Today's marks are still shown.
-  expect(await (await servePortalFrequencyV2(request(), env)).json()).toMatchObject({
+  expect(await october(await servePortalFrequencyV2(request(), env))).toMatchObject({
     today: '2026-10-07',
     coverage: 'reliable',
     denominator: 5,
@@ -316,7 +343,7 @@ it("never counts today, adds the year up to now and gives the class's last readi
       read([day('2026-09-30', [1, 2, 3], false), day('2026-10-06', [1, 2, 3, 4, 5])]),
     )
     .mockResolvedValueOnce([{ active: true }]);
-  expect(await (await servePortalFrequencyV2(request(), env)).json()).toMatchObject({
+  expect(await october(await servePortalFrequencyV2(request(), env))).toMatchObject({
     coverage: 'reliable',
     denominator: 5,
     year: null,
@@ -327,7 +354,7 @@ it("never counts today, adds the year up to now and gives the class's last readi
       read([day('2026-10-06', [1, 2, 3, 4, 5]), day('2026-11-03', [1, 2], false)]),
     )
     .mockResolvedValueOnce([{ active: true }]);
-  expect(await (await servePortalFrequencyV2(request(), env)).json()).toMatchObject({
+  expect(await october(await servePortalFrequencyV2(request(), env))).toMatchObject({
     year: { lessons: 5, absences: 0 },
   });
 });
@@ -388,8 +415,8 @@ it('answers the whole year so far in one read (?year=2026), month by month, on t
     ['2026-02', 5],
     ['2026-03', 5],
   ]);
-  // Only one of the two forms, and only this year.
-  for (const query of ['?year=2025', '?year=2026&month=2026-03', '?year=all'])
+  // Only the whole year, and only this year.
+  for (const query of ['?year=2025', '?year=2026&month=2026-03', '?year=all', '?month=2026-10'])
     expect(
       (
         await servePortalFrequencyV2(
@@ -412,7 +439,7 @@ it("adds the days without school, each lesson's time and, with the Horário on, 
     classes: [
       {
         label: '6º ANO A - MATUTINO',
-        observedAt: 'x',
+        observedAt: '2026-10-22T10:00:00Z',
         lessons: [{ weekday: 1, slot: 3, subject: 'MATEMATICA' }],
       },
     ],

@@ -95,9 +95,6 @@ export async function startPopulationV1(
         WHERE scope_key='school:2026' RETURNING field_key`);
       if (!schoolFieldCountValidV1(advanced.length))
         throw new Error('student-portal-policy-defaults-unavailable');
-      await tx.unsafe(
-        "UPDATE student_portal.publication_job SET state='failed',lease_until=NULL,updated_at=statement_timestamp() WHERE state IN ('queued','running')",
-      );
     }
     const synchronized = await tx.unsafe(
       'SELECT * FROM student_portal.synchronize_profiles_v1(true)',

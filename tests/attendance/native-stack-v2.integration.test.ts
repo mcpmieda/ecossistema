@@ -10,7 +10,6 @@ import {
 } from '../../server/gradebook/persistence/postgres/postgres-database-v1';
 import {
   createFrequencyServiceV2,
-  portalFrequencySummaryV2,
   portalFrequencyYearV2,
   summarizeFrequencyPublicOriginsV2,
   withLessonDaysV2,
@@ -311,13 +310,14 @@ native('frequency V2 complete native migration stack', () => {
     expect(year.origins).toEqual(frequency.origins);
     expect(year.days).toEqual(frequency.days);
     expect(new Date(year.lastReadAt!).toISOString()).toBe('2026-01-10T12:00:00.000Z');
-    const january = portalFrequencySummaryV2(year, '2026-01');
-    expect(january).toMatchObject({
+    const yearly = portalFrequencyYearV2(year);
+    expect(yearly.months[0]).toMatchObject({
+      month: '2026-01',
       absences: 1,
       denominator: 1,
       coverage: 'reliable',
-      year: { lessons: 1, absences: 1 },
     });
+    expect(yearly.year).toEqual({ lessons: 1, absences: 1 });
     expect((await yearRead(crypto.randomUUID()))[0]!.frequency).toBeNull();
     for (const [from, to] of [
       ['2026-03', '2026-02'],

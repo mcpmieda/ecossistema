@@ -1,13 +1,17 @@
 import { z } from 'zod';
 import { trustedAdminContextV1 } from '../../../shared/student-portal-contracts/admin-v1';
 import type { FailureV1 } from '../../../shared/student-portal-contracts/core-v1';
-import type { AdminOperationV1 } from '../../../shared/student-portal-contracts/ports-v1';
+import type {
+  AdminOperationV1,
+  TrustedAdminContextV1,
+} from '../../../shared/student-portal-contracts/ports-v1';
 import {
   checkPortalOperationV1,
   PortalRateLimitErrorV1,
 } from '../observability/operation-burst-v1';
 import { portalFailureV1 } from '../runtime/http-v1';
 import type { PortalCompositionEnvV1 } from './config-v1';
+import { portalContextFreshV1 } from './monitoring-v1';
 
 const operationSchema = z.enum(['read', 'import', 'write', 'export', 'revoke']);
 const bindings = {
@@ -27,22 +31,25 @@ export async function limitAdminOperationV1(
   const trusted = trustedAdminContextV1.safeParse(context);
   const family = operationSchema.safeParse(operation);
   if (!trusted.success || !family.success) return portalFailureV1('forbidden');
+  if (!portalContextFreshV1(env, trusted.data, ['production', 'local']))
+    return { ...portalFailureV1('forbidden'), requestId: trusted.data.requestId };
+  return limitTrustedOperationV1(env, trusted.data, family.data);
+}
+
+/** The per-actor budget of a context its caller has already validated. */
+export async function limitTrustedOperationV1(
+  env: PortalCompositionEnvV1,
+  trusted: TrustedAdminContextV1,
+  family: AdminOperationV1,
+): Promise<FailureV1 | null> {
   const fail = (state: FailureV1['state'], retryAfterSeconds?: number): FailureV1 => ({
     ...portalFailureV1(state),
-    requestId: trusted.data.requestId,
+    requestId: trusted.requestId,
     ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
   });
-  const age = Date.now() - Date.parse(trusted.data.authenticatedAt);
-  if (
-    !['production', 'local'].includes(env.PORTAL_ENVIRONMENT) ||
-    trusted.data.tenantId.toLowerCase() !== env.PORTAL_ADMIN_TENANT_ID.toLowerCase() ||
-    age < 0 ||
-    age > 300_000
-  )
-    return fail('forbidden');
   try {
-    const subject = `${trusted.data.tenantId.toLowerCase()}:${trusted.data.actorId.toLowerCase()}`;
-    await checkPortalOperationV1(env[bindings[family.data]], `admin-${family.data}`, subject);
+    const subject = `${trusted.tenantId.toLowerCase()}:${trusted.actorId.toLowerCase()}`;
+    await checkPortalOperationV1(env[bindings[family]], `admin-${family}`, subject);
     return null;
   } catch (error) {
     if (error instanceof PortalRateLimitErrorV1) return fail(error.state, error.retryAfterSeconds);

@@ -1,4 +1,3 @@
-import { AUDIT_IP_MASK_V1, AUDIT_IP_SOURCE_V1 } from '../observability/audit-context-v1';
 import { z } from 'zod';
 import { STUDENT_NAME_MAX_LENGTH_V1 } from '../../../shared/student-identity/student-identity-v1';
 import { ensureCanonicalPinV1 } from '../birth-year/canonical-pin-v1';
@@ -11,6 +10,7 @@ import { PORTAL_ORIGIN_V1 } from '../../../shared/student-portal-contracts/core-
 import { qrUrlV1 } from '../../../shared/student-portal-contracts/auth-v1';
 import type { CryptoPortV1 } from '../../../shared/student-portal-contracts/ports-v1';
 import {
+  appendAuditEventsV1,
   boundSqlV1,
   receiptExpiresAtV1,
   replayReceiptV1,
@@ -200,27 +200,7 @@ export async function qrBatchV1(
         [json, now.toISOString()],
       );
     }
-    await tx.unsafe(
-      `INSERT INTO student_portal.audit_event(event_id,occurred_at,actor_id,account_id,scope_json,kind,result,request_id,version,masked_ip,raw_ip,ip_expires_at)
-      SELECT event_id,occurred_at,actor_id,account_id,scope_json,kind,'success',request_id,version,${AUDIT_IP_MASK_V1},client_ip,
-        CASE WHEN client_ip IS NOT NULL THEN occurred_at+interval '90 days' END
-        FROM jsonb_to_recordset($1::text::jsonb) AS e(event_id uuid,occurred_at timestamptz,actor_id uuid,account_id uuid,
-          scope_json jsonb,kind text,request_id uuid,version bigint) CROSS JOIN ${AUDIT_IP_SOURCE_V1}`,
-      [
-        JSON.stringify(
-          audits.map((event) => ({
-            event_id: event.eventId,
-            occurred_at: event.at,
-            actor_id: event.actorId,
-            account_id: event.accountId,
-            scope_json: event.scope,
-            kind: event.kind,
-            request_id: event.requestId,
-            version: event.version,
-          })),
-        ),
-      ],
-    );
+    await appendAuditEventsV1(tx, audits);
     const version = await accountsScopeVersionV1(tx);
     await store.saveIdempotency({
       key: command.idempotencyKey,

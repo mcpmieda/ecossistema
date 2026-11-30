@@ -6,10 +6,6 @@ export type PortalMaintenanceSampleV1 = {
   liveOutboxAvailable: boolean;
   expiredIp: number;
   expiredAudit: number;
-  backlog: boolean;
-  exhausted: boolean;
-  publicationDue: number;
-  oldestPublicationDueMs: number;
   liveBacklog: boolean;
   livePending: number;
   liveRetrying: number;
@@ -70,10 +66,6 @@ const maintenanceKeys = [
   'liveOutboxAvailable',
   'expiredIp',
   'expiredAudit',
-  'backlog',
-  'exhausted',
-  'publicationDue',
-  'oldestPublicationDueMs',
   'liveBacklog',
   'livePending',
   'liveRetrying',
@@ -81,19 +73,31 @@ const maintenanceKeys = [
   'waitingConnections',
   'oldestWaitingQueryMs',
 ] as const;
-export function isPortalMaintenanceSampleV1(value: unknown): value is PortalMaintenanceSampleV1 {
-  if (!record(value) || !exact(value, maintenanceKeys)) return false;
+// shortcut: accepts a sample with or without the four constant keys of the legacy publication_job
+// queue. The Portal still emits them (it is deployed before the Centro, whose previous validators
+// require them); a later release drops them from the Portal and, once that is published, from here.
+const legacyMaintenanceKeys = ['backlog', 'exhausted', 'publicationDue', 'oldestPublicationDueMs'];
+function legacyMaintenanceV1(value: Record<string, unknown>): boolean {
   return (
+    typeof value.backlog === 'boolean' &&
+    typeof value.exhausted === 'boolean' &&
+    integer(value.publicationDue, 1001) &&
+    number(value.oldestPublicationDueMs)
+  );
+}
+export function isPortalMaintenanceSampleV1(value: unknown): value is PortalMaintenanceSampleV1 {
+  if (!record(value)) return false;
+  const legacy = Object.hasOwn(value, 'publicationDue');
+  if (!exact(value, legacy ? [...maintenanceKeys, ...legacyMaintenanceKeys] : maintenanceKeys))
+    return false;
+  return (
+    (!legacy || legacyMaintenanceV1(value)) &&
     oneOf(value.status, ['normal', 'attention', 'intervention']) &&
-    ['liveOutboxAvailable', 'backlog', 'exhausted', 'liveBacklog'].every(
-      (key) => typeof value[key] === 'boolean',
-    ) &&
+    ['liveOutboxAvailable', 'liveBacklog'].every((key) => typeof value[key] === 'boolean') &&
     ['expiredIp', 'expiredAudit'].every((key) => integer(value[key], 101)) &&
-    ['publicationDue', 'livePending', 'liveRetrying'].every((key) => integer(value[key], 1001)) &&
+    ['livePending', 'liveRetrying'].every((key) => integer(value[key], 1001)) &&
     integer(value.waitingConnections) &&
-    ['oldestPublicationDueMs', 'oldestLiveDueMs', 'oldestWaitingQueryMs'].every((key) =>
-      number(value[key]),
-    )
+    ['oldestLiveDueMs', 'oldestWaitingQueryMs'].every((key) => number(value[key]))
   );
 }
 export function isPortalMonitorSampleV1(value: unknown): value is PortalMonitorSampleV1 {

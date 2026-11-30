@@ -5,7 +5,10 @@ import {
   isPortalHistoryV1,
   type PortalHistoryV1,
 } from '../../../shared/system-health-history-v1';
-import { isPortalMaintenanceSampleV1 } from '../../../shared/system-health-v1';
+import {
+  isPortalMaintenanceSampleV1,
+  type PortalMaintenanceSampleV1,
+} from '../../../shared/system-health-v1';
 import type {
   StudentPortalPostgresQueryV1,
   StudentPortalPostgresSqlV1,
@@ -36,7 +39,9 @@ export async function cleanupPortalHistoryV1(sql: StudentPortalPostgresSqlV1): P
 export async function recordPortalHistoryV1(
   sql: StudentPortalPostgresSqlV1,
   config: { servingEnabled: boolean; credentialsConfigured: boolean },
-  readMaintenance = portalMaintenanceHealthV1,
+  readMaintenance: (
+    tx: StudentPortalPostgresQueryV1,
+  ) => Promise<PortalMaintenanceSampleV1> = portalMaintenanceHealthV1,
 ): Promise<void> {
   await sql.begin(async (tx) => {
     await timeouts(tx);
@@ -50,16 +55,18 @@ export async function recordPortalHistoryV1(
     const maintenance = await readMaintenance(tx);
     if (!isPortalMaintenanceSampleV1(maintenance)) throw new Error('health-history-unavailable');
     const duration = Math.min(2_147_483_647, Math.max(0, Date.now() - started));
+    // shortcut: publication_due (legacy queue) is written as 0 and still read into each point for
+    // the Centro's previous validators; after observability/0003 gives it a default and the
+    // Centro with tolerant validators is published, drop it here and then the column itself.
     await tx.unsafe(
       `INSERT INTO system_health.portal_sample_v1
       (serving_enabled, credentials_configured, maintenance_state, publication_due,
        live_pending, waiting_connections, read_duration_ms)
-      VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (bucket_at) DO NOTHING`,
+      VALUES ($1,$2,$3,0,$4,$5,$6) ON CONFLICT (bucket_at) DO NOTHING`,
       [
         config.servingEnabled,
         config.credentialsConfigured,
         maintenance.status,
-        maintenance.publicationDue,
         maintenance.liveOutboxAvailable ? maintenance.livePending : null,
         maintenance.waitingConnections,
         duration,
@@ -74,8 +81,7 @@ export async function readPortalHistoryV1(
 ): Promise<PortalHistoryV1> {
   if (!isHistoryBeforeV1(before)) throw new Error('health-history-invalid-request');
   return sql.begin(async (tx) => {
-    await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
-    await timeouts(tx);
+    await timeouts(tx, true);
     const clock = await tx.unsafe(`SELECT ${instantSql('transaction_timestamp()')} AS now`);
     const generatedAt = clock[0]?.now;
     if (typeof generatedAt !== 'string') throw new Error('health-history-unavailable');

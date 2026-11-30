@@ -4,21 +4,30 @@ import {
   type PortalMonitorSampleV1,
 } from '../../../shared/system-health-v1';
 import { portalMaintenanceHealthV1 } from '../observability/maintenance-health-v1';
+import { boundedHealthTransactionV1 } from '../observability/signal-store-v1';
 import { portalDatabaseV1 } from './database-v1';
 import { portalKeysV1, type PortalCompositionEnvV1 } from './config-v1';
+
+/** The private RPC boundary every ADM capability shares: a context signed in the last 5 minutes,
+ * for this Portal's tenant and environment. Only the rate limiter RPC also answers 'local'. */
+export function portalContextFreshV1(
+  env: PortalCompositionEnvV1,
+  context: { authenticatedAt: string; tenantId: string },
+  environments: readonly string[] = ['production'],
+): boolean {
+  const age = Date.now() - Date.parse(context.authenticatedAt);
+  return (
+    environments.includes(env.PORTAL_ENVIRONMENT) &&
+    age >= 0 &&
+    age <= 300_000 &&
+    context.tenantId.toLowerCase() === env.PORTAL_ADMIN_TENANT_ID?.toLowerCase()
+  );
+}
 
 /** Shared authority boundary for the private current-sample and history RPCs. */
 export function assertPortalMonitoringContextV1(env: PortalCompositionEnvV1, input: unknown): void {
   const parsed = trustedAdminContextV1.safeParse(input);
-  if (!parsed.success) throw new Error('portal-monitor-forbidden');
-  const context = parsed.data;
-  const age = Date.now() - Date.parse(context.authenticatedAt);
-  if (
-    env.PORTAL_ENVIRONMENT !== 'production' ||
-    age < 0 ||
-    age > 300_000 ||
-    context.tenantId.toLowerCase() !== env.PORTAL_ADMIN_TENANT_ID?.toLowerCase()
-  )
+  if (!parsed.success || !portalContextFreshV1(env, parsed.data))
     throw new Error('portal-monitor-forbidden');
 }
 
@@ -42,9 +51,7 @@ export async function portalMonitoringRpcV1(
     try {
       maintenance = await portalDatabaseV1(env, 'admin-query', (sql) =>
         sql.begin(async (tx) => {
-          await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
-          await tx.unsafe("SET LOCAL statement_timeout = '1500ms'");
-          await tx.unsafe("SET LOCAL lock_timeout = '250ms'");
+          await boundedHealthTransactionV1(tx, true);
           return portalMaintenanceHealthV1(tx);
         }),
       );
