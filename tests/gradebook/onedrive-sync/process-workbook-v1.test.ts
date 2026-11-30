@@ -117,11 +117,9 @@ describe('one sync read', () => {
         },
       },
     });
-    // Before BN-DEC-045 the whole file is blocked; with it, only that grade and its AM are held.
-    if (!calls.includes('persist')) {
-      expect(result.outcome).toBe('blocked');
-      return;
-    }
+    // BN-DEC-045: only that grade and its AM are held; the rest of the file is written.
+    expect(result.outcome).not.toBe('blocked');
+    expect(calls).toContain('persist');
     expect(written[0]).not.toContain('-1000');
     expect(written[0]).toContain('["u"]');
   });
