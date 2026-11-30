@@ -49,6 +49,7 @@ let failInsert = false;
 let wrongInsertCount = false;
 let failCoordination = false;
 let transactions = 0;
+let legacyAfter0024: Row[] = [];
 const queries: string[] = [];
 
 async function execute(
@@ -83,6 +84,23 @@ beforeAll(async () => {
   await pg.exec(
     readFileSync('migrations/gradebook-simplified/0019_import_diagnostics_origin_v1.sql', 'utf8'),
   );
+  // Rows written before the origin existed and left once 0019 was applied: one of a file never read
+  // again, one of a file read again after the code stopped replacing 'legacy' (same bytes and key).
+  await pg.exec(`INSERT INTO gradebook.importacao_diagnostico (ano,origem,arquivo,hash,chave,nivel,codigo,campo)
+    VALUES (2090,'legacy','left-behind.xlsx',decode(repeat('e',64),'hex'),'old','blocking-error','invalid-text','assessment'),
+      (2090,'legacy','read-again.xlsx',decode(repeat('f',64),'hex'),'old','blocking-error','invalid-text','assessment'),
+      (2090,'manual','read-again.xlsx',decode(repeat('f',64),'hex'),'old','blocking-error','invalid-text','assessment')`);
+  await pg.exec(
+    readFileSync(
+      'migrations/gradebook-simplified/0024_import_diagnostics_current_only_v1.sql',
+      'utf8',
+    ),
+  );
+  legacyAfter0024 = (
+    await pg.query<Row>(
+      'SELECT origem,arquivo FROM gradebook.importacao_diagnostico ORDER BY arquivo,origem',
+    )
+  ).rows;
   await installResetSchemaFixtureV1(pg);
   await pg.exec(`INSERT INTO gradebook.ano_letivo (ano,minimo_aprovacao,max_componentes_conselho)
     VALUES (2090,60000,2),(2091,60000,2)`);
@@ -141,7 +159,7 @@ function observation(
 async function state() {
   return (
     await pg.query<Row>(
-      "SELECT id,ano,arquivo,encode(hash,'hex') AS hash,chave,nivel,codigo,primeiro_em,ultimo_em,ocorrencias FROM gradebook.importacao_diagnostico ORDER BY arquivo,chave",
+      "SELECT id,ano,arquivo,encode(hash,'hex') AS hash,chave,nivel,codigo,ultimo_em FROM gradebook.importacao_diagnostico ORDER BY arquivo,chave",
     )
   ).rows;
 }
@@ -435,9 +453,7 @@ describe('atomic current diagnostic snapshot on the complete relational schema',
   it('removes resolved evidence and leaves only the current source version', async () => {
     await replace(database, observation(['old1', 'old2']));
     expect(await replace(database, observation(['current'], { hash: 'b' }))).toBe(3);
-    expect(await state()).toMatchObject([
-      { chave: 'current', hash: 'b'.repeat(64), ocorrencias: 1 },
-    ]);
+    expect(await state()).toMatchObject([{ chave: 'current', hash: 'b'.repeat(64) }]);
   });
 
   it('deletes Audit treatment when the next source snapshot resolves its diagnostic', async () => {
@@ -727,9 +743,7 @@ describe('one snapshot per origin (issue #1462)', () => {
     expect((await origins()).map((row) => row.origem)).toEqual(['onedrive:SYN-ITEM-B']);
   });
 
-  it('keeps the same bytes from two origins, and replaces rows written before the origin existed', async () => {
-    await pg.exec(`INSERT INTO gradebook.importacao_diagnostico (ano,origem,arquivo,hash,chave,nivel,codigo,campo)
-      VALUES (2090,'legacy','synthetic.xlsx',decode(repeat('a',64),'hex'),'old','blocking-error','invalid-text','assessment')`);
+  it('keeps the same bytes from two origins', async () => {
     await replace(database, { ...observation(['same']), origin: 'onedrive:SYN-ITEM-A' });
     await replace(database, observation(['same']));
     expect(await origins()).toEqual([
@@ -742,5 +756,18 @@ describe('one snapshot per origin (issue #1462)', () => {
     await expect(replace(database, { ...observation(), origin: 'legacy' })).rejects.toThrow(
       'invalid-import-diagnostics-snapshot',
     );
+  });
+
+  it("0024 ends the 'legacy' origin as it worked and the database refuses it", async () => {
+    // Read again: the 'legacy' row goes. Never read again: 'manual', which the next snapshot of that
+    // file, manual or OneDrive, replaces.
+    expect(legacyAfter0024).toEqual([
+      { origem: 'manual', arquivo: 'left-behind.xlsx' },
+      { origem: 'manual', arquivo: 'read-again.xlsx' },
+    ]);
+    await expect(
+      pg.exec(`INSERT INTO gradebook.importacao_diagnostico (ano,origem,arquivo,hash,chave,nivel,codigo,campo)
+        VALUES (2090,'legacy','synthetic.xlsx',decode(repeat('a',64),'hex'),'old','blocking-error','invalid-text','assessment')`),
+    ).rejects.toMatchObject({ code: '23514' });
   });
 });

@@ -86,14 +86,16 @@ export interface GradebookImportDiagnosticsAuditRequestV1 {
 /** 'manual' or 'onedrive:' and the Graph item id; the database checks the same rule. */
 export const GRADEBOOK_IMPORT_DIAGNOSTICS_ORIGIN_PATTERN_V1 = /^(?:manual|onedrive:[!-~]{1,200})$/u;
 
+/**
+ * One current finding. firstObservedAt, lastObservedAt and observations were retired (audit BD-019,
+ * owner decision D19 of 29/11/2026): each snapshot replaces the previous one, so they were always
+ * constant and no screen read them.
+ */
 export interface GradebookImportDiagnosticsAuditRecordV1 extends GradebookImportDiagnosticAuditItemV1 {
   readonly id: number;
   readonly academicYear: number | null;
   readonly fileName: string;
   readonly studentName: string | null;
-  readonly firstObservedAt: string;
-  readonly lastObservedAt: string;
-  readonly observations: number;
 }
 
 export type GradebookImportDiagnosticsAuditWriteResponseV1 =
@@ -218,11 +220,7 @@ function isAuditRecord(value: unknown): value is GradebookImportDiagnosticsAudit
   if (!safeIntegerWithin(value.id, 1, Number.MAX_SAFE_INTEGER)) return false;
   if (!nullableAcademicYear(value.academicYear)) return false;
   if (!stringWithin(value.fileName, 255)) return false;
-  if (!(value.studentName === null || stringWithin(value.studentName, 240))) return false;
-  if (!stringWithin(value.firstObservedAt, 64) || !stringWithin(value.lastObservedAt, 64))
-    return false;
-  if (!safeIntegerWithin(value.observations, 1, Number.MAX_SAFE_INTEGER)) return false;
-  return true;
+  return value.studentName === null || stringWithin(value.studentName, 240);
 }
 
 export function isGradebookImportDiagnosticsAuditWriteResponseV1(

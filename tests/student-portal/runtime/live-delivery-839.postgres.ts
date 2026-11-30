@@ -136,6 +136,24 @@ describe('real postgres.js production options and live delivery', () => {
     expect(await dispatchPortalLiveEventsV1(env)).toBe(2);
   });
 
+  it('stops claiming a notice after 20 attempts and cleanup drops it', async () => {
+    await seed();
+    await admin.unsafe('UPDATE student_portal.live_event_outbox_v1 SET attempts=20 WHERE id=1');
+    expect(await dispatchPortalLiveEventsV1(env)).toBe(1);
+    expect(accepted.map((event) => event.studentIds)).toEqual([[3]]);
+    const sql = postgres(appUrl.toString(), { max: 1, fetch_types: false, prepare: true });
+    try {
+      expect(await cleanupPortalLiveEventsV1(sql as unknown as StudentPortalPostgresSqlV1)).toBe(1);
+    } finally {
+      await sql.end({ timeout: 1 });
+    }
+    expect(
+      (await admin.unsafe('SELECT id::integer FROM student_portal.live_event_outbox_v1')).map(
+        (row) => row.id,
+      ),
+    ).toEqual([2]);
+  });
+
   it('does not claim one live lease twice across two concurrent dispatchers', async () => {
     await seed();
     const counts = await Promise.all([

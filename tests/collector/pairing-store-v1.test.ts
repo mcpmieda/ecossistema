@@ -20,6 +20,7 @@ beforeAll(async () => {
     '0015_session_authorization_v1.sql',
     '0018_drop_delegated_sign_in_columns_v1.sql',
     '0019_pairing_network_scope_v1.sql',
+    '0021_pairing_states_v1.sql',
   ])
     await db.exec(
       await readFile(new URL('../../migrations/collector/' + name, import.meta.url), 'utf8'),
@@ -195,6 +196,14 @@ describe('owner-only pending pairing and atomic initial registration', () => {
         ).rows[0]?.n,
       ),
     ).toBe(80);
+  });
+  it('accepts only the states the one-click authorization writes (collector/0021)', async () => {
+    await fixture();
+    for (const state of ['confirmed', 'exchanging'])
+      await expect(
+        db.query('UPDATE collector_auth.pairings SET state=$1 WHERE id=$2', [state, id]),
+      ).rejects.toMatchObject({ code: '23514' });
+    await db.query("UPDATE collector_auth.pairings SET state='cancelled' WHERE id=$1", [id]);
   });
   it('rolls back both budgets if the pending INSERT fails', async () => {
     const f = await fixture();

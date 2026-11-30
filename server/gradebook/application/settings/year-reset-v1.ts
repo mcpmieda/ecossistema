@@ -50,11 +50,9 @@ const RESET_TABLES_V1 = [
   'conselho_fechamento',
   'conselho_sessao',
   'importacao_diagnostico_tratamento',
-  'nota_historico',
   'nota',
   'fechamento_historico',
   'fechamento',
-  'instrumento_historico',
   'instrumento',
   'vinculo_historico',
   'vinculo',
@@ -126,8 +124,6 @@ async function loadCounts(
        ((SELECT count(*) FROM gradebook.conselho_anterior_historico h JOIN gradebook.aluno a ON a.id=h.aluno_id,y WHERE a.ano=y.ano)
         +(SELECT count(*) FROM gradebook.conselho_decisao_historico h JOIN gradebook.aluno a ON a.id=h.aluno_id,y WHERE a.ano=y.ano)
         +(SELECT count(*) FROM gradebook.fechamento_historico h JOIN gradebook.oferta o ON o.id=h.oferta_id,y WHERE o.ano=y.ano)
-        +(SELECT count(*) FROM gradebook.instrumento_historico h JOIN gradebook.instrumento i ON i.id=h.instrumento_id JOIN gradebook.oferta o ON o.id=i.oferta_id,y WHERE o.ano=y.ano)
-        +(SELECT count(*) FROM gradebook.nota_historico h JOIN gradebook.instrumento i ON i.id=h.instrumento_id JOIN gradebook.oferta o ON o.id=i.oferta_id,y WHERE o.ano=y.ano)
         +(SELECT count(*) FROM gradebook.vinculo_historico h JOIN gradebook.turma t ON t.id=h.turma_id,y WHERE t.ano=y.ano))::integer AS histories`,
     [year],
   );
@@ -235,16 +231,12 @@ async function removeYear(database: GradebookPostgresTransactionV1, year: number
   ] as const) {
     await run(`DELETE FROM gradebook.${table} WHERE ano=$1`);
   }
-  await run(`DELETE FROM gradebook.nota_historico h USING gradebook.instrumento i,gradebook.oferta o
-    WHERE i.id=h.instrumento_id AND o.id=i.oferta_id AND o.ano=$1`);
   await run(`DELETE FROM gradebook.nota n USING gradebook.instrumento i,gradebook.oferta o
     WHERE i.id=n.instrumento_id AND o.id=i.oferta_id AND o.ano=$1`);
   await run(`DELETE FROM gradebook.fechamento_historico h USING gradebook.oferta o
     WHERE o.id=h.oferta_id AND o.ano=$1`);
   await run(`DELETE FROM gradebook.fechamento f USING gradebook.oferta o
     WHERE o.id=f.oferta_id AND o.ano=$1`);
-  await run(`DELETE FROM gradebook.instrumento_historico h USING gradebook.instrumento i,gradebook.oferta o
-    WHERE i.id=h.instrumento_id AND o.id=i.oferta_id AND o.ano=$1`);
   await run(`DELETE FROM gradebook.instrumento i USING gradebook.oferta o
     WHERE o.id=i.oferta_id AND o.ano=$1`);
   await run(`DELETE FROM gradebook.vinculo_historico h USING gradebook.turma t

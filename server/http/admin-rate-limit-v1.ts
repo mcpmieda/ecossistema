@@ -272,6 +272,13 @@ function adminContextV1(
   };
 }
 
+/** The path in lower case without trailing slashes (no regex: `/\/+$/` backtracks on long runs). */
+function canonicalPathV1(raw: string): string {
+  let end = raw.length;
+  while (end > 0 && raw[end - 1] === '/') end -= 1;
+  return raw.slice(0, end).toLowerCase();
+}
+
 /** A Pages-only guard before any handler/provider. Public auth/logout and static assets are untouched.
  * Portal ADM query/command/live enforce their quota at the private Worker boundary instead.
  */
@@ -280,7 +287,7 @@ export async function guardAdminOperationV1(
   env: RuntimeEnv,
 ): Promise<Response | null> {
   const raw = new URL(request.url).pathname;
-  const path = raw.toLowerCase().replace(/\/+$/u, '');
+  const path = canonicalPathV1(raw);
   const route = routes[path];
   if (!route) return null;
   // Pages routes a trailing slash or other casing to the same Function: only the exact path is served.

@@ -5,6 +5,12 @@ de um arquivo no Git não autoriza sua execução nem comprova aplicação remot
 Consulte o README do módulo, a issue responsável e os respectivos preflights e
 postflights antes de planejar qualquer alteração no banco.
 
+Cabeçalhos como "Candidate only" ou "CANDIDATO NAO APLICADO" (por exemplo
+`collector/0001`, `0002` e `0004`, e `gradebook-simplified/0014`–`0016`) registram o
+momento da autoria, não o estado atual: o estado aplicado fica no README do módulo.
+Não editar uma migration depois de aplicada; o ledger e os testes de integridade
+conferem o conteúdo.
+
 ## Caminho automático e espelho retirado
 
 O commit `a946b7e4165c9f0f58a0e510fc0871b012ca2758` (PR #1222) introduziu

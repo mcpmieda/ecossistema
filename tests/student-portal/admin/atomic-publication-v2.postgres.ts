@@ -113,13 +113,13 @@ const calendar = {
   recoveriesStartAt: '2026-11-02T00:00:00Z',
   yearEndsAt: '2026-12-31T23:59:59Z',
 };
-async function policy(value: Record<string, unknown>) {
+async function policy(value: Record<string, unknown>, scope: ScopeV1 = READ_SCHOOL_V2) {
   const service = new PolicyServiceV1(portal);
-  const current = await service.read(READ_SCHOOL_V2);
+  const current = await service.read(scope);
   return service.mutate(READ_ACTOR_V2, {
     contractVersion: 1,
     operation: 'settings-set',
-    scope: READ_SCHOOL_V2,
+    scope,
     expectedVersion: current.version,
     idempotencyKey: crypto.randomUUID(),
     acknowledgeImmediateEffect: true,
@@ -221,6 +221,7 @@ beforeAll(async () => {
     '0030_school_bells_v1.sql',
     '0031_school_bells_parada_v1.sql',
     '0032_incident_policy_v1.sql',
+    '0037_publication_prune_class_capture_trigger_v1.sql',
   ])
     await owner.unsafe(readFileSync('migrations/student-portal/' + migration, 'utf8'), [], {
       prepare: false,
@@ -602,6 +603,26 @@ it('keeps the frozen automatic edition after auto-update is turned off when prun
   await release(READ_SCHOOL_V2, 'publish-update');
   expect(await score()).toMatchObject({ value: 12 });
 });
+// BUG-002: a pin only raises a target whose edition belongs to the pin's class. The nightly pruning
+// may run while the student is away; the edition released in the old class must survive it.
+it('keeps the edition released in the old class when the pruning runs during a transfer', async () => {
+  const transfer = (classId: number) =>
+    admin.begin(async (tx) => {
+      await tx.unsafe('UPDATE gradebook.vinculo SET turma_id=$1 WHERE aluno_id=746001', [classId]);
+      await tx.unsafe(
+        'UPDATE student_portal.academic_revision SET academic_counter=academic_counter+1 WHERE academic_year=2026',
+      );
+      await tx.unsafe('SELECT * FROM student_portal.synchronize_profiles_v1(false)');
+    });
+  await preparedChange(8100);
+  await release();
+  await policy({ autoUpdate: true }, { kind: 'class', academicYear: 2026, classId: 746002 });
+  await transfer(746002);
+  expect(await count('publication_auto_approval_v2')).toBe(1);
+  await prune();
+  await transfer(746001);
+  expect(await score()).toMatchObject({ value: 8.1 });
+});
 it('lets only the Portal role run the pruning, never the Banco or client roles', async () => {
   const rows =
     await owner.unsafe(`SELECT r.rolname, has_function_privilege(r.rolname, 'student_portal.prune_publication_source_v1()', 'EXECUTE') AS allowed
@@ -646,6 +667,22 @@ it('preserves database and source atomicity on rollback and captures only the fi
   expect(head[0]!.revision).toBe(next);
   await preparedChange(13000);
   expect(await count('publication_source_v2')).toBe(oldCount + 1);
+});
+// BD-007: the reset and link counters (Coletor writes, Portal links) do not run the capture.
+it('runs the capture only when the academic revision is set', async () => {
+  const head = async () =>
+    (
+      await owner.unsafe(
+        "SELECT generation||':'||revision::text AS revision FROM student_portal.publication_source_head_v2",
+      )
+    )[0]?.revision;
+  await owner.unsafe('DELETE FROM student_portal.publication_source_head_v2');
+  await owner.unsafe(
+    'UPDATE student_portal.academic_revision SET reset_counter=reset_counter+1,portal_link_counter=portal_link_counter+1 WHERE academic_year=2026',
+  );
+  expect(await head()).toBeUndefined();
+  const next = await preparedChange(13100);
+  expect(await head()).toBe(next);
 });
 it('uses exactly the existing canonical academic engine for the prepared source', async () => {
   const revision = await currentRevisionV1(portal);

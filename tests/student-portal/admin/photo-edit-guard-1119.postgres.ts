@@ -254,11 +254,11 @@ it('closes deletion authority after acknowledgement or completion instead of reu
     cmd = command('remove', old.cmd.requestId);
   await repository.claim(ctx, cmd, { portrait: null, avatar: null });
   await guard.assertTransfer(ctx, cmd.requestId, { kind: 'remove', asset: old.value.portrait! });
-  await repository.acknowledgeCleanup(ctx, cmd.requestId, old.value.portrait!, 'deleted');
+  await repository.acknowledgeCleanup(ctx, cmd.requestId, old.value.portrait!);
   await expect(
     guard.assertTransfer(ctx, cmd.requestId, { kind: 'remove', asset: old.value.portrait! }),
   ).rejects.toMatchObject({ code: 'conflict' });
-  await repository.acknowledgeCleanup(ctx, cmd.requestId, old.value.avatar!, 'already-absent');
+  await repository.acknowledgeCleanup(ctx, cmd.requestId, old.value.avatar!);
   await repository.complete(ctx, cmd.requestId);
   await expect(
     guard.assertTransfer(ctx, cmd.requestId, { kind: 'remove', asset: old.value.avatar! }),
@@ -280,24 +280,19 @@ it('uses read-only transactions with the existing restricted database role', asy
         return result;
       }),
   });
-  const before = await db.unsafe(
-    'SELECT event FROM student_photos.write_audit_v1 WHERE request_id=$1::uuid ORDER BY id',
-    [cmd.requestId],
-  );
+  const operation = () =>
+    db.unsafe(
+      'SELECT receipt,updated_at FROM student_photos.write_operation_v1 WHERE request_id=$1::uuid',
+      [cmd.requestId],
+    );
+  const before = await operation();
   await monitored.assertInitialized(ctx);
   await monitored.assertTransfer(ctx, cmd.requestId, {
     kind: 'upload',
     variant: 'portrait',
     metadata: plan.portrait!,
   });
-  expect(
-    Array.from(
-      await db.unsafe(
-        'SELECT event FROM student_photos.write_audit_v1 WHERE request_id=$1::uuid ORDER BY id',
-        [cmd.requestId],
-      ),
-    ),
-  ).toEqual(Array.from(before));
+  expect(Array.from(await operation())).toEqual(Array.from(before));
 });
 
 it('composes preview, real journal and per-transfer guard, with no database transaction spanning storage I/O', async () => {
@@ -339,7 +334,6 @@ it('composes preview, real journal and per-transfer guard, with no database tran
       remove: async (asset) => {
         await authorize({ kind: 'remove', asset });
         expect(activeTransactions).toBe(0);
-        return 'deleted';
       },
     }),
   });
@@ -371,8 +365,8 @@ it('composes preview, real journal and per-transfer guard, with no database tran
   await service.save(ctx, cmd, preview.approval, input, signal);
   expect(sent).toHaveLength(2);
   const rows = await db.unsafe(
-    'SELECT event FROM student_photos.write_audit_v1 WHERE request_id=$1::uuid ORDER BY id',
+    "SELECT receipt->>'phase' AS phase FROM student_photos.write_operation_v1 WHERE request_id=$1::uuid",
     [cmd.requestId],
   );
-  expect(rows.map((row) => row.event)).toEqual(['prepared', 'committed', 'complete']);
+  expect(rows.map((row) => row.phase)).toEqual(['complete']);
 });

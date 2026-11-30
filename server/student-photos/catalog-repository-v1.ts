@@ -7,6 +7,7 @@ import {
 import {
   photoAssetsV1,
   photoAssetV1,
+  photoWriteContextV1,
   photoWriteReceiptV1,
   PhotoWriteErrorV1,
   type PhotoAssetV1,
@@ -108,15 +109,12 @@ export class PhotoCatalogRepositoryV1 {
       };
     });
   }
-  async initialize(context: PhotoWriteContextV1, asset: PhotoAssetV1 | null) {
+  /** An empty family, the same row a first save creates (write-repository-v1 claim). */
+  async initialize(context: PhotoWriteContextV1) {
     await this.transaction(async (tx) => {
       await tx.query(
-        'SELECT student_photos.initialize_family_v1($1::uuid,$2::uuid,NULL,$3::text::jsonb)',
-        [
-          context.studentUid,
-          context.actorId,
-          asset === null ? null : JSON.stringify(photoAssetV1.parse(asset)),
-        ],
+        'INSERT INTO student_photos.photo_family_v1(student_uid) VALUES ($1::uuid) ON CONFLICT DO NOTHING',
+        [photoWriteContextV1.parse(context).studentUid],
       );
     });
   }

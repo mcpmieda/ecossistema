@@ -59,6 +59,10 @@ const removeStudentCandidate = '0020_reconciliation_remove_student_v1.sql';
 const outsideRelationCandidate = '0021_vinculo_fora_da_relacao_v1.sql';
 /** Removal of the Banco de Notas "Boletins" tab (owner request of 20/11/2026). */
 const dropBulletinCandidate = '0022_drop_boletim_snapshot_v1.sql';
+/** Auditoria without constant columns or the 'legacy' origin (audit BD-019/ENX-017, D19), not yet applied. */
+const diagnosticsCurrentOnlyCandidate = '0024_import_diagnostics_current_only_v1.sql';
+/** Drop of the retired granular history and unused indexes (audit BD-005/BD-006, D19), not yet applied. */
+const granularHistoryDropCandidate = '0025_drop_granular_history_and_unused_indexes_v1.sql';
 /** Retention of unreachable publication editions (owner request of 14/10/2026), not yet applied. */
 const retentionCandidate = '0026_publication_source_retention_v1.sql';
 /** Política Frequência (owner request of 20/10/2026), applied as 20261020115021 (POSTFLIGHT_0027). */
@@ -81,6 +85,14 @@ const publicationWorkMemCandidate = '0034_publication_work_mem_v1.sql';
 const yearCoordinationCandidate = '0035_year_coordination_exists_first_v1.sql';
 /** One-time reset of wrong-attempt counts of accounts not yet (re)activated (audit SEG-022, D07). */
 const preActivationResetCandidate = '0036_pre_activation_attempt_reset_v1.sql';
+/** Pruning follows the readers' pin class and the capture trigger skips non-academic updates (BUG-002, BD-007). */
+const pruneClassCandidate = '0037_publication_prune_class_capture_trigger_v1.sql';
+/** Removal of the unused reset guard (ENX-019, decision D19). */
+const dropResetGuardCandidate = '0038_drop_inspect_year_reset_guard_v1.sql';
+/** Conciliação revision without the reset counter and unchanged birth rows kept (BUG-001, DES-011). */
+const reconciliationRevisionCandidate = '0039_reconciliation_revision_without_reset_v1.sql';
+/** Unused audit-class and link-closure indexes dropped (BD-008, BD-016). */
+const unusedIndexesCandidate = '0040_drop_unused_indexes_v1.sql';
 
 describe('current canonical project state', () => {
   it('preserves the latest applied Gradebook migration separately from draft candidates', () => {
@@ -96,6 +108,8 @@ describe('current canonical project state', () => {
             removeStudentCandidate,
             outsideRelationCandidate,
             dropBulletinCandidate,
+            diagnosticsCurrentOnlyCandidate,
+            granularHistoryDropCandidate,
           ]).has(file),
       )
       .at(-1);
@@ -138,6 +152,10 @@ describe('current canonical project state', () => {
             publicationWorkMemCandidate,
             yearCoordinationCandidate,
             preActivationResetCandidate,
+            pruneClassCandidate,
+            dropResetGuardCandidate,
+            reconciliationRevisionCandidate,
+            unusedIndexesCandidate,
           ]).has(file),
       )
       .at(-1);
@@ -222,6 +240,8 @@ describe('current canonical project state', () => {
       removeStudentCandidate,
       outsideRelationCandidate,
       dropBulletinCandidate,
+      diagnosticsCurrentOnlyCandidate,
+      granularHistoryDropCandidate,
     ]);
     expect(
       migrationFiles('migrations/student-portal').filter((file) => Number(file.slice(0, 4)) === 25),
@@ -240,6 +260,10 @@ describe('current canonical project state', () => {
       publicationWorkMemCandidate,
       yearCoordinationCandidate,
       preActivationResetCandidate,
+      pruneClassCandidate,
+      dropResetGuardCandidate,
+      reconciliationRevisionCandidate,
+      unusedIndexesCandidate,
     ]);
     const contract = source('docs/student-identity/RECONCILIATION_V1.md');
     const order = [

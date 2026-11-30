@@ -143,9 +143,6 @@ const items: GradebookImportDiagnosticsAuditRecordV1[] = rows.map(
       ...(value === null ? {} : { foundValue: value }),
       studentName:
         student === null ? null : `ESTUDANTE SINTÉTICO ${String(student).padStart(2, '0')}`,
-      firstObservedAt: new Date().toISOString(),
-      lastObservedAt: new Date().toISOString(),
-      observations: 1,
     };
   },
 );

@@ -113,6 +113,7 @@ beforeAll(async () => {
     '0004_resumable_payload_v1.sql',
     '0005_supabase_storage_v1.sql',
     '0006_drop_legacy_profile_photo_v1.sql',
+    '0007_drop_write_audit_inline_image_v1.sql',
   ])
     await db.unsafe(readFileSync('migrations/student-photos/' + file, 'utf8'), [], {
       prepare: false,
@@ -149,7 +150,7 @@ it('resolves account and academic reference to the same permanent identity', asy
 
 it('publishes committed Storage paths, clears recovery bytes and revokes on removal', async () => {
   const p = await person();
-  await p.catalog.initialize(p.context, null);
+  await p.catalog.initialize(p.context);
   const command = {
     requestId: crypto.randomUUID(),
     expectedRevision: null,
@@ -182,15 +183,15 @@ it('publishes committed Storage paths, clears recovery bytes and revokes on remo
     { portrait: null, avatar: null },
   );
   const delivery = await db.unsafe(
-    'SELECT storage_path,image_webp FROM student_photos.portal_delivery_v1 WHERE student_uid=$1',
+    'SELECT storage_path,revoked_at IS NOT NULL AS revoked FROM student_photos.portal_delivery_v1 WHERE student_uid=$1',
     [p.context.studentUid],
   );
-  expect(delivery[0]).toMatchObject({ storage_path: null, image_webp: null });
+  expect(delivery[0]).toMatchObject({ storage_path: null, revoked: true });
 });
 
 it('keeps recovery fenced and denies public writes to private catalog tables', async () => {
   const p = await person();
-  await p.catalog.initialize(p.context, null);
+  await p.catalog.initialize(p.context);
   const command = {
     requestId: crypto.randomUUID(),
     expectedRevision: null,
@@ -235,7 +236,7 @@ it('keeps recovery fenced and denies public writes to private catalog tables', a
 
 it('reads the avatar image of several subjects in one statement, as the runtime role', async () => {
   const edited = await person();
-  await edited.catalog.initialize(edited.context, null);
+  await edited.catalog.initialize(edited.context);
   const command = {
     requestId: crypto.randomUUID(),
     expectedRevision: null,

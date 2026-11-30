@@ -11,6 +11,8 @@ import {
   nextBreakerV1,
   nextWakeV1,
   observeFileV1,
+  REMOVED_FILE_KEPT_MS_V1,
+  removedFileExpiredV1,
   startReadingV1,
   type ObservedFileV1,
   type ReadResultV1,
@@ -152,6 +154,24 @@ describe('Notas sync rules', () => {
     expect(removed).toMatchObject({ removed: true, state: 'idle' });
     expect(filesToStartV1([removed], 0, on, null)).toEqual([]);
     expect(observeFileV1(null, seen('x', null, { deleted: true }), 0)).toBeNull();
+  });
+
+  it('a removed file stays listed for 30 days, then its record can go (audit BD-013)', () => {
+    const removed = observeFileV1(pending('a'), seen('a', null, { deleted: true }), 100)!;
+    expect(removed.removedAt).toBe(100);
+    // A repeated notice keeps the first date; coming back clears it.
+    expect(observeFileV1(removed, seen('a', null, { deleted: true }), 200)!.removedAt).toBe(100);
+    expect(observeFileV1(removed, seen('a'), 200)).toMatchObject({
+      removed: false,
+      removedAt: null,
+    });
+    const kept = 100 + REMOVED_FILE_KEPT_MS_V1;
+    expect(removedFileExpiredV1(removed, kept - 1)).toBe(false);
+    expect(removedFileExpiredV1(removed, kept)).toBe(true);
+    // Never during a read, never a file still listed, never a record without the date.
+    expect(removedFileExpiredV1({ ...removed, state: 'reading' }, kept)).toBe(false);
+    expect(removedFileExpiredV1({ ...removed, removed: false }, kept)).toBe(false);
+    expect(removedFileExpiredV1({ ...removed, removedAt: undefined }, kept)).toBe(false);
   });
 
   it('reclaims reads whose lease expired', () => {

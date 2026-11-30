@@ -66,6 +66,12 @@ beforeAll(async () => {
   await exec(
     readFileSync('migrations/student-portal/0033_reconciliation_cleanup_idle_v1.sql', 'utf8'),
   );
+  await exec(
+    readFileSync(
+      'migrations/student-portal/0039_reconciliation_revision_without_reset_v1.sql',
+      'utf8',
+    ),
+  );
   await exec(`INSERT INTO gradebook.ano_letivo VALUES(2026,60000,2);
     INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES(700000,2026,'SYN','SYNTHETIC CLASS',7,'MATUTINO');`);
   await owner.unsafe(
@@ -404,6 +410,55 @@ it('rejects account CAS changes and expired staging without partial activation o
   );
   expect((await prepare(expired)).state).toBe('expired');
   await expect(apply(expired)).rejects.toThrow('student-reconciliation-credential-expired');
+});
+
+it('keeps a prepared batch across reset-only writes (Frequência, diagnostics) and conflicts on an academic change', async () => {
+  const people = await students(1),
+    b = await batch(people);
+  await prepare(b);
+  await exec(
+    'UPDATE student_portal.academic_revision SET reset_counter=reset_counter+1 WHERE academic_year=2026',
+  );
+  await apply(b);
+  expect((await snapshot(people))[0]!.birth).toBe(2013);
+  const stale = await batch(await students(1));
+  await prepare(stale);
+  await exec(
+    'UPDATE student_portal.academic_revision SET academic_counter=academic_counter+1 WHERE academic_year=2026',
+  );
+  await expect(apply(stale)).rejects.toThrow('student-reconciliation-credential-conflict');
+});
+
+it('leaves an unchanged birth row untouched when the same report is applied again', async () => {
+  const people = await students(1),
+    first = await batch(people);
+  await prepare(first);
+  await apply(first);
+  const again = await batch(people);
+  await owner.unsafe(
+    `UPDATE gradebook.student_report_pending_row_v1 r SET target_source_id=f.target_source_id,
+    target_observation_id=f.target_observation_id FROM gradebook.student_report_pending_row_v1 f
+    WHERE r.batch_id=$1 AND f.batch_id=$2 AND f.target_uid=r.target_uid`,
+    [again.id, first.id],
+  );
+  const birthRow = () =>
+    owner.unsafe(
+      `SELECT r.xmin::text AS xmin,r.version::text AS version,
+      (SELECT count(*)::integer FROM student_portal.audit_event e WHERE e.account_id=r.account_id AND e.kind='birth-changed') AS audits
+      FROM student_portal.reconciliation_birth_v1 r WHERE r.account_id=$1`,
+      [people[0]!.accountId],
+    );
+  const before = await birthRow();
+  expect(await prepare(again)).toEqual({ state: 'ready', preparedCount: 1, remainingCount: 0 });
+  await owner.begin(async (tx) => {
+    await tx.unsafe('SET LOCAL ROLE gradebook_app');
+    await tx.unsafe('SELECT student_portal.apply_reconciliation_credentials_v1($1,$2)', [
+      again.id,
+      actor,
+    ]);
+  });
+  expect(await birthRow()).toEqual(before);
+  expect(await stagedSummary(again.id)).toEqual({ prepared: 0, remaining: 0 });
 });
 
 it('denies public/direct runtime credential access and keeps only narrow metadata functions', async () => {

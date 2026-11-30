@@ -68,12 +68,6 @@ function fakeDatabase(options: { readonly groupedCountDelta?: number } = {}): {
   return { database, executions };
 }
 
-const NOTE_HISTORY = `INSERT INTO gradebook.nota_historico
-  (importacao_id, instrumento_id, aluno_id, valor_anterior, valor_novo)
-  VALUES ($1, $2, $3, $4, $5)`;
-const INSTRUMENT_HISTORY = `INSERT INTO gradebook.instrumento_historico
-  (importacao_id, instrumento_id, maximo_anterior, maximo_novo, descricao_anterior, descricao_nova)
-  VALUES ($1, $2, $3, $4, $5, $6)`;
 const NOTE_INSERT = `INSERT INTO gradebook.nota (instrumento_id, aluno_id, valor) VALUES ($1, $2, $3)`;
 const NOTE_UPDATE = `UPDATE gradebook.nota SET valor = $1 WHERE instrumento_id = $2 AND aluno_id = $3`;
 const NOTE_DELETE = `DELETE FROM gradebook.nota WHERE instrumento_id = $1 AND aluno_id = $2`;
@@ -168,20 +162,6 @@ describe('relational import write buffer v11', () => {
     expect(parsedRows(updated)).toEqual([{ instrumento_id: 11, aluno_id: 20, valor: 4_500 }]);
     expect(parsedRows(deleted)).toEqual([{ instrumento_id: 12, aluno_id: 20 }]);
     expect(executions.at(-1)?.kind).toBe('query');
-  });
-
-  it.each([
-    [NOTE_HISTORY, [1, 10, 20, null, 5_000]],
-    [INSTRUMENT_HISTORY, [1, 10, 5_000, 6_000, 'ANTERIOR', 'ATUAL']],
-  ] as const)('rejects retired granular history writes before SQL: %s', async (query, values) => {
-    const { database, executions } = fakeDatabase();
-    const buffered = createBufferedRelationalImportDatabaseV11(database);
-    await expect(
-      buffered.transaction(async (transaction) => {
-        await transaction.executeNative(query, [...values]);
-      }),
-    ).rejects.toThrow('gradebook-import-granular-history-retired');
-    expect(executions).toHaveLength(0);
   });
 
   it('groups fechamento history and final mutations at transaction completion', async () => {

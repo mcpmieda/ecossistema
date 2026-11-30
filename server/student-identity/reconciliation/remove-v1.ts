@@ -22,7 +22,6 @@ type RemoveRequestV1 = Extract<ReconciliationRequestV1, { operation: 'remove-stu
  */
 const BY_STUDENT_ID_V1 = [
   'gradebook.nota',
-  'gradebook.nota_historico',
   'gradebook.fechamento',
   'gradebook.fechamento_historico',
   'gradebook.conselho_decisao',
@@ -42,11 +41,9 @@ const BY_STUDENT_UID_V1: readonly (readonly [string, string])[] = [
   ['attendance.occurrence_v2', 'student_uid'],
   ['attendance.incident_v2', 'student_uid'],
   ['attendance.source_row_v2', 'student_uid'],
-  ['attendance.pruned_origin_v2', 'student_uid'],
   ['student_photos.photo_family_v1', 'student_uid'],
   ['student_photos.asset_delivery_v1', 'student_uid'],
   ['student_photos.write_operation_v1', 'student_uid'],
-  ['student_photos.write_audit_v1', 'student_uid'],
   ['student_photos.recovery_audit_v1', 'student_uid'],
 ];
 

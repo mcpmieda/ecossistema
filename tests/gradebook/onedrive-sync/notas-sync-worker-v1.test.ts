@@ -1,5 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
+import {
+  newLinkFileV1,
+  type LinkFileV1,
+} from '../../../server/gradebook/onedrive-sync/links/link-rules-v1';
 import type { LinkRefreshResultV1 } from '../../../server/gradebook/onedrive-sync/links/run-link-refresh-v1';
 import {
   newSyncFileV1,
@@ -546,5 +550,31 @@ describe('a teacher workbook written by the links refresh (#1541)', () => {
     const quiet = coordinator(read());
     quiet.ack.acknowledgeLinkWrite('w1', { ...written('h2'), recalc: recalc(0) });
     expect(quiet.saved).toEqual([expect.objectContaining({ processedHash: 'h2' })]);
+  });
+});
+
+describe('records of workbooks with links that left (audit BD-013)', () => {
+  const coordinator = () => {
+    const statements: string[] = [];
+    const proto = NotasSyncCoordinatorV1.prototype as unknown as Record<string, unknown>;
+    const self = {
+      ctx: { storage: { sql: { exec: (query: string) => statements.push(query.split(' ')[0]!) } } },
+    };
+    const save = (proto.saveLinkFile as (file: LinkFileV1) => void).bind(self);
+    return { save, statements };
+  };
+  const link = newLinkFileV1(
+    { id: 'w1', name: 'NOTAS SINTETICAS.xlsb', hash: 'h1', modifiedAt: 't1' },
+    'folder',
+    0,
+  );
+
+  it('a removed workbook leaves the storage once no refresh of it runs', () => {
+    const { save, statements } = coordinator();
+    save(link);
+    save({ ...link, removed: true, state: 'working' });
+    save({ ...link, removed: true, state: 'idle' });
+    save({ ...link, removed: true, state: 'pending' });
+    expect(statements).toEqual(['INSERT', 'INSERT', 'DELETE', 'DELETE']);
   });
 });

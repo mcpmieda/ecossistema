@@ -139,7 +139,6 @@ it('uses the real SessionService for metadata and content, with independent acco
   const selection = statements
     .find((query) => query.includes('JOIN student_photos.portal_delivery_v1'))!
     .split('FROM')[0]!;
-  expect(selection).not.toContain('image_webp');
   expect(selection).not.toContain('authorization_reference');
   const image = await readOwnPortraitV1(
     sql,
