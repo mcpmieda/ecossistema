@@ -2,7 +2,7 @@ import { createElement, StrictMode } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QrBatchToolsV1 } from '../../../../src/features/student-portal-admin/credentials/qr-batch-tools-v1';
-import { QR_META_V1, qrJsonV1, qrMockV1, syntheticQrRendererV1 } from './fixtures-v1';
+import { QR_CLASS_V1, QR_META_V1, qrJsonV1, qrMockV1, syntheticQrRendererV1 } from './fixtures-v1';
 import { qrPrintIdV1 } from '../../qr-print/fixtures-v1';
 
 beforeEach(() => {
@@ -45,6 +45,16 @@ function toolsV1(mock: ReturnType<typeof qrMockV1>, overrides: Partial<ToolsProp
     ...overrides,
   });
 }
+/** The class version read again, as the class list does: one accounts-read row of the class. */
+const readScopeVersionV1 = (mock: ReturnType<typeof qrMockV1>) =>
+  vi.fn(async (signal: AbortSignal) => {
+    const page = await mock.reader.query(
+      { contractVersion: 2, operation: 'accounts-read', scope: QR_CLASS_V1, page: { limit: 1 } },
+      signal,
+    );
+    if (page.state !== 'accounts-read') throw new Error('synthetic-unexpected-read');
+    return page.scopeVersion;
+  });
 const pdf = () => screen.getByRole('button', { name: 'Baixar PDF' });
 const firstOnly = () => new Set([qrPrintIdV1(1)]);
 
@@ -149,6 +159,40 @@ describe('PDF of QR for the class list', () => {
       mock.writes.flatMap((entry) => (entry.operation === 'qr-batch' ? entry.accountIds : [])),
     ).toHaveLength(105);
   }, 30_000);
+  it('repeats a later chunk once with the version read again after a school-wide change', async () => {
+    let writes = 0;
+    const mock = qrMockV1({
+      count: 8,
+      write: () => {
+        // An account outside the class changes between the first and the second chunk.
+        if (++writes === 2) mock.setScopeVersion(756);
+        return undefined;
+      },
+    });
+    const readScopeVersion = readScopeVersionV1(mock);
+    render(toolsV1(mock, { readScopeVersion }));
+    expect(screen.getByText('Lista inteira · 8')).toBeTruthy();
+    fireEvent.click(pdf());
+    await waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1));
+    expect(readScopeVersion).toHaveBeenCalledTimes(1);
+    expect(mock.writes.map((entry) => entry.expectedVersion)).toEqual([755, 755, 756]);
+    expect(mock.writes[2]).toMatchObject({
+      accountIds: (mock.writes[1] as unknown as { accountIds: readonly string[] }).accountIds,
+    });
+    expect(mock.writes[2]!.idempotencyKey).not.toBe(mock.writes[1]!.idempotencyKey);
+    expect(screen.queryByText(/A turma mudou/)).toBeNull();
+  });
+  it('still stops when the first chunk meets a conflict', async () => {
+    const mock = qrMockV1({ count: 8 });
+    const readScopeVersion = readScopeVersionV1(mock);
+    render(toolsV1(mock, { readScopeVersion }));
+    mock.setScopeVersion(756);
+    fireEvent.click(pdf());
+    await screen.findByText(/A turma mudou/);
+    expect(readScopeVersion).not.toHaveBeenCalled();
+    expect(mock.writes).toHaveLength(1);
+    expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
+  });
   it('retries rendering after a confirmed command without issuing another QR command', async () => {
     let calls = 0;
     const renderer = vi.fn(async (...args: Parameters<typeof syntheticQrRendererV1>) => {

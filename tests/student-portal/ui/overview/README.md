@@ -37,11 +37,10 @@ O prazo efetivo respeita vencimento armazenado, fim do ano e duração atual
 curta/persistente desde createdAt. O estado é rotulado como observado na consulta,
 sem contador local inventando validade.
 
-A seleção de turma corresponde ao serviço real de revogação: qualquer vínculo
+A leitura de turma usa a seleção do serviço de revogação: qualquer vínculo
 corrente não-status6, incluindo ambiguidade. Ambiguidade não concede acesso.
-Ação de turma inclui esses registros; ações por linha dentro de uma turma exigem
-classId atual resolvido. Mudança de turma durante preparação recusa o alvo antigo.
-Escola pode consultar; não há botão de revogação escolar.
+Em turma e escola, cada linha ainda encerra a própria sessão no escopo da conta;
+a tela não tem revogação de turma nem de escola.
 
 ## Composição das telas
 
@@ -59,10 +58,10 @@ escopo/identidade/capacidade desmonta o estado. 401/403 em consultas de negócio
 catálogo, comando ou detalhe elimina contexto protegido e notifica a integração.
 Nenhum cache/storage, exportação de auditoria, QR, nascimento ou senha nestas telas.
 
-Sessões: início/tipo/prazo/estado, três ações distintas, conferência fresca antes
-da revisão. Revogação individual e conta usam CAS da conta; turma usa revisão
-anual conservadora do serviço. Contagem na revisão é observada, não lock de novas
-sessões. Texto explica abrangência no commit e possibilidade de novo login.
+Sessões: início/tipo/prazo/estado e duas ações, ambas no escopo da conta e com o
+CAS dela: Encerrar (a sessão da linha) e Encerrar todas do aluno. Conferência fresca
+antes da revisão. Contagem na revisão é observada, não lock de novas sessões.
+Texto explica abrangência no commit e possibilidade de novo login.
 Cancelar/Escape tem foco inicial em Cancelar e devolve foco sem comando.
 Após resposta committed, descarta leitura anterior e consulta de novo; sem remoção
 otimista, nem retorno tardio restaurando linha. Erro incerto retém somente bytes
@@ -98,7 +97,7 @@ vínculo ambíguo, cursor/ator/escopo, leitura vs escrita, CAS, revogação indi
 conta e turma, replay do recibo. A suíte PostgreSQL oficial é gate de CI/release,
 não se presume PASS antes de executá-la.
 
-Testes UI/controller: três escopos/CAS, confirmação/Escape/foco, 105 páginas,
+Testes UI/controller: duas ações/CAS da conta, confirmação/Escape/foco, 105 páginas,
 read-only, 401, pagehide, intervalo/filtros/cursor, IP mascarado/detalhe/capacidade,
 deadline90d/12m, relógio ausente, elapsed monotônico, respostas tardias, Retry-After,
 23h de recibo, StrictMode, seleção por ID/identidade e saúde degradada.
