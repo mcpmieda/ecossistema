@@ -72,7 +72,7 @@ describe('F9 — shell, isolamento e code splitting', () => {
     expect(shell).toContain('hidden={!active}');
     // The top bar chooses the area: no hidden tab list of its own (audit ENX-211).
     expect(shell).not.toContain('role="tablist"');
-    expect(shell).toContain("role={surface.id === 'importacao' ? undefined : 'region'}");
+    expect(shell).toContain("aria-label={surface.id === 'importacao' ? undefined : surface.label}");
     expect(shell).toContain('aria-live="polite"');
     expect(shell).toContain('aria-busy="true"');
   });
