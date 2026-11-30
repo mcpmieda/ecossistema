@@ -2,6 +2,7 @@ import {
   decodeFormulaV1,
   UnsupportedFormulaError,
   type BinaryOpV1,
+  type TokenClassV1,
   type TokenV1,
 } from './formula-tokens-v1';
 import { functionByNameV1, functionNameV1 } from './functions-v1';
@@ -273,16 +274,17 @@ function popArgsV1(stack: StackValueV1[], count: number): StackValueV1[] {
 type ReferenceTokenV1 = Extract<TokenV1, { k: 'area' | 'areaN' | 'area3d' }>;
 
 function referenceOfTokenV1(ctx: EvalContextV1, token: ReferenceTokenV1): RefV1 {
-  let ref: RefV1;
-  if (token.k === 'area3d') ref = refFromXtiV1(ctx, token.ixti, token);
-  else {
-    const area =
-      token.k === 'area'
-        ? { r1: token.r1, r2: token.r2, c1: token.c1, c2: token.c2 }
-        : relativeAreaOfV1(ctx.row, ctx.col, token);
-    ref = { kind: 'ref', book: 'self', sheet: ctx.sheet, ...area };
-  }
-  return token.cls === 'A' ? { ...ref, forceArray: true } : ref;
+  if (token.k === 'area3d') return refFromXtiV1(ctx, token.ixti, token);
+  const area =
+    token.k === 'area'
+      ? { r1: token.r1, r2: token.r2, c1: token.c1, c2: token.c2 }
+      : relativeAreaOfV1(ctx.row, ctx.col, token);
+  return { kind: 'ref', book: 'self', sheet: ctx.sheet, ...area };
+}
+
+/** A reference as an array-class operand (PtgAreaA, PtgNameA, PtgNameXA…) is read whole. */
+function arrayClassV1(cls: TokenClassV1, value: StackValueV1): StackValueV1 {
+  return cls === 'A' && isRefV1(value) ? { ...value, forceArray: true } : value;
 }
 
 /** The area a linked workbook's name points to (PtgNameX). */
@@ -348,11 +350,11 @@ function tokenValueV1(
     case 'area':
     case 'areaN':
     case 'area3d':
-      return referenceOfTokenV1(ctx, token);
+      return arrayClassV1(token.cls, referenceOfTokenV1(ctx, token));
     case 'name':
-      return nameValueV1(ctx, token.index);
+      return arrayClassV1(token.cls, nameValueV1(ctx, token.index));
     case 'nameX':
-      return linkedNameV1(ctx, token);
+      return arrayClassV1(token.cls, linkedNameV1(ctx, token));
     case 'unary': {
       const [value] = popArgsV1(stack, 1) as EvalValueV1[];
       return liftV1([operandV1(ctx, value!)], ([a]) => unaryV1(token.op, a!));

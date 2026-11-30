@@ -352,6 +352,8 @@ describe('recalculation of what depends on the links (#1541)', () => {
     // D1 rounds C1 and H1 averages D1:D6: none of them follows a value the engine cannot know.
     for (const cell of ['Turma!C1', 'Turma!D1', 'Turma!H1'])
       expect(after.get(cell), cell).toBe(before.get(cell));
+    // Every write leaves them aside again on its own: nothing for the pending list.
+    expect(result.pending).toBeNull();
   });
 
   it('SUMPRODUCT reads its array-class areas whole outside an array formula', async () => {
@@ -715,9 +717,11 @@ describe('engine functions, as Excel gives them', () => {
   });
 
   it('COUNTIF: a number and the same number as text are the same criteria', () => {
-    const values = column(7, '7', 8);
-    expect(call('COUNTIF', [values, 7])).toBe(2);
-    expect(call('COUNTIF', [values, '7'])).toBe(2);
+    expect(call('COUNTIF', [column(7, '8', 7), 7])).toBe(2);
+    expect(call('COUNTIF', [column(7, '8', 7), '7'])).toBe(2);
+    // The same number stored as text: no file saved by Excel shows it, so Excel calculates it.
+    for (const criteria of [7, '7', '<>7'])
+      expect(() => call('COUNTIF', [column(7, '7', 8), criteria])).toThrow(UnsupportedFormulaError);
   });
 
   it('wildcards (* ? ~) ignore case, and a long text with many * is matched at once', () => {
@@ -731,21 +735,45 @@ describe('engine functions, as Excel gives them', () => {
     expect(performance.now() - started).toBeLessThan(100);
   });
 
-  it('an array-class area is read whole by SUMPRODUCT outside an array formula', () => {
-    const ctx = contextOf({ A1: 10, A2: 1, A3: 10 });
-    const tokens: TokenV1[] = [
-      { k: 'area', cls: 'A', r1: 0, r2: 2, c1: 0, c2: 0 },
+  it('an array-class area or name is read whole by SUMPRODUCT outside an array formula', () => {
+    const link = 'xl/externalLinks/externalLink1.bin';
+    const base = contextOf({ A1: 10, A2: 1, A3: 10 });
+    const ctx: EvalContextV1 = {
+      ...base,
+      model: {
+        ...base.model,
+        // Notas = $A$1:$A$3 (PtgArea); the linked workbook's name points to the same cells.
+        names: [
+          {
+            name: 'Notas',
+            sheet: null,
+            hidden: false,
+            rgce: Uint8Array.of(0x25, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0),
+          },
+        ],
+        books: [{ kind: 'external', part: link }],
+        xti: [{ book: 0, first: 0, last: 0 }],
+      },
+      externalName: () => ({ ...ref(0, 0, 2, 0), book: link, sheet: 'Notas' }),
+      externalCellsIn: (_part, _sheet, area) => base.cellsIn(0, area),
+    };
+    // SUMPRODUCT((operand>5)*1)
+    const count = (operand: TokenV1): TokenV1[] => [
+      operand,
       { k: 'num', v: 5 },
       { k: 'bin', op: '>' },
       { k: 'num', v: 1 },
       { k: 'bin', op: '*' },
       { k: 'func', cls: 'V', tab: 228, argc: 1 },
     ];
-    expect(evaluate(tokens, ctx)).toBe(2);
-    // The same area as a value (class V) is still one value: the implicit intersection.
-    const value = tokens.map((token) =>
-      token.k === 'area' ? { ...token, cls: 'V' as const } : token,
-    );
-    expect(evaluate(value, ctx)).toEqual(errorV1(ERR_V1.VALUE));
+    const operands = (cls: 'A' | 'V'): TokenV1[] => [
+      { k: 'area', cls, r1: 0, r2: 2, c1: 0, c2: 0 },
+      { k: 'name', cls, index: 1 },
+      { k: 'nameX', cls, ixti: 0, index: 1 },
+    ];
+    for (const operand of operands('A')) expect(evaluate(count(operand), ctx), operand.k).toBe(2);
+    // As a value (class V) each one is still one value: the implicit intersection.
+    for (const operand of operands('V'))
+      expect(evaluate(count(operand), ctx), operand.k).toEqual(errorV1(ERR_V1.VALUE));
   });
 });

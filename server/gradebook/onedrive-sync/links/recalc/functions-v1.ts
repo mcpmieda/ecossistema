@@ -208,9 +208,13 @@ function globMatchV1(glob: GlobV1, value: string): boolean {
 
 /** A criteria that is a number ("7", ">=5", "<>2,5"). */
 function numberCriteriaV1(op: string, n: number): MatcherV1 {
-  const equal = (value: ScalarV1) =>
-    (typeof value === 'number' && value === n) ||
-    (typeof value === 'string' && parseNumberTextV1(value) === n);
+  const equal = (value: ScalarV1) => {
+    // shortcut: no workbook saved by Excel shows whether the same number stored as text matches,
+    // so such a cell leaves the formula for Excel; calculate it once the FUNCOES fixture has it.
+    if (typeof value === 'string' && parseNumberTextV1(value) === n)
+      return unsupportedV1('text that Excel may read as a number');
+    return typeof value === 'number' && value === n;
+  };
   switch (op) {
     case '':
     case '=':
@@ -258,7 +262,7 @@ function textCriteriaV1(op: string, operand: string): MatcherV1 {
 function criteriaV1(criteria: ScalarV1): MatcherV1 {
   if (isErrorV1(criteria)) return unsupportedV1('error as criteria');
   if (criteria === null) return unsupportedV1('empty cell as criteria');
-  // Like the same number written as text: a number stored as text matches too.
+  // The same criteria as the number written as text.
   if (typeof criteria === 'number') return numberCriteriaV1('', criteria);
   if (typeof criteria === 'boolean')
     return (value) => typeof value === 'boolean' && value === criteria;

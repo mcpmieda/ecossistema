@@ -67,6 +67,7 @@ export type RecalcReportV1 = {
   /**
    * The formulas left as they are ('SHEET\u0000row\u0000col', upper-case sheet): their saved
    * results may follow older values, so the next writes leave them, and what reads them, aside.
+   * Without what the next write leaves aside on its own (a formula with a problem and its readers).
    */
   readonly leftAside: readonly string[];
 };
@@ -981,6 +982,27 @@ function cellChangesV1(
 }
 
 /**
+ * The units left as they are that the next writes must set aside again. A unit with a problem (not
+ * read, computed address) and everything that reads one are left aside again by any write on their
+ * own: their keys would only fill the pending list.
+ */
+function leftAsideV1(
+  model: WorkbookModelV1,
+  units: readonly UnitV1[],
+  order: readonly UnitV1[],
+  dependsOn: Map<number, number[]>,
+  failed: ReadonlyMap<number, string>,
+): string[] {
+  const again = new Set<number>();
+  for (const unit of order)
+    if (unit.problem !== null || (dependsOn.get(unit.id) ?? []).some((id) => again.has(id)))
+      again.add(unit.id);
+  return [...failed.keys()]
+    .filter((id) => !again.has(id))
+    .map((id) => staleKeyV1(model, units[id]!));
+}
+
+/**
  * Recalculates what depends on the links. `before` are the link copies Excel last calculated with
  * (the proof), `after` the refreshed ones. Returns the sheet parts to replace and a report.
  */
@@ -1067,7 +1089,7 @@ export async function recalculateLinkedCellsV1(input: {
       mismatches: mismatched.size,
       mismatchSamples: samples,
       blocked: null,
-      leftAside: [...result.failed.keys()].map((id) => staleKeyV1(model, units[id]!)),
+      leftAside: leftAsideV1(model, units, order, dependsOn, result.failed),
     },
   };
 }
