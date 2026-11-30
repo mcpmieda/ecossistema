@@ -568,10 +568,14 @@ describe('atomic current diagnostic snapshot on the complete relational schema',
 
 describe('diagnostic HTTP integration with synthetic identity and real SQL transaction', () => {
   it('POST records and an empty POST removes the snapshot, with no-store', async () => {
-    const first = await request('POST', observation());
+    const first = await request('POST', { ...observation(), origin: 'onedrive:SYN-ITEM-A' });
     expect(first.status).toBe(200);
     expect(await first.json()).toEqual({ version: 1, state: 'recorded', affected: 1 });
     expect(first.headers.get('Cache-Control')).toContain('no-store');
+    // The browser route always records its own origin, whatever the payload says.
+    expect(
+      (await pg.query('SELECT DISTINCT origem FROM gradebook.importacao_diagnostico')).rows,
+    ).toEqual([{ origem: 'manual' }]);
     const empty = await request('POST', observation([]));
     expect(await empty.json()).toEqual({ version: 1, state: 'recorded', affected: 1 });
     expect(await state()).toEqual([]);

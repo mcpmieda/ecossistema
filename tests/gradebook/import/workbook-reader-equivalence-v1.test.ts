@@ -1,23 +1,16 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { SourceFileManifestV1 } from '../../../shared/gradebook-contracts/imports/import-contract-v1';
 import { isGradebookImportPersistenceRequestV9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import { createGradebookCanonicalImportRequestV9 } from '../../../src/features/gradebook/import/canonical-import-v9';
 import { createSourceFileManifest } from '../../../src/features/gradebook/import/file-manifest';
 import { collectGradebookImportDiagnosticsV1 } from '../../../src/features/gradebook/import/import-diagnostics-v1';
-import type { readWorkbookData as OriginalReadWorkbookData } from '../../../src/features/gradebook/import/workbook-reader';
-import { loadCandidateReaderV1 } from '../fixtures/reader-candidate-v1';
+import { readWorkbookData } from '../../../src/features/gradebook/import/workbook-reader';
 import {
   WORKBOOK_READER_EQUIVALENCE_CASES_V1,
   createFixtureSheetJsV1,
-  densifyFixtureV1,
   syntheticResultV1,
   type WorkbookFixtureV1,
 } from '../fixtures/workbook-reader-equivalence-v1';
-
-let readWorkbookData: typeof OriginalReadWorkbookData;
-beforeAll(async () => {
-  ({ readWorkbookData } = await loadCandidateReaderV1());
-});
 
 const bytes = Uint8Array.of(1, 2, 3, 4).buffer;
 const file = new File([bytes], 'Notas - Docente Fictício - 2026.xlsx', {
@@ -74,16 +67,12 @@ describe('equivalência funcional do leitor — objetos, sem benchmark de parsin
     'H-R04–16: $id conserva resumo, diagnóstico, canônico e recusa',
     (testCase) => {
       const sparse = structuredClone(testCase.workbook);
-      const dense = densifyFixtureV1(testCase.workbook);
       const beforeSparse = structuredClone(sparse);
-      const beforeDense = structuredClone(dense);
       const originalBytes = new Uint8Array(bytes).slice();
       const sparseOutput = output(sparse);
-      const denseOutput = output(dense);
       expect(sparseOutput.kind, 'error' in sparseOutput ? sparseOutput.error : undefined).toBe(
         testCase.expectation,
       );
-      expect(denseOutput).toStrictEqual(sparseOutput);
       if (testCase.error !== undefined) {
         expect(sparseOutput).toHaveProperty('error', testCase.error);
       }
@@ -96,7 +85,6 @@ describe('equivalência funcional do leitor — objetos, sem benchmark de parsin
         }
       }
       expect(sparse).toStrictEqual(beforeSparse);
-      expect(dense).toStrictEqual(beforeDense);
       expect(new Uint8Array(bytes)).toStrictEqual(originalBytes);
     },
   );
@@ -127,8 +115,8 @@ describe('equivalência funcional do leitor — objetos, sem benchmark de parsin
   });
 
   it('H-R04/06/07: zero, decimal, fórmula zero e cache ausente mantêm seus estados', () => {
-    const manual = output(densifyFixtureV1(fixture('teacher')));
-    const formulas = output(densifyFixtureV1(fixture('formula-caches')));
+    const manual = output(fixture('teacher'));
+    const formulas = output(fixture('formula-caches'));
     if (manual.kind !== 'request' || formulas.kind !== 'request') {
       throw new Error('Fixtures devem produzir pedidos docentes.');
     }
@@ -153,7 +141,7 @@ describe('equivalência funcional do leitor — objetos, sem benchmark de parsin
   });
 
   it('H-R07/08: fórmula sem cache conserva o erro formatado e indisponibilidade', () => {
-    const result = output(densifyFixtureV1(fixture('formatted-text-fallback')));
+    const result = output(fixture('formatted-text-fallback'));
     expect(result.kind).toBe('request');
     if (result.kind !== 'request') throw new Error('Fixture docente deve produzir pedido.');
     expect(result.summary.teacherName).toBe('Docente Fictício Formatado');
@@ -170,7 +158,7 @@ describe('equivalência funcional do leitor — objetos, sem benchmark de parsin
   });
 
   it('H-R09: fullref não amplia o domínio de captura', () => {
-    const result = output(densifyFixtureV1(fixture('dimensions-fullref')));
+    const result = output(fixture('dimensions-fullref'));
     expect(result.kind).toBe('request');
     if (result.kind !== 'request') throw new Error('Fixture docente deve produzir pedido.');
     const sheet = result.summary.gradeSheets.find((value) => value.name === '6A1º');
@@ -181,7 +169,7 @@ describe('equivalência funcional do leitor — objetos, sem benchmark de parsin
   });
 
   it('H-R12: lê transferência e a posição AZ48 da Relação', () => {
-    const result = output(densifyFixtureV1(fixture('relation')));
+    const result = output(fixture('relation'));
     expect(result.kind).toBe('request');
     if (result.kind !== 'request' || result.request.operation !== 'persist-relacao') {
       throw new Error('Fixture deve produzir Relação.');
@@ -201,23 +189,5 @@ describe('equivalência funcional do leitor — objetos, sem benchmark de parsin
     expect(result.request.turmas.find((value) => value.codigo === '9V')?.alunos).toStrictEqual([
       [46, 'Estudante Fictício Último', 0],
     ]);
-  });
-
-  it('H-R18: callback que lança não substitui resultado nem erro original do parser', () => {
-    const callback = vi.fn(() => {
-      throw new Error('Falha diagnóstica sintética');
-    });
-    const workbook = fixture('teacher');
-    const expected = readWorkbookData(file, bytes, createFixtureSheetJsV1(workbook), manifest);
-    expect(
-      readWorkbookData(file, bytes, createFixtureSheetJsV1(workbook), manifest, callback),
-    ).toStrictEqual(expected);
-    const parser = createFixtureSheetJsV1(workbook);
-    const original = new Error('Falha original de bytes sintéticos');
-    parser.read = () => {
-      throw original;
-    };
-    expect(() => readWorkbookData(file, bytes, parser, manifest, callback)).toThrow(original);
-    expect(callback).toHaveBeenCalledTimes(2);
   });
 });

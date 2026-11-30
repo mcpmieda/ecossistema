@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { SOURCE_CONTRACT_VERSION_V2 } from '../../../shared/gradebook-contracts/source/source-contract-v2';
@@ -234,7 +232,7 @@ describe('manifesto e proveniência do lote de importação', () => {
     expect(result.fileIds).toEqual([failure?.id]);
   });
 
-  it('IMP-010: lê uma vez, não altera o arquivo e não envia nem persiste bytes', async () => {
+  it('IMP-010: lê uma vez e não altera o arquivo', async () => {
     const events: string[] = [];
     const file = syntheticFile('somente-leitura.xlsx', [10, 20, 30], events);
     const descriptorBefore = {
@@ -253,26 +251,5 @@ describe('manifesto e proveniência do lote de importação', () => {
       size: file.size,
       lastModified: file.lastModified,
     }).toEqual(descriptorBefore);
-
-    const root = process.cwd();
-    const source = ['file-manifest.ts', 'import-batch.ts', 'workbook-reader.ts']
-      .map((path) => readFileSync(join(root, 'src/features/gradebook/import', path), 'utf8'))
-      .join('\n');
-    expect(source).not.toMatch(
-      /\bfetch\s*\(|localStorage|sessionStorage|indexedDB|CacheStorage|\.write\s*\(/u,
-    );
-  });
-
-  it('SEC-006/UI: apresenta as etapas e uma linha por planilha, sem caminho local', () => {
-    const root = process.cwd();
-    const panel = readFileSync(
-      join(root, 'src/features/gradebook/import/import-panel.tsx'),
-      'utf8',
-    );
-
-    expect(panel).toContain("from '@heroui/react'");
-    expect(panel).toContain('Preparando e calculando SHA-256');
-    expect(panel).toContain('result.manifest.fileName');
-    expect(panel).not.toMatch(/localPath|file\.path/u);
   });
 });

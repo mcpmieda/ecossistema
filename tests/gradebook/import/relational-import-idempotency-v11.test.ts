@@ -225,6 +225,21 @@ describe('H1/H2: real V11 idempotency against ordered relational and Portal fact
     ).toEqual([{ qty: 0 }]);
   });
 
+  it('an academic write leaves the Auditoria of the same file untouched', async () => {
+    await fixture.pg.exec(`INSERT INTO gradebook.importacao_diagnostico
+      (ano,origem,arquivo,hash,chave,nivel,codigo,campo)
+      VALUES (2026,'manual','${manifest.fileName}',decode('${manifest.sha256}','hex'),
+        'synthetic-key','blocking-error','invalid-text',NULL)`);
+    const before = (
+      await fixture.pg.query('SELECT * FROM gradebook.importacao_diagnostico ORDER BY id')
+    ).rows;
+    expect((await fixture.execute(relation())).response.state).toBe('applied');
+    expect((await fixture.execute(notes())).response.state).toBe('applied');
+    expect(
+      (await fixture.pg.query('SELECT * FROM gradebook.importacao_diagnostico ORDER BY id')).rows,
+    ).toEqual(before);
+  });
+
   it('H-I04: identical and SQL-trim-equivalent professor labels require no catalog update', async () => {
     await seed();
     await fixture.execute(notes());

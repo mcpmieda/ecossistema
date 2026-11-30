@@ -114,7 +114,7 @@ describe('student missing from the system Relação (manual import)', () => {
       isGradebookImportPersistenceResponseV9({
         transportVersion: 9,
         state: 'applied',
-        summary: { writes: 1, importRecorded: true },
+        summary: { committedWrites: { academicRecordVersions: 1, total: 1 } },
         warnings: [{ code: 'student-not-in-relation', classCode: '7C', number: 2 }],
       }),
     ).toBe(true);

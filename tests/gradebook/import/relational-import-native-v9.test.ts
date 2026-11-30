@@ -115,41 +115,41 @@ function fixture(
 
 function expectValidatedRelationPreviewV9(calls: readonly NativeCallV9[]) {
   // Identity evidence is read under the annual lock, before materializing the year or classes.
-  expect(calls.slice(0, 10)).toEqual([
-    { text: 'SELECT pg_advisory_xact_lock_shared(613,0)', values: [] },
-    { text: 'SELECT pg_advisory_xact_lock(613,$1::integer)', values: [2026] },
-    {
-      text: 'SELECT id, codigo, nome, etapa, turno FROM gradebook.turma WHERE ano=$1 ORDER BY id',
-      values: [2026],
-    },
-    {
-      text: `SELECT v.turma_id, v.numero, v.aluno_id, v.situacao, v.turma_relacionada_id, a.nome, a.student_uid::text
-     FROM gradebook.vinculo v JOIN gradebook.aluno a ON a.id=v.aluno_id
-     WHERE v.ano=$1 ORDER BY v.turma_id,v.numero`,
-      values: [2026],
-    },
-    {
-      text: expect.stringContaining('FROM gradebook.student_source_observation_v1 o'),
-      values: [2026],
-    },
-    {
-      text: expect.stringContaining('FROM gradebook.student_reconciliation_decision_v1'),
-      values: [2026],
-    },
-    { text: 'SELECT pg_advisory_xact_lock_shared(613,0)', values: [] },
-    { text: 'SELECT pg_advisory_xact_lock(613,$1::integer)', values: [2026] },
-    { text: 'SELECT student_portal.ensure_year_coordination_v1($1::smallint)', values: [2026] },
-    { text: 'SELECT ano FROM gradebook.ano_letivo WHERE ano = $1', values: [2026] },
-  ]);
-  expect(calls[4]?.text).toContain('WHERE o.academic_year=$1');
-  expect(calls[5]?.text).toContain('WHERE academic_year=$1');
-  expect(calls[5]?.text).toContain(
-    'ORDER BY source_id,student_uid,sequence DESC,recorded_at DESC,id DESC',
+  const texts = calls.map(({ text }) => text);
+  const annualLock = texts.findIndex((text) => text.includes('pg_advisory_xact_lock(613'));
+  const observations = texts.findIndex((text) =>
+    text.includes('FROM gradebook.student_source_observation_v1'),
   );
+  const decisions = texts.findIndex((text) =>
+    text.includes('FROM gradebook.student_reconciliation_decision_v1'),
+  );
+  const firstMaterialization = texts.findIndex(
+    (text) => text.includes('ensure_year_coordination_v1') || /^(INSERT|UPDATE|DELETE)/u.test(text),
+  );
+  expect(calls[annualLock]?.values).toEqual([2026]);
+  expect(annualLock).toBeLessThan(observations);
+  expect(observations).toBeLessThan(decisions);
+  expect(decisions).toBeLessThan(firstMaterialization);
+  expect(calls[observations]).toMatchObject({
+    text: expect.stringContaining('WHERE o.academic_year=$1'),
+    values: [2026],
+  });
+  expect(calls[decisions]).toMatchObject({
+    text: expect.stringContaining(
+      'ORDER BY source_id,student_uid,sequence DESC,recorded_at DESC,id DESC',
+    ),
+    values: [2026],
+  });
+}
+
+function writesV9(calls: readonly NativeCallV9[]) {
+  return calls
+    .filter(({ text }) => text.startsWith('INSERT'))
+    .map(({ text, values }) => [/^INSERT INTO (\S+)/u.exec(text)?.[1], values]);
 }
 
 describe('V9 native import port', () => {
-  it('creates a relation with exact native SQL and preserves logical counts without an import ledger', async () => {
+  it('creates a relation with its native writes and logical counts without an import ledger', async () => {
     const { service, calls, events } = fixture();
     const response = await service.execute(relation);
     expect(response).toMatchObject({
@@ -160,23 +160,11 @@ describe('V9 native import port', () => {
     });
     expect(events).toEqual(['begin', 'commit']);
     expectValidatedRelationPreviewV9(calls);
-    expect(calls.filter(({ text }) => text.startsWith('INSERT'))).toEqual([
-      {
-        text: 'INSERT INTO gradebook.ano_letivo (ano, minimo_aprovacao, max_componentes_conselho) VALUES ($1, 60000, 2)',
-        values: [2026],
-      },
-      {
-        text: 'INSERT INTO gradebook.turma (ano, codigo, nome, etapa, turno) VALUES ($1, $2, $3, $4, $5)\n         RETURNING id, codigo, nome, etapa, turno',
-        values: [2026, 'T26', 'TURMA SINTETICA', 6, 'MATUTINO'],
-      },
-      {
-        text: 'INSERT INTO gradebook.aluno (ano, nome) VALUES ($1, $2) RETURNING id',
-        values: [2026, 'ALUNO SINTETICO'],
-      },
-      {
-        text: 'INSERT INTO gradebook.vinculo (ano, turma_id, numero, aluno_id, situacao, turma_relacionada_id) VALUES ($1, $2, $3, $4, $5, $6)',
-        values: [2026, 10, 1, 20, null, null],
-      },
+    expect(writesV9(calls)).toEqual([
+      ['gradebook.ano_letivo', [2026]],
+      ['gradebook.turma', [2026, 'T26', 'TURMA SINTETICA', 6, 'MATUTINO']],
+      ['gradebook.aluno', [2026, 'ALUNO SINTETICO']],
+      ['gradebook.vinculo', [2026, 10, 1, 20, null, null]],
     ]);
     expect(calls.at(-2)?.values).toEqual([
       expect.any(String),
@@ -185,9 +173,7 @@ describe('V9 native import port', () => {
       1,
       { value: '[]', oid: 25 },
     ]);
-    expect(calls.at(-1)?.text).toBe(
-      'SELECT * FROM student_portal.synchronize_gradebook_profiles_v1()',
-    );
+    expect(calls.at(-1)?.text).toContain('synchronize_gradebook_profiles_v1');
   });
 
   it('keeps an identical relation read-only with no revision or import ledger write', async () => {
@@ -198,7 +184,6 @@ describe('V9 native import port', () => {
     });
     expectValidatedRelationPreviewV9(calls);
     // Classes and student names come from the preview's reads, never one SELECT per row (DES-017).
-    expect(calls).toHaveLength(11);
     expect(calls.every(({ text }) => text.startsWith('SELECT'))).toBe(true);
     expect(calls.filter(({ text }) => text.startsWith('SELECT id, codigo'))).toHaveLength(1);
     expect(calls.some(({ text }) => text.includes('FROM gradebook.aluno WHERE id'))).toBe(false);

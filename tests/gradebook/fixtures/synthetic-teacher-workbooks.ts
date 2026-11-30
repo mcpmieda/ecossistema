@@ -394,7 +394,7 @@ function columnIndex(column: string): number {
   return [...column].reduce((total, character) => total * 26 + character.charCodeAt(0) - 64, 0) - 1;
 }
 
-function decodeCellAddress(cellAddress: string): { r: number; c: number } {
+export function decodeCellAddress(cellAddress: string): { r: number; c: number } {
   const match = /^([A-Z]+)(\d+)$/u.exec(cellAddress);
   if (!match?.[1] || !match[2]) throw new Error(`Faixa sintética inválida: ${cellAddress}`);
   return { r: Number(match[2]) - 1, c: columnIndex(match[1]) };

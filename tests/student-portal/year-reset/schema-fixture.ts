@@ -1,4 +1,41 @@
 import { readFileSync } from 'node:fs';
+import type { PGlite } from '@electric-sql/pglite';
+import type { GradebookPostgresSqlV1 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
+import { applyCurrentGradebookSchemaV1 } from '../../../server/gradebook/recovery/current-gradebook-schema-v1';
+
+/** The applied Gradebook plan (GRADEBOOK_CURRENT_SCHEMA_PLAN_V1) on an empty disposable PGlite. */
+export async function installCurrentGradebookSchemaV1(pg: PGlite): Promise<void> {
+  await applyCurrentGradebookSchemaV1(
+    {
+      // Migration files hold several statements, which only exec runs.
+      unsafe: async (query, values = []) =>
+        values.length > 0
+          ? (await pg.query<Record<string, unknown>>(query, [...values])).rows
+          : ((await pg.exec(query)).at(-1)?.rows ?? []),
+    },
+    process.cwd(),
+  );
+}
+
+/** PGlite behind the production SQL port, counting affected rows as the driver does. */
+export function pgliteGradebookSqlV1(pg: PGlite): GradebookPostgresSqlV1 {
+  const run = async (
+    client: Pick<PGlite, 'query'>,
+    query: string,
+    values: readonly unknown[] = [],
+  ) => {
+    const result = await client.query<Record<string, unknown>>(query, [...values]);
+    return Object.assign(result.rows, { count: result.affectedRows ?? result.rows.length });
+  };
+  return {
+    unsafe: (query, values) => run(pg, query, values),
+    begin: (operation) =>
+      pg.transaction((client) =>
+        operation({ unsafe: (query, values) => run(client, query, values) }),
+      ),
+    end: () => pg.close(),
+  };
+}
 
 // Complete private schema on a disposable test database, never a production fallback.
 export async function installResetSchemaFixtureV1(database: {

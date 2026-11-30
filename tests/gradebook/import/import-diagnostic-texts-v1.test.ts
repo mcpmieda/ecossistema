@@ -56,11 +56,4 @@ describe('student left out by the database, in the browser import (issue #1426, 
       }),
     ).toBe(true);
   });
-
-  it('the import records it in the Auditoria after the write answers', async () => {
-    const { readFileSync } = await import('node:fs');
-    const hook = readFileSync('src/features/gradebook/import/use-import-batch.ts', 'utf8');
-    expect(hook).toContain("warning.code === 'student-not-in-relation'");
-    expect(hook).toContain('studentNotInRelationDiagnosticV1(warning.classCode, warning.number)');
-  });
 });

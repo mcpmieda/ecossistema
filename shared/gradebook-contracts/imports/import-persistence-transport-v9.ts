@@ -568,8 +568,11 @@ export function isGradebookImportPersistenceResponseV9(
   if (!record(value) || value.transportVersion !== 9 || typeof value.state !== 'string')
     return false;
   if (value.state === 'applied' || value.state === 'no-changes') {
+    const writes = record(value.summary) ? value.summary.committedWrites : undefined;
     return (
-      record(value.summary) &&
+      record(writes) &&
+      validCanonicalInteger(writes.academicRecordVersions) &&
+      validCanonicalInteger(writes.total) &&
       (value.warnings === undefined ||
         (Array.isArray(value.warnings) &&
           value.warnings.length <= 4096 &&
