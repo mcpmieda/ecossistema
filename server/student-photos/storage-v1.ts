@@ -202,10 +202,7 @@ export class PhotoStorageV1 {
     if (!(await checkExisting())) throw new Error('student-photo-storage-verify');
     return asset;
   }
-  async remove(
-    assetInput: PhotoAssetV1,
-    signal: AbortSignal,
-  ): Promise<'deleted' | 'already-absent'> {
+  async remove(assetInput: PhotoAssetV1, signal: AbortSignal): Promise<void> {
     const asset = photoAssetV1.parse(assetInput);
     const action: PhotoStorageActionV1 = { kind: 'remove', asset };
     await this.authorize(action);
@@ -214,7 +211,7 @@ export class PhotoStorageV1 {
     try {
       bytes = await this.read(asset, signal);
     } catch (error) {
-      if (error instanceof PhotoStorageAbsentV1) return 'already-absent';
+      if (error instanceof PhotoStorageAbsentV1) return;
       throw error;
     }
     bytes.fill(0);
@@ -234,6 +231,5 @@ export class PhotoStorageV1 {
     const removed = (await response.json()) as unknown;
     if (!Array.isArray(removed) || removed.length !== 1)
       throw new Error('student-photo-storage-delete-conflict');
-    return 'deleted';
   }
 }

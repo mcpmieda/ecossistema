@@ -55,7 +55,7 @@ function harness() {
     authorize: vi.fn(async () => undefined),
     validate: vi.fn(),
     upload: vi.fn(),
-    remove: vi.fn<PhotoWritePortsV1['remove']>(async () => 'deleted'),
+    remove: vi.fn<PhotoWritePortsV1['remove']>(async () => undefined),
   };
   return {
     repository,
@@ -105,7 +105,6 @@ describe('authority loss after a committed photo operation', () => {
       context,
       command.requestId,
       test.receipt.cleanup[0],
-      'deleted',
     );
     expect(test.repository.complete).not.toHaveBeenCalled();
   });

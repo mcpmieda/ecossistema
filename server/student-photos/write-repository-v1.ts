@@ -215,11 +215,9 @@ export class PhotoWriteRepositoryV1 {
     contextInput: PhotoWriteContextV1,
     requestIdInput: string,
     asset: PhotoAssetV1,
-    outcome: 'deleted' | 'already-absent',
   ): Promise<PhotoWriteReceiptV1> {
     const context = photoWriteContextV1.parse(contextInput),
       requestId = photoWriteCommandV1.shape.requestId.parse(requestIdInput);
-    if (!['deleted', 'already-absent'].includes(outcome)) throw new PhotoWriteErrorV1('invalid');
     return this.transaction(async (tx) => {
       const family = await this.family(tx, context.studentUid),
         receipt = await this.receipt(tx, context, requestId);

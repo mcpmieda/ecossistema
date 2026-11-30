@@ -254,11 +254,11 @@ it('closes deletion authority after acknowledgement or completion instead of reu
     cmd = command('remove', old.cmd.requestId);
   await repository.claim(ctx, cmd, { portrait: null, avatar: null });
   await guard.assertTransfer(ctx, cmd.requestId, { kind: 'remove', asset: old.value.portrait! });
-  await repository.acknowledgeCleanup(ctx, cmd.requestId, old.value.portrait!, 'deleted');
+  await repository.acknowledgeCleanup(ctx, cmd.requestId, old.value.portrait!);
   await expect(
     guard.assertTransfer(ctx, cmd.requestId, { kind: 'remove', asset: old.value.portrait! }),
   ).rejects.toMatchObject({ code: 'conflict' });
-  await repository.acknowledgeCleanup(ctx, cmd.requestId, old.value.avatar!, 'already-absent');
+  await repository.acknowledgeCleanup(ctx, cmd.requestId, old.value.avatar!);
   await repository.complete(ctx, cmd.requestId);
   await expect(
     guard.assertTransfer(ctx, cmd.requestId, { kind: 'remove', asset: old.value.avatar! }),
@@ -334,7 +334,6 @@ it('composes preview, real journal and per-transfer guard, with no database tran
       remove: async (asset) => {
         await authorize({ kind: 'remove', asset });
         expect(activeTransactions).toBe(0);
-        return 'deleted';
       },
     }),
   });

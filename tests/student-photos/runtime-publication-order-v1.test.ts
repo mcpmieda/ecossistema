@@ -59,7 +59,6 @@ vi.mock('../../server/student-photos/storage-v1', () => ({
     async remove() {
       controls.trace.push('remove');
       if (controls.cleanupFails) throw new Error('synthetic-etag-conflict');
-      return 'deleted';
     }
   },
 }));

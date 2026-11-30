@@ -34,7 +34,7 @@ export interface PhotoWritePortsV1 {
     metadata: PhotoVariantMetadataV1;
     signal: AbortSignal;
   }): Promise<PhotoAssetV1>;
-  remove(asset: PhotoAssetV1, signal: AbortSignal): Promise<'deleted' | 'already-absent'>;
+  remove(asset: PhotoAssetV1, signal: AbortSignal): Promise<void>;
   /** Production publishes these exact final bytes before acknowledging completion.
    * Failure is recoverable finalization, never a false failure of the committed write. */
   publish?(
@@ -228,13 +228,8 @@ export class PhotoWriteCoordinatorV1 {
       try {
         await this.ports.authorize(context);
         if (signal.aborted) return resultOf(receipt.requestId, true);
-        const outcome = await this.ports.remove(asset, signal);
-        receipt = await this.repository.acknowledgeCleanup(
-          context,
-          receipt.requestId,
-          asset,
-          outcome,
-        );
+        await this.ports.remove(asset, signal);
+        receipt = await this.repository.acknowledgeCleanup(context, receipt.requestId, asset);
       } catch {
         return resultOf(receipt.requestId, true);
       }

@@ -268,24 +268,9 @@ it('revokes immediately on remove, retains a tombstone, and completes only after
   await expect(repository.complete(ctx, request.requestId)).rejects.toMatchObject({
     code: 'invalid',
   });
-  await repository.acknowledgeCleanup(
-    ctx,
-    request.requestId,
-    initial.uploaded.portrait!,
-    'deleted',
-  );
-  await repository.acknowledgeCleanup(
-    ctx,
-    request.requestId,
-    initial.uploaded.portrait!,
-    'deleted',
-  );
-  await repository.acknowledgeCleanup(
-    ctx,
-    request.requestId,
-    initial.uploaded.avatar!,
-    'already-absent',
-  );
+  await repository.acknowledgeCleanup(ctx, request.requestId, initial.uploaded.portrait!);
+  await repository.acknowledgeCleanup(ctx, request.requestId, initial.uploaded.portrait!);
+  await repository.acknowledgeCleanup(ctx, request.requestId, initial.uploaded.avatar!);
   await repository.complete(ctx, request.requestId);
   expect((await current(ctx)).revision).toBe(request.requestId);
   expect((await current(ctx)).pending_request).toBeNull();
@@ -318,12 +303,22 @@ it('rejects reusing old files or committing the wrong validated content', async 
   expect((await current(ctx)).assets).toEqual(initial.uploaded);
 });
 
-it('keeps private tables closed to readers, and does not grant direct publishing to the writer', async () => {
+it('keeps private tables closed to readers and the operation trail undeletable, and does not grant direct publishing to the writer', async () => {
   for (const role of ['student_portal_app', 'anon', 'authenticated', 'service_role']) {
     for (const table of ['photo_family_v1', 'write_operation_v1']) {
       const rows = await db.unsafe("SELECT has_table_privilege($1,$2,'SELECT') AS allowed", [
         role,
         'student_photos.' + table,
+      ]);
+      expect(rows[0]!.allowed).toBe(false);
+    }
+  }
+  // Who changed a photo and when lives only in write_operation_v1 (D06): the writer cannot erase it.
+  for (const table of ['photo_family_v1', 'write_operation_v1']) {
+    for (const privilege of ['DELETE', 'TRUNCATE']) {
+      const rows = await db.unsafe("SELECT has_table_privilege('gradebook_app',$1,$2) AS allowed", [
+        'student_photos.' + table,
+        privilege,
       ]);
       expect(rows[0]!.allowed).toBe(false);
     }
@@ -380,7 +375,6 @@ it('recovers a lost commit response without uploading again and keeps remote del
     },
     remove: async () => {
       if (failDelete) throw new Error('synthetic-remote-outage');
-      return 'deleted';
     },
   };
   const coordinator = new PhotoWriteCoordinatorV1(
