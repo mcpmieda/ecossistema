@@ -2,6 +2,10 @@ export const PHOTO_SOURCE_MAX_BYTES_V1 = 12 * 1024 * 1024;
 const PHOTO_SOURCE_MAX_PIXELS_V1 = 24_000_000;
 export const PHOTO_AVATAR_MAX_BYTES_V1 = 64 * 1024;
 export const PHOTO_AVATAR_MAX_SIDE_V1 = 320;
+/** WebP qualities offered by the editor; the preview contract holds the same values in percent. */
+export const PHOTO_QUALITIES_V1 = [0.92, 0.86, 0.8] as const;
+export const isPhotoQualityV1 = (value: number): boolean =>
+  (PHOTO_QUALITIES_V1 as readonly number[]).includes(value);
 export type PhotoKindV1 = 'portrait' | 'avatar';
 export interface PhotoSizeV1 {
   width: number;
@@ -21,7 +25,7 @@ export interface PhotoGeometryV1 {
   output: PhotoSizeV1;
 }
 type PhotoPreparationCodeV1 =
-  'format' | 'size' | 'dimensions' | 'decode' | 'encode' | 'budget' | 'unsupported';
+  'format' | 'size' | 'dimensions' | 'decode' | 'encode' | 'budget' | 'unsupported' | 'webp';
 export class PhotoPreparationErrorV1 extends Error {
   constructor(readonly code: PhotoPreparationCodeV1) {
     super('student-photo-' + code);

@@ -27,7 +27,7 @@ import {
   type ValidatedPhotoBytesV1,
 } from './write-coordinator-v1';
 import type { PhotoWriteRepositoryV1 } from './write-repository-v1';
-import { PhotoWriteGuardV1 } from './write-guard-v1';
+import { photoTransferAuthorizerV1, type PhotoWriteGuardV1 } from './write-guard-v1';
 import type { PhotoStorageActionV1 } from './storage-v1';
 import type { StudentWebpCodecV1 } from './webp-codec-v1';
 
@@ -43,7 +43,7 @@ export interface PhotoEditServiceOptionsV1 {
   storage(
     authorize: (action: PhotoStorageActionV1) => Promise<void>,
   ): Pick<PhotoWritePortsV1, 'upload' | 'remove'>;
-  publish?: NonNullable<PhotoWritePortsV1['publish']>;
+  publish: PhotoWritePortsV1['publish'];
 }
 const variants = ['portrait', 'avatar'] as const;
 const empty = (): PhotoWriteInputV1 => ({ portrait: null, avatar: null });
@@ -182,33 +182,6 @@ export class PhotoEditServiceV1 {
       throw error;
     }
   }
-  private transferGuard(
-    context: PhotoWriteContextV1,
-    command: PhotoWriteCommandV1,
-    signal: AbortSignal,
-  ) {
-    return async (action: PhotoStorageActionV1): Promise<void> => {
-      await this.authorize(context, signal);
-      if (action.kind === 'upload') {
-        if (
-          action.context.actorId !== context.actorId ||
-          action.context.studentUid !== context.studentUid ||
-          action.requestId !== command.requestId
-        )
-          throw new PhotoWriteErrorV1('receipt-conflict');
-        await this.options.guard.assertTransfer(context, command.requestId, {
-          kind: 'upload',
-          variant: action.variant,
-          metadata: action.metadata,
-        });
-      } else
-        await this.options.guard.assertTransfer(context, command.requestId, {
-          kind: 'remove',
-          asset: action.asset,
-        });
-      signal.throwIfAborted();
-    };
-  }
   async save(
     contextInput: PhotoWriteContextV1,
     commandInput: PhotoWriteCommandV1,
@@ -226,7 +199,15 @@ export class PhotoEditServiceV1 {
     try {
       await this.authorize(context, signal);
       await this.options.guard.assertInitialized(context);
-      const storage = this.options.storage(this.transferGuard(context, command, signal));
+      const storage = this.options.storage(
+        photoTransferAuthorizerV1(
+          this.options.guard,
+          this.options.authorize,
+          context,
+          command.requestId,
+          signal,
+        ),
+      );
       const coordinator = new PhotoWriteCoordinatorV1(this.options.repository, {
         authorize: (ctx) => this.authorize(ctx, signal),
         validate: (bytes, variant, stageSignal) => {

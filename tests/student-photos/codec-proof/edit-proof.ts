@@ -53,6 +53,7 @@ export async function provePhotoEditV1(
   const service = new PhotoEditServiceV1({
     codec,
     authorize: async () => undefined,
+    publish: async () => undefined,
     guard: { assertInitialized: async () => undefined, assertTransfer: async () => undefined },
     repository: {
       claim: async (ctx, cmd, plan) => {

@@ -31,20 +31,19 @@ export class PhotoCatalogServiceV1 {
       await this.repository.initialize(context);
       family = await this.repository.family(context.studentUid);
     }
-    if (family?.assets.portrait) {
-      const current = await this.repository.state(context);
-      if (!current.portalReady) {
-        await this.authorize(context);
-        signal.throwIfAborted();
-        const bytes = await this.storage.read(family.assets.portrait, signal);
-        bytes.fill(0);
-        await this.authorize(context);
-        signal.throwIfAborted();
-        await this.repository.publish(context, 'portrait', family.assets.portrait);
-      }
+    let current = await this.repository.state(context);
+    if (family?.assets.portrait && !current.portalReady) {
+      await this.authorize(context);
+      signal.throwIfAborted();
+      const bytes = await this.storage.read(family.assets.portrait, signal);
+      bytes.fill(0);
+      await this.authorize(context);
+      signal.throwIfAborted();
+      await this.repository.publish(context, 'portrait', family.assets.portrait);
+      current = await this.repository.state(context);
     }
     await this.authorize(context);
-    return this.repository.state(context);
+    return current;
   }
   async read(
     context: PhotoWriteContextV1,

@@ -37,9 +37,9 @@ export interface PhotoWritePortsV1 {
     signal: AbortSignal;
   }): Promise<PhotoAssetV1>;
   remove(asset: PhotoAssetV1, signal: AbortSignal): Promise<void>;
-  /** Production publishes these exact final bytes before acknowledging completion.
+  /** Publishes these exact final bytes before old-file cleanup and completion.
    * Failure is recoverable finalization, never a false failure of the committed write. */
-  publish?(
+  publish(
     context: PhotoWriteContextV1,
     receipt: PhotoWriteReceiptV1,
     images: PhotoWriteInputV1,
@@ -64,6 +64,16 @@ async function metadataOf(value: ValidatedPhotoBytesV1): Promise<PhotoVariantMet
   } finally {
     copy.fill(0);
   }
+}
+/** Sanitized trace of a write left pending: the stage and an internal code, never people or bytes. */
+function notePendingV1(stage: string, error: unknown): void {
+  const reason =
+    error instanceof Error && /^student-photo-[a-z-]+(?:-\d{3})?$/u.test(error.message)
+      ? error.message
+      : error instanceof Error
+        ? error.name
+        : 'unknown';
+  console.warn('student-photo-write-pending', stage, reason);
 }
 const resultOf = (requestId: string, cleanupPending: boolean): PhotoWriteResultV1 => ({
   state: 'committed',
@@ -154,7 +164,8 @@ export class PhotoWriteCoordinatorV1 {
         let uploaded: { portrait: PhotoAssetV1 | null; avatar: PhotoAssetV1 | null };
         try {
           uploaded = await this.uploadAll(context, command, prepared, signal);
-        } catch {
+        } catch (error) {
+          notePendingV1('upload', error);
           return { state: 'pending', requestId: command.requestId, stage: 'upload' };
         }
         if (signal.aborted)
@@ -166,10 +177,11 @@ export class PhotoWriteCoordinatorV1 {
           receipt = await this.repository.commit(context, command.requestId, uploaded);
         } catch (error) {
           if (error instanceof PhotoWriteErrorV1) throw error;
+          notePendingV1('commit', error);
           return { state: 'pending', requestId: command.requestId, stage: 'commit' };
         }
       }
-      if (this.ports.publish && !(await this.published(context, receipt, finalImages, signal)))
+      if (!(await this.published(context, receipt, finalImages, signal)))
         return resultOf(receipt.requestId, true);
       return await this.cleanup(context, receipt, signal);
     } finally {
@@ -213,9 +225,10 @@ export class PhotoWriteCoordinatorV1 {
     try {
       await this.ports.authorize(context);
       signal.throwIfAborted();
-      await this.ports.publish!(context, receipt, images, signal);
+      await this.ports.publish(context, receipt, images, signal);
       return true;
-    } catch {
+    } catch (error) {
+      notePendingV1('publish', error);
       return false;
     }
   }
@@ -232,14 +245,16 @@ export class PhotoWriteCoordinatorV1 {
         if (signal.aborted) return resultOf(receipt.requestId, true);
         await this.ports.remove(asset, signal);
         receipt = await this.repository.acknowledgeCleanup(context, receipt.requestId, asset);
-      } catch {
+      } catch (error) {
+        notePendingV1('cleanup', error);
         return resultOf(receipt.requestId, true);
       }
     }
     if (signal.aborted) return resultOf(receipt.requestId, true);
     try {
       await this.repository.complete(context, receipt.requestId);
-    } catch {
+    } catch (error) {
+      notePendingV1('complete', error);
       return resultOf(receipt.requestId, true);
     }
     return resultOf(receipt.requestId, false);

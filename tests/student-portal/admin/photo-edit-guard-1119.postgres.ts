@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -34,10 +35,17 @@ let created = false,
   activeTransactions = 0;
 let repository: PhotoWriteRepositoryV1, guard: PhotoWriteGuardV1;
 const actorId = '10000000-0000-4000-8000-000000000001';
+// Synthetic recovery bytes, staged with every prepared claim; the plan describes exactly these.
+const staged = { portrait: new Uint8Array(30).fill(1), avatar: new Uint8Array(30).fill(2) };
+const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 const plan: PhotoWritePlanV1 = {
-  portrait: { sha256: 'a'.repeat(64), byteSize: 30, width: 24, height: 32 },
-  avatar: { sha256: 'b'.repeat(64), byteSize: 30, width: 16, height: 16 },
+  portrait: { sha256: sha256(staged.portrait), byteSize: 30, width: 24, height: 32 },
+  avatar: { sha256: sha256(staged.avatar), byteSize: 30, width: 16, height: 16 },
 };
+const payload = (value: PhotoWritePlanV1) => ({
+  portrait: value.portrait ? staged.portrait : null,
+  avatar: value.avatar ? staged.avatar : null,
+});
 function command(
   kind: PhotoWriteCommandV1['kind'],
   expectedRevision: string | null = null,
@@ -72,7 +80,7 @@ async function context(initialize = true): Promise<PhotoWriteContextV1> {
 async function seeded(ctx: PhotoWriteContextV1) {
   const cmd = command('replace'),
     value = assets(cmd.requestId);
-  await repository.claim(ctx, cmd, plan);
+  await repository.claim(ctx, cmd, plan, payload(plan));
   await repository.commit(ctx, cmd.requestId, value);
   await repository.complete(ctx, cmd.requestId);
   return { cmd, value };
@@ -133,7 +141,11 @@ beforeAll(async () => {
   );
   const connection = await db.reserve();
   try {
-    for (const file of ['0001_private_delivery_v1.sql', '0002_write_journal_v1.sql'])
+    for (const file of [
+      '0001_private_delivery_v1.sql',
+      '0002_write_journal_v1.sql',
+      '0004_resumable_payload_v1.sql',
+    ])
       await connection.unsafe(readFileSync('migrations/student-photos/' + file, 'utf8'), [], {
         prepare: false,
       });
@@ -174,7 +186,7 @@ it('authorizes only the planned variant and exact content of a currently reserve
   await expect(guard.assertTransfer(ctx, cmd.requestId, upload)).rejects.toMatchObject({
     code: 'not-found',
   });
-  await repository.claim(ctx, cmd, plan);
+  await repository.claim(ctx, cmd, plan, payload(plan));
   await guard.assertTransfer(ctx, cmd.requestId, upload);
   await guard.assertTransfer(ctx, cmd.requestId, {
     kind: 'upload',
@@ -196,7 +208,7 @@ it('never treats another operator, person or request identifier as authorization
   const ctx = await context(),
     other = await context(),
     cmd = command('replace');
-  await repository.claim(ctx, cmd, plan);
+  await repository.claim(ctx, cmd, plan, payload(plan));
   const action = {
     kind: 'upload' as const,
     variant: 'portrait' as const,
@@ -218,7 +230,7 @@ it('permits only retired exact files after commit and never deletes the live fam
     old = await seeded(ctx),
     cmd = command('replace', old.cmd.requestId);
   const replacement = assets(cmd.requestId);
-  await repository.claim(ctx, cmd, plan);
+  await repository.claim(ctx, cmd, plan, payload(plan));
   await expect(
     guard.assertTransfer(ctx, cmd.requestId, { kind: 'remove', asset: old.value.portrait! }),
   ).rejects.toMatchObject({ code: 'conflict' });
@@ -252,7 +264,12 @@ it('closes deletion authority after acknowledgement or completion instead of reu
   const ctx = await context(),
     old = await seeded(ctx),
     cmd = command('remove', old.cmd.requestId);
-  await repository.claim(ctx, cmd, { portrait: null, avatar: null });
+  await repository.claim(
+    ctx,
+    cmd,
+    { portrait: null, avatar: null },
+    { portrait: null, avatar: null },
+  );
   await guard.assertTransfer(ctx, cmd.requestId, { kind: 'remove', asset: old.value.portrait! });
   await repository.acknowledgeCleanup(ctx, cmd.requestId, old.value.portrait!);
   await expect(
@@ -268,7 +285,7 @@ it('closes deletion authority after acknowledgement or completion instead of reu
 it('uses read-only transactions with the existing restricted database role', async () => {
   const ctx = await context(),
     cmd = command('replace');
-  await repository.claim(ctx, cmd, plan);
+  await repository.claim(ctx, cmd, plan, payload(plan));
   const monitored = new PhotoWriteGuardV1({
     transaction: (work) =>
       database().transaction(async (tx) => {
@@ -313,6 +330,7 @@ it('composes preview, real journal and per-transfer guard, with no database tran
     repository,
     guard,
     authorize: async () => undefined,
+    publish: async () => undefined,
     storage: (authorize) => ({
       upload: async (data) => {
         await authorize({

@@ -79,6 +79,16 @@ export function centroFetchAllowedV1(request: Request, env: OfficialOriginEnv): 
   return site === null || site === 'same-origin' || site === 'none';
 }
 
+/** Production (its origin is fixed by validateEnv) or loopback local, never preview. */
+export function centroEnvironmentAllowedV1(request: Request, env: OfficialOriginEnv): boolean {
+  const environment = env.RUNTIME_ENVIRONMENT ?? 'production';
+  return (
+    environment === 'production' ||
+    (environment === 'local' &&
+      ['localhost', '127.0.0.1', '[::1]'].includes(new URL(request.url).hostname))
+  );
+}
+
 /** A Centro API call: a Centro fetch in production or loopback local (never preview), with no
  * query string and the official Origin, and `header: 1` when the route asks for one. */
 export function centroApiRequestAllowedV1(
@@ -86,16 +96,10 @@ export function centroApiRequestAllowedV1(
   env: OfficialOriginEnv,
   header?: string,
 ): boolean {
-  const url = new URL(request.url);
-  const environment = env.RUNTIME_ENVIRONMENT ?? 'production';
-  if (
-    environment !== 'production' &&
-    (environment !== 'local' || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
-  )
-    return false;
   return (
+    centroEnvironmentAllowedV1(request, env) &&
     centroFetchAllowedV1(request, env) &&
-    !url.search &&
+    !new URL(request.url).search &&
     request.headers.get('origin') === env.OFFICIAL_ORIGIN &&
     (header === undefined || request.headers.get(header) === '1')
   );

@@ -271,7 +271,6 @@ export async function servePhotoRuntimeV1(
     const repository = new PhotoCatalogRepositoryV1(connection.database);
     if (editPath)
       return await servePhotoAdminV1(request, env, {
-        enabled: true,
         resolveSubject: async (_admin, subject, signal) => {
           signal.throwIfAborted();
           return repository.resolve(subject);

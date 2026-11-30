@@ -29,7 +29,8 @@ vi.mock('../../server/student-photos/write-repository-v1', () => ({
     }
   },
 }));
-vi.mock('../../server/student-photos/write-guard-v1', () => ({
+vi.mock('../../server/student-photos/write-guard-v1', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../server/student-photos/write-guard-v1')>()),
   PhotoWriteGuardV1: class {
     async assertInitialized() {}
     async assertTransfer() {}
@@ -138,23 +139,20 @@ it.each(['save', 'recover'])(
 it('retains pending recovery bytes when publication fails, before touching the old file', async () => {
   const { service, approval } = runtime();
   controls.publishFails = true;
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   expect(
     await service.edit.save(context, command, approval, images(), new AbortController().signal),
   ).toMatchObject({ state: 'committed', cleanupPending: true });
   expect(controls.trace).toEqual([]);
+  // Logged with the stage and the error kind only: no message, person or request.
+  expect(warn).toHaveBeenCalledExactlyOnceWith('student-photo-write-pending', 'publish', 'Error');
+  warn.mockRestore();
 });
-it('reuses the publisher idempotently when completing cleanup', async () => {
+it('completes after one publication, without republishing', async () => {
   const { service, approval } = runtime();
   controls.cleanupFails = false;
   expect(
     await service.edit.save(context, command, approval, images(), new AbortController().signal),
   ).toMatchObject({ state: 'committed', cleanupPending: false });
-  expect(controls.trace).toEqual([
-    'publish-portrait',
-    'publish-avatar',
-    'remove',
-    'publish-portrait',
-    'publish-avatar',
-    'complete',
-  ]);
+  expect(controls.trace).toEqual(['publish-portrait', 'publish-avatar', 'remove', 'complete']);
 });

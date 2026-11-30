@@ -13,8 +13,12 @@ import { clearPhotoBytesV1 } from '../../shared/student-photos/admin-http-v1';
 import { PhotoEditServiceV1 } from './edit-service-v1';
 import { PhotoCatalogRepositoryV1, photoBytesFromHexV1 } from './catalog-repository-v1';
 import { PhotoCatalogServiceV1 } from './catalog-service-v1';
-import { PhotoWriteRepositoryV1, type PhotoWriteDatabaseV1 } from './write-repository-v1';
-import { PhotoWriteGuardV1 } from './write-guard-v1';
+import {
+  PhotoWriteRepositoryV1,
+  PHOTO_TX_LIMITS_SQL_V1,
+  type PhotoWriteDatabaseV1,
+} from './write-repository-v1';
+import { PhotoWriteGuardV1, photoTransferAuthorizerV1 } from './write-guard-v1';
 import { PhotoWriteCoordinatorV1, type PhotoWriteInputV1 } from './write-coordinator-v1';
 import { PhotoStorageV1, type PhotoStorageActionV1 } from './storage-v1';
 import type { StudentWebpCodecV1 } from './webp-codec-v1';
@@ -29,7 +33,7 @@ export function createPhotoRuntimeServiceV1(options: {
   const { env, database, codec, authorize } = options;
   const catalogRepository = new PhotoCatalogRepositoryV1(database);
   const catalog = new PhotoCatalogServiceV1(env, catalogRepository, authorize);
-  const journal = new PhotoWriteRepositoryV1(database, true);
+  const journal = new PhotoWriteRepositoryV1(database);
   const guard = new PhotoWriteGuardV1(database);
 
   async function load(context: PhotoWriteContextV1, requestId: string) {
@@ -91,23 +95,15 @@ export function createPhotoRuntimeServiceV1(options: {
     }
   }
 
-  /** Publish the durable, codec-verified bytes before the receipt becomes complete.
-   * A failure retains the pending receipt/payload; it never reports a false failed commit. */
-  async function publishBeforeComplete(context: PhotoWriteContextV1, requestId: string) {
-    const { receipt, images } = await load(context, requestId);
-    try {
-      await publishCommitted(context, receipt, images);
-      await authorize(context);
-      return await journal.complete(context, requestId);
-    } finally {
-      clearPhotoBytesV1(images);
-    }
-  }
   const repository = {
     claim: journal.claim.bind(journal),
     commit: journal.commit.bind(journal),
     acknowledgeCleanup: journal.acknowledgeCleanup.bind(journal),
-    complete: publishBeforeComplete,
+    // The coordinator has already published these bytes before cleanup reaches completion.
+    complete: async (context: PhotoWriteContextV1, requestId: string) => {
+      await authorize(context);
+      return journal.complete(context, requestId);
+    },
   };
   const storage = (verify: (action: PhotoStorageActionV1) => Promise<void>) =>
     new PhotoStorageV1(env.PHOTO_STORAGE_SERVICE_KEY, verify);
@@ -150,8 +146,7 @@ export function createPhotoRuntimeServiceV1(options: {
         signal.throwIfAborted();
         await authorize(context);
         const rows = await database.transaction(async (tx) => {
-          await tx.query("SET LOCAL lock_timeout='3s'");
-          await tx.query("SET LOCAL statement_timeout='10s'");
+          await tx.query(PHOTO_TX_LIMITS_SQL_V1);
           return tx.query('SELECT student_photos.takeover_write_v1($1,$2,$3,$4) AS receipt', [
             context.studentUid,
             context.actorId,
@@ -161,25 +156,9 @@ export function createPhotoRuntimeServiceV1(options: {
         });
         photoWriteReceiptV1.parse(rows[0]?.receipt);
       }
-      const transport = storage(async (action) => {
-        signal.throwIfAborted();
-        await authorize(context);
-        if (action.kind === 'upload') {
-          if (
-            action.requestId !== requestId ||
-            action.context.studentUid !== context.studentUid ||
-            action.context.actorId !== context.actorId
-          )
-            throw new PhotoWriteErrorV1('receipt-conflict');
-          await guard.assertTransfer(context, requestId, {
-            kind: 'upload',
-            variant: action.variant,
-            metadata: action.metadata,
-          });
-        } else
-          await guard.assertTransfer(context, requestId, { kind: 'remove', asset: action.asset });
-        signal.throwIfAborted();
-      });
+      const transport = storage(
+        photoTransferAuthorizerV1(guard, authorize, context, requestId, signal),
+      );
       const coordinator = new PhotoWriteCoordinatorV1(repository, {
         authorize: async (ctx) => {
           signal.throwIfAborted();

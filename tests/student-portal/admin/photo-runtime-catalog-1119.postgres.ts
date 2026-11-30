@@ -90,7 +90,7 @@ async function person() {
     context,
     accountId,
     catalog: new PhotoCatalogRepositoryV1(adapter()),
-    writer: new PhotoWriteRepositoryV1(adapter(), true),
+    writer: new PhotoWriteRepositoryV1(adapter()),
   };
 }
 beforeAll(async () => {

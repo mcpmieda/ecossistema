@@ -3,7 +3,11 @@ import {
   createPhotoEditorControllerV1,
   type PhotoEditorMediaV1,
 } from '../../src/features/student-photos/draft-controller-v1';
-import type { PhotoDraftV1, PhotoSourceV1 } from '../../src/features/student-photos/browser-v1';
+import type {
+  PhotoDraftV1,
+  PhotoSourceV1,
+  PreparedPhotoV1,
+} from '../../src/features/student-photos/browser-v1';
 import { PhotoPreparationErrorV1 } from '../../shared/student-photos/crop-v1';
 const source = (id: string): PhotoSourceV1 => ({
   src: 'blob:' + id,
@@ -22,7 +26,11 @@ function deferred<T>() {
 const file = () => new Blob(['synthetic input']);
 it('keeps the two crops independent and sends no work until explicit preparation', async () => {
   const prepare = vi.fn<PhotoEditorMediaV1['prepare']>().mockResolvedValue({} as PhotoDraftV1);
-  const controller = createPhotoEditorControllerV1({ load: async () => source('a'), prepare });
+  const controller = createPhotoEditorControllerV1({
+    load: async () => source('a'),
+    prepare,
+    prepareAvatar: vi.fn(),
+  });
   await controller.select(file());
   const portrait = controller.getSnapshot().options.portrait;
   controller.change('avatar', { x: 0.2, y: 0.3, zoom: 2 });
@@ -40,6 +48,7 @@ it('discards a late older file, closes both resources, and can reopen after clea
   const controller = createPhotoEditorControllerV1({
     load: () => (++count === 1 ? first.promise : Promise.resolve(b)),
     prepare: vi.fn(),
+    prepareAvatar: vi.fn(),
   });
   const pending = controller.select(file());
   await controller.select(file());
@@ -60,6 +69,7 @@ it('cannot apply work that completes after cancel, owner change, or a new upload
   const controller = createPhotoEditorControllerV1({
     load: async () => a,
     prepare: () => finish.promise,
+    prepareAvatar: vi.fn(),
   });
   await controller.select(file());
   const pending = controller.prepare();
@@ -82,6 +92,7 @@ it('preserves the previous draft after a bad replacement and sanitizes error det
       throw new Error('PRIVATE PATH MUST NOT LEAK');
     },
     prepare: vi.fn(),
+    prepareAvatar: vi.fn(),
   });
   await controller.select(file());
   await controller.select(file());
@@ -95,6 +106,7 @@ it('reports an explicit byte budget error without changing selected quality', as
     prepare: async () => {
       throw new PhotoPreparationErrorV1('budget');
     },
+    prepareAvatar: vi.fn(),
   });
   await controller.select(file());
   await controller.prepare();
@@ -103,5 +115,23 @@ it('reports an explicit byte budget error without changing selected quality', as
     error: 'budget',
     options: { quality: 0.92 },
   });
+  controller.reset();
+});
+it('adjusting the avatar encodes only the avatar and keeps the saved portrait out of the draft', async () => {
+  const avatar = { width: 300, height: 300 } as PreparedPhotoV1;
+  const prepare = vi.fn(),
+    prepareAvatar = vi.fn<PhotoEditorMediaV1['prepareAvatar']>().mockResolvedValue(avatar);
+  const controller = createPhotoEditorControllerV1(
+    { load: async () => source('a'), prepare, prepareAvatar },
+    'avatar',
+  );
+  await controller.select(file());
+  controller.output(900, 0.86);
+  expect(await controller.prepare()).toEqual({ portrait: null, avatar, quality: 0.86 });
+  expect(prepare).not.toHaveBeenCalled();
+  expect(prepareAvatar.mock.calls[0]?.slice(1, 3)).toEqual([
+    controller.getSnapshot().options.avatar,
+    0.86,
+  ]);
   controller.reset();
 });

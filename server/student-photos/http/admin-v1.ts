@@ -1,6 +1,6 @@
 import { ZodError } from 'zod';
 import type { RuntimeEnv } from '../../env';
-import { centroApiRequestAllowedV1 } from '../../http/security';
+import { centroEnvironmentAllowedV1 } from '../../http/security';
 import { verifiedPagesContextV1 } from '../../student-portal/admin-client/pages-context-v1';
 import { PHOTO_AREAS_V1 } from '../photo-areas-v1';
 import { portalJsonV1 } from '../../student-portal/runtime/http-v1';
@@ -32,8 +32,6 @@ import {
 import type { PhotoEditServiceV1, PhotoPreviewResultV1 } from '../edit-service-v1';
 
 export interface PhotoAdminHttpOptionsV1 {
-  /** Server-controlled gate. Absent/false never consumes the image body. */
-  enabled: boolean;
   /** Resolve the one authorized academic/account reference to its canonical identity.
    * Must check current student scope, not just existence or the manifest's actor. */
   resolveSubject(
@@ -62,7 +60,6 @@ const statuses: Record<PhotoAdminFailureStateV1, number> = {
   busy: 409,
   'not-found': 404,
   unavailable: 503,
-  disabled: 404,
 };
 function response(body: PhotoAdminResponseV1, status: number): Response {
   const result = portalJsonV1(photoAdminResponseV1.parse(body), status);
@@ -131,7 +128,7 @@ async function previewResponse(
 }
 type PhotoAdminPreviewRequestV1 = ReturnType<typeof photoAdminPreviewRequestV1.parse>;
 
-/** Standalone ADM boundary. Not mounted with placeholder services, not a Portal/Graph proxy. */
+/** ADM edit boundary, reached only through servePhotoRuntimeV1 and its request checks. */
 export async function servePhotoAdminV1(
   request: Request,
   env: RuntimeEnv,
@@ -143,9 +140,10 @@ export async function servePhotoAdminV1(
   const path = new URL(request.url).pathname;
   if (path !== PHOTO_ADMIN_PATHS_V1.preview && path !== PHOTO_ADMIN_PATHS_V1.save)
     return fail('not-found');
-  if (options.enabled !== true) return fail('disabled');
   if (request.method !== 'POST') return fail('invalid');
-  if (!centroApiRequestAllowedV1(request, env, 'x-student-photo-request')) return fail('forbidden');
+  // Origin, Host, forwarding, Fetch Metadata and the application header were checked by the photo
+  // runtime; edits also stay out of preview.
+  if (!centroEnvironmentAllowedV1(request, env)) return fail('forbidden');
   try {
     const initial = await identity(request, env, traceId);
     const raw = await readPhotoJsonV1(request, request.signal);
