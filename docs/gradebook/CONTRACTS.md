@@ -121,12 +121,12 @@ V1 não foi alterado para simular equivalência. A interface de Centrais passa a
 
 O responsável decidiu em 29/11/2026 (D19) retirar dos contratos as peças sem consumidor, registrando cada retirada. Nenhuma regra acadêmica muda. Uma aba aberta antes da publicação valida com o contrato antigo e pode mostrar a leitura como indisponível até recarregar, como já aceito na BN-DEC-042.
 
-- `operational-workspace-transport-v2`: ficam `bootstrap` e `search` com `kind: 'class-group'` (ENX-002).
+- `operational-workspace-transport-v2`: ficam `bootstrap` e `search` com `kind: 'class-group'`; saem as operações `context` e `center` e os demais `kind` da busca (ENX-002).
 - Tratamento humano da Auditoria: rota, serviço e contrato saem; `year-reset-contract-v1` perde a contagem `auditTrail` (ENX-001).
-- `relational-performance-v2`: as estatísticas da matriz ficam com `classRows`, `visibleRows`, `consideredCells` e `completeCells`, calculadas numa função só para a matriz e a projeção de outro trimestre (MAN-029); a célula perde `warningCodes`, e o motor deixa de montar avisos que nenhuma tela lia (ENX-206).
-- Motor simplificado: sem a classificação `in-progress` de componente e sem os estados nulos de `recoveryRequired`/`applicable`, inalcançáveis desde a BN-DEC-042 (ENX-207).
-- `import-persistence-transport-v9`: o resumo fica `committedWrites: { academicRecordVersions, total }`; `academicRecordVersions` passa a contar só notas e fechamentos gravados, então uma Relação mostra "Dados atualizados" (BUG-057).
-- `view-preferences-v1`: o limite de cada valor passa a ser 2.048 bytes UTF-8, a mesma medida do CHECK do banco (BUG-116).
+- `relational-performance-v2`: as estatísticas da matriz ficam com `classRows`, `visibleRows`, `consideredCells` e `completeCells`, calculadas numa função só para a matriz e a projeção de outro trimestre (MAN-029); saem `eligibleRows`, `recoveryUnknownRows`, `noShowCells`, `incompleteCells` e `attentionRows`; a célula perde `warningCodes`, e o motor deixa de montar avisos que nenhuma tela lia (ENX-206).
+- Motor simplificado (`resolve-simplified-academic-engine-v1`): saem `SIMPLIFIED_ENGINE_WARNING_CODES_V1`, `SimplifiedEngineWarningV1` e os campos `warnings` (ENX-206); saem `originalComplete`, a classificação `in-progress` de componente e os estados nulos de `recoveryRequired`/`applicable`, inalcançáveis desde a BN-DEC-042 (ENX-207).
+- `import-persistence-transport-v9`: o resumo fica `committedWrites: { academicRecordVersions, total }`, sem `plannedWrites`, `assessmentDefinitions`, `assessmentComponents` e `academicRecords`; `academicRecordVersions` passa a contar só notas e fechamentos gravados, então uma Relação mostra "Dados atualizados" (BUG-057).
+- `view-preferences-v1`: o limite de cada valor passa a ser 2.048 bytes UTF-8 em vez de 2.048 caracteres, medido em bytes como o CHECK de 4.096 bytes do banco (BUG-116).
 
 ## Consumidores que exigem adaptação
 

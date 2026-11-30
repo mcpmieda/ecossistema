@@ -16,7 +16,7 @@ Saem a entrada do menu lateral, aba, pesquisa, ícone, preload/lazy import, cach
 | Desempenho V2/V3/V4/V5/V6, motor e projeções | rotas e interfaces de Desempenho, além do Portal e Conselho conforme seus contratos |
 | Serviço, contrato, snapshot e renderers PDF de Boletins | emissão, histórico e reimpressão na aba Boletins |
 | Conselho V3 e projeções anuais | aba Conselho e consumidores acadêmicos vigentes |
-| Diagnósticos da Importação, endpoint e tratamento humano | Importação e Auditoria Atual |
+| Diagnósticos da Importação e endpoint | Importação e Auditoria Atual; o tratamento humano foi retirado em 30/11/2026 (ENX-001, D19) |
 | Ano global e cadastro anual | Importação, Desempenho, Conselho, Boletins, Configurações e Portal |
 | Autorização `gradebook.persistence.admin` | todas as áreas acadêmicas administrativas vigentes |
 
