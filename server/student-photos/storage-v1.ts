@@ -240,3 +240,16 @@ export class PhotoStorageV1 {
       throw new Error('student-photo-storage-delete-conflict');
   }
 }
+
+/** Reads through the Worker's own cache (owner decision #1473); every write is refused by deny. */
+export function readOnlyPhotoStorageV1(
+  serviceKey: string | undefined,
+  deny: () => Promise<never>,
+): PhotoStorageV1 {
+  return new PhotoStorageV1(
+    serviceKey,
+    deny,
+    fetch,
+    (globalThis as { caches?: { default?: Cache } }).caches?.default,
+  );
+}

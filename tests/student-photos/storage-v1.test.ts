@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
-import { PhotoStorageV1 } from '../../server/student-photos/storage-v1';
+import { PhotoStorageV1, readOnlyPhotoStorageV1 } from '../../server/student-photos/storage-v1';
 import { syntheticWebpV1 } from '../student-portal/photos/fixture-v1';
 
 const uid = '10000000-0000-4000-8000-000000000001';
@@ -216,4 +216,45 @@ it('keeps a verified copy in the Worker cache and drops a copy that fails the ch
   );
   await expect(storage.read(asset, signal)).rejects.toThrow('student-photo-storage-integrity');
   expect(store.size).toBe(0);
+});
+
+it('reads through the Worker cache when built by the read-only factory, and refuses writes', async () => {
+  const store = new Map<string, Response>();
+  vi.stubGlobal('caches', {
+    default: {
+      match: vi.fn(async (key: Request) => store.get(key.url)?.clone()),
+      put: vi.fn(async (key: Request, value: Response) => {
+        store.set(key.url, value);
+      }),
+      delete: vi.fn(async (key: Request) => store.delete(key.url)),
+    },
+  });
+  const fetcher = vi.fn(async () => new Response(bytes.slice(), { status: 200 }));
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    const storage = readOnlyPhotoStorageV1('k'.repeat(40), async () => {
+      throw new Error('synthetic-write-refused');
+    });
+    const asset = {
+      ...metadata,
+      driveId: 'student-photos',
+      itemId: `write/${uid}/${requestId}/portrait-${sha256}.webp`,
+      etag: sha256,
+    };
+    expect(await storage.read(asset, signal)).toEqual(bytes);
+    expect(await storage.read(asset, signal)).toEqual(bytes);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await expect(
+      storage.upload({
+        context: { studentUid: uid, actorId },
+        requestId,
+        variant: 'portrait',
+        bytes,
+        metadata,
+        signal,
+      }),
+    ).rejects.toThrow('synthetic-write-refused');
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

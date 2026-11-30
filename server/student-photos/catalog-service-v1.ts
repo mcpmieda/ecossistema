@@ -1,7 +1,7 @@
 import type { RuntimeEnv } from '../env';
 import { PhotoWriteErrorV1, type PhotoWriteContextV1 } from '../../shared/student-photos/write-v1';
 import { PhotoCatalogRepositoryV1 } from './catalog-repository-v1';
-import { PhotoStorageV1 } from './storage-v1';
+import { PhotoStorageV1, readOnlyPhotoStorageV1 } from './storage-v1';
 
 /** Administrative catalog; source import is a separate, privileged one-time operation. */
 export class PhotoCatalogServiceV1 {
@@ -12,14 +12,9 @@ export class PhotoCatalogServiceV1 {
     private readonly authorize: (context: PhotoWriteContextV1) => Promise<void>,
   ) {
     // Read-only, with the Worker's own cache by SHA-256 as in the Portal.
-    this.storage = new PhotoStorageV1(
-      env.PHOTO_STORAGE_SERVICE_KEY,
-      async () => {
-        throw new PhotoWriteErrorV1('invalid');
-      },
-      fetch,
-      (globalThis as { caches?: { default?: Cache } }).caches?.default,
-    );
+    this.storage = readOnlyPhotoStorageV1(env.PHOTO_STORAGE_SERVICE_KEY, async () => {
+      throw new PhotoWriteErrorV1('invalid');
+    });
   }
   async open(context: PhotoWriteContextV1, signal: AbortSignal) {
     await this.authorize(context);

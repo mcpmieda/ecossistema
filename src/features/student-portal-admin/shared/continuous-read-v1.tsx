@@ -5,7 +5,7 @@ import { useOperationalReadV1 } from '../overview/operations-values-v1';
 import { useLiveRefreshScopeV1 } from '../../../shared/live-data/live-refresh-scope-v1';
 
 type CursorPage = { items: unknown[]; nextCursor: string | null };
-type CollectionOptions = { maxPages?: number; cursors?: Set<string | undefined> };
+type CollectionOptions = { maxPages: number; cursors: Set<string | undefined> };
 const INITIAL_ROWS = 100;
 /** Adds a page's items by their key (a later copy replaces an earlier one) and counts the new ones. */
 function mergePageItemsV1<T>(items: Map<string, T>, page: readonly T[], key: string) {
@@ -25,9 +25,9 @@ export async function collectCursorPagesV1<P extends CursorPage>(
   loadPage: (cursor: string | undefined, signal: AbortSignal) => Promise<P>,
   signal: AbortSignal,
   key: string,
-  seed: P | null = null,
-  desired = INITIAL_ROWS,
-  options: CollectionOptions = {},
+  seed: P | null,
+  desired: number,
+  { maxPages, cursors: seen }: CollectionOptions,
 ): Promise<P> {
   signal.throwIfAborted();
   if (seed && !seed.nextCursor) return seed;
@@ -36,10 +36,6 @@ export async function collectCursorPagesV1<P extends CursorPage>(
   const items = new Map<string, P['items'][number]>();
   for (const item of seed?.items ?? [])
     items.set(String((item as Record<string, unknown>)[key]), item);
-  const seen = options.cursors ?? new Set<string | undefined>();
-  const maxPages = options.maxPages ?? Math.max(20, Math.ceil(desired / 100) + 10);
-  if (!Number.isSafeInteger(maxPages) || maxPages < 1)
-    throw new PortalClientErrorV1('invalid-request');
   let added = 0;
   for (let page = 0; page < maxPages; page++) {
     signal.throwIfAborted();

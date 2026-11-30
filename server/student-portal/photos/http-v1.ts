@@ -13,7 +13,7 @@ import { portalRequestOriginAllowedV1 } from '../runtime/http-v1';
 import { portalKeysV1, type PortalCompositionEnvV1 } from '../composition/config-v1';
 import { portalDatabaseV1 } from '../composition/database-v1';
 import { readOwnPortraitV1, storedPortraitBytesV1, type PortraitReadV1 } from './read-v1';
-import { PhotoStorageV1, PHOTO_BUCKET_V1 } from '../../student-photos/storage-v1';
+import { PHOTO_BUCKET_V1, readOnlyPhotoStorageV1 } from '../../student-photos/storage-v1';
 
 type PhotoEnvV1 = PortalCompositionEnvV1 & { PORTAL_PHOTOS_ENABLED?: string };
 export type OwnPortraitReaderV1 = (
@@ -77,14 +77,9 @@ export async function servePortalPhotoV1(
       ),
     );
     if (found?.state !== 'located') return found;
-    const storage = new PhotoStorageV1(
-      env.PHOTO_STORAGE_SERVICE_KEY,
-      async () => {
-        throw new Error('student-photo-storage-write-forbidden');
-      },
-      fetch,
-      (globalThis as { caches?: { default?: Cache } }).caches?.default,
-    );
+    const storage = readOnlyPhotoStorageV1(env.PHOTO_STORAGE_SERVICE_KEY, async () => {
+      throw new Error('student-photo-storage-write-forbidden');
+    });
     const { path, ...object } = found.object;
     const bytes = await storage.read(
       { driveId: PHOTO_BUCKET_V1, itemId: path, etag: object.sha256, ...object },
