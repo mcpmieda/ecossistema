@@ -8,14 +8,13 @@ SHA final, verify/CI e publicação ficam no handoff da issue/PR.
 
 ## Composição para #757
 
-`StudentCredentialsV1` recebe clientes V1/V2 estáveis, `scope`, `identityKey` e
-`canWrite` obrigatórios, `scopeLabel`, catálogo opcional no escopo escola e callback
-`onAuthorizationLost`. Escola exige escolher uma turma do catálogo BN existente,
-inclusive turmas vazias. Turma/ficha usam consulta V2 limitada a100, sem N+1.
+`StudentCredentialsV1` é a aba QR da ficha do aluno: recebe clientes V1/V2 estáveis,
+escopo de conta, `identityKey` e `canWrite` obrigatórios, `scopeLabel` e callback
+`onAuthorizationLost`. O PDF em lote fica na tela Alunos (`QrBatchToolsV1` dentro de
+`StudentAccountsV1`, com uma turma escolhida); `qr-batch-tools-v1.test.ts` cobre as
+ferramentas e `tests/student-portal/ui/accounts` cobre a lista da turma.
 `renderArtifact` é uma injeção local para testes; omitir na composição produtiva.
 
-A ficha individual seleciona sua conta inicialmente. Turma permite selecionar
-contas disponíveis da página atual; a próxima página limpa seleção/artefatos.
 Não há seleção silenciosa de toda a escola ou lote acima de100. Cada ação captura
 IDs, versão e formato em revisão antes do comando. Mudança de identidade, escopo,
 capability ou página desmonta o contexto;401/403 removem nomes/controles e artefatos.
@@ -58,8 +57,8 @@ e descarta resultados tardios, sem alegar rollback de emissão já aceita. A eta
 interna de serialização do pdf-lib é cooperativa; seu resultado também é descartado
 se houver cancelamento. Não há geração/distribuição em segundo plano após sair.
 
-Arquivos prontos expiram localmente em cinco minutos. Descartar, navegar, pagehide
-ou desmontar limpam referências, timers e Blob URLs. Download usa nome neutro
+Arquivos prontos ficam disponíveis enquanto a tela estiver aberta. Descartar, navegar,
+pagehide ou desmontar limpam referências, timers e Blob URLs. Download usa nome neutro
 `portal-qr.png`/`portal-cartoes.pdf`, revoga URL em30s ou imediatamente ao limpar.
 Não existe storage/cache/telemetria, texto QR no DOM, link navegável de credencial,
 envio externo, upload de dados reais ou distribuição automática aos alunos.

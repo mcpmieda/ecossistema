@@ -15,13 +15,14 @@ import {
 } from '../settings/settings-values-v1';
 import { DateInputV1 } from '../settings/settings-editors-v1';
 import { AccountsErrorV1 } from '../accounts/accounts-presentation-v1';
-import { OperationsScopeV1 } from '../overview/operations-scope-v1';
 import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
 import {
   operationDateV1,
   authorizationLostV1,
+  useOperationsLabelV1,
   type OperationsPropsV1,
 } from '../overview/operations-values-v1';
+import '../overview/student-operations-v1.css';
 import { useContinuousReadV1, ContinuousEndV1 } from '../shared/continuous-read-v1';
 import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
 import { createAuditDetailV1, type AuditDetailStateV1 } from './audit-detail-v1';
@@ -54,18 +55,13 @@ function resultColor(result: string) {
 }
 
 export function StudentAuditV1(props: Readonly<OperationsPropsV1>) {
+  const label = useOperationsLabelV1(props);
   return (
-    <OperationsScopeV1 {...props}>
-      {(scope, label, onAuthorizationLost) => (
-        <AuditBodyV1
-          key={props.identityKey + settingsScopeKeyV1(scope) + props.canWrite}
-          {...props}
-          scope={scope}
-          scopeLabel={label}
-          onAuthorizationLost={onAuthorizationLost}
-        />
-      )}
-    </OperationsScopeV1>
+    <AuditBodyV1
+      key={props.identityKey + settingsScopeKeyV1(props.scope) + props.canWrite}
+      {...props}
+      scopeLabel={label}
+    />
   );
 }
 function AuditBodyV1(props: Readonly<OperationsPropsV1>) {

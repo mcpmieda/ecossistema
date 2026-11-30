@@ -70,7 +70,7 @@ function QrCompactOptionsV1({
       {withInstruction ? (
         <TextField value={instruction} onChange={onInstruction} isDisabled={disabled}>
           <Label>Instrução abaixo do QR</Label>
-          <Input maxLength={240} placeholder="Texto opcional, somente neste navegador" />
+          <Input maxLength={240} />
         </TextField>
       ) : null}
     </>
@@ -222,7 +222,6 @@ export function QrBatchToolsV1({
         canWrite,
         publish: setState,
         render,
-        retainUntilClear: true,
         readVersion: readScopeVersion,
         onAuthorizationLost: (error) => callbacks.current.onAuthorizationLost?.(error),
       }),

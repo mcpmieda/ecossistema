@@ -181,18 +181,11 @@ export function qrMockV1(
     props: {
       client,
       reader,
-      scope: QR_CLASS_V1,
+      scope: { kind: 'account', academicYear: 2026, accountId: qrPrintIdV1(1) } as const,
       identityKey: 'synthetic-operator',
       canWrite: true,
       scopeLabel: 'SYNTHETIC CLASS 6A',
       renderArtifact: syntheticQrRendererV1,
-      catalog: async () => ({
-        items: [
-          { id: 755001, label: 'SYNTHETIC CLASS 6A' },
-          { id: 755002, label: 'SYNTHETIC EMPTY CLASS' },
-        ],
-        nextOffset: null,
-      }),
     },
   };
 }

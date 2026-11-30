@@ -19,6 +19,25 @@ export class PortalClientErrorV1 extends Error {
     this.name = 'PortalClientErrorV1';
   }
 }
+const RETRYABLE_STATES_V1: readonly string[] = [
+  'network-error',
+  'invalid-response',
+  'unavailable',
+  'rate-limited',
+];
+/** A write whose answer was not confirmed: the same prepared command may be sent again. */
+export const isPortalRetryableV1 = (error: PortalClientErrorV1) =>
+  RETRYABLE_STATES_V1.includes(error.state);
+/** A failed write: the error, whether it may be repeated, and not before when (Retry-After). */
+export function portalFailureV1(error: unknown, now: number) {
+  const failure =
+    error instanceof PortalClientErrorV1 ? error : new PortalClientErrorV1('network-error');
+  return {
+    failure,
+    retryable: isPortalRetryableV1(failure),
+    retryAt: now + (failure.retryAfterSeconds ?? 0) * 1000,
+  };
+}
 export function isAmbiguousPortalResponseV1(error: unknown): error is PortalClientErrorV1 {
   if (!(error instanceof PortalClientErrorV1) || error.retryAfterSeconds !== undefined)
     return false;

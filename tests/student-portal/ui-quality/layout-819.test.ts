@@ -27,6 +27,10 @@ it('sizes the dashboard from content width and targets the native tab scroller i
   expect(tabs).toMatch(/>\s*\.tabs__tab\s*\{[^}]*width:\s*auto/s);
   expect(operations).toContain('@container (min-width: 1280px)');
   expect(operations).not.toContain('@media (min-width: 1500px)');
+  // The Visão geral opens first: its chunk carries these styles instead of waiting for Sessões.
+  expect(css('src/features/student-portal-admin/overview/student-overview-v1.tsx')).toContain(
+    "import './student-operations-v1.css';",
+  );
 });
 it('keeps animation budgets short and honors reduced motion without removing native components', () => {
   const styles = css('src/styles.css');

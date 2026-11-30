@@ -153,10 +153,7 @@ export function LinkClosureV1({ client }: Readonly<{ client: PortalAdminClientV1
                 <strong>{load.data.count.toLocaleString('pt-BR')} vínculos</strong> no escopo Escola
                 · 2026.
               </p>
-              <p>
-                Versão da prévia: {load.data.version}. Válida até{' '}
-                {schoolShortDateMediumTimeTextV1(load.data.expiresAt)}.
-              </p>
+              <p>Válida até {schoolShortDateMediumTimeTextV1(load.data.expiresAt)}.</p>
               {expired ? (
                 <p role="alert" className="pa-settings-error">
                   A prévia expirou. Prepare uma nova antes de confirmar.

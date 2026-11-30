@@ -7,12 +7,13 @@ import type { AdminReadResponseV2 } from '../../../../shared/student-portal-cont
 import type { ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import { settingsScopeKeyV1 } from '../settings/settings-values-v1';
 import { AccountsErrorV1 } from '../accounts/accounts-presentation-v1';
-import { OperationsScopeV1 } from '../overview/operations-scope-v1';
 import {
   operationDateV1,
   authorizationLostV1,
+  useOperationsLabelV1,
   type OperationsPropsV1,
 } from '../overview/operations-values-v1';
+import '../overview/student-operations-v1.css';
 import { useContinuousReadV1, ContinuousEndV1 } from '../shared/continuous-read-v1';
 import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
 import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
@@ -28,23 +29,18 @@ import {
 type SessionsPageV2 = Extract<AdminReadResponseV2, { state: 'sessions-read' }>;
 type SessionRowV2 = SessionsPageV2['items'][number];
 
-/** The fresh read before a revocation: this exact scope, only this student (in the class on screen),
- * and something left to revoke. */
+/** The fresh read before a revocation: this exact scope, only this student, and something left
+ * to revoke. */
 function assertFreshSessionsV1(
   fresh: AdminReadResponseV2,
   scope: ScopeV1,
-  parentScope: ScopeV1,
 ): asserts fresh is SessionsPageV2 {
   if (
     fresh.state !== 'sessions-read' ||
     settingsScopeKeyV1(fresh.scope) !== settingsScopeKeyV1(scope)
   )
     throw new PortalClientErrorV1('invalid-response');
-  if (
-    scope.kind === 'account' &&
-    (fresh.items.some((s) => s.accountId !== scope.accountId) ||
-      (parentScope.kind === 'class' && fresh.items.some((s) => s.classId !== parentScope.classId)))
-  )
+  if (scope.kind === 'account' && fresh.items.some((s) => s.accountId !== scope.accountId))
     throw new PortalClientErrorV1('conflict');
   if (fresh.revocableCount === 0) throw new PortalClientErrorV1('conflict');
 }
@@ -66,18 +62,13 @@ function validityColor(validity: string) {
 }
 
 export function StudentSessionsV1(props: Readonly<OperationsPropsV1>) {
+  const label = useOperationsLabelV1(props);
   return (
-    <OperationsScopeV1 {...props}>
-      {(scope, label, onAuthorizationLost) => (
-        <SessionsBodyV1
-          key={props.identityKey + settingsScopeKeyV1(scope) + props.canWrite}
-          {...props}
-          scope={scope}
-          scopeLabel={label}
-          onAuthorizationLost={onAuthorizationLost}
-        />
-      )}
-    </OperationsScopeV1>
+    <SessionsBodyV1
+      key={props.identityKey + settingsScopeKeyV1(props.scope) + props.canWrite}
+      {...props}
+      scopeLabel={label}
+    />
   );
 }
 function SessionsBodyV1(props: Readonly<OperationsPropsV1>) {
@@ -175,7 +166,7 @@ function SessionsBodyV1(props: Readonly<OperationsPropsV1>) {
         controller.signal,
       );
       controller.signal.throwIfAborted();
-      assertFreshSessionsV1(fresh, scope, parentScope);
+      assertFreshSessionsV1(fresh, scope);
       setReview({
         label,
         count: sessionId ? 1 : fresh.revocableCount,
@@ -204,13 +195,11 @@ function SessionsBodyV1(props: Readonly<OperationsPropsV1>) {
       }
     }
   }
-  function accountAction(row: SessionRowV2, individual: boolean) {
+  function revokeSession(row: SessionRowV2) {
     void prepare(
       { kind: 'account', academicYear: 2026, accountId: row.accountId },
-      individual
-        ? 'Sessão de ' + (row.name || 'aluno selecionado')
-        : 'Todas as sessões de ' + (row.name || 'aluno selecionado'),
-      individual ? row.sessionId : undefined,
+      'Sessão de ' + (row.name || 'aluno selecionado'),
+      row.sessionId,
     );
   }
   return (
@@ -298,22 +287,15 @@ function SessionsBodyV1(props: Readonly<OperationsPropsV1>) {
         )}
         {data && (
           <>
-            {props.scope.kind !== 'school' && (
+            {props.scope.kind === 'account' && (
               <Button
                 variant="danger"
                 isDisabled={!props.canWrite || busy || data.revocableCount === 0}
                 onPress={() =>
-                  void prepare(
-                    props.scope,
-                    props.scope.kind === 'class'
-                      ? 'Todas as sessões da turma ' + props.scopeLabel
-                      : 'Todas as sessões da conta ' + props.scopeLabel,
-                  )
+                  void prepare(props.scope, 'Todas as sessões da conta ' + props.scopeLabel)
                 }
               >
-                {props.scope.kind === 'class'
-                  ? 'Encerrar sessões da turma'
-                  : 'Encerrar todas do aluno'}
+                Encerrar todas do aluno
               </Button>
             )}
             {!props.canWrite && <p className="text-xs text-muted">Somente leitura</p>}
@@ -323,7 +305,7 @@ function SessionsBodyV1(props: Readonly<OperationsPropsV1>) {
               busy={busy}
               canWrite={props.canWrite}
               scope={props.scope}
-              onAction={accountAction}
+              onRevoke={revokeSession}
               end={
                 <ContinuousEndV1
                   more={read.more}
@@ -336,12 +318,7 @@ function SessionsBodyV1(props: Readonly<OperationsPropsV1>) {
             />
           </>
         )}
-        <VisibleSessionHistoryV1
-          {...props}
-          revision={revision}
-          busy={busy}
-          onAction={accountAction}
-        />
+        <VisibleSessionHistoryV1 {...props} revision={revision} busy={busy} />
         {review && (
           <AlertDialog.Backdrop
             isOpen
@@ -399,7 +376,6 @@ function VisibleSessionHistoryV1(
   props: OperationsPropsV1 & {
     revision: number;
     busy: boolean;
-    onAction: (row: SessionRowV2, individual: boolean) => void;
   },
 ) {
   const ref = useRef<HTMLDivElement>(null);
@@ -436,7 +412,6 @@ function VisibleSessionHistoryV1(
 function SessionHistoryV1(
   props: OperationsPropsV1 & {
     busy: boolean;
-    onAction: (row: SessionRowV2, individual: boolean) => void;
   },
 ) {
   const scope = props.scope;
@@ -489,7 +464,6 @@ function SessionHistoryV1(
           busy={props.busy}
           canWrite={props.canWrite}
           scope={props.scope}
-          onAction={props.onAction}
           end={
             <ContinuousEndV1
               more={read.more}
@@ -511,7 +485,7 @@ function SessionFeedV1({
   busy,
   canWrite,
   scope,
-  onAction,
+  onRevoke,
   end,
 }: Readonly<{
   title: string;
@@ -519,7 +493,8 @@ function SessionFeedV1({
   busy: boolean;
   canWrite: boolean;
   scope: ScopeV1;
-  onAction: (row: SessionRowV2, individual: boolean) => void;
+  /** Only the active sessions: the history never has a session to revoke. */
+  onRevoke?: (row: SessionRowV2) => void;
   end: React.ReactNode;
 }>) {
   const active = data.sessionView === 'active';
@@ -601,17 +576,13 @@ function SessionFeedV1({
                       </Tooltip>
                     </Table.Cell>
                     <Table.Cell>
-                      {row.validity === 'valid' ? (
+                      {row.validity === 'valid' && onRevoke ? (
                         <Button
                           size="sm"
                           variant="secondary"
-                          isDisabled={
-                            !canWrite ||
-                            busy ||
-                            (scope.kind === 'class' && row.classId !== scope.classId)
-                          }
+                          isDisabled={!canWrite || busy}
                           aria-label={`Encerrar sessão de ${row.name || 'aluno'}`}
-                          onPress={() => onAction(row, true)}
+                          onPress={() => onRevoke(row)}
                         >
                           Encerrar
                         </Button>

@@ -3,6 +3,7 @@ import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1'
 import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
 import {
   createLatestPortalRequestV1,
+  loadErrorV1,
   type PortalLoadStateV1,
 } from '../../student-portal/shared/latest-request-v1';
 
@@ -23,14 +24,7 @@ export function useAccountsReadV1<T>(
   const reader = useMemo(
     () =>
       createLatestPortalRequestV1<T>((next) => {
-        let error;
-        if (next.state === 'error') {
-          error = next.error;
-        } else if (next.state === 'ready') {
-          error = next.refreshError;
-        } else {
-          error = undefined;
-        }
+        const error = loadErrorV1(next);
         deadline.current = error
           ? Date.now() + Math.max(5, error.retryAfterSeconds ?? 0) * 1000
           : 0;
@@ -43,15 +37,7 @@ export function useAccountsReadV1<T>(
     void reader.run(load);
     return () => reader.clear();
   }, [reader, load]);
-  let error;
-  if (state.state === 'error') {
-    error = state.error;
-  } else if (state.state === 'ready') {
-    error = state.refreshError;
-  } else {
-    error = undefined;
-  }
-  const retryReady = useRetryReadyV1(error ? deadline.current : 0);
+  const retryReady = useRetryReadyV1(loadErrorV1(state) ? deadline.current : 0);
   // An automatic read (the window came back, a failure retry) shows nothing; only a change is drawn.
   useLiveRefreshV1(() => reader.run(load, { background: true, silent: true }), {
     active,
