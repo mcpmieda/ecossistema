@@ -5,13 +5,7 @@ import tsparser from '@typescript-eslint/parser';
 
 export default [
   {
-    ignores: [
-      'dist/**',
-      'node_modules/**',
-      'worker-configuration.d.ts',
-      'Aprendizados/**',
-      '.claude/**',
-    ],
+    ignores: ['dist/**', 'node_modules/**', 'worker-configuration.d.ts', '.claude/**'],
   },
   js.configs.recommended,
   {

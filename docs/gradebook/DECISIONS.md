@@ -2,11 +2,317 @@
 
 Este é o índice cronológico normativo. A primeira decisão oficial prevalece, salvo substituição expressa. Arquivamento documental não revoga regra por si só.
 
-## BN-DEC-001–021 — texto integral preservado
+## BN-DEC-001 — Construção integrada e técnica
 
-As decisões de 31/08 a 08/09/2026 estão, sem alteração de conteúdo, em [`history/pre-final-1/DECISIONS.md`](history/pre-final-1/DECISIONS.md), blob de origem `32c4b5126563c72593a0f368d80431332bda642d`.
+**Data:** 2026-08-31  
+**Status:** vigente
 
-Permanecem particularmente aplicáveis BN-DEC-002 (shell/HeroUI), BN-DEC-005 (arquivos reais), BN-DEC-008 (regra única), BN-DEC-010 (Desempenho read-only), BN-DEC-014 (privacidade), BN-DEC-019/020 (separação de autoridade e decisões humanas) e BN-DEC-021 (PostgreSQL via Hyperdrive), observadas as substituições abaixo.
+O novo Banco de Notas será construído no repositório `ecossistema-escola`, integrado ao Centro de Administração, com processo técnico e sem governança burocrática desnecessária.
+
+## BN-DEC-002 — HeroUI e shell único
+
+**Data:** 2026-08-31  
+**Status:** vigente
+
+HeroUI React v3 é o sistema visual transversal. O Banco usa o mesmo shell, sidebar, topbar, pesquisa, perfil, autenticação e permissões do Centro. Não criar aplicativo, autenticação ou shell paralelo.
+
+## BN-DEC-003 — Experiência funcional para usuários leigos
+
+**Data:** 2026-08-31  
+**Status:** vigente
+
+A interface deve parecer um sistema de trabalho pronto para uso, não um painel técnico de configuração. Configurações ficam em segundo plano, com defaults válidos. A navegação é orientada a tarefas, linguagem escolar e aprofundamento progressivo.
+
+## BN-DEC-004 — Fontes iniciais restritas
+
+**Data:** 2026-08-31  
+**Status:** vigente
+
+A fonte operacional inicial são as planilhas atuais dos professores. O arquivo `BANCO DE NOTAS 2026.xlsb` é referência funcional para o comportamento global. Outras fontes, incluindo SMECEL e sincronizações automáticas, ficam fora do escopo inicial.
+
+## BN-DEC-005 — Importação direta, sem planilha técnica intermediária
+
+**Data:** 2026-08-31  
+**Status:** vigente
+
+O usuário importa os arquivos reais existentes em XLSB/XLSX/XLS. Não exigir conversão para planilha técnica padronizada. Uma camada de adaptadores internos pode existir; uma nova planilha padrão só será considerada se uma fonte futura demonstrar necessidade concreta.
+
+## BN-DEC-006 — Preservação integral da fonte
+
+**Data:** 2026-08-31  
+**Status:** vigente
+
+A importação nunca altera o arquivo original. Todos os registros encontrados são preservados, inclusive posições históricas, transferidos e movimentos `FOI PARA` / `ESTAVA NO`. Filtros futuros determinam a população vigente sem apagar histórico.
+
+## BN-DEC-007 — Motor nativo construído junto com o Banco
+
+**Data:** 2026-08-31  
+**Status:** vigente
+
+Toda referência documental a “motor nativo futuro” deve ser interpretada como motor obrigatório nas fases iniciais da construção. Ele será implementado em funções puras, versionadas e testáveis. Durante a migração, os valores importados e os calculados pelo motor permanecem separáveis e comparáveis. A mudança de autoridade oficial para o motor exige aceite explícito; não ocorre silenciosamente.
+
+## BN-DEC-008 — Uma regra acadêmica, um único núcleo
+
+**Data:** 2026-08-31  
+**Status:** vigente
+
+Importação, Desempenho, Conselho, Boletins, pesquisa e relatórios não mantêm motores próprios. Todos consomem contratos e resultados do domínio acadêmico central.
+
+## BN-DEC-009 — Arquitetura modular, não uma página gigante
+
+**Data:** 2026-08-31  
+**Status:** vigente
+
+O Banco será dividido em módulos com rotas e limites claros: Importação, domínio/motor, Auditoria, centrais de entidades, Desempenho, Conselho, Boletins/Relatórios e Configurações. As responsabilidades ocultas do Excel viram serviços e contratos, não telas que imitam guias.
+
+## BN-DEC-010 — Desempenho como projeção analítica
+
+**Data:** 2026-08-31  
+**Status:** vigente
+
+Desempenho é uma área read-only sobre dados e resultados oficiais do Banco. A matriz da turma é o centro da experiência; detalhes aparecem por interação. Desempenho não possui cadastro, armazenamento ou cálculo acadêmico paralelo.
+
+## BN-DEC-011 — Desenvolvimento paralelo por issues e contratos
+
+**Data:** 2026-08-31  
+**Status:** vigente
+
+As fases serão issues-pai. Entregas pequenas serão issues executáveis por diferentes agentes, com caminhos permitidos, contratos, dependências, critérios de aceite e testes. O repositório permanece único; branches são curtas; integração ocorre continuamente na `main`.
+
+## BN-DEC-012 — Memória oficial no repositório
+
+**Data:** 2026-08-31  
+**Status:** vigente
+
+Conversas não são memória oficial. Qualquer agente deve compreender e continuar o projeto lendo `AGENTS.md`, `docs/gradebook/`, a issue atribuída e seus contratos. O integrador mantém `PROJECT_STATE.yaml` após merges.
+
+## BN-DEC-013 — Publicação progressiva no site oficial
+
+**Data:** 2026-08-31  
+**Status:** vigente
+
+Toda entrega independente, utilizável e não bloqueada por outra fase deve ser integrada à `main`, publicada pelo workflow oficial e verificada em `admin.escolaieda.com`. Código incompleto só pode chegar à `main` quando não quebra a aplicação e permanece inacessível até estar pronto.
+
+## BN-DEC-014 — Segurança do repositório público
+
+**Data:** 2026-08-31  
+**Status:** vigente
+
+Nenhum dado real de estudante pode ser versionado ou exposto em issues, PRs, fixtures, logs ou screenshots. Testes no repositório usam dados sintéticos ou anonimizados; validações com arquivos reais ocorrem de forma controlada fora do Git.
+
+## BN-DEC-015 — Precedência da primeira divergência
+
+**Data:** 2026-08-31  
+**Status:** vigente
+
+Quando instruções entrarem em conflito, a mais antiga permanece oficial. Qualquer substituição deve citar a decisão anterior, explicar o impacto e ser confirmada explicitamente pelo responsável.
+
+## BN-DEC-016 — Cloudflare D1 como armazenamento físico
+
+**Data:** 2026-08-31  
+**Status:** vigente  
+**Origem:** issue #200
+
+Cloudflare D1 será o armazenamento físico principal da base acadêmica do Banco de Notas. O navegador não será a base institucional e as planilhas permanecem fonte documental/importação, não banco transacional.
+
+O domínio continua independente do fornecedor: código acadêmico conhece portas de persistência, não `D1Database`, SQL, Wrangler ou bindings. Todo acesso real ocorre pelo backend autorizado do Centro. Banco, binding, migrations, índices e recuperação serão criados somente por issues próprias; esta decisão não autoriza provisionamento silencioso.
+
+O plano gratuito pode ser usado em desenvolvimento e piloto, com medição de leituras, escritas e armazenamento. Se o volume exigir, a evolução prevista é alterar o plano Cloudflare sem trocar a tecnologia ou o modelo do Banco.
+
+## BN-DEC-017 — Identidade lógica da fonte e reimportação incremental
+
+**Data:** 2026-08-31  
+**Status:** vigente
+
+O nome do arquivo é metadado de origem, não identidade permanente. O SHA-256 identifica conteúdo binário idêntico:
+
+- mesmo hash com outro nome é o mesmo conteúdo renomeado e não gera duplicação;
+- hash diferente pode ser nova versão da mesma fonte lógica quando ano, professor e contexto acadêmico forem compatíveis;
+- contexto incompatível ou ambíguo exige confirmação humana; o sistema não associa silenciosamente;
+- salvar novamente um arquivo pode mudar bytes/metadados sem mudar notas, portanto a comparação acadêmica relevante sucede a comparação do hash;
+- valores inalterados não criam nova versão acadêmica;
+- valores novos ou alterados criam nova versão e preservam integralmente a versão anterior.
+
+A reimportação será idempotente, incremental e auditável. Não se adotará a estratégia de apagar a base e recriar todas as linhas a cada atualização.
+
+## BN-DEC-018 — Saúde e limites são globais no Centro de Administração
+
+**Data:** 2026-08-31  
+**Status:** vigente  
+**Issue planejada:** #220
+
+Quotas, consumo, disponibilidade e saúde de Cloudflare, D1, Workers e integrações pertencem ao Centro de Administração, em área administrativa global `Configurações → Saúde e limites`.
+
+Cada módulo pode fornecer métricas próprias, inclusive impacto estimado de importações do Banco de Notas, mas não mantém um painel isolado de infraestrutura. Tokens e credenciais nunca chegam ao navegador; métricas são obtidas por backend autorizado e não podem conter nomes, notas ou payload acadêmico. A indisponibilidade da fonte de métricas deve gerar estado parcial/desatualizado, não indisponibilidade do ambiente inteiro.
+
+## BN-DEC-019 — Autoridade nativa, comparação proporcional e correção determinística
+
+**Data:** 2026-09-02  
+**Status:** vigente  
+**Origem:** issue #349  
+**Complementa:** BN-DEC-007; não altera a autoridade ativa antes do rollout autorizado
+
+O motor nativo do Banco Online é a autoridade-alvo dos resultados acadêmicos determinísticos cobertos por perfil oficial versionado. A planilha permanece fonte documental/de importação e referência independente de Auditoria. Valores e estados `imported` e `calculated` permanecem separados, versionados, preservados e auditáveis. Conselho de Classe e demais decisões explicitamente humanas permanecem fora da autoridade automática do motor.
+
+A mudança efetiva de autoridade continua temporal, versionada, reversível e não retroativa por padrão. O ano, período e data exatos de vigência somente serão definidos após piloto real aprovado e pelos gates próprios de ativação. Histórico, snapshots, boletins, reimpressões e decisões emitidos sob autoridade anterior permanecem reproduzíveis segundo a autoridade e a versão vigentes quando foram produzidos.
+
+### Comparação proporcional de desempenho
+
+A comparação entre trimestres ou períodos comparáveis usa `basis = percentage`, com base percentual normalizada pela semântica oficial do perfil/versionamento aplicável a cada lado. Pontos brutos de escalas diferentes não são base válida para comparação proporcional.
+
+Assim, por exemplo, `24/30 = 80%` e `32/40 = 80%` são equivalentes para essa comparação. A regra não fixa `T3 = 40`: cada período usa o máximo e a semântica percentual oficiais do respectivo perfil versionado, preservando a correção quando a distribuição institucional mudar.
+
+Mudança apenas do máximo do período não impede a comparação quando os dois lados podem ser normalizados oficialmente. Se diferenças de perfil alterarem a semântica além da escala, os períodos somente são comparáveis quando houver compatibilidade oficialmente declarada; na ausência dela, o estado é `not-comparable`.
+
+Esta decisão não autoriza tolerância ou epsilon. Também não autoriza percentual por atividade, média, ranking, índice ou outra métrica derivada. A comparação proporcional deve poder ser desativada por configuração administrativa server-side e auditável, nunca por decisão local do navegador.
+
+### Divergência entre Banco e planilha
+
+A verificação preserva exclusivamente os estados oficiais `match | expected-difference | mismatch | not-comparable`.
+
+Um `mismatch` com possível impacto acadêmico interrompe o fluxo ou piloto afetado para investigação e impede liberação, publicação ou fechamento definitivo enquanto não houver reconciliação autorizada. A investigação não presume que a planilha esteja errada nem que o Banco esteja errado. Divergência também não devolve automaticamente autoridade à planilha após futura ativação do motor nativo.
+
+O resultado calculado pelo motor, o estado de verificação contra a fonte importada e o estado de liberação institucional permanecem separados. Um resultado pode estar calculado e ainda assim permanecer bloqueado para liberação por reconciliação pendente.
+
+### Correção automática determinística
+
+Correção automática é autorizada somente quando todas as condições abaixo forem simultaneamente verdadeiras:
+
+1. a causa raiz estiver identificada por evidência oficial suficiente;
+2. existir exatamente uma correção legítima derivável dos contratos e regras vigentes;
+3. a correção não exigir julgamento pedagógico ou administrativo;
+4. a operação gerar nova versão ou registro auditável e preservar a evidência anterior;
+5. CAS, idempotência, transação e rollback aplicáveis forem preservados.
+
+Quando inequivocamente demonstráveis, são exemplos permitidos: corrigir estado normalizado interno produzido incorretamente pelo importador quando a célula ou fonte observada determina univocamente o valor correto; recomputar e versionar resultado derivado obsoleto a partir de inputs oficiais e regra versionada já vigente; e reaplicar transformação determinística corrigida sem apagar o histórico anterior.
+
+Não é correção automática autorizada: editar silenciosamente o arquivo Excel original; escolher entre duas interpretações plausíveis; inventar valor ausente; transformar decisão humana em cálculo; alterar código ou regra em runtime por auto-modificação; sobrescrever manualmente resultado calculado sem fluxo oficial; ou corrigir automaticamente a planilha quando a própria fonte documental estiver errada. Nesse último caso, deve existir ocorrência registrada e correção da fonte por fluxo autorizado.
+
+Se a causa for defeito de código do motor ou do importador que exija mudança de regra ou implementação, o sistema bloqueia o caso e registra a evidência. O código é corrigido pelo processo normal de desenvolvimento e, somente depois, os dados são reprocessados e versionados pelos fluxos oficiais.
+
+### Produção, piloto e autoridade futura
+
+Fica autorizada a continuidade futura, somente após contratos, implementações e gates técnicos correspondentes estarem verdes e por issues operacionais próprias, para criação/configuração do D1 acadêmico produtivo e binding, migrations remotas controladas, smoke acadêmico produtivo e piloto privado real Banco × planilha. Essa autorização de direção não executa nem dispensa readiness, evidência, rollback ou autorização controlada de cada gate. Dados reais continuam proibidos no repositório e na CI públicos.
+
+Durante o piloto, `imported-source` permanece autoridade. O Banco calcula em paralelo e compara de forma independente com a planilha; divergências relevantes interrompem o piloto até investigação e reconciliação conforme esta decisão.
+
+Com piloto aprovado e todos os gates satisfeitos, a #347 poderá ativar `native-engine` somente para vigência explicitamente definida. A partir dessa futura ativação, o Banco determinará os resultados determinísticos cobertos pelo perfil vigente, enquanto a planilha continuará preservada e comparada como referência independente. Um `mismatch` material poderá bloquear publicação ou fechamento até reconciliação, mas não devolverá automaticamente autoridade à planilha.
+
+A presença desta decisão no repositório não altera o `authorityMode`, não provisiona produção, não aplica migrations, não executa smoke ou piloto e não implementa a #347. A remoção do hard stop `comparison-semantics-not-integrated` da #189 ainda exige contrato compartilhado, implementação e integração próprios.
+
+## BN-DEC-020 — Piloto integral e autoridade nativa imediata por escopo
+
+**Data:** 2026-09-02  
+**Status:** vigente  
+**Origem:** issue #384  
+**Complementa:** BN-DEC-019  
+**Substitui BN-DEC-019:** exclusivamente quanto à suposição de rollout ou vigência única/global da autoridade nativa; todas as demais regras, separações, bloqueios e salvaguardas da BN-DEC-019 permanecem vigentes.
+
+O primeiro piloto acadêmico real deve abranger a escola inteira, e não uma amostra reduzida. A janela continua privada e controlada e, durante a validação, `imported-source` permanece a autoridade. O piloto integral não remove nenhum gate: continuam obrigatórios autorização server-side, runbook de recuperação, RPO/RTO definidos, stop conditions e evidência pública apenas agregada e sanitizada.
+
+### Escopo do piloto integral
+
+No escopo suportado, a validação deve exercitar de ponta a ponta:
+
+- importação e reimportação;
+- Auditoria e reconciliação;
+- Desempenho e comparação proporcional;
+- Boletins, snapshots e reimpressão;
+- Relatórios;
+- Conselho e decisões humanas exclusivamente nos limites já formalizados;
+- restart, recuperação, CAS e histórico;
+- limitações conhecidas process-local quando forem efetivamente atingidas pelo piloto.
+
+Um escopo somente pode ser considerado aprovado para futura ativação nativa quando não houver `mismatch` material não reconciliado nele; qualquer `expected-difference` possuir razão oficial e documentada; `not-comparable` não for tratado como `match`; defeitos de software identificados tiverem sido corrigidos pelo fluxo normal de desenvolvimento e o escopo tiver sido revalidado; e segurança, privacidade, histórico, recuperação e stop conditions permanecerem verdes. Não se exige identidade absoluta quando houver `expected-difference` oficialmente válida.
+
+### Autoridade nativa imediata após aprovação do escopo
+
+Depois que um escopo acadêmico estiver aprovado, `native-engine` deve poder tornar-se a autoridade para novos resultados desse escopo imediatamente a partir do instante de implantação ou ativação oficialmente registrado, inclusive dentro do ano letivo em curso. Não existe espera automática até o próximo trimestre ou próximo ano.
+
+Cada vigência continua obrigatoriamente explícita, temporal, versionada, não retroativa, auditável e reversível conforme o runbook. Resultados, snapshots, boletins, reimpressões e demais registros anteriores à vigência preservam a autoridade histórica sob a qual foram produzidos.
+
+### Rollout progressivo por escopo acadêmico
+
+A transição para `native-engine` é progressiva, por escopo acadêmico formal, e não um flip global obrigatório. A representação final deve preferir identidades acadêmicas já existentes, como `academicYearId` combinado com turma, `teachingAssignment` e/ou disciplina, conforme o contrato versionado final determinar.
+
+Escopos distintos podem, portanto, permanecer temporariamente em autoridades diferentes: um escopo aprovado pode operar com `native-engine` para novos resultados a partir de sua vigência registrada enquanto outro continua em `imported-source` até cumprir seu próprio gate. A seleção de autoridade nunca pode depender de flag local, preferência do navegador ou escolha ad hoc do cliente.
+
+### Evolução contratual obrigatória antes da #347
+
+O contrato V1 já representa `authorityMode` nos resultados e os registros possuem contexto acadêmico suficiente para sustentar uma futura seleção por resultado/escopo. Contudo, consumidores oficiais V1 como `BulletinModelV1` e `ClassPerformanceReadModelV1` ainda restringem sua autoridade a `imported-source`.
+
+Por isso, a #347 não pode ser implementada como simples flag global. Antes de sua implementação final, uma issue própria `[BN][CONTRATO]` deve definir evolução versionada e compatível para seleção de autoridade por escopo e para os consumidores oficiais, preservando a interpretação e o histórico V1. Conversão silenciosa de registros históricos é proibida.
+
+### Papel da planilha após ativação nativa
+
+Depois que um escopo migrar para `native-engine`, upload e reimportação de planilha continuam autorizados como entrada ou atualização de lançamentos e como evidência documental/auditável. Os valores importados permanecem preservados e disponíveis para comparação independente, enquanto o motor nativo recalcula os resultados determinísticos cobertos pelo perfil vigente.
+
+Divergência não devolve automaticamente autoridade à planilha. `Mismatch` material continua bloqueando liberação ou fechamento conforme a BN-DEC-019, e correção automática continua limitada aos casos deterministicamente elegíveis já formalizados.
+
+### Conselho e decisões humanas
+
+Conselho de Classe e demais decisões explicitamente humanas permanecem fora da autoridade automática do motor. O rollout por escopo não transforma decisão humana em cálculo e não cria regra de Conselho.
+
+### Sequenciamento operacional
+
+A Onda 23 permanece inalterada e sequencial: `#380 → #381 → #382 → #383`. Ela prepara recurso/binding, migrations e smoke controlado e deve terminar com o production gate novamente `OFF`. Esta decisão não antecipa dado real, piloto ou ativação antes da conclusão verde da #383.
+
+Depois da #383, a Onda 24 deve começar pela revisão das limitações conhecidas contra o piloto integral, abrir a janela privada da escola inteira ainda com `imported-source` autoritativo, executar comparação e reconciliação completas, corrigir deterministicamente apenas o que for elegível e corrigir defeitos de software pelo fluxo normal, revalidar os escopos e produzir um mapa explícito de escopos `eligible-for-native-activation` versus bloqueados.
+
+A #347 permanece bloqueada até a Onda 23 e a Onda 24 estarem concluídas com evidência suficiente, a evolução contratual de autoridade por escopo estar integrada, o primeiro escopo de ativação estar definido, a vigência imediata estar explicitamente registrada para cada ativação ou lote, rollback/recovery estarem confirmados e não existir hard stop acadêmico material no escopo a ativar. Quando liberada, a #347 deve executar rollout progressivo por escopo, não uma ativação global obrigatória.
+
+Esta decisão não cria critério automático de prontidão por turma ou disciplina, tolerância ou materialidade numérica, retroatividade, seleção de autoridade no cliente, regra de Conselho, fallback automático para a planilha nem conversão silenciosa do histórico V1. Sua publicação, por si só, não altera `authorityMode`, não executa piloto, não abre o runtime acadêmico produtivo, não provisiona recurso, não aplica migration e não implementa a #347.
+
+## BN-DEC-021 — PostgreSQL via Hyperdrive como armazenamento físico principal
+
+**Data:** 2026-09-08  
+**Status:** vigente  
+**Origem:** issue #586  
+**Substitui BN-DEC-016:** integralmente quanto à tecnologia de armazenamento físico principal. As regras de independência do domínio, backend autorizado e proibição de banco no navegador permanecem vigentes.
+
+Supabase PostgreSQL, acessado exclusivamente pelo backend Cloudflare através do binding Hyperdrive `PROD_DB`, passa a ser a tecnologia-alvo de armazenamento físico do Banco de Notas e deve tornar-se o armazenamento oficial após os gates de migração desta decisão.
+
+A substituição é motivada por evidência de produção controlada e benchmark comparável do importador V8. O caminho D1 permaneceu funcional e correto, mas a carga acadêmica versionada expandida apresentou custo de persistência incompatível com a meta operacional. Em contraste, o caminho PostgreSQL/Hyperdrive executou aplicação set-based de dezenas de milhares de itens em aproximadamente 1,2–1,3 s na fase de apply e concluiu o benchmark V8 shadow completo significativamente abaixo da linha de base D1, mesmo incluindo custos artificiais de conexão, tabelas temporárias, rollback e segunda passagem `no-changes`.
+
+### Separação entre storage e autoridade acadêmica
+
+Esta decisão altera somente a tecnologia de persistência física. Ela não altera, acelera nem substitui `authorityMode` acadêmico. `imported-source`, `native-engine`, rollout por escopo, Conselho humano e as regras das BN-DEC-019/020 continuam independentes desta migração.
+
+O domínio continua provider-independent. Código acadêmico deve continuar conhecendo portas de persistência, não `postgres`, SQL específico, Hyperdrive, Supabase ou connection strings. Adapters/composição backend são a fronteira do provedor.
+
+### Estado durante a migração
+
+Até o cutover final, D1 permanece a autoridade física canônica existente. A simples presença de schema, adapters ou dados no PostgreSQL não torna o PostgreSQL oficial.
+
+A migração deve ser controlada e reversível, nesta ordem mínima:
+
+1. criar schema PostgreSQL produtivo versionado e equivalente aos invariantes oficiais;
+2. usar role de aplicação dedicada e de menor privilégio; conexão de superuser não é configuração final aceitável;
+3. implementar adapters PostgreSQL equivalentes às portas oficiais, preservando CAS, versionamento, idempotência, snapshots e histórico;
+4. executar backfill D1 → PostgreSQL por backend privado, sem dados reais em Git, CI, issues ou logs públicos;
+5. verificar contagens, versões, relações, invariantes e checksums/hashes técnicos sanitizados suficientes para provar equivalência;
+6. executar janela de shadow/dual verification sem duplicar autoridade acadêmica;
+7. realizar cutover explícito por issue operacional própria, com rollback documentado;
+8. após o cutover, manter D1 preservado e sem novas escritas por uma janela de rollback definida;
+9. somente após aceite da janela de estabilidade o D1 deixa de ser considerado storage oficial ativo.
+
+### Consistência, cache e conexão
+
+Hyperdrive é a camada oficial de conexão/pooling entre Cloudflare e PostgreSQL. O caminho acadêmico deve preservar read-after-write estrito. Query caching que possa devolver leitura stale em operações acadêmicas versionadas deve permanecer desativado ou configurado de forma compatível com essa garantia antes do cutover.
+
+O backend deve continuar usando conexão encapsulada pelo binding; connection strings e credenciais não entram em código, navegador ou logs. A latência de conexão observada em benchmarks deve ser monitorada separadamente do tempo de apply e não pode ser mascarada como tempo de banco.
+
+### Backup e rollback
+
+A migração não pode reduzir a capacidade de recuperação existente. Antes do cutover, deve existir política explícita de backup/restore do PostgreSQL adequada ao uso institucional, além da cópia D1 preservada durante a janela de rollback.
+
+Nenhuma limpeza, exclusão ou desativação definitiva do D1 é autorizada por esta decisão. Qualquer remoção futura exige issue própria depois da estabilidade do PostgreSQL estar comprovada.
+
+### Memória do trabalho D1
+
+O conhecimento acumulado com D1 continua válido e deve ser preservado no repositório, inclusive schema, padrões `streams + versions`, CAS, staging, `db.batch()`, snapshots, auditoria, reimportação incremental e diagnóstico de limites. A migração de storage não autoriza apagar migrations, adapters históricos ou documentação necessária à recuperação antes de uma decisão específica de arquivamento.
+
+A publicação desta decisão autoriza abrir e executar issues operacionais de migração PostgreSQL nos limites acima. Ela não aplica migration de produção, não move dados reais e não efetua o cutover por si só.
 
 ## BN-DEC-022 — Consolidação relacional e programa final
 
@@ -104,7 +410,7 @@ O shell oferece um único seletor global, alimentado pelos anos já materializad
 
 `R/R` é um marcador de fonte exclusivo da Recuperação e distinto de nota, vazio e `N/C`. Se aparecer em qualquer trimestre de recuperação de qualquer componente, o resultado anual do aluno é exatamente `REPROVADO`, sem recuperação pendente e sem elegibilidade ao Conselho. A ocorrência é preservada em máscara própria e histórico de fechamento; não é convertida em voto nem decisão humana. AM/U importadas continuam autoridade oficial e o Conselho continua humano somente para elegíveis.
 
-A migration `0007_multiyear_rr_v1.sql` é aditiva: acrescenta a máscara R/R, amplia os estados históricos e remove apenas as duas restrições físicas que fixavam snapshots/tratamentos em 2026. Não executa backfill, `UPDATE`, `DELETE` ou reinterpretação retroativa. Detalhes em [MULTIYEAR_RR_676.md](MULTIYEAR_RR_676.md).
+A migration `0007_multiyear_rr_v1.sql` é aditiva: acrescenta a máscara R/R, amplia os estados históricos e remove apenas as duas restrições físicas que fixavam snapshots/tratamentos em 2026. Não executa backfill, `UPDATE`, `DELETE` ou reinterpretação retroativa.
 
 ## BN-DEC-029 — Aplicação da extensão multi-ano/R/R sem backup gerenciado
 
@@ -138,7 +444,7 @@ Célula efetivamente lida em branco significa atividade não realizada; zero dig
 
 A interface granular do Banco e do Portal apresenta “Não fez” e “Tirou zero”, sem substituir a nota trimestral, a autoridade imported-source ou decisões humanas. O cadastro Nomear avaliações define seis nomes por ano/trimestre/AV1–2, com CAS, coordenação e evento transacional. Os nomes são apresentação, nunca identidade nem nova fórmula; podem atualizar rótulos já publicados sem trocar os resultados. Boletins emitidos mantêm seu snapshot (aba removida em 20/11/2026). Autosave de nascimento continua sendo uma escrita autorizada, validada e rastreável; simplificação visual não elimina as confirmações de operações críticas.
 
-A entrega inclui as migrações aditivas mínimas descritas em [STUDENT_EXPERIENCE_817.md](STUDENT_EXPERIENCE_817.md), sem reset/reimportação/backfill produtivo durante desenvolvimento. Gates de integração/publicação permanecem BN-DEC-023; DDL e verificação produtiva devem constar separadamente no checkpoint. Não autoriza migração destrutiva, mudança de ACL/identidade/secrets ou alteração de regras acadêmicas fora dos slots explicitamente pedidos.
+A entrega inclui as migrações aditivas mínimas (`0009_granular_observations_names_v1.sql`), sem reset/reimportação/backfill produtivo durante desenvolvimento. Gates de integração/publicação permanecem BN-DEC-023; DDL e verificação produtiva devem constar separadamente no checkpoint. Não autoriza migração destrutiva, mudança de ACL/identidade/secrets ou alteração de regras acadêmicas fora dos slots explicitamente pedidos.
 
 ## BN-DEC-032 — 0,1 como nota decimal comum
 
@@ -148,7 +454,7 @@ A entrega inclui as migrações aditivas mínimas descritas em [STUDENT_EXPERIEN
 
 Nos instrumentos granulares, vazio observado permanece “Não fez” e zero real permanece “Tirou zero”, como na BN-DEC-031. Fonte indisponível ou fórmula sem cache não recebem nenhum desses diagnósticos e não apagam o valor anterior. A remoção da sentinela 0,1 também alcança os valores decimais de AM/REC/U, sem modificar os outros estados ou a convenção separada de zero/vazio desses campos. Não altera N/C, R/R, aplicabilidade da recuperação, pesos, máximos, arredondamento final ou autoridade imported-source.
 
-Zeros anteriormente gravados não são convertidos por suposição: é necessária reimportação de uma fonte que ainda contenha 0,1. Históricos, contratos antigos e boletins emitidos permanecem interpretáveis em seu contexto. A atualização do Portal segue as políticas existentes, sem republicação forçada. Não autoriza backfill, DML direto ou mudança de schema em produção. Implementação e regressões em [DECIMAL_GRADES_837.md](DECIMAL_GRADES_837.md); integração e publicação seguem BN-DEC-023, com validação manual no navegador a cargo do usuário.
+Zeros anteriormente gravados não são convertidos por suposição: é necessária reimportação de uma fonte que ainda contenha 0,1. Históricos, contratos antigos e boletins emitidos permanecem interpretáveis em seu contexto. A atualização do Portal segue as políticas existentes, sem republicação forçada. Não autoriza backfill, DML direto ou mudança de schema em produção. Integração e publicação seguem BN-DEC-023, com validação manual no navegador a cargo do usuário.
 
 ## BN-DEC-033 — Elegibilidade e composição da recuperação paralela
 
@@ -160,7 +466,7 @@ Q = AV1 + AV2; L = qualitativo. Ausência contribui zero à aritmética, sem con
 
 Conforme a composição explicitada e aprovada na conversa, se elegível e PARA > Q, somar PARA uma única vez ao quantitativo original: bruto = Q + PARA + L. Caso contrário, bruto = Q + L. Preservar `rawMilli` e o arredondamento homologado em `roundedMilli`; o detalhe pode apresentar a soma exata pelo opt-in `includeRawSum: true`, sem fórmula na UI nem alteração do formato recebido por clientes antigos. Um benefício registrado não pode ser ocultado apenas porque as avaliações regulares estão ausentes.
 
-Esta mudança alcança o cálculo descritivo corrente, não sobrescreve AM/U importadas, não muda decisões humanas ou snapshots emitidos e não executa DML/DDL, backfill, reimportação ou republicação forçada. Regras, exemplos sintéticos, consumidores e testes em [PARALLEL_RECOVERY_844.md](PARALLEL_RECOVERY_844.md). Gates de integração/publicação continuam BN-DEC-023; CI, deploy e smoke devem ser comprovados separadamente.
+Esta mudança alcança o cálculo descritivo corrente, não sobrescreve AM/U importadas, não muda decisões humanas ou snapshots emitidos e não executa DML/DDL, backfill, reimportação ou republicação forçada. Gates de integração/publicação continuam BN-DEC-023; CI, deploy e smoke devem ser comprovados separadamente.
 
 ## BN-DEC-034 — PARA visível e exigível somente para elegíveis
 
@@ -174,7 +480,7 @@ A PARA integra `coverage.requiredSlots` somente quando o instrumento existe no t
 
 A matriz compartilhada de avaliações pode manter a coluna PARA quando há elegíveis no recorte visível, mas não revela valor ou “Não fez” nas células não elegíveis. Sem elegíveis, a coluna e o resumo de instrumento são omitidos. Resultado, dimensão quantitativa considerada, estatísticas, comparações e novas prévias de Boletim (aba removida em 20/11/2026) reutilizam a cobertura aplicável, sem fórmula paralela na UI.
 
-O Portal aplica o filtro aos fatos da edição aprovada, sem consultar notas novas para substituir uma publicação anterior. Notas oficiais AM/U, calendário, permissões, opção de parciais, autoUpdate, períodos publicados e snapshots já emitidos são preservados. Não há DML/DDL, reimportação ou republicação forçada nesta entrega. A orientação #846 permanece: não acrescentar comentários explicativos às telas. Mapa de consumidores e regressões em [PARALLEL_VISIBILITY_848.md](PARALLEL_VISIBILITY_848.md); revisão, CI e deploy seguem BN-DEC-023.
+O Portal aplica o filtro aos fatos da edição aprovada, sem consultar notas novas para substituir uma publicação anterior. Notas oficiais AM/U, calendário, permissões, opção de parciais, autoUpdate, períodos publicados e snapshots já emitidos são preservados. Não há DML/DDL, reimportação ou republicação forçada nesta entrega. A orientação #846 permanece: não acrescentar comentários explicativos às telas. Revisão, CI e deploy seguem BN-DEC-023.
 
 ## BN-DEC-035 — PARA melhora o quantitativo e respeita nota lançada
 
@@ -186,7 +492,7 @@ Nota numérica P lançada pelo professor, inclusive zero, é a única exceção:
 
 Cobertura e exibição seguem o mesmo núcleo: PARA existente/elegível nula é pendência; zero/nota resolve somente PARA; ausência sem observação não vira Não fez. Sem E e sem P, ocultar e não criar pendência. Com P, mostrar a nota ou Tirou zero, inclusive nos recortes e resumos compartilhados. A exceção já está resolvida e não apaga outras pendências. Não emitir aviso de PARA proibida para a exceção agora permitida; preservar decodificação histórica.
 
-Cálculos de resultado usam o quantitativo considerado; diagnósticos das duas avaliações preservam Q original. Portal usa fatos da edição aprovada, sem consultar notas atuais para substituir a edição. AM/U importadas, snapshots e fatos/históricos não são sobrescritos; sem DML/DDL, reimportação, backfill ou republicação forçada. Não acrescentar comentários técnicos às telas. Detalhes e testes em [PARALLEL_QUANTITATIVE_850.md](PARALLEL_QUANTITATIVE_850.md). Revisão e publicação seguem BN-DEC-023; CodeRabbit pode auxiliar somente nesta correção, conforme escopo explícito da #850, sem autorização permanente.
+Cálculos de resultado usam o quantitativo considerado; diagnósticos das duas avaliações preservam Q original. Portal usa fatos da edição aprovada, sem consultar notas atuais para substituir a edição. AM/U importadas, snapshots e fatos/históricos não são sobrescritos; sem DML/DDL, reimportação, backfill ou republicação forçada. Não acrescentar comentários técnicos às telas. Revisão e publicação seguem BN-DEC-023; CodeRabbit pode auxiliar somente nesta correção, conforme escopo explícito da #850, sem autorização permanente.
 
 ## BN-DEC-036 — Correções qualitativas fechadas de 2026 e T3 em andamento
 
@@ -198,7 +504,7 @@ Nos 12 oferta-trimestres fechados de T1/T2 investigados, uma definição de Éti
 
 A correção é durável no importador por manifesto estreito de ano/professor/turma/componente/trimestre/slot. Qualquer mudança futura na definição investigada ou qualquer evidência de lançamento em slot suprimido bloqueia a normalização e exige nova investigação; não mascarar fonte nova. A normalização é aplicada no produtor canônico e novamente no servidor antes da persistência.
 
-A migration 0010 registra importação de correção, instrumento_historico e nota_historico, remove somente diagnósticos correntes comprovadamente resolvidos e emite a revisão acadêmica existente do Portal quando essa integração está instalada. Boletins emitidos, AM/U, REC, PARA e decisões humanas permanecem intactos. Detalhes e testes em QUALITATIVE_CORRECTIONS_855.md.
+A migration 0010 registra importação de correção, instrumento_historico e nota_historico, remove somente diagnósticos correntes comprovadamente resolvidos e emite a revisão acadêmica existente do Portal quando essa integração está instalada. Boletins emitidos, AM/U, REC, PARA e decisões humanas permanecem intactos.
 
 
 ## BN-DEC-037 — RLS de defesa em profundidade no schema gradebook
@@ -211,7 +517,7 @@ Cada tabela recebe a policy `gradebook_app_backend_v1`, restrita à role dedicad
 
 A migration falha se o conjunto esperado de 30 tabelas mudar ou se `gradebook_app` estiver ausente/com BYPASSRLS, obrigando futuras tabelas a receber decisão explícita em vez de proteção presumida. Produção recebeu `gradebook_rls_v1` na versão Supabase `20260918114401`; postflight confirmou 30/30 tabelas com RLS ON, FORCE OFF, 30 policies, 112 grants backend preservados, zero grants anon/auth e contagens acadêmicas inalteradas. O Advisor de segurança terminou sem alertas.
 
-O schema `student_portal` não é incluído automaticamente. A auditoria verificou zero acesso direto de anon/auth às 27 tabelas atuais e abriu #859 para avaliar RLS com matriz própria de runtime, autenticação, publicação e jobs. Detalhes e regressões em [GRADEBOOK_RLS_856.md](GRADEBOOK_RLS_856.md).
+O schema `student_portal` não é incluído automaticamente. A auditoria verificou zero acesso direto de anon/auth às 27 tabelas atuais e abriu #859 para avaliar RLS com matriz própria de runtime, autenticação, publicação e jobs.
 
 ## BN-DEC-038 — Importação autoritativa do estado atual da planilha
 
@@ -223,7 +529,7 @@ Vazio observado e indisponibilidade técnica são estados diferentes. Campo real
 
 Importações novas deixam de criar nota_historico e instrumento_historico; essas relações passam a ser legado vazio após a limpeza #863. A importacao continua podendo registrar a operação atual e os históricos de fechamento/vínculo permanecem fora desta decisão.
 
-A Auditoria continua fotografia atual. Se a nova observação não contém mais uma chave diagnosticada, qualquer reconhecimento/anotação correspondente também é removido na mesma substituição; BN-DEC-027 deixa de autorizar tratamento humano órfão. O manifesto específico da #855 é retirado: a correção produtiva realizada naquela entrega permanece, mas futuras planilhas são governadas pela fotografia atual, não por exceções fixas de professor/turma. Detalhes e regressões em [AUTHORITATIVE_IMPORT_862.md](AUTHORITATIVE_IMPORT_862.md).
+A Auditoria continua fotografia atual. Se a nova observação não contém mais uma chave diagnosticada, qualquer reconhecimento/anotação correspondente também é removido na mesma substituição; BN-DEC-027 deixa de autorizar tratamento humano órfão. O manifesto específico da #855 é retirado: a correção produtiva realizada naquela entrega permanece, mas futuras planilhas são governadas pela fotografia atual, não por exceções fixas de professor/turma.
 
 ## BN-DEC-039 — Sem histórico granular de nota/instrumento no estado corrente
 
@@ -236,8 +542,6 @@ As duas relações físicas permanecem temporariamente vazias para compatibilida
 Linhas `nota(NULL)` não são lixo por si só: se pertencem a instrumento atual, representam observação vazia/“Não fez” e permanecem. Instrumento qualitativo sem máximo, sem descrição e sem qualquer observação é resíduo e pode ser removido. `fechamento_historico`, `vinculo_historico`, Conselho e snapshots de boletim permanecem fora desta limpeza.
 
 `importacao` deixa de ser criada para mudanças de estado atual sem histórico retido. Linhas antigas sem qualquer referência retida são removidas; linhas necessárias por histórico de fechamento/vínculo permanecem. Auditoria corrente não conserva tratamento órfão.
-
-Detalhes, preflight e pós-flight em [CURRENT_STATE_CLEANUP_863.md](CURRENT_STATE_CLEANUP_863.md).
 
 ## BN-DEC-040 — Reset anual não conserva coordenação técnica do ano removido
 
@@ -265,7 +569,7 @@ somente PostgreSQL. Nao ha fallback D1 quando falta configuracao PostgreSQL.
 
 O runtime D1, seis migrations D1 e testes exclusivamente legados passam para
 `Aprendizados/RUNTIME-D1-RETIRADO-1079`, fora de imports, build e execucao de
-testes atuais. A fachada PostgreSQL perde o protocolo prepare/bind/exec/batch,
+testes atuais (pasta apagada pela BN-DEC-050; o conteúdo fica no histórico do Git). A fachada PostgreSQL perde o protocolo prepare/bind/exec/batch,
 o tradutor SQL e a inferencia de parametros JSON por contexto. Portas nativas,
 JSON explicito, CAS, mesma transacao fisica, isolamento, locks, diagnosticos e
 normalizacao de saida permanecem. O binding legado pode ser reconhecido como
@@ -275,7 +579,7 @@ Workspace V2, Performance V2-V6 aditivo, Boletins V2/PDF (aba removida em 20/11/
 Conselho V3 e importacao V9/V10/V11 permanecem. Sem DDL/DML remoto, schema,
 ACL/RLS, infraestrutura ou mudanca academica. Aceite exige testes direcionados
 e de mutacao, revisao independente, CI/gates do head final, merge commit e
-deploy oficial. Detalhes em [retirada #1079](LEGACY_RUNTIME_RETIREMENT_1079.md).
+deploy oficial.
 
 ## BN-DEC-042 — Instrumento em branco é "não fez"; todo resultado é final
 
@@ -307,11 +611,11 @@ Contrato: nenhum campo de transporte foi acrescentado ou removido. O resumo de `
 
 **Substitui BN-DEC-041 exclusivamente quanto a Relatórios:** Relatórios V2 deixa de permanecer e os contratos/serviços institucionais V1/V2 são retirados, junto com a aba `area=reports`, seu cliente e recursos exclusivos. O DTO versionado `unavailable` deixa de ser exigido para o transporte retirado de Reports V1; nenhuma outra retirada ou versão da BN-DEC-041 muda.
 
-`POST /api/gradebook/reports` permanece somente como tombstone: origem oficial, método, autenticação e capacidade `gradebook.persistence.admin` são exigidos; requisição autorizada recebe HTTP 410 `{ state: 'retired' }` com no-store. Não interpreta o corpo, acessa banco/bindings ou depende de limiter externo. Essa exceção é deliberada e restrita ao tombstone; guards/limiters das operações vigentes permanecem. URLs antigas da aba são normalizadas para Importação sem nova entrada no histórico.
+`POST /api/gradebook/reports` permanece somente como tombstone: origem oficial, método, autenticação e capacidade `gradebook.persistence.admin` são exigidos; requisição autorizada recebe HTTP 410 `{ state: 'retired' }` com no-store. Não interpreta o corpo, acessa banco/bindings ou depende de limiter externo. Essa exceção é deliberada e restrita ao tombstone; guards/limiters das operações vigentes permanecem. URLs antigas da aba são normalizadas para Importação sem nova entrada no histórico. (O tombstone já não existia na auditoria de 25/11/2026, MAN-016: `POST /api/gradebook/reports` não tem rota e responde 404 sem acessar banco, como `audit-workspace` e `bulletins`.)
 
 Desempenho/PDF docente, Boletins/snapshots (aba removida em 20/11/2026), Conselho V3, Importação, Auditoria Atual e seus contratos/serviços compartilhados permanecem. O ensaio de recuperação exercita o GET vigente de `import-diagnostics` no PostgreSQL descartável, aceitando um conjunto recuperado legitimamente vazio; não restaura o adapter exclusivo de Reports.
 
-Sem alteração acadêmica, DDL/DML produtivo, exclusão de migrations aplicadas, backups/histórico, contas, credenciais ou infraestrutura. A PR #1268 e a proposta #1269 ficam fora do escopo. CI/gates no head final, merge commit normal e checks oficiais pós-merge continuam obrigatórios; integração/publicação não comprovam validação real autenticada. Inventário e limites em [REPORTS_RETIREMENT_20261010.md](REPORTS_RETIREMENT_20261010.md); SHAs e resultados efetivos são registrados na #1271 e na PR #1270.
+Sem alteração acadêmica, DDL/DML produtivo, exclusão de migrations aplicadas, backups/histórico, contas, credenciais ou infraestrutura. A PR #1268 e a proposta #1269 ficam fora do escopo. CI/gates no head final, merge commit normal e checks oficiais pós-merge continuam obrigatórios; integração/publicação não comprovam validação real autenticada. SHAs e resultados efetivos são registrados na #1271 e na PR #1270.
 
 ## BN-DEC-044 - Conciliação de alunos com o relatório do Smecel, nascimento canônico e nome configurável
 
@@ -414,3 +718,10 @@ Começa desligado. O inventário do que foi acrescentado e de como remover está
 
 **Atualização (29/11/2026, decisão D10 do responsável na auditoria de 25/11/2026).** O recálculo é adotado de vez e substitui o "começa desligado": não há mais liga/desliga. Toda atualização de vínculo em `.xlsb` recalcula as células que dependem dele, com as mesmas condições acima; só a tentativa que vem logo depois de uma que não terminou (CPU, memória ou sem resposta) atualiza apenas o vínculo. Saem do contrato `onedrive-sync` as ações `links-recalc-on`/`links-recalc-off` e o campo `links.recalc`, e do painel o quadro **Recalcular células**. Na mesma entrega foram corrigidos os defeitos do motor apontados pela auditoria (BUG-006 a BUG-011 e BUG-058 a BUG-060); detalhes em `NOTAS_ONEDRIVE_SYNC.md`.
 
+## BN-DEC-050 - Memória do projeto no histórico do Git
+
+**Data:** 2026-11-30. **Origem:** decisão D21 do responsável no questionário da auditoria de 25/11/2026 (29/11/2026): "Tirar tudo até a memória do projeto. Apagar a pasta Aprendizados e tudo sobre ela." O número BN-DEC-049 fica com a PR #1559 (Conselho).
+
+**Substitui BN-DEC-021** somente em "Memória do trabalho D1" e **BN-DEC-041** somente quanto ao arquivo `Aprendizados/RUNTIME-D1-RETIRADO-1079`. Saem da árvore os relatórios de entrega por issue, as provas e fotografias antigas do banco, a documentação do D1 aposentado, `docs/gradebook/history/` e a pasta `Aprendizados/`. A memória passa a ser o histórico do Git, as issues e as PRs; nada disso é autoridade operacional.
+
+Ficam na árvore os documentos canônicos listados no README do Banco, os runbooks em uso e as evidências de migrations aplicadas citadas pelos READMEs de `migrations/`. BN-DEC-001–021 estão agora no início deste arquivo, com o texto original. Uma regra vigente que só existia num relatório apagado foi mantida, curta, no documento canônico correspondente.

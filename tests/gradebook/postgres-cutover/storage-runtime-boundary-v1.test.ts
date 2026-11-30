@@ -25,15 +25,4 @@ describe('official Gradebook storage boundary', () => {
     expect(official).toContain('gradebook-official-postgres-provider-required');
     expect(official).toContain('gradebook-official-postgres-binding-missing');
   });
-
-  it('documents that only PostgreSQL remains', () => {
-    const map = source('docs/gradebook/STORAGE_RUNTIME_MAP.md');
-    const legacy = source('docs/gradebook/D1_RUNTIME.md');
-    const cutover = source('docs/gradebook/postgres-cutover-runbook-v1.md');
-
-    expect(map).toContain('somente PostgreSQL em todos os ambientes');
-    expect(map).toContain('não existe fallback automático para D1 físico');
-    expect(legacy).toContain('Documento histórico');
-    expect(cutover).toContain('instruções de rollback D1 abaixo estão supersedidas');
-  });
 });

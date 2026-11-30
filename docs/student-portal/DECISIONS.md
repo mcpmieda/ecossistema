@@ -50,7 +50,7 @@ O responsável autorizou executar autonomamente cada fase, uma por vez, até ped
 
 Marcadores [AGORA]/[DEPOIS] complementam PA-DEC-004. #702–#714 concluídas; #715 atual. Defaults escolares inicializados explicitamente e fechados, sem inferir calendário ou população. Dados reais/piloto dependem de coordenação privada, não de decisões técnicas inventadas.
 
-Decisões técnicas provadas: scryptN32768/r8/p3, salt16/pepper32; birth-batch até1KDF/2itens novos por invocação, retomável. Mais parâmetros/evidência em tests/student-portal/load e observability. Handoff H em issue714 comentário5650858559. Integração candidata liga serviços reais, mantém limite1000msCPU e não contrata plano. G-B ainda parcial.
+Decisões técnicas provadas: scryptN32768/r8/p3, salt16/pepper32; birth-batch até1KDF/2itens novos por invocação, retomável. Parâmetros em [KDF_V1.md](KDF_V1.md) e operação em [OPERATIONS_V1.md](OPERATIONS_V1.md). Handoff H em issue714 comentário5650858559. Integração candidata liga serviços reais, mantém limite1000msCPU e não contrata plano. G-B ainda parcial.
 
 ## Decisões históricas da #702, observadas as substituições acima
 

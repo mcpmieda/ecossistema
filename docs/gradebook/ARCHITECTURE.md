@@ -1,8 +1,6 @@
-# Arquitetura — estado relacional e consumidores em transição
+# Arquitetura — estado relacional e consumidores
 
-Retirada solicitada em 10/10/2026: a candidata remove a aba Relatórios e seu módulo institucional V1/V2. O endpoint antigo responde 410 autenticado; Desempenho/PDF docente, Conselho e Auditoria permanecem; a aba Boletins foi removida depois, em 20/11/2026. [Escopo e consumidores](REPORTS_RETIREMENT_20261010.md). Entrega em branch/PR rascunho, sem integração ou publicação.
-
-Base integrada: `main@265d9ec886e3d9d5ad1f2b6d9e6af0a2ad3f6bce`; Conselho relacional #648/PR #653, Boletins V2 #654/PR #655, Relatórios V2 #656/PR #657, Auditoria atual #658/PR #659, configuração docente #660/PR #661, recuperação/contenção #662/PR #663, retiradas seletivas #664/#666 e refinamentos de Desempenho até #672/PR #673 integrados e publicados. A #674 prepara a trilha humana da Auditoria: a migration foi autorizada/aplicada/postvalidada, enquanto o código ainda está fora da base integrada na PR #675. O [mapa por consumidor](CONSUMER_MAP.md) é parte deste documento.
+O [mapa por consumidor](CONSUMER_MAP.md) é parte deste documento. Relatórios (BN-DEC-043), Boletins (20/11/2026), Centrais e o Audit Workspace V1 foram retirados e não têm rota.
 
 ## Caminho integrado de importação
 
@@ -22,7 +20,7 @@ A unidade acadêmica de escrita e idempotência foi homologada na #613. Atualiza
 
 ## Auditoria de importação atual
 
-`GET/POST /api/gradebook/import-diagnostics` usa `gradebook.importacao_diagnostico` e resolve identificação do aluno por turma/vínculo/cadastro. A última observação de arquivo/ano substitui as ocorrências anteriores, conforme #629/#862; diagnósticos resolvidos e seus tratamentos humanos não permanecem como registros órfãos. A #658 monta somente a leitura desse estado corrente. A #664 retirou a página e o endpoint dedicados do Audit Workspace V1 após provar ausência de consumidor; o runtime V1 foi posteriormente arquivado pela #1079 e não é fallback nem histórico humano durável.
+`GET/POST /api/gradebook/import-diagnostics` usa `gradebook.importacao_diagnostico` e resolve identificação do aluno por turma/vínculo/cadastro. A última observação de arquivo/ano substitui as ocorrências anteriores, conforme #629/#862; diagnósticos resolvidos e seus tratamentos humanos não permanecem como registros órfãos. A Auditoria monta somente a leitura desse estado corrente.
 
 A fotografia persistida e a apresentação operacional do preflight retêm apenas achados acionáveis para o usuário: `blocking-error` e o warning `above-maximum`. Avisos técnicos/esperados como recuperação sem resultado calculado salvo e máximo qualitativo `*` continuam existindo internamente para preservação/normalização fail-safe, mas não poluem a Auditoria nem a lista de avisos para revisar; nenhum deles altera fatos acadêmicos por si só.
 
@@ -30,11 +28,7 @@ A fotografia persistida e a apresentação operacional do preflight retêm apena
 
 Mapa atual e critérios de classificação: [STORAGE_RUNTIME_MAP.md](STORAGE_RUNTIME_MAP.md).
 
-`withOfficialGradebookDatabaseV1` exige `GRADEBOOK_STORAGE_PROVIDER=postgres` e `PROD_DB` e injeta a fachada PostgreSQL em `GRADEBOOK_DATABASE`. `GRADEBOOK_D1` saiu do ambiente em 30/11/2026 (auditoria ENX-040): não está no `RuntimeEnv` nem no schema de `validateEnv`, que descarta qualquer binding com esse nome antes das rotas. Tipos ou nomes `D1ReadDatabaseV1`, `D1WriteDatabaseV1` e `d1-*` que restem no código executam em PostgreSQL.
-
-O facade traduz sintaxe/parametrização; não reconstrói tabelas `academic_*_streams`, `*_versions`, snapshots ou sessões removidas. Consumidor que consulta essas relações não está migrado apenas porque recebe PostgreSQL. Não retirar o facade/portas ainda usados pelo importador.
-
-O schema de ambiente ainda aceita o valor `d1`, tratado como provider ausente (#970/B-08), **não como fallback físico**: o wrapper oficial falha fechado em todos os ambientes sem `provider=postgres` + `PROD_DB`. As rotas administrativas históricas também usam PostgreSQL em produção; migrations pelo caminho antigo estão retiradas.
+`withOfficialGradebookDatabaseV1` exige `GRADEBOOK_STORAGE_PROVIDER=postgres` e o binding `PROD_DB` em todos os ambientes, sem fallback D1 (BN-DEC-041). Os handlers recebem só as portas nativas PostgreSQL (`query`, `executeNative` e transação) em `GRADEBOOK_DATABASE`. `GRADEBOOK_D1` saiu do ambiente em 30/11/2026 (auditoria ENX-040): não está no `RuntimeEnv` nem no schema de `validateEnv`. Um nome `d1-*` que reste no código não indica o provider físico.
 
 ## Projeções relacionais e motor
 
@@ -44,13 +38,9 @@ A precedência de situações terminais continua no núcleo/serviço anual. O fa
 
 ## Consumidores e reancoragem
 
-O catch-all mantém os transportes vigentes de Desempenho e Conselho, com os tombstones legados da #1079. Relatórios institucionais V1/V2 são retirados nesta candidata; o tombstone dedicado responde 410 autenticado antes de qualquer composição PostgreSQL. Nenhum núcleo acadêmico ou snapshot foi removido. Ver `CONSUMER_MAP.md`.
+O catch-all mantém os transportes vigentes de importação, diagnósticos, Desempenho, Conselho, Configurações e workspace operacional. Os transportes V1/V2 retirados pela #1079 recebem HTTP 410 depois dos guards, sem banco; Relatórios, Boletins e Audit Workspace não têm rota (404). Nenhum núcleo acadêmico foi removido com eles.
 
-A aba Boletins do Banco de Notas foi removida em 20/11/2026 (pedido do responsável), com `POST /api/gradebook/bulletins` e `gradebook.boletim_snapshot` (migration `0022`); será refeita. O Boletim do Portal do Aluno não é afetado.
-
-Relatórios V2 foi um agregador read-only dos contratos relacionais; seu módulo é retirado nesta candidata. Os serviços originais permanecem em suas áreas. Ver [REPORTS_RETIREMENT_20261010.md](REPORTS_RETIREMENT_20261010.md).
-
-Auditoria atual V2 apresenta a fotografia de diagnósticos de 2026. A substituição transacional da fotografia continua pertencendo ao fluxo de importação. A #674 acrescenta, em relação privada e append-only separada, somente reconhecimento e anotação humanos; não resolve achados nem altera fatos acadêmicos. A migration está aplicada e o código segue a integração da PR #675. Ver [RELATIONAL_CURRENT_AUDIT_V2.md](RELATIONAL_CURRENT_AUDIT_V2.md) e [RELATIONAL_AUDIT_TREATMENT_V1.md](RELATIONAL_AUDIT_TREATMENT_V1.md).
+A Auditoria atual apresenta a fotografia de diagnósticos do ano global, somente leitura; a substituição transacional da fotografia pertence ao fluxo de importação. A trilha humana da #674 saiu em 30/11/2026 (ENX-001) e a `0026` remove a tabela.
 
 Alvo: PostgreSQL/fatos → núcleo acadêmico → read models compactos → experiências. Decisões humanas têm requisitos próprios de durabilidade; não inventar resultados ou snapshots para preencher lacunas.
 
@@ -59,5 +49,3 @@ Alvo: PostgreSQL/fatos → núcleo acadêmico → read models compactos → expe
 Mesmo shell, Entra e autorização server-side. Respostas acadêmicas `no-store`, sem storage persistente no browser. Os handlers e gates têm composições diferentes; não declarar todas as rotas OFF/ON por uma única flag documental. #648/#654 não alteram binding, segredo ou identidade; suas relações novas têm ACL mínima para a role backend já provisionada.
 
 Logs não podem divulgar payloads, SQL sensível, credenciais ou dados acadêmicos. Homologação de autenticação, consistência, frescor, concorrência e recuperação ocorre por consumidor antes do aceite #347/#406/#596.
-
-Versão anterior integral: [`history/pre-final-1/ARCHITECTURE.md`](history/pre-final-1/ARCHITECTURE.md). Documentos D1 e runbooks de migração antigos permanecem memória técnica, não instrução para recriar o schema removido.
