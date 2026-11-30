@@ -20,7 +20,6 @@ const SUMMARY_V1: Record<AutomaticReportV1['outcome'], string> = {
   awaiting_relation: 'Nada aplicado ainda: o relatório aguarda a Relação; confira abaixo.',
   review: 'Nada foi aplicado; confira abaixo o motivo.',
 };
-const when = (value: string) => schoolShortDateTimeTextV1(value);
 
 /**
  * The Coletor's automatic "Relatório de alunos": what it applied, and
@@ -85,7 +84,7 @@ export function AutomaticReportPanelV1({
           </Chip>
         </div>
         <p className="text-sm text-muted">
-          Lido no Smecel em {when(report.observedAt)} · {report.rows} linhas
+          Lido no Smecel em {schoolShortDateTimeTextV1(report.observedAt)} · {report.rows} linhas
           {report.counts
             ? ` · ${report.counts.linked} conciliadas · ${report.counts.pending} pendentes`
             : ''}

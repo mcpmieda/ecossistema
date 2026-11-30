@@ -1,4 +1,5 @@
 import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
+import { schoolShortDateMediumTimeTextV1 } from '../../../../shared/locale-format-v1';
 import { useMemo, useState, type ReactNode } from 'react';
 import { CalendarDateTime, parseDateTime, today } from '@internationalized/date';
 import { I18nProvider } from 'react-aria-components';
@@ -382,13 +383,8 @@ export function SettingsEditorV1({
     </Switch>
   );
 }
-const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: SCHOOL_TIME_ZONE_V1,
-  dateStyle: 'short',
-  timeStyle: 'medium',
-});
 const dateLabel = (value: string | null) =>
-  value === null ? 'Não definido' : dateFormatter.format(new Date(value));
+  value === null ? 'Não definido' : schoolShortDateMediumTimeTextV1(value);
 export function SettingsValueSummaryV1({
   field,
   value,

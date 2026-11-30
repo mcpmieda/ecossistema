@@ -4,6 +4,7 @@ import {
   createPortalAdminReadClientV2,
   createPortalClassCatalogV2,
 } from '../../../../src/features/student-portal-admin/accounts/accounts-client-v2';
+import { readClassOptionsV1 } from '../../../../src/features/student-portal-admin/accounts/class-filter-v1';
 import { accountJsonV1, accountPageV1, accountFixtureV1, ACCOUNT_SCHOOL_V1 } from './fixtures-v1';
 describe('administrative account readers', () => {
   it('uses the fixed no-store V2 endpoint and rejects a mismatched operation response', async () => {
@@ -45,7 +46,7 @@ describe('administrative account readers', () => {
     expect((await catalog(100, '')).items[0]?.id).toBe(753002);
     expect(calls[0]).toMatchObject({ year: 2026, kind: 'class-group', offset: 100, limit: 100 });
   });
-  it('does not accept a foreign year, nonadvancing catalog or unauthorized response', async () => {
+  it('does not accept a foreign year or unauthorized response', async () => {
     const result = {
       contractVersion: 2 as const,
       state: 'ready' as const,
@@ -56,17 +57,39 @@ describe('administrative account readers', () => {
     };
     await expect(createPortalClassCatalogV2(async () => result)(0, '')).rejects.toThrow();
     await expect(
-      createPortalClassCatalogV2(async () => ({
-        ...result,
-        context: { ...result.context, year: 2026 },
-        nextOffset: 0,
-      }))(0, ''),
-    ).rejects.toThrow();
-    await expect(
       createPortalClassCatalogV2(async () => ({ contractVersion: 2, state: 'not-authorized' }))(
         0,
         '',
       ),
     ).rejects.toMatchObject({ state: 'forbidden' });
+  });
+});
+
+describe('class options', () => {
+  const signal = new AbortController().signal;
+  const page = (ids: number[], nextOffset: number | null) => ({
+    items: ids.map((id) => ({ id, label: `SYNTHETIC CLASS ${id}` })),
+    nextOffset,
+  });
+  it('reads every page of the catalog', async () => {
+    const catalog = vi.fn(async (offset: number) =>
+      offset === 0 ? page([1, 2], 2) : page([3], null),
+    );
+    expect((await readClassOptionsV1(catalog, signal)).map((item) => item.id)).toEqual([1, 2, 3]);
+    expect(catalog.mock.calls.map(([offset]) => offset)).toEqual([0, 2]);
+  });
+  it('rejects a cursor that does not advance and an id repeated in or across pages', async () => {
+    await expect(readClassOptionsV1(async () => page([1], 0), signal)).rejects.toMatchObject({
+      state: 'invalid-response',
+    });
+    await expect(readClassOptionsV1(async () => page([1, 1], null), signal)).rejects.toMatchObject({
+      state: 'invalid-response',
+    });
+    await expect(
+      readClassOptionsV1(
+        async (offset) => (offset === 0 ? page([1, 2], 2) : page([2], null)),
+        signal,
+      ),
+    ).rejects.toMatchObject({ state: 'invalid-response' });
   });
 });

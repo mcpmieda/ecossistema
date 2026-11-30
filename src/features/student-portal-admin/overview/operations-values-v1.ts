@@ -1,4 +1,4 @@
-import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
+import { schoolShortDateMediumTimeTextV1 } from '../../../../shared/locale-format-v1';
 import { useCallback, useEffect, useRef } from 'react';
 import type { ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
@@ -15,13 +15,8 @@ export interface OperationsPropsV1 {
   scopeLabel?: string;
   onAuthorizationLost?: (error: PortalClientErrorV1) => void;
 }
-const operationDateFormatterV1 = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: SCHOOL_TIME_ZONE_V1,
-  dateStyle: 'short',
-  timeStyle: 'medium',
-});
 export const operationDateV1 = (value: string | null) =>
-  value === null ? 'Não disponível' : operationDateFormatterV1.format(new Date(value));
+  value === null ? 'Não disponível' : schoolShortDateMediumTimeTextV1(value);
 export const authorizationLostV1 = (error: PortalClientErrorV1) =>
   error.state === 'unauthenticated' || error.state === 'forbidden';
 export function useOperationalReadV1<T>(

@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertDialog, Button } from '@heroui/react';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
+import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
 import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
 import type { PortalAdminReadClientV2 } from './accounts-client-v2';
 import { useAccountsReadV1 } from './accounts-read-v1';
 import { createAccountMutationV1, type AccountMutationStateV1 } from './account-mutation-v1';
+import { AccountsErrorV1 } from './accounts-presentation-v1';
 import {
   ACCOUNT_ACTIONS_V1,
   accountCommandV1,
   accountPageMatchesV1,
   failureText,
+  type AccountActionV1,
   type AccountCommandV1,
 } from './accounts-values-v1';
 import { RecordOriginV1 } from './record-origin-v1';
@@ -52,21 +55,38 @@ export function AccountCloseV1({
     [client, accountId],
   );
   useEffect(() => () => writer.clear(), [writer]);
-  const [review, setReview] = useState<{ command: AccountCommandV1; name: string } | null>(null);
+  const [review, setReview] = useState<AccountReviewV1 | null>(null);
   const pending = mutation.state === 'pending';
   const failed = mutation.state === 'error';
+  const retryReady = useRetryReadyV1(failed ? mutation.retryAt : 0);
+  const protectedFailure =
+    failed && ['unauthenticated', 'forbidden'].includes(mutation.error.state);
+  // A refused or changed account: read it again, and "Encerrar conta" is offered anew.
+  const reload = () => {
+    writer.clear();
+    setReview(null);
+    read.reload();
+  };
   useEffect(() => {
     if (mutation.state === 'committed') onClosed();
   }, [mutation.state, onClosed]);
   if (mutation.state === 'committed') return null;
   return (
     <>
+      {!protectedFailure && read.state.state === 'error' ? (
+        <AccountsErrorV1
+          error={read.state.error}
+          canReload={read.canReload && !pending}
+          onReload={read.reload}
+        />
+      ) : null}
       <RecordOriginV1
         reader={reader}
-        account={account}
+        account={protectedFailure ? null : account}
         canWrite={canWrite && !pending && !failed}
         onClose={(target) =>
           setReview({
+            action: 'account-close',
             command: accountCommandV1(target, 'account-close'),
             name: target.name || 'Nome indisponível',
           })
@@ -78,58 +98,116 @@ export function AccountCloseV1({
         </p>
       )}
       {failed && (
-        <div role="alert" className="pa-account-notice">
-          <p>
-            {failureText(
-              mutation.error.state === 'conflict',
-              ['unauthenticated', 'forbidden'].includes(mutation.error.state),
-              mutation.retryable,
-            )}
-          </p>
-          {mutation.retryable && (
-            <Button variant="secondary" onPress={() => void writer.retry()}>
-              Repetir mesma solicitação
-            </Button>
-          )}
-        </div>
+        <AccountFailureNoticeV1
+          mutation={mutation}
+          protectedFailure={protectedFailure}
+          retryReady={retryReady}
+          onRetry={() => void writer.retry()}
+          onReload={reload}
+          reloadLabel="Recarregar"
+        />
       )}
-      <AlertDialog.Backdrop
-        isOpen={review !== null}
-        isDismissable={false}
-        onOpenChange={(open) => {
-          if (!open) setReview(null);
+      <AccountReviewDialogV1
+        review={review}
+        confirmable={canWrite && !pending}
+        pending={pending}
+        onCancel={() => setReview(null)}
+        onConfirm={(command) => {
+          setReview(null);
+          void writer.submit(command);
         }}
-      >
-        <AlertDialog.Container size="md" placement="center">
-          <AlertDialog.Dialog className="pa-account-dialog">
-            <AlertDialog.Header>
-              <AlertDialog.Heading>{ACCOUNT_ACTIONS_V1['account-close'].label}</AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body>
-              <p>{review?.name}</p>
-              <p>{ACCOUNT_ACTIONS_V1['account-close'].description}</p>
-              <p>Mudanças em outra sessão exigem uma nova confirmação.</p>
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button autoFocus variant="secondary" onPress={() => setReview(null)}>
-                Cancelar
-              </Button>
-              <Button
-                variant="danger"
-                isDisabled={!review || !canWrite}
-                onPress={() => {
-                  if (!review) return;
-                  const { command } = review;
-                  setReview(null);
-                  void writer.submit(command);
-                }}
-              >
-                Confirmar ação
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
+      />
     </>
+  );
+}
+
+/** One access action under review: what it does to whom, before it is sent. */
+export type AccountReviewV1 = { action: AccountActionV1; command: AccountCommandV1; name: string };
+
+/** The confirmation of an account action, in the record and in the Conciliação. */
+export function AccountReviewDialogV1({
+  review,
+  confirmable,
+  pending,
+  onCancel,
+  onConfirm,
+}: Readonly<{
+  review: AccountReviewV1 | null;
+  confirmable: boolean;
+  pending: boolean;
+  onCancel: () => void;
+  onConfirm: (command: AccountCommandV1) => void;
+}>) {
+  return (
+    <AlertDialog.Backdrop
+      isOpen={review !== null}
+      isDismissable={false}
+      isKeyboardDismissDisabled={pending}
+      onOpenChange={(open) => {
+        if (!open && !pending) onCancel();
+      }}
+    >
+      <AlertDialog.Container size="md" placement="center">
+        <AlertDialog.Dialog className="pa-account-dialog">
+          <AlertDialog.Header>
+            <AlertDialog.Heading>
+              {review ? ACCOUNT_ACTIONS_V1[review.action].label : 'Revisar ação'}
+            </AlertDialog.Heading>
+          </AlertDialog.Header>
+          <AlertDialog.Body>
+            <p>{review?.name}</p>
+            <p>{review && ACCOUNT_ACTIONS_V1[review.action].description}</p>
+          </AlertDialog.Body>
+          <AlertDialog.Footer>
+            <Button autoFocus variant="secondary" isDisabled={pending} onPress={onCancel}>
+              Cancelar
+            </Button>
+            <Button
+              variant="danger"
+              isDisabled={!review || !confirmable}
+              onPress={() => {
+                if (review && confirmable) onConfirm(review.command);
+              }}
+            >
+              Confirmar ação
+            </Button>
+          </AlertDialog.Footer>
+        </AlertDialog.Dialog>
+      </AlertDialog.Container>
+    </AlertDialog.Backdrop>
+  );
+}
+
+/** Why the last account action failed: the same request again once the server's wait is over,
+ * or a fresh read before deciding again. */
+export function AccountFailureNoticeV1({
+  mutation,
+  protectedFailure,
+  retryReady,
+  onRetry,
+  onReload,
+  reloadLabel,
+}: Readonly<{
+  mutation: Extract<AccountMutationStateV1, { state: 'error' }>;
+  protectedFailure: boolean;
+  retryReady: boolean;
+  onRetry: () => void;
+  onReload: () => void;
+  reloadLabel: string;
+}>) {
+  return (
+    <div role="alert" className="pa-account-notice">
+      <p>
+        {failureText(mutation.error.state === 'conflict', protectedFailure, mutation.retryable)}
+      </p>
+      {mutation.retryable && (
+        <Button variant="secondary" isDisabled={!retryReady} onPress={onRetry}>
+          Repetir mesma solicitação
+        </Button>
+      )}
+      <Button variant="secondary" isDisabled={!retryReady} onPress={onReload}>
+        {reloadLabel}
+      </Button>
+    </div>
   );
 }

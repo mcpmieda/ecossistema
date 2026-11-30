@@ -2,8 +2,7 @@ import { PanelScopeContextV1 } from './shared/panel-scope-v1';
 import { PublicDemoControlV1 } from './settings/public-demo-control-v1';
 import { AccountClosingPreviewV1 } from './accounts/account-closing-preview-v1';
 import { PortalScopeTabsV1 } from './settings/policy-scope-tabs-v1';
-import { readClassOptionsV1 } from './accounts/class-filter-v1';
-import { useAccountsReadV1 } from './accounts/accounts-read-v1';
+import { useClassOptionsV1 } from './accounts/class-filter-v1';
 import { AccountsErrorV1 } from './accounts/accounts-presentation-v1';
 import {
   Suspense,
@@ -47,6 +46,8 @@ import './shared/admin-page-v1.css';
 import { preloadedSectionV1, usePreloadedSectionsV1 } from '../../shared/ui/preloaded-section-v1';
 import {
   claimPanelHashV1,
+  panelAccountIdV1,
+  panelClassIdV1,
   panelHashAccountIdV1,
   readPanelHashParamV1,
   writePanelHashParamsV1,
@@ -196,10 +197,9 @@ type ShiftKeyV1 = Extract<PolicyScopeV1, { kind: 'shift' }>['shift'];
 const PANEL_SHIFTS_V1: readonly ShiftKeyV1[] = ['MATUTINO', 'VESPERTINO', 'NOTURNO'];
 /** Class, shift and a record opened outside the accounts list, restored after a reload. */
 function panelStateFromHashV1() {
-  const classId = Number(readPanelHashParamV1('turma'));
   const shift = readPanelHashParamV1('turno');
   return {
-    classId: Number.isSafeInteger(classId) && classId > 0 ? classId : null,
+    classId: panelClassIdV1(Number(readPanelHashParamV1('turma'))),
     shift: PANEL_SHIFTS_V1.find((item) => item === shift) ?? null,
     accountId: panelHashAccountIdV1('ficha'),
   };
@@ -326,12 +326,7 @@ function PortalWorkspace({
     return () => window.removeEventListener('hashchange', change);
   }, [qr.clear]);
   const clients = usePanelClientsV1(onLost, fetcher);
-  const loadClasses = useCallback(
-    (signal: AbortSignal) => readClassOptionsV1(clients.catalog, signal),
-    [clients.catalog],
-  );
-  const classRead = useAccountsReadV1(loadClasses);
-  const classItems = classRead.state.state === 'ready' ? classRead.state.data : [];
+  const { read: classRead, items: classItems } = useClassOptionsV1(clients.catalog);
   // A class restored from the address takes its label from the catalog, or is dropped if gone.
   useEffect(() => {
     if (classRead.state.state !== 'ready' || !selectedClass || selectedClass.label) return;
@@ -376,16 +371,11 @@ function PortalWorkspace({
     (value) => {
       if (value === null || typeof value !== 'object') return null;
       const stored = value as Record<string, unknown>;
-      const turma =
-        typeof stored.turma === 'number' && Number.isSafeInteger(stored.turma) && stored.turma > 0
-          ? stored.turma
-          : null;
-      const turno = PANEL_SHIFTS_V1.find((item) => item === stored.turno) ?? null;
-      const ficha =
-        typeof stored.ficha === 'string' && /^[0-9a-f-]{36}$/u.test(stored.ficha)
-          ? stored.ficha
-          : null;
-      return { turma, turno, ficha };
+      return {
+        turma: panelClassIdV1(stored.turma),
+        turno: PANEL_SHIFTS_V1.find((item) => item === stored.turno) ?? null,
+        ficha: panelAccountIdV1(stored.ficha),
+      };
     },
   );
   const panelScope = useMemo(
@@ -444,80 +434,63 @@ function PortalWorkspace({
   });
   // Credentials open inside the Alunos area.
   const areaKey = section === 'credentials' ? 'accounts' : section;
-  const scopedContent = (
+  // Sessions, settings and the overview read the whole school: no class tabs.
+  const plainArea = section === 'sessions' || section === 'settings' || section === 'overview';
+  const areaBody = (
     <>
-      {section === 'sessions' || section === 'settings' || section === 'overview' ? (
-        <>
-          {section === 'overview' && classRead.state.state === 'error' ? (
-            <AccountsErrorV1
-              error={classRead.state.error}
-              canReload={classRead.canReload}
-              onReload={classRead.reload}
-            />
-          ) : null}
-          {!common.canWrite && (
-            <p className="text-xs text-muted">
-              <output className="contents">Somente leitura</output>
-            </p>
-          )}
-          <Suspense fallback={sectionFallback}>
-            <LiveRefreshScopeV1 active={!customizationTarget && !openedAccount}>
-              <div key={section}>
-                <AreaErrorBoundaryV1 label="Área do Painel">{content}</AreaErrorBoundaryV1>
-              </div>
-            </LiveRefreshScopeV1>
-          </Suspense>
-        </>
-      ) : (
-        <PortalScopeTabsV1
-          policies={section === 'policies'}
-          reader={clients.reader}
-          selectedShift={selectedShift}
-          onShiftChange={(shift) => {
-            if (!allowDraftNavigationV1()) return;
-            writePanelHashParamsV1({ aluno: null });
-            setSelectedShift(shift);
-            setSelectedClass(null);
-            setCustomizationTarget(null);
-            setOpenedAccount(null);
-            qr.clear();
-          }}
-          items={classItems}
-          selectedId={selectedClass?.id ?? null}
-          allLabel="Todas as turmas"
-          onChange={(id) => {
-            if (!allowDraftNavigationV1()) return;
-            // A record open in the previous class must not reopen in the next list.
-            writePanelHashParamsV1({ aluno: null });
-            setSelectedShift(null);
-            setSelectedClass(classItems.find((item) => item.id === id) ?? null);
-            setCustomizationTarget(null);
-            setOpenedAccount(null);
-            qr.clear();
-          }}
-        >
-          {classRead.state.state === 'error' ? (
-            <AccountsErrorV1
-              error={classRead.state.error}
-              canReload={classRead.canReload}
-              onReload={classRead.reload}
-            />
-          ) : null}
-          {!common.canWrite && (
-            <p className="text-xs text-muted">
-              <output className="contents">Somente leitura</output>
-            </p>
-          )}
-          <Suspense fallback={sectionFallback}>
-            <LiveRefreshScopeV1 active={!customizationTarget && !openedAccount}>
-              <div key={section}>
-                <AreaErrorBoundaryV1 label="Área do Painel">{content}</AreaErrorBoundaryV1>
-              </div>
-            </LiveRefreshScopeV1>
-          </Suspense>
-        </PortalScopeTabsV1>
+      {(section === 'overview' || !plainArea) && classRead.state.state === 'error' ? (
+        <AccountsErrorV1
+          error={classRead.state.error}
+          canReload={classRead.canReload}
+          onReload={classRead.reload}
+        />
+      ) : null}
+      {!common.canWrite && (
+        <p className="text-xs text-muted">
+          <output className="contents">Somente leitura</output>
+        </p>
       )}
+      <Suspense fallback={sectionFallback}>
+        <LiveRefreshScopeV1 active={!customizationTarget && !openedAccount}>
+          <div key={section}>
+            <AreaErrorBoundaryV1 label="Área do Painel">{content}</AreaErrorBoundaryV1>
+          </div>
+        </LiveRefreshScopeV1>
+      </Suspense>
     </>
+  );
+  const scopedContent = plainArea ? (
+    areaBody
+  ) : (
+    <PortalScopeTabsV1
+      policies={section === 'policies'}
+      reader={clients.reader}
+      selectedShift={selectedShift}
+      onShiftChange={(shift) => {
+        if (!allowDraftNavigationV1()) return;
+        writePanelHashParamsV1({ aluno: null });
+        setSelectedShift(shift);
+        setSelectedClass(null);
+        setCustomizationTarget(null);
+        setOpenedAccount(null);
+        qr.clear();
+      }}
+      items={classItems}
+      selectedId={selectedClass?.id ?? null}
+      allLabel="Todas as turmas"
+      onChange={(id) => {
+        if (!allowDraftNavigationV1()) return;
+        // A record open in the previous class must not reopen in the next list.
+        writePanelHashParamsV1({ aluno: null });
+        setSelectedShift(null);
+        setSelectedClass(classItems.find((item) => item.id === id) ?? null);
+        setCustomizationTarget(null);
+        setOpenedAccount(null);
+        qr.clear();
+      }}
+    >
+      {areaBody}
+    </PortalScopeTabsV1>
   );
   return (
     <AccountOpenContextV1.Provider value={openAccount}>

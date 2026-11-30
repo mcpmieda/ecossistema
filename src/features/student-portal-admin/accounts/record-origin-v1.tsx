@@ -17,12 +17,18 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
   timeZone: SCHOOL_TIME_ZONE_V1,
 });
 
+function classesLineV1(classesThisYear: number) {
+  if (classesThisYear === 0)
+    return 'Sem turma em 2026: nenhuma matrícula registrada para este cadastro.';
+  if (classesThisYear === 1)
+    return 'Tem 1 matrícula em 2026, que não vale como turma atual. Confira na Conciliação.';
+  return `Tem ${classesThisYear} matrículas em 2026 e nenhuma vale como turma atual. Confira na Conciliação.`;
+}
+
 /** Short, ordered reasons from the records only. */
 export function originLinesV1(origin: OriginV1) {
   const lines = [
-    origin.classesThisYear === 0
-      ? 'Sem turma em 2026: nenhuma matrícula registrada para este cadastro.'
-      : `Tem ${origin.classesThisYear} matrículas em 2026 e nenhuma vale como turma atual. Confira na Conciliação.`,
+    classesLineV1(origin.classesThisYear),
     `Conta criada em ${dateFormatter.format(new Date(origin.createdAt))}.`,
     origin.everAccessed ? 'Já entrou no Portal.' : 'Nunca entrou no Portal.',
     ...origin.sameName.map(
@@ -102,8 +108,9 @@ function OriginCardV1({
         {text ? (
           <>
             <ul>
-              {text.lines.map((line) => (
-                <li key={line}>{line}</li>
+              {/* Two namesakes in the same class give the same line: the position keeps keys apart. */}
+              {text.lines.map((line, index) => (
+                <li key={`${index}:${line}`}>{line}</li>
               ))}
             </ul>
             <p className="pa-record-origin-conclusion">{text.conclusion}</p>

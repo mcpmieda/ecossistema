@@ -69,10 +69,7 @@ import {
 import './student-accounts-v1.css';
 import '../credentials/student-credentials-v1.css';
 
-interface StudentAccountsPropsV1 extends Pick<
-  AccountDetailPropsV1,
-  'slots' | 'onQr' | 'describeScope'
-> {
+interface StudentAccountsPropsV1 extends Pick<AccountDetailPropsV1, 'slots' | 'onQr'> {
   reader: PortalAdminReadClientV2;
   client: PortalAdminClientV1;
   scope: ScopeV1;
@@ -481,6 +478,7 @@ function AccountsQrSectionV1({
   qrClass,
   current,
   client,
+  reader,
   accounts,
   selected,
   label,
@@ -492,6 +490,7 @@ function AccountsQrSectionV1({
   qrClass: Extract<ScopeV1, { kind: 'class' }> | null;
   current: { scopeVersion: number; nextCursor: string | null } | null;
   client: PortalAdminClientV1;
+  reader: PortalAdminReadClientV2;
   accounts: Parameters<typeof QrBatchToolsV1>[0]['accounts'];
   selected: Set<string>;
   label: string;
@@ -500,6 +499,28 @@ function AccountsQrSectionV1({
   onCommitted: () => void;
   onAuthorizationLost: (error: PortalClientErrorV1) => void;
 }>) {
+  const academicYear = qrClass?.academicYear;
+  const classId = qrClass?.classId;
+  // The version counts every account of the school: a later chunk that meets a change elsewhere
+  // reads it again. Primitive dependencies: a new function would restart the batch in progress.
+  const readScopeVersion = useCallback(
+    async (signal: AbortSignal) => {
+      if (academicYear === undefined || classId === undefined)
+        throw new PortalClientErrorV1('invalid-request');
+      const result = await reader.query(
+        {
+          contractVersion: 2,
+          operation: 'accounts-read',
+          scope: { kind: 'class', academicYear, classId },
+          page: { limit: 1 },
+        },
+        signal,
+      );
+      if (result.state !== 'accounts-read') throw new PortalClientErrorV1('invalid-response');
+      return result.scopeVersion;
+    },
+    [reader, academicYear, classId],
+  );
   return (
     <section className="pa-account-qr-panel" aria-label="QR code">
       <h2>QR code</h2>
@@ -518,6 +539,7 @@ function AccountsQrSectionV1({
           hasMore={Boolean(current.nextCursor)}
           onCommitted={onCommitted}
           onAuthorizationLost={onAuthorizationLost}
+          readScopeVersion={readScopeVersion}
         />
       ) : (
         <p className="text-sm text-muted">
@@ -779,9 +801,10 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   reloadList.current = read.reloadNow;
   // A session that lost access shows no rows, even ones already read.
   const current = authorizationError ? null : readyDataV1(read.state);
-  // A row hidden by a filter never stays selected for a QR or bulk operation.
-  const selectionOwner = (current?.scopeVersion ?? '') + '|' + narrowed;
-  const [selectedQr, setSelectedQr] = useOwnedSelectionV1(selectionOwner);
+  // A row hidden by a filter never stays selected for a QR or bulk operation. A live re-read (the
+  // version counts every account of the school) keeps the ticks; a lost list drops them.
+  const selectionOwner = (current ? 'list|' : 'none|') + narrowed;
+  const [ticked, setSelectedQr] = useOwnedSelectionV1(selectionOwner);
   const classItems = useMemo(
     () => inClassV1(current?.items ?? [], props.classId, props.withoutClass),
     [current?.items, props.classId, props.withoutClass],
@@ -872,6 +895,12 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
       ),
     [orderedItems],
   );
+  // The table shows the ticks still eligible. The tools get the ticks as made: a tick that lost
+  // eligibility counts nothing, but never turns the selection into the whole list.
+  const selectedQr = useMemo(
+    () => new Set([...ticked].filter((id) => eligibleQr.has(id))),
+    [ticked, eligibleQr],
+  );
   const disabledRows = useMemo(
     () =>
       visibleItems
@@ -939,8 +968,9 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
             qrClass={qrClass}
             current={current}
             client={props.client}
+            reader={props.reader}
             accounts={orderedItems}
-            selected={selectedQr}
+            selected={ticked}
             label={props.bulkScopeLabel}
             canWrite={props.canWrite && !authorizationError && !protectedFailure}
             pendingBirth={Boolean(read.refreshing || read.refreshError)}
@@ -960,7 +990,7 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
             scope={scope}
             scopeLabel={props.bulkScopeLabel}
             canWrite={props.canWrite}
-            selected={selectedQr}
+            selected={ticked}
             onAuthorizationLost={onBulkAuthorizationLost}
             onCommitted={onChanged}
           />,
@@ -1081,7 +1111,6 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
           onAuthorizationLost={onAuthorizationLost}
           slots={props.slots}
           onQr={props.onQr}
-          describeScope={props.describeScope}
         />
       )}
     </>

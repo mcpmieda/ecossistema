@@ -11,9 +11,9 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { AlertDialog, Button, Card, Drawer, Tabs } from '@heroui/react';
+import { Button, Card, Drawer, Tabs } from '@heroui/react';
 import type { AdminAccountReadV2 } from '../../../../shared/student-portal-contracts/admin-read-v2';
-import type { PolicyScopeV1, ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
+import type { ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
 import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
@@ -28,9 +28,13 @@ import {
   type AccountQrResultV1,
 } from './account-mutation-v1';
 import { useAccountsReadV1 } from './accounts-read-v1';
-import { failureText } from './accounts-values-v1';
 import { RecordBirthV1 } from './record-birth-v1';
 import { RecordOriginV1 } from './record-origin-v1';
+import {
+  AccountFailureNoticeV1,
+  AccountReviewDialogV1,
+  type AccountReviewV1,
+} from './account-close-v1';
 import { LiveRefreshScopeV1 } from '../../../shared/live-data/live-refresh-scope-v1';
 import { AccountIdentityV1, AccountStatusV1, AccountsErrorV1 } from './accounts-presentation-v1';
 import {
@@ -43,7 +47,6 @@ import {
   accountPageMatchesV1,
   lastAuthenticationLabelV1,
   type AccountActionV1,
-  type AccountCommandV1,
 } from './accounts-values-v1';
 
 export interface AccountSlotContextV1 {
@@ -60,7 +63,7 @@ export interface AccountSlotContextV1 {
 }
 export type AccountSlotsV1 = Partial<
   Record<
-    'credentials' | 'sessions' | 'publication' | 'closing' | 'audit' | 'settings',
+    'credentials' | 'sessions' | 'closing' | 'audit' | 'settings',
     (context: AccountSlotContextV1) => ReactNode
   >
 >;
@@ -75,7 +78,6 @@ export interface AccountDetailPropsV1 {
   onAuthorizationLost?: (error: PortalClientErrorV1) => void;
   onQr?: (result: AccountQrResultV1, signal: AbortSignal) => void | Promise<void>;
   slots?: AccountSlotsV1;
-  describeScope?: (scope: PolicyScopeV1) => string;
   initialSlot?: keyof AccountSlotsV1;
   /** The account as the list that opened the record already shows it: displayed at once, while
    * the record's own read confirms it. Actions and tabs wait for that read. */
@@ -84,7 +86,6 @@ export interface AccountDetailPropsV1 {
 const slotLabels = {
   credentials: 'QR code',
   sessions: 'Sessões',
-  publication: 'Notas publicadas',
   closing: 'Relatório de notas',
   audit: 'Auditoria',
   settings: 'Políticas',
@@ -183,7 +184,7 @@ function ReadOnlyNoticesV1({
       {account.eligibility !== 'exit' && !accountManageableV1(account) ? (
         <p>
           As ações de credenciais estão indisponíveis para este vínculo. Corrija a origem ou use o
-          procedimento administrativo próprio; não há associação por nome.
+          procedimento administrativo próprio.
         </p>
       ) : null}
     </>
@@ -212,7 +213,6 @@ function AccountDetailBodyV1({
   onAuthorizationLost,
   onQr,
   slots,
-  describeScope,
   initialSlot,
   known,
   saving,
@@ -240,11 +240,7 @@ function AccountDetailBodyV1({
   );
   const read = useAccountsReadV1(load);
   const [mutation, setMutation] = useState<AccountMutationStateV1>({ state: 'idle' });
-  const [review, setReview] = useState<{
-    action: AccountActionV1;
-    command: AccountCommandV1;
-    name: string;
-  } | null>(null);
+  const [review, setReview] = useState<AccountReviewV1 | null>(null);
   const [activeSlot, setActiveSlot] = useState<keyof AccountSlotsV1>(() =>
     startSlotV1(slots, initialSlot),
   );
@@ -388,9 +384,7 @@ function AccountDetailBodyV1({
                 QR atual e leia a nova imagem no Portal para voltar ao PIN.
               </p>
             )}
-            {mutation.operation === 'account-close' && (
-              <p>Conta encerrada. Ela saiu da lista e dos totais; o registro fica na Auditoria.</p>
-            )}
+            {mutation.operation === 'account-close' && <p>Conta encerrada.</p>}
             {mutation.operation === 'password-reset' && (
               <p>
                 Senha redefinida e sessões invalidadas. Leia novamente o mesmo QR no Portal para
@@ -407,29 +401,14 @@ function AccountDetailBodyV1({
           </output>
         )}
         {failed && (
-          <div role="alert" className="pa-account-notice">
-            <p>
-              {failureText(
-                mutation.error.state === 'conflict',
-                protectedFailure,
-                mutation.retryable,
-              )}
-            </p>
-            {mutation.retryable && (
-              <Button
-                variant="secondary"
-                isDisabled={!retryReady}
-                onPress={() => {
-                  void writer.retry();
-                }}
-              >
-                Repetir mesma solicitação
-              </Button>
-            )}
-            <Button variant="secondary" isDisabled={!retryReady} onPress={refresh}>
-              Recarregar ficha
-            </Button>
-          </div>
+          <AccountFailureNoticeV1
+            mutation={mutation}
+            protectedFailure={protectedFailure}
+            retryReady={retryReady}
+            onRetry={() => void writer.retry()}
+            onReload={refresh}
+            reloadLabel="Recarregar ficha"
+          />
         )}
         {!protectedFailure && read.refreshError && (
           <div className="pa-account-notice">
@@ -458,9 +437,7 @@ function AccountDetailBodyV1({
         )}
         {!protectedFailure && read.state.state === 'ready' && !account && (
           <p>
-            <output className="contents">
-              Conta não encontrada neste escopo. Nenhuma conta foi criada ou associada pelo nome.
-            </output>
+            <output className="contents">Conta não encontrada neste escopo.</output>
           </p>
         )}
         {shown && (
@@ -513,7 +490,7 @@ function AccountDetailBodyV1({
               </div>
               <div>
                 <dt>Regra de acesso</dt>
-                <dd>{accountAccessOriginV1(shown.access.source, describeScope)}</dd>
+                <dd>{accountAccessOriginV1(shown.access.source)}</dd>
               </div>
             </dl>
             <RecordOriginV1
@@ -579,51 +556,16 @@ function AccountDetailBodyV1({
             ) : null}
           </>
         )}
-        <AlertDialog.Backdrop
-          isOpen={review !== null}
-          isDismissable={false}
-          isKeyboardDismissDisabled={pending}
-          onOpenChange={(open) => {
-            if (!open && !pending) setReview(null);
+        <AccountReviewDialogV1
+          review={review}
+          confirmable={confirmable}
+          pending={pending}
+          onCancel={() => setReview(null)}
+          onConfirm={(command) => {
+            setReview(null);
+            void writer.submit(command);
           }}
-        >
-          <AlertDialog.Container size="md" placement="center">
-            <AlertDialog.Dialog className="pa-account-dialog">
-              <AlertDialog.Header>
-                <AlertDialog.Heading>
-                  {review ? ACCOUNT_ACTIONS_V1[review.action].label : 'Revisar ação'}
-                </AlertDialog.Heading>
-              </AlertDialog.Header>
-              <AlertDialog.Body>
-                <p>{review?.name}</p>
-                <p>{review && ACCOUNT_ACTIONS_V1[review.action].description}</p>
-                <p>Mudanças em outra sessão exigem uma nova confirmação.</p>
-              </AlertDialog.Body>
-              <AlertDialog.Footer>
-                <Button
-                  autoFocus
-                  variant="secondary"
-                  isDisabled={pending}
-                  onPress={() => setReview(null)}
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  variant="danger"
-                  isDisabled={!review || !confirmable}
-                  onPress={() => {
-                    if (!review || !confirmable) return;
-                    const command = review.command;
-                    setReview(null);
-                    void writer.submit(command);
-                  }}
-                >
-                  Confirmar ação
-                </Button>
-              </AlertDialog.Footer>
-            </AlertDialog.Dialog>
-          </AlertDialog.Container>
-        </AlertDialog.Backdrop>
+        />
       </Card.Content>
     </Card>
   );

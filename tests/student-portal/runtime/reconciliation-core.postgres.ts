@@ -264,10 +264,11 @@ it('activates linked people and external pending without accounts in one commit 
   const list = await service.execute({ ...base, operation: 'list' });
   expect(list.state).toBe('ready');
   if (list.state === 'ready' && list.operation === 'list') {
-    expect(list.items.filter((i) => i.kind === 'person')).toHaveLength(2);
-    expect(list.items.find((i) => i.kind === 'person' && i.studentUid === firstUid)).toMatchObject({
-      portal: 'without-portal',
-      reconciliation: 'reconciled',
+    // The list shows pending rows only: the reconciled student leaves it, as the counter says.
+    expect(list.items.filter((i) => i.kind === 'person')).toHaveLength(1);
+    expect(list.items.some((i) => i.kind === 'person' && i.studentUid === firstUid)).toBe(false);
+    expect(await service.execute({ ...base, operation: 'pending-count' })).toMatchObject({
+      pending: list.items.length,
     });
     expect(list.items.find((i) => i.kind === 'external')).toMatchObject({
       sourceId: expect.any(String),

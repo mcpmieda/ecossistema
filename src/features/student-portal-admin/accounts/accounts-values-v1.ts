@@ -1,4 +1,4 @@
-import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
+import { schoolShortDateTimeTextV1 } from '../../../../shared/locale-format-v1';
 import type { AdminAccountReadV2 } from '../../../../shared/student-portal-contracts/admin-read-v2';
 import type { AdminCommandV1 } from '../../../../shared/student-portal-contracts/admin-v1';
 import {
@@ -130,20 +130,11 @@ export function accountPageMatchesV1(page: AccountsReadPageV2, scope: ScopeV1) {
     throw new PortalClientErrorV1('invalid-response');
   return page;
 }
-const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
-  dateStyle: 'short',
-  timeStyle: 'short',
-  timeZone: SCHOOL_TIME_ZONE_V1,
-});
 export function lastAuthenticationLabelV1(at: string | null) {
-  return at === null ? 'Nenhum em 12 meses' : dateFormatter.format(new Date(at));
+  return at === null ? 'Nenhum em 12 meses' : schoolShortDateTimeTextV1(at);
 }
-export function accountAccessOriginV1(
-  source: PolicyScopeV1 | null,
-  describeScope?: (scope: PolicyScopeV1) => string,
-) {
+export function accountAccessOriginV1(source: PolicyScopeV1 | null) {
   if (source === null) return 'Origem não resolvida';
-  if (describeScope) return describeScope(source);
   if (source.kind === 'school') {
     return 'Escola · 2026';
   }
@@ -159,8 +150,8 @@ export function accountAccessOriginV1(
 export function failureText(conflict: boolean, protectedFailure: boolean, retryable: boolean) {
   if (conflict) return 'A conta mudou. Recarregue e revise uma nova ação.';
   if (protectedFailure)
-    return 'A autorização administrativa terminou. Os dados desta ficha foram removidos.';
+    return 'A autorização administrativa terminou. Os dados da conta foram removidos.';
   return retryable
     ? 'Não foi possível confirmar a resposta. A ação pode ter sido concluída; repetir usa a mesma solicitação.'
-    : 'A ação foi recusada. Recarregue a ficha antes de decidir novamente.';
+    : 'A ação foi recusada. Recarregue antes de decidir novamente.';
 }
