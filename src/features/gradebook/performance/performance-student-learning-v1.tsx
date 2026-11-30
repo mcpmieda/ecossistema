@@ -100,10 +100,14 @@ function studentHighlightsV1(
     (cell) => performanceResultCountsV2(cell.result.state) && cell.percent !== null,
   );
   const compared = complete.filter((cell) => cell.deltaPP !== null);
-  const best = [...complete].sort((a, b) => (b.percent ?? -Infinity) - (a.percent ?? -Infinity))[0];
-  const lowest = [...complete].sort((a, b) => (a.percent ?? Infinity) - (b.percent ?? Infinity))[0];
-  const rise = [...compared].sort((a, b) => (b.deltaPP ?? -Infinity) - (a.deltaPP ?? -Infinity))[0];
-  const fall = [...compared].sort((a, b) => (a.deltaPP ?? Infinity) - (b.deltaPP ?? Infinity))[0];
+  const byPercent = [...complete].sort((a, b) => (b.percent ?? 0) - (a.percent ?? 0));
+  const best = byPercent[0];
+  const last = byPercent.at(-1);
+  // One result, or all tied (a student with nothing recorded is 0% everywhere): no "lowest".
+  const lowest = best && last && (last.percent ?? 0) < (best.percent ?? 0) ? last : undefined;
+  const byDelta = [...compared].sort((a, b) => (b.deltaPP ?? 0) - (a.deltaPP ?? 0));
+  const rise = byDelta[0];
+  const fall = byDelta.at(-1);
   return [
     best && {
       key: 'best',
@@ -171,7 +175,7 @@ export function PerformanceStudentLearningV1({
           label="Desempenho atual"
           value={percent(student.summary.result.mean)}
           caption={`${student.summary.complete} componentes com resultado · ${periodName}`}
-          hint="Média das notas finais calculadas dos componentes neste período. Mantém os pesos da escola e não usa nota ausente como zero."
+          hint="Média dos percentuais dos resultados. Instrumento em branco conta como não feito."
           icon={BookOpen}
         />
         <Metric
@@ -376,7 +380,6 @@ export function PerformanceStudentLearningV1({
       <footer className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">
         <span>Referência: {percent(value.minimumPercent)}</span>
         <span>{periodName}</span>
-        <span>Notas calculadas para acompanhamento, não diagnóstico.</span>
       </footer>
     </div>
   );

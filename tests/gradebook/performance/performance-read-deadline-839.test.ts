@@ -133,3 +133,40 @@ it('keeps authorization failures typed and does not retry the HTTP request', asy
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it('keeps one transport policy for the three performance reads', async () => {
+  const ready = {
+    transportVersion: 2,
+    state: 'ready',
+    context: { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 },
+    readAt: '2026-05-01T12:00:00.000Z',
+    authority: 'calculated-preview',
+    operation: 'classes',
+    statusOptions: [{ value: null, label: 'Matriculados' }],
+    classes: [{ id: 1, label: 'TURMA SINTETICA' }],
+    nextOffset: null,
+  };
+  const reply = (body: string, status = 200, headers: Record<string, string> = {}) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body, { status, headers })),
+    );
+  const unavailable = { transportVersion: 2, state: 'unavailable' };
+  reply(JSON.stringify(ready));
+  await expect(classes()).resolves.toEqual(ready);
+  reply(JSON.stringify({ transportVersion: 2, state: 'not-found' }), 404);
+  await expect(classes()).resolves.toEqual({ transportVersion: 2, state: 'not-found' });
+  reply(JSON.stringify(ready), 500);
+  await expect(classes()).resolves.toEqual(unavailable);
+  reply(JSON.stringify({ ...ready, context: { ...ready.context, year: 2025 } }));
+  await expect(classes()).resolves.toEqual(unavailable);
+  reply('{');
+  await expect(classes()).resolves.toEqual(unavailable);
+  reply(JSON.stringify(ready), 200, { 'content-length': '2000001' });
+  await expect(classes()).resolves.toEqual(unavailable);
+  reply(' '.repeat(2_000_001));
+  await expect(classes()).resolves.toEqual(unavailable);
+  reply('', 403);
+  await expect(dashboard()).resolves.toEqual({ transportVersion: 5, state: 'not-authorized' });
+  expect(vi.getTimerCount()).toBe(0);
+});

@@ -53,3 +53,11 @@ Browser plugin não disponível nesta sessão; tentativa via Playwright/Chromium
 ## Requisitos que permanecem na #634
 
 Quatro lentes e gráficos foram entregues na #645. A #649 acrescenta comparação explicitamente contratada entre trimestres de 2026, sem tendência, tolerância ou melhora/queda pedagógica; ver [V4](TERM_COMPARISON_2026_V4.md). Personalização visual, abertura padrão, inspeção responsiva/teclado conjunta e medições representativas continuam próprias. Coluna é Resultado calculado em validação, não Resultado final oficial. Boletins, Relatórios e Conselho foram reancorados; a configuração docente e a ordem institucional foram concluídas pela #660. Recuperação de dados e aceite institucional não são concluídos por este bloco.
+
+## Auditoria de 25/11/2026 — detalhe e mensagens
+
+- O cabeçalho do detalhe do aluno deixou de mostrar “Atualizado em”: `readAt` é o instante da própria leitura (sempre hoje), não a data da última alteração das notas (MAN-059). Um indicador real exigiria uma data de importação ou lançamento vinda do servidor.
+- A lista de trimestres do detalhe da célula e a mensagem “Nenhuma nota lançada.” usam o mesmo critério, `hasGrades`, que o servidor sempre envia (ENX-145).
+- `scope-too-large` corresponde aos limites `PERFORMANCE_LIMITS_V2` (150 alunos, 40 ofertas, 1.000 pares); a matriz nunca é truncada. A tela mostra só que a turma ultrapassa o limite (ENX-149).
+- O cliente deixou de pedir `includeRawSum` no detalhe da célula: nenhuma tela usa `rawMilli` (ENX-148). O campo continua aceito no contrato nesta publicação para não recusar o detalhe em abas abertas antes dela; a retirada de `includeRawSum`/`rawMilli` do contrato e do servidor fica para uma publicação seguinte.
+- As três leituras de Desempenho (V2, V5, V6) usam um só transporte, `postPerformanceReadV1` em `performance-read-deadline-v1.ts`: `no-store`, limite de 2 MB, 401/403 como `not-authorized` e recusa de `ready` com status HTTP de erro (ENX-143).

@@ -25,6 +25,7 @@ import {
   analyticsPercentV6 as percent,
   analyticsDeltaV6 as delta,
   analyticsNumberV6 as number,
+  analyticsMeanBelowV6,
 } from './analytics-format-v6';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import './performance-learning-v1.css';
@@ -664,7 +665,6 @@ export function PerformanceLearningOverviewV1({
                 'Atividade ou prova em branco conta como não feita.',
               ]}
               result={`Nesta turma: ${value.summary.students} alunos.`}
-              note="Com tudo contando, quase nenhum aluno fica sem conclusão."
             />
           }
         >
@@ -716,9 +716,7 @@ export function PerformanceLearningOverviewV1({
                 id: item.offer.id,
                 label: item.offer.subject.label,
                 value: item.summary.result.mean,
-                below:
-                  item.summary.result.mean !== null &&
-                  item.summary.result.mean < value.minimumPercent,
+                below: analyticsMeanBelowV6(item.summary.result.mean, value.minimumPercent),
                 secondary: `${item.summary.below} abaixo da referência · ${item.summary.complete} com resultado${item.summary.movement.meanDeltaPP !== null ? ' · ' + delta(item.summary.movement.meanDeltaPP) : ''}`,
               }))}
               onSelect={onComponent}
@@ -736,7 +734,7 @@ export function PerformanceLearningOverviewV1({
                 'Notas: a média do aluno no período, de 0 a 100.',
                 'O número ao lado: quanto essa média mudou desde o trimestre anterior.',
               ]}
-              note="Os indicadores abrem a lista num painel lateral, sem sair do lugar. Ela mostra as notas que pedem acompanhamento; não é um diagnóstico do aluno."
+              note="Os indicadores abrem a lista num painel lateral, sem sair do lugar. Ela mostra as notas que pedem acompanhamento."
             />
           }
         >
@@ -832,7 +830,6 @@ export function PerformanceLearningOverviewV1({
               <p className="learning-muted">
                 A paralela elevou {learning?.parallel.improvements ?? 0} resultados. Ganho médio
                 nesses casos: {delta(learning?.parallel.meanGainPP ?? null)} do máximo quantitativo.
-                Isso descreve a nota, não prova a causa da melhora.
               </p>
               <AnalyticsRecoveryV6 summary={value.summary} />
             </Accordion.Body>
@@ -847,13 +844,6 @@ export function PerformanceLearningOverviewV1({
           </Accordion.Heading>
           <Accordion.Panel>
             <Accordion.Body>
-              <p className="learning-muted">
-                Nos resultados e na participação, instrumentos exigidos em branco contam como não
-                feitos e somam zero, sem alterar os dados originais. A participação usa instrumentos
-                com pontuação máxima válida e é comparada entre trimestres mesmo com campos em
-                branco; instrumentos sem escala válida ficam fora do percentual. Avaliações e
-                atividades para revisar consideram apenas notas lançadas.
-              </p>
               <AnalyticsCoverageV6
                 summary={value.summary}
                 partial={value.students.reduce(
@@ -908,7 +898,6 @@ export function PerformanceLearningOverviewV1({
           {value.summary.students}/{value.classStudents} alunos · {periodName} · referência{' '}
           {percent(value.minimumPercent)}
         </span>
-        <span>Notas calculadas para acompanhamento, não diagnóstico.</span>
       </footer>
     </div>
   );

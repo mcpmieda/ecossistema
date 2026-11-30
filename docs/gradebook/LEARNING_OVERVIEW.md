@@ -53,6 +53,16 @@ Cobertura adicional: cálculo e UI HeroUI reais, recuperação paralela, bases d
 
 A validação manual no navegador permanece com o usuário por orientação expressa; não bloqueia a conclusão interna e não será alegada como realizada pelo agente.
 
+## Textos retirados das telas — auditoria de 25/11/2026
+
+Decisão D16 do responsável (29/11/2026, MAN-005, MAN-056, MAN-058): ressalvas, justificativas e detalhes de cálculo saem das telas do Desempenho e ficam registrados aqui.
+
+- **Base dos indicadores:** nos resultados e na participação, instrumentos exigidos em branco contam como não feitos e somam zero (BN-DEC-042), sem alterar os dados originais. A participação usa instrumentos com pontuação máxima válida e é comparada entre trimestres mesmo com campos em branco; instrumentos sem escala válida ficam fora do percentual. Avaliações e atividades para revisar consideram apenas notas lançadas.
+- **Recuperação paralela:** o ganho médio descreve a nota, não prova a causa da melhora. Aplicabilidade e substituição da recuperação vêm do núcleo acadêmico (ver `PERFORMANCE_ANALYTICS_V6.md`).
+- **Situação nas notas:** como todo resultado é final desde a BN-DEC-042, quase nenhum aluno fica sem conclusão.
+- **Escopo:** as notas são calculadas para acompanhamento, não para diagnóstico do aluno (ver “Escopo e limites”).
+- A dica “Desempenho atual” do aluno dizia que nota ausente não conta como zero, ao contrário da BN-DEC-042; passou a usar o mesmo texto do indicador da turma (instrumento em branco conta como não feito).
+
 ## Validação e evidências
 
 Testes sintéticos cobrem aliases e rejeições, partes com máximos distintos, peso entre alunos, zero/ausências/máximo desconhecido, comparação de componentes, recorrência, separação da paralela, compatibilidade opt-in, isolamento de identidades e limite de 1.000 pares/2 MB. A interface real é montada com HeroUI nos testes de interação: filtro por card, busca, aluno/componente/atividade, qualidade recolhida, tooltip e preservação de foco/DOM na revalidação.

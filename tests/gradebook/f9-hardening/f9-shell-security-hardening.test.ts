@@ -122,14 +122,19 @@ describe('F9 — privacidade, auth e transporte', () => {
   });
 
   it('mantém fetch acadêmico no-store em todo cliente dos consumidores acadêmicos', () => {
-    const clients = academicFrontendFiles.filter((path) => {
-      const content = source(path);
-      return content.includes('/api/gradebook/') && content.includes('fetch(');
-    });
+    const clients = academicFrontendFiles.filter((path) => source(path).includes('fetch('));
 
-    expect(clients.length).toBeGreaterThanOrEqual(5);
+    // Operational workspace, Council and the one fetch shared by the three performance reads.
+    expect(clients.length).toBeGreaterThanOrEqual(3);
     for (const path of clients) {
       expect(source(path), path).toContain("cache: 'no-store'");
+      expect(source(path), path).toContain("credentials: 'same-origin'");
+    }
+    for (const path of academicFrontendFiles.filter((file) => /-client-v\d+\.ts$/u.test(file))) {
+      const content = source(path);
+      expect(content.includes('fetch(') || content.includes('postPerformanceReadV1'), path).toBe(
+        true,
+      );
     }
   });
 

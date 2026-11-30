@@ -109,7 +109,7 @@ it.each([
   expect(html).not.toContain('arredondamento');
 });
 
-it('opts into the exact sum only for cell-detail and preserves the existing auth failure', async () => {
+it('never asks for the unused raw sum and preserves the existing auth failure', async () => {
   const fetchMock = vi.fn<typeof fetch>(async () => new Response(null, { status: 403 }));
   vi.stubGlobal('fetch', fetchMock);
   const response = await requestRelationalPerformanceV2({
@@ -123,7 +123,9 @@ it('opts into the exact sum only for cell-detail and preserves the existing auth
     mode: 'regular',
   });
   expect(response.state).toBe('not-authorized');
-  expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).includeRawSum).toBe(true);
+  expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).not.toHaveProperty(
+    'includeRawSum',
+  );
   await requestRelationalPerformanceV2({
     transportVersion: 2,
     operation: 'matrix',

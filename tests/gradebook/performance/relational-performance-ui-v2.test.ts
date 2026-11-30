@@ -785,7 +785,6 @@ describe('four lenses and analytical investigation V3', () => {
     });
     expect(host.textContent).toContain('T2 comparado ao T1');
     expect(host.textContent).toContain('+10 p.p.');
-    expect(host.textContent).toContain('não mede evolução pedagógica');
     expect(
       host.querySelector(
         '[aria-label="Comparação entre trimestres"] button[aria-label^="Ver avaliações"]',
