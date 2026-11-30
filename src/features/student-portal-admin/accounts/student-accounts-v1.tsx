@@ -707,6 +707,29 @@ function primeAvatarPhotosV1(accountIds: readonly string[]) {
   }
 }
 
+/** The thumbnail maintenance opens only for a writer looking at the whole school. */
+function photoMaintenanceActiveV1(requested: boolean, canWrite: boolean, scope: ScopeV1): boolean {
+  return requested && canWrite && scope.kind === 'school';
+}
+
+/** Whether more rows can be shown and whether the next ones are still on their way. */
+function rowWindowStateV1(
+  ordered: number,
+  limit: number,
+  read: { readonly more: boolean; readonly refreshing: boolean },
+  rankingActive: boolean,
+) {
+  return {
+    moreRows: rankingActive && (ordered > limit || read.more),
+    loadingRows: ordered <= limit && read.refreshing,
+  };
+}
+
+/** The class a class view is about, for its QR tools. */
+function classScopeOfV1(scope: ScopeV1): Extract<ScopeV1, { kind: 'class' }> | null {
+  return scope.kind === 'class' ? scope : null;
+}
+
 /** One page of accounts; the first page also asks for the photos of the rows about to show. */
 async function readAccountsPageV1(
   reader: AccountsBodyPropsV1['reader'],
@@ -778,7 +801,7 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   // Leaving the list (another area) forgets the record, so a reload does not reopen it elsewhere.
   useEffect(() => () => writePanelHashParamsV1({ aluno: null }), []);
   const [photoMaintenance] = useState(() => readPanelHashParamV1('manutencao') === 'miniaturas');
-  const maintenance = photoMaintenance && props.canWrite && props.query.scope.kind === 'school';
+  const maintenance = photoMaintenanceActiveV1(photoMaintenance, props.canWrite, props.query.scope);
   const selectedTrigger = useRef<HTMLElement | null>(null);
   const listControl = useRef<HTMLDivElement>(null);
   const [authorizationError, setAuthorizationError] = useState<PortalClientErrorV1 | null>(null);
@@ -888,7 +911,12 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
     if (restorable && listed)
       writePanelFirstRowsV1(rowsView, firstRows ? firstRows.split(',') : []);
   }, [restorable, listed, rowsView, firstRows]);
-  const moreRows = rankingActive && (orderedItems.length > visibleLimit || read.more);
+  const { moreRows, loadingRows } = rowWindowStateV1(
+    orderedItems.length,
+    visibleLimit,
+    read,
+    rankingActive,
+  );
   const loadRows = () => {
     if (orderedItems.length > visibleLimit) showMoreRows();
     else if (read.more && read.canReload) {
@@ -896,8 +924,7 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
       read.loadMore();
     }
   };
-  const loadingRows = orderedItems.length <= visibleLimit && read.refreshing;
-  const qrClass = scope.kind === 'class' ? scope : null;
+  const qrClass = classScopeOfV1(scope);
   const tableKind = qrClass ? 'class' : 'all';
   const row: AccountRowContextV1 = {
     selectedId,
