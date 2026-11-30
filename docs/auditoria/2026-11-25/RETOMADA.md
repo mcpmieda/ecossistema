@@ -1,6 +1,6 @@
 # Retomada das correções da auditoria
 
-Estado em **30/11/2026, 23h UTC**. Use este arquivo para continuar o trabalho em outra conversa ou por outra pessoa, sem depender do histórico do chat. As decisões do responsável estão em `DECISOES.md` (D01–D26) e prevalecem sobre o relatório. Cada achado está nos arquivos `0X-*.md` desta pasta: procure `### <ID> ·` para ver a evidência e a correção passo a passo.
+Estado em **30/11/2026, 23h UTC**. Use este arquivo para continuar o trabalho em outra conversa ou por outra pessoa, sem depender do histórico do chat. As decisões do responsável estão em `DECISOES.md` (D01–D27) e prevalecem sobre o relatório. Cada achado está nos arquivos `0X-*.md` desta pasta: procure `### <ID> ·` para ver a evidência e a correção passo a passo.
 
 ## Entregas (D22: uma PR por área, em fila, no branch `claude/ecosystem-audit-cza7hs`)
 
@@ -13,7 +13,7 @@ Estado em **30/11/2026, 23h UTC**. Use este arquivo para continuar o trabalho em
 | #1565 | 4/6 Banco de Notas | Publicada |
 | #1566 | 5/6 ADM e plataforma | Publicada (abertura do Centro só com `/api/me`, D20) |
 | #1567 | 6/6 Testes, CSS e documentação, parte 1 | Publicada |
-| #1568 | 6/6 parte 2: testes restantes | Em revisão |
+| #1568 | 6/6 parte 2: testes restantes | Publicada |
 
 Implementação publicada não é validação real: o teste de uso com o responsável segue pendente em todas as áreas.
 
@@ -31,6 +31,8 @@ Cada aplicação está registrada no README da pasta da migration. Não há migr
 
 ## Área 6/6, parte 2 (só testes)
 
+O trabalho que restou está registrado, com o que fazer e como deve ficar, na issue #1569.
+
 Feita no branch e descrita na PR, grupo a grupo (carga, plataforma, Portal na tela, Portal no banco e importação do Banco). Ficaram de fora, com motivo:
 
 - **Dependem de issue `[BN][CONTRATO]`:** ENX-007 (transportes V3/V4 sem cliente), ENX-232 (flags opcionais do Analytics V6) e a retirada de `birth-write`/`birth-batch` do contrato (VOL-010, parte de contrato).
@@ -45,7 +47,7 @@ Feita no branch e descrita na PR, grupo a grupo (carga, plataforma, Portal na te
 
 ## Ação do responsável
 
-- **Antes de 14/12/2026:** fazer um pedido real de pareamento no computador do Coletor com o log ao vivo aberto. O procedimento está em `docs/infra/COLLECTOR_AUTH_PREPARATION.md`. Se aparecer `collector_pairing_other_network`, adiar a data antes de 14/12.
+- **Coletor, 14/12/2026:** a recusa de autorização vinda de outra rede entra em vigor nessa data, sem o teste prévio (D27). Se uma autorização legítima for recusada depois disso, o diagnóstico está em `docs/infra/COLLECTOR_AUTH_PREPARATION.md`.
 - Conduzir a validação real das entregas publicadas.
 
 ## Como publicar cada PR

@@ -17,11 +17,17 @@ enviado de outro lugar não liga outro computador à escola.
   endereço, pareamento ou pessoa, e o botão aparece. Depois dessa data a página recusa e pede para
   abrir o pedido de novo pelo Coletor. Esse log não fica guardado: o ADM é um projeto Pages, cujo
   log das Functions só existe ao vivo (`wrangler pages deployment tail` ou o painel), sem histórico,
-  Logpush ou leitura pelo operador Cloudflare. Por isso a data depende da verificação abaixo.
+  Logpush ou leitura pelo operador Cloudflare.
 - **Banco.** Aplicar a 0019 antes de 14/12/2026: sem ela, nenhum pedido tem rede guardada e todos
   passam a ser recusados nessa data.
 
-**Verificação obrigatória antes de 14/12/2026**, com o código publicado e a 0019 aplicada:
+**Verificação antes de 14/12/2026: dispensada.** Em 30/11/2026 o responsável decidiu manter a data
+sem fazer o teste (decisão D27 da auditoria). A recusa de outra rede começa em 14/12/2026 como
+publicada; a 0019 já está aplicada em produção.
+
+**Se depois disso a autorização for recusada** com o Coletor e o navegador na mesma escola, o
+diagnóstico é o mesmo roteiro abaixo; o resultado `"scoped":true` pede adiar ou rever
+`COLLECTOR_OTHER_NETWORK_REFUSED_FROM_V1`, publicar e registrar na issue:
 
 1. Abrir o log ao vivo do projeto, sem filtros:
    `npx wrangler pages deployment tail --project-name ecossistema-escola --environment production --format json`,

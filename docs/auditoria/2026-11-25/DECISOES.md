@@ -32,3 +32,9 @@ Autorização registrada na mesma data: integrar e publicar cada PR das correç�
 | D24 | Branches novas por área | Manter tudo na branch atual | — | As PRs por área saem em fila, na mesma branch, uma depois da outra. |
 | D25 | Mudanças no banco de dados | Eu aplico, sempre na ordem segura | — | Migrations aplicadas depois do código publicado, uma por vez. |
 | D26 | Correções que mexem no Conselho | Esperar a PR #1559 | — | Achados do Conselho ficam para depois da integração da #1559. |
+
+Decisão posterior, dada pelo responsável no chat em 30/11/2026:
+
+| # | Decisão | Escolha | Observação do responsável | Efeito nas correções |
+|---|---|---|---|---|
+| D27 | Teste do pareamento do Coletor antes de 14/12/2026 | Dispensar o teste | "não precisa fazer teste, pode implementar assim" | A recusa de outra rede (D03) entra em vigor em 14/12/2026 como publicada, sem a verificação prévia do log. |
