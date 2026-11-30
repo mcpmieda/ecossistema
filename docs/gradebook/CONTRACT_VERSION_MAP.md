@@ -81,6 +81,8 @@ Estas versões representam **capacidades aditivas**, não uma fila em que V6 inv
 | `performance-dashboard-v5.ts` | **CURRENT-ADDITIVE** | widgets/dashboard |
 | `performance-analytics-v6.ts` | **CURRENT-ADDITIVE** | perspectivas analíticas/exports atuais |
 
+Limite do rótulo de atividade (auditoria 2026-11-25, BUG-022; registro na issue `[BN][CONTRATO]` própria pendente): o rótulo de avaliação/atividade do detalhe em `relational-performance-v2.ts` e o de `performance-analytics-v6.ts` passaram de 500 para `INSTRUMENT_DESCRIPTION_MAX_CHARS_V9` (512), novo export de `import-persistence-transport-v9.ts` e o mesmo limite que a importação aceita; a leitura do V6 usa a mesma constante para escolher entre a descrição e o rótulo genérico. `academic-student-reader-v1.ts` ganhou `academicLabelV1`, que encurta para 120 caracteres apenas a exibição no Portal. Só amplia limites: toda resposta válida antes continua válida.
+
 ## 7. Conselho
 
 | Contrato | Estado | Consumidores |

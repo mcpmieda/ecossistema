@@ -76,6 +76,9 @@ export const adminReadQueryV2 = z
       .max(ADMIN_ACCOUNTS_PAGE_SIZE_V2)
       .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length)
       .optional(),
+    // shortcut: accepted and ignored so a tab opened before the deploy that removed it does not
+    // fail the Visão geral; remove in the next delivery (ENX-114).
+    byClass: z.literal(true).optional(),
   })
   .strict()
   .refine(

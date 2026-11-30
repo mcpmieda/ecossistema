@@ -376,14 +376,13 @@ export function adminReadCasesV2(
       expect(school.classes.reduce((sum, row) => sum + row.counts.accounts, 0)).toBe(
         school.counts.accounts,
       );
+      // A tab opened before the deploy still sends byClass; it is ignored for one delivery.
       expect(
-        (
-          await readApiV2(get().sql).query(
-            readContextV2(),
-            input({ operation: 'overview', scope: READ_SCHOOL_V2, byClass: true }),
-          )
-        ).state,
-      ).toBe('invalid-request');
+        await readApiV2(get().sql).query(
+          readContextV2(),
+          input({ operation: 'overview', scope: READ_SCHOOL_V2, byClass: true }),
+        ),
+      ).toMatchObject({ state: 'overview', counts: school.counts, classes: school.classes });
       await get().admin.unsafe('UPDATE student_portal.account SET blocked=true WHERE id=$1::uuid', [
         readAccountIdV2(1),
       ]);

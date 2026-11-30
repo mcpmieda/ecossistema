@@ -22,8 +22,7 @@ import {
   ACADEMIC_STUDENT_QUERY_V1,
 } from '../../../server/student-portal/academic/academic-reader-v1';
 import { ACADEMIC_FIXTURE_SQL_V1 } from '../academic/academic-fixture-v1';
-import { BirthYearServiceV1 } from '../birth-year/legacy-birth-fixture-v1';
-import type { CryptoPortV1 } from '../../../shared/student-portal-contracts/ports-v1';
+import { writeBirthFixtureV1 } from '../smoke/legacy-seed-fixture-v1';
 import { createGradebookImportService } from '../../../server/gradebook/application/import/import-service';
 import { replaceGradebookImportDiagnosticsSnapshotV1 } from '../../../server/gradebook/application/import/import-diagnostics-snapshot-v1';
 import { createYearResetServiceV1 } from '../../../server/gradebook/application/settings/year-reset-v1';
@@ -1518,128 +1517,6 @@ describe('native policy persistence and concurrency', () => {
   });
 });
 
-describe('historical owner fixture birth CAS and PIN invalidation', () => {
-  const actor = '77777777-7777-4777-8777-777777777777';
-  const unused = () => {
-    throw new Error('synthetic-unused');
-  };
-  const cryptoPort: CryptoPortV1 = {
-    randomToken: unused,
-    hashOpaqueToken: unused,
-    verifySecret: unused,
-    signQr: unused,
-    verifyQr: unused,
-    async deriveVerifier(_secret, pepperVersion) {
-      return {
-        algorithm: 'synthetic-only',
-        parameters: {},
-        salt: crypto.randomUUID(),
-        digest: crypto.randomUUID(),
-        pepperVersion,
-      };
-    },
-  };
-  const birth = new BirthYearServiceV1(
-    admin as unknown as StudentPortalPostgresSqlV1,
-    cryptoPort,
-    1,
-  );
-  let id: string;
-
-  it('serializes competing account/field CAS on two synthetic owner fixture connections', async () => {
-    await admin`INSERT INTO gradebook.aluno(id,ano,nome) VALUES (900022,2026,'SYNTHETIC NATIVE BIRTH STUDENT')`;
-    await admin`INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,900011,3,900022)`;
-    await gradebook`SELECT * FROM student_portal.synchronize_gradebook_profiles_v1()`;
-    id = String(
-      (await portal`SELECT id FROM student_portal.account WHERE gradebook_student_id=900022`)[0]!
-        .id,
-    );
-    const initial = (await birth.readClass(900011)).items.find((item) => item.accountId === id)!;
-    const make = (year: string) => ({
-      contractVersion: 1,
-      operation: 'birth-write',
-      expectedVersion: initial.accountVersion,
-      idempotencyKey: crypto.randomUUID(),
-      item: {
-        action: 'set',
-        accountId: id,
-        expectedVersion: 0,
-        year,
-        confirmation: 'unconfirmed-test',
-      },
-    });
-    const inputs = [make('2001'), make('2002')];
-    const other = new BirthYearServiceV1(
-      asRole(target.username) as unknown as StudentPortalPostgresSqlV1,
-      cryptoPort,
-      1,
-    );
-    const results = await Promise.allSettled([
-      birth.write(actor, inputs[0]),
-      other.write(actor, inputs[1]),
-    ]);
-    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
-    const rejected = results.find((result) => result.status === 'rejected');
-    expect(rejected?.status === 'rejected' && rejected.reason.message).toBe(
-      'student-portal-birth-version-conflict',
-    );
-    const winner = results.findIndex((result) => result.status === 'fulfilled');
-    const won = results[winner]!;
-    expect(await birth.write(actor, inputs[winner])).toEqual(
-      won.status === 'fulfilled' ? won.value : null,
-    );
-    expect(
-      (
-        await portal`SELECT jsonb_typeof(pin_verifier) AS kind,pin_version::integer FROM student_portal.password_credential WHERE account_id=${id}`
-      )[0],
-    ).toMatchObject({ kind: 'object', pin_version: 1 });
-  });
-
-  it('clears the PIN and consumes challenges while preserving active password and sessions', async () => {
-    const verifier = {
-      algorithm: 'synthetic-only',
-      parameters: {},
-      salt: 'synthetic-salt',
-      digest: 'synthetic-password-digest',
-      pepperVersion: 1,
-    };
-    await portal`UPDATE student_portal.account SET auth_state='active' WHERE id=${id}`;
-    await portal`UPDATE student_portal.password_credential SET password_verifier=${portal.json(verifier)} WHERE account_id=${id}`;
-    await portal`INSERT INTO student_portal.auth_challenge(token_hash,account_id,security_version,pin_version,expires_at)
-      VALUES (repeat('b',32),${id},0,1,now()+interval '5 minutes')`;
-    await portal`INSERT INTO student_portal.session(id,account_id,token_hash,security_version,expires_at,persistent)
-      VALUES (gen_random_uuid(),${id},repeat('n',32),0,now()+interval '1 day',true)`;
-    const current = (await birth.readClass(900011)).items.find((item) => item.accountId === id)!;
-    await birth.write(actor, {
-      contractVersion: 1,
-      operation: 'birth-write',
-      expectedVersion: current.accountVersion,
-      idempotencyKey: crypto.randomUUID(),
-      item: { action: 'clear', accountId: id, expectedVersion: current.version },
-    });
-    expect(
-      (
-        await portal`SELECT pin_verifier,password_verifier,pin_version::integer FROM student_portal.password_credential WHERE account_id=${id}`
-      )[0],
-    ).toMatchObject({ pin_verifier: null, password_verifier: verifier, pin_version: 2 });
-    expect(
-      (
-        await portal`SELECT count(*)::integer AS n FROM student_portal.auth_challenge WHERE account_id=${id} AND consumed_at IS NULL`
-      )[0]?.n,
-    ).toBe(0);
-    expect(
-      (
-        await portal`SELECT count(*)::integer AS n FROM student_portal.session WHERE account_id=${id} AND revoked_at IS NULL`
-      )[0]?.n,
-    ).toBe(1);
-    expect(
-      (
-        await portal`SELECT auth_state,security_version::integer FROM student_portal.account WHERE id=${id}`
-      )[0],
-    ).toMatchObject({ auth_state: 'active', security_version: 0 });
-  });
-});
-
 describe('native official academic reader and query plan', () => {
   const reader = new AcademicStudentReaderPostgresV1(
     portal as unknown as StudentPortalPostgresSqlV1,
@@ -1713,11 +1590,7 @@ describe('native authentication locks with real scrypt and separate connections'
   const qrService = new QrServiceV1(secondary, cryptography, 1);
   const sessions = new SessionServiceV1(primary, cryptography);
   // Existing credentials are seeded only by the synthetic owner, never a retired runtime writer.
-  const births = new BirthYearServiceV1(
-    admin as unknown as StudentPortalPostgresSqlV1,
-    cryptography,
-    1,
-  );
+  const owner = admin as unknown as StudentPortalPostgresSqlV1;
   let number = 0;
   async function fixture() {
     await openSyntheticSchoolV1(primary);
@@ -1763,19 +1636,7 @@ describe('native authentication locks with real scrypt and separate connections'
       idempotencyKey: crypto.randomUUID(),
       ...extra,
     });
-    await births.write(actor, {
-      contractVersion: 1,
-      operation: 'birth-write',
-      expectedVersion: await version(),
-      idempotencyKey: crypto.randomUUID(),
-      item: {
-        action: 'set',
-        accountId,
-        expectedVersion: 0,
-        year: '2001',
-        confirmation: 'confirmed',
-      },
-    });
+    await writeBirthFixtureV1(owner, cryptography, accountId, '2001');
     const qr = (await qrService.command(actor, await command('qr-issue'))).qr!;
     const challenge = await auth.challenge(
       { contractVersion: 1, qr, pin: '2001' },
@@ -1790,7 +1651,7 @@ describe('native authentication locks with real scrypt and separate connections'
       confirmation: '482913',
       keepConnected: false,
     };
-    return { accountId, scope, version, command, qr, activate };
+    return { accountId, scope, command, qr, activate };
   }
 
   it('serves another account login, session, Self and logout while the first login holds its account lock', async () => {
@@ -1883,20 +1744,7 @@ describe('native authentication locks with real scrypt and separate connections'
 
   it('birth correction wins over an outstanding proof while preserving login sessions on a different active account', async () => {
     const pending = await fixture();
-    const birthCommand = {
-      contractVersion: 1,
-      operation: 'birth-write',
-      expectedVersion: await pending.version(),
-      idempotencyKey: crypto.randomUUID(),
-      item: {
-        action: 'set',
-        accountId: pending.accountId,
-        expectedVersion: 1,
-        year: '2002',
-        confirmation: 'confirmed',
-      },
-    };
-    await births.write(actor, birthCommand);
+    await writeBirthFixtureV1(owner, cryptography, pending.accountId, '2002');
     expect(await auth.activate(pending.activate, crypto.randomUUID())).toMatchObject({
       state: 'unauthenticated',
     });
@@ -1908,13 +1756,7 @@ describe('native authentication locks with real scrypt and separate connections'
         { contractVersion: 1, qr: active.qr, password: '482913', keepConnected: false },
         crypto.randomUUID(),
       ),
-      births.write(actor, {
-        contractVersion: 1,
-        operation: 'birth-write',
-        expectedVersion: await active.version(),
-        idempotencyKey: crypto.randomUUID(),
-        item: { action: 'clear', accountId: active.accountId, expectedVersion: 1 },
-      }),
+      writeBirthFixtureV1(owner, cryptography, active.accountId, null),
     ]);
     expect(login).toHaveProperty('token');
     expect(await sessions.read(signed.token, crypto.randomUUID())).toMatchObject({

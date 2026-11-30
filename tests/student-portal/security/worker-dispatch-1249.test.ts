@@ -48,7 +48,7 @@ it.each(['rate-limited', 'unavailable', 'forbidden', 'invalid-request'])(
     expect(mocks.dispatch).not.toHaveBeenCalled();
   },
 );
-it.each(['committed', 'batch', 'qr'])(
+it.each(['committed', 'qr'])(
   'retains post-commit drain for the existing ADM %s receipt',
   async (state) => {
     mocks.admin.mockResolvedValue({ state });

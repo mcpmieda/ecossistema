@@ -147,7 +147,7 @@ export class PortalAdminEntrypoint extends WorkerEntrypoint<
   }
   async command(context: unknown, request: unknown) {
     const result = await portalAdminRpcV1(this.env, 'command', context, request);
-    if (['committed', 'batch', 'qr'].includes(result.state))
+    if (['committed', 'qr'].includes(result.state))
       this.ctx.waitUntil(dispatchPortalLiveEventsV1(this.env).catch(() => undefined));
     return result;
   }
