@@ -175,21 +175,25 @@ async function removeStudentWithPortalV1(
   });
   if (unlinked.state !== 'committed') return unlinked;
   const after = await accountOriginV1(portal, context, input.accountId).catch(() => null);
-  if (after?.closable)
-    await portal
-      .command(context, {
-        contractVersion: 1,
-        operation: 'account-close',
-        accountId: input.accountId,
-        expectedVersion: after.version,
-        idempotencyKey: crypto.randomUUID(),
-        confirmed: true,
-      })
-      .catch(() => null);
+  const closed = after?.closable
+    ? await portal
+        .command(context, {
+          contractVersion: 1,
+          operation: 'account-close',
+          accountId: input.accountId,
+          expectedVersion: after.version,
+          idempotencyKey: crypto.randomUUID(),
+          confirmed: true,
+        })
+        .catch(() => null)
+    : null;
   // The last step itself checks that no open account is left, so it also finishes a removal whose
-  // closing answer was lost or that a repeated request resumes.
+  // closing answer was lost or that a repeated request resumes. Once the account is closed, its own
+  // conflict (new data, a returned class place) is the answer.
   const removed = await finish(true);
-  return removed.state === 'committed' ? removed : { ...unlinked, accountClosed: false };
+  return removed.state === 'committed' || closed?.state === 'committed'
+    ? removed
+    : { ...unlinked, accountClosed: false };
 }
 
 /** The browser can submit allowlisted observations, never prepared verifiers or a trusted actor. */

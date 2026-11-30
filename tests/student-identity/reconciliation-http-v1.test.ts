@@ -254,6 +254,19 @@ describe('Excluir aluno lançado por engano (20/11/2026)', () => {
     expect(mocks.execute).toHaveBeenCalledTimes(2);
   });
 
+  it('answers the student conflict, not an open account, once the Portal closed it', async () => {
+    const reason = 'Dados alterados';
+    mocks.execute
+      .mockResolvedValueOnce(committed)
+      .mockResolvedValueOnce({ contractVersion: 1, state: 'conflict', reason });
+    const { command, env: portalEnv } = portal({}, { classesThisYear: 0, closable: true });
+    const response = await handleStudentReconciliationRequestV1(request(removal()), portalEnv);
+    const body = await response?.json();
+    expect(body).toMatchObject({ state: 'conflict', reason });
+    expect(body).not.toHaveProperty('accountClosed');
+    expect(command).toHaveBeenCalledTimes(1);
+  });
+
   it('finishes a removal whose account is already closed when it is asked again', async () => {
     mocks.execute.mockResolvedValue(committed);
     const { command, env: portalEnv } = portal({}, { classesThisYear: 0, closable: false });
