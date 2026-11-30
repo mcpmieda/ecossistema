@@ -54,7 +54,6 @@
 @import '@heroui/styles/components/popover.css' layer(components);
 @import '@heroui/styles/components/tooltip.css' layer(components);
 @import '@heroui/styles/components/select.css' layer(components);
-@import '@heroui/styles/components/kbd.css' layer(components);
 @import '@heroui/styles/components/scroll-shadow.css' layer(components);
 @import '@heroui/styles/themes/default' layer(theme);
 @import '@heroui/styles/utilities';
@@ -70,13 +69,9 @@ html {
 body {
   margin: 0;
   min-width: 0;
-  min-height: 100vh;
+  min-height: 100svh;
   background: #f4f4f5;
   color: var(--foreground);
-}
-
-#root {
-  min-height: 100vh;
 }
 
 @theme inline {
@@ -109,7 +104,6 @@ body {
 
 .platform-shell {
   position: relative;
-  min-height: 100vh;
   background: var(--platform-page-background);
 }
 
@@ -125,19 +119,23 @@ body {
   background: color-mix(in oklab, var(--surface-secondary) 82%, #f4f4f5);
 }
 
+/* Every area opens with a plain description, like the services; its title is in the top bar. */
 .platform-page-header {
-  min-height: 164px;
-  margin-bottom: 1.5rem;
+  margin-bottom: 0.9rem;
   overflow: hidden;
-  border: 1px solid color-mix(in oklab, var(--border) 66%, transparent);
-  border-radius: var(--radius-3xl);
-  background: var(--surface);
-  box-shadow: 0 18px 52px -48px color-mix(in oklab, var(--foreground) 20%, transparent);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .platform-page-header__content {
   max-width: 55rem;
-  padding: 1.65rem 1.75rem 1.75rem;
+  padding: 0 0.25rem;
+}
+
+.platform-page-header__content > p {
+  margin-top: 0.15rem;
 }
 
 .platform-empty-state {
@@ -185,12 +183,6 @@ body {
   animation-delay: 120ms;
 }
 
-.platform-topbar {
-  border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
-  background: var(--surface);
-  box-shadow: 0 8px 30px -30px color-mix(in oklab, var(--foreground) 22%, transparent);
-}
-
 .platform-search-results {
   max-height: 21rem;
   margin: 0;
@@ -212,10 +204,6 @@ body {
   padding-block: 0.25rem 0.5rem;
 }
 
-.platform-search-shortcut {
-  white-space: nowrap;
-}
-
 .platform-search-results__item {
   gap: 0.7rem;
   border-radius: var(--radius-3xl);
@@ -231,10 +219,6 @@ body {
 .platform-search-results__item[data-focus-visible='true'] {
   outline: 2px solid color-mix(in oklab, var(--accent) 72%, transparent);
   outline-offset: -2px;
-}
-
-.profile-menu-trigger {
-  min-height: 3rem;
 }
 
 .profile-menu-identity[data-disabled='true'] {
@@ -619,159 +603,6 @@ body {
   }
 }
 
-/* Shell base. The services keep their own tab lists for standalone use; here they hide, because
-   the top bar shows the sections of the open area (see the composition further down). */
-.shell-topbar {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: 'brand nav tools';
-  align-items: center;
-  gap: 0.25rem 1.25rem;
-  min-height: var(--shell-top);
-  padding: 0.35rem 1rem;
-  position: sticky;
-}
-.shell-brand {
-  display: flex;
-  grid-area: brand;
-  align-items: center;
-  gap: 0.6rem;
-  min-width: 0;
-}
-.shell-brand__name {
-  font-size: 0.9rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-.shell-tools {
-  display: flex;
-  grid-area: tools;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-.shell-tools .platform-search-desktop {
-  width: 15rem;
-  max-width: none;
-}
-.shell-tools .platform-search-popover {
-  width: 22rem;
-  max-width: calc(100vw - 2rem);
-}
-/* On phones the open search is its own row under the top bar, never over the menu. */
-.shell-topbar .platform-search-mobile-panel {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  width: auto;
-  padding: 0.5rem 0.75rem 0.6rem;
-  border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
-  background: var(--surface);
-  box-shadow: 0 14px 28px -22px color-mix(in oklab, var(--foreground) 45%, transparent);
-}
-.shell-topbar .platform-search-mobile-panel > .flex > :first-child {
-  flex: 1 1 0;
-  min-width: 0;
-}
-.shell-topbar .platform-search-mobile-panel > .flex > .button {
-  flex: none;
-}
-@media (max-width: 1500px) {
-  .shell-topbar {
-    gap: 0.25rem 0.6rem;
-    padding-inline: 0.75rem;
-  }
-  .shell-brand__name,
-  .shell-tools .profile-menu-trigger > span:not(.avatar),
-  .shell-tools .profile-menu-trigger > svg,
-  .shell-tools .platform-search-shortcut {
-    display: none;
-  }
-  .shell-tools .profile-menu-trigger {
-    padding-inline: 0.25rem;
-  }
-  .shell-tools .platform-search-desktop {
-    width: 2.5rem;
-    height: 2.5rem;
-  }
-  .shell-tools .platform-search-desktop > .search-field {
-    position: absolute;
-    top: 0;
-    right: 0;
-    z-index: 2;
-    width: 2.5rem;
-    transition: width 140ms ease;
-  }
-  .shell-tools .platform-search-desktop > .search-field .search-field__input {
-    cursor: pointer;
-  }
-  .shell-tools .platform-search-desktop:focus-within > .search-field {
-    width: min(20rem, calc(100vw - 2rem));
-  }
-  .shell-tools .platform-search-desktop:not(:focus-within) .search-field__clear-button {
-    display: none;
-  }
-  .shell-tools .platform-search-desktop:not(:focus-within) .search-field__input {
-    opacity: 0;
-  }
-}
-.shell-body--service {
-  display: grid;
-  grid-template-columns: var(--shell-aside) minmax(0, 1fr);
-  align-items: start;
-}
-.shell-aside {
-  position: sticky;
-  top: var(--shell-top);
-  height: calc(100svh - var(--shell-top));
-  overflow-y: auto;
-  padding: 0.9rem 0.6rem;
-}
-.shell-main {
-  min-width: 0;
-  width: 100%;
-  max-width: 1480px;
-  margin-inline: auto;
-  padding: 1.25rem 1.5rem 1.5rem;
-}
-.shell-main--service {
-  max-width: none;
-  margin-inline: 0;
-  padding: 0.75rem 0.9rem 1rem 0.3rem;
-}
-/* The tabs of the top bar replace the area tabs; the year selector and its warning stay. */
-.platform-shell--v2 .pa-area-tabs {
-  display: none;
-}
-.platform-shell--v2 .gradebook-area-nav {
-  min-height: 0;
-  justify-content: flex-end;
-  border-bottom: 0;
-}
-/* The row only reports a school year that could not be read; otherwise it takes no room. */
-.platform-shell--v2 .gradebook-area-nav:not(:has(.gradebook-year-current)) {
-  display: none;
-}
-@media (max-width: 900px) {
-  .shell-brand__name {
-    display: none;
-  }
-  .shell-body--service {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .shell-aside {
-    position: static;
-    height: auto;
-    padding: 0.5rem 0.75rem 0;
-  }
-  .shell-main--service {
-    padding: 0.6rem 0.75rem 1rem;
-  }
-}
-
 /* Import steps: green once sent in this tab; the step the import is waiting for is the primary
    button with a light sweep and a nudging icon. */
 .button.import-step--done {
@@ -823,31 +654,6 @@ body {
   .button.import-step--call svg {
     animation: none;
   }
-}
-
-/* In the new shell every area opens with a plain title, like the services, instead of a
-   title card. */
-.platform-shell--v2 .platform-page-header {
-  min-height: 0;
-  margin-bottom: 0.9rem;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.platform-shell--v2 .platform-page-header__content {
-  padding: 0 0.25rem;
-}
-.platform-shell--v2 .platform-page-header__content > .chip {
-  display: none;
-}
-.platform-shell--v2 .platform-page-header__content > h2 {
-  margin-top: 0;
-  font-size: 1.5rem;
-  line-height: 2rem;
-}
-.platform-shell--v2 .platform-page-header__content > p {
-  margin-top: 0.15rem;
 }
 
 /* Filter tags shared by the Painel do Aluno and the Banco de notas: label on the left, tags
@@ -1033,17 +839,17 @@ body {
   }
 }
 
-/* Composition: the side column sits straight on a soft page, with no frame of its own, and
+/* Shell of the Centro. The side column sits straight on a soft page, with no frame of its own, and
    everything else is one sheet. The head of the sheet is the top of the site (where one is, and
    the search) and, under it, the top of the open area (its sections as tabs); the page scrolls
-   inside the sheet. */
+   inside the sheet. Order: the base (as on phones), the block for computers, the glass (only
+   where the browser blurs) and last the block for phones, the only one that takes the glass
+   away. */
 .platform-shell--v2 {
   --sheet: #f6f7f9;
-  --sheet-head: #fff;
   --sheet-radius: 1.5rem;
   --shell-top: 3.25rem;
   --shell-aside: 15rem;
-  --shell-gap: 0.75rem;
   --glass: rgb(255 255 255 / 0.62);
   --glass-strong: rgb(255 255 255 / 0.78);
   --glass-edge: rgb(255 255 255 / 0.85);
@@ -1058,59 +864,45 @@ body {
   background-attachment: fixed;
   timeline-scope: --sheet-scroll;
 }
-/* Phone: the window itself scrolls, and a fixed background makes the phone repaint it on every
-   frame of a scroll, a small hitch each time. The same soft page is painted once on a layer that
-   stays put instead. */
-@media (max-width: 900px) {
-  .platform-shell--v2 {
-    background: none;
-  }
-  .platform-shell--v2::after {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    background: var(--shell-backdrop);
-    pointer-events: none;
-    content: '';
-  }
+/* The crest of the school without its shadow, in the whole Centro. */
+.platform-shell .school-mark {
+  box-shadow: none;
 }
 
-/* The top of the site. */
-.platform-shell--v2 .shell-topbar {
+/* The top of the site: the menu button, where one is and the tools. */
+.shell-topbar {
+  display: grid;
+  position: sticky;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas: 'menu path tools';
+  align-items: center;
   gap: 0 0.75rem;
-  min-height: 0;
-  padding: 0.9rem 1.25rem 0.5rem;
+  min-height: var(--shell-top);
+  padding: 0 0.6rem;
   border: 0;
-  border-radius: var(--sheet-radius) 0 0;
-  background: var(--sheet-head);
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: rgb(250 251 252 / 0.98);
   box-shadow: none;
 }
 .shell-path {
   display: flex;
   grid-area: path;
   min-width: 0;
-  height: 2.5rem;
+  max-width: 100%;
   align-items: center;
   justify-self: start;
   gap: 0.55rem;
-  max-width: 100%;
-  padding: 0 0.95rem;
-  border: 1px solid var(--border);
-  border-radius: 0.85rem;
   font-size: 0.875rem;
 }
-.platform-shell--v2 .shell-brand {
+.shell-brand {
+  display: flex;
   min-width: 0;
+  align-items: center;
   gap: 0.5rem;
 }
-.platform-shell--v2 .shell-brand__name {
+.shell-brand__name {
   display: block;
-  color: var(--muted);
-  font-size: inherit;
-  font-weight: 500;
-  text-overflow: ellipsis;
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1118,28 +910,42 @@ body {
   padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
+  color: var(--muted);
+  font-size: inherit;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.platform-shell--v2 .shell-brand__name > small {
+.shell-brand__name > small {
   display: none;
 }
 .shell-path__area {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.45rem;
+  font-size: 0.85rem;
   font-weight: 650;
   white-space: nowrap;
 }
-.shell-path__area::before {
-  color: var(--muted);
-  font-weight: 400;
-  content: '›';
+.shell-tools {
+  display: flex;
+  grid-area: tools;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
 }
-.platform-shell--v2 .shell-tools .search-field__group {
+.shell-tools .platform-search-desktop {
+  max-width: none;
+}
+.shell-tools .platform-search-popover {
+  width: 22rem;
+  max-width: calc(100vw - 2rem);
+}
+.shell-tools .search-field__group {
   border: 1px solid var(--border);
   border-radius: 0.85rem;
-  background: var(--sheet-head);
   box-shadow: none;
   /* The search stands out while it is in use. */
   transition:
@@ -1147,22 +953,61 @@ body {
     box-shadow 140ms ease,
     background-color 140ms ease;
 }
-.platform-shell--v2 .shell-tools .profile-menu-trigger {
+.shell-tools .platform-search-desktop:focus-within .search-field__group {
+  border-color: var(--accent);
+  background: #fff;
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 18%, transparent);
+}
+.shell-tools .platform-search-desktop:focus-within .search-field__group svg {
+  color: var(--accent);
+}
+.shell-tools .profile-menu-trigger {
   min-height: 2.5rem;
+}
+.shell-tools .profile-menu-trigger > span:not(.avatar),
+.shell-tools .profile-menu-trigger > svg {
+  display: none;
+}
+/* On phones the open search is its own row under the top bar, never over the menu. */
+.shell-topbar .platform-search-mobile-panel {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  width: auto;
+  padding: 0.5rem 0.75rem 0.6rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+  background: var(--surface);
+  box-shadow: 0 14px 28px -22px color-mix(in oklab, var(--foreground) 45%, transparent);
+}
+.shell-topbar .platform-search-mobile-panel > .flex > :first-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.shell-topbar .platform-search-mobile-panel > .flex > .button {
+  flex: none;
+}
+/* Up to this width the clear button of the search shows only while the search is in use. */
+@media (max-width: 1500px) {
+  .shell-tools .platform-search-desktop:not(:focus-within) .search-field__clear-button {
+    display: none;
+  }
 }
 
 /* The top of the open area: its sections as HeroUI secondary tabs, on a line that crosses the
-   sheet. */
+   sheet. They slide sideways, without a scrollbar line under them. */
 .shell-areabar {
   display: flex;
   min-width: 0;
   align-items: stretch;
-  padding: 0 1.25rem;
-  border-bottom: 1px solid var(--separator);
-  background: var(--sheet-head);
+  padding: 0 0.6rem;
+  border-bottom: 1px solid transparent;
 }
-.shell-areabar:empty {
-  min-height: 0.4rem;
+.shell-areabar .tabs__list-container {
+  scrollbar-width: none;
+}
+.shell-areabar .tabs__list-container::-webkit-scrollbar {
+  display: none;
 }
 .shell-sections__tabs {
   min-width: 0;
@@ -1186,13 +1031,54 @@ body {
   font-weight: 650;
 }
 
-/* The side column: no frame, straight on the page; the open area is a white pill. */
-.platform-shell--v2 .shell-aside {
+.shell-body--service {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.shell-main {
+  min-width: 0;
+  width: 100%;
+}
+.shell-main--service {
+  padding: 0.6rem 0.75rem 1rem;
+}
+/* The tabs of the top bar replace the area tabs; the year selector and its warning stay. */
+.platform-shell--v2 .pa-area-tabs {
+  display: none;
+}
+.platform-shell--v2 .gradebook-area-nav {
+  min-height: 0;
+  justify-content: flex-end;
+  border-bottom: 0;
+}
+/* The row only reports a school year that could not be read; otherwise it takes no room. */
+.platform-shell--v2 .gradebook-area-nav:not(:has(.gradebook-year-current)) {
+  display: none;
+}
+/* The top bar names the open area, so the Painel do Aluno keeps its title for assistive
+   technology only; a header left with nothing to show takes no room. */
+.platform-shell--v2 .pa-admin-header > h1,
+.platform-shell--v2 .pa-admin-header:not(:has(> button)) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
   padding: 0;
+  overflow: hidden;
   border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.platform-shell--v2 .pa-admin-header {
+  justify-content: flex-end;
+}
+
+/* The side column: the open area is a white pill; the icon of the open area takes the accent
+   colour, and the group names are small and quiet. It never scrolls sideways. */
+.shell-aside {
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 .shell-side {
   display: flex;
@@ -1200,6 +1086,7 @@ body {
   flex-direction: column;
   gap: 1.25rem;
   padding: 1.1rem 0.85rem 0.85rem;
+  overflow-x: hidden;
 }
 .shell-side__brand-link {
   display: flex;
@@ -1224,16 +1111,28 @@ body {
 }
 .shell-side__groups {
   display: grid;
-  overflow-y: auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.6rem;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
-
+.shell-side__group-label {
+  margin: 0 0 0.45rem 0.8rem;
+  color: color-mix(in oklab, var(--muted) 75%, transparent);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
 .shell-side__areas {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.15rem;
 }
 .shell-side__area {
   display: flex;
+  position: relative;
+  min-width: 0;
   min-height: 2.6rem;
   align-items: center;
   gap: 0.75rem;
@@ -1245,8 +1144,6 @@ body {
   transition:
     color 120ms ease,
     background-color 120ms ease;
-  min-width: 0;
-  position: relative;
 }
 .shell-side__area:hover {
   color: var(--foreground);
@@ -1257,18 +1154,70 @@ body {
   background: #fff;
   font-weight: 650;
 }
+.shell-side__area[data-open='true'] > svg {
+  color: var(--accent);
+}
 .shell-side__area:focus-visible {
   outline: 2px solid color-mix(in oklab, var(--accent) 70%, transparent);
   outline-offset: 1px;
 }
+/* Saúde shows its overall state as a dot on the corner of its icon (green normal, amber
+   attention, red critical; nothing while unknown). */
+.shell-side__status {
+  position: absolute;
+  top: calc(50% - 0.6rem);
+  left: 1.5rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: #22c55e;
+  box-shadow: 0 0 0 2px #fff;
+}
+.shell-side__status[data-state='attention'] {
+  background: #f59e0b;
+}
+.shell-side__status[data-state='critical'] {
+  background: #ef4444;
+}
+/* The number of rows waiting, beside an area of the column (the Conciliação) and beside a
+   section name in the top of the area (the Auditoria). */
+.shell-side__count,
+.shell-sections__count {
+  min-width: 1.35rem;
+  height: 1.25rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #451a03;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.shell-side__count {
+  flex: none;
+  margin-left: auto;
+  font-size: 0.68rem;
+  line-height: 1.25rem;
+  text-align: center;
+}
+.shell-sections__count {
+  display: inline-grid;
+  margin-left: 0.4rem;
+  place-items: center;
+  font-size: 0.7rem;
+  line-height: 1;
+}
 
 .shell-menu-button,
 .shell-drawer-backdrop,
-.shell-drawer-close {
+.shell-drawer-close,
+.shell-collapse-button {
   display: none;
 }
-/* Computer: the window does not scroll. The column is on the left; the sheet takes the rest, and
-   only the page inside it scrolls, so its head never moves. */
+
+/* Computer: the window does not scroll. The top of the site is not part of the sheet: it sits on
+   the page, above it, with where one is on the left and the search and the account (a round
+   picture) on the right. The column is on the left; the sheet takes the rest and starts with the
+   top of the open area, and only the page inside it scrolls, so its head never moves. */
 @media (min-width: 901px) {
   .platform-shell--v2 {
     display: grid;
@@ -1276,13 +1225,12 @@ body {
     min-height: 0;
     grid-template-columns: var(--shell-aside) minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr);
-    /* The sheet runs to the right and bottom edges of the window. */
-    padding: var(--shell-gap) 0 0;
     overflow: hidden;
   }
-  /* The sheet itself, behind its three parts. */
+  /* The sheet itself, behind the top of the area and the page; it runs to the right and bottom
+     edges of the window. */
   .platform-shell--v2::before {
-    grid-row: 1 / span 3;
+    grid-row: 2 / span 2;
     grid-column: 2;
     border-radius: var(--sheet-radius) 0 0;
     background: var(--sheet);
@@ -1291,83 +1239,251 @@ body {
       0 24px 48px -32px rgb(30 41 59 / 0.35);
     content: '';
   }
-  .platform-shell--v2 > .shell-topbar {
+  /* The top of the site is as tall as the collapsed side column is wide, with small type. */
+  .shell-topbar {
     position: relative;
-    top: auto;
     grid-row: 1;
     grid-column: 2;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'path tools';
+    grid-template-areas: 'collapse path tools';
+    gap: 0 0.5rem;
+    min-height: 3.5rem;
+    padding: 0 0.6rem 0 0.25rem;
+    border-bottom: 0;
+    background: transparent;
   }
-  .platform-shell--v2 .shell-brand > .school-mark,
-  .platform-shell--v2 .shell-tools .profile-menu-trigger {
+  .shell-collapse-button {
+    display: inline-flex;
+    grid-area: collapse;
+    width: 2rem;
+    min-width: 0;
+    height: 2rem;
+    color: var(--muted);
+  }
+  .shell-collapse-button svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  .shell-path {
+    gap: 0.45rem;
+    font-size: 0.8rem;
+  }
+  .shell-path > .shell-brand {
     display: none;
   }
-  .platform-shell--v2 > .shell-areabar {
+  .shell-tools {
+    gap: 0.6rem;
+  }
+  .shell-tools .platform-search-desktop {
+    width: 17rem;
+  }
+  .shell-tools .search-field__group {
+    height: 2.1rem;
+    min-height: 0;
+    padding-inline: 0.9rem 0.6rem;
+    border-color: rgb(255 255 255 / 0.9);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.85);
+  }
+  .shell-tools .search-field__group svg {
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+  .shell-tools .search-field__input {
+    min-width: 0;
+    flex: 1 1 0;
+    font-size: 0.8rem;
+  }
+  .shell-tools .profile-menu-trigger {
+    width: 2.1rem;
+    min-width: 0;
+    height: 2.1rem;
+    min-height: 0;
+    padding: 0;
+    border-radius: 999px;
+  }
+  .shell-tools .profile-menu-trigger .avatar {
+    width: 2rem;
+    height: 2rem;
+  }
+  .shell-areabar {
     position: relative;
     grid-row: 2;
     grid-column: 2;
+    border-radius: var(--sheet-radius) 0 0;
   }
-  .platform-shell--v2 > .shell-body {
+  .shell-areabar:empty {
+    min-height: 0.9rem;
+    border-bottom: 0;
+  }
+  /* Nearly solid rather than blurred glass, as on the phone: a blur under a bar that stays on
+     screen is redone on every frame of a scroll and of every hover under it. */
+  .shell-areabar:not(:empty) {
+    z-index: 5;
+    background: color-mix(in oklab, var(--sheet) 96%, transparent);
+  }
+  @supports (animation-timeline: scroll()) {
+    /* At rest the head is one with the sheet; once the page moves, its edge and shadow appear. */
+    .shell-areabar:not(:empty) {
+      animation: sheet-head-lift linear both;
+      animation-range: 0 3rem;
+      animation-timeline: --sheet-scroll;
+    }
+  }
+  .shell-body {
     display: contents;
   }
-  .platform-shell--v2 .shell-aside {
+  .shell-aside {
     position: relative;
-    top: auto;
     grid-row: 1 / span 3;
     grid-column: 1;
-    height: auto;
-    overflow: visible;
   }
-  .platform-shell--v2 .shell-main--service {
+  .shell-main--service {
     position: relative;
     grid-row: 3;
     grid-column: 2;
-    padding: 1.1rem 1.25rem 1.25rem;
+    padding: 0.75rem 0.4rem 0.75rem 0.6rem;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
     scrollbar-width: thin;
   }
-  .platform-shell--v2 .shell-tools .platform-search-desktop {
-    width: 17rem;
-    height: auto;
+  /* The page slides under the head of the sheet. */
+  .platform-shell--v2:has(> .shell-areabar:not(:empty)) .shell-main--service {
+    grid-row: 2 / span 2;
+    padding-top: calc(2.75rem + 0.75rem);
+    scroll-padding-top: calc(2.75rem + 0.75rem);
+    scroll-timeline: --sheet-scroll block;
+    border-radius: var(--sheet-radius) 0 0;
   }
-  .platform-shell--v2 .shell-tools .platform-search-desktop > .search-field {
-    position: static;
-    width: 100%;
+  /* The crest sits in the same band as the top of the site; less room between the side column
+     and the sheet. */
+  .shell-side {
+    padding-top: 0.625rem;
   }
-  .platform-shell--v2 .shell-tools .platform-search-desktop:focus-within > .search-field {
-    width: 100%;
+  .platform-shell--v2:not([data-side='collapsed']) .shell-side {
+    padding-right: 0.35rem;
   }
-  .platform-shell--v2 .shell-tools .platform-search-desktop .search-field__input,
-  .platform-shell--v2
-    .shell-tools
-    .platform-search-desktop:not(:focus-within)
-    .search-field__input {
-    opacity: 1;
-    cursor: text;
+  /* The side column collapsed to its icons. Names stay for assistive technology and as the native
+     hint of each link. The column snaps open or shut in one layout: animating the grid track
+     would lay out the whole page, matrices included, on every frame. */
+  .platform-shell--v2[data-side='collapsed'] {
+    --shell-aside: 3.5rem;
   }
-  .platform-shell--v2 .shell-tools .platform-search-shortcut {
-    display: inline-flex;
+  .platform-shell--v2[data-side='collapsed'] .shell-side {
+    padding-inline: 0.35rem;
+  }
+  .platform-shell--v2[data-side='collapsed'] .shell-side__brand-link {
+    justify-content: center;
+    padding: 0;
+  }
+  .platform-shell--v2[data-side='collapsed'] .shell-side__brand-name,
+  .platform-shell--v2[data-side='collapsed'] .shell-side__area > span,
+  .platform-shell--v2[data-side='collapsed'] .shell-side__group-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .platform-shell--v2[data-side='collapsed'] .shell-side__groups {
+    gap: 0.6rem;
+  }
+  .platform-shell--v2[data-side='collapsed'] .shell-side__groups > div + div {
+    padding-top: 0.6rem;
+    border-top: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  }
+  .platform-shell--v2[data-side='collapsed'] .shell-side__area {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .platform-shell--v2[data-side='collapsed'] .shell-side__status {
+    left: calc(50% + 0.3rem);
+  }
+  .platform-shell--v2[data-side='collapsed'] .shell-side__count {
+    position: absolute;
+    top: 0.2rem;
+    right: 0.15rem;
+    min-width: 1.1rem;
+    height: 1rem;
+    margin: 0;
+    padding: 0 0.25rem;
+    font-size: 0.6rem;
+    line-height: 1rem;
+    box-shadow: 0 0 0 2px #fff;
+  }
+}
+/* On a narrower computer window the side column gives up some width first. */
+@media (min-width: 901px) and (max-width: 1279px) {
+  .platform-shell--v2 {
+    --shell-aside: 13rem;
+  }
+}
+@keyframes sheet-head-lift {
+  from {
+    border-bottom-color: transparent;
+    background: var(--sheet);
+    box-shadow: none;
+  }
+  to {
+    border-bottom-color: rgb(15 23 42 / 0.08);
+    background: color-mix(in oklab, #fff 96%, transparent);
+    box-shadow: 0 10px 24px -18px rgb(15 23 42 / 0.35);
   }
 }
 
-/* Phones: the window scrolls as usual. The top of the site keeps the menu button, the brand and
+@supports (backdrop-filter: blur(1px)) {
+  /* Top of the site: the search and the account are glass pills on the page; on phones they stay
+     white (below). */
+  .shell-tools .search-field__group {
+    border-color: var(--glass-edge);
+    background: var(--glass);
+    box-shadow: var(--glass-lift);
+    backdrop-filter: var(--glass-blur);
+  }
+  .shell-tools .profile-menu-trigger {
+    background: var(--glass);
+    box-shadow: var(--glass-lift);
+    backdrop-filter: var(--glass-blur);
+  }
+  /* Side column: the open area is a raised glass pill. */
+  .shell-side__area:hover {
+    background: rgb(255 255 255 / 0.42);
+  }
+  .shell-side__area[data-open='true'] {
+    background: var(--glass-strong);
+    box-shadow:
+      var(--glass-lift),
+      0 0 0 1px rgb(255 255 255 / 0.7);
+    backdrop-filter: var(--glass-blur);
+  }
+}
+
+/* Phones: the window scrolls as usual. The top of the site keeps the menu button, the crest and
    the tools; the tabs of the area slide sideways under it; the column opens as a drawer. */
 @media (max-width: 900px) {
-  .platform-shell--v2 .shell-topbar {
-    min-height: var(--shell-top);
-    padding: 0 0.6rem;
-    border-bottom: 1px solid var(--separator);
-    border-radius: 0;
+  /* A fixed background makes the phone repaint it on every frame of a scroll, a small hitch each
+     time. The same soft page is painted once on a layer that stays put instead. */
+  .platform-shell--v2 {
+    background: none;
   }
-  .shell-path {
-    height: auto;
-    padding: 0;
-    border: 0;
+  .platform-shell--v2::after {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: var(--shell-backdrop);
+    pointer-events: none;
+    content: '';
   }
-  .platform-shell--v2 .shell-brand__name {
+  .shell-path > .shell-brand {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .shell-brand__name {
     color: var(--foreground);
     font-size: 0.95rem;
     font-weight: 700;
@@ -1380,29 +1496,81 @@ body {
     grid-area: menu;
     align-self: center;
   }
-  .shell-areabar {
-    padding: 0 0.6rem;
+  /* The search is a round button that widens while in use. */
+  .shell-tools .platform-search-desktop {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .shell-tools .platform-search-desktop > .search-field {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 2;
+    width: 2.5rem;
+    transition: width 140ms ease;
+  }
+  .shell-tools .platform-search-desktop > .search-field .search-field__input {
+    cursor: pointer;
+  }
+  .shell-tools .platform-search-desktop:focus-within > .search-field {
+    width: min(20rem, calc(100vw - 2rem));
+  }
+  .shell-tools .platform-search-desktop:not(:focus-within) .search-field__input {
+    opacity: 0;
+  }
+  .shell-tools .profile-menu-trigger {
+    padding-inline: 0.25rem;
+  }
+  /* The search and the account sit on the top band: white pills, no blur of their own. */
+  .shell-tools .search-field__group,
+  .shell-tools .profile-menu-trigger {
+    background: #fff;
+    backdrop-filter: none;
+  }
+  /* The top of the site and the tabs of the area stay in place as one band, nearly solid rather
+     than blurred glass: a blur under what stays on screen is redone on every frame of a scroll,
+     a hitch the phone feels. The band is drawn once, behind both, so there is no seam or change
+     of tone between them. */
+  .platform-shell--v2:has(> .shell-areabar:not(:empty)) .shell-topbar {
+    background: transparent;
   }
   .shell-areabar:empty {
     display: none;
   }
-  .platform-shell--v2 .shell-aside {
+  .shell-areabar:not(:empty) {
+    position: sticky;
+    top: var(--shell-top);
+    z-index: 29;
+    border-bottom: 0;
+  }
+  .shell-areabar:not(:empty)::before {
+    position: absolute;
+    inset: calc(-1 * var(--shell-top)) 0 0;
+    z-index: -1;
+    border-bottom: 1px solid rgb(15 23 42 / 0.07);
+    background: rgb(250 251 252 / 0.98);
+    pointer-events: none;
+    content: '';
+  }
+  /* The side drawer slides over the page, nearly solid, since a blur under it is redone on every
+     frame of the slide. It runs to the bottom of the screen whatever the browser bars do (with
+     the address bar hidden, 100svh stops short of the bottom). Closing slides out first and only
+     then hides, so the movement is seen both ways. */
+  .shell-aside {
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 45;
     width: min(18rem, 86vw);
-    height: 100svh;
-    overflow-y: auto;
-    background: linear-gradient(170deg, #f9fafa 0%, #e8efed 100%);
+    min-height: 100lvh;
+    background: rgb(247 249 250 / 0.97);
     box-shadow: 0 0 60px -20px rgb(15 23 42 / 0.55);
     transform: translateX(-105%);
-    /* Closing slides out first and only then hides, so the movement is seen both ways. */
     transition:
       transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
       visibility 0s linear 240ms;
     visibility: hidden;
   }
-  .platform-shell--v2 .shell-aside[data-open='true'] {
+  .shell-aside[data-open='true'] {
     transform: translateX(0);
     transition:
       transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
@@ -1448,286 +1616,24 @@ body {
     font-size: 0.95rem;
   }
   @media (prefers-reduced-motion: reduce) {
-    .platform-shell--v2 .shell-aside {
+    .shell-aside {
       transition: none;
     }
   }
 }
 
-/* The top bar names the open area, so the Painel do Aluno keeps its title for assistive
-   technology only; a header left with nothing to show takes no room. */
-.platform-shell--v2 .pa-admin-header > h1,
-.platform-shell--v2 .pa-admin-header:not(:has(> button)) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.platform-shell--v2 .pa-admin-header {
-  justify-content: flex-end;
-}
-/* Notas on a computer: lenses, mode and comparison share one row. On a narrower window the
-   side column gives up some width first; below that the selectors take a second row. */
-@media (min-width: 901px) and (max-width: 1279px) {
-  .platform-shell--v2 {
-    --shell-aside: 13rem;
+@media (prefers-reduced-motion: reduce) {
+  .shell-tools .search-field__group {
+    transition: none;
   }
 }
+
 @media (min-width: 1000px) {
   .performance-workspace .performance-notes-bar__selects .select__trigger {
     min-width: 5.5rem;
   }
 }
 
-/* Computer: the top of the site is not part of the sheet. It sits on the page, above it: where
-   one is on the left, the search on the right. The sheet starts with the top of the open area. */
-@media (min-width: 901px) {
-  .platform-shell--v2 {
-    padding-top: 0;
-  }
-  .platform-shell--v2::before {
-    grid-row: 2 / span 2;
-  }
-  .platform-shell--v2 > .shell-topbar {
-    min-height: 4rem;
-    align-items: center;
-    padding: 0 1.25rem 0 0.5rem;
-    border-radius: 0;
-    background: transparent;
-  }
-  .platform-shell--v2 .shell-path {
-    height: auto;
-    gap: 0.6rem;
-    padding: 0;
-    border: 0;
-    font-size: 0.95rem;
-  }
-  .platform-shell--v2 .shell-path__area {
-    gap: 0.6rem;
-    color: var(--foreground);
-    font-size: 1.05rem;
-    font-weight: 700;
-    letter-spacing: -0.015em;
-  }
-  .platform-shell--v2 > .shell-areabar {
-    border-radius: var(--sheet-radius) 0 0;
-  }
-  .platform-shell--v2 > .shell-areabar:empty {
-    min-height: 0.9rem;
-    border-bottom: 0;
-    background: transparent;
-  }
-  .platform-shell--v2 .shell-tools .platform-search-desktop {
-    width: 20rem;
-  }
-  .platform-shell--v2 .shell-tools .search-field__group {
-    height: 2.6rem;
-    padding-inline: 0.9rem 0.6rem;
-    border-color: rgb(255 255 255 / 0.9);
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.85);
-  }
-  .platform-shell--v2 .shell-tools .search-field__input {
-    min-width: 0;
-    flex: 1 1 0;
-  }
-  .platform-shell--v2 .shell-tools .platform-search-shortcut {
-    flex: none;
-    white-space: nowrap;
-  }
-}
-/* The side column collapsed to its icons. Names stay for assistive technology and as the native
-   hint of each link. */
-.shell-collapse-button {
-  display: none;
-}
-@media (min-width: 901px) {
-  .shell-collapse-button {
-    display: inline-flex;
-    grid-area: collapse;
-    color: var(--muted);
-  }
-  .platform-shell--v2 > .shell-topbar {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: 'collapse path tools';
-    gap: 0 0.5rem;
-    padding-left: 0.25rem;
-  }
-  /* The column snaps open or shut in one layout: animating the grid track would lay out the whole
-     page, matrices included, on every frame. */
-  .platform-shell--v2[data-side='collapsed'] {
-    --shell-aside: 3.5rem;
-  }
-  .platform-shell--v2[data-side='collapsed'] .shell-side {
-    padding-inline: 0.35rem;
-  }
-  .platform-shell--v2[data-side='collapsed'] .shell-side__brand-link {
-    justify-content: center;
-    padding: 0;
-  }
-  .platform-shell--v2[data-side='collapsed'] .shell-side__brand-name,
-  .platform-shell--v2[data-side='collapsed'] .shell-side__area > span,
-  .platform-shell--v2[data-side='collapsed'] .shell-side__group-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .platform-shell--v2[data-side='collapsed'] .shell-side__groups {
-    gap: 0.6rem;
-  }
-  .platform-shell--v2[data-side='collapsed'] .shell-side__groups > div + div {
-    padding-top: 0.6rem;
-    border-top: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
-  }
-  .platform-shell--v2[data-side='collapsed'] .shell-side__area {
-    position: relative;
-    justify-content: center;
-    padding-inline: 0;
-  }
-}
-/* The crest of the school without its shadow, in the whole Centro. */
-.platform-shell .school-mark {
-  box-shadow: none;
-}
-/* Less room between the edges of the sheet and what is on the page. */
-@media (min-width: 901px) {
-  .platform-shell--v2 .shell-main--service {
-    padding: 0.75rem 0.4rem 0.75rem 0.6rem;
-  }
-  .platform-shell--v2 > .shell-areabar {
-    padding-inline: 0.6rem;
-  }
-  .platform-shell--v2 > .shell-topbar {
-    padding-right: 0.6rem;
-  }
-}
-/* The account is the round picture at the top right of the page. */
-@media (min-width: 901px) {
-  .platform-shell--v2 .shell-tools {
-    gap: 0.6rem;
-  }
-  .platform-shell--v2 .shell-tools .profile-menu-trigger {
-    display: inline-flex;
-    width: 2.6rem;
-    min-width: 0;
-    height: 2.6rem;
-    min-height: 0;
-    padding: 0;
-    border-radius: 999px;
-  }
-  .platform-shell--v2 .shell-tools .profile-menu-trigger > span:not(.avatar),
-  .platform-shell--v2 .shell-tools .profile-menu-trigger > svg {
-    display: none;
-  }
-  .platform-shell--v2 .shell-tools .profile-menu-trigger .avatar {
-    width: 2.4rem;
-    height: 2.4rem;
-  }
-}
-/* The search shows no key hint; the shortcut itself keeps working. */
-.platform-shell--v2 .shell-tools .platform-search-desktop .platform-search-shortcut {
-  display: none;
-}
-.platform-shell--v2 .shell-tools .platform-search-desktop:focus-within .search-field__group {
-  border-color: var(--accent);
-  background: #fff;
-  box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 18%, transparent);
-}
-.platform-shell--v2 .shell-tools .platform-search-desktop:focus-within .search-field__group svg {
-  color: var(--accent);
-}
-@media (prefers-reduced-motion: reduce) {
-  .platform-shell--v2 .shell-tools .search-field__group {
-    transition: none;
-  }
-}
-/* The top of the site is as tall as the collapsed side column is wide, with small type. */
-@media (min-width: 901px) {
-  .platform-shell--v2 > .shell-topbar {
-    min-height: 3.5rem;
-  }
-  .platform-shell--v2 .shell-path {
-    gap: 0.45rem;
-    font-size: 0.8rem;
-  }
-  .platform-shell--v2 .shell-path__area {
-    gap: 0.45rem;
-    font-size: 0.8rem;
-    font-weight: 650;
-    letter-spacing: 0;
-  }
-  .platform-shell--v2 .shell-collapse-button {
-    width: 2rem;
-    min-width: 0;
-    height: 2rem;
-  }
-  .platform-shell--v2 .shell-collapse-button svg {
-    width: 1rem;
-    height: 1rem;
-  }
-  .platform-shell--v2 .shell-tools .platform-search-desktop {
-    width: 17rem;
-  }
-  .platform-shell--v2 .shell-tools .search-field__group {
-    height: 2.1rem;
-    min-height: 0;
-  }
-  .platform-shell--v2 .shell-tools .search-field__input {
-    font-size: 0.8rem;
-  }
-  .platform-shell--v2 .shell-tools .search-field__group svg {
-    width: 0.9rem;
-    height: 0.9rem;
-  }
-  .platform-shell--v2 .shell-tools .profile-menu-trigger {
-    width: 2.1rem;
-    height: 2.1rem;
-  }
-  .platform-shell--v2 .shell-tools .profile-menu-trigger .avatar {
-    width: 2rem;
-    height: 2rem;
-  }
-  /* The crest sits in the same band as the top of the site. */
-  .platform-shell--v2 .shell-side {
-    padding-top: 0.625rem;
-  }
-}
-
-@supports (backdrop-filter: blur(1px)) {
-  /* Top of the site: the search and the account are glass pills on the page. */
-  .platform-shell--v2 .shell-tools .search-field__group {
-    border-color: var(--glass-edge);
-    background: var(--glass);
-    box-shadow: var(--glass-lift);
-    backdrop-filter: var(--glass-blur);
-  }
-  .platform-shell--v2 .shell-tools .profile-menu-trigger {
-    background: var(--glass);
-    box-shadow: var(--glass-lift);
-    backdrop-filter: var(--glass-blur);
-  }
-  /* Side column: the open area is a raised glass pill. */
-  .shell-side__area:hover {
-    background: rgb(255 255 255 / 0.42);
-  }
-  .shell-side__area[data-open='true'] {
-    background: var(--glass-strong);
-    box-shadow:
-      var(--glass-lift),
-      0 0 0 1px rgb(255 255 255 / 0.7);
-    backdrop-filter: var(--glass-blur);
-  }
-}
 /* Floating menus, lists and hints of HeroUI are nearly opaque, without blur: a blur is redone on
    every frame in which anything under it changes, such as a hover in a grade matrix. */
 .popover__dialog,
@@ -1755,236 +1661,6 @@ body {
 .table__cell .button:not(:active, [data-pressed='true']) {
   transform: none;
 }
-@media (min-width: 901px) {
-  /* The page slides under the head of the sheet. */
-  .platform-shell--v2:has(> .shell-areabar:not(:empty)) .shell-main--service {
-    grid-row: 2 / span 2;
-    padding-top: calc(2.75rem + 0.75rem);
-    scroll-padding-top: calc(2.75rem + 0.75rem);
-    scroll-timeline: --sheet-scroll block;
-    border-radius: var(--sheet-radius) 0 0;
-  }
-  /* Nearly solid rather than blurred glass, as on the phone: a blur under a bar that stays on
-     screen is redone on every frame of a scroll and of every hover under it. */
-  .platform-shell--v2 > .shell-areabar:not(:empty) {
-    z-index: 5;
-    border-bottom-color: transparent;
-    background: color-mix(in oklab, var(--sheet) 96%, transparent);
-  }
-  @supports (animation-timeline: scroll()) {
-    /* At rest the head is one with the sheet; once the page moves, its edge and shadow appear. */
-    .platform-shell--v2 > .shell-areabar:not(:empty) {
-      animation: sheet-head-lift linear both;
-      animation-range: 0 3rem;
-      animation-timeline: --sheet-scroll;
-    }
-  }
-}
-@keyframes sheet-head-lift {
-  from {
-    border-bottom-color: transparent;
-    background: var(--sheet);
-    box-shadow: none;
-  }
-  to {
-    border-bottom-color: rgb(15 23 42 / 0.08);
-    background: color-mix(in oklab, #fff 96%, transparent);
-    box-shadow: 0 10px 24px -18px rgb(15 23 42 / 0.35);
-  }
-}
-@media (max-width: 900px) {
-  /* Phone: the top of the site and the tabs of the area stay in place as one band. It is nearly
-     solid rather than blurred glass: a blur under what stays on screen is redone on every frame
-     of a scroll, a hitch the phone feels. */
-  .platform-shell--v2 .shell-topbar {
-    border-bottom-color: transparent;
-    background: rgb(250 251 252 / 0.98);
-  }
-  .platform-shell--v2 > .shell-areabar:not(:empty) {
-    position: sticky;
-    top: var(--shell-top);
-    z-index: 29;
-    background: rgb(250 251 252 / 0.98);
-  }
-  /* The search and the account sit on that band: white pills, no blur of their own. */
-  .platform-shell--v2 .shell-tools .search-field__group,
-  .platform-shell--v2 .shell-tools .profile-menu-trigger {
-    background: #fff;
-    backdrop-filter: none;
-  }
-  /* The side drawer slides over the page: nearly solid, since a blur under it is redone on every
-     frame of the slide. */
-  .platform-shell--v2 .shell-aside {
-    background: rgb(247 249 250 / 0.97);
-  }
-}
-
-@media (min-width: 901px) {
-  .platform-shell--v2 .shell-path > .shell-brand {
-    display: none;
-  }
-  .platform-shell--v2 .shell-path__area::before {
-    content: none;
-  }
-  .platform-shell--v2 .shell-path__area {
-    font-size: 0.85rem;
-  }
-}
-@media (max-width: 900px) {
-  .platform-shell--v2 .shell-topbar {
-    position: sticky;
-  }
-  .platform-shell--v2 .shell-path > .shell-brand {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-  }
-}
-/* Phone: the top and the tabs of the area are one piece of glass. The glass is drawn once,
-   behind both, so there is no seam or change of tone between them. */
-@media (max-width: 900px) {
-  .platform-shell--v2:has(> .shell-areabar:not(:empty)) .shell-topbar {
-    background: transparent;
-    box-shadow: none;
-    backdrop-filter: none;
-  }
-  .platform-shell--v2 > .shell-areabar:not(:empty) {
-    border-bottom: 0;
-    background: transparent;
-    backdrop-filter: none;
-  }
-  .platform-shell--v2 > .shell-areabar:not(:empty)::before {
-    position: absolute;
-    inset: calc(-1 * var(--shell-top)) 0 0;
-    z-index: -1;
-    border-bottom: 1px solid rgb(15 23 42 / 0.07);
-    /* Nearly solid instead of blurred glass: a blur under a bar that stays on screen is redone
-       on every frame of a scroll, which the phone feels. */
-    background: rgb(250 251 252 / 0.98);
-    pointer-events: none;
-    content: '';
-  }
-  .platform-shell--v2 > .shell-areabar .tabs__list-container {
-    border-bottom: 0;
-  }
-}
-/* The tabs of the area still slide sideways, without a scrollbar line under them. */
-.shell-areabar .tabs__list-container {
-  scrollbar-width: none;
-}
-.shell-areabar .tabs__list-container::-webkit-scrollbar {
-  display: none;
-}
-/* Side column: the icon of the open area takes the accent colour;
-   the group names are small and quiet, with more air between groups; Saúde do Sistema shows its
-   overall state as a dot (green normal, amber attention, red critical; nothing while unknown). */
-.shell-side__area[data-open='true'] > svg {
-  color: var(--accent);
-}
-
-.shell-side__group-label {
-  margin: 0 0 0.35rem 0.8rem;
-  margin-bottom: 0.45rem;
-  color: color-mix(in oklab, var(--muted) 75%, transparent);
-  font-size: 0.66rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.shell-side__status {
-  width: 0.5rem;
-  height: 0.5rem;
-  flex: none;
-  margin-left: auto;
-  border-radius: 999px;
-  background: #22c55e;
-  box-shadow: 0 0 0 3px rgb(34 197 94 / 0.18);
-}
-.shell-side__status[data-state='attention'] {
-  background: #f59e0b;
-  box-shadow: 0 0 0 3px rgb(245 158 11 / 0.2);
-}
-.shell-side__status[data-state='critical'] {
-  background: #ef4444;
-  box-shadow: 0 0 0 3px rgb(239 68 68 / 0.2);
-}
-@media (min-width: 901px) {
-  /* With the column collapsed, the dot sits on the corner of the icon. */
-  .platform-shell--v2[data-side='collapsed'] .shell-side__status {
-    position: absolute;
-    top: 0.45rem;
-    right: 0.6rem;
-    margin: 0;
-  }
-}
-/* The side column never scrolls sideways. */
-.shell-side,
-.shell-side__groups,
-.platform-shell--v2 .shell-aside {
-  overflow-x: hidden;
-}
-.shell-side__groups,
-.shell-side__areas {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.shell-side__status,
-.platform-shell--v2[data-side='collapsed'] .shell-side__status {
-  position: absolute;
-  top: calc(50% - 0.6rem);
-  left: 1.5rem;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin: 0;
-  box-shadow: 0 0 0 2px #fff;
-}
-.shell-side__status[data-state='attention'],
-.shell-side__status[data-state='critical'] {
-  box-shadow: 0 0 0 2px #fff;
-}
-@media (min-width: 901px) {
-  .platform-shell--v2[data-side='collapsed'] .shell-side__status {
-    left: calc(50% + 0.3rem);
-  }
-}
-/* Less room between the side column and the sheet. */
-@media (min-width: 901px) {
-  .platform-shell--v2:not([data-side='collapsed']) .shell-side {
-    padding-right: 0.35rem;
-  }
-}
-/* The number of rows waiting in the Conciliação. */
-.shell-side__count {
-  min-width: 1.35rem;
-  height: 1.25rem;
-  flex: none;
-  margin-left: auto;
-  padding: 0 0.4rem;
-  border-radius: 999px;
-  background: #f59e0b;
-  color: #451a03;
-  font-size: 0.68rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  line-height: 1.25rem;
-  text-align: center;
-}
-@media (min-width: 901px) {
-  .platform-shell--v2[data-side='collapsed'] .shell-side__count {
-    position: absolute;
-    top: 0.2rem;
-    right: 0.15rem;
-    min-width: 1.1rem;
-    height: 1rem;
-    margin: 0;
-    padding: 0 0.25rem;
-    font-size: 0.6rem;
-    line-height: 1rem;
-    box-shadow: 0 0 0 2px #fff;
-  }
-}
-
 .performance-delta[data-change='none'] {
   padding: 0.05rem 0.3rem;
   background: color-mix(in oklab, var(--muted) 14%, transparent);
@@ -2048,17 +1724,6 @@ body {
 .performance-ranking__open small {
   color: var(--muted);
   font-size: 0.65rem;
-}
-
-/* Phone: the side drawer runs to the bottom of the screen whatever the browser bars do (with the
-   address bar hidden, 100svh stops short of the bottom). */
-@media (max-width: 900px) {
-  .platform-shell--v2 .shell-aside {
-    top: 0;
-    bottom: 0;
-    height: auto;
-    min-height: 100lvh;
-  }
 }
 
 /* Import result: the file's problems live in the Auditoria; the row only links to it. */

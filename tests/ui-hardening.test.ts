@@ -18,7 +18,8 @@ describe('HeroUI final hardening contract', () => {
     expect(search).toContain('<SearchField.SearchIcon />');
     expect(search).toContain('<SearchField.Input');
     expect(search).toContain('<SearchField.ClearButton />');
-    expect(search).toContain('<Kbd.Content>Ctrl K</Kbd.Content>');
+    // Ctrl+K still opens the search (tests/platform-search.test.ts); no key hint is drawn.
+    expect(search).not.toContain('Kbd');
     expect(search).toContain('platform-search-mobile-panel');
     expect(search).not.toContain('platform-search-field');
     expect(search).not.toMatch(/\bDrawer\b/u);

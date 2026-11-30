@@ -248,9 +248,7 @@ function SettingsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Governança"
         title="Configurações"
-        titleInBar
         description="Ano letivo, duração da sessão, acessos e grupos do Centro."
       />
 

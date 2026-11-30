@@ -188,6 +188,11 @@
   padding-right: 0.4rem;
   max-height: 12.5rem;
 }
+/* One column of bars; the container queries below make it two, and one again on narrow cards. */
+.learning-component-scroll > div {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.55rem;
+}
 .learning-component-scroll .button {
   white-space: normal;
 }
@@ -380,6 +385,11 @@
   animation-delay: 35ms;
 }
 @container (max-width: 1080px) {
+  .learning-row--action {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width: 760px) {
   .learning-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -393,9 +403,6 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .learning-row--action {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 @container (max-width: 620px) {
   .learning-row--journey,
@@ -406,7 +413,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .learning-kpi .card__header {
-    font-size: 0.72rem;
     flex-wrap: wrap;
   }
   .learning-kpi-icon {
@@ -487,9 +493,6 @@
   font-size: 1.6rem;
 }
 
-.learning-component-scroll > div {
-  gap: 0.55rem;
-}
 .learning-component-scroll strong {
   font-size: 0.85rem;
 }
@@ -534,21 +537,6 @@
   }
   to {
     stroke-dashoffset: 0;
-  }
-}
-@container (min-width: 761px) {
-  .learning-kpis {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .learning-row--evidence {
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 0.9fr) minmax(0, 1.2fr);
-  }
-  .learning-row--evidence > :last-child {
-    grid-column: auto;
-  }
-  .learning-component-scroll > div {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 /* No entrance or growth motion for those who asked the system for less motion. */

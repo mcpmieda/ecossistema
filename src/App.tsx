@@ -146,7 +146,7 @@ function SessionCheckExperience() {
 function LoginExperience({ loading }: Readonly<{ loading: boolean }>) {
   return (
     <main className="platform-shell grid min-h-svh place-items-center px-4 py-6 sm:px-6 lg:px-8">
-      <Surface className="login-stage grid w-full max-w-5xl overflow-hidden rounded-3xl border border-border/70 lg:grid-cols-[1.08fr_.92fr]">
+      <Surface className="login-stage grid w-full max-w-5xl overflow-hidden lg:grid-cols-[1.08fr_.92fr]">
         <Surface
           variant="secondary"
           className="login-intro hidden min-h-[600px] flex-col justify-between rounded-none border-0 p-10 shadow-none lg:flex"
@@ -495,10 +495,7 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
       className="platform-shell platform-shell--v2 min-h-svh"
       data-side={sideCollapsed ? 'collapsed' : undefined}
     >
-      <Surface
-        variant="default"
-        className="platform-topbar shell-topbar sticky top-0 z-30 rounded-none"
-      >
+      <Surface variant="default" className="shell-topbar sticky top-0 z-30 rounded-none">
         <Button
           ref={menuButtonRef}
           variant="ghost"
