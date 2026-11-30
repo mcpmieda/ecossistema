@@ -14,7 +14,6 @@ const CACHE_LIMIT_V1 = 1000;
 /** A read in flight is shared only this long (a little over the connection timeout). */
 const PENDING_SHARE_MS_V1 = 4_000;
 const FAILURE_CACHE_MS_V1 = 5_000;
-export const ACCESS_EMAIL_PATTERN_V1 = /^[^\s@]{1,64}@[^\s@]{1,255}$/u;
 const OID_PATTERN_V1 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
 export type AccessGrantV1 = {

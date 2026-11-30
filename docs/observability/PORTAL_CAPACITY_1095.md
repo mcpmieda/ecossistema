@@ -1,6 +1,6 @@
 # Banco de dados e conexões — #1095
 
-Entrega incremental de OBS-04/05, sob #969/#1091. Caminho: Centro ADM → Saúde do Sistema → Banco de dados e conexões → Ver banco e conexões.
+Entrega incremental de OBS-04/05, sob #969/#1091. Caminho: Centro ADM → Saúde do Sistema → Ver análises → Banco e conexões (a aba lê ao ser mostrada).
 
 ## Fontes e significado
 

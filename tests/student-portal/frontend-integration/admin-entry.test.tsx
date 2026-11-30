@@ -7,16 +7,13 @@ import {
   authorizationAwareFetchV1,
   usePortalAdminIdentityV1,
 } from '../../../src/features/student-portal-admin/shared/admin-identity-v1';
-import {
-  withStudentPortalModule,
-  portalSectionFromHash,
-} from '../../../src/platform/student-portal-module';
+import { portalSectionFromHash } from '../../../src/platform/student-portal-module';
+import { modulesForCapabilitiesV1 } from '../../../src/platform/modules-for-capabilities-v1';
 import { buildSearchItems } from '../../../src/platform/search-model';
 import {
   PortalClientErrorV1,
   type PortalFetchV1,
 } from '../../../src/features/student-portal/shared/transport-v1';
-import type { PlatformSnapshotContract } from '../../../shared/platform-contract';
 import type { AdminReadQueryV2 } from '../../../shared/student-portal-contracts/admin-read-v2';
 import type { AdminQueryV1 } from '../../../shared/student-portal-contracts/admin-v1';
 import {
@@ -330,20 +327,17 @@ it.each([false, true])(
   },
 );
 it('registers one permission-filtered module and searches its sections without changing existing navigation', () => {
-  const modules = withStudentPortalModule([], ['area.painel-do-aluno']);
-  expect(withStudentPortalModule(modules, ['area.painel-do-aluno'])).toHaveLength(1);
-  expect(withStudentPortalModule(modules, [])).toHaveLength(0);
-  const snapshot = {
-    coreModules: modules,
-  } as unknown as PlatformSnapshotContract;
+  const modules = modulesForCapabilitiesV1(['area.painel-do-aluno']);
+  expect(modules.filter((module) => module.route === 'painel-do-aluno')).toHaveLength(1);
   expect(
-    buildSearchItems(snapshot).filter((item) => item.id.startsWith('student-portal:')),
-  ).toHaveLength(7);
-  expect(
-    buildSearchItems({ ...snapshot, coreModules: [] }).some((item) =>
-      item.id.startsWith('student-portal:'),
+    modulesForCapabilitiesV1(['area.importacao']).some(
+      (module) => module.route === 'painel-do-aluno',
     ),
   ).toBe(false);
+  expect(
+    buildSearchItems(modules).filter((item) => item.id.startsWith('student-portal:')),
+  ).toHaveLength(7);
+  expect(buildSearchItems([]).some((item) => item.id.startsWith('student-portal:'))).toBe(false);
   expect(portalSectionFromHash('#/painel-do-aluno?area=audit&year=2025')).toBe('audit');
   expect(portalSectionFromHash('#/painel-do-aluno?area=invalid')).toBe('overview');
 });

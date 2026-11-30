@@ -64,11 +64,6 @@ const SCHOOL_WALL_CLOCK_V1 = /* @__PURE__ */ new Intl.DateTimeFormat('en-CA', {
   second: '2-digit',
   hourCycle: 'h23',
 });
-/** Device's time zone. Same text as `new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(date)`. */
-export const PT_BR_LOCAL_SHORT_DATE_TIME_V1 = /* @__PURE__ */ new Intl.DateTimeFormat('pt-BR', {
-  dateStyle: 'short',
-  timeStyle: 'short',
-});
 const LOCAL_DAY_MONTH_TIME_V1 = /* @__PURE__ */ new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
   month: '2-digit',

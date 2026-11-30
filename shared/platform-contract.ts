@@ -69,14 +69,6 @@ export const STUDENT_PORTAL_MODULE: CoreModuleContract = {
   capabilities: ['area.painel-do-aluno'],
 };
 
-export type PlatformSnapshotContract = {
-  version: string;
-  releaseState: 'production';
-  generatedAt: string;
-  correlationId: string;
-  coreModules: CoreModuleContract[];
-};
-
 function isPlatformRoute(value: string): value is PlatformRoute {
   return (PLATFORM_ROUTES as readonly string[]).includes(value);
 }

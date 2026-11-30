@@ -1,11 +1,35 @@
-// @vitest-environment node
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { list } = vi.hoisted(() => ({ list: vi.fn() }));
+vi.mock('../../../src/features/gradebook/import/import-diagnostics-client-v1', () => ({
+  listGradebookImportDiagnosticsAuditV1: list,
+}));
+
 import {
   auditPendingLabelV1,
-  auditPendingSnapshotV1,
   publishAuditPendingV1,
   publishAuditYearV1,
+  useAuditPendingCountV1,
+  useAuditPendingReaderV1,
 } from '../../../src/platform/audit-pending-v1';
+
+const flush = () =>
+  act(async () => {
+    for (let index = 0; index < 10; index++) await Promise.resolve();
+  });
+
+beforeEach(() => {
+  list.mockReset();
+  list.mockResolvedValue({ state: 'ready', total: 3 });
+  // The count is module state: every case starts before the Banco has chosen a year.
+  publishAuditYearV1(null);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('Auditoria tab count', () => {
   it('shows the count of the Banco year and hides zero', () => {
@@ -16,16 +40,68 @@ describe('Auditoria tab count', () => {
   });
 
   it('follows the resolved problems and never shows the count of another year', () => {
-    publishAuditYearV1(2090);
-    publishAuditPendingV1(2090, 5);
-    expect(auditPendingSnapshotV1()).toEqual({ year: 2090, count: 5 });
-    publishAuditPendingV1(2091, 9);
-    expect(auditPendingSnapshotV1()).toEqual({ year: 2090, count: 5 });
-    publishAuditPendingV1(2090, 2);
-    expect(auditPendingSnapshotV1()).toEqual({ year: 2090, count: 2 });
-    publishAuditYearV1(2091);
-    expect(auditPendingSnapshotV1()).toEqual({ year: 2091, count: null });
-    publishAuditPendingV1(2091, 0);
-    expect(auditPendingLabelV1(auditPendingSnapshotV1().count)).toBeNull();
+    const { result } = renderHook(() => useAuditPendingCountV1());
+    act(() => {
+      publishAuditYearV1(2090);
+      publishAuditPendingV1(2090, 5);
+    });
+    expect(result.current).toBe(5);
+    act(() => publishAuditPendingV1(2091, 9));
+    expect(result.current).toBe(5);
+    act(() => publishAuditPendingV1(2090, 2));
+    expect(result.current).toBe(2);
+    act(() => publishAuditYearV1(2091));
+    expect(result.current).toBeNull();
+    act(() => publishAuditPendingV1(2091, 0));
+    expect(auditPendingLabelV1(result.current)).toBeNull();
+  });
+});
+
+describe('Auditoria count reader of the side column', () => {
+  it('reads the current year once on opening: its first count does not read it again (DES-042)', async () => {
+    const count = renderHook(() => useAuditPendingCountV1());
+    renderHook(() => useAuditPendingReaderV1(true, 'painel-do-aluno:accounts'));
+    await flush();
+    expect(count.result.current).toBe(3);
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(list.mock.calls[0]?.[0]).toEqual({ academicYear: 2026, limit: 1 });
+  });
+
+  it('a move between areas reads again only after 30 s', async () => {
+    vi.useFakeTimers();
+    const reader = renderHook(({ visit }) => useAuditPendingReaderV1(true, visit), {
+      initialProps: { visit: 'banco-de-notas:performance' },
+    });
+    await flush();
+    expect(list).toHaveBeenCalledTimes(1);
+    reader.rerender({ visit: 'painel-do-aluno:accounts' });
+    await flush();
+    expect(list).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    reader.rerender({ visit: 'operacao:health' });
+    await flush();
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it('a read cut short by a move does not count as done', async () => {
+    let answer!: (value: unknown) => void;
+    list.mockImplementationOnce(
+      (_query: unknown, signal: AbortSignal) =>
+        new Promise((resolve, reject) => {
+          answer = resolve;
+          signal.addEventListener('abort', () => reject(new DOMException('cut', 'AbortError')));
+        }),
+    );
+    const reader = renderHook(({ visit }) => useAuditPendingReaderV1(true, visit), {
+      initialProps: { visit: 'banco-de-notas:performance' },
+    });
+    await flush();
+    expect(list).toHaveBeenCalledTimes(1);
+    reader.rerender({ visit: 'painel-do-aluno:accounts' });
+    await flush();
+    expect(list).toHaveBeenCalledTimes(2);
+    answer({ state: 'ready', total: 9 });
   });
 });

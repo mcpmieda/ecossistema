@@ -2,9 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PLATFORM_CAPABILITIES } from '../shared/platform-contract';
-import { coreModules } from '../server/platform/manifest';
-import { buildPlatformSnapshot } from '../server/platform/snapshot';
+import { CORE_MODULES_V1 } from '../src/platform/modules-for-capabilities-v1';
 
 const root = process.cwd();
 
@@ -14,22 +12,11 @@ function source(path: string): string {
 
 describe('Centro de Administração production release', () => {
   it('publishes the approved core as production, with no placeholder area', () => {
-    const states = new Map(coreModules.map((module) => [module.route, module.state]));
+    const states = new Map(CORE_MODULES_V1.map((module) => [module.route, module.state]));
 
     expect(states.get('operacao')).toBe('ready');
     expect(states.get('configuracoes')).toBe('ready');
-    expect(coreModules.every((module) => module.state === 'ready')).toBe(true);
-
-    const snapshot = buildPlatformSnapshot(
-      {
-        correlationId: 'production-release-test',
-        generatedAt: '2026-08-25T18:00:00.000Z',
-      },
-      PLATFORM_CAPABILITIES,
-    );
-
-    expect(snapshot.version).toBe('1.0.0');
-    expect(snapshot.releaseState).toBe('production');
+    expect(CORE_MODULES_V1.every((module) => module.state === 'ready')).toBe(true);
   });
 
   it('does not expose release-candidate or developer-only language in the production interface', () => {

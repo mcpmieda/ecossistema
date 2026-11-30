@@ -10,6 +10,7 @@ import {
   type GroupsResponseV1,
   type GroupViewV1,
 } from '../../../shared/platform-groups-v1';
+import { ACCOUNT_EMAIL_PATTERN_V1 } from '../../../shared/platform-access-v1';
 import { capabilitiesForSession, requireCapability } from '../../auth/capabilities';
 import { AuthorizationError } from '../../auth/roles';
 import { AuthenticationError, requireAuth } from '../../auth/session';
@@ -67,11 +68,7 @@ const requestSchemaV1 = z.discriminatedUnion('operation', [
       contractVersion: z.literal(1),
       operation: z.literal('add-member'),
       groupId: id,
-      email: z
-        .string()
-        .trim()
-        .toLowerCase()
-        .regex(/^[^\s@]{1,64}@[^\s@]{1,255}$/u),
+      email: z.string().trim().toLowerCase().regex(ACCOUNT_EMAIL_PATTERN_V1),
     })
     .strict(),
   z

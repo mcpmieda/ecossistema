@@ -136,31 +136,6 @@ body {
   padding: 1.65rem 1.75rem 1.75rem;
 }
 
-.platform-empty-state {
-  min-height: 19rem;
-}
-
-.platform-icon {
-  display: grid;
-  width: 3.25rem;
-  height: 3.25rem;
-  place-items: center;
-  border: 1px solid color-mix(in oklab, var(--border) 74%, transparent);
-  border-radius: var(--radius-3xl);
-  background: var(--surface-secondary);
-}
-
-.platform-loading-panel {
-  min-height: 33rem;
-}
-
-.loading-orbit {
-  display: grid;
-  width: 4.5rem;
-  height: 4.5rem;
-  place-items: center;
-}
-
 .route-stage {
   animation: route-reveal 240ms var(--platform-ease) both;
 }

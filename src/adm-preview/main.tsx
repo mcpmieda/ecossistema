@@ -232,15 +232,13 @@ function previewAccessV1(init?: RequestInit): Response {
 
 /** The synthetic answer for an API path, or null when this preview has none. */
 function answerV1(request: PreviewRequestV1): Promise<Response> | Response | null {
-  const { input, init, path, search } = request;
+  const { init, path, search } = request;
   if (path === '/api/me') return json(identity);
   if (path === '/api/platform/access') return previewAccessV1(init);
   if (path === '/api/platform/groups' && typeof init?.body === 'string') {
     const answer = previewGroupsV1(init.body);
     return json(answer.value, answer.status);
   }
-  // The platform summary and the Banco are answered by the local development backend.
-  if (path === '/api/platform/bootstrap') return nativeFetch(input, init);
   if (path.startsWith('/api/student-portal/') || path.startsWith('/api/student-photos/'))
     return previewFetch(path + search, init ?? {});
   if (path === '/api/gradebook/view-preferences') return viewPreferencesV1(init);

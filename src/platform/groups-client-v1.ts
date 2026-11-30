@@ -54,7 +54,7 @@ export async function requestGroupsV1<C extends GroupsCallV1>(
   return body as AnswerOf<C['operation']>;
 }
 
-export const GROUPS_FAILURE_TEXT_V1: Record<GroupsClientStateV1, string> = {
+const GROUPS_FAILURE_TEXT_V1: Record<GroupsClientStateV1, string> = {
   'invalid-request': 'Dados inválidos.',
   'not-authorized': 'Sem permissão para gerenciar grupos.',
   'not-allowed': 'Este grupo não é gerenciado pelo Centro.',

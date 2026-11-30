@@ -1,6 +1,19 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
-import { allowDraftNavigationV1 } from '../shared/forms/draft-navigation-v1';
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
+import { allowDraftNavigationV1, allowLeavingToV1 } from '../shared/forms/draft-navigation-v1';
+import { goToHashV1 } from './back-closes-overlay-v1';
 import './section-links-v1.css';
+
+/**
+ * A link of the Centro with an edit open asks once, like the search, instead of doing nothing.
+ * Ctrl/Cmd (a new tab) keeps the edit, so it passes, as the global guard of the edit lets it.
+ */
+export function guardDraftLinkV1(event: MouseEvent<HTMLAnchorElement>): void {
+  if (event.ctrlKey || event.metaKey || allowDraftNavigationV1()) return;
+  event.preventDefault();
+  const href = event.currentTarget.getAttribute('href');
+  if (href?.startsWith('#') && href !== window.location.hash && allowLeavingToV1(href))
+    goToHashV1(href);
+}
 
 /** Route links use the existing HeroUI tab styles, without claiming to own tab panels. */
 export function SectionLinksV1({
@@ -76,9 +89,7 @@ export function SectionLinksV1({
                 aria-current={selected ? 'page' : undefined}
                 data-selected={selected ? 'true' : undefined}
                 className="tabs__tab no-underline"
-                onClick={(event) => {
-                  if (!allowDraftNavigationV1()) event.preventDefault();
-                }}
+                onClick={guardDraftLinkV1}
                 onKeyDown={(event) => handleKeyDown(event, item.id)}
               >
                 {item.label}

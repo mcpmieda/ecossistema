@@ -23,7 +23,6 @@ afterEach(() => {
 });
 async function openFirstPage() {
   render(<SystemHealthHistoryPanelV1 onDenied={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Ver histórico' }));
   const older = await screen.findByRole('button', { name: 'Mais antigos' }, { timeout: 10_000 });
   await waitFor(() => expect(screen.getAllByRole('rowheader')).toHaveLength(6), {
     timeout: 10_000,

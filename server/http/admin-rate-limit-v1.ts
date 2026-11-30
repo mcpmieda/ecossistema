@@ -32,7 +32,6 @@ type RouteV1 = {
  * served by the Centro is missing here (a missing path would pass without quota). */
 export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   '/api/me': { methods: ['GET'], operation: 'read' },
-  '/api/platform/bootstrap': { methods: ['GET'], operation: 'read' },
   '/api/platform/settings/session': {
     methods: ['GET', 'POST'],
     operation: 'write',

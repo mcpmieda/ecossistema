@@ -72,19 +72,6 @@ const ROUTES = [
   ['council-routes-v1', 'handleCouncilWorkspaceRequestV1'],
 ] as const;
 
-/** The platform seen with every capability. It does not wait for the database: the shell asks
- * for it first and gives up after a few seconds. */
-async function platformSnapshot(server: ViteDevServer) {
-  const [platform, contract] = await Promise.all([
-    server.ssrLoadModule('/server/platform/snapshot.ts'),
-    server.ssrLoadModule('/shared/platform-contract.ts'),
-  ]);
-  return (platform.buildPlatformSnapshot as (source: unknown, capabilities: unknown) => unknown)(
-    { correlationId: 'preview-local' },
-    contract.PLATFORM_CAPABILITIES,
-  );
-}
-
 async function createBackend(server: ViteDevServer) {
   const { PGlite } = await import('@electric-sql/pglite');
   const load = (file: string) => server.ssrLoadModule(file) as Promise<Record<string, unknown>>;
@@ -232,11 +219,7 @@ export function admPreviewGradebookV1(): Plugin {
       let backend: ReturnType<typeof createBackend> | undefined;
       server.middlewares.use((request, response, next) => {
         const url = new URL(request.url ?? '/', 'http://127.0.0.1');
-        if (
-          !url.pathname.startsWith('/api/gradebook/') &&
-          url.pathname !== '/api/platform/bootstrap'
-        )
-          return next();
+        if (!url.pathname.startsWith('/api/gradebook/')) return next();
         const fail = (status: number, detail: string) => {
           response.writeHead(status, {
             'Content-Type': 'application/json',
@@ -246,14 +229,6 @@ export function admPreviewGradebookV1(): Plugin {
         };
         void (async () => {
           try {
-            if (!url.pathname.startsWith('/api/gradebook/')) {
-              response.writeHead(200, {
-                'Content-Type': 'application/json',
-                'Cache-Control': 'no-store',
-              });
-              response.end(JSON.stringify(await platformSnapshot(server)));
-              return;
-            }
             // Only a failed start is retried: a failed request keeps the data already imported.
             backend ??= createBackend(server).then(
               (ready) => {

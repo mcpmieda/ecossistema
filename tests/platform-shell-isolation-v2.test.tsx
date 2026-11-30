@@ -1,16 +1,14 @@
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
-import { PLATFORM_CAPABILITIES } from '../shared/platform-contract';
-import { buildPlatformSnapshot } from '../server/platform/snapshot';
+import { PLATFORM_CAPABILITIES, type PlatformCapability } from '../shared/platform-contract';
 
 const { mounts } = vi.hoisted(() => ({ mounts: vi.fn() }));
 // Render the actual Center/authentication/navigation, replacing only the child workspace.
 vi.mock('../src/platform/pages', async () => {
   const React = await import('react');
   return {
-    LoadingWorkspace: () => <p>Carregando área</p>,
     PageContent: function PageContent({ route }: { route: string }) {
       const [value, setValue] = React.useState('');
       React.useEffect(() => {
@@ -26,12 +24,12 @@ vi.mock('../src/platform/pages', async () => {
     },
   };
 });
-const snapshot = () =>
-  buildPlatformSnapshot(
-    {
-      correlationId: 'synthetic',
-    },
-    PLATFORM_CAPABILITIES,
+/** Only /api/me answers; every other request fails, as the retired opening request could. */
+const onlyIdentity = (capabilities: readonly PlatformCapability[] = PLATFORM_CAPABILITIES) =>
+  vi.fn<typeof fetch>(async (path) =>
+    path === '/api/me'
+      ? Response.json({ authenticated: true, name: 'SYNTHETIC ADMIN', capabilities })
+      : Response.json({}, { status: 503 }),
   );
 // jsdom has no Web Animations, which HeroUI controls may request.
 const animations = Object.getOwnPropertyDescriptor(Element.prototype, 'getAnimations');
@@ -70,14 +68,7 @@ const flush = async () => {
 };
 
 it('uses independent main links without remounting Importação and respects interrupted drafts', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn<typeof fetch>(async (path) =>
-      path === '/api/me'
-        ? Response.json({ authenticated: true, capabilities: PLATFORM_CAPABILITIES })
-        : Response.json(snapshot()),
-    ),
-  );
+  vi.stubGlobal('fetch', onlyIdentity());
   render(<App />);
   const input = await screen.findByRole('textbox', { name: 'workspace-banco-de-notas' });
   const main = within(screen.getByRole('navigation', { name: 'Navegação principal' }));
@@ -94,16 +85,30 @@ it('uses independent main links without remounting Importação and respects int
   // The Conciliação is a tab of the Importação, not an entry of the side column.
   expect(main.queryByRole('link', { name: 'Conciliação' })).toBeNull();
   const block = (event: Event) => event.preventDefault();
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
   window.addEventListener('ecossistema-before-navigation', block);
   try {
+    // An open edit asks once; keeping it leaves the address as it is (MAN-079).
     await user.click(main.getByRole('link', { name: 'Painel do Aluno' }));
+    expect(confirm).toHaveBeenCalledTimes(1);
     expect(window.location.hash).toBe('#/banco-de-notas?area=onedrive');
+    // Ctrl/Cmd+click (a new tab) keeps the edit: it is neither asked nor cancelled (BUG-105).
+    const open = main.getByRole('link', { name: 'Importação' });
+    const clicks: Event[] = [];
+    open.addEventListener('click', (event) => clicks.push(event), { once: true });
+    fireEvent.click(open, { metaKey: true });
+    expect(clicks[0]?.defaultPrevented).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    // Discarding the edit opens the area.
+    confirm.mockReturnValue(true);
+    await user.click(main.getByRole('link', { name: 'Painel do Aluno' }));
+    expect(confirm).toHaveBeenCalledTimes(2);
   } finally {
     window.removeEventListener('ecossistema-before-navigation', block);
   }
   expect(screen.queryByRole('link', { name: 'Acessos e QR' })).toBeNull();
   expect(screen.queryByRole('tab', { name: 'Acessos e QR' })).toBeNull();
-  await user.click(main.getByRole('link', { name: 'Painel do Aluno' }));
+  expect(window.location.hash).toBe('#/painel-do-aluno');
   // The header links navigate by address; the side column still lists areas only.
   const sections = within(
     await screen.findByRole('navigation', { name: 'Seções de Painel do Aluno' }),
@@ -115,66 +120,15 @@ it('uses independent main links without remounting Importação and respects int
   expect(main.queryByRole('link', { name: 'Conciliação' })).toBeNull();
 });
 
-it.each([503, 401])(
-  'handles status %i on a return to the window without remounting work or substituting permissions',
-  async (status) => {
-    let clock = Date.now();
-    vi.spyOn(Date, 'now').mockImplementation(() => clock);
-    let resolve!: (response: Response) => void;
-    const waiting = new Promise<Response>((done) => {
-      resolve = done;
-    });
-    let bootstraps = 0;
-    const fetcher = vi.fn<typeof fetch>(async (path) => {
-      if (path === '/api/me')
-        return Response.json({
-          authenticated: true,
-          name: 'SYNTHETIC ADMIN',
-          capabilities: PLATFORM_CAPABILITIES,
-        });
-      if (path === '/api/platform/bootstrap')
-        return ++bootstraps === 1 ? Response.json(snapshot()) : waiting;
-      if (path === '/api/gradebook/view-preferences')
-        return Response.json({ contractVersion: 1, state: 'ready', views: {} });
-      throw new Error('Unexpected synthetic request');
-    });
-    vi.stubGlobal('fetch', fetcher);
-    render(<App />);
-    const input = await screen.findByRole('textbox', { name: 'workspace-banco-de-notas' });
-    await userEvent.type(input, 'unsaved local work');
-    expect(mounts).toHaveBeenCalledTimes(1);
-    // A return to the window reads the modules again, 2 min after the last reading at the soonest.
-    clock += 120_000;
-    await act(async () => {
-      window.dispatchEvent(new Event('focus'));
-      await flush();
-    });
-    expect(bootstraps).toBe(2);
-    await act(async () => {
-      resolve(Response.json({}, { status }));
-      await flush();
-    });
-    if (status === 503) {
-      expect(screen.getByRole('textbox', { name: 'workspace-banco-de-notas' })).toBe(input);
-      expect((input as HTMLInputElement).value).toBe('unsaved local work');
-      expect(mounts).toHaveBeenCalledTimes(1);
-    } else {
-      expect(screen.queryByRole('textbox', { name: 'workspace-banco-de-notas' })).toBeNull();
-      expect(screen.getByText(/Sua autorização precisa ser verificada novamente/u)).toBeTruthy();
-    }
-    // No retry and no second read.
-    expect(bootstraps).toBe(2);
-  },
-);
-it('opens every page from the native bootstrap alone: nothing is read from SharePoint (#1473, #1490)', async () => {
-  const fetcher = vi.fn<typeof fetch>(async (path) => {
-    if (path === '/api/me')
-      return Response.json({ authenticated: true, capabilities: PLATFORM_CAPABILITIES });
-    return Response.json(snapshot());
-  });
+it('opens the Centro from /api/me alone: no other request can keep it from opening (D20)', async () => {
+  const fetcher = onlyIdentity();
   vi.stubGlobal('fetch', fetcher);
   render(<App />);
   expect(await screen.findByRole('textbox', { name: 'workspace-banco-de-notas' })).toBeTruthy();
+  expect(screen.queryByText('Não foi possível carregar o Centro')).toBeNull();
+  const main = within(screen.getByRole('navigation', { name: 'Navegação principal' }));
+  for (const area of ['Banco de notas', 'Importação', 'Painel do Aluno', 'Saúde', 'Configurações'])
+    expect(main.getByRole('link', { name: area })).toBeTruthy();
   await act(async () => {
     window.location.hash = '#/operacao';
     window.dispatchEvent(new Event('hashchange'));
@@ -187,26 +141,66 @@ it('opens every page from the native bootstrap alone: nothing is read from Share
     await flush();
   });
   expect(await screen.findByRole('textbox', { name: 'workspace-configuracoes' })).toBeTruthy();
-  expect(
-    fetcher.mock.calls
-      .filter(([path]) => String(path).startsWith('/api/platform/'))
-      .map(([path]) => path),
-  ).toEqual(['/api/platform/bootstrap']);
+  expect(fetcher.mock.calls.map(([path]) => String(path))).not.toContain('/api/platform/bootstrap');
+});
+
+it('a return to the window reads only the identity again and keeps unsaved work', async () => {
+  let clock = Date.now();
+  vi.spyOn(Date, 'now').mockImplementation(() => clock);
+  const fetcher = onlyIdentity();
+  vi.stubGlobal('fetch', fetcher);
+  render(<App />);
+  const input = await screen.findByRole('textbox', { name: 'workspace-banco-de-notas' });
+  await userEvent.type(input, 'unsaved local work');
+  const identityReads = () => fetcher.mock.calls.filter(([path]) => path === '/api/me').length;
+  const before = identityReads();
+  clock += 120_000;
+  await act(async () => {
+    window.dispatchEvent(new Event('focus'));
+    await flush();
+  });
+  expect(identityReads()).toBe(before + 1);
+  expect(screen.getByRole('textbox', { name: 'workspace-banco-de-notas' })).toBe(input);
+  expect((input as HTMLInputElement).value).toBe('unsaved local work');
+  expect(mounts).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  [
+    ['platform.snapshot.read', 'area.painel-do-aluno'],
+    ['Importação', 'Painel do Aluno'],
+    // The Conciliação comes with the Painel do Aluno grant, under the Importação.
+    '#/banco-de-notas?area=reconciliation',
+  ],
+  [['platform.snapshot.read', 'area.saude'], ['Saúde'], '#/operacao'],
+  [
+    ['platform.snapshot.read', 'area.desempenho'],
+    ['Banco de notas'],
+    '#/banco-de-notas?area=performance',
+  ],
+] as const)(
+  'a person given %j sees only those areas and an address outside them leads to the first (#1513)',
+  async (capabilities, areas, first) => {
+    window.history.replaceState(null, '', '/#/configuracoes');
+    vi.stubGlobal('fetch', onlyIdentity(capabilities));
+    render(<App />);
+    const main = within(await screen.findByRole('navigation', { name: 'Navegação principal' }));
+    const titles = main.getAllByRole('link').map((link) => link.getAttribute('title'));
+    expect(titles.filter(Boolean)).toEqual(areas);
+    await vi.waitFor(() => expect(window.location.hash).toBe(first));
+  },
+);
+
+it('a person without the Centro capability gets the restricted screen and no area', async () => {
+  vi.stubGlobal('fetch', onlyIdentity(['platform.health.read']));
+  render(<App />);
+  expect(await screen.findByText('Você não tem acesso a esta área')).toBeTruthy();
+  expect(screen.queryByRole('navigation', { name: 'Navegação principal' })).toBeNull();
+  expect(mounts).not.toHaveBeenCalled();
 });
 
 it('keeps the keyboard inside the phone drawer, closes it on Escape and gives focus back', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn<typeof fetch>(async (path) =>
-      path === '/api/me'
-        ? Response.json({
-            authenticated: true,
-            name: 'SYNTHETIC ADMIN',
-            capabilities: PLATFORM_CAPABILITIES,
-          })
-        : Response.json(snapshot()),
-    ),
-  );
+  vi.stubGlobal('fetch', onlyIdentity());
   render(<App />);
   await screen.findByRole('textbox', { name: 'workspace-banco-de-notas' });
   const user = userEvent.setup();
