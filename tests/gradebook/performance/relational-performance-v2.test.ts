@@ -1328,4 +1328,10 @@ it('wraps PDF text at word boundaries and splits only a word wider than the colu
   expect(wrapPdfTextV1('Curto', 12, measure)).toEqual(['Curto']);
   expect(wrapPdfTextV1('ab 123456789', 6, measure)).toEqual(['ab', '123456', '789']);
   expect(wrapPdfTextV1('', 12, measure)).toEqual(['']);
+  // Proportional font: the word moved after the last space is measured again with the next char.
+  const proportional = (text: string) =>
+    [...text].reduce((sum, char) => sum + ({ i: 1, ' ': 1, W: 3 }[char] ?? 2), 0);
+  const lines = wrapPdfTextV1('i aaaaWbb', 10, proportional);
+  expect(lines).toEqual(['i', 'aaaa', 'Wbb']);
+  for (const line of lines) expect(proportional(line)).toBeLessThanOrEqual(10);
 });

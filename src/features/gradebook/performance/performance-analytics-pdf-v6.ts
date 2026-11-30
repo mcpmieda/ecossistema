@@ -19,9 +19,16 @@ export function wrapPdfTextV1(
   for (const char of content) {
     if (current && measure(current + char) > width) {
       const space = char === ' ' ? current.length : current.lastIndexOf(' ');
-      result.push((space > 0 ? current.slice(0, space) : current).trim());
-      current = space > 0 ? current.slice(space + 1) : '';
+      if (space > 0) {
+        result.push(current.slice(0, space).trim());
+        current = current.slice(space + 1);
+      }
       if (char === ' ') continue;
+      // The moved word still does not fit with the next char: it is wider than the column.
+      if (current && measure(current + char) > width) {
+        result.push(current.trim());
+        current = '';
+      }
     }
     current += char;
   }

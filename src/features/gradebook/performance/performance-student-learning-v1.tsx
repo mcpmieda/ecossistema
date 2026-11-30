@@ -216,8 +216,7 @@ export function PerformanceStudentLearningV1({
           action={
             <AnalyticsHintV6 label="Sobre Quantitativo e qualitativo do aluno">
               Compara os mesmos componentes deste aluno. Quantitativo: as duas avaliações, antes da
-              recuperação paralela. Qualitativo: atividades e participação. A diferença não explica,
-              sozinha, sua causa.
+              recuperação paralela. Qualitativo: atividades e participação.
             </AnalyticsHintV6>
           }
           footer={<span>Componentes comparados: {dimensions?.components ?? 0}.</span>}
@@ -252,8 +251,7 @@ export function PerformanceStudentLearningV1({
           title="Onde olhar primeiro"
           action={
             <AnalyticsHintV6 label="Sobre Onde olhar primeiro">
-              Destaques das notas atuais e das mudanças entre trimestres. Servem para abrir o
-              detalhe, não para diagnosticar o aluno.
+              Destaques das notas atuais e das mudanças entre trimestres.
             </AnalyticsHintV6>
           }
           footer={

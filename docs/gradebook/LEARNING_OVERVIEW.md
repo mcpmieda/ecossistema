@@ -60,7 +60,9 @@ Decisão D16 do responsável (29/11/2026, MAN-005, MAN-056, MAN-058): ressalvas,
 - **Base dos indicadores:** nos resultados e na participação, instrumentos exigidos em branco contam como não feitos e somam zero (BN-DEC-042), sem alterar os dados originais. A participação usa instrumentos com pontuação máxima válida e é comparada entre trimestres mesmo com campos em branco; instrumentos sem escala válida ficam fora do percentual. Avaliações e atividades para revisar consideram apenas notas lançadas.
 - **Recuperação paralela:** o ganho médio descreve a nota, não prova a causa da melhora. Aplicabilidade e substituição da recuperação vêm do núcleo acadêmico (ver `PERFORMANCE_ANALYTICS_V6.md`).
 - **Situação nas notas:** como todo resultado é final desde a BN-DEC-042, quase nenhum aluno fica sem conclusão.
-- **Escopo:** as notas são calculadas para acompanhamento, não para diagnóstico do aluno (ver “Escopo e limites”).
+- **Escopo:** as notas são calculadas para acompanhamento, não para diagnóstico do aluno (ver “Escopo e limites”). Os destaques “Onde olhar primeiro” do aluno servem para abrir o detalhe, não para diagnosticá-lo.
+- **Quantitativo × qualitativo:** na turma e no aluno, a diferença mostra onde o desempenho é maior, não o motivo; sozinha, não explica sua causa.
+- **Participação avaliada:** resume as notas de participação dadas pelos professores; não mede presença nem comportamento.
 - A dica “Desempenho atual” do aluno dizia que nota ausente não conta como zero, ao contrário da BN-DEC-042; passou a usar o mesmo texto do indicador da turma (instrumento em branco conta como não feito).
 
 ## Validação e evidências

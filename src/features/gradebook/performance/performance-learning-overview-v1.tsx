@@ -581,7 +581,6 @@ export function PerformanceLearningOverviewV1({
                   ? `Nesta turma: ${percent(learning.dimensions.qualitativePercent)} − ${percent(learning.dimensions.quantitativePercent)} = ${delta(learning.dimensions.gapPP)}, em ${learning.dimensions.students} alunos.`
                   : undefined
               }
-              note="A diferença mostra onde a turma vai melhor, não o motivo."
             />
           }
         >
@@ -626,7 +625,6 @@ export function PerformanceLearningOverviewV1({
                 'Tira-se a média entre os alunos.',
               ]}
               result={`Nesta turma: ${learning?.participation.students ?? 0} alunos, ${learning?.participation.recorded ?? 0} notas = ${percent(learning?.participation.percent ?? null)}.`}
-              note="Não mede presença nem comportamento."
             />
           }
         >

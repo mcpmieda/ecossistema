@@ -226,7 +226,12 @@ it('names a lowest result only when it is below the best one', () => {
   }).value;
   render(<PerformanceAnalyticsWorkspaceV6 {...model} value={value} />);
   const learning = screen.getByTestId('performance-student-learning-v1');
-  const best = within(learning).getByText('Melhor resultado atual').closest('button');
-  const lowest = within(learning).getByText('Menor resultado atual').closest('button');
-  expect(best?.textContent).not.toBe(lowest?.textContent);
+  // The value alone ("Componente · 45%"), without the highlight label.
+  const valueOf = (label: string) =>
+    within(learning).getByText(label).closest('button')?.querySelector('strong')?.textContent ?? '';
+  const percentOf = (text: string) => Number(/([\d,]+)%/.exec(text)?.[1]?.replace(',', '.'));
+  const best = valueOf('Melhor resultado atual');
+  const lowest = valueOf('Menor resultado atual');
+  expect(lowest).not.toBe(best);
+  expect(percentOf(lowest)).toBeLessThan(percentOf(best));
 });
