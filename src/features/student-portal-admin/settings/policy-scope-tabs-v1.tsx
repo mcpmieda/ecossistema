@@ -1,4 +1,5 @@
 import {
+  createContext,
   useCallback,
   useEffect,
   useRef,
@@ -12,6 +13,7 @@ import {
   SHIFT_LABELS_V1,
   type PolicyScopeV1,
 } from '../../../../shared/student-portal-contracts/core-v1';
+import type { ShiftSummaryV1 } from '../../../../shared/student-portal-contracts/admin-read-v2';
 import type { PortalAdminReadClientV2 } from '../accounts/accounts-client-v2';
 import { useAccountsReadV1 } from '../accounts/accounts-read-v1';
 import { AccountsErrorV1 } from '../accounts/accounts-presentation-v1';
@@ -26,8 +28,8 @@ type Props = ComponentProps<typeof ClassTabsV1> & {
   onShiftChange: (shift: ShiftV1 | null) => void;
 };
 
-/** Turnos only select policy scope; account and publication operations keep their own scopes. */
-export function PolicyScopeTabsV1({ reader, selectedShift, onShiftChange, ...props }: Props) {
+/** The school's shifts and their classes. */
+export function useShiftsReadV1(reader: PortalAdminReadClientV2) {
   const load = useCallback(
     async (signal: AbortSignal) => {
       const result = await reader.query(
@@ -44,8 +46,22 @@ export function PolicyScopeTabsV1({ reader, selectedShift, onShiftChange, ...pro
     },
     [reader],
   );
-  const read = useAccountsReadV1(load);
-  const shifts = read.state.state === 'ready' ? read.state.data : [];
+  return useAccountsReadV1(load);
+}
+
+/**
+ * The shifts these tabs read, for the shift's notice in the policies below them (one read):
+ * null while reading, undefined outside the tabs.
+ */
+export const PolicyShiftsContextV1 = createContext<readonly ShiftSummaryV1[] | null | undefined>(
+  undefined,
+);
+
+/** Turnos only select policy scope; account and publication operations keep their own scopes. */
+export function PolicyScopeTabsV1({ reader, selectedShift, onShiftChange, ...props }: Props) {
+  const read = useShiftsReadV1(reader);
+  const items = read.state.state === 'ready' ? read.state.data : null;
+  const shifts = items ?? [];
   const unavailableSelection = useRef<ShiftV1 | null>(null);
   useEffect(() => {
     if (read.state.state !== 'ready' || read.state.refreshError) return;
@@ -120,7 +136,9 @@ export function PolicyScopeTabsV1({ reader, selectedShift, onShiftChange, ...pro
           />
         ) : null}
         <LiveReadNoticeV1 failed={Boolean(read.refreshError)} />
-        {props.children}
+        <PolicyShiftsContextV1.Provider value={items}>
+          {props.children}
+        </PolicyShiftsContextV1.Provider>
       </Tabs.Panel>
     </Tabs>
   );

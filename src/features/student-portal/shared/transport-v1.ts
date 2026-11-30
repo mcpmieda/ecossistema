@@ -42,7 +42,8 @@ export function hasPortalNoStoreV1(headers: Headers): boolean {
     .some((value) => value.trim().toLowerCase() === 'no-store');
 }
 
-function retryDelay(header: string | null): number | undefined {
+/** Seconds a Retry-After header asks to wait, bounded to one day. */
+export function retryAfterSecondsV1(header: string | null): number | undefined {
   if (!header) return undefined;
   const seconds = /^\d+$/u.test(header)
     ? Number(header)
@@ -139,7 +140,7 @@ export function createPortalTransportV1(options: PortalTransportOptionsV1 = {}) 
     }
     signal?.throwIfAborted();
     if (response.status === 401) options.onUnauthorized?.();
-    const delay = retryDelay(response.headers.get('Retry-After'));
+    const delay = retryAfterSecondsV1(response.headers.get('Retry-After'));
     let value: unknown;
     try {
       if (!response.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))

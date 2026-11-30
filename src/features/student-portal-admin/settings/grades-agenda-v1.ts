@@ -4,8 +4,8 @@ import {
   type EffectiveSettingsV1,
 } from '../../../../shared/student-portal-contracts/policy-v1';
 import {
-  combineAccessPlansV1,
-  legacyAccessPlanV1,
+  finalPlanV1,
+  periodPlanV1,
   settleAccessPlanV1,
   type AccessPlanV1,
 } from '../../../../shared/student-portal-contracts/access-schedule-v1';
@@ -20,54 +20,9 @@ export type GradePeriodV1 = (typeof PERIODS_V1)[number];
 export type GradeKeyV1 = GradePeriodV1 | 'final';
 type ValueV1 = EffectiveSettingsV1['value'];
 
-/** Same period starts as the server (calendar-v1 periodStartV1). */
-function periodStartV1(calendar: CalendarV1, period: GradePeriodV1): string | null {
-  if (period === 'T1') return calendar.yearStartsAt;
-  if (period === 'T2') return calendar.t2StartsAt ?? calendar.t1EndsAt;
-  if (period === 'T3') return calendar.t3StartsAt ?? calendar.t2EndsAt;
-  return calendar.recoveriesStartAt;
-}
-
-/**
- * The older rule for one period — allowed, inside the single schedule, from its start — as a plan.
- * Same as the server (calendar-v1 periodDisclosureV1): the Liberar/Ocultar agenda starting shown,
- * and only from the period's start, so an Ocultar before that start keeps the period hidden.
- */
-function legacyPeriodPlanV1(value: ValueV1, period: GradePeriodV1): AccessPlanV1 {
-  const { calendar, allowedPeriods } = value;
-  const disclosure = calendar.disclosure;
-  if (disclosure.mode === 'agenda') return disclosure.periods[period];
-  const included = disclosure.mode === 'per-period' || disclosure.periods.includes(period);
-  const start = periodStartV1(calendar, period);
-  if (!allowedPeriods.includes(period) || !included || start === null)
-    return { enabled: false, schedule: [] };
-  const at = disclosure.mode === 'single' ? disclosure.at : disclosure.at[period];
-  const end =
-    (disclosure.mode === 'single' ? disclosure.endsAt : disclosure.endsAt?.[period]) ?? null;
-  const schedule = [
-    ...(at === null ? [] : [{ at: Date.parse(at), action: 'open' as const }]),
-    ...(end === null ? [] : [{ at: Date.parse(end), action: 'close' as const }]),
-  ]
-    .sort((left, right) => left.at - right.at)
-    .map((event) => ({ at: new Date(event.at).toISOString(), action: event.action }));
-  const fromStart: AccessPlanV1 = {
-    enabled: false,
-    schedule: [{ at: new Date(Date.parse(start)).toISOString(), action: 'open' }],
-  };
-  return combineAccessPlansV1({ enabled: true, schedule }, fromStart);
-}
-
+/** What students see of a period or of the annual result, as the server decides it. */
 export function gradePlanOfV1(value: ValueV1, key: GradeKeyV1): AccessPlanV1 {
-  if (key !== 'final') return legacyPeriodPlanV1(value, key);
-  const calendar = value.calendar;
-  if (calendar.finalAgenda) return calendar.finalAgenda;
-  // Older rule: switch on and shown from its date, until its optional end.
-  const at = calendar.finalDisclosureAt;
-  if (!value.showFinalResult || at === null) return { enabled: false, schedule: [] };
-  const end = calendar.finalDisclosureEndsAt ?? null;
-  return end === null
-    ? { enabled: false, schedule: [{ at: new Date(Date.parse(at)).toISOString(), action: 'open' }] }
-    : legacyAccessPlanV1(true, at, end);
+  return key === 'final' ? finalPlanV1(value) : periodPlanV1(value, key);
 }
 
 /** Whether the tab still reads the older dates (saving converts them). */

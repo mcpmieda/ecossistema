@@ -2,10 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_CALENDAR_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
 import {
-  calendarDraftV1,
-  parseCalendarDraftV1,
-} from '../../../../src/features/student-portal-admin/settings/calendar-draft-v1';
-import {
   calendarInputV1,
   calendarChangeLabelV1,
   calendarInstantV1,
@@ -29,18 +25,6 @@ describe('settings drafts keep the contract and São Paulo time', () => {
       '2026-09-13T12:00:00.1',
     ])
       expect(() => calendarInstantV1(input)).toThrow();
-  });
-  it('does not infer any institutional dates from an empty calendar', () => {
-    expect(parseCalendarDraftV1(calendarDraftV1(EMPTY_CALENDAR_V1))).toEqual(EMPTY_CALENDAR_V1);
-  });
-  it('uses the shared schema for chronology and allows null draft milestones', () => {
-    const draft = calendarDraftV1(EMPTY_CALENDAR_V1);
-    draft.dates.yearStartsAt = '2026-03-01T00:00';
-    draft.dates.t1EndsAt = '2026-02-01T00:00';
-    expect(() => parseCalendarDraftV1(draft)).toThrow();
-    draft.dates.t1EndsAt = '';
-    draft.dates.finalDisclosureAt = '2026-12-23T08:00';
-    expect(parseCalendarDraftV1(draft).finalDisclosureAt).toBe('2026-12-23T11:00:00Z');
   });
   it('reports changed past dates for review, including removal, without deciding access', () => {
     const previous = { ...EMPTY_CALENDAR_V1, yearStartsAt: '2026-02-23T03:00:00Z' };

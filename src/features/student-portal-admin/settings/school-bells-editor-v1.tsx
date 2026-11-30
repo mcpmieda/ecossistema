@@ -22,6 +22,7 @@ import {
 } from '../../../../shared/student-portal-contracts/school-bells-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
+import { useDraftNavigationGuardV1 } from '../../../shared/forms/draft-navigation-v1';
 import './school-bells-editor-v1.css';
 
 /*
@@ -156,10 +157,10 @@ export function SchoolBellsEditorV1({
         if (!bellDayV1.safeParse(draft[id][weekday]).success) days.add(`${id}:${weekday}`);
     return days;
   }, [draft]);
-  const changed =
-    !!draft &&
-    !!saved &&
-    (saved.version === 0 || JSON.stringify(draft) !== JSON.stringify(saved.bells));
+  const edited = !!draft && !!saved && JSON.stringify(draft) !== JSON.stringify(saved.bells);
+  // Nothing saved yet: the official sheets on screen can be saved as they are.
+  const changed = edited || saved?.version === 0;
+  useDraftNavigationGuardV1(canWrite && (edited || state === 'saving'));
 
   const editDay = (weekday: WeekdayV1, change: (items: BellItemV1[]) => BellItemV1[]) => {
     if (!canWrite || state !== 'ready') return;
@@ -246,11 +247,7 @@ export function SchoolBellsEditorV1({
         <Card.Header className="pa-school-bells__head">
           <div>
             <Card.Title id="pa-school-bells-title">Horário de cada aula</Card.Title>
-            <Card.Description>
-              Vale para a escola inteira. O Portal mostra a hora de cada aula, o intervalo e a
-              parada no lugar certo e a aula de agora. A ordem se ajusta sozinha pela hora de
-              início.
-            </Card.Description>
+            <Card.Description>Vale para a escola inteira.</Card.Description>
           </div>
           <ToggleButtonGroup
             aria-label="Turno"
@@ -277,8 +274,8 @@ export function SchoolBellsEditorV1({
               <Alert.Indicator />
               <Alert.Content>
                 <Alert.Description>
-                  Estes são os horários de 2026 (folhas de 22/06). Confira e clique em Salvar
-                  horários para valerem no Portal.
+                  Estes são os horários de 2026. Confira e clique em Salvar horários para valerem no
+                  Portal.
                 </Alert.Description>
               </Alert.Content>
             </Alert>

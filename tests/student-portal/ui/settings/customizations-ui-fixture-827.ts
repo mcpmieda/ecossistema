@@ -94,7 +94,22 @@ export function customizationsUiFixture827(count = 1) {
       updatedAt: at,
     };
   }
+  const catalog = {
+    contractVersion: 2,
+    state: 'ready',
+    operation: 'search',
+    context: { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 },
+    items: [
+      {
+        entity: { kind: 'class-group', id: 753001, label: 'SYNTHETIC CLASS A' },
+        description: null,
+      },
+    ],
+    nextOffset: null,
+  };
   const fetcher: PortalFetchV1 = async (path, init) => {
+    // The class catalog is the Gradebook's own HTTP boundary, read through the same fetcher.
+    if (path === '/api/gradebook/operational-workspace') return accountJsonV1(catalog);
     if (path === '/api/me')
       return accountJsonV1({
         authenticated: true,
@@ -249,18 +264,5 @@ export function customizationsUiFixture827(count = 1) {
       });
     throw new Error('Unexpected synthetic customization query: ' + input.operation);
   };
-  const catalog = {
-    contractVersion: 2,
-    state: 'ready',
-    operation: 'search',
-    context: { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 },
-    items: [
-      {
-        entity: { kind: 'class-group', id: 753001, label: 'SYNTHETIC CLASS A' },
-        description: null,
-      },
-    ],
-    nextOffset: null,
-  };
-  return { state, fetcher, catalog, accounts, queries, commands, bodies, row };
+  return { state, fetcher, accounts, queries, commands, bodies, row };
 }

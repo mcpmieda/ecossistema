@@ -60,8 +60,8 @@ const StudentAccountsV1 = preloadedSectionV1(() =>
 const StudentCredentialsV1 = preloadedSectionV1(() =>
   import('./credentials/student-credentials-v1').then((module) => module.StudentCredentialsV1),
 );
-const StudentSettingsV1 = preloadedSectionV1(() =>
-  import('./settings/student-settings-v1').then((module) => module.StudentSettingsV1),
+const LinkClosureV1 = preloadedSectionV1(() =>
+  import('./settings/link-closure-v1').then((module) => module.LinkClosureV1),
 );
 const StudentSessionsV1 = preloadedSectionV1(() =>
   import('./sessions/student-sessions-v1').then((module) => module.StudentSessionsV1),
@@ -88,7 +88,7 @@ const PANEL_SECTIONS_V1 = [
   StudentSessionsV1,
   AuditWorkspaceV1,
   StudentAuditV1,
-  StudentSettingsV1,
+  LinkClosureV1,
   StudentCredentialsV1,
   CustomizationTargetV1,
 ];
@@ -100,7 +100,7 @@ if (typeof window !== 'undefined') {
   else if (opened === 'sessions') StudentSessionsV1.preload();
   else if (opened === 'audit') AuditWorkspaceV1.preload();
   else if (opened === 'policies') StudentPoliciesV1.preload();
-  else if (opened === 'settings') StudentSettingsV1.preload();
+  else if (opened === 'settings') LinkClosureV1.preload();
   else StudentOverviewV1.preload();
 }
 const sectionFallback = (
@@ -255,13 +255,7 @@ function sectionContentV1({
       return (
         <>
           {common.platformSettings ? <PublicDemoControlV1 canWrite={common.canWrite} /> : null}
-          <StudentSettingsV1
-            client={common.client}
-            scope={SCHOOL}
-            scopeLabel="Toda a escola · 2026"
-            canWrite={common.canWrite}
-            area="general"
-          />
+          {common.canWrite ? <LinkClosureV1 client={common.client} /> : null}
         </>
       );
     default:

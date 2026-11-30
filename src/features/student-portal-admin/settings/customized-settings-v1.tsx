@@ -12,12 +12,17 @@ import { ContinuousEndV1, useContinuousReadV1 } from '../shared/continuous-read-
 import { InfoV1 } from '../shared/info-v1';
 import { StudentAvatarV1 } from '../shared/student-avatar-v1';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
-import { SETTINGS_LABELS_V1, settingsScopeKeyV1, type SettingsFieldV1 } from './settings-values-v1';
+import {
+  SETTINGS_LABELS_V1,
+  booleanLabelsV1,
+  periodLabelV1,
+  settingsScopeKeyV1,
+  type SettingsFieldV1,
+} from './settings-values-v1';
 import { allowDraftNavigationV1 } from '../../../shared/forms/draft-navigation-v1';
 import { CustomizationResetV1 } from './customization-reset-v1';
 import { useDebouncedSearchV1 } from '../shared/debounced-search-v1';
 import {
-  customizationPeriodV1,
   customizationResetChoicesV1,
   publicationDifferenceV1,
   type OpenCustomizationV1,
@@ -30,20 +35,13 @@ type Props = {
   scope: ScopeV1;
   onOpen: OpenCustomizationV1;
 };
-const valueLabel = (value: unknown) => {
-  if (typeof value === 'boolean') {
-    if (value) {
-      return 'Ativado';
-    }
-    return 'Desativado';
-  }
+const valueLabel = (field: SettingsFieldV1, value: unknown) => {
+  if (typeof value === 'boolean') return booleanLabelsV1(field)[value ? 0 : 1];
   if (Array.isArray(value) && value.some((item) => typeof item === 'object')) {
     return `${value.length} ${value.length === 1 ? 'agendamento' : 'agendamentos'}`;
   }
   if (Array.isArray(value)) {
-    return (
-      value.map((period) => customizationPeriodV1(String(period))).join(', ') || 'Nenhum período'
-    );
+    return value.map((period) => periodLabelV1(String(period))).join(', ') || 'Nenhum período';
   }
   return 'Personalizado';
 };
@@ -141,7 +139,9 @@ function CustomizedSettingsScopeV1({ reader, client, canWrite, scope, onOpen }: 
                           aria-label={`Abrir personalizações de ${row.label}`}
                           onPress={() => open(row)}
                         >
-                          <StudentAvatarV1 id={row.id} />
+                          {row.scope.kind === 'account' ? (
+                            <StudentAvatarV1 id={row.scope.accountId} />
+                          ) : null}
                           <span className="pa-custom-owner">
                             <strong>{row.label}</strong>
                             <small>{ownerNoteV1(row)}</small>
@@ -161,9 +161,9 @@ function CustomizedSettingsScopeV1({ reader, client, canWrite, scope, onOpen }: 
                           {(Object.keys(row.value ?? {}) as SettingsFieldV1[]).map((field) => (
                             <p key={field}>
                               <strong>{SETTINGS_LABELS_V1[field]}:</strong>{' '}
-                              {valueLabel(row.value![field])}
+                              {valueLabel(field, row.value![field])}
                               {' · Padrão aplicável: '}
-                              {valueLabel(row.inheritedValue![field])}
+                              {valueLabel(field, row.inheritedValue![field])}
                             </p>
                           ))}
                           {row.blocked ? (

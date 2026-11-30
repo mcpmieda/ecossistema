@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button, Card, Chip, Label, Switch } from '@heroui/react';
 import { Award, CalendarClock, Eye, EyeOff, Info } from 'lucide-react';
 import {
@@ -9,7 +9,6 @@ import {
   accessOpenAtV1,
   anticipateAccessV1,
   nextAccessChangeV1,
-  settleAccessPlanV1,
   type AccessEventV1,
   type AccessPlanV1,
 } from '../../../../shared/student-portal-contracts/access-schedule-v1';
@@ -26,10 +25,9 @@ import {
 import {
   ScheduleEditorV1,
   parseScheduleRowsV1,
-  scheduleRowsKeyV1,
-  scheduleRowsOfV1,
   scheduleWhenV1,
   useScheduleClockV1,
+  useScheduleRowsV1,
 } from './schedule-editor-v1';
 
 type OverrideV1 = ReturnType<typeof settingsOverrideV1.parse>;
@@ -141,24 +139,8 @@ export function GradeShowV1({
   const now = useScheduleClockV1();
   const plan = useMemo(() => gradePlanOfV1(settings.value, gradeKey), [settings, gradeKey]);
   const fromCalendar = gradesFromCalendarV1(settings.value, gradeKey);
-  // Settled again once an action happens while the page is open, so it leaves the rows.
-  const happened = plan.schedule.filter((event) => Date.parse(event.at) <= now).length;
-  const saved = useMemo(
-    () =>
-      settleAccessPlanV1(plan, happened ? Date.parse(plan.schedule[happened - 1]!.at) : Date.now()),
-    [plan, happened],
-  );
-  const sourceRows = useMemo(() => scheduleRowsOfV1(saved.schedule), [saved]);
-  const [rows, setRows] = useState(sourceRows);
-  const sourceKey = scheduleRowsKeyV1(sourceRows);
-  const precedingSource = useRef(sourceKey);
-  useEffect(() => {
-    const wasDirty = scheduleRowsKeyV1(rows) !== precedingSource.current;
-    precedingSource.current = sourceKey;
-    if (!wasDirty) setRows(sourceRows);
-  }, [sourceRows, sourceKey]);
+  const { saved, rows, setRows, dirty, pending } = useScheduleRowsV1(plan, now);
   const [error, setError] = useState<string | null>(null);
-  const dirty = scheduleRowsKeyV1(rows) !== scheduleRowsKeyV1(sourceRows);
   const dirtyKey = 'grades:' + gradeKey;
   useEffect(() => {
     onDirtyChange(dirtyKey, dirty);
@@ -197,13 +179,7 @@ export function GradeShowV1({
     try {
       const current = Date.now();
       // Saved actions that already happened are part of the state now, not pending rows.
-      const done = scheduleRowsOfV1(
-        plan.schedule.filter((event) => Date.parse(event.at) <= current),
-      );
-      const pending = rows.filter(
-        (row) => !done.some((item) => item.at === row.at && item.action === row.action),
-      );
-      const schedule: AccessEventV1[] = parseScheduleRowsV1(pending, current);
+      const schedule: AccessEventV1[] = parseScheduleRowsV1(pending(current), current);
       setError(null);
       submit({ enabled: accessOpenAtV1(plan, current), schedule });
     } catch (error_) {

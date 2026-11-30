@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { instantV1 } from './core-v1';
+import { instantV1, type periodV1 } from './core-v1';
+import type { settingsValueV1 } from './policy-v1';
 
 /*
  * Agendamentos de acesso. Each level (school, class, student) may keep
@@ -115,4 +116,78 @@ export function settleAccessPlanV1(plan: AccessPlanV1, time: number): AccessPlan
     enabled: accessOpenAtV1(plan, time),
     schedule: plan.schedule.filter((event) => Date.parse(event.at) > time),
   };
+}
+
+/*
+ * What the server enforces and the admin shows, from one policy value. The server decides; the
+ * admin reads the same plans to say what students see now and what changes next.
+ */
+type PolicyValueV1 = z.infer<typeof settingsValueV1>;
+type PeriodV1 = z.infer<typeof periodV1>;
+const openFromV1 = (at: string): AccessPlanV1 => ({
+  enabled: false,
+  schedule: [{ at: new Date(Date.parse(at)).toISOString(), action: 'open' }],
+});
+
+/** A level's access: its switch and schedules, or the older Calendário window read as a plan. */
+export function accessPlanOfV1(value: PolicyValueV1): AccessPlanV1 {
+  if (value.accessSchedule !== null)
+    return { enabled: value.accessEnabled, schedule: value.accessSchedule };
+  const calendar = value.calendar;
+  return legacyAccessPlanV1(
+    value.accessEnabled,
+    calendar.accessStartsAt ?? calendar.yearStartsAt,
+    calendar.accessEndsAt ?? calendar.yearEndsAt,
+  );
+}
+
+/** A period's start: a 2nd or 3rd trimester without its own start begins at the previous end. */
+export function periodStartV1(calendar: PolicyValueV1['calendar'], period: PeriodV1) {
+  if (period === 'T1') return calendar.yearStartsAt;
+  if (period === 'T2') return calendar.t2StartsAt ?? calendar.t1EndsAt;
+  if (period === 'T3') return calendar.t3StartsAt ?? calendar.t2EndsAt;
+  return calendar.recoveriesStartAt;
+}
+
+/**
+ * The older "Liberar notas em" and "Ocultar notas em" (instants in ms) as a plan that starts shown:
+ * before a Liberar the grades wait hidden, an Ocultar hides them, and with neither they show.
+ */
+export function disclosurePairPlanV1(at: number | null, end: number | null): AccessPlanV1 {
+  const schedule = [
+    ...(at === null ? [] : [{ at, action: 'open' as const }]),
+    ...(end === null ? [] : [{ at: end, action: 'close' as const }]),
+  ]
+    .sort((left, right) => left.at - right.at)
+    .map((event) => ({ at: new Date(event.at).toISOString(), action: event.action }));
+  return { enabled: true, schedule };
+}
+
+/**
+ * A period's grades: its Notas agenda or, on the older dates, allowed and included, shown by the
+ * Liberar/Ocultar pair and only from the period's start (an Ocultar before it keeps it hidden).
+ */
+export function periodPlanV1(value: PolicyValueV1, period: PeriodV1): AccessPlanV1 {
+  const { calendar, allowedPeriods } = value;
+  const disclosure = calendar.disclosure;
+  if (disclosure.mode === 'agenda') return disclosure.periods[period];
+  const included = disclosure.mode === 'per-period' || disclosure.periods.includes(period);
+  const start = periodStartV1(calendar, period);
+  if (!allowedPeriods.includes(period) || !included || start === null)
+    return { enabled: false, schedule: [] };
+  const at = disclosure.mode === 'single' ? disclosure.at : disclosure.at[period];
+  const end =
+    (disclosure.mode === 'single' ? disclosure.endsAt : disclosure.endsAt?.[period]) ?? null;
+  const ms = (instant: string | null) => (instant === null ? null : Date.parse(instant));
+  return combineAccessPlansV1(disclosurePairPlanV1(ms(at), ms(end)), openFromV1(start));
+}
+
+/** The annual result: its own agenda or, on the older rule, the switch from its date to its end. */
+export function finalPlanV1(value: PolicyValueV1): AccessPlanV1 {
+  const calendar = value.calendar;
+  if (calendar.finalAgenda) return calendar.finalAgenda;
+  const at = calendar.finalDisclosureAt;
+  if (!value.showFinalResult || at === null) return { enabled: false, schedule: [] };
+  const end = calendar.finalDisclosureEndsAt ?? null;
+  return end === null ? openFromV1(at) : legacyAccessPlanV1(true, at, end);
 }

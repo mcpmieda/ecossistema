@@ -1,10 +1,9 @@
 import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { CalendarDateTime, parseDateTime, today } from '@internationalized/date';
 import { I18nProvider } from 'react-aria-components';
 import {
   Calendar,
-  Accordion,
   Checkbox,
   CloseButton,
   DateField,
@@ -22,22 +21,20 @@ import {
   CALENDAR_LABELS_V1,
   PERIODS_V1,
   SETTINGS_LABELS_V1,
-  type SettingsFieldV1,
-} from './settings-values-v1';
-import {
-  type CalendarDraftV1,
+  booleanLabelsV1,
+  periodLabelV1,
   type CalendarDateKeyV1,
   type CalendarPeriodV1,
-} from './calendar-draft-v1';
+  type SettingsFieldV1,
+} from './settings-values-v1';
 import { InfoV1 } from '../shared/info-v1';
 import { DurationEditorV1, durationLabelV1, RISK_HELP_V1 } from './security-duration-v1';
 import { RISK_LABELS_V1, type RiskDraftV1, type SettingsDraftV1 } from './settings-draft-v1';
 
 /** A yes/no option in words: the orientation type says what it means, the others on or off. */
 function booleanText(field: SettingsFieldV1, value: unknown) {
-  if (field === 'termClosingConclusive')
-    return value ? 'Trimestre encerrado' : 'Trimestre em andamento';
-  return value ? 'Ativado' : 'Desativado';
+  const [on, off] = booleanLabelsV1(field);
+  return value ? on : off;
 }
 
 export function SettingsCheckboxV1({
@@ -60,44 +57,6 @@ export function SettingsCheckboxV1({
         <Label>{label}</Label>
       </Checkbox.Content>
     </Checkbox>
-  );
-}
-function PeriodsEditorV1({
-  value,
-  onChange,
-  disabled,
-  label,
-}: Readonly<{
-  value: CalendarPeriodV1[];
-  onChange: (periods: CalendarPeriodV1[]) => void;
-  disabled: boolean;
-  label: string;
-}>) {
-  return (
-    <fieldset className="pa-settings-periods">
-      <legend>{label}</legend>
-      <div>
-        {PERIODS_V1.map((period) => (
-          <SettingsCheckboxV1
-            key={period}
-            label={
-              period.startsWith('REC')
-                ? `Recuperação ${period.slice(3)}`
-                : `${period.slice(1)}º trimestre`
-            }
-            selected={value.includes(period)}
-            disabled={disabled}
-            onChange={(selected) =>
-              onChange(
-                PERIODS_V1.filter((candidate) =>
-                  candidate === period ? selected : value.includes(candidate),
-                ),
-              )
-            }
-          />
-        ))}
-      </div>
-    </fieldset>
   );
 }
 export function DateInputV1({
@@ -141,7 +100,7 @@ export function DateInputV1({
         granularity="minute"
         hourCycle={24}
         shouldForceLeadingZeros
-        aria-description="Horário de Brasília. O encerramento ocorre no instante informado."
+        aria-description="Horário de Brasília."
       >
         <Label>{label}</Label>
         <DateField.Group>
@@ -195,134 +154,17 @@ export function DateInputV1({
     </I18nProvider>
   );
 }
-// Opening and closing the Portal moved to Acesso (agendamentos). Older access dates stay stored
-// untouched in the calendar, and still apply to a level that never saved its access card.
-const DATE_GROUPS: { label: string; keys: CalendarDateKeyV1[] }[] = [
-  {
-    label: 'Ano letivo e trimestres',
-    keys: [
-      'enrollmentStartsAt',
-      'yearStartsAt',
-      't1EndsAt',
-      't2StartsAt',
-      't2EndsAt',
-      't3StartsAt',
-      't3EndsAt',
-      'recoveriesStartAt',
-      'yearEndsAt',
-    ],
-  },
-];
-function CalendarSectionV1({
-  label,
-  compact,
-  children,
-}: {
-  label: string;
-  compact: boolean;
-  children: ReactNode;
-}) {
-  return compact ? (
-    <Accordion.Item id={label}>
-      <Accordion.Heading>
-        <Accordion.Trigger>
-          {label}
-          <Accordion.Indicator />
-        </Accordion.Trigger>
-      </Accordion.Heading>
-      <Accordion.Panel>
-        <Accordion.Body>{children}</Accordion.Body>
-      </Accordion.Panel>
-    </Accordion.Item>
-  ) : (
-    <fieldset className="pa-calendar-group">
-      <legend>{label}</legend>
-      {children}
-    </fieldset>
-  );
-}
-function CalendarEditorV1({
-  value,
-  disabled,
-  onChange,
-  compact = false,
-}: Readonly<{
-  value: CalendarDraftV1;
-  disabled: boolean;
-  onChange: (value: CalendarDraftV1) => void;
-  compact?: boolean;
-}>) {
-  const Wrapper = compact ? Accordion : 'div';
-  return (
-    <div className="pa-settings-calendar">
-      {!compact ? (
-        <div className="pa-calendar-zone">
-          <span>Horário de Brasília</span>
-          <InfoV1 label="Sobre os horários">
-            Início incluído. No horário de encerramento, o período termina. Campo vazio não define
-            uma data. Abrir e fechar o Portal fica em Acesso; agendar notas não abre o Portal.
-          </InfoV1>
-        </div>
-      ) : null}
-      <Wrapper
-        className="pa-calendar-sections"
-        {...(compact
-          ? { allowsMultipleExpanded: true, defaultExpandedKeys: ['Ano letivo e trimestres'] }
-          : {})}
-      >
-        {DATE_GROUPS.map((group) => (
-          <CalendarSectionV1 key={group.label} label={group.label} compact={compact}>
-            <div className="pa-settings-grid">
-              {group.keys.map((key) => (
-                <DateInputV1
-                  key={key}
-                  label={CALENDAR_LABELS_V1[key]}
-                  value={value.dates[key]}
-                  disabled={disabled}
-                  onChange={(date) =>
-                    onChange({ ...value, dates: { ...value.dates, [key]: date } })
-                  }
-                />
-              ))}
-            </div>
-          </CalendarSectionV1>
-        ))}
-        {/* Grade and annual result dates live in the Notas tab (agendas). */}
-      </Wrapper>
-    </div>
-  );
-}
 export function SettingsEditorV1({
   field,
   value,
   disabled,
   onChange,
-  compact = false,
 }: Readonly<{
   field: SettingsFieldV1;
   value: SettingsDraftV1;
   disabled: boolean;
   onChange: (value: SettingsDraftV1) => void;
-  compact?: boolean;
 }>) {
-  if (field === 'calendar')
-    return (
-      <CalendarEditorV1
-        value={value as CalendarDraftV1}
-        disabled={disabled}
-        onChange={onChange}
-        compact={compact}
-      />
-    );
-  if (field === 'allowedPeriods')
-    return (
-      <PeriodsEditorV1
-        label="Notas disponíveis"
-        value={value as CalendarPeriodV1[]}
-        disabled={disabled}
-        onChange={onChange}
-      />
-    );
   if (field === 'risk') {
     const risk = value as RiskDraftV1;
     return (
@@ -377,7 +219,7 @@ export function SettingsEditorV1({
         <Switch.Control>
           <Switch.Thumb />
         </Switch.Control>
-        <Label>{value ? 'Ativado' : 'Desativado'}</Label>
+        <Label>{booleanText(field, value)}</Label>
       </Switch.Content>
     </Switch>
   );
@@ -397,17 +239,7 @@ export function SettingsValueSummaryV1({
   value: EffectiveSettingsV1['value'][SettingsFieldV1];
 }>) {
   if (field === 'allowedPeriods')
-    return (
-      <p>
-        {(value as CalendarPeriodV1[])
-          .map((period) =>
-            period.startsWith('REC')
-              ? `Recuperação ${period.slice(3)}`
-              : `${period.slice(1)}º trimestre`,
-          )
-          .join(', ') || 'Nenhum período'}
-      </p>
-    );
+    return <p>{(value as CalendarPeriodV1[]).map(periodLabelV1).join(', ') || 'Nenhum período'}</p>;
   if (field === 'risk') {
     const risk = value as EffectiveSettingsV1['value']['risk'];
     return (

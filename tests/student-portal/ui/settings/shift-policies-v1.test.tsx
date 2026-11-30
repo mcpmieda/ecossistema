@@ -138,15 +138,26 @@ it('edits all six grade agendas at shift scope without publication commands and 
   const { client, writes } = settingsClient({ ...settingsFixtureV1(), scope: SHIFT });
   const { reader, fetch } = readerOf();
   render(
-    <StudentPoliciesV1
-      client={client}
+    <PolicyScopeTabsV1
       reader={reader}
-      scope={SHIFT}
-      canWrite
-      onOpenCustomization={vi.fn()}
-    />,
+      items={[]}
+      selectedId={null}
+      selectedShift="MATUTINO"
+      onShiftChange={vi.fn()}
+      onChange={vi.fn()}
+    >
+      <StudentPoliciesV1
+        client={client}
+        reader={reader}
+        scope={SHIFT}
+        canWrite
+        onOpenCustomization={vi.fn()}
+      />
+    </PolicyScopeTabsV1>,
   );
   await screen.findByText(/1 turma tem regras suspensas pelo turno/);
+  // The scope tabs and the shift's notice share one read.
+  expect(fetch).toHaveBeenCalledTimes(1);
   expect(screen.getByText('Este turno')).toBeTruthy();
   expect(screen.queryByRole('tab', { name: 'Políticas personalizadas' })).toBeNull();
   await user.click(await screen.findByRole('tab', { name: 'Notas' }));
@@ -162,7 +173,8 @@ it('edits all six grade agendas at shift scope without publication commands and 
     scope: SHIFT,
     value: { calendar: { disclosure: { mode: 'agenda' } } },
   });
-  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  // The command's change notice reads the shifts again.
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2), { timeout: 5_000 });
   expect(
     fetch.mock.calls.every(
       ([, init]) => JSON.parse(String(init?.body)).operation === 'shifts-read',
@@ -196,10 +208,6 @@ it('disables class fields controlled by its shift while leaving independent fiel
 it('selects a shift inside the full administrative page without changing the outer section', async () => {
   const mock = customizationsUiFixture827();
   const { fetch: shiftsFetch } = readerOf();
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => json(mock.catalog)),
-  );
   window.history.replaceState(null, '', '/#/painel-do-aluno?area=policies');
   const fetcher: PortalFetchV1 = (path, init) => {
     if (path.endsWith('/query') && JSON.parse(String(init.body)).operation === 'shifts-read')

@@ -68,3 +68,31 @@ it('the Horário switch is in its own tab, not under the calendar (owner request
   const schedulePanel = screen.getByText('showSchedule:campo').closest('[role="tabpanel"]')!;
   expect(schedulePanel.querySelector('h2')?.textContent).toBe('Horário');
 });
+
+it('mounts the calendar and the bells (and their reads) only on the first visit to the tab', () => {
+  const opened: string[] = [];
+  render(
+    <PolicyLayoutV1
+      disabled={false}
+      field={(name) => <span key={name}>{name}</span>}
+      schoolCalendar={() => {
+        opened.push('calendario');
+        return null;
+      }}
+      schoolBells={() => {
+        opened.push('sinais');
+        return null;
+      }}
+    />,
+  );
+  expect(opened).toEqual([]);
+  fireEvent.click(screen.getByRole('tab', { name: 'Calendário' }));
+  expect(opened).toContain('calendario');
+  expect(opened).toContain('sinais');
+});
+
+it('has no Calendário tab where there is no school calendar (class, shift and student)', () => {
+  render(<PolicyLayoutV1 disabled={false} field={(name) => <span key={name}>{name}</span>} />);
+  expect(screen.queryByRole('tab', { name: 'Calendário' })).toBeNull();
+  expect(screen.getByRole('tab', { name: 'Acesso' })).toBeTruthy();
+});

@@ -5,7 +5,11 @@ import { Tooltip } from '../../../shared/ui/tap-tooltip-v1';
 import { StableReadStatusV1 } from '../../../shared/live-data/stable-read-status-v1';
 import type { ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
-import { settingsScopeKeyV1, settingsScopeLabelV1 } from '../settings/settings-values-v1';
+import {
+  periodLabelV1,
+  settingsScopeKeyV1,
+  settingsScopeLabelV1,
+} from '../settings/settings-values-v1';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
 import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
@@ -63,8 +67,6 @@ function revisionLabel(revision: string | null) {
   if (revision === null) return 'Nenhuma';
   return revision.startsWith('mixed:') ? 'Mais de uma versão' : revision;
 }
-const termLabel = (period: string) =>
-  period.startsWith('REC') ? `Recuperação ${period.slice(3)}` : `${period.slice(1)}º trimestre`;
 function operationLabel(command: PublicationCommandV1) {
   if (command.operation === 'unpublish') return 'Retirar publicação';
   return 'Publicar as notas novas';
@@ -114,7 +116,7 @@ function PublicationActionsV1({
           size="sm"
           variant="primary"
           isDisabled={disabled}
-          aria-label={`${partial ? 'Publicar para todos' : 'Publicar as notas novas'} de ${termLabel(item.period)}`}
+          aria-label={`${partial ? 'Publicar para todos' : 'Publicar as notas novas'} de ${periodLabelV1(item.period)}`}
           onPress={() => review(item, 'publish')}
         >
           {partial ? 'Publicar para todos' : 'Publicar as notas novas'}
@@ -124,7 +126,7 @@ function PublicationActionsV1({
         <Button
           size="sm"
           isDisabled={disabled}
-          aria-label={`Publicar as notas novas de ${termLabel(item.period)}`}
+          aria-label={`Publicar as notas novas de ${periodLabelV1(item.period)}`}
           onPress={() => review(item, 'publish-update')}
         >
           Publicar as notas novas
@@ -135,7 +137,7 @@ function PublicationActionsV1({
           size="sm"
           variant="danger-soft"
           isDisabled={disabled}
-          aria-label={`Retirar publicação de ${termLabel(item.period)}`}
+          aria-label={`Retirar publicação de ${periodLabelV1(item.period)}`}
           onPress={() => review(item, 'unpublish')}
         >
           Retirar
@@ -195,7 +197,7 @@ function PublicationPeriodV1({
       >
         <Card.Header>
           <div className="pa-publication-heading">
-            <h3>{termLabel(item.period)}</h3>
+            <h3>{periodLabelV1(item.period)}</h3>
             {status}
           </div>
         </Card.Header>
@@ -203,7 +205,7 @@ function PublicationPeriodV1({
           <Card.Content className="pa-grade-steps">
             <section
               className="pa-grade-step"
-              aria-label={`Publicação de ${termLabel(item.period)}`}
+              aria-label={`Publicação de ${periodLabelV1(item.period)}`}
             >
               <p className="pa-grade-step-title">1 · Publicação</p>
               <p className="pa-grade-step-text">
@@ -222,7 +224,7 @@ function PublicationPeriodV1({
               ) : null}
               {versions}
             </section>
-            <section className="pa-grade-step" aria-label={`Mostrar ${termLabel(item.period)}`}>
+            <section className="pa-grade-step" aria-label={`Mostrar ${periodLabelV1(item.period)}`}>
               <p className="pa-grade-step-title">2 · Mostrar para os alunos</p>
               {extra}
             </section>
@@ -235,7 +237,7 @@ function PublicationPeriodV1({
     <Card className="pa-publication-card">
       <Card.Header>
         <div className="pa-publication-heading">
-          <h3>{termLabel(item.period)}</h3>
+          <h3>{periodLabelV1(item.period)}</h3>
           <Chip size="sm" variant="soft" color={publicationColorV1(item)}>
             {publicationLabelV1(item, true)}
           </Chip>
@@ -405,7 +407,7 @@ function PublicationFeedbackV1({
 }>) {
   if (mutation.state === 'idle') return null;
   if (mutation.state === 'sending')
-    return <output>Salvando publicação de {termLabel(mutation.command.period)}…</output>;
+    return <output>Salvando publicação de {periodLabelV1(mutation.command.period)}…</output>;
   if (mutation.state === 'error')
     return (
       <PublicationErrorFeedbackV1
@@ -418,7 +420,7 @@ function PublicationFeedbackV1({
   return (
     <div aria-live="polite" className="pa-publication-feedback">
       <p>
-        <strong>{termLabel(mutation.command.period)}: solicitação aceita.</strong>
+        <strong>{periodLabelV1(mutation.command.period)}: solicitação aceita.</strong>
       </p>
       <PublicationAcceptedFeedbackV1
         mutation={mutation}
@@ -460,7 +462,7 @@ function PublicationReviewV1({
           </Modal.Header>
           <Modal.Body className="pa-publication-review">
             <p>
-              <strong>{termLabel(command.period)}</strong> em {label}.
+              <strong>{periodLabelV1(command.period)}</strong> em {label}.
             </p>
             {'targetDataVersion' in command ? (
               <p>

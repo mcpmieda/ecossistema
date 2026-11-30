@@ -105,10 +105,10 @@ describe('settings mutation receipts and scope disposal', () => {
     const pending = mutation.submit(command());
     await mutation.submit(command());
     expect(fetch).toHaveBeenCalledOnce();
-    mutation.dispose();
+    mutation.clear();
     complete(response('committed'));
     await pending;
-    expect(states).toEqual([{ state: 'pending' }]);
+    expect(states).toEqual([{ state: 'pending' }, { state: 'idle' }]);
     await mutation.retry();
     expect(fetch).toHaveBeenCalledOnce();
   });

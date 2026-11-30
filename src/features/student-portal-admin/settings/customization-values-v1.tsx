@@ -6,8 +6,9 @@ import type {
   PublicationContextItemV1,
 } from '../../../../shared/student-portal-contracts/customizations-v1';
 import type { EffectiveSettingsV1 } from '../../../../shared/student-portal-contracts/policy-v1';
-import { SETTINGS_LABELS_V1, type SettingsFieldV1 } from './settings-values-v1';
+import { SETTINGS_LABELS_V1, periodLabelV1, type SettingsFieldV1 } from './settings-values-v1';
 import { SettingsValueSummaryV1 } from './settings-editors-v1';
+import { gradeOfV1, type GradeKeyV1 } from './grades-agenda-v1';
 
 export type CustomizationAreaV1 = 'settings' | 'publication';
 export type OpenCustomizationV1 = (row: CustomizationRowV1, area: CustomizationAreaV1) => void;
@@ -22,14 +23,12 @@ export interface CustomizationResetChoiceV1 {
   inherited: ReactNode;
   command: (idempotencyKey: string) => CustomizationResetCommandV1;
 }
-export const customizationPeriodV1 = (period: string) =>
-  period.startsWith('REC') ? `Recuperação ${period.slice(3)}` : `${period.slice(1)}º trimestre`;
 const publicationStateLabelV1 = (revision: string | null) =>
   revision === null ? 'não publicado' : 'publicado';
 export function publicationDifferenceV1(item: PublicationContextItemV1, scope: PolicyScopeV1) {
   const target = scope.kind === 'class' ? 'esta turma' : 'este aluno';
   const sameStatus = Boolean(item.current.revision) === Boolean(item.school.revision);
-  return `${customizationPeriodV1(item.period)}: ${publicationStateLabelV1(item.current.revision)} para ${target}. Padrão da escola: ${publicationStateLabelV1(item.school.revision)}${sameStatus && item.current.revision !== item.school.revision ? ' em outra versão das notas' : ''}.`;
+  return `${periodLabelV1(item.period)}: ${publicationStateLabelV1(item.current.revision)} para ${target}. Padrão da escola: ${publicationStateLabelV1(item.school.revision)}${sameStatus && item.current.revision !== item.school.revision ? ' em outra versão das notas' : ''}.`;
 }
 export function publicationResetChoiceV1(
   scope: Exclude<ScopeV1, { kind: 'school' }>,
@@ -40,7 +39,7 @@ export function publicationResetChoiceV1(
   const expectedDecisionVersion = item.ownVersion;
   return {
     id: `publication:${item.period}`,
-    label: `Publicação do ${customizationPeriodV1(item.period)}`,
+    label: `Publicação ${gradeOfV1(item.period as GradeKeyV1)}`,
     current: publicationStateLabelV1(item.current.revision),
     inherited: `${publicationStateLabelV1(item.inherited.revision)} · ${item.inherited.source?.kind === 'class' ? 'padrão da turma' : 'padrão da escola'}`,
     command: (idempotencyKey) => ({
