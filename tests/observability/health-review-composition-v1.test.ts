@@ -33,13 +33,9 @@ it('reauthorizes before cache hits and absent configuration, with no dependence 
   await portalHealthReviewRpcV1(binding, context());
   await portalHealthReviewRpcV1(binding, context());
   expect(portalDatabaseV1).toHaveBeenCalledTimes(1);
-  for (const bad of [
-    {},
-    { ...context(), tenantId: crypto.randomUUID() },
-    { ...context(), capability: 'area.saude' },
-    { ...context(), authenticatedAt: '2000-01-01T00:00:00.000Z' },
-  ])
-    await expect(portalHealthReviewRpcV1(binding, bad)).rejects.toThrow();
+  await expect(
+    portalHealthReviewRpcV1(binding, { ...context(), tenantId: crypto.randomUUID() }),
+  ).rejects.toThrow('portal-monitor-forbidden');
   expect(portalDatabaseV1).toHaveBeenCalledTimes(1);
   delete binding.PORTAL_DB;
   await expect(portalHealthReviewRpcV1(binding, {})).rejects.toThrow();

@@ -70,18 +70,12 @@ it.each(['null', '[]', '{"before":null}', '{"role":"admin"}', ' '.repeat(65)])(
     expect(monitoringCapacity).not.toHaveBeenCalled();
   },
 );
-const untrustedHeaders: Record<string, string>[] = [
-  { Origin: 'https://untrusted.invalid' },
-  { 'Sec-Fetch-Site': 'cross-site' },
-  { 'x-forwarded-host': 'untrusted.invalid' },
-  { Cookie: '' },
-  { Cookie: `${SESSION_COOKIE}=one; ${SESSION_COOKIE}=two` },
-];
-it.each(untrustedHeaders)('rejects untrusted origins and ambiguous cookies', async (headers) => {
+it('passes through the shared origin and cookie guard', async () => {
   const { env, monitoringCapacity } = fixture();
-  expect([401, 403]).toContain(
-    (await handleSystemHealthRequestV1(request('{}', headers), env))?.status,
-  );
+  expect(
+    (await handleSystemHealthRequestV1(request('{}', { Origin: 'https://untrusted.invalid' }), env))
+      ?.status,
+  ).toBe(403);
   expect(monitoringCapacity).not.toHaveBeenCalled();
 });
 it('preserves older backends and refuses invalid or private RPC responses', async () => {

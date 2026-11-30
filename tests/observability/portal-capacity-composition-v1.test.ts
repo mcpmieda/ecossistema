@@ -47,14 +47,9 @@ it('reads with serving disabled, caches only aggregates and authorizes again on 
   expect((await portalCapacityRpcV1(binding, valid)).state).toBe('ok');
   expect((await portalCapacityRpcV1(binding, context())).state).toBe('ok');
   expect(portalDatabaseV1).toHaveBeenCalledTimes(1);
-  for (const bad of [
-    {},
-    { ...valid, tenantId: crypto.randomUUID() },
-    { ...valid, capability: 'area.saude' },
-    { ...valid, authenticatedAt: '2000-01-01T00:00:00.000Z' },
-    { ...valid, authenticatedAt: new Date(Date.now() + 60_000).toISOString() },
-  ])
-    await expect(portalCapacityRpcV1(binding, bad)).rejects.toThrow('portal-monitor-forbidden');
+  await expect(
+    portalCapacityRpcV1(binding, { ...valid, tenantId: crypto.randomUUID() }),
+  ).rejects.toThrow('portal-monitor-forbidden');
   expect(portalDatabaseV1).toHaveBeenCalledTimes(1);
   await portalCapacityRpcV1(env(), context());
   expect(portalDatabaseV1).toHaveBeenCalledTimes(2);

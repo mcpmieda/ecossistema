@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { portalMonitoringRpcV1 } from '../../server/student-portal/composition/monitoring-v1';
+import { portalHistoryRpcV1 } from '../../server/student-portal/composition/health-history-v1';
+import { portalCapacityRpcV1 } from '../../server/student-portal/composition/capacity-v1';
+import { portalHealthReviewRpcV1 } from '../../server/student-portal/composition/health-review-v1';
+import { portalSignalsRpcV1 } from '../../server/student-portal/composition/signals-v1';
 import { portalMaintenanceHealthV1 } from '../../server/student-portal/observability/maintenance-health-v1';
 import { portalDatabaseV1 } from '../../server/student-portal/composition/database-v1';
 import {
@@ -50,7 +54,14 @@ const healthy: Awaited<ReturnType<typeof portalMaintenanceHealthV1>> = {
   oldestPublicationDueMs: 0,
 };
 beforeEach(() => vi.resetAllMocks());
-describe('private Portal monitoring RPC', () => {
+// Every monitoring RPC checks the same private authority before keys, cache or SQL.
+describe.each([
+  ['monitoring', (context: unknown) => portalMonitoringRpcV1(env(), context)],
+  ['history', (context: unknown) => portalHistoryRpcV1(env(), context, null)],
+  ['capacity', (context: unknown) => portalCapacityRpcV1(env(), context)],
+  ['health review', (context: unknown) => portalHealthReviewRpcV1(env(), context)],
+  ['signals', (context: unknown) => portalSignalsRpcV1(env(), context, null)],
+] as const)('private Portal %s RPC authority', (_name, call) => {
   it.each([
     { tenantId: '44444444-4444-4444-8444-444444444444' },
     { authenticatedAt: '2020-01-01T00:00:00.000Z' },
@@ -58,12 +69,12 @@ describe('private Portal monitoring RPC', () => {
     { capability: 'student.read' },
     { rawError: 'extra' },
   ])('rejects invalid private authority before keys or SQL', async (overrides) => {
-    await expect(portalMonitoringRpcV1(env(), { ...context(), ...overrides })).rejects.toThrow(
-      'portal-monitor-forbidden',
-    );
+    await expect(call({ ...context(), ...overrides })).rejects.toThrow('portal-monitor-forbidden');
     expect(portalDatabaseV1).not.toHaveBeenCalled();
     expect(portalKeysV1).not.toHaveBeenCalled();
   });
+});
+describe('private Portal monitoring RPC', () => {
   it('reads existing maintenance aggregates in a bounded, read-only transaction', async () => {
     const tx = { unsafe: vi.fn<(sql: string) => Promise<never[]>>().mockResolvedValue([]) };
     vi.mocked(portalMaintenanceHealthV1).mockResolvedValue(healthy);
