@@ -27,7 +27,6 @@ import {
 } from 'lucide-react';
 import {
   frequencyCountV2,
-  pendingTodayV2,
   type FrequencySummaryV2,
   type FrequencyYearSummaryV2,
 } from '../../../../shared/attendance-contracts/frequency-v2';
@@ -69,8 +68,8 @@ import './frequency-page-v3.css';
  * Data: GET /api/student/frequency?year=2026 (createStudentFrequencyClientV2), the whole year so
  * far in one answer, read with the sign-in and kept (useCachedReadV3), so changing months never
  * waits. The server works out the month's and the year's counts by the same rule (frequencyCountV2:
- * today counts once read in full, a lesson still FP in the Smecel is "a confirmar") and sends the
- * school's today and the class's last reading; the page only draws them. Shown only when the self
+ * today never counts: the Smecel shows every lesson present until the teacher marks an absence,
+ * so today's lessons are "a confirmar" until the day is over) and sends the school's today and the class's last reading; the page only draws them. Shown only when the self
  * response says `showFrequency === true`.
  */
 const MONTHS = [
@@ -120,23 +119,13 @@ type DayKindV3 = 'clear' | 'missed';
 /** The calendar's state of a date: a day kind, or a date with nothing to judge yet. */
 type DayStateV3 = DayKindV3 | 'pending' | 'off' | 'holiday' | 'unknown' | 'future';
 type MarkV3 = FrequencySummaryV2['marks'][number];
+type ShiftLessonsV3 = { shift: string; slots: readonly number[]; complete: boolean };
 /**
- * `pending`: today's positions still FP in the Smecel (the teacher has not marked them yet). An FP
- * of a day already over is a lesson without absence (pendingTodayV2), so it is never kept here.
+ * A day already over whose shifts were read in full: nothing more will come. Today is never
+ * settled: an absence shows at once, a presence only the next day (frequencyCountV2).
  */
-type ShiftLessonsV3 = {
-  shift: string;
-  slots: readonly number[];
-  complete: boolean;
-  pending: readonly number[];
-};
-/**
- * A day whose shifts were read in full and have no lesson still FP: nothing more will come. Since
- * the Smecel's FP (18/11/2026) the teacher marks presence and absence during the lesson, so such a
- * day is final at once, today included.
- */
-const settledV3 = (lessons: readonly ShiftLessonsV3[]) =>
-  lessons.every((item) => item.complete && item.pending.length === 0);
+const settledV3 = (date: string, today: string, lessons: readonly ShiftLessonsV3[]) =>
+  date < today && lessons.every((item) => item.complete);
 type LessonDayV3 = NonNullable<FrequencySummaryV2['days']>[number];
 function marksByDayV3(marks: readonly MarkV3[]) {
   const map = new Map<string, MarkV3[]>();
@@ -149,7 +138,7 @@ function marksByDayV3(marks: readonly MarkV3[]) {
 }
 /**
  * Each date's lessons by shift. The server sends one lesson day per date and shift, its positions
- * in order (withLessonDaysV2); only today's FP is still "a confirmar". A mark on a position the
+ * in order (withLessonDaysV2). A mark on a position the
  * day's latest reading does not hold (kept from an older reading), or on a date with no lesson day,
  * adds that position to its shift, which is then not complete: as in frequencyCountV2, a mark
  * without its lesson is a reading not complete, never "sem falta".
@@ -157,16 +146,10 @@ function marksByDayV3(marks: readonly MarkV3[]) {
 function lessonsByDayV3(
   days: readonly LessonDayV3[],
   marksByDay: ReadonlyMap<string, readonly MarkV3[]>,
-  today: string,
 ) {
   const map = new Map<string, ShiftLessonsV3[]>();
   for (const day of days) {
-    const lessons = {
-      shift: day.shift,
-      slots: day.slots,
-      complete: day.complete,
-      pending: pendingTodayV2(day, today),
-    };
+    const lessons = { shift: day.shift, slots: day.slots, complete: day.complete };
     const list = map.get(day.date);
     if (list) list.push(lessons);
     else map.set(day.date, [lessons]);
@@ -181,7 +164,6 @@ function lessonsByDayV3(
         shift: mark.shift,
         slots: [...(group?.slots ?? []), mark.slot].sort((a, b) => a - b),
         complete: false,
-        pending: group?.pending ?? [],
       };
       if (group) list[index] = lessons;
       else list.push(lessons);
@@ -360,7 +342,7 @@ type RingTotalsV3 = {
   justified: number;
 };
 /**
- * The school days already settled (read in full, no lesson still FP; today once it is), by kind,
+ * The school days already over and read in full, by kind (today never counts),
  * over the lesson days and marks given: the whole year so far for the ring, so it matches the ruler.
  */
 function ringTotalsOf(
@@ -369,9 +351,9 @@ function ringTotalsOf(
   today: string,
 ): RingTotalsV3 {
   const marksByDay = marksByDayV3(marks);
-  const lessonsByDay = lessonsByDayV3(days, marksByDay, today);
+  const lessonsByDay = lessonsByDayV3(days, marksByDay);
   const counted = [...lessonsByDay.entries()]
-    .filter(([date, lessons]) => date <= today && settledV3(lessons))
+    .filter(([date, lessons]) => settledV3(date, today, lessons))
     .map(([date, lessons]) => dayOf(lessons, marksByDay.get(date) ?? []));
   return {
     days: counted.length,
@@ -940,10 +922,7 @@ function MonthHeadV3({
   );
 }
 
-/**
- * Why a day does not count yet: a reading not complete. A lesson still FP needs no note (owner
- * request 19/11/2026): its own tile already says "A confirmar".
- */
+/** Why a past day does not count yet: a reading not complete. Today's tiles say "A confirmar". */
 function IncompleteDayNoteV3() {
   return (
     <Chip size="sm" variant="soft" color="warning" className="pa3-today-note">
@@ -952,7 +931,7 @@ function IncompleteDayNoteV3() {
   );
 }
 
-/** A lesson still FP, or in a reading not complete, without a mark is still to be confirmed. */
+/** Today, or in a reading not complete, a lesson without a mark is still to be confirmed. */
 function lessonStateV3(mark: string | undefined, open: boolean): LessonStateV3 {
   if (mark === 'X') return 'absent';
   if (mark === 'J') return 'justified';
@@ -969,8 +948,8 @@ function useMonthDaysV3(
   const marksByDay = useMemo(() => marksByDayV3(data.marks), [data.marks]);
   // Lessons of each day, straight from the Smecel diary (data.days), kept per shift.
   const lessonsByDay = useMemo(
-    () => lessonsByDayV3(data.days ?? [], marksByDay, today),
-    [data.days, marksByDay, today],
+    () => lessonsByDayV3(data.days ?? [], marksByDay),
+    [data.days, marksByDay],
   );
   const lessonsAt = (date: string) => lessonsByDay.get(date);
   const dayAt = (date: string) => {
@@ -993,10 +972,9 @@ function useMonthDaysV3(
     // colour would be worked out on part of its lessons, and the ring does not count it yet.
     if (date < today && !lessons.every((item) => item.complete)) return 'pending';
     const day = dayOf(lessons, marksByDay.get(date) ?? []);
-    // A day with an absence keeps its colour, even with lessons still to be marked.
+    // Today with an absence keeps its colour; without, it is still open.
     if (day.kind !== 'clear') return day.kind;
-    // Without one, a lesson still FP (or today not read in full yet) keeps the day open.
-    return settledV3(lessons) ? 'clear' : 'pending';
+    return date < today ? 'clear' : 'pending';
   };
   return { lessonsAt, marksByDay, dayAt, stateOf };
 }
@@ -1046,8 +1024,8 @@ function MonthPageV3({
     const todayNote = isDay ? ' (hoje)' : '';
     const text: Record<DayStateV3, string> = {
       clear: 'nenhuma falta registrada',
-      missed: day ? daySentence(day, !settledV3(lessons)) : '',
-      pending: lessons.every((item) => item.complete) ? 'aulas a confirmar' : 'leitura incompleta',
+      missed: day ? daySentence(day, !settledV3(date, today, lessons)) : '',
+      pending: isDay ? 'aulas a confirmar' : 'leitura incompleta',
       off: 'sem aula',
       holiday: offByDate.has(date)
         ? `sem aula, ${schoolDayOffLabelV1(offByDate.get(date)!)}`
@@ -1309,8 +1287,9 @@ function FrequencyMonthV3({
     offByDate,
     selected,
   );
-  // A lesson still FP, or a day not read in full: more marks may still come, so nothing is final.
-  const isOpen = !settledV3(selectedLessons);
+  const isToday = selected === today;
+  // Today, or a past day not read in full: more marks may still come, so nothing is final yet.
+  const isOpen = isToday || !selectedLessons.every((group) => group.complete);
 
   return (
     <>
@@ -1382,8 +1361,10 @@ function FrequencyMonthV3({
       {selected && selectedDay ? (
         <Card className="pa3-card pa3-day-detail" aria-live="polite">
           <Card.Title className="pa3-day-detail-title">{dayTitle(selected, today)}</Card.Title>
-          {/* Only a reading not complete has a note; a lesson still FP says so in its tile. */}
-          {selectedLessons.every((group) => group.complete) ? null : <IncompleteDayNoteV3 />}
+          {/* Only a past reading not complete has a note; today says so in its tiles. */}
+          {isToday || selectedLessons.every((group) => group.complete) ? null : (
+            <IncompleteDayNoteV3 />
+          )}
           <p className="pa3-day-detail-sub">{daySentence(selectedDay, isOpen)}</p>
           {selectedLessons.map((group) => {
             const label = shiftLabel(group.shift);
@@ -1395,10 +1376,7 @@ function FrequencyMonthV3({
                 <ol className="pa3-lessons" data-count={group.slots.length}>
                   {group.slots.map((slot) => {
                     const mark = markAt.get(lessonKey(group.shift, slot));
-                    const state = lessonStateV3(
-                      mark?.mark,
-                      !group.complete || group.pending.includes(slot),
-                    );
+                    const state = lessonStateV3(mark?.mark, isToday || !group.complete);
                     // Its time and subject inside the tile, when known.
                     const info = lessonInfo(selected, group.shift, slot);
                     return (

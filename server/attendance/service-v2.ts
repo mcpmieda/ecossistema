@@ -7,7 +7,6 @@ import {
   frequencyRequestV2,
   frequencyCountV2,
   frequencyPercentageV2,
-  pendingTodayV2,
   frequencyPayloadHashV2,
   frequencyScheduleHashV2,
   frequencyIncidentHashV2,
@@ -283,10 +282,10 @@ async function sourcesValid(tx: Tx, rows: readonly Row[]) {
 /**
  * Adds the Smecel lesson days to a month's summary. The counts follow the Smecel: lessons are the
  * positions of the days, absences are X, justified are J (the yellow icon and the blue X) and do
- * not lower the attendance: 100 × (lessons − absences) / lessons. Today's lessons still FP ("a
- * confirmar") are left out until the teacher marks them; an FP of a day already over is a lesson
- * without absence (pendingTodayV2). Today counts once read in full; its unfinished reading never
- * makes the month incomplete (frequencyCountV2). The totals are given only when every day already
+ * not lower the attendance: 100 × (lessons − absences) / lessons. TODAY never counts (its roll
+ * call may still be under way), so neither its lessons nor its marks enter the totals, and its
+ * unfinished reading never makes the month incomplete (frequencyCountV2). The totals are given
+ * only when every day already
  * over was read completely and nothing is in review; the marks and days are always given.
  */
 export function withLessonDaysV2(
@@ -296,7 +295,7 @@ export function withLessonDaysV2(
 ): FrequencySummaryV2 {
   const byDay = new Map<
     string,
-    { date: string; shift: string; slots: Set<number>; complete: boolean; pending: Set<number> }
+    { date: string; shift: string; slots: Set<number>; complete: boolean }
   >();
   for (const row of rows) {
     // A tombstone (no slots) only says the record has no lesson that day.
@@ -308,30 +307,20 @@ export function withLessonDaysV2(
       shift,
       slots: new Set<number>(),
       complete: true,
-      pending: new Set<number>(),
     };
     for (const slot of json<number[]>(row.slots_json)) day.slots.add(Number(slot));
-    // A reader before attendance 0029 has no pending_json: nothing is pending.
-    for (const slot of json<number[]>(row.pending_json ?? [])) day.pending.add(Number(slot));
     day.complete &&= truth(row.complete);
     byDay.set(`${date}:${shift}`, day);
   }
   const days = [...byDay.values()]
     .filter((day) => day.slots.size > 0)
     .sort((a, b) => a.date.localeCompare(b.date) || a.shift.localeCompare(b.shift))
-    .map((day) => {
-      const lesson: FrequencyDayV2 = {
-        date: day.date,
-        shift: day.shift,
-        slots: [...day.slots].sort((a, b) => a - b),
-        complete: day.complete,
-      };
-      // Only today's FP is "a confirmar" (pendingTodayV2), and only when there is one: a day
-      // already over, or one without FP, reads as before (and as an older Portal reads it).
-      const pending = pendingTodayV2({ date: day.date, pending: [...day.pending] }, today);
-      if (pending.length) lesson.pending = pending.sort((a, b) => a - b);
-      return lesson;
-    });
+    .map((day): FrequencyDayV2 => ({
+      date: day.date,
+      shift: day.shift,
+      slots: [...day.slots].sort((a, b) => a - b),
+      complete: day.complete,
+    }));
   if (!days.length) return summary;
   const count = frequencyCountV2(
     { marks: summary.marks, conflicts: summary.conflicts, days },

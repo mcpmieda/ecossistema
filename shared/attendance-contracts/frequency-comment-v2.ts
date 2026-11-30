@@ -73,8 +73,7 @@ function calendarLessonsV2(
  * was not read in full (or had a mark in conflict) in the last 30 days, as the ring and the
  * calendar show it. A mark on a position the day's lessons do not hold (kept from an older reading)
  * adds that position and leaves the day open, as frequencyCountV2 and the calendar read it: never
- * "sem falta". Only days already over: an FP there is a lesson without absence (pendingTodayV2), as
- * the Portal shows it. */
+ * "sem falta". Only days already over (today never counts, as the Portal shows it). */
 function pastSchoolDaysV2(
   months: readonly Pick<FrequencySummaryV2, 'marks' | 'days'>[],
   today: string,

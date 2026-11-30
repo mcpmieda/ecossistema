@@ -143,7 +143,7 @@ const summary = z
             shift: z.string().max(80),
             slots: z.array(z.number().int().min(1).max(6)).min(1).max(6),
             complete: z.boolean(),
-            // Positions still FP in the Smecel ("a confirmar"), only when there is one.
+            // FP positions an older server sent (19 to 30/11/2026): accepted and ignored.
             pending: z.array(z.number().int().min(1).max(6)).min(1).max(6).optional(),
           })
           .strict(),
