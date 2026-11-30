@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { listGradebookImportDiagnosticsAuditV1 } from '../features/gradebook/import/import-diagnostics-client-v1';
-import { useLiveRefreshV1 } from '../shared/live-data/use-live-refresh-v1';
 
 /**
  * The count beside the Auditoria tab (and in the Importação's sum in the side column): the current
  * problems of the Banco's year, the same number the Auditoria lists. The Auditoria publishes its own
- * count when it reads; the side column reads it otherwise (on moving between areas, on a change of
- * the Banco and every five minutes while visible).
+ * count when it reads; the side column reads it otherwise (on moving between areas, on a return to
+ * the tab and every five minutes while visible).
  */
 type AuditPendingStateV1 = { readonly year: number | null; readonly count: number | null };
 
@@ -97,6 +96,4 @@ export function useAuditPendingReaderV1(enabled: boolean, visit: string): void {
       active.current = null;
     };
   }, [enabled, read, visit, current.year]);
-
-  useLiveRefreshV1(read, { domains: ['gradebook'], enabled });
 }

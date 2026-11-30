@@ -17,7 +17,7 @@ const FLUSH_DELAY_MS_V1 = 800;
 const LOAD_TIMEOUT_MS_V1 = 2500;
 
 /** The last address of the Centro, restored when it opens without one. */
-export const LAST_ADDRESS_KEY_V1 = 'platform-address';
+const LAST_ADDRESS_KEY_V1 = 'platform-address';
 const ADDRESS_PATTERN_V1 = /^#\/[a-z0-9-]{1,48}(?:\?[a-z0-9=&_.-]{0,120})?$/u;
 
 let accountSync = false;
@@ -55,6 +55,11 @@ function sendPending(keepalive = false): void {
   const views = pending;
   pending = {};
   if (Object.keys(views).length === 0) return;
+  // Not saved after all: the next writing of the same choice sends it again (unless it changed).
+  const forget = () => {
+    for (const [key, value] of Object.entries(views))
+      if (known.get(key) === JSON.stringify(value)) known.delete(key);
+  };
   void fetch(ROUTE_V1, {
     method: 'PUT',
     credentials: 'same-origin',
@@ -63,9 +68,9 @@ function sendPending(keepalive = false): void {
     keepalive,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ views }),
-  }).catch(() => {
-    // The account copy is a convenience; this tab still keeps the view.
-  });
+  }).then((response) => {
+    if (!response.ok) forget();
+  }, forget);
 }
 
 export function writeSessionViewV1(key: string, value: unknown): void {

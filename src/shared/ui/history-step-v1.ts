@@ -23,6 +23,31 @@ export const OVERLAY_ENTRY_V1 = '__centroOverlayV1';
  */
 export const RELEASED_ENTRY_V1 = 'step-v1:released';
 
+type HistoryEntryIndexV1 = { readonly index: number };
+type NavigationV1 = EventTarget & { readonly currentEntry: HistoryEntryIndexV1 | null };
+const navigationV1 =
+  typeof window === 'undefined'
+    ? undefined
+    : (window as Window & { navigation?: NavigationV1 }).navigation;
+/** Where the last move through the history started: the Navigation API (Chrome, Edge) tells it
+ * before the popstate. Unknown without it or after any change that was not such a move. */
+let traversedFromV1: number | null = null;
+navigationV1?.addEventListener('currententrychange', (event) => {
+  const change = event as Event & { navigationType?: string | null; from?: HistoryEntryIndexV1 };
+  traversedFromV1 = change.navigationType === 'traverse' && change.from ? change.from.index : null;
+});
+/**
+ * A refused move through the history (back, forward, or a jump from the list of the back button)
+ * returns to the entry that was on screen. Where the browser does not tell where the move started,
+ * it is taken as one step back, undone by going forward.
+ */
+export function returnToShownEntryV1(): void {
+  const here = navigationV1?.currentEntry?.index;
+  if (traversedFromV1 !== null && here !== undefined && here !== traversedFromV1)
+    window.history.go(traversedFromV1 - here);
+  else window.history.forward();
+}
+
 /*
  * Chrome on phones skips, on the back button, every entry a page added without a tap of its own
  * since the entry before (back went from the Centro to the login).
@@ -70,7 +95,7 @@ export function addEntryV1(state: Record<string, unknown>): boolean {
  * of the entry of a layer closing with this very choice (an option picked in a list), since React
  * records the choice before the layer is seen to close.
  */
-export function pushStepV1(entry: Record<string, unknown>): boolean {
+function pushStepV1(entry: Record<string, unknown>): boolean {
   const { [RELEASED_ENTRY_V1]: _released, [OVERLAY_ENTRY_V1]: _overlay, ...rest } = entry;
   const current = stateRecord();
   if (current[RELEASED_ENTRY_V1] === true || current[OVERLAY_ENTRY_V1] === true) {
@@ -158,9 +183,9 @@ export function useHistoryStepV1<T>(
       const restoredText = JSON.stringify(restored);
       if (restoredText === shown.current) return;
       if (applyRef.current(restored) === false) {
-        // Refused: the screen stays and its entry comes back, by going forward to it again (an
-        // entry added here, with no tap, would make Chrome skip entries on the next back).
-        window.history.forward();
+        // Refused: the screen stays and its entry comes back by moving to it again (an entry added
+        // here, with no tap, would make Chrome skip entries on the next back).
+        returnToShownEntryV1();
         return;
       }
       shown.current = restoredText;

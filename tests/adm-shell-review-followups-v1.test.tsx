@@ -9,8 +9,8 @@ import {
 } from '../src/shared/forms/draft-navigation-v1';
 import { buildPlatformSnapshot } from '../server/platform/snapshot';
 
-vi.mock('../src/platform/notes-page', () => ({
-  NotesPage: () => {
+vi.mock('../src/platform/gradebook-workspace-page', () => ({
+  GradebookWorkspacePage: () => {
     throw new Error('Banco sintético falhou');
   },
 }));
@@ -80,9 +80,11 @@ it('the whole Centro has a limit too: no white screen, a way to reload', () => {
   expect(screen.getByRole('button', { name: 'Recarregar' })).toBeTruthy();
 });
 
-it('a failure in the Banco de notas page stays in its area', () => {
+it('a failure in the Banco de notas page stays in its area', async () => {
   render(<PageContent route="banco-de-notas" />);
-  expect(screen.getByText('Banco de notas indisponível')).toBeTruthy();
+  expect(await screen.findByText('Banco de notas indisponível')).toBeTruthy();
+  // The Banco's own boundary, the only one of its route.
+  expect(screen.getByText(/BN-TELA/)).toBeTruthy();
 });
 
 it('a search result with an open edit asks once; refusing leaves address and history alone', () => {

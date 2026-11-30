@@ -15,11 +15,6 @@ type AreaErrorBoundaryPropsV1 = {
 };
 type AreaErrorBoundaryStateV1 = { readonly failure: RouteLoadFailureV1 | null };
 
-/**
- * A failure of one area (a file missing after a deploy, an error on screen) stays in that area:
- * the menu and the rest of the Centro remain, with a way to reload. A missing file reloads the
- * page once by itself, as the Banco de notas does.
- */
 /** What the area shows when it fails: an old module after a deploy, the whole Centre, or one area. */
 function failureTextV1(moduleFailure: boolean, whole: boolean): string {
   if (moduleFailure)
@@ -28,6 +23,11 @@ function failureTextV1(moduleFailure: boolean, whole: boolean): string {
   return 'Ocorreu um erro ao mostrar esta área. O restante do Centro continua disponível.';
 }
 
+/**
+ * A failure of one area (a file missing after a deploy, an error on screen) stays in that area:
+ * the menu and the rest of the Centro remain, with a way to reload. A missing file reloads the
+ * page once by itself, unless an edit is open.
+ */
 export class AreaErrorBoundaryV1 extends Component<
   AreaErrorBoundaryPropsV1,
   AreaErrorBoundaryStateV1

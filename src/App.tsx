@@ -11,18 +11,12 @@ import {
   Spinner,
   Surface,
 } from '@heroui/react';
+import { LockKeyhole, LogOut, Menu, PanelLeft, X } from 'lucide-react';
 import {
-  Activity,
-  Boxes,
-  ChevronDown,
-  LockKeyhole,
-  LogOut,
-  Menu,
-  PanelLeft,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
-import { normalizePlatformRoute, type PlatformRoute } from '../shared/platform-contract';
+  normalizePlatformRoute,
+  type CoreModuleContract,
+  type PlatformRoute,
+} from '../shared/platform-contract';
 import {
   mainNavigationAreasV1,
   ShellAreaNameV1,
@@ -37,7 +31,7 @@ import { PlatformSearch } from './platform/search';
 import { useDrawerSwipeV1 } from './platform/drawer-swipe-v1';
 import { useBackClosesOverlayV1 } from './platform/back-closes-overlay-v1';
 import { withStudentPortalModule } from './platform/student-portal-module';
-import { withNotesAccessV1 } from './platform/notes-module';
+import { defaultNotesSectionId, withNotesAccessV1 } from './platform/notes-module';
 import { usePlatformCheckedAtV2, usePlatformDataV2 } from './platform/platform-data-v2';
 import {
   usePlatformIdentityV1,
@@ -48,9 +42,10 @@ import { DraftUpdatesNoticeV1 } from './shared/forms/draft-navigation-v1';
 import { rememberAddressV1, startAccountViewsV1 } from './shared/ui/session-view-v1';
 import { PlatformCapabilitiesProviderV1 } from './platform/capabilities-context-v1';
 
-/** No automatic refresh (it made screens blink): the ADM reads again when its window comes back,
- * after each write and on F5, with no clock and no live channel; a change made elsewhere shows
- * then. Writes still check versions. This flag turns the clock back on. */
+/** No automatic refresh (it made screens blink): the readers of the screens read again only when
+ * the window comes back (focus, return to the tab, connection back), after their own writes and on
+ * F5, with no cadence and no read on a change notice. The counters of the side column keep their
+ * own clocks. Writes still check versions. This flag turns the cadence and the change reads back on. */
 export const ADMIN_AUTOMATIC_READS_V1 = false;
 
 type AuthFailure = { correlationId?: string };
@@ -64,21 +59,18 @@ function authFailureFromUrl(): AuthFailure | null {
 }
 /** Read before anything rewrites the address: only an address-less opening returns to the last area. */
 const OPENED_WITHOUT_ADDRESS_V1 = /^#?\/?$/u.test(window.location.hash);
-/** The Conciliação left the Painel do Aluno for the Importação (20/11/2026): saved links follow it. */
+/** The Conciliação left the Painel do Aluno for the Importação (20/11/2026): saved links follow it,
+ * also an address restored from the account, which comes in without a hashchange. */
 function moveRetiredReconciliationAddressV1(): void {
   if (/^#\/?painel-do-aluno\?(?:[^#]*&)?area=reconciliation(?:&|$)/u.test(window.location.hash))
     window.history.replaceState(null, '', '#/banco-de-notas?area=reconciliation');
 }
-moveRetiredReconciliationAddressV1();
-function routeFromHash(): PlatformRoute {
-  return normalizePlatformRoute(window.location.hash.replace(/^#\/?/u, ''));
-}
-function usePlatformRoute(): PlatformRoute {
-  const [route, setRoute] = useState<PlatformRoute>(() => routeFromHash());
+function usePlatformAddressV1(): { route: PlatformRoute; hash: string } {
+  const [hash, setHash] = useState(() => window.location.hash);
   useEffect(() => {
     const onHashChange = () => {
       moveRetiredReconciliationAddressV1();
-      setRoute(routeFromHash());
+      setHash(window.location.hash);
     };
     window.addEventListener('hashchange', onHashChange);
     if (!window.location.hash) window.history.replaceState(null, '', '#/banco-de-notas');
@@ -86,16 +78,19 @@ function usePlatformRoute(): PlatformRoute {
     if (/^#\/?auditoria\b/u.test(window.location.hash)) window.location.replace('#/operacao');
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
-  return route;
+  return { route: normalizePlatformRoute(hash.replace(/^#\/?/u, '')), hash };
 }
-function useLocationHash(): string {
-  const [hash, setHash] = useState(() => window.location.hash);
-  useEffect(() => {
-    const onHashChange = () => setHash(window.location.hash);
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
-  return hash;
+/** Whether this person may open the area and section of an address (#1513). */
+function addressAllowedV1(
+  modules: CoreModuleContract[],
+  route: PlatformRoute,
+  section: string,
+): boolean {
+  const open = mainNavigationAreasV1(modules, route, section).find((area) => area.open);
+  return (
+    open !== undefined &&
+    (route !== 'banco-de-notas' || open.sections.some((item) => item.id === section))
+  );
 }
 /** The side column collapsed to its icons, remembered in this browser. */
 const SIDE_COLLAPSED_KEY_V1 = 'centro.side-collapsed.v1';
@@ -143,100 +138,34 @@ function SessionCheckExperience() {
     </main>
   );
 }
-function LoginExperience({ loading }: Readonly<{ loading: boolean }>) {
+function LoginExperience() {
   return (
-    <main className="platform-shell grid min-h-svh place-items-center px-4 py-6 sm:px-6 lg:px-8">
-      <Surface className="login-stage grid w-full max-w-5xl overflow-hidden rounded-3xl border border-border/70 lg:grid-cols-[1.08fr_.92fr]">
+    <main className="platform-shell grid min-h-svh place-items-center px-4 py-6 sm:px-6">
+      <Surface className="login-stage w-full max-w-md rounded-3xl border border-border/70 px-6 py-12 sm:px-12">
+        <div className="mb-10 flex items-center gap-3">
+          <BrandMark compact />
+          <div>
+            <h1 className="text-sm font-semibold">Centro de Administração</h1>
+            <p className="text-xs text-muted">{SCHOOL_NAME_V1}</p>
+          </div>
+        </div>
+        <h2 className="text-3xl font-semibold tracking-[-0.045em]">Entre para continuar</h2>
+        <Button
+          variant="primary"
+          size="lg"
+          fullWidth
+          className="mt-8"
+          onPress={() => window.location.assign('/auth/login')}
+        >
+          <MicrosoftMark />
+          Entrar com conta institucional
+        </Button>
         <Surface
           variant="secondary"
-          className="login-intro hidden min-h-[600px] flex-col justify-between rounded-none border-0 p-10 shadow-none lg:flex"
+          className="mt-8 flex items-start gap-3 rounded-2xl p-4 text-xs leading-5 text-muted"
         >
-          <div>
-            <BrandMark />
-            <Chip className="mt-10" variant="soft" color="accent" size="sm">
-              {SCHOOL_NAME_V1}
-            </Chip>
-            <h1 className="mt-6 max-w-xl text-4xl font-semibold tracking-[-0.05em]">
-              Centro de Administração
-            </h1>
-            <p className="mt-4 max-w-xl text-base leading-7 text-muted">
-              Uma plataforma administrativa modular e protegida para operar os sistemas da escola em
-              uma única experiência.
-            </p>
-          </div>
-          <div className="grid max-w-xl gap-3 text-sm">
-            {[
-              [ShieldCheck, 'Acesso institucional protegido'],
-              [Boxes, 'Módulos integrados à mesma experiência'],
-              [Activity, 'Operação rastreável e evolutiva'],
-            ].map(([Icon, label]) => {
-              const FeatureIcon = Icon as typeof ShieldCheck;
-              return (
-                <Surface
-                  key={label as string}
-                  variant="default"
-                  className="stagger-item flex items-center gap-3 rounded-2xl border border-border/70 px-4 py-3"
-                >
-                  <FeatureIcon className="size-4 text-muted" />
-                  <span>{label as string}</span>
-                </Surface>
-              );
-            })}
-          </div>
-        </Surface>
-        <Surface
-          variant="default"
-          className="flex min-h-[560px] items-center rounded-none border-0 px-6 py-12 shadow-none sm:px-12 lg:min-h-[600px]"
-        >
-          <div className="mx-auto w-full max-w-sm">
-            <div className="mb-10 flex items-center gap-3 lg:hidden">
-              <BrandMark compact />
-              <div>
-                <p className="text-sm font-semibold">Centro de Administração</p>
-                <p className="text-xs text-muted">{SCHOOL_NAME_V1}</p>
-              </div>
-            </div>
-            <Chip color="accent" variant="soft" size="sm">
-              Acesso institucional
-            </Chip>
-            <h2 className="mt-5 text-3xl font-semibold tracking-[-0.045em]">
-              {loading ? 'Preparando seu acesso' : 'Entre para continuar'}
-            </h2>
-            <p className="mt-3 text-sm leading-6 text-muted">
-              Use sua conta institucional da escola para continuar.
-            </p>
-            {loading ? (
-              <Alert status="accent" className="mt-8">
-                <Alert.Indicator>
-                  <Spinner size="sm" color="accent" />
-                </Alert.Indicator>
-                <Alert.Content>
-                  <Alert.Title>Verificando sua sessão</Alert.Title>
-                  <Alert.Description>
-                    Estamos confirmando identidade e permissões administrativas.
-                  </Alert.Description>
-                </Alert.Content>
-              </Alert>
-            ) : (
-              <Button
-                variant="primary"
-                size="lg"
-                fullWidth
-                className="mt-8"
-                onPress={() => window.location.assign('/auth/login')}
-              >
-                <MicrosoftMark />
-                Entrar com conta institucional
-              </Button>
-            )}
-            <Surface
-              variant="secondary"
-              className="mt-8 flex items-start gap-3 rounded-2xl p-4 text-xs leading-5 text-muted"
-            >
-              <LockKeyhole className="mt-0.5 size-4 shrink-0 text-foreground/70" />
-              <p>O Centro não solicita nem armazena sua senha institucional.</p>
-            </Surface>
-          </div>
+          <LockKeyhole className="mt-0.5 size-4 shrink-0 text-foreground/70" />
+          <p>O Centro não solicita nem armazena sua senha institucional.</p>
         </Surface>
       </Surface>
     </main>
@@ -249,10 +178,7 @@ function AuthErrorExperience({ correlationId }: Readonly<AuthFailure>) {
         variant="default"
         className="platform-card-surface w-full max-w-xl rounded-3xl p-6 sm:p-8"
       >
-        <Chip color="danger" variant="soft" size="sm">
-          Entrada não concluída
-        </Chip>
-        <Alert status="danger" className="mt-5">
+        <Alert status="danger">
           <Alert.Indicator />
           <Alert.Content>
             <Alert.Title>Não foi possível concluir sua entrada.</Alert.Title>
@@ -288,10 +214,7 @@ function RestrictedExperience({ name }: Readonly<{ name?: string }>) {
         variant="default"
         className="platform-card-surface w-full max-w-2xl rounded-3xl p-6 sm:p-8"
       >
-        <Chip color="warning" variant="soft" size="sm">
-          Acesso restrito
-        </Chip>
-        <Alert status="warning" className="mt-5">
+        <Alert status="warning">
           <Alert.Indicator />
           <Alert.Content>
             <Alert.Title>Você não tem acesso a esta área</Alert.Title>
@@ -317,6 +240,7 @@ function AccountViewsGateV1({ owner, children }: Readonly<{ owner: string; child
   useEffect(() => {
     let active = true;
     void startAccountViewsV1(owner, OPENED_WITHOUT_ADDRESS_V1).finally(() => {
+      moveRetiredReconciliationAddressV1();
       if (active) setReady(true);
     });
     return () => {
@@ -326,7 +250,7 @@ function AccountViewsGateV1({ owner, children }: Readonly<{ owner: string; child
   return ready ? children : <SessionCheckExperience />;
 }
 function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
-  const route = usePlatformRoute();
+  const { route, hash } = usePlatformAddressV1();
   const { loadState, reload } = usePlatformDataV2();
   const logoutFormRef = useRef<HTMLFormElement>(null);
   const snapshot = useMemo(
@@ -343,7 +267,6 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
     [loadState, identity.capabilities],
   );
   const modules = snapshot?.coreModules ?? [];
-  const hash = useLocationHash();
   useEffect(() => {
     rememberAddressV1(hash);
   }, [hash]);
@@ -419,15 +342,17 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
     };
   }, [menuOpen]);
   const section = serviceSectionFromHashV2(route, hash);
-  // An address this person may not open (#1513) leads to the first area they may.
+  // An address this person may not open (#1513) is never mounted: it leads to the first area they
+  // may, before any screen of the refused area reads from the server.
+  const allowed = addressAllowedV1(modules, route, section);
+  const firstArea = mainNavigationAreasV1(modules, route, section)[0]?.href;
+  const home = addressAllowedV1(modules, 'banco-de-notas', defaultNotesSectionId)
+    ? '#/banco-de-notas'
+    : (firstArea ?? '#/banco-de-notas');
   useEffect(() => {
-    if (!snapshot) return;
-    const areas = mainNavigationAreasV1(snapshot.coreModules, route, section);
-    const open = areas.find((area) => area.open);
-    const allowed =
-      open && (route !== 'banco-de-notas' || open.sections.some((item) => item.id === section));
-    if (!allowed && areas[0]) globalThis.location.replace(areas[0].href);
-  }, [snapshot, route, section]);
+    if (!allowed && firstArea) globalThis.location.replace(firstArea);
+  }, [allowed, firstArea]);
+  const isAdministrator = identity.roles?.includes('ADMINISTRADOR') === true;
   const profileMenu = (
     <Dropdown>
       <Button
@@ -441,15 +366,6 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
             {initials(identity.name)}
           </Avatar.Fallback>
         </Avatar>
-        <span className="hidden min-w-0 text-left lg:block">
-          <span className="block max-w-40 truncate text-sm font-medium">
-            {identity.name || 'Administrador'}
-          </span>
-          <span className="block max-w-40 truncate text-xs font-normal text-muted">
-            Administrador
-          </span>
-        </span>
-        <ChevronDown className="hidden size-4 text-muted sm:block" />
       </Button>
       <Dropdown.Popover className="min-w-72">
         <Dropdown.Menu
@@ -469,10 +385,12 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
                 <Avatar.Fallback>{initials(identity.name)}</Avatar.Fallback>
               </Avatar>
               <div className="profile-menu-copy">
-                <Label className="max-w-52 truncate">{identity.name || 'Administrador'}</Label>
-                <Description className="max-w-52 truncate">
-                  Administrador · sessão institucional
-                </Description>
+                <Label className="max-w-52 truncate">
+                  {identity.name || 'Conta institucional'}
+                </Label>
+                {isAdministrator && (
+                  <Description className="max-w-52 truncate">Administrador</Description>
+                )}
               </div>
             </div>
           </Dropdown.Item>
@@ -482,7 +400,6 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
               <LogOut className="size-4 shrink-0" />
               <div className="profile-menu-copy">
                 <Label>Sair</Label>
-                <Description>Encerrar a sessão institucional</Description>
               </div>
             </div>
           </Dropdown.Item>
@@ -526,15 +443,11 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
         </Button>
         <div className="shell-path">
           <a
-            href="#/banco-de-notas"
+            href={home}
             className="shell-brand text-foreground no-underline"
             aria-label="Ir para o início do Centro de Administração"
           >
             <BrandMark compact />
-            <span className="shell-brand__name">
-              <span>Centro de Administração</span>
-              <small>Escola Mun. Prof.ª Iêda Alves de Oliveira · MCPM</small>
-            </span>
           </a>
           <ShellAreaNameV1 route={route} section={section} modules={modules} />
         </div>
@@ -584,7 +497,7 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
             loading={loadState.status === 'loading'}
             brand={
               <a
-                href="#/banco-de-notas"
+                href={home}
                 className="shell-side__brand-link text-foreground no-underline"
                 aria-label="Ir para o início do Centro de Administração"
               >
@@ -629,7 +542,7 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
               </div>
             </Surface>
           )}
-          {loadState.status === 'ready' && (
+          {loadState.status === 'ready' && allowed && (
             <div key={route} className="route-stage">
               <PageContent route={route} section={section} />
               <Separator className="mt-8" />
@@ -676,7 +589,7 @@ export function App() {
   if (identity === null) return <SessionCheckExperience />;
   if (authFailure && !identity.authenticated)
     return <AuthErrorExperience correlationId={authFailure.correlationId} />;
-  if (!identity.authenticated) return <LoginExperience loading={false} />;
+  if (!identity.authenticated) return <LoginExperience />;
   if (!identity.capabilities?.includes('platform.snapshot.read'))
     return <RestrictedExperience name={identity.name} />;
   return (

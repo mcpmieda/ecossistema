@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
@@ -259,4 +259,89 @@ it('keeps the keyboard inside the phone drawer, closes it on Escape and gives fo
     }),
   );
   expect(screen.queryByRole('dialog', { name: 'Menu do Centro' })).toBeNull();
+});
+
+/** A shell opened by a person given some areas only (#1513). */
+function delegatedShell(options: {
+  capabilities: string[];
+  roles?: string[];
+  name?: string;
+  views?: Record<string, unknown>;
+}) {
+  const fetcher = vi.fn<typeof fetch>(async (path) => {
+    if (path === '/api/me')
+      return Response.json({
+        authenticated: true,
+        name: options.name,
+        roles: options.roles,
+        capabilities: options.capabilities,
+      });
+    if (path === '/api/platform/bootstrap')
+      return Response.json({
+        version: '1.0.0',
+        releaseState: 'production',
+        generatedAt: '2026-11-30T00:00:00.000Z',
+        correlationId: 'synthetic',
+        coreModules: options.capabilities.includes('area.saude')
+          ? [
+              {
+                id: 'platform.operations',
+                name: 'Saúde',
+                description: 'Saúde.',
+                route: 'operacao',
+                state: 'ready',
+                requiredRole: 'ADMINISTRADOR',
+                capabilities: ['area.saude'],
+              },
+            ]
+          : [],
+      });
+    if (path === '/api/gradebook/view-preferences')
+      return Response.json({ contractVersion: 1, state: 'ready', views: options.views ?? {} });
+    return new Response(null, { status: 404 });
+  });
+  vi.stubGlobal('fetch', fetcher);
+  return fetcher;
+}
+
+it('never mounts an area the person may not open before leading to one they may (#1513)', async () => {
+  delegatedShell({ capabilities: ['platform.snapshot.read', 'area.saude'] });
+  render(<App />);
+  expect(await screen.findByRole('textbox', { name: 'workspace-operacao' })).toBeTruthy();
+  expect(window.location.hash).toBe('#/operacao');
+  // The Banco de notas, the address it opened on, was never mounted (so none of its reads ran).
+  await waitFor(() => expect(mounts.mock.calls).toEqual([['operacao']]));
+  const home = screen.getAllByRole('link', { name: 'Ir para o início do Centro de Administração' });
+  expect(home.map((link) => link.getAttribute('href'))).toEqual(['#/operacao', '#/operacao']);
+});
+
+it('moves a retired Conciliação address restored from the account to its new place', async () => {
+  // This file imported the App on an address-less page, so the account's last address applies.
+  delegatedShell({
+    capabilities: ['platform.snapshot.read', 'area.painel-do-aluno'],
+    views: { 'platform-address': '#/painel-do-aluno?area=reconciliation' },
+  });
+  render(<App />);
+  expect(await screen.findByRole('textbox', { name: 'workspace-banco-de-notas' })).toBeTruthy();
+  expect(window.location.hash).toBe('#/banco-de-notas?area=reconciliation');
+  await waitFor(() => expect(mounts.mock.calls).toEqual([['banco-de-notas']]));
+});
+
+it.each([
+  [['PROFESSOR'], false],
+  [['ADMINISTRADOR'], true],
+])('names the profile of %s in the account menu', async (roles, administrator) => {
+  delegatedShell({
+    capabilities:
+      roles[0] === 'ADMINISTRADOR'
+        ? ['platform.snapshot.read', 'area.desempenho', 'area.importacao']
+        : ['platform.snapshot.read', 'area.desempenho'],
+    roles,
+    name: 'SYNTHETIC PERSON',
+  });
+  render(<App />);
+  await screen.findByRole('textbox', { name: 'workspace-banco-de-notas' });
+  await userEvent.click(screen.getByRole('button', { name: 'Abrir menu do perfil' }));
+  expect(await screen.findByText('SYNTHETIC PERSON')).toBeTruthy();
+  expect(screen.queryByText('Administrador') !== null).toBe(administrator);
 });
