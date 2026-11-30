@@ -27,7 +27,7 @@ export async function lockYearResetV1(
   await transaction.query('SELECT pg_advisory_xact_lock(613,$1::integer)', [year]);
 }
 
-/** Only against a reset in progress (any year), for readers that do not write the year. */
+/** Only against a reset in progress (any year), for work that records no write for the reset. */
 export async function lockYearResetSharedV1(
   transaction: GradebookPostgresReadPortV1,
 ): Promise<void> {

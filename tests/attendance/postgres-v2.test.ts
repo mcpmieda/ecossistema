@@ -25,6 +25,7 @@ import type {
 } from '../../shared/attendance-contracts/frequency-v2';
 import {
   frequencySyntheticSetupSqlV2,
+  retentionJobSqlV2,
   FREQUENCY_SYNTHETIC_SEED_SQL_V2,
   STUDENT_REPORT_PROFILE_SYNTHETIC_V2,
 } from './synthetic-fixture-v2';
@@ -626,6 +627,27 @@ describe('frequency V2 private PostgreSQL service', () => {
       classId: 101,
     });
     expect((await status()).failures.some((f) => f.code === 'unavailable')).toBe(false);
+  });
+  it('the retention job expires old failures and operational receipts but keeps collection receipts (collector/0022)', async () => {
+    const batch = collection(),
+      operational = id();
+    await service.execute(batch, actor);
+    await pg.exec(
+      `INSERT INTO attendance.failure_v2(origin,operation,code,fingerprint,first_at,last_at) VALUES('admin','status','unavailable','old',clock_timestamp()-interval '9 days',clock_timestamp()-interval '8 days');
+      INSERT INTO attendance.receipt_v2(academic_year,generation,request_id,actor_id,payload_hash,result_json,recorded_at)
+      SELECT academic_year,generation,'${operational}'::uuid,actor_id,'old','{}',clock_timestamp()-interval '9 days' FROM attendance.receipt_v2 LIMIT 1;
+      UPDATE attendance.receipt_v2 SET recorded_at=clock_timestamp()-interval '9 days' WHERE request_id='${batch.requestId}'`,
+    );
+    const receipts = async () =>
+      (await pg.query<{ request_id: string }>('SELECT request_id::text FROM attendance.receipt_v2'))
+        .rows;
+    const before = await receipts();
+    await pg.exec(retentionJobSqlV2('receipt_cleanup', 'failure_cleanup'));
+    const after = await receipts();
+    expect(after).toHaveLength(before.length - 1);
+    expect(after.some((r) => r.request_id === batch.requestId)).toBe(true);
+    expect(after.some((r) => r.request_id === operational)).toBe(false);
+    expect((await pg.query('SELECT 1 FROM attendance.failure_v2')).rows).toHaveLength(0);
   });
   it('N source rows to one central UID deduplicate and preserve origins', async () => {
     const input = collection({
@@ -2134,10 +2156,18 @@ describe('frequency V2 private PostgreSQL service', () => {
     ).toBe(false);
     recorded = null;
   });
-  it('lease, heartbeat and release take only the shared reset lock; a collection takes the year lock (DES-014)', async () => {
+  it('lease, heartbeat and release take only the shared reset lock, then the school row before the device; a collection takes the year lock (DES-014)', async () => {
     const yearLock = () => recorded!.some((sql) => sql.includes('pg_advisory_xact_lock(613,'));
     const sharedLock = () =>
       recorded!.some((sql) => sql.includes('pg_advisory_xact_lock_shared(613,0)'));
+    // revoke-device holds the school row and then locks the device: the same order, no deadlock.
+    const schoolFirst = () => {
+      const schoolRow = recorded!.findIndex((sql) =>
+        sql.includes('school_state_v2 WHERE academic_year=$1 FOR UPDATE'),
+      );
+      const deviceRow = recorded!.findIndex((sql) => sql.includes('lock_active_device_v2'));
+      return schoolRow >= 0 && schoolRow < deviceRow;
+    };
     for (const [operation, fields] of [
       ['heartbeat', { fencingToken: token, status: 'ready', classId: null, code: null }],
       ['lease', { durationSeconds: 300 }],
@@ -2148,6 +2178,7 @@ describe('frequency V2 private PostgreSQL service', () => {
       if (operation === 'lease') token = Number(answer.fencingToken);
       expect(sharedLock(), operation).toBe(true);
       expect(yearLock(), operation).toBe(false);
+      expect(schoolFirst(), operation).toBe(true);
     }
     recorded = [];
     await service.execute(collection(), actor);
@@ -2156,6 +2187,7 @@ describe('frequency V2 private PostgreSQL service', () => {
     await execute('release', { fencingToken: token, code: null }, actor);
     expect(sharedLock()).toBe(true);
     expect(yearLock()).toBe(false);
+    expect(schoolFirst()).toBe(true);
     recorded = null;
   });
   it('a request id sent again with another payload is refused (DES-013)', async () => {

@@ -512,4 +512,82 @@ native('frequency V2 complete native migration stack', () => {
     );
     expect(remaining).toEqual({ batches: 0, marks: 0, receipts: 0, identities: 1, paused: true });
   }, 60000);
+  it('a heartbeat and the revocation of the same computer at the same time both finish, without deadlock (DES-014)', async () => {
+    const grant = '31000000-0000-4000-8000-000000000002',
+      computer: FrequencyActorV2 = {
+        ...deviceActor,
+        deviceId: '30000000-0000-4000-8000-000000000002',
+      };
+    await exec(`SET ROLE frequency_migrator_v2;
+ INSERT INTO collector_auth.oauth_grants(id,tenant_id,actor_id,client_id,generation,credential_version,origin_authenticated_at,state,directory_authorized,directory_checked_at,directory_valid_until)
+ VALUES('${grant}','${tenant}','${actorId}','32000000-0000-4000-8000-000000000001',1,0,clock_timestamp(),'active',true,statement_timestamp(),statement_timestamp()+interval '5 minutes');
+ INSERT INTO collector_auth.devices(id,grant_id,tenant_id,actor_id,public_key,key_thumbprint,generation,created_at)
+ VALUES('${computer.deviceId}','${grant}','${tenant}','${actorId}','{"kty":"EC","crv":"P-256","x":"synthetic","y":"synthetic"}','${thumb}',1,clock_timestamp());
+ RESET ROLE; UPDATE attendance.school_state_v2 SET paused=false WHERE academic_year=2026;`);
+    const lease = (await service.execute(
+      request('lease', { durationSeconds: 300 }),
+      computer,
+    )) as Record<string, unknown>;
+    // The heartbeat runs on a second connection and stops for a moment right after locking its
+    // device; the administrator revokes that device meanwhile.
+    const second = postgres(connection, { max: 1, prepare: false, onnotice: () => undefined });
+    let reached!: () => void;
+    const stopped = new Promise<void>((resolve) => (reached = resolve));
+    let stop = true;
+    const heartbeats = createFrequencyServiceV2(
+      createGradebookPostgresDatabaseFromSqlV1({
+        unsafe: () => {
+          throw new Error('frequency-native-query-outside-tx');
+        },
+        begin: <T>(operation: (tx: GradebookPostgresQuerySqlV1) => Promise<T>) =>
+          second.begin(async (tx) => {
+            await tx.unsafe('SET LOCAL ROLE gradebook_app');
+            return operation({
+              async unsafe(query, params = []) {
+                const r = await tx.unsafe(query, params as never[]);
+                if (stop && query.includes('lock_active_device_v2')) {
+                  stop = false;
+                  reached();
+                  await tx.unsafe('SELECT pg_sleep(0.5)');
+                }
+                return r;
+              },
+            });
+          }) as Promise<T>,
+      }),
+    );
+    try {
+      const heartbeat = heartbeats.execute(
+        request('heartbeat', {
+          fencingToken: Number(lease.fencingToken),
+          status: 'ready',
+          classId: null,
+          code: null,
+        }),
+        computer,
+      );
+      await stopped;
+      const revoke = service.execute(
+        request('revoke-device', { deviceId: computer.deviceId }),
+        admin,
+      );
+      expect(await Promise.allSettled([heartbeat, revoke])).toEqual([
+        { status: 'fulfilled', value: expect.objectContaining({ state: 'committed' }) },
+        { status: 'fulfilled', value: expect.objectContaining({ state: 'committed' }) },
+      ]);
+    } finally {
+      await second.end({ timeout: 2 });
+    }
+    await expect(
+      service.execute(
+        request('heartbeat', {
+          fencingToken: Number(lease.fencingToken),
+          status: 'ready',
+          classId: null,
+          code: null,
+        }),
+        computer,
+      ),
+    ).rejects.toMatchObject({ code: 'not-authorized' });
+  }, 30000);
 });

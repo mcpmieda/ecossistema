@@ -2195,6 +2195,16 @@ async function finishMutation(
     );
 }
 
+/** Lease, heartbeat and release are no write a reset must see (finishMutation): the shared reset
+ * lock keeps them out of a reset without queueing behind the year's lock of grade imports. Without
+ * the year's lock they take the school row before the device, as revoke-device does: the other
+ * order deadlocks with it. */
+async function lockUnleased(tx: Tx, year: number, actor: FrequencyActorV2): Promise<Row> {
+  await lockYearResetSharedV1(tx);
+  const row = await school(tx, year, actor.tenantId);
+  await lockDevice(tx, actor);
+  return row;
+}
 /** One physical transaction: reset lock, device lock, school row, then the operation and its receipt. */
 async function runOperation(
   tx: Tx,
@@ -2203,12 +2213,13 @@ async function runOperation(
   operation: (context: Context, input: Mutation) => Promise<Row> = mutate,
 ): Promise<Row | FrequencyStatusV2> {
   if (input.operation === 'status') return statusRead(tx, input.academicYear, actor);
-  // Lease, heartbeat and release are no write a reset must see (finishMutation): the shared reset
-  // lock keeps them out of a reset without queueing behind the year's lock of grade imports.
-  if (UNLEASED.has(input.operation)) await lockYearResetSharedV1(tx);
-  else await lockResetWriterV1(tx, input.academicYear);
-  await lockDevice(tx, actor);
-  const row = await school(tx, input.academicYear, actor.tenantId);
+  let row: Row;
+  if (UNLEASED.has(input.operation)) row = await lockUnleased(tx, input.academicYear, actor);
+  else {
+    await lockResetWriterV1(tx, input.academicYear);
+    await lockDevice(tx, actor);
+    row = await school(tx, input.academicYear, actor.tenantId);
+  }
   const receipt = await priorReceipt(tx, input, actor);
   if (input.operation === 'receipt')
     return {
