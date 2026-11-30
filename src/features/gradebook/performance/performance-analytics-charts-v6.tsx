@@ -140,7 +140,7 @@ export function AnalyticsTimelineV6({
   onPeriod: (term: 1 | 2 | 3) => void;
   schoolLanguage?: boolean;
 }>) {
-  const gradient = useId().replaceAll(':', '');
+  const gradient = useId();
   const values = summary.timeline;
   const ceiling = Math.max(100, ...values.map((item) => item.mean ?? 0));
   const y = (value: number) => 186 - (value / ceiling) * 148;

@@ -66,6 +66,34 @@ describe('frequency comment (owner decisions 22/10/2026)', () => {
     );
   });
 
+  it('no pace at the start of the year from less than two days missed (owner decision 29/11/2026)', () => {
+    const start = (absent: Record<string, number>, today: string) =>
+      frequencyCommentV2({
+        months: [
+          {
+            days: Object.keys(absent).map(lessonDay),
+            marks: Object.entries(absent).flatMap(([date, count]) =>
+              dayAbsent(date).slice(0, count),
+            ),
+          },
+        ],
+        today,
+        schoolDays: 200,
+        remainingSchoolDays: 199,
+      });
+    // Two lessons of five on the first day: never "cerca de 0 dias".
+    expect(start({ '2026-02-02': 2 }, '2026-02-03')).toBeNull();
+    // One whole day missed at the start: no warning yet.
+    expect(start({ '2026-02-02': 5 }, '2026-02-03')).toBeNull();
+    expect(start({ '2026-02-02': 0, '2026-02-03': 5 }, '2026-02-04')).toBeNull();
+    // Two whole days of the first three: the pace now warns.
+    expect(start({ '2026-02-02': 5, '2026-02-03': 0, '2026-02-04': 5 }, '2026-02-05')).toEqual({
+      kind: 'will-pass',
+      tone: 'alert',
+      text: 'Já faltou cerca de 2 dias. Faltando assim, pode reprovar por falta.',
+    });
+  });
+
   it('from 30 days on: a warning that never names the limit', () => {
     // 31 whole days long ago, none lately: not "will pass", but near the limit.
     expect(year(older(31, 3))).toEqual({

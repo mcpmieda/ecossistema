@@ -53,6 +53,14 @@ Frontend #750 apenas mapeia `true`/`false`/`null` para apresentação azul/verme
 preservando texto e os marcadores; nenhum cálculo ou política acadêmica no browser.
 Não mover nem modificar a classificação descritiva de Desempenho nesta entrega.
 
+Auditoria 2026-11-25 (MAN-077): o Portal ainda fixa 60% no navegador para escrever "Mín. 18 · Máx. 30"
+e o entalhe do medidor, e confere essa linha contra `meetsMinimum`. Para retirá-la sem quebrar abas
+abertas, que validam o self com esquema estrito, a nota `score` do self V1 passou a **aceitar**
+`minimum` opcional (pontos do limiar do trimestre, `null` quando a divisão não é exata). Na publicação
+seguinte, o BN calcula o limiar no núcleo de apresentação (`máximoDaNota × mínimoAnual ÷ máximoAnual`,
+só quando exato, sem arredondar), o leitor o envia nas notas finais de trimestre e REC, e a tela usa
+esse valor e apaga a constante de 60% e as heurísticas. Até lá, nenhum servidor envia o campo.
+
 ### Revisão de parâmetros e limite do produtor
 
 O importador V11 finaliza mudanças efetivas do V9 após o flush físico; criação do

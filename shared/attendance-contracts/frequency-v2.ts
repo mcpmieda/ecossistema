@@ -629,7 +629,8 @@ export type FrequencyFailureEntryV2 = {
  * (a point, an X or a justified mark), so 5- or 6-lesson days, weekends,
  * holidays and days outside the enrolment need no configuration. `complete`: the collector read
  * every position of the day. `pending`: positions still FP in the Smecel (the teacher has not marked
- * them yet), "a confirmar" on the day itself (pendingTodayV2); absent when there is none.
+ * them yet), "a confirmar" on the day itself (pendingTodayV2); absent when there is none. One item
+ * per date and shift in an answer, positions in order (withLessonDaysV2 merges the records).
  */
 export type FrequencyDayV2 = {
   date: string;
@@ -638,18 +639,23 @@ export type FrequencyDayV2 = {
   complete: boolean;
   pending?: number[];
 };
+/**
+ * The month's totals, `observedAt`/`receivedAt` and each mark's `classLabels` have no reader in the
+ * Portal: optional so a client that does not need them is published before the server stops sending
+ * them (auditoria 2026-11-25, ENX-185).
+ */
 export type FrequencySummaryV2 = {
   contractVersion: 2;
   state: 'ready';
   month: string;
-  absences: number | null;
-  justified: number | null;
-  denominator: number | null;
-  percentage: number | null;
-  coverage: 'reliable' | 'incomplete' | 'unavailable';
-  observedAt: string | null;
-  receivedAt: string | null;
-  marks: { date: string; slot: number; shift: string; mark: 'X' | 'J'; classLabels: string[] }[];
+  absences?: number | null;
+  justified?: number | null;
+  denominator?: number | null;
+  percentage?: number | null;
+  coverage?: 'reliable' | 'incomplete' | 'unavailable';
+  observedAt?: string | null;
+  receivedAt?: string | null;
+  marks: { date: string; slot: number; shift: string; mark: 'X' | 'J'; classLabels?: string[] }[];
   conflicts: number;
   /** Lesson days of the month; absent from a server before the Smecel lesson days. */
   days?: FrequencyDayV2[];
@@ -671,7 +677,8 @@ export type FrequencyYearSummaryV2 = {
   state: 'ready';
   academicYear: 2026;
   today: string;
-  year: { lessons: number; absences: number } | null;
+  /** No reader in the Portal: optional before the server stops sending it (ENX-185). */
+  year?: { lessons: number; absences: number } | null;
   lastReadAt: string | null;
   months: FrequencySummaryV2[];
   /** The school's calendar marked in the ADM (null before it is): the countdown to the year's end. */

@@ -61,7 +61,7 @@ async function portal(options: ParallelOptions848) {
   });
   // The workspace restores Boletim/Disciplina from history; start every case on the Boletim.
   window.history.replaceState(null, '', window.location.href);
-  const view = render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+  const view = render(<StudentPortalWorkspaceV1 data={data} />);
   const user = userEvent.setup();
   await user.click(await screen.findByRole('option', { name: /COMPONENTE SINTETICO/u }));
   // The fixture's PARA belongs to the 2nd trimester.

@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { requestSignalV1 } from '../shared/request-signal-v1';
-import { FrequencyClientErrorV2 } from '../frequency/client-v2';
+import { FrequencyClientErrorV2, portalJsonBodyV2 } from '../frequency/client-v2';
 import { bellDayV1 } from '../../../../shared/student-portal-contracts/school-bells-v1';
 import {
   schoolDaysOffV1,
@@ -40,21 +39,20 @@ const answer = z
           .strict(),
       )
       .max(8),
-    // The school's today and the database's clock: "Agora" and its countdown never use the phone's.
-    today: z.iso.date(),
+    // Not read: the page's today comes from `now`. Optional until the server stops sending it.
+    today: z.iso.date().optional(),
+    // The database's clock: "Agora" and its countdown never use the phone's.
     now: z.iso.datetime({ offset: true }),
     daysOff: schoolDaysOffV1,
     // The school year's first and last school day (ADM calendar), or null without a calendar.
     schoolYear: schoolYearSpanV1.nullable(),
   })
   .strict();
-const failure = z
-  .object({
-    contractVersion: z.literal(1),
-    state: z.enum(['unauthenticated', 'forbidden', 'invalid-request', 'unavailable']),
-  })
-  .passthrough();
-type StudentScheduleV1 = Omit<z.infer<typeof answer>, 'contractVersion' | 'state'>;
+const failure = z.looseObject({
+  contractVersion: z.literal(1),
+  state: z.enum(['unauthenticated', 'forbidden', 'invalid-request', 'unavailable']),
+});
+type StudentScheduleV1 = Omit<z.infer<typeof answer>, 'contractVersion' | 'state' | 'today'>;
 export type StudentScheduleClientV1 = { read(signal: AbortSignal): Promise<StudentScheduleV1> };
 
 export function createStudentScheduleClientV1(
@@ -62,31 +60,19 @@ export function createStudentScheduleClientV1(
 ): StudentScheduleClientV1 {
   return {
     async read(signal) {
-      const response = await fetcher('/api/student/schedule', {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        redirect: 'error',
-        signal: requestSignalV1(signal),
-      });
-      if (response.status === 401) throw new FrequencyClientErrorV2('unauthenticated');
-      if (response.status === 403) throw new FrequencyClientErrorV2('forbidden');
-      if (!response.headers.get('content-type')?.toLowerCase().startsWith('application/json'))
-        throw new FrequencyClientErrorV2('unavailable');
-      const text = await response.text();
       // A week of 30 lessons in a few classes is a few kilobytes; anything far larger is not ours.
-      if (text.length > 200_000) throw new FrequencyClientErrorV2('unavailable');
-      let body: unknown;
-      try {
-        body = JSON.parse(text);
-      } catch {
-        throw new FrequencyClientErrorV2('unavailable');
-      }
+      const { response, body } = await portalJsonBodyV2(
+        fetcher,
+        '/api/student/schedule',
+        { signal },
+        200_000,
+      );
       const failed = failure.safeParse(body);
       if (failed.success) throw new FrequencyClientErrorV2(failed.data.state);
       const parsed = answer.safeParse(body);
       if (!response.ok || !parsed.success) throw new FrequencyClientErrorV2('unavailable');
-      const { classes, today, now, daysOff, schoolYear } = parsed.data;
-      return { classes, today, now, daysOff, schoolYear };
+      const { classes, now, daysOff, schoolYear } = parsed.data;
+      return { classes, now, daysOff, schoolYear };
     },
   };
 }

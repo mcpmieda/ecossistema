@@ -153,7 +153,10 @@ export function frequencyCommentV2({
   });
   if (absenceDays > limit)
     return alert('over-limit', `Já faltou cerca de ${days(shown)}. Pode reprovar por falta.`);
-  if (absenceDays + recentRate * remainingSchoolDays > limit)
+  // The pace needs about two days missed at least: "cerca de 0 dias" contradicts the warning, and
+  // one day missed at the start of the year is no pace (owner decision 29/11/2026). Later in the
+  // year a single day never projects past the limit.
+  if (shown >= 2 && absenceDays + recentRate * remainingSchoolDays > limit)
     return alert(
       'will-pass',
       `Já faltou cerca de ${days(shown)}. Faltando assim, pode reprovar por falta.`,

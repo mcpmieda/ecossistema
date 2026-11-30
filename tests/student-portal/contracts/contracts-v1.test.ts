@@ -601,4 +601,10 @@ describe('Portal V1 admin and self privacy', () => {
     expect(selfResponseV1.safeParse({ ...self, rawSourceEvidence: {} }).success).toBe(false);
     expect(self.subjects[0]?.periods[0]).not.toHaveProperty('partials');
   });
+  it("accepts a trimester's passing mark from the server before it is sent", () => {
+    const score = { kind: 'score', value: 20, maximum: 30, meetsMinimum: true };
+    for (const minimum of [18, 22.5, null, undefined])
+      expect(markV1.safeParse({ ...score, minimum }).success).toBe(true);
+    expect(markV1.safeParse({ ...score, minimum: -1 }).success).toBe(false);
+  });
 });

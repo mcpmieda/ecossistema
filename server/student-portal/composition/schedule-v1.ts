@@ -138,6 +138,8 @@ export async function servePortalScheduleV1(
               bells: shift && bells ? bells[shift] : null,
             };
           }),
+          // shortcut: no reader since ENX-192 (the page's today comes from `now`); kept while open
+          // tabs run the older client, which requires it. Drop it, and its SQL, in a later deploy.
           today: String(clock[0]!.today),
           now: new Date(clock[0]!.now as string | Date).toISOString(),
           daysOff,

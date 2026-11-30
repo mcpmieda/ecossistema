@@ -127,6 +127,8 @@ Datas de matrícula e transferência são usadas apenas quando existem nas obser
 
 **Não há calendário de frequência produtivo nem quantidade de aulas aprovada nesta entrega.** Portanto, resumo mensal mantém `absences`, `justified`, `denominator` e `percentage` nulos; `coverage` é `incomplete` quando há evidência parcial e `unavailable` quando não há. Marcas X/J conhecidas aparecem como evidência parcial. Zero não significa ausência de evidência e não é retornado como total consolidado. Uma futura fonte acadêmica aprovada exige contrato e validação próprios antes de habilitar totais/percentual.
 
+Na resposta do Portal (`GET /api/student/frequency?year=2026`), a página só lê de cada mês as marcas, os conflitos e os dias de aula. Os totais do mês, `observedAt`/`receivedAt` e `classLabels` das marcas, e o `year` da resposta anual, passaram a opcionais no cliente, em `FrequencySummaryV2` e em `FrequencyYearSummaryV2` (auditoria 2026-11-25, ENX-185). Numa publicação seguinte, depois que as abas com o cliente antigo forem recarregadas, o servidor deixa de enviá-los e a rota `?month=`, sem consumidor, é retirada.
+
 ## Coordenação, armazenamento e reset
 
 Existe uma lease por escola/ano, prazo de 15–300 segundos pelo relógio do banco, vinculada ao ator/dispositivo e com fencing monotônico. Nova concessão/renovação incrementa o fencing token. Heartbeat atualiza estado e última comunicação, mas não prolonga a lease. Outro computador assume somente depois da expiração ou release. Pausa bloqueia nova liderança e coleta.

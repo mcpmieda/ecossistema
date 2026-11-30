@@ -388,7 +388,6 @@ export const createDemoScheduleClientV3 = (): StudentScheduleClientV1 => ({
         () =>
           resolve({
             classes: demoScheduleV3(),
-            today: previewTodayV3(),
             now: previewNowV3(),
             daysOff: schoolDaysOffOfV1(demoCalendarV3()),
             schoolYear: schoolYearSpanOfV1(demoCalendarV3()),

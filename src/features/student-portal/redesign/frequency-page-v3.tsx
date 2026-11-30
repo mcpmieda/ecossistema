@@ -50,7 +50,7 @@ import {
 import { useCachedReadV3 } from './use-cached-read-v3';
 import { PAGE_LOADING_V3 } from './page-loading-v3';
 import { PortalCountdownV1, syncPortalClockV1 } from '../shell/portal-notices-v1';
-import { useDragSwipeV1 } from '../workspace/student-workspace-v1';
+import { useDragSwipeV1 } from '../shared/drag-swipe-v1';
 
 /*
  * Frequência in a page of its own: one month at a time, read in DAYS and about absences only.
@@ -119,7 +119,12 @@ type MarkV3 = FrequencySummaryV2['marks'][number];
  * `pending`: today's positions still FP in the Smecel (the teacher has not marked them yet). An FP
  * of a day already over is a lesson without absence (pendingTodayV2), so it is never kept here.
  */
-type ShiftLessonsV3 = { shift: string; slots: number[]; complete: boolean; pending: number[] };
+type ShiftLessonsV3 = {
+  shift: string;
+  slots: readonly number[];
+  complete: boolean;
+  pending: readonly number[];
+};
 /**
  * A day whose shifts were read in full and have no lesson still FP: nothing more will come. Since
  * the Smecel's FP (18/11/2026) the teacher marks presence and absence during the lesson, so such a
@@ -128,19 +133,60 @@ type ShiftLessonsV3 = { shift: string; slots: number[]; complete: boolean; pendi
 const settledV3 = (lessons: readonly ShiftLessonsV3[]) =>
   lessons.every((item) => item.complete && item.pending.length === 0);
 type LessonDayV3 = NonNullable<FrequencySummaryV2['days']>[number];
-/** A lesson day's shift as the page keeps it: only today's FP is still "a confirmar". */
-const shiftLessonsOfV3 = (day: LessonDayV3, today: string): ShiftLessonsV3 => ({
-  shift: day.shift,
-  slots: [...day.slots].sort((a, b) => a - b),
-  complete: day.complete,
-  pending: [...pendingTodayV2(day, today)].sort((a, b) => a - b),
-});
-/** The same shift of a day read twice (two records): every position and every FP of both. */
-function mergeShiftV3(same: ShiftLessonsV3, day: LessonDayV3, today: string) {
-  const other = shiftLessonsOfV3(day, today);
-  same.slots = [...new Set([...same.slots, ...other.slots])].sort((a, b) => a - b);
-  same.pending = [...new Set([...same.pending, ...other.pending])].sort((a, b) => a - b);
-  same.complete &&= other.complete;
+function marksByDayV3(marks: readonly MarkV3[]) {
+  const map = new Map<string, MarkV3[]>();
+  for (const mark of marks) {
+    const list = map.get(mark.date);
+    if (list) list.push(mark);
+    else map.set(mark.date, [mark]);
+  }
+  return map;
+}
+/**
+ * Each date's lessons by shift. The server sends one lesson day per date and shift, its positions
+ * in order (withLessonDaysV2); only today's FP is still "a confirmar". A mark on a position the
+ * day's latest reading does not hold (kept from an older reading), or on a date with no lesson day,
+ * adds that position to its shift, which is then not complete: as in frequencyCountV2, a mark
+ * without its lesson is a reading not complete, never "sem falta".
+ */
+function lessonsByDayV3(
+  days: readonly LessonDayV3[],
+  marksByDay: ReadonlyMap<string, readonly MarkV3[]>,
+  today: string,
+) {
+  const map = new Map<string, ShiftLessonsV3[]>();
+  for (const day of days) {
+    const lessons = {
+      shift: day.shift,
+      slots: day.slots,
+      complete: day.complete,
+      pending: pendingTodayV2(day, today),
+    };
+    const list = map.get(day.date);
+    if (list) list.push(lessons);
+    else map.set(day.date, [lessons]);
+  }
+  for (const [date, marks] of marksByDay) {
+    const list = map.get(date) ?? [];
+    for (const mark of marks) {
+      const index = list.findIndex((item) => item.shift === mark.shift);
+      const group = list[index];
+      if (group?.slots.includes(mark.slot)) continue;
+      const lessons = {
+        shift: mark.shift,
+        slots: [...(group?.slots ?? []), mark.slot].sort((a, b) => a - b),
+        complete: false,
+        pending: group?.pending ?? [],
+      };
+      if (group) list[index] = lessons;
+      else list.push(lessons);
+    }
+    map.set(
+      date,
+      list.sort((a, b) => a.shift.localeCompare(b.shift)),
+    );
+  }
+  return map;
 }
 /** `share`: lessons with an absence ÷ lessons of the day, drawn as the tile's tone. */
 type DayV3 = {
@@ -319,16 +365,8 @@ function ringTotalsOf(
   marks: readonly MarkV3[],
   today: string,
 ): RingTotalsV3 {
-  const lessonsByDay = new Map<string, ShiftLessonsV3[]>();
-  for (const day of days) {
-    const list = lessonsByDay.get(day.date) ?? [];
-    const same = list.find((item) => item.shift === day.shift);
-    if (same) mergeShiftV3(same, day, today);
-    else list.push(shiftLessonsOfV3(day, today));
-    lessonsByDay.set(day.date, list);
-  }
-  const marksByDay = new Map<string, MarkV3[]>();
-  for (const mark of marks) marksByDay.set(mark.date, [...(marksByDay.get(mark.date) ?? []), mark]);
+  const marksByDay = marksByDayV3(marks);
+  const lessonsByDay = lessonsByDayV3(days, marksByDay, today);
   const counted = [...lessonsByDay.entries()]
     .filter(([date, lessons]) => date <= today && settledV3(lessons))
     .map(([date, lessons]) => dayOf(lessons, marksByDay.get(date) ?? []));
@@ -851,22 +889,13 @@ const emptyMonthV3 = (month: string): FrequencySummaryV2 => ({
   contractVersion: 2,
   state: 'ready',
   month,
-  absences: null,
-  justified: null,
-  denominator: null,
-  percentage: null,
-  coverage: 'unavailable',
-  observedAt: null,
-  receivedAt: null,
   marks: [],
   conflicts: 0,
   days: [],
 });
-/** A month of the year's answer, with what its days are read against. */
+/** A month of the year's answer, with the class's last reading. */
 const monthDataV3 = (year: FrequencyYearSummaryV2, month: string): FrequencySummaryV2 => ({
   ...(year.months.find((item) => item.month === month) ?? emptyMonthV3(month)),
-  today: year.today,
-  year: year.year,
   lastReadAt: year.lastReadAt,
 });
 
@@ -937,46 +966,13 @@ function useMonthDaysV3(
   offByDate: ReadonlyMap<string, SchoolDayOffV1>,
 ) {
   const monthCount = useMemo(() => frequencyCountV2(data, today), [data, today]);
+  const marksByDay = useMemo(() => marksByDayV3(data.marks), [data.marks]);
   // Lessons of each day, straight from the Smecel diary (data.days), kept per shift.
-  const lessonsByDay = useMemo(() => {
-    const map = new Map<string, ShiftLessonsV3[]>();
-    for (const day of data.days ?? []) {
-      const list = map.get(day.date) ?? [];
-      const same = list.find((item) => item.shift === day.shift);
-      if (same) mergeShiftV3(same, day, today);
-      else list.push(shiftLessonsOfV3(day, today));
-      map.set(day.date, list);
-    }
-    for (const list of map.values()) list.sort((a, b) => a.shift.localeCompare(b.shift));
-    return map;
-  }, [data, today]);
-  const marksByDay = useMemo(() => {
-    const map = new Map<string, MarkV3[]>();
-    for (const mark of data.marks) map.set(mark.date, [...(map.get(mark.date) ?? []), mark]);
-    for (const list of map.values())
-      list.sort((a, b) => a.shift.localeCompare(b.shift) || a.slot - b.slot);
-    return map;
-  }, [data]);
-  /**
-   * The lessons of a date. A date with marks but no lesson day (a server without `days`, or a lesson
-   * day the server left out) still shows its marks, as a reading not complete yet.
-   */
-  const lessonsAt = (date: string): ShiftLessonsV3[] | undefined => {
-    const lessons = lessonsByDay.get(date);
-    if (lessons) return lessons;
-    const marks = marksByDay.get(date);
-    if (!marks) return undefined;
-    const shifts = [...new Set(marks.map((mark) => mark.shift))].sort((a, b) => a.localeCompare(b));
-    return shifts.map((shift) => ({
-      shift,
-      slots: marks
-        .filter((mark) => mark.shift === shift)
-        .map((mark) => mark.slot)
-        .sort((a, b) => a - b),
-      complete: false,
-      pending: [],
-    }));
-  };
+  const lessonsByDay = useMemo(
+    () => lessonsByDayV3(data.days ?? [], marksByDay, today),
+    [data.days, marksByDay, today],
+  );
+  const lessonsAt = (date: string) => lessonsByDay.get(date);
   const dayAt = (date: string) => {
     const lessons = lessonsAt(date);
     return lessons ? dayOf(lessons, marksByDay.get(date) ?? []) : null;
