@@ -112,7 +112,7 @@ Invariantes do apply:
 4. todo certificado atual precisa ter material público legível antes do PATCH;
 5. o PATCH envia os certificados atuais junto com o novo para não substituir a coleção por engano;
 6. a private key nova existe apenas no runner e no secret Pages do slot selecionado;
-7. antes de gravar o secret, o workflow usa o parser/runtime de produção e prova o novo slot contra o Entra sem fallback;
+7. antes de gravar o secret, o workflow confere a credencial com a mesma regra do parser de produção (um teste compara os dois) e prova o novo slot contra o Entra sem fallback; a prova é o token emitido para o certificado novo. O `keyId` gravado na credencial vale só no momento da criação: cada PATCH que preserva certificados faz o Graph atribuir `keyId` novos, e o runtime só confere o formato;
 8. se a prova exata ou a gravação do secret falhar, o certificado recém-adicionado é removido automaticamente;
 9. depois que o secret foi gravado, falhas posteriores não removem o novo certificado automaticamente, preservando recovery;
 10. publicação usa somente o workflow oficial de produção, preservando os gates/proveniência da `main`;

@@ -1,13 +1,28 @@
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 
+// autoPatch false: verified on every deploy, never changed by it (no authorization to patch).
 const configurations = [
-  { name: 'gradebook', id: '476b417597c84b4c994bd36f1a65cb70', role: 'gradebook_app', maximum: 20 },
+  {
+    name: 'gradebook',
+    id: '476b417597c84b4c994bd36f1a65cb70',
+    role: 'gradebook_app',
+    maximum: 20,
+    autoPatch: true,
+  },
   {
     name: 'portal',
     id: '46ac2fcb25ad4ad5b5662d536ccd968a',
     role: 'student_portal_app',
     maximum: 8,
+    autoPatch: true,
+  },
+  {
+    name: 'collector',
+    id: '74fa00272a0b420582ccb5e55be6356f',
+    role: 'collector_runtime',
+    maximum: 5,
+    autoPatch: false,
   },
 ] as const;
 type Name = (typeof configurations)[number]['name'];
@@ -18,16 +33,29 @@ type Configuration = {
 };
 export type HyperdriveCheckV1 = {
   name: Name;
-  state: 'verified' | 'updated' | 'permission-required' | 'unavailable' | 'unexpected-origin';
+  state:
+    | 'verified'
+    | 'updated'
+    | 'permission-required'
+    | 'unavailable'
+    | 'unexpected-origin'
+    | 'unexpected-limit'
+    | 'drift';
   cacheDisabled?: boolean;
   originConnections?: number;
 };
 
+type HyperdriveTargetV1 = (typeof configurations)[number];
+
+function leastPrivilegeOriginV1(target: HyperdriveTargetV1, current: Configuration) {
+  const role = current.origin?.user;
+  return role === target.role || role === `${target.role}.knzzyqgafdkwzjmdrfea`;
+}
+
 /** A narrow patch only: no origin, credential, TLS, route, binding or pool restart changes. */
 export function hyperdrivePatchV1(name: Name, current: Configuration) {
   const target = configurations.find((item) => item.name === name)!;
-  const role = current.origin?.user;
-  if (role !== target.role && role !== `${target.role}.knzzyqgafdkwzjmdrfea`)
+  if (!leastPrivilegeOriginV1(target, current))
     throw new Error('Unexpected Hyperdrive origin role');
   const limit = current.origin_connection_limit;
   if (!Number.isInteger(limit) || limit! < 5)
@@ -35,7 +63,6 @@ export function hyperdrivePatchV1(name: Name, current: Configuration) {
   const desired = Math.min(limit!, target.maximum);
   return { caching: { disabled: true }, origin_connection_limit: desired };
 }
-type HyperdriveTargetV1 = (typeof configurations)[number];
 type HyperdriveRequestV1 = { fetcher: typeof fetch; headers: Record<string, string> };
 
 /** One configuration: read, compare, and (with apply) patch and confirm with a separate read. */
@@ -61,19 +88,22 @@ async function checkHyperdriveV1(
     if (!body.success || !body.result) {
       return { name: target.name, state: 'unavailable' };
     }
+    if (!leastPrivilegeOriginV1(target, body.result)) {
+      return { name: target.name, state: 'unexpected-origin' };
+    }
     let patch: ReturnType<typeof hyperdrivePatchV1>;
     try {
       patch = hyperdrivePatchV1(target.name, body.result);
     } catch {
-      return { name: target.name, state: 'unexpected-origin' };
+      return { name: target.name, state: 'unexpected-limit' };
     }
     const compliant =
       body.result.caching?.disabled === true &&
       body.result.origin_connection_limit === patch.origin_connection_limit;
-    if (compliant || !context.apply) {
+    if (compliant || !context.apply || !target.autoPatch) {
       return {
         name: target.name,
-        state: compliant ? 'verified' : 'unavailable',
+        state: compliant ? 'verified' : 'drift',
         cacheDisabled: body.result.caching?.disabled === true,
         originConnections: body.result.origin_connection_limit,
       };
@@ -151,6 +181,12 @@ export async function configureProductionHyperdriveV1(input: {
   }
   return results;
 }
+
+/** Only an origin that is not the least-privilege role blocks the deploy; the rest only warns. */
+export function hyperdriveExitCodeV1(checks: readonly HyperdriveCheckV1[]): number {
+  return checks.some((item) => item.state === 'unexpected-origin') ? 1 : 0;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const result = await configureProductionHyperdriveV1({
     accountId: process.env.CLOUDFLARE_ACCOUNT_ID ?? '',
@@ -158,7 +194,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     apply: process.argv.includes('--apply'),
   });
   console.log(JSON.stringify({ event: 'production-hyperdrive-check-v1', checks: result }));
-  if (result.some((item) => !['verified', 'updated'].includes(item.state)))
+  if (hyperdriveExitCodeV1(result)) {
+    console.log('::error::A Hyperdrive origin is not its least-privilege role.');
+    process.exitCode = 1;
+  } else if (result.some((item) => !['verified', 'updated'].includes(item.state)))
     console.log(
       '::warning::Hyperdrive verification remains incomplete; check the sanitized status. No permission was bypassed.',
     );

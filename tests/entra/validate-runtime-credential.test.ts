@@ -4,6 +4,8 @@ import {
   ExactRuntimeCredentialError,
   validateExactRuntimeCredential,
 } from '../../scripts/entra/validate-runtime-credential';
+import type { RuntimeEnv } from '../../server/env';
+import { webCredentials } from '../../server/auth/technical-identity';
 
 async function credential(createdAt: string) {
   const pair = await crypto.subtle.generateKey(
@@ -35,7 +37,10 @@ afterEach(() => {
 });
 
 describe('exact runtime credential validation', () => {
-  it('validates the exact Web slot through the production runtime parser and token request', async () => {
+  it.each([
+    ['Web', '78185e20-c824-4acc-9ccd-41b9f7509a6f'],
+    ['Graph', '7d565352-1f77-4a7c-a4a4-4ae1b55b5c0c'],
+  ])('proves the %s credential only by the token Entra issues for it', async (_, clientId) => {
     const candidate = await credential('2026-09-19T13:00:00.000Z');
     const fetchMock = vi
       .fn<typeof fetch>()
@@ -43,44 +48,46 @@ describe('exact runtime credential validation', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const result = await validateExactRuntimeCredential({
-      target: 'web',
-      slot: 'A',
       tenantId: 'f04e0fa3-b8dc-4f77-be3c-7dfda0635188',
-      clientId: '78185e20-c824-4acc-9ccd-41b9f7509a6f',
+      clientId,
       serializedCredential: candidate.serialized,
     });
 
-    expect(result).toEqual({
-      status: 'ok',
-      target: 'web',
-      slot: 'A',
-      credentialKeyId: candidate.keyId,
-    });
+    expect(result).toEqual({ status: 'ok' });
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
-  it('validates the exact Graph slot through the production runtime parser and token request', async () => {
-    const candidate = await credential('2026-09-19T13:00:00.000Z');
-    const fetchMock = vi
+  it.each([
+    '2026-09-19T13:00:00.000Z',
+    '2026-09-19T13:00:00Z',
+    '2026-09-19T13:00:00.123456Z',
+    '2024-02-29T00:00:00Z',
+    '2026-09-19T13:00:00+00:00',
+    '2026-09-19T13:00Z',
+    '2026-09-19 13:00:00Z',
+    '2026-02-30T00:00:00Z',
+    '2026-09-19T24:00:00Z',
+    'Nov 25 2026',
+  ])('accepts createdAt %s exactly when the production runtime parser does', async (createdAt) => {
+    const candidate = await credential(createdAt);
+    const env = { WEB_CREDENTIAL_A: candidate.serialized } as unknown as RuntimeEnv;
+    let runtimeAccepts = true;
+    try {
+      webCredentials(env, 'A');
+    } catch {
+      runtimeAccepts = false;
+    }
+    const fetcher = vi
       .fn<typeof fetch>()
       .mockResolvedValue(Response.json({ access_token: 'token', expires_in: 3600 }));
-    vi.stubGlobal('fetch', fetchMock);
-
-    const result = await validateExactRuntimeCredential({
-      target: 'graph',
-      slot: 'B',
+    const validation = validateExactRuntimeCredential({
       tenantId: 'f04e0fa3-b8dc-4f77-be3c-7dfda0635188',
-      clientId: '7d565352-1f77-4a7c-a4a4-4ae1b55b5c0c',
+      clientId: '78185e20-c824-4acc-9ccd-41b9f7509a6f',
       serializedCredential: candidate.serialized,
+      fetcher,
     });
-
-    expect(result).toEqual({
-      status: 'ok',
-      target: 'graph',
-      slot: 'B',
-      credentialKeyId: candidate.keyId,
-    });
-    expect(fetchMock).toHaveBeenCalledOnce();
+    if (runtimeAccepts) await expect(validation).resolves.toEqual({ status: 'ok' });
+    else await expect(validation).rejects.toMatchObject({ kind: 'credential' });
   });
 
   it('surfaces only status and AADSTS code for a rejected certificate', async () => {
@@ -99,8 +106,6 @@ describe('exact runtime credential validation', () => {
 
     try {
       await validateExactRuntimeCredential({
-        target: 'web',
-        slot: 'A',
         tenantId: 'f04e0fa3-b8dc-4f77-be3c-7dfda0635188',
         clientId: '78185e20-c824-4acc-9ccd-41b9f7509a6f',
         serializedCredential: candidate.serialized,
@@ -123,8 +128,6 @@ describe('exact runtime credential validation', () => {
 
     await expect(
       validateExactRuntimeCredential({
-        target: 'graph',
-        slot: 'B',
         tenantId: 'f04e0fa3-b8dc-4f77-be3c-7dfda0635188',
         clientId: '7d565352-1f77-4a7c-a4a4-4ae1b55b5c0c',
         serializedCredential: candidate.serialized,

@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   configureProductionHyperdriveV1,
+  hyperdriveExitCodeV1,
   hyperdrivePatchV1,
 } from '../scripts/hyperdrive-production-v1';
 
@@ -9,15 +10,27 @@ const accountId = 'a'.repeat(32);
 const token = 'synthetic-test-token';
 const gradebook = '476b417597c84b4c994bd36f1a65cb70';
 const portal = '46ac2fcb25ad4ad5b5662d536ccd968a';
+const collector = '74fa00272a0b420582ccb5e55be6356f';
+const roles = {
+  gradebook: 'gradebook_app',
+  portal: 'student_portal_app',
+  collector: 'collector_runtime',
+};
+type Target = keyof typeof roles;
+const nameFor = (url: unknown): Target => {
+  const id = String(url).split('/').at(-1);
+  if (id === gradebook) return 'gradebook';
+  return id === portal ? 'portal' : 'collector';
+};
 const response = (result: unknown, status = 200) =>
   new Response(JSON.stringify({ success: status === 200, result }), {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
-function stored(name: 'gradebook' | 'portal', limit: number, disabled: boolean) {
+function stored(name: Target, limit: number, disabled: boolean) {
   return {
     origin: {
-      user: name === 'gradebook' ? 'gradebook_app' : 'student_portal_app',
+      user: roles[name],
       host: 'synthetic.invalid',
       database: 'synthetic',
     },
@@ -47,22 +60,28 @@ describe('production Hyperdrive safety and capacity #806', () => {
   it('does not write already compliant settings', async () => {
     const fetcher = vi.fn<typeof fetch>(async (url, init) => {
       expect(init?.method).toBeUndefined();
-      return response(
-        String(url).endsWith(gradebook) ? stored('gradebook', 20, true) : stored('portal', 8, true),
-      );
+      const limits = { gradebook: 20, portal: 8, collector: 5 };
+      return response(stored(nameFor(url), limits[nameFor(url)], true));
     });
-    expect(
-      await configureProductionHyperdriveV1({ accountId, token, apply: true, fetcher }),
-    ).toEqual([
+    const result = await configureProductionHyperdriveV1({
+      accountId,
+      token,
+      apply: true,
+      fetcher,
+    });
+    expect(result).toEqual([
       { name: 'gradebook', state: 'verified', cacheDisabled: true, originConnections: 20 },
       { name: 'portal', state: 'verified', cacheDisabled: true, originConnections: 8 },
+      { name: 'collector', state: 'verified', cacheDisabled: true, originConnections: 5 },
     ]);
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(hyperdriveExitCodeV1(result)).toBe(0);
   });
   it('verifies each successful patch with an independent GET and never includes origin secrets', async () => {
     const configs = new Map([
       [gradebook, stored('gradebook', 50, false)],
       [portal, stored('portal', 10, false)],
+      [collector, stored('collector', 5, true)],
     ]);
     const writes: unknown[] = [];
     const fetcher = vi.fn<typeof fetch>(async (raw, init) => {
@@ -88,8 +107,8 @@ describe('production Hyperdrive safety and capacity #806', () => {
       apply: true,
       fetcher,
     });
-    expect(result.every((item) => item.state === 'updated')).toBe(true);
-    expect(fetcher).toHaveBeenCalledTimes(6);
+    expect(result.map((item) => item.state)).toEqual(['updated', 'updated', 'verified']);
+    expect(fetcher).toHaveBeenCalledTimes(7);
     expect(writes).toEqual([
       { caching: { disabled: true }, origin_connection_limit: 20 },
       { caching: { disabled: true }, origin_connection_limit: 8 },
@@ -108,8 +127,9 @@ describe('production Hyperdrive safety and capacity #806', () => {
     expect(result.map((item) => item.state)).toEqual([
       'permission-required',
       'permission-required',
+      'permission-required',
     ]);
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(3);
     expect(fetcher.mock.calls.every(([, init]) => init?.method === undefined)).toBe(true);
   });
   it('does not claim a PATCH response proved the final state', async () => {
@@ -117,9 +137,11 @@ describe('production Hyperdrive safety and capacity #806', () => {
       init?.method === 'PATCH'
         ? response({ accepted: true })
         : response(
-            String(url).endsWith(gradebook)
-              ? stored('gradebook', 50, false)
-              : stored('portal', 10, false),
+            {
+              gradebook: stored('gradebook', 50, false),
+              portal: stored('portal', 10, false),
+              collector: stored('collector', 5, true),
+            }[nameFor(url)],
           ),
     );
     const result = await configureProductionHyperdriveV1({
@@ -128,7 +150,69 @@ describe('production Hyperdrive safety and capacity #806', () => {
       apply: true,
       fetcher,
     });
-    expect(result.every((item) => item.state === 'unavailable')).toBe(true);
+    expect(result.map((item) => item.state)).toEqual(['unavailable', 'unavailable', 'verified']);
+  });
+  it('only verifies the collector: a drifted pool or cache is reported, never patched', async () => {
+    const fetcher = vi.fn<typeof fetch>(async (url) => {
+      const name = nameFor(url);
+      return response(name === 'collector' ? stored(name, 10, false) : stored(name, 5, true));
+    });
+    const result = await configureProductionHyperdriveV1({
+      accountId,
+      token,
+      apply: true,
+      fetcher,
+    });
+    expect(result.at(-1)).toEqual({
+      name: 'collector',
+      state: 'drift',
+      cacheDisabled: false,
+      originConnections: 10,
+    });
+    expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
+    expect(hyperdriveExitCodeV1(result)).toBe(0);
+  });
+  it('reports drift without --apply instead of calling it an outage', async () => {
+    const fetcher = vi.fn<typeof fetch>(async (url) => response(stored(nameFor(url), 50, false)));
+    const result = await configureProductionHyperdriveV1({
+      accountId,
+      token,
+      apply: false,
+      fetcher,
+    });
+    expect(result.map((item) => item.state)).toEqual(['drift', 'drift', 'drift']);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+  it('blocks the deploy only when an origin is not the least-privilege role', async () => {
+    const wrongRole = vi.fn<typeof fetch>(async (url) => {
+      const name = nameFor(url);
+      const value = stored(name, name === 'collector' ? 5 : 8, true);
+      if (name === 'portal') value.origin.user = 'postgres';
+      return response(value);
+    });
+    const blocked = await configureProductionHyperdriveV1({
+      accountId,
+      token,
+      apply: true,
+      fetcher: wrongRole,
+    });
+    expect(blocked[1]).toEqual({ name: 'portal', state: 'unexpected-origin' });
+    expect(hyperdriveExitCodeV1(blocked)).toBe(1);
+    expect(wrongRole.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
+
+    const lowLimit = vi.fn<typeof fetch>(async (url) => response(stored(nameFor(url), 3, true)));
+    const warned = await configureProductionHyperdriveV1({
+      accountId,
+      token,
+      apply: true,
+      fetcher: lowLimit,
+    });
+    expect(warned.map((item) => item.state)).toEqual([
+      'unexpected-limit',
+      'unexpected-limit',
+      'unexpected-limit',
+    ]);
+    expect(hyperdriveExitCodeV1(warned)).toBe(0);
   });
 });
 
@@ -136,7 +220,7 @@ describe('only the least-privilege Hyperdrives are bound (issue #1426, 36 and 37
   it('every wrangler file binds a known Hyperdrive and no D1 database', async () => {
     const { readdirSync, readFileSync } = await import('node:fs');
     // ADM and notes Worker (gradebook_app), Portal (student_portal_app), collector (collector_runtime).
-    const known = new Set([gradebook, portal, '74fa00272a0b420582ccb5e55be6356f']);
+    const known = new Set([gradebook, portal, collector]);
     const files = readdirSync('.').filter((name) => /^wrangler(\..+)?\.jsonc$/u.test(name));
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
