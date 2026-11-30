@@ -117,17 +117,12 @@
   position: sticky;
   top: 0.5rem;
   z-index: 1;
-  width: min(calc(100% - 1rem), 76rem);
-  min-height: 19.5rem;
   margin: 0.5rem auto 0;
   overflow: hidden;
   color: white;
   border: 1px solid rgb(219 234 254 / 0.18);
-  border-radius: 2rem;
   background-color: #063b8d;
   background-image: url('../../../student-portal/assets/hero-cover.webp');
-  background-position: center;
-  background-size: cover;
   background-repeat: no-repeat;
   box-shadow:
     0 24px 60px -24px rgb(4 32 91 / 0.5),
@@ -168,7 +163,6 @@
   display: flex;
   min-height: inherit;
   flex-direction: column;
-  padding: 1.35rem 1.5rem 0;
 }
 .pa-hero-topbar {
   display: flex;
@@ -202,7 +196,6 @@
 .pa-hero-brand-copy h1 {
   margin: 0;
   color: white;
-  font-size: 0.9rem;
   font-weight: 740;
   line-height: 1.2;
   letter-spacing: -0.02em;
@@ -211,7 +204,6 @@
   overflow: hidden;
   margin: 0;
   color: rgb(247 250 255 / 0.9);
-  font-size: 0.72rem;
   font-weight: 520;
   line-height: 1.25;
   text-overflow: ellipsis;
@@ -234,32 +226,24 @@
 .pa-hero-body {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 1.15fr) minmax(15rem, 0.85fr);
   align-items: end;
-  gap: 2rem;
-  min-height: 15rem;
 }
 .pa-hero-copy {
   position: relative;
   z-index: 3;
-  align-self: center;
   max-width: 48rem;
-  padding: 2rem 0 2.1rem;
   animation: pa-hero-rise 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .pa-hero-greeting {
   margin: 0 0 0.2rem;
   color: rgb(239 246 255 / 0.92);
-  font-size: 1rem;
   line-height: 1.3;
 }
 .pa-student-name {
   margin: 0;
   max-width: 14ch;
   color: white;
-  font-size: clamp(2rem, 4vw, 3rem);
   font-weight: 790;
-  line-height: 0.98;
   letter-spacing: -0.05em;
   overflow-wrap: normal;
   word-break: normal;
@@ -269,8 +253,6 @@
 }
 .pa-hero-details {
   display: grid;
-  gap: 0.55rem;
-  margin-top: 1.25rem;
 }
 .pa-hero-details p {
   display: flex;
@@ -278,7 +260,6 @@
   gap: 0.6rem;
   margin: 0;
   color: rgb(247 250 255 / 0.96);
-  font-size: 0.76rem;
   font-weight: 520;
   line-height: 1.35;
 }
@@ -498,10 +479,8 @@
   font-weight: 600;
 }
 .pa-hero-portrait {
-  position: relative;
   z-index: 2;
   display: grid;
-  min-height: 15.8rem;
   align-self: stretch;
   place-items: end center;
 }
@@ -514,13 +493,10 @@
 .pa-shell--with-hero .pa-shell-content {
   position: relative;
   z-index: 10;
-  width: min(calc(100% - 0.5rem), 76rem);
   min-height: 100dvh;
-  margin-top: -3rem;
   padding: 0.85rem 1rem 3.5rem;
   border: 1px solid rgb(226 232 240 / 0.9);
   border-bottom: 0;
-  border-radius: 2.4rem 2.4rem 0 0;
   /* Near-white, faintly cool: the blue, red and gold of the marks stand out on a quiet sheet
      instead of a blue one. */
   background:
@@ -600,7 +576,7 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   .pa-header-title h1 {
     font-size: 0.8125rem;
     letter-spacing: 0;
@@ -651,7 +627,6 @@
     padding: 0.85rem 0 3.1rem;
   }
   .pa-hero-greeting {
-    margin-bottom: 0.2rem;
     font-size: 0.58rem;
   }
   .pa-student-name {
@@ -680,8 +655,6 @@
     right: -0.6rem;
     bottom: -1.2rem;
     width: 60%;
-    min-height: 0;
-    place-items: end center;
     pointer-events: none;
   }
   .pa-shell--with-hero .pa-shell-content {
@@ -692,7 +665,7 @@
   }
 }
 
-@media (min-width: 768px) and (max-width: 1199px) {
+@media (min-width: 768px) and (max-width: 1199.98px) {
   .pa-student-hero {
     --pa-hero-fade-height: 3.2rem;
     width: min(calc(100% - 2rem), 70rem);
@@ -726,7 +699,6 @@
     padding: 1.75rem 0 4.85rem 2%;
   }
   .pa-hero-greeting {
-    margin-bottom: 0.2rem;
     font-size: 0.9rem;
   }
   .pa-student-name {
@@ -753,8 +725,6 @@
     right: calc(18% - 9rem);
     bottom: -2rem;
     width: 18rem;
-    min-height: 0;
-    place-items: end center;
     pointer-events: none;
   }
   .pa-shell--with-hero .pa-shell-content {
@@ -799,11 +769,9 @@
     padding: 1.75rem 0 5.15rem 4%;
   }
   .pa-hero-greeting {
-    margin-bottom: 0.2rem;
     font-size: 0.95rem;
   }
   .pa-student-name {
-    max-width: 14ch;
     font-size: clamp(2.35rem, 3vw, 3rem);
     line-height: 0.97;
   }
@@ -825,8 +793,6 @@
     right: calc(18% - 10rem);
     bottom: -2.2rem;
     width: 20rem;
-    min-height: 0;
-    place-items: end center;
     pointer-events: none;
   }
   .pa-shell--with-hero .pa-shell-content {
@@ -886,7 +852,7 @@
     transform: none;
   }
 }
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   .pa-student-hero--arch .pa-hero-copy {
     width: calc(100% - 8.4rem);
     max-width: none;
@@ -897,7 +863,7 @@
     width: auto;
   }
 }
-@media (min-width: 768px) and (max-width: 1199px) {
+@media (min-width: 768px) and (max-width: 1199.98px) {
   .pa-hero-frame {
     height: 17rem;
     border-radius: 999px 999px 1.6rem 1.6rem;
@@ -940,7 +906,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   /* Never under the portrait's glass arch: a long name takes a short extra line instead. */
   .pa-student-name.pa-student-name--long,
   .pa-student-name.pa-student-name--xlong {
@@ -955,7 +921,7 @@
     -webkit-line-clamp: 4;
   }
 }
-@media (min-width: 768px) and (max-width: 1199px) {
+@media (min-width: 768px) and (max-width: 1199.98px) {
   .pa-student-name.pa-student-name--long {
     font-size: 2.1rem;
   }

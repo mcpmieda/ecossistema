@@ -1,0 +1,862 @@
+/* Horário: arrives with its page (schedule-page-v3), after the shared redesign-v3.css. */
+.pa3-week-chips {
+  --pa3-week-gap: 0.4rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--pa3-week-gap);
+  isolation: isolate;
+}
+/* The selected day: one solid pill in the menu's blue that slides under
+   the chips, following the finger while the day is dragged. The chips are see-through; their grey
+   lies on a layer of its own below the pill (a chip is a stacking context of its own, so its own
+   background could never sit under the pill). */
+.pa3-week-track {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--pa3-week-gap);
+  pointer-events: none;
+}
+.pa3-week-track > span {
+  border-radius: 999px;
+  background: var(--default);
+}
+.pa3-week-pill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: -1;
+  width: calc((100% - 4 * var(--pa3-week-gap)) / 5);
+  border-radius: 999px;
+  background: #dbe7ff;
+  transform: translateX(calc(var(--pa3-week-at) * (100% + var(--pa3-week-gap))));
+  transition: transform 260ms cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none;
+}
+.pa3-week-pill.is-dragging {
+  transition: none;
+}
+.pa3-week-chip,
+.pa3-week-chip[data-selected='true'] {
+  background: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pa3-week-pill {
+    transition: none;
+  }
+}
+.pa3-week-chip {
+  flex-direction: column;
+  gap: 0;
+  height: auto;
+  min-height: 3.1rem;
+  padding: 0.35rem 0.2rem;
+  font-weight: 700;
+  width: 100%;
+}
+.pa3-week-chip-today {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.62rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.pa3-week-chip:not([aria-pressed='true']) .pa3-week-chip-today {
+  color: var(--accent);
+}
+.pa3-schedule-class {
+  margin: 0 0 0.5rem;
+  color: var(--pa3-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+/* The day as a timeline of cards (schedule-page-v3 lessonRowV3). The
+   list leaves room around the cards for the ring of the one going on, and on the left for the live
+   dot's pulse, which just reaches the day slider's edge (it clips). The line runs halfway between
+   the white card's edge and the lesson cards: with the card's 1rem of
+   padding, 0.375rem here and the rail's 0.5rem make its middle 1.875rem in, and the row's gap below
+   puts the lesson cards 1.875rem past it. */
+.pa3-schedule-list {
+  /* The ring around the timeline's dots: the card's own background (below). */
+  --pa3-rail-ground: #fff;
+  display: grid;
+  margin: 0;
+  padding: 0.3rem 0.3rem 0.45rem 0.375rem;
+  list-style: none;
+}
+.pa3-schedule-row {
+  /* The space between two cards; the timeline's line crosses it (below). */
+  --pa3-row-space: 0.2rem;
+  display: flex;
+  align-items: stretch;
+  /* Room for the live dot's halo, clear of the card's ring, and the line
+     halfway between the white card's edge and the lesson cards (above). */
+  gap: 1.375rem;
+  padding-block: var(--pa3-row-space);
+}
+.pa3-schedule-row.is-done {
+  opacity: 0.5;
+}
+/* A day without school: its timetable stays, faded, under the reason. */
+.pa3-schedule-off + .pa3-schedule-list {
+  margin-top: 0.5rem;
+  opacity: 0.6;
+}
+/* One line through the day, from the first row's middle to the last one's; a grey dot on what is
+   over (today only), the live red one, larger and beating, on what goes on now. The dots sit in a
+   ring of the card's own background (the phone's white card, the computer's grey columns). */
+.pa3-schedule-column .pa3-schedule-list {
+  --pa3-rail-ground: var(--surface-secondary);
+}
+.pa3-schedule-rail {
+  position: relative;
+  flex: 0 0 1rem;
+}
+.pa3-schedule-rail::before {
+  position: absolute;
+  /* Through the row's space above and below, so the line never breaks between two cards. */
+  top: calc(-1 * var(--pa3-row-space));
+  bottom: calc(-1 * var(--pa3-row-space));
+  left: calc(50% - 1px);
+  width: 2px;
+  background: #d5dde9;
+  content: '';
+}
+.pa3-schedule-row:first-child .pa3-schedule-rail::before {
+  top: 50%;
+}
+.pa3-schedule-row:last-child .pa3-schedule-rail::before {
+  bottom: 50%;
+}
+.pa3-schedule-row.is-done .pa3-schedule-rail::after,
+.pa3-schedule-row.is-now .pa3-schedule-rail::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.62rem;
+  height: 0.62rem;
+  border-radius: 50%;
+  background: #94a3b8;
+  box-shadow: 0 0 0 3px var(--pa3-rail-ground);
+  content: '';
+  transform: translate(-50%, -50%);
+}
+.pa3-schedule-row.is-now .pa3-schedule-rail::after {
+  width: 0.88rem;
+  height: 0.88rem;
+  background: var(--pa3-live);
+  animation: pa3-rail-live 1.6s ease-out infinite;
+}
+@keyframes pa3-rail-live {
+  from {
+    box-shadow:
+      0 0 0 3px var(--pa3-rail-ground),
+      0 0 0 3px rgb(220 38 38 / 0.5);
+  }
+  to {
+    box-shadow:
+      0 0 0 3px var(--pa3-rail-ground),
+      0 0 0 7px rgb(220 38 38 / 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pa3-schedule-row.is-now .pa3-schedule-rail::after {
+    animation: none;
+  }
+}
+/* The card, in the subject's colour (the break's amber, the parada's slate), white on it. */
+.pa3-schedule-break {
+  --pa3-subject-strong: var(--pa3-amber);
+}
+.pa3-schedule-parada {
+  --pa3-subject-strong: #334155;
+}
+.pa3-schedule-tile {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 3.4rem;
+  align-items: center;
+  gap: 0.65rem;
+  box-sizing: border-box;
+  padding: 0.4rem 0.75rem;
+  overflow: hidden;
+  border-radius: 0.95rem;
+  background: var(--pa3-subject-strong);
+  color: #fff;
+  /* Short enough to end inside the day's sliding box, which clips what passes it. */
+  box-shadow: 0 5px 8px -3px color-mix(in srgb, var(--pa3-subject-strong) 40%, transparent);
+}
+.pa3-schedule-row.is-now .pa3-schedule-tile {
+  box-shadow:
+    0 5px 8px -3px color-mix(in srgb, var(--pa3-subject-strong) 40%, transparent),
+    0 0 0 2px #fff,
+    0 0 0 4px var(--pa3-live);
+}
+/* A free position: an empty dashed card, the space kept. */
+.pa3-schedule-row.is-free .pa3-schedule-tile {
+  border: 1.5px dashed var(--pa3-line);
+  background: transparent;
+  color: var(--pa3-muted);
+  box-shadow: none;
+}
+.pa3-schedule-icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 1.9rem;
+  height: 1.9rem;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.2);
+}
+.pa3-schedule-icon .pa3-icon {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+/* The same icon, large and faint, behind the name. */
+.pa3-schedule-watermark {
+  position: absolute;
+  right: 5.4rem;
+  bottom: -1rem;
+  opacity: 0.14;
+  pointer-events: none;
+}
+.pa3-schedule-watermark .pa3-icon {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+.pa3-schedule-subject {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.05rem;
+}
+.pa3-schedule-slot {
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.pa3-subject-name {
+  font-size: 0.88rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  overflow-wrap: normal;
+}
+.pa3-schedule-time {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.15rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pa3-schedule-empty {
+  margin: 0;
+  color: var(--pa3-muted);
+  font-size: 0.9rem;
+}
+.pa3-week-chip.is-off:not([aria-pressed='true']) {
+  color: var(--muted);
+}
+.pa3-week-chip.is-off:not([aria-pressed='true']) .pa3-week-chip-today {
+  color: var(--muted);
+}
+
+/* "Agora": the lesson going on and a short clock to what comes next. */
+.pa3-now {
+  gap: 0.45rem;
+}
+.pa3-now-head {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 0.6rem;
+}
+.pa3-now-title {
+  margin: 0;
+  color: var(--pa3-ink);
+  font-size: 0.95rem;
+  font-weight: 750;
+}
+/* The highlighted part of the card's title, filled like a lesson's
+   "A confirmar", a little smaller than the words beside it: the day of the next lessons ("amanhã",
+   "segunda-feira") and the parada in slate, the break in amber, a lesson in its subject's colour,
+   as on the Horário. */
+.pa3-now-pill {
+  display: inline-block;
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  background: #475569;
+  color: #fff;
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1.2;
+  vertical-align: 0.08em;
+  white-space: nowrap;
+}
+/* "Ao vivo" before "Agora:" while a lesson, the break or the parada is going on: a red dot with a
+   ring that grows and fades, still with reduced motion. */
+.pa3-live {
+  position: relative;
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.45rem;
+  border-radius: 50%;
+  background: var(--pa3-live);
+  vertical-align: 0.12em;
+}
+.pa3-live::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--pa3-live);
+  animation: pa3-live-pulse 1.6s ease-out infinite;
+  content: '';
+}
+@keyframes pa3-live-pulse {
+  from {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pa3-live::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+.pa3-now-pill--intervalo {
+  background: var(--pa3-amber);
+}
+.pa3-now-pill--aula {
+  background: var(--pa3-subject-strong, var(--pa3-blue));
+}
+.pa3-now-after {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.pa3-now .pa3-now-clock {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: start;
+  gap: 0.6rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.8rem;
+  text-align: left;
+}
+.pa3-now-label {
+  color: var(--pa3-ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.pa3-now .pa-countdown__clock {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 2.7rem;
+  gap: 0.3rem;
+}
+
+.pa3-schedule-week {
+  display: none;
+}
+/* The five columns only from where a card fits its column; below it, one day at a time, as on a phone. */
+@media (min-width: 1140px) {
+  .pa3-week-chips,
+  .pa3-schedule-day {
+    display: none;
+  }
+  /* Each day its own column: the break sits after a different lesson on different days. */
+  .pa3-schedule-week {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .pa3-schedule-column {
+    display: grid;
+    align-content: start;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+  .pa3-schedule-column h3 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0.3rem 0.2rem;
+    border-radius: 0.7rem;
+    color: var(--pa3-muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+  .pa3-schedule-column.is-today h3 {
+    background: var(--pa3-blue);
+    color: #fff;
+  }
+  /* A column is narrow: the time goes under the name, without the large faint icon. */
+  .pa3-schedule-column .pa3-schedule-list {
+    padding-left: 0.2rem;
+  }
+  .pa3-schedule-column .pa3-schedule-row {
+    gap: 0.8rem;
+  }
+  .pa3-schedule-column .pa3-schedule-rail {
+    flex-basis: 0.75rem;
+  }
+  .pa3-schedule-column .pa3-schedule-row.is-now .pa3-schedule-rail::after {
+    width: 0.7rem;
+    height: 0.7rem;
+  }
+  .pa3-schedule-column .pa3-schedule-tile {
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    padding: 0.45rem 0.55rem;
+  }
+  .pa3-schedule-column .pa3-schedule-icon {
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+  .pa3-schedule-column .pa3-subject-name {
+    font-size: 0.76rem;
+  }
+  /* "agora" takes a line of its own: beside the time it would not fit, and would widen the column. */
+  .pa3-schedule-column .pa3-schedule-time {
+    flex: 1 0 100%;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.7rem;
+  }
+  .pa3-schedule-column .pa3-schedule-watermark {
+    display: none;
+  }
+}
+
+.pa3-schedule-day h3 {
+  color: var(--pa3-ink);
+  font-weight: 750;
+}
+/* "Agora": how much of the lesson or the break has gone by. */
+.pa3-now-progress {
+  width: 100%;
+}
+/* Light diagonal stripes walking to the right inside the fill, as if the time were moving; the bar
+   a little taller and rounded so they show. Still with reduced motion. */
+.pa3-now-progress .progress-bar__track,
+.pa3-now-progress .progress-bar__fill {
+  height: 0.5rem;
+  border-radius: 999px;
+}
+.pa3-now-progress .progress-bar__fill {
+  background-image: linear-gradient(
+    45deg,
+    rgb(255 255 255 / 0.3) 25%,
+    transparent 25% 50%,
+    rgb(255 255 255 / 0.3) 50% 75%,
+    transparent 75%
+  );
+  background-size: 1rem 1rem;
+  animation: pa3-progress-walk 2s linear infinite;
+}
+@keyframes pa3-progress-walk {
+  to {
+    background-position: 1rem 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pa3-now-progress .progress-bar__fill {
+    animation: none;
+  }
+}
+/* Each subject with its own colour and icon, the same every day: twelve colours a step apart on
+   the colour wheel (Matemática and Religião were too alike), each dark enough for white text on it
+   (4.5:1). */
+.pa3-subject--0 {
+  --pa3-subject-strong: #1d4ed8;
+}
+.pa3-subject--1 {
+  --pa3-subject-strong: #dc2626;
+}
+.pa3-subject--2 {
+  --pa3-subject-strong: #15803d;
+}
+.pa3-subject--3 {
+  --pa3-subject-strong: #7c4a1e;
+}
+.pa3-subject--4 {
+  --pa3-subject-strong: #0e7490;
+}
+.pa3-subject--5 {
+  --pa3-subject-strong: #a21caf;
+}
+.pa3-subject--6 {
+  /* Orange 700: white on #ea580c read at 3.6:1 only (filled cards). */
+  --pa3-subject-strong: #c2410c;
+}
+.pa3-subject--7 {
+  --pa3-subject-strong: #6d28d9;
+}
+.pa3-subject--8 {
+  --pa3-subject-strong: #4d7c0f;
+}
+.pa3-subject--9 {
+  --pa3-subject-strong: #a16207;
+}
+.pa3-subject--10 {
+  --pa3-subject-strong: #0f766e;
+}
+.pa3-subject--11 {
+  --pa3-subject-strong: #475569;
+}
+/* The icons move while their lesson goes on (schedule-icons-v3): only with motion allowed;
+   otherwise, and before and after their lesson, they stand still. --i is a part's order, for its
+   delay. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Português: a page turns over the spine. */
+  .pa3-icon--book.is-live .pa3-icon-page {
+    transform-box: view-box;
+    transform-origin: 12px 12px;
+    animation: pa3-icon-flip 2.6s ease-in-out infinite;
+  }
+  /* Matemática: the keys light up one after the other. */
+  .pa3-icon--calculator.is-live .pa3-icon-key {
+    animation: pa3-icon-key 1.75s ease-in-out calc(var(--i) * 0.25s) infinite;
+  }
+  /* Ciências: bubbles rise, the liquid sways. */
+  .pa3-icon--flask.is-live .pa3-icon-bubble {
+    animation: pa3-icon-bubble 2.1s ease-in calc(var(--i) * 0.7s) infinite backwards;
+  }
+  .pa3-icon--flask.is-live .pa3-icon-liquid {
+    animation: pa3-icon-sway 2.1s ease-in-out infinite;
+  }
+  /* História: the columns rise one by one. */
+  .pa3-icon--landmark.is-live .pa3-icon-column {
+    transform-origin: center bottom;
+    animation: pa3-icon-rise 2.4s ease-in-out calc(var(--i) * 0.15s) infinite;
+  }
+  /* Geografia: the Earth turns without a jump (the second copy of the continents comes in). */
+  .pa3-icon--earth.is-live .pa3-icon-continents {
+    transform-box: view-box;
+    transform-origin: 0 0;
+    animation: pa3-icon-spin 6s linear infinite;
+  }
+  /* Arte: the paint drops pop in turn. */
+  .pa3-icon--palette.is-live .pa3-icon-drop {
+    animation: pa3-icon-pop 1.6s ease-in-out calc(var(--i) * 0.4s) infinite;
+  }
+  /* Ed. Física: the dumbbell is lifted. */
+  .pa3-icon--dumbbell.is-live {
+    animation: pa3-icon-lift 1.5s ease-in-out infinite;
+  }
+  /* Inglês and Espanhol: the two scripts hop in turn. */
+  .pa3-icon--languages.is-live .pa3-icon-script {
+    animation: pa3-icon-hop 2s ease-in-out calc(var(--i) * 1s) infinite;
+  }
+  /* Religião: the heart beats. */
+  .pa3-icon--heart.is-live {
+    animation: pa3-icon-beat 1.4s ease-in-out infinite;
+  }
+  /* Redação: the pen writes its line. */
+  .pa3-icon--pen.is-live .pa3-icon-line {
+    stroke-dasharray: 9;
+    animation: pa3-icon-write 2s ease-in-out infinite;
+  }
+  .pa3-icon--pen.is-live .pa3-icon-nib {
+    animation: pa3-icon-scribble 2s ease-in-out infinite;
+  }
+  /* Ética and Cidadania: the scale weighs one side and then the other. */
+  .pa3-icon--scale.is-live .pa3-icon-beam {
+    transform-box: view-box;
+    transform-origin: 12px 5px;
+    animation: pa3-icon-weigh 2.6s ease-in-out infinite;
+  }
+  /* Informática: code is typed, the cursor blinks. */
+  .pa3-icon--monitor.is-live .pa3-icon-code {
+    transform-origin: left center;
+    animation: pa3-icon-type 2.4s steps(5) calc(var(--i) * 0.9s) infinite backwards;
+  }
+  .pa3-icon--monitor.is-live .pa3-icon-cursor {
+    animation: pa3-icon-blink 0.8s step-end infinite;
+  }
+  /* Any other subject: the bookmark dips. */
+  .pa3-icon--marked.is-live .pa3-icon-ribbon {
+    animation: pa3-icon-dip 1.8s ease-in-out infinite;
+  }
+  /* The break: the steam drifts up and fades, one wisp after the other. */
+  .pa3-icon--coffee.is-live .pa3-icon-steam {
+    animation: pa3-icon-steam 2.4s ease-out calc(var(--i) * 0.8s) infinite backwards;
+  }
+}
+@keyframes pa3-icon-flip {
+  0%,
+  15% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  60% {
+    opacity: 1;
+    transform: scaleX(-1);
+  }
+  61%,
+  100% {
+    opacity: 0;
+    transform: scaleX(-1);
+  }
+}
+@keyframes pa3-icon-key {
+  0%,
+  35%,
+  100% {
+    opacity: 0.35;
+  }
+  15% {
+    opacity: 1;
+  }
+}
+@keyframes pa3-icon-bubble {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+}
+@keyframes pa3-icon-sway {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: translateY(-0.6px) rotate(-3deg);
+  }
+}
+@keyframes pa3-icon-rise {
+  0%,
+  60%,
+  100% {
+    transform: scaleY(1);
+  }
+  25% {
+    transform: scaleY(0.45);
+  }
+}
+@keyframes pa3-icon-spin {
+  to {
+    transform: translateX(-20px);
+  }
+}
+@keyframes pa3-icon-pop {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+  20% {
+    transform: scale(2.1);
+  }
+}
+@keyframes pa3-icon-lift {
+  0%,
+  100% {
+    transform: translateY(1.5px);
+  }
+  50% {
+    transform: translateY(-2px) rotate(-16deg);
+  }
+}
+@keyframes pa3-icon-hop {
+  0%,
+  40%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translateY(-2.5px);
+  }
+}
+@keyframes pa3-icon-beat {
+  0%,
+  20%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+  10% {
+    transform: scale(1.16);
+  }
+  30% {
+    transform: scale(1.1);
+  }
+}
+@keyframes pa3-icon-write {
+  0% {
+    stroke-dashoffset: 9;
+  }
+  55%,
+  85% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -9;
+  }
+}
+@keyframes pa3-icon-scribble {
+  0%,
+  100% {
+    transform: translateX(-3px);
+  }
+  25% {
+    transform: translate(-1px, -0.8px) rotate(-4deg);
+  }
+  55% {
+    transform: translateX(1.5px);
+  }
+}
+@keyframes pa3-icon-weigh {
+  0%,
+  100% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes pa3-icon-type {
+  0% {
+    transform: scaleX(0);
+  }
+  45%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+@keyframes pa3-icon-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes pa3-icon-dip {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: translateY(2px);
+  }
+}
+@keyframes pa3-icon-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* "Agora" in the live red on white, so it shows on every card's colour,
+   Matemática's red included. */
+.chip.pa3-schedule-now {
+  position: relative;
+  height: auto;
+  padding: 0.05rem 0.5rem;
+  background: #fff;
+  color: var(--pa3-live);
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1.3;
+  isolation: isolate;
+}
+/* It breathes: a soft halo in the chip's colour grows and fades, slower
+   than the dot; still with reduced motion. */
+.pa3-schedule-now::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: inherit;
+  animation: pa3-now-breathe 2.8s ease-in-out infinite;
+  content: '';
+}
+@keyframes pa3-now-breathe {
+  0% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.35, 1.7);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pa3-schedule-now::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* The day follows the finger: three days side by side, the one shown in
+   the middle; the neighbours come in as it slides. Vertical drags stay the page's scroll. */
+.pa3-day-slider {
+  overflow: hidden;
+  touch-action: pan-y;
+  transition: height 200ms ease-out;
+}
+.pa3-day-track {
+  display: flex;
+  align-items: flex-start;
+  will-change: transform;
+}
+.pa3-day-track.is-settling {
+  transition: transform 260ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.pa3-day-panel {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+/* Still, the neighbours are not painted: half a pixel of the next day never shows at the edge. */
+.pa3-day-slider:not(.is-moving) .pa3-day-panel[aria-hidden='true'] {
+  visibility: hidden;
+}
+.pa3-day-panel > h3 {
+  margin-bottom: 0.6rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pa3-day-slider,
+  .pa3-day-track.is-settling {
+    transition: none;
+  }
+}

@@ -100,8 +100,8 @@ function FlipCardV1({ value }: Readonly<{ value: string }>) {
   useEffect(() => {
     shown.current = value;
   }, [value]);
-  const half = (part: 'top' | 'bottom', text: string, flap?: boolean) => (
-    <span className={`pa-flip__half pa-flip__half--${part}${flap ? ' pa-flip__flap' : ''}`}>
+  const half = (part: 'top' | 'bottom', text: string) => (
+    <span className={`pa-flip__half pa-flip__half--${part}`}>
       <span>{text}</span>
     </span>
   );
@@ -110,8 +110,8 @@ function FlipCardV1({ value }: Readonly<{ value: string }>) {
       {half('top', value)}
       {half('bottom', previous)}
       <span key={value} className="pa-flip__turn" data-turning={previous !== value || undefined}>
-        {half('top', previous, true)}
-        {half('bottom', value, true)}
+        {half('top', previous)}
+        {half('bottom', value)}
       </span>
     </span>
   );

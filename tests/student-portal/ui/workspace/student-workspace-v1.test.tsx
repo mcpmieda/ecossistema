@@ -37,6 +37,18 @@ describe('student portal grade workspace', () => {
     expect(within(navigation).queryByRole('tab', { name: 'Evolução' })).toBeNull();
   });
 
+  it('gives each Boletim row its turn in the entrance and the arrows, the 12th on all together', () => {
+    renderWorkspace();
+    const rows = within(
+      screen.getByRole('listbox', { name: 'Disciplinas publicadas' }),
+    ).getAllByRole('option');
+
+    expect(rows.length).toBeGreaterThan(12);
+    expect(rows.map((row) => row.style.getPropertyValue('--row'))).toEqual(
+      rows.map((_, index) => String(Math.min(index, 11))),
+    );
+  });
+
   it('opens a discipline from Boletim without repeating the trimester after its title', async () => {
     const data = renderWorkspace();
     const user = userEvent.setup();

@@ -414,15 +414,6 @@
   height: 15.56%;
   background: var(--card-pattern), var(--card-navy);
 }
-.pa-qr-controls[aria-busy] .pa-access-card-qr {
-  box-shadow:
-    0 0 0 3px #fff,
-    0 0 0 7px rgb(34 197 94 / 0.9);
-  transition: box-shadow 0.3s;
-}
-.pa-qr-controls[aria-busy] .pa-access-card-qr::after {
-  display: none;
-}
 .pa-qr-accepted {
   display: grid;
   justify-items: center;

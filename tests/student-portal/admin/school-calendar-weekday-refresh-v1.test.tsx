@@ -43,7 +43,25 @@ const day = (label: string) => screen.getByRole('button', { name: new RegExp(`^$
 const brush = (id: string) =>
   document.querySelector(`.pa-school-brush.pa-school-kind--${id}`) as HTMLElement;
 
+// jsdom has no pointer capture; a touch on a day releases it so the drag reaches the next days.
+Element.prototype.releasePointerCapture ??= () => undefined;
+
 afterEach(cleanup);
+
+it('releases the touch from the first day and stops painting when the touch is cancelled', async () => {
+  const release = vi.spyOn(Element.prototype, 'releasePointerCapture');
+  render(<SchoolCalendarEditorV1 client={calendarClientOf().client} canWrite />);
+  await screen.findByText('Datas principais');
+  fireEvent.click(brush('clear'));
+  fireEvent.pointerDown(day('10/12'), { pointerId: 7 });
+  expect(release).toHaveBeenCalledWith(7);
+  expect(release.mock.contexts.at(-1)).toBe(day('10/12'));
+  window.dispatchEvent(new Event('pointercancel'));
+  fireEvent.pointerEnter(day('11/12'));
+  expect(day('10/12').getAttribute('aria-label')).toBe('10/12: sem marcação');
+  expect(day('11/12').getAttribute('aria-label')).toBe('11/12: Dia letivo');
+  release.mockRestore();
+});
 
 it('skips the weekend while dragging a dia letivo, and says why on a click', async () => {
   render(<SchoolCalendarEditorV1 client={calendarClientOf().client} canWrite />);

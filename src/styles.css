@@ -1455,9 +1455,8 @@ body {
 }
 
 /* The top bar names the open area, so the Painel do Aluno keeps its title for assistive
-   technology only; a header left with nothing to show takes no room. */
-.platform-shell--v2 .pa-admin-header > h1,
-.platform-shell--v2 .pa-admin-header:not(:has(> button)) {
+   technology only. */
+.platform-shell--v2 .pa-admin-header > h1 {
   position: absolute;
   width: 1px;
   height: 1px;
