@@ -1,0 +1,178 @@
+/* Ocorrências: arrives with its page (incidents-page-v3), after the shared redesign-v3.css. */
+/* A calm card, without a band on the left: the kind's icon in a round badge, the day under the
+   kind, the leave in the kind's soft tone and the button with a check. Only the kind and the leave
+   carry a colour. */
+.pa3-incident {
+  --incident-accent: #475569;
+  --incident-soft: #f1f5f9;
+  --incident-line: #e2e8f0;
+  --incident-ink: #334155;
+  gap: 0.85rem;
+  overflow: hidden;
+  border: 1px solid #e5eaf1;
+  border-radius: 1.1rem;
+  padding: 1rem;
+  background: #fff;
+  box-shadow: 0 10px 24px -20px rgb(15 46 101 / 0.55);
+}
+.pa3-incident:has(.chip--danger) {
+  --incident-accent: #b91c1c;
+  --incident-soft: #fef2f2;
+  --incident-line: #fbd5d5;
+  --incident-ink: #991b1b;
+}
+.pa3-incident:has(.chip--warning) {
+  --incident-accent: #d97706;
+  --incident-soft: #fffbeb;
+  --incident-line: #fde9b5;
+  --incident-ink: #92400e;
+}
+.pa3-incident--seen {
+  box-shadow: none;
+}
+.pa3-incident p {
+  margin: 0;
+}
+.pa3-incident .pa3-incident-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.75rem;
+}
+.pa3-incident-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: var(--incident-soft);
+  box-shadow: inset 0 0 0 1px var(--incident-line);
+  color: var(--incident-accent);
+}
+.pa3-incident-title {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+}
+.pa3-incident .chip {
+  justify-self: start;
+  height: auto;
+  padding: 0;
+  background: transparent;
+  color: var(--incident-ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: normal;
+}
+.pa3-incident-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #64748b;
+}
+.pa3-incident-date {
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* The days in a chip at the box's right; the dates wrap beside it. */
+.pa3-incident p.pa3-incident-leave {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.6rem;
+  align-items: center;
+  border: 1px solid var(--incident-line);
+  border-radius: 0.8rem;
+  padding: 0.6rem 0.65rem 0.6rem 0.8rem;
+  background: var(--incident-soft);
+  color: var(--pa3-ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.pa3-incident-leave strong {
+  grid-column: 1;
+  margin-bottom: 0.1rem;
+  color: var(--incident-ink);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.pa3-incident-leave-dot {
+  display: none;
+}
+.pa3-incident-leave-days {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--incident-line);
+  color: var(--incident-accent);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.pa3-incident-text {
+  color: #334155;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+.pa3-incident-text:not(:last-child) {
+  border-bottom: 1px dashed #e2e8f0;
+  padding-bottom: 0.85rem;
+}
+/* The buttons on the right, where a thumb reaches on a large phone. */
+.pa3-incident-ack {
+  align-self: flex-end;
+  gap: 0.4rem;
+  border-radius: 999px;
+  padding-inline: 0.95rem;
+  background: #eff6ff;
+  box-shadow: inset 0 0 0 1px #dbeafe;
+  color: #1d4ed8;
+  font-weight: 700;
+}
+.pa3-incident-confirm {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.85rem;
+  background: var(--pa3-amber-soft);
+  color: var(--pa3-ink);
+  font-size: 0.9rem;
+}
+/* The question, as the group's name; spaced like the grid's gap (a legend is not a grid item). */
+.pa3-incident-confirm legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 0.5rem;
+  padding: 0;
+}
+.pa3-incident-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.pa3-incident-seen {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  background: #f0fdf4;
+  color: var(--pa3-green);
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+.pa3-incidents-empty {
+  margin: 0;
+  color: var(--pa3-muted);
+}

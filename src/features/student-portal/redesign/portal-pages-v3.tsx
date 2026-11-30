@@ -371,7 +371,7 @@ function PortalMenuPagesV3({
     return ' pa3-panel--inactive';
   };
   return (
-    <div className="pa3-app pa3-app--cover">
+    <div className="pa3-app">
       <div className="pa3-page">
         <FrequencyToneReportV3 value={setFrequencyTone}>
           <OpenIncidentsReportV3 value={setOpenIncidents}>

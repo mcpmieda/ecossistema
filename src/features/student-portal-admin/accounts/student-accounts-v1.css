@@ -47,19 +47,11 @@
   outline-offset: 2px;
 }
 .pa-account-qr-panel .pa-credentials-actions {
-  gap: 0.35rem;
   flex: 1 1 auto;
-}
-.pa-account-qr-panel .pa-credentials-actions button {
-  padding-inline: 0.25rem;
 }
 .pa-account-qr-panel .pa-credentials-actions :has(> output) {
   color: var(--muted);
   font-size: 0.8rem;
-}
-.pa-account-class-filter {
-  display: grid;
-  gap: 0.6rem;
 }
 .pa-account-filters input {
   min-width: 0;
@@ -226,9 +218,6 @@ fieldset.pa-account-actions {
     width: 100%;
     min-width: 0;
   }
-  .pa-account-facts {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .pa-account-actions button,
   .pa-account-page-controls button {
     flex: 1 1 auto;
@@ -243,9 +232,6 @@ fieldset.pa-account-actions {
 .pa-account-filters > * {
   min-width: 0;
   max-width: 100%;
-}
-.pa-account-filters .pa-account-class-filter {
-  grid-column: 1/-1;
 }
 .pa-student-name {
   height: auto;
@@ -414,7 +400,6 @@ fieldset.pa-account-actions {
   min-width: 0;
   margin-bottom: 0.45rem;
 }
-.pa-account-filters .pa-account-class-filter,
 .pa-account-filter-row {
   grid-column: 1 / -1;
 }

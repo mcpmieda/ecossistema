@@ -23,6 +23,7 @@ import {
 } from './portal-pages-v3';
 import { useCachedReadV3 } from './use-cached-read-v3';
 import { PAGE_LOADING_V3 } from './page-loading-v3';
+import './incidents-page-v3.css';
 
 /*
  * Ocorrências in a page of its own: the student's records of the year as the Smecel has them

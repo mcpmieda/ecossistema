@@ -55,6 +55,7 @@ import { useCachedReadV3 } from './use-cached-read-v3';
 import { PAGE_LOADING_V3 } from './page-loading-v3';
 import { PortalCountdownV1, syncPortalClockV1 } from '../shell/portal-notices-v1';
 import { useDragSwipeV1 } from '../shared/drag-swipe-v1';
+import './frequency-page-v3.css';
 
 /*
  * Frequência in a page of its own: one month at a time, read in DAYS and about absences only.

@@ -481,7 +481,11 @@ export function SchoolCalendarEditorV1({
       painting.current = false;
     };
     window.addEventListener('pointerup', stop);
-    return () => window.removeEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+    return () => {
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+    };
   }, []);
 
   const count = useMemo(() => (draft ? schoolDaysIn(draft) : 0), [draft]);
@@ -673,6 +677,9 @@ export function SchoolCalendarEditorV1({
                 }
                 onPointerDown={(event) => {
                   event.preventDefault();
+                  // A touch is captured by the day it started on, so the next days would never
+                  // see it pass: released, the drag paints them as it does with a mouse.
+                  event.currentTarget.releasePointerCapture(event.pointerId);
                   painting.current = !armed;
                   paint(date);
                 }}

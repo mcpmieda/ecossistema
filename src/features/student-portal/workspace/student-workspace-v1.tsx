@@ -564,7 +564,7 @@ function BulletinListV1({
       }}
       className="pa-workspace-list"
     >
-      {published.map((subject) => {
+      {published.map((subject, index) => {
         const outcome = subjectSituationV1(subject);
         // Below the minimum on this trimester: a soft red band runs from the icon to the mark.
         const below =
@@ -577,6 +577,8 @@ function BulletinListV1({
             id={String(subject.subjectId)}
             key={subject.subjectId}
             textValue={subject.label}
+            // Its turn in the entrance and in the arrows' wave; from the 12th row on, all together.
+            style={{ '--row': Math.min(index, 11) } as CSSProperties}
           >
             <span
               className={

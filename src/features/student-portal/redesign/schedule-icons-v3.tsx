@@ -10,11 +10,11 @@ import { reducedMotionV3 } from './portal-pages-v3';
  * beats, the pen of Redação writes, the scale of Ética weighs, code is typed on Informática's screen,
  * the bookmark of any other subject dips, the flag of the parada waves and the break's coffee
  * steams. Before and after their lesson they stand still (the parts that only exist to move are not
- * drawn), and they stand still with reduced motion (redesign-v3.css, .pa3-icon).
+ * drawn), and they stand still with reduced motion (schedule-page-v3.css, .pa3-icon).
  */
 export type ScheduleIconV3 = (props: Readonly<{ live: boolean }>) => ReactNode;
 
-/** The order of a part among its siblings, for its animation's delay (--i in redesign-v3.css). */
+/** The order of a part among its siblings, for its animation's delay (--i in schedule-page-v3.css). */
 const nth = (index: number) => ({ '--i': index }) as CSSProperties;
 
 function IconV3({
