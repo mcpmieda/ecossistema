@@ -110,6 +110,34 @@ function mediaType(request: BoundedBodyRequest): string | null {
   return value ? (value.split(';', 1)[0]?.trim().toLowerCase() ?? null) : null;
 }
 
+/** A declared Content-Length must be a number within the limit. */
+function checkDeclaredLengthV1(request: BoundedBodyRequest, maxBytes: number): void {
+  const lengthHeader = request.headers.get('Content-Length');
+  if (lengthHeader === null) return;
+  if (!/^\d+$/u.test(lengthHeader)) throw new HttpError(400, 'Invalid Content-Length');
+  if (Number(lengthHeader) > maxBytes) throw new HttpError(413, 'Request body too large');
+}
+
+/** The chunks of the stream, refused with 413 as soon as they pass `maxBytes`. */
+async function readChunksV1(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  maxBytes: number,
+): Promise<{ chunks: Uint8Array[]; size: number }> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return { chunks, size };
+    size += value.byteLength;
+    if (size > maxBytes) {
+      // Not awaited: a failed (or, on a tee, never-ending) cancel must not replace the 413.
+      reader.cancel().catch(() => undefined);
+      throw new HttpError(413, 'Request body too large');
+    }
+    chunks.push(value);
+  }
+}
+
 /** The body, read only up to `maxBytes`: a declared or streamed body over the limit is refused
  * with 413 as soon as it passes it, never held whole in memory. */
 async function readBoundedBody(
@@ -117,32 +145,14 @@ async function readBoundedBody(
   maxBytes: number,
   allowEmpty = false,
 ): Promise<Uint8Array> {
-  const lengthHeader = request.headers.get('Content-Length');
-  if (lengthHeader !== null) {
-    if (!/^\d+$/u.test(lengthHeader)) throw new HttpError(400, 'Invalid Content-Length');
-    if (Number(lengthHeader) > maxBytes) throw new HttpError(413, 'Request body too large');
-  }
-
+  checkDeclaredLengthV1(request, maxBytes);
   const reader = request.body?.getReader();
   if (!reader) {
     if (allowEmpty) return new Uint8Array(0);
     throw new HttpError(400, 'Missing request body');
   }
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > maxBytes) {
-      // Not awaited: a failed (or, on a tee, never-ending) cancel must not replace the 413.
-      void reader.cancel().catch(() => undefined);
-      throw new HttpError(413, 'Request body too large');
-    }
-    chunks.push(value);
-  }
+  const { chunks, size } = await readChunksV1(reader, maxBytes);
   if (size === 0 && !allowEmpty) throw new HttpError(400, 'Missing request body');
-
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) {

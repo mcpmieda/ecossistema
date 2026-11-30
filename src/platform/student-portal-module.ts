@@ -1,6 +1,5 @@
-import { STUDENT_PORTAL_MODULE } from '../../shared/platform-contract';
+export { STUDENT_PORTAL_MODULE as studentPortalModule } from '../../shared/platform-contract';
 
-export const studentPortalModule = STUDENT_PORTAL_MODULE;
 export const studentPortalSections = [
   { id: 'overview', label: 'Visão geral', description: 'Contas, acesso e saúde operacional.' },
   {

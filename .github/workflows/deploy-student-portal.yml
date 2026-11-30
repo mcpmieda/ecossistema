@@ -187,7 +187,7 @@ jobs:
       - name: Native frequency invariants
         env:
           SUITE: ${{ matrix.suite }}
-        run: npx vitest run "$SUITE"
+        run: ./node_modules/.bin/vitest run "$SUITE"
 
   runtime-proof:
     name: Bounded private Hyperdrive proof

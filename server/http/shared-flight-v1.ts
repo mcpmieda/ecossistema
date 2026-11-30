@@ -78,7 +78,9 @@ export function createSharedReadCacheV1<T>(pendingMs: number, limit = 1000) {
     kept,
     read,
     clear: () => entries.clear(),
-    forget: (key: string) => void entries.delete(key),
+    forget: (key: string) => {
+      entries.delete(key);
+    },
     set: (key: string, value: T, until: number) =>
       remember(key, { value: Promise.resolve(value), until }),
   };

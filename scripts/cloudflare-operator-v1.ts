@@ -1,4 +1,5 @@
 import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -474,7 +475,16 @@ export function parseArgsV1(argv: readonly string[]) {
     throw new Error('portal-deploy requires deploy token');
   if (operation === 'portal-hyperdrive' && tokenKind !== 'hyperdrive')
     throw new Error('portal-hyperdrive requires hyperdrive token');
-  return { tokenKind, output, operation } as const;
+  return { tokenKind, output: reportPathV1(output), operation } as const;
+}
+
+/** The report goes only to a .json file directly in the runner's temp folder (or the current one). */
+function reportPathV1(output: string): string {
+  const base = path.resolve(process.env.RUNNER_TEMP ?? process.cwd());
+  const target = path.resolve(base, output);
+  if (path.dirname(target) !== base || path.extname(target) !== '.json')
+    throw new Error('--output must be a .json file in the runner temp folder');
+  return target;
 }
 
 async function runOperationV1(

@@ -150,6 +150,39 @@ async function currentReplyV1(
     ),
   );
 }
+/** The history or signals page the Portal monitor answers, or an empty one without it. */
+async function pageReplyV1(
+  history: boolean,
+  binding: MonitorBindingV1 | undefined,
+  context: TrustedAdminContextV1,
+  body: unknown,
+): Promise<Response> {
+  if (!isHistoryRequestV1(body)) throw new HttpError(400, 'health-invalid-body');
+  const before = body.before;
+  if (history)
+    return monitorReplyV1(
+      typeof binding?.monitoringHistory === 'function'
+        ? () => binding.monitoringHistory!(context, before)
+        : null,
+      emptyPortalHistoryV1('unconfigured'),
+      isPortalHistoryV1,
+    );
+  return monitorReplyV1(
+    typeof binding?.monitoringSignals === 'function'
+      ? () => binding.monitoringSignals!(context, before)
+      : null,
+    emptyPortalSignalsV1('unconfigured'),
+    isPortalSignalsPageV1,
+  );
+}
+
+function errorReplyV1(error: unknown): Response {
+  if (error instanceof AuthenticationError) return reply({ state: 'unauthenticated' }, 401);
+  if (error instanceof AuthorizationError) return reply({ state: 'forbidden' }, 403);
+  if (error instanceof HttpError) return reply({ state: 'invalid-request' }, error.status);
+  return reply({ state: 'unavailable' }, 503);
+}
+
 export async function handleSystemHealthRequestV1(
   request: Request,
   env: RuntimeEnv,
@@ -173,32 +206,11 @@ export async function handleSystemHealthRequestV1(
       capability: 'platform.settings.read',
     };
     const binding = env.PORTAL_SERVICE as unknown as MonitorBindingV1 | undefined;
-    if (history || signals) {
-      if (!isHistoryRequestV1(body)) throw new HttpError(400, 'health-invalid-body');
-      const before = body.before;
-      if (history)
-        return await monitorReplyV1(
-          typeof binding?.monitoringHistory === 'function'
-            ? () => binding.monitoringHistory!(context, before)
-            : null,
-          emptyPortalHistoryV1('unconfigured'),
-          isPortalHistoryV1,
-        );
-      return await monitorReplyV1(
-        typeof binding?.monitoringSignals === 'function'
-          ? () => binding.monitoringSignals!(context, before)
-          : null,
-        emptyPortalSignalsV1('unconfigured'),
-        isPortalSignalsPageV1,
-      );
-    }
+    if (history || signals) return await pageReplyV1(history, binding, context, body);
     if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 0)
       throw new HttpError(400, 'health-invalid-body');
     return await currentReplyV1(path, binding, context, env);
   } catch (error) {
-    if (error instanceof AuthenticationError) return reply({ state: 'unauthenticated' }, 401);
-    if (error instanceof AuthorizationError) return reply({ state: 'forbidden' }, 403);
-    if (error instanceof HttpError) return reply({ state: 'invalid-request' }, error.status);
-    return reply({ state: 'unavailable' }, 503);
+    return errorReplyV1(error);
   }
 }

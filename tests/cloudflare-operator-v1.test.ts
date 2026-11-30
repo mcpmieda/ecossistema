@@ -1,3 +1,4 @@
+import path from 'node:path';
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -301,9 +302,13 @@ describe('Cloudflare read-only operator', () => {
   it('parses the command line strictly, with capabilities as the default operation', () => {
     expect(parseArgsV1(['--token-kind', 'deploy', '--output', './out.json'])).toEqual({
       tokenKind: 'deploy',
-      output: './out.json',
+      output: path.resolve(process.env.RUNNER_TEMP ?? process.cwd(), 'out.json'),
       operation: 'capabilities',
     });
+    for (const output of ['../out.json', '/etc/out.json', 'sub/out.json', './out.txt'])
+      expect(() => parseArgsV1(['--token-kind', 'deploy', '--output', output])).toThrow(
+        '--output must be a .json file in the runner temp folder',
+      );
     expect(() => parseArgsV1(['--operation', 'capabilities', '--token-kind', 'deploy'])).toThrow(
       'Expected --token-kind <deploy|hyperdrive> and --output <path>',
     );
