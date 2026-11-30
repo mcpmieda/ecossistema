@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
+  GRADEBOOK_IMPORT_PERSISTENCE_BODY_BYTES_V9,
   inspectGradebookImportPersistenceRequestV9,
   isGradebookImportPersistenceResponseV9,
   type GradebookNotesImportRequestV9,
@@ -276,6 +277,18 @@ describe('gradebook relational import v9', () => {
     expect(inspectGradebookImportPersistenceRequestV9(request)).toBe('ready');
     expect(inspectGradebookImportPersistenceRequestV9({ ...request, ano: 2025 })).toBe('ready');
     expect(JSON.stringify(request)).not.toContain('ALUNO TESTE');
+  });
+
+  it('measures the size the caller already knows instead of encoding the body again', () => {
+    const request = notesRequestV9();
+    const limit = GRADEBOOK_IMPORT_PERSISTENCE_BODY_BYTES_V9;
+    expect(inspectGradebookImportPersistenceRequestV9(request, limit)).toBe('ready');
+    expect(inspectGradebookImportPersistenceRequestV9(request, limit + 1)).toBe(
+      'payload-too-large',
+    );
+    expect(inspectGradebookImportPersistenceRequestV9({ ...request, ano: 1999 }, 10)).toBe(
+      'invalid-request',
+    );
   });
 
   it('keeps extracted V9 note validators fail-closed for every nested boundary', () => {

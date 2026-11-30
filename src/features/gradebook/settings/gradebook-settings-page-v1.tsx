@@ -37,6 +37,9 @@ const COUNT_ITEMS = [
   ['attendance', 'Frequência'],
 ] as const;
 
+/** The last reset of this visit: the success survives the remount the year change causes. */
+let lastResetV1: { year: number; deletedRows: number } | null = null;
+
 function failureMessage(state: Exclude<YearResetResponseV1['state'], 'ready'>): string {
   if (state === 'not-authorized') return 'Sua sessão não possui autorização para esta operação.';
   if (state === 'not-found') return 'Não há dados desse ano para resetar.';
@@ -58,7 +61,7 @@ export function GradebookSettingsPageV1({ isActive = true }: { isActive?: boolea
   const [understood, setUnderstood] = useState(false);
   const [busy, setBusy] = useState<'preview' | 'execute' | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [completed, setCompleted] = useState<{ year: number; deletedRows: number } | null>(null);
+  const [completed, setCompleted] = useState(() => lastResetV1);
   const sequence = useRef(0);
 
   useEffect(() => {
@@ -75,6 +78,7 @@ export function GradebookSettingsPageV1({ isActive = true }: { isActive?: boolea
     const ticket = ++sequence.current;
     setBusy('preview');
     setMessage(null);
+    lastResetV1 = null;
     setCompleted(null);
     const response = await requestYearResetV1({ contractVersion: 1, operation: 'preview', year });
     if (ticket !== sequence.current) return;
@@ -123,12 +127,15 @@ export function GradebookSettingsPageV1({ isActive = true }: { isActive?: boolea
         setConfirmation('');
         setUnderstood(false);
       }
+      // Without an answer the reset may have happened: the selector shows what is there now.
+      if (response.state === 'unavailable') void scope?.refreshYears();
       return;
     }
     setPreview(null);
     setConfirmation('');
     setUnderstood(false);
-    setCompleted({ year: response.year, deletedRows: response.deletedRows });
+    lastResetV1 = { year: response.year, deletedRows: response.deletedRows };
+    setCompleted(lastResetV1);
     await scope?.refreshYears();
     if (ticket === sequence.current) setBusy(null);
   }

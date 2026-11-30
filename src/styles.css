@@ -269,63 +269,6 @@ body {
   border-bottom: 1px solid color-mix(in oklab, var(--border) 72%, transparent);
 }
 
-.gradebook-area-tabs {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  gap: 0.2rem;
-  overflow-x: auto;
-  padding: 0.35rem 0;
-  scrollbar-width: none;
-}
-
-.gradebook-area-tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.gradebook-area-tab {
-  position: relative;
-  min-height: 2.65rem;
-  flex: 0 0 auto;
-  border: 0;
-  border-radius: var(--radius-2xl);
-  background: transparent;
-  padding: 0.6rem 0.8rem;
-  color: var(--muted);
-  font-size: 0.82rem;
-  font-weight: 560;
-  outline: none;
-  transition:
-    color 120ms ease,
-    background-color 120ms ease;
-}
-
-.gradebook-area-tab:hover {
-  background: var(--surface-secondary);
-  color: var(--foreground);
-}
-
-.gradebook-area-tab--selected {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.gradebook-area-tab--selected::after {
-  position: absolute;
-  right: 0.8rem;
-  bottom: 0.1rem;
-  left: 0.8rem;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--accent);
-  content: '';
-}
-
-.gradebook-area-tab:focus-visible {
-  outline: 2px solid color-mix(in oklab, var(--accent) 72%, transparent);
-  outline-offset: -2px;
-}
-
 .performance-bar {
   position: relative;
   min-height: 3px;
@@ -800,8 +743,7 @@ body {
   padding: 0.75rem 0.9rem 1rem 0.3rem;
 }
 /* The tabs of the top bar replace the area tabs; the year selector and its warning stay. */
-.platform-shell--v2 .pa-area-tabs,
-.platform-shell--v2 .gradebook-area-tabs {
+.platform-shell--v2 .pa-area-tabs {
   display: none;
 }
 .platform-shell--v2 .gradebook-area-nav {

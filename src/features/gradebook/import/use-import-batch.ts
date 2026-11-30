@@ -1323,9 +1323,7 @@ export function useImportBatch() {
       observation.recognitionFinishedAtMs = elapsedMs(observation.startedAt);
       // Recognition returns all positions in selection order, including failures.
       try {
-        result.batch?.files
-          .slice(0, 50)
-          .forEach((file, index) => sourcePositions.current.set(file.id, index));
+        result.fileIds.slice(0, 50).forEach((id, index) => sourcePositions.current.set(id, index));
       } catch {
         collectorFailures.current++;
       }

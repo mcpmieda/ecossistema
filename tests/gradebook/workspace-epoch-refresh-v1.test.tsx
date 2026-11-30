@@ -55,6 +55,13 @@ vi.mock('../../src/features/gradebook/performance/relational-performance-page-v2
     },
   };
 });
+/** The top bar's tabs change the address; the shell follows it. */
+async function openArea(area: string) {
+  await act(async () => {
+    window.location.hash = `#/banco-de-notas?area=${area}`;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+}
 afterEach(() => {
   cleanup();
   window.history.replaceState(null, '', '#/banco-de-notas');
@@ -74,10 +81,10 @@ it('loads only the active academic area in a new year and preserves an already m
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   });
   await waitFor(() => expect(probe.reads).toEqual([{ area: 'audit', year: 2026 }]));
-  expect(screen.getByRole('tabpanel', { name: 'Auditoria' })).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'Auditoria' })).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Banco de notas' })).toBeTruthy();
   expect(importInput.closest('[hidden]')).not.toBeNull();
-  fireEvent.click(screen.getByRole('tab', { name: 'Desempenho' }));
+  await openArea('performance');
   await waitFor(() => expect(probe.reads).toHaveLength(2));
 
   await act(async () => {
@@ -98,7 +105,7 @@ it('loads only the active academic area in a new year and preserves an already m
   expect(probe.importMounts).toBe(1);
   expect(window.location.hash).toBe('#/banco-de-notas?area=performance');
 
-  fireEvent.click(screen.getByRole('tab', { name: 'Auditoria' }));
+  await openArea('audit');
   await waitFor(() => expect(probe.reads).toHaveLength(4));
   expect(probe.reads.at(-1)).toEqual({ area: 'audit', year: 2027 });
   expect(probe.importMounts).toBe(1);

@@ -37,15 +37,15 @@ Buscas de consumidor neste mapa **excluem `Aprendizados/**` como autoridade oper
 
 | Artefato | Estado | Consumidores vivos | Condição de retirada |
 | --- | --- | --- | --- |
-| `source-contract-v1.ts` | COMPATIBILITY/Core | manifest, import-contract, interpretador de célula, transportes e projeções | exige migração ampla do vocabulário de origem |
-| `source-contract-v2.ts` | COMPATIBILITY | v3/v4, canonical import, diagnostics, materializers | retirar só após esses consumidores |
+| `source-contract-v1.ts` | **CURRENT** (reduzido 30/11/2026) | extensões aceitas, valor bruto e proveniência da célula (manifesto, reconhecedor, transporte V9) | o mapa de células, as etapas, a classificação e `SourceCellEvidenceV1` saíram sem consumidor; o reconhecedor lê os endereços direto |
+| `source-contract-v2.ts` | **CURRENT** (reduzido 30/11/2026) | slots R/S e AA–AJ, definições e classificadores, `SOURCE_CONTRACT_VERSION_V2` (reconhecedor, canonical import, diagnostics, Auditoria) | `SOURCE_CONTRACT_V2`, o mapa e as etapas saíram sem consumidor |
 | `source-contract-v3.ts` | COMPATIBILITY | v4 e materializer v3 | retirar após prova de que materializer v3 não é consumidor vigente e v4 não depender |
 | `source-contract-v4.ts` | **CURRENT** | assessment materializer v4 e contrato de source vigente | nova versão expressamente substituta |
-| `source-values-contract-v5.ts` | **CURRENT-ADDITIVE** | interpretação de célula, audit/results, adapters de importação | não é substituto simples de v4; remover só após migrar vocabulário de valores |
+| `source-values-contract-v5.ts` | REMOVIDO 30/11/2026 | — | não tinha importador |
 
 ## 3. Result contracts
 
-Retirados. Os contratos congelados de resultados (`results-contract-v1/v2/v3.ts`) e de auditoria (`audit/audit-contract-v1.ts`) eram do modelo anterior à reconstrução relacional (#613) e à auditoria atual (#629). Os únicos tipos ainda usados, `AuditSeverityV1` e `AuditEntityReferenceV1` do manifesto de importação, ficam em `imports/import-contract-v1.ts`, e os IDs que eles citam em `entities`. A regra acadêmica vigente está no núcleo relacional, não em contrato de tipos.
+Retirados. Os contratos congelados de resultados (`results-contract-v1/v2/v3.ts`) e de auditoria (`audit/audit-contract-v1.ts`) eram do modelo anterior à reconstrução relacional (#613) e à auditoria atual (#629). Os únicos tipos ainda usados, `AuditSeverityV1`, o manifesto e o diagnóstico de arquivo do lote, ficam em `imports/import-contract-v1.ts`. Em 30/11/2026 (auditoria, decisão D19) saíram, sem consumidor: `AuditEntityReferenceV1`, os campos `entity`/`sourceEvidence` do diagnóstico, os campos sugeridos/confirmados do manifesto, o resultado/resumo/status do lote V1 (o navegador guarda só a ordem dos arquivos) e o módulo `entities` (interfaces de entidade V1 e IDs; a marca de ID ficou em `import-ids-v1.ts`). A regra acadêmica vigente está no núcleo relacional, não em contrato de tipos.
 
 ## 4. Serviço relacional de importação
 

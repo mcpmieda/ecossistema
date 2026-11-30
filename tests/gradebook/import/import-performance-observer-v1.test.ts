@@ -253,9 +253,8 @@ describe('HTTP timing boundaries', () => {
       dispatch,
     );
     const body = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    // The existing contract inspector serializes once for its size guard; sending once
-    // is still necessary. Telemetry uses that sent body without adding a third pass.
-    expect(stringify.mock.calls.filter(([value]) => value === request)).toHaveLength(2);
+    // One pass: the sent body gives the contract inspector its size and the telemetry its bytes.
+    expect(stringify.mock.calls.filter(([value]) => value === request)).toHaveLength(1);
     expect(timing[0]).toMatchObject({
       payloadBytes: new TextEncoder().encode(body[1].body as string).byteLength,
       outcome: 'blocked',

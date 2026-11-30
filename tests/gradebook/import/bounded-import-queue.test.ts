@@ -154,7 +154,7 @@ function recognized(values: BatchSuccess[]) {
   return {
     successes: values,
     failureDetails: [],
-    batch: { files: values.map((value) => ({ id: value.id })) },
+    fileIds: values.map((value) => value.id),
   };
 }
 function report() {
@@ -521,7 +521,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
       return {
         successes: [result(2)],
         failureDetails: [{ id: 'failure-0' }, { id: 'failure-1' }],
-        batch: { files: [{ id: 'failure-0' }, { id: 'failure-1' }, { id: result(2).id }] },
+        fileIds: ['failure-0', 'failure-1', result(2).id],
       };
     });
     await act(async () => flow.handleFiles(files(3)));
@@ -706,7 +706,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
         mocks.read.mockResolvedValueOnce({
           successes: [],
           failureDetails: [],
-          batch: { files: [] },
+          fileIds: [],
         });
       await act(async () => flow.handleFiles(files(2)));
       const run = report().runs[0]!;

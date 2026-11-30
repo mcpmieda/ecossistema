@@ -152,58 +152,24 @@ async function createBackend(server: ViteDevServer) {
       async ([file, name]) => (await load(`/server/gradebook/http/${file}.ts`))[name] as Handler,
     ),
   );
+  // The import route itself, without the production database wrapper.
+  const importRoute = await load('/functions/api/gradebook/import-persistence.ts');
+  const importHandler = importRoute.handleGradebookImportPersistenceV9 as (
+    request: Request,
+    env: unknown,
+    afterCommit: () => void,
+    observation: unknown,
+  ) => Promise<Response>;
+  const importObservation = importRoute.createImportObservationV1 as () => unknown;
   const env = {
     ...testEnv,
     RUNTIME_ENVIRONMENT: 'local',
     GRADEBOOK_STORAGE_PROVIDER: 'postgres',
     GRADEBOOK_DATABASE: database,
   };
-  // The import route opens the production database binding itself, so the preview calls the
-  // same import service directly over the in-memory database.
-  const [importService, importObserver, importTransport] = await Promise.all([
-    load('/server/gradebook/application/import/import-service.ts'),
-    load('/server/gradebook/persistence/postgres/import-performance-observer-v1.ts'),
-    load('/shared/gradebook-contracts/imports/import-persistence-transport-v9.ts'),
-  ]);
-  const persistImport = async (body: Buffer): Promise<Response> => {
-    const reply = (value: unknown, status = 200) =>
-      Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
-    let payload: unknown;
-    try {
-      payload = JSON.parse(new TextDecoder().decode(body));
-    } catch {
-      return reply(
-        { transportVersion: 9, state: 'invalid-request', reason: 'JSON inválido.' },
-        400,
-      );
-    }
-    const inspect = importTransport.inspectGradebookImportPersistenceRequestV9 as (
-      value: unknown,
-    ) => string;
-    if (inspect(payload) !== 'ready')
-      return reply({
-        transportVersion: 9,
-        state: 'invalid-request',
-        reason: 'Pacote acadêmico canônico inválido.',
-      });
-    const observer = (
-      importObserver.createImportPerformanceObserverV1 as () => {
-        wrap: (database: unknown) => unknown;
-      }
-    )();
-    const service = (
-      importService.createGradebookImportService as (
-        database: unknown,
-        observer: unknown,
-      ) => { execute: (request: unknown) => Promise<unknown> }
-    )(observer.wrap(database), observer);
-    return reply(await service.execute(payload));
-  };
   return {
     skipped,
     async handle(pathname: string, search: string, method: string, body: Buffer) {
-      if (pathname === '/api/gradebook/import-persistence' && method === 'POST')
-        return persistImport(body);
       const cookie = await seal(
         {
           oid: ACTOR,
@@ -226,6 +192,8 @@ async function createBackend(server: ViteDevServer) {
           },
           body: method === 'GET' || method === 'HEAD' ? undefined : new Uint8Array(body),
         });
+      if (pathname === '/api/gradebook/import-persistence')
+        return importHandler(request(), env, () => undefined, importObservation());
       for (const route of routes) {
         const response = await route(request(), env, () => undefined);
         if (response) return response;

@@ -35,14 +35,16 @@ describe('names editor sequencing and trust boundaries', () => {
     const publish = vi.fn();
     const editor = createAssessmentNamesEditorV1({ year: 2026, send, publish });
     expect(await editor.load()).toBe(true);
-    expect(await editor.refresh()).toBe(false);
-    expect(await editor.refresh()).toBe(false);
+    expect(await editor.load()).toBe(false);
+    expect(await editor.load()).toBe(false);
+    // A failed background re-read is not a failed save: nothing changes on screen.
     expect(publish.mock.calls.at(-1)?.[0]).toMatchObject({
+      phase: 'ready',
       base: { version: 2 },
       draft: { '1:1': 'Prova sintética' },
-      failure: 'unavailable',
+      failure: null,
     });
-    expect(await editor.refresh()).toBe(true);
+    expect(await editor.load()).toBe(true);
     expect(publish.mock.calls.at(-1)?.[0]).toMatchObject({ base: { version: 3 }, failure: null });
     editor.dispose();
   });
@@ -116,7 +118,7 @@ describe('names editor sequencing and trust boundaries', () => {
     const publish = vi.fn();
     const editor = createAssessmentNamesEditorV1({ year: 2026, send, publish });
     await editor.load();
-    const loading = editor.refresh();
+    const loading = editor.load();
     editor.edit('1:1', 'Local');
     read.resolve(ready(3, { '1:1': 'Remoto' }));
     await loading;
@@ -126,6 +128,24 @@ describe('names editor sequencing and trust boundaries', () => {
       dirty: true,
     });
     expect(editor.canRefresh()).toBe(false);
+    editor.dispose();
+  });
+  it('shows an explicit reload that fails, and a first read that fails', async () => {
+    const send = vi
+      .fn<typeof requestAssessmentNamesV1>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(ready())
+      .mockResolvedValueOnce({ contractVersion: 1, state: 'unavailable' });
+    const publish = vi.fn();
+    const editor = createAssessmentNamesEditorV1({ year: 2026, send, publish });
+    expect(await editor.load()).toBe(false);
+    expect(publish.mock.calls.at(-1)?.[0]).toMatchObject({ base: null, failure: 'unavailable' });
+    expect(await editor.load()).toBe(true);
+    expect(await editor.reload()).toBe(false);
+    expect(publish.mock.calls.at(-1)?.[0]).toMatchObject({
+      base: { version: 0 },
+      failure: 'unavailable',
+    });
     editor.dispose();
   });
   it('preserves a conflict without silent retries/rebase; explicit reload discards it', async () => {
@@ -142,7 +162,7 @@ describe('names editor sequencing and trust boundaries', () => {
     await editor.save();
     await vi.advanceTimersByTimeAsync(5000);
     await editor.save();
-    await editor.refresh();
+    await editor.load();
     expect(send).toHaveBeenCalledTimes(2);
     expect(publish.mock.calls.at(-1)?.[0]).toMatchObject({
       failure: 'conflict',

@@ -21,7 +21,7 @@ function removeFunction(source: string, name: string, path: string): string {
 }
 
 /** Transform only sparse consumers; missing/duplicated functions fail closed. */
-export function adaptWorksheetConsumersV1(source: string, path: string): string {
+function adaptWorksheetConsumersV1(source: string, path: string): string {
   if (source.includes('worksheet-cell-access-v1')) {
     throw new Error(`Consumer already adapted: ${path}.`);
   }

@@ -85,7 +85,7 @@ As linhas de estudante continuam começando em **5**. Cabeçalhos e lançamentos
 
 ### V1 — histórico
 
-`shared/gradebook-contracts/source/source-contract-v1.ts` permanece imutável para interpretar artefatos/evidências produzidos sob V1. O helper histórico `isSourceQualitativeActivityApplicableV1(...)` não é a semântica prospectiva dos cabeçalhos V2.
+`shared/gradebook-contracts/source/source-contract-v1.ts` guarda só as extensões aceitas, o valor bruto e a proveniência da célula; o mapa de células, as etapas e a evidência V1 saíram em 30/11/2026 por não terem consumidor. O helper histórico `isSourceQualitativeActivityApplicableV1(...)` não é a semântica prospectiva dos cabeçalhos V2.
 
 Não converter nem reinterpretar snapshots, registros ou validações V1 como se tivessem sido produzidos pelo conhecimento posterior da #365.
 
@@ -322,9 +322,8 @@ As siglas de apresentação vêm exclusivamente das linhas preenchidas observada
 O mesmo aluno/matrícula é reutilizado entre componentes da mesma turma e ano. Nome isolado não
 autoriza fusão global de estudantes.
 
-- Contrato histórico da fonte: `shared/gradebook-contracts/source/source-contract-v1.ts`.
+- Tipos básicos da fonte: `shared/gradebook-contracts/source/source-contract-v1.ts`.
 - Contratos prospectivos das definições: `shared/gradebook-contracts/source/source-contract-v2.ts`, `shared/gradebook-contracts/source/source-contract-v3.ts` e `shared/gradebook-contracts/source/source-contract-v4.ts`.
-- Testes V1 históricos: `tests/gradebook/source-contract/source-contract-v1.test.ts`.
 - Testes V2/V3/V4: `tests/gradebook/source-contract/source-contract-v2.test.ts`, `tests/gradebook/source-contract/source-contract-v3.test.ts`, `tests/gradebook/source-contract/source-contract-v4.test.ts`, `tests/gradebook/result-contracts/results-contract-v2.test.ts` e `tests/gradebook/result-contracts/results-contract-v3.test.ts`.
 - Contrato do manifesto/lote: `shared/gradebook-contracts/imports/import-contract-v1.ts`.
 - Transporte vigente de cadastro/persistência V5: `shared/gradebook-contracts/imports/import-persistence-transport-v5.ts`.

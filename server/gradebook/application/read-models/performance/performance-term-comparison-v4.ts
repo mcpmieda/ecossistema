@@ -5,7 +5,7 @@ import {
 } from '../../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import {
   performanceTermComparisonRequestSchemaV4,
-  performanceTermComparisonResponseSchemaV4,
+  performanceTermComparisonReadySchemaV4,
   performanceTermComparisonMatchesV4,
   termComparisonAnalysisRequestV3,
   type PerformanceTermComparisonRequestV4,
@@ -119,7 +119,7 @@ export function buildPerformanceTermComparisonV4(
       },
     };
   });
-  return performanceTermComparisonResponseSchemaV4.options[0].parse({
+  return performanceTermComparisonReadySchemaV4.parse({
     transportVersion: 4,
     operation: 'term-comparison',
     state: 'ready',

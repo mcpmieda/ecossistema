@@ -36,10 +36,10 @@ export function createAssessmentNamesEditorV1(options: {
     revision = 0,
     disposed = false;
   let active: AbortController | undefined, timer: ReturnType<typeof setTimeout> | undefined;
-  const normalized = () =>
+  const normalized = (draft: AssessmentNamesV1 = state.draft) =>
     assessmentNamesSchemaV1.safeParse(
       Object.fromEntries(
-        Object.entries(state.draft)
+        Object.entries(draft)
           .filter(([, value]) => value?.trim())
           .map(([key, value]) => [key, value!.trim()]),
       ),
@@ -69,6 +69,8 @@ export function createAssessmentNamesEditorV1(options: {
       );
       if (disposed || controller.signal.aborted) return;
       if (result.state !== 'ready') {
+        // A background re-read keeps what is on screen; the live clock retries with backoff.
+        if (state.base && !discard && result.state === 'unavailable') return false;
         fail(result.state);
         return false;
       }
@@ -82,7 +84,7 @@ export function createAssessmentNamesEditorV1(options: {
       return true;
     } catch {
       if (!disposed && !controller.signal.aborted) {
-        fail('unavailable');
+        if (!state.base || discard) fail('unavailable');
         return false;
       }
     } finally {
@@ -152,13 +154,7 @@ export function createAssessmentNamesEditorV1(options: {
     if (disposed || !state.base || state.failure === 'not-authorized') return;
     revision++;
     const draft = { ...state.draft, [key]: value };
-    const parsed = assessmentNamesSchemaV1.safeParse(
-      Object.fromEntries(
-        Object.entries(draft)
-          .filter(([, text]) => text?.trim())
-          .map(([key, text]) => [key, text!.trim()]),
-      ),
-    );
+    const parsed = normalized(draft);
     const dirty = !parsed.success || !sameAssessmentNamesV1(parsed.data, state.base.names);
     emit({
       draft,
@@ -170,8 +166,8 @@ export function createAssessmentNamesEditorV1(options: {
     schedule();
   }
   return {
+    /** First read and the live re-read: a failure with data on screen keeps it. */
     load: () => load(),
-    refresh: () => load(),
     edit,
     save,
     reload: () => load(true),

@@ -1,8 +1,5 @@
 import type {
-  ImportBatchFileResultV1,
-  ImportBatchResultV1,
   ImportFileDiagnosticV1,
-  SourceFileDescriptorV1,
   SourceFileManifestV1,
 } from '../../../../shared/gradebook-contracts/imports/import-contract-v1';
 import type {
@@ -13,8 +10,8 @@ import type {
 import { comparePtBrNumericLabelsV1 } from '../../../../shared/gradebook-contracts/string-order-v1';
 import { PT_BR_COLLATOR_V1 } from '../../../../shared/locale-format-v1';
 import { createSourceFileManifest, type FileManifestRuntime } from './file-manifest';
+import { SOURCE_FILE_EXTENSIONS_V1 } from '../../../../shared/gradebook-contracts/source/source-contract-v1';
 import {
-  ACCEPTED_EXTENSIONS,
   fileExtension,
   type ClassRecognition,
   type GradeSheetRecognition,
@@ -86,7 +83,8 @@ type BatchResult = {
   successes: BatchSuccess[];
   failures: BatchFailure[];
   failureDetails: BatchFailureDetail[];
-  batch: ImportBatchResultV1;
+  /** Every file in selection order, failures included. */
+  fileIds: ImportFileId[];
 };
 
 interface ImportBatchRuntime extends FileManifestRuntime {
@@ -144,19 +142,6 @@ export function workbookClassComponentsV1(
   );
 }
 
-function sourceFileDescriptor(file: File): SourceFileDescriptorV1 {
-  const extension = fileExtension(file.name);
-  const modifiedAt = new Date(file.lastModified);
-
-  return {
-    fileName: file.name,
-    extension: extension || null,
-    reportedMimeType: file.type || null,
-    sizeBytes: file.size,
-    lastModifiedAt: Number.isNaN(modifiedAt.getTime()) ? null : modifiedAt.toISOString(),
-  };
-}
-
 function failureMessage(cause: unknown, fallback: string): string {
   return cause instanceof Error ? cause.message : fallback;
 }
@@ -208,7 +193,6 @@ function createDiagnostic(
 type FailureRecord = {
   readonly batchId: ImportBatchId;
   readonly importFileId: ImportFileId;
-  readonly descriptor: SourceFileDescriptorV1;
   readonly fileName: string;
   readonly message: string;
   readonly stage: BatchFailureStage;
@@ -219,8 +203,6 @@ type FailureRecord = {
 type FailureCollections = {
   readonly failures: BatchFailure[];
   readonly failureDetails: BatchFailureDetail[];
-  readonly diagnostics: ImportFileDiagnosticV1[];
-  readonly fileResults: ImportBatchFileResultV1[];
 };
 
 function recordFailure(record: FailureRecord, collections: FailureCollections): void {
@@ -240,59 +222,6 @@ function recordFailure(record: FailureRecord, collections: FailureCollections): 
     manifest: record.manifest,
     diagnostic,
   });
-  collections.diagnostics.push(diagnostic);
-  collections.fileResults.push({
-    id: record.importFileId,
-    sourceFile: record.descriptor,
-    manifest: record.manifest,
-    status: 'failed',
-    diagnosticIds: [diagnostic.id],
-  });
-}
-
-function createBatchResult(
-  batchId: ImportBatchId,
-  files: ImportBatchFileResultV1[],
-  diagnostics: ImportFileDiagnosticV1[],
-  receivedAt: string,
-  updatedAt: string,
-): ImportBatchResultV1 {
-  const approvedFileCount = files.filter((file) => file.status === 'approved').length;
-  const failedFileCount = files.filter((file) => file.status === 'failed').length;
-  const commonSummary = {
-    totalFileCount: files.length,
-    processedFileCount: files.length,
-    approvedFileCount,
-    reviewRequiredFileCount: 0,
-    rejectedFileCount: 0,
-    failedFileCount,
-    informationCount: 0,
-    warningCount: 0,
-    blockingErrorCount: diagnostics.length,
-    criticalErrorCount: 0,
-  };
-  const common = { id: batchId, files, diagnostics, receivedAt, updatedAt };
-
-  if (failedFileCount === 0) {
-    return {
-      ...common,
-      status: 'approved',
-      summary: {
-        ...commonSummary,
-        reviewRequiredFileCount: 0,
-        rejectedFileCount: 0,
-        failedFileCount: 0,
-        blockingErrorCount: 0,
-        criticalErrorCount: 0,
-      },
-    };
-  }
-
-  return {
-    ...common,
-    status: approvedFileCount > 0 ? 'review-required' : 'failed',
-    summary: commonSummary,
-  };
 }
 
 export async function importWorkbookBatch(
@@ -306,14 +235,13 @@ export async function importWorkbookBatch(
   const successes: BatchSuccess[] = [];
   const failures: BatchFailure[] = [];
   const failureDetails: BatchFailureDetail[] = [];
-  const fileResults: ImportBatchFileResultV1[] = [];
-  const diagnostics: ImportFileDiagnosticV1[] = [];
-  const failureCollections = { failures, failureDetails, fileResults, diagnostics };
+  const fileIds: ImportFileId[] = [];
+  const failureCollections = { failures, failureDetails };
 
   for (const [index, file] of files.entries()) {
     const current = index + 1;
     const importFileId = `import-file:${String(batchId)}:${index}` as ImportFileId;
-    const descriptor = sourceFileDescriptor(file);
+    fileIds.push(importFileId);
     const preparationProgress = {
       current,
       total: files.length,
@@ -351,13 +279,14 @@ export async function importWorkbookBatch(
     };
 
     const extension = fileExtension(file.name);
-    if (!ACCEPTED_EXTENSIONS.includes(extension as (typeof ACCEPTED_EXTENSIONS)[number])) {
+    if (
+      !SOURCE_FILE_EXTENSIONS_V1.includes(extension as (typeof SOURCE_FILE_EXTENSIONS_V1)[number])
+    ) {
       const message = 'Formato não suportado.';
       recordFailure(
         {
           batchId,
           importFileId,
-          descriptor,
           fileName: file.name,
           message,
           stage: 'preparation',
@@ -381,7 +310,6 @@ export async function importWorkbookBatch(
         {
           batchId,
           importFileId,
-          descriptor,
           fileName: file.name,
           message,
           stage: 'preparation',
@@ -406,7 +334,6 @@ export async function importWorkbookBatch(
         {
           batchId,
           importFileId,
-          descriptor,
           fileName: file.name,
           message,
           stage: 'preparation',
@@ -444,13 +371,6 @@ export async function importWorkbookBatch(
         runtime.captureValues,
       );
       successes.push({ id: importFileId, summary, manifest });
-      fileResults.push({
-        id: importFileId,
-        sourceFile: descriptor,
-        manifest,
-        status: 'approved',
-        diagnosticIds: [],
-      });
       outcome = 'recognized';
     } catch (cause) {
       const message = failureMessage(cause, 'Não foi possível reconhecer a planilha.');
@@ -458,7 +378,6 @@ export async function importWorkbookBatch(
         {
           batchId,
           importFileId,
-          descriptor,
           fileName: file.name,
           message,
           stage: 'recognition',
@@ -479,11 +398,5 @@ export async function importWorkbookBatch(
     }
   }
 
-  const updatedAt = (runtime.now?.() ?? new Date()).toISOString();
-  return {
-    successes,
-    failures,
-    failureDetails,
-    batch: createBatchResult(batchId, fileResults, diagnostics, receivedAt, updatedAt),
-  };
+  return { successes, failures, failureDetails, fileIds };
 }

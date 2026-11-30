@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import {
-  performanceRequestSchemaV2,
-  performanceResponseSchemaV2,
+  performanceFailureSchemaV2,
+  performanceIdSchemaV2 as id,
+  performanceMatrixRequestSchemaV2 as matrixRequest,
+  performanceMatrixResponseSchemaV2 as matrixResponse,
+  performanceMilliSchemaV2 as milli,
   performanceResponseMatchesV2,
 } from './relational-performance-v2';
 
 // Reuse the V2 scope and matrix without changing the responses of existing clients.
-const matrixRequest = performanceRequestSchemaV2.options[1];
-const matrixResponse = performanceResponseSchemaV2.options[2];
 export const PERFORMANCE_LENSES_V3 = [
   'result',
   'quantitative',
@@ -15,8 +16,6 @@ export const PERFORMANCE_LENSES_V3 = [
   'assessments',
 ] as const;
 export const ANALYSIS_BUCKETS_V3 = ['above', 'below', 'incomplete', 'no-show', 'unscaled'] as const;
-const id = z.number().int().positive().max(2_147_483_647);
-const milli = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const lens = z.enum(PERFORMANCE_LENSES_V3);
 export const performanceAnalysisRequestSchemaV3 = matrixRequest
   .extend({
@@ -199,10 +198,11 @@ const ready = z
 const failure = z
   .object({
     transportVersion: z.literal(3),
-    state: performanceResponseSchemaV2.options[0].shape.state,
+    state: performanceFailureSchemaV2.shape.state,
   })
   .strict();
 export const performanceAnalysisResponseSchemaV3 = z.union([ready, failure]);
+export { ready as performanceAnalysisReadySchemaV3, members as performanceMembersSchemaV3 };
 export type PerformanceAnalysisV3 = z.infer<typeof ready>;
 export type PerformanceAnalysisResponseV3 = z.infer<typeof performanceAnalysisResponseSchemaV3>;
 export function analysisMatrixRequestV2(request: PerformanceAnalysisRequestV3) {

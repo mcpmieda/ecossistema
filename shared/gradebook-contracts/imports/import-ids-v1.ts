@@ -1,4 +1,9 @@
-import type { EntityIdV1 } from '../entities';
+declare const entityIdBrand: unique symbol;
+
+/** Opaque technical identifier of the import batch read in the browser. */
+type EntityIdV1<EntityName extends string> = string & {
+  readonly [entityIdBrand]: EntityName;
+};
 
 export type SourceFileManifestId = EntityIdV1<'SourceFileManifestV1'>;
 export type ImportBatchId = EntityIdV1<'ImportBatchResultV1'>;

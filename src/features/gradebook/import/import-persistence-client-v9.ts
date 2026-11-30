@@ -1,6 +1,6 @@
 import { notifyLiveChangeV1 } from '../../../shared/live-data/live-refresh-v1';
 import {
-  isGradebookImportPersistenceRequestV9,
+  inspectGradebookImportPersistenceRequestV9,
   isGradebookImportPersistenceResponseV9,
   type GradebookImportPersistenceRequestV9,
   type GradebookImportPersistenceResponseV9,
@@ -76,20 +76,24 @@ export async function persistGradebookCanonicalImportV9(
   readonly response: GradebookImportPersistenceResponseV9;
   readonly serverMs: number | null;
 }> {
-  if (!isGradebookImportPersistenceRequestV9(request))
+  // Serialized once: the same body is measured, validated and sent.
+  const serializationStartedAt = nowMs();
+  let body: string;
+  try {
+    body = JSON.stringify(request);
+  } catch {
+    throw new Error('Pacote acadêmico canônico inválido.');
+  }
+  const serializationMs = nowMs() - serializationStartedAt;
+  const payloadBytes = new TextEncoder().encode(body).byteLength;
+  if (inspectGradebookImportPersistenceRequestV9(request, payloadBytes) !== 'ready')
     throw new Error('Pacote acadêmico canônico inválido.');
   const controller = new AbortController();
   const timer = globalThis.setTimeout(() => controller.abort(), 120_000);
-  let serializationMs: number | null = null;
-  let payloadBytes: number | null = null;
   let requestStartedAt: number | null = null;
   let outcome: ImportPersistenceHttpTimingV1['outcome'] = 'confirmation-required';
   let commitDiagnostics: ImportCommitDiagnosticsV1 | null = null;
   try {
-    const serializationStartedAt = nowMs();
-    const body = JSON.stringify(request);
-    serializationMs = nowMs() - serializationStartedAt;
-    payloadBytes = new TextEncoder().encode(body).byteLength;
     requestStartedAt = nowMs();
     try {
       onDispatch?.();

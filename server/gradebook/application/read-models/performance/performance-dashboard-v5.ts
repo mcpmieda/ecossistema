@@ -1,9 +1,9 @@
 import {
   dashboardAnalysisRequestV3,
+  dashboardRankingV5,
   performanceDashboardMatchesV5,
   performanceDashboardRequestSchemaV5,
   performanceDashboardResponseSchemaV5,
-  rankingCutV5,
   type PerformanceDashboardResponseV5,
   type PerformanceDashboardV5,
 } from '../../../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
@@ -44,35 +44,8 @@ export function buildPerformanceDashboardOverviewV5(
       groups.allAtOrAbove.push(studentId);
     } else groups.pending.push(studentId);
   }
-  const sorted = analysis.matrix.rows
-    .filter(
-      (row) =>
-        row.student.indicatorEligible &&
-        row.cells.length > 0 &&
-        row.cells.every((cell) => cell.valueMilli !== null),
-    )
-    .map((row) => {
-      const total = row.cells.reduce((sum, cell) => sum + BigInt(cell.valueMilli!), 0n);
-      if (total > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('performance-ranking-overflow');
-      return {
-        studentId: row.student.id,
-        totalMilli: Number(total),
-        partial: row.cells.some((cell) => cell.state === 'partial'),
-        number: row.student.number,
-      };
-    })
-    .sort(
-      (left, right) =>
-        right.totalMilli - left.totalMilli ||
-        left.number - right.number ||
-        left.studentId - right.studentId,
-    );
-  // The first ten places; equal totals share a place, so a tie at the tenth keeps all of them.
-  const ranking = rankingCutV5(sorted, (entry) => entry.totalMilli).map((entry) => ({
-    studentId: entry.studentId,
-    totalMilli: entry.totalMilli,
-    partial: entry.partial,
-  }));
+  const ranking = dashboardRankingV5(analysis.matrix.rows);
+  if (ranking === null) throw new Error('performance-ranking-overflow');
   return {
     denominator: 'eligible-students-in-current-scope',
     students: {

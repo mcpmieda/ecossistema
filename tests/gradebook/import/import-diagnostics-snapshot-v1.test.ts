@@ -667,6 +667,14 @@ describe('diagnostic HTTP integration with synthetic identity and real SQL trans
     },
   );
 
+  it('GET reads a row stored without a field as a file-level finding', async () => {
+    await pg.exec(`INSERT INTO gradebook.importacao_diagnostico (ano,origem,arquivo,hash,chave,nivel,codigo,campo)
+      VALUES (2090,'manual','synthetic.xlsx',decode(repeat('a',64),'hex'),'k','blocking-error','invalid-text',NULL)`);
+    const result = await request('GET', undefined, 'https://school.test', '?ano=2090&limit=1');
+    expect(result.status).toBe(200);
+    expect(await result.json()).toMatchObject({ state: 'ready', items: [{ fieldKind: 'file' }] });
+  });
+
   it('rejects unauthenticated requests before any SQL', async () => {
     mocks.auth.mockRejectedValueOnce(new AuthenticationError());
     const result = await request('POST', observation());

@@ -1,4 +1,4 @@
-import { memo, Suspense, useEffect, useState } from 'react';
+import { memo, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Button,
@@ -13,6 +13,7 @@ import {
 } from '@heroui/react';
 import { Clock3 } from 'lucide-react';
 import { normalizePlatformRoute, type PlatformRoute } from '../../shared/platform-contract';
+import { usePlatformCapabilitiesV1 } from './capabilities-context-v1';
 import { preloadedSectionV1, usePreloadedSectionsV1 } from '../shared/ui/preloaded-section-v1';
 import { NotesPage } from './notes-page';
 import { AreaErrorBoundaryV1 } from '../shared/ui/area-error-boundary-v1';
@@ -25,7 +26,10 @@ const StudentPortalAdminPage = preloadedSectionV1(() =>
     (module) => module.StudentPortalAdminPage,
   ),
 );
-const ROUTE_PAGES_V1 = [StudentPortalAdminPage, SystemHealthPage];
+const ROUTE_PAGES_V1 = [
+  [StudentPortalAdminPage, 'area.painel-do-aluno'],
+  [SystemHealthPage, 'area.saude'],
+] as const;
 // The page in the address is needed as soon as the session is confirmed: ask for it at once,
 // while the session is still being checked.
 if (typeof window !== 'undefined') {
@@ -280,7 +284,16 @@ export const PageContent = memo(function PageContent({
   route: PlatformRoute;
   section?: string;
 }>) {
-  usePreloadedSectionsV1(ROUTE_PAGES_V1);
+  const capabilities = usePlatformCapabilitiesV1();
+  // Only the pages this person may open come down while the browser is idle.
+  const preloadable = useMemo(
+    () =>
+      ROUTE_PAGES_V1.filter(
+        ([, capability]) => capabilities === null || capabilities.includes(capability),
+      ).map(([page]) => page),
+    [capabilities],
+  );
+  usePreloadedSectionsV1(preloadable);
   switch (route) {
     case 'painel-do-aluno':
       return (

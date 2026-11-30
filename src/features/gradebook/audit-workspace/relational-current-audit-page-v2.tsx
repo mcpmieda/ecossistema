@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Chip, Spinner, Surface, Tabs } from '@heroui/react';
 import { FileSpreadsheet, ShieldAlert } from 'lucide-react';
 import type { GradebookImportDiagnosticsAuditRecordV1 } from '../../../../shared/gradebook-contracts/imports/import-diagnostics-v1';
+import { comparePtBrNumericLabelsV1 } from '../../../../shared/gradebook-contracts/string-order-v1';
+import { PT_BR_COLLATOR_V1 } from '../../../../shared/locale-format-v1';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
@@ -131,11 +133,15 @@ function groupByProblem(items: readonly Finding[]): readonly ProblemTab[] {
   return [...groups.entries()]
     .map(([code, list]) => {
       const [label, hint] = problem(code);
-      const sorted = [...list].sort(
-        (left, right) =>
-          left.fileName.localeCompare(right.fileName, 'pt-BR') ||
-          where(left).localeCompare(where(right), 'pt-BR', { numeric: true }),
-      );
+      // Each place is built once, not twice per comparison.
+      const sorted = list
+        .map((item) => ({ item, place: where(item) }))
+        .sort(
+          (left, right) =>
+            PT_BR_COLLATOR_V1.compare(left.item.fileName, right.item.fileName) ||
+            comparePtBrNumericLabelsV1(left.place, right.place),
+        )
+        .map(({ item }) => item);
       return {
         code,
         label,
@@ -404,7 +410,8 @@ export function RelationalCurrentAuditPageV2() {
           </Tabs>
           <p className="text-xs text-muted">
             Corrija na planilha: a próxima importação tira o problema da lista.
-            {truncated && ' Mostrando os primeiros 5.000 problemas.'}
+            {truncated &&
+              ` Mostrando os primeiros ${(PAGE_SIZE * MAX_PAGES).toLocaleString('pt-BR')} problemas.`}
           </p>
         </>
       )}

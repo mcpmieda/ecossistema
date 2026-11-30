@@ -309,7 +309,7 @@ describe('massa sintética — lote integrado', () => {
 
       expect(result.successes).toEqual([]);
       expect(result.failures).toEqual([{ fileName: file.name, message }]);
-      expect(result.batch.status).toBe('failed');
+      expect(result.fileIds).toEqual([result.failureDetails[0]?.id]);
       const unsupported = stage === 'unsupported-format';
       const beforeWorkbook = unsupported || stage === 'file-read' || stage === 'manifest';
       const beforeRelation =
@@ -457,8 +457,8 @@ describe('massa sintética — lote integrado', () => {
     expect(observed.throwingObserver).toHaveBeenCalledTimes(9);
     expect(observed.result.failures[0]?.message).toBe('A planilha não contém abas reconhecíveis.');
     expect(observed.result.successes.map(({ id }) => id)).toEqual([
-      observed.result.batch.files[0]?.id,
-      observed.result.batch.files[2]?.id,
+      observed.result.fileIds[0],
+      observed.result.fileIds[2],
     ]);
   });
 

@@ -703,9 +703,8 @@ export function blockingGradebookImportDiagnosticsV1(
   return diagnostics.filter((value) => value.severity === 'blocking-error');
 }
 
-/** User-facing preflight stays intentionally narrower than the internal source diagnostics.
- * Technical/unavailable states still drive canonical preservation and audit replacement, but
- * only blocking errors and above-maximum warnings require operator attention.
+/** What the Auditoria keeps: blocking errors and the actionable warnings. Technical states (as
+ * a formula without a saved result) still drive canonical preservation, never the Auditoria.
  */
 export function actionableGradebookImportDiagnosticsV1(
   diagnostics: readonly GradebookImportDiagnosticV1[],
@@ -739,19 +738,23 @@ export function gradebookImportDiagnosticsAuditRequestV1(
       : null,
     fileName: result.manifest.fileName.slice(0, 255),
     sha256: result.manifest.sha256,
-    diagnostics: diagnostics.map(({ studentName: _studentName, ...value }) => ({
-      ...value,
-      key: value.key.slice(0, 320),
-      message: value.message.slice(0, 300),
-      recommendedAction: value.recommendedAction.slice(0, 500),
-      ...(value.classCode ? { classCode: bounded(value.classCode, 24) } : {}),
-      ...(value.subject ? { subject: bounded(value.subject, 160) } : {}),
-      ...(value.period ? { period: bounded(value.period, 64) } : {}),
-      ...(value.fieldLabel ? { fieldLabel: bounded(value.fieldLabel, 240) } : {}),
-      ...(value.foundValue ? { foundValue: bounded(value.foundValue, 240) } : {}),
-      ...(value.cause ? { cause: bounded(value.cause, 240) } : {}),
-      ...(value.sheetName ? { sheetName: bounded(value.sheetName, 80) } : {}),
-      ...(value.cellAddress ? { cellAddress: bounded(value.cellAddress, 24) } : {}),
-    })),
+    // Only what the Auditoria keeps travels: thousands of technical warnings would pass the
+    // request limits and lose the whole file's findings.
+    diagnostics: actionableGradebookImportDiagnosticsV1(diagnostics).map(
+      ({ studentName: _studentName, ...value }) => ({
+        ...value,
+        key: value.key.slice(0, 320),
+        message: value.message.slice(0, 300),
+        recommendedAction: value.recommendedAction.slice(0, 500),
+        ...(value.classCode ? { classCode: bounded(value.classCode, 24) } : {}),
+        ...(value.subject ? { subject: bounded(value.subject, 160) } : {}),
+        ...(value.period ? { period: bounded(value.period, 64) } : {}),
+        ...(value.fieldLabel ? { fieldLabel: bounded(value.fieldLabel, 240) } : {}),
+        ...(value.foundValue ? { foundValue: bounded(value.foundValue, 240) } : {}),
+        ...(value.cause ? { cause: bounded(value.cause, 240) } : {}),
+        ...(value.sheetName ? { sheetName: bounded(value.sheetName, 80) } : {}),
+        ...(value.cellAddress ? { cellAddress: bounded(value.cellAddress, 24) } : {}),
+      }),
+    ),
   };
 }
