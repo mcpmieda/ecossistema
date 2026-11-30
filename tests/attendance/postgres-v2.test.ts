@@ -916,6 +916,25 @@ describe('frequency V2 private PostgreSQL service', () => {
       'Revisar 1 registro(s) no banco.',
       'Revisar 1 registro(s) no banco.',
     ]);
+    // The next night, the same anomaly counts again on the same line instead of adding another.
+    await pg.exec(
+      `INSERT INTO attendance.occurrence_v2(id,academic_year,student_uid,date,shift,slot,mark)
+       VALUES(gen_random_uuid(),2026,'${uid}','2026-01-07','MATUTINO',3,'X')`,
+    );
+    await pg.query('SELECT attendance.prune_superseded_evidence_v2()');
+    const again = (await status()).failures;
+    expect(
+      again
+        .map(({ code, occurrences, detail }) => ({ code, occurrences, detail }))
+        .sort((a, b) => a.code.localeCompare(b.code)),
+    ).toEqual([
+      { code: 'EVIDENCE_UNPROVEN', occurrences: 2, detail: 'Revisar 1 registro(s) no banco.' },
+      {
+        code: 'EVIDENCE_WITHOUT_ORIGIN',
+        occurrences: 2,
+        detail: 'Revisar 2 registro(s) no banco.',
+      },
+    ]);
   });
   it('an unchanged diary only moves freshness; what the server cannot confirm asks for the whole diary', async () => {
     const input = collection();
@@ -1171,6 +1190,21 @@ describe('frequency V2 private PostgreSQL service', () => {
       ),
     ).toMatchObject({ changed: false, changedIncidents: 0 });
     expect(await versions()).toBe(3);
+    // The name written another way in the Smecel (same student) rewrites no record: nothing reads it.
+    const stamps = async () =>
+      (
+        await pg.query<{ xmin: string }>(
+          'SELECT xmin::text FROM attendance.incident_v2 ORDER BY source_incident_id',
+        )
+      ).rows;
+    const before = await stamps();
+    const renamed = capture([suspension, record()], { observedAt: '2026-01-11T13:00:00Z' });
+    renamed.students[0]!.name = 'Aluna  Sintética Um';
+    expect(await service.execute(renamed, actor)).toMatchObject({
+      changed: true,
+      changedIncidents: 0,
+    });
+    expect(await stamps()).toEqual(before);
     // The family confirmed the first text; an edit in the Smecel is a new version without it.
     await pg.exec(`INSERT INTO attendance.incident_ack_v2(academic_year,version_id,account_id)
       SELECT 2026,current_version_id,'${id()}' FROM attendance.incident_v2 WHERE source_incident_id='9001'`);
@@ -1726,6 +1760,11 @@ describe('frequency V2 private PostgreSQL service', () => {
     expect((await status()).devices.find((d) => d.deviceId === actor.deviceId)?.state).toBe(
       'revoked',
     );
+    // Revoked longer than its failures are kept: it leaves the list.
+    await pg.exec(
+      `UPDATE collector_auth.frequency_test_device SET revoked_at=clock_timestamp()-interval '8 days' WHERE device_id='${actor.deviceId}'`,
+    );
+    expect((await status()).devices.some((d) => d.deviceId === actor.deviceId)).toBe(false);
   });
   it('authorized institutional devices share schedule/pause and rename only themselves', async () => {
     const schedule = {

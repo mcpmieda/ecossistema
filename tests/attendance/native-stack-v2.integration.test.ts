@@ -154,6 +154,7 @@ native('frequency V2 complete native migration stack', () => {
               '0010_daily_evidence_pruning_v2.sql',
               '0013_scheduled_retention_now_v2.sql',
               '0016_scheduled_retention_session_v2.sql',
+              '0022_scheduled_retention_states_v2.sql',
             ].includes(f),
         )
         .sort()
@@ -238,14 +239,12 @@ native('frequency V2 complete native migration stack', () => {
     const [acl] =
       await exec(`SELECT has_table_privilege('gradebook_app','collector_auth.oauth_grants','SELECT') AS auth_table,
  has_table_privilege('student_portal_app','attendance.occurrence_v2','SELECT') AS portal_table,
- has_function_privilege('anon','attendance.read_portal_origins_v2(uuid,uuid,text)','EXECUTE') AS public_rpc,
  has_function_privilege('anon','attendance.read_portal_frequency_v4(uuid,uuid,text,text)','EXECUTE') AS public_rpc_v4,
  has_table_privilege('student_portal_app','attendance.coverage_v2','SELECT') AS portal_coverage,
  has_function_privilege('collector_runtime','collector_auth.lock_active_device_v2(uuid,uuid,uuid,bigint,text)','EXECUTE') AS collector_lock`);
     expect(acl).toEqual({
       auth_table: false,
       portal_table: false,
-      public_rpc: false,
       public_rpc_v4: false,
       portal_coverage: false,
       collector_lock: false,
@@ -270,27 +269,7 @@ native('frequency V2 complete native migration stack', () => {
     await exec(`SET ROLE frequency_migrator_v2;
  INSERT INTO student_portal.account(id,academic_year,gradebook_student_id,auth_state,eligibility,student_uid) VALUES('${account}',2026,1,'active','eligible','${uid}');
  INSERT INTO student_portal.session(id,account_id,token_hash,security_version,expires_at,persistent) VALUES('${session}','${account}','synthetic-hash',0,clock_timestamp()+interval '10 minutes',false); RESET ROLE;`);
-    const portalRead = () =>
-      asRole('student_portal_app', (tx) =>
-        tx.unsafe(
-          `SELECT attendance.read_portal_origins_v2($1::uuid,$2::uuid,$3::text) AS origins`,
-          [account, session, '2026-01'],
-        ),
-      );
-    const [read] = await portalRead();
-    expect(
-      summarizeFrequencyPublicOriginsV2(read!.origins as Record<string, unknown>[], '2026-01')
-        .marks,
-    ).toHaveLength(1);
-    const [wrong] = await asRole('student_portal_app', (tx) =>
-      tx.unsafe(`SELECT attendance.read_portal_origins_v2($1::uuid,$2::uuid,$3::text) AS origins`, [
-        crypto.randomUUID(),
-        session,
-        '2026-01',
-      ]),
-    );
-    expect(wrong!.origins).toBeNull();
-    // One month through v4: the same marks plus the student's lesson days, under the same checks.
+    // One month through v4: the student's marks and lesson days, under the session checks.
     const lessonRead = (who = account) =>
       asRole('student_portal_app', (tx) =>
         tx.unsafe(
@@ -303,7 +282,7 @@ native('frequency V2 complete native migration stack', () => {
       origins: Record<string, unknown>[];
       days: Record<string, unknown>[];
     };
-    expect(frequency.origins).toHaveLength(read!.origins ? (read!.origins as unknown[]).length : 0);
+    expect(summarizeFrequencyPublicOriginsV2(frequency.origins, '2026-01').marks).toHaveLength(1);
     expect(frequency.days.length).toBeGreaterThan(0);
     const summary = withLessonDaysV2(
       summarizeFrequencyPublicOriginsV2(frequency.origins, '2026-01'),
@@ -460,7 +439,6 @@ native('frequency V2 complete native migration stack', () => {
     await exec(
       `UPDATE student_portal.session SET revoked_at=clock_timestamp() WHERE id='${session}'`,
     );
-    expect((await portalRead())[0]!.origins).toBeNull();
     expect((await lessonRead())[0]!.frequency).toBeNull();
     expect((await yearRead())[0]!.frequency).toBeNull();
     expect((await scheduleRead())[0]!.schedule).toBeNull();
