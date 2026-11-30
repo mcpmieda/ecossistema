@@ -139,7 +139,7 @@ function SessionCheckExperience() {
 function LoginExperience() {
   return (
     <main className="platform-shell grid min-h-svh place-items-center px-4 py-6 sm:px-6">
-      <Surface className="login-stage w-full max-w-md rounded-3xl border border-border/70 px-6 py-12 sm:px-12">
+      <Surface className="login-stage w-full max-w-md px-6 py-12 sm:px-12">
         <div className="mb-10 flex items-center gap-3">
           <BrandMark compact />
           <div>
@@ -400,10 +400,7 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
       className="platform-shell platform-shell--v2 min-h-svh"
       data-side={sideCollapsed ? 'collapsed' : undefined}
     >
-      <Surface
-        variant="default"
-        className="platform-topbar shell-topbar sticky top-0 z-30 rounded-none"
-      >
+      <Surface variant="default" className="shell-topbar sticky top-0 z-30 rounded-none">
         <Button
           ref={menuButtonRef}
           variant="ghost"

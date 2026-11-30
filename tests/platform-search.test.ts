@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STUDENT_PORTAL_MODULE, type CoreModuleContract } from '../shared/platform-contract';
+import { PlatformSearch } from '../src/platform/search';
 import { buildSearchItems, filterSearchItems, normalizeSearch } from '../src/platform/search-model';
 import { notesModule } from '../src/platform/notes-module';
 
@@ -84,5 +87,24 @@ describe('platform search model', () => {
     const items = buildSearchItems(modules);
     expect(filterSearchItems(items, '', 2)).toHaveLength(2);
     expect(filterSearchItems(items, '', 0)).toHaveLength(0);
+  });
+});
+
+describe('platform search shortcut', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('focuses the computer search on Ctrl+K once the Centro is loaded', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query }));
+    render(createElement(PlatformSearch, { modules }));
+    const [desktop] = screen.getAllByRole('searchbox', { name: 'Buscar no Centro' });
+
+    act(() => {
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    });
+
+    expect(document.activeElement).toBe(desktop);
   });
 });

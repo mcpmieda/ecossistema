@@ -152,8 +152,6 @@ describe('shell with a side column and a top bar', () => {
     expect(navigation).not.toContain('shell-side__sections');
     expect(styles).not.toContain('.shell-side__search');
     // On a computer the bar of the site spans the window and the column sits under it.
-    expect(styles).toMatch(
-      /\.platform-shell--v2 \.shell-aside \{\n\s+position: relative;\n\s+top: auto;\n\s+grid-row: 1 \/ span 3;/u,
-    );
+    expect(styles).toMatch(/\.shell-aside \{\n\s+position: relative;\n\s+grid-row: 1 \/ span 3;/u);
   });
 });

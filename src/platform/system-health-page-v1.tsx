@@ -375,7 +375,7 @@ function Workspace({ onDenied }: Readonly<{ onDenied: () => void }>) {
     maintenance = portal?.maintenance ?? null;
   return (
     <section className="min-w-0" aria-label="Monitoramento do Portal do Aluno">
-      <PageHeader eyebrow="Operação" title="Saúde" description="Portal do Aluno" titleInBar />
+      <PageHeader title="Saúde" description="Portal do Aluno" />
       <HealthSummary monitor={monitor} current={current} />
       <div className="mt-4 grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
         <PublicEntryMetric entry={current?.publicEntry ?? null} />
@@ -398,7 +398,7 @@ export function SystemHealthPageV1() {
   if (!capabilities?.includes('area.saude'))
     return (
       <section>
-        <PageHeader eyebrow="Operação" title="Saúde" description="Portal do Aluno" titleInBar />
+        <PageHeader title="Saúde" description="Portal do Aluno" />
         <Card>
           <Card.Content>
             <output className="block">Acesso ao monitoramento não autorizado.</output>
