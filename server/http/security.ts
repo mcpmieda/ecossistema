@@ -1,5 +1,9 @@
-/** The only setting these guards read; kept structural so the Portal Worker can import this module. */
-type OfficialOriginEnv = { readonly OFFICIAL_ORIGIN: string };
+/** The only settings these guards read; kept structural so the Portal Worker can import this module.
+ * validateEnv already ties the origin to production or to a loopback local host. */
+type OfficialOriginEnv = {
+  readonly OFFICIAL_ORIGIN: string;
+  readonly RUNTIME_ENVIRONMENT?: string;
+};
 
 type BoundedBodyRequest = Pick<Request, 'body' | 'headers'>;
 
@@ -60,6 +64,41 @@ export function enforceOfficialOrigin(request: Request, env: OfficialOriginEnv):
 export function enforceWriteOrigin(request: Request, env: OfficialOriginEnv): void {
   const origin = request.headers.get('Origin');
   if (origin !== env.OFFICIAL_ORIGIN) throw new HttpError(403, 'Invalid origin');
+}
+
+/** A fetch to the Centro itself: the official origin with no credentials or fragment, the Host it
+ * names, no forwarding override and a same-origin (or direct) fetch. */
+export function centroFetchAllowedV1(request: Request, env: OfficialOriginEnv): boolean {
+  const url = new URL(request.url);
+  if (url.origin !== env.OFFICIAL_ORIGIN || url.hash || url.username || url.password) return false;
+  const host = request.headers.get('host');
+  if (host && host.toLowerCase() !== url.host.toLowerCase()) return false;
+  if (request.headers.has('x-forwarded-host') || request.headers.has('x-original-url'))
+    return false;
+  const site = request.headers.get('sec-fetch-site');
+  return site === null || site === 'same-origin' || site === 'none';
+}
+
+/** A Centro API call: a Centro fetch in production or loopback local (never preview), with no
+ * query string and the official Origin, and `header: 1` when the route asks for one. */
+export function centroApiRequestAllowedV1(
+  request: Request,
+  env: OfficialOriginEnv,
+  header?: string,
+): boolean {
+  const url = new URL(request.url);
+  const environment = env.RUNTIME_ENVIRONMENT ?? 'production';
+  if (
+    environment !== 'production' &&
+    (environment !== 'local' || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
+  )
+    return false;
+  return (
+    centroFetchAllowedV1(request, env) &&
+    !url.search &&
+    request.headers.get('origin') === env.OFFICIAL_ORIGIN &&
+    (header === undefined || request.headers.get(header) === '1')
+  );
 }
 
 function mediaType(request: BoundedBodyRequest): string | null {
