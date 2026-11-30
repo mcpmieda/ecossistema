@@ -65,6 +65,24 @@ export function frequencySyntheticSetupSqlV2(): string[] {
    ${portalReader}`,
   ];
 }
+/**
+ * Parts (CTEs, by name) of the retention job pg_cron runs every 15 minutes, from its current text
+ * (collector/0022): no request repeats that cleanup, so its rules are tested on this text.
+ */
+export function retentionJobSqlV2(...names: string[]): string {
+  const job =
+    readFileSync('migrations/collector/0022_scheduled_retention_states_v2.sql', 'utf8').match(
+      /\$task\$([\s\S]*?)\$task\$/u,
+    )?.[1] ?? '';
+  const parts = names.map(
+    (name) =>
+      job.match(
+        new RegExp(String.raw`^ *(?:WITH )?(${name} AS (?:MATERIALIZED )?\([\s\S]*?^ *\))`, 'mu'),
+      )?.[1],
+  );
+  if (parts.some((part) => !part)) throw new Error('retention-job-part-missing');
+  return `WITH ${parts.join(',\n')} SELECT 1`;
+}
 export const FREQUENCY_SYNTHETIC_SEED_SQL_V2 = `
 TRUNCATE attendance.school_state_v2,attendance.device_status_v2,attendance.class_state_v2,attendance.batch_v2,attendance.source_row_v2,attendance.coverage_v2,attendance.source_mark_v2,attendance.occurrence_v2,attendance.origin_v2,attendance.conflict_v2,attendance.correction_v2,attendance.receipt_v2,attendance.retired_request_v2,attendance.failure_v2,attendance.pruned_origin_v2,attendance.prune_run_v2,attendance.schedule_state_v2,attendance.schedule_version_v2,attendance.incident_ack_v2,attendance.incident_state_v2,attendance.incident_v2,attendance.incident_version_v2,attendance.student_report_state_v2,attendance.student_report_profile_v2;
 TRUNCATE gradebook.student_source_link_v1,gradebook.student_source_observation_v1,gradebook.student_source_record_v1,gradebook.student_report_class_v1,gradebook.student_reconciliation_scope_v1;
