@@ -1,4 +1,5 @@
 import { scanBiff12RecordsV1 } from '../biff12-records-v1';
+import { cellKeyV1, MAX_COLUMNS_V1, relationshipsV1 } from '../formula-references-v1';
 import { readZipEntryV1, type ZipPackageV1 } from '../zip-package-v1';
 
 /**
@@ -37,8 +38,6 @@ export const isErrorV1 = (value: unknown): value is ExcelErrorV1 => value instan
  * thousands of formulas, and the Worker has little memory): the tokens are read from there.
  */
 export type FormulaRecordV1 = {
-  /** BrtFmlaNum / String / Bool / Error. */
-  readonly recordType: number;
   /** Bounds of the record data inside the sheet part (the value sits at data + 8). */
   readonly dataStart: number;
   readonly dataEnd: number;
@@ -105,8 +104,7 @@ export type WorkbookModelV1 = {
   readonly xti: XtiV1[];
 };
 
-export const MAX_COLUMNS_V1 = 16_384;
-export const cellKeyV1 = (row: number, col: number): number => row * MAX_COLUMNS_V1 + col;
+export { cellKeyV1, MAX_COLUMNS_V1 };
 
 const u32 = (d: Uint8Array, at: number): number =>
   (d[at]! | (d[at + 1]! << 8) | (d[at + 2]! << 16)) + d[at + 3]! * 0x1000000;
@@ -144,26 +142,6 @@ function rkV1(raw: number): number {
     value = buffer.getFloat64(0, true);
   }
   return cents ? value / 100 : value;
-}
-
-/** Relationship id → part path, for the relationships of `owner`. */
-async function relationshipsV1(pkg: ZipPackageV1, owner: string): Promise<Map<string, string>> {
-  const folder = owner.slice(0, owner.lastIndexOf('/') + 1);
-  const rels = await readZipEntryV1(pkg, `${folder}_rels/${owner.slice(folder.length)}.rels`);
-  const targets = new Map<string, string>();
-  if (!rels) return targets;
-  for (const match of new TextDecoder().decode(rels).matchAll(/<Relationship\b([^>]*)\/?>/gu)) {
-    const id = /\bId="([^"]*)"/u.exec(match[1]!)?.[1];
-    const target = /\bTarget="([^"]*)"/u.exec(match[1]!)?.[1];
-    if (!id || !target || /TargetMode="External"/u.test(match[1]!)) continue;
-    const pieces: string[] = [];
-    for (const piece of (target.startsWith('/') ? target.slice(1) : folder + target).split('/')) {
-      if (piece === '..') pieces.pop();
-      else if (piece && piece !== '.') pieces.push(piece);
-    }
-    targets.set(id, pieces.join('/'));
-  }
-  return targets;
 }
 
 /** Shared strings (BrtSSTItem: flags, then the text; rich and phonetic runs are ignored). */
@@ -317,7 +295,6 @@ function sheetModelV1(
         // After the value: grbitFlags (2 bytes), then the formula.
         const rgce = rgceBoundsV1(d, valueEnd + 2);
         formula = {
-          recordType: type,
           dataStart: start,
           dataEnd: end,
           recordStart,

@@ -2,7 +2,13 @@ import type {
   SheetJs,
   Worksheet,
 } from '../../../../src/features/gradebook/import/spreadsheet-recognizer';
-import { BLANK_V1, type LinkAreaV1, type LinkValueV1 } from './external-link-cache-v1';
+import {
+  BLANK_V1,
+  columnLettersV1,
+  tryParseA1V1,
+  type LinkAreaV1,
+  type LinkValueV1,
+} from './external-link-cache-v1';
 import { refuseOversizedPartsV1 } from './zip-package-v1';
 
 /**
@@ -14,22 +20,12 @@ export type SourceValuesV1 = {
   readonly valueAt: (sheet: string, row: number, col: number) => LinkValueV1 | undefined;
   /** The cells the source holds inside an area (a large one is walked through these only). */
   readonly cellsIn: (sheet: string, area: LinkAreaV1) => Iterable<{ row: number; col: number }>;
-  readonly sheetNames: readonly string[];
 };
-
-/** "AB12" → zero-based row 11 and column 27; null for a sheet's "!ref" and other keys. */
-function addressV1(key: string): { row: number; col: number } | null {
-  const match = /^([A-Z]{1,3})(\d+)$/u.exec(key);
-  if (!match) return null;
-  let col = 0;
-  for (const char of match[1]!) col = col * 26 + (char.codePointAt(0)! - 64);
-  return { row: Number(match[2]) - 1, col: col - 1 };
-}
 
 function cellPositionsV1(sheet: Worksheet): { row: number; col: number }[] {
   const cells: { row: number; col: number }[] = [];
   for (const key of Object.keys(sheet)) {
-    const at = addressV1(key);
+    const at = tryParseA1V1(key);
     if (at) cells.push(at);
   }
   return cells.sort((a, b) => a.row - b.row || a.col - b.col);
@@ -45,13 +41,6 @@ function firstRowAtV1(cells: readonly { row: number }[], row: number): number {
     else high = middle;
   }
   return low;
-}
-
-export function columnLettersV1(col: number): string {
-  let letters = '';
-  for (let n = col + 1; n > 0; n = Math.floor((n - 1) / 26))
-    letters = String.fromCodePoint(65 + ((n - 1) % 26)) + letters;
-  return letters;
 }
 
 /** The text of a string cell; a number or boolean stored as one is written as text. */
@@ -115,7 +104,6 @@ export function readSourceValuesV1(
     return name === undefined ? undefined : workbook.Sheets[name];
   };
   return {
-    sheetNames: workbook.SheetNames,
     valueAt: (sheet, row, col) => {
       const worksheet = worksheetOf(sheet);
       return worksheet ? cellValueV1(worksheet, row, col) : undefined;

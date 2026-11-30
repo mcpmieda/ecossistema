@@ -66,7 +66,10 @@ import {
   ZipFormatError,
 } from '../../../server/gradebook/onedrive-sync/links/zip-package-v1';
 import { WorkbookTooLargeError } from '../../../server/gradebook/onedrive-sync/graph-drive-v1';
-import { readLinkUseV1 } from '../../../server/gradebook/onedrive-sync/links/formula-references-v1';
+import {
+  readLinkUseV1,
+  xlsbFormulaRefsV1,
+} from '../../../server/gradebook/onedrive-sync/links/formula-references-v1';
 import { loadRealSheetJsV1 } from '../fixtures/sheetjs-real-v1';
 
 /* ------------------------------------------------------------------ synthetic packages */
@@ -233,7 +236,6 @@ function sourceValues(
   sheets = ['Dados', 'Outra'],
 ): SourceValuesV1 {
   return {
-    sheetNames: sheets,
     valueAt: (sheet: string, row: number, col: number) =>
       sheets.includes(sheet)
         ? (values[`${sheet}!${row},${col}`] ?? { kind: 'blank' as const })
@@ -494,6 +496,21 @@ describe('workbook package', () => {
       expect(after.entries.find((entry) => entry.name === name)!.data).toEqual(
         before.entries.find((entry) => entry.name === name)!.data,
       );
+  });
+
+  it('a small part read again is inflated once per package; sheets are not kept', async () => {
+    const zip = await deflatedZip(
+      storedZip({
+        'xl/workbook.bin': new Uint8Array(64).fill(1),
+        'xl/worksheets/sheet1.bin': new Uint8Array(64).fill(2),
+      }),
+    );
+    const pkg = readZipPackageV1(zip);
+    const workbook = await readZipEntryV1(pkg, 'xl/workbook.bin');
+    expect(await readZipEntryV1(pkg, 'xl/workbook.bin')).toBe(workbook);
+    const sheet = await readZipEntryV1(pkg, 'xl/worksheets/sheet1.bin');
+    expect(await readZipEntryV1(pkg, 'xl/worksheets/sheet1.bin')).not.toBe(sheet);
+    expect(sheet).toEqual(new Uint8Array(64).fill(2));
   });
 
   it('inflates a part only up to the size it declares, and none declared over the limit', async () => {
@@ -763,6 +780,16 @@ describe('used cells the cache lacks (#1541)', () => {
       loadSource: async () => values,
     });
     expect(result).toMatchObject({ outcome: 'unchanged', bytes: null, changedCells: 0 });
+  });
+
+  it('a formula with a PtgMemErr/PtgMemNoMem hint is still read to the end', () => {
+    // PtgMemNoMem (7 bytes), then PtgRef3d to entry 1, row 4, column 2.
+    const rgce = Uint8Array.from([0x28, 0, 0, 0, 0, 0, 0, 0x3a, 1, 0, 4, 0, 0, 0, 2, 0]);
+    expect(xlsbFormulaRefsV1(rgce)).toEqual({
+      refs: [{ ixti: 1, area: { r1: 4, r2: 4, c1: 2, c2: 2 } }],
+      complete: true,
+    });
+    expect(xlsbFormulaRefsV1(Uint8Array.of(0x27, 0, 0)).complete).toBe(false);
   });
 
   it('fills the holes only when the formulas do not explain every cached cell', () => {
@@ -1123,15 +1150,16 @@ describe('links refresh run', () => {
   it('asks first whether a file left open is still open, without downloading', async () => {
     const probeLock = vi.fn<NonNullable<LinkRefreshPortsV1['probeLock']>>(async () => 'locked');
     const open = ports({ ...withValues(CURRENT), probeLock });
-    expect(await runLinkRefreshV1({ ...INPUT, probeLockFirst: true }, open.ports)).toMatchObject({
-      outcome: 'locked',
-      code: 'FILE-OPEN',
-    });
+    const locked = await runLinkRefreshV1({ ...INPUT, probeLockFirst: true }, open.ports);
+    expect(locked).toMatchObject({ outcome: 'locked', code: 'FILE-OPEN', sources: [] });
+    // Nothing was read: the coordinator keeps the sources it knew.
+    expect(locked.linksRead).toBe(false);
     expect(probeLock).toHaveBeenCalledWith({ driveId: DRIVE_ID, itemId: ITEM.id, eTag: ITEM.eTag });
     expect(open.download).not.toHaveBeenCalled();
     const closed = ports({ ...withValues(CURRENT), probeLock: async () => 'free' });
     const result = await runLinkRefreshV1({ ...INPUT, probeLockFirst: true }, closed.ports);
     expect(result.outcome).toBe('unchanged');
+    expect(result.linksRead).toBe(true);
   });
 
   it('finds a source uploaded again (a new id) by its path', async () => {
@@ -1359,6 +1387,7 @@ describe('link rules', () => {
     seen: { name: 'DESTINO.xlsb', hash: 'h1', modifiedAt: 't1' },
     written: null,
     ms: 10,
+    linksRead: true,
     ...extra,
   });
 
@@ -1447,8 +1476,53 @@ describe('link rules', () => {
       file({ id: 'c', state: 'pending', dueAt: NOW - 1 }),
       file({ id: 'd', state: 'pending', dueAt: NOW + 50 }),
     ];
-    expect(linkFilesToStartV1(files, NOW, true).map((item) => item.id)).toEqual(['b', 'a']);
-    expect(linkFilesToStartV1(files, NOW, false)).toEqual([]);
+    expect(linkFilesToStartV1(files, NOW).map((item) => item.id)).toEqual(['b', 'a']);
+  });
+
+  it('a file still open (not read) keeps its sources and unavailable links; a read replaces them', () => {
+    const working = startLinkRefreshV1(
+      file({ state: 'pending', changed: ['src-1'], unavailableLinks: 2 }),
+      'L1',
+      NOW,
+    );
+    const open = result({ outcome: 'locked', sources: [], unavailableLinks: 0, linksRead: false });
+    expect(finishLinkRefreshV1(working, 'L1', open, NOW)).toMatchObject({
+      sources: ['src-1', 'src-2'],
+      unavailableLinks: 2,
+    });
+    const read = result({ outcome: 'locked', sources: ['src-3'], unavailableLinks: 1 });
+    expect(finishLinkRefreshV1(working, 'L1', read, NOW)).toMatchObject({
+      sources: ['src-3'],
+      unavailableLinks: 1,
+    });
+  });
+
+  it('waits (open file, saves in a row) do not use up the failures; giving up keeps the sources', () => {
+    for (const wait of ['locked', 'settling'] as const) {
+      let current = startLinkRefreshV1(file({ state: 'pending', changed: ['src-1'] }), 'L1', NOW);
+      for (let i = 0; i < 3; i++) {
+        current = finishLinkRefreshV1(current, 'L1', result({ outcome: wait }), NOW)!;
+        current = startLinkRefreshV1(current, 'L1', NOW);
+      }
+      const failed = result({ outcome: 'failed', code: 'GRAPH-503', linksRead: false });
+      expect(finishLinkRefreshV1(current, 'L1', failed, NOW)).toMatchObject({
+        state: 'pending',
+        dueAt: NOW + 5 * 60_000,
+        attempts: 1,
+      });
+    }
+    let current = startLinkRefreshV1(file({ state: 'pending', changed: ['src-1'] }), 'L1', NOW);
+    for (let i = 0; i < 4; i++) {
+      current = finishLinkRefreshV1(current, 'L1', result({ outcome: 'failed' }), NOW)!;
+      if (i < 3) current = startLinkRefreshV1(current, 'L1', NOW);
+    }
+    expect(current).toMatchObject({ state: 'idle', dueAt: null, changed: ['src-1'], attempts: 4 });
+    // The next save of a source adds to what is still to bring.
+    expect(requestLinkRefreshV1(current, ['src-2'], NOW, LINK_SOURCE_SETTLE_MS_V1)).toMatchObject({
+      state: 'pending',
+      changed: ['src-1', 'src-2'],
+      attempts: 0,
+    });
   });
 
   it('an open file waits 2, 4, 8 and then 15 minutes; a written one records its own hash', () => {

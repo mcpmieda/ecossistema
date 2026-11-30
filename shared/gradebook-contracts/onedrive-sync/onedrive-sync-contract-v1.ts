@@ -43,8 +43,6 @@ export const oneDriveSyncRequestSchemaV1 = z.discriminatedUnion('action', [
   // Links between workbooks (#1541): the refresh is switched on/off, checked whole, and works on
   // the folders or workbooks chosen here (destinations); their sources are found in the links.
   z.object({ action: z.enum(['links-on', 'links-off', 'links-check-all']) }).strict(),
-  // Recalculation of the cells that depend on the links (#1541): off unless switched on.
-  z.object({ action: z.enum(['links-recalc-on', 'links-recalc-off']) }).strict(),
   z
     .object({
       action: z.literal('links-add-target'),
@@ -125,8 +123,6 @@ export const oneDriveLinkFileSchemaV1 = z.object({
 
 export const oneDriveLinksStatusSchemaV1 = z.object({
   enabled: z.boolean(),
-  /** Recalculation of the dependent cells switched on. */
-  recalc: z.boolean().optional(),
   targets: z.array(
     z.object({
       itemId: z.string(),

@@ -471,7 +471,8 @@ function addXlsbTablesV1(
 
 /* ---------------------------------------------------------------- .xlsx/.xlsm (XML) */
 
-function decodeXmlV1(text: string): string {
+/** XML text or attribute with its entities (named and numeric) decoded. */
+export function decodeXmlV1(text: string): string {
   return text.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/gu, (entity, body: string) => {
     if (body === 'amp') return '&';
     if (body === 'lt') return '<';
@@ -481,7 +482,7 @@ function decodeXmlV1(text: string): string {
     const code = body.startsWith('#x')
       ? Number.parseInt(body.slice(2), 16)
       : Number.parseInt(body.slice(1), 10);
-    return Number.isFinite(code) ? String.fromCodePoint(code) : entity;
+    return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
   });
 }
 
@@ -524,13 +525,32 @@ function attributeV1(tag: string, name: string): string | null {
   return match ? decodeXmlV1(match[1]!) : null;
 }
 
+/** Zero-based column of "A", "AB"… (capital letters). */
+export function columnOfLettersV1(letters: string): number {
+  let col = 0;
+  for (const char of letters) col = col * 26 + (char.codePointAt(0)! - 64);
+  return col - 1;
+}
+
+/** "AB" from the zero-based column 27. */
+export function columnLettersV1(col: number): string {
+  let letters = '';
+  for (let n = col + 1; n > 0; n = Math.floor((n - 1) / 26))
+    letters = String.fromCodePoint(65 + ((n - 1) % 26)) + letters;
+  return letters;
+}
+
+/** "AB12" → zero-based column 27, row 11; null for anything else (a sheet's "!ref"). */
+export function tryParseA1V1(ref: string): { row: number; col: number } | null {
+  const match = /^([A-Z]{1,3})(\d+)$/u.exec(ref);
+  return match ? { row: Number(match[2]) - 1, col: columnOfLettersV1(match[1]!) } : null;
+}
+
 /** "AB12" → zero-based column 27, row 11. */
 export function parseA1V1(ref: string): { row: number; col: number } {
-  const match = /^([A-Z]{1,3})(\d+)$/u.exec(ref);
-  if (!match) throw new UnsupportedLinkValueError(`cell reference ${ref}`);
-  let col = 0;
-  for (const char of match[1]!) col = col * 26 + (char.codePointAt(0)! - 64);
-  return { row: Number(match[2]) - 1, col: col - 1 };
+  const at = tryParseA1V1(ref);
+  if (!at) throw new UnsupportedLinkValueError(`cell reference ${ref}`);
+  return at;
 }
 
 const CELL_ELEMENT_V1 = /<cell\b([^>]*?)(?:\/>|>([\s\S]*?)<\/cell>)/gu;
@@ -581,12 +601,7 @@ function xlsxCellV1(ref: string, value: LinkValueV1): string {
 }
 
 /** "AB12" from zero-based row 11 and column 27. */
-function a1V1(row: number, col: number): string {
-  let letters = '';
-  for (let n = col + 1; n > 0; n = Math.floor((n - 1) / 26))
-    letters = String.fromCodePoint(65 + ((n - 1) % 26)) + letters;
-  return `${letters}${row + 1}`;
-}
+export const a1V1 = (row: number, col: number): string => `${columnLettersV1(col)}${row + 1}`;
 
 const ROW_ELEMENT_V1 = /<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/gu;
 
