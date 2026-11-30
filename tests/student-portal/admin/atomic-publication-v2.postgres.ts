@@ -113,13 +113,13 @@ const calendar = {
   recoveriesStartAt: '2026-11-02T00:00:00Z',
   yearEndsAt: '2026-12-31T23:59:59Z',
 };
-async function policy(value: Record<string, unknown>) {
+async function policy(value: Record<string, unknown>, scope: ScopeV1 = READ_SCHOOL_V2) {
   const service = new PolicyServiceV1(portal);
-  const current = await service.read(READ_SCHOOL_V2);
+  const current = await service.read(scope);
   return service.mutate(READ_ACTOR_V2, {
     contractVersion: 1,
     operation: 'settings-set',
-    scope: READ_SCHOOL_V2,
+    scope,
     expectedVersion: current.version,
     idempotencyKey: crypto.randomUUID(),
     acknowledgeImmediateEffect: true,
@@ -603,17 +603,24 @@ it('keeps the frozen automatic edition after auto-update is turned off when prun
   await release(READ_SCHOOL_V2, 'publish-update');
   expect(await score()).toMatchObject({ value: 12 });
 });
-// BUG-002: the readers ignore a pin left on another class (the student went back to a class
-// without auto-update), so it no longer raises the targets of the pruning.
-it('keeps the released edition when the auto-approval pin belongs to another class', async () => {
+// BUG-002: a pin only raises a target whose edition belongs to the pin's class. The nightly pruning
+// may run while the student is away; the edition released in the old class must survive it.
+it('keeps the edition released in the old class when the pruning runs during a transfer', async () => {
+  const transfer = (classId: number) =>
+    admin.begin(async (tx) => {
+      await tx.unsafe('UPDATE gradebook.vinculo SET turma_id=$1 WHERE aluno_id=746001', [classId]);
+      await tx.unsafe(
+        'UPDATE student_portal.academic_revision SET academic_counter=academic_counter+1 WHERE academic_year=2026',
+      );
+      await tx.unsafe('SELECT * FROM student_portal.synchronize_profiles_v1(false)');
+    });
   await preparedChange(8100);
   await release();
-  await preparedChange(8200);
-  await owner.unsafe(`INSERT INTO student_portal.publication_auto_approval_v2(academic_year,student_id,class_id,generation,revision)
-    SELECT 2026,746001,746002,generation,revision FROM student_portal.publication_source_head_v2
-    ON CONFLICT(academic_year,student_id) DO UPDATE SET class_id=EXCLUDED.class_id,
-      generation=EXCLUDED.generation,revision=EXCLUDED.revision`);
+  await policy({ autoUpdate: true }, { kind: 'class', academicYear: 2026, classId: 746002 });
+  await transfer(746002);
+  expect(await count('publication_auto_approval_v2')).toBe(1);
   await prune();
+  await transfer(746001);
   expect(await score()).toMatchObject({ value: 8.1 });
 });
 it('lets only the Portal role run the pruning, never the Banco or client roles', async () => {

@@ -1,9 +1,14 @@
 -- Audit of 25/11/2026, BUG-002 and BD-007. Depends on 0026. No data, owner or grant is changed.
 -- BUG-002: the pruning raised every target to the auto-approval pin whatever its class, but the
--- readers (SCOPED_SELECTION_V2 and the Personalizações summary) only use the pin of the student's
--- current class. A student who went back to a class without auto-update still saw the edition
--- released there, and the pruning removed it. The pin now raises the targets only when it belongs to
--- the class of the student's single current binding, as the readers do; otherwise nothing is raised.
+-- readers (SCOPED_SELECTION_V2 and the Personalizações summary) apply the pin only in the pin's class
+-- and show an edition only in its own class. A student who left a class without auto-update for one
+-- with it, and came back, lost the edition released in the old class at the next nightly pruning.
+-- A target is now raised to the pin only when the newest edition at or below it belongs to the pin's
+-- class (or there is none, or it has no class); otherwise the target keeps its own edition.
+-- Known limit: the pin is one row per student. If it later moves to a third class and the student
+-- returns to the pin's old class with auto-update off there, the readers fall back to the release
+-- target (as before this migration) and its edition may already be pruned; a pin per class would
+-- close it.
 -- BD-007: the preparation trigger ran the capture at the commit of every academic_revision update,
 -- most of them only moving reset_counter or portal_link_counter (Coletor writes, Portal links, link
 -- closures), and the capture returned at once. The capture reads only academic_generation and
@@ -38,18 +43,17 @@ BEGIN
       AND split_part(r.target_revision,':',1)=h.generation::text
     UNION
     SELECT st.student_id, h.revision FROM students st, h
-  ), current_class AS (
-    SELECT b.student_id, min(b.class_id) AS class_id
-    FROM student_portal.academic_binding_v1 b
-    WHERE b.academic_year=2026 AND b.status IS DISTINCT FROM 6
-      AND b.student_id IN (SELECT student_id FROM students)
-    GROUP BY b.student_id HAVING count(*)=1
   ), caps AS (
-    SELECT t.student_id, GREATEST(t.revision, COALESCE(pin.revision,0)) AS cap
+    -- The edition of a target is shown only in its own class, and the pin applies only in the pin's
+    -- class: an edition of another class stays reachable when the student goes back there.
+    SELECT t.student_id, CASE WHEN e.class_id<>pin.class_id THEN t.revision
+      ELSE GREATEST(t.revision, COALESCE(pin.revision,0)) END AS cap
     FROM targets t CROSS JOIN h
-    LEFT JOIN current_class cc ON cc.student_id=t.student_id
     LEFT JOIN student_portal.publication_auto_approval_v2 pin ON pin.academic_year=2026
-      AND pin.student_id=t.student_id AND pin.generation=h.generation AND pin.class_id=cc.class_id
+      AND pin.student_id=t.student_id AND pin.generation=h.generation
+    LEFT JOIN LATERAL (SELECT s.class_id FROM student_portal.publication_source_v2 s
+      WHERE s.academic_year=2026 AND s.student_id=t.student_id AND s.generation=h.generation
+        AND s.revision<=t.revision ORDER BY s.revision DESC LIMIT 1) e ON true
   ), keep_from AS (
     SELECT c.student_id, min(e.revision) AS revision
     FROM caps c CROSS JOIN h
