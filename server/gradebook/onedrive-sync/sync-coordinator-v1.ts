@@ -58,6 +58,7 @@ import {
   observeFileV1,
   placeFileV1,
   pollWindowV1,
+  removedFileExpiredV1,
   schoolDayOfV1,
   rereadFileV1,
   startReadingV1,
@@ -285,7 +286,12 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
       .toArray()[0];
     return row ? (JSON.parse(row.data) as LinkFileV1) : null;
   }
+  /** A removed workbook is no longer listed: its record goes once no refresh of it runs. */
   private saveLinkFile(file: LinkFileV1): void {
+    if (file.removed && file.state !== 'working') {
+      this.ctx.storage.sql.exec('DELETE FROM links WHERE id = ?', file.id);
+      return;
+    }
     this.ctx.storage.sql.exec(
       'INSERT INTO links (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data',
       file.id,
@@ -554,11 +560,8 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
         const targets = { ...settings.targets };
         delete targets[command.itemId];
         this.setMeta('linkSettings', { ...settings, targets });
-        for (const file of this.linkFiles()) {
-          if (file.targetId !== command.itemId) continue;
-          if (file.state === 'working') this.saveLinkFile({ ...file, removed: true });
-          else this.ctx.storage.sql.exec('DELETE FROM links WHERE id = ?', file.id);
-        }
+        for (const file of this.linkFiles())
+          if (file.targetId === command.itemId) this.saveLinkFile({ ...file, removed: true });
         break;
       }
       case 'links-check-all':
@@ -799,7 +802,8 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     this.setMeta('activeYear', latestYearV1(sources));
     for (const file of this.files()) {
       if (file.sourceId !== itemId) continue;
-      if (file.state === 'reading') this.saveFile({ ...file, removed: true, dirty: false });
+      if (file.state === 'reading')
+        this.saveFile({ ...file, removed: true, removedAt: Date.now(), dirty: false });
       else this.ctx.storage.sql.exec('DELETE FROM files WHERE id = ?', file.id);
     }
     // A file may still belong to another source (its folder): the full check finds it again.
@@ -1163,11 +1167,21 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
         this.saveFile({
           ...file,
           removed: true,
+          removedAt: now,
           state: file.state === 'reading' ? 'reading' : 'idle',
           dueAt: null,
         });
-      // Once a day the next read of each file writes everything again (memory forgotten).
-      else if (nightly && file.memory) this.saveFile({ ...file, memory: null });
+      // Listed as removed for 30 days, then forgotten (grades stay).
+      else if (nightly && removedFileExpiredV1(file, now))
+        this.ctx.storage.sql.exec('DELETE FROM files WHERE id = ?', file.id);
+      // Once a day the next read of each file writes everything again (memory forgotten). A removed
+      // file recorded before removedAt existed gets the date now.
+      else if (nightly && (file.memory || (file.removed && file.removedAt == null)))
+        this.saveFile({
+          ...file,
+          memory: null,
+          ...(file.removed ? { removedAt: file.removedAt ?? now } : {}),
+        });
     }
     this.setMeta('deltaLink', deltaLink);
     this.setMeta('deltaRequested', false);

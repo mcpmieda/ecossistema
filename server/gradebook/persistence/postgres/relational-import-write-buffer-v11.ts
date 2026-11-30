@@ -229,13 +229,6 @@ class BufferedDatabaseV11 implements BufferedRelationalImportDatabaseV11 {
     const sql = compactSql(query);
 
     if (
-      sql.startsWith('insert into gradebook.nota_historico ') ||
-      sql.startsWith('insert into gradebook.instrumento_historico ')
-    ) {
-      throw new Error('gradebook-import-granular-history-retired');
-    }
-
-    if (
       sql.startsWith('insert into gradebook.nota (instrumento_id, aluno_id, valor)') &&
       /values\s*\(\s*\$1\s*,\s*\$2\s*,\s*\$3\s*\)$/u.test(sql)
     ) {

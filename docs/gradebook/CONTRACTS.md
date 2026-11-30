@@ -99,7 +99,7 @@ Base: BN-DEC-022, #613 e programa #182. O [índice anterior completo](history/pr
 
 Comparação relacional `match | mismatch | unavailable` e reconciliação histórica `match | expected-difference | mismatch | not-comparable` não são intercambiáveis. Nunca tratar indisponibilidade como correspondência.
 
-Diagnósticos V1 admitem observação vazia. A #636 envia esse vazio e substitui o conjunto em transação, sem limpeza paralela pelas notas. Última observação confirmada pelo servidor; sem ordem cronológica entre abas nem histórico de resolvidos. Histórico acadêmico continua separado.
+Diagnósticos V1 admitem observação vazia. A #636 envia esse vazio e substitui o conjunto em transação, sem limpeza paralela pelas notas. Última observação confirmada pelo servidor; sem ordem cronológica entre abas nem histórico de resolvidos. Histórico acadêmico continua separado. Pela auditoria BD-019 (decisão D19 de 29/11/2026), o registro da Auditoria perdeu `firstObservedAt`, `lastObservedAt` e `observations`: cada observação substitui a anterior, então eram sempre constantes, e nenhuma tela os lia. A `0024` remove `primeiro_em` e `ocorrencias`; `ultimo_em` continua ordenando a lista. Uma aba aberta com a versão anterior mostra a Auditoria indisponível até recarregar.
 
 ## Contexto e Centrais V2 — contratos #639/#676
 

@@ -13,7 +13,7 @@ O Worker `notas-onedrive-sync` lê as planilhas de notas dos professores na past
 7. Cursor do delta recusado pela Microsoft (410) ou antigo demais: a leitura volta a listar as fontes a partir do cursor atual (`delta-resync`). Religar a leitura também começa do cursor atual.
 8. A Relação só é gravada quando vem de uma fonte de arquivo único; uma Relação dentro de uma pasta de planilhas fica `ignored` com `RELATION-OUTSIDE-SOURCE`.
 
-Apagar um arquivo da pasta **não apaga notas**: o arquivo só fica marcado como removido.
+Apagar um arquivo da pasta **não apaga notas**: o arquivo só fica marcado como removido. Ele aparece como "Removido da pasta" por 30 dias e depois a conferência das 03:00 apaga o registro (auditoria BD-013); uma planilha com vínculos que sai da pasta deixa o registro na hora, porque o painel já não a mostrava. Se o arquivo voltar, é lido inteiro.
 
 ## Estado
 
