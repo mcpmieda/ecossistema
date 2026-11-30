@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Button, Label, Modal } from '@heroui/react';
-import { initialPhotoCropV1 } from '../../../shared/student-photos/crop-v1';
+import { initialPhotoCropV1, PHOTO_QUALITIES_V1 } from '../../../shared/student-photos/crop-v1';
 import { createPhotoEditorControllerV1, type PhotoEditorMediaV1 } from './draft-controller-v1';
 import { PhotoCropPanelV1 } from './crop-panel-v1';
 import type { PhotoDraftV1 } from './browser-v1';
@@ -13,6 +13,10 @@ interface StudentPhotoEditorPropsV1 {
   onPrepared(draft: PhotoDraftV1): void;
   initialPhoto?: Blob;
   media?: PhotoEditorMediaV1;
+  /** 'avatar' frames only the avatar and keeps the saved portrait. */
+  mode?: 'replace' | 'avatar';
+  /** Why the last save failed, shown here because the editor covers the page. */
+  failure?: string;
 }
 const errorText = {
   format: 'Escolha uma foto JPG, PNG ou WebP sem animação.',
@@ -22,6 +26,7 @@ const errorText = {
   encode: 'Não foi possível gerar o WebP. Tente outro arquivo ou navegador.',
   budget: 'A foto ultrapassou o limite. Escolha 600 px ou outra qualidade e tente novamente.',
   unsupported: 'Este navegador não oferece as ferramentas necessárias para editar a foto.',
+  webp: 'No iPhone, iPad e Safari não é possível preparar a foto. Use Chrome, Edge ou Firefox em um computador.',
 } as const;
 
 /** Mount lazily from an authorized administrative sheet; changing owner destroys the whole draft. */
@@ -36,8 +41,10 @@ function PhotoEditorSessionV1({
   onPrepared,
   initialPhoto,
   media,
+  mode = 'replace',
+  failure,
 }: Readonly<Omit<StudentPhotoEditorPropsV1, 'ownerKey'>>) {
-  const controller = useMemo(() => createPhotoEditorControllerV1(media), [media]);
+  const controller = useMemo(() => createPhotoEditorControllerV1(media, mode), [media, mode]);
   const state = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
@@ -50,6 +57,7 @@ function PhotoEditorSessionV1({
     return () => controller.reset();
   }, [controller, initialPhoto]);
   const busy = state.status === 'loading' || state.status === 'preparing';
+  const kinds = mode === 'avatar' ? (['avatar'] as const) : (['portrait', 'avatar'] as const);
   const cancel = () => {
     controller.reset();
     onCancel();
@@ -90,10 +98,11 @@ function PhotoEditorSessionV1({
               </output>
             ) : null}
             {state.error ? <p role="alert">{errorText[state.error]}</p> : null}
+            {failure && !state.error ? <p role="alert">{failure}</p> : null}
             {state.source ? (
               <>
                 <div className="student-photo-grid">
-                  {(['portrait', 'avatar'] as const).map((kind) => (
+                  {kinds.map((kind) => (
                     <PhotoCropPanelV1
                       key={kind}
                       source={state.source!}
@@ -105,33 +114,35 @@ function PhotoEditorSessionV1({
                     />
                   ))}
                 </div>
-                <fieldset
-                  className="student-photo-options"
-                  aria-label="Resolução da foto"
-                  disabled={busy}
-                >
-                  <legend>Largura máxima</legend>
-                  {([900, 600] as const).map((width) => (
-                    <Button
-                      key={width}
-                      type="button"
-                      size="sm"
-                      isDisabled={busy}
-                      variant={state.options.portraitWidth === width ? 'primary' : 'secondary'}
-                      aria-pressed={state.options.portraitWidth === width}
-                      onPress={() => controller.output(width, state.options.quality)}
-                    >
-                      {width} px
-                    </Button>
-                  ))}
-                </fieldset>
+                {mode === 'avatar' ? null : (
+                  <fieldset
+                    className="student-photo-options"
+                    aria-label="Resolução da foto"
+                    disabled={busy}
+                  >
+                    <legend>Largura máxima</legend>
+                    {([900, 600] as const).map((width) => (
+                      <Button
+                        key={width}
+                        type="button"
+                        size="sm"
+                        isDisabled={busy}
+                        variant={state.options.portraitWidth === width ? 'primary' : 'secondary'}
+                        aria-pressed={state.options.portraitWidth === width}
+                        onPress={() => controller.output(width, state.options.quality)}
+                      >
+                        {width} px
+                      </Button>
+                    ))}
+                  </fieldset>
+                )}
                 <fieldset
                   className="student-photo-options"
                   aria-label="Qualidade WebP"
                   disabled={busy}
                 >
                   <legend>Qualidade</legend>
-                  {[0.92, 0.86, 0.8].map((quality) => (
+                  {PHOTO_QUALITIES_V1.map((quality) => (
                     <Button
                       key={quality}
                       type="button"
@@ -161,8 +172,7 @@ function PhotoEditorSessionV1({
                     variant="tertiary"
                     isDisabled={busy}
                     onPress={() => {
-                      controller.change('portrait', initialPhotoCropV1('portrait'));
-                      controller.change('avatar', initialPhotoCropV1('avatar'));
+                      for (const kind of kinds) controller.change(kind, initialPhotoCropV1(kind));
                     }}
                   >
                     Reiniciar enquadramentos

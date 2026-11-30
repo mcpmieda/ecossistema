@@ -2,6 +2,7 @@ import {
   PHOTO_AVATAR_MAX_BYTES_V1,
   PHOTO_SOURCE_MAX_BYTES_V1,
   PhotoPreparationErrorV1,
+  isPhotoQualityV1,
   photoGeometryV1,
   type CropControlsV1,
   type PhotoGeometryV1,
@@ -29,7 +30,8 @@ export interface PreparedPhotoV1 extends PhotoSizeV1 {
   geometry: PhotoGeometryV1;
 }
 export interface PhotoDraftV1 {
-  portrait: PreparedPhotoV1;
+  /** Absent when only the avatar is adjusted: the saved portrait stays as it is. */
+  portrait: PreparedPhotoV1 | null;
   avatar: PreparedPhotoV1;
   quality: number;
 }
@@ -45,12 +47,24 @@ export interface PhotoCanvasV1 {
   toBlob(callback: BlobCallback, type: string, quality: number): void;
 }
 export interface PhotoBrowserV1 {
+  /** Whether a canvas here encodes WebP, the only format the server accepts. */
+  encodesWebp(): boolean;
   decode(blob: Blob): Promise<ImageBitmap>;
   createObjectURL(blob: Blob): string;
   revokeObjectURL(src: string): void;
   canvas(): PhotoCanvasV1;
 }
 const defaultBrowser: PhotoBrowserV1 = {
+  // WebKit (Safari, and every browser on iPhone and iPad) returns PNG for a WebP request.
+  encodesWebp: () => {
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      return canvas.toDataURL('image/webp').startsWith('data:image/webp');
+    } catch {
+      return false;
+    }
+  },
   decode: (blob) => {
     if (typeof createImageBitmap !== 'function') throw new PhotoPreparationErrorV1('unsupported');
     return createImageBitmap(blob, { imageOrientation: 'from-image' });
@@ -73,6 +87,8 @@ export async function loadPhotoSourceV1(
   browser: PhotoBrowserV1 = defaultBrowser,
 ): Promise<PhotoSourceV1> {
   signal.throwIfAborted();
+  // Warned before any crop: the encoding at the end could never succeed here.
+  if (!browser.encodesWebp()) throw new PhotoPreparationErrorV1('webp');
   if (file.size > PHOTO_SOURCE_MAX_BYTES_V1) throw new PhotoPreparationErrorV1('size');
   const bytes = new Uint8Array(await file.arrayBuffer());
   signal.throwIfAborted();
@@ -198,7 +214,7 @@ export async function prepareAvatarDraftV1(
   signal: AbortSignal,
   browser: PhotoBrowserV1 = defaultBrowser,
 ): Promise<PreparedPhotoV1> {
-  if (![0.92, 0.86, 0.8].includes(quality)) throw new PhotoPreparationErrorV1('encode');
+  if (!isPhotoQualityV1(quality)) throw new PhotoPreparationErrorV1('encode');
   const avatar = await exportVariant(
     source,
     photoGeometryV1(source, controls, 'avatar'),
@@ -217,7 +233,7 @@ export async function preparePhotoDraftV1(
   signal: AbortSignal,
   browser: PhotoBrowserV1 = defaultBrowser,
 ): Promise<PhotoDraftV1> {
-  if (![0.92, 0.86, 0.8].includes(options.quality)) throw new PhotoPreparationErrorV1('encode');
+  if (!isPhotoQualityV1(options.quality)) throw new PhotoPreparationErrorV1('encode');
   const portraitGeometry = photoGeometryV1(
     source,
     options.portrait,

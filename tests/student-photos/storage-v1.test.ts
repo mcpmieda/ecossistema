@@ -100,6 +100,37 @@ it('does not reach Storage when the current application permission is revoked', 
   expect(fetcher).not.toHaveBeenCalled();
 });
 
+it('confirms a concurrently uploaded object once after its own POST is refused', async () => {
+  let stored: Uint8Array | undefined;
+  const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      // Another request stored the same immutable object first.
+      stored = new Uint8Array(bytes);
+      return new Response(null, { status: 400 });
+    }
+    return stored
+      ? new Response(new Uint8Array(stored).buffer, { status: 200 })
+      : new Response(null, { status: 404 });
+  });
+  const authorize = vi.fn(async () => undefined);
+  const storage = new PhotoStorageV1('k'.repeat(40), authorize, fetcher as unknown as typeof fetch);
+  const asset = await storage.upload({
+    context: { studentUid: uid, actorId },
+    requestId,
+    variant: 'portrait',
+    bytes,
+    metadata,
+    signal,
+  });
+  expect(asset.itemId).toBe(`write/${uid}/${requestId}/portrait-${sha256}.webp`);
+  expect(fetcher.mock.calls.map(([, init]) => init?.method ?? 'GET')).toEqual([
+    'GET',
+    'POST',
+    'GET',
+  ]);
+  expect(authorize).toHaveBeenCalledTimes(4);
+});
+
 it('calls the platform fetch without an object receiver', async () => {
   const fetcher = function (this: unknown): Promise<Response> {
     expect(this).toBeUndefined();

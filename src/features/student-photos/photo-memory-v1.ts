@@ -39,8 +39,6 @@ let running = 0;
 let epoch = 0;
 let listening = false;
 let pumping = false;
-// A server published before the joint read answers "not found": single reads then serve the page.
-let together = true;
 
 function entryV1(url: string) {
   let entry = entries.get(url);
@@ -84,11 +82,10 @@ async function downloadV1(url: string, signal: AbortSignal): Promise<Uint8Array 
     throw new Error('student-photo-response-size');
   return bytes;
 }
-/** `undefined`: this server has no joint read. */
 async function downloadTogetherV1(
   subjects: readonly PhotoAdminSubjectV1[],
   signal: AbortSignal,
-): Promise<PhotoAvatarBatchItemV1[] | undefined> {
+): Promise<PhotoAvatarBatchItemV1[]> {
   const response = await fetch(PHOTO_AVATAR_BATCH_PATH_V1, {
     method: 'POST',
     credentials: 'same-origin',
@@ -98,10 +95,6 @@ async function downloadTogetherV1(
     headers: { 'Content-Type': 'application/json', 'X-Student-Photo-Request': '1' },
     body: JSON.stringify({ version: 1, subjects }),
   });
-  if (response.status === 404 || response.status === 405) {
-    await discardV1(response);
-    return undefined;
-  }
   if (!response.ok || typeOfV1(response) !== PHOTO_AVATAR_BATCH_TYPE_V1) {
     await discardV1(response);
     throw new Error('student-photo-unavailable');
@@ -124,13 +117,6 @@ function failV1(entry: PhotoMemoryEntryV1) {
   entry.state = entry.src ? 'ready' : 'idle';
   entry.retryAt = Date.now() + RETRY_MS_V1;
 }
-/** Back to the queue, each one for its own read, keeping its turn. */
-function requeueV1(items: readonly QueuedV1[]) {
-  for (const { url, entry } of [...items].reverse()) {
-    entry.state = 'queued';
-    queue.push(url);
-  }
-}
 /** The entries still owned by this read (a newer read may have taken some). */
 function ownedV1(items: readonly QueuedV1[], controller: AbortController) {
   return items.map(({ entry }) => entry).filter((entry) => entry.controller === controller);
@@ -145,7 +131,7 @@ async function loadV1(items: readonly QueuedV1[]) {
   running += 1;
   try {
     const first = items[0]!;
-    if (items.length === 1 && !(together && first.entry.subject)) {
+    if (items.length === 1 && !first.entry.subject) {
       const image = await downloadV1(first.url, controller.signal);
       if (controller.signal.aborted) return;
       try {
@@ -160,11 +146,6 @@ async function loadV1(items: readonly QueuedV1[]) {
       controller.signal,
     );
     if (controller.signal.aborted) return;
-    if (!images) {
-      together = false;
-      requeueV1(items);
-      return;
-    }
     items.forEach(({ entry }, index) => {
       const image = images[index]!;
       if (image === 'unavailable') failV1(entry);
@@ -204,7 +185,7 @@ function pumpV1() {
     const entry = entries.get(url);
     if (entry?.state !== 'queued') continue;
     const items: QueuedV1[] = [{ url, entry }];
-    if (together && entry.subject)
+    if (entry.subject)
       for (
         let index = queue.length - 1;
         index >= 0 && items.length < PHOTO_AVATAR_BATCH_MAX_V1;
@@ -241,7 +222,6 @@ export function clearPhotoMemoryV1(reload = false) {
   queue.length = 0;
   epoch += 1;
   running = 0;
-  together = true;
   for (const [url, entry] of entries) {
     entry.controller?.abort();
     entry.controller = undefined;

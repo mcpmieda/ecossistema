@@ -13,6 +13,7 @@ import {
 } from '../../shared/student-photos/write-v1';
 import { samePhotoMetadataV1 } from '../../shared/student-photos/preview-v1';
 import type { PhotoWriteDatabaseV1, PhotoWriteQueryV1 } from './write-repository-v1';
+import type { PhotoStorageActionV1 } from './storage-v1';
 
 const transferSchema = z.discriminatedUnion('kind', [
   z
@@ -33,9 +34,10 @@ export class PhotoWriteGuardV1 {
 
   private read<T>(work: (tx: PhotoWriteQueryV1) => Promise<T>): Promise<T> {
     return this.database.transaction(async (tx) => {
-      await tx.query('SET LOCAL transaction_read_only=on');
-      await tx.query("SET LOCAL statement_timeout='1500ms'");
-      await tx.query("SET LOCAL lock_timeout='250ms'");
+      // The three transaction-local settings in one round trip.
+      await tx.query(
+        "SELECT set_config('transaction_read_only','on',true),set_config('statement_timeout','1500ms',true),set_config('lock_timeout','250ms',true)",
+      );
       return work(tx);
     });
   }
@@ -108,4 +110,33 @@ export class PhotoWriteGuardV1 {
       }
     });
   }
+}
+
+/** The one rule for what Storage may upload or remove within a write, shared by save and recovery. */
+export function photoTransferAuthorizerV1(
+  guard: Pick<PhotoWriteGuardV1, 'assertTransfer'>,
+  authorize: (context: PhotoWriteContextV1) => Promise<void>,
+  context: PhotoWriteContextV1,
+  requestId: string,
+  signal: AbortSignal,
+) {
+  return async (action: PhotoStorageActionV1): Promise<void> => {
+    signal.throwIfAborted();
+    await authorize(context);
+    signal.throwIfAborted();
+    if (action.kind === 'upload') {
+      if (
+        action.context.actorId !== context.actorId ||
+        action.context.studentUid !== context.studentUid ||
+        action.requestId !== requestId
+      )
+        throw new PhotoWriteErrorV1('receipt-conflict');
+      await guard.assertTransfer(context, requestId, {
+        kind: 'upload',
+        variant: action.variant,
+        metadata: action.metadata,
+      });
+    } else await guard.assertTransfer(context, requestId, { kind: 'remove', asset: action.asset });
+    signal.throwIfAborted();
+  };
 }

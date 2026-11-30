@@ -33,8 +33,6 @@ interface Confirmation {
   command: PhotoWriteCommandV1;
   approval: PhotoPreviewApprovalV1 | null;
   source: PhotoByteImagesV1;
-  portraitUrl?: string;
-  avatarUrl?: string;
 }
 interface StudentPhotoPanelPropsV1 {
   subject: PhotoAdminSubjectV1;
@@ -42,10 +40,7 @@ interface StudentPhotoPanelPropsV1 {
   showAvatar?: boolean;
 }
 function dispose(value: Confirmation | null) {
-  if (!value) return;
-  clearPhotoBytesV1(value.source);
-  if (value.portraitUrl) URL.revokeObjectURL(value.portraitUrl);
-  if (value.avatarUrl) URL.revokeObjectURL(value.avatarUrl);
+  if (value) clearPhotoBytesV1(value.source);
 }
 /** Opening the record never shows a write failure nobody asked for. */
 const READ_FAILED_V1 = 'Não foi possível carregar a foto agora.';
@@ -244,12 +239,14 @@ function PhotoPanelSessionV1({
     void run(async (signal) => {
       if (!catalog) return;
       setEditing(false);
-      setInitialPhoto(draft.portrait.blob);
+      if (draft.portrait) setInitialPhoto(draft.portrait.blob);
       const source: PhotoByteImagesV1 = { portrait: null, avatar: null };
       let candidate: Confirmation | null = null;
       try {
         const [portraitBuffer, avatarBuffer] = await Promise.all([
-          kind === 'replace' ? draft.portrait.blob.arrayBuffer() : Promise.resolve(null),
+          kind === 'replace' && draft.portrait
+            ? draft.portrait.blob.arrayBuffer()
+            : Promise.resolve(null),
           draft.avatar.blob.arrayBuffer(),
         ]);
         source.portrait = portraitBuffer ? new Uint8Array(portraitBuffer) : null;
@@ -269,14 +266,6 @@ function PhotoPanelSessionV1({
         try {
           signal.throwIfAborted();
           candidate = { command, approval: result.approval, source };
-          if (result.images.portrait)
-            candidate.portraitUrl = URL.createObjectURL(
-              new Blob([new Uint8Array(result.images.portrait).buffer], { type: 'image/webp' }),
-            );
-          if (result.images.avatar)
-            candidate.avatarUrl = URL.createObjectURL(
-              new Blob([new Uint8Array(result.images.avatar).buffer], { type: 'image/webp' }),
-            );
           // The crop itself is the decision: save without a second dialog.
           discard();
           ownedConfirmation.current = candidate;
@@ -287,7 +276,14 @@ function PhotoPanelSessionV1({
       } catch (error) {
         if (candidate !== ownedConfirmation.current) dispose(candidate);
         clearPhotoBytesV1(source);
-        if (!signal.aborted) setEditing(true);
+        if (!signal.aborted) {
+          // Stale data: the editor closes so the message and "Tentar de novo" are reachable.
+          const stale =
+            error instanceof PhotoAdminClientErrorV1 &&
+            (error.code === 'conflict' || error.code === 'busy');
+          setEditing(!stale);
+          if (stale) setInitialPhoto(undefined);
+        }
         throw error;
       }
     });
@@ -462,11 +458,10 @@ function PhotoPanelSessionV1({
             </p>
           }
         >
-          {kind === 'avatar' ? (
-            <p>Este ajuste altera somente o avatar; a foto principal será preservada.</p>
-          ) : null}
           <Editor
             ownerKey={subjectKey + ':' + kind}
+            mode={kind}
+            failure={message || undefined}
             initialPhoto={initialPhoto}
             onCancel={() => {
               setEditing(false);

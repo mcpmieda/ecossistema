@@ -17,7 +17,11 @@ import {
   type PhotoCatalogStateV1,
 } from '../../shared/student-photos/catalog-v1';
 import { PHOTO_AVATAR_BATCH_MAX_V1 } from '../../shared/student-photos/avatar-batch-v1';
-import type { PhotoWriteDatabaseV1, PhotoWriteQueryV1 } from './write-repository-v1';
+import {
+  PHOTO_TX_LIMITS_SQL_V1,
+  type PhotoWriteDatabaseV1,
+  type PhotoWriteQueryV1,
+} from './write-repository-v1';
 
 const avatarSubjectsV1 = z.array(photoAdminSubjectV1).min(1).max(PHOTO_AVATAR_BATCH_MAX_V1);
 export function photoBytesFromHexV1(input: unknown): Uint8Array {
@@ -35,10 +39,7 @@ export class PhotoCatalogRepositoryV1 {
   constructor(readonly database: PhotoWriteDatabaseV1) {}
   private transaction<T>(work: (tx: PhotoWriteQueryV1) => Promise<T>) {
     return this.database.transaction(async (tx) => {
-      // Both transaction-local limits in one round trip.
-      await tx.query(
-        "SELECT set_config('lock_timeout','3s',true),set_config('statement_timeout','10s',true)",
-      );
+      await tx.query(PHOTO_TX_LIMITS_SQL_V1);
       return work(tx);
     });
   }
@@ -128,37 +129,35 @@ export class PhotoCatalogRepositoryV1 {
       );
     });
   }
+  /** Family, pending receipt and Portal delivery read together, from one snapshot. */
   async state(context: PhotoWriteContextV1): Promise<PhotoCatalogStateV1> {
-    const family = await this.family(context.studentUid);
-    let pending = null;
-    if (family?.pending)
-      pending = await this.transaction(async (tx) => {
-        const rows = await tx.query(
-          'SELECT receipt FROM student_photos.write_operation_v1 WHERE request_id=$1::uuid AND student_uid=$2::uuid',
-          [family.pending, context.studentUid],
-        );
-        return rows[0] ? photoWriteReceiptV1.parse(rows[0].receipt) : null;
-      });
     const rows = await this.transaction((tx) =>
       tx.query(
-        `SELECT EXISTS(SELECT 1 FROM student_photos.asset_delivery_v1 d
-      JOIN student_photos.photo_family_v1 f USING(student_uid) WHERE d.student_uid=$1::uuid AND d.variant='portrait'
-      AND d.source_asset=f.assets->'portrait' AND d.storage_path IS NOT NULL)::integer AS ready`,
-        [context.studentUid],
+        `SELECT f.revision::text,f.pending_request::text,f.assets,o.receipt,
+        EXISTS(SELECT 1 FROM student_photos.asset_delivery_v1 d WHERE d.student_uid=f.student_uid
+          AND d.variant='portrait' AND d.source_asset=f.assets->'portrait' AND d.storage_path IS NOT NULL)::integer AS ready
+        FROM student_photos.photo_family_v1 f
+        LEFT JOIN student_photos.write_operation_v1 o
+          ON o.request_id=f.pending_request AND o.student_uid=f.student_uid
+        WHERE f.student_uid=$1::uuid`,
+        [studentUidV1.parse(context.studentUid)],
       ),
     );
+    const row = rows[0];
+    const assets = row ? photoAssetsV1.parse(row.assets) : null;
+    const pending = row?.receipt == null ? null : photoWriteReceiptV1.parse(row.receipt);
     return photoCatalogStateV1.parse({
       version: 1,
       studentUid: context.studentUid,
-      revision: family?.revision ?? null,
-      initialized: !!family,
-      hasPortrait: !!family?.assets.portrait,
-      hasAvatar: !!family?.assets.avatar,
-      pendingRequest: family?.pending ?? null,
+      revision: row ? studentUidV1.nullable().parse(row.revision) : null,
+      initialized: !!row,
+      hasPortrait: !!assets?.portrait,
+      hasAvatar: !!assets?.avatar,
+      pendingRequest: row ? studentUidV1.nullable().parse(row.pending_request) : null,
       pendingKind: pending?.kind ?? null,
       pendingStage: pending?.phase ?? null,
       ownPending: pending?.actorId === context.actorId,
-      portalReady: Number(rows[0]?.ready) === 1,
+      portalReady: Number(row?.ready) === 1,
     });
   }
 }

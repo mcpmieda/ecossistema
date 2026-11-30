@@ -82,7 +82,6 @@ export const photoAdminFailureStateV1 = z.enum([
   'busy',
   'not-found',
   'unavailable',
-  'disabled',
 ]);
 export type PhotoAdminFailureStateV1 = z.infer<typeof photoAdminFailureStateV1>;
 const envelope = { version: z.literal(1), traceId: studentUidV1 };

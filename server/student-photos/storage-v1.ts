@@ -198,8 +198,11 @@ export class PhotoStorageV1 {
       'x-upsert': 'false',
     });
     await response.body?.cancel();
-    if (!response.ok && !(await checkExisting())) throw new Error('student-photo-storage-upload');
-    if (!(await checkExisting())) throw new Error('student-photo-storage-verify');
+    // One confirmation either way: a refused POST (a concurrent upload) also ends here.
+    if (!(await checkExisting()))
+      throw new Error(
+        response.ok ? 'student-photo-storage-verify' : 'student-photo-storage-upload',
+      );
     return asset;
   }
   async remove(

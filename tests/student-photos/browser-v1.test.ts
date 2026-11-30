@@ -21,6 +21,7 @@ function setup() {
     release = vi.fn();
   const canvases: PhotoCanvasV1[] = [];
   const browser: PhotoBrowserV1 = {
+    encodesWebp: () => true,
     decode: vi.fn(async () => bitmap),
     createObjectURL: vi.fn(() => 'blob:synthetic-source'),
     revokeObjectURL: release,
@@ -65,9 +66,10 @@ it('decodes the source, exports two real WebPs and releases pixel surfaces witho
       s.browser,
     );
   const draft = await preparePhotoDraftV1(source, options, signal(), s.browser);
-  expect([draft.portrait.width, draft.portrait.height]).toEqual([300, 400]);
+  const portrait = draft.portrait!;
+  expect([portrait.width, portrait.height]).toEqual([300, 400]);
   expect([draft.avatar.width, draft.avatar.height]).toEqual([300, 300]);
-  for (const variant of [draft.portrait, draft.avatar]) {
+  for (const variant of [portrait, draft.avatar]) {
     const meta = await sharp(Buffer.from(await variant.blob.arrayBuffer())).metadata();
     expect(meta.format).toBe('webp');
     expect(meta.width).toBe(variant.width);
@@ -115,6 +117,21 @@ it('rejects unsupported or mislabeled input before invoking the decoder', async 
     loadPhotoSourceV1(new Blob([jpeg], { type: 'image/webp' }), signal(), s.browser),
   ).rejects.toThrow('student-photo-format');
   expect(s.browser.decode).not.toHaveBeenCalled();
+});
+it('warns before any crop where a canvas cannot encode WebP (Safari, iPhone, iPad)', async () => {
+  const s = setup(),
+    file = vi.spyOn(Blob.prototype, 'arrayBuffer');
+  s.browser.encodesWebp = () => false;
+  await expect(
+    loadPhotoSourceV1(
+      new Blob([new Uint8Array(await image().jpeg().toBuffer()).buffer], { type: 'image/jpeg' }),
+      signal(),
+      s.browser,
+    ),
+  ).rejects.toMatchObject({ code: 'webp' });
+  expect(file).not.toHaveBeenCalled();
+  expect(s.browser.decode).not.toHaveBeenCalled();
+  file.mockRestore();
 });
 it('honors swapped EXIF dimensions once and closes a bitmap returned after cancellation', async () => {
   const s = setup(),

@@ -1,5 +1,5 @@
 import { StrictMode } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { StudentPhotoEditorV1 } from '../../src/features/student-photos/student-photo-editor-v1';
@@ -27,7 +27,7 @@ it('mounts the official editor, keeps the file input stable, and prepares only a
   const prepare = vi
     .fn<PhotoEditorMediaV1['prepare']>()
     .mockResolvedValue({ quality: 0.92 } as PhotoDraftV1);
-  const media: PhotoEditorMediaV1 = { load: async () => photo, prepare };
+  const media: PhotoEditorMediaV1 = { load: async () => photo, prepare, prepareAvatar: vi.fn() };
   render(
     <StrictMode>
       <StudentPhotoEditorV1
@@ -60,7 +60,11 @@ it('wipes the draft when the student changes and does not retain another person 
     photo = source(),
     onPrepared = vi.fn(),
     onCancel = vi.fn();
-  const media: PhotoEditorMediaV1 = { load: async () => photo, prepare: vi.fn() };
+  const media: PhotoEditorMediaV1 = {
+    load: async () => photo,
+    prepare: vi.fn(),
+    prepareAvatar: vi.fn(),
+  };
   const view = render(
     <StudentPhotoEditorV1
       ownerKey="synthetic-a"
@@ -92,7 +96,11 @@ it('cancel while encoding prevents a late callback from applying the draft', asy
   const pending = new Promise<PhotoDraftV1>((resolve) => {
     finish = resolve;
   });
-  const media: PhotoEditorMediaV1 = { load: async () => photo, prepare: () => pending };
+  const media: PhotoEditorMediaV1 = {
+    load: async () => photo,
+    prepare: () => pending,
+    prepareAvatar: vi.fn(),
+  };
   render(
     <StudentPhotoEditorV1
       ownerKey="synthetic-a"
@@ -110,6 +118,34 @@ it('cancel while encoding prevents a late callback from applying the draft', asy
   await waitFor(() => expect(photo.dispose).toHaveBeenCalledOnce());
   expect(onPrepared).not.toHaveBeenCalled();
   expect(onCancel).toHaveBeenCalledOnce();
+});
+it('adjusting the avatar shows only its crop and quality, and keeps a save failure readable', async () => {
+  const photo = source();
+  const media: PhotoEditorMediaV1 = {
+    load: async () => photo,
+    prepare: vi.fn(),
+    prepareAvatar: vi.fn(),
+  };
+  render(
+    <StudentPhotoEditorV1
+      ownerKey="synthetic-a"
+      mode="avatar"
+      initialPhoto={file()}
+      failure="A foto não foi salva. A anterior continua valendo."
+      media={media}
+      onPrepared={vi.fn()}
+      onCancel={vi.fn()}
+    />,
+  );
+  expect(await screen.findByAltText('Prévia: Avatar')).toBeTruthy();
+  expect(screen.queryByAltText('Prévia: Foto 3×4')).toBeNull();
+  expect(screen.queryByRole('group', { name: 'Resolução da foto' })).toBeNull();
+  expect(screen.getByRole('group', { name: 'Qualidade WebP' })).toBeTruthy();
+  expect(screen.getAllByRole('slider')).toHaveLength(3);
+  const dialog = screen.getByRole('dialog', { name: 'Editar foto do aluno' });
+  expect(within(dialog).getByRole('alert').textContent).toBe(
+    'A foto não foi salva. A anterior continua valendo.',
+  );
 });
 it('preserves a stable colored fallback and rejects media from another owner or an external host', () => {
   const view = render(<StudentPhotoAvatarV1 identityKey="synthetic-a" />);

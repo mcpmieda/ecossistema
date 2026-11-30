@@ -2,7 +2,7 @@
 
 ## Uso
 
-As fichas administrativas e de desempenho usam o mesmo painel. Conta e matrícula/ano são resolvidas para o `studentUid`; nomes não são chave de associação. O editor gera WebP 3×4 com fundo e avatar 1×1, com prévia e confirmação explícita. Ajustar apenas o avatar preserva a principal. Salvar e remover mantêm revisão, recibo idempotente e recuperação de operação pendente.
+As fichas administrativas e de desempenho usam o mesmo painel. Conta e matrícula/ano são resolvidas para o `studentUid`; nomes não são chave de associação. O editor gera WebP 3×4 com fundo e avatar 1×1, com prévia e confirmação explícita. Ajustar apenas o avatar recorta e codifica só o avatar e preserva a principal. No iPhone, no iPad e no Safari do Mac o navegador não gera WebP pelo canvas; o editor avisa antes do recorte e não troca de codificador (decisão D18 da auditoria de 25/11/2026). Salvar e remover mantêm revisão, recibo idempotente e recuperação de operação pendente.
 
 O aluno recebe sua foto pela rota da própria origem. A leitura confere sessão, vínculo, `accessEnabled`, aprovação e revisão no PostgreSQL antes de buscar o objeto privado. Falha da foto não encerra a sessão nem bloqueia notas. Sem foto, o Portal não mostra retrato; a interface administrativa usa o círculo de cor estável.
 
@@ -10,7 +10,7 @@ O aluno recebe sua foto pela rota da própria origem. A leitura confere sessão,
 
 O bucket `student-photos` é privado, limitado a WebP de 128 KiB. Principal e avatar têm caminhos imutáveis por UID, pedido e hash. O upload não sobrescreve objeto; reexecução confirma os bytes existentes. A leitura refaz SHA-256, tamanho e dimensões. A limpeza só alcança a chave exata do recibo aposentado, após publicar a nova referência. Remoção no Storage é permanente; originais de importação no SharePoint não são tocados.
 
-O PostgreSQL conserva metadados de entrega e autorização, sem `bytea` permanente após a migração. O payload transitório de recuperação é excluído ao concluir o recibo. A chave de serviço do Supabase é segredo dos backends Pages e Worker, nunca enviada ao browser, armazenada no banco ou registrada em logs. As rotas não expõem URL pública, signed URL, localizador de objeto ou cache público.
+O PostgreSQL conserva metadados de entrega e autorização, sem `bytea` permanente após a migração. Toda reserva grava o payload transitório de recuperação, excluído ao concluir o recibo; não existe gravação sem esse payload. A gravação publica a nova referência uma única vez, antes da limpeza e da conclusão. Falhas que deixam a operação pendente são registradas no log só com a etapa e o código interno (`student-photo-write-pending`). A chave de serviço do Supabase é segredo dos backends Pages e Worker, nunca enviada ao browser, armazenada no banco ou registrada em logs. As rotas não expõem URL pública, signed URL, localizador de objeto ou cache público.
 
 ## Migração e publicação
 

@@ -31,8 +31,6 @@ import {
 import type { PhotoEditServiceV1, PhotoPreviewResultV1 } from '../edit-service-v1';
 
 export interface PhotoAdminHttpOptionsV1 {
-  /** Server-controlled gate. Absent/false never consumes the image body. */
-  enabled: boolean;
   /** Resolve the one authorized academic/account reference to its canonical identity.
    * Must check current student scope, not just existence or the manifest's actor. */
   resolveSubject(
@@ -61,7 +59,6 @@ const statuses: Record<PhotoAdminFailureStateV1, number> = {
   busy: 409,
   'not-found': 404,
   unavailable: 503,
-  disabled: 404,
 };
 function response(body: PhotoAdminResponseV1, status: number): Response {
   const result = portalJsonV1(photoAdminResponseV1.parse(body), status);
@@ -69,29 +66,15 @@ function response(body: PhotoAdminResponseV1, status: number): Response {
   result.headers.set('Vary', 'Cookie');
   return result;
 }
-function allowed(request: Request, env: RuntimeEnv): boolean {
-  const url = new URL(request.url),
-    environment = env.RUNTIME_ENVIRONMENT ?? 'production';
-  if (environment === 'production' && env.OFFICIAL_ORIGIN !== 'https://admin.escolaieda.com')
-    return false;
-  if (
-    environment !== 'production' &&
-    (environment !== 'local' || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
-  )
-    return false;
-  if (url.origin !== env.OFFICIAL_ORIGIN || url.search || url.hash || url.username || url.password)
-    return false;
-  const host = request.headers.get('host');
-  if (host && host.toLowerCase() !== url.host.toLowerCase()) return false;
-  if (request.headers.has('x-forwarded-host') || request.headers.has('x-original-url'))
-    return false;
-  if (
-    request.headers.get('origin') !== env.OFFICIAL_ORIGIN ||
-    request.headers.get('x-student-photo-request') !== '1'
-  )
-    return false;
-  const site = request.headers.get('sec-fetch-site');
-  return site === null || site === 'same-origin' || site === 'none';
+/** Edits run only on the official ADM origin, or locally. Origin, Host, forwarding, Fetch
+ * Metadata and the application header were already checked by the photo runtime. */
+function editEnvironmentAllowed(request: Request, env: RuntimeEnv): boolean {
+  const environment = env.RUNTIME_ENVIRONMENT ?? 'production';
+  if (environment === 'production') return env.OFFICIAL_ORIGIN === 'https://admin.escolaieda.com';
+  return (
+    environment === 'local' &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(new URL(request.url).hostname)
+  );
 }
 async function identity(
   request: Request,
@@ -154,7 +137,7 @@ async function previewResponse(
 }
 type PhotoAdminPreviewRequestV1 = ReturnType<typeof photoAdminPreviewRequestV1.parse>;
 
-/** Standalone ADM boundary. Not mounted with placeholder services, not a Portal/Graph proxy. */
+/** ADM edit boundary, reached only through servePhotoRuntimeV1 and its request checks. */
 export async function servePhotoAdminV1(
   request: Request,
   env: RuntimeEnv,
@@ -166,9 +149,8 @@ export async function servePhotoAdminV1(
   const path = new URL(request.url).pathname;
   if (path !== PHOTO_ADMIN_PATHS_V1.preview && path !== PHOTO_ADMIN_PATHS_V1.save)
     return fail('not-found');
-  if (options.enabled !== true) return fail('disabled');
   if (request.method !== 'POST') return fail('invalid');
-  if (!allowed(request, env)) return fail('forbidden');
+  if (!editEnvironmentAllowed(request, env)) return fail('forbidden');
   try {
     const initial = await identity(request, env, traceId);
     const raw = await readPhotoJsonV1(request, request.signal);
