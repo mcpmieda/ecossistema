@@ -14,7 +14,7 @@ export function publicDemoBoundaryV1(): Plugin {
   return {
     name: 'public-demo-boundary',
     // Checks what is really emitted (JS import, new URL(..., import.meta.url) and CSS url()).
-    // _headers and index.html are emitted after this hook.
+    // index.html is emitted after this hook.
     generateBundle(_options, bundle) {
       for (const output of Object.values(bundle)) {
         // Raster images inlined by ?inline (CSS url(), new URL()) always carry base64.

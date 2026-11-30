@@ -23,6 +23,8 @@ export function enableStudentDiagnosticsV1(fetcher: typeof fetch = fetch): () =>
           cache: 'no-store',
           redirect: 'error',
           referrerPolicy: 'no-referrer',
+          // Survives the reload that follows a missing module.
+          keepalive: true,
           signal: controller.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

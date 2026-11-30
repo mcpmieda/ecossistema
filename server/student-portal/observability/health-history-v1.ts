@@ -74,6 +74,18 @@ export async function recordPortalHistoryV1(
     );
   });
 }
+/**
+ * Whether the minute run by notas-onedrive-sync stopped: its last sample is older than 12 minutes.
+ * Only samples written in their own bucket's first 2 minutes count (that run writes on :x0/:x5);
+ * the Portal cron's safety net writes on :x2/:x7 and must not count as a sign of life.
+ */
+export async function portalSchedulerLateV1(sql: StudentPortalPostgresSqlV1): Promise<boolean> {
+  const [row] =
+    await sql.unsafe(`SELECT coalesce(max(bucket_at) < now() - interval '12 minutes', true) AS late
+    FROM system_health.portal_sample_v1
+    WHERE observed_at < bucket_at + interval '2 minutes'`);
+  return (row as { late?: unknown } | undefined)?.late !== false;
+}
 /** Private, read-only keyset pages. Expired rows are excluded even if cleanup is delayed. */
 export async function readPortalHistoryV1(
   sql: StudentPortalPostgresSqlV1,

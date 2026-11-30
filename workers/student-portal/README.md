@@ -1,69 +1,35 @@
-# Runtime Portal — integração #715
+# Runtime do Portal do Aluno
 
-A composição candidata agora está em server/student-portal/composition e substitui os stubs nos entrypoints. HTTP self e RPC privado usam serviços reais; o ADM autentica no Pages. PORTAL_SERVING_ENABLED é o gate externo de manutenção, distinto da população e das políticas escolares. Preview continua sem bindings produtivos. Defaults escolares inicializados explicitamente, acesso desligado e calendário vazio; nenhuma conta criada.
+Estado atual do código; o histórico da fundação (#705, #715) fica nas issues e no Git.
 
-Cron1/min tem até5 reconciliações,1 materialização e100 expurgos por família. Rate limit regional3000/min (primeiro acesso simultâneo da escola, 28/09/2026) e30/sujeito/min ocorre antes da conexão, além do contador PostgreSQL. Logs aceitam apenas métricas sanitizadas. QR/PASSWORD usam mapas JSON versionados de chaves base64 de32bytes já provisionados; não registrar os valores. Cursor recebe chave derivada com domínio próprio. Configs/tipos são da integração I; evidências atuais e limites em docs/student-portal/PRODUCTION_READINESS.md e issue715.
+## Entrypoints (`index.ts`)
 
-`npm run test:student-portal-postgres` executa a suíte nativa e o smoke da composição com PostgreSQL local restrito, sessão ADM sintética assinada, RPC/workerd/Hyperdrive, ativação/self/logout e cron. Não é Entra/piloto produtivo. G-B permanece parcial até as provas remotas e humanas exigidas.
+- `PortalSelfEntrypoint`: requisições do aluno, chamado somente pela entrada Pages (`wrangler.student-portal-edge.jsonc`). Depois de uma ativação ou saída, dispara a drenagem do canal ao vivo.
+- `PortalAdminEntrypoint`: RPC privado do Centro (`wrangler.jsonc`) e do `notas-onedrive-sync`. O self/default nunca recebe capacidade administrativa.
+- `PortalSchedulerEntrypoint`: o minuto agendado, pedido a cada minuto pelo `notas-onedrive-sync` a partir de São Paulo (perto do banco). Faz a retenção a cada 10 minutos e a poda diária à meia-noite da escola (`server/student-portal/composition/scheduled-v1.ts`), a drenagem da fila do canal ao vivo, a amostra do histórico de saúde e os sinais.
+- `scheduled` (cron `2-59/5` em `env.production`): só reserva. Roda o minuto quando a última amostra de saúde gravada pelo `notas-onedrive-sync` tem mais de 12 minutos (`portalSchedulerLateV1`); as amostras da própria reserva não contam.
+- `fetch` padrão: sem rota, sem workers.dev e sem binding; só os testes o alcançam e ele serve o mesmo que o `PortalSelfEntrypoint`.
 
-## Registro histórico da preparação #705
+## Configuração (`wrangler.student-portal.jsonc`)
 
-Os parágrafos abaixo registram o estado e as decisões durante a fundação; referências a Worker inerte e recursos ausentes não descrevem o código da composição atual.
+- CPU limitada a 10000 ms por invocação; Worker em `aws:sa-east-1`.
+- Limites de requisição por conta, por operação administrativa e do login (3000/min global e 30/min por sujeito) definidos em `ratelimits`.
+- `PORTAL_DB`: Hyperdrive sem cache, role `student_portal_app` (o runtime recusa outra role).
+- Segredos (`QR_HMAC_KEYS`, `PASSWORD_PEPPER`, `TURNSTILE_SECRET_KEY`) existem só em produção e nunca são registrados no repositório. O preview não tem serviço, banco nem segredos.
 
-Worker inerte: `/healthz` comprova apenas liveness; as seis rotas self retornam indisponibilidade, sem sessão, segredo, banco ou dados. RPC administrativo existe exclusivamente no entrypoint nomeado `PortalAdminEntrypoint`; default/self não recebem capacidade admin. Contexto recebido por HTTP nunca autentica operador. Não há interface de aluno.
+## Entrada Pages (`edge/[[path]].ts`, `build-edge.mjs`)
 
-`npm run build:student-portal` faz dry-run local e `npm run test:student-portal-runtime` executa o bundle em workerd via Miniflare, sem bindings remotos. `npm run verify` inclui ambos. Configuração production/preview não contém IDs fictícios de banco nem secrets. `workers_dev`, URLs de preview e cron permanecem desativados; preview recusa todas as requisições. Logs automáticos de invocação/traces ficam desligados para não capturar URL/cookie; esta fundação não registra payloads.
+- `/` e `/access` vêm de `ASSETS` com a CSP e os cabeçalhos do Portal; um endereço desconhecido aberto no navegador recebe a página com 404.
+- `/healthz`, o diagnóstico do front e `/api/student/*` são encaminhados sem alteração ao `PortalSelfEntrypoint`.
+- `/assets/*` vem direto do Pages, sem invocar a Function (`_routes.json`), com os cabeçalhos de `_headers`.
+- O bundle é gerado com a data e as flags de compatibilidade de `wrangler.student-portal-edge.jsonc`, o mesmo arquivo publicado como `wrangler.jsonc` da entrada.
 
-Ferramentas fixadas: Wrangler 4.131.1, Miniflare 5.20260911.0-alpha e Workers types 5.20260911.1. Data de compatibilidade 2026-09-11 corresponde ao runtime publicado disponível na preparação de 12/09; não usar data futura ao binário de teste. Tipos do Portal são gerados em `env.d.ts` e compilados em projeto TS separado para não acrescentar bindings obrigatórios ao Env do ADM. O harness constrói o Request dentro de workerd para preservar Host real, pois o proxy Node do Miniflare sobrescreve Host com loopback; nenhuma regra de origem produtiva foi relaxada para passar testes.
+## Testes e publicação
 
-Auditoria somente leitura de 12/09: conector Cloudflare recusou autenticação; CLI OAuth autenticado consultou account-settings e Pages com sucesso, mas subscriptions retornou 403. `default_usage_model:standard` não comprova assinatura/cota. Pages listou apenas o ADM existente; nenhum destino Portal foi criado. Não houve tentativa de alterar cobrança, recursos ou DNS.
+- `npm run test:student-portal-runtime`: bundles reais em workerd (Miniflare), sem bindings remotos; a entrada roda com o mesmo roteamento de assets do Pages.
+- `npm run test:student-portal-postgres`: exige `PORTAL_TEST_DATABASE_URL` apontando para `postgres://<administrador-local>@127.0.0.1:<porta>/portal705_test`, banco local e descartável; recusa destinos remotos.
+- `deploy-student-portal.yml` roda os gates PostgreSQL do Portal e do Banco de Notas nas PRs. A publicação (Worker, entrada Pages e Centro, nessa ordem) é feita só pelo workflow oficial `deploy-cloudflare-pages.yml`.
 
-## Continuação necessária da mesma issue
+## Prova Hyperdrive manual (#705)
 
-A #704 foi integrada na main em 54d6d4b4eae82b44cd5bdbe00d91b4b2b26ae309 e incorporada nesta branch. Esta preparação não satisfaz os aceites remotos. Depois do schema aprovado: replay PostgreSQL real e ACL negativos; confirmar plano/cotas autenticados; provisionar role/credencial dedicada, PORTAL_DB no-cache/limite explícito e secrets próprios QR_HMAC_KEYS/PASSWORD_PEPPER/TURNSTILE_SECRET_KEY; conferir versões sem registrar valores. Não reutilizar SESSION_SECRET/PROD_DB. As gerações/coordenação/provas de reset da #703 sobrevivem ao reset acadêmico.
-
-O pipeline de publicação Portal ainda precisa da configuração real. Não acrescentar binding no ADM para um Worker inexistente nem mudar o pipeline ADM antecipadamente. Serviço compatível deve ser publicado e verificado antes de adicionar `PORTAL_SERVICE` com entrypoint admin em `wrangler.jsonc` e `env.production` do workflow. ADM conserva único Hyperdrive PROD_DB. A entrada Pages aluno terá somente binding self, nunca admin, e preservará URL/origin/cookie originais sem confiar em headers de proxy fornecidos pelo cliente.
-
-Topologia Pages + bindings tem suporte documental, mas custo/associação/negativas RPC/host/TLS reais continuam pendentes. Criar Pages/associar `aluno.escolaieda.com` antes de cadastrar CNAME real autorizado no GoDaddy; não apontar para workers.dev nem trocar NS. Encerrar navegador após DNS. Não habilitar credenciais produtivas em pages.dev/preview. Cron, SQL CI e pipeline Worker→Pages serão completados após os recursos/DDL aprovados, sem mock em caminho habilitado.
-
-Evidências atuais de integração/CI ficam no PR da #705. Nenhuma alteração de PROJECT_STATE: delta reservado a I. Ownership de package/config continua com R até handoff explícito. Fonte de APIs: [WorkerEntrypoint/RPC](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/rpc/), [Pages bindings](https://developers.cloudflare.com/pages/functions/bindings/), [Wrangler](https://developers.cloudflare.com/workers/wrangler/configuration/).
-
-## Replay nativo após #704
-
-`npm run test:student-portal-postgres` exige `PORTAL_TEST_DATABASE_URL` apontando exclusivamente para `postgres://<administrador-local>@127.0.0.1:<porta>/portal705_test`, um banco novo e descartável. Recusa destinos remotos e schema Portal já existente. Não faz limpeza automática nem toca produção. O CI usa PostgreSQL 17.6 isolado; o ensaio local usa 18.6. São seis testes de commit pelo adapter postgres.js, rollback, ACL negativos com conexões reais por role, view restrita, função guard do ADM e FK RESTRICT. O executor das migrations do Portal tem CREATEROLE e permissões específicas no banco sintético, sem SUPERUSER/BYPASSRLS.
-
-A primeira tentativa Supabase da migration 0001 foi recusada com 42501: um administrador gerenciado não pode repetir NOSUPERUSER/NOBYPASSRLS em ALTER ROLE. O catálogo confirmou rollback completo (schema e role ausentes). A correção nominal registrada na allowlist #705 conserva CREATE ROLE restrito e recusa role pré-existente administrativa, herdável ou membro de outra role; não tenta rebaixar atributos de superusuário. O replay local corrigido passou com executor não-superusuário. Aplicação remota corrigida e read-after-write por Hyperdrive ainda dependem de sua evidência específica.
-
-BrowserAct encontrou desafio persistente na Cloudflare; a sessão foi encerrada. O Edge existente chegou à tela de login Cloudflare sem sessão autenticada; a aba de controle foi encerrada. O acesso CLI continua disponível, mas não prova billing. Nenhum recurso oneroso ou DNS foi criado. O workflow `deploy-student-portal.yml` contém neste estágio somente o gate SQL nativo; não executa publicação até os recursos/planos e a ordem Worker→Pages serem comprovados.
-
-## Estrutura remota e conexão limitada
-
-Incremento PR718 integrado em b7b6d8f801ba45995caad25b9f4fa2de20a2ed3a. CI root34707540084 e PostgreSQL17.6 34707540116 passaram no head83892f6e64370d63d99d7b47a4791fe009baf871. Deploy ADM34707760070 passou; smoke autenticado do Centro e entrada Banco de Notas passou via BrowserAct, encerrado em seguida.
-
-Após integração, as quatro migrations foram aplicadas com sucesso no Supabase. Catálogo remoto:17 tabelas,8 views,0 contas; runtime sem privilégios administrativos/DDL/escrita acadêmica; anon/authenticated sem USAGE ou grants Portal; ADM apenas namespace e funções estreitas. FK acadêmica permanece RESTRICT. Security advisors sem alertas. A tentativa de SET LOCAL ROLE pelo canal MCP foi negada pelo Supabase; rollback explícito e contagem confirmaram0contas/0probes. Isso não comprova driver/Hyperdrive remoto nem justifica ampliar privilégios do administrador.
-
-`withPortalSqlV1` (o antigo `withPortalPersistenceV1`, retirado na auditoria de 25/11/2026 por não ter consumidor de produção) abre e fecha o driver por invocação, usando apenas a connectionString recebida do binding. Não cria pool global ou fallback PROD_DB. Verifica current_user=student_portal_app antes de chamar aplicação; max1, connect_timeout5s, statement_timeout5s, lock_timeout1,5s e idle-in-transaction10s. Erros externos são sanitizados e conexões encerradas mesmo após falha. O CI SQL passa a incluir recusa de conexão administrativa e contenção real, totalizando9 testes. Os handlers públicos permanecem inertes até composição e provisionamento; não é evidência de Hyperdrive remoto. A configuração futura Hyperdrive deve declarar caching.disabled=true e origin_connection_limit explícito (API atual mínimo5); esse limite é soft e deve ser combinado com limite dedicado da role e prova da cota real.
-
-## Provisionamento real e publicação ordenada — #705 (incremento atual)
-
-Conta Cloudflare 40cef24b2a2a1df8ab3d974dcafb2c03: Workers Paid ativo, consulta autenticada em 12/09/2026; consumo observado dentro da franquia, sem cobrança adicional de uso no ciclo. Nenhum plano foi contratado ou alterado. Worker privado student-portal-production, workers.dev e URLs de preview desativados; CPU limitada inicialmente a1000ms por invocação. Este limite deve ser reavaliado por I/H com medição do KDF, não significa capacidade já homologada.
-
-PORTAL_DB: Hyperdrive46ac2fcb25ad4ad5b5662d536ccd968a, nome student-portal-no-cache, cache desativado, limite soft5, TLS require. Role student_portal_app com limite10, statement_timeout5s, lock_timeout1,5s, idle-in-transaction10s; credencial SCRAM dedicada por canal privado. Não é credencial Entra/ADM. Sem contas populadas. A evidência de catálogo e criação não substitui read-after-write remoto pelo binding, ainda pendente até prova específica.
-
-Pages student-portal-edge (id7889dfe4-6895-41bf-af03-08281dd4e870), destino real student-portal-edge.pages.dev. O artefato avançado _worker.js encaminha a requisição original somente para PortalSelfEntrypoint; recusa origens alternativas antes do binding. Preview não possui serviço nem DB/secrets produtivos. O config canônico da entrada é copiado para o diretório descartável de build; Pages deploy usa esse cwd, preservando config independente do ADM. Testes workerd cobrem o bundle real, encaminhamento, cookies separados, preview e negativas. Associação do domínio, CNAME GoDaddy, TLS e smoke remoto continuam pendentes até publicação.
-
-Secrets privados do Worker: QR_HMAC_KEYS v1 e PASSWORD_PEPPER v1, cada um um objeto JSON com chaves de versão decimal e valores base64 aleatórios de32bytes; TURNSTILE_SECRET_KEY pertence ao widget gerenciado exclusivo do domínio aluno.escolaieda.com, sem clearance. Valores não são registrados no repositório. Cópias locais de continuidade usam DPAPI do usuário Windows, fora do Git. Nenhum secret foi provisionado em preview; ele fica fechado, sem consumir chave de produção. H/I devem validar configuração estritamente antes de habilitar autenticação.
-
-O único workflow oficial deploy-cloudflare-pages verifica HEAD/main, executa verify e PostgreSQL17.6 nativo, revalida SHA, publica Worker, entrada Pages e ADM nessa ordem. O ADM conserva o único PROD_DB e recebe apenas PORTAL_SERVICE no entrypoint administrativo; workflow preserva services em env.production. As rotas de negócio continuam indisponíveis nesta fundação. A presença do binding não implementa autenticação nem autoriza contexto RPC falso. Cron continua sem agenda e sem efeitos.
-
-Rollback: reverter código compatível pelo workflow oficial; preservar schema aditivo, secrets e PROD_DB. A desativação da entrada Portal não requer alteração de NS ou remoção de dados. Publicação, DNS, prova Hyperdrive e aceite final da fase permanecem separados do aceite deste código.
-
-## Prova Hyperdrive privada e temporária — #705
-
-O workflow Student Portal runtime gates oferece execução manual prove_production_hyperdrive, somente na main validada e no ambiente production. Depois de SQL nativo e verify, cria um Worker com nome aleatório student-portal-proof-*, sem HTTP público/preview, com apenas PORTAL_DB. Uma agenda temporária permite observar a execução real na rede Cloudflare; prazo interno18min e CPU1000ms impedem trabalho indefinido se houver interrupção. A propagação de cron pode demorar; expiração sem prova é falha, nunca aprovação.
-
-O verificador exige a role Portal, ausência de CREATE no schema Portal e ausência de USAGE no schema acadêmico. Usa um scope_key sintético aleatório, locks compartilhados global/ano, consulta após commit, alteração/leitura dentro de transação seguida de rollback, leitura após rollback e limpeza no finally. Nenhuma conta, nota ou referência de aluno é criada. Teste nativo executa o mesmo código e comprova ausência do registro ao terminar, além de recusar credencial privilegiada.
-
-A saída observada contém somente identificador sintético e pass/fail. O controlador remove o Worker temporário no finally; uma etapa always repete a limpeza em cancelamento/erro. O manifesto local do runner contém somente nome/id sintéticos e estado de limpeza. Em perda total do runner, o Worker expira por prazo interno; remover posteriormente apenas o nome registrado e verificar scope_key runtime-705-<runId> antes de qualquer limpeza de resíduo. Esta ferramenta não integra os handlers públicos e não altera os contratos administrativos.
-
-O primeiro ensaio oficial34712751983 revelou duas falhas do controlador: tail sem config explícito carregava o projeto Pages do ADM; wrangler delete removia o Worker, mas falhava na consulta posterior de namespaces KV legados. O controlador corrigido usa o config do próprio Worker no tail e DELETE da API de serviços com force=false, limitado à conta e ao nome aleatório registrados. Não consulta nem remove KV, não amplia permissões e trata somente a ausência404/code10007 como limpeza já concluída. Testes cobrem destino exato, recusa do serviço produtivo/outra conta e preservação de falhas de autorização. Nenhuma dessas correções equivale a aprovação da prova remota, que deve ser repetida no workflow oficial.
+`deploy-student-portal.yml` ainda oferece a execução manual `prove_production_hyperdrive` (só na `main` validada, ambiente production). Ela publica um Worker temporário `student-portal-proof-*` com apenas `PORTAL_DB`, confere pelo binding real a role do Portal, a ausência de CREATE no schema do Portal e de USAGE no schema acadêmico, e remove o Worker ao final (`prove-runtime.mjs`, `proof-cleanup.ts`, `runtime-proof.ts`). Não cria conta, nota nem referência de aluno.

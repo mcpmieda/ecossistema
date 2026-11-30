@@ -1,6 +1,7 @@
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
-import { z } from 'zod';
 import {
+  PUBLIC_DEMO_SECURITY_HEADERS_V1,
+  publicDemoAuthoritySchemaV1,
   publicDemoChangeSchemaV1,
   publicDemoStateSchemaV1,
   type PublicDemoStateV1,
@@ -11,27 +12,10 @@ interface DemoEnv {
   DEMO_STATE: DurableObjectNamespace<DemoState>;
   DEMO_ADMIN_TENANT_ID: string;
 }
-const authoritySchema = z
-  .object({
-    actorId: z.uuid(),
-    tenantId: z.uuid(),
-    requestId: z.uuid(),
-    authenticatedAt: z.iso.datetime({ offset: true }),
-    capability: z.enum(['platform.settings.read', 'platform.settings.write']),
-  })
-  .strict();
-const securityHeaders = {
-  'Cache-Control': 'no-store',
-  'Content-Security-Policy':
-    "default-src 'none'; script-src 'self'; style-src 'self' 'sha256-38RhXrc7EdReTKsOm23ZPOCUgniTUUcjky8QOOrQx6o='; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'",
-  'Referrer-Policy': 'no-referrer',
-  'X-Content-Type-Options': 'nosniff',
-  'X-Frame-Options': 'DENY',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
-};
 function secured(response: Response): Response {
   const headers = new Headers(response.headers);
-  for (const [name, value] of Object.entries(securityHeaders)) headers.set(name, value);
+  for (const [name, value] of Object.entries(PUBLIC_DEMO_SECURITY_HEADERS_V1))
+    headers.set(name, value);
   for (const name of [
     'Set-Cookie',
     'ETag',
@@ -84,7 +68,7 @@ export class DemoState extends DurableObject<DemoEnv> {
 /** Context validation supplements the private binding; it is not public authentication. */
 export class DemoControl extends WorkerEntrypoint<DemoEnv> {
   private authorize(authority: unknown, write = false): void {
-    const parsed = authoritySchema.safeParse(authority);
+    const parsed = publicDemoAuthoritySchemaV1.safeParse(authority);
     if (
       !parsed.success ||
       !this.env.DEMO_ADMIN_TENANT_ID ||

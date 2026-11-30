@@ -1,5 +1,6 @@
 import {
   frequencyCountV2,
+  frequencyPercentageV2,
   type FrequencyDayV2,
   type FrequencySummaryV2,
   type FrequencyYearSummaryV2,
@@ -178,58 +179,33 @@ function daysOf(month: string, today: string): DemoFrequencyV3['days'] {
 /**
  * One month as the Portal's yearly frequency API answers it (a month of portalFrequencyYearV2 in
  * server/attendance/service-v2.ts), so the page is built against the real shape: the totals by
- * frequencyCountV2 (a lesson still FP is left out; today counts once read in full), the school's
- * today, the year so far
- * (null while any month is unknown) and the class's last reading.
+ * frequencyCountV2 (a lesson still FP is left out; today counts once read in full).
  */
-function demoFrequencyV3(month: string, today: string): DemoFrequencyV3 {
-  const monthOf = (key: string) => {
-    const marks = marksOf(key, today);
-    const days = daysOf(key, today);
-    const count = frequencyCountV2({ marks, conflicts: 0, days }, today);
-    const reliable = days.length > 0 && count.reliable;
-    // As the server: the time a mark last changed, and nothing for a month without marks.
-    // findLast needs lib ES2023; the project targets ES2022.
-    const lastMarked = marks.filter((mark) => mark.date < today).at(-1)?.date; // NOSONAR
-    let coverage: 'reliable' | 'incomplete' | 'unavailable' = 'unavailable';
-    if (reliable) coverage = 'reliable';
-    else if (marks.length) coverage = 'incomplete';
-    return {
-      contractVersion: 2 as const,
-      state: 'ready' as const,
-      month: key,
-      absences: reliable ? count.absences : null,
-      justified: reliable ? count.justified : null,
-      denominator: reliable ? count.lessons : null,
-      percentage:
-        reliable && count.lessons
-          ? Math.round(((count.lessons - count.absences) / count.lessons) * 1000) / 10
-          : null,
-      coverage,
-      observedAt: lastMarked ? `${lastMarked}T17:40:00-03:00` : null,
-      receivedAt: lastMarked ? `${lastMarked}T17:45:00-03:00` : null,
-      marks,
-      conflicts: 0,
-      days,
-    };
-  };
-  let lessons = 0;
-  let absences = 0;
-  let known = true;
-  for (let index = 1; index <= 12; index++) {
-    const key = `2026-${pad(index)}`;
-    if (key > today.slice(0, 7)) break;
-    const count = frequencyCountV2(monthOf(key), today);
-    known &&= count.reliable;
-    lessons += count.lessons;
-    absences += count.absences;
-  }
+function demoMonthV3(key: string, today: string): DemoFrequencyV3 {
+  const marks = marksOf(key, today);
+  const days = daysOf(key, today);
+  const count = frequencyCountV2({ marks, conflicts: 0, days }, today);
+  const reliable = days.length > 0 && count.reliable;
+  // As the server: the time a mark last changed, and nothing for a month without marks.
+  // findLast needs lib ES2023; the project targets ES2022.
+  const lastMarked = marks.filter((mark) => mark.date < today).at(-1)?.date; // NOSONAR
+  let coverage: 'reliable' | 'incomplete' | 'unavailable' = 'unavailable';
+  if (reliable) coverage = 'reliable';
+  else if (marks.length) coverage = 'incomplete';
   return {
-    ...monthOf(month),
-    today,
-    year: known && lessons ? { lessons, absences } : null,
-    // The collector read the diary this morning (an unchanged reading still moves this time).
-    lastReadAt: `${today}T07:10:00-03:00`,
+    contractVersion: 2 as const,
+    state: 'ready' as const,
+    month: key,
+    absences: reliable ? count.absences : null,
+    justified: reliable ? count.justified : null,
+    denominator: reliable ? count.lessons : null,
+    percentage: reliable ? frequencyPercentageV2(count) : null,
+    coverage,
+    observedAt: lastMarked ? `${lastMarked}T17:40:00-03:00` : null,
+    receivedAt: lastMarked ? `${lastMarked}T17:45:00-03:00` : null,
+    marks,
+    conflicts: 0,
+    days,
   };
 }
 
@@ -238,8 +214,17 @@ function demoFrequencyYearV3(today: string): FrequencyYearSummaryV2 {
   const months = Array.from({ length: 12 }, (_, index) => `2026-${pad(index + 1)}`).filter(
     (key) => key <= today.slice(0, 7),
   );
-  const answers = months.map((key) => demoFrequencyV3(key, today));
-  const first = answers[0] ?? demoFrequencyV3('2026-01', today);
+  const answers = months.map((key) => demoMonthV3(key, today));
+  // The year so far: null while any month is unknown.
+  let lessons = 0;
+  let absences = 0;
+  let known = true;
+  for (const answer of answers) {
+    const count = frequencyCountV2(answer, today);
+    known &&= count.reliable;
+    lessons += count.lessons;
+    absences += count.absences;
+  }
   const schoolYear = schoolYearProgressOfV1(demoCalendarV3(), today);
   return {
     comment: frequencyCommentV2({
@@ -252,8 +237,9 @@ function demoFrequencyYearV3(today: string): FrequencyYearSummaryV2 {
     state: 'ready',
     academicYear: 2026,
     today,
-    year: first.year ?? null,
-    lastReadAt: first.lastReadAt ?? null,
+    year: known && lessons ? { lessons, absences } : null,
+    // The collector read the diary this morning (an unchanged reading still moves this time).
+    lastReadAt: `${today}T07:10:00-03:00`,
     // The official calendar of 2026 (200 school days), its days without school and the bells.
     schoolYear,
     daysOff: schoolDaysOffOfV1(demoCalendarV3()),
@@ -267,18 +253,26 @@ function demoFrequencyYearV3(today: string): FrequencyYearSummaryV2 {
         lessons: demoScheduleV3()[0]!.lessons,
       },
     ],
-    months: answers.map(({ today: _today, year: _year, lastReadAt: _read, ...month }) => month),
+    months: answers,
   };
 }
 
-/** After a short wait like a real request. */
+/** After a short wait like a real request; an abort (also an earlier one) rejects it. */
 const later = <T>(value: () => T, signal: AbortSignal) =>
   new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => resolve(value()), 250);
-    signal.addEventListener('abort', () => {
+    if (signal.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const abort = () => {
       clearTimeout(timer);
       reject(signal.reason);
-    });
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', abort);
+      resolve(value());
+    }, 250);
+    signal.addEventListener('abort', abort, { once: true });
   });
 /**
  * One example of each sentence about the absences, for the "Simular admin" panel: the same
@@ -383,22 +377,15 @@ const demoScheduleV3 = () => [
 /** The preview's schedule "API". */
 export const createDemoScheduleClientV3 = (): StudentScheduleClientV1 => ({
   read: (signal) =>
-    new Promise((resolve, reject) => {
-      const timer = setTimeout(
-        () =>
-          resolve({
-            classes: demoScheduleV3(),
-            now: previewNowV3(),
-            daysOff: schoolDaysOffOfV1(demoCalendarV3()),
-            schoolYear: schoolYearSpanOfV1(demoCalendarV3()),
-          }),
-        250,
-      );
-      signal.addEventListener('abort', () => {
-        clearTimeout(timer);
-        reject(signal.reason);
-      });
-    }),
+    later(
+      () => ({
+        classes: demoScheduleV3(),
+        now: previewNowV3(),
+        daysOff: schoolDaysOffOfV1(demoCalendarV3()),
+        schoolYear: schoolYearSpanOfV1(demoCalendarV3()),
+      }),
+      signal,
+    ),
 });
 
 /*
@@ -458,14 +445,7 @@ const demoIncidentsV3 = (): StudentIncidentV1[] => [
 export const createDemoIncidentsClientV3 = (): StudentIncidentsClientV1 => {
   const incidents = demoIncidentsV3();
   return {
-    read: (signal) =>
-      new Promise((resolve, reject) => {
-        const timer = setTimeout(() => resolve({ incidents: structuredClone(incidents) }), 250);
-        signal.addEventListener('abort', () => {
-          clearTimeout(timer);
-          reject(signal.reason);
-        });
-      }),
+    read: (signal) => later(() => ({ incidents: structuredClone(incidents) }), signal),
     acknowledge: (id) =>
       new Promise((resolve) => {
         const acknowledgedAt = new Date().toISOString();

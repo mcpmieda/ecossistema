@@ -71,11 +71,6 @@ export const TERM_CLOSING_CATALOG_V1 = {
     'Agora: dedique um tempo extra às próximas avaliações.',
     'Agora: foque nas próximas avaliações desta disciplina.',
   ],
-  'action.keep': [
-    'Agora: continue nesse ritmo.',
-    'Agora: mantenha o que está dando certo.',
-    'Agora: siga do mesmo jeito no próximo trimestre.',
-  ],
   'action.recovery': [
     'Agora: prepare-se para a recuperação desta disciplina.',
     'Agora: use este tempo para se preparar para a recuperação.',

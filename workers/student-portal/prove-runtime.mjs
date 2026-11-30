@@ -9,11 +9,7 @@ const manifest = resolve('node_modules/.cache/portal-runtime-proof.json');
 async function cleanup() {
   const state = JSON.parse(await readFile(manifest, 'utf8'));
   if (state.cleaned) return;
-  if (
-    !/^[a-f0-9]{32}$/.test(state.runId) ||
-    state.name !== `student-portal-proof-${state.runId.slice(0, 12)}`
-  )
-    throw new Error('invalid-proof-cleanup');
+  // deletePortalProof validates the run id, the name, the account and the token.
   await deletePortalProof(
     state,
     process.env.CLOUDFLARE_ACCOUNT_ID,

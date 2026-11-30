@@ -18,8 +18,6 @@ interface PortalEdgeEnv {
 }
 
 type EdgeResultV1 = PortalEdgeResultMetricV1['result'];
-// Every extension Vite emits for the Portal must be listed here (cover art and logo are WebP).
-const ASSET_PATH_V1 = /^\/assets\/[A-Za-z0-9_.-]+\.(?:js|css|woff2?|png|svg|webp)$/u;
 const ICON_PROBES_V1 = new Set([
   '/favicon.ico',
   '/apple-touch-icon.png',
@@ -29,7 +27,6 @@ const ICON_PROBES_V1 = new Set([
 /** Fixed route family only; the pathname itself never reaches logs. */
 function edgeFamilyV1(pathname: string): PortalEdgeResultMetricV1['family'] {
   if (pathname === '/' || pathname === '/access') return 'document';
-  if (ASSET_PATH_V1.test(pathname)) return 'asset';
   if (ICON_PROBES_V1.has(pathname)) return 'icon-probe';
   if (pathname === '/healthz') return 'health';
   if (pathname === FRONTEND_DIAGNOSTIC_ROUTE_V1) return 'diagnostic';
@@ -80,39 +77,32 @@ async function routeEdgeV1(
       : portalRequestOriginAllowedV1(request, env.PORTAL_ENVIRONMENT, env.PORTAL_ORIGIN);
   if (!allowed) return [portalJsonV1(portalFailureV1('forbidden'), 403), 'origin-rejected'];
   if (notFoundPage) {
-    const [response, result] = await serveStaticV1(request, env, url, true);
+    const [response, result] = await servePageV1(request, env, url);
     if (result !== 'served') return [response, result];
     return [new Response(response.body, { status: 404, headers: response.headers }), 'route-miss'];
   }
-  if (document || ASSET_PATH_V1.test(url.pathname))
-    return serveStaticV1(request, env, url, document);
+  if (document) return servePageV1(request, env, url);
   return forwardToSelfV1(request, env, url.pathname);
 }
 
-/** The page and its hashed assets, served from ASSETS with the Portal's security headers. */
-async function serveStaticV1(
+/**
+ * The page, served from ASSETS with the Portal's security headers. The hashed files under /assets
+ * never reach this Function: Pages serves them with _headers (build-edge.mjs, _routes.json).
+ */
+async function servePageV1(
   request: Request,
   env: PortalEdgeEnv,
   url: URL,
-  document: boolean,
 ): Promise<[Response, EdgeResultV1]> {
   if (request.method !== 'GET' && request.method !== 'HEAD')
     return [portalJsonV1(portalFailureV1('invalid-request'), 400), 'method-rejected'];
   if (!env.ASSETS) return [portalJsonV1(portalFailureV1('unavailable'), 503), 'binding-missing'];
   try {
-    if (document) {
-      url.pathname = '/';
-      url.search = ''; // tracking parameters never reach the static asset lookup
-    }
+    url.pathname = '/';
+    url.search = ''; // tracking parameters never reach the static asset lookup
     const upstream = await env.ASSETS.fetch(new Request(url, { method: request.method }));
-    if (
-      upstream.status !== 200 ||
-      (!document && upstream.headers.get('Content-Type')?.includes('text/html'))
-    )
-      return [
-        portalJsonV1(portalFailureV1('unavailable'), 404),
-        document ? 'document-miss' : 'asset-miss',
-      ];
+    if (upstream.status !== 200)
+      return [portalJsonV1(portalFailureV1('unavailable'), 404), 'document-miss'];
     const response = new Response(upstream.body, upstream);
     // style-src allows only React Aria's pressable rule by hash (see react-aria-style-csp test).
     response.headers.set(
@@ -127,10 +117,7 @@ async function serveStaticV1(
     response.headers.set('X-Content-Type-Options', 'nosniff');
     response.headers.set('X-Frame-Options', 'DENY');
     response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-    response.headers.set(
-      'Cache-Control',
-      document ? 'no-store' : 'public, max-age=31536000, immutable',
-    );
+    response.headers.set('Cache-Control', 'no-store');
     return [response, 'served'];
   } catch {
     return [portalJsonV1(portalFailureV1('unavailable'), 503), 'upstream-error'];

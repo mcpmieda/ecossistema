@@ -10,6 +10,7 @@ import {
   portalHistoryRpcV1,
   portalHistoryScheduledV1,
 } from '../../server/student-portal/composition/health-history-v1';
+import { portalSchedulerLateV1 } from '../../server/student-portal/observability/health-history-v1';
 import {
   portalSignalsRpcV1,
   portalSignalsScheduledV1,
@@ -52,16 +53,24 @@ const selfMayEnqueueLiveV1 = (request: Request, response: Response): boolean => 
     /^[A-Za-z0-9_-]{43};/u.test(cookie.slice(SESSION_COOKIE_V1.name.length + 1))
   );
 };
+/** The student's own requests; the default fetch (reached only by tests) serves the same. */
+async function servePortalSelfV1(
+  request: Request,
+  env: PortalWorkerEnv & PortalCompositionEnvV1,
+  ctx: Pick<ExecutionContext, 'waitUntil'>,
+): Promise<Response> {
+  const response = await serveObservedPortalSelfV1(request, env, (promise) =>
+    ctx.waitUntil(promise),
+  );
+  if (selfMayEnqueueLiveV1(request, response))
+    ctx.waitUntil(dispatchPortalLiveEventsV1(env).catch(() => undefined));
+  return response;
+}
 export class PortalSelfEntrypoint extends WorkerEntrypoint<
   PortalWorkerEnv & PortalCompositionEnvV1
 > {
-  override async fetch(request: Request): Promise<Response> {
-    const response = await serveObservedPortalSelfV1(request, this.env, (promise) =>
-      this.ctx.waitUntil(promise),
-    );
-    if (selfMayEnqueueLiveV1(request, response))
-      this.ctx.waitUntil(dispatchPortalLiveEventsV1(this.env).catch(() => undefined));
-    return response;
+  override fetch(request: Request): Promise<Response> {
+    return servePortalSelfV1(request, this.env, this.ctx);
   }
 }
 export class PortalAdminEntrypoint extends WorkerEntrypoint<
@@ -123,32 +132,20 @@ export class PortalSchedulerEntrypoint extends WorkerEntrypoint<PortalEnvV1> {
 }
 
 /**
- * Safety net for the minute run by notas-onedrive-sync: every 5 minutes the
- * Portal's own cron looks at the last health sample that run writes; when it is older than 12
+ * Safety net for the minute run by notas-onedrive-sync: every 5 minutes the Portal's own cron looks
+ * at the last health sample that run writes (portalSchedulerLateV1); when it is older than 12
  * minutes (that Worker stopped, lost its binding or slowed its cron), the cron here runs the minute.
  */
 async function schedulerStalledV1(env: PortalEnvV1): Promise<boolean> {
   try {
-    return await portalDatabaseV1(env, 'cleanup', async (sql) => {
-      const [row] =
-        await sql.unsafe(`SELECT coalesce(max(bucket_at) < now() - interval '12 minutes', true) AS late
-        FROM system_health.portal_sample_v1`);
-      return (row as { late?: unknown } | undefined)?.late !== false;
-    });
+    return await portalDatabaseV1(env, 'cleanup', portalSchedulerLateV1);
   } catch {
     return true;
   }
 }
 // No admin RPC on the default/self capability. Population remains an explicit, separate operation.
 export default {
-  async fetch(request, env, ctx) {
-    const response = await serveObservedPortalSelfV1(request, env, (promise) =>
-      ctx.waitUntil(promise),
-    );
-    if (selfMayEnqueueLiveV1(request, response))
-      ctx.waitUntil(dispatchPortalLiveEventsV1(env).catch(() => undefined));
-    return response;
-  },
+  fetch: (request, env, ctx) => servePortalSelfV1(request, env, ctx),
   async scheduled(controller, env) {
     if (env.PORTAL_SCHEDULER === 'notas-onedrive-sync') {
       // This cron runs every 5 min (2-59/5) only as the safety net of the minute run by notas-onedrive-sync.

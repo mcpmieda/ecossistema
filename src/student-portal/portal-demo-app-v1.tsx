@@ -711,7 +711,7 @@ const EXAMPLE_CLOSINGS_V1: Record<number, ClosingV1[]> = {
     reading('T2', 'point', 0, 'weight.assessments', 'action.assessments', 'strength.all-done'),
   ],
   900005: [
-    reading('T1', 'point', 2, 'weight.activities', 'action.keep', 'strength.assessments'),
+    reading('T1', 'point', 2, 'weight.activities', 'action.catch-up', 'strength.assessments'),
     reading('T2', 'attention', 0, 'weight.assessments', 'action.assessments'),
   ],
   900006: [goodLine(2), goodLine(0, 'T2')],

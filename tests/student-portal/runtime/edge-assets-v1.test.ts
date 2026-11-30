@@ -1,43 +1,8 @@
 // @vitest-environment node
-import { readdirSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { onRequest } from '../../../workers/student-portal/edge/[[path]]';
 
 const ORIGIN = 'https://aluno.escolaieda.com';
-
-async function serve(pathname: string) {
-  const env = {
-    PORTAL_ENVIRONMENT: 'production',
-    PORTAL_ORIGIN: ORIGIN,
-    ASSETS: {
-      fetch: async () =>
-        new Response('bytes', { status: 200, headers: { 'Content-Type': 'image/webp' } }),
-    },
-  };
-  const context = { request: new Request(ORIGIN + pathname), env } as unknown as Parameters<
-    typeof onRequest
-  >[0];
-  return onRequest(context);
-}
-
-describe('student portal edge assets', () => {
-  it('serves every image the Portal bundles (regression: WebP cover and logo returned 404)', async () => {
-    const images = readdirSync('src/student-portal/assets').filter((name) =>
-      /\.[a-z0-9]+$/u.test(name),
-    );
-    expect(images.length).toBeGreaterThan(0);
-    for (const name of images) {
-      const extension = name.split('.').at(-1);
-      const response = await serve(`/assets/${name.replace(/\.[^.]+$/u, '')}-Ab12_cd.${extension}`);
-      expect(response.status, name).toBe(200);
-      expect(response.headers.get('Cache-Control')).toContain('immutable');
-    }
-  });
-
-  it('still refuses unknown asset types', async () => {
-    expect((await serve('/assets/payload-Ab12.exe')).status).toBe(404);
-  });
-});
 
 describe('student portal edge result signal (#1207 L-05)', () => {
   type Env = Record<string, unknown>;
@@ -63,17 +28,7 @@ describe('student portal edge result signal (#1207 L-05)', () => {
   });
 
   it.each([
-    ['/assets/logo-Ab12.webp', { ...base, ASSETS: assets() }, {}, 'asset', 'served', 200],
     ['/', { ...base, ASSETS: assets(200, 'text/html') }, {}, 'document', 'served', 200],
-    ['/assets/logo-Ab12.webp', { ...base, ASSETS: assets(404) }, {}, 'asset', 'asset-miss', 404],
-    [
-      '/assets/app-Ab12.js',
-      { ...base, ASSETS: assets(200, 'text/html') },
-      {},
-      'asset',
-      'asset-miss',
-      404,
-    ],
     [
       '/access',
       { ...base, ASSETS: assets(404, 'text/html') },
@@ -82,20 +37,13 @@ describe('student portal edge result signal (#1207 L-05)', () => {
       'document-miss',
       404,
     ],
-    ['/assets/logo-Ab12.webp', base, {}, 'asset', 'binding-missing', 503],
+    ['/', base, {}, 'document', 'binding-missing', 503],
+    ['/', { ...base, ASSETS: assets() }, { method: 'POST' }, 'document', 'method-rejected', 400],
     [
-      '/assets/logo-Ab12.webp',
+      '/',
       { ...base, ASSETS: assets() },
-      { method: 'POST' },
-      'asset',
-      'method-rejected',
-      400,
-    ],
-    [
-      '/assets/logo-Ab12.webp',
-      { ...base, ASSETS: assets() },
-      { headers: { 'Sec-Fetch-Site': 'cross-site' } },
-      'asset',
+      { headers: { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'iframe' } },
+      'document',
       'origin-rejected',
       403,
     ],
@@ -127,7 +75,7 @@ describe('student portal edge result signal (#1207 L-05)', () => {
       503,
     ],
     [
-      '/assets/logo-Ab12.webp',
+      '/',
       {
         ...base,
         ASSETS: {
@@ -137,7 +85,7 @@ describe('student portal edge result signal (#1207 L-05)', () => {
         },
       },
       {},
-      'asset',
+      'document',
       'upstream-error',
       503,
     ],
@@ -197,14 +145,14 @@ describe('student portal edge result signal (#1207 L-05)', () => {
   });
 
   it('keeps the response and its headers when logging fails', async () => {
-    const env = { ...base, ASSETS: assets() };
-    const quiet = await observe('/assets/logo-Ab12.webp', env);
+    const env = { ...base, ASSETS: assets(200, 'text/html') };
+    const quiet = await observe('/', env);
     const spy = vi.spyOn(console, 'info').mockImplementation(() => {
       throw new Error('sink-unavailable');
     });
     try {
       const context = {
-        request: new Request(ORIGIN + '/assets/logo-Ab12.webp'),
+        request: new Request(ORIGIN + '/'),
         env,
       } as unknown as Parameters<typeof onRequest>[0];
       const response = await onRequest(context);

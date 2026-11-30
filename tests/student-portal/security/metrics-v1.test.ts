@@ -104,8 +104,8 @@ it('accepts only the fixed live close classification (#1207)', () => {
 it('accepts only the fixed edge result classification (#1207)', () => {
   const metric = {
     event: 'student-portal-edge-result-v1',
-    family: 'asset',
-    result: 'asset-miss',
+    family: 'document',
+    result: 'document-miss',
     status: 404,
   } as const;
   expect(portalEdgeResultMetricV1.parse(metric)).toEqual(metric);
