@@ -1,5 +1,15 @@
 # Arquitetura e contratos V1
 
+## Mudanças de contrato — auditoria 2026-11-25 (grupo contratos do Portal)
+
+- ADM V1 (`admin-v1.ts`): saíram `birth-write`, `birth-batch`, a resposta `batch` e `savedBirth` (ENX-115); o parse recusa esses comandos como `invalid-request` antes da cota de escrita. `settings-set` aceita no máximo 40 ações por agenda salva; o plano derivado escola + turma/aluno pode ter até 80 (`accessScheduleV1`, BUG-023).
+- Busca por nome (`nameSearch` em V1/V2 e `search` da conciliação) recusa NUL como pedido inválido (BUG-074).
+- Visão geral V2: saiu a opção `byClass`; a resposta `overview` sempre traz `classes` (ENX-114). Uma aba aberta antes do deploy recebe `invalid-request` na Visão geral até recarregar.
+- Self (`self-v1.ts`): saiu `closingSummary`; vale só `closingSummaries`, sem trimestre repetido. `termClosingSummaryV1` exige mensagem do mesmo modo (ENX-116, BUG-118).
+- `term-closing-v1.ts`: `termClosingMessageV1` deixou de ser exportado (sem consumidor externo) e `renderTermClosingMessageV1` não muda mais a caixa da frase; toda frase do catálogo começa maiúscula (ENX-117).
+- Fixtures sintéticas do contrato saíram de `shared/` para `tests/student-portal/fixtures/contracts-fixtures-v1.ts` (ENX-245).
+- Rótulo de atividade acima de 120 caracteres chega encurtado ao Portal (`academicLabelV1`); o Banco aceita a descrição até o limite da importação, 512 (BUG-022).
+
 Na PR #1122, Self passa a ler somente edições preparadas V2 e falha fechado sem V2 ativa. A migração destrutiva `0019_remove_legacy_projection_v1.sql` remove a antiga tabela de cópias por aluno somente após o deploy do Worker; sua aplicação em produção ainda está pendente.
 
 ## Concorrência de contas — #782
@@ -84,7 +94,7 @@ Worker público/default expõe apenas rotas self e health; métodos admin não e
 | POST /api/student-portal/admin/command | adminCommandV1 → adminResponseV1 | Pages Entra platform.settings.write |
 | RPC PortalAdminEntrypoint.query/command | mesmos DTOs + TrustedAdminContextV1 | contexto exclusivo servidor Pages autenticado |
 
-Sem endpoints GET mutantes. Falha usa failureV1 e ERROR_HTTP_V1. Resposta success genérica por operação deve ser verificada contra state permitido: query accounts→accounts, sessions→sessions, birth-years→birth-years, settings→settings, publication→publication, audit→audit, audit-detail→audit-detail, health→health, links-preview→links-preview. Comandos QR→qr; birth-batch→batch; demais→committed. Falha DB não é409, mas503. Credenciais inválidas compartilham401 genérico; só QR válido determina próximo passo sem identidade. Auth max8KiB; ADM64KiB antes parse; query cursor opaco estável escopado+expiração; limite1…100 default50. Unknown keys são rejeitadas, não silently stripped. Todos responses protegidos no-store; corpo/cookie não são logados.
+Sem endpoints GET mutantes. Falha usa failureV1 e ERROR_HTTP_V1. Resposta success genérica por operação deve ser verificada contra state permitido: query accounts→accounts, sessions→sessions, birth-years→birth-years, settings→settings, publication→publication, audit→audit, audit-detail→audit-detail, health→health, links-preview→links-preview. Comandos QR→qr; demais→committed. Falha DB não é409, mas503. Credenciais inválidas compartilham401 genérico; só QR válido determina próximo passo sem identidade. Auth max8KiB; ADM64KiB antes parse; query cursor opaco estável escopado+expiração; limite1…100 default50. Unknown keys são rejeitadas, não silently stripped. Todos responses protegidos no-store; corpo/cookie não são logados.
 
 Mutações CAS verificam expectedVersion agregado e item quando aplicável; idempotencyKey é escopada por ator/operação+digest canônico. Retry mesmo payload retorna referência de resultado comprometido, outro payload409. Retenção de recibos24h (técnica); tokens/senhas não entram no recibo. Perda de resposta de ativação não armazena token para replay: desafio consumido recusa reuso; novo login seguro gera sessão. Birth batch transação por item, item sem autorização recusado, sem lost update; outerVersion identifica revisão do lote/escopo. QR batch limitado100 e escopo/classe rechecados; resposta somente operador autorizado. Efeito imediato e encerramento exigem confirmação do escopo atual, não booleano sem preview/contagem.
 

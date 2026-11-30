@@ -7,7 +7,7 @@ import {
   disclosureAtV1,
   publicationRestrictionV1,
 } from '../../../../src/features/student-portal-admin/publication/publication-values-v1';
-import { SYNTHETIC_ID_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_ID_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { settingsFixtureV1, SETTINGS_CLASS_V1, SETTINGS_SCHOOL_V1 } from '../settings/fixtures-v1';
 import {
   PUBLICATION_META_V1,

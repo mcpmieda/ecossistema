@@ -511,7 +511,7 @@ it('adds the Fechamento do trimestre from the newest edition only when the polic
     const closed = await self();
     const closing = closed?.subjects.find((subject) => subject.closings)?.closings?.[0];
     expect(closing).toMatchObject({ period: 'T1', mode: 'conclusion' });
-    expect(closed?.closingSummary).toMatchObject({ period: 'T1', mode: 'conclusion' });
+    expect(closed?.closingSummaries?.at(-1)).toMatchObject({ period: 'T1', mode: 'conclusion' });
     expect(JSON.stringify(closed?.subjects.map((subject) => subject.closings))).not.toMatch(
       /"value"|8\.001/u,
     );
@@ -523,7 +523,7 @@ it('adds the Fechamento do trimestre from the newest edition only when the polic
         .flatMap((subject) => subject.closings ?? [])
         .every((item) => item.mode === 'progress'),
     ).toBe(true);
-    expect(progress?.closingSummary?.mode ?? 'progress').toBe('progress');
+    expect(progress?.closingSummaries?.at(-1)?.mode ?? 'progress').toBe('progress');
   } finally {
     await policy({ showTermClosing: false, termClosingConclusive: true });
   }

@@ -8,7 +8,7 @@ import {
   periodDisclosureV1,
   sessionExpiryV1,
 } from '../../../server/student-portal/policies/calendar-v1';
-import { SYNTHETIC_SELF_V1 } from '../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_SELF_V1 } from '../fixtures/contracts-fixtures-v1';
 import type { SelfResponseV1 } from '../../../shared/student-portal-contracts/self-v1';
 
 function policy(): ReturnType<typeof initialPolicyDefaultsV1> {

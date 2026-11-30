@@ -59,7 +59,11 @@ export const reconciliationRequestV1 = z.discriminatedUnion('operation', [
       operation: z.literal('list'),
       cursor: z.string().max(2000).nullable().default(null),
       classId: z.number().int().positive().nullable().default(null),
-      search: z.string().max(200).default(''),
+      search: z
+        .string()
+        .max(200)
+        .refine((value) => !value.includes('\0'), 'Invalid search')
+        .default(''),
       limit: z.number().int().min(1).max(100).default(50),
     })
     .strict(),

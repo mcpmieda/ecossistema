@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { studentUidV1, studentIdentityRequestV1 } from '../student-identity/student-identity-v1';
-import { photoWriteCommandV1, PhotoWriteErrorV1 } from './write-v1';
+import {
+  assertPhotoVariantsV1,
+  photoWriteCommandV1,
+  PhotoWriteErrorV1,
+  samePhotoCommandV1,
+} from './write-v1';
+import { PHOTO_AVATAR_MAX_BYTES_V1 } from './crop-v1';
+import { STUDENT_PHOTO_MAX_BYTES_V1 } from './portrait-v1';
 import {
   photoPreviewApprovalV1,
   photoQualitiesV1,
@@ -23,17 +30,21 @@ export interface PhotoByteImagesV1 {
   portrait: Uint8Array | null;
   avatar: Uint8Array | null;
 }
+const MAX_BYTES = {
+  portrait: STUDENT_PHOTO_MAX_BYTES_V1,
+  avatar: PHOTO_AVATAR_MAX_BYTES_V1,
+} as const;
 const photoWireImagesV1 = z
   .object({
     portrait: z
       .string()
       .min(28)
-      .max(4 * Math.ceil(131072 / 3))
+      .max(4 * Math.ceil(MAX_BYTES.portrait / 3))
       .nullable(),
     avatar: z
       .string()
       .min(28)
-      .max(4 * Math.ceil(65536 / 3))
+      .max(4 * Math.ceil(MAX_BYTES.avatar / 3))
       .nullable(),
   })
   .strict();
@@ -51,7 +62,7 @@ export const photoAdminPreviewRequestV1 = z
     try {
       if (value.command.kind === 'remove') throw new PhotoWriteErrorV1('invalid');
       assertPhotoQualitiesV1(value.command, value.qualities);
-      assertPresence(value.command.kind, value.images);
+      assertPhotoVariantsV1(value.command.kind, value.images);
     } catch {
       ctx.addIssue({ code: 'custom', message: 'Invalid preview request' });
     }
@@ -61,10 +72,10 @@ export const photoAdminSaveRequestV1 = z
   .strict()
   .superRefine((value, ctx) => {
     try {
-      assertPresence(value.command.kind, value.images);
+      assertPhotoVariantsV1(value.command.kind, value.images);
       if ((value.command.kind === 'remove') !== (value.approval === null))
         throw new PhotoWriteErrorV1('invalid');
-      if (value.approval && !sameCommand(value.command, value.approval.command))
+      if (value.approval && !samePhotoCommandV1(value.command, value.approval.command))
         throw new PhotoWriteErrorV1('conflict');
     } catch {
       ctx.addIssue({ code: 'custom', message: 'Invalid save request' });
@@ -116,21 +127,6 @@ export const photoAdminResponseV1 = z.discriminatedUnion('state', [
 ]);
 export type PhotoAdminResponseV1 = z.infer<typeof photoAdminResponseV1>;
 
-export function sameCommand(
-  a: z.infer<typeof photoWriteCommandV1>,
-  b: z.infer<typeof photoWriteCommandV1>,
-): boolean {
-  return (
-    a.requestId === b.requestId && a.expectedRevision === b.expectedRevision && a.kind === b.kind
-  );
-}
-function assertPresence(kind: string, images: PhotoWireImagesV1): void {
-  if (
-    (kind === 'replace') !== (images.portrait !== null) ||
-    (kind !== 'remove') !== (images.avatar !== null)
-  )
-    throw new PhotoWriteErrorV1('invalid');
-}
 export function clearPhotoBytesV1(images: PhotoByteImagesV1): void {
   images.portrait?.fill(0);
   images.avatar?.fill(0);
@@ -145,8 +141,8 @@ function encode(bytes: Uint8Array, max: number): string {
 }
 export function encodePhotoBytesV1(images: PhotoByteImagesV1): PhotoWireImagesV1 {
   return {
-    portrait: images.portrait === null ? null : encode(images.portrait, 131072),
-    avatar: images.avatar === null ? null : encode(images.avatar, 65536),
+    portrait: images.portrait === null ? null : encode(images.portrait, MAX_BYTES.portrait),
+    avatar: images.avatar === null ? null : encode(images.avatar, MAX_BYTES.avatar),
   };
 }
 export function decodePhotoBytesV1(input: unknown): PhotoByteImagesV1 {
@@ -156,9 +152,8 @@ export function decodePhotoBytesV1(input: unknown): PhotoByteImagesV1 {
     for (const variant of ['portrait', 'avatar'] as const) {
       const encoded = wire[variant];
       if (encoded === null) continue;
-      const text = atob(encoded),
-        max = variant === 'portrait' ? 131072 : 65536;
-      if (text.length < 20 || text.length > max || btoa(text) !== encoded)
+      const text = atob(encoded);
+      if (text.length < 20 || text.length > MAX_BYTES[variant] || btoa(text) !== encoded)
         throw new PhotoWriteErrorV1('invalid');
       result[variant] = Uint8Array.from(text, (value) => value.codePointAt(0)!);
     }

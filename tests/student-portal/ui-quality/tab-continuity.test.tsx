@@ -6,7 +6,7 @@ import { usePortalAdminIdentityV1 } from '../../../src/features/student-portal-a
 import { StudentPortalAdminPage } from '../../../src/features/student-portal-admin/student-portal-admin-page';
 import { ReconciliationSurfaceV1 } from '../../../src/features/student-portal-admin/reconciliation-surface-v1';
 import { PortalClientErrorV1 } from '../../../src/features/student-portal/shared/transport-v1';
-import { SYNTHETIC_QR_V1 } from '../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_QR_V1 } from '../fixtures/contracts-fixtures-v1';
 import { clientFixtureV1 } from '../ui/auth/fixtures-v1';
 import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
 import { opJsonV1, operationsMockV1 } from '../ui/overview/fixtures-v1';

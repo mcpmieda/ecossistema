@@ -6,7 +6,7 @@ import {
 } from '../../../../src/features/student-portal/auth/student-session-v1';
 import type { PortalLoadStateV1 } from '../../../../src/features/student-portal/shared/latest-request-v1';
 import { PortalClientErrorV1 } from '../../../../src/features/student-portal/shared/transport-v1';
-import { SYNTHETIC_SELF_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_SELF_V1 } from '../../fixtures/contracts-fixtures-v1';
 import type { SelfResponseV1 } from '../../../../shared/student-portal-contracts/self-v1';
 import { clientFixtureV1, NOW, SESSION } from './fixtures-v1';
 beforeEach(() => {

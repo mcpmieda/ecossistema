@@ -10,7 +10,7 @@ import { StudentSessionsV1 } from '../../src/features/student-portal-admin/sessi
 import { LiveRefreshAutomaticV1Provider } from '../../src/shared/live-data/live-refresh-scope-v1';
 import { createPortalAdminClientV1 } from '../../src/features/student-portal-admin/shared/admin-client-v1';
 import type { AdminQueryV1 } from '../../shared/student-portal-contracts/admin-v1';
-import { SYNTHETIC_ID_V1 } from '../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_ID_V1 } from '../student-portal/fixtures/contracts-fixtures-v1';
 import { SETTINGS_CLASS_V1, settingsFixtureV1 } from '../student-portal/ui/settings/fixtures-v1';
 import {
   PUBLICATION_META_V1,

@@ -9,6 +9,7 @@ import {
   eligibilitySchemaV1,
 } from '../../../shared/gradebook-contracts/student-portal/eligibility-v1';
 import {
+  academicLabelV1,
   academicMarkSchemaV1,
   academicStudentSchemaV1,
 } from '../../../shared/gradebook-contracts/student-portal/academic-student-reader-v1';
@@ -120,6 +121,11 @@ describe('official academic values and PA compatibility', () => {
     expect(academicMarkSchemaV1.parse({ kind: 'absent' })).not.toEqual(score);
     expect(academicMarkSchemaV1.safeParse({ ...score, maximumMilli: 0 }).success).toBe(false);
     expect(academicMarkSchemaV1.safeParse({ ...score, valueMilli: 0.1 }).success).toBe(false);
+  });
+  it('shortens a long label to the Portal limit without splitting a character', () => {
+    expect(academicLabelV1('A'.repeat(120))).toBe('A'.repeat(120));
+    expect(academicLabelV1('A'.repeat(200))).toBe(`${'A'.repeat(119)}…`);
+    expect(academicLabelV1(`${'A'.repeat(118)}😀B`)).toBe(`${'A'.repeat(118)}…`);
   });
   it.each(['nc', 'rr', 'recovery-pending'])('accepts %s only in REC periods', (kind) => {
     const subject = { ...student.subjects[0], periods: [{ period: 'REC1', final: { kind } }] };

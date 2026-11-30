@@ -456,9 +456,7 @@ function SummaryV1({
   );
   const peekPeriod = periodDrag.peek === null ? undefined : neighbourPeriod(periodDrag.peek);
   // Each trimester tab shows its own summary, never another trimester's.
-  const activeSummary =
-    data.closingSummaries?.find((summary) => summary.period === active) ??
-    (data.closingSummary?.period === active ? data.closingSummary : undefined);
+  const activeSummary = data.closingSummaries?.find((summary) => summary.period === active);
 
   return (
     <div className="pa-workspace-view">

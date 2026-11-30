@@ -38,6 +38,7 @@ import {
   performanceAnalysisMatchesV3,
 } from '../../../shared/gradebook-contracts/performance/performance-analysis-v3';
 import { readFileSync } from 'node:fs';
+import { INSTRUMENT_DESCRIPTION_MAX_CHARS_V9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import { gzipSync } from 'node:zlib';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -410,6 +411,31 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
       );
     } finally {
       await pg.exec('DELETE FROM gradebook.instrumento WHERE id=9901');
+    }
+  });
+  it('keeps the longest activity description the import accepts in a cell detail', async () => {
+    const description = 'D'.repeat(INSTRUMENT_DESCRIPTION_MAX_CHARS_V9);
+    await pg.exec(
+      `INSERT INTO gradebook.instrumento (id,oferta_id,trimestre,slot,maximo,descricao) VALUES (9902,10,1,12,1000,'${description}')`,
+    );
+    try {
+      const result = await service().execute({
+        transportVersion: 2,
+        operation: 'cell-detail',
+        year: 2026,
+        classId: 10,
+        period: 1,
+        mode: 'regular',
+        studentId: 2,
+        offerId: 10,
+      });
+      if (result.state !== 'ready' || result.operation !== 'cell-detail')
+        throw new Error(JSON.stringify(result));
+      expect(result.terms[0].instruments.find((instrument) => instrument.slot === 12)?.label).toBe(
+        description,
+      );
+    } finally {
+      await pg.exec('DELETE FROM gradebook.instrumento WHERE id=9902');
     }
   });
   it('loads the student trajectory without a matrix for other students', async () => {

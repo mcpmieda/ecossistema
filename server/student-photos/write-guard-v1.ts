@@ -9,9 +9,9 @@ import {
   photoWriteReceiptV1,
   assertPhotoWritePlanV1,
   PhotoWriteErrorV1,
+  samePhotoMetadataV1,
   type PhotoWriteContextV1,
 } from '../../shared/student-photos/write-v1';
-import { samePhotoMetadataV1 } from '../../shared/student-photos/preview-v1';
 import type { PhotoWriteDatabaseV1, PhotoWriteQueryV1 } from './write-repository-v1';
 
 const transferSchema = z.discriminatedUnion('kind', [

@@ -87,7 +87,7 @@ import {
 } from '../../shared/student-photos/avatar-batch-v1';
 import { photoImageUrlV1 } from '../../shared/student-photos/catalog-v1';
 import type { PhotoAdminSubjectV1 } from '../../shared/student-photos/admin-http-v1';
-import { SYNTHETIC_QR_V1 } from '../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_QR_V1 } from '../../tests/student-portal/fixtures/contracts-fixtures-v1';
 import syntheticPortraitWebp from './assets/synthetic-student-portrait.webp';
 import '../styles.css';
 import { scalarTextV1 } from '../../shared/scalar-text-v1';
@@ -824,16 +824,12 @@ async function previewSchoolQueryV1(
         ...response,
         observedAt,
         counts: previewOverviewCountsV1(accounts),
-        ...(query.byClass
-          ? {
-              classes: classIds.map((classId) => ({
-                classId,
-                counts: previewOverviewCountsV1(
-                  accounts.filter((account) => account.classId === classId),
-                ),
-              })),
-            }
-          : {}),
+        classes: classIds.map((classId) => ({
+          classId,
+          counts: previewOverviewCountsV1(
+            accounts.filter((account) => account.classId === classId),
+          ),
+        })),
       });
     }
   }

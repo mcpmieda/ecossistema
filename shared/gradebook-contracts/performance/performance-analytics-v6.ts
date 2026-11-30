@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { INSTRUMENT_DESCRIPTION_MAX_CHARS_V9 } from '../imports/import-persistence-transport-v9';
 import { performanceLearningSchemaV1 } from './performance-learning-v1';
 import {
   performanceRequestSchemaV2,
@@ -138,7 +139,7 @@ const instrument = z
     key: z.string().regex(/^\d+:[123]:\d+$/u),
     term,
     slot: z.number().int().min(1).max(20),
-    label: z.string().min(1).max(500),
+    label: z.string().min(1).max(INSTRUMENT_DESCRIPTION_MAX_CHARS_V9),
     maximumMilli: metric,
     stats,
     coverage,

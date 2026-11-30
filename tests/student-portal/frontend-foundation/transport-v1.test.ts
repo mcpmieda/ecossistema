@@ -12,7 +12,7 @@ import {
 } from '../../../src/features/student-portal/shared/transport-v1';
 import { sessionResponseV1 } from '../../../shared/student-portal-contracts/auth-v1';
 import { ACCESS_CLOSED_ACCEPT_HEADER_V1 } from '../../../shared/student-portal-contracts/auth-v1';
-import { SYNTHETIC_QR_V1 } from '../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_QR_V1 } from '../fixtures/contracts-fixtures-v1';
 
 const id = '11111111-1111-4111-8111-111111111111';
 const session = {

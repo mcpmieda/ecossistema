@@ -580,7 +580,7 @@ describe('Relatório do trimestre summary on the Boletim', () => {
   };
 
   it('shows a trimester summary only on its own tab', async () => {
-    const data = { ...withT2(), closingSummary: summary('T2') };
+    const data = { ...withT2(), closingSummaries: [summary('T2')] };
     render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
     expect(screen.queryByText(/Relatório do 2º trimestre/u)).toBeNull();
     await userEvent.setup().click(screen.getByRole('tab', { name: /^2º Trimestre/u }));
@@ -588,11 +588,7 @@ describe('Relatório do trimestre summary on the Boletim', () => {
   });
 
   it('uses the per-trimester summaries when the server sends them', async () => {
-    const data = {
-      ...withT2(),
-      closingSummary: summary('T2'),
-      closingSummaries: [summary('T1'), summary('T2')],
-    };
+    const data = { ...withT2(), closingSummaries: [summary('T1'), summary('T2')] };
     render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
     expect(screen.getByText(/Relatório do 1º trimestre/u)).toBeTruthy();
     expect(screen.queryByText(/Relatório do 2º trimestre/u)).toBeNull();

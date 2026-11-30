@@ -4,6 +4,7 @@ import {
   assessmentNamesSchemaV1,
 } from '../../../shared/gradebook-contracts/settings/assessment-names-v1';
 import {
+  academicLabelV1,
   academicStudentSchemaV1,
   type AcademicStudentReaderV1,
   type AcademicStudentV1,
@@ -423,7 +424,7 @@ export class AcademicStudentReaderPostgresV1
             )
             .map((item) => ({
               assessmentId: item.id,
-              label: assessmentLabelV1(item.slot, term, names, item.label),
+              label: academicLabelV1(assessmentLabelV1(item.slot, term, names, item.label)),
               // The parallel exam has no maximum of its own: it stands in for AV1+AV2, so the
               // engine grades it against their combined maximum and the student sees that one.
               mark: mark(

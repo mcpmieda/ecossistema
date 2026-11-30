@@ -11,6 +11,8 @@ import {
   type PhotoVariantMetadataV1,
   type PhotoWriteReceiptV1,
 } from '../../shared/student-photos/write-v1';
+import { PHOTO_AVATAR_MAX_BYTES_V1 } from '../../shared/student-photos/crop-v1';
+import { STUDENT_PHOTO_MAX_BYTES_V1 } from '../../shared/student-photos/portrait-v1';
 import type { PhotoWriteRepositoryV1 } from './write-repository-v1';
 
 export type PhotoVariantV1 = 'portrait' | 'avatar';
@@ -73,7 +75,7 @@ export function assertPhotoByteBudgetV1(bytes: Uint8Array, variant: PhotoVariant
   if (
     !(bytes instanceof Uint8Array) ||
     bytes.length < 20 ||
-    bytes.length > (variant === 'portrait' ? 131072 : 65536)
+    bytes.length > (variant === 'portrait' ? STUDENT_PHOTO_MAX_BYTES_V1 : PHOTO_AVATAR_MAX_BYTES_V1)
   )
     throw new PhotoWriteErrorV1('invalid');
 }

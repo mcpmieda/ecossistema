@@ -7,7 +7,7 @@ import {
 import { applyPublishedVisibilityV1 } from '../../../server/student-portal/policies/calendar-v1';
 import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
 import { selfResponseV1 } from '../../../shared/student-portal-contracts/self-v1';
-import { SYNTHETIC_SELF_V1 } from '../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_SELF_V1 } from '../fixtures/contracts-fixtures-v1';
 import {
   PARALLEL_ACCOUNT_848,
   PARALLEL_VERSION_848,

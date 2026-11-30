@@ -36,7 +36,7 @@ import {
   SYNTHETIC_ID_V1 as id,
   SYNTHETIC_QR_V1 as qr,
   SYNTHETIC_SELF_V1 as self,
-} from '../../../shared/student-portal-contracts/fixtures-v1';
+} from '../fixtures/contracts-fixtures-v1';
 
 const meta = { contractVersion: 1, expectedVersion: 0, idempotencyKey: id };
 const scope = { kind: 'account', academicYear: 2026, accountId: id };
@@ -332,35 +332,54 @@ describe('Portal V1 calendar, inheritance and birth', () => {
     'rejects incomplete/implausible birth %s',
     (year) => expect(birthYearV1.safeParse(year).success).toBe(false),
   );
-  it('distinguishes explicit clear, confirmed and test data; rejects duplicate batch', () => {
-    const item = {
-      action: 'set',
-      accountId: id,
-      expectedVersion: 0,
-      year: '2001',
-      confirmation: 'unconfirmed-test',
-    };
-    expect(adminCommandV1.safeParse({ ...meta, operation: 'birth-write', item }).success).toBe(
-      true,
-    );
-    expect(
+  it('limits each saved agenda to 40 actions, while a derived plan may hold both levels', () => {
+    const events = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        at: new Date(Date.parse(at) + index * 3_600_000).toISOString(),
+        action: index % 2 === 0 ? 'open' : 'close',
+      }));
+    const set = (patch: Record<string, unknown>) =>
       adminCommandV1.safeParse({
         ...meta,
-        operation: 'birth-write',
-        item: { action: 'clear', accountId: id, expectedVersion: 0 },
-      }).success,
-    ).toBe(true);
+        operation: 'settings-set',
+        scope,
+        value: patch,
+        acknowledgeImmediateEffect: true,
+      }).success;
+    expect(set({ accessEnabled: false, accessSchedule: events(40) })).toBe(true);
+    expect(set({ accessEnabled: false, accessSchedule: events(41) })).toBe(false);
+    const agenda = { enabled: false, schedule: events(41) };
+    expect(set({ calendar: { ...EMPTY_CALENDAR_V1, finalAgenda: agenda } })).toBe(false);
+    const periods = {
+      T1: agenda,
+      T2: agenda,
+      T3: agenda,
+      REC1: agenda,
+      REC2: agenda,
+      REC3: agenda,
+    };
     expect(
-      adminCommandV1.safeParse({ ...meta, operation: 'birth-write', item: { ...item, year: '' } })
-        .success,
+      set({ calendar: { ...EMPTY_CALENDAR_V1, disclosure: { mode: 'agenda', periods } } }),
     ).toBe(false);
+    expect(settingsOverrideV1.safeParse({ accessSchedule: events(80) }).success).toBe(true);
+  });
+  it('refuses a name search with NUL before it reaches the database', () => {
+    const query = { contractVersion: 1, operation: 'accounts', scope, page: {} };
+    expect(adminQueryV1.safeParse({ ...query, nameSearch: 'ana' }).success).toBe(true);
+    expect(adminQueryV1.safeParse({ ...query, nameSearch: 'a\0b' }).success).toBe(false);
+  });
+  it('no longer accepts the retired manual birth commands', () => {
+    const item = { action: 'clear', accountId: id, expectedVersion: 0 };
+    expect(adminCommandV1.safeParse({ ...meta, operation: 'birth-write', item }).success).toBe(
+      false,
+    );
     expect(
       adminCommandV1.safeParse({
         ...meta,
         operation: 'birth-batch',
         classId: 1,
-        expectedCount: 2,
-        items: [item, item],
+        expectedCount: 1,
+        items: [item],
         confirmed: true,
       }).success,
     ).toBe(false);
@@ -404,14 +423,6 @@ describe('Portal V1 admin and self privacy', () => {
         confirmed: true,
       },
       { ...meta, operation: 'qr-batch', classId: 1, accountIds: [id], confirmed: true },
-      {
-        ...meta,
-        operation: 'birth-batch',
-        classId: 1,
-        expectedCount: 1,
-        items: [{ action: 'clear', accountId: id, expectedVersion: 0 }],
-        confirmed: true,
-      },
     ];
     for (const command of commands) {
       expect(adminCommandV1.safeParse(command).success, command.operation).toBe(true);
@@ -504,12 +515,6 @@ describe('Portal V1 admin and self privacy', () => {
         version: 1,
       },
       { ...envelope, state: 'qr', cards: [{ mode: 'qr-only', accountId: id, qr }], version: 1 },
-      {
-        ...envelope,
-        state: 'batch',
-        operationId: id,
-        items: [{ accountId: id, state: 'conflict', version: 1 }],
-      },
       { ...envelope, state: 'audit-detail', event, ip: null, ipExpiresAt: null },
     ];
     for (const response of responses) {

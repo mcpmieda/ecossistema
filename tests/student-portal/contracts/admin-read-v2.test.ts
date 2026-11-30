@@ -25,6 +25,16 @@ const response = {
   lastAuthenticationWindowMonths: 12,
 };
 describe('opt-in administrative read contract', () => {
+  it('refuses a name search with NUL in every read that searches by name', () => {
+    for (const operation of ['accounts-read', 'overview', 'customizations-read']) {
+      expect(adminReadQueryV2.safeParse({ ...query, operation, nameSearch: 'ana' }).success).toBe(
+        true,
+      );
+      expect(adminReadQueryV2.safeParse({ ...query, operation, nameSearch: 'a\0b' }).success).toBe(
+        false,
+      );
+    }
+  });
   it('requires authoritative session time/status and forbids filters that hide revocation members', () => {
     const sessions = { ...query, operation: 'sessions-read' };
     expect(adminReadQueryV2.safeParse(sessions).success).toBe(true);

@@ -120,7 +120,7 @@ Baseline H main5699a8ac69687920c6319a325444159ac1334669: verify1691PASS+3skips h
 
 O smoke local I utiliza seal verificado do ADM com identidade inteiramente sintÃ©tica, WorkerEntrypoint real, binding Hyperdrive local e student_portal_app: nascimento/QR/ativaÃ§Ã£o/cookie/me/logout e cron. NÃ£o chama isso de Entra real. boundaries-v1.test.ts usa mock sÃ³ para provar que requisiÃ§Ã£o negada nÃ£o abre conexÃ£o; nÃ£o sustenta aceite de banco. O registro abaixo Ã© a matriz original de requisitos da #702, cujos testes posteriores estÃ£o agora nos mÃ³dulos correspondentes.
 
-Suite executÃ¡vel #702: tests/student-portal/contracts/contracts-v1.test.ts. Fixtures inventadas em shared/student-portal-contracts/fixtures-v1.ts; nÃ£o derivadas da massa real. O nome e resultado da execuÃ§Ã£o efetiva/commit/ambiente vÃ£o no handoff #702. A tabela distingue contrato testÃ¡vel aqui e prova de implementaÃ§Ã£o futura: nÃ£o sÃ£o equivalentes.
+Suite executÃ¡vel #702: tests/student-portal/contracts/contracts-v1.test.ts. Fixtures inventadas em tests/student-portal/fixtures/contracts-fixtures-v1.ts; nÃ£o derivadas da massa real. O nome e resultado da execuÃ§Ã£o efetiva/commit/ambiente vÃ£o no handoff #702. A tabela distingue contrato testÃ¡vel aqui e prova de implementaÃ§Ã£o futura: nÃ£o sÃ£o equivalentes.
 
 | Requisito / origem | Testes #702 | Prova posterior |
 |---|---|---|

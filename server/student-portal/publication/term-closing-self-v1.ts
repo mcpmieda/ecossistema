@@ -97,8 +97,8 @@ export function buildTermClosingsV1(input: {
     if (kept.length) inScope.set(subjectId, kept);
   }
   const closings = assignTermClosingVariantsV1(input.studentKey, inScope);
-  // One summary per trimester that has closings, oldest first; `summary` stays the most recent
-  // for pages that only know the single field.
+  // One summary per trimester that has closings, oldest first; `summary` is the most recent, for
+  // the admin preview.
   const summaries = periods
     .map((period) => termClosingSummaryV1(input.studentKey, period, closings, mode))
     .filter((summary): summary is NonNullable<typeof summary> => summary !== undefined);
@@ -118,7 +118,7 @@ export function attachTermClosingsV1(input: {
 }): SelfResponseV1 {
   const { projection } = input;
   if (input.targets.periods.length === 0) return projection;
-  const { closings, summary, summaries } = buildTermClosingsV1(input);
+  const { closings, summaries } = buildTermClosingsV1(input);
   if (closings.size === 0) return projection;
 
   const bySubject = new Map(projection.subjects.map((subject) => [subject.subjectId, subject]));
@@ -142,7 +142,6 @@ export function attachTermClosingsV1(input: {
     ...projection,
     state: subjects.length ? 'ready' : 'no-publication',
     subjects,
-    ...(summary ? { closingSummary: summary } : {}),
     ...(summaries.length ? { closingSummaries: summaries } : {}),
   });
 }

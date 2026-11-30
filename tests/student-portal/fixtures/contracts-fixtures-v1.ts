@@ -1,11 +1,12 @@
-import { SCHOOL_TIME_ZONE_V1 } from '../school-time-zone-v1';
+import { SCHOOL_TIME_ZONE_V1 } from '../../../shared/school-time-zone-v1';
 import type { z } from 'zod';
-import type { calendarV1 } from './policy-v1';
-import type { SelfResponseV1 } from './self-v1';
+import { PORTAL_ORIGIN_V1 } from '../../../shared/student-portal-contracts/core-v1';
+import type { calendarV1 } from '../../../shared/student-portal-contracts/policy-v1';
+import type { SelfResponseV1 } from '../../../shared/student-portal-contracts/self-v1';
 
 // Invented examples; never generated from school records. Not runtime seed data.
 export const SYNTHETIC_ID_V1 = '11111111-1111-4111-8111-111111111111';
-export const SYNTHETIC_QR_V1 = `https://aluno.escolaieda.com/access#v1.${'a'.repeat(43)}.1.${'b'.repeat(43)}`;
+export const SYNTHETIC_QR_V1 = `${PORTAL_ORIGIN_V1}/access#v1.${'a'.repeat(43)}.1.${'b'.repeat(43)}`;
 export const EMPTY_CALENDAR_V1: z.infer<typeof calendarV1> = {
   timezone: SCHOOL_TIME_ZONE_V1,
   enrollmentStartsAt: null,

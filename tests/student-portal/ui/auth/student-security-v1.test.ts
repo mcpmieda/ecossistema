@@ -14,7 +14,7 @@ import {
   PortalClientErrorV1,
 } from '../../../../src/features/student-portal/shared/transport-v1';
 import { createPortalSelfClientV1 } from '../../../../src/features/student-portal/shared/self-client-v1';
-import { SYNTHETIC_SELF_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_SELF_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { clientFixtureV1, NOW, SESSION } from './fixtures-v1';
 
 class Socket implements StudentSecuritySocketV1 {

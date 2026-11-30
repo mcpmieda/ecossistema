@@ -24,11 +24,9 @@ Leituras do mesmo contexto atualizam dados sem remontar por `readAt`: seleção,
 
 Conselho, configurações e demais editores suspendem a aplicação de leituras enquanto houver valor digitado, revisão sensível ou comando em curso. O conflito é local e mantém o rascunho. Em Boletins, somente a prévia acompanha a fonte; emissão e reimpressão continuam usando o snapshot imutável.
 
-## Confirmação rápida de nascimento
+## Confirmação rápida de nascimento (retirada)
 
-O comando `birth-write` aceita `includeSavedBirth: true`. Servidores compatíveis podem devolver, depois do commit, apenas `accountId`, `classId`, `accountVersion`, `version`, `year` e `confirmation`, lidos dentro da transação. A ausência do campo preserva clientes antigos e aciona uma única leitura de reconciliação, nunca outra gravação. Replay após mudança posterior omite snapshot superado.
-
-O editor só aplica a confirmação quando conta/versões correspondem e não substitui um rascunho mais novo. `unconfirmed-test` continua explícito e nunca vira confirmação institucional automaticamente.
+O comando `birth-write`, a opção `includeSavedBirth` e o campo de resposta `savedBirth` saíram do contrato ADM (auditoria 2026-11-25, ENX-115): o nascimento vem do relatório pela conciliação e a ficha é somente leitura.
 
 ## Origem recuperada e autoria desta entrega
 

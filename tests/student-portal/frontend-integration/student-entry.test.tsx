@@ -8,7 +8,7 @@ import {
   SYNTHETIC_ID_V1,
   SYNTHETIC_QR_V1,
   SYNTHETIC_SELF_V1,
-} from '../../../shared/student-portal-contracts/fixtures-v1';
+} from '../fixtures/contracts-fixtures-v1';
 import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
 
 const json = (body: unknown, status = 200) =>

@@ -1,6 +1,7 @@
 export const PHOTO_SOURCE_MAX_BYTES_V1 = 12 * 1024 * 1024;
 const PHOTO_SOURCE_MAX_PIXELS_V1 = 24_000_000;
 export const PHOTO_AVATAR_MAX_BYTES_V1 = 64 * 1024;
+export const PHOTO_AVATAR_MAX_SIDE_V1 = 320;
 export type PhotoKindV1 = 'portrait' | 'avatar';
 export interface PhotoSizeV1 {
   width: number;
@@ -69,7 +70,7 @@ export function photoGeometryV1(
   const unit =
     kind === 'portrait'
       ? Math.floor(Math.min(width / 3, height / 4, portraitWidth / 3))
-      : Math.floor(Math.min(width, height, 320));
+      : Math.floor(Math.min(width, height, PHOTO_AVATAR_MAX_SIDE_V1));
   if (unit < 1) throw new PhotoPreparationErrorV1('dimensions');
   return {
     crop,

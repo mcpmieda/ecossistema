@@ -24,7 +24,16 @@ export const academicMarkSchemaV1 = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('recovery-pending') }).strict(),
 ]);
 const id = z.number().int().positive().safe();
-const label = z.string().min(1).max(120);
+const ACADEMIC_LABEL_MAX_V1 = 120;
+const label = z.string().min(1).max(ACADEMIC_LABEL_MAX_V1);
+/** Display only: a longer BN description is shortened; identity and calculation never use it. */
+export function academicLabelV1(value: string): string {
+  if (value.length <= ACADEMIC_LABEL_MAX_V1) return value;
+  let end = ACADEMIC_LABEL_MAX_V1 - 1;
+  const last = value.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) end -= 1;
+  return `${value.slice(0, end)}…`;
+}
 export const academicSubjectSchemaV1 = z
   .object({
     subjectId: id,

@@ -1,6 +1,6 @@
 # Leituras administrativas V2 — handoff #746
 
-As leituras optam por `contractVersion: 2` no endpoint ADM existente. V1 continua estrita e disponível, inclusive comandos, CAS, birth-batch e audit-detail com capacidade de escrita. Falhas continuam no envelope FailureV1. A integração do consumer pertence a #757.
+As leituras optam por `contractVersion: 2` no endpoint ADM existente. V1 continua estrita e disponível, inclusive comandos, CAS e audit-detail com capacidade de escrita. Falhas continuam no envelope FailureV1. A integração do consumer pertence a #757.
 
 - Catálogo: `adminClassCatalogRequestV2` consome o serviço BN operacional V2 existente, com ano 2026 explícito. Percorrer nextOffset até null; inclui turmas sem vínculo/conta. Não derivar filtros da página de contas. O endpoint BN verifica sua própria sessão/capacidade. Nenhum grant ou contrato BN novo.
 - `accounts-read`: páginas padrão 50/máximo 100, ordenadas pelo nome normalizado em português e UUID como desempate, cursor assinado por ator, versão, operação, filtros, limite e TTL. `birth-years` usa a mesma ordem para preservar páginas pareadas no Nascimento/QR. Filtros de nome são literais, sem curingas. A leitura usa transação REPEATABLE READ READ ONLY. Mudanças entre páginas permanecem sujeitas ao estado corrente; não é exportação com snapshot durável.

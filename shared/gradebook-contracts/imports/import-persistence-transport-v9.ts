@@ -419,12 +419,16 @@ function validUnavailableSlots(input: unknown): boolean {
   return true;
 }
 
+/** Longest activity description (sheet header) an import accepts; every reader must allow it. */
+export const INSTRUMENT_DESCRIPTION_MAX_CHARS_V9 = 512;
+
 function validInstrument(value: unknown, slots: Set<number>): boolean {
   if (!Array.isArray(value) || (value.length !== 2 && value.length !== 3)) return false;
   const slot = value[0];
   if (!Number.isSafeInteger(slot) || !SLOTS.has(slot) || slots.has(slot)) return false;
   if (value[1] !== null && (!validCanonicalInteger(value[1]) || value[1] <= 0)) return false;
-  if (value[2] !== undefined && !nonEmptyText(value[2], 512)) return false;
+  if (value[2] !== undefined && !nonEmptyText(value[2], INSTRUMENT_DESCRIPTION_MAX_CHARS_V9))
+    return false;
   slots.add(slot);
   return true;
 }

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AdminCommandV1 } from '../../../../shared/student-portal-contracts/admin-v1';
 import type { ShiftSummaryV1 } from '../../../../shared/student-portal-contracts/admin-read-v2';
 import type { EffectiveSettingsV1 } from '../../../../shared/student-portal-contracts/policy-v1';
-import { SYNTHETIC_ID_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_ID_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { StudentPoliciesV1 } from '../../../../src/features/student-portal-admin/settings/student-policies-v1';
 import {
   PolicyScopeTabsV1,

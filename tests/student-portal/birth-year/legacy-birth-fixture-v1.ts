@@ -1,12 +1,13 @@
-// Synthetic historical fixture only. Production has no manual birth writer.
+// Synthetic historical fixture only. Production has no manual birth writer: the retired
+// `birth-write` command is no longer part of the ADM contract, so its shape lives here.
 import { z } from 'zod';
 import { ENROLLED_ACCOUNT_SQL_V1 } from '../../../server/student-portal/admin/queries-v1';
+import { birthYearV1 } from '../../../shared/student-portal-contracts/admin-v1';
 import {
-  adminCommandV1,
-  birthWriteV1,
-  savedBirthV1,
-} from '../../../shared/student-portal-contracts/admin-v1';
-import { versionV1 } from '../../../shared/student-portal-contracts/core-v1';
+  commandMetaV1,
+  portalIdV1,
+  versionV1,
+} from '../../../shared/student-portal-contracts/core-v1';
 import type {
   CryptoPortV1,
   PortalTransactionV1,
@@ -17,10 +18,30 @@ import {
   type StudentPortalPostgresSqlV1,
 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 
-type Item = z.infer<typeof birthWriteV1>;
-type ItemState = 'committed' | 'conflict' | 'forbidden' | 'unavailable';
-type ItemResult = { accountId: string; state: ItemState; version: number };
-type BatchReceipt = { operationId: string; expiresAt: string };
+const legacyBirthItemV1 = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('set'),
+      accountId: portalIdV1,
+      expectedVersion: versionV1,
+      year: birthYearV1,
+      confirmation: z.enum(['confirmed', 'unconfirmed-test']),
+    })
+    .strict(),
+  z
+    .object({ action: z.literal('clear'), accountId: portalIdV1, expectedVersion: versionV1 })
+    .strict(),
+]);
+const legacyBirthWriteV1 = z
+  .object({ ...commandMetaV1, operation: z.literal('birth-write'), item: legacyBirthItemV1 })
+  .strict();
+
+type Item = z.infer<typeof legacyBirthItemV1>;
+type ItemResult = {
+  accountId: string;
+  state: 'committed' | 'conflict' | 'forbidden';
+  version: number;
+};
 
 async function legacyBirthCasV1(
   tx: StudentPortalPostgresQueryV1,
@@ -96,18 +117,14 @@ async function currentClass(
   return rows[0]?.matches === 1 ? z.number().int().positive().parse(rows[0].class_id) : null;
 }
 
-/** Private administrative primitive. The caller supplies the authenticated/authorized actor. */
+/** Seeds historical birth/PIN rows. The caller supplies the authenticated/authorized actor. */
 export class BirthYearServiceV1 {
   constructor(
     private readonly sql: StudentPortalPostgresSqlV1,
     private readonly cryptoPort: CryptoPortV1,
     private readonly pepperVersion: number,
-    private readonly batchDerivations = 1,
   ) {
     z.number().int().positive().safe().parse(pepperVersion);
-    // Sequential derivations preserve the existing KDF strength and peak memory footprint.
-    // Production opts into four with its larger CPU allowance; legacy callers keep one.
-    z.number().int().min(1).max(4).parse(batchDerivations);
   }
 
   /** Internal keyset page; the admin facade owns its opaque, scoped, expiring HTTP cursor. */
@@ -156,9 +173,7 @@ export class BirthYearServiceV1 {
 
   async write(actorId: string, input: unknown) {
     const actor = z.uuid().parse(actorId).toLowerCase();
-    const command = adminCommandV1.parse(input);
-    if (command.operation !== 'birth-write')
-      throw new Error('student-portal-birth-command-invalid');
+    const command = legacyBirthWriteV1.parse(input);
     const item = { ...command.item, accountId: command.item.accountId.toLowerCase() };
     const requestDigest = await digest({ ...command, item });
     return this.sql.begin(async (tx) =>
@@ -167,33 +182,11 @@ export class BirthYearServiceV1 {
         await store.lockAccounts([item.accountId]);
         const clock = await now(tx);
         const receiptActor = `birth-write:${actor}`;
-        const savedValue = async (version: number) => {
-          if (!command.includeSavedBirth) return {};
-          const current = await store.findAccount(item.accountId);
-          if (!current?.link || current.closedAt !== null || current.version !== version) return {};
-          const birth = await store.readBirth(current.id);
-          const classId = await currentClass(tx, current.id);
-          if (!birth || classId === null) return {};
-          return {
-            savedBirth: savedBirthV1.parse({
-              accountId: current.id,
-              classId,
-              accountVersion: current.version,
-              version: birth.version,
-              year: birth.year,
-              confirmation: birth.confirmation,
-            }),
-          };
-        };
         const receipt = await store.readIdempotency(command.idempotencyKey, receiptActor);
         if (receipt && Date.parse(receipt.expiresAt) > clock.getTime()) {
           if (receipt.requestDigest !== requestDigest)
             throw new Error('student-portal-birth-idempotency-conflict');
-          return {
-            operationId: receipt.operationId,
-            version: receipt.version,
-            ...(await savedValue(receipt.version)),
-          };
+          return { operationId: receipt.operationId, version: receipt.version };
         }
         if (receipt)
           await tx.unsafe(
@@ -221,169 +214,10 @@ export class BirthYearServiceV1 {
           version,
           expiresAt: new Date(clock.getTime() + 86400_000).toISOString(),
         });
-        // The surrounding begin() resolves only after COMMIT; the HTTP layer awaits write().
-        return { operationId, version, ...(await savedValue(version)) };
+        // The surrounding begin() resolves only after COMMIT.
+        return { operationId, version };
       }),
     );
-  }
-
-  async batch(actorId: string, input: unknown) {
-    const actor = z.uuid().parse(actorId).toLowerCase();
-    const parsed = adminCommandV1.parse(input);
-    if (parsed.operation !== 'birth-batch') throw new Error('student-portal-birth-command-invalid');
-    const command = {
-      ...parsed,
-      items: parsed.items.map((item) => ({ ...item, accountId: item.accountId.toLowerCase() })),
-    };
-    if (new Set(command.items.map((item) => item.accountId)).size !== command.items.length)
-      throw new Error('student-portal-birth-duplicate-account');
-    const requestDigest = await digest(command);
-    const receiptActor = `birth-batch:${actor}`;
-    const parent: BatchReceipt = await this.sql.begin(async (tx) =>
-      persistence(tx).transaction(async (store) => {
-        await store.lockAcademicYear(2026);
-        const clock = await now(tx);
-        const receipt = await store.readIdempotency(command.idempotencyKey, receiptActor);
-        if (receipt && Date.parse(receipt.expiresAt) > clock.getTime()) {
-          if (receipt.requestDigest !== requestDigest)
-            throw new Error('student-portal-birth-idempotency-conflict');
-          return receipt;
-        }
-        if (receipt)
-          await tx.unsafe(
-            `DELETE FROM student_portal.operation_receipt WHERE idempotency_key=$1
-        AND (actor_id=$2 OR starts_with(actor_id,$2||':'))`,
-            [command.idempotencyKey, receiptActor],
-          );
-        if ((await scopeVersion(tx)) !== command.expectedVersion)
-          throw new Error('student-portal-birth-scope-conflict');
-        const created = {
-          key: command.idempotencyKey,
-          actorId: receiptActor,
-          requestDigest,
-          operationId: crypto.randomUUID(),
-          version: command.expectedVersion,
-          expiresAt: new Date(clock.getTime() + 86400_000).toISOString(),
-        };
-        await store.saveIdempotency(created);
-        return created;
-      }),
-    );
-    const completed = await this.sql.begin(async (tx) => {
-      const rows = await tx.unsafe(
-        `SELECT actor_id,version::text,request_digest FROM student_portal.operation_receipt
-        WHERE idempotency_key=$1 AND starts_with(actor_id,$2) AND expires_at>statement_timestamp()
-        ORDER BY actor_id LIMIT 101`,
-        [command.idempotencyKey, `${receiptActor}:`],
-      );
-      if (rows.length > 100) throw new Error('student-portal-birth-receipt-invalid');
-      const result = new Map<string, ItemResult>();
-      for (const row of rows) {
-        if (row.request_digest !== requestDigest)
-          throw new Error('student-portal-birth-idempotency-conflict');
-        const [accountId, state] = String(row.actor_id)
-          .slice(receiptActor.length + 1)
-          .split(':');
-        const account = z.uuid().parse(accountId);
-        if (result.has(account)) throw new Error('student-portal-birth-receipt-invalid');
-        result.set(account, {
-          accountId: account,
-          state: z.enum(['committed', 'conflict', 'forbidden']).parse(state),
-          version: versionV1.parse(Number(row.version)),
-        });
-      }
-      return result;
-    });
-    let derivations = 0;
-    let attemptedItems = 0;
-    const takeKdf = () => {
-      if (derivations >= this.batchDerivations)
-        throw new Error('student-portal-birth-budget-unavailable');
-      derivations += 1;
-    };
-    const items: ItemResult[] = [];
-    for (const item of command.items) {
-      const previous = completed.get(item.accountId);
-      if (previous) {
-        items.push(previous);
-        continue;
-      }
-      if (attemptedItems >= this.batchDerivations * 2 || derivations >= this.batchDerivations) {
-        items.push({
-          accountId: item.accountId,
-          state: 'unavailable',
-          version: item.expectedVersion,
-        });
-        continue;
-      }
-      attemptedItems++;
-      try {
-        items.push(
-          await this.sql.begin(async (tx) =>
-            persistence(tx).transaction(async (store) => {
-              await store.lockAcademicYear(2026);
-              await store.lockAccounts([item.accountId]);
-              const clock = await now(tx);
-              if (Date.parse(parent.expiresAt) <= clock.getTime())
-                throw new Error('student-portal-birth-receipt-expired');
-              const prefix = `${receiptActor}:${item.accountId}:`;
-              const previous = await tx.unsafe(
-                `SELECT actor_id,version::text,request_digest FROM student_portal.operation_receipt
-            WHERE idempotency_key=$1 AND starts_with(actor_id,$2) AND expires_at>statement_timestamp()`,
-                [command.idempotencyKey, prefix],
-              );
-              if (previous.length > 1) throw new Error('student-portal-birth-receipt-invalid');
-              if (previous.length === 1) {
-                if (previous[0]!.request_digest !== requestDigest)
-                  throw new Error('student-portal-birth-idempotency-conflict');
-                return {
-                  accountId: item.accountId,
-                  state: z
-                    .enum(['committed', 'conflict', 'forbidden'])
-                    .parse(String(previous[0]!.actor_id).slice(prefix.length)),
-                  version: versionV1.parse(Number(previous[0]!.version)),
-                };
-              }
-              let result: ItemResult;
-              if ((await currentClass(tx, item.accountId)) !== command.classId)
-                result = { accountId: item.accountId, state: 'forbidden', version: 0 };
-              else if ((await scopeVersion(tx)) !== command.expectedVersion)
-                result = {
-                  accountId: item.accountId,
-                  state: 'conflict',
-                  version: item.expectedVersion,
-                };
-              else
-                result = await this.apply(
-                  tx,
-                  store,
-                  actor,
-                  command.idempotencyKey,
-                  item,
-                  clock,
-                  takeKdf,
-                );
-              await store.saveIdempotency({
-                key: command.idempotencyKey,
-                actorId: prefix + result.state,
-                requestDigest,
-                operationId: parent.operationId,
-                version: result.version,
-                expiresAt: parent.expiresAt,
-              });
-              return result;
-            }),
-          ),
-        );
-      } catch {
-        items.push({
-          accountId: item.accountId,
-          state: 'unavailable',
-          version: item.expectedVersion,
-        });
-      }
-    }
-    return { operationId: parent.operationId, items };
   }
 
   private async apply(
@@ -393,7 +227,6 @@ export class BirthYearServiceV1 {
     requestId: string,
     item: Item,
     clock: Date,
-    takeKdf?: () => void,
   ): Promise<ItemResult> {
     const account = await store.findAccount(item.accountId);
     if (!account?.link || account.closedAt !== null)
@@ -406,7 +239,6 @@ export class BirthYearServiceV1 {
     const confirmation = item.action === 'set' ? item.confirmation : null;
     if ((before?.year ?? null) === year && (before?.confirmation ?? null) === confirmation)
       return { accountId: item.accountId, state: 'committed', version };
-    if (year !== null) takeKdf?.();
     const verifier =
       year === null ? null : await this.cryptoPort.deriveVerifier(year, this.pepperVersion);
     const nextVersion = versionV1.parse(version + 1);

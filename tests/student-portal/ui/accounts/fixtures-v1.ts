@@ -4,7 +4,7 @@ import type {
 } from '../../../../shared/student-portal-contracts/admin-read-v2';
 import type { AdminCommandV1 } from '../../../../shared/student-portal-contracts/admin-v1';
 import type { ReconciliationResponseV1 } from '../../../../shared/student-identity/reconciliation-v1';
-import { SYNTHETIC_QR_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_QR_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { createPortalAdminClientV1 } from '../../../../src/features/student-portal-admin/shared/admin-client-v1';
 import {
   createPortalAdminReadClientV2,
