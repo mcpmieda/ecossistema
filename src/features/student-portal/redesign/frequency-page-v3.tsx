@@ -1,4 +1,9 @@
-import { schoolIsoDateV1, schoolShortDateTimeTextV1 } from '../../../../shared/locale-format-v1';
+import {
+  schoolClockOfV1,
+  schoolInstantOfV1,
+  schoolIsoDateV1,
+  schoolShortDateTimeTextV1,
+} from '../../../../shared/locale-format-v1';
 import {
   useCallback,
   useEffect,
@@ -616,19 +621,17 @@ function DayRingV3({ totals, label }: Readonly<{ totals: RingTotalsV3; label: st
 
 /** The phone's date in the school's time zone (America/Bahia), until the server's today arrives. */
 export const schoolDateOnDeviceV3 = () => schoolIsoDateV1();
-const SCHOOL_UTC_OFFSET_MS = -3 * 3_600_000;
-const DAY_MS = 86_400_000;
 /**
  * Today, kept current while the page stays open: a phone left on the
  * portal overnight moves "HOJE" (and, on the 1st, the month) when the parent comes back to it, and
- * at midnight. The school's clock: America/Bahia, always UTC−3 (no daylight saving since 2012).
+ * at the school's midnight (SCHOOL_TIME_ZONE_V1).
  * Used only until the server's today arrives (a phone with a wrong clock never moves "HOJE").
  */
 function useTodayV3() {
   const [today, setToday] = useState(schoolDateOnDeviceV3);
   useEffect(() => {
     const check = () => setToday(schoolDateOnDeviceV3());
-    const untilMidnight = () => DAY_MS - ((Date.now() + SCHOOL_UTC_OFFSET_MS) % DAY_MS) + 1000;
+    const untilMidnight = () => (86_400 - schoolClockOfV1(Date.now()).seconds) * 1000 + 1000;
     let timer = window.setTimeout(function tick() {
       check();
       timer = window.setTimeout(tick, untilMidnight());
@@ -847,7 +850,7 @@ function SchoolYearCountdownV3({
     return (
       <Card className="pa3-card pa3-countdown">
         <PortalCountdownV1
-          at={`${schoolYear.firstDay}T00:00:00-03:00`}
+          at={new Date(schoolInstantOfV1(`${schoolYear.firstDay}T00:00:00`)).toISOString()}
           title="O ano letivo começa em"
           when={dateLabelV3(schoolYear.firstDay)}
           done="O ano letivo começou."
@@ -862,7 +865,7 @@ function SchoolYearCountdownV3({
   return (
     <Card className="pa3-card pa3-countdown">
       <PortalCountdownV1
-        at={`${schoolYear.lastDay}T23:59:59-03:00`}
+        at={new Date(schoolInstantOfV1(`${schoolYear.lastDay}T23:59:59`)).toISOString()}
         title="O ano letivo termina em"
         when={dateLabelV3(schoolYear.lastDay)}
         done={`O ano letivo terminou em ${dateLabelV3(schoolYear.lastDay).slice(0, 5)}.`}

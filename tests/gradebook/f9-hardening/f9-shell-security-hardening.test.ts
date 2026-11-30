@@ -70,18 +70,11 @@ describe('F9 — shell, isolamento e code splitting', () => {
 
     expect(shell).toContain('visitedSurfaces');
     expect(shell).toContain('hidden={!active}');
-    expect(shell).toContain('role="tablist"');
-    expect(shell).toContain('role="tab"');
-    expect(shell).toContain("role={surface.id === 'importacao' ? undefined : 'tabpanel'}");
-    expect(shell).toContain("activeSurface !== 'importacao'");
-    expect(shell).toContain('tabIndex={selected ? 0 : -1}');
-    expect(shell).toContain("event.key !== 'ArrowLeft'");
-    expect(shell).toContain("event.key === 'ArrowRight'");
-    expect(shell).toContain("event.key === 'Home'");
-    expect(shell).toContain("event.key === 'End'");
+    // The top bar chooses the area: no hidden tab list of its own (audit ENX-211).
+    expect(shell).not.toContain('role="tablist"');
+    expect(shell).toContain("aria-label={surface.id === 'importacao' ? undefined : surface.label}");
     expect(shell).toContain('aria-live="polite"');
     expect(shell).toContain('aria-busy="true"');
-    expect(shell).toContain('overflow-x-auto');
   });
 
   it('isola falha de carregamento/renderização sem logar erro bruto nem prender spinner global', () => {
@@ -107,8 +100,6 @@ describe('F9 — shell, isolamento e code splitting', () => {
     const shell = source('src/platform/gradebook-workspace-shell.tsx');
 
     expect(styles).toContain('@media (prefers-reduced-motion: reduce)');
-    expect(shell).toContain('max-w-full');
-    expect(shell).toContain('overflow-x-auto');
     expect(shell).toContain('min-w-0');
     expect(shell).not.toContain('min-w-[1024px]');
   });
@@ -122,14 +113,19 @@ describe('F9 — privacidade, auth e transporte', () => {
   });
 
   it('mantém fetch acadêmico no-store em todo cliente dos consumidores acadêmicos', () => {
-    const clients = academicFrontendFiles.filter((path) => {
-      const content = source(path);
-      return content.includes('/api/gradebook/') && content.includes('fetch(');
-    });
+    const clients = academicFrontendFiles.filter((path) => source(path).includes('fetch('));
 
-    expect(clients.length).toBeGreaterThanOrEqual(5);
+    // Operational workspace, Council and the one fetch shared by the three performance reads.
+    expect(clients.length).toBeGreaterThanOrEqual(3);
     for (const path of clients) {
       expect(source(path), path).toContain("cache: 'no-store'");
+      expect(source(path), path).toContain("credentials: 'same-origin'");
+    }
+    for (const path of academicFrontendFiles.filter((file) => /-client-v\d+\.ts$/u.test(file))) {
+      const content = source(path);
+      expect(content.includes('fetch(') || content.includes('postPerformanceReadV1'), path).toBe(
+        true,
+      );
     }
   });
 

@@ -9,11 +9,11 @@ import {
 import type { PortalAdminServiceBindingV1 } from '../../shared/student-portal-contracts/ports-v1';
 import type { SheetJs } from '../../src/features/gradebook/import/spreadsheet-recognizer';
 import {
-  graphChildFoldersV1,
   graphCreateDriveSubscriptionV1,
   graphDeleteSubscriptionV1,
   graphDownloadWorkbookV1,
   graphDriveIdV1,
+  graphFolderChildrenV1,
   graphFolderWorkbooksV1,
   notificationUrlV1,
   WorkbookTooLargeError,
@@ -35,6 +35,7 @@ import {
 } from '../../server/gradebook/onedrive-sync/links/run-link-refresh-v1';
 import {
   LINKS_PATH_V1,
+  maxWorkbookBytesV1,
   NotasSyncCoordinatorV1,
   READ_PATH_V1,
   type SyncCoordinatorEnvV1,
@@ -99,7 +100,6 @@ async function withWriteTurnV1<T>(
 }
 
 const NOTIFICATION_PATH = '/graph/notificacoes';
-const DEFAULT_MAX_WORKBOOK_BYTES = 8 * 1024 * 1024;
 // Created in South America, next to the database (São Paulo): the reads it starts run there too.
 const COORDINATOR_NAME = 'notas-onedrive-sync-sam';
 const PREVIEW_NAMES_LIMIT = 60;
@@ -216,15 +216,13 @@ export async function handleNotificationV1(
   return new Response(null, { status: 202 });
 }
 
-function maxWorkbookBytesV1(env: NotasSyncEnvV1): number {
-  const configured = Number(env.NOTAS_MAX_WORKBOOK_BYTES);
-  return Number.isSafeInteger(configured) && configured > 0
-    ? configured
-    : DEFAULT_MAX_WORKBOOK_BYTES;
-}
-
+/**
+ * Whether Graph accepts a subscription to this Worker (the handshake works). Only the creation
+ * answers that; a test subscription that cannot be deleted expires within the hour and is logged.
+ */
 async function webhookAcceptedV1(env: NotasSyncEnvV1, driveId: string): Promise<boolean | null> {
   if (!env.NOTAS_SYNC_CLIENT_STATE || !env.NOTAS_SYNC_PUBLIC_URL) return null;
+  let subscriptionId: string;
   try {
     const subscription = await graphCreateDriveSubscriptionV1(env, {
       driveId,
@@ -232,11 +230,19 @@ async function webhookAcceptedV1(env: NotasSyncEnvV1, driveId: string): Promise<
       clientState: env.NOTAS_SYNC_CLIENT_STATE,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000),
     });
-    await graphDeleteSubscriptionV1(env, subscription.id);
-    return true;
+    subscriptionId = subscription.id;
   } catch {
     return false;
   }
+  await graphDeleteSubscriptionV1(env, subscriptionId).catch((cause: unknown) => {
+    console.error(
+      JSON.stringify({
+        event: 'notas-sync-webhook-test-delete-failed',
+        error: String(cause).slice(0, 200),
+      }),
+    );
+  });
+  return true;
 }
 
 /** Read-only look at a folder before it is used: its workbooks, one read without writing, the webhook. */
@@ -252,7 +258,12 @@ async function previewV1(env: NotasSyncEnvV1, folderId: string, testWebhook: boo
   } = { outcome: 'none', code: null, readMs: null, diagnostics: null };
   if (sample) {
     try {
-      const bytes = await graphDownloadWorkbookV1(env, driveId, sample.id, maxWorkbookBytesV1(env));
+      const bytes = await graphDownloadWorkbookV1(
+        env,
+        driveId,
+        sample.id,
+        maxWorkbookBytesV1(env.NOTAS_MAX_WORKBOOK_BYTES),
+      );
       const prepared = await prepareTeacherWorkbookV1({
         bytes,
         fileName: sample.name,
@@ -307,10 +318,7 @@ export async function handleAdminV1(
         };
       case 'folders': {
         const driveId = await graphDriveIdV1(env, env.NOTAS_SITE_ID);
-        const [folders, workbooks] = await Promise.all([
-          graphChildFoldersV1(env, driveId, request.parentId),
-          graphFolderWorkbooksV1(env, driveId, request.parentId ?? 'root'),
-        ]);
+        const { folders, workbooks } = await graphFolderChildrenV1(env, driveId, request.parentId);
         return {
           contractVersion: version,
           state: 'folders',
@@ -334,7 +342,15 @@ export async function handleAdminV1(
           status: await coordinatorV1(env).control(request, actor),
         };
     }
-  } catch {
+  } catch (cause) {
+    // Graph errors carry only their status; no names or grades reach this log.
+    console.error(
+      JSON.stringify({
+        event: 'notas-sync-admin-failed',
+        action: request.action,
+        error: String(cause).slice(0, 200),
+      }),
+    );
     return { contractVersion: version, state: 'unavailable' };
   }
 }
@@ -397,7 +413,9 @@ function pendingLinksInputV1(value: unknown): boolean {
   return (
     typeof pending.overflow === 'boolean' &&
     Array.isArray(pending.cells) &&
-    (pending.hash === null || typeof pending.hash === 'string')
+    (pending.hash === null || typeof pending.hash === 'string') &&
+    (pending.stale === undefined ||
+      (Array.isArray(pending.stale) && pending.stale.every((key) => typeof key === 'string')))
   );
 }
 

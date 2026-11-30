@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BatchSuccess } from '../../../src/features/gradebook/import/import-batch';
 import {
   actionableGradebookImportDiagnosticsV1,
@@ -7,7 +7,10 @@ import {
   collectGradebookImportDiagnosticsV1,
   gradebookImportDiagnosticsAuditRequestV1,
   sourceUnavailableGradebookImportDiagnosticsV1,
+  studentNotInRelationDiagnosticV1,
 } from '../../../src/features/gradebook/import/import-diagnostics-v1';
+import { persistGradebookImportDiagnosticsAuditV1 } from '../../../src/features/gradebook/import/import-diagnostics-client-v1';
+import { isGradebookImportDiagnosticsAuditRequestV1 } from '../../../shared/gradebook-contracts/imports/import-diagnostics-v1';
 
 function syntheticResult(): BatchSuccess {
   const qualitativeDefinitions = Array.from({ length: 10 }, (_, index) => {
@@ -97,13 +100,9 @@ function syntheticResult(): BatchSuccess {
       parserVersion: 'synthetic',
       academicYear: 2026,
       teacherName: 'DOCENTE',
-      sheets: [],
       gradeSheets: [
         {
           name: '7D2º',
-          range: 'A1:AN50',
-          rows: 50,
-          columns: 40,
           className: '7D',
           discipline: 'CIÊNCIAS',
           disciplineIndex: 'D1',
@@ -117,13 +116,6 @@ function syntheticResult(): BatchSuccess {
               number: '17',
               name: 'ALUNO TESTE',
               status: '',
-              quantitativeAssessments: [null, null],
-              quantitativeTotal: null,
-              parallel: null,
-              qualitative: Array.from({ length: 10 }, () => null),
-              qualitativeTotal: null,
-              official: null,
-              annual: null,
               termResultObservations: {
                 quantitativeTotal: { classification: 'empty', rawValue: null },
                 parallelAssessment: { classification: 'empty', rawValue: null },
@@ -140,8 +132,6 @@ function syntheticResult(): BatchSuccess {
               recovery: null,
             },
           ],
-          formulas: 0,
-          officialZeros: 0,
           snapshotCellsV8: {
             AD21: 'TEXTO INDEVIDO',
             AE21: ['u'],
@@ -149,7 +139,6 @@ function syntheticResult(): BatchSuccess {
           },
         },
       ],
-      classes: [],
       auxiliarySheets: [],
       unrecognizedSheets: [],
     },
@@ -294,5 +283,99 @@ describe('import diagnostics v1', () => {
     expect(request.fileName).toBe('NOTAS DOCENTE 2026.xlsb');
     expect(JSON.stringify(request)).not.toContain('ALUNO TESTE');
     expect(request.diagnostics.some((value) => value.studentNumber === 17)).toBe(true);
+  });
+
+  it('sends one audit item per key, so a warning repeated by two subjects keeps the snapshot', () => {
+    const result = syntheticResult();
+    const request = gradebookImportDiagnosticsAuditRequestV1(result, [
+      studentNotInRelationDiagnosticV1('7C', 2),
+      studentNotInRelationDiagnosticV1('7C', 2),
+    ]);
+    expect(request.diagnostics).toHaveLength(1);
+  });
+
+  it('refuses a maximum with more than three decimals, as the import does', () => {
+    const result = syntheticResult();
+    const sheet = result.summary.gradeSheets[0]!;
+    const withMaximum = (slot: string, rawValue: number) =>
+      sheet.assessmentDefinitions.map((definition) =>
+        definition.sourceSlot === slot
+          ? {
+              ...definition,
+              maximumConfiguration: { ...definition.maximumConfiguration, rawValue },
+            }
+          : definition,
+      );
+    const diagnose = (slot: string) =>
+      collectGradebookImportDiagnosticsV1({
+        ...result,
+        summary: {
+          ...result.summary,
+          gradeSheets: [
+            {
+              ...sheet,
+              assessmentDefinitions: withMaximum(
+                slot,
+                3.3333,
+              ) as typeof sheet.assessmentDefinitions,
+              snapshotCellsV8: { AA21: 1 },
+            },
+          ],
+        },
+      }).filter((value) => value.code === 'invalid-maximum');
+
+    expect(diagnose('R')).toEqual([
+      expect.objectContaining({ severity: 'blocking-error', cellAddress: 'R3' }),
+    ]);
+    expect(diagnose('AA')).toEqual([
+      expect.objectContaining({ severity: 'warning', cellAddress: 'AA3', foundValue: '3.3333' }),
+    ]);
+  });
+
+  it('sends the Auditoria only what it keeps, so technical warnings never exceed its limits', () => {
+    const result = syntheticResult();
+    const diagnostics = collectGradebookImportDiagnosticsV1(result);
+    const [unavailable] = sourceUnavailableGradebookImportDiagnosticsV1(diagnostics);
+    const technical = Array.from({ length: 6000 }, (_, index) => ({
+      ...unavailable!,
+      key: `${unavailable!.key}|${index}`,
+    }));
+    const request = gradebookImportDiagnosticsAuditRequestV1(result, [
+      ...diagnostics,
+      ...technical,
+    ]);
+
+    expect(request.diagnostics.some((value) => value.code === 'source-unavailable')).toBe(false);
+    expect(request.diagnostics).toHaveLength(
+      actionableGradebookImportDiagnosticsV1(diagnostics).length,
+    );
+    expect(isGradebookImportDiagnosticsAuditRequestV1(request)).toBe(true);
+  });
+});
+
+describe('import diagnostics audit client', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('gives up after 120 s on a stalled connection, so the batch lane moves on', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_input: string, init: RequestInit) =>
+          new Promise((_resolve, reject) =>
+            init.signal!.addEventListener('abort', () => reject(init.signal!.reason)),
+          ),
+      ),
+    );
+    const result = syntheticResult();
+    const pending = persistGradebookImportDiagnosticsAuditV1(
+      gradebookImportDiagnosticsAuditRequestV1(result, []),
+    );
+    const settled = expect(pending).rejects.toMatchObject({ name: 'TimeoutError' });
+    await vi.advanceTimersByTimeAsync(120_000);
+    await settled;
   });
 });

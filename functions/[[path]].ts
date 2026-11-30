@@ -17,7 +17,6 @@ import {
   AUTH_COOKIE,
   SESSION_COOKIE,
   requireAuth,
-  AuthenticationError,
   createApplicationSession,
   readSession,
   reconfigureApplicationSession,
@@ -39,7 +38,7 @@ import {
 } from '../server/auth/oidc';
 import { clearCookie, readCookie, secureCookie } from '../server/auth/cookies';
 import { seal, unseal } from '../server/auth/sealed';
-import { rolesForGroups, AuthorizationError } from '../server/auth/roles';
+import { rolesForGroups } from '../server/auth/roles';
 import { capabilitiesForSession, requireCapability } from '../server/auth/capabilities';
 import {
   enforceOfficialOrigin,
@@ -48,6 +47,7 @@ import {
   readBoundedJson,
   withSecurityHeaders,
 } from '../server/http/security';
+import { requestErrorStatusV1 } from '../server/http/request-error-v1';
 import { handleCouncilWorkspaceRequestV1 } from '../server/gradebook/http/council-routes-v1';
 import { handleOperationalWorkspaceRequestV1 } from '../server/gradebook/http/operational-workspace-routes-v1';
 import { handlePerformanceRequestV1 } from '../server/gradebook/http/performance-routes-v1';
@@ -551,12 +551,7 @@ export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {
       pathname.startsWith('/frequency-collector/');
     return withSecurityHeaders(await route(context as Context, correlationId), noStore);
   } catch (error) {
-    const status =
-      error instanceof HttpError ||
-      error instanceof AuthenticationError ||
-      error instanceof AuthorizationError
-        ? error.status
-        : 500;
+    const status = requestErrorStatusV1(error, 500);
     if (status >= 500) {
       console.error(
         JSON.stringify({

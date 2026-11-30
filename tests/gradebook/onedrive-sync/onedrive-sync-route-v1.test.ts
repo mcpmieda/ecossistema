@@ -23,11 +23,13 @@ const statusAnswer = {
   status: {
     settings: { enabled: false, paused: false, maxParallel: 6 },
     activeYear: null,
-    folders: [],
+    sources: [],
+    parallelCeiling: 6,
     breakerUntil: null,
     webhook: { active: false, expiresAt: null },
     lastDeltaAt: null,
     files: [],
+    links: { enabled: false, targets: [], files: [] },
     events: [],
   },
 };

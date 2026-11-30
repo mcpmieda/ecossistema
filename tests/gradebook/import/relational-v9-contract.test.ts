@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
+  GRADEBOOK_IMPORT_PERSISTENCE_BODY_BYTES_V9,
   inspectGradebookImportPersistenceRequestV9,
   isGradebookImportPersistenceResponseV9,
   type GradebookNotesImportRequestV9,
@@ -63,9 +64,6 @@ function notesRequestV9(): GradebookNotesImportRequestV9 {
 function teacherResultWithAboveMaximum(): BatchSuccess {
   const termSheet = (trimester: 1 | 2 | 3, value: number) => ({
     name: `7B${trimester}º`,
-    range: 'A1:AN50',
-    rows: 50,
-    columns: 40,
     className: '7B',
     discipline: 'MATEMÁTICA',
     disciplineIndex: 'D1',
@@ -82,16 +80,6 @@ function teacherResultWithAboveMaximum(): BatchSuccess {
         number: '1',
         name: 'ALUNO TESTE',
         status: '',
-        quantitativeAssessments: [
-          { source: value, value, kind: 'manual' },
-          { source: 2, value: 2, kind: 'manual' },
-        ],
-        quantitativeTotal: null,
-        parallel: null,
-        qualitative: [],
-        qualitativeTotal: null,
-        official: null,
-        annual: null,
         termResultObservations: {
           quantitativeTotal: { classification: 'empty', rawValue: null },
           parallelAssessment: { classification: 'empty', rawValue: null },
@@ -102,8 +90,6 @@ function teacherResultWithAboveMaximum(): BatchSuccess {
         recovery: null,
       },
     ],
-    formulas: 0,
-    officialZeros: 0,
     snapshotCellsV8: { R5: value, S5: 2 },
   });
 
@@ -127,9 +113,7 @@ function teacherResultWithAboveMaximum(): BatchSuccess {
       parserVersion: 'synthetic',
       academicYear: 2026,
       teacherName: 'PROFESSOR TESTE',
-      sheets: [],
       gradeSheets: [termSheet(1, 4.5), termSheet(2, 2), termSheet(3, 2)],
-      classes: [],
       auxiliarySheets: [],
       unrecognizedSheets: [],
     },
@@ -216,6 +200,27 @@ describe('gradebook relational import v9', () => {
     expect(() => recognizeMasterRelationV9(workbook)).toThrow(/INICIO!Q2/iu);
   });
 
+  it('names the INICIO row or agenda cell the transport would refuse', () => {
+    const relation = (inicio: Record<string, unknown>, agenda: Record<string, unknown> = {}) =>
+      recognizeMasterRelationV9({
+        SheetNames: ['INICIO', 'VÍNCULO AGENDA'],
+        Sheets: {
+          INICIO: sheet({ Q2: 2026, D7: 6, E7: '6A', F7: '6º ANO A', I7: 'MATUTINO', ...inicio }),
+          'VÍNCULO AGENDA': sheet({ J3: 'ALUNO TESTE', ...agenda }),
+        },
+      });
+    expect(() => relation({ D8: 6, E8: '6a', F8: 'OUTRA', I8: 'TARDE' })).toThrow(
+      'Turma 6A repetida na linha 8 de INICIO.',
+    );
+    expect(() => relation({ F7: 'N'.repeat(129) })).toThrow(
+      'Código, nome ou turno longo demais na linha 7 de INICIO.',
+    );
+    expect(() => relation({}, { J4: 'N'.repeat(257) })).toThrow(
+      'Nome longo demais em VÍNCULO AGENDA!J4.',
+    );
+    expect(relation({ F7: 'N'.repeat(128) })?.turmas).toHaveLength(1);
+  });
+
   it('accepts exact thousandths and rejects academic rounding', () => {
     expect(canonicalMilliV9(7.25)).toBe(7250);
     expect(canonicalMilliV9(8.1)).toBe(8100);
@@ -276,6 +281,18 @@ describe('gradebook relational import v9', () => {
     expect(inspectGradebookImportPersistenceRequestV9(request)).toBe('ready');
     expect(inspectGradebookImportPersistenceRequestV9({ ...request, ano: 2025 })).toBe('ready');
     expect(JSON.stringify(request)).not.toContain('ALUNO TESTE');
+  });
+
+  it('measures the size the caller already knows instead of encoding the body again', () => {
+    const request = notesRequestV9();
+    const limit = GRADEBOOK_IMPORT_PERSISTENCE_BODY_BYTES_V9;
+    expect(inspectGradebookImportPersistenceRequestV9(request, limit)).toBe('ready');
+    expect(inspectGradebookImportPersistenceRequestV9(request, limit + 1)).toBe(
+      'payload-too-large',
+    );
+    expect(inspectGradebookImportPersistenceRequestV9({ ...request, ano: 1999 }, 10)).toBe(
+      'invalid-request',
+    );
   });
 
   it('keeps extracted V9 note validators fail-closed for every nested boundary', () => {

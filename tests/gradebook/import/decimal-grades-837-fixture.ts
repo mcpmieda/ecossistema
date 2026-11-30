@@ -62,7 +62,6 @@ export function decimalGradeBatch837(
   const sha256 = 'b'.repeat(64);
   const summary = recognizeWorkbook(file, workbook, createSyntheticSheetJs(), {
     fileSha256: sha256,
-    captureValues: true,
   });
   return {
     id: 'import-file:synthetic-decimal-837' as BatchSuccess['id'],

@@ -23,6 +23,7 @@ import {
 import { graphDriveWebUrlV1 } from './links/graph-links-v1';
 import {
   changedSourcesV1,
+  chosenOfV1,
   DEFAULT_LINK_SETTINGS_V1,
   expiredLinkLeasesV1,
   expiredLinkResultV1,
@@ -35,6 +36,7 @@ import {
   nextLinkWakeV1,
   observedLinkFileV1,
   recalculateOnThisTryV1,
+  removedLinkFileV1,
   requestLinkRefreshV1,
   startLinkRefreshV1,
   type LinkFileV1,
@@ -88,7 +90,7 @@ type ReadEnvV1 = Pick<
   'SELF' | 'NOTAS_SYNC_PUBLIC_URL' | 'NOTAS_SYNC_READ_TOKEN'
 >;
 
-async function readFileV1(
+export async function readFileV1(
   env: ReadEnvV1,
   input: ProcessWorkbookInputV1,
   publicFetch: typeof fetch = fetch,
@@ -123,8 +125,6 @@ async function readFileV1(
   return (await response.json()) as ReadResultV1;
 }
 
-export const readFileForTestsV1 = readFileV1;
-
 const LINKS_URL_V1 = 'https://notas-sync-reader.internal/vinculos';
 /** The links refresh through `SELF`: its own invocation (CPU and memory), no database. */
 export const LINKS_PATH_V1 = '/vinculos';
@@ -156,20 +156,11 @@ export interface SyncCoordinatorEnvV1 extends GraphAppEnvV1 {
   PORTAL_SCHEDULER?: { pollWindow?(day: string): Promise<SchoolDayWindowV1 | null> };
   /** The deployed version this code belongs to (binding `CF_VERSION_METADATA`). */
   CF_VERSION_METADATA?: CodeVersionV1;
-  /** The coordinator namespace, used only to recognise the retired first coordinator. */
-  NOTAS_SYNC?: { idFromName(name: string): { equals(other: DurableObjectId): boolean } };
 }
-
-/**
- * The first coordinator (created in the United States, far from the database in São Paulo).
- * Replaced by one created in South America; when it wakes it erases itself and does nothing.
- */
-export const RETIRED_COORDINATOR_NAME_V1 = 'notas-onedrive-sync';
 
 export type SyncControlV1 = OneDriveSyncCommandV1;
 
-type FolderConfigV1 = OneDriveSyncStatusV1['folders'][number];
-type SourceV1 = NonNullable<OneDriveSyncStatusV1['sources']>[number];
+type SourceV1 = OneDriveSyncStatusV1['sources'][number];
 
 export type SyncStatusV1 = OneDriveSyncStatusV1;
 
@@ -199,13 +190,18 @@ const EVENT_LIMIT = 500;
 export const EVENT_MAX_AGE_MS_V1 = 30 * 24 * 60 * 60 * 1000;
 const DEFAULT_MAX_BYTES = 8 * 1024 * 1024;
 
+/** The workbook size limit (`NOTAS_MAX_WORKBOOK_BYTES`): a positive whole number of bytes, else 8 MiB. */
+export function maxWorkbookBytesV1(configured: string | undefined): number {
+  const value = Number(configured);
+  return Number.isSafeInteger(value) && value > 0 ? value : DEFAULT_MAX_BYTES;
+}
+
 /**
  * The single coordinator of the sync. State lives in this object's own SQLite storage
  * (operational status only; grades and the Auditoria stay in PostgreSQL). Reads run in
  * separate Worker invocations through the `SELF` reader, at most `maxParallel` at once.
  */
 export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> {
-  private readonly retired: boolean;
   /** Reads in flight, each awaited by the alarm that started it (a read left alone can be lost). */
   private readonly inflight = new Set<Promise<void>>();
   /** One database write at a time: reads run side by side, their writes take turns in order. */
@@ -214,9 +210,7 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
 
   constructor(ctx: DurableObjectState, env: SyncCoordinatorEnvV1) {
     super(ctx, env);
-    this.retired = env.NOTAS_SYNC?.idFromName(RETIRED_COORDINATOR_NAME_V1).equals(ctx.id) ?? false;
     // SQLite in a Durable Object is synchronous: the tables exist before any request runs.
-    if (this.retired) return;
     this.ctx.storage.sql.exec(
       `CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, data TEXT NOT NULL)`,
     );
@@ -230,12 +224,6 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     this.ctx.storage.sql.exec(
       `CREATE TABLE IF NOT EXISTS links (id TEXT PRIMARY KEY, data TEXT NOT NULL)`,
     );
-  }
-
-  /** The retired first coordinator erases itself when it wakes and does nothing else. */
-  private async eraseRetired(): Promise<void> {
-    await this.ctx.storage.deleteAlarm();
-    await this.ctx.storage.deleteAll();
   }
 
   // ---- storage helpers -------------------------------------------------------------
@@ -389,7 +377,6 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
    * call finds it on the new code.
    */
   async tick(caller?: CodeVersionV1): Promise<void> {
-    if (this.retired) return this.eraseRetired();
     if (
       runsOlderCodeV1(this.env.CF_VERSION_METADATA, caller) &&
       this.inflight.size === 0 &&
@@ -435,22 +422,8 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
   }
 
   async control(command: SyncControlV1, actor: OneDriveSyncActorV1): Promise<SyncStatusV1> {
-    // State from before sources existed is migrated first (files get their source and year).
-    this.sources();
     const settings = this.settings();
     switch (command.action) {
-      // The older panel chose one folder per year; it is now one more source.
-      case 'set-folder':
-        this.addSource(
-          {
-            itemId: command.folderId,
-            kind: 'folder',
-            path: command.folderPath,
-            year: command.year,
-          },
-          actor,
-        );
-        break;
       case 'add-source':
         this.addSource(
           { itemId: command.itemId, kind: command.kind, path: command.path, year: command.year },
@@ -491,7 +464,7 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
         break;
       case 'read-now': {
         const file = this.file(command.fileId);
-        if (file && file.state !== 'reading')
+        if (file && !file.removed && file.state !== 'reading')
           this.saveFile({
             ...file,
             state: 'pending',
@@ -507,8 +480,6 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
       case 'links-remove-target':
       case 'links-check-all':
       case 'links-refresh-now':
-      case 'links-recalc-on':
-      case 'links-recalc-off':
         this.controlLinks(command, actor);
         break;
     }
@@ -534,12 +505,6 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
       case 'links-off':
         this.setMeta('linkSettings', { ...settings, enabled: false });
         break;
-      case 'links-recalc-on':
-        this.setMeta('linkSettings', { ...settings, recalc: true });
-        break;
-      case 'links-recalc-off':
-        this.setMeta('linkSettings', { ...settings, recalc: false });
-        break;
       case 'links-add-target':
         this.setMeta('linkSettings', {
           ...settings,
@@ -561,7 +526,7 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
         delete targets[command.itemId];
         this.setMeta('linkSettings', { ...settings, targets });
         for (const file of this.linkFiles())
-          if (file.targetId === command.itemId) this.saveLinkFile({ ...file, removed: true });
+          if (file.targetId === command.itemId) this.saveLinkFile(removedLinkFileV1(file));
         break;
       }
       case 'links-check-all':
@@ -616,13 +581,7 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     for (const file of this.linkFiles()) {
       if (present.has(file.id)) {
         if (everything) this.saveLinkFile(requestLinkRefreshV1(file, null, now, 0, true));
-      } else if (!file.removed)
-        this.saveLinkFile({
-          ...file,
-          removed: true,
-          state: file.state === 'working' ? 'working' : 'idle',
-          dueAt: null,
-        });
+      } else if (!file.removed) this.saveLinkFile(removedLinkFileV1(file));
     }
   }
 
@@ -680,7 +639,7 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     if (now < this.meta('linksBackoffUntil', 0)) return;
     const driveId = this.knownDriveId();
     if (!driveId) return;
-    const due = linkFilesToStartV1(this.linkFiles(), now, true);
+    const due = linkFilesToStartV1(this.linkFiles(), now);
     if (due.length === 0) return;
     let webUrl = this.meta<string | null>('driveWebUrl', null);
     if (!webUrl) {
@@ -692,13 +651,12 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
         return;
       }
     }
-    const maxBytes = Number(this.env.NOTAS_MAX_WORKBOOK_BYTES) || DEFAULT_MAX_BYTES;
-    const settings = this.linkSettings();
+    const maxBytes = maxWorkbookBytesV1(this.env.NOTAS_MAX_WORKBOOK_BYTES);
     for (const file of due) {
       const lease = crypto.randomUUID();
       this.saveLinkFile(startLinkRefreshV1(file, lease, now));
-      const recalculate = recalculateOnThisTryV1(settings, file);
-      if (settings.recalc === true && !recalculate)
+      const recalculate = recalculateOnThisTryV1(file);
+      if (!recalculate)
         this.event('links-recalc-skipped', {
           file: file.name,
           note: 'Nada recalculado: a tentativa anterior não terminou; só o vínculo é atualizado',
@@ -830,35 +788,9 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     this.setMeta('nightlyRequested', true);
   }
 
-  /**
-   * Every source by Graph id. Before sources existed, the active year's folder was the only one
-   * read: the first time, it becomes a stored source and the files already known are tied to it.
-   */
+  /** Every source by Graph id. */
   private sources(): Record<string, SourceV1> {
-    const stored = this.meta<Record<string, SourceV1> | null>('sources', null);
-    if (stored) return stored;
-    const folder = this.activeFolder();
-    const migrated: Record<string, SourceV1> = folder
-      ? {
-          [folder.folderId]: {
-            itemId: folder.folderId,
-            kind: 'folder',
-            path: folder.folderPath,
-            year: folder.year,
-            setBy: folder.setBy,
-            setAt: folder.setAt,
-          },
-        }
-      : {};
-    this.setMeta('sources', migrated);
-    if (folder) {
-      for (const file of this.files()) {
-        if (file.sourceId !== undefined) continue;
-        const tied = { ...file, sourceId: folder.folderId, year: file.year ?? folder.year };
-        this.saveFile(file.lastOutcome === 'ignored' ? rereadFileV1(tied, Date.now()) : tied);
-      }
-    }
-    return migrated;
+    return this.meta<Record<string, SourceV1>>('sources', {});
   }
 
   status(): SyncStatusV1 {
@@ -869,15 +801,6 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     return {
       settings: this.settings(),
       activeYear: this.meta<number | null>('activeYear', null),
-      folders: sources
-        .filter((source) => source.kind === 'folder')
-        .map((source) => ({
-          year: source.year,
-          folderId: source.itemId,
-          folderPath: source.path,
-          setBy: source.setBy,
-          setAt: source.setAt,
-        })),
       sources,
       codeVersion: this.env.CF_VERSION_METADATA?.id.slice(0, 8) ?? null,
       parallelCeiling: SYNC_PARALLEL_MAX_V1,
@@ -912,7 +835,6 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     const settings = this.linkSettings();
     return {
       enabled: settings.enabled,
-      recalc: settings.recalc === true,
       targets: Object.values(settings.targets).sort((a, b) =>
         PT_BR_COLLATOR_V1.compare(a.path, b.path),
       ),
@@ -941,7 +863,6 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
 
   // ---- alarm: the work loop --------------------------------------------------------
   override async alarm(): Promise<void> {
-    if (this.retired) return this.eraseRetired();
     const now = Date.now();
     for (const file of expiredLeasesV1(this.files(), now)) {
       await this.finish(file.id, file.lease ?? '', {
@@ -1012,6 +933,8 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
       now >= this.meta('graphBackoffUntil', 0) && (breakerUntil === null || breakerUntil <= now);
     if (!graphAllowed) return;
     try {
+      // Reads and link refreshes need the drive: resolved before anything else when not kept yet.
+      if (this.driveMissing()) await this.siteDriveId();
       if (this.meta('nightlyRequested', false)) {
         await this.fullCheck(now).catch((cause: unknown) => {
           this.setMeta('nightlyRequested', true);
@@ -1035,26 +958,26 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     }
   }
 
-  /** The folder chosen before sources existed (by its Graph id, so a rename does not break it). */
-  private activeFolder(): FolderConfigV1 | null {
-    const year = this.meta<number | null>('activeYear', null);
-    return year === null
-      ? null
-      : (this.meta<Record<string, FolderConfigV1>>('folders', {})[String(year)] ?? null);
-  }
-
   /** The secretaria's drive (every source lives in it); nothing to look at without a source. */
   private async driveId(): Promise<string> {
     if (Object.keys(this.sources()).length === 0) throw new NoFolderConfiguredError();
     return this.siteDriveId();
   }
 
-  /** The drive as already known (the first panel kept it in `location`). */
+  /** The drive as already known (resolved once by siteDriveId). */
   private knownDriveId(): string | null {
+    return this.meta<string | null>('driveId', null);
+  }
+
+  /**
+   * A source or a links folder is chosen but the drive was never kept (the first panel kept it
+   * only in the retired `location`): nothing is read or refreshed until it is resolved.
+   */
+  private driveMissing(): boolean {
     return (
-      this.meta<string | null>('driveId', null) ??
-      this.meta<{ driveId: string } | null>('location', null)?.driveId ??
-      null
+      this.knownDriveId() === null &&
+      (Object.keys(this.sources()).length > 0 ||
+        Object.keys(this.linkSettings().targets).length > 0)
     );
   }
 
@@ -1121,7 +1044,7 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     }
     let delta: Awaited<ReturnType<typeof graphDriveDeltaV1>>;
     try {
-      delta = await graphDriveDeltaV1(this.env, driveId, link);
+      delta = await graphDriveDeltaV1(this.env, link);
     } catch (cause) {
       if (!(cause instanceof DeltaResyncRequiredError)) throw cause;
       // Graph forgot the cursor (410) or it is too old: list the sources from the current one.
@@ -1217,12 +1140,9 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     const driveId = this.knownDriveId();
     if (!driveId) return;
     const breakerUntil = this.meta<number | null>('breakerUntil', null);
-    const maxBytes = Number(this.env.NOTAS_MAX_WORKBOOK_BYTES) || DEFAULT_MAX_BYTES;
-    // Only files of a source still chosen are read.
+    const maxBytes = maxWorkbookBytesV1(this.env.NOTAS_MAX_WORKBOOK_BYTES);
     const sources = this.sources();
-    const files = this.files().filter(
-      (file) => file.sourceId !== undefined && sources[file.sourceId] !== undefined,
-    );
+    const files = this.files().filter((file) => chosenSourceFileV1(file, sources));
     for (const file of filesToStartV1(files, now, this.settings(), breakerUntil)) {
       // Larger than allowed by the listing already: no download, no reader.
       if (file.size > maxBytes) {
@@ -1248,7 +1168,7 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
         hash: file.hash,
         modifiedAt: file.modifiedAt,
         maxBytes,
-        expectedYear: file.year ?? this.activeFolder()?.year ?? null,
+        expectedYear: file.year ?? null,
         memory: file.memory ?? null,
         // A Relação is written only from a source of its own; the write turn is taken only while
         // there is still time to finish before this read times out.
@@ -1401,23 +1321,35 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
 
   private async scheduleNext(): Promise<void> {
     const now = Date.now();
-    const pendingWork = this.meta('deltaRequested', false) || this.meta('nightlyRequested', false);
-    // Off or paused, waiting files do not wake it (only reads still running do).
+    const pendingWork =
+      this.meta('deltaRequested', false) ||
+      this.meta('nightlyRequested', false) ||
+      this.driveMissing();
+    // Off or paused, waiting files do not wake it (only reads still running do); neither do files
+    // startReads would not read (of a source no longer chosen, or before the drive is known: then
+    // its resolution wakes it, after any Graph wait).
     const settings = this.settings();
     const active = settings.enabled && !settings.paused;
-    const files = active ? this.files() : this.files().filter((file) => file.state === 'reading');
-    const next = nextWakeV1(files, this.meta<number | null>('breakerUntil', null), now);
-    const graphReadyAt = Math.max(
-      now + 5_000,
-      this.meta('graphBackoffUntil', 0),
-      this.meta<number | null>('breakerUntil', null) ?? 0,
+    const ready = active && this.knownDriveId() !== null;
+    const sources = this.sources();
+    const files = this.files().filter(
+      (file) => file.state === 'reading' || (ready && chosenSourceFileV1(file, sources)),
     );
+    const breakerUntil = this.meta<number | null>('breakerUntil', null);
+    const next = nextWakeV1(files, breakerUntil, now);
+    const graphBlockedUntil = Math.max(this.meta('graphBackoffUntil', 0), breakerUntil ?? 0);
+    const graphReadyAt = Math.max(now + 5_000, graphBlockedUntil);
+    // The poll cannot ask OneDrive before the Graph backoff or the breaker ends.
     const pollAt =
       active && this.editPolling(now)
-        ? Math.max(now + 1_000, (this.meta<number | null>('lastDeltaAt', null) ?? 0) + POLL_MS)
+        ? Math.max(
+            now + 1_000,
+            (this.meta<number | null>('lastDeltaAt', null) ?? 0) + POLL_MS,
+            graphBlockedUntil,
+          )
         : null;
     // A link refresh due (or a refresh whose lease may run out) wakes it too, while switched on.
-    const linkAt = active && this.linkSettings().enabled ? nextLinkWakeV1(this.linkFiles()) : null;
+    const linkAt = ready && this.linkSettings().enabled ? nextLinkWakeV1(this.linkFiles()) : null;
     const linksReadyAt = Math.max(now + 1_000, this.meta('linksBackoffUntil', 0));
     const linksResync = this.meta('linksResync', false) || this.meta('linksNightly', false);
     const candidates = [
@@ -1431,16 +1363,16 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
   }
 }
 
+/** Only files of a source still chosen are read. */
+function chosenSourceFileV1(file: SyncFileV1, sources: Record<string, SourceV1>): boolean {
+  return file.sourceId !== undefined && sources[file.sourceId] !== undefined;
+}
+
 /** The source a workbook belongs to: itself (a single-file source) or its folder; null for anything else. */
-export function sourceOfV1(
+export const sourceOfV1 = (
   item: Pick<DriveWorkbookV1, 'id' | 'parentId'>,
   sources: Record<string, SourceV1>,
-): SourceV1 | null {
-  const own = sources[item.id];
-  if (own?.kind === 'file') return own;
-  const folder = item.parentId === null ? undefined : sources[item.parentId];
-  return folder?.kind === 'folder' ? folder : null;
-}
+): SourceV1 | null => chosenOfV1(item, sources);
 
 /** A deployed code version, as the version-metadata binding gives it. */
 export type CodeVersionV1 = { readonly id: string; readonly timestamp: string };

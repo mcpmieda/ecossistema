@@ -11,6 +11,7 @@ import {
   nextBreakerV1,
   nextWakeV1,
   observeFileV1,
+  placeFileV1,
   REMOVED_FILE_KEPT_MS_V1,
   removedFileExpiredV1,
   startReadingV1,
@@ -199,6 +200,45 @@ describe('Notas sync rules', () => {
     expect(nextWakeV1([], 300, 0)).toBe(300);
     expect(nextWakeV1([], null, 0)).toBeNull();
   });
+
+  it('wakes only for what may start: not before the breaker ends, never for a removed file (audit BUG-012)', () => {
+    const now = 1_000_000;
+    const overdue = { ...pending('a'), dueAt: now - 60_000 };
+    const breakerUntil = now + 14 * 60_000;
+    expect(filesToStartV1([overdue], now, on, breakerUntil)).toEqual([]);
+    expect(nextWakeV1([overdue], breakerUntil, now)).toBe(breakerUntil);
+    // A read still running keeps its lease end even while tripped.
+    const reading = startReadingV1(pending('b'), 'l', now);
+    expect(nextWakeV1([overdue, reading], breakerUntil, now)).toBe(now + SYNC_LEASE_MS_V1);
+    const removed = { ...overdue, removed: true };
+    expect(filesToStartV1([removed], now, on, null)).toEqual([]);
+    expect(nextWakeV1([removed], null, now)).toBeNull();
+    // Once the breaker is over, the overdue read wakes it at once.
+    expect(nextWakeV1([overdue], now - 1, now)).toBe(now);
+  });
+
+  it('a Relação left ignored inside a folder is read again only when it comes through another source (audit DES-020)', () => {
+    const folder = { itemId: 'folder', year: 2026 };
+    const ignored: SyncFileV1 = {
+      ...pending('r'),
+      state: 'idle',
+      dueAt: null,
+      processedHash: 'h-r',
+      lastOutcome: 'ignored',
+      sourceId: 'folder',
+      year: 2026,
+    };
+    expect(placeFileV1(ignored, folder, 10)).toBe(ignored);
+    expect(placeFileV1(ignored, { itemId: 'r', year: 2026 }, 10)).toMatchObject({
+      state: 'pending',
+      processedHash: null,
+      sourceId: 'r',
+    });
+    expect(placeFileV1(ignored, { itemId: 'folder', year: 2027 }, 10)).toMatchObject({
+      state: 'pending',
+      year: 2027,
+    });
+  });
 });
 
 describe('10 s poll while someone edits (owner decision 15/11/2026)', () => {
@@ -211,6 +251,8 @@ describe('10 s poll while someone edits (owner decision 15/11/2026)', () => {
       { schoolDay: true, starts: '07:20', ends: '17:30', source: 'calendar' },
       now,
     );
+    expect(day.startsAt).toBe(at('2026-11-16T07:20:00-03:00') - 30 * 60_000);
+    expect(day.endsAt).toBe(at('2026-11-16T17:30:00-03:00') + 60 * 60_000);
     expect(editPollUntilV1(day, now)).toBe(now + 25 * 60_000);
     expect(safetyDeltaIntervalMsV1(day)).toBe(15 * 60_000);
     const holiday = pollWindowV1(
@@ -230,6 +272,10 @@ describe('10 s poll while someone edits (owner decision 15/11/2026)', () => {
       source: 'weekday-fallback',
       retryAfter: now + 3_600_000,
     });
-    expect(pollWindowV1('2026-11-16', null, now).schoolDay).toBe(true);
+    expect(pollWindowV1('2026-11-16', null, now)).toMatchObject({
+      schoolDay: true,
+      startsAt: at('2026-11-16T06:30:00-03:00'),
+      endsAt: at('2026-11-16T19:00:00-03:00'),
+    });
   });
 });

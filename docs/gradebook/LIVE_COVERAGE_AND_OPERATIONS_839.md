@@ -9,7 +9,7 @@ Inventário de 17/09/2026. Código examinado: main 322730f8 e alterações das P
 | Importação de vínculos/notas | import-relational-service-v9 → recordImportResetWriteV1 após flush na transação | revision_event → admin/gradebook; aluno nas causas acadêmicas previstas |
 | Conselho, incluindo votos/justificativa | relational-council-v3 → recordResetWriteV1, causa council | Admin e student/gradebook, inclusive council com affects_academic=false |
 | Diagnóstico de importação | import-diagnostics-snapshot-v1, causa diagnostics | Admin/gradebook |
-| Tratamento de diagnóstico | import-diagnostic-treatment-v1, causa audit-treatment | Admin/gradebook |
+| Tratamento de diagnóstico | Retirado em 30/11/2026 (ENX-001, D19); a causa audit-treatment continua, usada pela preparação da Conciliação (server/student-identity/reconciliation/storage-v1.ts) | Admin/gradebook |
 | Nomes de avaliações | assessment-names-v1, causa academic-policy | Admin e student/gradebook |
 | Nascimento, contas, QR, bloqueios, revogação, configurações e publicação | Tipos enumerados em audit_event → enqueue_portal_live_event_v1 | Admin e student/portal; destinatários filtrados no servidor |
 

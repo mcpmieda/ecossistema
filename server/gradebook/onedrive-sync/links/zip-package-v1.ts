@@ -143,7 +143,29 @@ async function inflateBoundedV1(entry: ZipEntryV1): Promise<Uint8Array | null> {
   }
 }
 
-export async function readZipEntryV1(pkg: ZipPackageV1, name: string): Promise<Uint8Array | null> {
+/**
+ * Small parts a refresh reads more than once (the workbook part, relationships, link copies), kept
+ * per package; sheets are not kept (they are the large ones). Callers never change the bytes.
+ */
+const SMALL_PARTS_V1 = /^xl\/(?:workbook\.(?:bin|xml)|externalLinks\/)|\.rels$/u;
+const smallPartsV1 = new WeakMap<ZipPackageV1, Map<string, Promise<Uint8Array | null>>>();
+
+export function readZipEntryV1(pkg: ZipPackageV1, name: string): Promise<Uint8Array | null> {
+  if (!SMALL_PARTS_V1.test(name)) return inflateEntryV1(pkg, name);
+  let parts = smallPartsV1.get(pkg);
+  if (!parts) {
+    parts = new Map();
+    smallPartsV1.set(pkg, parts);
+  }
+  let read = parts.get(name);
+  if (!read) {
+    read = inflateEntryV1(pkg, name);
+    parts.set(name, read);
+  }
+  return read;
+}
+
+async function inflateEntryV1(pkg: ZipPackageV1, name: string): Promise<Uint8Array | null> {
   const entry = pkg.entries.find((candidate) => candidate.name === name);
   if (!entry) return null;
   if (entry.method === 0) return entry.data;

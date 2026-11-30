@@ -6,8 +6,7 @@ import {
   type OneDriveSyncActorV1,
   type OneDriveSyncResponseV1,
 } from '../../../shared/gradebook-contracts/onedrive-sync/onedrive-sync-contract-v1';
-import { AuthenticationError, requireAuth } from '../../auth/session';
-import { AuthorizationError } from '../../auth/roles';
+import { requireAuth } from '../../auth/session';
 import type { RuntimeEnv } from '../../env';
 import {
   enforceOfficialOrigin,
@@ -15,6 +14,7 @@ import {
   HttpError,
   readBoundedJson,
 } from '../../http/security';
+import { failureStateOfV1, requestErrorStatusV1 } from '../../http/request-error-v1';
 import { authorizeGradebookRuntimeV1 } from '../authorization-v1';
 
 const ONEDRIVE_SYNC_ROUTE_V1 = '/api/gradebook/onedrive-sync';
@@ -58,9 +58,8 @@ export async function handleOneDriveSyncRequestV1(
     authorizeGradebookRuntimeV1(session, ['importacao']);
     actor = { id: session.oid, name: session.name || session.username || session.oid };
   } catch (cause) {
-    if (cause instanceof AuthenticationError) return failure('not-authorized', 401);
-    if (cause instanceof AuthorizationError) return failure('not-authorized', 403);
-    return failure('unavailable', 503);
+    const status = requestErrorStatusV1(cause, 503);
+    return failure(failureStateOfV1(status), status);
   }
 
   let payload: unknown;

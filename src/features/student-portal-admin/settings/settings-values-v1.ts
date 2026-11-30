@@ -1,4 +1,4 @@
-import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
+import { schoolInstantOfV1, schoolWallClockV1 } from '../../../../shared/locale-format-v1';
 import type { z } from 'zod';
 import {
   policyScopeV1,
@@ -82,23 +82,9 @@ export function ownsSettingV1(settings: EffectiveSettingsV1, field: SettingsFiel
   return settingsScopeKeyV1(settings.sources[field]) === settingsScopeKeyV1(settings.scope);
 }
 
-const formatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: SCHOOL_TIME_ZONE_V1,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-});
 /** Presentation conversion only, independent of the operator's computer timezone. */
 export function calendarInputV1(instant: string | null): string {
-  if (instant === null) return '';
-  const parts = Object.fromEntries(
-    formatter.formatToParts(new Date(instant)).map((part) => [part.type, part.value]),
-  );
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
+  return instant === null ? '' : schoolWallClockV1(Date.parse(instant));
 }
 export function calendarInstantV1(input: string): string | null {
   if (input === '') return null;
@@ -108,15 +94,9 @@ export function calendarInstantV1(input: string): string | null {
   const naive = Date.parse(local + 'Z');
   if (!Number.isFinite(naive) || new Date(naive).toISOString().slice(0, 19) !== local)
     throw new Error('Data ou horário inválido.');
-  let candidate = naive;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const difference = Date.parse(calendarInputV1(new Date(candidate).toISOString()) + 'Z') - naive;
-    candidate -= difference;
-    if (difference === 0) break;
-  }
-  if (calendarInputV1(new Date(candidate).toISOString()) !== local)
-    throw new Error('Esse horário não existe no fuso de São Paulo.');
-  return new Date(candidate).toISOString().replace('.000Z', 'Z');
+  const instant = schoolInstantOfV1(local);
+  if (!Number.isFinite(instant)) throw new Error('Esse horário não existe no fuso da escola.');
+  return new Date(instant).toISOString().replace('.000Z', 'Z');
 }
 export function singleSettingV1(field: SettingsFieldV1, value: unknown) {
   return settingsOverrideV1.parse({ [field]: value });

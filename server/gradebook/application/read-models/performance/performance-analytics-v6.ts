@@ -14,24 +14,27 @@ import {
 } from '../../../../../shared/gradebook-contracts/performance/performance-analytics-v6';
 
 import type { AnalysisReadingV3 } from '../../../../../shared/gradebook-contracts/performance/performance-analysis-v3';
-import { SIMPLIFIED_TERM_MAXIMUM_MILLI_V1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
+import { SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
+import { meetsAnnualMinimumMilliV1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
 import {
   performanceCellV2,
   type PerformanceProjectionV2,
 } from '../../results/relational-performance-facts-v2';
 import {
   type GradebookPostgresWritePortV1,
-  type GradebookPostgresTransactionV1,
+  transactionalDatabaseV1,
 } from '../../../persistence/postgres/postgres-database-v1';
 
 import { buildPerformanceAnalysisV3 } from './performance-analysis-v3';
 import { readRelationalPerformanceV2 } from './relational-performance-v2';
-import { buildPerformanceLearningV1 } from './performance-learning-v1';
+import {
+  buildPerformanceLearningV1,
+  meanV1 as mean,
+  numericV1 as numeric,
+} from './performance-learning-v1';
 
 const TERMS = [1, 2, 3] as const;
-const ANNUAL_MAXIMUM = TERMS.reduce((sum, term) => sum + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term], 0);
-const mean = (values: readonly number[]): number | null =>
-  values.length ? values.reduce((sum, value) => sum + value / values.length, 0) : null;
+const ANNUAL_MAXIMUM = SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1;
 const ratio = (value: number | null, maximum: number | null) =>
   value !== null && maximum !== null && maximum > 0 ? (value / maximum) * 100 : null;
 /** The trimester before (T2 → T1, T3 → T2); none for T1 or the year. */
@@ -83,8 +86,6 @@ type Pair = {
   timeline: readonly (number | null)[];
   direction: -1 | 0 | 1 | null;
 };
-const numeric = (values: readonly (number | null)[]): number[] =>
-  values.filter((value): value is number => value !== null);
 function dimensions(reading: AnalysisReadingV3): Cell['quantitative'] {
   return {
     valueMilli: reading.valueMilli,
@@ -373,8 +374,7 @@ function instrumentSummaries(
             ? 0
             : recorded.filter(
                 ({ fact }) =>
-                  BigInt(fact.valueMilli!) * BigInt(ANNUAL_MAXIMUM) <
-                  BigInt(effectiveMaximum) * BigInt(minimum),
+                  !meetsAnnualMinimumMilliV1(fact.valueMilli!, effectiveMaximum, minimum),
               ).length,
         notApplicable: entries.length - applicable.length,
       };
@@ -558,13 +558,10 @@ export function createPerformanceAnalyticsV6(database: GradebookPostgresWritePor
     async execute(input: unknown): Promise<PerformanceAnalyticsResponseV6> {
       const parsed = performanceAnalyticsRequestSchemaV6.safeParse(input);
       if (!parsed.success) return { transportVersion: 6, state: 'invalid-request' };
-      if (!('transaction' in database) || typeof database.transaction !== 'function')
-        return { transportVersion: 6, state: 'unavailable' };
+      const db = transactionalDatabaseV1(database);
+      if (!db) return { transportVersion: 6, state: 'unavailable' };
       const request: PerformanceAnalyticsRequestV6 = parsed.data;
       const { includeLearning, includeStudentDimensions, ...matrixRequest } = request;
-      const db = database as GradebookPostgresWritePortV1 & {
-        transaction<T>(operation: (tx: GradebookPostgresTransactionV1) => Promise<T>): Promise<T>;
-      };
       return db.transaction(async (tx) => {
         await tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
         let projections: ReadonlyMap<number, readonly PerformanceProjectionV2[]> = new Map();

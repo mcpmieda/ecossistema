@@ -1,19 +1,22 @@
 import { z } from 'zod';
 import {
-  performanceAnalysisResponseSchemaV3,
+  PERFORMANCE_LENSES_V3,
+  performanceAnalysisReadySchemaV3 as analysisReady,
   performanceAnalysisRequestSchemaV3,
+  performanceMembersSchemaV3 as members,
   type PerformanceAnalysisV3,
 } from './performance-analysis-v3';
 import {
-  performanceTermComparisonResponseSchemaV4,
+  performanceTermComparisonReadySchemaV4 as comparisonReady,
   type PerformanceTermComparisonV4,
 } from './performance-term-comparison-v4';
 import {
-  performanceRequestSchemaV2,
-  performanceResponseSchemaV2,
+  performanceCountSchemaV2 as count,
+  performanceFailureSchemaV2,
+  performanceIdSchemaV2 as id,
+  performanceMatrixRequestSchemaV2 as matrixRequest,
+  performanceMilliSchemaV2 as milli,
 } from './relational-performance-v2';
-
-const matrixRequest = performanceRequestSchemaV2.options[1];
 
 /** The class ranking shows the first ten places. */
 export const PERFORMANCE_RANKING_PLACES_V5 = 10;
@@ -33,14 +36,36 @@ export function rankingCutV5<T>(sorted: readonly T[], total: (entry: T) => numbe
   const places = rankingPlacesV5(sorted.map(total));
   return sorted.filter((_, index) => places[index]! <= PERFORMANCE_RANKING_PLACES_V5);
 }
-const lens = z.enum(['result', 'quantitative', 'qualitative', 'assessments']);
-const id = z.number().int().positive().max(2_147_483_647);
-const count = z.number().int().min(0).max(100_000);
-const milli = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
-const members = z
-  .array(id)
-  .max(150)
-  .refine((values) => new Set(values).size === values.length);
+/**
+ * The class ranking: eligible students with every cell read, by total (then number and id), cut
+ * at the tenth place. Null when a total does not fit a safe integer.
+ */
+export function dashboardRankingV5(rows: PerformanceAnalysisV3['matrix']['rows']) {
+  const sorted = rows
+    .filter(
+      (row) =>
+        row.student.indicatorEligible &&
+        row.cells.length > 0 &&
+        row.cells.every((cell) => cell.valueMilli !== null),
+    )
+    .map((row) => ({
+      studentId: row.student.id,
+      total: row.cells.reduce((total, cell) => total + BigInt(cell.valueMilli!), 0n),
+      partial: row.cells.some((cell) => cell.state === 'partial'),
+      number: row.student.number,
+    }))
+    .sort((left, right) => {
+      if (left.total !== right.total) return left.total > right.total ? -1 : 1;
+      return left.number - right.number || left.studentId - right.studentId;
+    });
+  if (sorted.some((entry) => entry.total > BigInt(Number.MAX_SAFE_INTEGER))) return null;
+  return rankingCutV5(sorted, (entry) => entry.total).map(({ studentId, total, partial }) => ({
+    studentId,
+    totalMilli: Number(total),
+    partial,
+  }));
+}
+const lens = z.enum(PERFORMANCE_LENSES_V3);
 
 export const performanceDashboardRequestSchemaV5 = matrixRequest
   .extend({
@@ -129,9 +154,6 @@ const overview = z
   })
   .strict();
 
-const analysisReady = performanceAnalysisResponseSchemaV3.options[0];
-const comparisonReady = performanceTermComparisonResponseSchemaV4.options[0];
-
 const dashboardShape = {
   transportVersion: z.literal(5),
   operation: z.literal('dashboard'),
@@ -165,38 +187,16 @@ function checkDashboardV5(value: z.infer<typeof dashboardCore>, ctx: z.Refinemen
     stats.eligible !== stats.classified + stats.pending
   )
     fail('inconsistent overview totals');
-  const expectedRanking = analysis.matrix.rows
-    .filter(
-      (row) =>
-        row.student.indicatorEligible &&
-        row.cells.length > 0 &&
-        row.cells.every((cell) => cell.valueMilli !== null),
-    )
-    .map((row) => ({
-      studentId: row.student.id,
-      total: row.cells.reduce((total, cell) => total + BigInt(cell.valueMilli!), 0n),
-      partial: row.cells.some((cell) => cell.state === 'partial'),
-      number: row.student.number,
-    }))
-    .sort((left, right) => {
-      if (left.total === right.total) {
-        return left.number - right.number || left.studentId - right.studentId;
-      }
-      if (left.total > right.total) {
-        return -1;
-      }
-      return 1;
-    });
-  const expectedTop = rankingCutV5(expectedRanking, (entry) => entry.total);
+  const expectedRanking = dashboardRankingV5(analysis.matrix.rows);
   if (
-    expectedTop.some((entry) => entry.total > BigInt(Number.MAX_SAFE_INTEGER)) ||
-    expectedTop.length !== value.overview.ranking.length ||
-    expectedTop.some((entry, index) => {
+    expectedRanking === null ||
+    expectedRanking.length !== value.overview.ranking.length ||
+    expectedRanking.some((entry, index) => {
       const actual = value.overview.ranking[index];
       return (
         actual === undefined ||
         actual.studentId !== entry.studentId ||
-        actual.totalMilli !== Number(entry.total) ||
+        actual.totalMilli !== entry.totalMilli ||
         actual.partial !== entry.partial
       );
     })
@@ -238,7 +238,7 @@ const ready = z
 const failure = z
   .object({
     transportVersion: z.literal(5),
-    state: performanceResponseSchemaV2.options[0].shape.state,
+    state: performanceFailureSchemaV2.shape.state,
   })
   .strict();
 

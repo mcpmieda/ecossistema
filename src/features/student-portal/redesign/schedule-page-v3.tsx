@@ -1,5 +1,4 @@
-import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
-import { schoolShortDateTimeTextV1 } from '../../../../shared/locale-format-v1';
+import { schoolClockOfV1, schoolShortDateTimeTextV1 } from '../../../../shared/locale-format-v1';
 import {
   Fragment,
   memo,
@@ -81,40 +80,21 @@ type WeekdayV3 = (typeof DAYS)[number]['weekday'];
 /** The way a swipe went: back a day (-1) or ahead (1). */
 type SwipeSideV3 = -1 | 1;
 
-const SCHOOL_TIME = new Intl.DateTimeFormat('en-CA', {
-  timeZone: SCHOOL_TIME_ZONE_V1,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-});
-/** The school's date and the seconds since its midnight, at a moment (server clock). */
-function schoolClockAt(at: number) {
-  const parts = SCHOOL_TIME.formatToParts(new Date(at));
-  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '00';
-  return {
-    date: `${part('year')}-${part('month')}-${part('day')}`,
-    seconds: Number(part('hour')) * 3600 + Number(part('minute')) * 60 + Number(part('second')),
-  };
-}
 /**
  * The school's clock: a tick a second while something on screen counts; otherwise only at the
  * school's midnight and when the page comes back on screen, so "hoje" still moves on a page left
  * open overnight (a class without times marked never ticks).
  */
 function useSchoolClockV3(ticking: boolean) {
-  const [now, setNow] = useState(() => schoolClockAt(portalNowV1()));
+  const [now, setNow] = useState(() => schoolClockOfV1(portalNowV1()));
   useEffect(() => {
-    const check = () => setNow(schoolClockAt(portalNowV1()));
+    const check = () => setNow(schoolClockOfV1(portalNowV1()));
     check();
     if (ticking) {
       const timer = window.setInterval(check, 1000);
       return () => window.clearInterval(timer);
     }
-    const untilMidnight = () => (86_400 - schoolClockAt(portalNowV1()).seconds) * 1000 + 1000;
+    const untilMidnight = () => (86_400 - schoolClockOfV1(portalNowV1()).seconds) * 1000 + 1000;
     let timer = window.setTimeout(function tick() {
       check();
       timer = window.setTimeout(tick, untilMidnight());
@@ -1056,7 +1036,7 @@ export function ScheduleWeekV3({
 }>) {
   const hasBells = !!classes?.some((item) => item.bells);
   // After the calendar's last school day nothing counts down: the clock waits for midnight only.
-  const yearOver = !!schoolYear && schoolClockAt(portalNowV1()).date > schoolYear.lastDay;
+  const yearOver = !!schoolYear && schoolClockOfV1(portalNowV1()).date > schoolYear.lastDay;
   const clock = useSchoolClockV3(ticking && hasBells && !yearOver);
   const weekRows = useMemo(
     () =>

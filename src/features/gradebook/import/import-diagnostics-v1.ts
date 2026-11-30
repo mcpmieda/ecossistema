@@ -17,18 +17,13 @@ import type {
   StudentRecognition,
   WorkbookSummary,
 } from './spreadsheet-recognizer';
-import type { MasterRelationRecognitionV9 } from './master-relation-v9';
 import { scalarTextV1 } from '../../../../shared/scalar-text-v1';
-import { auditWorkbookV1 } from './audit-rules-v1';
+import { auditWorkbookV1, decimalTextV1, validMaximumMilliV1 } from './audit-rules-v1';
 import { isNcTextV9, isRrTextV9 } from './canonical-import-v9';
 
 export interface GradebookImportDiagnosticV1 extends GradebookImportDiagnosticAuditItemV1 {
   readonly studentName?: string;
 }
-
-type SummaryWithRelationV9 = WorkbookSummary & {
-  readonly masterRelationV9?: MasterRelationRecognitionV9;
-};
 
 type DiagnosticBase = {
   readonly severity: GradebookImportDiagnosticSeverityV1;
@@ -139,10 +134,8 @@ function displayValue(value: unknown): string | undefined {
 function numericValue(value: unknown): number | null {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  if (!/^[+-]?\d+(?:[.,]\d+)?$/u.test(trimmed)) return null;
-  const parsed = Number(trimmed.replace(',', '.'));
-  return Number.isFinite(parsed) ? parsed : null;
+  const parsed = decimalTextV1(value);
+  return parsed !== null && Number.isFinite(parsed) ? parsed : null;
 }
 
 function hasExactThousandths(value: number): boolean {
@@ -275,9 +268,7 @@ function inspectCell(input: {
 
 function maximumMilli(sheet: GradeSheetRecognition, sourceSlot: string): number | null {
   const definition = sheet.assessmentDefinitions.find((value) => value.sourceSlot === sourceSlot);
-  const configuration = definition?.maximumConfiguration;
-  if (configuration?.state !== 'numeric' || configuration.rawValue <= 0) return null;
-  return Math.round(configuration.rawValue * 1000);
+  return validMaximumMilliV1(definition?.maximumConfiguration);
 }
 
 function qualitativeLabel(sheet: GradeSheetRecognition, index: number): string {
@@ -299,7 +290,7 @@ function inspectRequiredMaximum(
 ): readonly GradebookImportDiagnosticV1[] {
   const definition = sheet.assessmentDefinitions.find((value) => value.sourceSlot === sourceSlot);
   const configuration = definition?.maximumConfiguration;
-  if (configuration?.state === 'numeric' && configuration.rawValue > 0) return [];
+  if (validMaximumMilliV1(configuration) !== null) return [];
   const technical = configuration?.provenance;
   return [
     diagnostic({
@@ -393,7 +384,8 @@ function qualitativeNameDiagnosticV1(
   });
 }
 
-const QUALITATIVE_MAXIMUM_INVALID_V1 = 'O máximo informado não é um número positivo.';
+const QUALITATIVE_MAXIMUM_INVALID_V1 =
+  'O máximo informado não é um número positivo com até três casas decimais.';
 const QUALITATIVE_MAXIMUM_CAUSES_V1: Partial<Record<string, string>> = {
   'ambiguous-empty':
     'A atividade ainda possui nome ou lançamento, mas a célula de máximo está vazia.',
@@ -421,7 +413,7 @@ function qualitativeMaximumDiagnosticV1(
     });
   }
 
-  if (configuration.state === 'numeric' && configuration.rawValue > 0) return undefined;
+  if (validMaximumMilliV1(configuration) !== null) return undefined;
 
   const trulyDeleted = configuration.state === 'ambiguous-empty' && !name && !hasStudentValue;
   if (trulyDeleted) return undefined;
@@ -679,7 +671,7 @@ function auditRuleDiagnosticsV1(summary: WorkbookSummary): GradebookImportDiagno
 export function collectGradebookImportDiagnosticsV1(
   result: BatchSuccess,
 ): readonly GradebookImportDiagnosticV1[] {
-  const summary = result.summary as SummaryWithRelationV9;
+  const summary = result.summary;
   if (summary.masterRelationV9) return [];
   const diagnostics: GradebookImportDiagnosticV1[] = [];
   for (const sheet of summary.gradeSheets) {
@@ -703,9 +695,8 @@ export function blockingGradebookImportDiagnosticsV1(
   return diagnostics.filter((value) => value.severity === 'blocking-error');
 }
 
-/** User-facing preflight stays intentionally narrower than the internal source diagnostics.
- * Technical/unavailable states still drive canonical preservation and audit replacement, but
- * only blocking errors and above-maximum warnings require operator attention.
+/** What the Auditoria keeps: blocking errors and the actionable warnings. Technical states (as
+ * a formula without a saved result) still drive canonical preservation, never the Auditoria.
  */
 export function actionableGradebookImportDiagnosticsV1(
   diagnostics: readonly GradebookImportDiagnosticV1[],
@@ -731,7 +722,7 @@ export function gradebookImportDiagnosticsAuditRequestV1(
   result: BatchSuccess,
   diagnostics: readonly GradebookImportDiagnosticV1[],
 ): GradebookImportDiagnosticsAuditRequestV1 {
-  const summary = result.summary as SummaryWithRelationV9;
+  const summary = result.summary;
   return {
     version: GRADEBOOK_IMPORT_DIAGNOSTICS_VERSION_V1,
     academicYear: Number.isSafeInteger(summary.academicYear)
@@ -739,19 +730,36 @@ export function gradebookImportDiagnosticsAuditRequestV1(
       : null,
     fileName: result.manifest.fileName.slice(0, 255),
     sha256: result.manifest.sha256,
-    diagnostics: diagnostics.map(({ studentName: _studentName, ...value }) => ({
-      ...value,
-      key: value.key.slice(0, 320),
-      message: value.message.slice(0, 300),
-      recommendedAction: value.recommendedAction.slice(0, 500),
-      ...(value.classCode ? { classCode: bounded(value.classCode, 24) } : {}),
-      ...(value.subject ? { subject: bounded(value.subject, 160) } : {}),
-      ...(value.period ? { period: bounded(value.period, 64) } : {}),
-      ...(value.fieldLabel ? { fieldLabel: bounded(value.fieldLabel, 240) } : {}),
-      ...(value.foundValue ? { foundValue: bounded(value.foundValue, 240) } : {}),
-      ...(value.cause ? { cause: bounded(value.cause, 240) } : {}),
-      ...(value.sheetName ? { sheetName: bounded(value.sheetName, 80) } : {}),
-      ...(value.cellAddress ? { cellAddress: bounded(value.cellAddress, 24) } : {}),
-    })),
+    // Only what the Auditoria keeps travels: thousands of technical warnings would pass the
+    // request limits and lose the whole file's findings. One item per key: the server refuses a
+    // snapshot with a repeated key.
+    diagnostics: [
+      ...new Map(
+        actionableGradebookImportDiagnosticsV1(diagnostics).map((item) => [item.key, item]),
+      ).values(),
+    ].map(({ studentName: _studentName, ...value }) => boundAuditItemV1(value)),
+  };
+}
+
+/**
+ * An Auditoria item within the contract's limits (display fields cut; the key stays whole up to 320,
+ * so it stays unique). Also applied to the items the sync adds on the server (#1462).
+ */
+export function boundAuditItemV1(
+  value: GradebookImportDiagnosticAuditItemV1,
+): GradebookImportDiagnosticAuditItemV1 {
+  return {
+    ...value,
+    key: value.key.slice(0, 320),
+    message: value.message.slice(0, 300),
+    recommendedAction: value.recommendedAction.slice(0, 500),
+    ...(value.classCode ? { classCode: bounded(value.classCode, 24) } : {}),
+    ...(value.subject ? { subject: bounded(value.subject, 160) } : {}),
+    ...(value.period ? { period: bounded(value.period, 64) } : {}),
+    ...(value.fieldLabel ? { fieldLabel: bounded(value.fieldLabel, 240) } : {}),
+    ...(value.foundValue ? { foundValue: bounded(value.foundValue, 240) } : {}),
+    ...(value.cause ? { cause: bounded(value.cause, 240) } : {}),
+    ...(value.sheetName ? { sheetName: bounded(value.sheetName, 80) } : {}),
+    ...(value.cellAddress ? { cellAddress: bounded(value.cellAddress, 24) } : {}),
   };
 }

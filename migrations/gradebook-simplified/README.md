@@ -20,7 +20,7 @@ Esta pasta reconstrói o schema observado por inspeção **somente leitura** em 
 - `0014_function_execute_hardening_v1.sql`: **APLICADA E POSTFLIGHT VERIFICADO (05/10/2026)** #1128/#1249; revoga `EXECUTE` de `PUBLIC` e, se existentes, `anon`/`authenticated` somente nas quatro funções originais. Preserva grants explícitos de `gradebook_app`, owner e demais consumidores; preflight completo e postflight efetivo (incluindo membership/`SET ROLE`) abortam a transação em caso de drift. Não muda funções, dados, RLS, schema ACL, memberships ou defaults. [Inventário, pre/postflight e recuperação sem reabrir PUBLIC](../../docs/gradebook/FUNCTION_EXECUTE_1128.md). Presença no Git não autoriza nem prova aplicação produtiva.
 - `0015_student_reconciliation_v1.sql` e `0016_reconciliation_year_reset_v1.sql`: conciliação dos alunos com o relatório do Smecel (#1269/#1276) e sua limpeza no reset anual. Aplicadas em produção. Dependem do Portal `0025` e seguem `GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1`.
 - `0018_smecel_only_source_v1.sql`: marca "Somente no Smecel" da Conciliação. Aplicada em produção, no plano da conciliação.
-- `0017`, `0019`–`0022`, `0024` e `0025`: ver as seções abaixo.
+- `0017`, `0019`–`0022` e `0024`–`0026`: ver as seções abaixo.
 - `current_cross_schema_indexes_v1.sql`: **não** é migration de produção. Reproduz, numa reconstrução vazia, os quatro índices do Banco criados pelo Portal `0010`.
 - `inspect_current_schema.sql`: consulta read-only e fingerprints estruturais por categoria. O JSON de referência é `catalog_20260910.json`, coletado do catálogo, não de notas ou arquivos. MD5 é checksum de drift, não garantia criptográfica. O comparador cobre tabelas/RLS, colunas/tipos/defaults/identidade, constraints, índices, funções e triggers. Não cobre dados, sequence counters, grants, proprietários, extensions ou infraestrutura.
 - `application_role_grants.sql`: concessões para a role backend já provisionada, sem criar senha/login/superuser. Aplicar separadamente somente no ambiente autorizado e pelo proprietário de objetos previsto; default privileges valem para esse proprietário. Revisar grants/defaults herdados ao reconstruir em Supabase, em vez de presumir que a role anon/authenticated está bloqueada.
@@ -33,10 +33,10 @@ Para um ambiente PostgreSQL 17 **vazio e autorizado**, executar a baseline trans
 
 A baseline não cria extensões, contas Supabase, bindings Hyperdrive, secrets, políticas de backup nem snapshots institucionais ainda não contratados. As migrations antigas de streams/versions são memória e **não** devem ser reaplicadas sobre o modelo simplificado.
 
-As extensões `0003`–`0022`, `0024` e `0025` estão aplicadas em produção (a `0023` é da PR #1559, ainda não integrada).
+As extensões `0003`–`0022`, `0024` e `0025` estão aplicadas em produção (a `0023` é da PR #1559, ainda não integrada; a `0026` ainda não foi aplicada).
 O replay do Banco (`GRADEBOOK_CURRENT_SCHEMA_PLAN_V1`, em
 `server/gradebook/recovery/current-gradebook-schema-v1.ts`) aplica `0003`–`0014`,
-`0017`, `0019`, `0021`, `0022`, `0024` e `current_cross_schema_indexes_v1.sql`, em
+`0017`, `0019`, `0021`, `0022`, `0024`, `0026` e `current_cross_schema_indexes_v1.sql`, em
 ordem, sobre a baseline. A conciliação (`0015`, `0016`, `0018`, `0020`) e a `0025`
 dependem do Portal e seguem `GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1`. Cabeçalhos
 "Candidate" ou "CANDIDATO NAO APLICADO" registram o momento da autoria; o estado
@@ -92,3 +92,7 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 ## 0025 — Históricos granulares e índices sem uso (aplicada em 30/11/2026)
 
 `0025_drop_granular_history_and_unused_indexes_v1.sql` (auditoria BD-005 e BD-006, decisão D19) remove `gradebook.nota_historico` e `gradebook.instrumento_historico`, vazias e fechadas para escrita desde a #863 (BN-DEC-039), e três índices de `student_source_observation_v1` que nenhuma consulta usa (`reconciliation_observation_hash_v1`, `_person_v1`, `_inep_birth_v1`). Aborta se um dos históricos tiver qualquer linha. Aplicar depois do deploy do código que deixou de contar, travar e apagar os históricos no reset anual. Fica no plano da conciliação, depois da linhagem do Portal, porque o Portal `0010` ainda cria índices em `nota_historico`. `current_cross_schema_indexes_v1.sql` e o catálogo base continuam descrevendo o estado anterior a ela. Aplicada em produção em 30/11/2026 como `20261129223158`, depois da publicação do #1563 (texto do ledger igual ao do arquivo).
+
+## 0026 — Trilha humana da Auditoria (não aplicada)
+
+`0026_drop_import_diagnostic_treatment_v1.sql` (auditoria ENX-001, decisão D19 de 29/11/2026) remove `gradebook.importacao_diagnostico_tratamento` (#674, `0006`) com sua sequência, chaves e índices. Sem tela desde a BN-DEC-046, a rota, o serviço e o contrato saíram junto com o `DELETE` que cada fotografia da Auditoria fazia nela e com a contagem "Trilha de auditoria" do reset anual. Aborta se a tabela tiver qualquer linha. Aplicar depois do deploy do código que deixou de citá-la; o código funciona antes e depois. A `0006` continua como histórico aplicado.

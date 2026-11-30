@@ -18,8 +18,6 @@ export type LinkTargetV1 = {
 
 export type LinkSettingsV1 = {
   readonly enabled: boolean;
-  /** Recalculate the cells that depend on the links (#1541); off unless switched on. */
-  readonly recalc?: boolean;
   readonly targets: Readonly<Record<string, LinkTargetV1>>;
 };
 
@@ -41,7 +39,7 @@ export type LinkFileV1 = {
   readonly sources: readonly string[];
   readonly lease: string | null;
   readonly leaseUntil: number | null;
-  /** Consecutive waits (open file) or failures, for the back-off. */
+  /** Tries in a row with the same outcome (`lastOutcome`: open file, failure…), for the back-off. */
   readonly attempts: number;
   readonly removed: boolean;
   readonly hash: string | null;
@@ -90,14 +88,11 @@ const MAX_FAILURES_V1 = 4;
 const UNFINISHED_CODES_V1: ReadonlySet<string> = new Set(['LINKS-UNREACHABLE', 'LEASE-EXPIRED']);
 
 /**
- * Whether this try also recalculates the cells (#1541): only when switched on, and not right after
- * a try that did not finish, so the link itself is still updated. The next change tries again.
+ * Whether this try also recalculates the cells (#1541, BN-DEC-048): not right after a try that did
+ * not finish, so the link itself is still updated. The next change tries again.
  */
-export function recalculateOnThisTryV1(
-  settings: Pick<LinkSettingsV1, 'recalc'>,
-  file: Pick<LinkFileV1, 'lastCode'>,
-): boolean {
-  return settings.recalc === true && !UNFINISHED_CODES_V1.has(file.lastCode ?? '');
+export function recalculateOnThisTryV1(file: Pick<LinkFileV1, 'lastCode'>): boolean {
+  return !UNFINISHED_CODES_V1.has(file.lastCode ?? '');
 }
 
 const backoffV1 = (steps: readonly number[], attempts: number) =>
@@ -167,7 +162,8 @@ export function requestLinkRefreshV1(
     };
   }
   const pending = file.state === 'pending';
-  const changed = pending ? mergeChangedV1(file.changed, sourceIds) : sourceIds;
+  // An idle file keeps what a refresh that gave up did not bring (a done one leaves []).
+  const changed = mergeChangedV1(file.changed, sourceIds);
   if (!force && pending && file.lastOutcome === 'locked' && file.attempts > 0)
     return { ...file, changed };
   const since = pending ? (file.pendingSince ?? now) : now;
@@ -184,10 +180,8 @@ export function requestLinkRefreshV1(
 export function linkFilesToStartV1(
   files: readonly LinkFileV1[],
   now: number,
-  enabled: boolean,
   max = LINK_PARALLEL_V1,
 ): LinkFileV1[] {
-  if (!enabled) return [];
   const working = files.filter((file) => file.state === 'working').length;
   return files
     .filter((file) => !file.removed && file.state === 'pending' && (file.dueAt ?? 0) <= now)
@@ -219,15 +213,6 @@ function savedWhileWorkingV1(file: LinkFileV1): readonly string[] | null | undef
   return undefined;
 }
 
-/** Outcomes that come from reading the links (the source list they report is complete). */
-const READ_LINKS_V1: ReadonlySet<LinkRefreshOutcomeV1> = new Set([
-  'unchanged',
-  'written',
-  'no-links',
-  'locked',
-  'changed-meanwhile',
-]);
-
 export function finishLinkRefreshV1(
   file: LinkFileV1,
   lease: string,
@@ -243,10 +228,9 @@ export function finishLinkRefreshV1(
     lastOutcome: result.outcome,
     lastCode: result.code,
     lastCheckedAt: now,
-    sources: READ_LINKS_V1.has(result.outcome) ? result.sources : file.sources,
-    unavailableLinks: READ_LINKS_V1.has(result.outcome)
-      ? result.unavailableLinks
-      : file.unavailableLinks,
+    // Only a try that read the links reports every source (a file still open is not read).
+    sources: result.linksRead === true ? result.sources : file.sources,
+    unavailableLinks: result.linksRead === true ? result.unavailableLinks : file.unavailableLinks,
     hash: result.written?.hash ?? result.seen?.hash ?? file.hash,
     modifiedAt: result.written?.modifiedAt ?? result.seen?.modifiedAt ?? file.modifiedAt,
     ownHash: result.outcome === 'written' ? (result.written?.hash ?? null) : file.ownHash,
@@ -272,16 +256,22 @@ export function finishLinkRefreshV1(
     changedWhileWorking: undefined,
     attempts,
   });
+  // Each kind of outcome counts its own run: waits for an open file do not use up the failures.
+  const streak = (kind: LinkRefreshOutcomeV1) => (file.lastOutcome === kind ? file.attempts : 0);
   switch (result.outcome) {
-    case 'locked':
-      return retry(backoffV1(LOCKED_BACKOFF_MS_V1, file.attempts), file.attempts + 1);
+    case 'locked': {
+      const waits = streak('locked');
+      return retry(backoffV1(LOCKED_BACKOFF_MS_V1, waits), waits + 1);
+    }
     case 'changed-meanwhile':
     case 'settling':
-      return retry(LINK_DESTINATION_SETTLE_MS_V1, file.attempts + 1);
-    case 'failed':
-      if (file.attempts + 1 < MAX_FAILURES_V1)
-        return retry(backoffV1(FAILED_BACKOFF_MS_V1, file.attempts), file.attempts + 1);
+      return retry(LINK_DESTINATION_SETTLE_MS_V1, streak(result.outcome) + 1);
+    case 'failed': {
+      const failures = streak('failed');
+      if (failures + 1 < MAX_FAILURES_V1)
+        return retry(backoffV1(FAILED_BACKOFF_MS_V1, failures), failures + 1);
       break;
+    }
     case 'gone':
       return {
         ...base,
@@ -307,14 +297,15 @@ export function finishLinkRefreshV1(
       changedWhileWorking: undefined,
       attempts: 0,
     };
+  // Given up: the sources still to bring are kept for the next change (it adds to them).
   return {
     ...base,
     state: 'idle',
     dueAt: null,
     pendingSince: null,
-    changed: [],
+    changed: result.outcome === 'failed' ? file.changed : [],
     changedWhileWorking: undefined,
-    attempts: result.outcome === 'failed' ? file.attempts + 1 : 0,
+    attempts: result.outcome === 'failed' ? streak('failed') + 1 : 0,
   };
 }
 
@@ -353,6 +344,16 @@ export function linkFilesByRecentV1<
   });
 }
 
+/** A workbook that left the chosen folders: a running refresh still ends; nothing else is due. */
+export function removedLinkFileV1(file: LinkFileV1): LinkFileV1 {
+  return {
+    ...file,
+    removed: true,
+    state: file.state === 'working' ? 'working' : 'idle',
+    dueAt: null,
+  };
+}
+
 /**
  * A workbook OneDrive reports: a deleted one, or one moved out of the chosen folders, leaves the
  * list; a new one of a chosen folder joins it (its links are read at once); a renamed one keeps
@@ -372,12 +373,7 @@ export function observedLinkFileV1(
 ): LinkFileV1 | null {
   if (item.deleted || !target) {
     if (!current || current.removed) return null;
-    return {
-      ...current,
-      removed: true,
-      state: current.state === 'working' ? 'working' : 'idle',
-      dueAt: null,
-    };
+    return removedLinkFileV1(current);
   }
   if (!current || current.removed)
     return newLinkFileV1(
@@ -413,16 +409,22 @@ export function nextLinkWakeV1(
   return candidates.length === 0 ? null : Math.min(...candidates);
 }
 
-/** The chosen folder or file a workbook belongs to: itself, or its folder (direct children only). */
-export function linkTargetOfV1(
-  item: { id: string; parentId: string | null },
-  targets: Readonly<Record<string, LinkTargetV1>>,
-): LinkTargetV1 | null {
-  const own = targets[item.id];
+/** The chosen folder or file an item belongs to: itself, or its folder (direct children only). */
+export function chosenOfV1<T extends { readonly kind: 'folder' | 'file' }>(
+  item: { readonly id: string; readonly parentId: string | null },
+  chosen: Readonly<Record<string, T>>,
+): T | null {
+  const own = chosen[item.id];
   if (own?.kind === 'file') return own;
-  const folder = item.parentId === null ? undefined : targets[item.parentId];
+  const folder = item.parentId === null ? undefined : chosen[item.parentId];
   return folder?.kind === 'folder' ? folder : null;
 }
+
+/** The chosen folder or workbook (in the links panel) a workbook belongs to. */
+export const linkTargetOfV1 = (
+  item: { readonly id: string; readonly parentId: string | null },
+  targets: Readonly<Record<string, LinkTargetV1>>,
+): LinkTargetV1 | null => chosenOfV1(item, targets);
 
 /**
  * Which saved workbooks count as a change of a source: a new content hash, not the refresh's own

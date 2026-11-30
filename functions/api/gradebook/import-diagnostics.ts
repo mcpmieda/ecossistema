@@ -6,8 +6,8 @@ import {
 import { readBoundedTextV1 } from '../../../server/http/bounded-text-v1';
 import type { RuntimeEnv } from '../../../server/env';
 import { validateEnv } from '../../../server/env';
-import { requireAuth, AuthenticationError } from '../../../server/auth/session';
-import { AuthorizationError } from '../../../server/auth/roles';
+import { requireAuth } from '../../../server/auth/session';
+import { failureStateOfV1, requestErrorStatusV1 } from '../../../server/http/request-error-v1';
 import { authorizeGradebookRuntimeV1 } from '../../../server/gradebook/authorization-v1';
 import type {
   GradebookPostgresReadPortV1,
@@ -37,7 +37,6 @@ import { scalarTextV1 } from '../../../shared/scalar-text-v1';
 
 type Context = EventContext<RuntimeEnv, string, unknown>;
 type Row = Record<string, unknown>;
-type DiagnosticsErrorState = 'not-authorized' | 'invalid-request' | 'unavailable';
 
 function headers(): Headers {
   return new Headers({ 'Cache-Control': 'no-store, no-cache, must-revalidate, private' });
@@ -81,7 +80,10 @@ function auditRecord(row: Row): GradebookImportDiagnosticsAuditRecordV1 {
     ...(row.periodo === null ? {} : { period: scalarTextV1(row.periodo) }),
     ...(row.aluno_numero === null ? {} : { studentNumber: asInteger(row.aluno_numero) }),
     studentName: nullableString(row.aluno_nome),
-    fieldKind: String(row.campo) as GradebookImportDiagnosticsAuditRecordV1['fieldKind'],
+    // The column accepts NULL; such a row reads as a file-level finding, not as the text "null".
+    fieldKind: (row.campo === null
+      ? 'file'
+      : scalarTextV1(row.campo)) as GradebookImportDiagnosticsAuditRecordV1['fieldKind'],
     ...(row.rotulo === null ? {} : { fieldLabel: scalarTextV1(row.rotulo) }),
     ...(row.valor_encontrado === null ? {} : { foundValue: scalarTextV1(row.valor_encontrado) }),
     ...(row.causa === null ? {} : { cause: scalarTextV1(row.causa) }),
@@ -198,28 +200,13 @@ export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {
     );
     return withSecurityHeaders(routed ?? response({ version: 1, state: 'unavailable' }, 503), true);
   } catch (error) {
-    let status;
-    if (error instanceof InvalidImportDiagnosticsSnapshotV1) {
-      status = 400;
-    } else if (
-      error instanceof HttpError ||
-      error instanceof AuthenticationError ||
-      error instanceof AuthorizationError
-    ) {
-      status = error.status;
-    } else {
-      status = 500;
-    }
-    let state: DiagnosticsErrorState;
-    if (status === 401 || status === 403) {
-      state = 'not-authorized';
-    } else if (status < 500) {
-      state = 'invalid-request';
-    } else {
-      state = 'unavailable';
-    }
+    const status =
+      error instanceof InvalidImportDiagnosticsSnapshotV1 ? 400 : requestErrorStatusV1(error, 500);
     if (status >= 500)
       console.error(JSON.stringify({ message: 'gradebook_import_diagnostics_failed' }));
-    return withSecurityHeaders(response({ version: 1, state }, status), true);
+    return withSecurityHeaders(
+      response({ version: 1, state: failureStateOfV1(status) }, status),
+      true,
+    );
   }
 };

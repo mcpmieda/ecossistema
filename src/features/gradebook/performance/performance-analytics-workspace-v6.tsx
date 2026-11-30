@@ -21,7 +21,7 @@ import {
   AnalyticsInstrumentsV6,
   AnalyticsStudentsTableV6,
 } from './performance-analytics-tables-v6';
-import { analyticsPercentV6 as percent } from './analytics-format-v6';
+import { analyticsMeanBelowV6, analyticsPercentV6 as percent } from './analytics-format-v6';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 
 export type PerformancePerspectiveV6 =
@@ -341,7 +341,7 @@ export const PerformanceAnalyticsWorkspaceV6 = memo(function PerformanceAnalytic
         id: item.offer.id,
         label: item.offer.subject.label,
         value: item.summary.result.mean,
-        below: item.summary.result.mean !== null && item.summary.result.mean < value.minimumPercent,
+        below: analyticsMeanBelowV6(item.summary.result.mean, value.minimumPercent),
         secondary: `${item.summary.complete}/${item.summary.readings} resultados · ${item.summary.below} abaixo`,
       }))}
       onSelect={openComponent}

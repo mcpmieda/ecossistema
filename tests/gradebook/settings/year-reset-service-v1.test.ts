@@ -40,34 +40,29 @@ async function seedYear(year: number, id: number) {
      INSERT INTO gradebook.importacao_diagnostico
        (id,ano,arquivo,hash,chave,nivel,codigo,aluno_numero,campo)
        VALUES ($2,$1,$8,decode(repeat($9,64),'hex'),$11,'warning','source-unavailable',1,'file');
-     INSERT INTO gradebook.importacao_diagnostico_tratamento
-       (id,diagnostico_origem_id,ano,arquivo,hash,chave,nivel,codigo,aluno_numero,campo,
-        acao,nota,chave_idempotencia,registrado_por)
-       VALUES ($2,$2,$1,$8,decode(repeat($9,64),'hex'),$11,'warning','source-unavailable',1,
-        'file',1,NULL,$12,$10);
      INSERT INTO gradebook.conselho_sessao
        (ano,turma_id,estado,versao,atualizado_por) VALUES ($1,$2,1,4,$10);
      INSERT INTO gradebook.conselho_sessao_historico
        (id,ano,turma_id,versao,evento,estado_novo,justificativa,alterado_por,chave_idempotencia)
-       VALUES ($2,$1,$2,1,1,1,'ABERTURA SINTETICA',$10,$13);
+       VALUES ($2,$1,$2,1,1,1,'ABERTURA SINTETICA',$10,$12);
      INSERT INTO gradebook.conselho_idempotencia
        (chave,operacao,ano,turma_id,versao_anterior,versao_nova,justificativa,registrado_por)
-       VALUES ($14,1,$1,$2,0,1,'ABERTURA SINTETICA',$10);
+       VALUES ($13,1,$1,$2,0,1,'ABERTURA SINTETICA',$10);
      INSERT INTO gradebook.conselho_votacao
        (ano,turma_id,aluno_id,favoraveis,contrarios,versao,justificativa,registrado_por)
        VALUES ($1,$2,$2,3,1,2,'VOTACAO SINTETICA',$10);
      INSERT INTO gradebook.conselho_votacao_historico
        (id,ano,turma_id,aluno_id,versao,favoraveis_novo,contrarios_novo,justificativa,
         alterado_por,chave_idempotencia)
-       VALUES ($2,$1,$2,$2,2,3,1,'VOTACAO SINTETICA',$10,$15);
+       VALUES ($2,$1,$2,$2,2,3,1,'VOTACAO SINTETICA',$10,$14);
      INSERT INTO gradebook.conselho_decisao_comando
        (id,ano,turma_id,aluno_id,versao,decisao_nova,justificativa_nova,alterado_por,
         chave_idempotencia)
-       VALUES ($2,$1,$2,$2,3,1,'DECISAO SINTETICA',$10,$16);
+       VALUES ($2,$1,$2,$2,3,1,'DECISAO SINTETICA',$10,$15);
      INSERT INTO gradebook.conselho_fechamento
        (id,ano,turma_id,sequencia,versao,total,elegiveis,aprovados,reprovados,faltas,
         nao_elegiveis,justificativa,fechado_por,chave_idempotencia)
-       VALUES ($2,$1,$2,1,4,1,1,1,0,0,0,'FECHAMENTO SINTETICO',$10,$17);
+       VALUES ($2,$1,$2,1,4,1,1,1,0,0,0,'FECHAMENTO SINTETICO',$10,$16);
      INSERT INTO gradebook.conselho_fechamento_item
        (fechamento_id,aluno_id,elegivel,motivo_elegibilidade,decisao,favoraveis,contrarios)
        VALUES ($2,$2,true,'ELEGIVEL',1,3,1);
@@ -84,7 +79,6 @@ async function seedYear(year: number, id: number) {
     hash,
     ACTOR,
     `achado-${id}`,
-    `audit:synthetic:${id}`,
     `council:open:${id}`,
     `council:idempotence:${id}`,
     `council:vote:${id}`,
@@ -110,6 +104,7 @@ beforeAll(async () => {
     '0019_import_diagnostics_origin_v1.sql',
     '0021_vinculo_fora_da_relacao_v1.sql',
     '0022_drop_boletim_snapshot_v1.sql',
+    '0026_drop_import_diagnostic_treatment_v1.sql',
   ]) {
     await pg.exec(readFileSync(`migrations/gradebook-simplified/${file}`, 'utf8'));
   }
@@ -296,7 +291,7 @@ describe('year reset V1 PostgreSQL service', () => {
 
     const current = await preview(2025);
     if (current.state !== 'ready' || current.operation !== 'preview') throw new Error('preview');
-    expect(current.counts.totalRows).toBeGreaterThan(26);
+    expect(current.counts.totalRows).toBeGreaterThan(25);
     const untouchedBefore = await preview(2026);
     const untouchedTechnicalBefore = await technicalState(2026);
     const result = await createYearResetServiceV1(database, ACTOR).execute({

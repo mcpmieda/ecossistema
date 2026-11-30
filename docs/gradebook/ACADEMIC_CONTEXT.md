@@ -14,7 +14,7 @@ O núcleo simplificado resolve composição, arredondamento, REC e resultado anu
 
 ## Compatibilidade ainda pendente
 
-O contexto V1 antigo, `AcademicYearV1`, perfis/versionamentos e catálogo em `academic_years`/`academic_year_versions`/`academic_year_configuration_versions` continuam em consumidores antigos. Não são a representação persistida do schema simplificado. A FINAL-1 deve adaptar contexto e transporte antes de reaproveitar esses serviços nas telas.
+As interfaces de entidade V1 (`AcademicYearV1` e demais) foram retiradas em 30/11/2026 por não terem consumidor; perfis/versionamentos e catálogo em `academic_years`/`academic_year_versions`/`academic_year_configuration_versions` não são a representação persistida do schema simplificado. A FINAL-1 deve adaptar contexto e transporte antes de reaproveitar esses serviços nas telas.
 
 Não fabricar escola, matrícula, versão de configuração, situação ou data ausentes para caber no contrato V1. O histórico de alterações/configurações aprovado deve ser preservado por contrato mínimo, e emissões antigas não podem ser reinterpretadas silenciosamente.
 

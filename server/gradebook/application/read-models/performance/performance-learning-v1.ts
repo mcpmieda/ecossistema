@@ -9,12 +9,13 @@ import {
   type PerformanceProjectionV2,
   type PerformanceFactV2,
 } from '../../results/relational-performance-facts-v2';
+import { meetsAnnualMinimumMilliV1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
 
 const TERMS = [1, 2, 3] as const;
 type Term = (typeof TERMS)[number];
-const mean = (values: readonly number[]) =>
+export const meanV1 = (values: readonly number[]): number | null =>
   values.length ? values.reduce((sum, item) => sum + item / values.length, 0) : null;
-const numeric = (values: readonly (number | null)[]) =>
+export const numericV1 = (values: readonly (number | null)[]): number[] =>
   values.filter((item): item is number => item !== null);
 const participationFacts = (projection: PerformanceProjectionV2, terms: readonly Term[]) =>
   projection.facts.filter(
@@ -31,7 +32,6 @@ function participationValue(facts: readonly PerformanceFactV2[]) {
     throw new Error('learning-overflow');
   return {
     percent: maximum > 0 ? (points / maximum) * 100 : null,
-    complete: facts.length > 0 && valid.length === facts.length,
     recorded: valid.length,
     expected: facts.length,
     unscaled: facts.filter((fact) => fact.maximumMilli === null || fact.maximumMilli <= 0).length,
@@ -41,7 +41,7 @@ function participationValue(facts: readonly PerformanceFactV2[]) {
 type LearningContextV1 = {
   selectedTerms: readonly Term[];
   reference: Term | null;
-  minimumPercent: number;
+  minimumApprovalMilli: number;
 };
 type LearningCellV1 = PerformanceAnalyticsV6['students'][number]['cells'][number];
 
@@ -60,7 +60,11 @@ function termInstrumentsV1(projection: PerformanceProjectionV2, term: Term) {
 
 /** Recurrence in one term: two or more instruments below the minimum (of three or more), or
  * below in this term and the one before. `assessed` says whether there was enough to tell. */
-function termRecurrenceV1(projection: PerformanceProjectionV2, term: Term, minimumPercent: number) {
+function termRecurrenceV1(
+  projection: PerformanceProjectionV2,
+  term: Term,
+  minimumApprovalMilli: number,
+) {
   let assessed = false,
     instruments = false,
     consecutive = false;
@@ -68,8 +72,10 @@ function termRecurrenceV1(projection: PerformanceProjectionV2, term: Term, minim
   if (facts.length >= 3) {
     assessed = true;
     instruments =
-      facts.filter((fact) => (fact.valueMilli! / fact.maximumMilli!) * 100 < minimumPercent)
-        .length >= 2;
+      facts.filter(
+        (fact) =>
+          !meetsAnnualMinimumMilliV1(fact.valueMilli!, fact.maximumMilli!, minimumApprovalMilli),
+      ).length >= 2;
   }
   if (term > 1) {
     const currentResult = performanceCellV2(projection, term, 'regular');
@@ -138,7 +144,7 @@ function cellLearningV1(
     gains: number[] = [];
   let assessed = false;
   for (const term of context.selectedTerms) {
-    const recurrence = termRecurrenceV1(projection, term, context.minimumPercent);
+    const recurrence = termRecurrenceV1(projection, term, context.minimumApprovalMilli);
     if (recurrence.assessed) assessed = true;
     if (recurrence.instruments) instrumentTerms.push(term);
     if (recurrence.consecutive) consecutiveTerms.push(term);
@@ -204,8 +210,8 @@ function studentLearningV1(
       recurrenceAssessed,
       recurring,
       participation: {
-        percent: mean(currentParticipation),
-        deltaPP: mean(participationChanges),
+        percent: meanV1(currentParticipation),
+        deltaPP: meanV1(participationChanges),
         components: currentParticipation.length,
         comparedComponents: participationChanges.length,
         recorded,
@@ -216,8 +222,8 @@ function studentLearningV1(
     },
     gains,
     dimensionComponents: quantitative.length,
-    q: mean(quantitative),
-    a: mean(qualitative),
+    q: meanV1(quantitative),
+    a: meanV1(qualitative),
   };
 }
 
@@ -228,19 +234,10 @@ export function buildPerformanceLearningV1(
   projections: ReadonlyMap<number, readonly PerformanceProjectionV2[]>,
   includeStudentDimensions = true,
 ): PerformanceLearningV1 {
-  const selectedTerms = value.period === 'annual' ? TERMS : [value.period];
-  let reference: Term | null;
-  if (value.period === 2) {
-    reference = 1;
-  } else if (value.period === 3) {
-    reference = 2;
-  } else {
-    reference = null;
-  }
   const context: LearningContextV1 = {
-    selectedTerms,
-    reference,
-    minimumPercent: value.minimumPercent,
+    selectedTerms: value.period === 'annual' ? TERMS : [value.period],
+    reference: value.summary.movement.reference,
+    minimumApprovalMilli: value.context.minimumApprovalMilli,
   };
   const quantitativeStudents: number[] = [],
     qualitativeStudents: number[] = [],
@@ -270,14 +267,14 @@ export function buildPerformanceLearningV1(
     };
   });
   const participation = students.map((student) => student.participation);
-  const q = mean(quantitativeStudents),
-    a = mean(qualitativeStudents);
+  const q = meanV1(quantitativeStudents),
+    a = meanV1(qualitativeStudents);
   return {
     version: 1,
     students,
     participation: {
-      percent: mean(numeric(participation.map((item) => item.percent))),
-      deltaPP: mean(numeric(participation.map((item) => item.deltaPP))),
+      percent: meanV1(numericV1(participation.map((item) => item.percent))),
+      deltaPP: meanV1(numericV1(participation.map((item) => item.deltaPP))),
       students: participation.filter((item) => item.percent !== null).length,
       comparedStudents: participation.filter((item) => item.deltaPP !== null).length,
       recorded: participation.reduce((sum, item) => sum + item.recorded, 0),
@@ -294,7 +291,7 @@ export function buildPerformanceLearningV1(
     parallel: {
       students: students.filter((student) => student.parallelImprovements > 0).length,
       improvements: gains.length,
-      meanGainPP: mean(gains),
+      meanGainPP: meanV1(gains),
     },
     activitiesToReview: value.components
       .flatMap((component) => component.instruments)

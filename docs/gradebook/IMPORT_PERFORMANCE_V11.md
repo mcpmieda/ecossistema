@@ -171,7 +171,7 @@ de biblioteca/zero reconhecidos. O clique cria um snapshot JSON legível; não r
 da cauda. Sucesso aparece somente após o Clipboard confirmar. Se o Clipboard estiver ausente,
 lançar ou rejeitar, o mesmo snapshot fica em campo somente leitura para seleção/cópia manual.
 Fechar/recarregar a tela apaga o histórico; iniciar outro lote o substitui. A cópia não pausa nem
-reenvia operações. Eventos descartados e retomadas omitidas aparecem no painel e no JSON.
+reenvia operações. Eventos descartados e retomadas omitidas aparecem no JSON copiado.
 
 `status` é `in-progress`, `paused` ou `finished`, separado de `final.outcome` e da cobertura.
 `finished` pode descrever falha; `completed` legado indica término do scheduler, sem garantir todas
@@ -191,7 +191,7 @@ diagnósticas são limpas; callbacks de geração antiga não escrevem no lote s
 | `fileReadMs`, `manifestMs`, `yieldMs`            | Leitura de bytes; construção de manifesto incluindo SHA; devolução de controle, respectivamente. Manifesto não mede exclusivamente hash. |
 | `recognitionMs`, `workbookReadMs`, `xlsxReadMs`  | Durações inclusivas sobrepostas; não somar pai e filho.                                                                                  |
 | `masterRelationRecognitionMs`                    | Chamada única já existente ao reconhecedor de Relação, inclusive quando não há Relação reconhecida.                                      |
-| `recognizeWorkbookMs`, `canonicalRostersMs`      | Legado inclui preservação das dimensões; passagem retirada continua zero quando medido, sem recriá-la.                                   |
+| `recognizeWorkbookMs`                            | Reconhecimento das guias de notas da planilha.                                                                                           |
 | `canonical-local` / `localPreparationMs`         | Preparação exclusivamente local, preservada antes de esperar Auditoria.                                                                  |
 | `canonical-file.totalMs`, `preparationElapsedMs` | Legados: local + Auditoria; elapsed incluindo retenção/espera. Nenhum significa CPU.                                                     |
 | `persistence-dispatch` / `queueWaitMs`           | Fronteira legada na entrada do cliente, antes da serialização; preservada como registro de fila.                                         |
@@ -381,7 +381,7 @@ O comparador local usa bytes da biblioteca oficial fixada no loader (0.20.3 + SR
 verifica ZIP/CFB e a parte `xl/workbook.xml`, `xl/workbook.bin` ou Workbook/Book BIFF.
 S0 original versus S1/D1 é comparado por tipos, chaves próprias, ausência/undefined,
 buracos/ordem de arrays, valores e datas; JSON não é o oráculo. Resumo completo,
-diagnósticos completos, pedido canônico e erros são comparados. `captureValues:true`.
+diagnósticos completos, pedido canônico e erros são comparados.
 
 O writer não é o arquivo original: nas fixtures medidas, XLSX conserva fórmulas,
 mas XLSB/XLS gerados perdem `f`. Contagens não demonstram fidelidade dos caches,
@@ -409,8 +409,8 @@ não fundamenta ganho de navegador nem redução dos 20.874,7 ms reais.
 Paths auxiliares além dos propostos: `reader-candidate-v1.ts` isola S1/D1 dos módulos
 produtivos sem cópia integral do reconhecedor; `sheetjs-real-v1.ts` valida pin/bytes para
 as regressões de codecs; `workbook-reader-real-codecs-v1.test.ts` cobre dimensões reais e
-aplica requests produzidos à composição PGlite; `reader-comparison-v1.mjs` contém a lógica
-do comparador browser do CLI local. Não criam rota, dependência ou serviço produtivo.
+aplica requests produzidos à composição PGlite; `reader-comparison-v1.mjs` continha a lógica
+do comparador browser do CLI local ([removido da main](https://github.com/mcpmieda/ecossistema/blob/bb12865347cb73c65957952ee8377de40e6f5e1c/scripts/gradebook/reader-comparison-v1.mjs) em 30/11/2026). Não criam rota, dependência ou serviço produtivo.
 
 ### H4/H5 — amostras finais do navegador e rejeição
 
@@ -479,7 +479,7 @@ entre variantes lendo os mesmos bytes gerados não prova equivalência com todas
 reais. Casos de fórmula/cache/erro/fallback continuam protegidos nas fixtures de objetos.
 
 Reprodução: `node --experimental-strip-types scripts/gradebook/benchmark-workbook-reader-v1.mjs`
-na raiz; abrir somente URL local emitida e executar o comparador. `--baseline=<SHA>` fixa
+no [commit em que o script ainda existe](https://github.com/mcpmieda/ecossistema/blob/bb12865347cb73c65957952ee8377de40e6f5e1c/scripts/gradebook/benchmark-workbook-reader-v1.mjs) (removido da main em 30/11/2026), na raiz; abrir somente URL local emitida e executar o comparador. `--baseline=<SHA>` fixa
 a referência. O CLI final executa o experimento somente no navegador; o modo Node opcional
 preliminar foi retirado. Git usa caminho absoluto fixo (`C:\Program Files\Git\cmd\git.exe`
 no Windows, `/usr/bin/git` em Unix), sem resolver executável pelo PATH. Saída em
@@ -733,14 +733,14 @@ executável Git pelo PATH. A correção fixa os caminhos protegidos já usados p
 cálculo, biblioteca ou produto. O novo head exige seus próprios gates; nenhuma
 condição do Sonar foi ignorada e nenhuma medição foi repetida para obter PASS.
 
-Reprodução opcional em checkout isolado do SHA candidato: instalar dependências
-pelo fluxo normal, `npx vite build`, depois Node 22
-`scripts/gradebook/benchmark-workbook-workers-v1.mjs`; abrir o endereço loopback
-e usar uma janela exclusiva. A árvore final informa a rejeição se esse comparador
-for chamado sem os arquivos candidatos. Não se copia outro importador nem se
-habilita Worker/dense em produção para reproduzir. Os helpers H exportados mantêm
-as mesmas implementações. Nenhuma nova rodada é necessária para o aceite desta
-rejeição.
+O comparador `scripts/gradebook/benchmark-workbook-workers-v1.mjs` foi retirado na
+auditoria de 25/11/2026 (ENX-026, ENX-129): lia arquivos que não existem mais e
+dependia do progresso por etapa (`onStageProgress`) que saiu do lote. Reprodução
+opcional em checkout isolado do commit candidato `feddac78`, que ainda o contém:
+instalar dependências pelo fluxo normal, `npx vite build`, depois Node 22 com esse
+script; abrir o endereço loopback e usar uma janela exclusiva. Não se copia outro
+importador nem se habilita Worker/dense em produção para reproduzir. Nenhuma nova
+rodada é necessária para o aceite desta rejeição.
 
 Reversão B remove somente documentação/comparador/evidência desta avaliação;
 W0 produtivo permanece intacto. Reversão A/C continua separada e não desfaz dados
@@ -915,7 +915,7 @@ solicitar ao responsável para esta tentativa, nem ciclo de pesquisa automático
 
 ### Patch e revisão
 
-`scripts/gradebook/patch-sheetjs-reference-v1.mjs` preserva a reprodução isolada
+[`scripts/gradebook/patch-sheetjs-reference-v1.mjs`](https://github.com/mcpmieda/ecossistema/blob/bb12865347cb73c65957952ee8377de40e6f5e1c/scripts/gradebook/patch-sheetjs-reference-v1.mjs) (removido da main em 30/11/2026 com o teste `sheetjs-reference-copy-v1`; o histórico do Git preserva a reprodução) fazia a reprodução isolada
 na cache local, com digest de entrada/saída e exatamente duas âncoras verificadas.
 [Proveniência e licença](https://github.com/mcpmieda/ecossistema/blob/3ed7bd107069f08a738feb41d71de2acb7b30403/docs/gradebook/benchmarks/sheetjs-reference-rejected/PROVENANCE.md).
 A variante `0.20.3-escola-ref1` especializa somente a cópia de referência em `Pa`;

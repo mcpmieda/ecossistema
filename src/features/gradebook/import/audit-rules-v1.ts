@@ -1,5 +1,9 @@
-import { SOURCE_QUALITATIVE_ACTIVITY_SLOTS_V2 } from '../../../../shared/gradebook-contracts/source/source-contract-v2';
+import {
+  SOURCE_QUALITATIVE_ACTIVITY_SLOTS_V2,
+  type SourceAssessmentDefinitionV2,
+} from '../../../../shared/gradebook-contracts/source/source-contract-v2';
 import type { GradebookImportDiagnosticCodeV1 } from '../../../../shared/gradebook-contracts/imports/import-diagnostics-v1';
+import { normalizeStudentNameV1 as normalized } from '../../../../shared/student-identity/reconciliation-normalization-v1';
 import { classCodeV1 } from './class-code-v1';
 import type {
   GradeSheetRecognition,
@@ -42,7 +46,7 @@ export type AuditOutcomeV1 = {
   readonly holds: AuditHoldsV1;
 };
 
-export const EMPTY_HOLDS_V1: AuditHoldsV1 = {
+const EMPTY_HOLDS_V1: AuditHoldsV1 = {
   columns: new Map(),
   results: new Map(),
   qualitativeRows: new Map(),
@@ -56,15 +60,19 @@ function add<T>(map: Map<string, Set<T>>, key: string, value: T): void {
   map.set(key, set);
 }
 
-function normalized(value: string): string {
-  return value.normalize('NFD').replace(/[̀-ͯ]/gu, '').toUpperCase().replace(/\s+/gu, ' ').trim();
+/** A number typed as text ("7", "7,5", "-1.25"); null otherwise. Each caller keeps its own finiteness check. */
+export function decimalTextV1(text: string): number | null {
+  const trimmed = text.trim();
+  return /^[+-]?\d+(?:[.,]\d+)?$/u.test(trimmed) ? Number(trimmed.replace(',', '.')) : null;
 }
+
+/** Sums of decimal cells shown without floating-point noise (grades have at most 3 decimals). */
+const decimalTextAuditV1 = (value: number) => String(Math.round(value * 1000) / 1000);
 
 function snapshotNumber(sheet: GradeSheetRecognition, address: string): number | null {
   const raw = sheet.snapshotCellsV8?.[address];
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
-  if (typeof raw === 'string' && /^[+-]?\d+(?:[.,]\d+)?$/u.test(raw.trim()))
-    return Number(raw.trim().replace(',', '.'));
+  if (typeof raw === 'string') return decimalTextV1(raw);
   return null;
 }
 
@@ -76,6 +84,19 @@ function hasValue(sheet: GradeSheetRecognition, address: string): boolean {
 
 function positive(value: number | null | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+/**
+ * The maximum in thousandths; null when it is not a positive number with at most 3 decimals.
+ * The single rule the diagnostics, the audit and the canonical builder read.
+ */
+export function validMaximumMilliV1(
+  configuration: SourceAssessmentDefinitionV2['maximumConfiguration'] | undefined,
+): number | null {
+  if (configuration?.state !== 'numeric' || !positive(configuration.rawValue)) return null;
+  const scaled = configuration.rawValue * 1000;
+  const rounded = Math.round(scaled);
+  return Number.isSafeInteger(rounded) && Math.abs(scaled - rounded) <= 1e-7 ? rounded : null;
 }
 
 const TERM_DIGITS_V1: Readonly<Record<string, number>> = { 1: 1, 2: 2, 3: 3 };
@@ -120,7 +141,8 @@ function termOf(sheet: GradeSheetRecognition): 1 | 2 | 3 | null {
   return null;
 }
 
-function offerKey(sheet: GradeSheetRecognition): string {
+/** One class/subject: the audit and the canonical builder group the sheets with this same key. */
+export function offerKeyV1(sheet: GradeSheetRecognition): string {
   return JSON.stringify([
     normalized(sheet.className),
     normalized(sheet.discipline),
@@ -137,11 +159,7 @@ function unlaunchableColumnCodeV1(
   return described(definition) ? null : ('activity-without-description' as const);
 }
 
-const MANUAL_RESULT_V1 = new Set([
-  'manual-positive-number',
-  'manual-negative-number',
-  'manual-official-zero-marker',
-]);
+const MANUAL_RESULT_V1 = new Set(['manual-positive-number', 'manual-negative-number']);
 
 function described(
   definition: GradeSheetRecognition['assessmentDefinitions'][number] | undefined,
@@ -158,10 +176,8 @@ function described(
 function validMaximum(
   definition: GradeSheetRecognition['assessmentDefinitions'][number] | undefined,
 ): number | null {
-  const configuration = definition?.maximumConfiguration;
-  return configuration?.state === 'numeric' && positive(configuration.rawValue)
-    ? configuration.rawValue
-    : null;
+  const milli = validMaximumMilliV1(definition?.maximumConfiguration);
+  return milli === null ? null : milli / 1000;
 }
 
 type TermHoldsV1 = {
@@ -277,8 +293,8 @@ function auditQualitativeSumV1(
     sheet,
     student,
     cellAddress: `AA${student.row}:AJ${student.row}`,
-    foundValue: String(Math.round(sum * 1000) / 1000),
-    cause: `Teto qualitativo: ${rules.ceiling}.`,
+    foundValue: decimalTextAuditV1(sum),
+    cause: `Teto qualitativo: ${decimalTextAuditV1(rules.ceiling)}.`,
   });
 }
 
@@ -347,8 +363,8 @@ function auditTermSheet(
       blocking: true,
       sheet,
       cellAddress: 'AK3',
-      foundValue: String(maximaSum),
-      cause: `Teto qualitativo: ${ceiling}.`,
+      foundValue: decimalTextAuditV1(maximaSum),
+      cause: `Teto qualitativo: ${decimalTextAuditV1(ceiling)}.`,
     });
   }
 
@@ -398,13 +414,24 @@ function auditRecoverySheet(
         student,
         cellAddress: address,
         foundValue: String(value),
-        cause: `Máximo do ${term}º trimestre: ${maximum}.`,
+        cause: `Máximo do ${term}º trimestre: ${decimalTextAuditV1(maximum)}.`,
       });
     }
   }
 }
 
+/** The diagnostics and the canonical builder read the same workbook: the rules run once per summary. */
+const auditOutcomesV1 = new WeakMap<WorkbookSummary, AuditOutcomeV1>();
+
 export function auditWorkbookV1(summary: WorkbookSummary): AuditOutcomeV1 {
+  const cached = auditOutcomesV1.get(summary);
+  if (cached) return cached;
+  const outcome = computeAuditV1(summary);
+  auditOutcomesV1.set(summary, outcome);
+  return outcome;
+}
+
+function computeAuditV1(summary: WorkbookSummary): AuditOutcomeV1 {
   if (summary.gradeSheets.length === 0) return { findings: [], holds: EMPTY_HOLDS_V1 };
   const findings: AuditFindingV1[] = [];
   const holds = {
@@ -419,15 +446,16 @@ export function auditWorkbookV1(summary: WorkbookSummary): AuditOutcomeV1 {
     const term = termOf(sheet);
     if (term === null) continue;
     auditTermSheet(sheet, findings, holds);
-    const terms = termsByOffer.get(offerKey(sheet)) ?? new Map<number, GradeSheetRecognition>();
+    const key = offerKeyV1(sheet);
+    const terms = termsByOffer.get(key) ?? new Map<number, GradeSheetRecognition>();
     terms.set(term, sheet);
-    termsByOffer.set(offerKey(sheet), terms);
+    termsByOffer.set(key, terms);
   }
   for (const sheet of summary.gradeSheets) {
     if (sheet.stage === 'recovery')
       auditRecoverySheet(
         sheet,
-        termsByOffer.get(offerKey(sheet)) ?? new Map(),
+        termsByOffer.get(offerKeyV1(sheet)) ?? new Map(),
         findings,
         holds.recoveryCells,
       );

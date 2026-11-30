@@ -113,14 +113,8 @@ export function gradebookImportDiagnosticTextV1(code: string): {
   readonly message: string;
   readonly action: string;
 } {
-  return (
-    (
-      GRADEBOOK_IMPORT_DIAGNOSTIC_TEXTS_V1 as Readonly<
-        Record<string, { message: string; action: string }>
-      >
-    )[code] ?? {
-      message: 'Problema na planilha.',
-      action: 'Confira a planilha e importe novamente.',
-    }
-  );
+  // Own keys only: a stored text such as "constructor" must not reach Object.prototype.
+  return Object.hasOwn(GRADEBOOK_IMPORT_DIAGNOSTIC_TEXTS_V1, code)
+    ? GRADEBOOK_IMPORT_DIAGNOSTIC_TEXTS_V1[code as GradebookImportDiagnosticCodeV1]
+    : { message: 'Problema na planilha.', action: 'Confira a planilha e importe novamente.' };
 }

@@ -1,6 +1,4 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { recognizeWorkbook } from '../../../src/features/gradebook/import/spreadsheet-recognizer';
@@ -10,12 +8,6 @@ import {
   createSyntheticFile,
   createSyntheticSheetJs,
 } from '../fixtures/synthetic-teacher-workbooks';
-
-const root = process.cwd();
-
-function source(path: string): string {
-  return readFileSync(join(root, path), 'utf8');
-}
 
 describe('integração final da onda 21 — fidelidade das avaliações trimestrais', () => {
   it('reconhece cabeçalhos V2 separados dos alunos', () => {
@@ -49,15 +41,18 @@ describe('integração final da onda 21 — fidelidade das avaliações trimestr
   });
 
   it('lê os agregados T, AK, AM e AN sem simulação', () => {
-    const recognizer = source('src/features/gradebook/import/spreadsheet-recognizer.ts');
-    expect(recognizer).toContain(
-      'quantitativeTotal: readGrades ? readNote(sheet, `T${row}`) : null',
-    );
-    expect(recognizer).toContain(
-      'qualitativeTotal: readGrades ? readNote(sheet, `AK${row}`) : null',
-    );
-    expect(recognizer).toContain('official: readGrades ? readNote(sheet, `AM${row}`) : null');
-    expect(recognizer).toContain('annual: readGrades ? readNote(sheet, `AN${row}`) : null');
-    expect(recognizer).not.toContain('simulation:');
+    const student = recognizeWorkbook(
+      createSyntheticFile(SYNTHETIC_FILES.xlsx),
+      SYNTHETIC_TEACHER_WORKBOOK,
+      createSyntheticSheetJs(),
+      { fileSha256: '9'.repeat(64) },
+    ).gradeSheets.find(({ name }) => name === '6A1º')?.students[0];
+    expect(student?.termResultObservations).toMatchObject({
+      quantitativeTotal: { classification: 'formula-nonzero', cachedValue: 7.5 },
+      qualitativeTotal: { classification: 'manual-positive-number', rawValue: 8 },
+      officialTermGrade: { classification: 'manual-positive-number', rawValue: 9.5 },
+      annualAccumulatedTotal: { classification: 'manual-positive-number', rawValue: 20 },
+    });
+    expect(student).not.toHaveProperty('simulation');
   });
 });

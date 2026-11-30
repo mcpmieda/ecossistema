@@ -27,6 +27,7 @@ describe('Auditoria texts for stored codes (issue #1426, finding 24)', () => {
 
   it('an unknown code gets a plain text, not a false one', () => {
     expect(gradebookImportDiagnosticTextV1('future-code').message).toBe('Problema na planilha.');
+    expect(gradebookImportDiagnosticTextV1('constructor').message).toBe('Problema na planilha.');
   });
 });
 

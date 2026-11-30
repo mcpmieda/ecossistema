@@ -180,30 +180,6 @@ export async function replaceGradebookImportDiagnosticsSnapshotV1(
           for (const year of changedYears)
             await recordResetWriteV1(transaction, year, 'diagnostics');
         };
-        // Human treatment is current-context metadata too: once the next complete
-        // source observation no longer contains a diagnostic key, its treatment must
-        // not survive as an orphan record.
-        await transaction.executeNative(
-          `DELETE FROM gradebook.importacao_diagnostico_tratamento a
-       WHERE ((a.ano IS NOT DISTINCT FROM $1 AND a.arquivo = $2)
-          OR a.hash = decode($3, 'hex'))
-         AND NOT EXISTS (
-           SELECT 1
-           FROM jsonb_to_recordset($4::jsonb) AS x(ano smallint,arquivo text,chave text)
-           WHERE x.ano IS NOT DISTINCT FROM a.ano
-             AND x.arquivo = a.arquivo
-             AND x.chave = a.chave
-         )
-         AND NOT EXISTS (
-           SELECT 1 FROM gradebook.importacao_diagnostico other
-           WHERE other.origem NOT IN ($5, $6)
-             AND other.ano IS NOT DISTINCT FROM a.ano
-             AND other.arquivo = a.arquivo
-             AND other.chave = a.chave
-         )`,
-          [academicYear, fileName, sha256, postgresJsonTextV1(serialized), origin, alsoReplaced],
-        );
-
         const cleared = await transaction.executeNative(
           `DELETE FROM gradebook.importacao_diagnostico
        WHERE ((ano IS NOT DISTINCT FROM $1 AND arquivo = $2) OR hash = decode($3, 'hex'))

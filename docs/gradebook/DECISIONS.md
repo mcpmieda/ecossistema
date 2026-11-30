@@ -291,6 +291,8 @@ Consequências aceitas pelo responsável:
 - Portal do Aluno: a edição aprovada usa a mesma cobertura; a autoridade final continua exigindo concordância com AM/U da fonte.
 - Conselho: a elegibilidade segue o resultado anual calculado.
 
+Desde 30/11/2026 (auditoria ENX-207, decisão D19), o motor não tem mais a classificação de componente `in-progress` nem os estados nulos de `recoveryRequired` e `applicable`, que só existiam para a cobertura incompleta; o resultado anual fica EM CURSO apenas sem componentes. `coverage.complete` continua no transporte.
+
 Não muda: zero digitado continua zero; AM/U importadas não são sobrescritas; snapshots e boletins já emitidos não são reinterpretados; as leituras por instrumento (lente Avaliações e atividades para revisar) continuam considerando apenas notas lançadas.
 
 Participação segue a mesma leitura: instrumento de participação com máximo conhecido e sem nota mantém seu máximo no denominador e soma zero; instrumento sem máximo conhecido continua fora. A variação entre trimestres não exige mais preenchimento completo.
@@ -371,7 +373,7 @@ Sem alteração de contrato HTTP, schema, migration, cálculo acadêmico ou publ
 
 Não entram: recalcular o AM (a planilha já calcula) e nota que sumiu (pode ser correção do professor).
 
-**Tela.** A Auditoria vira só leitura, com uma aba por problema, contagem em cada aba e lista curta por planilha. O Centro ADM não corrige nem trata achados: o professor corrige a planilha e a próxima importação, automática ou manual, tira o problema da lista. Os botões Reconhecer e Adicionar anotação saem da tela; a rota e a tabela de tratamento (#674) ficam sem uso pela interface.
+**Tela.** A Auditoria vira só leitura, com uma aba por problema, contagem em cada aba e lista curta por planilha. O Centro ADM não corrige nem trata achados: o professor corrige a planilha e a próxima importação, automática ou manual, tira o problema da lista. Os botões Reconhecer e Adicionar anotação saem da tela; a rota e a tabela de tratamento (#674) ficam sem uso pela interface. (Rota, serviço e contrato retirados em 30/11/2026 — auditoria ENX-001, decisão D19 de 29/11/2026; a `gradebook-simplified/0026` remove a tabela depois do deploy.)
 
 Sem alteração de contrato HTTP, schema, migration ou publicação do Portal.
 
@@ -409,4 +411,6 @@ A importação continua sem alterar a planilha original (BN-DEC-022). Esta decis
 Começa desligado. O inventário do que foi acrescentado e de como remover está em `NOTAS_ONEDRIVE_SYNC.md` (Recálculo das células). Não muda regra acadêmica, schema, migration nem publicação do Portal; acrescenta campos opcionais ao contrato `onedrive-sync`.
 
 **Alternativa descartada.** Converter as planilhas para `.xlsm` e recalcular pela API do Excel na nuvem: a API não aceita acesso só do aplicativo (exige uma pessoa conectada).
+
+**Atualização (29/11/2026, decisão D10 do responsável na auditoria de 25/11/2026).** O recálculo é adotado de vez e substitui o "começa desligado": não há mais liga/desliga. Toda atualização de vínculo em `.xlsb` recalcula as células que dependem dele, com as mesmas condições acima; só a tentativa que vem logo depois de uma que não terminou (CPU, memória ou sem resposta) atualiza apenas o vínculo. Saem do contrato `onedrive-sync` as ações `links-recalc-on`/`links-recalc-off` e o campo `links.recalc`, e do painel o quadro **Recalcular células**. Na mesma entrega foram corrigidos os defeitos do motor apontados pela auditoria (BUG-006 a BUG-011 e BUG-058 a BUG-060); detalhes em `NOTAS_ONEDRIVE_SYNC.md`.
 

@@ -37,17 +37,14 @@ describe('server-side teacher workbook preparation', () => {
       [new File([bytes], 'SINTETICO.xlsb', { lastModified: 0 })],
       xlsx,
       () => {},
-      {
-        captureValues: true,
-        yieldBeforeRecognition: async () => {},
-      },
+      { yieldBeforeRecognition: async () => {} },
     );
     const expected = createGradebookCanonicalImportRequestV9(browser.successes[0]!);
     if (prepared.outcome !== 'ready') throw new Error('unexpected');
     const withoutTime = (value: unknown) =>
       JSON.stringify(value, (key, item) => (key === 'readAt' ? undefined : item));
     expect(withoutTime(prepared.request)).toBe(withoutTime(expected));
-    expect(prepared.summary.requestBytes).toBeGreaterThan(0);
+    expect(prepared.summary.diagnostics).toBe(prepared.audit.diagnostics.length);
   });
 
   it('never prepares an invalid grade for writing', async () => {

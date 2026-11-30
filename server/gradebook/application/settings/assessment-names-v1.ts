@@ -7,7 +7,7 @@ import {
 } from '../../../../shared/gradebook-contracts/settings/assessment-names-v1';
 import {
   type GradebookPostgresWritePortV1,
-  type GradebookPostgresTransactionV1,
+  transactionalDatabaseV1,
 } from '../../persistence/postgres/postgres-database-v1';
 
 import { postgresJsonTextV1 } from '../../persistence/postgres/postgres-values-v1';
@@ -16,9 +16,6 @@ import {
   recordResetWriteV1,
 } from '../../../student-portal/integration/year-reset/writer-v1';
 
-type Database = GradebookPostgresWritePortV1 & {
-  transaction<T>(run: (db: GradebookPostgresTransactionV1) => Promise<T>): Promise<T>;
-};
 const failure = (
   state: Exclude<AssessmentNamesResponseV1['state'], 'ready'>,
 ): AssessmentNamesResponseV1 => ({ contractVersion: 1, state });
@@ -29,11 +26,11 @@ export function createAssessmentNamesServiceV1(database: GradebookPostgresWriteP
     async execute(input: unknown): Promise<AssessmentNamesResponseV1> {
       const parsed = assessmentNamesRequestSchemaV1.safeParse(input);
       if (!parsed.success) return failure('invalid-request');
-      if (!('transaction' in database) || typeof database.transaction !== 'function')
-        return failure('unavailable');
+      const transactional = transactionalDatabaseV1(database);
+      if (!transactional) return failure('unavailable');
       const request = parsed.data;
       try {
-        return await (database as Database).transaction(async (db) => {
+        return await transactional.transaction(async (db) => {
           if (request.operation === 'read')
             await db.executeNative(
               'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY',
@@ -43,8 +40,8 @@ export function createAssessmentNamesServiceV1(database: GradebookPostgresWriteP
           const row = (
             await db.query<{ ano: unknown; names: unknown; version: unknown }>(
               `SELECT ano,
-          COALESCE(to_jsonb(y)->'nomes_avaliacoes','{}'::jsonb) AS names,
-          COALESCE(y.nomes_avaliacoes_versao,0)::text AS version
+          y.nomes_avaliacoes AS names,
+          y.nomes_avaliacoes_versao::text AS version
           FROM gradebook.ano_letivo y WHERE ano=$1 ${request.operation === 'save' ? 'FOR UPDATE' : ''}`.trim(),
               [request.year],
             )

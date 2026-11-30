@@ -11,36 +11,6 @@ import { FrequencyClientErrorV2, frequencyJsonV2 } from '../../student-portal/fr
 const id = z.string().uuid();
 const revision = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const timestamp = z.iso.datetime({ offset: true });
-/** The last automatic student report (attendance 0015); this panel only has to accept it. */
-const studentReport = z
-  .object({
-    observedAt: timestamp,
-    receivedAt: timestamp,
-    changedAt: timestamp,
-    outcome: z.enum(['applied', 'preparing', 'awaiting_relation', 'review']),
-    rows: revision,
-    notes: z
-      .object({
-        counts: z
-          .object({ rows: revision, linked: revision, pending: revision })
-          .strict()
-          .nullable(),
-        differences: z.array(z.string()),
-        invalid: z.array(
-          z
-            .object({
-              sourceRow: z.number().int(),
-              name: z.string(),
-              classLabel: z.string(),
-              field: z.string(),
-              reason: z.string(),
-            })
-            .strict(),
-        ),
-      })
-      .strict(),
-  })
-  .strict();
 const status = z
   .object({
     contractVersion: z.literal(2),
@@ -56,7 +26,6 @@ const status = z
         preferredDeviceId: id.nullable().optional(),
       })
       .strict(),
-    studentReport: studentReport.nullable().optional(),
     lease: z
       .object({ deviceId: id, expiresAt: timestamp, fencingToken: revision })
       .strict()
@@ -161,7 +130,6 @@ export type FrequencyAdminMutationV2 = Extract<
   FrequencyRequestV2,
   {
     operation:
-      | 'save-settings'
       | 'set-paused'
       | 'set-preferred-device'
       | 'rename-device'
@@ -209,11 +177,7 @@ function committedSchema(input: FrequencyAdminMutationV2) {
     operation: z.literal(input.operation),
     requestId: z.literal(input.requestId),
   };
-  if (
-    input.operation === 'save-settings' ||
-    input.operation === 'set-paused' ||
-    input.operation === 'set-preferred-device'
-  )
+  if (input.operation === 'set-paused' || input.operation === 'set-preferred-device')
     return z.object({ ...common, settingsRevision: revision }).strict();
   if (input.operation === 'resolve-conflict')
     return z.object({ ...common, conflictId: z.literal(input.conflictId), revision }).strict();

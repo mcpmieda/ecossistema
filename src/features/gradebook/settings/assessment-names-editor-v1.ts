@@ -36,10 +36,10 @@ export function createAssessmentNamesEditorV1(options: {
     revision = 0,
     disposed = false;
   let active: AbortController | undefined, timer: ReturnType<typeof setTimeout> | undefined;
-  const normalized = () =>
+  const normalized = (draft: AssessmentNamesV1 = state.draft) =>
     assessmentNamesSchemaV1.safeParse(
       Object.fromEntries(
-        Object.entries(state.draft)
+        Object.entries(draft)
           .filter(([, value]) => value?.trim())
           .map(([key, value]) => [key, value!.trim()]),
       ),
@@ -68,10 +68,7 @@ export function createAssessmentNamesEditorV1(options: {
         controller.signal,
       );
       if (disposed || controller.signal.aborted) return;
-      if (result.state !== 'ready') {
-        fail(result.state);
-        return false;
-      }
+      if (result.state !== 'ready') return readFailed(result.state, discard);
       // Editing during a background read wins; don't overwrite a fresh local draft.
       if (state.dirty && !discard) {
         emit({ phase: 'ready' });
@@ -81,14 +78,16 @@ export function createAssessmentNamesEditorV1(options: {
       emit({ base: result, draft: result.names, dirty: false, phase: 'ready', failure: null });
       return true;
     } catch {
-      if (!disposed && !controller.signal.aborted) {
-        fail('unavailable');
-        return false;
-      }
+      if (!disposed && !controller.signal.aborted) return readFailed('unavailable', discard);
     } finally {
       if (active === controller) active = undefined;
       if (state.phase === 'ready') schedule();
     }
+  }
+  /** A background re-read keeps what is on screen; the live clock retries with backoff. */
+  function readFailed(failure: Failure, discard: boolean) {
+    if (!state.base || discard || failure !== 'unavailable') fail(failure);
+    return false;
   }
   function schedule() {
     clearTimeout(timer);
@@ -152,13 +151,7 @@ export function createAssessmentNamesEditorV1(options: {
     if (disposed || !state.base || state.failure === 'not-authorized') return;
     revision++;
     const draft = { ...state.draft, [key]: value };
-    const parsed = assessmentNamesSchemaV1.safeParse(
-      Object.fromEntries(
-        Object.entries(draft)
-          .filter(([, text]) => text?.trim())
-          .map(([key, text]) => [key, text!.trim()]),
-      ),
-    );
+    const parsed = normalized(draft);
     const dirty = !parsed.success || !sameAssessmentNamesV1(parsed.data, state.base.names);
     emit({
       draft,
@@ -170,8 +163,8 @@ export function createAssessmentNamesEditorV1(options: {
     schedule();
   }
   return {
+    /** First read and the live re-read: a failure with data on screen keeps it. */
     load: () => load(),
-    refresh: () => load(),
     edit,
     save,
     reload: () => load(true),

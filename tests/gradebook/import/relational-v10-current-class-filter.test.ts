@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import type { GradebookNotesImportRequestV9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import { filterHistoricalClassFacts } from '../../../server/gradebook/application/import/import-service';
-import { dropUnboundStudentsV1 as dropUnboundStudentsV10 } from '../../../server/gradebook/application/import/unbound-students-v1';
+import { holdManualRelationChecksV1 } from '../../../server/gradebook/application/import/unbound-students-v1';
+import { studentKeyV1 } from '../../../server/gradebook/onedrive-sync/server-audit-v1';
 import { isGradebookImportPersistenceResponseV9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 
 function request(): GradebookNotesImportRequestV9 {
@@ -68,7 +69,10 @@ describe('relational V10 current-class filter', () => {
 });
 describe('student missing from the system Relação (manual import)', () => {
   it('leaves only that student out and reports it; the rest of the file goes on', () => {
-    const { request: present, warnings } = dropUnboundStudentsV10(request(), new Set(['7C:1']));
+    const { request: present, warnings } = holdManualRelationChecksV1(
+      request(),
+      new Map([[studentKeyV1('7C', 1), 'NOME SINTETICO']]),
+    );
     expect(warnings).toEqual([{ code: 'student-not-in-relation', classCode: '7C', number: 2 }]);
     const offer = present.ofertas[0]!;
     expect(offer.trimestres.map((term) => term.alunos.map(([numero]) => numero))).toEqual([
@@ -79,8 +83,28 @@ describe('student missing from the system Relação (manual import)', () => {
     expect(offer.recuperacao?.map(([numero]) => numero)).toEqual([1]);
   });
 
+  it('reports a student once when two subjects of the class list them', () => {
+    const source = request();
+    const twoSubjects = {
+      ...source,
+      ofertas: [source.ofertas[0]!, { ...source.ofertas[0]!, disciplina: 'CIENCIAS' }],
+    };
+    const { request: present, warnings } = holdManualRelationChecksV1(
+      twoSubjects,
+      new Map([[studentKeyV1('7C', 1), 'NOME SINTETICO']]),
+    );
+    expect(warnings).toEqual([{ code: 'student-not-in-relation', classCode: '7C', number: 2 }]);
+    expect(present.ofertas.map((offer) => offer.recuperacao?.map(([numero]) => numero))).toEqual([
+      [1],
+      [1],
+    ]);
+  });
+
   it('a class the Relação does not have at all is left for the database to refuse', () => {
-    const { request: present, warnings } = dropUnboundStudentsV10(request(), new Set(['8A:1']));
+    const { request: present, warnings } = holdManualRelationChecksV1(
+      request(),
+      new Map([[studentKeyV1('8A', 1), 'NOME SINTETICO']]),
+    );
     expect(warnings).toEqual([]);
     expect(present).toEqual(request());
   });

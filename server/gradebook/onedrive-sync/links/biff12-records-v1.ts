@@ -48,7 +48,8 @@ export function readBiff12RecordsV1(bytes: Uint8Array): Biff12RecordV1[] {
   return records;
 }
 
-function headerV1(type: number, size: number): number[] {
+/** The header of a record of this type and data size (shortest encoding, as Excel writes it). */
+export function biff12HeaderV1(type: number, size: number): number[] {
   if (type < 0 || type >= 0x4000) throw new Error('BIFF12 record type out of range');
   const header = type < 0x80 ? [type] : [(type & 0x7f) | 0x80, type >> 7];
   let rest = size;
@@ -62,7 +63,7 @@ function headerV1(type: number, size: number): number[] {
 
 export function writeBiff12RecordsV1(records: readonly Biff12RecordV1[]): Uint8Array {
   const parts = records.map((record) => ({
-    header: headerV1(record.type, record.data.length),
+    header: biff12HeaderV1(record.type, record.data.length),
     data: record.data,
   }));
   const total = parts.reduce((sum, part) => sum + part.header.length + part.data.length, 0);

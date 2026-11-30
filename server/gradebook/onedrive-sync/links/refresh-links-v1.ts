@@ -1,5 +1,6 @@
 import {
   BLANK_V1,
+  decodeXmlV1,
   forceXlsbRecalcOnOpenV1,
   forceXlsxRecalcOnOpenV1,
   readXlsbLinkCacheV1,
@@ -46,11 +47,6 @@ export type LinkPartV1 = {
   readonly targets: readonly string[];
 };
 
-export type DestinationLinksV1 = {
-  readonly format: 'xlsb' | 'xlsx';
-  readonly links: readonly LinkPartV1[];
-};
-
 export type LinkPartStatusV1 =
   'updated' | 'same' | 'source-unavailable' | 'sheet-missing' | 'unsupported';
 
@@ -65,7 +61,7 @@ export type RefreshOutcomeV1 = {
     readonly status: LinkPartStatusV1;
     readonly changed: number;
   }[];
-  /** The recalculation of the cells that depend on the links; null when not asked for. */
+  /** The recalculation of the cells that depend on the links; null when not done on this try. */
   readonly recalc: RecalcReportV1 | null;
   /** After a change: the link values still pending for Excel (null: results up to date). */
   readonly pending?: PendingLinkValuesV1 | null;
@@ -73,15 +69,19 @@ export type RefreshOutcomeV1 = {
 
 /**
  * Link values Excel last calculated with, for the cells whose link copy changed since without the
- * recalculation (switched off, blocked, or a try that did not finish): Excel's saved results still
- * follow these values, so the proof is made with them. They stop being pending when a
- * recalculation brings the results up to date or when someone saves the workbook (Excel
- * recalculates it when it is opened).
+ * recalculation (blocked, or a try that did not finish): Excel's saved results still follow these
+ * values, so the proof is made with them. They stop being pending when a recalculation brings the
+ * results up to date or when someone saves the workbook (Excel recalculates it when it is opened).
  */
 export type PendingLinkValuesV1 = {
   /** More cells changed than are kept: Excel's values are unknown until it recalculates. */
   readonly overflow: boolean;
   readonly cells: readonly ({ readonly part: string } & LinkCellV1)[];
+  /**
+   * Formulas a recalculation left as they are (its `leftAside`): their saved results still follow
+   * older values, so they and what reads them stay as they are until Excel saves the workbook.
+   */
+  readonly stale?: readonly string[];
 };
 
 /** Past this many pending cells (a reorganised source), only the overflow is kept. */
@@ -142,6 +142,8 @@ function nextPendingV1(
   after: ReadonlyMap<string, ExternalLinkCacheV1>,
 ): PendingLinkValuesV1 | null {
   if (pending?.overflow) return pending;
+  // Nothing was recalculated: what was stale still is.
+  const stale = pending?.stale?.length ? { stale: pending.stale } : {};
   const kept = new Map<string, PendingCellV1>();
   for (const cell of pending?.cells ?? [])
     kept.set(pendingKeyV1(cell.part, cell.sheet, cell.row, cell.col), cell);
@@ -155,9 +157,14 @@ function nextPendingV1(
   }
   for (const [key, cell] of kept)
     if (sameLinkValueV1(cell.value, now.get(key)?.value ?? BLANK_V1)) kept.delete(key);
-  if (kept.size === 0) return null;
+  if (kept.size === 0 && !('stale' in stale)) return null;
   if (kept.size > PENDING_MAX_CELLS_V1) return { overflow: true, cells: [] };
-  return { overflow: false, cells: [...kept.values()] };
+  return { overflow: false, cells: [...kept.values()], ...stale };
+}
+
+/** A failure the refresh goes on without (the cells are left for Excel): only the error is logged. */
+function logFailureV1(event: string, cause: unknown): void {
+  console.error(JSON.stringify({ event, error: String(cause).slice(0, 300) }));
 }
 
 const LINK_PART_V1 = /^xl\/externalLinks\/externalLink\d+\.(bin|xml)$/u;
@@ -167,7 +174,7 @@ function relsTargetsV1(xml: string): string[] {
     .filter((match) => /Type="[^"]*\/externalLinkPath"/u.test(match[1]!))
     .map((match) => /\sTarget="([^"]*)"/u.exec(match[1]!)?.[1] ?? '')
     .filter(Boolean)
-    .map((target) => target.replaceAll('&amp;', '&'));
+    .map(decodeXmlV1);
 }
 
 function packageFormatV1(names: readonly string[]): 'xlsb' | 'xlsx' | null {
@@ -471,7 +478,7 @@ export async function refreshDestinationLinksV1(input: {
     candidates: readonly LinkSourceRefV1[],
     sheets: readonly string[],
   ) => Promise<SourceValuesV1 | null | 'skip'>;
-  /** Also recalculate the cells that depend on the links (#1541, off unless switched on). */
+  /** Also recalculate the cells that depend on the links (BN-DEC-048; not after an unfinished try). */
   readonly recalculate?: boolean;
   /** Link values Excel's saved results still follow (a previous write did not recalculate). */
   readonly pending?: PendingLinkValuesV1 | null;
@@ -484,7 +491,10 @@ export async function refreshDestinationLinksV1(input: {
     pkg,
     format,
     new Map(links.map((link) => [link.part, link.cache.sheetNames])),
-  ).catch(() => null);
+  ).catch((cause: unknown) => {
+    logFailureV1('notas-sync-link-use-failed', cause);
+    return null;
+  });
   const replacements = new Map<string, Uint8Array>();
   const parts: RefreshOutcomeV1['parts'][number][] = [];
   let changedCells = 0;
@@ -525,7 +535,8 @@ function linkCopiesAfterV1(
         return [link.part, rewritten ? readXlsbLinkCacheV1(rewritten) : link.cache];
       }),
     );
-  } catch {
+  } catch (cause) {
+    logFailureV1('notas-sync-link-copy-failed', cause);
     return null;
   }
 }
@@ -539,8 +550,12 @@ function pendingAfterWriteV1(
   after: ReadonlyMap<string, ExternalLinkCacheV1> | null,
 ): PendingLinkValuesV1 | null {
   if (format !== 'xlsb') return null;
-  // Results brought up to date: nothing pending any more.
-  if (report?.blocked === null) return null;
+  if (report?.blocked === null) {
+    // Results brought up to date, except what was left as it is: it stays stale.
+    if (report.leftAside.length === 0) return null;
+    if (report.leftAside.length > PENDING_MAX_CELLS_V1) return { overflow: true, cells: [] };
+    return { overflow: false, cells: [], stale: report.leftAside };
+  }
   if (!after) return { overflow: true, cells: [] };
   return nextPendingV1(pending, links, after);
 }
@@ -567,10 +582,12 @@ async function recalculateCellsV1(
     const before = new Map(
       links.map((link) => [link.part, withPendingV1(link.part, link.cache, pending)]),
     );
-    const result = await recalculateLinkedCellsV1({ pkg, before, after });
+    const stale = new Set(pending?.stale ?? []);
+    const result = await recalculateLinkedCellsV1({ pkg, before, after, stale });
     for (const [part, bytes] of result.replacements) replacements.set(part, bytes);
     return result.report;
-  } catch {
+  } catch (cause) {
+    logFailureV1('notas-sync-recalc-failed', cause);
     return blockedRecalcReportV1('recalculation failed');
   }
 }

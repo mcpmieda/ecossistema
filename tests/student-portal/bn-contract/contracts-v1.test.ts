@@ -238,7 +238,6 @@ describe('official academic values and PA compatibility', () => {
   ] as const)('keeps the official annual authority for %s', (classification, result, council) => {
     const component: SimplifiedComponentRecoveryOutcomeV1 = {
       originalTotalMilli: 0,
-      originalComplete: true,
       recoveryRequired: true,
       recoveryTerms: {
         1: { term: 1, applicable: true, source: null, replacementMilli: null },
@@ -247,7 +246,6 @@ describe('official academic values and PA compatibility', () => {
       },
       postRecoveryTotalMilli: null,
       classification,
-      warnings: [],
     };
     expect(
       resolveSimplifiedAnnualOutcomeV1({

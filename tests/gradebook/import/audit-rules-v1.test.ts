@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SourceFileManifestV1 } from '../../../shared/gradebook-contracts/imports/import-contract-v1';
 import type { GradebookNotesImportRequestV9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
+import { auditWorkbookV1 } from '../../../src/features/gradebook/import/audit-rules-v1';
 import { createGradebookCanonicalImportRequestV9 } from '../../../src/features/gradebook/import/canonical-import-v9';
 import { collectGradebookImportDiagnosticsV1 } from '../../../src/features/gradebook/import/import-diagnostics-v1';
 import { readWorkbookData } from '../../../src/features/gradebook/import/workbook-reader';
@@ -43,7 +44,7 @@ function run(mutate: (sheets: WorkbookFixtureV1['Sheets']) => void = () => {}) {
   mutate(workbook.Sheets);
   const result = syntheticResultV1(
     manifest,
-    readWorkbookData(file, bytes, createFixtureSheetJsV1(workbook), manifest, undefined, true),
+    readWorkbookData(file, bytes, createFixtureSheetJsV1(workbook), manifest),
   );
   const diagnostics = collectGradebookImportDiagnosticsV1(result);
   let request: GradebookNotesImportRequestV9 | null;
@@ -113,6 +114,19 @@ describe('audit rules (BN-DEC-046)', () => {
     expect(found?.severity).toBe('blocking-error');
     expect(diagnostics.some((item) => item.code === 'qualitative-over-ceiling')).toBe(false);
     expect(term1?.alunos.every(([, , am]) => Array.isArray(am) && am[0] === 'u')).toBe(true);
+  });
+
+  it('6. the maxima sum is shown without floating-point noise', () => {
+    const { diagnostics } = run((sheets) => {
+      Object.assign(sheets['6A1º']!, {
+        AA3: { t: 'n', v: 1.1 },
+        AB3: { t: 'n', v: 2.2 },
+        AK3: { t: 'n', v: 3 },
+      });
+    });
+    expect(
+      diagnostics.find((item) => item.code === 'qualitative-maxima-over-ceiling'),
+    ).toMatchObject({ foundValue: '5.8', cause: 'Teto qualitativo: 3.' });
   });
 
   it('5. a grade above its maximum is held with the student result', () => {
@@ -198,5 +212,16 @@ describe('audit rules (BN-DEC-046)', () => {
       });
     });
     expect(codes).toContain('manual-term-result');
+  });
+
+  it('runs the rules once per workbook: the diagnostics and the builder share the outcome', () => {
+    const workbook = WORKBOOK_READER_EQUIVALENCE_CASES_V1.find((item) => item.id === 'teacher')!;
+    const summary = readWorkbookData(
+      file,
+      bytes,
+      createFixtureSheetJsV1(workbook.workbook),
+      manifest,
+    );
+    expect(auditWorkbookV1(summary)).toBe(auditWorkbookV1(summary));
   });
 });

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { type SourceCellProvenanceV1 } from '../../../shared/gradebook-contracts/source/source-contract-v1';
 import {
-  SOURCE_CONTRACT_V2,
   SOURCE_QUALITATIVE_ACTIVITY_SLOTS_V2,
   SOURCE_QUANTITATIVE_ASSESSMENT_SLOTS_V2,
   classifySourceAssessmentMaximumConfigurationV2,
@@ -19,8 +18,7 @@ function provenance(cellAddress: string): SourceCellProvenanceV1 {
 }
 
 describe('SourceContractV2 — definições trimestrais de avaliação', () => {
-  it('SRC2-001: separa R3/S3 dos valores R/S dos estudantes a partir da linha 5', () => {
-    expect(SOURCE_CONTRACT_V2.cells.term.studentStartRow).toBe(5);
+  it('SRC2-001: separa R3/S3 dos valores R/S dos estudantes', () => {
     expect(SOURCE_QUANTITATIVE_ASSESSMENT_SLOTS_V2).toEqual([
       {
         sourceSlot: 'R',
@@ -73,17 +71,6 @@ describe('SourceContractV2 — definições trimestrais de avaliação', () => {
     expect(classifySourceAssessmentMaximumConfigurationV2('*', provenance('AD3'))).toMatchObject({
       state: 'ambiguous-marker',
       rawValue: '*',
-    });
-  });
-
-  it('SRC2-008: T/Z/AK/AM/AN permanecem importados e não são recalculados pelos slots', () => {
-    expect(SOURCE_CONTRACT_V2.authoritativeImportedAggregates).toEqual({
-      quantitativeTotal: 'T',
-      parallelAssessment: 'Z',
-      qualitativeTotal: 'AK',
-      officialTermGrade: 'AM',
-      annualAccumulatedTotal: 'AN',
-      recalculateFromAssessmentDefinitions: false,
     });
   });
 });

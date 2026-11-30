@@ -19,14 +19,20 @@ export async function requestYearResetV1(
   if (!yearResetRequestSchemaV1.safeParse(request).success) {
     return { contractVersion: YEAR_RESET_CONTRACT_VERSION_V1, state: 'invalid-request' };
   }
-  const response = await fetch(ENDPOINT, {
-    method: 'POST',
-    credentials: 'same-origin',
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(request),
-    signal,
-  });
+  let response: Response;
+  try {
+    response = await fetch(ENDPOINT, {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+      signal,
+    });
+  } catch {
+    // Network failure: the screen must leave "busy" and say nothing was confirmed.
+    return fallback('unavailable');
+  }
   if (response.status === 401 || response.status === 403) return fallback('not-authorized');
   let value: unknown;
   try {

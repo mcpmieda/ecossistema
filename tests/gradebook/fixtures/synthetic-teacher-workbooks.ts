@@ -1,4 +1,3 @@
-import { SOURCE_CELL_MAP_V1 } from '../../../shared/gradebook-contracts/source/source-contract-v1';
 import type {
   SheetJs,
   Workbook,
@@ -25,7 +24,31 @@ type SyntheticFileDescriptor = {
   workbook: Workbook;
 };
 
-const { metadata, studentColumns, termColumns, recoveryColumns } = SOURCE_CELL_MAP_V1;
+// The teacher workbook layout the recognizer reads.
+const metadata = { declaredStudentCount: 'J1', subject: 'K2', classGroup: 'K3', stage: 'K4' };
+const studentColumns = { status: 'G', number: 'J', name: 'K' };
+const termColumns = {
+  writtenAssessment: 'R',
+  secondAssessment: 'S',
+  quantitativeTotal: 'T',
+  parallelAssessment: 'Z',
+  qualitativeTotal: 'AK',
+  officialTermGrade: 'AM',
+  annualAccumulatedTotal: 'AN',
+};
+const recoveryColumns = {
+  recoveryTerm1: 'R',
+  recoveryTerm2: 'S',
+  recoveryTerm3: 'T',
+  annualTotalAfterRecovery: 'U',
+  originalTerm1: 'X',
+  originalTerm2: 'Y',
+  originalTerm3: 'AA',
+  originalAnnualTotal: 'AB',
+  recoveryAppliesToTerm1: 'AC',
+  recoveryAppliesToTerm2: 'AD',
+  recoveryAppliesToTerm3: 'AE',
+};
 
 function address(column: string, row: number): string {
   return `${column}${row}`;
@@ -313,11 +336,13 @@ export const SYNTHETIC_EXPECTATIONS = {
     d1HistoricalPositions: 6,
   },
   cells: {
-    officialZero: { source: 0.1, value: 0, kind: 'official-zero' },
-    legacyZero: { source: 0, value: 0, kind: 'legacy-zero' },
-    formulaNonzero: { source: 7.5, value: 7.5, kind: 'formula', formula: 'SUM(R5:S5)' },
-    manualNegative: { source: -1, value: -1, kind: 'negative' },
-    manualPositive: { source: 8, value: 8, kind: 'manual' },
+    formulaNonzero: {
+      classification: 'formula-nonzero',
+      rawValue: 7.5,
+      formula: 'SUM(R5:S5)',
+      cachedValue: 7.5,
+    },
+    manualPositive: { classification: 'manual-positive-number', rawValue: 8 },
   },
   transfer: {
     originStatus: 'FOI PARA 6B',
@@ -327,7 +352,6 @@ export const SYNTHETIC_EXPECTATIONS = {
   recovery: {
     original: [15, 18, 20, 53],
     replacement: [12, 13, 14, 62],
-    eligible: [true, false, true],
   },
 } as const;
 

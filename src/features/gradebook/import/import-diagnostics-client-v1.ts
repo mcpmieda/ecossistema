@@ -6,6 +6,7 @@ import {
   type GradebookImportDiagnosticsAuditRequestV1,
   type GradebookImportDiagnosticsAuditWriteResponseV1,
 } from '../../../../shared/gradebook-contracts/imports/import-diagnostics-v1';
+import { requestSignalV1 } from '../../student-portal/shared/request-signal-v1';
 
 const ENDPOINT = '/api/gradebook/import-diagnostics';
 
@@ -24,6 +25,8 @@ export async function persistGradebookImportDiagnosticsAuditV1(
     method: 'POST',
     credentials: 'same-origin',
     cache: 'no-store',
+    // Same ceiling as the academic write: a stalled connection must not hold the batch lane.
+    signal: requestSignalV1(undefined, 120_000),
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   });

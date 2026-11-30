@@ -1,12 +1,6 @@
 import { z } from 'zod';
-import {
-  GRADEBOOK_ACADEMIC_YEAR_MAX_V2,
-  GRADEBOOK_ACADEMIC_YEAR_MIN_V2,
-} from '../academic-year-v2';
-import {
-  SIMPLIFIED_ENGINE_WARNING_CODES_V1,
-  SIMPLIFIED_INSTRUMENT_SLOTS_V1,
-} from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
+import { gradebookAcademicYearSchemaV2 as year } from '../academic-year-v2';
+import { SIMPLIFIED_INSTRUMENT_SLOTS_V1 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import { SIMPLIFIED_VISIBLE_ANNUAL_RESULTS_V1 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1';
 import { INSTRUMENT_DESCRIPTION_MAX_CHARS_V9 } from '../imports/import-persistence-transport-v9';
 
@@ -23,11 +17,6 @@ export const PERFORMANCE_LIMITS_V2 = Object.freeze({
   classesPage: 100,
 });
 const id = z.number().int().min(1).max(2_147_483_647);
-const year = z
-  .number()
-  .int()
-  .min(GRADEBOOK_ACADEMIC_YEAR_MIN_V2)
-  .max(GRADEBOOK_ACADEMIC_YEAR_MAX_V2);
 const milli = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const label = z
   .string()
@@ -53,6 +42,17 @@ const status = z.union([
 const period = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal('annual')]);
 const mode = z.enum(['regular', 'recovery']);
 const scope = { transportVersion: z.literal(2), year, classId: id, period, mode };
+const matrixRequest = z
+  .object({
+    ...scope,
+    operation: z.literal('matrix'),
+    statuses: z
+      .array(status)
+      .min(1)
+      .max(7)
+      .refine((values) => new Set(values).size === values.length),
+  })
+  .strict();
 export const performanceRequestSchemaV2 = z.discriminatedUnion('operation', [
   z
     .object({
@@ -63,17 +63,7 @@ export const performanceRequestSchemaV2 = z.discriminatedUnion('operation', [
       limit: z.number().int().min(1).max(PERFORMANCE_LIMITS_V2.classesPage),
     })
     .strict(),
-  z
-    .object({
-      ...scope,
-      operation: z.literal('matrix'),
-      statuses: z
-        .array(status)
-        .min(1)
-        .max(7)
-        .refine((values) => new Set(values).size === values.length),
-    })
-    .strict(),
+  matrixRequest,
   z.object({ ...scope, operation: z.literal('student-detail'), studentId: id }).strict(),
   z
     .object({
@@ -128,7 +118,6 @@ const cell = z
     sourceReferenceMilli: milli.nullable(),
     sourceComparison: comparison,
     recoveryApplicable: z.boolean().nullable(),
-    warningCodes: z.array(z.enum(SIMPLIFIED_ENGINE_WARNING_CODES_V1)).max(32),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -184,13 +173,8 @@ const statistics = z
   .object({
     classRows: count,
     visibleRows: count,
-    eligibleRows: count,
-    recoveryUnknownRows: count,
     consideredCells: count,
     completeCells: count,
-    noShowCells: count,
-    incompleteCells: count,
-    attentionRows: count,
   })
   .strict();
 const ready = {
@@ -247,6 +231,19 @@ const failure = z
   })
   .strict();
 export type PerformanceFailureV2 = z.infer<typeof failure>['state'];
+const matrixResponse = z
+  .object({
+    ...ready,
+    ...selected,
+    operation: z.literal('matrix'),
+    offers: z.array(offer).max(PERFORMANCE_LIMITS_V2.offers),
+    rows: z.array(row).max(PERFORMANCE_LIMITS_V2.students),
+    statistics,
+    comparison: z
+      .object({ available: z.literal(false), reason: z.literal('comparability-not-contracted') })
+      .strict(),
+  })
+  .strict();
 export const performanceResponseSchemaV2 = z.union([
   failure,
   z
@@ -261,19 +258,7 @@ export const performanceResponseSchemaV2 = z.union([
       nextOffset: z.number().int().min(1).max(100_000).nullable(),
     })
     .strict(),
-  z
-    .object({
-      ...ready,
-      ...selected,
-      operation: z.literal('matrix'),
-      offers: z.array(offer).max(PERFORMANCE_LIMITS_V2.offers),
-      rows: z.array(row).max(PERFORMANCE_LIMITS_V2.students),
-      statistics,
-      comparison: z
-        .object({ available: z.literal(false), reason: z.literal('comparability-not-contracted') })
-        .strict(),
-    })
-    .strict(),
+  matrixResponse,
   z
     .object({
       ...ready,
@@ -298,6 +283,15 @@ export const performanceResponseSchemaV2 = z.union([
     .strict(),
 ]);
 export type PerformanceResponseV2 = z.infer<typeof performanceResponseSchemaV2>;
+// Named pieces the later performance contracts build on, never picked by position in a union.
+export {
+  id as performanceIdSchemaV2,
+  milli as performanceMilliSchemaV2,
+  count as performanceCountSchemaV2,
+  failure as performanceFailureSchemaV2,
+  matrixRequest as performanceMatrixRequestSchemaV2,
+  matrixResponse as performanceMatrixResponseSchemaV2,
+};
 export type PerformanceReadyV2 = Extract<PerformanceResponseV2, { state: 'ready' }>;
 export type PerformanceMatrixV2 = Extract<PerformanceReadyV2, { operation: 'matrix' }>;
 

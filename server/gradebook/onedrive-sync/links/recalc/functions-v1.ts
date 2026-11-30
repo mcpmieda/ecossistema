@@ -1,9 +1,11 @@
 import {
+  arrayOfRefV1,
   arrayOfV1,
   cellsOfRefV1,
   liftV1,
   refSizeV1,
   scalarOfV1,
+  wholeAreaV1,
   type EvalContextV1,
 } from './evaluate-v1';
 import {
@@ -67,6 +69,10 @@ const TAB_NAMES_V1: ReadonlyMap<number, string> = new Map([
   [39, 'MOD'],
   [48, 'TEXT'],
   [64, 'MATCH'],
+  [65, 'DATE'],
+  [67, 'DAY'],
+  [68, 'MONTH'],
+  [69, 'YEAR'],
   [74, 'NOW'],
   [78, 'OFFSET'],
   [100, 'CHOOSE'],
@@ -75,6 +81,7 @@ const TAB_NAMES_V1: ReadonlyMap<number, string> = new Map([
   [113, 'UPPER'],
   [115, 'LEFT'],
   [116, 'RIGHT'],
+  [117, 'EXACT'],
   [118, 'TRIM'],
   [126, 'ISERR'],
   [127, 'ISTEXT'],
@@ -93,8 +100,8 @@ const TAB_NAMES_V1: ReadonlyMap<number, string> = new Map([
   [336, 'CONCATENATE'],
   [345, 'SUMIF'],
   [346, 'COUNTIF'],
-  [359, 'HYPERLINK'],
   [347, 'COUNTBLANK'],
+  [359, 'HYPERLINK'],
   [480, 'IFERROR'],
   [481, 'COUNTIFS'],
   [482, 'SUMIFS'],
@@ -104,11 +111,11 @@ export const functionNameV1 = (tab: number): string | null => TAB_NAMES_V1.get(t
 
 /* ---------------------------------------------------------------- argument helpers */
 
-/** A value argument: in an array formula an area becomes an array, elsewhere one value. */
+/** A value argument: an area read whole becomes an array, elsewhere one value. */
 function valueArgV1(ctx: EvalContextV1, arg: EvalValueV1 | undefined): ScalarV1 | ArrayV1 {
   if (arg === undefined || isMissingV1(arg)) return null;
   if (isArrayV1(arg)) return arg;
-  if (isRefV1(arg) && ctx.array && refSizeV1(arg) > 1) return arrayOfV1(ctx, arg);
+  if (isRefV1(arg) && wholeAreaV1(ctx, arg)) return arrayOfRefV1(ctx, arg);
   return scalarOfV1(ctx, arg);
 }
 
@@ -155,26 +162,59 @@ function lastArgIsOmittedV1(args: readonly EvalValueV1[], index: number): boolea
 
 type MatcherV1 = (value: ScalarV1) => boolean;
 
-const escapeRegExpV1 = (text: string): string =>
-  text.replace(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+/** A wildcard pattern (* any run, ? one character, ~ the next one as it is), case ignored. */
+type GlobV1 = ReadonlyArray<'*' | '?' | { readonly c: string }>;
 
-function wildcardV1(pattern: string): RegExp {
-  let source = '';
-  for (let i = 0; i < pattern.length; i++) {
-    const char = pattern[i]!;
-    if (char === '~' && i + 1 < pattern.length) source += escapeRegExpV1(pattern[++i]!);
-    else if (char === '*') source += String.raw`[\s\S]*`;
-    else if (char === '?') source += String.raw`[\s\S]`;
-    else source += escapeRegExpV1(char);
+const hasWildcardV1 = (text: string): boolean => /[*?~]/u.test(text);
+
+function globV1(pattern: string): GlobV1 {
+  const chars = Array.from(pattern.toLocaleUpperCase('pt-BR'));
+  const out: Array<'*' | '?' | { c: string }> = [];
+  for (let i = 0; i < chars.length; i++) {
+    const char = chars[i]!;
+    if (char === '~' && i + 1 < chars.length) out.push({ c: chars[++i]! });
+    else if (char === '*' || char === '?') out.push(char);
+    else out.push({ c: char });
   }
-  return new RegExp(`^${source}$`, 'iu');
+  return out;
+}
+
+/**
+ * Whether `value` matches the whole pattern. Linear walk that only goes back to the last `*`
+ * (a regular expression could take seconds on a long text with many `*`).
+ */
+function globMatchV1(glob: GlobV1, value: string): boolean {
+  const text = Array.from(value.toLocaleUpperCase('pt-BR'));
+  let p = 0;
+  let i = 0;
+  let star = -1;
+  let mark = 0;
+  while (i < text.length) {
+    const g = glob[p];
+    if (g === '?' || (typeof g === 'object' && g.c === text[i])) {
+      p++;
+      i++;
+    } else if (g === '*') {
+      star = p++;
+      mark = i;
+    } else if (star >= 0) {
+      p = star + 1;
+      i = ++mark;
+    } else return false;
+  }
+  while (glob[p] === '*') p++;
+  return p === glob.length;
 }
 
 /** A criteria that is a number ("7", ">=5", "<>2,5"). */
 function numberCriteriaV1(op: string, n: number): MatcherV1 {
-  const equal = (value: ScalarV1) =>
-    (typeof value === 'number' && value === n) ||
-    (typeof value === 'string' && parseNumberTextV1(value) === n);
+  const equal = (value: ScalarV1) => {
+    // shortcut: no workbook saved by Excel shows whether the same number stored as text matches,
+    // so such a cell leaves the formula for Excel; calculate it once the FUNCOES fixture has it.
+    if (typeof value === 'string' && parseNumberTextV1(value) === n)
+      return unsupportedV1('text that Excel may read as a number');
+    return typeof value === 'number' && value === n;
+  };
   switch (op) {
     case '':
     case '=':
@@ -203,9 +243,9 @@ function emptyCriteriaV1(op: string): MatcherV1 {
 /** A text criteria: equal (with wildcards), different, or an order. */
 function textCriteriaV1(op: string, operand: string): MatcherV1 {
   if (op === '' || op === '=' || op === '<>') {
-    const pattern = /[*?~]/u.test(operand) ? wildcardV1(operand) : null;
+    const glob = hasWildcardV1(operand) ? globV1(operand) : null;
     const equal = (value: ScalarV1) =>
-      typeof value === 'string' && (pattern ? pattern.test(value) : sameTextV1(value, operand));
+      typeof value === 'string' && (glob ? globMatchV1(glob, value) : sameTextV1(value, operand));
     return op === '<>' ? (value) => !equal(value) : equal;
   }
   return (value) => {
@@ -222,8 +262,8 @@ function textCriteriaV1(op: string, operand: string): MatcherV1 {
 function criteriaV1(criteria: ScalarV1): MatcherV1 {
   if (isErrorV1(criteria)) return unsupportedV1('error as criteria');
   if (criteria === null) return unsupportedV1('empty cell as criteria');
-  if (typeof criteria === 'number')
-    return (value) => typeof value === 'number' && value === criteria;
+  // The same criteria as the number written as text.
+  if (typeof criteria === 'number') return numberCriteriaV1('', criteria);
   if (typeof criteria === 'boolean')
     return (value) => typeof value === 'boolean' && value === criteria;
   const match = /^(<=|>=|<>|<|>|=)?([\s\S]*)$/u.exec(criteria)!;
@@ -299,10 +339,7 @@ function countIfsV1(
 /* ---------------------------------------------------------------- lookups */
 
 function lookupEqualV1(a: ScalarV1, b: ScalarV1): boolean {
-  if (typeof a === 'string' && typeof b === 'string') {
-    if (/[*?~]/u.test(a)) return wildcardV1(a).test(b);
-    return sameTextV1(a, b);
-  }
+  if (typeof a === 'string' && typeof b === 'string') return sameTextV1(a, b);
   return typeof a === typeof b && a === b;
 }
 
@@ -319,7 +356,14 @@ function sortedAscendingV1(values: readonly ScalarV1[]): boolean {
 /** Position (0-based) of `lookup` in `values`: exact, or the last one not greater when sorted. */
 function findV1(lookup: ScalarV1, values: readonly ScalarV1[], exact: boolean): number | null {
   if (exact) {
-    const index = values.findIndex((value) => value !== null && lookupEqualV1(lookup, value));
+    // The pattern is read once, not once per row.
+    const glob = typeof lookup === 'string' && hasWildcardV1(lookup) ? globV1(lookup) : null;
+    const index = values.findIndex((value) => {
+      if (value === null) return false;
+      return glob
+        ? typeof value === 'string' && globMatchV1(glob, value)
+        : lookupEqualV1(lookup, value);
+    });
     return index < 0 ? null : index;
   }
   if (!sortedAscendingV1(values)) return unsupportedV1('approximate lookup on an unsorted range');
@@ -669,7 +713,9 @@ define('VLOOKUP', (args, ctx) => {
   const col = Math.floor(column);
   if (col < 1) return VALUE_ERROR_V1();
   if (col > table.cols) return errorV1(ERR_V1.REF);
-  const exact = lastArgIsOmittedV1(args, 3) ? false : !toBooleanV1(scalarOfV1(ctx, args[3]!));
+  const approximate = lastArgIsOmittedV1(args, 3) ? true : toBooleanV1(scalarOfV1(ctx, args[3]!));
+  if (isErrorV1(approximate)) return approximate;
+  const exact = !approximate;
   const firstColumn = Array.from(
     { length: table.rows },
     (_, r) => table.data[r * table.cols] ?? null,
@@ -694,14 +740,13 @@ define('MATCH', (args, ctx) => {
 function indexOfRefV1(source: RefV1, r: number, c: number): EvalValueV1 {
   const rows = source.r2 - source.r1 + 1;
   const cols = source.c2 - source.c1 + 1;
+  // A one-row reference takes a lone index as its column (INDEX(B1:M1, 3) is D1).
+  if (rows === 1 && c === 0 && r > 0) return indexOfRefV1(source, 1, r);
   if (r < 0 || c < 0 || r > rows || c > cols) return errorV1(ERR_V1.REF);
-  if (r === 0 && c === 0) return source;
-  if (r === 0 && cols === 1) return { ...source, c1: source.c1, c2: source.c1 };
+  if (r === 0 && (c === 0 || cols === 1)) return source;
   const rr = r === 0 ? null : source.r1 + r - 1;
   let cc: number | null = source.c1 + c - 1;
   if (c === 0) cc = cols === 1 ? source.c1 : null;
-  if (rr !== null && cc === null && rows === 1)
-    return { ...source, c1: source.c1 + r - 1, c2: source.c1 + r - 1 };
   if (rr === null || cc === null) return unsupportedV1('INDEX of a whole row or column');
   const ref: RefV1 = { ...source, r1: rr, r2: rr, c1: cc, c2: cc };
   return ref;
@@ -790,7 +835,3 @@ define('ROW', (args, ctx) => {
 
 /** The implementation of a worksheet function by its English name; undefined when not supported. */
 export const functionByNameV1 = (name: string): FunctionV1 | undefined => FUNCTIONS_V1.get(name);
-
-/** Names of every supported function (for the panel and the documentation). */
-export const supportedFunctionsV1 = (): string[] =>
-  [...FUNCTIONS_V1.keys()].sort((a, b) => a.localeCompare(b));

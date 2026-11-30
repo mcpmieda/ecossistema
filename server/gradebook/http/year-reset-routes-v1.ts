@@ -5,8 +5,7 @@ import {
   type YearResetFailureV1,
   type YearResetResponseV1,
 } from '../../../shared/gradebook-contracts/settings/year-reset-contract-v1';
-import { AuthenticationError, requireAuth } from '../../auth/session';
-import { AuthorizationError } from '../../auth/roles';
+import { requireAuth } from '../../auth/session';
 import type { RuntimeEnv } from '../../env';
 import {
   enforceOfficialOrigin,
@@ -15,6 +14,7 @@ import {
   NO_STORE_HEADERS_V1,
   readBoundedJson,
 } from '../../http/security';
+import { failureStateOfV1, requestErrorStatusV1 } from '../../http/request-error-v1';
 import { createYearResetServiceV1 } from '../application/settings/year-reset-v1';
 import { authorizeGradebookRuntimeV1 } from '../authorization-v1';
 import type { GradebookPostgresWritePortV1 } from '../persistence/postgres/postgres-database-v1';
@@ -59,9 +59,8 @@ export function createYearResetRequestHandlerV1() {
       authorizeGradebookRuntimeV1(session);
       actorOid = session.oid;
     } catch (cause) {
-      if (cause instanceof AuthenticationError) return failure('not-authorized', 401);
-      if (cause instanceof AuthorizationError) return failure('not-authorized', 403);
-      return failure('unavailable', 503);
+      const status = requestErrorStatusV1(cause, 503);
+      return failure(failureStateOfV1(status), status);
     }
 
     let payload: unknown;
@@ -69,16 +68,6 @@ export function createYearResetRequestHandlerV1() {
       payload = await readBoundedJson(request, YEAR_RESET_BODY_BYTES_V1);
     } catch (cause) {
       return failure('invalid-request', cause instanceof HttpError ? cause.status : 400);
-    }
-
-    const environment = env.RUNTIME_ENVIRONMENT ?? 'production';
-    if (
-      env.GRADEBOOK_STORAGE_PROVIDER !== 'postgres' ||
-      !['production', 'local', 'preview'].includes(environment) ||
-      (environment === 'production' && env.GRADEBOOK_PRODUCTION_ENABLED !== 'true') ||
-      !env.GRADEBOOK_DATABASE
-    ) {
-      return failure('unavailable', 503);
     }
 
     try {

@@ -1,6 +1,5 @@
 import { isOperationalWorkspaceRequestV2 } from '../../../shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2';
-import { AuthenticationError, requireAuth } from '../../auth/session';
-import { AuthorizationError } from '../../auth/roles';
+import { requireAuth } from '../../auth/session';
 import type { RuntimeEnv } from '../../env';
 import {
   enforceOfficialOrigin,
@@ -9,6 +8,7 @@ import {
   NO_STORE_HEADERS_V1,
   readBoundedJson,
 } from '../../http/security';
+import { requestErrorStatusV1 } from '../../http/request-error-v1';
 import { createRelationalWorkspaceV2 } from '../application/operational-workspace/relational-workspace-v2';
 import { authorizeGradebookRuntimeV1 } from '../authorization-v1';
 import { retiredGradebookRequestV1 } from './retired-request-v1';
@@ -30,23 +30,10 @@ function noStoreJson(value: unknown, status = 200): Response {
 function unavailable(status = 503): Response {
   return noStoreJson({ contractVersion: 1, state: 'unavailable' }, status);
 }
-function notAuthorized(status: 401 | 403): Response {
-  return noStoreJson({ contractVersion: 1, state: 'not-authorized' }, status);
-}
-/** Postgres storage, in a known environment, and in production only once enabled. */
-function relationalStorageReadyV2(env: RuntimeEnv): boolean {
-  const environment = env.RUNTIME_ENVIRONMENT ?? 'production';
-  return (
-    env.GRADEBOOK_STORAGE_PROVIDER === 'postgres' &&
-    ['production', 'local', 'preview'].includes(environment) &&
-    (environment !== 'production' || env.GRADEBOOK_PRODUCTION_ENABLED === 'true') &&
-    Boolean(env.GRADEBOOK_DATABASE)
-  );
-}
 async function handleRelationalWorkspaceV2(payload: unknown, env: RuntimeEnv): Promise<Response> {
   if (!isOperationalWorkspaceRequestV2(payload))
     return noStoreJson({ contractVersion: 2, state: 'invalid-request' }, 400);
-  if (!relationalStorageReadyV2(env))
+  if (!env.GRADEBOOK_DATABASE)
     return noStoreJson({ contractVersion: 2, state: 'unavailable' }, 503);
   try {
     const response = await createRelationalWorkspaceV2(
@@ -70,9 +57,9 @@ export async function handleOperationalWorkspaceRequestV1(
     const session = await requireAuth(request, env);
     authorizeGradebookRuntimeV1(session, ['desempenho', 'importacao', 'painel-do-aluno']);
   } catch (cause) {
-    if (cause instanceof AuthenticationError) return notAuthorized(401);
-    if (cause instanceof AuthorizationError) return notAuthorized(403);
-    return unavailable(500);
+    const status = requestErrorStatusV1(cause, 500);
+    if (status >= 500) return unavailable(status);
+    return noStoreJson({ contractVersion: 1, state: 'not-authorized' }, status);
   }
   let payload: unknown;
   try {

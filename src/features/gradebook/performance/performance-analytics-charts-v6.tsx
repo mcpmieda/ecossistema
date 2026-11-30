@@ -514,8 +514,7 @@ export function AnalyticsRecoveryV6({
       title="Recuperação"
       action={
         <AnalyticsHintV6 label="Sobre recuperação">
-          Contagem por aluno, componente e trimestre. Aplicabilidade e substituição vêm do motor
-          existente.
+          Contagem por aluno, componente e trimestre.
         </AnalyticsHintV6>
       }
       footer={

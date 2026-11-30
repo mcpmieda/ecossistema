@@ -18,7 +18,7 @@ Situação 6 é posição histórica; situação 7 é posição atual com turma 
 
 `src/platform/gradebook-operational-surface.tsx` → `relational-workspace-page-v2.tsx` → `use-relational-workspace-v2.ts` → `operational-workspace-client-v2.ts` → POST `/api/gradebook/operational-workspace` → dispatch `contractVersion: 2` em `operational-workspace-routes-v1.ts` → `createRelationalWorkspaceV2` → tabelas atuais.
 
-O contrato está em `shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2.ts`. Operações: `bootstrap`, `context`, `search`, `center`. O transporte V1 não foi alterado. O caminho V2 não instancia o runtime antigo de entidades/versões e não faz fallback para D1.
+O contrato está em `shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2.ts`. Operações: `bootstrap` e `search` de turmas. As operações `context` e `center` e a busca de alunos, professores e componentes, sem consumidor desde a retirada das Centrais, saíram em 30/11/2026 (auditoria ENX-002, decisão D19). O transporte V1 não foi alterado. O caminho V2 não instancia o runtime antigo de entidades/versões e não faz fallback para D1.
 
 IDs são inteiros positivos existentes e sempre escopados pelo ano. Não existem campos artificiais de lifecycle, versões de entidade, shortName ou data da situação. Os parâmetros anuais vêm de `ano_letivo`; não são uma nova cópia de regra acadêmica.
 

@@ -4,15 +4,35 @@ import {
   readBiff12RecordsV1,
   writeBiff12RecordsV1,
 } from '../../../server/gradebook/onedrive-sync/links/biff12-records-v1';
-import { readXlsbLinkCacheV1 } from '../../../server/gradebook/onedrive-sync/links/external-link-cache-v1';
+import {
+  a1V1,
+  readXlsbLinkCacheV1,
+} from '../../../server/gradebook/onedrive-sync/links/external-link-cache-v1';
 import {
   readDestinationLinksV1,
   refreshDestinationLinksV1,
 } from '../../../server/gradebook/onedrive-sync/links/refresh-links-v1';
 import {
+  evaluateTokensV1,
+  type EvalContextV1,
+} from '../../../server/gradebook/onedrive-sync/links/recalc/evaluate-v1';
+import {
   decodeFormulaV1,
+  FIXED_ARGC_V1,
   UnsupportedFormulaError,
+  type TokenV1,
 } from '../../../server/gradebook/onedrive-sync/links/recalc/formula-tokens-v1';
+import {
+  functionByNameV1,
+  functionNameV1,
+} from '../../../server/gradebook/onedrive-sync/links/recalc/functions-v1';
+import {
+  ERR_V1,
+  errorV1,
+  type EvalValueV1,
+  type RefV1,
+  type ScalarV1,
+} from '../../../server/gradebook/onedrive-sync/links/recalc/values-v1';
 import {
   recalculateLinkedCellsV1,
   type LinkCachesV1,
@@ -150,6 +170,7 @@ const report = (overrides: Partial<RecalcReportV1>): RecalcReportV1 => ({
   mismatches: 0,
   mismatchSamples: [],
   blocked: null,
+  leftAside: [],
   ...overrides,
 });
 
@@ -194,7 +215,7 @@ describe('recalculation of what depends on the links (#1541)', () => {
     expect(calc[24]! & 1).toBe(1);
   });
 
-  it('switched off: only the link copy changes, the formulas keep their saved values', async () => {
+  it('a try without recalculation (after one that did not finish): only the link copy changes', async () => {
     const before = await valuesOf(RECALC_DESTINO_V1);
     const result = await refresh(RECALC_DESTINO_V1, false);
     expect(result.outcome).toBe('changed');
@@ -242,6 +263,7 @@ describe('recalculation of what depends on the links (#1541)', () => {
       mismatches: 1,
       mismatchSamples: [long],
       blocked: null,
+      leftAside: [],
     })!;
     expect(summary.note!.length).toBeLessThanOrEqual(500);
     expect(summary.note!.endsWith('…')).toBe(true);
@@ -312,6 +334,62 @@ describe('recalculation of what depends on the links (#1541)', () => {
     expect(forgedSelf.recalc!.reasons['reference to several sheets']).toBe(4);
   });
 
+  it('a formula the decoder cannot read stays as it is, and so does everything that reads it', async () => {
+    // Turma!C1 becomes a formula with an array constant (PtgArray): what it reads is unknown.
+    const broken = await editFormulaCell(
+      RECALC_DESTINO_V1,
+      TURMA,
+      0,
+      2,
+      numberFormula(Uint8Array.of(0x40)),
+    );
+    const before = await valuesOf(broken);
+    const result = await refresh(broken, true);
+    expect(result.recalc).toMatchObject({ blocked: null, mismatches: 0 });
+    expect(result.recalc!.reasons['token 0x40']).toBe(1);
+    expect(result.recalc!.reasons['depends on a cell left as it is']).toBeGreaterThanOrEqual(1);
+    const after = await valuesOf(result.bytes!);
+    // D1 rounds C1 and H1 averages D1:D6: none of them follows a value the engine cannot know.
+    for (const cell of ['Turma!C1', 'Turma!D1', 'Turma!H1'])
+      expect(after.get(cell), cell).toBe(before.get(cell));
+    // Every write leaves them aside again on its own: nothing for the pending list.
+    expect(result.pending).toBeNull();
+  });
+
+  it('SUMPRODUCT reads its array-class areas whole outside an array formula', async () => {
+    // Turma!J1 becomes SUMPRODUCT((D1:D6>=6)*1), the usual way to count passing grades. With the
+    // old link values it counts 5, as saved; with the new ones, 4.
+    const count = Uint8Array.from([
+      0x65, 0, 0, 0, 0, 5, 0, 0, 0, 3, 0, 3, 0, 0x1e, 6, 0, 0x0c, 0x1e, 1, 0, 0x05, 0x42, 1, 0xe4,
+      0,
+    ]);
+    const result = await refresh(
+      await editFormulaCell(RECALC_DESTINO_V1, TURMA, 0, 9, numberFormula(count)),
+      true,
+    );
+    expect(result.recalc).toMatchObject({ blocked: null, mismatches: 0 });
+    expect((await valuesOf(result.bytes!)).get('Turma!J1')).toBe(4);
+  });
+
+  it('a formula left as it is by an earlier write stays as it is, with what reads it', async () => {
+    const before = await valuesOf(RECALC_DESTINO_V1);
+    const expected = new Map(RECALC_EXPECTED_V1.map(({ cell, value }) => [cell, value]));
+    const result = await refreshWith(RECALC_DESTINO_V1, {
+      recalculate: true,
+      source: origemValues,
+      pending: { overflow: false, cells: [], stale: ['TURMA\u00000\u00003'] },
+    });
+    expect(result.recalc).toMatchObject({ blocked: null, mismatches: 0 });
+    expect(result.recalc!.reasons['left as it is in an earlier update']).toBe(1);
+    const after = await valuesOf(result.bytes!);
+    // D1 and H1 (the average of D1:D6) keep their saved values; the other rows follow the link.
+    for (const cell of ['Turma!D1', 'Turma!H1'])
+      expect(after.get(cell), cell).toBe(before.get(cell));
+    for (const cell of ['Turma!D2', 'Turma!D3'])
+      expect(after.get(cell), cell).toBe(expected.get(cell));
+    expect(result.pending?.stale).toContain('TURMA\u00000\u00003');
+  });
+
   it('a token the decoder does not know is refused, never guessed', () => {
     expect(() => decodeFormulaV1(Uint8Array.from([0xff]))).toThrow(UnsupportedFormulaError);
   });
@@ -346,6 +424,30 @@ describe('recalculation summary for the panel', () => {
     );
   });
 
+  it('a calculation that failed, or a formula not read, in Portuguese', () => {
+    expect(
+      recalcSummaryV1(report({ skipped: 1, reasons: { 'token 0x40': 1 }, reasonSamples: {} }))!
+        .note,
+    ).toBe(
+      '1 fórmula(s) deixadas como estavam; principal motivo: fórmula que o motor não lê (1, ex.: -)',
+    );
+    expect(
+      recalcSummaryV1(
+        report({
+          skipped: 1,
+          reasons: { 'calculation failed (RangeError)': 1 },
+          reasonSamples: { 'calculation failed (RangeError)': ['Turma!B2'] },
+        }),
+      )!.note,
+    ).toBe(
+      '1 fórmula(s) deixadas como estavam; principal motivo: falha no cálculo (RangeError) (1, ex.: Turma!B2)',
+    );
+  });
+
+  it('every function the decoder reads has a name for the panel', () => {
+    for (const tab of FIXED_ARGC_V1.keys()) expect(functionNameV1(tab), String(tab)).not.toBeNull();
+  });
+
   it('a workbook that is not .xlsb', () => {
     expect(recalcSummaryV1(report({ blocked: 'only .xlsb files are recalculated' }))!.note).toBe(
       'Nada recalculado: só arquivos .xlsb são recalculados',
@@ -354,15 +456,13 @@ describe('recalculation summary for the panel', () => {
 });
 
 describe('recalculation on each try', () => {
-  it('a try that did not finish is followed by one that only updates the link', () => {
-    expect(recalculateOnThisTryV1({ recalc: true }, { lastCode: null })).toBe(true);
+  it('always on; a try that did not finish is followed by one that only updates the link', () => {
+    expect(recalculateOnThisTryV1({ lastCode: null })).toBe(true);
     // The Worker stopped the try (CPU or memory) or it never answered.
-    expect(recalculateOnThisTryV1({ recalc: true }, { lastCode: 'LINKS-UNREACHABLE' })).toBe(false);
-    expect(recalculateOnThisTryV1({ recalc: true }, { lastCode: 'LEASE-EXPIRED' })).toBe(false);
+    expect(recalculateOnThisTryV1({ lastCode: 'LINKS-UNREACHABLE' })).toBe(false);
+    expect(recalculateOnThisTryV1({ lastCode: 'LEASE-EXPIRED' })).toBe(false);
     // An open file is not a failure of the recalculation.
-    expect(recalculateOnThisTryV1({ recalc: true }, { lastCode: 'FILE-OPEN' })).toBe(true);
-    expect(recalculateOnThisTryV1({ recalc: false }, { lastCode: null })).toBe(false);
-    expect(recalculateOnThisTryV1({}, { lastCode: null })).toBe(false);
+    expect(recalculateOnThisTryV1({ lastCode: 'FILE-OPEN' })).toBe(true);
   });
 });
 
@@ -381,7 +481,6 @@ function sourceFromCache(cache: ReturnType<typeof readXlsbLinkCacheV1>): SourceV
   const has = (sheet: string) =>
     cache.sheetNames.some((name) => name.toUpperCase() === sheet.toUpperCase());
   return {
-    sheetNames: cache.sheetNames,
     valueAt: (sheet, row, col) =>
       has(sheet) ? (values.get(key(sheet, row, col))?.value ?? { kind: 'blank' }) : undefined,
     cellsIn: (sheet, area) =>
@@ -468,7 +567,12 @@ describe('link values pending for Excel (a write that did not recalculate)', () 
     });
     expect(second.recalc).toMatchObject({ blocked: null, mismatches: 0 });
     expect(second.recalc!.writtenCells).toBeGreaterThan(0);
-    expect(second.pending).toBeNull();
+    // The TEXT formula and what reads it still follow older values: kept for the next writes.
+    expect(second.pending).toEqual({
+      overflow: false,
+      cells: [],
+      stale: ['TURMA\u00000\u000010', 'TURMA\u00000\u000011'],
+    });
     expect(await valuesOf(second.bytes!)).toEqual(await valuesOf(direct.bytes!));
   });
 
@@ -522,5 +626,154 @@ describe('link values pending for Excel (a write that did not recalculate)', () 
       3,
     )!;
     expect(again.pendingLinks).toEqual(written.pendingLinks);
+  });
+});
+
+/* ------------------------------------------------------------------ engine functions */
+
+describe('engine functions, as Excel gives them', () => {
+  /** A context over cells of one sheet ("A1" → value), outside an array formula. */
+  function contextOf(cells: Record<string, ScalarV1>): EvalContextV1 {
+    const at = (row: number, col: number) => cells[a1V1(row, col)] ?? null;
+    return {
+      model: { sheets: [], sheetByName: new Map(), names: [], books: [], xti: [] },
+      cellValue: (_sheet, row, col) => at(row, col),
+      cellsIn: (_sheet, area) => {
+        const out: { row: number; col: number; value: ScalarV1 }[] = [];
+        for (let row = area.r1; row <= area.r2; row++)
+          for (let col = area.c1; col <= area.c2; col++) {
+            const value = at(row, col);
+            if (value !== null) out.push({ row, col, value });
+          }
+        return out;
+      },
+      externalValue: () => undefined,
+      externalCellsIn: () => undefined,
+      externalName: () => null,
+      externalSheet: () => null,
+      sheet: 0,
+      row: 20,
+      col: 20,
+      array: false,
+    };
+  }
+  const ref = (r1: number, c1: number, r2 = r1, c2 = c1): RefV1 => ({
+    kind: 'ref',
+    book: 'self',
+    sheet: 0,
+    r1,
+    r2,
+    c1,
+    c2,
+  });
+  const call = (name: string, args: EvalValueV1[], ctx = contextOf({})) =>
+    functionByNameV1(name)!(args, ctx);
+  const column = (...data: ScalarV1[]): EvalValueV1 => ({
+    kind: 'array',
+    rows: data.length,
+    cols: 1,
+    data,
+  });
+  const evaluate = (tokens: TokenV1[], ctx = contextOf({})) => evaluateTokensV1(tokens, ctx);
+
+  it('INDEX of a one-row area takes a lone index as its column', () => {
+    expect(call('INDEX', [ref(0, 1, 0, 4), 3])).toMatchObject({ r1: 0, r2: 0, c1: 3, c2: 3 });
+    expect(call('INDEX', [ref(0, 1, 0, 4), 5])).toEqual(errorV1(ERR_V1.REF));
+    expect(call('INDEX', [ref(0, 0, 9, 0), 2])).toMatchObject({ r1: 1, r2: 1, c1: 0, c2: 0 });
+  });
+
+  it('VLOOKUP gives the error of its 4th argument; 0^-1 is #DIV/0!, 0^0 #NUM!', () => {
+    const ctx = contextOf({ A1: 1, A2: 5, A3: 10, B1: 'x', B2: 'y', B3: 'z' });
+    expect(call('VLOOKUP', [7, ref(0, 0, 2, 1), 2, errorV1(ERR_V1.DIV0)], ctx)).toEqual(
+      errorV1(ERR_V1.DIV0),
+    );
+    expect(call('VLOOKUP', [7, ref(0, 0, 2, 1), 2, true], ctx)).toBe('y');
+    const power = (base: number, exponent: TokenV1[]): TokenV1[] => [
+      { k: 'num', v: base },
+      ...exponent,
+      { k: 'bin', op: '^' },
+    ];
+    expect(
+      evaluate(
+        power(0, [
+          { k: 'num', v: 1 },
+          { k: 'unary', op: 'u-' },
+        ]),
+      ),
+    ).toEqual(errorV1(ERR_V1.DIV0));
+    expect(evaluate(power(0, [{ k: 'num', v: 0 }]))).toEqual(errorV1(ERR_V1.NUM));
+  });
+
+  it('text Excel may read as a number (date, time, 1E3) is left for Excel; other text is #VALUE!', () => {
+    const plusZero = (text: string): TokenV1[] => [
+      { k: 'str', v: text },
+      { k: 'num', v: 0 },
+      { k: 'bin', op: '+' },
+    ];
+    expect(() => evaluate(plusZero('1E3'))).toThrow(UnsupportedFormulaError);
+    expect(() => evaluate(plusZero('10/03'))).toThrow(UnsupportedFormulaError);
+    expect(evaluate(plusZero('abc'))).toEqual(errorV1(ERR_V1.VALUE));
+    expect(evaluate(plusZero('7,5'))).toBe(7.5);
+  });
+
+  it('COUNTIF: a number and the same number as text are the same criteria', () => {
+    expect(call('COUNTIF', [column(7, '8', 7), 7])).toBe(2);
+    expect(call('COUNTIF', [column(7, '8', 7), '7'])).toBe(2);
+    // The same number stored as text: no file saved by Excel shows it, so Excel calculates it.
+    for (const criteria of [7, '7', '<>7'])
+      expect(() => call('COUNTIF', [column(7, '7', 8), criteria])).toThrow(UnsupportedFormulaError);
+  });
+
+  it('wildcards (* ? ~) ignore case, and a long text with many * is matched at once', () => {
+    const names = column('ANA MARIA', 'Ana', 'Bruno', '*', 'a*b');
+    expect(call('COUNTIF', [names, 'Ana*'])).toBe(2);
+    expect(call('COUNTIF', [names, 'a?a'])).toBe(1);
+    expect(call('COUNTIF', [names, '~*'])).toBe(1);
+    expect(call('MATCH', ['br*', names, 0])).toBe(3);
+    const started = performance.now();
+    expect(call('COUNTIF', [column('a'.repeat(30_000)), '*a*a*a*a*b'])).toBe(0);
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+
+  it('an array-class area or name is read whole by SUMPRODUCT outside an array formula', () => {
+    const link = 'xl/externalLinks/externalLink1.bin';
+    const base = contextOf({ A1: 10, A2: 1, A3: 10 });
+    const ctx: EvalContextV1 = {
+      ...base,
+      model: {
+        ...base.model,
+        // Notas = $A$1:$A$3 (PtgArea); the linked workbook's name points to the same cells.
+        names: [
+          {
+            name: 'Notas',
+            sheet: null,
+            hidden: false,
+            rgce: Uint8Array.of(0x25, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0),
+          },
+        ],
+        books: [{ kind: 'external', part: link }],
+        xti: [{ book: 0, first: 0, last: 0 }],
+      },
+      externalName: () => ({ ...ref(0, 0, 2, 0), book: link, sheet: 'Notas' }),
+      externalCellsIn: (_part, _sheet, area) => base.cellsIn(0, area),
+    };
+    // SUMPRODUCT((operand>5)*1)
+    const count = (operand: TokenV1): TokenV1[] => [
+      operand,
+      { k: 'num', v: 5 },
+      { k: 'bin', op: '>' },
+      { k: 'num', v: 1 },
+      { k: 'bin', op: '*' },
+      { k: 'func', cls: 'V', tab: 228, argc: 1 },
+    ];
+    const operands = (cls: 'A' | 'V'): TokenV1[] => [
+      { k: 'area', cls, r1: 0, r2: 2, c1: 0, c2: 0 },
+      { k: 'name', cls, index: 1 },
+      { k: 'nameX', cls, ixti: 0, index: 1 },
+    ];
+    for (const operand of operands('A')) expect(evaluate(count(operand), ctx), operand.k).toBe(2);
+    // As a value (class V) each one is still one value: the implicit intersection.
+    for (const operand of operands('V'))
+      expect(evaluate(count(operand), ctx), operand.k).toEqual(errorV1(ERR_V1.VALUE));
   });
 });

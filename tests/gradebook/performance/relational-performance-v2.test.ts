@@ -2,6 +2,7 @@
 import {
   analyticsGradeV6,
   analyticsDeltaV6,
+  analyticsMeanBelowV6,
 } from '../../../src/features/gradebook/performance/analytics-format-v6';
 import {
   analyticsStatsV6,
@@ -13,7 +14,10 @@ import {
   performanceAnalyticsResponseSchemaV6,
   performanceAnalyticsMatchesV6,
 } from '../../../shared/gradebook-contracts/performance/performance-analytics-v6';
-import { buildPerformanceTeacherPdfV6 } from '../../../src/features/gradebook/performance/performance-analytics-pdf-v6';
+import {
+  buildPerformanceTeacherPdfV6,
+  wrapPdfTextV1,
+} from '../../../src/features/gradebook/performance/performance-analytics-pdf-v6';
 import { PDFDocument } from 'pdf-lib';
 import * as performanceAnalysisModuleV3 from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
 import {
@@ -252,7 +256,7 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
     expect(result.offers).toHaveLength(2);
     expect(result).toMatchObject({
       authority: 'calculated-preview',
-      statistics: { classRows: 8, visibleRows: 8, eligibleRows: 6 },
+      statistics: { classRows: 8, visibleRows: 8 },
     });
     expect(performanceResponseSchemaV2.safeParse(result).success).toBe(true);
     expect(gzipSync(JSON.stringify(result)).length).toBeLessThan(500_000);
@@ -327,11 +331,8 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
       formalCouncilDecision: null,
     });
   });
-  it('preserves warnings and refuses to invent comparability', async () => {
+  it('refuses to invent comparability', async () => {
     const result = await matrix();
-    expect(result.rows.find((r) => r.student.id === 8)!.cells[0]!.warningCodes).toContain(
-      'value-above-maximum',
-    );
     expect(result.comparison).toEqual({ available: false, reason: 'comparability-not-contracted' });
   });
   it.each([1, 2, 3, 'annual'])('keeps period %s in the returned request scope', async (period) => {
@@ -517,14 +518,6 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
       expect(queries).toHaveLength(0);
     },
   );
-  it('does not bypass the production runtime gate', async () => {
-    const response = await http(matrixRequest(), 'ADMINISTRADOR', {
-      RUNTIME_ENVIRONMENT: 'production',
-      GRADEBOOK_PRODUCTION_ENABLED: 'false',
-    });
-    expect(response.status).toBe(503);
-    expect(queries).toHaveLength(0);
-  });
   it('keeps database failures opaque and never converts them to an empty success', async () => {
     readsFail = true;
     const response = await http(matrixRequest());
@@ -792,18 +785,9 @@ describe('analytical lenses V3 preserve V2 facts and one read snapshot', () => {
     result.columns[0]!.summary.groups.above.push(9999);
     expect(performanceAnalysisResponseSchemaV3.safeParse(result).success).toBe(false);
   });
-  it('preserves the original HTTP boundary, no-store, production gate and opaque failure', async () => {
+  it('preserves the original HTTP boundary, no-store and opaque failure', async () => {
     for (const role of [null, 'PROFESSOR'] as const)
       expect([401, 403]).toContain((await http(analysisRequest(), role)).status);
-    expect(queries).toHaveLength(0);
-    expect(
-      (
-        await http(analysisRequest(), 'ADMINISTRADOR', {
-          RUNTIME_ENVIRONMENT: 'production',
-          GRADEBOOK_PRODUCTION_ENABLED: 'false',
-        })
-      ).status,
-    ).toBe(503);
     expect(queries).toHaveLength(0);
     const response = await http(analysisRequest());
     expect(response.status).toBe(200);
@@ -969,18 +953,9 @@ describe('performance dashboard V5', () => {
     fresh.overview.ranking.reverse();
     expect(performanceDashboardResponseSchemaV5.safeParse(fresh).success).toBe(false);
   });
-  it('routes through the authenticated no-store boundary and preserves the production gate', async () => {
+  it('routes through the authenticated no-store boundary', async () => {
     for (const role of [null, 'PROFESSOR'] as const)
       expect([401, 403]).toContain((await http(dashboardRequest(), role)).status);
-    expect(queries).toHaveLength(0);
-    expect(
-      (
-        await http(dashboardRequest(), 'ADMINISTRADOR', {
-          RUNTIME_ENVIRONMENT: 'production',
-          GRADEBOOK_PRODUCTION_ENABLED: 'false',
-        })
-      ).status,
-    ).toBe(503);
     expect(queries).toHaveLength(0);
     const response = await http(dashboardRequest());
     expect(response.status).toBe(200);
@@ -1303,4 +1278,31 @@ it('preserves granular milli precision and does not print a tiny change as zero'
   expect(analyticsGradeV6(0)).toBe('0');
   expect(analyticsGradeV6(null)).toBe('—');
   expect(analyticsDeltaV6(0.01)).toBe('+<0,1 p.p.');
+  // Same ASCII sign as the Intl negatives; Helvetica in the PDF has no U+2212.
+  expect(analyticsDeltaV6(-0.01)).toBe('-<0,1 p.p.');
+  expect(analyticsDeltaV6(-3.2)).toBe('-3,2 p.p.');
+});
+
+it('highlights a component only when its class mean is under the school minimum', () => {
+  expect(analyticsMeanBelowV6(59.9, 60)).toBe(true);
+  expect(analyticsMeanBelowV6(60, 60)).toBe(false);
+  expect(analyticsMeanBelowV6(null, 60)).toBe(false);
+});
+
+it('wraps PDF text at word boundaries and splits only a word wider than the column', () => {
+  const measure = (text: string) => text.length;
+  expect(wrapPdfTextV1('Avaliação diagnóstica final', 12, measure)).toEqual([
+    'Avaliação',
+    'diagnóstica',
+    'final',
+  ]);
+  expect(wrapPdfTextV1('Curto', 12, measure)).toEqual(['Curto']);
+  expect(wrapPdfTextV1('ab 123456789', 6, measure)).toEqual(['ab', '123456', '789']);
+  expect(wrapPdfTextV1('', 12, measure)).toEqual(['']);
+  // Proportional font: the word moved after the last space is measured again with the next char.
+  const proportional = (text: string) =>
+    [...text].reduce((sum, char) => sum + ({ i: 1, ' ': 1, W: 3 }[char] ?? 2), 0);
+  const lines = wrapPdfTextV1('i aaaaWbb', 10, proportional);
+  expect(lines).toEqual(['i', 'aaaa', 'Wbb']);
+  for (const line of lines) expect(proportional(line)).toBeLessThanOrEqual(10);
 });

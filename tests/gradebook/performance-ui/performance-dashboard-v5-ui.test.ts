@@ -41,8 +41,7 @@ describe('Performance dashboard V5 HeroUI', () => {
       /className="sr-only">\s*\{activeSurface === 'importacao' \? 'Importação' : 'Banco de notas'\}\s*<\/h2>/u,
     );
     expect(shell).not.toContain('Áreas do Banco de notas</h2>');
-    expect(shell).toContain('gradebook-area-tabs max-w-full overflow-x-auto');
-    expect(shell).toContain('role="tablist"');
+    expect(shell).not.toContain('role="tablist"');
   });
 
   it('renders the requested blue/red bars and class donut from server aggregates', () => {

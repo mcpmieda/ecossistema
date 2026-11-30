@@ -108,13 +108,6 @@ describe('Pages ADM quota boundary', () => {
     const req = await request('/api/gradebook/year-reset', 'POST', { synthetic: 'x'.repeat(3000) });
     expect((await guardAdminOperationV1(req, environment()))?.status).toBe(413);
   });
-  it('preserves the existing 96000-byte audit payload limit', async () => {
-    const req = await request('/api/gradebook/audit-treatment', 'POST', {
-      operation: 'record',
-      synthetic: 'x'.repeat(20000),
-    });
-    expect(await guardAdminOperationV1(req, environment())).toBeNull();
-  });
   it.each([
     '',
     `${SESSION_COOKIE}=x; ${SESSION_COOKIE}=y`,

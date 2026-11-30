@@ -5,7 +5,6 @@ import {
   createGradebookCanonicalImportRequestV9,
   canonicalMilliV9,
 } from '../../../src/features/gradebook/import/canonical-import-v9';
-import { formatNote } from '../../../src/features/gradebook/import/spreadsheet-recognizer';
 import { collectGradebookImportDiagnosticsV1 } from '../../../src/features/gradebook/import/import-diagnostics-v1';
 import { resolveSimplifiedTermV1 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import { learningFixtureV1 } from '../performance/learning-fixture-v1';
@@ -19,14 +18,6 @@ it.each([0.1, '0,1', ' 0.1 ', '0,100'])(
   'preserves decimal %s from recognition through canonical millipoints',
   (raw) => {
     const batch = decimalGradeBatch837({ R5: { v: raw }, AM5: { v: raw } });
-    const sheet = batch.summary.gradeSheets.find((item) => item.name === 'TEST1º')!;
-    expect(sheet.students[0]!.quantitativeAssessments[0]).toEqual({
-      source: 0.1,
-      value: 0.1,
-      kind: 'manual',
-    });
-    expect(formatNote(sheet.students[0]!.quantitativeAssessments[0]!)).toBe('0,1');
-    expect(sheet.officialZeros).toBe(0);
     const value = request(batch);
     expect(value.ofertas[0]!.trimestres[0].alunos[0]![1].slice(0, 5)).toEqual([
       100,
@@ -90,13 +81,9 @@ it('stops the file when a student sits below row 50 instead of dropping that stu
 it('does not prefer the old zero interpretation over a newly captured decimal source value', () => {
   const batch = decimalGradeBatch837();
   const sheet = batch.summary.gradeSheets.find((item) => item.name === 'TEST1º')!;
-  sheet.students[0]!.quantitativeAssessments = [
-    { source: 0.1, value: 0, kind: 'official-zero' },
-    null,
-  ];
   sheet.students[0]!.termResultObservations = {
     ...sheet.students[0]!.termResultObservations!,
-    officialTermGrade: { classification: 'manual-official-zero-marker', rawValue: 0.1 },
+    officialTermGrade: { classification: 'manual-positive-number', rawValue: 0.1 },
   };
   expect(request(batch).ofertas[0]!.trimestres[0].alunos[0]![1][0]).toBe(100);
   expect(request(batch).ofertas[0]!.trimestres[0].alunos[0]![2]).toBe(100);

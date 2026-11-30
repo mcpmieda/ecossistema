@@ -67,10 +67,8 @@ const failures: Record<PerformanceFailureV2, string> = {
     'A turma ou o aluno não foi encontrado neste ano e nesta posição atual. Atualize a consulta.',
   'invalid-request':
     'Não foi possível interpretar os filtros. Selecione novamente a turma e o período.',
-  unavailable:
-    'Não foi possível concluir a consulta. A atualização será tentada novamente; nenhuma nota foi alterada.',
-  'scope-too-large':
-    'Esta turma ultrapassa o limite de uma consulta completa. A matriz não foi truncada; o recorte precisa ser ampliado no sistema.',
+  unavailable: 'Não foi possível concluir a consulta. A atualização será tentada novamente.',
+  'scope-too-large': 'Esta turma ultrapassa o limite de uma consulta completa.',
   'ambiguous-offers':
     'Há mais de uma oferta para o mesmo componente nesta turma. Confira as atribuições antes de consultar o resultado.',
 };
@@ -526,7 +524,10 @@ export function RelationalPerformancePageV2({
       setSelection({ studentId: null, offerId: null, teacherId: null });
   }, [viewYear, storedView]);
   useEffect(() => {
-    writeSessionViewV1(VIEW_KEY_V2, { perspective, selection, year: viewYear });
+    // Before the year arrives the page is mounted only to be remounted with it; a view saved now
+    // would carry no year and wipe the selection on that remount.
+    if (viewYear !== null)
+      writeSessionViewV1(VIEW_KEY_V2, { perspective, selection, year: viewYear });
   }, [perspective, selection, viewYear]);
   const analytics = usePerformanceAnalyticsV6(
     state.filters.classId,

@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import {
+  performanceCountSchemaV2 as count,
+  performanceIdSchemaV2 as id,
+} from './relational-performance-v2';
 
-const count = z.number().int().nonnegative().max(100_000);
-const id = z.number().int().positive().max(2_147_483_647);
 const metric = z.number().finite().nullable();
 const term = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 const participation = z

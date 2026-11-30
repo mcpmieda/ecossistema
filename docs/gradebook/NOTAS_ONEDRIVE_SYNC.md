@@ -9,9 +9,9 @@ O Worker `notas-onedrive-sync` lê as planilhas de notas dos professores na past
 3. A leitura grava primeiro a Auditoria (com a origem `onedrive:<id do item>`, para não apagar a de outra planilha de mesmo nome; #1462) e depois as notas. Pelo bloqueio parcial (BN-DEC-045), um problema segura só a nota, o resultado ou a turma afetada; o resto é lançado.
 4. Depois de gravar, o Portal recebe o aviso ao vivo; a publicação continua sendo decidida na tela de publicação.
 5. Rede de segurança: *delta* de hora em hora (a cada minuto se o webhook não estiver ativo) e conferência completa da pasta às 03:00.
-6. Disjuntor: 5 leituras de planilha com falha seguidas pausam a leitura por 15 minutos. Erro ao listar o OneDrive só espera 1 min (ou o `Retry-After`) e não conta para o disjuntor; uma leitura que desiste de esperar a vez de gravar (`WRITE-QUEUE-DEADLINE`) também não conta.
+6. Disjuntor: 5 leituras de planilha com falha seguidas pausam a leitura por 15 minutos. Erro ao listar o OneDrive só espera 1 min (ou o `Retry-After`) e não conta para o disjuntor; uma leitura que desiste de esperar a vez de gravar (`WRITE-QUEUE-DEADLINE`) também não conta. Durante o disjuntor ou a espera da Graph o coordenador só acorda no fim deles (e no fim das leituras em andamento); um arquivo removido da pasta nunca o acorda nem volta à fila por "Ler agora" (auditoria BUG-012).
 7. Cursor do delta recusado pela Microsoft (410) ou antigo demais: a leitura volta a listar as fontes a partir do cursor atual (`delta-resync`). Religar a leitura também começa do cursor atual.
-8. A Relação só é gravada quando vem de uma fonte de arquivo único; uma Relação dentro de uma pasta de planilhas fica `ignored` com `RELATION-OUTSIDE-SOURCE`.
+8. A Relação só é gravada quando vem de uma fonte de arquivo único; uma Relação dentro de uma pasta de planilhas fica `ignored` com `RELATION-OUTSIDE-SOURCE`. Ela não é baixada de novo a cada conferência: só volta a ser lida quando muda ou quando passa a vir por outra fonte (por exemplo, cadastrada como fonte de arquivo único; auditoria DES-020).
 
 Apagar um arquivo da pasta **não apaga notas**: o arquivo só fica marcado como removido. Ele aparece como "Removido da pasta" por 30 dias e depois a conferência das 03:00 apaga o registro (auditoria BD-013); uma planilha com vínculos que sai da pasta deixa o registro na hora, porque o painel já não a mostrava. Se o arquivo voltar, é lido inteiro.
 
@@ -25,13 +25,28 @@ O Worker começa **desligado**. Toda a operação fica no Centro de Administraç
 
 1. **Fontes de leitura:** "Adicionar fonte" navega no OneDrive da secretaria e escolhe uma pasta inteira (com prévia: quantas planilhas, uma leitura de teste sem gravar e o teste do aviso da Graph) ou um arquivo só, como a Relação. Cada fonte fica ligada a um ano letivo e é guardada pelo ID da Graph (renomear não quebra nada). Todas as fontes são lidas do mesmo jeito; para um ano parar de ser lido, remova as fontes dele. Remover uma fonte não apaga notas.
 2. **Ligar, desligar, pausar, retomar e "Conferir tudo agora".**
-3. **Ajustes:** espera depois do salvamento (padrão 0 s) e arquivos em paralelo (padrão 6).
+3. **Ajustes:** leituras ao mesmo tempo, ajustadas pela própria leitura (até 6).
 4. **Planilhas:** situação de cada arquivo, horários, tempo de leitura, tempo do salvamento ao lançamento e "Ler de novo".
 5. **Histórico de alterações:** quem mudou o quê e quando.
 
 O Pages confere a sessão de administrador e chama o Worker pela ligação `NOTAS_SYNC_SERVICE` (entrada `NotasSyncAdminV1`). O Worker não tem nenhuma rota pública de operação; a única rota pública recebe os avisos da Graph.
 
 Ao ligar pela primeira vez, ou depois de trocar a pasta, todas as planilhas da pasta são lidas e lançadas uma vez (como uma importação completa).
+
+## Retiradas e ajustes da auditoria (30/11/2026)
+
+Peças sem uso retiradas do contrato `shared/gradebook-contracts/onedrive-sync/onedrive-sync-contract-v1.ts` e do coordenador (decisão D19 do responsável; auditoria ENX-056 e ENX-140):
+
+- comando `set-folder` (o painel antigo de uma pasta por ano; o painel atual só usa `add-source`) e campo `folders` do status, que só repetia `sources`;
+- `sources`, `parallelCeiling` e `links` passam a ser obrigatórios no status: o coordenador sempre os envia;
+- migração do estado de antes das fontes (meta `folders`/`activeYear` → `sources`) e leitura da meta `location` do primeiro painel: o coordenador atual já tem `sources` gravado. Um coordenador que guardou o drive só em `location` (sem a meta `driveId`) resolve o `driveId` na Graph na próxima passagem, antes de ler planilhas ou atualizar vínculos; até lá nada é lido e, se a Graph falhar, a nova tentativa espera a pausa da Graph (1 min ou o `Retry-After`), sem alarmes seguidos;
+- código do primeiro coordenador (`RETIRED_COORDINATOR_NAME_V1`, `eraseRetired`).
+
+Os rótulos de Histórico das ações antigas (`set-folder`, `set-wait`, `set-parallel`) ficam na tela até os eventos expirarem (30 dias, `EVENT_MAX_AGE_MS_V1`).
+
+Uma aba do painel aberta antes da publicação continua com o cliente anterior, que ainda exige `folders`: cada consulta da situação mostra "A leitura automática não respondeu agora" até recarregar a página, também depois da publicação das Pages, e um comando enviado dessa aba é aplicado, mas aparece como falha.
+
+Outros ajustes: a prévia da pasta e o coordenador leem `NOTAS_MAX_WORKBOOK_BYTES` pela mesma regra (inteiro positivo, senão 8 MiB; MAN-091); o seletor de pastas lista cada pasta uma vez só na Graph (DES-047); o teste do aviso da Graph só depende da criação da assinatura, e uma falha ao apagá-la fica no log `notas-sync-webhook-test-delete-failed` (BUG-114); falhas do painel ficam no log `notas-sync-admin-failed` com a ação e o status da Graph (BUG-115); os achados que o servidor acrescenta à Auditoria são cortados aos limites do contrato da Auditoria como os do leitor (BUG-061).
 
 ## Segredos
 
@@ -48,7 +63,7 @@ Medido em produção: uma leitura gastava 11–15 s, sendo mais de 70% no banco 
 - **Memória da última gravação:** o coordenador guarda, por planilha, uma impressão digital da Auditoria e de cada turma/disciplina gravada. A Auditoria só é regravada se mudou, e só as turmas/disciplinas que mudaram são enviadas (no V9, uma oferta fora do pedido fica como está). Sem mudança, o banco nem é tocado. "Ler agora" e a conferência noturna apagam a memória: a próxima leitura grava tudo.
 - **Relação em paralelo:** a conexão e a consulta da Relação começam junto com o download.
 - **Gravações em fila:** a Auditoria usa um bloqueio por ano no banco. Pelo Hyperdrive, o tempo de espera pedido na conexão não vale, então a gravação que encontra o bloqueio ocupado (`55P03`, `40P01`, `40001`) é repetida até 6 vezes com espera crescente. Cada gravação é uma transação inteira, então repetir é seguro.
-- **Distância do banco:** o banco fica em São Paulo. O leitor roda onde o coordenador está: o primeiro coordenador nasceu em San José (EUA); o atual (`notas-onedrive-sync-sam`, `locationHint: "sam"`) ficou em Miami. Fixar a região do worker (`placement targeted`) não valeu nem por RPC nem por `SELF.fetch` (medido em 13/11/2026). O primeiro coordenador (`notas-onedrive-sync`) se apaga sozinho ao acordar; a constante que o reconhece pode sair depois que ele sumir.
+- **Distância do banco:** o banco fica em São Paulo. O leitor roda onde o coordenador está: o primeiro coordenador nasceu em San José (EUA); o atual (`notas-onedrive-sync-sam`, `locationHint: "sam"`) ficou em Miami. Fixar a região do worker (`placement targeted`) não valeu nem por RPC nem por `SELF.fetch` (medido em 13/11/2026). O primeiro coordenador (`notas-onedrive-sync`) já se apagou; o código que o reconhecia saiu em 30/11/2026 (auditoria ENX-056).
 - **Testado sem ganho (desfeito):** comandos sem nome no banco (`prepare: false`) e região fixa do worker.
 - **Desligado ou pausado:** arquivos pendentes não acordam mais o coordenador.
 - O log `notas-sync-stages` mostra o tempo de cada etapa.
@@ -123,7 +138,7 @@ Fórmulas, macros, proteção, formato e o resto do pacote não mudam. As partes
 - O Excel para a Web salva o recálculo ao fechar, mesmo sem edição (testado em 19/11/2026).
 - Até alguém abrir, quem lê a planilha fechada (por exemplo, a leitura automática) vê os resultados do último salvamento.
 - Por isso a gravação do Worker não faz a leitura automática reler uma planilha de professor cujas notas já tinham sido lidas na versão sobrescrita; o salvamento do recálculo, ao abrir, é lido normalmente.
-- Com o **Recálculo das células** ligado (seção abaixo), a gravação que recalculou células é lida como qualquer salvamento.
+- A gravação que recalculou células (seção abaixo) é lida como qualquer salvamento.
 
 **Painel.** Banco de notas › Importação › OneDrive › **Vínculos entre planilhas**:
 - ligar e desligar;
@@ -171,19 +186,20 @@ A atualização só roda com a leitura automática ligada e não pausada.
 - No `.xlsb`, um nome da origem que passe da linha 65.536 é gravado pelo Excel como erro, sem a área. As células dele só são atualizadas se já estiverem no cache.
 - No `.xlsx`, uma referência a várias abas de outra pasta (`[1]A:C!B2`) não é lida. Então vale o preenchimento de buracos.
 
-## Recálculo das células (19/11/2026, #1541) — em teste, começa desligado
+## Recálculo das células (19/11/2026, #1541) — adotado de vez em 29/11/2026 (D10)
 
-Ao atualizar um vínculo, o Worker pode recalcular também as fórmulas que dependem dele e gravar os resultados novos na planilha. Assim a leitura automática recebe as notas sem ninguém abrir o arquivo. Só grava o que tem certeza de que o Excel daria igual. As fórmulas nunca mudam: só o resultado guardado de cada uma.
+Ao atualizar um vínculo, o Worker recalcula também as fórmulas que dependem dele e grava os resultados novos na planilha. Assim a leitura automática recebe as notas sem ninguém abrir o arquivo. Só grava o que tem certeza de que o Excel daria igual. As fórmulas nunca mudam: só o resultado guardado de cada uma.
 
 **Como decide (sem nenhum endereço de planilha no código).**
 - Parte das células do vínculo que mudaram e segue, pelas próprias fórmulas do arquivo, tudo o que depende delas, em qualquer aba e em qualquer planilha com vínculos.
 - **Prova:** antes de gravar, recalcula tudo com os valores antigos do vínculo. Cada resultado tem de ser igual ao que o Excel salvou. Fórmula que não bate fica como estava, e tudo o que a lê também.
-- Fica como estava, e aparece no painel e no Histórico: função que o motor não calcula (por exemplo `TEXTO`, `VALOR`, `PROCX`, `MÁXIMOSES`), função volátil (`HOJE`, `AGORA`), referência circular, matriz que mudaria de tamanho e o que depende de qualquer uma delas.
+- Fica como estava, e aparece no painel e no Histórico: função que o motor não calcula (por exemplo `TEXTO`, `VALOR`, `PROCX`, `MÁXIMOSES`), função volátil (`HOJE`, `AGORA`), referência circular, matriz que mudaria de tamanho, fórmula que o motor não consegue ler (constante de matriz `{…}`, referência a tabela) e o que depende de qualquer uma delas.
+- Texto que o Excel poderia converter em número numa conta (data, hora, `1E3`, moeda) não é adivinhado: a fórmula fica como estava. O mesmo vale para `CONT.SE`/`SOMASE` com critério numérico (`7` ou `"7"`) quando a faixa tem esse número guardado como texto: nenhuma planilha salva pelo Excel mostra ainda se ele conta essa célula (falta acrescentar `=CONT.SE(faixa com 7 e "7";7)` à planilha `FUNCOES`).
 - `INDIRETO` ou `DESLOC` com endereço calculado, fora da cadeia, pode ler uma célula que mudou: aí nada é recalculado naquele arquivo (o vínculo é atualizado como antes).
 - Só `.xlsb`. `.xlsx` e outros formatos ficam como antes, e o painel avisa.
 - Funções calculadas: `SOMA`, `MÉDIA`, `MÍNIMO`, `MÁXIMO`, `CONT.NÚM`, `CONT.VALORES`, `CONTAR.VAZIO`, `E`, `OU`, `NÃO`, `SE`, `SEERRO`, `SENÃO.DISP`, `SES`, `É.CÉL.VAZIA` e demais `É…`, `INT`, `ABS`, `MOD`, `ARRED`, `ARREDONDAR.PARA.CIMA`, `ARREDONDAR.PARA.BAIXO`, `NÚM.CARACT`, `ARRUMAR`, `MAIÚSCULA`, `MINÚSCULA`, `ESQUERDA`, `DIREITA`, `EXT.TEXTO`, `CONCATENAR`, `&`, `CONT.SE`, `CONT.SES`, `SOMASE`, `SOMASES`, `PROCV`, `CORRESP`, `ÍNDICE`, `MAIOR`, `MENOR`, `ESCOLHER`, `SOMARPRODUTO`, `LIN`, matrizes (`{=…}` e `A1#`) e nomes definidos. Texto e números seguem o Excel em português (vírgula decimal, `VERDADEIRO`/`FALSO`).
 
-**Painel.** Em **Vínculos entre planilhas**, o quadro **Recalcular células** liga e desliga (chip "Ligado (teste)"). Em cada planilha aparece "N célula(s) recalculada(s)" e, quando algo ficou como estava, a linha "Recálculo: …" com o motivo principal e uma célula de exemplo. O mesmo texto vai para o Histórico.
+**Painel.** Em **Vínculos entre planilhas** não há liga/desliga do recálculo (D10). Em cada planilha aparece "N célula(s) recalculada(s)" e, quando algo ficou como estava, a linha "Recálculo: …" com o motivo principal e uma célula de exemplo. O mesmo texto vai para o Histórico.
 
 **Validação (19/11/2026), em cópias apagadas depois.**
 - Prova nas 18 planilhas dos professores: as 446.415 fórmulas que dependem dos vínculos, recalculadas com os valores atuais, deram todas o que o Excel salvou (nenhuma deixada de lado, nenhuma diferença).
@@ -200,25 +216,24 @@ Ao atualizar um vínculo, o Worker pode recalcular também as fórmulas que depe
 - **Resultado:** igual ao do motor anterior, byte a byte, nas 18 cópias e em 3 cenários.
 - **Proteção:** se uma tentativa com recálculo não terminar (CPU ou memória da invocação, ou sem resposta), a próxima tentativa daquela planilha atualiza só o vínculo e avisa no Histórico ("Nada recalculado: a tentativa anterior não terminou"). A mudança seguinte tenta o recálculo de novo.
 
-**Valores pendentes para o Excel (20/11/2026).** Às vezes uma gravação muda o vínculo sem recalcular: recálculo desligado, bloqueado ou com tentativa que não terminou. Nesse caso, os resultados salvos continuam sendo os da última conta do Excel. A gravação devolve, só para as células do vínculo que mudaram, o valor que o Excel usou, mantendo sempre o mais antigo. O coordenador guarda essa lista na planilha (`pendingLinks`), junto com a versão que gravou.
+**Valores pendentes para o Excel (20/11/2026).** Às vezes uma gravação muda o vínculo sem recalcular: recálculo bloqueado ou tentativa que não terminou. Nesse caso, os resultados salvos continuam sendo os da última conta do Excel. A gravação devolve, só para as células do vínculo que mudaram, o valor que o Excel usou, mantendo sempre o mais antigo. O coordenador guarda essa lista na planilha (`pendingLinks`), junto com a versão que gravou.
 - **Uso:** a próxima atualização com recálculo faz a prova com esses valores.
 - **Caso que motivou:** um nome incluído e depois tirado da Relação enquanto o recálculo estava desligado. Antes, a prova recusava tudo, com "N fórmula(s) não bateram com o Excel". Agora não há o que recalcular nem aviso.
 - **Descarte:** se alguém salvar a planilha, o Excel a recalculou ao abrir, e a lista é descartada pela versão. Ela também some quando um recálculo deixa os resultados em dia.
+- **Fórmulas deixadas como estavam (29/11/2026):** um recálculo parcial guarda na mesma lista (`stale`) o endereço das fórmulas que deixou como estavam. Nas gravações seguintes elas e o que as lê continuam como estavam ("deixada como estava numa atualização anterior"), até alguém salvar a planilha. Assim uma gravação seguinte nunca calcula sobre um resultado antigo. Fórmula que o motor não lê (ou com `INDIRETO`/`DESLOC` de endereço calculado) e o que a lê não entram na lista: toda gravação já as deixa de lado sozinha, e elas não contam para o limite.
 - **Limite:** acima de 2.000 células pendentes, a planilha espera o Excel recalcular ("a planilha espera o Excel recalcular uma atualização anterior").
 - **Formato:** só vale para `.xlsb`.
 
-**Rastreamento (para desfazer, se não der certo).** Tudo o que esta entrega acrescentou:
+**Rastreamento.** Tudo o que esta entrega acrescentou (a liga/desliga saiu em 29/11/2026, D10):
 - Motor: pasta `server/gradebook/onedrive-sync/links/recalc/` (`workbook-model-v1.ts`, `formula-tokens-v1.ts`, `values-v1.ts`, `evaluate-v1.ts`, `functions-v1.ts`, `recalc-v1.ts`).
 - `links/refresh-links-v1.ts`: entrada `recalculate`, campo `recalc` do resultado e a função `recalculateCellsV1`.
 - `links/run-link-refresh-v1.ts`: entrada `recalculate`, campo `recalc` do resultado, `recalcSummaryV1` e os textos em português dos motivos.
-- `links/link-rules-v1.ts`: `LinkSettingsV1.recalc`, a regra `recalculateOnThisTryV1` (sem recálculo depois de uma tentativa que não terminou) e, em cada planilha, `recalcCells`, `recalcSkipped`, `recalcNote` e `pendingLinks` (valores pendentes para o Excel).
+- `links/link-rules-v1.ts`: a regra `recalculateOnThisTryV1` (sem recálculo depois de uma tentativa que não terminou) e, em cada planilha, `recalcCells`, `recalcSkipped`, `recalcNote` e `pendingLinks` (valores pendentes para o Excel).
 - `links/refresh-links-v1.ts` e `links/run-link-refresh-v1.ts`: `PendingLinkValuesV1`, a prova com os valores pendentes e `pendingForVersionV1` (descarte quando outra pessoa salva).
-- `sync-coordinator-v1.ts`: ações `links-recalc-on`/`links-recalc-off`; a marca `linkSettings.recalc` no armazenamento do coordenador; o evento `links-recalc-skipped`; a regra de reler a planilha quando houve recálculo (`acknowledgeLinkWrite`); os campos `recalcCells`, `recalcSkipped` e `recalcMismatches` no log `notas-sync-links`.
+- `sync-coordinator-v1.ts`: o evento `links-recalc-skipped`; a regra de reler a planilha quando houve recálculo (`acknowledgeLinkWrite`); os campos `recalcCells`, `recalcSkipped` e `recalcMismatches` no log `notas-sync-links`.
 - `workers/notas-onedrive-sync/index.ts`: aceita `recalculate` na rota interna `/vinculos`.
-- Contrato `shared/gradebook-contracts/onedrive-sync/onedrive-sync-contract-v1.ts`: as duas ações, `links.recalc` e os três campos por planilha (todos opcionais).
-- Painel `src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx`: quadro **Recalcular células**, linhas por planilha e textos do Histórico. Prévia local em `src/adm-preview/onedrive-sync-preview-v1.ts`.
+- Contrato `shared/gradebook-contracts/onedrive-sync/onedrive-sync-contract-v1.ts`: os três campos por planilha (todos opcionais). As ações `links-recalc-on`/`links-recalc-off` e `links.recalc` saíram em 29/11/2026 (D10); uma marca `linkSettings.recalc` que sobrar no armazenamento do coordenador é ignorada.
+- Painel `src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx`: linhas por planilha e textos do Histórico. Prévia local em `src/adm-preview/onedrive-sync-preview-v1.ts`.
 - Testes: `tests/gradebook/onedrive-sync/recalc-v1.test.ts`, planilhas em `tests/gradebook/fixtures/recalc-excel-v1.ts` e casos novos em `onedrive-sync-links-page-v1.test.tsx` e `notas-sync-worker-v1.test.ts`.
 
-**Como desligar ou remover.**
-- Desligar: **Desligar recálculo** no painel. Volta na hora ao comportamento anterior. As células já recalculadas continuam certas, e o Excel recalcula tudo ao abrir.
-- Remover: desligar no painel, reverter o PR desta entrega e publicar. A marca `linkSettings.recalc` e os campos por planilha que sobrarem no armazenamento são ignorados pelo código antigo. Nada fica no banco.
+**Adoção (29/11/2026, D10).** O recálculo deixou de ser opcional: não há botão para desligar. Desligar os **Vínculos entre planilhas** continua parando a atualização inteira. Nada fica no banco.

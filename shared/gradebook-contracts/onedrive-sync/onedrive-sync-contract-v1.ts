@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { gradebookAcademicYearSchemaV2 as yearV1 } from '../academic-year-v2';
 
 /** Admin panel ↔ Pages ↔ notas-onedrive-sync Worker. No grades or student names ever travel here. */
 export const ONEDRIVE_SYNC_CONTRACT_VERSION_V1 = 1;
@@ -9,21 +10,12 @@ const graphIdV1 = z
   .min(1)
   .max(256)
   .regex(/^[A-Za-z0-9!_.:-]+$/u);
-const yearV1 = z.number().int().min(2000).max(9999);
 
 export const oneDriveSyncRequestSchemaV1 = z.discriminatedUnion('action', [
   z.object({ action: z.literal('status') }).strict(),
   z.object({ action: z.literal('folders'), parentId: graphIdV1.nullable() }).strict(),
   z
     .object({ action: z.literal('preview'), folderId: graphIdV1, testWebhook: z.boolean() })
-    .strict(),
-  z
-    .object({
-      action: z.literal('set-folder'),
-      year: yearV1,
-      folderId: graphIdV1,
-      folderPath: z.string().min(1).max(400),
-    })
     .strict(),
   z.object({ action: z.enum(['enable', 'disable', 'pause', 'resume', 'read-all']) }).strict(),
   z.object({ action: z.literal('read-now'), fileId: graphIdV1 }).strict(),
@@ -43,8 +35,6 @@ export const oneDriveSyncRequestSchemaV1 = z.discriminatedUnion('action', [
   // Links between workbooks (#1541): the refresh is switched on/off, checked whole, and works on
   // the folders or workbooks chosen here (destinations); their sources are found in the links.
   z.object({ action: z.enum(['links-on', 'links-off', 'links-check-all']) }).strict(),
-  // Recalculation of the cells that depend on the links (#1541): off unless switched on.
-  z.object({ action: z.enum(['links-recalc-on', 'links-recalc-off']) }).strict(),
   z
     .object({
       action: z.literal('links-add-target'),
@@ -125,8 +115,6 @@ export const oneDriveLinkFileSchemaV1 = z.object({
 
 export const oneDriveLinksStatusSchemaV1 = z.object({
   enabled: z.boolean(),
-  /** Recalculation of the dependent cells switched on. */
-  recalc: z.boolean().optional(),
   targets: z.array(
     z.object({
       itemId: z.string(),
@@ -146,38 +134,27 @@ export const oneDriveSyncStatusSchemaV1 = z.object({
     maxParallel: z.number(),
   }),
   activeYear: yearV1.nullable(),
-  folders: z.array(
+  /** Every folder or workbook read, each tied to its academic year. */
+  sources: z.array(
     z.object({
+      itemId: z.string(),
+      kind: z.enum(['folder', 'file']),
+      path: z.string(),
       year: yearV1,
-      folderId: z.string(),
-      folderPath: z.string(),
       setBy: z.string(),
       setAt: z.number(),
     }),
   ),
-  /** Every folder or workbook read, each tied to its academic year (absent before sources existed). */
-  sources: z
-    .array(
-      z.object({
-        itemId: z.string(),
-        kind: z.enum(['folder', 'file']),
-        path: z.string(),
-        year: yearV1,
-        setBy: z.string(),
-        setAt: z.number(),
-      }),
-    )
-    .optional(),
   breakerUntil: z.number().nullable(),
   /** The deployed code version the coordinator runs (first 8 characters), when known. */
   codeVersion: z.string().max(64).nullable().optional(),
-  /** Most reads at once; settings.maxParallel is the limit the sync uses now (absent in older records). */
-  parallelCeiling: z.number().int().min(1).optional(),
+  /** Most reads at once; settings.maxParallel is the limit the sync uses now. */
+  parallelCeiling: z.number().int().min(1),
   webhook: z.object({ active: z.boolean(), expiresAt: z.string().nullable() }),
   lastDeltaAt: z.number().nullable(),
   files: z.array(oneDriveSyncFileSchemaV1),
-  /** Links between workbooks (#1541); absent in older records. */
-  links: oneDriveLinksStatusSchemaV1.optional(),
+  /** Links between workbooks (#1541). */
+  links: oneDriveLinksStatusSchemaV1,
   events: z.array(
     z.object({
       at: z.number(),

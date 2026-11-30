@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { SOURCE_CONTRACT_V2 } from '../../../shared/gradebook-contracts/source/source-contract-v2';
+import { SOURCE_CONTRACT_VERSION_V2 } from '../../../shared/gradebook-contracts/source/source-contract-v2';
 import { importWorkbookBatch } from '../../../src/features/gradebook/import/import-batch';
 import type {
   SheetJs,
@@ -84,12 +84,12 @@ describe('manifesto e proveniência do lote de importação', () => {
       sizeBytes: 3,
       lastModifiedAt: modifiedAt.toISOString(),
       sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
-      sourceContractVersion: SOURCE_CONTRACT_V2.version,
+      sourceContractVersion: SOURCE_CONTRACT_VERSION_V2,
       parserVersion: 'synthetic-parser-1.0.0',
       readAt: fixedNow.toISOString(),
     });
-    expect(result.batch.files[0]?.manifest).toEqual(manifest);
-    expect(result.batch.status).toBe('approved');
+    expect(result.fileIds).toEqual([result.successes[0]?.id]);
+    expect(result.failureDetails).toEqual([]);
     expect(manifest).not.toHaveProperty('path');
     expect(manifest).not.toHaveProperty('localPath');
   });
@@ -130,19 +130,23 @@ describe('manifesto e proveniência do lote de importação', () => {
     const progress: string[] = [];
     const file = syntheticFile('etapas-sinteticas.xlsx', [4, 5, 6], events);
 
-    await importWorkbookBatch([file], sheetJs(events), () => undefined, {
-      now,
-      digestSha256: async (data) => {
-        events.push('hash');
-        return globalThis.crypto.subtle.digest('SHA-256', data);
-      },
-      onStageProgress: ({ stage, current, total }) => {
+    await importWorkbookBatch(
+      [file],
+      sheetJs(events),
+      ({ stage, current, total }) => {
         progress.push(`${stage}:${current}/${total}`);
       },
-      yieldBeforeRecognition: async () => {
-        events.push('yield-to-interface');
+      {
+        now,
+        digestSha256: async (data) => {
+          events.push('hash');
+          return globalThis.crypto.subtle.digest('SHA-256', data);
+        },
+        yieldBeforeRecognition: async () => {
+          events.push('yield-to-interface');
+        },
       },
-    });
+    );
 
     expect(events).toEqual([
       'read-bytes:etapas-sinteticas.xlsx',
@@ -150,7 +154,7 @@ describe('manifesto e proveniência do lote de importação', () => {
       'yield-to-interface',
       'recognize:4',
     ]);
-    expect(progress).toEqual(['preparing:1/1', 'recognizing:1/1']);
+    expect(progress).toEqual(['preparing:1/1']);
   });
 
   it('IMP-003: isola falha de hash e continua reconhecendo os demais arquivos', async () => {
@@ -172,7 +176,7 @@ describe('manifesto e proveniência do lote de importação', () => {
       'valido-a.xlsx',
       'valido-b.xlsx',
     ]);
-    expect(result.failures).toEqual([
+    expect(result.failureDetails.map(({ fileName, message }) => ({ fileName, message }))).toEqual([
       { fileName: 'hash-invalido.xlsx', message: 'Falha sintética de hash.' },
     ]);
     expect(result.failureDetails[0]).toMatchObject({
@@ -184,14 +188,11 @@ describe('manifesto e proveniência do lote de importação', () => {
         location: { kind: 'file' },
       },
     });
-    expect(result.batch.status).toBe('review-required');
-    expect(result.batch.summary).toMatchObject({
-      totalFileCount: 3,
-      processedFileCount: 3,
-      approvedFileCount: 2,
-      failedFileCount: 1,
-      blockingErrorCount: 1,
-    });
+    expect(result.fileIds).toEqual([
+      result.successes[0]?.id,
+      result.failureDetails[0]?.id,
+      result.successes[1]?.id,
+    ]);
   });
 
   it('IMP-003: isola falha de leitura antes do hash e continua o lote', async () => {
@@ -203,7 +204,7 @@ describe('manifesto e proveniência do lote de importação', () => {
 
     const result = await importWorkbookBatch(files, sheetJs(events), () => undefined, { now });
 
-    expect(result.failures).toEqual([
+    expect(result.failureDetails.map(({ fileName, message }) => ({ fileName, message }))).toEqual([
       { fileName: 'leitura-invalida.xlsx', message: 'Falha sintética de leitura.' },
     ]);
     expect(result.failureDetails[0]?.diagnostic.code).toBe('FILE-READ-FAILED');
@@ -230,7 +231,7 @@ describe('manifesto e proveniência do lote de importação', () => {
       },
     });
     expect(failure?.manifest?.sha256).toHaveLength(64);
-    expect(result.batch.files[0]?.manifest).toEqual(failure?.manifest);
+    expect(result.fileIds).toEqual([failure?.id]);
   });
 
   it('IMP-010: lê uma vez, não altera o arquivo e não envia nem persiste bytes', async () => {
@@ -271,7 +272,6 @@ describe('manifesto e proveniência do lote de importação', () => {
 
     expect(panel).toContain("from '@heroui/react'");
     expect(panel).toContain('Preparando e calculando SHA-256');
-    expect(panel).toContain('Reconhecendo estrutura');
     expect(panel).toContain('result.manifest.fileName');
     expect(panel).not.toMatch(/localPath|file\.path/u);
   });

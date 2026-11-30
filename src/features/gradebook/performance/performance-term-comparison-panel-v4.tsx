@@ -4,11 +4,10 @@ import type {
 } from '../../../../shared/gradebook-contracts/performance/performance-term-comparison-v4';
 import { memo, useMemo } from 'react';
 import { subjectText } from './performance-display-v2';
+import { analyticsNumberV6 as number, analyticsPercentV6 as percent } from './analytics-format-v6';
 import { PerformanceGridV2 } from './performance-grid-v2';
 
-const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
-const percent = (value: number | null) => (value === null ? '—' : `${number.format(value)}%`);
-const signed = (value: number) => `${value > 0 ? '+' : ''}${number.format(value)} p.p.`;
+const signed = (value: number) => `${value > 0 ? '+' : ''}${number(value)} p.p.`;
 const RELATION = { higher: 'Maior', equal: 'Igual', lower: 'Menor' } as const;
 const REASON: Record<Exclude<PerformanceTermComparisonValueV4['reason'], null>, string> = {
   'current-excluded': 'Atual fora do recorte',
@@ -76,15 +75,9 @@ export const PerformanceTermComparisonPanelV4 = memo(function PerformanceTermCom
       aria-label="Comparação entre trimestres"
       className="grid min-w-0 gap-3 rounded-xl border border-separator bg-surface p-4"
     >
-      <div>
-        <h3 className="font-semibold">
-          T{current} comparado ao T{value.referencePeriod}
-        </h3>
-        <p className="text-xs text-muted">
-          Leitura descritiva da mesma turma, aluno, componente e lente no ano selecionado. A
-          diferença usa pontos percentuais do máximo oficial; não mede evolução pedagógica.
-        </p>
-      </div>
+      <h3 className="font-semibold">
+        T{current} comparado ao T{value.referencePeriod}
+      </h3>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label="Resumo comparativo">
         <div className="rounded-xl border border-separator p-3">
           <strong className="text-2xl tabular-nums">{totals.higher}</strong>
@@ -109,11 +102,6 @@ export const PerformanceTermComparisonPanelV4 = memo(function PerformanceTermCom
         rows={grid.rows}
         open={open}
       />
-      <p className="text-xs text-muted">
-        “Maior”, “igual” e “menor” descrevem somente o valor proporcional registrado. Dados
-        parciais, N/C, recuperação pendente, não aplicável ou sem máximo positivo não são
-        comparados.
-      </p>
     </section>
   );
 });
