@@ -4,7 +4,7 @@ Este repositório deve permanecer simples, funcional e rastreável. A prioridade
 
 ## Revisão automática
 
-CodeRabbit (`@coderabbitai review` quando a revisão acrescentar valor) e SonarQube Cloud (Quality Gate) revisam os PRs. Uma falha do Quality Gate deve ser resolvida antes do merge. Nenhum dos dois substitui o CI nem concede autoridade de merge, deploy, segurança, dados ou infraestrutura.
+CodeRabbit (`@coderabbitai review` quando a revisão acrescentar valor) e SonarQube Cloud (Quality Gate) revisam os PRs. Uma falha do Quality Gate deve ser resolvida antes do merge. Mesmo com o Quality Gate aprovado, confira no head final os apontamentos novos do Sonar na PR (`https://sonarcloud.io/api/issues/search?componentKeys=mcpmieda_ecossistema-escola&pullRequest=<número>&resolved=false`) e resolva cada um antes do merge, ou registre na PR por que não se aplica. Nenhum dos dois substitui o CI nem concede autoridade de merge, deploy, segurança, dados ou infraestrutura.
 
 ## Operador Cloudflare read-only
 
