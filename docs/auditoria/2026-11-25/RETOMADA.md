@@ -1,6 +1,6 @@
 # Retomada das correções da auditoria
 
-Estado em **30/11/2026, 18h UTC**. Use este arquivo para continuar o trabalho em outra conversa ou por outra pessoa, sem depender do histórico do chat. As decisões do responsável estão em `DECISOES.md` (D01–D26) e prevalecem sobre o relatório. Cada achado está nos arquivos `0X-*.md` desta pasta: procure `### <ID> ·` para ver a evidência e a correção passo a passo.
+Estado em **30/11/2026, 23h UTC**. Use este arquivo para continuar o trabalho em outra conversa ou por outra pessoa, sem depender do histórico do chat. As decisões do responsável estão em `DECISOES.md` (D01–D26) e prevalecem sobre o relatório. Cada achado está nos arquivos `0X-*.md` desta pasta: procure `### <ID> ·` para ver a evidência e a correção passo a passo.
 
 ## Entregas (D22: uma PR por área, em fila, no branch `claude/ecosystem-audit-cza7hs`)
 
@@ -13,7 +13,7 @@ Estado em **30/11/2026, 18h UTC**. Use este arquivo para continuar o trabalho em
 | #1565 | 4/6 Banco de Notas | Publicada |
 | #1566 | 5/6 ADM e plataforma | Publicada (abertura do Centro só com `/api/me`, D20) |
 | #1567 | 6/6 Testes, CSS e documentação, parte 1 | Publicada |
-| — | 6/6 parte 2: testes restantes | A fazer |
+| (esta PR) | 6/6 parte 2: testes restantes | Em revisão |
 
 Implementação publicada não é validação real: o teste de uso com o responsável segue pendente em todas as áreas.
 
@@ -29,19 +29,13 @@ Implementação publicada não é validação real: o teste de uso com o respons
 
 Cada aplicação está registrada no README da pasta da migration. Não há migration pendente.
 
-## O que falta: área 6/6, parte 2 (só testes)
+## Área 6/6, parte 2 (só testes)
 
-São cerca de 70 achados, todos em testes e de severidade baixa. Testes só saem quando outro teste de comportamento cobre o mesmo risco.
+Feita no branch e descrita na PR, grupo a grupo (carga, plataforma, Portal na tela, Portal no banco e importação do Banco). Ficaram de fora, com motivo:
 
-| Grupo | Achados |
-|---|---|
-| testes-bn-import (restante) | TST-004, TST-019, TST-041, TST-042, TST-043, MAN-008, ENX-007, ENX-232 |
-| testes-portal-banco | TST-006, TST-007, TST-011, TST-056–TST-060, TST-062, TST-064–TST-066, TST-069, VOL-009, VOL-010, ENX-240 |
-| testes-portal-ui | TST-012, TST-051–TST-055, TST-061, TST-067, TST-070–TST-075, ENX-236, ENX-241 |
-| testes-plataforma | TST-001, TST-005, TST-009, TST-013–TST-016, TST-044–TST-050, TST-076, TST-077, ENX-230, ENX-233–ENX-235, ENX-246, DES-046, VOL-026 |
-| testes-carga (restante) | TST-063, TST-068, VOL-027, VOL-028, MAN-085, ENX-237, ENX-239 |
-
-Já foram feitos: TST-008 (D13) e MAN-086/MAN-087. VOL-027 e TST-063 (a camada de diagnóstico do harness) devem **ficar**, porque o relatório de volume recomenda mantê-la, salvo revisão caso a caso.
+- **Dependem de issue `[BN][CONTRATO]`:** ENX-007 (transportes V3/V4 sem cliente), ENX-232 (flags opcionais do Analytics V6) e a retirada de `birth-write`/`birth-batch` do contrato (VOL-010, parte de contrato).
+- **Esperam a #1559:** TST-019, passo 6 (teste do contrato do Conselho).
+- **Parciais:** VOL-009 (só a guarda do banco descartável foi unificada; a montagem e as listas de migrations seguem por arquivo), MAN-008 (o plano canônico `applyCurrentGradebookSchemaV1` ainda não substitui as listas manuais nos testes que misturam fixtures do Portal), TST-042 (o teste do OIDC continua textual: `exchangeCode` exige credencial de certificado no ambiente de teste), TST-045 (`mobile-navigation` segue em tempo real: o histórico do jsdom não anda com relógio falso).
 
 ## Fora desta rodada
 
