@@ -13,7 +13,7 @@ Estado em **30/11/2026, 23h UTC**. Use este arquivo para continuar o trabalho em
 | #1565 | 4/6 Banco de Notas | Publicada |
 | #1566 | 5/6 ADM e plataforma | Publicada (abertura do Centro só com `/api/me`, D20) |
 | #1567 | 6/6 Testes, CSS e documentação, parte 1 | Publicada |
-| (esta PR) | 6/6 parte 2: testes restantes | Em revisão |
+| #1568 | 6/6 parte 2: testes restantes | Em revisão |
 
 Implementação publicada não é validação real: o teste de uso com o responsável segue pendente em todas as áreas.
 
