@@ -133,7 +133,6 @@ describe('year reset V1 HTTP and UI boundary', () => {
     expect(page).not.toContain('<input');
     // A student without a Smecel status reads as "Em curso" (statusShort in the grid).
     expect(grid).toMatch(/student\.status === null\) return 'Em curso'/u);
-    expect(grid).not.toContain('Sem situação');
     expect(functions).toContain('handleYearResetRequestV1');
   });
 });

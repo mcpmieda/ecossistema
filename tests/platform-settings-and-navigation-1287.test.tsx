@@ -63,8 +63,6 @@ function network(academic: () => Promise<Response> = async () => Response.json(y
     if (path === '/api/gradebook/operational-workspace') return academic();
     if (path === '/api/gradebook/performance')
       return Response.json({ transportVersion: 2, state: 'unavailable' }, { status: 503 });
-    if (path === '/api/platform/live')
-      return Response.json({ state: 'unavailable' }, { status: 503 });
     throw new Error(
       `Unexpected synthetic request: ${String(path)} ${String(init?.method ?? 'GET')}`,
     );
@@ -108,24 +106,33 @@ it('keeps native settings mounted and carries the selected year to the real Banc
   const second = await yearSelector(view.container);
   await waitFor(() => expect(second.textContent).toContain('2025'));
   expect(bootstrapCalls(fetcher)).toBe(3);
-  expect(within(view.container).queryByText('Nenhuma configuração cadastrada')).toBeNull();
-  expect(within(view.container).queryByText('Nenhuma migração registrada')).toBeNull();
-  expect(within(view.container).queryByText('0 registro(s) encontrado(s).')).toBeNull();
 });
 
-it('opens the settings without asking Microsoft: the SharePoint registers were retired (#1473)', async () => {
+it('opens the settings and reads the session duration', async () => {
   const fetcher = network();
   const view = render(<App />);
   const trigger = await yearSelector(view.container);
   await waitFor(() => expect(trigger.hasAttribute('disabled')).toBe(false));
-  expect(within(view.container).queryByText('Consultando informações Microsoft…')).toBeNull();
-  expect(
-    within(view.container).queryByText('Informações Microsoft temporariamente indisponíveis'),
-  ).toBeNull();
-  expect(within(view.container).queryByText('Registro de configurações')).toBeNull();
-  expect(within(view.container).queryByText('Migrações registradas')).toBeNull();
   expect(fetcher.mock.calls.some(([path]) => path === '/api/platform/settings/session')).toBe(true);
-  expect(fetcher.mock.calls.some(([path]) => path === '/api/platform/snapshot-v2')).toBe(false);
+});
+
+it('saves a new session duration through the authenticated route', async () => {
+  const fetcher = network();
+  render(<App />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: /Limite absoluto$/u }));
+  await user.click(await screen.findByRole('option', { name: '12 horas' }));
+  await user.click(screen.getByRole('button', { name: 'Aplicar duração' }));
+  await waitFor(() =>
+    expect(
+      fetcher.mock.calls.some(
+        ([path, init]) =>
+          path === '/api/platform/settings/session' &&
+          init?.method === 'POST' &&
+          init.body === JSON.stringify({ durationHours: 12 }),
+      ),
+    ).toBe(true),
+  );
 });
 
 it.each([

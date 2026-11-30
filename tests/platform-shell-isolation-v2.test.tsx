@@ -207,6 +207,7 @@ it('keeps the keyboard inside the phone drawer, closes it on Escape and gives fo
   const menu = screen.getByRole('button', { name: 'Abrir menu' });
   await user.click(menu);
   const drawer = screen.getByRole('dialog', { name: 'Menu do Centro' });
+  expect(drawer.getAttribute('aria-modal')).toBe('true');
   // Focus starts on the open area, and the page and the top bar behind are inert.
   expect(drawer.contains(document.activeElement)).toBe(true);
   expect(document.activeElement?.getAttribute('data-open')).toBe('true');
@@ -253,6 +254,30 @@ it('keeps the keyboard inside the phone drawer, closes it on Escape and gives fo
     }),
   );
   expect(screen.queryByRole('dialog', { name: 'Menu do Centro' })).toBeNull();
+});
+
+it('closes the phone drawer when the window grows past phone width', async () => {
+  const wide = { matches: false, listeners: new Set<() => void>() };
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    get matches() {
+      return query === '(min-width: 901px)' ? wide.matches : false;
+    },
+    addEventListener: (_type: string, listener: () => void) => {
+      if (query === '(min-width: 901px)') wide.listeners.add(listener);
+    },
+    removeEventListener: (_type: string, listener: () => void) => wide.listeners.delete(listener),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+  }));
+  vi.stubGlobal('fetch', onlyIdentity());
+  render(<App />);
+  await screen.findByRole('textbox', { name: 'workspace-banco-de-notas' });
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Abrir menu' }));
+  expect(screen.getByRole('dialog', { name: 'Menu do Centro' })).toBeTruthy();
+  wide.matches = true;
+  act(() => wide.listeners.forEach((listener) => listener()));
+  expect(screen.queryByRole('dialog', { name: 'Menu do Centro' })).toBeNull();
+  expect(document.querySelector('main')?.hasAttribute('inert')).toBe(false);
 });
 
 /** A shell opened by a person given some areas only (#1513). */

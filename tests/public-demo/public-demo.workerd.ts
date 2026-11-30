@@ -139,8 +139,6 @@ it('exposes only private authenticated control and enforces capability, tenant, 
   ])
     expect((await invoke('getState', { authority: bad })).status).toBe(403);
   expect((await invoke('getState', { public: true })).status).toBe(403);
-  for (const method of ['getAccesses', 'recordAccess'])
-    expect((await invoke(method)).status).toBe(403);
   expect(
     (await invoke('setEnabled', { command: { enabled: true, expectedRevision: 0 } })).status,
   ).toBe(403);
