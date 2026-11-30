@@ -1,8 +1,8 @@
 # Mapa canônico de versões de contratos — BN-03
 
-## Extensão candidata — #1269 / #1276
+## Conciliação — #1269 / #1276
 
-`shared/student-identity/reconciliation-v1.ts` é contrato novo da entrega em branch, consumido por Relatório, Alunos e o orquestrador central. Normalização V1 é compartilhada com Relação V9. O transporte V9 ganha somente `warnings` aditivo para grafia em movimentação segura; reset V1 ganha contagem `reconciliation`. Os comandos antigos `birth-write`/`birth-batch`, a resposta `batch` e o campo `savedBirth` saíram do contrato ADM (auditoria 2026-11-25, ENX-115, D19): o parse os recusa como `invalid-request` antes da cota de escrita. [Contrato e condição de retirada do legado](../student-identity/RECONCILIATION_V1.md). Essa extensão não declara publicação ou substituição da baseline produtiva.
+`shared/student-identity/reconciliation-v1.ts` é o contrato da conciliação, consumido por Relatório, Alunos e o orquestrador central. Normalização V1 é compartilhada com Relação V9. O transporte V9 ganha somente `warnings` aditivo para grafia em movimentação segura; reset V1 ganha contagem `reconciliation`. Os comandos antigos `birth-write`/`birth-batch`, a resposta `batch` e o campo `savedBirth` saíram do contrato ADM (auditoria 2026-11-25, ENX-115, D19): o parse os recusa como `invalid-request` antes da cota de escrita. [Contrato e condição de retirada do legado](../student-identity/RECONCILIATION_V1.md).
 
 Data da varredura: 20/09/2026. Baseline: `main@6800d18ee3c7fdd6042076d7e4dc51962ba45a5a` (já inclui #964/#965). Revisão de 30/11/2026 (auditoria, ENX-107): as linhas de arquivos que já não existem na árvore passaram a REMOVIDO; quando a data da retirada não está no histórico local, a linha registra só que o arquivo estava ausente em 30/11/2026.
 
@@ -12,10 +12,10 @@ Este documento classifica **vigência de código**, não idade de arquivo. O mai
 
 - **CURRENT** — participa diretamente de um caminho funcional vigente.
 - **COMPATIBILITY** — continua necessário porque um contrato CURRENT o compõe/importa, uma rota vigente ainda o expõe, ou existe consumidor de compatibilidade deliberadamente preservado.
-- **HISTORICAL/MEMORY** — não participa de caminho executável atual; pode permanecer apenas como memória até uma issue de retirada provar ausência de consumidor.
 - **CURRENT-ADDITIVE** — versão nova que acrescenta uma capacidade paralela sem substituir a versão anterior inteira.
+- **REMOVIDO** — o arquivo saiu da árvore; o histórico fica no Git.
 
-Buscas de consumidor neste mapa **excluem `Aprendizados/**` como autoridade operacional**. Referências apenas em `Aprendizados/**` não tornam um módulo vigente.
+`tests/gradebook/contracts/contract-version-map-v1.test.ts` confere que cada arquivo listado existe na árvore, salvo nas linhas REMOVIDO ou RENOMEADO.
 
 ## 1. Import persistence transport
 
@@ -27,7 +27,7 @@ Buscas de consumidor neste mapa **excluem `Aprendizados/**` como autoridade oper
 | `import-persistence-transport-v4.ts` | REMOVIDO 16/11/2026 | — | leitor, canônico e diagnósticos usavam 2 tipos de observação | tipos movidos para a v9 |
 | `import-persistence-transport-v5.ts` | REMOVIDO (ausente em 30/11/2026) | — | — | — |
 | `import-persistence-transport-v6.ts` | REMOVIDO (ausente em 30/11/2026) | — | — | — |
-| `import-persistence-transport-v7.ts` | REMOVIDO (ausente em 30/11/2026) | — | candidato da BN-04; `historical-memory-boundary-v1.test.ts` garante a ausência | — |
+| `import-persistence-transport-v7.ts` | REMOVIDO (ausente em 30/11/2026) | — | candidato da BN-04 | — |
 | `import-persistence-transport-v8.ts` | REMOVIDO 16/11/2026 | — | só o leitor usava o tipo da célula do retrato | tipo movido para a v9 |
 | `import-persistence-transport-v9.ts` | **CURRENT** | client V9, API `import-persistence`, serviço de importação, canonical import, batch/import hooks | `relational-v9-contract`, multiyear, revisions, PostgreSQL | só por nova decisão de contrato explícita |
 
@@ -89,11 +89,9 @@ Limite do rótulo de atividade (auditoria 2026-11-25, BUG-022; registro na issue
 
 | Contrato | Estado | Consumidores |
 | --- | --- | --- |
-| `council-workspace-contract-v1.ts` | COMPATIBILITY/Core | #1079: transporte V1 retorna 410; tipos/dominio compartilhados preservados |
-| `council-institutional-contract-v2.ts` | COMPATIBILITY/Core | #1079: transporte V2 retorna 410; tipos/dominio compartilhados preservados |
-| `relational-council-v3.ts` | **CURRENT** | UI/HTTP/service relacional e Relatórios V2 |
-
-A #1079 retira a execucao HTTP V1/V2, nao todos os tipos que essas versoes compoem.
+| `council-workspace-contract-v1.ts` | REMOVIDO (ausente em 30/11/2026) | #1079: pedido V1 recebe HTTP 410 por `server/gradebook/http/retired-request-v1.ts`, sem o DTO |
+| `council-institutional-contract-v2.ts` | REMOVIDO (ausente em 30/11/2026) | #1079: pedido V2 recebe HTTP 410 por `server/gradebook/http/retired-request-v1.ts`, sem o DTO |
+| `relational-council-v3.ts` | **CURRENT** | UI, HTTP e serviço relacional do Conselho |
 
 ## 8. Boletins
 
@@ -104,20 +102,11 @@ A #1079 retira a execucao HTTP V1/V2, nao todos os tipos que essas versoes compo
 
 ## 9. Relatórios
 
-Contratos institucionais V1/V2 e seus consumidores exclusivos retirados nesta candidata. Apenas o endpoint de compatibilidade autenticado retorna `{ state: 'retired' }`/410, sem dependência desses contratos. [Mapa de retirada](REPORTS_RETIREMENT_20261010.md).
+Contratos institucionais V1/V2, a aba e seus consumidores exclusivos retirados pela BN-DEC-043. `POST /api/gradebook/reports` não tem mais rota e responde 404.
 
 ## 10. Regra para versões futuras
 
 1. Nova versão deve declarar se **substitui**, **envolve** ou **acrescenta** capacidade.
-2. A versão anterior só vira HISTORICAL quando não houver import/rota/teste/consumer vigente que dependa dela.
-3. Arquivo presente em `Aprendizados/**` é memória, não consumidor operacional.
-4. Remoção de COMPATIBILITY exige issue própria, busca estática fora de `Aprendizados/**`, testes e CI.
-5. Documentação histórica pode continuar citando versões retiradas; isso não as reativa.
-
-## 11. Candidatos da BN-04 (retirados)
-
-Os candidatos sem consumidor vivo desta varredura já saíram da árvore; `tests/gradebook/integration/historical-memory-boundary-v1.test.ts` garante que não voltem:
-- `shared/gradebook-contracts/imports/import-persistence-transport-v7.ts`;
-- `shared/gradebook-contracts/current-academic-year-v1.ts`;
-- `shared/gradebook-contracts/imports/import-known-content-transport-v1.ts`;
-- `server/gradebook/persistence/d1/runtime/d1-benchmark-instrumentation-v1.ts`.
+2. A versão anterior só sai quando não houver import/rota/teste/consumidor vigente que dependa dela.
+3. Remoção de COMPATIBILITY exige issue própria, busca estática, testes e CI.
+4. Uma versão retirada citada no histórico do Git não é reativada por isso.

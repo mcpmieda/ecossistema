@@ -83,7 +83,7 @@ nome e tentativas de reassociação. Não reparar duplicatas trocando UUIDs.
 ## Leitura compartilhada
 
 - Contrato: `shared/student-identity/student-identity-v1.ts`.
-- Leitor: `server/student-identity/resolve-student-identity-v1.ts`.
+- Leitor: não há leitor de produção; o contrato valida o sujeito do editor de fotos (`shared/student-photos/admin-http-v1.ts`) e a consulta de referência fica em `tests/student-identity/resolve-student-identity-helper.ts`.
 - Até 500 referências por chamada, um ano explícito, um SELECT parametrizado.
 - Origem Banco: `{source:'gradebook', academicYear, studentIds:[inteiros]}`.
 - Origem Portal: `{source:'portal', academicYear, accountIds:[UUIDs de conta]}`.

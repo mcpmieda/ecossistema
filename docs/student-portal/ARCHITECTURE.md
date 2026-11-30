@@ -54,7 +54,7 @@ A descrição original abaixo é o registro de desenho da #702, não inventário
 
 A composição usa adapters HTTP já validados e conexões por invocação; métodos auth são lazy para validar bytes/schema e rate limit antes de SQL. Self lê sessão/projeção na mesma transação autorizada. Contexto ADM é criado da sessão Entra selada no Pages, transportado apenas pelo binding nomeado e revalidado no Worker. IP é metadata Cloudflare, nunca identidade; fonte em subrequest pode ser o Worker intermediário. SQL de toda operação ADM recebe contexto IP, inclusive configurações/publicação.
 
-Cron e manutenção estão delimitados na prontidão e em server/student-portal/observability/OPERATIONS_V1.md. O gate externo não habilita população. Naquele checkpoint P1 ainda não havia interface P2; a composição corrente está descrita acima.
+Cron e manutenção estão delimitados na prontidão e em [OPERATIONS_V1.md](OPERATIONS_V1.md). O gate externo não habilita população. Naquele checkpoint P1 ainda não havia interface P2; a composição corrente está descrita acima.
 
 ## Registro de arquitetura na fundação #702
 

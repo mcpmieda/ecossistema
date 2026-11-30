@@ -6,7 +6,6 @@ import { createGradebookPostgresDatabaseFromSqlV1 } from '../../../server/gradeb
 import { lazyGradebookDatabaseV1 } from '../../../server/gradebook/persistence/postgres/lazy-gradebook-database-v1';
 
 const root = process.cwd();
-const archive = 'Aprendizados/RUNTIME-D1-RETIRADO-1079/';
 
 function codeFiles(directory: string): string[] {
   if (!existsSync(directory)) return [];
@@ -23,9 +22,7 @@ function forbiddenImports(path: string, text: string): string[] {
   const record = (specifier: ts.Node | undefined) => {
     if (!specifier || !ts.isStringLiteralLike(specifier)) return;
     const target = relative(root, resolve(dirname(path), specifier.text)).replaceAll('\\', '/');
-    if (target.startsWith('Aprendizados/') || target.includes('server/gradebook/persistence/d1/')) {
-      found.push(specifier.text);
-    }
+    if (target.includes('server/gradebook/persistence/d1/')) found.push(specifier.text);
   };
   const visit = (node: ts.Node) => {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) record(node.moduleSpecifier);
@@ -44,9 +41,8 @@ function forbiddenImports(path: string, text: string): string[] {
 }
 
 describe('retired D1 runtime boundary #1079', () => {
-  it('keeps runtime modules archived and all active imports independent of historical memory', () => {
+  it('keeps the D1 runtime out of the tree and out of every import', () => {
     expect(codeFiles(join(root, 'server/gradebook/persistence/d1'))).toEqual([]);
-    expect(existsSync(join(root, archive, 'README.md'))).toBe(true);
     const violations = ['server', 'functions', 'src', 'shared', 'scripts', 'build', 'tests']
       .flatMap((directory) => codeFiles(join(root, directory)))
       .flatMap((path) =>
@@ -72,9 +68,6 @@ describe('retired D1 runtime boundary #1079', () => {
     ])
       expect(forbiddenImports(path, statement), statement).toEqual([target]);
     expect(forbiddenImports(path, `readFileSync('${target}');`)).toEqual([]);
-    const archived = `../${archive}server/gradebook/persistence/d1/runtime/d1-runtime-v1`;
-    expect(forbiddenImports(path, `import('${archived}');`)).toEqual([archived]);
-    expect(forbiddenImports(path, 'import(`' + archived + '`);')).toEqual([archived]);
   });
 
   it('does not expose the retired protocol on root, transaction or lazy PostgreSQL ports', async () => {

@@ -23,11 +23,11 @@ Os nomes agora distinguem o banco selecionado da compatibilidade histórica:
 
 1. **`GRADEBOOK_DATABASE`** — banco injetado por `withOfficialGradebookDatabaseV1`; somente PostgreSQL em todos os ambientes. Serviços atuais usam `query`/`executeNative` e tipos PostgreSQL;
 2. **`GRADEBOOK_D1`** — entrada legada rejeitada/ocultada, nunca lida pelo wrapper nem pelos transportes retirados;
-3. **`D1WriteDatabaseV1` e `d1-*`** — protocolo e adaptadores arquivados em `Aprendizados/RUNTIME-D1-RETIRADO-1079`, fora do runtime atual.
+3. **`D1WriteDatabaseV1` e `d1-*`** — protocolo e adaptadores retirados pela #1079 (histórico no Git), fora do runtime atual.
 
 No caminho oficial PostgreSQL, `withOfficialGradebookDatabaseV1` injeta a fachada em `GRADEBOOK_DATABASE`, sem ler o binding físico antigo. A autorização compartilhada está em `server/gradebook/authorization-v1.ts`; capability, autenticação e permissões não mudaram.
 
-Os transportes retirados retornam HTTP 410 depois de auth/validacao, sem acessar banco. O inventario anterior permanece em [LEGACY_RUNTIME_970.md](LEGACY_RUNTIME_970.md); a autorizacao que o substitui esta em [LEGACY_RUNTIME_RETIREMENT_1079.md](LEGACY_RUNTIME_RETIREMENT_1079.md).
+Os transportes retirados retornam HTTP 410 depois de auth/validacao, sem acessar banco (BN-DEC-041).
 
 A autoridade física deve ser determinada pela composição da rota e pelo provider oficial.
 
@@ -58,13 +58,12 @@ Em todos os ambientes (com gate de ativacao preservado para status produtivo):
 | `server/gradebook/persistence/postgres/official-gradebook-database-v1.ts` | CURRENT — seleção física oficial/fail-closed |
 | `server/gradebook/persistence/postgres/postgres-database-v1.ts` | CURRENT — somente portas nativas; tradutor retirado |
 | `GradebookPostgresReadPortV1` / `GradebookPostgresWritePortV1` | CURRENT — SQL `$n` enviado sem tradução; JSON tipado explicitamente com `postgresJsonTextV1` |
-| `D1WriteDatabaseV1` / `D1WriteStatementV1` | MEMORY — protocolo arquivado; nao compoe facade/lazy |
-| antigo `server/gradebook/persistence/d1/**` | MEMORY — movido para `Aprendizados/RUNTIME-D1-RETIRADO-1079` |
-| `Aprendizados/**` | MEMORY — nunca autoridade operacional |
+| `D1WriteDatabaseV1` / `D1WriteStatementV1` | REMOVIDO — nao compoe facade/lazy |
+| antigo `server/gradebook/persistence/d1/**` | REMOVIDO pela #1079; `tests/gradebook/integration/retired-d1-boundary-v1.test.ts` recusa import desse caminho |
 
 ## Allowlist de relações legacy não é catálogo físico atual
 
-O facade PostgreSQL anterior continha uma allowlist de nomes como `academic_entity_streams`, `source_file_versions` e `import_batch_streams`. A #1079 retirou essa allowlist junto do tradutor; ela permanece apenas na memoria arquivada.
+O facade PostgreSQL anterior continha uma allowlist de nomes como `academic_entity_streams`, `source_file_versions` e `import_batch_streams`. A #1079 retirou essa allowlist junto do tradutor.
 
 Essa allowlist:
 - não representa as tabelas físicas atuais `aluno/nota/oferta/fechamento/...`;
@@ -77,10 +76,10 @@ Consultas relacionais atuais devem usar `gradebook.<tabela>` explicitamente. O c
 ## Como decidir se um arquivo D1 pode sair
 
 Antes de remover:
-1. buscar consumidores fora de `Aprendizados/**`;
+1. buscar consumidores;
 2. identificar se ele recebe o facade PostgreSQL;
 3. verificar se a query toca tabelas relacionais atuais ou schema stream/version legado;
 4. rodar testes e Sonar;
 5. só então classificar como compatibilidade ou runtime morto.
 
-A #970 separou renomeacao nominal e migracao SQL. O inventario encontrou consumidores nos 26 candidatos, por isso a retirada exigiu a autorizacao explicita #1079/BN-DEC-041. O contrato retira esses consumidores HTTP e ensaios D1, preservando tipos compartilhados e a evidencia historica; nenhum arquivo foi retirado apenas pelo nome.
+A #970 separou renomeacao nominal e migracao SQL. O inventario encontrou consumidores nos 26 candidatos, por isso a retirada exigiu a autorizacao explicita #1079/BN-DEC-041. O contrato retirou esses consumidores HTTP e ensaios D1, preservando tipos compartilhados; nenhum arquivo foi retirado apenas pelo nome.
