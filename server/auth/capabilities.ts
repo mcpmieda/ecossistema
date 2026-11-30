@@ -29,7 +29,7 @@ export function capabilitiesForRoles(roles: readonly Role[]): PlatformCapability
 
 /**
  * The role's capabilities plus the areas an administrator opened to this person (#1513). An area
- * also lets the person open the Centro itself (the module catalog).
+ * also lets the person open the Centro itself.
  */
 export function capabilitiesForSession(session: {
   readonly roles: readonly Role[];

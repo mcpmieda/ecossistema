@@ -128,7 +128,6 @@ export function SystemHealthReviewPanelV1({ onDenied }: Readonly<{ onDenied: () 
     <HealthOnDemandPanelV1
       title="Resumo das últimas 24 horas"
       description="Janelas concluídas · histórico e operações · cobertura parcial"
-      openLabel="Ver resumo"
       refreshLabel="Atualizar resumo"
       route={HEALTH_REVIEW_ROUTE_V1}
       bytes={HEALTH_REVIEW_BYTES_V1}

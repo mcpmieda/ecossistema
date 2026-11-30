@@ -11,7 +11,40 @@ type HealthMonitorStateV1 = {
   error: 'unavailable' | 'denied' | null;
 };
 type OptionsV1 = { fetcher?: typeof fetch; now?: () => number; onDenied?: () => void };
-const denied = Symbol('health-denied');
+
+/** A 401/403 of a monitoring route. */
+export class HealthAccessErrorV1 extends Error {}
+
+/**
+ * The one read of a monitoring route: JSON POST, same origin, no cache and no redirect; the body is
+ * cancelled on failure, 401/403 is a denial, and the answer is size-limited and validated.
+ */
+export async function postHealthV1<T>(
+  route: string,
+  body: unknown,
+  validate: (value: unknown) => value is T,
+  signal: AbortSignal,
+  bytes?: number,
+  fetcher: typeof fetch = fetch,
+): Promise<T> {
+  const response = await fetcher(route, {
+    method: 'POST',
+    body: JSON.stringify(body),
+    credentials: 'same-origin',
+    cache: 'no-store',
+    redirect: 'error',
+    headers: { 'Content-Type': 'application/json' },
+    signal,
+  });
+  if (!response.ok) {
+    void response.body?.cancel().catch(() => undefined);
+    if (response.status === 401 || response.status === 403) throw new HealthAccessErrorV1();
+    throw new Error('health-unavailable');
+  }
+  const value = await readHealthJsonV1(response, signal, bytes);
+  if (!validate(value)) throw new Error('health-contract');
+  return value;
+}
 
 /**
  * One reader per monitoring workspace: it reads when Saúde opens, on Atualizar and on F5, never on a
@@ -64,28 +97,15 @@ export function createHealthMonitorV1(options: OptionsV1 = {}) {
     publish({ loading: true });
     try {
       const snapshot = await healthDeadlineV1(
-        async (signal) => {
-          const response = await fetcher('/api/platform/system-health', {
-            method: 'POST',
-            body: '{}',
-            credentials: 'same-origin',
-            cache: 'no-store',
-            redirect: 'error',
-            headers: { 'Content-Type': 'application/json' },
+        (signal) =>
+          postHealthV1(
+            '/api/platform/system-health',
+            {},
+            isSystemHealthSnapshotV1,
             signal,
-          });
-          if (response.status === 401 || response.status === 403) {
-            void response.body?.cancel().catch(() => undefined);
-            throw denied;
-          }
-          if (!response.ok) {
-            void response.body?.cancel().catch(() => undefined);
-            throw new Error('health-unavailable');
-          }
-          const payload = await readHealthJsonV1(response, signal);
-          if (!isSystemHealthSnapshotV1(payload)) throw new Error('health-contract');
-          return payload;
-        },
+            undefined,
+            fetcher,
+          ),
         12_000,
         controller.signal,
       );
@@ -93,7 +113,7 @@ export function createHealthMonitorV1(options: OptionsV1 = {}) {
       publish({ snapshot, error: null });
     } catch (error) {
       if (!running || token !== generation || controller.signal.aborted) return;
-      if (error === denied) {
+      if (error instanceof HealthAccessErrorV1) {
         publish({ snapshot: null, error: 'denied' });
         options.onDenied?.();
       } else publish({ error: 'unavailable' });

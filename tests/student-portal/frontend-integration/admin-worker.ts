@@ -1,12 +1,9 @@
 import { onRequest } from '../../../functions/[[path]]';
 import { createApplicationSession, SESSION_COOKIE } from '../../../server/auth/session';
 import { seal } from '../../../server/auth/sealed';
-import { coreModules } from '../../../server/platform/manifest';
 import type { RuntimeEnv } from '../../../server/env';
-import type { PlatformSnapshotContract } from '../../../shared/platform-contract';
 
 /** Disposable-only wrapper: real Pages handler, seal, authorization, RPC and PostgreSQL.
- * Only the unrelated SharePoint bootstrap snapshot is an invented fixture.
  * This file is never referenced by a production entrypoint or deployment config.
  */
 export default {
@@ -77,20 +74,6 @@ export default {
       PORTAL_SERVICE: bindings.PORTAL_SERVICE,
       PROD_DB: bindings.PROD_DB,
     } as unknown as RuntimeEnv; // Generated production literal types; validateEnv still validates this synthetic runtime.
-    if (
-      input.path === '/api/platform/bootstrap' &&
-      !input.anonymous &&
-      (input.role ?? 'ADMINISTRADOR') === 'ADMINISTRADOR'
-    ) {
-      const snapshot: PlatformSnapshotContract = {
-        version: '1.0.0',
-        releaseState: 'production',
-        generatedAt: new Date().toISOString(),
-        correlationId: 'synthetic-bootstrap-757',
-        coreModules,
-      };
-      return Response.json(snapshot, { headers: { 'Cache-Control': 'no-store' } });
-    }
     return onRequest({
       request: forwarded,
       env,

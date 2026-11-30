@@ -2,11 +2,11 @@ import { z } from 'zod';
 import { ACCESS_AREA_IDS } from '../../shared/platform-contract';
 import {
   ACCESS_PATH_V1,
+  ACCOUNT_EMAIL_PATTERN_V1,
   type AccessFailureStateV1,
   type AccessGrantsResponseV1,
 } from '../../shared/platform-access-v1';
 import {
-  ACCESS_EMAIL_PATTERN_V1,
   accessGrantsPortV1,
   forgetAccessGrantV1,
   normalizeAccessEmailV1,
@@ -127,7 +127,7 @@ export async function handleAccessRequestV1(
       const parsed = changeSchemaV1.safeParse(await readBoundedJson(request, 2048));
       if (!parsed.success) throw new HttpError(400, 'Invalid request');
       const email = normalizeAccessEmailV1(parsed.data.email);
-      if (!ACCESS_EMAIL_PATTERN_V1.test(email)) throw new HttpError(400, 'Invalid request');
+      if (!ACCOUNT_EMAIL_PATTERN_V1.test(email)) throw new HttpError(400, 'Invalid request');
       const areas = ACCESS_AREA_IDS.filter((area) => parsed.data.areas.includes(area));
       const actor = { oid: session.oid, name: session.name };
       let oid: string;

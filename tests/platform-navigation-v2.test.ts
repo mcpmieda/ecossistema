@@ -8,11 +8,9 @@ import {
   serviceSectionsV2,
 } from '../src/platform/navigation';
 import { STUDENT_PORTAL_MODULE } from '../shared/platform-contract';
-import { notesModule, withNotesAccessV1 } from '../src/platform/notes-module';
-import {
-  portalSectionFromHash,
-  withStudentPortalModule,
-} from '../src/platform/student-portal-module';
+import { notesModule } from '../src/platform/notes-module';
+import { modulesForCapabilitiesV1 } from '../src/platform/modules-for-capabilities-v1';
+import { portalSectionFromHash } from '../src/platform/student-portal-module';
 
 describe('shell navigation of 07/10/2026', () => {
   it('lists the sections of the open service and none for a plain area', () => {
@@ -100,10 +98,7 @@ describe('independent main entries', () => {
     }
   });
   it('shows the Conciliação tab only with the Painel do Aluno grant its operations require', () => {
-    const modules = withNotesAccessV1(
-      withStudentPortalModule([STUDENT_PORTAL_MODULE, notesModule], ['area.importacao']),
-      ['area.importacao'],
-    );
+    const modules = modulesForCapabilitiesV1(['area.importacao']);
     const importArea = mainNavigationAreasV1(modules, 'banco-de-notas', 'importacao').find(
       (area) => area.name === 'Importação',
     );

@@ -19,8 +19,6 @@ import { NotesImportPanel } from '../features/gradebook/import/import-panel';
 import { preloadedSectionV1, usePreloadedSectionsV1 } from '../shared/ui/preloaded-section-v1';
 import { shouldReloadFailedModuleV1 } from '../shared/live-data/route-load-failure-v1';
 
-export { shouldReloadFailedModuleV1 };
-
 export const GRADEBOOK_WORKSPACE_SURFACES = [
   {
     id: 'importacao',

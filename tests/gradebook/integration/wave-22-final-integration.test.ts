@@ -9,7 +9,6 @@ function source(path: string): string {
 
 describe('integração final da onda 22 — bridges e checkpoint', () => {
   it('mantém configuração server-side na área global e o write administrativo em hard stop', () => {
-    const platformSnapshot = source('server/platform/snapshot.ts');
     const settingsPage = source('src/platform/pages.tsx');
     const comparisonPanel = source(
       'src/features/gradebook/performance/performance-term-comparison-panel-v4.tsx',
@@ -18,7 +17,6 @@ describe('integração final da onda 22 — bridges e checkpoint', () => {
 
     // The SharePoint settings register was retired (owner decision, #1473): the area keeps the
     // school year and the session duration, both server-side.
-    expect(platformSnapshot).not.toContain('PLATAFORMA_CONFIGURACOES');
     expect(settingsPage).toContain('<GradebookYearSelectV1 />');
     expect(settingsPage).toContain('<SessionDurationSetting />');
     expect(performanceRoute).toContain("authorizeGradebookRuntimeV1(session, ['desempenho'])");

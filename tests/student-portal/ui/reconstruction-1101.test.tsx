@@ -7,10 +7,7 @@ import {
   matchesAccountFiltersV1,
 } from '../../../src/features/student-portal-admin/accounts/account-filters-v1';
 import { qrFilenameV1 } from '../../../src/features/student-portal-admin/credentials/qr-filename-v1';
-import {
-  portalSectionFromHash,
-  studentPortalHref,
-} from '../../../src/platform/student-portal-module';
+import { portalSectionFromHash } from '../../../src/platform/student-portal-module';
 import { qrMockV1 } from './credentials/fixtures-v1';
 afterEach(cleanup);
 describe('reconstruction #1101 pure and accessibility contracts', () => {
@@ -63,7 +60,5 @@ describe('reconstruction #1101 pure and accessibility contracts', () => {
   it('redirects the existing birth/publication query-string routes', () => {
     expect(portalSectionFromHash('#/painel-do-aluno?area=birth')).toBe('credentials');
     expect(portalSectionFromHash('#/painel-do-aluno?area=publication')).toBe('audit');
-    expect(studentPortalHref('birth')).toBe(studentPortalHref('credentials'));
-    expect(studentPortalHref('publication')).toBe(studentPortalHref('audit'));
   });
 });

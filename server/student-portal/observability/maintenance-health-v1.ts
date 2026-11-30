@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
+import { PORTAL_LOCK_WAIT_ATTENTION_MS_V1 } from '../../../shared/system-health-v1';
 
 const liveOutboxPresenceV1 = z.object({ live_outbox: z.boolean() });
 const healthRowV1 = z.object({
@@ -22,7 +23,7 @@ function maintenanceStatusV1(row: HealthRowV1) {
     row.expired_ip ||
     row.expired_audit ||
     row.live_backlog ||
-    row.oldest_waiting_query_ms >= 1000
+    row.oldest_waiting_query_ms >= PORTAL_LOCK_WAIT_ATTENTION_MS_V1
   ) {
     return 'attention' as const;
   }

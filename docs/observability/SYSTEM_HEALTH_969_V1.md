@@ -12,12 +12,26 @@ O escopo de integração está na filha [#1085](https://github.com/mcpmieda/ecos
 
 - Rota administrativa existente: `#/operacao`, renomeada visualmente para **Saúde do Sistema**. Nenhum novo domínio.
 - Página lazy: `src/platform/system-health-page-v1.tsx`, com HeroUI React v3 existente. A página anterior continua acessível como evidência administrativa quando as fontes necessárias estão disponíveis.
-- A rota passa a ser nativa em `shared/platform-snapshot-v2.ts`, para que uma falha de listas/auditoria/registro SharePoint não impeça a leitura independente do Portal. A autenticação e o bootstrap nativo continuam necessários.
+- A rota é uma área nativa do Centro, para que uma falha de listas/auditoria/registro SharePoint não impeça a leitura independente do Portal. Desde 30/11/2026 (auditoria VOL-007, decisão D20) as áreas vêm das capacidades de `/api/me` (`src/platform/modules-for-capabilities-v1.ts`); o pedido `GET /api/platform/bootstrap` e `shared/platform-snapshot-v2.ts` saíram, e cada API continua conferindo a própria capacidade no servidor.
 - Endpoint fechado: `POST /api/platform/system-health`, corpo `{}`. Consulta autenticada; não recebe URLs, aluno, turma, contexto de identidade, filtros livres ou SQL.
 - Reutiliza sessão administrativa e exige `platform.health.read` e `platform.settings.read`. A autorização é verificada novamente em cada requisição, inclusive antes de devolver cache.
 - Usa um método novo **somente no entrypoint nomeado `PortalAdminEntrypoint`**, chamado `monitoring`. Não é adicionado ao entrypoint público/default/self. A segurança desse RPC depende do binding privado e do contexto administrativo verificado pelo Centro, não somente de um objeto JSON com formato válido.
 - Reutiliza `portalDatabaseV1` e `portalMaintenanceHealthV1`; não há novo cliente Supabase, segredo, tabela, migration, alteração de ACL/RLS ou escrita acadêmica.
 - Não transporta tokens Cloudflare/Supabase para o navegador e não reutiliza tokens amplos de deploy como credencial de monitoramento.
+
+## Cobertura que a tela não mostra
+
+Desde 30/11/2026 (auditoria MAN-082, regra de textos #846) a página não lista mais a cobertura nem notas de implantação; o estado fica registrado aqui:
+
+- Entrada pública: verificação HTTP da página inicial; não confirma login nem execução das telas.
+- Login e telas do aluno: teste funcional autenticado ainda não configurado.
+- Cloudflare e Supabase: estado global público; CPU, memória, tráfego e cotas da conta não integrados.
+- Erros no navegador: observações parciais; não representam todos os erros.
+- Avisos e histórico: coleta de configuração e filas a cada 5 minutos, sem aviso externo.
+- Avisos de atualização: sem a estrutura do outbox, a tela mostra "Sem dados", nunca zero.
+- Medição de banco e conexões: reutilizada por até 60 segundos no servidor.
+
+As análises (resumo, histórico, entrada e telas, banco e conexões, fornecedores) abrem juntas em "Ver análises"; só a aba mostrada lê, e trocar de aba cancela a leitura pendente (auditoria ENX-221).
 
 ## O que é medido
 

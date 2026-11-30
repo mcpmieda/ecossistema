@@ -50,14 +50,10 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
-it('mounts only one native tab panel and makes no background requests for closed analyses', async () => {
+it('reads nothing until the analyses open; then only the tab shown reads (ENX-221)', async () => {
   render(<SystemHealthAnalysisV1 onDenied={vi.fn()} />);
-  expect(screen.getAllByRole('tab')).toHaveLength(5);
-  expect(read).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
   await flush();
-  expect(screen.queryByRole('button', { name: 'Ver resumo' })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Ver histórico' })).toBeTruthy();
+  expect(screen.queryAllByRole('tab')).toHaveLength(0);
   expect(read).not.toHaveBeenCalled();
   let finish!: (value: Response) => void;
   read.mockImplementation(
@@ -66,20 +62,28 @@ it('mounts only one native tab panel and makes no background requests for closed
         finish = resolve;
       }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Ver histórico' }));
+  // One opening for all the analyses: the first tab reads at once, with no second button.
+  fireEvent.click(screen.getByRole('button', { name: 'Ver análises' }));
   await flush();
-  fireEvent.click(screen.getByRole('tab', { name: 'Banco e conexões' }));
+  expect(screen.getAllByRole('tab')).toHaveLength(5);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('button', { name: 'Ver resumo' })).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
   await flush();
   expect(read.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+  expect(read.mock.calls[1]?.[0]).toBe('/api/platform/system-health/history');
+  // Changing tabs cancels the pending read and its late answer is not shown.
+  fireEvent.click(screen.getByRole('tab', { name: 'Banco e conexões' }));
+  await flush();
+  expect(read.mock.calls[1]?.[1]?.signal?.aborted).toBe(true);
   await act(async () => finish(Response.json(history())));
   await flush();
   expect(screen.queryByRole('grid')).toBeNull();
-  expect(read).toHaveBeenCalledTimes(1);
+  expect(read).toHaveBeenCalledTimes(3);
 });
 it('shows six rows at a time and filters already-classified changes without false gaps or more reads', async () => {
   read.mockImplementation(async () => Response.json(history()));
   render(<SystemHealthHistoryPanelV1 onDenied={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Ver histórico' }));
   await flush();
   expect(screen.getAllByRole('rowheader')).toHaveLength(6);
   const first = screen.getAllByRole('rowheader').map((n) => n.textContent);
@@ -119,7 +123,6 @@ it('pages observations locally and keeps refusals out of the failure filter', as
     }),
   );
   render(<SystemHealthSignalsPanelV1 onDenied={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Ver ocorrências' }));
   await flush();
   expect(screen.getAllByRole('rowheader')).toHaveLength(6);
   fireEvent.click(screen.getByRole('button', { name: 'Só falhas e limites' }));
@@ -130,7 +133,6 @@ it('pages observations locally and keeps refusals out of the failure filter', as
 });
 it('renders the fixed 24-hour summary and expiry without treating missing samples as normal', async () => {
   render(<SystemHealthReviewPanelV1 onDenied={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Ver resumo' }));
   await flush();
   expect(screen.getByLabelText('Resumo de 24 horas')).toBeTruthy();
   expect(screen.getAllByRole('listitem')).toHaveLength(24);
@@ -149,7 +151,6 @@ it.each([401, 403])(
     const denied = vi.fn();
     read.mockImplementation(async () => new Response(null, { status }));
     render(<SystemHealthReviewPanelV1 onDenied={denied} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ver resumo' }));
     await flush();
     expect(denied).toHaveBeenCalledTimes(1);
     expect(screen.queryByLabelText('Resumo de 24 horas')).toBeNull();
@@ -186,7 +187,6 @@ it('does not convert an unavailable provider into a normal portal and never rend
     }),
   );
   render(<SystemHealthProvidersPanelV1 onDenied={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Consultar fornecedores' }));
   await flush();
   expect(screen.getByText('Status não confirmado')).toBeTruthy();
   expect(screen.getByText('Sem incidente global informado')).toBeTruthy();

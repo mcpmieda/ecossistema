@@ -8,7 +8,8 @@ import {
   requireCapability,
 } from '../server/auth/capabilities';
 import { AuthorizationError } from '../server/auth/roles';
-import { coreModules } from '../server/platform/manifest';
+import { CORE_MODULES_V1 } from '../src/platform/modules-for-capabilities-v1';
+import { notesModule } from '../src/platform/notes-module';
 
 describe('platform capability authorization', () => {
   it('grants every current platform capability explicitly to ADMINISTRADOR', () => {
@@ -35,8 +36,8 @@ describe('platform capability authorization', () => {
     ).not.toThrow();
   });
 
-  it('keeps manifest requirements covered by the required role policy', () => {
-    for (const module of coreModules) {
+  it('keeps the requirements of every area of the Centro covered by the required role policy', () => {
+    for (const module of [...CORE_MODULES_V1, notesModule]) {
       const grants = capabilityGrantsByRole[module.requiredRole];
       for (const capability of module.capabilities) {
         expect(grants).toContain(capability);

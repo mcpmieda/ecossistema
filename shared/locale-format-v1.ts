@@ -54,11 +54,6 @@ const SCHOOL_SHORT_DATE_MEDIUM_TIME_V1 = /* @__PURE__ */ new Intl.DateTimeFormat
 const SCHOOL_ISO_DATE_V1 = /* @__PURE__ */ new Intl.DateTimeFormat('en-CA', {
   timeZone: SCHOOL_TIME_ZONE_V1,
 });
-/** Device's time zone. Same text as `new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(date)`. */
-export const PT_BR_LOCAL_SHORT_DATE_TIME_V1 = /* @__PURE__ */ new Intl.DateTimeFormat('pt-BR', {
-  dateStyle: 'short',
-  timeStyle: 'short',
-});
 const LOCAL_DAY_MONTH_TIME_V1 = /* @__PURE__ */ new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
   month: '2-digit',

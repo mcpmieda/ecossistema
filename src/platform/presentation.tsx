@@ -1,34 +1,7 @@
 import { Chip, Surface } from '@heroui/react';
-import { Boxes, type LucideIcon } from 'lucide-react';
-import { PT_BR_LOCAL_SHORT_DATE_TIME_V1 } from '../../shared/locale-format-v1';
+import { schoolShortDateTimeTextV1 } from '../../shared/locale-format-v1';
 
 export { BrandMark } from '../lib/brand-mark';
-
-export function EmptyState({
-  icon: Icon = Boxes,
-  title,
-  description,
-}: Readonly<{
-  icon?: LucideIcon;
-  title: string;
-  description: string;
-}>) {
-  return (
-    <Surface
-      variant="transparent"
-      className="platform-empty-state flex flex-col items-center justify-center px-5 py-12 text-center"
-    >
-      <div className="platform-icon">
-        <Icon className="size-4 text-accent" />
-      </div>
-      <Chip color="accent" variant="soft" size="sm" className="mt-5">
-        Estado disponível
-      </Chip>
-      <h3 className="mt-4 text-base font-semibold tracking-[-0.02em]">{title}</h3>
-      <p className="mt-2 max-w-md text-sm leading-6 text-muted">{description}</p>
-    </Surface>
-  );
-}
 
 export function PageHeader({
   eyebrow,
@@ -61,10 +34,10 @@ export function PageHeader({
   );
 }
 
+/** In the school's time zone, like the Saúde: the same instant reads the same on any device. */
 export function formatDate(value: string): string {
-  if (!value) return '—';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : PT_BR_LOCAL_SHORT_DATE_TIME_V1.format(date);
+  if (!value || Number.isNaN(Date.parse(value))) return '—';
+  return schoolShortDateTimeTextV1(value);
 }
 
 export function initials(value?: string): string {

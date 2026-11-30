@@ -30,15 +30,13 @@ import {
   ShellSidebarV3,
   serviceSectionFromHashV2,
 } from './platform/navigation';
-import { LoadingWorkspace, PageContent } from './platform/pages';
-import { BrandMark, formatDate, initials } from './platform/presentation';
+import { PageContent } from './platform/pages';
+import { BrandMark, initials } from './platform/presentation';
 import { SCHOOL_NAME_V1 } from './shared/brand/school-mark-v1';
 import { PlatformSearch } from './platform/search';
 import { useDrawerSwipeV1 } from './platform/drawer-swipe-v1';
 import { useBackClosesOverlayV1 } from './platform/back-closes-overlay-v1';
-import { withStudentPortalModule } from './platform/student-portal-module';
-import { withNotesAccessV1 } from './platform/notes-module';
-import { usePlatformCheckedAtV2, usePlatformDataV2 } from './platform/platform-data-v2';
+import { modulesForCapabilitiesV1 } from './platform/modules-for-capabilities-v1';
 import {
   usePlatformIdentityV1,
   type PlatformIdentityV1 as Identity,
@@ -327,22 +325,12 @@ function AccountViewsGateV1({ owner, children }: Readonly<{ owner: string; child
 }
 function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
   const route = usePlatformRoute();
-  const { loadState, reload } = usePlatformDataV2();
   const logoutFormRef = useRef<HTMLFormElement>(null);
-  const snapshot = useMemo(
-    () =>
-      loadState.status === 'ready'
-        ? {
-            ...loadState.snapshot,
-            coreModules: withNotesAccessV1(
-              withStudentPortalModule(loadState.snapshot.coreModules, identity.capabilities ?? []),
-              identity.capabilities ?? [],
-            ),
-          }
-        : null,
-    [loadState, identity.capabilities],
+  // The areas follow the capabilities of /api/me: opening the Centro asks nothing else.
+  const modules = useMemo(
+    () => modulesForCapabilitiesV1(identity.capabilities ?? []),
+    [identity.capabilities],
   );
-  const modules = snapshot?.coreModules ?? [];
   const hash = useLocationHash();
   useEffect(() => {
     rememberAddressV1(hash);
@@ -421,13 +409,12 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
   const section = serviceSectionFromHashV2(route, hash);
   // An address this person may not open (#1513) leads to the first area they may.
   useEffect(() => {
-    if (!snapshot) return;
-    const areas = mainNavigationAreasV1(snapshot.coreModules, route, section);
+    const areas = mainNavigationAreasV1(modules, route, section);
     const open = areas.find((area) => area.open);
     const allowed =
       open && (route !== 'banco-de-notas' || open.sections.some((item) => item.id === section));
     if (!allowed && areas[0]) globalThis.location.replace(areas[0].href);
-  }, [snapshot, route, section]);
+  }, [modules, route, section]);
   const profileMenu = (
     <Dropdown>
       <Button
@@ -539,7 +526,7 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
           <ShellAreaNameV1 route={route} section={section} modules={modules} />
         </div>
         <div className="shell-tools">
-          <PlatformSearch snapshot={snapshot} />
+          <PlatformSearch modules={modules} />
           <form ref={logoutFormRef} method="post" action="/auth/logout" className="hidden" />
           {profileMenu}
         </div>
@@ -581,7 +568,6 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
             route={route}
             section={section}
             modules={modules}
-            loading={loadState.status === 'loading'}
             brand={
               <a
                 href="#/banco-de-notas"
@@ -599,56 +585,17 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
         </aside>
         <main ref={mainRef} className="shell-main shell-main--service">
           <DraftUpdatesNoticeV1 />
-          {loadState.status === 'loading' && <LoadingWorkspace />}
-          {loadState.status === 'error' && (
-            <Surface
-              variant="default"
-              className="platform-card-surface max-w-3xl rounded-3xl p-5 sm:p-7"
-            >
-              <Alert status="danger">
-                <Alert.Indicator />
-                <Alert.Content>
-                  <Alert.Title>Não foi possível carregar o Centro</Alert.Title>
-                  <Alert.Description>{loadState.message}</Alert.Description>
-                </Alert.Content>
-              </Alert>
-              <div className="mt-5 flex flex-wrap items-center gap-3">
-                <Button
-                  variant="outline"
-                  onPress={() => {
-                    void reload();
-                  }}
-                >
-                  Tentar novamente
-                </Button>
-                {loadState.correlationId && (
-                  <Chip variant="soft" size="sm" className="font-mono">
-                    Correlação: {loadState.correlationId}
-                  </Chip>
-                )}
-              </div>
-            </Surface>
-          )}
-          {loadState.status === 'ready' && (
-            <div key={route} className="route-stage">
-              <PageContent route={route} section={section} />
-              <Separator className="mt-8" />
-              <footer className="grid gap-2 pt-5 text-xs text-muted sm:grid-cols-2 sm:items-center">
-                <span>Centro de Administração · {SCHOOL_NAME_V1}</span>
-                <PlatformCheckedAtV2 fallback={loadState.snapshot.generatedAt} />
-              </footer>
-            </div>
-          )}
+          <div key={route} className="route-stage">
+            <PageContent route={route} section={section} />
+            <Separator className="mt-8" />
+            <footer className="pt-5 text-xs text-muted">
+              Centro de Administração · {SCHOOL_NAME_V1}
+            </footer>
+          </div>
         </main>
       </div>
     </div>
   );
-}
-
-/** The last successful reading, even one that changed nothing on screen. */
-function PlatformCheckedAtV2({ fallback }: { readonly fallback: string }) {
-  const checkedAt = usePlatformCheckedAtV2();
-  return <span className="sm:text-right">Atualizado em {formatDate(checkedAt || fallback)}</span>;
 }
 
 export function App() {
