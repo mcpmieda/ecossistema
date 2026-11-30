@@ -1,4 +1,4 @@
-import { isPlainRecordV1 as record } from './plain-record-v1';
+import { hasExactKeysV1 as exact, isPlainRecordV1 as record } from './plain-record-v1';
 /** Closed, aggregate-only DTOs. Never add student, session, credential or raw-error fields. */
 export type HealthStateV1 = 'normal' | 'attention' | 'critical' | 'unknown';
 export type PortalMaintenanceSampleV1 = {
@@ -39,11 +39,6 @@ export const SYSTEM_HEALTH_TTL_MS_V1 = 30_000;
 const SYSTEM_HEALTH_STALE_MS_V1 = 120_000;
 export const SYSTEM_HEALTH_BODY_BYTES_V1 = 16_384;
 
-function exact(value: Record<string, unknown>, names: readonly string[]): boolean {
-  return (
-    Object.keys(value).length === names.length && names.every((name) => Object.hasOwn(value, name))
-  );
-}
 function oneOf(value: unknown, choices: readonly string[]): boolean {
   return typeof value === 'string' && choices.includes(value);
 }

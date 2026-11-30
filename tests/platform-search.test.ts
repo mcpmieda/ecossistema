@@ -20,7 +20,7 @@ const modules: CoreModuleContract[] = [
     route: 'operacao',
     state: 'ready',
     requiredRole: 'ADMINISTRADOR',
-    capabilities: ['platform.health.read'],
+    capabilities: ['area.saude'],
   },
   notesModule,
 ];

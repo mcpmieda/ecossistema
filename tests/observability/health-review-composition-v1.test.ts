@@ -36,7 +36,7 @@ it('reauthorizes before cache hits and absent configuration, with no dependence 
   for (const bad of [
     {},
     { ...context(), tenantId: crypto.randomUUID() },
-    { ...context(), capability: 'platform.health.read' },
+    { ...context(), capability: 'area.saude' },
     { ...context(), authenticatedAt: '2000-01-01T00:00:00.000Z' },
   ])
     await expect(portalHealthReviewRpcV1(binding, bad)).rejects.toThrow();

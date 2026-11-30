@@ -94,54 +94,19 @@ async function boundedBodyV1(request: Request, paged: boolean): Promise<unknown>
     throw new HttpError(400, 'health-invalid-body');
   }
 }
-async function historyReplyV1(
-  body: unknown,
-  binding: MonitorBindingV1 | undefined,
-  context: TrustedAdminContextV1,
+/**
+ * One monitoring read of the Portal: its empty value when the binding lacks the method, otherwise
+ * the read within 3 s, checked. `read` calls the method on the binding itself: on a Workers RPC
+ * stub, a method taken off it (or `.call`) becomes a remote call to a method named "call".
+ */
+async function monitorReplyV1(
+  read: (() => Promise<unknown>) | null,
+  empty: unknown,
+  valid: (value: unknown) => boolean,
 ): Promise<Response> {
-  if (!isHistoryRequestV1(body)) throw new HttpError(400, 'health-invalid-body');
-  if (typeof binding?.monitoringHistory !== 'function')
-    return reply(emptyPortalHistoryV1('unconfigured'));
-  const snapshot = await healthDeadlineV1(
-    () => binding.monitoringHistory!(context, body.before),
-    3000,
-  );
-  if (!isPortalHistoryV1(snapshot)) throw new Error('health-history-unavailable');
-  return reply(snapshot);
-}
-async function signalsReplyV1(
-  body: unknown,
-  binding: MonitorBindingV1 | undefined,
-  context: TrustedAdminContextV1,
-): Promise<Response> {
-  if (!isHistoryRequestV1(body)) throw new HttpError(400, 'health-invalid-body');
-  if (typeof binding?.monitoringSignals !== 'function')
-    return reply(emptyPortalSignalsV1('unconfigured'));
-  const snapshot = await healthDeadlineV1(
-    () => binding.monitoringSignals!(context, body.before),
-    3000,
-  );
-  if (!isPortalSignalsPageV1(snapshot)) throw new Error('health-signals-unavailable');
-  return reply(snapshot);
-}
-async function capacityReplyV1(
-  binding: MonitorBindingV1 | undefined,
-  context: TrustedAdminContextV1,
-): Promise<Response> {
-  if (typeof binding?.monitoringCapacity !== 'function')
-    return reply(emptyPortalCapacityV1('unconfigured'));
-  const snapshot = await healthDeadlineV1(() => binding.monitoringCapacity!(context), 3000);
-  if (!isPortalCapacitySampleV1(snapshot)) throw new Error('health-capacity-unavailable');
-  return reply(snapshot);
-}
-async function reviewReplyV1(
-  binding: MonitorBindingV1 | undefined,
-  context: TrustedAdminContextV1,
-): Promise<Response> {
-  if (typeof binding?.monitoringReview !== 'function')
-    return reply(emptyHealthReviewV1('unconfigured'));
-  const snapshot = await healthDeadlineV1(() => binding.monitoringReview!(context), 3000);
-  if (!isHealthReviewV1(snapshot)) throw new Error('health-review-unavailable');
+  if (!read) return reply(empty);
+  const snapshot = await healthDeadlineV1(read, 3000);
+  if (!valid(snapshot)) throw new Error('health-monitor-unavailable');
   return reply(snapshot);
 }
 async function currentReplyV1(
@@ -150,8 +115,22 @@ async function currentReplyV1(
   context: TrustedAdminContextV1,
   env: RuntimeEnv,
 ): Promise<Response> {
-  if (path === CAPACITY_ROUTE_V1) return capacityReplyV1(binding, context);
-  if (path === HEALTH_REVIEW_ROUTE_V1) return reviewReplyV1(binding, context);
+  if (path === CAPACITY_ROUTE_V1)
+    return monitorReplyV1(
+      typeof binding?.monitoringCapacity === 'function'
+        ? () => binding.monitoringCapacity!(context)
+        : null,
+      emptyPortalCapacityV1('unconfigured'),
+      isPortalCapacitySampleV1,
+    );
+  if (path === HEALTH_REVIEW_ROUTE_V1)
+    return monitorReplyV1(
+      typeof binding?.monitoringReview === 'function'
+        ? () => binding.monitoringReview!(context)
+        : null,
+      emptyHealthReviewV1('unconfigured'),
+      isHealthReviewV1,
+    );
   if (path === PROVIDER_HEALTH_ROUTE_V1) {
     const data = await readPublicProviderHealthV1();
     if (!isPublicProviderHealthV1(data)) throw new Error('health-providers-unavailable');
@@ -194,8 +173,25 @@ export async function handleSystemHealthRequestV1(
       capability: 'platform.settings.read',
     };
     const binding = env.PORTAL_SERVICE as unknown as MonitorBindingV1 | undefined;
-    if (history) return await historyReplyV1(body, binding, context);
-    if (signals) return await signalsReplyV1(body, binding, context);
+    if (history || signals) {
+      if (!isHistoryRequestV1(body)) throw new HttpError(400, 'health-invalid-body');
+      const before = body.before;
+      if (history)
+        return await monitorReplyV1(
+          typeof binding?.monitoringHistory === 'function'
+            ? () => binding.monitoringHistory!(context, before)
+            : null,
+          emptyPortalHistoryV1('unconfigured'),
+          isPortalHistoryV1,
+        );
+      return await monitorReplyV1(
+        typeof binding?.monitoringSignals === 'function'
+          ? () => binding.monitoringSignals!(context, before)
+          : null,
+        emptyPortalSignalsV1('unconfigured'),
+        isPortalSignalsPageV1,
+      );
+    }
     if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 0)
       throw new HttpError(400, 'health-invalid-body');
     return await currentReplyV1(path, binding, context, env);

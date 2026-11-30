@@ -1,7 +1,7 @@
 import { Chip, Surface } from '@heroui/react';
 import { schoolShortDateTimeTextV1 } from '../../shared/locale-format-v1';
 
-export { BrandMark } from '../lib/brand-mark';
+export { BrandMark } from '../shared/brand/school-mark-v1';
 
 export function PageHeader({
   eyebrow,

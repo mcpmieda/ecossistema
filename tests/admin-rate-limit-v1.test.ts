@@ -245,6 +245,12 @@ describe('Pages ADM quota boundary', () => {
     expect(classifyAdminOperationV1('/api/gradebook/import-diagnostics', 'POST', {})).toBe(
       'import',
     );
+    expect(
+      classifyAdminOperationV1('/api/gradebook/frequency/v2', 'POST', { operation: 'status' }),
+    ).toBe('read');
+    expect(
+      classifyAdminOperationV1('/api/gradebook/frequency/v2', 'POST', { operation: 'set-paused' }),
+    ).toBe('write');
   });
 });
 

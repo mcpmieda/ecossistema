@@ -32,8 +32,8 @@ function withProviderHeader(
 }
 
 /** PostgreSQL is the only supported provider in every environment.
- * Invalid configuration never exposes the historical binding, but also never bypasses
- * the handler's authentication, input validation or operation-specific failure DTO.
+ * Invalid configuration never bypasses the handler's authentication, input validation or
+ * operation-specific failure DTO.
  */
 export async function withOfficialGradebookDatabaseV1(
   env: RuntimeEnv,
@@ -47,11 +47,10 @@ export async function withOfficialGradebookDatabaseV1(
     const create = dependencies.createPostgresDatabase ?? createGradebookPostgresDatabaseV1;
     return create(requireHyperdriveConnectionString(env));
   });
-  // Copy descriptors rather than evaluating a potentially live legacy-binding getter.
+  // Copy descriptors rather than evaluating the bindings' getters.
   const execution = Object.create(Object.getPrototypeOf(env), {
     ...Object.getOwnPropertyDescriptors(env),
     GRADEBOOK_DATABASE: { value: database, enumerable: true, configurable: true },
-    GRADEBOOK_D1: { value: undefined, enumerable: true, configurable: true },
   }) as RuntimeEnv;
   try {
     const response = await operation(execution);

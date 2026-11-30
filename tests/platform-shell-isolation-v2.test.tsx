@@ -192,7 +192,7 @@ it.each([
 );
 
 it('a person without the Centro capability gets the restricted screen and no area', async () => {
-  vi.stubGlobal('fetch', onlyIdentity(['platform.health.read']));
+  vi.stubGlobal('fetch', onlyIdentity(['area.saude']));
   render(<App />);
   expect(await screen.findByText('Você não tem acesso a esta área')).toBeTruthy();
   expect(screen.queryByRole('navigation', { name: 'Navegação principal' })).toBeNull();

@@ -277,3 +277,31 @@ export function createGradebookPostgresDatabaseFromSqlV1(
     },
   };
 }
+
+/** The connection string of the official Hyperdrive binding (PROD_DB), or null without one. */
+export function prodDbConnectionStringV1(env: { readonly PROD_DB?: unknown }): string | null {
+  const binding = env.PROD_DB as { readonly connectionString?: unknown } | null | undefined;
+  return typeof binding?.connectionString === 'string' && binding.connectionString !== ''
+    ? binding.connectionString
+    : null;
+}
+
+/** An administrative read or write: one connection, 3 s to connect and per statement. */
+export const SHORT_DATABASE_OPTIONS_V1 = {
+  maximumConnections: 1,
+  connectTimeoutSeconds: 3,
+  statementTimeoutMilliseconds: 3000,
+} as const satisfies GradebookPostgresDatabaseOptionsV1;
+
+/** Runs `run` on a short connection of its own, always closed after it. */
+export async function withShortDatabaseV1<T>(
+  connectionString: string,
+  run: (db: GradebookPostgresDatabaseV1) => Promise<T>,
+): Promise<T> {
+  const db = await createGradebookPostgresDatabaseV1(connectionString, SHORT_DATABASE_OPTIONS_V1);
+  try {
+    return await run(db);
+  } finally {
+    await db.close().catch(() => undefined);
+  }
+}

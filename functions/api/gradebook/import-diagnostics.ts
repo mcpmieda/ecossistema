@@ -203,7 +203,13 @@ export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {
     const status =
       error instanceof InvalidImportDiagnosticsSnapshotV1 ? 400 : requestErrorStatusV1(error, 500);
     if (status >= 500)
-      console.error(JSON.stringify({ message: 'gradebook_import_diagnostics_failed' }));
+      console.error(
+        JSON.stringify({
+          message: 'gradebook_import_diagnostics_failed',
+          // Only the error class: a message here may carry academic data.
+          error: error instanceof Error ? error.name : 'unknown',
+        }),
+      );
     return withSecurityHeaders(
       response({ version: 1, state: failureStateOfV1(status) }, status),
       true,

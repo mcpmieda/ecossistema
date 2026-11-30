@@ -22,7 +22,7 @@ O `wrangler.jsonc` da aplicação oficial declara `GRADEBOOK_STORAGE_PROVIDER=po
 Os nomes agora distinguem o banco selecionado da compatibilidade histórica:
 
 1. **`GRADEBOOK_DATABASE`** — banco injetado por `withOfficialGradebookDatabaseV1`; somente PostgreSQL em todos os ambientes. Serviços atuais usam `query`/`executeNative` e tipos PostgreSQL;
-2. **`GRADEBOOK_D1`** — entrada legada rejeitada/ocultada, nunca lida pelo wrapper nem pelos transportes retirados;
+2. **`GRADEBOOK_D1`** — retirado do ambiente em 30/11/2026 (auditoria ENX-040): não está no `RuntimeEnv` nem no schema de `validateEnv`, que descarta qualquer binding com esse nome antes das rotas;
 3. **`D1WriteDatabaseV1` e `d1-*`** — protocolo e adaptadores arquivados em `Aprendizados/RUNTIME-D1-RETIRADO-1079`, fora do runtime atual.
 
 No caminho oficial PostgreSQL, `withOfficialGradebookDatabaseV1` injeta a fachada em `GRADEBOOK_DATABASE`, sem ler o binding físico antigo. A autorização compartilhada está em `server/gradebook/authorization-v1.ts`; capability, autenticação e permissões não mudaram.

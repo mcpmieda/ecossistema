@@ -78,7 +78,7 @@ function environment(runtime: keyof typeof origins) {
   const access = vi.fn(() => {
     throw new Error('retired-storage-access');
   });
-  for (const key of ['GRADEBOOK_D1', 'GRADEBOOK_DATABASE', 'PROD_DB']) {
+  for (const key of ['GRADEBOOK_DATABASE', 'PROD_DB']) {
     Object.defineProperty(env, key, { get: access, configurable: true, enumerable: true });
   }
   return { env, access };
@@ -147,7 +147,7 @@ describe.each(cases)('legacy retirement #1079 $name', ({ path, handler, body, ex
     const { env, access } = environment('production');
     // validateEnv reads binding fields; trap use of each supplied binding instead.
     const binding = new Proxy({}, { get: access });
-    for (const key of ['GRADEBOOK_D1', 'GRADEBOOK_DATABASE', 'PROD_DB']) {
+    for (const key of ['GRADEBOOK_DATABASE', 'PROD_DB']) {
       Object.defineProperty(env, key, { value: binding, configurable: true, enumerable: true });
     }
     const response = await onRequest({

@@ -125,6 +125,7 @@ beforeEach(() => {
       queue = next.catch(() => undefined);
       return next;
     },
+    close: async () => undefined,
   } as unknown as GroupsStorePortV1);
   setSessionRevocationPortForTestsV1(null);
 });
@@ -223,6 +224,7 @@ describe('#1513 Regras por cargo', () => {
       managedGroups: async () => [],
       record: async () => undefined,
       serializeRuleSaves: () => Promise.reject(new RuleLockUnreachableV1()),
+      close: async () => undefined,
     } as unknown as GroupsStorePortV1;
     setGroupsStoreForTestsV1(store);
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);

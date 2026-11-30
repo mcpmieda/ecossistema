@@ -57,7 +57,13 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   '/api/gradebook/assessment-names': { methods: ['POST'], operation: 'write', bodyBytes: 8192 },
   '/api/gradebook/year-reset': { methods: ['POST'], operation: 'write', bodyBytes: 2048 },
   '/api/gradebook/onedrive-sync': { methods: ['POST'], operation: 'write' },
-  '/api/gradebook/frequency/v2': { methods: ['POST'], operation: 'write' },
+  // Small bodies are read for the one read operation ('status'); collections stay unread writes.
+  '/api/gradebook/frequency/v2': {
+    methods: ['POST'],
+    operation: 'write',
+    bodyBytes: 4096,
+    upload: true,
+  },
   '/api/gradebook/view-preferences': { methods: ['GET', 'PUT'], operation: 'read' },
   [RECONCILIATION_ROUTE_V1]: {
     methods: ['POST'],
@@ -153,6 +159,7 @@ export function classifyAdminOperationV1(
     return 'read';
   if (path === PUBLIC_DEMO_ADMIN_PATH_V1 && Object.keys(payload).length === 0) return 'read';
   if (path === '/api/gradebook/year-reset' && operation === 'preview') return 'read';
+  if (path === '/api/gradebook/frequency/v2' && operation === 'status') return 'read';
   return routes[path]?.operation ?? 'write';
 }
 

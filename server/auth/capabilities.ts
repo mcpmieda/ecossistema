@@ -9,8 +9,6 @@ import { AuthorizationError, type Role } from './roles';
 export const capabilityGrantsByRole: Record<Role, readonly PlatformCapability[]> = {
   ADMINISTRADOR: [
     'platform.snapshot.read',
-    'platform.health.read',
-    'platform.audit.read',
     'platform.settings.read',
     'platform.settings.write',
     'platform.groups.manage',

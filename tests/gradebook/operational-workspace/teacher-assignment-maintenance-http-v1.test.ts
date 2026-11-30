@@ -50,14 +50,24 @@ const maintenancePayload = {
   teacherReference: 'teacher:legacy:1',
 } as const;
 
+/** The official database binding, trapped: reading its connection string calls `trap`. */
+const trappedStorage = (trap: () => string) => ({
+  PROD_DB: {
+    get connectionString() {
+      return trap();
+    },
+  },
+});
+
 describe('retired teacher-assignment maintenance transport', () => {
   it('preserves opaque authentication and role checks before inspecting storage', async () => {
     const prepare = vi.fn(() => {
       throw new Error('sensitive-legacy-binding');
     });
-    const env = { ...testEnv, GRADEBOOK_D1: { prepare, exec: vi.fn() } } satisfies RuntimeEnv;
+    const env = { ...testEnv, ...trappedStorage(prepare) } satisfies RuntimeEnv;
     const unauthenticated = await invoke(maintenancePayload, env);
-    const forbidden = await invoke(maintenancePayload, env, 'PROFESSOR');
+    // A signed-in person other than the administrator has the area grants read from PROD_DB.
+    const forbidden = await invoke(maintenancePayload, testEnv, 'PROFESSOR');
     expect(unauthenticated.status).toBe(401);
     expect(forbidden.status).toBe(403);
     expect(unauthenticated.headers.get('Cache-Control')).toContain('no-store');
@@ -81,7 +91,7 @@ describe('retired teacher-assignment maintenance transport', () => {
         {
           ...testEnv,
           RUNTIME_ENVIRONMENT: 'production',
-          GRADEBOOK_D1: { prepare, exec: vi.fn() },
+          ...trappedStorage(prepare),
         },
         'ADMINISTRADOR',
       );
@@ -98,10 +108,7 @@ describe('retired teacher-assignment maintenance transport', () => {
     });
     const response = await invoke(
       { ...maintenancePayload, actorId: 'browser', capability: 'gradebook.persistence.admin' },
-      {
-        ...testEnv,
-        GRADEBOOK_D1: { prepare, exec: vi.fn() },
-      },
+      { ...testEnv, ...trappedStorage(prepare) },
       'ADMINISTRADOR',
     );
     expect(response.status).toBe(410);

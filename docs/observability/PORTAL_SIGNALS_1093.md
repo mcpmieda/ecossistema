@@ -28,7 +28,7 @@ Snapshots absolutos são gravados em um comando em lote, com chave (janela, font
 
 ## Consulta administrativa
 
-POST `/api/platform/system-health/signals`, JSON fechado `{before:null|janelaUTC}`. Reaproveita origem, cookie, autenticação e as duas capabilities da Saúde do Sistema. RPC exclusivo `PortalAdminEntrypoint.monitoringSignals`. Contratos anteriores permanecem iguais durante backend-first. Backend sem método/tabela informa não configurado.
+POST `/api/platform/system-health/signals`, JSON fechado `{before:null|janelaUTC}`. Reaproveita origem, cookie, autenticação e a área Saúde (`area.saude`). RPC exclusivo `PortalAdminEntrypoint.monitoringSignals`. Contratos anteriores permanecem iguais durante backend-first. Backend sem método/tabela informa não configurado.
 
 Centro ADM → Saúde do Sistema → Ver análises → Entrada e telas. Leitura sob demanda, ao mostrar a aba; 12 janelas por página, sem cortar as categorias da última janela. Cursor exclusivo. Nenhum polling novo. Trocar de aba, desmontar ou perder a identidade cancela a leitura; 401/403 elimina dados e bloqueia novas tentativas daquele leitor. Relógio local indica consulta desatualizada sem rede. Janelas e resultados ficam sempre datados.
 

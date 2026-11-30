@@ -1,15 +1,20 @@
 import { SYSTEM_HEALTH_BODY_BYTES_V1 } from './system-health-v1';
 
-/** Races the complete operation, including body reads and transports ignoring AbortSignal. */
+/**
+ * Races the complete operation, including body reads and transports ignoring AbortSignal. Past `ms`
+ * the operation's signal aborts and the race rejects with `timeout`; a cancelled `parent` rejects
+ * with its own reason. The one deadline of the Saúde and of the Desempenho reads.
+ */
 export async function healthDeadlineV1<T>(
   run: (signal: AbortSignal) => Promise<T>,
   ms: number,
   parent?: AbortSignal,
+  timeout: unknown = new Error('health-read-aborted'),
 ): Promise<T> {
   const controller = new AbortController();
   const signal = parent ? AbortSignal.any([parent, controller.signal]) : controller.signal;
   let rejectAbort: (() => void) | undefined;
-  const timer = setTimeout(() => controller.abort(), ms);
+  const timer = setTimeout(() => controller.abort(timeout), ms);
   try {
     signal.throwIfAborted();
     return await Promise.race([
@@ -18,7 +23,7 @@ export async function healthDeadlineV1<T>(
         return run(signal);
       }),
       new Promise<never>((_resolve, reject) => {
-        rejectAbort = () => reject(new Error('health-read-aborted'));
+        rejectAbort = () => reject(signal.reason);
         signal.addEventListener('abort', rejectAbort, { once: true });
         if (signal.aborted) rejectAbort();
       }),

@@ -17,13 +17,8 @@ export type SealPurposeV1 =
   | 'portal-bulk-cursor'
   | 'group-delete';
 
-/** Values sealed without a purpose (envelope v1) open only until every one issued before the
- * purpose binding has expired: sessions last at most 12 h, the other cookies 10 min, cursors and
- * proofs minutes. A session-length preference sealed before it falls back to the default. */
-export const UNBOUND_SEAL_ACCEPTED_UNTIL_V1 = Date.UTC(2026, 10, 23);
-
 const envelopeSchema = z.object({
-  v: z.union([z.literal(1), z.literal(2)]),
+  v: z.literal(2),
   iv: z.string(),
   ct: z.string(),
 });
@@ -69,12 +64,11 @@ export async function unseal<T>(
     const envelope = envelopeSchema.parse(
       JSON.parse(new TextDecoder().decode(decodeBase64Url(token))),
     );
-    if (envelope.v === 1 && Date.now() >= UNBOUND_SEAL_ACCEPTED_UNTIL_V1) return null;
     const plaintext = await crypto.subtle.decrypt(
       {
         name: 'AES-GCM',
         iv: Uint8Array.from(decodeBase64Url(envelope.iv)),
-        ...(envelope.v === 2 ? { additionalData: purposeData(purpose) } : {}),
+        additionalData: purposeData(purpose),
       },
       await deriveKey(secret),
       Uint8Array.from(decodeBase64Url(envelope.ct)).buffer,

@@ -194,7 +194,16 @@ export async function handleGradebookImportPersistenceV9(
         waitUntil(
           Promise.resolve()
             .then(() => sync.handle(actor, { action: 'reread-year', year: sent.ano }))
-            .catch(() => undefined),
+            // The nightly check rereads every workbook anyway; the delay is logged, not hidden.
+            .catch((cause: unknown) =>
+              console.warn(
+                JSON.stringify({
+                  message: 'gradebook_relation_reread_failed',
+                  year: sent.ano,
+                  error: cause instanceof Error ? cause.name : 'unknown',
+                }),
+              ),
+            ),
         );
     }
     return response(result, performance.now() - started);
@@ -215,7 +224,13 @@ export function importPersistenceErrorResponseV9(error: unknown): Response {
         }
       : { transportVersion: 9, state };
   if (status >= 500)
-    console.error(JSON.stringify({ message: 'gradebook_relational_import_failed' }));
+    console.error(
+      JSON.stringify({
+        message: 'gradebook_relational_import_failed',
+        // Only the error class: a message here may carry academic data.
+        error: error instanceof Error ? error.name : 'unknown',
+      }),
+    );
   return Response.json(value, { status });
 }
 export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {

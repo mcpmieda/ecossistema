@@ -58,7 +58,8 @@ export async function collectPublicProviderHealthV1(
         return await healthDeadlineV1(async (signal) => {
           const response = await fetcher(URLS[provider], {
             method: 'GET',
-            redirect: 'error',
+            // Workers refuses 'error'; a 3xx is not 200, so it is answered as unavailable.
+            redirect: 'manual',
             credentials: 'omit',
             referrerPolicy: 'no-referrer',
             cache: 'no-store',

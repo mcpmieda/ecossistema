@@ -50,7 +50,7 @@ it('reads with serving disabled, caches only aggregates and authorizes again on 
   for (const bad of [
     {},
     { ...valid, tenantId: crypto.randomUUID() },
-    { ...valid, capability: 'platform.health.read' },
+    { ...valid, capability: 'area.saude' },
     { ...valid, authenticatedAt: '2000-01-01T00:00:00.000Z' },
     { ...valid, authenticatedAt: new Date(Date.now() + 60_000).toISOString() },
   ])

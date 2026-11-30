@@ -110,16 +110,24 @@ function mediaType(request: BoundedBodyRequest): string | null {
   return value ? (value.split(';', 1)[0]?.trim().toLowerCase() ?? null) : null;
 }
 
-async function readBoundedBody(request: BoundedBodyRequest, maxBytes: number): Promise<Uint8Array> {
+/** The body, read only up to `maxBytes`: a declared or streamed body over the limit is refused
+ * with 413 as soon as it passes it, never held whole in memory. */
+async function readBoundedBody(
+  request: BoundedBodyRequest,
+  maxBytes: number,
+  allowEmpty = false,
+): Promise<Uint8Array> {
   const lengthHeader = request.headers.get('Content-Length');
   if (lengthHeader !== null) {
-    const length = Number(lengthHeader);
-    if (!Number.isFinite(length) || length < 0) throw new HttpError(400, 'Invalid Content-Length');
-    if (length > maxBytes) throw new HttpError(413, 'Request body too large');
+    if (!/^\d+$/u.test(lengthHeader)) throw new HttpError(400, 'Invalid Content-Length');
+    if (Number(lengthHeader) > maxBytes) throw new HttpError(413, 'Request body too large');
   }
 
   const reader = request.body?.getReader();
-  if (!reader) throw new HttpError(400, 'Missing request body');
+  if (!reader) {
+    if (allowEmpty) return new Uint8Array(0);
+    throw new HttpError(400, 'Missing request body');
+  }
   const chunks: Uint8Array[] = [];
   let size = 0;
   while (true) {
@@ -127,12 +135,13 @@ async function readBoundedBody(request: BoundedBodyRequest, maxBytes: number): P
     if (done) break;
     size += value.byteLength;
     if (size > maxBytes) {
-      await reader.cancel();
+      // Not awaited: a failed (or, on a tee, never-ending) cancel must not replace the 413.
+      void reader.cancel().catch(() => undefined);
       throw new HttpError(413, 'Request body too large');
     }
     chunks.push(value);
   }
-  if (size === 0) throw new HttpError(400, 'Missing request body');
+  if (size === 0 && !allowEmpty) throw new HttpError(400, 'Missing request body');
 
   const bytes = new Uint8Array(size);
   let offset = 0;
@@ -148,6 +157,8 @@ export async function readBoundedBytes(
   options: {
     maxBytes?: number;
     allowedContentTypes?: readonly string[];
+    /** An absent or empty body reads as no bytes instead of 400. */
+    allowEmpty?: boolean;
   } = {},
 ): Promise<Uint8Array> {
   const maxBytes = options.maxBytes ?? 32 * 1024 * 1024;
@@ -155,7 +166,7 @@ export async function readBoundedBytes(
   if (allowed && !allowed.includes(mediaType(request) ?? '')) {
     throw new HttpError(415, 'Unsupported content type');
   }
-  return readBoundedBody(request, maxBytes);
+  return readBoundedBody(request, maxBytes, options.allowEmpty);
 }
 
 export async function readBoundedJson(
@@ -173,6 +184,7 @@ export async function readBoundedJson(
 }
 
 export class HttpError extends Error {
+  override readonly name = 'HttpError';
   constructor(
     readonly status: number,
     message: string,

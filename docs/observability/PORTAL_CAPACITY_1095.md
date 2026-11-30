@@ -19,7 +19,7 @@ Documentação primária verificada na implementação:
 
 ## Segurança e custo
 
-Endpoint POST `/api/platform/system-health/capacity` aceita somente `{}`. Mesma fronteira de origem oficial, cookie único, autenticação e capabilities `platform.health.read` + `platform.settings.read`, antes de body/RPC/cache. RPC `monitoringCapacity` somente no PortalAdminEntrypoint; self e default não o expõem. Contexto privado valida tenant, capability e idade antes de qualquer resposta, inclusive não configurado/cache.
+Endpoint POST `/api/platform/system-health/capacity` aceita somente `{}`. Mesma fronteira de origem oficial, cookie único, autenticação e a área Saúde (`area.saude`), antes de body/RPC/cache. RPC `monitoringCapacity` somente no PortalAdminEntrypoint; self e default não o expõem. Contexto privado valida tenant, capability e idade antes de qualquer resposta, inclusive não configurado/cache.
 
 Uma consulta de catálogos em transação READ ONLY, statement timeout de 1500ms e lock timeout de 250ms. Nenhum SELECT de tabela acadêmica/auditoria, mutação, novo grant, mudança de membership, DDL, secret, binding, serviço, cron ou workflow. O ciclo de conexão mantém os limites e a validação de papel existentes; o prazo HTTP de 3s limita a espera do consumidor, não equivale a cancelamento imediato de uma conexão já em abertura.
 

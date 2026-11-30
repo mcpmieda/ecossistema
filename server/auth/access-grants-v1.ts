@@ -1,8 +1,11 @@
 import { ACCESS_AREA_IDS, type AccessArea } from '../../shared/platform-contract';
 import type { AccessGrantChangeViewV1 } from '../../shared/platform-access-v1';
 import type { RuntimeEnv } from '../env';
-import { createGradebookPostgresDatabaseV1 } from '../gradebook/persistence/postgres/postgres-database-v1';
-import { joinFlightV1 } from '../http/shared-flight-v1';
+import {
+  prodDbConnectionStringV1,
+  withShortDatabaseV1,
+} from '../gradebook/persistence/postgres/postgres-database-v1';
+import { createSharedReadCacheV1 } from '../http/shared-flight-v1';
 
 /**
  * Areas of the Centro opened to people outside the admin group (#1513), kept by the person's Entra
@@ -54,27 +57,12 @@ export function areasFromDatabaseV1(value: unknown): AccessArea[] {
   return ACCESS_AREA_IDS.filter((area) => values.includes(area));
 }
 
-type HyperdriveBindingV1 = { readonly connectionString: string };
 const clip = (value: string, length: number) => value.slice(0, length) || '—';
 
 function postgresGrantsV1(connectionString: string): AccessGrantsPortV1 {
-  const withDatabase = async <T>(
-    run: (db: Awaited<ReturnType<typeof createGradebookPostgresDatabaseV1>>) => Promise<T>,
-  ) => {
-    const db = await createGradebookPostgresDatabaseV1(connectionString, {
-      maximumConnections: 1,
-      connectTimeoutSeconds: 3,
-      statementTimeoutMilliseconds: 3000,
-    });
-    try {
-      return await run(db);
-    } finally {
-      await db.close().catch(() => undefined);
-    }
-  };
   return {
     areasFor: (oid) =>
-      withDatabase(async (db) => {
+      withShortDatabaseV1(connectionString, async (db) => {
         const rows = await db.query<{ areas: unknown }>(
           "SELECT array_to_string(areas, ',') AS areas FROM admin_access.area_grant_v1 WHERE oid=$1::uuid",
           [oid],
@@ -82,7 +70,7 @@ function postgresGrantsV1(connectionString: string): AccessGrantsPortV1 {
         return areasFromDatabaseV1(rows[0]?.areas);
       }),
     list: () =>
-      withDatabase(async (db) => {
+      withShortDatabaseV1(connectionString, async (db) => {
         const rows = await db.query<{
           oid: string;
           email: string;
@@ -102,7 +90,7 @@ function postgresGrantsV1(connectionString: string): AccessGrantsPortV1 {
         }));
       }),
     change: (person, areas, actor, expectedUpdatedAt) =>
-      withDatabase((db) =>
+      withShortDatabaseV1(connectionString, (db) =>
         db.transaction(async (transaction) => {
           // One change per person at a time, even before the person has a row to lock; then the
           // row is read locked, so "before" in the history is what this change replaced.
@@ -174,7 +162,7 @@ function postgresGrantsV1(connectionString: string): AccessGrantsPortV1 {
         }),
       ),
     history: (limit) =>
-      withDatabase(async (db) => {
+      withShortDatabaseV1(connectionString, async (db) => {
         const rows = await db.query<{
           at: Date | string;
           actor_name: string;
@@ -210,27 +198,15 @@ export function setAccessGrantsPortForTestsV1(port: AccessGrantsPortV1 | null | 
 
 export function accessGrantsPortV1(env: RuntimeEnv): AccessGrantsPortV1 | null {
   if (overridePortV1 !== undefined) return overridePortV1;
-  const binding = env.PROD_DB as Partial<HyperdriveBindingV1> | undefined;
-  if (!binding || typeof binding.connectionString !== 'string' || binding.connectionString === '')
-    return null;
-  return postgresGrantsV1(binding.connectionString);
+  const connectionString = prodDbConnectionStringV1(env);
+  return connectionString ? postgresGrantsV1(connectionString) : null;
 }
 
-type CacheEntryV1 = {
-  readonly areas: Promise<AccessArea[]>;
-  readonly until: number;
-  readonly settled: boolean;
-  readonly startedAt: number;
-};
-const cacheV1 = new Map<string, CacheEntryV1>();
-function rememberV1(oid: string, entry: CacheEntryV1) {
-  if (cacheV1.size >= CACHE_LIMIT_V1 && !cacheV1.has(oid)) cacheV1.clear();
-  cacheV1.set(oid, entry);
-}
+const cacheV1 = createSharedReadCacheV1<AccessArea[]>(PENDING_SHARE_MS_V1, CACHE_LIMIT_V1);
 
 /** A change made on this instance is seen at once; other instances see it within the cache. */
 export function forgetAccessGrantV1(oid: string): void {
-  cacheV1.delete(oid.toLowerCase());
+  cacheV1.forget(oid.toLowerCase());
 }
 
 /**
@@ -248,8 +224,8 @@ export async function accessAreasForV1(
   if (!personOid) return [];
   const oid = personOid.toLowerCase();
   if (!OID_PATTERN_V1.test(oid)) return [];
-  const cached = cacheV1.get(oid);
-  if (cached?.settled && cached.until > now) return cached.areas;
+  const kept = cacheV1.kept(oid, now);
+  if (kept) return kept;
   let port: AccessGrantsPortV1 | null;
   try {
     port = accessGrantsPortV1(env);
@@ -257,48 +233,20 @@ export async function accessAreasForV1(
     return [];
   }
   if (!port) return [];
-  const ownRead = () =>
-    port.areasFor(oid).catch((error: unknown) => {
+  return cacheV1.read(
+    oid,
+    now,
+    () => port.areasFor(oid),
+    (outcome) => {
+      if ('value' in outcome)
+        return { value: outcome.value, until: Date.now() + GRANT_CACHE_MS_V1 };
       console.error(
         JSON.stringify({
           event: 'access_grants_read_failed',
-          message: error instanceof Error ? error.name : 'unknown',
+          message: outcome.error instanceof Error ? outcome.error.name : 'unknown',
         }),
       );
-      return [] as AccessArea[];
-    });
-  if (cached && !cached.settled && now - cached.startedAt < PENDING_SHARE_MS_V1)
-    return joinFlightV1(cached.areas, PENDING_SHARE_MS_V1 - (now - cached.startedAt), ownRead);
-
-  const read: Promise<AccessArea[]> = port.areasFor(oid).then(
-    (areas) => {
-      // A change saved during the read (forgetAccessGrantV1) is never overwritten by it.
-      if (cacheV1.get(oid)?.areas === read)
-        rememberV1(oid, {
-          areas: Promise.resolve(areas),
-          until: Date.now() + GRANT_CACHE_MS_V1,
-          settled: true,
-          startedAt: 0,
-        });
-      return areas;
-    },
-    (error: unknown) => {
-      console.error(
-        JSON.stringify({
-          event: 'access_grants_read_failed',
-          message: error instanceof Error ? error.name : 'unknown',
-        }),
-      );
-      if (cacheV1.get(oid)?.areas === read)
-        rememberV1(oid, {
-          areas: Promise.resolve([]),
-          until: Date.now() + FAILURE_CACHE_MS_V1,
-          settled: true,
-          startedAt: 0,
-        });
-      return [] as AccessArea[];
+      return { value: [], until: Date.now() + FAILURE_CACHE_MS_V1 };
     },
   );
-  rememberV1(oid, { areas: read, until: now + GRANT_CACHE_MS_V1, settled: false, startedAt: now });
-  return read;
 }

@@ -5,7 +5,13 @@ import { runtimePhotoCodecV1 } from '../../../server/student-photos/runtime-code
 export const onRequest: PagesFunction<RuntimeEnv> = async ({ request, env }) => {
   try {
     return await servePhotoRuntimeV1(request, validateEnv(env), runtimePhotoCodecV1);
-  } catch {
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        message: 'student_photos_runtime_failed',
+        error: error instanceof Error ? error.message.slice(0, 200) : 'unknown',
+      }),
+    );
     return Response.json(
       { state: 'unavailable' },
       {

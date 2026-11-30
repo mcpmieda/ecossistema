@@ -34,17 +34,9 @@ describe('official gradebook PostgreSQL authority #806', () => {
   it('uses only Postgres and opens at the first real operation, not during route construction', async () => {
     const postgres = database();
     const createPostgresDatabase = vi.fn(async () => postgres);
-    const input = env();
-    Object.defineProperty(input, 'GRADEBOOK_D1', {
-      enumerable: true,
-      get: () => {
-        throw new Error('Legacy binding must not be read');
-      },
-    });
     const response = await withOfficialGradebookDatabaseV1(
-      input,
+      env(),
       async (execution) => {
-        expect(Reflect.get(execution, 'GRADEBOOK_D1')).toBeUndefined();
         const db = injected(execution);
         expect('prepare' in db).toBe(false);
         expect(createPostgresDatabase).not.toHaveBeenCalled();
@@ -120,12 +112,9 @@ describe('official gradebook PostgreSQL authority #806', () => {
     'never reads either store for invalid production provider %s',
     async (provider) => {
       const createPostgresDatabase = vi.fn();
-      const legacy = { prepare: vi.fn(), exec: vi.fn() };
       const response = await withOfficialGradebookDatabaseV1(
-        { GRADEBOOK_STORAGE_PROVIDER: provider, GRADEBOOK_D1: legacy } as RuntimeEnv,
+        { GRADEBOOK_STORAGE_PROVIDER: provider } as RuntimeEnv,
         async (execution) => {
-          expect(Reflect.get(execution, 'GRADEBOOK_D1')).toBeUndefined();
-          expect(execution.GRADEBOOK_DATABASE).not.toBe(legacy);
           await expect(injected(execution).query('SELECT 1', [])).rejects.toThrow(
             'provider-required',
           );
@@ -137,7 +126,6 @@ describe('official gradebook PostgreSQL authority #806', () => {
       expect(await response?.json()).toEqual({ contractVersion: 1, state: 'unavailable' });
       expect(response?.headers.get('X-Gradebook-Storage-Provider')).toBe('unconfigured');
       expect(createPostgresDatabase).not.toHaveBeenCalled();
-      expect(legacy.prepare).not.toHaveBeenCalled();
     },
   );
   it.each([400, 401, 403, 404])(
@@ -170,46 +158,10 @@ describe('official gradebook PostgreSQL authority #806', () => {
     ).toBeNull();
     expect(createPostgresDatabase).not.toHaveBeenCalled();
   });
-  it.each(['local', 'preview'] as const)(
-    'rejects D1 without I/O in %s, after route guards',
-    async (environment) => {
-      const d1 = { prepare: vi.fn(), exec: vi.fn() };
-      const createPostgresDatabase = vi.fn();
-      const input = {
-        RUNTIME_ENVIRONMENT: environment,
-        GRADEBOOK_STORAGE_PROVIDER: 'd1',
-        GRADEBOOK_D1: d1,
-      } as RuntimeEnv;
-      for (const status of [400, 401, 403, 404]) {
-        const rejected = await withOfficialGradebookDatabaseV1(
-          input,
-          async () => new Response(null, { status }),
-          { createPostgresDatabase },
-        );
-        expect(rejected?.status).toBe(status);
-      }
-      const response = await withOfficialGradebookDatabaseV1(
-        input,
-        async (execution) => {
-          expect(Reflect.get(execution, 'GRADEBOOK_D1')).toBeUndefined();
-          await expect(injected(execution).query('SELECT 1', [])).rejects.toThrow(
-            'provider-required',
-          );
-          return Response.json({ state: 'unavailable' }, { status: 503 });
-        },
-        { createPostgresDatabase },
-      );
-      expect(response?.status).toBe(503);
-      expect(response?.headers.get('X-Gradebook-Storage-Provider')).toBe('unconfigured');
-      expect(createPostgresDatabase).not.toHaveBeenCalled();
-      expect(d1.prepare).not.toHaveBeenCalled();
-      expect(d1.exec).not.toHaveBeenCalled();
-    },
-  );
   it('fails closed when an authorized operation actually needs the missing selected binding', async () => {
     await expect(
       withOfficialGradebookDatabaseV1(
-        { GRADEBOOK_STORAGE_PROVIDER: 'postgres', GRADEBOOK_D1: database() } as RuntimeEnv,
+        { GRADEBOOK_STORAGE_PROVIDER: 'postgres' } as RuntimeEnv,
         async (execution) => {
           await injected(execution).query('SELECT 1', []);
           return null;

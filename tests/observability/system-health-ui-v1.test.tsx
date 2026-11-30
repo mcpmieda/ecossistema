@@ -34,11 +34,7 @@ const sample = (): SystemHealthSnapshotV1 => ({
     },
   },
 });
-const CAPABILITIES: PlatformCapability[] = [
-  'platform.health.read',
-  'platform.settings.read',
-  'area.saude',
-];
+const CAPABILITIES: PlatformCapability[] = ['platform.settings.read', 'area.saude'];
 /** The page as the Centro mounts it: the shell's capabilities, one workspace per identity. */
 const page = (capabilities = CAPABILITIES, identityKey = 'synthetic-health-admin') => (
   <PlatformCapabilitiesProviderV1 value={capabilities}>
