@@ -18,8 +18,10 @@ const base: PortalNoticesV1 = {
 };
 afterEach(() => {
   cleanup();
-  // A test that learned the server clock must not shift the next one's countdown.
-  syncPortalClockV1(new Date(Date.now()).toISOString());
+  // A test that learned the server clock must not shift the next one's countdown: with the
+  // clock frozen, both readings agree to the millisecond and the offset returns to exactly zero.
+  vi.useFakeTimers();
+  syncPortalClockV1(new Date().toISOString());
   vi.useRealTimers();
   localStorage.clear();
 });
