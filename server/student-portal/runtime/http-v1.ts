@@ -1,4 +1,4 @@
-import { type FailureV1 } from '../../../shared/student-portal-contracts/core-v1';
+import { PORTAL_ORIGIN_V1, type FailureV1 } from '../../../shared/student-portal-contracts/core-v1';
 import {
   STUDENT_PHOTO_CONTENT_PATH_V1,
   photoRevisionV1,
@@ -78,7 +78,7 @@ function portalBaseRequestAllowedV1(
   environment: string,
   origin: string,
 ): boolean {
-  if (environment === 'production' && origin !== 'https://aluno.escolaieda.com') return false;
+  if (environment === 'production' && origin !== PORTAL_ORIGIN_V1) return false;
   if (environment !== 'local' && environment !== 'production') return false;
   if (environment === 'local' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
     return false;

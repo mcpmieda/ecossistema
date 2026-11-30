@@ -279,6 +279,20 @@ describe('student authentication forms', () => {
     component.unmount();
     expect(dispose).toHaveBeenCalledTimes(2);
   });
+  it('stops the 120 s safety timer once the check has already failed', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const token = vi.fn();
+      // Off the Portal hostname the real widget fails at once.
+      render(createElement(StudentRiskWidgetV1, { sitekey: 'synthetic', onToken: token }));
+      expect(screen.getByRole('alert').textContent).toContain('indisponível');
+      const calls = token.mock.calls.length;
+      act(() => vi.advanceTimersByTime(120_000));
+      expect(token).toHaveBeenCalledTimes(calls);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('clears the DOM on pagehide and reloads a verified copy after pageshow', async () => {
     const client = clientFixtureV1();
     function SessionView() {
@@ -466,6 +480,24 @@ it('tells screen readers the wait in minutes, never a second-by-second count', a
   expect(visible).toContain('Tente novamente em 30 segundos.');
 });
 
+it('stops ticking on the card step once the wait is over', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  try {
+    const client = clientFixtureV1();
+    client.challenge.mockRejectedValueOnce(new PortalClientErrorV1('rate-limited', 429, 2));
+    view(client);
+    await screen.findByText('Tente novamente em 2 segundos.');
+    const ticking = vi.getTimerCount();
+    expect(ticking).toBeGreaterThan(0);
+    vi.spyOn(Date, 'now').mockReturnValue(NOW + 3000);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(document.querySelector('output.pa-auth-countdown')).toBeNull();
+    expect(vi.getTimerCount()).toBe(ticking - 1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 /** A camera that plays a 640x480 frame, with a canvas jsdom cannot draw on stubbed. */
 function stubCameraV1() {
   const descriptor = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
@@ -532,6 +564,25 @@ it('closes the number keyboard after the last digit so the buttons show', async 
   await s.user.type(pin, '2012');
   await waitFor(() => expect(document.activeElement).not.toBe(pin));
   expect(screen.getByRole('button', { name: 'Continuar' })).toBeTruthy();
+});
+
+it('does not follow the camera permission after the reader is gone', async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, 'permissions');
+  const status = Object.assign(new EventTarget(), { state: 'denied' as PermissionState });
+  const follow = vi.spyOn(status, 'addEventListener');
+  let resolve!: (value: PermissionStatus) => void;
+  Object.defineProperty(navigator, 'permissions', {
+    configurable: true,
+    value: { query: () => new Promise<PermissionStatus>((done) => (resolve = done)) },
+  });
+  try {
+    render(createElement(StudentQrReaderV1, { onQr: vi.fn() })).unmount();
+    await act(async () => resolve(status as unknown as PermissionStatus));
+    expect(follow).not.toHaveBeenCalled();
+  } finally {
+    if (descriptor) Object.defineProperty(navigator, 'permissions', descriptor);
+    else Reflect.deleteProperty(navigator, 'permissions');
+  }
 });
 
 it('lifts the blocked-camera help when the camera is allowed in the settings', async () => {

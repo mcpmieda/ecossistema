@@ -5,6 +5,7 @@ import {
   failureV1,
   type FailureV1,
 } from '../../../../shared/student-portal-contracts/core-v1';
+import { requestSignalV1 } from './request-signal-v1';
 
 export type PortalFetchV1 = (path: string, init: RequestInit) => Promise<Response>;
 type PortalClientStateV1 = FailureV1['state'] | 'invalid-response' | 'network-error';
@@ -52,6 +53,8 @@ export interface PortalTransportOptionsV1 {
   onUnauthorized?: () => void;
   respectRetryAfter?: boolean;
   acceptAccessClosed?: boolean;
+  /** Ends a request that never answers: it fails as a network error (the caller may retry). */
+  timeoutMs?: number;
 }
 
 /** Pages adds private/no-cache directives; require the exact no-store directive, not header equality. */
@@ -147,11 +150,13 @@ export function createPortalTransportV1(options: PortalTransportOptionsV1 = {}) 
     const remaining = (cooldowns.get(cooldownKey) ?? 0) - now;
     if (options.respectRetryAfter && remaining > 0)
       throw new PortalClientErrorV1('rate-limited', 429, Math.ceil(remaining / 1000));
+    // The caller's own signal still decides below whether the request was cancelled.
+    const requestSignal = options.timeoutMs ? requestSignalV1(signal, options.timeoutMs) : signal;
     let response: Response;
     try {
       response = await fetcher(
         path,
-        requestInitV1(body, signal, acceptsAccessClosedV1(path, options.acceptAccessClosed)),
+        requestInitV1(body, requestSignal, acceptsAccessClosedV1(path, options.acceptAccessClosed)),
       );
     } catch {
       signal?.throwIfAborted();

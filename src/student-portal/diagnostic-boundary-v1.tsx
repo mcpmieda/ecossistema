@@ -3,8 +3,9 @@ import { Alert } from '@heroui/react/alert';
 import { Button } from '@heroui/react/button';
 import { isStudentModuleFailureV1, reportStudentDiagnosticV1 } from './diagnostics-v1';
 
+/** `inline` keeps the failure inside a page of the Portal, without a second `<main>`. */
 export class StudentDiagnosticBoundaryV1 extends Component<
-  Readonly<{ children: ReactNode }>,
+  Readonly<{ children: ReactNode; inline?: boolean }>,
   { failed: boolean }
 > {
   override state = { failed: false };
@@ -16,15 +17,14 @@ export class StudentDiagnosticBoundaryV1 extends Component<
   }
   override render() {
     if (!this.state.failed) return this.props.children;
-    return (
-      <main className="pa-access-check">
-        <Alert status="warning">
-          <Alert.Content>
-            <Alert.Title>Não foi possível carregar esta área.</Alert.Title>
-            <Button onPress={() => window.location.reload()}>Recarregar página</Button>
-          </Alert.Content>
-        </Alert>
-      </main>
+    const alert = (
+      <Alert status="warning">
+        <Alert.Content>
+          <Alert.Title>Não foi possível carregar esta área.</Alert.Title>
+          <Button onPress={() => window.location.reload()}>Recarregar página</Button>
+        </Alert.Content>
+      </Alert>
     );
+    return this.props.inline ? alert : <main className="pa-access-check">{alert}</main>;
   }
 }

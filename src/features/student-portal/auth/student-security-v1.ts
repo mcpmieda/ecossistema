@@ -36,36 +36,18 @@ function securityMessageV1(data: unknown): Record<string, unknown> | null {
   return value.contractVersion === 1 ? value : null;
 }
 
-/** The connected handshake: exact keys, and an expiry wherever renewal or a lease is offered. */
+/** The connected handshake (exactly: renewable, with the session expiry): its expiry, or null. */
 function securityHandshakeV1(value: Record<string, unknown>) {
-  const keys = Object.keys(value).length;
-  const supportsRenewal = value.renewable === true;
   const expiry = instantV1.safeParse(value.expiresAt);
-  if (
-    supportsRenewal ? keys !== 4 || !expiry.success : keys !== 2 && (keys !== 3 || !expiry.success)
-  )
-    return null;
-  return { keys, supportsRenewal, expiry };
+  if (value.renewable !== true || Object.keys(value).length !== 4 || !expiry.success) return null;
+  return expiry.data;
 }
 
-/** The lease a fresh handshake grants (its expiry), or null: older servers only confirm the session. */
-function handshakeLeaseV1(
-  { keys, supportsRenewal, expiry }: NonNullable<ReturnType<typeof securityHandshakeV1>>,
-  startedAt: number,
-) {
-  return (keys === 3 || supportsRenewal) &&
-    expiry.success &&
-    Date.now() < startedAt + 60_000 &&
-    Date.parse(expiry.data) > Date.now()
-    ? expiry.data
-    : null;
+/** The lease a fresh handshake grants (its expiry), or null when late or already ended. */
+function handshakeLeaseV1(expiry: string, startedAt: number) {
+  return Date.now() < startedAt + 60_000 && Date.parse(expiry) > Date.now() ? expiry : null;
 }
 
-/** Closes in a row before any handshake, while renewal is offered, before the legacy URL is used:
- * a single one is as likely a dropped mobile connection as an older server. */
-const RENEWAL_MISSES_V1 = 2;
-/** Legacy connections before renewal is offered again; that probe falls back after one miss. */
-const RENEWAL_PROBE_AFTER_V1 = 10;
 /** A page hidden this long stops its channel and its checks: nobody is looking at the content, and
  * the wait keeps a quick change of tab or app from reconnecting. Back on screen, the channel
  * reconnects and a check older than its lease is made at once. */
@@ -73,7 +55,7 @@ const HIDDEN_PAUSE_AFTER_MS_V1 = 30_000;
 
 /** Security leases never request or invalidate the academic snapshot. */
 export function createStudentSecurityV1(options: {
-  connect: (connectionId?: string) => StudentSecuritySocketV1;
+  connect: (connectionId: string) => StudentSecuritySocketV1;
   /** Session-only check. Must publish and throw on revocation; throws on network uncertainty. */
   authorize: (signal: AbortSignal, connectionId?: string) => Promise<boolean | void>;
   /** Receives only the effective expiry confirmed by the authorized handshake. */
@@ -84,9 +66,6 @@ export function createStudentSecurityV1(options: {
   let retry = 1000;
   let connectionId: string | undefined;
   let renewable = false;
-  let attemptRenewal = true;
-  let renewalMisses = 0,
-    legacyConnections = 0;
   let reconnect: ReturnType<typeof setTimeout> | undefined;
   let heartbeat: ReturnType<typeof setInterval> | undefined;
   let rotation: ReturnType<typeof setTimeout> | undefined;
@@ -219,37 +198,27 @@ export function createStudentSecurityV1(options: {
     const startedAt = Date.now(),
       version = noticeVersion;
     let acknowledged = false;
-    if (!attemptRenewal && ++legacyConnections > RENEWAL_PROBE_AFTER_V1) {
-      // The fallback may have come from a flaky network, not an older server: offer renewal again.
-      attemptRenewal = true;
-      legacyConnections = 0;
-      renewalMisses = RENEWAL_MISSES_V1 - 1;
-    }
-    const offered = attemptRenewal;
     try {
-      connectionId = offered ? crypto.randomUUID() : undefined;
+      connectionId = crypto.randomUUID();
       current = options.connect(connectionId);
     } catch {
       schedule();
       return;
     }
     socket = current;
-    /** The first valid handshake: renewal support, then the lease it grants or an HTTP check. */
+    /** The first valid handshake: a renewable socket, then the lease it grants or an HTTP check. */
     function acceptHandshake(value: Record<string, unknown>) {
-      const handshake = securityHandshakeV1(value);
-      if (!handshake) return;
+      const expiry = securityHandshakeV1(value);
+      if (!expiry) return;
       acknowledged = true;
-      if (offered) renewalMisses = 0;
-      if (handshake.supportsRenewal) {
-        renewable = true;
-        clearTimeout(rotation);
-      }
+      renewable = true;
+      clearTimeout(rotation);
       // An older handshake cannot override a security event or a newer HTTP observation.
       if (version !== noticeVersion || startedAt < lastHttpStartedAt) return;
-      const leaseUntil = options.onAuthorized ? handshakeLeaseV1(handshake, startedAt) : null;
+      const leaseUntil = options.onAuthorized ? handshakeLeaseV1(expiry, startedAt) : null;
       if (leaseUntil && options.onAuthorized) {
         if (options.onAuthorized(leaseUntil, startedAt)) renew(startedAt);
-      } else void authorize(); // Older servers retain the session-only compatibility path.
+      } else void authorize(); // A late or already ended lease is confirmed over HTTP.
     }
     // Rotate even a stalled handshake; authorization never depends on receiving onclose.
     rotation = setTimeout(() => {
@@ -279,13 +248,7 @@ export function createStudentSecurityV1(options: {
       if (value.type === 'security-connected' && !acknowledged) acceptHandshake(value);
     };
     current.onclose = current.onerror = () => {
-      if (!disposed && socket === current) {
-        // Older deployments can reject unknown query parameters before acknowledging.
-        // Retry their unchanged URL and retain the existing rotation protocol.
-        if (!acknowledged && offered && ++renewalMisses >= RENEWAL_MISSES_V1)
-          attemptRenewal = false;
-        schedule();
-      }
+      if (!disposed && socket === current) schedule();
     };
   };
   // A hidden page asks nothing of the server. The server refuses every read of a revoked session

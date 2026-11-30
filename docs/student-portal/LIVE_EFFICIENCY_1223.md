@@ -6,7 +6,7 @@ A auditoria confirmou reconexões de segurança a cada 45 segundos, uma consulta
 
 ## Implementação
 
-- Conexões novas negociam renovação autenticada a cada 45 segundos pela rota de sessão existente. Cada renovação verifica cookie, conta, política e vínculo no PostgreSQL. A sessão e a conexão são vinculadas no servidor. O RPC ocorre após encerrar a transação e localiza o socket pela tag da conexão. Resultados anteriores a uma invalidação não restauram autorização. Servidores antigos conservam a rotação anterior.
+- Toda conexão negocia renovação autenticada a cada 45 segundos pela rota de sessão existente. Cada renovação verifica cookie, conta, política e vínculo no PostgreSQL. A sessão e a conexão são vinculadas no servidor. O RPC ocorre após encerrar a transação e localiza o socket pela tag da conexão. Resultados anteriores a uma invalidação não restauram autorização. Não há recuo para servidor antigo.
 - Leituras em transação read-only/repeatable-read reaproveitam a primeira linha de sessão dentro da mesma transação: uma consulta de sessão a menos. Escritas mantêm a ordem de locks e a releitura posterior ao lock.
 - A manutenção existente remove até 100 eventos entregues há mais de sete dias por execução, mesmo sem eventos novos. Eventos pendentes não são removidos.
 - O dispatcher processa até quatro lotes (50 por padrão) com orçamento de 20 segundos para entrega. Ordena segurança primeiro, aplica timeout de RPC e libera itens não tentados. A confirmação continua protegida pelo token da reserva. O encerramento SQL pode ultrapassar o orçamento; RPC com timeout pode concluir remotamente, com a recuperação existente de entregas repetidas.

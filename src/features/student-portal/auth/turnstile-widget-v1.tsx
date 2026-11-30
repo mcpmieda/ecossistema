@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@heroui/react/button';
+import { TURNSTILE_ACTION_V1 } from '../../../../shared/student-portal-contracts/auth-v1';
+import { PORTAL_ORIGIN_V1 } from '../../../../shared/student-portal-contracts/core-v1';
 
 interface TurnstileApiV1 {
   render(container: HTMLElement, options: Record<string, unknown>): string | undefined;
@@ -21,13 +23,21 @@ declare global {
   }
 }
 
+const PORTAL_HOSTNAME_V1 = new URL(PORTAL_ORIGIN_V1).hostname;
+
 /** Public sitekey only. The widget's single-use token is verified by the existing server. */
 const mountTurnstileV1: RiskMountV1 = (container, sitekey, callbacks) => {
   let disposed = false,
     widget: string | undefined,
-    script: HTMLScriptElement | undefined;
+    script: HTMLScriptElement | undefined,
+    timer: ReturnType<typeof setTimeout> | undefined;
   const fail = () => {
+    clearTimeout(timer);
     if (!disposed) callbacks.unavailable();
+  };
+  const expire = () => {
+    clearTimeout(timer);
+    if (!disposed) callbacks.expired();
   };
   const render = () => {
     if (disposed) return;
@@ -38,7 +48,7 @@ const mountTurnstileV1: RiskMountV1 = (container, sitekey, callbacks) => {
     try {
       widget = window.turnstile.render(container, {
         sitekey,
-        action: 'student_portal_auth',
+        action: TURNSTILE_ACTION_V1,
         size: 'flexible',
         language: 'pt-BR',
         'response-field': false,
@@ -53,20 +63,16 @@ const mountTurnstileV1: RiskMountV1 = (container, sitekey, callbacks) => {
         },
         'error-callback': fail,
         'unsupported-callback': fail,
-        'expired-callback': () => {
-          if (!disposed) callbacks.expired();
-        },
-        'timeout-callback': () => {
-          if (!disposed) callbacks.expired();
-        },
+        'expired-callback': expire,
+        'timeout-callback': expire,
       });
       if (!widget) fail();
     } catch {
       fail();
     }
   };
-  const timer = setTimeout(fail, 120000);
-  if (!sitekey || location.hostname !== 'aluno.escolaieda.com') fail();
+  timer = setTimeout(fail, 120_000);
+  if (!sitekey || location.hostname !== PORTAL_HOSTNAME_V1) fail();
   else if (window.turnstile) render();
   else {
     script = document.createElement('script');
