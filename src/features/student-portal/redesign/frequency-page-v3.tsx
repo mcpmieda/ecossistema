@@ -922,11 +922,14 @@ function MonthHeadV3({
   );
 }
 
-/** Why a past day does not count yet: a reading not complete. Today's tiles say "A confirmar". */
-function IncompleteDayNoteV3() {
+/** Why an open day does not count yet: today, or a reading not complete. */
+function OpenDayNoteV3({ isToday }: Readonly<{ isToday: boolean }>) {
   return (
     <Chip size="sm" variant="soft" color="warning" className="pa3-today-note">
-      Leitura incompleta · conta quando o diário for lido
+      {/* The teacher marks an absence during the lesson; a presence is only confirmed the next day. */}
+      {isToday
+        ? 'Falta aparece na hora · presença confirma amanhã'
+        : 'Leitura incompleta · conta quando o diário for lido'}
     </Chip>
   );
 }
@@ -1021,7 +1024,7 @@ function MonthPageV3({
     const day = dayAt(date);
     const isDay = date === today;
     const lessons = lessonsAt(date) ?? [];
-    const todayNote = isDay ? ' (hoje)' : '';
+    const todayNote = isDay ? ' (hoje: falta aparece na hora, presença confirma amanhã)' : '';
     const text: Record<DayStateV3, string> = {
       clear: 'nenhuma falta registrada',
       missed: day ? daySentence(day, !settledV3(date, today, lessons)) : '',
@@ -1361,10 +1364,8 @@ function FrequencyMonthV3({
       {selected && selectedDay ? (
         <Card className="pa3-card pa3-day-detail" aria-live="polite">
           <Card.Title className="pa3-day-detail-title">{dayTitle(selected, today)}</Card.Title>
-          {/* Only a past reading not complete has a note; today says so in its tiles. */}
-          {isToday || selectedLessons.every((group) => group.complete) ? null : (
-            <IncompleteDayNoteV3 />
-          )}
+          {/* Today is always open; a past day is open while its reading is incomplete. */}
+          {isOpen ? <OpenDayNoteV3 isToday={isToday} /> : null}
           <p className="pa3-day-detail-sub">{daySentence(selectedDay, isOpen)}</p>
           {selectedLessons.map((group) => {
             const label = shiftLabel(group.shift);

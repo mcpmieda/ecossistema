@@ -106,7 +106,10 @@ describe('Frequência page', () => {
     expect(document.querySelector('.pa3-guide-ring')?.getAttribute('aria-label')).toMatch(
       /^Ano letivo 2026, 0 dias de aula contados/u,
     );
-    expect(document.querySelector('.pa3-today-note')).toBeNull();
+    expect(screen.getByText('Falta aparece na hora · presença confirma amanhã')).toBeTruthy();
+    expect(dayButton(21).getAttribute('aria-label')).toContain(
+      '(hoje: falta aparece na hora, presença confirma amanhã)',
+    );
     expect(screen.getByText('2 faltas registradas até agora.')).toBeTruthy();
     // An absence shows at once; a lesson without one is "A confirmar" until the next day.
     const states = [...document.querySelectorAll('.pa3-lesson-state')].map((n) => n.textContent);
