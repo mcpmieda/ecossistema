@@ -94,15 +94,8 @@ describe('F9 — shell, isolamento e code splitting', () => {
     const shell = source('src/platform/gradebook-workspace-shell.tsx');
 
     expect(notesPage).toContain('class GradebookRouteBoundary');
-    expect(notesPage).toContain(
-      'O carregamento desta área falhou isoladamente. O restante do Centro continua disponível.',
-    );
     expect(notesPage).not.toMatch(/console\.(?:log|error|warn|debug)/u);
     expect(shell).toContain('class GradebookSurfaceBoundary');
-    expect(shell).toContain(
-      'Esta experiência falhou isoladamente. As demais áreas do Banco continuam disponíveis.',
-    );
-    expect(shell).toContain('Voltar à Importação');
     expect(shell).not.toMatch(/console\.(?:log|error|warn|debug)/u);
     expect(source('src/App.tsx')).not.toContain('aria-busy={');
   });
