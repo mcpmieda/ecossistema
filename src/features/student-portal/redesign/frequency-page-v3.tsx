@@ -736,7 +736,7 @@ export function FrequencyPageV3({
   let tone: 'alert' | 'good' | null = null;
   if (load.data) tone = load.data.comment?.tone === 'alert' ? 'alert' : 'good';
   useReportFrequencyToneV3(tone);
-  // The school's today as the server reads it (the collection agenda's timezone): a phone with a
+  // The school's today as the server reads it (the school's time zone): a phone with a
   // wrong clock never moves "HOJE".
   const deviceToday = useTodayV3();
   const today = load.data?.today ?? deviceToday;

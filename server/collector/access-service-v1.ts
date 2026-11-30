@@ -14,12 +14,15 @@ import {
   type CollectorGrantBindingV1,
 } from './directory-v1';
 import {
+  COLLECTOR_AUDIENCE_V1,
   collectorAccountKeyV1,
+  collectorProofPathV1,
   collectorPublicKeyV1,
   issueCollectorChallengeV1,
   verifyCollectorDeviceProofV1,
   type CollectorDeviceProofRecordV1,
   type CollectorChallengeV1,
+  type CollectorProofPurposeV1,
 } from './device-proof-v1';
 
 const date = z
@@ -93,11 +96,9 @@ const evidence = (row: Snapshot): CollectorDirectoryEvidenceV1 | null =>
     : null;
 /** Renew directory evidence that has less than this left (window is 5 minutes). */
 const DIRECTORY_RENEW_MARGIN_MS = 90_000;
-/** Purpose-bound nonce storage: one proof can never be replayed under another purpose. */
-function noncePrefixV1(
-  purpose: 'collector-access' | 'collector-revoke' | 'collector-frequency',
-  requestHash?: string,
-): string {
+/** Purpose-bound nonce storage, the same when a challenge is saved and when it is consumed: one
+ * proof can never be replayed under another purpose. */
+function noncePrefixV1(purpose: CollectorProofPurposeV1, requestHash?: string): string {
   if (purpose === 'collector-revoke') return 'collector-revoke:';
   if (purpose === 'collector-frequency') return 'collector-frequency:' + requestHash + ':';
   return '';
@@ -132,7 +133,7 @@ export class CollectorAccessServiceV1 {
 
   async challenge(
     deviceId: string,
-    purpose: 'collector-access' | 'collector-revoke' | 'collector-frequency' = 'collector-access',
+    purpose: CollectorProofPurposeV1 = 'collector-access',
     requestHash?: string,
   ): Promise<CollectorChallengeV1> {
     const row = await this.active(deviceId, purpose === 'collector-revoke');
@@ -154,13 +155,17 @@ export class CollectorAccessServiceV1 {
     return challenge;
   }
 
-  async revoke(input: {
-    deviceId: string;
-    nonce: string;
-    signature: string;
-  }): Promise<{ revoked: true }> {
-    const row = await this.active(input.deviceId, true),
-      hash = await collectorOpaqueHashV1('collector-revoke:' + nonceSchema.parse(input.nonce));
+  /** The saved challenge this proof answers, rebuilt from the database and verified: one rule for
+   * the three purposes. */
+  private async proven(
+    input: { deviceId: string; nonce: string; signature: string },
+    purpose: CollectorProofPurposeV1,
+    requestHash?: string,
+  ): Promise<{ row: Snapshot; hash: string }> {
+    const revoke = purpose === 'collector-revoke';
+    const row = await this.active(input.deviceId, revoke),
+      nonce = nonceSchema.parse(input.nonce),
+      hash = await collectorOpaqueHashV1(noncePrefixV1(purpose, requestHash) + nonce);
     const saved = challengeRowSchema.safeParse(await this.store.challenge(input.deviceId, hash));
     if (!saved.success) throw new CollectorAccessErrorV1('denied');
     const challenge: CollectorChallengeV1 = {
@@ -168,25 +173,35 @@ export class CollectorAccessServiceV1 {
       generation: saved.data.generation,
       accountKey: await collectorAccountKeyV1(row.tenant_id, row.actor_id),
       keyThumbprint: saved.data.key_thumbprint,
-      nonce: input.nonce,
-      audience: 'https://admin.escolaieda.com',
+      nonce,
+      audience: COLLECTOR_AUDIENCE_V1,
       method: 'POST',
-      path: '/api/frequency-collector/revoke',
-      purpose: 'collector-revoke',
+      path: collectorProofPathV1(purpose),
+      purpose,
+      ...(requestHash === undefined ? {} : { requestHash }),
       issuedAt: saved.data.issued_at,
       expiresAt: saved.data.expires_at,
     };
     try {
       await verifyCollectorDeviceProofV1({
-        record: { ...record(row), revokedAt: null },
+        record: revoke ? { ...record(row), revokedAt: null } : record(row),
         challenge,
         signature: input.signature,
         now: this.dependencies.now(),
-        purpose: 'collector-revoke',
+        purpose,
       });
     } catch {
       throw new CollectorAccessErrorV1('denied');
     }
+    return { row, hash };
+  }
+
+  async revoke(input: {
+    deviceId: string;
+    nonce: string;
+    signature: string;
+  }): Promise<{ revoked: true }> {
+    const { row, hash } = await this.proven(input, 'collector-revoke');
     if (
       !(await this.store.consumeAndRevoke({
         deviceId: row.device_id,
@@ -265,47 +280,24 @@ export class CollectorAccessServiceV1 {
         ? error
         : new CollectorAccessErrorV1('unavailable');
     } finally {
-      await this.store.releaseRefresh(source.grantId, source.generation, source.version, owner);
+      // Never in place of the original error: the claim also lapses by itself in 20 s.
+      await this.store
+        .releaseRefresh(source.grantId, source.generation, source.version, owner)
+        .catch(() => undefined);
     }
   }
 
-  async authorize(input: { deviceId: string; nonce: string; signature: string }) {
-    const row = await this.active(input.deviceId),
-      hash = await collectorOpaqueHashV1(nonceSchema.parse(input.nonce));
-    const saved = challengeRowSchema.safeParse(await this.store.challenge(input.deviceId, hash));
-    if (!saved.success) throw new CollectorAccessErrorV1('denied');
-    const challenge: CollectorChallengeV1 = {
-      deviceId: row.device_id,
-      generation: saved.data.generation,
-      accountKey: await collectorAccountKeyV1(row.tenant_id, row.actor_id),
-      keyThumbprint: saved.data.key_thumbprint,
-      nonce: input.nonce,
-      audience: 'https://admin.escolaieda.com',
-      method: 'POST',
-      path: '/api/frequency-collector/access',
-      purpose: 'collector-access',
-      issuedAt: saved.data.issued_at,
-      expiresAt: saved.data.expires_at,
-    };
-    try {
-      await verifyCollectorDeviceProofV1({
-        record: record(row),
-        challenge,
-        signature: input.signature,
-        now: this.dependencies.now(),
-      });
-    } catch {
-      throw new CollectorAccessErrorV1('denied');
-    }
+  /** Fresh directory evidence, then the nonce consumed while device and grant are still as proven. */
+  private async consumeFresh(row: Snapshot, hash: string) {
     const current = await this.fresh(row),
-      currentEvidence = evidence(current);
+      checked = evidence(current);
     if (
-      !currentEvidence ||
+      !checked ||
       current.device_generation !== row.device_generation ||
       current.grant_id !== row.grant_id
     )
       throw new CollectorAccessErrorV1('denied');
-    collectorLeaseExpiryV1(binding(current), currentEvidence, this.dependencies.now());
+    collectorLeaseExpiryV1(binding(current), checked, this.dependencies.now());
     const expires = await this.store.consumeAndAuthorize({
       deviceId: current.device_id,
       generation: current.device_generation,
@@ -314,9 +306,15 @@ export class CollectorAccessServiceV1 {
       clientId: current.client_id,
       keyThumbprint: current.key_thumbprint,
       nonceHash: hash,
-      maximumExpiry: currentEvidence.directoryValidUntil,
+      maximumExpiry: checked.directoryValidUntil,
     });
     if (expires === null) throw new CollectorAccessErrorV1('denied');
+    return { current, checked, expires };
+  }
+
+  async authorize(input: { deviceId: string; nonce: string; signature: string }) {
+    const { row, hash } = await this.proven(input, 'collector-access');
+    const { current, checked, expires } = await this.consumeFresh(row, hash);
     return {
       contractVersion: 2,
       authenticated: true,
@@ -328,8 +326,8 @@ export class CollectorAccessServiceV1 {
         (await collectorAccountKeyV1(current.tenant_id, current.actor_id)),
       expiresAt: new Date(expires).toISOString(),
       checkedAt: new Date(this.dependencies.now()).toISOString(),
-      directoryCheckedAt: new Date(currentEvidence.directoryCheckedAt).toISOString(),
-      directoryValidUntil: new Date(currentEvidence.directoryValidUntil).toISOString(),
+      directoryCheckedAt: new Date(checked.directoryCheckedAt).toISOString(),
+      directoryValidUntil: new Date(checked.directoryValidUntil).toISOString(),
       revocationChecked: true,
     };
   }
@@ -339,59 +337,9 @@ export class CollectorAccessServiceV1 {
     input: { deviceId: string; nonce: string; signature: string },
     payload: unknown,
   ): Promise<FrequencyActorV2> {
-    const row = await this.active(input.deviceId),
-      requestHash = await frequencyPayloadHashV2(payload);
-    const nonce = nonceSchema.parse(input.nonce);
-    const hash = await collectorOpaqueHashV1('collector-frequency:' + requestHash + ':' + nonce);
-    const saved = challengeRowSchema.safeParse(await this.store.challenge(input.deviceId, hash));
-    if (!saved.success) throw new CollectorAccessErrorV1('denied');
-    const challenge: CollectorChallengeV1 = {
-      deviceId: row.device_id,
-      generation: saved.data.generation,
-      accountKey: await collectorAccountKeyV1(row.tenant_id, row.actor_id),
-      keyThumbprint: saved.data.key_thumbprint,
-      nonce,
-      audience: 'https://admin.escolaieda.com',
-      method: 'POST',
-      path: '/api/frequency-collector/frequency',
-      purpose: 'collector-frequency',
-      requestHash,
-      issuedAt: saved.data.issued_at,
-      expiresAt: saved.data.expires_at,
-    };
-    try {
-      await verifyCollectorDeviceProofV1({
-        record: record(row),
-        challenge,
-        signature: input.signature,
-        now: this.dependencies.now(),
-        purpose: 'collector-frequency',
-      });
-    } catch {
-      throw new CollectorAccessErrorV1('denied');
-    }
-    const current = await this.fresh(row),
-      checked = evidence(current);
-    if (
-      !checked ||
-      current.device_generation !== row.device_generation ||
-      current.grant_id !== row.grant_id
-    )
-      throw new CollectorAccessErrorV1('denied');
-    collectorLeaseExpiryV1(binding(current), checked, this.dependencies.now());
-    if (
-      (await this.store.consumeAndAuthorize({
-        deviceId: current.device_id,
-        generation: current.device_generation,
-        tenantId: current.tenant_id,
-        actorId: current.actor_id,
-        clientId: current.client_id,
-        keyThumbprint: current.key_thumbprint,
-        nonceHash: hash,
-        maximumExpiry: checked.directoryValidUntil,
-      })) === null
-    )
-      throw new CollectorAccessErrorV1('denied');
+    const requestHash = await frequencyPayloadHashV2(payload);
+    const { row, hash } = await this.proven(input, 'collector-frequency', requestHash);
+    const { current } = await this.consumeFresh(row, hash);
     return {
       mode: 'device',
       actorId: current.actor_id,
