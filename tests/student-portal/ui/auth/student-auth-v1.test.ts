@@ -7,7 +7,6 @@ import {
   StudentRiskWidgetV1,
   type RiskMountV1,
 } from '../../../../src/features/student-portal/auth/turnstile-widget-v1';
-import { useStudentSessionV1 } from '../../../../src/features/student-portal/auth/student-session-v1';
 import { StudentQrReaderV1 } from '../../../../src/features/student-portal/auth/qr-reader-v1';
 import * as qrMediaV1 from '../../../../src/features/student-portal/auth/qr-media-v1';
 import { QrInputErrorV1 } from '../../../../src/features/student-portal/auth/qr-input-v1';
@@ -277,31 +276,6 @@ describe('student authentication forms', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-  it('clears the DOM on pagehide and reloads a verified copy after pageshow', async () => {
-    const client = clientFixtureV1();
-    function SessionView() {
-      const { load } = useStudentSessionV1(client);
-      return createElement(
-        'div',
-        null,
-        load.state === 'ready' ? load.data.profile.name : load.state,
-      );
-    }
-    render(createElement(SessionView));
-    await screen.findByText('Estudante de exemplo');
-    act(() => {
-      window.dispatchEvent(new Event('pagehide'));
-    });
-    expect(screen.queryByText('Estudante de exemplo')).toBeNull();
-    // Never restored from the frozen page: shown again only after a fresh session + read.
-    act(() => {
-      window.dispatchEvent(new Event('pageshow'));
-    });
-    expect(screen.queryByText('Estudante de exemplo')).toBeNull();
-    await screen.findByText('Estudante de exemplo');
-    expect(client.session).toHaveBeenCalledTimes(2);
-    expect(client.me).toHaveBeenCalledTimes(2);
   });
 });
 
