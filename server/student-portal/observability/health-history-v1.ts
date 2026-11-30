@@ -5,7 +5,10 @@ import {
   isPortalHistoryV1,
   type PortalHistoryV1,
 } from '../../../shared/system-health-history-v1';
-import { isPortalMaintenanceSampleV1 } from '../../../shared/system-health-v1';
+import {
+  isPortalMaintenanceSampleV1,
+  type PortalMaintenanceSampleV1,
+} from '../../../shared/system-health-v1';
 import type {
   StudentPortalPostgresQueryV1,
   StudentPortalPostgresSqlV1,
@@ -36,7 +39,9 @@ export async function cleanupPortalHistoryV1(sql: StudentPortalPostgresSqlV1): P
 export async function recordPortalHistoryV1(
   sql: StudentPortalPostgresSqlV1,
   config: { servingEnabled: boolean; credentialsConfigured: boolean },
-  readMaintenance = portalMaintenanceHealthV1,
+  readMaintenance: (
+    tx: StudentPortalPostgresQueryV1,
+  ) => Promise<PortalMaintenanceSampleV1> = portalMaintenanceHealthV1,
 ): Promise<void> {
   await sql.begin(async (tx) => {
     await timeouts(tx);
@@ -50,8 +55,9 @@ export async function recordPortalHistoryV1(
     const maintenance = await readMaintenance(tx);
     if (!isPortalMaintenanceSampleV1(maintenance)) throw new Error('health-history-unavailable');
     const duration = Math.min(2_147_483_647, Math.max(0, Date.now() - started));
-    // shortcut: publication_due (legacy queue) is written as 0 until observability/0003 gives the
-    // column a default; after it, drop it from this INSERT and then the column itself.
+    // shortcut: publication_due (legacy queue) is written as 0 and still read into each point for
+    // the Centro's previous validators; after observability/0003 gives it a default and the
+    // Centro with tolerant validators is published, drop it here and then the column itself.
     await tx.unsafe(
       `INSERT INTO system_health.portal_sample_v1
       (serving_enabled, credentials_configured, maintenance_state, publication_due,
@@ -84,7 +90,7 @@ export async function readPortalHistoryV1(
       `SELECT jsonb_build_object(
       'bucketAt', ${instantSql('bucket_at')}, 'observedAt', ${instantSql('observed_at')},
       'servingEnabled', serving_enabled, 'credentialsConfigured', credentials_configured,
-      'maintenanceState', maintenance_state,
+      'maintenanceState', maintenance_state, 'publicationDue', publication_due,
       'livePending', live_pending, 'waitingConnections', waiting_connections,
       'readDurationMs', read_duration_ms) AS point
       FROM system_health.portal_sample_v1

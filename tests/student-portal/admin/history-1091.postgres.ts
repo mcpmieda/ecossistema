@@ -110,9 +110,9 @@ it('records at most one sample across concurrent collectors and replays', async 
   await collect(portal);
   const data = await readPortalHistoryV1(adapter(portal), null);
   expect(data.points).toHaveLength(1);
-  expect(data.points[0]).not.toHaveProperty('publicationDue');
   expect(data.points[0]).toMatchObject({
     servingEnabled: true,
+    publicationDue: 0,
     livePending: 0,
     maintenanceState: 'normal',
   });

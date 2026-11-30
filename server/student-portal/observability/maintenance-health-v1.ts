@@ -84,5 +84,12 @@ export async function portalMaintenanceHealthV1(tx: StudentPortalPostgresQueryV1
     oldestLiveDueMs: row.oldest_live_due_ms,
     waitingConnections: row.waiting_connections,
     oldestWaitingQueryMs: row.oldest_waiting_query_ms,
+    // shortcut: the legacy publication_job keys stay as constants because the official deploy
+    // publishes this Worker before the Centro, whose previous validators require them; remove
+    // them in a later release, after the Centro with tolerant validators is published.
+    backlog: false,
+    exhausted: false,
+    publicationDue: 0,
+    oldestPublicationDueMs: 0,
   };
 }

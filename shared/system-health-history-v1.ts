@@ -58,8 +58,9 @@ const pointKeys = [
   'readDurationMs',
 ];
 export function isPortalHistoryPointV1(value: unknown): value is PortalHistoryPointV1 {
-  // shortcut: accepts 'publicationDue' (legacy queue, always 0) from a Portal not yet republished;
-  // remove once the Portal and the Centro are deployed without the key.
+  // shortcut: accepts a point with or without 'publicationDue' (legacy queue, always 0). The Portal
+  // still sends it for the Centro's previous validators; a later release drops it from the Portal
+  // and, once that is published, from here.
   const legacy = exact(value, [...pointKeys, 'publicationDue']);
   if (!legacy && !exact(value, pointKeys)) return false;
   if (legacy && !count(value.publicationDue, 1001)) return false;

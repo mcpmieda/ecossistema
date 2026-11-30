@@ -75,8 +75,9 @@ const maintenanceKeys = [
   'waitingConnections',
   'oldestWaitingQueryMs',
 ] as const;
-// shortcut: accepts the four keys of the legacy publication_job queue while the Portal and the
-// Centro are published at different moments; remove once both are deployed without them.
+// shortcut: accepts a sample with or without the four constant keys of the legacy publication_job
+// queue. The Portal still emits them (it is deployed before the Centro, whose previous validators
+// require them); a later release drops them from the Portal and, once that is published, from here.
 const legacyMaintenanceKeys = ['backlog', 'exhausted', 'publicationDue', 'oldestPublicationDueMs'];
 function legacyMaintenanceV1(value: Record<string, unknown>): boolean {
   return (

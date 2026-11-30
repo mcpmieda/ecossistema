@@ -57,7 +57,7 @@ test('closed aggregate contract accepts valid zeros', () => {
   assert.ok(isSystemHealthSnapshotV1(snapshot()));
   assert.ok(isPortalMaintenanceSampleV1(m()));
 });
-test('still accepts the four legacy queue keys of a Portal published before their removal', () => {
+test('accepts a sample with or without the four constant legacy queue keys', () => {
   const legacy = { backlog: false, exhausted: false, publicationDue: 0, oldestPublicationDueMs: 0 };
   assert.ok(isPortalMaintenanceSampleV1({ ...m(), ...legacy }));
   assert.equal(isPortalMaintenanceSampleV1({ ...m(), ...legacy, publicationDue: 1002 }), false);

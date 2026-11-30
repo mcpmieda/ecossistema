@@ -7,7 +7,6 @@ import {
   portalKeysV1,
   type PortalCompositionEnvV1,
 } from '../../server/student-portal/composition/config-v1';
-import type { PortalMaintenanceSampleV1 } from '../../shared/system-health-v1';
 
 vi.mock('../../server/student-portal/composition/database-v1', () => ({
   portalDatabaseV1: vi.fn(),
@@ -34,7 +33,7 @@ function env() {
     PORTAL_DB: {},
   } as unknown as PortalCompositionEnvV1;
 }
-const healthy: PortalMaintenanceSampleV1 = {
+const healthy: Awaited<ReturnType<typeof portalMaintenanceHealthV1>> = {
   status: 'normal',
   liveOutboxAvailable: true,
   expiredIp: 0,
@@ -45,6 +44,10 @@ const healthy: PortalMaintenanceSampleV1 = {
   oldestLiveDueMs: 0,
   waitingConnections: 0,
   oldestWaitingQueryMs: 0,
+  backlog: false,
+  exhausted: false,
+  publicationDue: 0,
+  oldestPublicationDueMs: 0,
 };
 beforeEach(() => vi.resetAllMocks());
 describe('private Portal monitoring RPC', () => {

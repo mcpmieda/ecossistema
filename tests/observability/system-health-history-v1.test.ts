@@ -25,7 +25,7 @@ it.each([-1, 1002, Infinity, NaN, '0'])('rejects a count outside its contract: %
   expect(isPortalHistoryPointV1({ ...historyPointV1(), livePending: count })).toBe(false);
   expect(isPortalHistoryPointV1({ ...historyPointV1(), publicationDue: count })).toBe(false);
 });
-it('still accepts the legacy queue count sent by a Portal published before its removal', () => {
+it('accepts a point with or without the constant legacy queue count', () => {
   expect(isPortalHistoryPointV1({ ...historyPointV1(), publicationDue: 0 })).toBe(true);
 });
 it('does not mistake unavailable sources, missing live data or disabled serving for normality', () => {
