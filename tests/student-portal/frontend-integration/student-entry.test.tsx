@@ -98,8 +98,8 @@ it('composes QR, password, session, profile and real grades under StrictMode wit
   expect(document.body.innerHTML).not.toContain('012345');
   const login = api.calls.find((call) => call.path.endsWith('/login'))!;
   expect(JSON.parse(String(login.init.body))).toMatchObject({
-    // "Manter conectado" starts off (owner decision).
-    keepConnected: false,
+    // "Manter conectado" starts on (owner decision, 30/11/2026).
+    keepConnected: true,
     password: '012345',
     qr: SYNTHETIC_QR_V1,
   });

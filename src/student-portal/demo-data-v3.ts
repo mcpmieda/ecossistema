@@ -143,17 +143,14 @@ function marksOf(month: string, today: string): FrequencySummaryV2['marks'] {
     const dayMarks =
       month === '2026-10' ? (OCTOBER[date] ?? []) : randomDayMarksV3(month, date, random);
     for (const [slot, mark] of dayMarks) {
-      // Today's lessons from the 3rd on are still FP (TODAY_MARKED_LESSONS): no mark there yet.
+      // Today's lessons from the 3rd on have not happened yet (TODAY_MARKED_LESSONS): no mark.
       if (date === today && slot > TODAY_MARKED_LESSONS) continue;
       marks.push({ date, slot, shift: 'VESPERTINO', mark, classLabels: ['TURMA ARTIFICIAL'] });
     }
   }
   return marks;
 }
-/**
- * Today, as the Smecel shows it since its FP (18/11/2026): the teacher marks each lesson during it,
- * so the first lessons are marked and the next ones are still FP ("a confirmar").
- */
+/** Today: only the first lessons happened, so only they can have an absence so far. */
 const TODAY_MARKED_LESSONS = 2;
 function daysOf(month: string, today: string): DemoFrequencyV3['days'] {
   const [year, monthNumber] = month.split('-').map(Number) as [number, number];
@@ -164,14 +161,7 @@ function daysOf(month: string, today: string): DemoFrequencyV3['days'] {
     if (date > today) break;
     if (!SCHOOL_DAYS.has(date)) continue;
     const slots = Array.from({ length: lessonsOn(date) }, (_, index) => index + 1);
-    const pending = date === today ? slots.filter((slot) => slot > TODAY_MARKED_LESSONS) : [];
-    result.push({
-      date,
-      shift: 'VESPERTINO',
-      slots,
-      complete: true,
-      ...(pending.length ? { pending } : {}),
-    });
+    result.push({ date, shift: 'VESPERTINO', slots, complete: true });
   }
   return result;
 }
@@ -179,7 +169,7 @@ function daysOf(month: string, today: string): DemoFrequencyV3['days'] {
 /**
  * One month as the Portal's yearly frequency API answers it (a month of portalFrequencyYearV2 in
  * server/attendance/service-v2.ts), so the page is built against the real shape: the totals by
- * frequencyCountV2 (a lesson still FP is left out; today counts once read in full).
+ * frequencyCountV2 (today never counts).
  */
 function demoMonthV3(key: string, today: string): DemoFrequencyV3 {
   const marks = marksOf(key, today);

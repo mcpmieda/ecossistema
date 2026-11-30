@@ -331,8 +331,7 @@ function KeepConnectedV1({
         </Checkbox.Content>
       </Checkbox>
       <p id={hint}>
-        Marque só se o celular for seu: assim você não precisa digitar a senha toda vez. Em aparelho
-        emprestado, deixe desmarcado.
+        Assim você não precisa digitar a senha toda vez. Em aparelho emprestado, desmarque.
       </p>
     </div>
   );
@@ -630,11 +629,11 @@ export function StudentAuthenticationV1({
   riskMount?: RiskMountV1;
 }>) {
   const [state, setState] = useState(INITIAL_AUTH_STATE_V1);
-  // Off by default: a shared or borrowed phone must not stay signed in.
-  const [keepConnected, setKeepConnected] = useState(false);
-  // The choice belongs to one card: back at the reader, the next card starts unchecked.
+  // On by default (owner request 30/11/2026); on a borrowed phone the student unchecks it.
+  const [keepConnected, setKeepConnected] = useState(true);
+  // The choice belongs to one card: back at the reader, the next card starts checked again.
   useEffect(() => {
-    if (state.step === 'scan') setKeepConnected(false);
+    if (state.step === 'scan') setKeepConnected(true);
   }, [state.step]);
   const [invalidQr, setInvalidQr] = useState(false);
   const flow = useRef<FlowV1 | null>(null);
