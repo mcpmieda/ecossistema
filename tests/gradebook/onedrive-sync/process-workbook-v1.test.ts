@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { isGradebookImportDiagnosticsAuditRequestV1 } from '../../../shared/gradebook-contracts/imports/import-diagnostics-v1';
 import type { GradebookImportPersistenceResponseV9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
+import { SOURCE_CELL_MAP_V1 } from '../../../shared/gradebook-contracts/source/source-contract-v1';
+import { InvalidImportDiagnosticsSnapshotV1 } from '../../../server/gradebook/application/import/import-diagnostics-snapshot-v1';
 import type { GradebookPostgresDatabaseV1 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { WorkbookTooLargeError } from '../../../server/gradebook/onedrive-sync/graph-drive-v1';
 import {
@@ -213,6 +216,39 @@ describe('one sync read', () => {
     expect(same.audits[0]!.diagnostics.map((item) => item.code)).not.toContain(
       'student-name-mismatch',
     );
+  });
+
+  it('a class label longer than the Auditoria keeps is cut there: the Auditoria is still written (audit BUG-061)', async () => {
+    const workbook = structuredClone(
+      WORKBOOK_READER_EQUIVALENCE_CASES_V1.find((item) => item.id === 'teacher')!.workbook,
+    );
+    const classCell = SOURCE_CELL_MAP_V1.metadata.classGroup;
+    for (const name of workbook.SheetNames) {
+      const sheet = workbook.Sheets[name] as Record<string, { v?: unknown }>;
+      if (sheet[classCell]?.v === '6A') sheet[classCell] = { v: 'TURMA SINTÉTICA SEM CÓDIGO XY' };
+    }
+    const { ports, audits, persisted } = portsV1({
+      bytes: writeRealWorkbookV1(xlsx, workbook, 'xlsb'),
+      relation: new Map([['7B|1', 'PESSOA SINTÉTICA']]),
+    });
+    // Like the real snapshot: an item outside the Auditoria contract refuses the whole snapshot.
+    const strict: ProcessWorkbookPortsV1 = {
+      ...ports,
+      services: {
+        ...ports.services!,
+        recordAudit: async (database, audit) => {
+          if (!isGradebookImportDiagnosticsAuditRequestV1(audit))
+            throw new InvalidImportDiagnosticsSnapshotV1();
+          await ports.services!.recordAudit(database, audit);
+        },
+      },
+    };
+    const result = await processWorkbookV1(input, strict);
+    expect(result.code).not.toBe('AUDIT-INVALID');
+    const missing = audits[0]!.diagnostics.find((item) => item.code === 'student-not-in-relation');
+    expect((missing as { classCode?: string } | undefined)?.classCode).toHaveLength(24);
+    // The class is not in the Relação: the database refuses it, as in the manual import.
+    expect(persisted).toHaveLength(1);
   });
 
   it('separates a download failure, a file too large and an unreadable file', async () => {

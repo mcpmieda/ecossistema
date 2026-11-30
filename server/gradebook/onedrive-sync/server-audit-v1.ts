@@ -322,7 +322,7 @@ export function relationReviewItemsV1(
       code: 'class-move-review' as const,
       message: text.message,
       recommendedAction: action,
-      classCode: origin.classCode.slice(0, 24),
+      classCode: origin.classCode,
       studentNumber: origin.number,
       fieldKind: 'student' as const,
       // Where this student may have gone: the system does not guess which one.

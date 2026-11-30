@@ -9,9 +9,9 @@ O Worker `notas-onedrive-sync` lê as planilhas de notas dos professores na past
 3. A leitura grava primeiro a Auditoria (com a origem `onedrive:<id do item>`, para não apagar a de outra planilha de mesmo nome; #1462) e depois as notas. Pelo bloqueio parcial (BN-DEC-045), um problema segura só a nota, o resultado ou a turma afetada; o resto é lançado.
 4. Depois de gravar, o Portal recebe o aviso ao vivo; a publicação continua sendo decidida na tela de publicação.
 5. Rede de segurança: *delta* de hora em hora (a cada minuto se o webhook não estiver ativo) e conferência completa da pasta às 03:00.
-6. Disjuntor: 5 leituras de planilha com falha seguidas pausam a leitura por 15 minutos. Erro ao listar o OneDrive só espera 1 min (ou o `Retry-After`) e não conta para o disjuntor; uma leitura que desiste de esperar a vez de gravar (`WRITE-QUEUE-DEADLINE`) também não conta.
+6. Disjuntor: 5 leituras de planilha com falha seguidas pausam a leitura por 15 minutos. Erro ao listar o OneDrive só espera 1 min (ou o `Retry-After`) e não conta para o disjuntor; uma leitura que desiste de esperar a vez de gravar (`WRITE-QUEUE-DEADLINE`) também não conta. Durante o disjuntor ou a espera da Graph o coordenador só acorda no fim deles (e no fim das leituras em andamento); um arquivo removido da pasta nunca o acorda nem volta à fila por "Ler agora" (auditoria BUG-012).
 7. Cursor do delta recusado pela Microsoft (410) ou antigo demais: a leitura volta a listar as fontes a partir do cursor atual (`delta-resync`). Religar a leitura também começa do cursor atual.
-8. A Relação só é gravada quando vem de uma fonte de arquivo único; uma Relação dentro de uma pasta de planilhas fica `ignored` com `RELATION-OUTSIDE-SOURCE`.
+8. A Relação só é gravada quando vem de uma fonte de arquivo único; uma Relação dentro de uma pasta de planilhas fica `ignored` com `RELATION-OUTSIDE-SOURCE`. Ela não é baixada de novo a cada conferência: só volta a ser lida quando muda ou quando passa a vir por outra fonte (por exemplo, cadastrada como fonte de arquivo único; auditoria DES-020).
 
 Apagar um arquivo da pasta **não apaga notas**: o arquivo só fica marcado como removido. Ele aparece como "Removido da pasta" por 30 dias e depois a conferência das 03:00 apaga o registro (auditoria BD-013); uma planilha com vínculos que sai da pasta deixa o registro na hora, porque o painel já não a mostrava. Se o arquivo voltar, é lido inteiro.
 
@@ -25,13 +25,28 @@ O Worker começa **desligado**. Toda a operação fica no Centro de Administraç
 
 1. **Fontes de leitura:** "Adicionar fonte" navega no OneDrive da secretaria e escolhe uma pasta inteira (com prévia: quantas planilhas, uma leitura de teste sem gravar e o teste do aviso da Graph) ou um arquivo só, como a Relação. Cada fonte fica ligada a um ano letivo e é guardada pelo ID da Graph (renomear não quebra nada). Todas as fontes são lidas do mesmo jeito; para um ano parar de ser lido, remova as fontes dele. Remover uma fonte não apaga notas.
 2. **Ligar, desligar, pausar, retomar e "Conferir tudo agora".**
-3. **Ajustes:** espera depois do salvamento (padrão 0 s) e arquivos em paralelo (padrão 6).
+3. **Ajustes:** leituras ao mesmo tempo, ajustadas pela própria leitura (até 6).
 4. **Planilhas:** situação de cada arquivo, horários, tempo de leitura, tempo do salvamento ao lançamento e "Ler de novo".
 5. **Histórico de alterações:** quem mudou o quê e quando.
 
 O Pages confere a sessão de administrador e chama o Worker pela ligação `NOTAS_SYNC_SERVICE` (entrada `NotasSyncAdminV1`). O Worker não tem nenhuma rota pública de operação; a única rota pública recebe os avisos da Graph.
 
 Ao ligar pela primeira vez, ou depois de trocar a pasta, todas as planilhas da pasta são lidas e lançadas uma vez (como uma importação completa).
+
+## Retiradas e ajustes da auditoria (30/11/2026)
+
+Peças sem uso retiradas do contrato `shared/gradebook-contracts/onedrive-sync/onedrive-sync-contract-v1.ts` e do coordenador (decisão D19 do responsável; auditoria ENX-056 e ENX-140):
+
+- comando `set-folder` (o painel antigo de uma pasta por ano; o painel atual só usa `add-source`) e campo `folders` do status, que só repetia `sources`;
+- `sources`, `parallelCeiling` e `links` passam a ser obrigatórios no status: o coordenador sempre os envia;
+- migração do estado de antes das fontes (meta `folders`/`activeYear` → `sources`) e leitura da meta `location` do primeiro painel: o coordenador atual já tem `sources` gravado. Se só existisse `location`, o `driveId` é resolvido de novo na primeira consulta ao OneDrive;
+- código do primeiro coordenador (`RETIRED_COORDINATOR_NAME_V1`, `eraseRetired`).
+
+Os rótulos de Histórico das ações antigas (`set-folder`, `set-wait`, `set-parallel`) ficam na tela até os eventos expirarem (30 dias, `EVENT_MAX_AGE_MS_V1`).
+
+Na publicação, o Worker sai antes das Pages: por cerca de um minuto, um painel ainda na versão anterior pode mostrar "A leitura automática não respondeu agora" até a versão nova chegar.
+
+Outros ajustes: a prévia da pasta e o coordenador leem `NOTAS_MAX_WORKBOOK_BYTES` pela mesma regra (inteiro positivo, senão 8 MiB; MAN-091); o seletor de pastas lista cada pasta uma vez só na Graph (DES-047); o teste do aviso da Graph só depende da criação da assinatura, e uma falha ao apagá-la fica no log `notas-sync-webhook-test-delete-failed` (BUG-114); falhas do painel ficam no log `notas-sync-admin-failed` com a ação e o status da Graph (BUG-115); os achados que o servidor acrescenta à Auditoria são cortados aos limites do contrato da Auditoria como os do leitor (BUG-061).
 
 ## Segredos
 
@@ -48,7 +63,7 @@ Medido em produção: uma leitura gastava 11–15 s, sendo mais de 70% no banco 
 - **Memória da última gravação:** o coordenador guarda, por planilha, uma impressão digital da Auditoria e de cada turma/disciplina gravada. A Auditoria só é regravada se mudou, e só as turmas/disciplinas que mudaram são enviadas (no V9, uma oferta fora do pedido fica como está). Sem mudança, o banco nem é tocado. "Ler agora" e a conferência noturna apagam a memória: a próxima leitura grava tudo.
 - **Relação em paralelo:** a conexão e a consulta da Relação começam junto com o download.
 - **Gravações em fila:** a Auditoria usa um bloqueio por ano no banco. Pelo Hyperdrive, o tempo de espera pedido na conexão não vale, então a gravação que encontra o bloqueio ocupado (`55P03`, `40P01`, `40001`) é repetida até 6 vezes com espera crescente. Cada gravação é uma transação inteira, então repetir é seguro.
-- **Distância do banco:** o banco fica em São Paulo. O leitor roda onde o coordenador está: o primeiro coordenador nasceu em San José (EUA); o atual (`notas-onedrive-sync-sam`, `locationHint: "sam"`) ficou em Miami. Fixar a região do worker (`placement targeted`) não valeu nem por RPC nem por `SELF.fetch` (medido em 13/11/2026). O primeiro coordenador (`notas-onedrive-sync`) se apaga sozinho ao acordar; a constante que o reconhece pode sair depois que ele sumir.
+- **Distância do banco:** o banco fica em São Paulo. O leitor roda onde o coordenador está: o primeiro coordenador nasceu em San José (EUA); o atual (`notas-onedrive-sync-sam`, `locationHint: "sam"`) ficou em Miami. Fixar a região do worker (`placement targeted`) não valeu nem por RPC nem por `SELF.fetch` (medido em 13/11/2026). O primeiro coordenador (`notas-onedrive-sync`) já se apagou; o código que o reconhecia saiu em 30/11/2026 (auditoria ENX-056).
 - **Testado sem ganho (desfeito):** comandos sem nome no banco (`prepare: false`) e região fixa do worker.
 - **Desligado ou pausado:** arquivos pendentes não acordam mais o coordenador.
 - O log `notas-sync-stages` mostra o tempo de cada etapa.

@@ -8,7 +8,9 @@ import {
   PT_BR_UP_TO_1_DECIMAL_V1,
   PT_BR_UP_TO_2_DECIMALS_V1,
   PT_BR_UP_TO_3_DECIMALS_V1,
+  schoolClockOfV1,
   schoolDateTimeTextV1,
+  schoolInstantOfV1,
   schoolIsoDateV1,
   schoolShortDateMediumTimeTextV1,
   schoolShortDateTimeTextV1,
@@ -124,6 +126,21 @@ describe('datas pt-BR com DateTimeFormat reutilizado', () => {
     expect(schoolIsoDateV1()).toBe(
       new Intl.DateTimeFormat('en-CA', { timeZone: SCHOOL_TIME_ZONE_V1 }).format(new Date()),
     );
+  });
+
+  it('relógio da escola: data, segundos desde a meia-noite e o instante de volta (auditoria MAN-032)', () => {
+    expect(schoolClockOfV1(Date.parse('2026-11-25T02:59:59Z'))).toEqual({
+      date: '2026-11-24',
+      seconds: 86_399,
+    });
+    expect(schoolClockOfV1(Date.parse('2026-11-25T03:00:00Z'))).toEqual({
+      date: '2026-11-25',
+      seconds: 0,
+    });
+    expect(schoolInstantOfV1('2026-11-25T00:00:00')).toBe(Date.parse('2026-11-25T03:00:00Z'));
+    expect(schoolInstantOfV1('2026-12-31T23:59:59')).toBe(Date.parse('2027-01-01T02:59:59Z'));
+    expect(schoolInstantOfV1('2026-02-30T00:00:00')).toBeNaN();
+    expect(schoolInstantOfV1('não é data')).toBeNaN();
   });
 
   it('fuso do aparelho: igual ao formatter montado por chamada', () => {

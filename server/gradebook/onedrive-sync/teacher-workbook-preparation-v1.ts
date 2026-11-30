@@ -39,13 +39,10 @@ export type TeacherWorkbookPreparationV1 =
       readonly summary: PreparationSummaryV1;
     };
 
+/** What the panel's preview shows of a test read: its time and how many diagnostics it found. */
 export type PreparationSummaryV1 = {
-  readonly bytes: number;
-  readonly readMs: number;
   readonly prepareMs: number;
   readonly diagnostics: number;
-  readonly blocking: number;
-  readonly requestBytes: number;
 };
 
 export async function prepareTeacherWorkbookV1(input: {
@@ -69,18 +66,10 @@ export async function prepareTeacherWorkbookV1(input: {
       yieldBeforeRecognition: async () => {},
     },
   );
-  const readMs = now() - started;
-  const base = {
-    bytes: input.bytes.byteLength,
-    readMs,
-    diagnostics: 0,
-    blocking: 0,
-    requestBytes: 0,
-  };
   const success = batch.successes[0];
   if (!success) {
     const code = batch.failureDetails[0]?.diagnostic.code ?? 'WORKBOOK-RECOGNITION-FAILED';
-    return { outcome: 'unreadable', code, summary: { ...base, prepareMs: now() - started } };
+    return { outcome: 'unreadable', code, summary: { prepareMs: now() - started, diagnostics: 0 } };
   }
   const diagnostics = collectGradebookImportDiagnosticsV1(success);
   const blocking = blockingGradebookImportDiagnosticsV1(diagnostics).length;
@@ -91,12 +80,7 @@ export async function prepareTeacherWorkbookV1(input: {
     request = createGradebookCanonicalImportRequestV9(success);
   } catch {
     // Same rule as the browser: nothing that the builder refuses is ever persisted.
-    const summary = {
-      ...base,
-      diagnostics: diagnostics.length,
-      blocking,
-      prepareMs: now() - started,
-    };
+    const summary = { prepareMs: now() - started, diagnostics: diagnostics.length };
     if (blocking > 0) return { outcome: 'blocked', audit, summary };
     return { outcome: 'unreadable', code: 'CANONICAL-REJECTED', summary };
   }
@@ -110,12 +94,6 @@ export async function prepareTeacherWorkbookV1(input: {
     request,
     audit,
     studentNames,
-    summary: {
-      ...base,
-      diagnostics: diagnostics.length,
-      blocking,
-      requestBytes: new TextEncoder().encode(JSON.stringify(request)).byteLength,
-      prepareMs: now() - started,
-    },
+    summary: { prepareMs: now() - started, diagnostics: diagnostics.length },
   };
 }

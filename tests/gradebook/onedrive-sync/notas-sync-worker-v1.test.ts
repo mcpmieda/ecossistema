@@ -6,10 +6,23 @@ import {
 } from '../../../server/gradebook/onedrive-sync/links/link-rules-v1';
 import type { LinkRefreshResultV1 } from '../../../server/gradebook/onedrive-sync/links/run-link-refresh-v1';
 import {
+  DEFAULT_SYNC_SETTINGS_V1,
   newSyncFileV1,
   observeFileV1,
   type SyncFileV1,
 } from '../../../server/gradebook/onedrive-sync/sync-rules-v1';
+
+const graph = vi.hoisted(() => ({
+  graphDriveIdV1: vi.fn(),
+  graphFolderChildrenV1: vi.fn(),
+  graphFolderWorkbooksV1: vi.fn(),
+  graphCreateDriveSubscriptionV1: vi.fn(),
+  graphDeleteSubscriptionV1: vi.fn(),
+}));
+vi.mock('../../../server/gradebook/onedrive-sync/graph-drive-v1', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  ...graph,
+}));
 
 vi.mock('cloudflare:workers', () => ({
   WorkerEntrypoint: class {
@@ -30,7 +43,7 @@ const {
   runPortalScheduledV1,
   sameSecretV1,
 } = await import('../../../workers/notas-onedrive-sync/index');
-const { NotasSyncCoordinatorV1, readFileForTestsV1, runsOlderCodeV1 } =
+const { NotasSyncCoordinatorV1, maxWorkbookBytesV1, readFileV1, runsOlderCodeV1 } =
   await import('../../../server/gradebook/onedrive-sync/sync-coordinator-v1');
 type Env = Parameters<typeof handleNotificationV1>[1];
 
@@ -38,11 +51,13 @@ function coordinatorMock() {
   const status = {
     settings: { enabled: false, paused: false, maxParallel: 6 },
     activeYear: null,
-    folders: [],
+    sources: [],
+    parallelCeiling: 6,
     breakerUntil: null,
     webhook: { active: false, expiresAt: null },
     lastDeltaAt: null,
     files: [],
+    links: { enabled: false, targets: [], files: [] },
     events: [],
   };
   const stub = {
@@ -170,12 +185,37 @@ describe('Notas OneDrive sync Worker', () => {
     });
   });
 
-  it('admin entry: a coordinator failure is reported as unavailable', async () => {
+  it('admin entry: a coordinator failure is reported as unavailable, and logged', async () => {
     const { stub, namespace } = coordinatorMock();
     stub.status.mockRejectedValueOnce(new Error('down'));
-    expect(
-      await handleAdminV1(envV1({ NOTAS_SYNC: namespace as never }), admin, { action: 'status' }),
-    ).toMatchObject({ state: 'unavailable' });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      expect(
+        await handleAdminV1(envV1({ NOTAS_SYNC: namespace as never }), admin, { action: 'status' }),
+      ).toMatchObject({ state: 'unavailable' });
+      expect(error).toHaveBeenCalledWith(
+        expect.stringContaining('"event":"notas-sync-admin-failed"'),
+      );
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('"action":"status"'));
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it('admin entry: the folder picker lists a folder once (sub-folders and workbooks)', async () => {
+    graph.graphDriveIdV1.mockResolvedValueOnce('d');
+    graph.graphFolderChildrenV1.mockResolvedValueOnce({
+      folders: [{ id: 'f1', name: 'PASTA SINTÉTICA', childFolders: 0 }],
+      workbooks: [{ id: 'w1', name: 'SINTETICO.xlsb', size: 10 }],
+    });
+    expect(await handleAdminV1(envV1(), admin, { action: 'folders', parentId: null })).toEqual({
+      contractVersion: 1,
+      state: 'folders',
+      parentId: null,
+      folders: [{ id: 'f1', name: 'PASTA SINTÉTICA', childFolders: 0 }],
+      files: [{ id: 'w1', name: 'SINTETICO.xlsb', size: 10 }],
+    });
+    expect(graph.graphFolderChildrenV1).toHaveBeenCalledWith(expect.anything(), 'd', null);
   });
 
   it('runs the coordinator tick on the cron', async () => {
@@ -289,9 +329,9 @@ describe('read through the public address (next to the database)', () => {
   it('the coordinator reads through the public address when it can', async () => {
     const reader = self();
     const publicFetch = vi.fn(async () => Response.json(result));
-    expect(
-      await readFileForTestsV1(env(reader), input, publicFetch as unknown as typeof fetch),
-    ).toEqual(result);
+    expect(await readFileV1(env(reader), input, publicFetch as unknown as typeof fetch)).toEqual(
+      result,
+    );
     expect(publicFetch).toHaveBeenCalledWith(
       `${origin}/ler`,
       expect.objectContaining({ method: 'POST' }),
@@ -302,16 +342,16 @@ describe('read through the public address (next to the database)', () => {
   it('falls back to SELF only when the public read was refused before reading', async () => {
     const reader = self();
     const refused = vi.fn(async () => new Response(null, { status: 401 }));
-    expect(
-      (await readFileForTestsV1(env(reader), input, refused as unknown as typeof fetch)).code,
-    ).toBe('SELF');
+    expect((await readFileV1(env(reader), input, refused as unknown as typeof fetch)).code).toBe(
+      'SELF',
+    );
     const failed = vi.fn(async () => new Response(null, { status: 500 }));
-    await expect(
-      readFileForTestsV1(env(self()), input, failed as unknown as typeof fetch),
-    ).rejects.toThrow('http-500');
+    await expect(readFileV1(env(self()), input, failed as unknown as typeof fetch)).rejects.toThrow(
+      'http-500',
+    );
     const noToken = self();
     expect(
-      (await readFileForTestsV1({ SELF: noToken }, input, refused as unknown as typeof fetch)).code,
+      (await readFileV1({ SELF: noToken }, input, refused as unknown as typeof fetch)).code,
     ).toBe('SELF');
   });
 });
@@ -576,5 +616,90 @@ describe('records of workbooks with links that left (audit BD-013)', () => {
     save({ ...link, removed: true, state: 'idle' });
     save({ ...link, removed: true, state: 'pending' });
     expect(statements).toEqual(['INSERT', 'INSERT', 'DELETE', 'DELETE']);
+  });
+});
+
+describe('preview of a folder: the Graph notice test', () => {
+  const preview = (extra: Partial<Env> = {}) =>
+    handleAdminV1(envV1({ NOTAS_SYNC_PUBLIC_URL: origin, ...extra }), admin, {
+      action: 'preview',
+      folderId: 'x',
+      testWebhook: true,
+    });
+  const accepted = async (answer: Promise<unknown>) =>
+    ((await answer) as { preview: { webhook: { accepted: boolean | null } } }).preview.webhook
+      .accepted;
+
+  it('a subscription Graph accepted is "aceito" even when deleting it fails, and that is logged', async () => {
+    graph.graphDriveIdV1.mockResolvedValue('d');
+    graph.graphFolderWorkbooksV1.mockResolvedValue([]);
+    graph.graphCreateDriveSubscriptionV1.mockResolvedValueOnce({
+      id: 's',
+      expirationDateTime: '2026-11-30T12:00:00Z',
+    });
+    graph.graphDeleteSubscriptionV1.mockRejectedValueOnce(new Error('Graph request failed (500)'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      expect(await accepted(preview())).toBe(true);
+      expect(graph.graphDeleteSubscriptionV1).toHaveBeenCalledWith(expect.anything(), 's');
+      expect(error).toHaveBeenCalledWith(
+        expect.stringContaining('notas-sync-webhook-test-delete-failed'),
+      );
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it('a subscription Graph refused is "recusado"; without the public address it is not tested', async () => {
+    graph.graphDriveIdV1.mockResolvedValue('d');
+    graph.graphFolderWorkbooksV1.mockResolvedValue([]);
+    graph.graphCreateDriveSubscriptionV1.mockRejectedValueOnce(
+      new Error('Graph request failed (400)'),
+    );
+    expect(await accepted(preview())).toBe(false);
+    expect(await accepted(preview({ NOTAS_SYNC_PUBLIC_URL: undefined }))).toBeNull();
+  });
+});
+
+describe('workbook size limit (NOTAS_MAX_WORKBOOK_BYTES)', () => {
+  it('the preview and the coordinator read it the same way: a positive whole number, else 8 MiB', () => {
+    expect(maxWorkbookBytesV1('8388608')).toBe(8_388_608);
+    expect(maxWorkbookBytesV1('1e3')).toBe(1000);
+    for (const value of ['-1', '0', '0.5', 'abc', '', undefined])
+      expect(maxWorkbookBytesV1(value), String(value)).toBe(8 * 1024 * 1024);
+  });
+});
+
+describe('"Ler agora" on a workbook that left its folder (audit BUG-012)', () => {
+  it('is not put back in line: nothing would ever read it', async () => {
+    const removed: SyncFileV1 = {
+      ...newSyncFileV1({
+        id: 'w1',
+        name: 'NOTAS SINTETICAS.xlsb',
+        size: 10,
+        modifiedAt: 't1',
+        hash: 'h1',
+        deleted: false,
+      }),
+      removed: true,
+    };
+    const saveFile = vi.fn();
+    const proto = NotasSyncCoordinatorV1.prototype as unknown as Record<string, unknown>;
+    const self = {
+      settings: () => DEFAULT_SYNC_SETTINGS_V1,
+      file: () => removed,
+      saveFile,
+      event: vi.fn(),
+      wakeAt: vi.fn(async () => undefined),
+      status: () => ({}),
+    };
+    const control = (proto.control as (...args: unknown[]) => Promise<unknown>).bind(self);
+    await control({ action: 'read-now', fileId: 'w1' }, admin);
+    expect(saveFile).not.toHaveBeenCalled();
+    self.file = () => ({ ...removed, removed: false });
+    await control({ action: 'read-now', fileId: 'w1' }, admin);
+    expect(saveFile).toHaveBeenCalledWith(
+      expect.objectContaining({ state: 'pending', processedHash: null }),
+    );
   });
 });

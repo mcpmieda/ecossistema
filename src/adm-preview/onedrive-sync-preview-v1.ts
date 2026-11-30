@@ -34,17 +34,6 @@ const empty = new URLSearchParams(window.location.search).get('onedrive') === 'v
 const status: OneDriveSyncStatusV1 = {
   settings: { enabled: !empty, paused: false, maxParallel: 6 },
   activeYear: empty ? null : 2026,
-  folders: empty
-    ? []
-    : [
-        {
-          year: 2026,
-          folderId: 'folder-2026',
-          folderPath: 'PEDAGÓGICO/CONTROLE DE NOTAS/CONTROLE DE NOTAS 2026',
-          setBy: 'Preview Local',
-          setAt: minutes(60 * 24),
-        },
-      ],
   sources: empty
     ? []
     : [
@@ -116,6 +105,12 @@ const status: OneDriveSyncStatusV1 = {
     : [
         { at: minutes(3), kind: 'webhook-subscribed', actor: null, detail: '{}' },
         {
+          at: minutes(20),
+          kind: 'control',
+          actor: 'Preview Local',
+          detail: JSON.stringify({ action: 'reread-year', year: 2026 }),
+        },
+        {
           at: minutes(60 * 24),
           kind: 'control',
           actor: 'Preview Local',
@@ -126,9 +121,9 @@ const status: OneDriveSyncStatusV1 = {
           kind: 'control',
           actor: 'Preview Local',
           detail: JSON.stringify({
-            action: 'set-folder',
+            action: 'add-source',
             year: 2026,
-            folderPath: 'PEDAGÓGICO/CONTROLE DE NOTAS/CONTROLE DE NOTAS 2026',
+            path: 'PEDAGÓGICO/CONTROLE DE NOTAS/CONTROLE DE NOTAS 2026',
           }),
         },
       ],
@@ -186,17 +181,6 @@ function control(command: Record<string, unknown>): void {
   if (action === 'disable') status.settings.enabled = false;
   if (action === 'pause') status.settings.paused = true;
   if (action === 'resume') status.settings.paused = false;
-  if (action === 'set-folder') {
-    const folder = {
-      year: Number(command.year),
-      folderId: String(command.folderId),
-      folderPath: String(command.folderPath),
-      setBy: 'Preview Local',
-      setAt: Date.now(),
-    };
-    status.folders = [folder, ...status.folders.filter((item) => item.year !== folder.year)];
-    status.activeYear = folder.year;
-  }
   if (action === 'add-source') {
     const source = {
       itemId: String(command.itemId),
@@ -206,14 +190,11 @@ function control(command: Record<string, unknown>): void {
       setBy: 'Preview Local',
       setAt: Date.now(),
     };
-    status.sources = [
-      ...(status.sources ?? []).filter((item) => item.itemId !== source.itemId),
-      source,
-    ];
+    status.sources = [...status.sources.filter((item) => item.itemId !== source.itemId), source];
   }
   if (action === 'remove-source')
-    status.sources = (status.sources ?? []).filter((item) => item.itemId !== command.itemId);
-  if (status.links) controlLinks(status.links, action, command);
+    status.sources = status.sources.filter((item) => item.itemId !== command.itemId);
+  controlLinks(status.links, action, command);
   status.events = [
     { at: Date.now(), kind: 'control', actor: 'Preview Local', detail: JSON.stringify(command) },
     ...status.events,

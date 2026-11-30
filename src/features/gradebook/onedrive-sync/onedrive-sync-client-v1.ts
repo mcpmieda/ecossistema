@@ -37,9 +37,12 @@ export async function requestOneDriveSyncV1(
   let value: unknown;
   try {
     value = await response.json();
-  } catch {
+  } catch (cause) {
+    // Aborted while the body was read: rejected like an abort before the answer, never 'unavailable'.
+    if (signal?.aborted) throw cause;
     return fallback('unavailable');
   }
+  signal?.throwIfAborted();
   const parsed = oneDriveSyncResponseSchemaV1.safeParse(value);
   return parsed.success ? parsed.data : fallback('unavailable');
 }
