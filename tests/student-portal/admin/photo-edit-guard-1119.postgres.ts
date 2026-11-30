@@ -123,16 +123,24 @@ beforeAll(async () => {
     END LOOP;
   END $$;
   CREATE SCHEMA gradebook;
-  CREATE TABLE gradebook.student_identity(id uuid PRIMARY KEY);`,
+  CREATE TABLE gradebook.student_identity(id uuid PRIMARY KEY);
+  CREATE TABLE gradebook.aluno(id integer PRIMARY KEY,ano integer,student_uid uuid REFERENCES gradebook.student_identity(id));
+  CREATE SCHEMA student_portal;
+  CREATE TABLE student_portal.account(id uuid PRIMARY KEY,academic_year integer,student_uid uuid REFERENCES gradebook.student_identity(id));`,
     [],
     { prepare: false },
   );
   const connection = await db.reserve();
   try {
+    // Production's photo schema: every migration, not the early write journal alone.
     for (const file of [
       '0001_private_delivery_v1.sql',
       '0002_write_journal_v1.sql',
+      '0003_runtime_catalog_v1.sql',
       '0004_resumable_payload_v1.sql',
+      '0005_supabase_storage_v1.sql',
+      '0006_drop_legacy_profile_photo_v1.sql',
+      '0007_drop_write_audit_inline_image_v1.sql',
     ])
       await connection.unsafe(readFileSync('migrations/student-photos/' + file, 'utf8'), [], {
         prepare: false,
