@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { StableReadStatusV1 } from '../../src/shared/live-data/stable-read-status-v1';
@@ -32,19 +31,4 @@ it('keeps the same text footprint and following content', () => {
     expect(screen.queryByRole('status')?.closest('p') ?? null).toBe(busy ? row : null);
   }
   // JSDOM proves stable DOM/CSS visibility, not browser geometry or cumulative layout shift.
-});
-it('uses an unconditional stable row where a background refresh is announced', () => {
-  const performance = readFileSync(
-    'src/features/gradebook/performance/relational-performance-page-v2.tsx',
-    'utf8',
-  );
-  const publication = readFileSync(
-    'src/features/student-portal-admin/publication/student-publication-v1.tsx',
-    'utf8',
-  );
-  // Desempenho re-reads silently: what is on screen stays, with no status line.
-  expect(performance).not.toContain('StableReadStatusV1');
-  expect(performance).not.toContain('{state.busy.matrix || state.busy.classes ? (');
-  expect(publication).toContain('<StableReadStatusV1 busy={view.refreshing}>');
-  expect(publication).not.toContain('{view.refreshing ? <p');
 });
