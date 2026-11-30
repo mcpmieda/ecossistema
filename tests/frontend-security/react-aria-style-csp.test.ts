@@ -43,3 +43,10 @@ it("allows React Aria's injected pressable style by its exact hash, and nothing 
     expect(policy, where).not.toContain('unsafe-inline');
   }
 });
+
+it('keeps the static error page inside the same policy (no inline style or script)', () => {
+  const page = readFileSync('public/404.html', 'utf8');
+  expect(page).not.toMatch(/<style|\sstyle=|<script(?![^>]*\ssrc=)/u);
+  expect(page).toContain('<link rel="stylesheet" href="/404.css" />');
+  expect(readFileSync('public/404.css', 'utf8')).toContain('main {');
+});

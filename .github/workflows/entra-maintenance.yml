@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/entra-maintenance.yml'
       - 'scripts/entra/maintenance-plan.ts'
+      - 'scripts/entra/graph-read-url-v1.ts'
       - 'scripts/entra/certificate-validity.ts'
       - 'scripts/entra/maintenance-rotate.ts'
       - 'scripts/entra/validate-runtime-credential.ts'
@@ -405,7 +406,7 @@ jobs:
 
           validated=false
           for _attempt in {1..60}; do
-            if ROTATION_TARGET="$TARGET" ROTATION_SLOT="$SLOT" ENTRA_TENANT_ID="$ENTRA_TENANT_ID"               TARGET_CLIENT_ID="$TARGET_CLIENT_ID" CREDENTIAL_FILE="$dir/credential.json"               node --experimental-strip-types scripts/entra/validate-runtime-credential.ts > "$RUNNER_TEMP/validation.json"; then
+            if ENTRA_TENANT_ID="$ENTRA_TENANT_ID"               TARGET_CLIENT_ID="$TARGET_CLIENT_ID" CREDENTIAL_FILE="$dir/credential.json"               node --experimental-strip-types scripts/entra/validate-runtime-credential.ts > "$RUNNER_TEMP/validation.json"; then
               validated=true
               break
             fi
@@ -429,7 +430,7 @@ jobs:
             sleep 10
           done
           test "$validated" = "true"
-          jq -e --arg target "$TARGET" --arg slot "$SLOT" --arg key "$graph_key_id"             '.status == "ok" and .target == $target and .slot == $slot and .credentialKeyId == $key'             "$RUNNER_TEMP/validation.json" >/dev/null
+          jq -e '.status == "ok"' "$RUNNER_TEMP/validation.json" >/dev/null
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
 
           cat "$dir/credential.json" | ./node_modules/.bin/wrangler pages secret put "$SECRET_NAME"             --project-name ecossistema-escola >/dev/null

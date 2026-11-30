@@ -113,8 +113,10 @@ existentes Web para a transação exclusiva. Não usa PROD_DB como fallback nem 
 grants SQL. Verifica schema e privilégios antes de oferecer ativação. Retirada
 própria usa somente o store e a sessão existente. COLLECTOR_DB aponta para o
 Hyperdrive exclusivo 74fa00272a0b420582ccb5e55be6356f, collector_runtime, cache
-desligado e TLS require. O limite Hyperdrive de 5 conexões é soft; a role também
-possui CONNECTION LIMIT 5. Nenhum recurso existente foi reaproveitado como acesso
+desligado e TLS require. O limite Hyperdrive de 5 conexões é soft e cada deploy do Centro o
+confere, com o cache, em `scripts/hyperdrive-production-v1.ts` (só verifica; não corrige este
+Hyperdrive); a role possui CONNECTION LIMIT 8 (migration collector 0014, #1484), com 3 conexões de
+folga. Nenhum recurso existente foi reaproveitado como acesso
 amplo. O cliente postgres 3.4.9 mantém prepared statements para Hyperdrive.
 
 O responsável forneceu evidência visual autenticada do Dashboard com Deploy to

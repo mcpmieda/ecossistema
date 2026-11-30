@@ -131,10 +131,10 @@ describe('Maintenance certificate rotation', () => {
       target: 'web',
       slot: 'A',
       previousActiveSlot: 'B',
-      previousActiveKeyId: OLD_B,
-      staleSameSlotKeyId: OLD_A,
       newGraphKeyId: REASSIGNED_NEW_A,
     });
+    expect(result).not.toHaveProperty('previousActiveKeyId');
+    expect(result).not.toHaveProperty('staleSameSlotKeyId');
     expect(state.keys()).toHaveLength(3);
     expect(state.keys().map((value) => value.displayName)).toEqual([
       'automatic-web-slot-A-2026-08-24T16:00:05.533Z',
@@ -159,6 +159,33 @@ describe('Maintenance certificate rotation', () => {
       startDateTime: '2026-09-19T13:00:00.000Z',
       endDateTime: '2027-03-18T13:00:00.000Z',
     });
+  });
+
+  it('waits for Graph reads to show the added certificate before reporting its key id', async () => {
+    const state = statefulFetcher(
+      [
+        key(OLD_A, 'A', '2026-08-24T16:00:05.533Z', 'old-a'),
+        key(OLD_B, 'B', '2026-08-24T16:02:00.054Z', 'old-b'),
+      ],
+      { staleReadsAfterPatch: 6 },
+    );
+    const pause = vi.fn(async () => undefined);
+
+    const result = await addRotationCertificate({
+      accessToken: TOKEN,
+      target: 'web',
+      slot: 'A',
+      objectId: WEB_OBJECT_ID,
+      certificateDerBase64: Buffer.from('NEW-CERT').toString('base64'),
+      displayName: 'automatic-web-slot-A-2026-09-19T13:00:00.000Z',
+      startDateTime: '2026-09-19T13:00:00.000Z',
+      endDateTime: '2027-03-18T13:00:00.000Z',
+      fetcher: state.fetcher,
+      pause,
+    });
+
+    expect(result.newGraphKeyId).toBe(REASSIGNED_NEW_A);
+    expect(pause).toHaveBeenCalledTimes(6);
   });
 
   it('fails closed if the requested slot is currently active', async () => {

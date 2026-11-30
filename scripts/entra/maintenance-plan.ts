@@ -1,21 +1,9 @@
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { graphReadUrlV1 } from './graph-read-url-v1.ts';
+import { ENTRA_TARGETS_V1, ENTRA_UUID_V1 as UUID, graphGetJsonV1 } from './graph-read-url-v1.ts';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const APPLICATION_READWRITE_OWNED_BY = '18a4783c-866b-4cc7-a460-3d5e5662c884';
 const EXPECTED_MAINTENANCE_NAME = 'Ecossistema Maintenance - GitHub OIDC';
-
-const EXPECTED_TARGETS = {
-  web: {
-    appId: '78185e20-c824-4acc-9ccd-41b9f7509a6f',
-    displayName: 'Ecossistema Escolar - Web',
-  },
-  graph: {
-    appId: '7d565352-1f77-4a7c-a4a4-4ae1b55b5c0c',
-    displayName: 'Ecossistema Escolar - Graph Backend',
-  },
-} as const;
 
 type GraphFetcher = typeof fetch;
 type Collection<T> = { value?: T[]; '@odata.nextLink'?: string };
@@ -113,37 +101,19 @@ function requiredUuid(value: string, name: string): string {
   return normalized;
 }
 
-async function graphJson<T>(
+function graphJson<T>(
   fetcher: GraphFetcher,
   token: string,
   path: string,
   stage: string,
 ): Promise<T> {
-  let response: Response;
-  const init: RequestInit = {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/json',
-    },
-    redirect: 'error',
-    signal: AbortSignal.timeout(15_000),
-  };
-  try {
-    // graphReadUrlV1 allows only fixed Graph read paths on the Graph origin.
-    response = await fetcher(graphReadUrlV1(path), init); // NOSONAR
-  } catch {
-    throw new EntraMaintenancePlanError(`${stage}-transport`);
-  }
-  if (!response.ok) {
-    await response.body?.cancel().catch(() => undefined);
-    throw new EntraMaintenancePlanError(stage, response.status);
-  }
-  try {
-    return (await response.json()) as T;
-  } catch {
-    throw new EntraMaintenancePlanError(`${stage}-invalid-json`);
-  }
+  return graphGetJsonV1<T>(
+    fetcher,
+    token,
+    path,
+    stage,
+    (failed, status) => new EntraMaintenancePlanError(failed, status),
+  );
 }
 
 async function readMaintenanceIdentity(
@@ -238,7 +208,7 @@ async function readTarget(
   fetcher: GraphFetcher,
   token: string,
   objectId: string,
-  label: keyof typeof EXPECTED_TARGETS,
+  label: keyof typeof ENTRA_TARGETS_V1,
 ): Promise<MaintenanceTargetPlan> {
   const select = 'id,appId,displayName,keyCredentials,passwordCredentials';
   const app = await graphJson<Application>(
@@ -247,7 +217,7 @@ async function readTarget(
     `/applications/${encodeURIComponent(objectId)}?$select=${encodeURIComponent(select)}`,
     `${label}-application`,
   );
-  const expected = EXPECTED_TARGETS[label];
+  const expected = ENTRA_TARGETS_V1[label];
   if (
     app.id !== objectId ||
     app.appId !== expected.appId ||
