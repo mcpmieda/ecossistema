@@ -947,6 +947,8 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
       now >= this.meta('graphBackoffUntil', 0) && (breakerUntil === null || breakerUntil <= now);
     if (!graphAllowed) return;
     try {
+      // Reads and link refreshes need the drive: resolved before anything else when not kept yet.
+      if (this.driveMissing()) await this.siteDriveId();
       if (this.meta('nightlyRequested', false)) {
         await this.fullCheck(now).catch((cause: unknown) => {
           this.setMeta('nightlyRequested', true);
@@ -979,6 +981,18 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
   /** The drive as already known (resolved once by siteDriveId). */
   private knownDriveId(): string | null {
     return this.meta<string | null>('driveId', null);
+  }
+
+  /**
+   * A source or a links folder is chosen but the drive was never kept (the first panel kept it
+   * only in the retired `location`): nothing is read or refreshed until it is resolved.
+   */
+  private driveMissing(): boolean {
+    return (
+      this.knownDriveId() === null &&
+      (Object.keys(this.sources()).length > 0 ||
+        Object.keys(this.linkSettings().targets).length > 0)
+    );
   }
 
   private async siteDriveId(): Promise<string> {
@@ -1321,14 +1335,19 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
 
   private async scheduleNext(): Promise<void> {
     const now = Date.now();
-    const pendingWork = this.meta('deltaRequested', false) || this.meta('nightlyRequested', false);
+    const pendingWork =
+      this.meta('deltaRequested', false) ||
+      this.meta('nightlyRequested', false) ||
+      this.driveMissing();
     // Off or paused, waiting files do not wake it (only reads still running do); neither do files
-    // startReads would not read (of a source no longer chosen).
+    // startReads would not read (of a source no longer chosen, or before the drive is known: then
+    // its resolution wakes it, after any Graph wait).
     const settings = this.settings();
     const active = settings.enabled && !settings.paused;
+    const ready = active && this.knownDriveId() !== null;
     const sources = this.sources();
     const files = this.files().filter(
-      (file) => file.state === 'reading' || (active && chosenSourceFileV1(file, sources)),
+      (file) => file.state === 'reading' || (ready && chosenSourceFileV1(file, sources)),
     );
     const breakerUntil = this.meta<number | null>('breakerUntil', null);
     const next = nextWakeV1(files, breakerUntil, now);
@@ -1344,7 +1363,7 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
           )
         : null;
     // A link refresh due (or a refresh whose lease may run out) wakes it too, while switched on.
-    const linkAt = active && this.linkSettings().enabled ? nextLinkWakeV1(this.linkFiles()) : null;
+    const linkAt = ready && this.linkSettings().enabled ? nextLinkWakeV1(this.linkFiles()) : null;
     const linksReadyAt = Math.max(now + 1_000, this.meta('linksBackoffUntil', 0));
     const linksResync = this.meta('linksResync', false) || this.meta('linksNightly', false);
     const candidates = [

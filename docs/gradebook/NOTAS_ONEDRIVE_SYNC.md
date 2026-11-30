@@ -39,12 +39,12 @@ Peças sem uso retiradas do contrato `shared/gradebook-contracts/onedrive-sync/o
 
 - comando `set-folder` (o painel antigo de uma pasta por ano; o painel atual só usa `add-source`) e campo `folders` do status, que só repetia `sources`;
 - `sources`, `parallelCeiling` e `links` passam a ser obrigatórios no status: o coordenador sempre os envia;
-- migração do estado de antes das fontes (meta `folders`/`activeYear` → `sources`) e leitura da meta `location` do primeiro painel: o coordenador atual já tem `sources` gravado. Se só existisse `location`, o `driveId` é resolvido de novo na primeira consulta ao OneDrive;
+- migração do estado de antes das fontes (meta `folders`/`activeYear` → `sources`) e leitura da meta `location` do primeiro painel: o coordenador atual já tem `sources` gravado. Um coordenador que guardou o drive só em `location` (sem a meta `driveId`) resolve o `driveId` na Graph na próxima passagem, antes de ler planilhas ou atualizar vínculos; até lá nada é lido e, se a Graph falhar, a nova tentativa espera a pausa da Graph (1 min ou o `Retry-After`), sem alarmes seguidos;
 - código do primeiro coordenador (`RETIRED_COORDINATOR_NAME_V1`, `eraseRetired`).
 
 Os rótulos de Histórico das ações antigas (`set-folder`, `set-wait`, `set-parallel`) ficam na tela até os eventos expirarem (30 dias, `EVENT_MAX_AGE_MS_V1`).
 
-Na publicação, o Worker sai antes das Pages: por cerca de um minuto, um painel ainda na versão anterior pode mostrar "A leitura automática não respondeu agora" até a versão nova chegar.
+Uma aba do painel aberta antes da publicação continua com o cliente anterior, que ainda exige `folders`: cada consulta da situação mostra "A leitura automática não respondeu agora" até recarregar a página, também depois da publicação das Pages, e um comando enviado dessa aba é aplicado, mas aparece como falha.
 
 Outros ajustes: a prévia da pasta e o coordenador leem `NOTAS_MAX_WORKBOOK_BYTES` pela mesma regra (inteiro positivo, senão 8 MiB; MAN-091); o seletor de pastas lista cada pasta uma vez só na Graph (DES-047); o teste do aviso da Graph só depende da criação da assinatura, e uma falha ao apagá-la fica no log `notas-sync-webhook-test-delete-failed` (BUG-114); falhas do painel ficam no log `notas-sync-admin-failed` com a ação e o status da Graph (BUG-115); os achados que o servidor acrescenta à Auditoria são cortados aos limites do contrato da Auditoria como os do leitor (BUG-061).
 

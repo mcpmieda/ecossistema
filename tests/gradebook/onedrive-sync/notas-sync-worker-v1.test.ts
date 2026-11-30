@@ -703,3 +703,118 @@ describe('"Ler agora" on a workbook that left its folder (audit BUG-012)', () =>
     );
   });
 });
+
+describe('a coordinator that never kept its drive (the first panel kept it only in `location`)', () => {
+  /** The coordinator over an in-memory copy of its SQLite tables and alarm. */
+  function coordinatorWithoutDrive(read: (url: string, init: RequestInit) => Promise<Response>) {
+    const tables: Record<string, Map<string, string>> = {
+      meta: new Map(),
+      files: new Map(),
+      links: new Map(),
+    };
+    const events: string[] = [];
+    const exec = (query: string, ...args: unknown[]) => {
+      const table = /(?:FROM|INTO) (\w+)/.exec(query)![1]!;
+      let rows: { value: string; data: string }[] = [];
+      if (table === 'events') {
+        if (query.startsWith('INSERT')) events.push(String(args[1]));
+      } else if (query.startsWith('INSERT')) tables[table]!.set(String(args[0]), String(args[1]));
+      else if (query.startsWith('DELETE')) tables[table]!.delete(String(args[0]));
+      else {
+        const values = args.length > 0 ? [tables[table]!.get(String(args[0]))] : [];
+        rows = (args.length > 0 ? values : [...tables[table]!.values()])
+          .filter((value): value is string => value !== undefined)
+          .map((value) => ({ value, data: value }));
+      }
+      return { toArray: () => rows };
+    };
+    const storage = {
+      alarm: null as number | null,
+      sql: { exec },
+      getAlarm: async () => storage.alarm,
+      setAlarm: async (at: number) => {
+        storage.alarm = at;
+      },
+    };
+    const coordinator = Object.assign(Object.create(NotasSyncCoordinatorV1.prototype) as object, {
+      ctx: { storage },
+      env: envV1({ SELF: { fetch: read } } as unknown as Partial<Env>),
+      inflight: new Set(),
+      writer: null,
+      writeQueue: [],
+    }) as { alarm(): Promise<void> };
+    const now = Date.now();
+    const meta = (key: string, value: unknown) => tables.meta!.set(key, JSON.stringify(value));
+    meta('settings', { enabled: true, paused: false });
+    meta('sources', {
+      s1: { itemId: 's1', kind: 'folder', path: '/Notas', year: 2026, setBy: admin.name, setAt: 0 },
+    });
+    meta('location', { driveId: 'd-old' });
+    meta('deltaLink', 'https://graph.example.test/delta?token=1');
+    meta('lastDeltaAt', now);
+    const due: SyncFileV1 = {
+      ...newSyncFileV1({
+        id: 'w1',
+        name: 'NOTAS SINTETICAS.xlsb',
+        size: 10,
+        modifiedAt: 't1',
+        hash: 'h1',
+        deleted: false,
+      }),
+      sourceId: 's1',
+      year: 2026,
+      state: 'pending',
+      dueAt: now - 1,
+    };
+    tables.files!.set(due.id, JSON.stringify(due));
+    const file = () => JSON.parse(tables.files!.get(due.id)!) as SyncFileV1;
+    return { coordinator, storage, events, file, now };
+  }
+
+  it('waits for the drive (after the Graph wait) instead of waking again at once, then reads', async () => {
+    const read = vi.fn(async () =>
+      Response.json({
+        outcome: 'no-changes',
+        code: null,
+        readHash: 'h1',
+        readMs: 1,
+        savedToWrittenMs: null,
+      }),
+    );
+    const { coordinator, storage, events, file, now } = coordinatorWithoutDrive(read);
+    graph.graphDriveIdV1.mockClear();
+    graph.graphDriveIdV1.mockRejectedValueOnce(
+      Object.assign(new Error('Graph request failed (503)'), { status: 503 }),
+    );
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    vi.useFakeTimers({ toFake: ['Date'], now });
+    try {
+      await coordinator.alarm();
+      const retryAt = storage.alarm!;
+      expect(retryAt).toBeGreaterThanOrEqual(now + 60_000);
+      expect(events).toContain('graph-error');
+      // Woken early anyway (a command, the cron): still no alarm before the Graph wait ends.
+      storage.alarm = null;
+      await coordinator.alarm();
+      expect(storage.alarm).toBe(retryAt);
+      expect(graph.graphDriveIdV1).toHaveBeenCalledTimes(1);
+      expect(read).not.toHaveBeenCalled();
+      expect(file().state).toBe('pending');
+
+      vi.setSystemTime(retryAt);
+      graph.graphDriveIdV1.mockResolvedValueOnce('d1');
+      storage.alarm = null;
+      await coordinator.alarm();
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(String(read.mock.calls[0]![1].body))).toMatchObject({
+        driveId: 'd1',
+        itemId: 'w1',
+      });
+      expect(file()).toMatchObject({ state: 'idle', lastOutcome: 'no-changes' });
+      expect(storage.alarm).toBeNull();
+    } finally {
+      vi.useRealTimers();
+      log.mockRestore();
+    }
+  });
+});
