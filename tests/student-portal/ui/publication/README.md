@@ -1,19 +1,21 @@
 # Publicação administrativa — #752
 
 `StudentPublicationV1` recebe cliente tipado estável, escopo de 2026,
-capacidade de escrita e rótulo do catálogo. Os callbacks opcionais
-`onOpenSettings` e `onOpenHealth` pertencem à composição #757.
-A navegação, o catálogo e a autenticação não são recriados neste módulo.
-Troca de escopo ou capacidade desmonta os dados e a decisão anterior antes
-da pintura; a integração também deve desmontar a área ao trocar identidade.
+capacidade de escrita e rótulo do catálogo; na aba Notas também recebe
+`periodStatus` e `periodExtra`. A navegação, o catálogo e a autenticação não
+são recriados neste módulo. Troca de escopo ou capacidade desmonta os dados e
+a decisão anterior antes da pintura; a integração também deve desmontar a área
+ao trocar identidade.
 
 ## Decisão e leitura
 
-Os seis cartões apresentam exatamente os estados/revisões do servidor:
-Sem dados, Dados disponíveis, Publicado e Atualização pendente. Uma consulta
-incompleta, duplicada, com versões CAS divergentes ou política de outro escopo
-falha; não é convertida em seis cartões Sem dados. Não há notas, fórmulas,
-dados de terceiros, acesso direto ao banco nem armazenamento no navegador.
+Os seis cartões mostram o estado do servidor: Sem notas no Banco, Pronta para
+publicar, Publicada e Há notas novas no Banco; quando só parte dos alunos do
+grupo tem a publicação, Publicada para N de M alunos. Revisões e versões não
+são exibidas. Uma consulta incompleta, duplicada, com versões CAS divergentes
+ou política de outro escopo falha; não é convertida em seis cartões vazios.
+Não há notas, fórmulas, dados de terceiros, acesso direto ao banco nem
+armazenamento no navegador.
 
 Publicar, publicar atualização e retirar usam período, escopo, versão CAS
 e revisão de fonte capturados na revisão. A confirmação não promove o alvo
@@ -22,12 +24,12 @@ de resposta incerta conserva os bytes preparados, chave e revisão; não há
 repetição automática de mutação. Retry-After é respeitado tanto para a
 repetição quanto para recarga após erro.
 
-Nos escopos agregados também existe Publicar no escopo, pois a consulta pode
-conter somente parte dos alunos publicada. Essa ação usa o comando publish
-existente e explicita que abrange vínculos elegíveis ainda não publicados.
-Publicar atualização usa publish-update, cujas precondições continuam sendo
-validadas pelo backend; uma recusa não vira outro comando automaticamente.
-Nenhuma publicação é oferecida para um período Sem dados.
+Quando só parte do grupo tem a publicação, o cartão oferece Publicar para
+todos, que usa o comando publish existente sobre os vínculos elegíveis ainda
+não publicados. Publicar as notas novas depois da primeira publicação usa
+publish-update, cujas precondições continuam sendo validadas pelo backend; uma
+recusa não vira outro comando automaticamente. Nenhuma publicação é oferecida
+para um período sem notas no Banco.
 
 A retirada exige revisão própria e explica a remoção imediata do período e
 possível retirada do resultado final da projeção, preservando o histórico
@@ -37,34 +39,34 @@ acadêmico e os demais períodos. Não há reset nem encerramento de vínculos.
 
 O retorno committed é apresentado como decisão aceita. Depois dele, o
 controlador consulta publicação e configurações em paralelo por no máximo
-sete rodadas, a primeira imediata e as seguintes a cada dez segundos.
-O contador mede **consultas de acompanhamento**, nunca alunos ou porcentagem
-de publicação. Não há promessa de vazão nem estado de fila inventado.
+sete rodadas, a primeira imediata e as seguintes a cada dez segundos, sem
+contador, porcentagem, promessa de vazão ou estado de fila inventado.
 O botão Parar acompanhamento cancela a espera/leitura local, sem alegar
 cancelamento do comando já aceito. Erro de consulta interrompe o acompanhamento;
 respostas antigas e consultas abortadas não podem alterar o novo contexto.
 
-Na conta individual, publishedRevision igual ao alvo aprovado comprova a
-revisão publicada na consulta daquele aluno. Na turma/escola, esse mesmo campo
-pode representar apenas alguns perfis: a tela diz revisão informada na
-consulta agregada, sem afirmar materialização de todos. mixed é mostrado
-como múltiplas revisões, nunca tomado como alvo de publicação. Retirada é
-confirmada pela ausência de revisão na consulta correspondente.
+Na conta individual, publishedRevision igual ao alvo aprovado confirma a
+publicação daquele aluno. Na turma/escola, esse campo pode representar apenas
+alguns perfis: a tela diz que a publicação foi confirmada para o grupo e que o
+acesso de cada aluno segue vínculo, calendário e permissões. Um publishedRevision
+`mixed` nunca é tomado como alvo de publicação. Retirada é confirmada pela
+ausência de revisão na consulta correspondente.
 
-Se nenhuma prova chegar no limite, a tela informa que não distingue espera,
-alteração de configuração ou falha da fila com esse contrato. Consulta manual
-e saúde operacional permitem continuar a investigação. Não há encerramento
-silencioso, progresso fictício ou extensão unilateral do contrato.
+Se nenhuma prova chegar no limite, a tela diz que não confirmou o estado atual
+e que a decisão aceita foi preservada; Consultar estado atual relê sem criar
+outra publicação. Não há encerramento silencioso, progresso fictício ou
+extensão unilateral do contrato.
 
 ## Configuração efetiva
 
-A política é consultada pelo cliente compartilhado e apenas exibida. AutoUpdate
-OFF mantém revisão anterior; ON afeta somente já publicado. Datas nulas ficam
-Não definida; divulgação única respeita sua lista de períodos, divulgação por
-período usa suas seis datas, e finalDisclosureAt fica separado. Datas são
-apresentadas no fuso de São Paulo. Publicação não é inferida de permissão,
-calendário, notas ou do toggle de resultado; materialização/acesso continuam
-sujeitos ao backend e aos overrides individuais. A edição fica com #751.
+A política é consultada pelo cliente compartilhado e apenas exibida:
+atualização automática, notas exibidas e Resultado anual. AutoUpdate OFF
+mantém revisão anterior; ON afeta somente já publicado. Fora da aba Notas,
+cada período mostra o que os alunos veem agora pela mesma agenda da aba Notas
+(`GradeStatusChipV1`), e o Resultado anual segue a agenda final, no fuso de
+São Paulo. Publicação não é inferida de permissão, calendário, notas ou do
+toggle de resultado; materialização/acesso continuam sujeitos ao backend e aos
+overrides individuais. A edição fica com #751.
 
 ## Validação e handoff
 

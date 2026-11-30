@@ -9,7 +9,7 @@ import {
   servePortalAuthV1,
   sessionCookieTokenV1,
 } from '../../../server/student-portal/http/auth/handler-v1';
-import { SelfProjectionReaderV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
+import { readSelfForAccessContextV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
 import { measurePortalSqlV1 } from '../../../server/student-portal/observability/metrics-v1';
 import { portalJsonV1 } from '../../../server/student-portal/runtime/http-v1';
 import { portalServingGateV1 } from '../../../server/student-portal/maintenance/serving-gate-v1';
@@ -91,24 +91,39 @@ export default {
           if (path === '/api/student/me') {
             const value = await sessions.withAuthorized(
               sessionCookieTokenV1(request),
-              (context, tx) =>
-                new SelfProjectionReaderV1(sql).readInTransaction(
-                  tx,
-                  context.account.id,
-                  crypto.randomUUID(),
-                ),
+              (context, tx) => readSelfForAccessContextV1(tx, context, crypto.randomUUID()),
             );
             response = portalJsonV1(value ?? { state: 'unauthenticated' }, value ? 200 : 401);
           } else {
             // Public testing secret; the real verifier still requires production hostname/action and rejects dummy proofs.
-            const auth = new AuthServiceV1(
+            const service = new AuthServiceV1(
               sql,
               cryptography,
               1,
               new TurnstileVerifierV1('1x0000000000000000000000000000000AA'),
               '192.0.2.71',
-              portalAuthBurstV1(env.AUTH_GLOBAL, env.AUTH_SUBJECT),
             );
+            // As in the production composition, the burst is spent before the service runs.
+            const burst = portalAuthBurstV1(env.AUTH_GLOBAL, env.AUTH_SUBJECT);
+            const overBurst = async (input: unknown) => {
+              const body = input as { qr?: unknown; challenge?: unknown } | null;
+              const subject = typeof body?.qr === 'string' ? body.qr : body?.challenge;
+              return typeof subject === 'string' && !(await burst(subject));
+            };
+            const limited = (requestId: string) => ({
+              contractVersion: 1 as const,
+              requestId,
+              state: 'rate-limited' as const,
+              retryAfterSeconds: 60,
+            });
+            const auth: Pick<AuthServiceV1, 'challenge' | 'activate' | 'login'> = {
+              challenge: async (input, requestId) =>
+                (await overBurst(input)) ? limited(requestId) : service.challenge(input, requestId),
+              activate: async (input, requestId) =>
+                (await overBurst(input)) ? limited(requestId) : service.activate(input, requestId),
+              login: async (input, requestId) =>
+                (await overBurst(input)) ? limited(requestId) : service.login(input, requestId),
+            };
             response = await servePortalAuthV1(
               request,
               'production',

@@ -130,7 +130,7 @@ export function harness() {
     },
   }));
   return {
-    options: { enabled: true, resolveSubject, createService } satisfies PhotoAdminHttpOptionsV1,
+    options: { resolveSubject, createService } satisfies PhotoAdminHttpOptionsV1,
     resolveSubject,
     previewSpy,
     saveSpy,

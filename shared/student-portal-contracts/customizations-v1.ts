@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { STUDENT_NAME_MAX_LENGTH_V1 } from '../student-identity/student-identity-v1';
-import { settingsOverrideV1 } from './policy-v1';
+import { policyScopeKeyV1, settingsOverrideV1 } from './policy-v1';
 import {
   accountStateV1,
   commandMetaV1,
@@ -56,16 +56,7 @@ export const customizationRowV1 = z
   })
   .strict()
   .superRefine((row, ctx) => {
-    let id;
-    if (row.scope.kind === 'class') {
-      id = `class:2026:${row.scope.classId}`;
-    } else if (row.scope.kind === 'shift') {
-      id = `shift:2026:${row.scope.shift}`;
-    } else if (row.scope.kind === 'account') {
-      id = `account:2026:${row.scope.accountId.toLowerCase()}`;
-    } else {
-      id = '';
-    }
+    const id = policyScopeKeyV1(row.scope);
     if (
       row.id !== id ||
       (row.scope.kind === 'class' && (row.classId !== row.scope.classId || row.blocked))

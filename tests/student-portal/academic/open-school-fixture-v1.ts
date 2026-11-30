@@ -1,9 +1,10 @@
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
+import { initializePolicyDefaultsFixtureV1 } from '../policies/policy-defaults-fixture';
 /** Explicit school authorization for synthetic authentication/publication fixtures only. */
 export async function openSyntheticSchoolV1(sql: StudentPortalPostgresSqlV1) {
   const service = new PolicyServiceV1(sql);
-  await service.initializeDefaults();
+  await initializePolicyDefaultsFixtureV1(sql);
   const scope = { kind: 'school', academicYear: 2026 } as const;
   const current = await service.read(scope);
   const now = Math.floor(Date.now() / 1000) * 1000;

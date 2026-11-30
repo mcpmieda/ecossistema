@@ -201,3 +201,139 @@ it('não oferece encerrar a conta de quem tem turma', async () => {
   expect(screen.queryByRole('button', { name: 'Encerrar conta' })).toBeNull();
   expect(mock.queries.some((query) => query.operation === 'accounts-read')).toBe(false);
 });
+
+/** A record without a class in the Conciliação, with "Encerrar conta" offered by its origin. */
+function closableRecordV1(options: {
+  write?: NonNullable<Parameters<typeof accountsMockV1>[0]>['write'];
+  failRead?: () => boolean;
+}) {
+  const mock = accountsMockV1({
+    count: 1,
+    query: (input) => {
+      if (input.operation === 'accounts-read' && options.failRead?.())
+        return Promise.resolve(accountJsonV1({ ...ACCOUNT_META_V1, state: 'unavailable' }, 503));
+      return input.operation === 'account-origin'
+        ? Promise.resolve(
+            accountJsonV1({
+              contractVersion: 2,
+              requestId: ACCOUNT_META_V1.requestId,
+              observedAt: '2026-11-11T12:00:00.000Z',
+              state: 'account-origin',
+              accountId: mock.accounts[0]!.accountId,
+              version: mock.accounts[0]!.version,
+              createdAt: '2026-09-14T19:29:10.000Z',
+              everAccessed: false,
+              classesThisYear: 1,
+              closable: true,
+              sameName: [],
+            }),
+          )
+        : undefined;
+    },
+    write: options.write,
+  });
+  const account = mock.accounts[0]!;
+  Object.assign(account, {
+    classId: null,
+    classLabel: '',
+    eligibility: 'unresolved',
+    state: 'pending-activation',
+  });
+  const request = vi.fn<ReconciliationClientV1['request']>(
+    async (input): Promise<ReconciliationResponseV1> => {
+      if (input.operation === 'catalog')
+        return { ...base, operation: 'catalog', classes: [], reportClasses: [] };
+      if (input.operation === 'detail')
+        return {
+          ...base,
+          operation: 'detail',
+          selectedObservationId: null,
+          sources: [],
+          candidates: [],
+          history: [],
+        };
+      if (input.operation !== 'list') throw new Error('Synthetic reads only');
+      return {
+        ...base,
+        operation: 'list',
+        nextCursor: null,
+        items: [
+          {
+            kind: 'person',
+            studentUid: '22222222-2222-4222-8222-000000000003',
+            academicStudentId: 3,
+            academicYear: 2026,
+            name: 'SYNTHETIC UNCLASSED RECORD',
+            relationName: 'SYNTHETIC UNCLASSED RECORD',
+            classId: null,
+            classLabel: null,
+            version: 1,
+            reconciliation: 'without-report',
+            portal: 'with-portal',
+            accountId: account.accountId,
+            possibleSamePerson: false,
+          },
+        ],
+      };
+    },
+  );
+  render(
+    <StudentReconciliationV1
+      client={{ request }}
+      scope={{ kind: 'school', academicYear: 2026 }}
+      canWrite
+      accountClose={{ client: mock.props.client, reader: mock.props.reader }}
+    />,
+  );
+  return { mock, account };
+}
+
+it('depois de um conflito ao encerrar, recarrega a conta e volta a oferecer o encerramento', async () => {
+  const { mock, account } = closableRecordV1({
+    write: () => Promise.resolve(accountJsonV1({ ...ACCOUNT_META_V1, state: 'conflict' }, 409)),
+  });
+  await advance();
+  fireEvent.click(screen.getByRole('button', { name: 'SYNTHETIC UNCLASSED RECORD' }));
+  await advance();
+  expect(
+    screen.getByText(
+      'Tem 1 matrícula em 2026, que não vale como turma atual. Confira na Conciliação.',
+    ),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Encerrar conta' }));
+  await advance();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar ação' }));
+  await advance();
+  expect(screen.getByRole('alert').textContent).toContain(
+    'A conta mudou. Recarregue e revise uma nova ação.',
+  );
+  const close = () => screen.getByRole('button', { name: 'Encerrar conta' }) as HTMLButtonElement;
+  expect(close().disabled).toBe(true);
+  const reads = mock.queries.filter((query) => query.operation === 'accounts-read').length;
+  account.version += 1;
+  fireEvent.click(screen.getByRole('button', { name: 'Recarregar' }));
+  await advance();
+  expect(mock.queries.filter((query) => query.operation === 'accounts-read')).toHaveLength(
+    reads + 1,
+  );
+  expect(screen.queryByText(/A conta mudou/)).toBeNull();
+  expect(close().disabled).toBe(false);
+});
+
+it('mostra a falha de leitura da conta, com nova tentativa', async () => {
+  let failing = true;
+  closableRecordV1({ failRead: () => failing });
+  await advance();
+  fireEvent.click(screen.getByRole('button', { name: 'SYNTHETIC UNCLASSED RECORD' }));
+  await advance();
+  const alert = screen.getByRole('alert');
+  expect(alert.textContent).toContain('Consulta indisponível. Tente novamente.');
+  failing = false;
+  // A failed read is offered again after its minimum wait (five seconds).
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(5_000);
+  });
+  fireEvent.click(within(alert).getByRole('button', { name: 'Tentar novamente' }));
+  await advance();
+  expect(screen.getByRole('button', { name: 'Encerrar conta' })).toBeTruthy();
+});

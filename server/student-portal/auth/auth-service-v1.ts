@@ -3,7 +3,6 @@ import {
   emitPortalAuthResultMetricV1,
   type PortalAuthResultMetricV1,
 } from '../observability/metrics-v1';
-import type { AuthBurstGuardV1 } from '../observability/auth-burst-v1';
 import { z } from 'zod';
 import {
   activateRequestV1,
@@ -473,12 +472,15 @@ export class AuthServiceV1 {
     private readonly pepperVersion: number,
     private readonly risk: RiskVerifierV1,
     clientIp?: string | null,
-    private readonly burst?: AuthBurstGuardV1,
     /** Coarse device family of the request, kept with sign-in events for support. */
     private readonly device?: AuditDetailV1['device'],
   ) {
     if (clientIp !== undefined) this.sql = withAuditSqlV1(sql, clientIp);
     z.number().int().positive().safe().parse(pepperVersion);
+  }
+
+  private async riskPassed(token: string | undefined) {
+    return token === undefined ? false : this.risk.verify(token);
   }
 
   private async qrAccount(qr: string) {
@@ -501,16 +503,8 @@ export class AuthServiceV1 {
   private async challengeRequest(request: z.infer<typeof challengeRequestV1>, requestId: string) {
     const qr = await this.qrAccount(request.qr);
     if (!qr) return denied(requestId);
-    if (this.burst && !(await this.burst(request.qr)))
-      return {
-        contractVersion: 1 as const,
-        requestId,
-        state: 'rate-limited' as const,
-        retryAfterSeconds: 60,
-      };
     // Remote verification finishes before acquiring any database lock.
-    const riskPassed =
-      request.riskToken === undefined ? false : await this.risk.verify(request.riskToken);
+    const riskPassed = await this.riskPassed(request.riskToken);
     const pinProof =
       request.pin === undefined
         ? null
@@ -604,13 +598,6 @@ export class AuthServiceV1 {
   }
 
   private async activateRequest(request: z.infer<typeof activateRequestV1>, requestId: string) {
-    if (this.burst && !(await this.burst(request.challenge)))
-      return {
-        contractVersion: 1 as const,
-        requestId,
-        state: 'rate-limited' as const,
-        retryAfterSeconds: 60,
-      };
     const hash = await this.cryptoPort.hashOpaqueToken(request.challenge);
     const preflight = await accountTransactionV1(this.sql, (tx, store) =>
       activationStateV1(this.sql, tx, store, hash, requestId),
@@ -683,15 +670,7 @@ export class AuthServiceV1 {
   private async loginRequest(request: z.infer<typeof loginRequestV1>, requestId: string) {
     const qr = await this.qrAccount(request.qr);
     if (!qr) return denied(requestId);
-    if (this.burst && !(await this.burst(request.qr)))
-      return {
-        contractVersion: 1 as const,
-        requestId,
-        state: 'rate-limited' as const,
-        retryAfterSeconds: 60,
-      };
-    const riskPassed =
-      request.riskToken === undefined ? false : await this.risk.verify(request.riskToken);
+    const riskPassed = await this.riskPassed(request.riskToken);
     const passwordProof = await credentialProofV1(
       this.sql,
       this.cryptoPort,

@@ -1,7 +1,8 @@
 import { LEGACY_SCHOOL_TIME_ZONE_V1, SCHOOL_TIME_ZONE_V1 } from '../school-time-zone-v1';
 import { z } from 'zod';
-import { instantV1, periodV1, policyScopeV1, versionV1 } from './core-v1';
+import { instantV1, periodV1, policyScopeV1, versionV1, type PolicyScopeV1 } from './core-v1';
 import { accessScheduleV1 } from './access-schedule-v1';
+import { CHALLENGE_TTL_MAX_SECONDS_V1 } from './auth-v1';
 
 const seconds = z.number().int().min(60).max(31_536_000);
 export const riskPolicyV1 = z
@@ -12,7 +13,7 @@ export const riskPolicyV1 = z
     blockAfter: z.number().int().min(2).max(20),
     blockSeconds: z.number().int().min(60).max(86400),
     failureWindowSeconds: z.number().int().min(60).max(86400),
-    challengeTtlSeconds: z.number().int().min(30).max(600),
+    challengeTtlSeconds: z.number().int().min(30).max(CHALLENGE_TTL_MAX_SECONDS_V1),
   })
   .strict()
   .refine(
@@ -218,6 +219,13 @@ export const POLICY_FIELDS_V1 = [
   'calendar',
 ] as const;
 export const policyFieldV1 = z.enum(POLICY_FIELDS_V1);
+/** The stored key of a policy scope (student_portal.setting.scope_key, customization ids). */
+export function policyScopeKeyV1(scope: PolicyScopeV1): string {
+  if (scope.kind === 'school') return 'school:2026';
+  if (scope.kind === 'class') return `class:2026:${scope.classId}`;
+  if (scope.kind === 'shift') return `shift:2026:${scope.shift}`;
+  return `account:2026:${scope.accountId.toLowerCase()}`;
+}
 // Complete value per scope: partial field inheritance is expressed by explicit keys.
 export const settingsOverrideV1 = settingsValueV1
   .partial()

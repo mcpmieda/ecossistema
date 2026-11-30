@@ -13,7 +13,7 @@ import { deviceFamilyV1 } from '../auth/device-v1';
 import { SessionServiceV1 } from '../auth/session-service-v1';
 import { TurnstileVerifierV1 } from '../auth/turnstile-v1';
 import { servePortalAuthV1, sessionCookieTokenV1 } from '../http/auth/handler-v1';
-import { portalServingGateV1 } from '../maintenance/serving-gate-v1';
+import { portalServingGateV1, portalServingV1 } from '../maintenance/serving-gate-v1';
 import { cloudflareClientIpV1 } from '../observability/audit-context-v1';
 import {
   checkPortalOperationV1,
@@ -22,15 +22,15 @@ import {
 } from '../observability/operation-burst-v1';
 import { checkPortalAnonymousV1, portalAnonymousPeerV1 } from '../observability/anonymous-peer-v1';
 import { portalAuthBurstV1 } from '../observability/auth-burst-v1';
-import { SelfProjectionReaderV1 } from '../publication/self-projection-reader-v1';
+import { readSelfForAccessContextV1 } from '../publication/self-projection-reader-v1';
 import { scopedPublicationEnabledV2 } from '../publication/scoped-source-v2';
 import { portalFailureV1, portalJsonV1, portalRequestOriginAllowedV1 } from '../runtime/http-v1';
 import { portalKeysV1, type PortalCompositionEnvV1 } from './config-v1';
 import { portalStatusResponseV1 } from '../../../shared/student-portal-contracts/notices-v1';
 import { PolicyServiceV1 } from '../policies/policy-service-v1';
 import { portalNoticesForPolicyV1 } from '../policies/calendar-v1';
-import { accountScopeV1, authNowV1 } from '../auth/transaction-v1';
 import { portalDatabaseV1 } from './database-v1';
+import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
 import {
   connectPortalLiveV1,
   portalLiveStubV1,
@@ -94,7 +94,7 @@ async function invokeAuthV1<T>(
   hasQr = false,
 ): Promise<T | FailureV1> {
   const { request, env, clientIp } = self;
-  if (portalServingGateV1(env.PORTAL_SERVING_ENABLED))
+  if (!portalServingV1(env.PORTAL_SERVING_ENABLED))
     return { contractVersion: 1, requestId, state: 'unavailable' } satisfies FailureV1;
   if (!env.PORTAL_AUTH_GLOBAL || !env.PORTAL_AUTH_SUBJECT)
     throw new Error('student-portal-rate-limit-unavailable');
@@ -135,19 +135,30 @@ async function invokeAuthV1<T>(
         keys.pepperVersion,
         new TurnstileVerifierV1(env.TURNSTILE_SECRET_KEY!),
         clientIp,
-        undefined,
         deviceFamilyV1(request.headers.get('user-agent')),
       ),
     ),
   );
 }
 
+/** The student's current class for the live channel: the security renewal and the opening of the
+ * channel must agree on it. */
+async function liveClassIdV1(tx: StudentPortalPostgresQueryV1, studentId: number) {
+  const classes = await tx.unsafe(
+    `SELECT class_id FROM student_portal.academic_binding_v1
+    WHERE academic_year=2026 AND student_id=$1 AND status IS DISTINCT FROM 6
+    ORDER BY class_id LIMIT 2`,
+    [studentId],
+  );
+  if (classes.length > 1) throw new Error('student-portal-live-class-ambiguous');
+  return classes[0]?.class_id === undefined ? null : Number(classes[0].class_id);
+}
+
 /** The session read, renewing the live security channel when a connection asks for it. */
 function readSessionV1(self: SelfContextV1): SessionServiceV1['read'] {
   const { request, env, clientIp, snapshotReads, connectionId } = self;
   return async (token, requestId, expectedAccountId, includeClosed) => {
-    if (portalServingGateV1(env.PORTAL_SERVING_ENABLED))
-      throw new Error('student-portal-maintenance');
+    if (!portalServingV1(env.PORTAL_SERVING_ENABLED)) throw new Error('student-portal-maintenance');
     await checkPortalAnonymousV1(env, 'session-entry', request);
     const keys = portalKeysV1(env);
     const verifiedAt = Date.now();
@@ -164,19 +175,12 @@ function readSessionV1(self: SelfContextV1): SessionServiceV1['read'] {
           ? undefined
           : async (context, tx, session) => {
               if (!context.account.link) return;
-              const classes = await tx.unsafe(
-                `SELECT class_id FROM student_portal.academic_binding_v1
-             WHERE academic_year=2026 AND student_id=$1 AND status IS DISTINCT FROM 6
-             ORDER BY class_id LIMIT 2`,
-                [context.account.link.studentId],
-              );
-              if (classes.length > 1) throw new Error('student-portal-live-class-ambiguous');
               renewal = {
                 connectionId,
                 sessionId: session.id,
                 accountId: context.account.id,
                 studentId: context.account.link.studentId,
-                classId: classes[0]?.class_id === undefined ? null : Number(classes[0].class_id),
+                classId: await liveClassIdV1(tx, context.account.link.studentId),
                 verifiedAt,
                 expiresAt: session.expiresAt,
               };
@@ -194,17 +198,16 @@ function readSessionV1(self: SelfContextV1): SessionServiceV1['read'] {
   };
 }
 
-/** The live channel: a WebSocket for the signed-in student (security purpose or academic). */
+/** The live channel: the signed-in student's security WebSocket (the only live consumer). */
 async function serveLiveV1(self: SelfContextV1): Promise<Response> {
   const { request, env, connectionId } = self;
   if (request.method !== 'GET' || request.headers.get('upgrade')?.toLowerCase() !== 'websocket')
     return portalJsonV1(portalFailureV1('invalid-request'), 400);
-  if (portalServingGateV1(env.PORTAL_SERVING_ENABLED))
+  if (!portalServingV1(env.PORTAL_SERVING_ENABLED))
     return portalJsonV1(portalFailureV1('unavailable'), 503);
   const purpose = new URL(request.url).searchParams.get('purpose');
   const expectedAccount = new URL(request.url).searchParams.get('accountId');
-  if (purpose !== null && purpose !== 'security')
-    return portalJsonV1(portalFailureV1('invalid-request'), 400);
+  if (purpose !== 'security') return portalJsonV1(portalFailureV1('invalid-request'), 400);
   const token = sessionCookieTokenV1(request);
   if (!token) return portalJsonV1(portalFailureV1('unauthenticated'), 401);
   const keys = portalKeysV1(env);
@@ -218,25 +221,16 @@ async function serveLiveV1(self: SelfContextV1): Promise<Response> {
         (expectedAccount !== null && context.account.id !== expectedAccount.toLowerCase())
       )
         return null;
-      const classes = await tx.unsafe(
-        `SELECT class_id FROM student_portal.academic_binding_v1
-          WHERE academic_year=2026 AND student_id=$1 AND status IS DISTINCT FROM 6
-          ORDER BY class_id LIMIT 2`,
-        [context.account.link.studentId],
-      );
-      if (classes.length > 1) throw new Error('student-portal-live-class-ambiguous');
+      const classId = await liveClassIdV1(tx, context.account.link.studentId);
       return {
-        audience: 'student' as const,
         ...(connectionId === null ? {} : { connectionId, sessionId: session.id }),
-        purpose: purpose === 'security' ? ('security' as const) : ('academic' as const),
-        expiresAt:
-          purpose === 'security'
-            ? new Date(Math.min(Date.parse(session.expiresAt), Date.now() + 60_000)).toISOString()
-            : session.expiresAt,
-        effectiveExpiresAt: purpose === 'security' ? session.expiresAt : undefined,
+        expiresAt: new Date(
+          Math.min(Date.parse(session.expiresAt), Date.now() + 60_000),
+        ).toISOString(),
+        effectiveExpiresAt: session.expiresAt,
         accountId: context.account.id,
         studentId: context.account.link.studentId,
-        classId: classes[0]?.class_id === undefined ? null : Number(classes[0].class_id),
+        classId,
       };
     }),
   );
@@ -247,8 +241,7 @@ async function serveLiveV1(self: SelfContextV1): Promise<Response> {
 function logoutV1(self: SelfContextV1): SessionServiceV1['logout'] {
   const { request, env, clientIp } = self;
   return async (token, requestId) => {
-    if (portalServingGateV1(env.PORTAL_SERVING_ENABLED))
-      throw new Error('student-portal-maintenance');
+    if (!portalServingV1(env.PORTAL_SERVING_ENABLED)) throw new Error('student-portal-maintenance');
     const keys = portalKeysV1(env);
     await checkPortalAnonymousV1(env, 'logout-entry', request);
     return portalDatabaseV1(env, 'auth', (sql) =>
@@ -263,8 +256,6 @@ function logoutV1(self: SelfContextV1): SessionServiceV1['logout'] {
  * session, with that student's policy. It carries dates and switches, never grades. */
 async function serveStatusV1(self: SelfContextV1): Promise<Response> {
   const { request, env, clientIp, snapshotReads } = self;
-  // Public and read-only: before sign-in it answers with the school policy; with a valid
-  // session, with that student's policy. It carries dates and switches, never grades.
   if (request.method !== 'GET') return portalJsonV1(portalFailureV1('invalid-request'), 400);
   const closed = portalServingGateV1(env.PORTAL_SERVING_ENABLED);
   if (closed) return closed;
@@ -278,12 +269,8 @@ async function serveStatusV1(self: SelfContextV1): Promise<Response> {
       ? await new SessionServiceV1(sql, keys.cryptoPort, clientIp, snapshotReads, (accountId) =>
           checkPortalOperationV1(env.PORTAL_STATUS_ACCOUNT, 'status', accountId),
         )
-          .withAuthorized(token, async (context, tx) =>
-            portalNoticesForPolicyV1(
-              (await policies.readSnapshotInTransaction(tx, accountScopeV1(context.account.id)))
-                .enforcedValue,
-              await authNowV1(tx),
-            ),
+          .withAuthorized(token, async (context) =>
+            portalNoticesForPolicyV1(context.policy.enforcedValue, context.now),
           )
           .catch((error) => {
             if (error instanceof PortalRateLimitErrorV1) throw error;
@@ -328,12 +315,7 @@ async function serveMeV1(self: SelfContextV1): Promise<Response> {
       // Scoped V2 editions are the only published source; without them Self fails closed.
       if (env.PORTAL_PUBLICATION_MODE !== 'scoped-v2' || !(await scopedPublicationEnabledV2(tx)))
         throw new Error('student-portal-scoped-publication-unavailable');
-      return new SelfProjectionReaderV1(sql).readInTransaction(
-        tx,
-        context.account.id,
-        crypto.randomUUID(),
-        snapshotReads,
-      );
+      return readSelfForAccessContextV1(tx, context, crypto.randomUUID());
     }),
   );
   return result ? portalJsonV1(result, 200) : portalJsonV1(portalFailureV1('unauthenticated'), 401);

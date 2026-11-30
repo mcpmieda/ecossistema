@@ -5,7 +5,8 @@ import {
 } from '../../../shared/student-portal-contracts/admin-read-v2';
 import { brilliantSealCountV1 } from '../../../shared/student-portal-contracts/brilliant-seal-v1';
 import {
-  StudentPortalPostgresPersistenceV1,
+  boundSqlV1,
+  portalStoreV1,
   type StudentPortalPostgresQueryV1,
   type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
@@ -39,7 +40,7 @@ async function sealRowsV1(tx: StudentPortalPostgresQueryV1, query: AdminReadQuer
     rows = [{ id: query.scope.accountId.toLowerCase() }];
   } else {
     rows = await tx.unsafe(
-      `SELECT a.id ${ACCOUNT_JOIN_V1} WHERE a.academic_year=2026 AND a.closed_at IS NULL
+      `SELECT a.id ${ACCOUNT_JOIN_V1} WHERE a.academic_year=2026
             AND ${ENROLLED_ACCOUNT_SQL_V1} AND b.class_id=$1 ORDER BY a.id LIMIT 201`,
       [query.scope.classId],
     );
@@ -108,10 +109,7 @@ export async function readSealsV1(
   pendingCacheWrites?: SealCacheWriteV1[],
 ) {
   const rows = await sealRowsV1(tx, query);
-  const sql: StudentPortalPostgresSqlV1 = {
-    unsafe: (text, values) => tx.unsafe(text, values),
-    begin: (run) => run(tx),
-  };
+  const sql = boundSqlV1(tx);
   const items: { accountId: string; seals: number | null }[] = [];
   const useBatch =
     rows.length > 1 || pendingCacheWrites !== undefined || query.scope.kind === 'school';
@@ -170,9 +168,7 @@ async function sealsOfV1(
   accountId: string,
   requestId: string,
 ): Promise<number | null> {
-  const context = await new StudentPortalPostgresPersistenceV1(sql).transaction((store) =>
-    publicationContextV1(sql, tx, store, accountId, false, false),
-  );
+  const context = await publicationContextV1(sql, tx, portalStoreV1(tx), accountId, false, false);
   if (!context) return null;
   try {
     const self = await scopedSelfV2(tx, context, requestId);

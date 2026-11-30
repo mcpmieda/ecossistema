@@ -253,7 +253,7 @@ describe('observed granular facts and ecosystem names #817', () => {
       )
     ).rows[0]!;
     expect(source.period_mask).toBe(1);
-    const reader = new AcademicStudentReaderPostgresV1({ unsafe: async () => [] });
+    const reader = new AcademicStudentReaderPostgresV1();
     const revision = (
       await pg.query<{ generation: string; data_counter: string }>(
         'SELECT academic_generation AS generation,academic_counter::text AS data_counter FROM student_portal.academic_revision WHERE academic_year=2026',

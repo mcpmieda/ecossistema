@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import QRCode from 'qrcode';
 import { canvasBlobSyncV1 } from './canvas-encode-v1';
+import { replaceControlCharsV1 } from './qr-filename-v1';
 import { paintQrShapeV1, qrLayerPathsV1, qrShapesV1 } from './qr-shapes-v1';
 import { qrUrlV1 } from '../../../../shared/student-portal-contracts/auth-v1';
 import {
@@ -13,7 +14,6 @@ export const QR_LAYOUT_V1 = {
   pageWidth: 595.28,
   pageHeight: 841.89,
   margin: (72 * 0.5) / 2.54,
-  gap: 0,
   columns: 3,
   qrSize: 108,
   quietModules: 4,
@@ -70,13 +70,7 @@ export async function renderQrPngV1(qr: string, signal: AbortSignal): Promise<Qr
   }
 }
 function cleanLabelV1(value: string) {
-  return Array.from(value.normalize('NFC'), (character) => {
-    const point = character.codePointAt(0)!;
-    return point <= 31 || point === 127 ? ' ' : character;
-  })
-    .join('')
-    .replace(/\s+/gu, ' ')
-    .trim();
+  return replaceControlCharsV1(value).replace(/\s+/gu, ' ').trim();
 }
 /** Wrap by measured glyphs, including words longer than the card; never truncate a name. */
 export function wrapQrLabelV1(value: string, width: number, measure: (s: string) => number) {

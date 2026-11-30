@@ -10,12 +10,7 @@ import {
 import { assertPortalMonitoringContextV1 } from './monitoring-v1';
 import { portalDatabaseV1 } from './database-v1';
 import type { PortalCompositionEnvV1 } from './config-v1';
-interface PortalSignalStubV1 {
-  recordOperationalSignal(input: unknown): Promise<boolean>;
-  operationalSignals(): Promise<unknown>;
-}
-export const portalSignalStubV1 = (env: PortalCompositionEnvV1) =>
-  portalLiveStubV1(env, 'admin') as unknown as PortalSignalStubV1;
+export const portalSignalStubV1 = (env: PortalCompositionEnvV1) => portalLiveStubV1(env, 'admin');
 export async function portalSignalsRpcV1(
   env: PortalCompositionEnvV1,
   context: unknown,

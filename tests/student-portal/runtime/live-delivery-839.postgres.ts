@@ -42,10 +42,11 @@ const env: PortalCompositionEnvV1 = {
         windowSeconds: 60,
       }),
       fetch: async () => new Response(null, { status: 404 }),
+      recordOperationalSignal: async () => false,
+      operationalSignals: async () => null,
       publish: async (input) => {
         if (failDelivery) throw new Error('synthetic-delivery-failure');
         accepted.push(input as LivePublishEventV1);
-        return 'delivered' as const;
       },
     }),
   },

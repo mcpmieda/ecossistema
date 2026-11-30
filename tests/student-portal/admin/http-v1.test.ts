@@ -351,7 +351,7 @@ describe('ADM Pages to private Portal binding', () => {
       (id: string) => ({
         contractVersion: 1,
         requestId: id,
-        state: 'accounts',
+        state: 'birth-years',
         scopeVersion: 0,
         items: [],
         nextCursor: null,

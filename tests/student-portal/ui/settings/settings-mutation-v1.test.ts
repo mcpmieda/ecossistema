@@ -4,9 +4,9 @@ import { createPortalAdminClientV1 } from '../../../../src/features/student-port
 import {
   createSettingsMutationV1,
   type SettingsCommandV1,
-  type SettingsMutationStateV1,
+  type CommandMutationStateV1,
 } from '../../../../src/features/student-portal-admin/settings/settings-mutation-v1';
-import { SYNTHETIC_ID_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_ID_V1 } from '../../fixtures/contracts-fixtures-v1';
 const command = (): SettingsCommandV1 => ({
   contractVersion: 1,
   operation: 'settings-set',
@@ -33,7 +33,7 @@ const response = (state: 'committed' | 'conflict' | 'rate-limited', status = 200
 describe('settings mutation receipts and scope disposal', () => {
   it('retries identical bytes, version and key after a lost response even if the original object changes', async () => {
     const bodies: string[] = [],
-      states: SettingsMutationStateV1[] = [];
+      states: CommandMutationStateV1[] = [];
     const client = createPortalAdminClientV1({
       fetch: async (_path, init) => {
         bodies.push(String(init.body));
@@ -57,7 +57,7 @@ describe('settings mutation receipts and scope disposal', () => {
   });
   it('does not silently change CAS or retry a conflict', async () => {
     const fetch = vi.fn(async () => response('conflict', 409));
-    const states: SettingsMutationStateV1[] = [];
+    const states: CommandMutationStateV1[] = [];
     const mutation = createSettingsMutationV1(createPortalAdminClientV1({ fetch }), (state) =>
       states.push(state),
     );
@@ -76,7 +76,7 @@ describe('settings mutation receipts and scope disposal', () => {
       .fn()
       .mockResolvedValueOnce(response('rate-limited', 429))
       .mockResolvedValueOnce(response('committed'));
-    const states: SettingsMutationStateV1[] = [];
+    const states: CommandMutationStateV1[] = [];
     const mutation = createSettingsMutationV1(
       createPortalAdminClientV1({ fetch }),
       (state) => states.push(state),
@@ -92,7 +92,7 @@ describe('settings mutation receipts and scope disposal', () => {
   });
   it('does not publish success after the owning scope unmounts even when fetch ignores abort', async () => {
     let complete!: (value: Response) => void;
-    const states: SettingsMutationStateV1[] = [];
+    const states: CommandMutationStateV1[] = [];
     const fetch = vi.fn(
       () =>
         new Promise<Response>((resolve) => {
@@ -105,10 +105,10 @@ describe('settings mutation receipts and scope disposal', () => {
     const pending = mutation.submit(command());
     await mutation.submit(command());
     expect(fetch).toHaveBeenCalledOnce();
-    mutation.dispose();
+    mutation.clear();
     complete(response('committed'));
     await pending;
-    expect(states).toEqual([{ state: 'pending' }]);
+    expect(states).toEqual([{ state: 'pending' }, { state: 'idle' }]);
     await mutation.retry();
     expect(fetch).toHaveBeenCalledOnce();
   });

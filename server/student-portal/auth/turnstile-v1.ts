@@ -1,11 +1,14 @@
 import { z } from 'zod';
+import { TURNSTILE_ACTION_V1 } from '../../../shared/student-portal-contracts/auth-v1';
+import { PORTAL_ORIGIN_V1 } from '../../../shared/student-portal-contracts/core-v1';
 import {
   emitPortalRiskVerifyMetricV1,
   PORTAL_RISK_CODES_V1,
   type PortalRiskVerifyMetricV1,
 } from '../observability/metrics-v1';
 
-export const TURNSTILE_ACTION_V1 = 'student_portal_auth';
+export { TURNSTILE_ACTION_V1 };
+const PORTAL_HOSTNAME_V1 = new URL(PORTAL_ORIGIN_V1).hostname;
 export interface RiskVerifierV1 {
   verify(token: string): Promise<boolean>;
 }
@@ -71,7 +74,7 @@ export class TurnstileVerifierV1 implements RiskVerifierV1 {
       const code = codeOfV1(codes);
       if (result.success && status === 200) {
         const passed =
-          result.hostname === 'aluno.escolaieda.com' && result.action === TURNSTILE_ACTION_V1;
+          result.hostname === PORTAL_HOSTNAME_V1 && result.action === TURNSTILE_ACTION_V1;
         this.emit({
           event: 'student-portal-risk-verify-v1',
           outcome: passed ? 'passed' : 'rejected',

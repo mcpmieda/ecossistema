@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -34,10 +35,17 @@ let repository: PhotoWriteRepositoryV1;
 const actor = '10000000-0000-4000-8000-000000000001';
 const noAssets: PhotoAssetsV1 = { portrait: null, avatar: null };
 const noPlan: PhotoWritePlanV1 = { portrait: null, avatar: null };
+// Synthetic recovery bytes, staged with every prepared claim; the plan describes exactly these.
+const staged = { portrait: new Uint8Array(64).fill(1), avatar: new Uint8Array(64).fill(2) };
+const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 const plan: PhotoWritePlanV1 = {
-  portrait: { sha256: 'a'.repeat(64), byteSize: 64, width: 3, height: 4 },
-  avatar: { sha256: 'b'.repeat(64), byteSize: 64, width: 1, height: 1 },
+  portrait: { sha256: sha256(staged.portrait), byteSize: 64, width: 3, height: 4 },
+  avatar: { sha256: sha256(staged.avatar), byteSize: 64, width: 1, height: 1 },
 };
+const payload = (value: PhotoWritePlanV1) => ({
+  portrait: value.portrait ? staged.portrait : null,
+  avatar: value.avatar ? staged.avatar : null,
+});
 function command(
   kind: PhotoWriteCommandV1['kind'],
   expectedRevision: string | null = null,
@@ -91,7 +99,7 @@ async function current(ctx: PhotoWriteContextV1) {
 async function seedFamily(ctx: PhotoWriteContextV1) {
   const request = command('replace');
   const uploaded = assets(request.requestId);
-  await repository.claim(ctx, request, plan);
+  await repository.claim(ctx, request, plan, payload(plan));
   await repository.commit(ctx, request.requestId, uploaded);
   await repository.complete(ctx, request.requestId);
   return { request, uploaded };
@@ -180,22 +188,24 @@ it('preserves the old photo until commit and binds a receipt to the exact actor/
     initial = await seedFamily(ctx);
   await seedApprovedDelivery(ctx, initial.request.requestId);
   const replacement = command('replace', initial.request.requestId);
-  const claimed = await repository.claim(ctx, replacement, plan);
+  const claimed = await repository.claim(ctx, replacement, plan, payload(plan));
   expect(claimed.phase).toBe('prepared');
   expect((await current(ctx)).assets).toEqual(initial.uploaded);
   expect(await deliveryBytes(ctx)).toBe(true);
-  expect(await repository.claim(ctx, replacement, plan)).toEqual(claimed);
+  expect(await repository.claim(ctx, replacement, plan, payload(plan))).toEqual(claimed);
   await expect(
-    repository.claim(ctx, replacement, {
-      ...plan,
-      portrait: { ...plan.portrait!, sha256: 'c'.repeat(64) },
-    }),
+    repository.claim(
+      ctx,
+      replacement,
+      { ...plan, portrait: { ...plan.portrait!, sha256: 'c'.repeat(64) } },
+      payload(plan),
+    ),
   ).rejects.toMatchObject({ code: 'receipt-conflict' });
   await expect(
-    repository.claim({ ...ctx, actorId: crypto.randomUUID() }, replacement, plan),
+    repository.claim({ ...ctx, actorId: crypto.randomUUID() }, replacement, plan, payload(plan)),
   ).rejects.toMatchObject({ code: 'receipt-conflict' });
   const other = await context();
-  await expect(repository.claim(other, replacement, plan)).rejects.toMatchObject({
+  await expect(repository.claim(other, replacement, plan, payload(plan))).rejects.toMatchObject({
     code: 'receipt-conflict',
   });
   const newAssets = assets(replacement.requestId);
@@ -211,8 +221,8 @@ it('serializes two real concurrent editors and does not silently release a pendi
     a = command('replace'),
     b = command('replace');
   const outcomes = await Promise.allSettled([
-    repository.claim(ctx, a, plan),
-    repository.claim(ctx, b, plan),
+    repository.claim(ctx, a, plan, payload(plan)),
+    repository.claim(ctx, b, plan, payload(plan)),
   ]);
   expect(outcomes.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
   const failed = outcomes.find((result) => result.status === 'rejected');
@@ -229,8 +239,8 @@ it('coalesces concurrent identical requests into one prepared receipt', async ()
   const ctx = await context(),
     request = command('replace');
   const [first, second] = await Promise.all([
-    repository.claim(ctx, request, plan),
-    repository.claim(ctx, request, plan),
+    repository.claim(ctx, request, plan, payload(plan)),
+    repository.claim(ctx, request, plan, payload(plan)),
   ]);
   expect(second).toEqual(first);
   const receipts = await db.unsafe(
@@ -246,7 +256,7 @@ it('changes only the avatar without touching the principal or its approved Porta
   await seedApprovedDelivery(ctx, initial.request.requestId);
   const request = command('avatar', initial.request.requestId),
     avatarPlan = { portrait: null, avatar: plan.avatar };
-  await repository.claim(ctx, request, avatarPlan);
+  await repository.claim(ctx, request, avatarPlan, payload(avatarPlan));
   const committed = await repository.commit(ctx, request.requestId, {
     portrait: null,
     avatar: assets(request.requestId).avatar,
@@ -261,7 +271,7 @@ it('revokes immediately on remove, retains a tombstone, and completes only after
     initial = await seedFamily(ctx);
   await seedApprovedDelivery(ctx, initial.request.requestId);
   const request = command('remove', initial.request.requestId);
-  const receipt = await repository.claim(ctx, request, noPlan);
+  const receipt = await repository.claim(ctx, request, noPlan, payload(noPlan));
   expect(receipt.phase).toBe('committed');
   expect((await current(ctx)).assets).toEqual(noAssets);
   expect(await deliveryBytes(ctx)).toBe(false);
@@ -274,11 +284,13 @@ it('revokes immediately on remove, retains a tombstone, and completes only after
   await repository.complete(ctx, request.requestId);
   expect((await current(ctx)).revision).toBe(request.requestId);
   expect((await current(ctx)).pending_request).toBeNull();
-  await expect(repository.claim(ctx, command('replace'), plan)).rejects.toMatchObject({
+  await expect(
+    repository.claim(ctx, command('replace'), plan, payload(plan)),
+  ).rejects.toMatchObject({
     code: 'conflict',
   });
   await expect(
-    repository.claim(ctx, command('replace', initial.request.requestId), plan),
+    repository.claim(ctx, command('replace', initial.request.requestId), plan, payload(plan)),
   ).rejects.toMatchObject({ code: 'conflict' });
   // Who removed the photo stays with the operation, which ends complete with no cleanup left.
   const [operation] = await db.unsafe(
@@ -293,7 +305,7 @@ it('rejects reusing old files or committing the wrong validated content', async 
   const ctx = await context(),
     initial = await seedFamily(ctx),
     request = command('replace', initial.request.requestId);
-  await repository.claim(ctx, request, plan);
+  await repository.claim(ctx, request, plan, payload(plan));
   await expect(repository.commit(ctx, request.requestId, initial.uploaded)).rejects.toMatchObject({
     code: 'invalid',
   });
@@ -332,7 +344,7 @@ it('keeps private tables closed to readers and the operation trail undeletable, 
 it('rejects null identity fields in a persisted receipt instead of accepting SQL unknown', async () => {
   const ctx = await context(),
     request = command('replace');
-  const before = await repository.claim(ctx, request, plan);
+  const before = await repository.claim(ctx, request, plan, payload(plan));
   for (const key of ['requestId', 'studentUid', 'actorId', 'inputHash', 'phase']) {
     await expect(
       db.begin(async (tx) => {
@@ -345,7 +357,7 @@ it('rejects null identity fields in a persisted receipt instead of accepting SQL
       }),
     ).rejects.toMatchObject({ code: '23514' });
   }
-  expect(await repository.claim(ctx, request, plan)).toEqual(before);
+  expect(await repository.claim(ctx, request, plan, payload(plan))).toEqual(before);
 });
 
 it('recovers a lost commit response without uploading again and keeps remote deletion failures pending', async () => {
@@ -376,6 +388,7 @@ it('recovers a lost commit response without uploading again and keeps remote del
     remove: async () => {
       if (failDelete) throw new Error('synthetic-remote-outage');
     },
+    publish: async () => undefined,
   };
   const coordinator = new PhotoWriteCoordinatorV1(
     {

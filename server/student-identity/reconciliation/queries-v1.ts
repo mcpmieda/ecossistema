@@ -99,6 +99,10 @@ const RECONCILIATION_ROWS_SQL_V1 = `WITH people AS (
       WHERE b.academic_year=$1 AND b.state='awaiting_relation' AND b.expires_at>clock_timestamp()
   ) `;
 
+/** A row the Conciliação still has to settle: the one rule of the list and of its counter. A row
+ * kept "Somente no Smecel" is expected, not pending. */
+const PENDING_ROW_SQL_V1 = `((all_rows.item->>'kind'='external' AND all_rows.item->>'reason'<>'smecel_only') OR all_rows.item->>'reconciliation'<>'reconciled')`;
+
 /** How many rows the pending view lists (the rule of the screen), counted up to one past the cap. */
 export async function pendingCountV1(
   tx: TxV1,
@@ -106,7 +110,7 @@ export async function pendingCountV1(
 ): Promise<ReconciliationResponseV1> {
   const [row] = await tx.query(
     `${RECONCILIATION_ROWS_SQL_V1} SELECT count(*)::integer AS pending FROM (SELECT 1 FROM (SELECT item FROM people UNION ALL SELECT item FROM external) all_rows
-    WHERE (all_rows.item->>'kind'='external' AND all_rows.item->>'reason'<>'smecel_only') OR all_rows.item->>'reconciliation'<>'reconciled' LIMIT $2) counted`,
+    WHERE ${PENDING_ROW_SQL_V1} LIMIT $2) counted`,
     [academicYear, RECONCILIATION_PENDING_CAP_V1 + 1],
   );
   return {
@@ -117,6 +121,7 @@ export async function pendingCountV1(
   };
 }
 
+/** The pending rows of the Conciliação (PENDING_ROW_SQL_V1), one page at a time. */
 export async function listV1(
   tx: TxV1,
   actor: string,
@@ -145,7 +150,7 @@ export async function listV1(
   }
   const rows = await tx.query(
     `${RECONCILIATION_ROWS_SQL_V1} SELECT key,item FROM (SELECT * FROM people UNION ALL SELECT * FROM external) all_rows
-    WHERE key>$2 AND ($3::integer IS NULL OR class_id=$3) AND name ILIKE $4 ORDER BY key LIMIT $5`,
+    WHERE key>$2 AND ($3::integer IS NULL OR class_id=$3) AND name ILIKE $4 AND ${PENDING_ROW_SQL_V1} ORDER BY key LIMIT $5`,
     [request.academicYear, after, request.classId, `%${request.search}%`, request.limit + 1],
   );
   const page = rows.slice(0, request.limit);

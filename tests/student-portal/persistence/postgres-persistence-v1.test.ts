@@ -12,6 +12,8 @@ import {
 
 let pg: PGlite;
 let persistence: StudentPortalPostgresPersistenceV1;
+const ACCOUNT = '11111111-1111-4111-8111-111111111111';
+const ACCOUNT_TWO = '22222222-2222-4222-8222-222222222222';
 
 type Row = Record<string, unknown>;
 
@@ -57,6 +59,32 @@ async function applySchema() {
     INSERT INTO gradebook.aluno (id,ano,nome) VALUES (1,2026,'ALUNO SINTETICO UM'),(2,2026,'ALUNO SINTETICO DOIS');
     INSERT INTO gradebook.vinculo (ano,turma_id,numero,aluno_id) VALUES (2026,1,1,1),(2026,1,2,2);
   `);
+  await insertAccount(pg, ACCOUNT, 1);
+}
+
+async function insertAccount(client: Pick<PGlite, 'query'>, id: string, studentId: number) {
+  await client.query(
+    `INSERT INTO student_portal.account(id,academic_year,gradebook_student_id,auth_state,eligibility,
+      blocked,version,security_version,pin_version) VALUES($1,2026,$2,'pending-activation','eligible',false,0,0,0)`,
+    [id, studentId],
+  );
+}
+
+async function portalLinkCounter() {
+  return (
+    await pg.query<{ portal_link_counter: number }>(
+      'SELECT portal_link_counter::integer FROM student_portal.academic_revision WHERE academic_year=2026',
+    )
+  ).rows[0]!.portal_link_counter;
+}
+
+async function session(hash: string) {
+  return (
+    await pg.query<{ account_id: string; persistent: boolean; revoked_at: Date | null }>(
+      'SELECT account_id,persistent,revoked_at FROM student_portal.session WHERE token_hash=$1',
+      [hash],
+    )
+  ).rows[0];
 }
 
 beforeAll(async () => {
@@ -83,74 +111,17 @@ afterAll(async () => {
   await pg?.close();
 });
 
-const ACCOUNT = '11111111-1111-4111-8111-111111111111';
-const ACCOUNT_TWO = '22222222-2222-4222-8222-222222222222';
-
-function account(id = ACCOUNT, studentId = 1) {
-  return {
-    id,
-    link: { academicYear: 2026 as const, studentId },
-    state: 'pending-activation' as const,
-    eligibility: 'eligible' as const,
-    blocked: false,
-    version: 0,
-    securityVersion: 0,
-    pinVersion: 0,
-    closedAt: null,
-  };
-}
-
 describe('StudentPortalPostgresPersistenceV1', () => {
-  it('refuses shared-to-exclusive promotion and revision/link writes in a shared year transaction', async () => {
+  it('refuses shared-to-exclusive promotion and link writes in a shared year transaction', async () => {
     await persistence.transaction(async (tx) => {
       await tx.lockAcademicYear(2026, 'shared');
       await expect(tx.lockAcademicYear(2026)).rejects.toThrow(
         'student-portal-shared-year-write-forbidden',
       );
-      await expect(tx.insertAccount(account())).rejects.toThrow(
-        'student-portal-shared-year-write-forbidden',
-      );
       await expect(tx.closeAcademicLinks(2026, 0, new Date().toISOString())).rejects.toThrow(
         'student-portal-shared-year-write-forbidden',
       );
-      await expect(
-        tx.appendRevision({
-          eventId: crypto.randomUUID(),
-          academicYear: 2026,
-          studentIds: [],
-          dataVersion: 'synthetic-unused',
-          cause: 'marks',
-          occurredAt: new Date().toISOString(),
-        }),
-      ).rejects.toThrow('student-portal-shared-year-write-forbidden');
     });
-  });
-
-  it('creates one durable linked account and increments portal-link coordination only once', async () => {
-    const before = (
-      await pg.query<{ portal_link_counter: number }>(
-        'SELECT portal_link_counter::integer FROM student_portal.academic_revision WHERE academic_year=2026',
-      )
-    ).rows[0]!.portal_link_counter;
-    const first = await persistence.transaction(async (tx) => tx.insertAccount(account()));
-    const second = await persistence.transaction(async (tx) => tx.insertAccount(account()));
-    expect(first).toBe('created');
-    expect(second).toBe('existing');
-    const found = await persistence.transaction(async (tx) =>
-      tx.findByLink({ academicYear: 2026, studentId: 1 }),
-    );
-    expect(found).toMatchObject({
-      id: ACCOUNT,
-      version: 0,
-      state: 'pending-activation',
-      eligibility: 'eligible',
-    });
-    const after = (
-      await pg.query<{ portal_link_counter: number }>(
-        'SELECT portal_link_counter::integer FROM student_portal.academic_revision WHERE academic_year=2026',
-      )
-    ).rows[0]!.portal_link_counter;
-    expect(after).toBe(before + 1);
   });
 
   it('sends student ids as an integer[] literal, as the production driver needs (11/11/2026)', async () => {
@@ -175,7 +146,8 @@ describe('StudentPortalPostgresPersistenceV1', () => {
     let ids: number[] | undefined;
     await expect(
       strictPersistence.transaction(async (tx) => {
-        expect(await tx.insertAccount(account(ACCOUNT_TWO, 2))).toBe('created');
+        await insertAccount(open!, ACCOUNT_TWO, 2);
+        expect(await tx.closeAcademicLinks(2026, 2, new Date().toISOString())).toBe(2);
         ids = (
           await open!.query<{ student_ids: number[] }>(
             "SELECT student_ids FROM student_portal.revision_event WHERE cause='portal-link' ORDER BY occurred_at DESC LIMIT 1",
@@ -184,7 +156,7 @@ describe('StudentPortalPostgresPersistenceV1', () => {
         throw new Error('synthetic-rollback');
       }),
     ).rejects.toThrow('synthetic-rollback');
-    expect(ids).toEqual([2]);
+    expect([...(ids ?? [])].sort()).toEqual([1, 2]);
   });
 
   it('reads pre-transition birth, verifiers, challenge and opaque session hashes', async () => {
@@ -245,10 +217,10 @@ describe('StudentPortalPostgresPersistenceV1', () => {
       pin: verifier,
       password: null,
     });
-    expect(await persistence.findSessionByHash('session-hash')).toMatchObject({
-      accountId: ACCOUNT,
-      tokenHash: 'session-hash',
+    expect(await session('session-hash')).toMatchObject({
+      account_id: ACCOUNT,
       persistent: true,
+      revoked_at: null,
     });
     expect(
       await persistence.transaction(async (tx) =>
@@ -263,26 +235,34 @@ describe('StudentPortalPostgresPersistenceV1', () => {
   });
 
   it('rolls back account and revision changes as one PostgreSQL transaction', async () => {
-    const before = (
-      await pg.query<{ portal_link_counter: number }>(
-        'SELECT portal_link_counter::integer FROM student_portal.academic_revision WHERE academic_year=2026',
-      )
-    ).rows[0]!.portal_link_counter;
+    const before = await portalLinkCounter();
     await expect(
       persistence.transaction(async (tx) => {
-        await tx.insertAccount(account(ACCOUNT_TWO, 2));
+        await tx.closeAcademicLinks(2026, 1, new Date().toISOString());
         throw new Error('synthetic-rollback');
       }),
     ).rejects.toThrow('synthetic-rollback');
     expect(
-      (await pg.query('SELECT id FROM student_portal.account WHERE id=$1', [ACCOUNT_TWO])).rows,
-    ).toEqual([]);
-    const after = (
-      await pg.query<{ portal_link_counter: number }>(
-        'SELECT portal_link_counter::integer FROM student_portal.academic_revision WHERE academic_year=2026',
-      )
-    ).rows[0]!.portal_link_counter;
-    expect(after).toBe(before);
+      (
+        await pg.query('SELECT gradebook_student_id FROM student_portal.account WHERE id=$1', [
+          ACCOUNT,
+        ])
+      ).rows,
+    ).toEqual([{ gradebook_student_id: 1 }]);
+    expect(await portalLinkCounter()).toBe(before);
+  });
+
+  it('locks several accounts in one sorted statement and refuses an unsorted list', async () => {
+    await expect(
+      persistence.transaction(async (tx) => {
+        await tx.lockAccounts([]);
+        await tx.lockAccounts([ACCOUNT, ACCOUNT_TWO]);
+        return 'locked';
+      }),
+    ).resolves.toBe('locked');
+    await expect(
+      persistence.transaction(async (tx) => tx.lockAccounts([ACCOUNT_TWO, ACCOUNT])),
+    ).rejects.toThrow('student-portal-account-lock-order');
   });
 
   it('updates account state with CAS but refuses a stale version', async () => {
@@ -347,10 +327,12 @@ describe('StudentPortalPostgresPersistenceV1', () => {
     );
     expect(closed).toBe(1);
     expect(
-      await persistence.transaction(async (tx) =>
-        tx.findByLink({ academicYear: 2026, studentId: 1 }),
-      ),
-    ).toBeNull();
+      (
+        await pg.query('SELECT gradebook_student_id FROM student_portal.account WHERE id=$1', [
+          ACCOUNT,
+        ])
+      ).rows,
+    ).toEqual([{ gradebook_student_id: null }]);
     expect(
       (
         await pg.query(
@@ -359,8 +341,8 @@ describe('StudentPortalPostgresPersistenceV1', () => {
         )
       ).rows,
     ).toEqual([{ academic_year: 2026, gradebook_student_id: 1 }]);
-    expect(await persistence.findSessionByHash('session-hash')).toMatchObject({
-      revokedAt: '2026-11-02T12:00:00.000Z',
-    });
+    expect((await session('session-hash'))?.revoked_at?.toISOString()).toBe(
+      '2026-11-02T12:00:00.000Z',
+    );
   });
 });

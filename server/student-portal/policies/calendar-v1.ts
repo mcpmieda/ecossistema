@@ -15,7 +15,10 @@ import {
 } from '../../../shared/student-portal-contracts/notices-v1';
 import {
   accessOpenAtV1,
+  disclosurePairPlanV1,
+  finalPlanV1,
   nextAccessChangeV1,
+  periodStartV1,
   type AccessPlanV1,
 } from '../../../shared/student-portal-contracts/access-schedule-v1';
 
@@ -123,6 +126,18 @@ export function accessEndV1(input: PolicyValueV1, now: Date): number {
   return end ? Date.parse(end) : Number.NEGATIVE_INFINITY;
 }
 
+/** When a session stops authenticating by itself (ms): its stored expiry or its duration under
+ * the current risk policy, whichever comes first. The Portal check and the ADM reads share it. */
+export function sessionTokenEndV1(
+  value: PolicyValueV1,
+  createdAt: number,
+  expiresAt: number,
+  persistent: boolean,
+): number {
+  const seconds = persistent ? value.risk.persistentSeconds : value.risk.shortSeconds;
+  return Math.min(expiresAt, createdAt + seconds * 1000);
+}
+
 export function sessionExpiryV1(
   input: PolicyValueV1,
   now: Date,
@@ -149,19 +164,6 @@ export function sessionExpiryV1(
     return null;
   const seconds = persistent ? value.risk.persistentSeconds : value.risk.shortSeconds;
   return new Date(Math.min(current + seconds * 1000, end)).toISOString();
-}
-
-function periodStartV1(calendar: CalendarV1, period: PeriodV1): string | null {
-  if (period === 'T1') {
-    return calendar.yearStartsAt;
-  }
-  if (period === 'T2') {
-    return calendar.t2StartsAt ?? calendar.t1EndsAt;
-  }
-  if (period === 'T3') {
-    return calendar.t3StartsAt ?? calendar.t2EndsAt;
-  }
-  return calendar.recoveriesStartAt;
 }
 
 type DatedDisclosureV1 = Exclude<PolicyValueV1['calendar']['disclosure'], { mode: 'agenda' }>;
@@ -208,13 +210,7 @@ export function periodDisclosureV1(
  * "Liberar" after an "Ocultar" shows them again at its time.
  */
 function disclosureShownAtV1(at: number | null, end: number | null, time: number): boolean {
-  const schedule = [
-    ...(at === null ? [] : [{ at, action: 'open' as const }]),
-    ...(end === null ? [] : [{ at: end, action: 'close' as const }]),
-  ]
-    .sort((left, right) => left.at - right.at)
-    .map((event) => ({ at: new Date(event.at).toISOString(), action: event.action }));
-  return accessOpenAtV1({ enabled: true, schedule }, time);
+  return accessOpenAtV1(disclosurePairPlanV1(at, end), time);
 }
 
 /** The earliest grade release still ahead and the latest disclosure end already past. */
@@ -321,23 +317,11 @@ export function mayDiscloseFinalV1(
   officialSourceAuthorized: boolean,
 ): boolean {
   const value = settingsValueV1.parse(input);
-  const agenda = value.calendar.finalAgenda;
   // Aba Notas: the Resultado anual agenda replaces showFinalResult and its two dates.
-  if (agenda)
-    return (
-      officialSourceAuthorized &&
-      Number.isFinite(now.getTime()) &&
-      accessOpenAtV1(agenda, now.getTime())
-    );
-  const at = timestamp(value.calendar.finalDisclosureAt);
-  const end = timestamp(value.calendar.finalDisclosureEndsAt ?? null);
   return (
-    (end === null || now.getTime() < end) &&
     officialSourceAuthorized &&
-    value.showFinalResult &&
-    at !== null &&
     Number.isFinite(now.getTime()) &&
-    now.getTime() >= at
+    accessOpenAtV1(finalPlanV1(value), now.getTime())
   );
 }
 
@@ -358,6 +342,9 @@ export function applyPublishedVisibilityV1(
   const situationVisible = (situation: string | undefined, earlyValue: string) =>
     situation !== undefined && (final || (recoveryDisclosed && situation === earlyValue));
   const accessOn = accessGateV1(value, now);
+  const shownPeriods = new Set(
+    periodV1.options.filter((period) => periodDisclosureV1(value, period, now) === 'allowed'),
+  );
   const subjects = accessOn
     ? projection.subjects
         .map((subject) => {
@@ -367,7 +354,7 @@ export function applyPublishedVisibilityV1(
             ...(final && officialOutcome !== undefined ? { officialOutcome } : {}),
             ...(situationVisible(annualSituation, 'recovery-pending') ? { annualSituation } : {}),
             periods: subject.periods
-              .filter((period) => periodDisclosureV1(value, period.period, now) === 'allowed')
+              .filter((period) => shownPeriods.has(period.period))
               .map((period) => {
                 const { partials, ...basePeriod } = period;
                 return {

@@ -2,12 +2,11 @@ import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publication/scoped-publication-service-v2';
-import { SelfProjectionReaderV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
 import { AcademicStudentReaderPostgresV1 } from '../../../server/student-portal/academic/academic-reader-v1';
-import { currentRevisionV1 } from '../../../server/student-portal/publication/state-v1';
+import { currentRevisionV1, readLiveSourceV1 } from '../academic/live-academic-source-fixture-v1';
 import { scopedPublicationEnabledV2 } from '../../../server/student-portal/publication/scoped-source-v2';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
-import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
+import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
 import { withAuditSqlV1 } from '../../../server/student-portal/observability/audit-context-v1';
 import { PortalAdminApiV1 } from '../../../server/student-portal/admin/api-v1';
 import { readSealsV1 } from '../../../server/student-portal/admin/seals-read-v1';
@@ -37,6 +36,7 @@ import {
   READ_TENANT_V2,
   READ_CLASS_V2,
   READ_SCHOOL_V2,
+  readSelfV2,
 } from './read-fixture-v2';
 
 // Destructive synthetic fixture: validate the disposable database before opening any connection.
@@ -166,8 +166,7 @@ async function release(
     await command(scope, operation, period),
   );
 }
-const self = (account = own) =>
-  new SelfProjectionReaderV1(portal).read(account, crypto.randomUUID());
+const self = (account = own) => readSelfV2(portal, account);
 const score = async () =>
   (await self())?.subjects[0]?.periods.find((item) => item.period === 'T1')?.final;
 const editions = async () =>
@@ -512,7 +511,7 @@ it('adds the Fechamento do trimestre from the newest edition only when the polic
     const closed = await self();
     const closing = closed?.subjects.find((subject) => subject.closings)?.closings?.[0];
     expect(closing).toMatchObject({ period: 'T1', mode: 'conclusion' });
-    expect(closed?.closingSummary).toMatchObject({ period: 'T1', mode: 'conclusion' });
+    expect(closed?.closingSummaries?.at(-1)).toMatchObject({ period: 'T1', mode: 'conclusion' });
     expect(JSON.stringify(closed?.subjects.map((subject) => subject.closings))).not.toMatch(
       /"value"|8\.001/u,
     );
@@ -524,7 +523,7 @@ it('adds the Fechamento do trimestre from the newest edition only when the polic
         .flatMap((subject) => subject.closings ?? [])
         .every((item) => item.mode === 'progress'),
     ).toBe(true);
-    expect(progress?.closingSummary?.mode ?? 'progress').toBe('progress');
+    expect(progress?.closingSummaries?.at(-1)?.mode ?? 'progress').toBe('progress');
   } finally {
     await policy({ showTermClosing: false, termClosingConclusive: true });
   }
@@ -686,9 +685,9 @@ it('runs the capture only when the academic revision is set', async () => {
 });
 it('uses exactly the existing canonical academic engine for the prepared source', async () => {
   const revision = await currentRevisionV1(portal);
-  const reader = new AcademicStudentReaderPostgresV1(portal);
+  const reader = new AcademicStudentReaderPostgresV1();
   const link = { academicYear: 2026 as const, studentId: 746001 };
-  const expected = await reader.readPublicationSourceInTransaction(portal, link, revision);
+  const expected = await readLiveSourceV1(portal, link, revision);
   const raw = await owner.unsafe(
     'SELECT payload_json FROM student_portal.publication_source_v2 WHERE student_id=746001 ORDER BY revision DESC LIMIT 1',
   );

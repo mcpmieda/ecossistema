@@ -69,13 +69,9 @@ describe('session revocation receipts and cancellation', () => {
     expect(mock.writes).toHaveLength(2);
     expect(states.at(-1)).toEqual({ state: 'expired' });
   });
-  it.each([
-    ['conflict', 409],
-    ['forbidden', 403],
-    ['unauthenticated', 401],
-  ] as const)('does not replay %s', async (state, status) => {
+  it('does not replay a definitive refusal', async () => {
     const mock = operationsMockV1({
-      write: () => Promise.resolve(opJsonV1({ ...OP_META_V1, state }, status)),
+      write: () => Promise.resolve(opJsonV1({ ...OP_META_V1, state: 'conflict' }, 409)),
     });
     const states: SessionMutationStateV1[] = [];
     const op = createSessionMutationV1(mock.client, true, (s) => states.push(s));

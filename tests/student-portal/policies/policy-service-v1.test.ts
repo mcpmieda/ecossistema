@@ -7,6 +7,7 @@ import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/
 import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
 import type { ScopeV1 } from '../../../shared/student-portal-contracts/core-v1';
 import type { EffectiveSettingsV1 } from '../../../shared/student-portal-contracts/policy-v1';
+import { initializePolicyDefaultsFixtureV1 } from './policy-defaults-fixture';
 
 const SCHOOL = { kind: 'school', academicYear: 2026 } as const;
 const CLASS = { kind: 'class', academicYear: 2026, classId: 900001 } as const;
@@ -57,8 +58,7 @@ beforeAll(async () => {
 }, 30_000);
 
 beforeEach(async () => {
-  await pg.exec(`TRUNCATE student_portal.setting,student_portal.operation_receipt,student_portal.audit_event,
-    student_portal.publication_job;
+  await pg.exec(`TRUNCATE student_portal.setting,student_portal.operation_receipt,student_portal.audit_event;
     UPDATE student_portal.account SET version=0,eligibility='eligible';
     DELETE FROM gradebook.vinculo;
     INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,900001,1,900001);
@@ -93,8 +93,8 @@ describe('durable inherited policy', () => {
     await expect(service.read(SCHOOL)).rejects.toThrow(
       'student-portal-policy-defaults-unavailable',
     );
-    const first = await service.initializeDefaults();
-    const second = await service.initializeDefaults();
+    const first = await initializePolicyDefaultsFixtureV1(sql);
+    const second = await initializePolicyDefaultsFixtureV1(sql);
     expect(second).toEqual(first);
     expect(first.settings).toMatchObject({
       version: 1,
@@ -111,7 +111,7 @@ describe('durable inherited policy', () => {
   });
 
   it('preserves false and empty overrides and restores the immediate parent after removal', async () => {
-    await service.initializeDefaults();
+    await initializePolicyDefaultsFixtureV1(sql);
     await set(SCHOOL, { accessEnabled: true, allowedPeriods: ['T1'] });
     await set(CLASS, { accessEnabled: false });
     let effective = await service.read(accountScope());
@@ -137,7 +137,7 @@ describe('durable inherited policy', () => {
   });
 
   it('reads account, current class and policy in one SQL snapshot and changes version after a move', async () => {
-    await service.initializeDefaults();
+    await initializePolicyDefaultsFixtureV1(sql);
     await set(CLASS, { accessEnabled: true });
     queries = [];
     const before = await service.readSnapshot(accountScope());
@@ -164,7 +164,7 @@ describe('durable inherited policy', () => {
   });
 
   it('rejects root inheritance and unresolved account scope', async () => {
-    await service.initializeDefaults();
+    await initializePolicyDefaultsFixtureV1(sql);
     await expect(
       service.mutate(ACTOR, {
         contractVersion: 1,
@@ -182,7 +182,7 @@ describe('durable inherited policy', () => {
   });
 
   it('replays the original command receipt, rejects another payload and does not advance on no-op', async () => {
-    await service.initializeDefaults();
+    await initializePolicyDefaultsFixtureV1(sql);
     const command = {
       contractVersion: 1,
       operation: 'settings-set',
@@ -206,7 +206,7 @@ describe('durable inherited policy', () => {
   });
 
   it('requires acknowledgment for immediate effect and rolls back every field when a later field is rejected', async () => {
-    await service.initializeDefaults();
+    await initializePolicyDefaultsFixtureV1(sql);
     await expect(set(SCHOOL, { accessEnabled: true }, false)).rejects.toThrow(
       'student-portal-policy-immediate-confirmation-required',
     );
@@ -229,7 +229,7 @@ describe('durable inherited policy', () => {
   });
 
   it('does not require immediate-effect acknowledgment for a future-only date change', async () => {
-    await service.initializeDefaults();
+    await initializePolicyDefaultsFixtureV1(sql);
     const current = await service.read(SCHOOL);
     // One base instant: rebuilt per call, a second ticking between two calls would move
     // yearStartsAt (already past) and rightly require acknowledgment.
@@ -244,7 +244,7 @@ describe('durable inherited policy', () => {
   });
 
   it('requires acknowledgment when a release date is cleared or added, since a blank release opens with the term', async () => {
-    await service.initializeDefaults();
+    await initializePolicyDefaultsFixtureV1(sql);
     const current = await service.read(SCHOOL);
     const base = Date.now();
     const at = (days: number) =>
@@ -267,8 +267,8 @@ describe('durable inherited policy', () => {
     );
   });
 
-  it('keeps calendar and risk atomic and invalidates jobs with the old policy version', async () => {
-    await service.initializeDefaults();
+  it('keeps calendar and risk atomic and advances the policy version', async () => {
+    await initializePolicyDefaultsFixtureV1(sql);
     const original = await service.read(accountScope());
     const calendar = {
       ...original.value.calendar,
@@ -278,22 +278,14 @@ describe('durable inherited policy', () => {
     await set(SCHOOL, { calendar });
     await set(CLASS, { calendar: { ...calendar, yearEndsAt: null } });
     expect((await service.read(accountScope())).value.calendar.yearEndsAt).toBeNull();
-    await pg.query(
-      `INSERT INTO student_portal.publication_job(id,account_id,data_version,policy_version,publication_version,state,next_attempt_at)
-      VALUES (gen_random_uuid(),$1,'academic:1','policy:old','publication:1','queued',now())`,
-      [accountId],
-    );
     const before = await service.readSnapshot(accountScope());
     await set(SCHOOL, { autoUpdate: true });
     const after = await service.readSnapshot(accountScope());
     expect(after.policyVersion).not.toBe(before.policyVersion);
-    expect((await pg.query('SELECT state FROM student_portal.publication_job')).rows).toEqual([
-      { state: 'failed' },
-    ]);
   });
 
   it('rolls back policy, receipt and audit if the surrounding publication transaction fails', async () => {
-    await service.initializeDefaults();
+    await initializePolicyDefaultsFixtureV1(sql);
     const before = await service.readSnapshot(SCHOOL);
     await expect(
       sql.begin(async (tx) => {

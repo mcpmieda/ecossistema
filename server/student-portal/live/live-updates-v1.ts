@@ -2,33 +2,31 @@ import { DurableObject } from 'cloudflare:workers';
 import { z } from 'zod';
 import { scopeV1 } from '../../../shared/student-portal-contracts/core-v1';
 import {
-  liveAudienceV1,
   livePublishEventV1,
-  liveResumeV1,
   type LivePublishEventV1,
 } from '../../../shared/student-portal-contracts/live-v1';
 import type { PortalCompositionEnvV1 } from '../composition/config-v1';
 import { PortalSignalBufferV1 } from '../observability/signal-buffer-v1';
 import { answerLiveCloseV1, failLiveSocketV1 } from './live-close-v1';
+import type { LiveStubV1 } from './live-connect-v1';
 
+/** The student's security socket: the only live consumer (no admin or academic channel). */
 const socketIdentityV1 = z
   .object({
-    purpose: z.enum(['academic', 'security']).default('academic'),
+    purpose: z.literal('security'),
     authorizedAt: z.number().optional(),
     invalidatedAt: z.number().optional(),
     connectionId: z.uuid().optional(),
     sessionId: z.uuid().optional(),
-    audience: liveAudienceV1,
+    audience: z.literal('student'),
     expiresAt: z.iso.datetime({ offset: true }),
-    accountId: z.uuid().nullable(),
-    studentId: z.number().int().positive().safe().nullable(),
+    accountId: z.uuid(),
+    studentId: z.number().int().positive().safe(),
     classId: z.number().int().positive().safe().nullable(),
   })
   .strict();
 /** connectedAt orders an account's sockets; attachments accepted before it was kept have none. */
-const socketAttachmentV1 = socketIdentityV1
-  .extend({ resumed: z.boolean(), connectedAt: z.number().optional() })
-  .strict();
+const socketAttachmentV1 = socketIdentityV1.extend({ connectedAt: z.number().optional() }).strict();
 type SocketIdentityV1 = z.infer<typeof socketAttachmentV1>;
 /** Sockets one account may keep open in the shared object, across its tabs and devices. */
 const SOCKETS_PER_ACCOUNT_V1 = 10;
@@ -49,7 +47,7 @@ const securityRenewalV1 = z
 /** The socket identity the authenticated HTTP composition put in the private headers. */
 function socketIdentityInputV1(headers: Headers) {
   return {
-    purpose: headers.get('x-live-purpose') ?? 'academic',
+    purpose: headers.get('x-live-purpose'),
     authorizedAt: Date.now(),
     ...(headers.has('x-live-connection-id')
       ? {
@@ -59,19 +57,10 @@ function socketIdentityInputV1(headers: Headers) {
       : {}),
     audience: headers.get('x-live-audience'),
     expiresAt: headers.get('x-live-expires-at'),
-    accountId: headers.get('x-live-account-id') || null,
-    studentId: headers.get('x-live-student-id') ? Number(headers.get('x-live-student-id')) : null,
+    accountId: headers.get('x-live-account-id'),
+    studentId: Number(headers.get('x-live-student-id')),
     classId: headers.get('x-live-class-id') ? Number(headers.get('x-live-class-id')) : null,
   };
-}
-
-/** Not expired; a student has an account and a student; an admin has neither nor a class; the
- * security channel is only for students. */
-function consistentIdentityV1(data: z.infer<typeof socketIdentityV1>) {
-  if (Date.parse(data.expiresAt) <= Date.now()) return false;
-  if (data.audience === 'student' && (!data.accountId || !data.studentId)) return false;
-  if (data.audience === 'admin' && (data.accountId || data.studentId || data.classId)) return false;
-  return data.purpose !== 'security' || data.audience === 'student';
 }
 
 function sendOrCloseV1(socket: WebSocket, message: string) {
@@ -88,20 +77,16 @@ function reauthorizeV1(socket: WebSocket, identity: SocketIdentityV1) {
   sendOrCloseV1(socket, JSON.stringify({ contractVersion: 1, type: 'reauthorize' }));
 }
 
-export class PortalLiveUpdatesV1 extends DurableObject<PortalCompositionEnvV1> {
+export class PortalLiveUpdatesV1
+  extends DurableObject<PortalCompositionEnvV1>
+  implements LiveStubV1
+{
   private signals: PortalSignalBufferV1 | undefined;
   constructor(ctx: DurableObjectState, env: PortalCompositionEnvV1) {
     super(ctx, env);
     this.ctx.setWebSocketAutoResponse(
       new WebSocketRequestResponsePair('security-ping', 'security-pong'),
     );
-    this.ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS live_head_v1 (
-      singleton INTEGER PRIMARY KEY CHECK(singleton=1),
-      cursor TEXT NOT NULL,
-      domain TEXT NOT NULL,
-      version TEXT NOT NULL,
-      occurred_at TEXT NOT NULL
-    )`);
   }
   private signalBuffer(): PortalSignalBufferV1 {
     if (this.signals) return this.signals;
@@ -138,61 +123,47 @@ export class PortalLiveUpdatesV1 extends DurableObject<PortalCompositionEnvV1> {
     return this.signalBuffer().snapshot();
   }
 
-  private head(): string | null {
-    const row = this.ctx.storage.sql
-      .exec<{ cursor: string }>('SELECT cursor FROM live_head_v1 WHERE singleton=1')
-      .toArray()[0];
-    return row?.cursor ?? null;
-  }
-
   override async fetch(request: Request): Promise<Response> {
     if (request.method !== 'GET' || request.headers.get('upgrade')?.toLowerCase() !== 'websocket')
       return new Response(null, { status: 404 });
     const parsed = socketIdentityV1.safeParse(socketIdentityInputV1(request.headers));
-    if (!parsed.success || !consistentIdentityV1(parsed.data))
+    if (!parsed.success || Date.parse(parsed.data.expiresAt) <= Date.now())
       return new Response(null, { status: 403 });
     const effectiveHeader = request.headers.get('x-live-effective-expires-at');
     const effectiveExpiry = z.iso
       .datetime({ offset: true })
-      .safeParse(
-        parsed.data.purpose === 'security' && effectiveHeader !== null
-          ? effectiveHeader
-          : parsed.data.expiresAt,
-      );
+      .safeParse(effectiveHeader ?? parsed.data.expiresAt);
     if (
       !effectiveExpiry.success ||
       Date.parse(effectiveExpiry.data) < Date.parse(parsed.data.expiresAt)
     )
       return new Response(null, { status: 403 });
     const effectiveExpiresAt = effectiveExpiry.data;
-    if (parsed.data.purpose === 'security')
-      parsed.data.expiresAt = new Date(
-        Math.min(Date.parse(parsed.data.expiresAt), Date.now() + 60_000),
-      ).toISOString();
-    if (parsed.data.accountId) this.makeRoomForAccount(parsed.data.accountId);
+    parsed.data.expiresAt = new Date(
+      Math.min(Date.parse(parsed.data.expiresAt), Date.now() + 60_000),
+    ).toISOString();
+    this.makeRoomForAccount(parsed.data.accountId);
     const pair = new WebSocketPair();
     const client = pair[0],
       server = pair[1];
     this.ctx.acceptWebSocket(server, [
       parsed.data.audience,
       ...(parsed.data.connectionId ? ['connection:' + parsed.data.connectionId] : []),
-      ...(parsed.data.accountId ? ['account:' + parsed.data.accountId] : []),
+      'account:' + parsed.data.accountId,
     ]);
     server.serializeAttachment({
       ...parsed.data,
-      resumed: false,
       connectedAt: Date.now(),
     } satisfies SocketIdentityV1);
-    if (parsed.data.purpose === 'security')
-      server.send(
-        JSON.stringify({
-          contractVersion: 1,
-          type: 'security-connected',
-          ...(parsed.data.connectionId && parsed.data.sessionId ? { renewable: true } : {}),
-          // Older callers provide only the short lease, not the session expiry.
-          ...(effectiveHeader === null ? {} : { expiresAt: effectiveExpiresAt }),
-        }),
-      );
+    server.send(
+      JSON.stringify({
+        contractVersion: 1,
+        type: 'security-connected',
+        ...(parsed.data.connectionId && parsed.data.sessionId ? { renewable: true } : {}),
+        // Older callers provide only the short lease, not the session expiry.
+        ...(effectiveHeader === null ? {} : { expiresAt: effectiveExpiresAt }),
+      }),
+    );
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -223,7 +194,6 @@ export class PortalLiveUpdatesV1 extends DurableObject<PortalCompositionEnvV1> {
       if (!parsed.success || socket.readyState !== 1) continue;
       const identity = parsed.data;
       if (
-        identity.purpose !== 'security' ||
         identity.connectionId !== renewal.connectionId ||
         identity.sessionId !== renewal.sessionId ||
         identity.accountId !== renewal.accountId
@@ -248,56 +218,27 @@ export class PortalLiveUpdatesV1 extends DurableObject<PortalCompositionEnvV1> {
     return false;
   }
 
-  async publish(input: unknown): Promise<'delivered' | 'duplicate'> {
+  /** Only a security notice reaches a socket: it invalidates presence and asks to reauthorize.
+   * Any other event (admin rows, academic changes) has no receiver and is acknowledged as is.
+   * Returning acknowledges the event; only a thrown error leaves it for another attempt. */
+  async publish(input: unknown): Promise<void> {
     const event = livePublishEventV1.parse(input);
-    const previous = this.head();
-    const outOfOrder = previous !== null && previous >= event.cursor;
-    if (!outOfOrder)
-      this.ctx.storage.sql.exec(
-        `INSERT INTO live_head_v1(singleton,cursor,domain,version,occurred_at) VALUES(1,?,?,?,?)
-       ON CONFLICT(singleton) DO UPDATE SET cursor=excluded.cursor,domain=excluded.domain,
-         version=excluded.version,occurred_at=excluded.occurred_at WHERE excluded.cursor>live_head_v1.cursor`,
-        event.cursor,
-        event.domain,
-        event.version,
-        event.occurredAt,
-      );
-    // Sequence allocation is not commit/delivery order. A late event or an ambiguous retry
-    // must not disappear just because another domain advanced the high-water cursor.
-    const message = JSON.stringify(
-      outOfOrder
-        ? { contractVersion: 1, type: 'resync', cursor: previous, domains: [event.domain] }
-        : {
-            contractVersion: 1,
-            type: 'change',
-            cursor: event.cursor,
-            domain: event.domain,
-            version: event.version,
-            occurredAt: event.occurredAt,
-          },
-    );
-    for (const socket of this.ctx.getWebSockets(event.audience)) {
+    if (event.audience !== 'student' || !event.securityRelevant) return;
+    const now = Date.now();
+    for (const socket of this.ctx.getWebSockets('student')) {
       const identity = socketAttachmentV1.safeParse(socket.deserializeAttachment());
-      if (!identity.success || Date.parse(identity.data.expiresAt) <= Date.now()) {
+      if (!identity.success || Date.parse(identity.data.expiresAt) <= now) {
         socket.close(4401, 'authorization-expired');
         continue;
       }
-      if (event.audience === 'student' && !this.matches(identity.data, event)) continue;
-      if (identity.data.purpose === 'security') {
-        if (event.securityRelevant) reauthorizeV1(socket, identity.data);
-        continue;
-      }
-      sendOrCloseV1(socket, message);
+      if (this.matches(identity.data, event)) reauthorizeV1(socket, identity.data);
     }
-    return outOfOrder ? 'duplicate' : 'delivered';
   }
 
   private matches(identity: z.infer<typeof socketIdentityV1>, event: LivePublishEventV1): boolean {
     if (event.accountId) return identity.accountId === event.accountId;
     if (event.classId) return identity.classId === event.classId;
-    if (event.studentIds.length)
-      return identity.studentId !== null && event.studentIds.includes(identity.studentId);
-    return true;
+    return event.studentIds.length === 0 || event.studentIds.includes(identity.studentId);
   }
 
   /** Named internal RPC only. No identities leave this aggregate. */
@@ -314,13 +255,7 @@ export class PortalLiveUpdatesV1 extends DurableObject<PortalCompositionEnvV1> {
         socket.close(4401, 'authorization-expired');
         continue;
       }
-      if (
-        identity.purpose !== 'security' ||
-        !identity.studentId ||
-        !identity.authorizedAt ||
-        now - identity.authorizedAt >= 60_000
-      )
-        continue;
+      if (!identity.authorizedAt || now - identity.authorizedAt >= 60_000) continue;
       const observed =
         this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? identity.authorizedAt;
       if (now - observed >= 60_000) continue;
@@ -336,44 +271,14 @@ export class PortalLiveUpdatesV1 extends DurableObject<PortalCompositionEnvV1> {
     };
   }
 
-  override webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): void {
-    if (typeof message !== 'string' || message.length > 512) {
-      socket.close(1003, 'invalid-message');
-      return;
-    }
-    let input: unknown;
-    try {
-      input = JSON.parse(message);
-    } catch {
-      socket.close(1003, 'invalid-message');
-      return;
-    }
-    const resume = liveResumeV1.safeParse(input);
+  /** The browser only sends the auto-answered 'security-ping'; anything else is refused. */
+  override webSocketMessage(socket: WebSocket): void {
     const identity = socketAttachmentV1.safeParse(socket.deserializeAttachment());
     if (!identity.success || Date.parse(identity.data.expiresAt) <= Date.now()) {
       socket.close(4401, 'authorization-expired');
       return;
     }
-    if (identity.data.purpose === 'security') {
-      socket.close(1003, 'invalid-message');
-      return;
-    }
-    if (!resume.success) {
-      socket.close(1003, 'invalid-message');
-      return;
-    }
-    const cursor = this.head();
-    // A high-water cursor cannot prove that all smaller transactions committed before
-    // disconnection. Always revalidate once on reconnect if either side has history.
-    const needsResync = cursor !== null || resume.data.cursor !== null;
-    socket.send(
-      JSON.stringify(
-        needsResync
-          ? { contractVersion: 1, type: 'resync', cursor, domains: ['gradebook', 'portal'] }
-          : { contractVersion: 1, type: 'connected', cursor },
-      ),
-    );
-    socket.serializeAttachment({ ...identity.data, resumed: true } satisfies SocketIdentityV1);
+    socket.close(1003, 'invalid-message');
   }
 
   override webSocketClose(socket: WebSocket, code: number, reason: string): void {

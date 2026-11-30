@@ -10,17 +10,12 @@ import {
   type AcademicEligibilityReaderV1,
   type EligibilityV1,
 } from '../../../../shared/gradebook-contracts/student-portal/eligibility-v1';
-import type { AcademicEligibilityPortV1 } from '../../../../shared/student-portal-contracts/ports-v1';
 import type { StudentPortalPostgresQueryV1 } from '../../persistence/postgres-persistence-v1';
 
 const academicBindingsSchemaV1 = z.array(academicBindingSchemaV1);
 
 /** One statement keeps the revision and bindings in the same READ COMMITTED snapshot. */
-export class AcademicEligibilityReaderPostgresV1
-  implements AcademicEligibilityReaderV1<StudentPortalPostgresQueryV1>, AcademicEligibilityPortV1
-{
-  constructor(private readonly sql: StudentPortalPostgresQueryV1) {}
-
+export class AcademicEligibilityReaderPostgresV1 implements AcademicEligibilityReaderV1<StudentPortalPostgresQueryV1> {
   async readInTransaction(
     tx: StudentPortalPostgresQueryV1,
     link: PortalAcademicLinkV1,
@@ -45,14 +40,5 @@ export class AcademicEligibilityReaderPostgresV1
     const version = academicVersionSchemaV1.parse(row.data_version);
     const bindings = academicBindingsSchemaV1.parse(row.bindings);
     return resolveEligibilityV1(link, version, bindings);
-  }
-
-  async readCurrent(link: PortalAcademicLinkV1) {
-    const current = await this.readInTransaction(this.sql, link);
-    return {
-      state: current.state,
-      classId: current.current?.classId ?? null,
-      dataVersion: current.dataVersion,
-    };
   }
 }

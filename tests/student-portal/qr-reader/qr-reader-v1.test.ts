@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import QRCode from 'qrcode';
-import { SYNTHETIC_QR_V1 } from '../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_QR_V1 } from '../fixtures/contracts-fixtures-v1';
 import {
   consumeStudentQrLocationV1,
   selectStudentQrV1,

@@ -134,7 +134,7 @@ export class BulkAdminV1 {
         expires = parsed.data.expires;
       }
       const parameters = [query.scope.classId];
-      const filter = `a.academic_year=2026 AND a.closed_at IS NULL AND a.gradebook_student_id IS NOT NULL
+      const filter = `a.academic_year=2026 AND a.gradebook_student_id IS NOT NULL
         AND b.class_id=$1::integer AND ${ENROLLED_ACCOUNT_SQL_V1}`;
       const count = await tx.unsafe(
         `SELECT count(*)::text AS total ${ACCOUNT_JOIN_V1} WHERE ${filter}`,

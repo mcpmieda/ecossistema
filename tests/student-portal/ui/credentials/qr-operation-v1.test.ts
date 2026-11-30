@@ -171,7 +171,7 @@ describe('private credential operation lifecycle', () => {
     expect(render).not.toHaveBeenCalled();
     op.clear();
   });
-  it('cancels requests and late renders, and can be reused after StrictMode cleanup', async () => {
+  it('clearing drops requests and late renders, and can be reused after StrictMode cleanup', async () => {
     let release: (() => void) | undefined;
     const { op, states, mock } = setup(qrMockV1(), async (...args) => {
       await new Promise<void>((resolve) => {
@@ -181,10 +181,10 @@ describe('private credential operation lifecycle', () => {
     });
     const pending = op.submit(command(), 'pdf');
     await vi.waitFor(() => expect(release).toBeTypeOf('function'));
-    op.cancel();
+    op.clear();
     release!();
     await pending;
-    expect(states.at(-1)).toEqual({ state: 'cancelled' });
+    expect(states.at(-1)).toEqual({ state: 'idle' });
     expect(states.some((s) => s.state === 'ready')).toBe(false);
     op.clear();
     const again = op.submit(command({ idempotencyKey: qrPrintIdV1(9901) }), 'pdf');
@@ -195,14 +195,8 @@ describe('private credential operation lifecycle', () => {
     expect(states.at(-1)?.state).toBe('ready');
     op.clear();
   });
-  it('clears artifacts after five minutes and cannot export after expiry or readonly refusal', async () => {
-    vi.useFakeTimers();
-    const { op, states, mock } = setup();
-    await op.submit(command(), 'pdf');
-    await vi.advanceTimersByTimeAsync(5 * 60_000);
-    expect(states.at(-1)).toEqual({ state: 'expired' });
-    op.download();
-    op.clear();
+  it('never sends a command without write permission', async () => {
+    const { mock } = setup();
     const readonly = createQrOperationV1({
       client: mock.client,
       canWrite: false,
@@ -210,12 +204,12 @@ describe('private credential operation lifecycle', () => {
       render: syntheticQrRendererV1,
     });
     await readonly.submit(command(), 'pdf');
-    expect(mock.writes).toHaveLength(1);
+    expect(mock.writes).toHaveLength(0);
     readonly.clear();
   });
 });
 
-it('keeps an explicitly retained current QR until disposal as a CSP-compatible data URL', async () => {
+it('keeps the current QR until cleared as a CSP-compatible data URL', async () => {
   vi.useFakeTimers();
   const createObjectURL = vi.fn(() => 'blob:synthetic-retained');
   Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL });
@@ -226,7 +220,6 @@ it('keeps an explicitly retained current QR until disposal as a CSP-compatible d
     canWrite: true,
     publish: (s) => states.push(s),
     render: syntheticQrRendererV1,
-    retainUntilClear: true,
   });
   await op.submit(
     {

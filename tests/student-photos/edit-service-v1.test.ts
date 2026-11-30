@@ -136,7 +136,14 @@ function harness() {
       if (!transfer) throw new Error('synthetic-unbound');
       return transfer;
     },
-    service: new PhotoEditServiceV1({ codec, repository, guard, authorize, storage }),
+    service: new PhotoEditServiceV1({
+      codec,
+      repository,
+      guard,
+      authorize,
+      storage,
+      publish: async () => undefined,
+    }),
   };
 }
 

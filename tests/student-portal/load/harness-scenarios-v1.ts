@@ -1,5 +1,6 @@
 import { expect } from 'vitest';
 import { adminResponseV1 } from '../../../shared/student-portal-contracts/admin-v1';
+import { adminReadResponseV2 } from '../../../shared/student-portal-contracts/admin-read-v2';
 import { failureV1 } from '../../../shared/student-portal-contracts/core-v1';
 import {
   challengeResponseV1,
@@ -180,8 +181,17 @@ export async function runPortalHarnessScenariosV1(
         })
       ).state,
     ).toBe('committed');
-    const accounts = await query('accounts');
-    if (accounts.state !== 'accounts') throw new Error('synthetic-harness-accounts-state');
+    const accounts = adminReadResponseV2.parse(
+      (
+        await call('/harness/admin/query', {
+          contractVersion: 2,
+          operation: 'accounts-read',
+          scope,
+          page: { limit: 100 },
+        })
+      ).body,
+    );
+    if (accounts.state !== 'accounts-read') throw new Error('synthetic-harness-accounts-state');
     const cards = await command({
       operation: 'qr-batch',
       classId: 950001,

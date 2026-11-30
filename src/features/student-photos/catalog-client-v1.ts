@@ -11,6 +11,7 @@ import {
   type PhotoAdminSubjectV1,
 } from '../../../shared/student-photos/admin-http-v1';
 import { readPhotoJsonV1 } from '../../../shared/student-photos/bounded-json-v1';
+import { STUDENT_PHOTO_MAX_BYTES_V1 } from '../../../shared/student-photos/portrait-v1';
 import { studentUidV1 } from '../../../shared/student-identity/student-identity-v1';
 import { PhotoAdminClientErrorV1 } from './admin-client-v1';
 
@@ -102,7 +103,7 @@ export async function readCurrentPhotoV1(
   )
     throw new PhotoAdminClientErrorV1('unavailable');
   const reader = response.body.getReader(),
-    storage = new Uint8Array(131072);
+    storage = new Uint8Array(STUDENT_PHOTO_MAX_BYTES_V1);
   let length = 0,
     complete = false;
   try {

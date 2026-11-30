@@ -2,7 +2,7 @@ import {
   adminCommandV1,
   type AdminCommandV1,
 } from '../../../../shared/student-portal-contracts/admin-v1';
-import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
+import { PortalClientErrorV1, isPortalRetryableV1 } from '../../student-portal/shared/transport-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import {
   validatePrintCardsV1,
@@ -17,7 +17,7 @@ export type QrCommandV1 = Extract<
   { operation: 'qr-issue' | 'qr-reprint' | 'qr-batch' }
 >;
 export type QrOperationStateV1 =
-  | { state: 'idle' | 'cancelled' | 'expired' }
+  | { state: 'idle' | 'expired' }
   | { state: 'requesting'; count: number; completed: number }
   | { state: 'rendering'; completed: number; total: number }
   | {
@@ -95,10 +95,8 @@ export function createQrOperationV1({
   render = defaultRenderer,
   now = Date.now,
   onAuthorizationLost,
-  retainUntilClear = false,
   readVersion,
 }: Readonly<{
-  retainUntilClear?: boolean;
   /** The current batch version, read again when a later chunk of a qr-batch meets a conflict. */
   readVersion?: (signal: AbortSignal) => Promise<number>;
   client: PortalAdminClientV1;
@@ -119,7 +117,6 @@ export function createQrOperationV1({
   let artifact: QrArtifactV1 | undefined;
   let previewUrl: string | undefined;
   let startedAt = 0;
-  let expires: ReturnType<typeof setTimeout> | undefined;
   const downloads = createQrDownloadsV1();
 
   function emit(next: QrOperationStateV1) {
@@ -127,12 +124,10 @@ export function createQrOperationV1({
     publish(next);
   }
 
-  function clear(next: 'idle' | 'cancelled' | 'expired' = 'idle') {
+  function clear(next: 'idle' | 'expired' = 'idle') {
     generation++;
     active?.abort();
     active = undefined;
-    clearTimeout(expires);
-    expires = undefined;
     previewUrl = undefined;
     prepared = command = cards = artifact = undefined;
     queue = [];
@@ -219,7 +214,6 @@ export function createQrOperationV1({
       copy: 'none',
       downloadFailed: false,
     });
-    if (!retainUntilClear) expires = setTimeout(() => clear('expired'), 5 * 60_000);
   }
 
   function handleFailure(
@@ -237,9 +231,7 @@ export function createQrOperationV1({
       onAuthorizationLost?.(failure);
       return;
     }
-    const retryable =
-      stage === 'render' ||
-      ['network-error', 'invalid-response', 'unavailable', 'rate-limited'].includes(failure.state);
+    const retryable = stage === 'render' || isPortalRetryableV1(failure);
     if (!retryable) {
       prepared = command = cards = undefined;
       queue = [];
@@ -337,7 +329,6 @@ export function createQrOperationV1({
         emit({ ...state, downloadFailed: true });
       }
     },
-    cancel: () => clear('cancelled'),
     clear: () => clear(),
   };
 }

@@ -15,8 +15,10 @@ import {
   renderTermClosingMessageV1,
   subjectSentenceLabelV1,
   TERM_CLOSING_CATALOG_V1,
+  termClosingSummaryV1 as termClosingSummarySchemaV1,
   termClosingV1,
 } from '../../../shared/student-portal-contracts/term-closing-v1';
+import { selfResponseV1 } from '../../../shared/student-portal-contracts/self-v1';
 
 // Synthetic T1 shaped like production: AV1 8.5 + AV2 5 (45%) and qualitative 16.5 (55%).
 type FactV1 = readonly [
@@ -42,8 +44,9 @@ function term1(
     term,
     outcome,
     officialTotalMilli: extra.official === undefined ? null : extra.official,
-    instruments: facts.map(([slot, , value, observed]) => ({
+    instruments: facts.map(([slot, maximum, value, observed]) => ({
       slot,
+      maximum,
       value,
       observed: observed ?? true,
     })),
@@ -66,6 +69,56 @@ describe('Fechamento do trimestre engine (#1132)', () => {
       level: 'good',
       conclusion: 'line.good',
     });
+  });
+
+  it('measures the activities against the points the teacher gave, as Desempenho does (D14)', () => {
+    // 6 of the 16.5 qualitative points were not distributed: 9.5/10.5 is a strong reading.
+    const facts: FactV1[] = [
+      [1, 8500, 7500],
+      [2, 5000, 4500],
+      [11, 4500, 4500],
+      [12, 3000, 2500],
+      [13, 3000, 2500],
+    ];
+    expect(term1(facts)).toEqual({
+      period: 'T1',
+      mode: 'conclusion',
+      level: 'good',
+      conclusion: 'line.good',
+    });
+    const outcome = resolveSimplifiedTermV1({
+      term: 1,
+      instruments: facts.map(([slot, maximum, value]) => ({
+        slot: slot as SimplifiedInstrumentSlotV1,
+        maximumMilli: maximum,
+        valueMilli: value,
+      })),
+    });
+    expect(
+      evaluateTermProgressV1({
+        term: 1,
+        outcome,
+        officialTotalMilli: null,
+        instruments: facts.map(([slot, maximum, value]) => ({
+          slot,
+          maximum,
+          value,
+          observed: true,
+        })),
+        minimumApprovalMilli: 60_000,
+        recoveryPending: false,
+      })?.conclusion,
+    ).toBe('progress.line.good');
+  });
+
+  it('falls back to the 55% ceiling only when a qualitative maximum is unknown', () => {
+    const result = term1([
+      [1, 8500, 7500],
+      [2, 5000, 4500],
+      [11, 4500, 2000],
+      [12, null, 1000],
+    ]);
+    expect(result).toMatchObject({ level: 'attention', weight: 'weight.activities' });
   });
 
   it('marks a total just above the minimum as a point to care, always with a weight (R10)', () => {
@@ -177,7 +230,11 @@ describe('Fechamento do trimestre engine (#1132)', () => {
   it('never carries numbers in the catalog, and renders only names and the trimester (R1)', () => {
     for (const variants of Object.values(TERM_CLOSING_CATALOG_V1)) {
       expect(variants.length).toBeGreaterThanOrEqual(3);
-      for (const text of variants) expect(text.replace(/\{[a-z]+\}/g, '')).not.toMatch(/\d|%/);
+      for (const text of variants) {
+        expect(text.replace(/\{[a-z]+\}/g, '')).not.toMatch(/\d|%/);
+        // Rendering never changes case: each approved phrase starts capitalized.
+        expect(text).toMatch(/^\p{Lu}/u);
+      }
     }
     expect(TERM_CLOSING_CATALOG_V1['line.good'].length).toBeGreaterThanOrEqual(6);
     expect(
@@ -333,15 +390,30 @@ describe('variants and summary (decision 7, D4)', () => {
     });
     expect(termClosingSummaryV1('uid-c', 'T2', closings)).toBeUndefined();
   });
+
+  it('refuses a summary whose message belongs to the other mode', () => {
+    const summary = {
+      period: 'T1',
+      mode: 'conclusion',
+      message: { code: 'summary.all-good', variant: 0 },
+      attentionSubjectIds: [],
+    };
+    expect(termClosingSummarySchemaV1.safeParse(summary).success).toBe(true);
+    expect(
+      termClosingSummarySchemaV1.safeParse({
+        ...summary,
+        message: { code: 'progress.summary.all-good', variant: 0 },
+      }).success,
+    ).toBe(false);
+    expect(selfResponseV1.shape.closingSummaries.safeParse([summary, summary]).success).toBe(false);
+  });
 });
 
 describe('Self display rules (D2, D8, D9, R2, R3)', async () => {
   const { attachTermClosingsV1, endedPeriodsV1, termClosingTargetsV1 } =
     await import('../../../server/student-portal/publication/term-closing-self-v1');
-  const { initialPolicyDefaultsV1 } =
-    await import('../../../server/student-portal/policies/defaults-v1');
-  const { SYNTHETIC_SELF_V1 } =
-    await import('../../../shared/student-portal-contracts/fixtures-v1');
+  const { initialPolicyDefaultsV1 } = await import('../policies/policy-defaults-fixture');
+  const { SYNTHETIC_SELF_V1 } = await import('../fixtures/contracts-fixtures-v1');
   const now = new Date('2026-06-01T12:00:00Z');
   const policy = (patch: Record<string, unknown> = {}, calendar: Record<string, unknown> = {}) => {
     const value = initialPolicyDefaultsV1();
@@ -446,55 +518,75 @@ describe('Self display rules (D2, D8, D9, R2, R3)', async () => {
     });
   });
 
-  it('attaches closings to subjects, adding one the projection lacks', () => {
+  const good = {
+    mode: 'conclusion' as const,
+    level: 'good' as const,
+    conclusion: 'line.good' as const,
+  };
+  const attention = {
+    mode: 'conclusion' as const,
+    level: 'attention' as const,
+    conclusion: 'conclusion.attention' as const,
+    weight: 'weight.assessments' as const,
+    action: 'action.assessments' as const,
+  };
+  const shownSubject = (subjectId: number, periods: readonly ('T1' | 'T2')[]) => ({
+    subjectId,
+    label: 'SYNTHETIC SUBJECT',
+    order: 0,
+    periods: periods.map((period) => ({
+      period,
+      final: { kind: 'score' as const, value: 20, maximum: 30, meetsMinimum: true },
+    })),
+  });
+
+  it('never adds a subject the student does not see (R2: the report only comes with its marks)', () => {
     const projection = { ...SYNTHETIC_SELF_V1, state: 'no-publication' as const, subjects: [] };
     const result = attachTermClosingsV1({
       projection,
       targets: { mode: 'conclusion', periods: ['T1'] },
-      evaluations: new Map([
-        [
-          77,
-          [
-            {
-              period: 'T1' as const,
-              mode: 'conclusion' as const,
-              level: 'good' as const,
-              conclusion: 'line.good' as const,
-            },
-          ],
-        ],
-      ]),
-      sourceSubjects: [{ subjectId: 77, label: 'MATEMÁTICA' }],
+      evaluations: new Map([[77, [{ period: 'T1' as const, ...good }]]]),
       studentKey: 'uid-r2',
     });
-    expect(result.state).toBe('ready');
+    expect(result).toEqual(projection);
+  });
+
+  it('attaches closings only to shown subject/trimester pairs and keeps the rest out of the summary', () => {
+    const projection = {
+      ...SYNTHETIC_SELF_V1,
+      state: 'ready' as const,
+      subjects: [shownSubject(77, ['T1'])],
+    };
+    const result = attachTermClosingsV1({
+      projection,
+      targets: { mode: 'conclusion', periods: ['T1'] },
+      evaluations: new Map([
+        [77, [{ period: 'T1' as const, ...good }]],
+        [88, [{ period: 'T1' as const, ...attention }]],
+      ]),
+      studentKey: 'uid-r2',
+    });
     expect(result.subjects).toEqual([
       expect.objectContaining({
         subjectId: 77,
-        periods: [],
         closings: [expect.objectContaining({ period: 'T1', level: 'good' })],
       }),
     ]);
-    expect(result.closingSummary).toMatchObject({
-      period: 'T1',
-      message: { code: 'summary.all-good' },
-    });
-    expect(result.closingSummaries).toEqual([result.closingSummary]);
+    expect(result.closingSummaries).toEqual([
+      expect.objectContaining({
+        period: 'T1',
+        message: expect.objectContaining({ code: 'summary.all-good' }),
+        attentionSubjectIds: [],
+      }),
+    ]);
+    expect(result).not.toHaveProperty('closingSummary');
   });
 
   it('sends one summary per closed trimester, each about its own closings (owner, 2026-09-24)', () => {
-    const projection = { ...SYNTHETIC_SELF_V1, state: 'no-publication' as const, subjects: [] };
-    const good = {
-      mode: 'conclusion' as const,
-      level: 'good' as const,
-      conclusion: 'line.good' as const,
-    };
-    const attention = {
-      mode: 'conclusion' as const,
-      level: 'attention' as const,
-      conclusion: 'conclusion.attention' as const,
-      weight: 'weight.assessments' as const,
-      action: 'action.assessments' as const,
+    const projection = {
+      ...SYNTHETIC_SELF_V1,
+      state: 'ready' as const,
+      subjects: [shownSubject(77, ['T1', 'T2'])],
     };
     const result = attachTermClosingsV1({
       projection,
@@ -508,7 +600,6 @@ describe('Self display rules (D2, D8, D9, R2, R3)', async () => {
           ],
         ],
       ]),
-      sourceSubjects: [{ subjectId: 77, label: 'MATEMÁTICA' }],
       studentKey: 'uid-per-term',
     });
     expect(
@@ -518,7 +609,5 @@ describe('Self display rules (D2, D8, D9, R2, R3)', async () => {
       ['T2', 'summary.all-good'],
     ]);
     expect(result.closingSummaries?.[0]?.attentionSubjectIds).toEqual([77]);
-    // The single field keeps the most recent one for pages that only know it.
-    expect(result.closingSummary).toEqual(result.closingSummaries?.[1]);
   });
 });

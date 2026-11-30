@@ -162,57 +162,62 @@ function submitLabelV1(state: StudentAuthStateV1) {
 }
 
 /*
- * The flow's messages stay the contract (auth-flow-v1); the screen restates them as a short,
- * calm card. Wrong credentials stay generic on purpose: nothing says whether the card or the
- * number was wrong.
+ * Wrong credentials stay generic on purpose: nothing says whether the card or the number was
+ * wrong.
  */
 type NoticeToneV1 = 'wrong' | 'wait' | 'down' | 'net' | 'info';
+type AuthNoticeKindV1 = NonNullable<StudentAuthStateV1['notice']> | 'invalid-qr';
+const INFO_NOTICES_V1 = {
+  'access-closed': 'Acesso ao Portal fechado',
+  'create-failed': 'Não foi possível concluir o acesso. Leia o QR novamente.',
+  expired: 'O prazo para criar a senha terminou. Leia o QR novamente.',
+  'qr-replaced': 'Não foi possível usar este QR. Leia o cartão atual para continuar.',
+  'invalid-qr': 'Este QR não é um acesso válido ao Portal.',
+} as const;
 function noticeOfV1(
-  message: string,
+  kind: AuthNoticeKindV1,
   step: StudentAuthStateV1['step'],
 ): { tone: NoticeToneV1; title: string; text: string } {
-  if (message.startsWith('Muitas tentativas'))
-    return {
-      tone: 'wait',
-      title: 'Muitas tentativas seguidas',
-      text: 'Por segurança, o portal pausou as tentativas por um tempo. Quando a contagem terminar, é só tentar de novo.',
-    };
-  if (message === 'Acesso ao Portal fechado.')
-    return { tone: 'info', title: 'Acesso ao Portal fechado', text: '' };
-  if (message.startsWith('O serviço de acesso'))
-    return {
-      tone: 'down',
-      title: 'O portal está em uma pausa rápida',
-      text: 'Não é nada com você nem com o seu cartão. Tente de novo em alguns minutos.',
-    };
-  if (message.startsWith('Não foi possível conectar'))
-    return {
-      tone: 'net',
-      title: 'Sem conexão com a internet',
-      text: 'Confira o Wi-Fi ou os dados móveis e tente de novo.',
-    };
-  // Refused at the card step: nobody typed any numbers yet. The server
-  // does not say why (unknown, replaced or blocked card), so neither do we.
-  if (message.startsWith('Não foi possível entrar') && step === 'scan')
-    return {
-      tone: 'wrong',
-      title: 'Cartão não reconhecido',
-      text: 'Este cartão não dá acesso ao Portal agora. Confira se é o seu cartão mais recente ou procure a secretaria da escola.',
-    };
-  // The quick check (risk) has no numbers either.
-  if (message.startsWith('Não foi possível entrar') && step === 'risk')
-    return {
-      tone: 'wrong',
-      title: 'Não deu certo',
-      text: 'A verificação não foi concluída. Tente de novo.',
-    };
-  if (message.startsWith('Não foi possível entrar'))
-    return {
-      tone: 'wrong',
-      title: 'Não deu certo',
-      text: 'Confira os números e tente de novo.',
-    };
-  return { tone: 'info', title: message, text: '' };
+  switch (kind) {
+    case 'rate-limited':
+      return {
+        tone: 'wait',
+        title: 'Muitas tentativas seguidas',
+        text: 'Por segurança, o portal pausou as tentativas por um tempo. Quando a contagem terminar, é só tentar de novo.',
+      };
+    case 'unavailable':
+      return {
+        tone: 'down',
+        title: 'O portal está em uma pausa rápida',
+        text: 'Não é nada com você nem com o seu cartão. Tente de novo em alguns minutos.',
+      };
+    case 'network':
+      return {
+        tone: 'net',
+        title: 'Sem conexão com a internet',
+        text: 'Confira o Wi-Fi ou os dados móveis e tente de novo.',
+      };
+    case 'wrong':
+      // Refused at the card step: nobody typed any numbers yet. The server
+      // does not say why (unknown, replaced or blocked card), so neither do we.
+      if (step === 'scan')
+        return {
+          tone: 'wrong',
+          title: 'Cartão não reconhecido',
+          text: 'Este cartão não dá acesso ao Portal agora. Confira se é o seu cartão mais recente ou procure a secretaria da escola.',
+        };
+      // The quick check (risk) has no numbers either.
+      return {
+        tone: 'wrong',
+        title: 'Não deu certo',
+        text:
+          step === 'risk'
+            ? 'A verificação não foi concluída. Tente de novo.'
+            : 'Confira os números e tente de novo.',
+      };
+    default:
+      return { tone: 'info', title: INFO_NOTICES_V1[kind], text: '' };
+  }
 }
 
 const NOTICE_ICONS_V1 = {
@@ -224,10 +229,10 @@ const NOTICE_ICONS_V1 = {
 };
 
 function AuthNoticeV1({
-  message,
+  kind,
   step,
-}: Readonly<{ message: string; step: StudentAuthStateV1['step'] }>) {
-  const notice = noticeOfV1(message, step);
+}: Readonly<{ kind: AuthNoticeKindV1; step: StudentAuthStateV1['step'] }>) {
+  const notice = noticeOfV1(kind, step);
   const Icon = NOTICE_ICONS_V1[notice.tone];
   return (
     <div className={'pa-auth-notice pa-auth-notice--' + notice.tone} role="alert">
@@ -248,7 +253,11 @@ function RetryCountdownV1({ retryAt }: Readonly<{ retryAt: number }>) {
   const [total] = useState(() => Math.max(1, Math.ceil((retryAt - Date.now()) / 1000)));
   useEffect(() => {
     if (retryAt <= Date.now()) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    const timer = setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= retryAt) clearInterval(timer);
+    }, 1000);
     return () => clearInterval(timer);
   }, [retryAt]);
   if (retryAt <= now) return null;
@@ -486,7 +495,7 @@ function CredentialFormV1({
   return (
     <form
       className={
-        'pa-auth-form' + (state.message && state.step !== 'risk' ? ' pa-auth-form--retry' : '')
+        'pa-auth-form' + (state.notice && state.step !== 'risk' ? ' pa-auth-form--retry' : '')
       }
       aria-busy={state.pending || undefined}
       onSubmit={(event) => {
@@ -527,15 +536,6 @@ function CredentialFormV1({
         ) : null}
         {submitLabelV1(state)}
       </Button>
-      {state.step === 'risk' ? (
-        <p className="pa-risk-note">
-          <Info size={15} aria-hidden="true" />
-          <span>
-            Essa verificação aparece de vez em quando, por exemplo depois de várias tentativas ou
-            numa conexão nova. Não é um erro.
-          </span>
-        </p>
-      ) : null}
     </form>
   );
 }
@@ -662,12 +662,12 @@ export function StudentAuthenticationV1({
     };
   }, [client, initialQr]);
   // An unreadable card replaces the step's own message.
-  const notice = invalidQr ? 'Este QR não é um acesso válido ao Portal.' : state.message;
+  const notice = invalidQr ? 'invalid-qr' : state.notice;
   return (
     <Card className="pa-auth-card" data-step={state.step}>
       <AuthHeaderV1 step={state.step} />
       <Card.Content>
-        {notice ? <AuthNoticeV1 message={notice} step={state.step} /> : null}
+        {notice ? <AuthNoticeV1 kind={notice} step={state.step} /> : null}
         {state.step === 'risk' ? <RiskIntroV1 /> : null}
         {/* Once the card is read, the reader gives way to its own "read" state until the next step
             arrives, instead of flashing back to the opening screen. */}

@@ -5,6 +5,7 @@ import {
   failureV1,
   type FailureV1,
 } from '../../../../shared/student-portal-contracts/core-v1';
+import { requestSignalV1 } from './request-signal-v1';
 
 export type PortalFetchV1 = (path: string, init: RequestInit) => Promise<Response>;
 type PortalClientStateV1 = FailureV1['state'] | 'invalid-response' | 'network-error';
@@ -18,6 +19,25 @@ export class PortalClientErrorV1 extends Error {
     super(state);
     this.name = 'PortalClientErrorV1';
   }
+}
+const RETRYABLE_STATES_V1: ReadonlySet<string> = new Set([
+  'network-error',
+  'invalid-response',
+  'unavailable',
+  'rate-limited',
+]);
+/** A write whose answer was not confirmed: the same prepared command may be sent again. */
+export const isPortalRetryableV1 = (error: PortalClientErrorV1) =>
+  RETRYABLE_STATES_V1.has(error.state);
+/** A failed write: the error, whether it may be repeated, and not before when (Retry-After). */
+export function portalFailureV1(error: unknown, now: number) {
+  const failure =
+    error instanceof PortalClientErrorV1 ? error : new PortalClientErrorV1('network-error');
+  return {
+    failure,
+    retryable: isPortalRetryableV1(failure),
+    retryAt: now + (failure.retryAfterSeconds ?? 0) * 1000,
+  };
 }
 export function isAmbiguousPortalResponseV1(error: unknown): error is PortalClientErrorV1 {
   if (!(error instanceof PortalClientErrorV1) || error.retryAfterSeconds !== undefined)
@@ -33,6 +53,8 @@ export interface PortalTransportOptionsV1 {
   onUnauthorized?: () => void;
   respectRetryAfter?: boolean;
   acceptAccessClosed?: boolean;
+  /** Ends a request that never answers: it fails as a network error (the caller may retry). */
+  timeoutMs?: number;
 }
 
 /** Pages adds private/no-cache directives; require the exact no-store directive, not header equality. */
@@ -42,7 +64,8 @@ export function hasPortalNoStoreV1(headers: Headers): boolean {
     .some((value) => value.trim().toLowerCase() === 'no-store');
 }
 
-function retryDelay(header: string | null): number | undefined {
+/** Seconds a Retry-After header asks to wait, bounded to one day. */
+export function retryAfterSecondsV1(header: string | null): number | undefined {
   if (!header) return undefined;
   const seconds = /^\d+$/u.test(header)
     ? Number(header)
@@ -127,11 +150,13 @@ export function createPortalTransportV1(options: PortalTransportOptionsV1 = {}) 
     const remaining = (cooldowns.get(cooldownKey) ?? 0) - now;
     if (options.respectRetryAfter && remaining > 0)
       throw new PortalClientErrorV1('rate-limited', 429, Math.ceil(remaining / 1000));
+    // The caller's own signal still decides below whether the request was cancelled.
+    const requestSignal = options.timeoutMs ? requestSignalV1(signal, options.timeoutMs) : signal;
     let response: Response;
     try {
       response = await fetcher(
         path,
-        requestInitV1(body, signal, acceptsAccessClosedV1(path, options.acceptAccessClosed)),
+        requestInitV1(body, requestSignal, acceptsAccessClosedV1(path, options.acceptAccessClosed)),
       );
     } catch {
       signal?.throwIfAborted();
@@ -139,7 +164,7 @@ export function createPortalTransportV1(options: PortalTransportOptionsV1 = {}) 
     }
     signal?.throwIfAborted();
     if (response.status === 401) options.onUnauthorized?.();
-    const delay = retryDelay(response.headers.get('Retry-After'));
+    const delay = retryAfterSecondsV1(response.headers.get('Retry-After'));
     let value: unknown;
     try {
       if (!response.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))

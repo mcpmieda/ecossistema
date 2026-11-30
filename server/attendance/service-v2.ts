@@ -6,6 +6,7 @@ import {
   frequencyContentHashV2,
   frequencyRequestV2,
   frequencyCountV2,
+  frequencyPercentageV2,
   pendingTodayV2,
   frequencyPayloadHashV2,
   frequencyScheduleHashV2,
@@ -385,10 +386,7 @@ export function withLessonDaysV2(
     absences: count.reliable ? count.absences : null,
     justified: count.reliable ? count.justified : null,
     denominator: count.reliable ? count.lessons : null,
-    percentage:
-      count.reliable && count.lessons
-        ? Math.round(((count.lessons - count.absences) / count.lessons) * 1000) / 10
-        : null,
+    percentage: frequencyPercentageV2(count),
     coverage: count.reliable ? 'reliable' : 'incomplete',
   };
 }
@@ -481,24 +479,6 @@ function onSchoolDaysV2(
   if (!schoolDays) return read;
   const kept = (row: Row) => schoolDays.has(text(row.date));
   return { ...read, origins: read.origins.filter(kept), days: read.days.filter(kept) };
-}
-/**
- * The Portal's answer for one month (GET ?month=): the month's marks, lesson days and totals, plus
- * the school's today, the year so far and the class's last reading, from ONE read of the year.
- */
-export function portalFrequencySummaryV2(
-  whole: PortalFrequencyYearReadV2,
-  month: string,
-  schoolDays?: ReadonlySet<string>,
-): FrequencySummaryV2 {
-  const read = onSchoolDaysV2(whole, schoolDays);
-  const months = monthsSoFarV2(read.today).map((key) => monthOfReadV2(read, key));
-  return {
-    ...(months.find((item) => item.month === month) ?? monthOfReadV2(read, month)),
-    today: read.today,
-    year: yearOfMonthsV2(months, read.today),
-    lastReadAt: lastReadOfV2(read),
-  };
 }
 /**
  * The whole year so far in one answer (GET ?year=2026): the Portal reads it with the

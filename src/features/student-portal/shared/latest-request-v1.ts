@@ -5,6 +5,12 @@ export type PortalLoadStateV1<T> =
   | { state: 'ready'; data: T; refreshing?: boolean; refreshError?: PortalClientErrorV1 }
   | { state: 'error'; error: PortalClientErrorV1 };
 
+/** The read's failure: its error, or the error of a refresh that kept the last content. */
+export function loadErrorV1<T>(load: PortalLoadStateV1<T>) {
+  if (load.state === 'error') return load.error;
+  return load.state === 'ready' ? load.refreshError : undefined;
+}
+
 /** A background failure keeps content verified in the last minute (a silent read keeps it with
  * its notice); denial, conflict and malformed data are never hidden behind old content. */
 function failedStateV1<T>(

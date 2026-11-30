@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ACCESS_SCHEDULE_INPUT_MAX_V1,
   accessOpenAtV1,
   accessScheduleV1,
   anticipateAccessV1,
@@ -9,7 +10,7 @@ import {
   settleAccessPlanV1,
   type AccessPlanV1,
 } from '../../../shared/student-portal-contracts/access-schedule-v1';
-import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
+import { initialPolicyDefaultsV1 } from './policy-defaults-fixture';
 import { enforceSchoolAccessV1 } from '../../../server/student-portal/policies/school-access-v1';
 import {
   accessEndV1,
@@ -75,6 +76,30 @@ describe('access plan', () => {
     expect(accessOpenAtV1(both, t(OPEN) - 1)).toBe(false); // school still closed
     expect(accessOpenAtV1(both, t(OPEN))).toBe(true);
     expect(accessOpenAtV1(both, t(CLOSE))).toBe(false); // class closes on its own
+  });
+
+  it('keeps a valid combined plan when each level saved its maximum of actions', () => {
+    const day = (index: number, hour: number) =>
+      new Date(t('2026-10-01T00:00:00Z') + index * 86_400_000 + hour * 3_600_000).toISOString();
+    const school = scheduled(
+      false,
+      ...Array.from({ length: 20 }, (_, index) => [
+        [day(index, 10), 'open'] as [string, 'open'],
+        [day(index, 21), 'close'] as [string, 'close'],
+      ]).flat(),
+    );
+    const klass = scheduled(true, [day(0, 15), 'close'], [day(0, 16), 'open']);
+    expect(school.schedule).toHaveLength(ACCESS_SCHEDULE_INPUT_MAX_V1);
+    const both = combineAccessPlansV1(school, klass);
+    expect(both.schedule).toHaveLength(42);
+    expect(accessScheduleV1.safeParse(both.schedule).success).toBe(true);
+    for (const sample of [day(0, 12), day(0, 15), day(0, 17), day(3, 22)])
+      expect(accessOpenAtV1(both, t(sample))).toBe(
+        accessOpenAtV1(school, t(sample)) && accessOpenAtV1(klass, t(sample)),
+      );
+    const local = { ...policy(true, null), accessSchedule: [...klass.schedule] };
+    const schoolValue = { ...policy(false, null), accessSchedule: [...school.schedule] };
+    expect(enforceSchoolAccessV1(local, schoolValue).accessSchedule).toHaveLength(42);
   });
 
   it('reads the old Calendário window exactly as before', () => {

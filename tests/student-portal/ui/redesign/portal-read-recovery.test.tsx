@@ -27,7 +27,6 @@ const incident = (id: string, description = 'Texto') => ({
 const ID = '66666666-6666-4666-8666-666666666666';
 const pages = (client: unknown) => (
   <PortalPagesV3
-    schoolName="Escola"
     hero={<div />}
     grades={<div>notas</div>}
     incidents={<IncidentsPageV3 client={client as never} />}

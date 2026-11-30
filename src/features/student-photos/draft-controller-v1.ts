@@ -1,5 +1,6 @@
 import {
   initialPhotoCropV1,
+  isPhotoQualityV1,
   PhotoPreparationErrorV1,
   photoGeometryV1,
   type CropControlsV1,
@@ -7,6 +8,7 @@ import {
 } from '../../../shared/student-photos/crop-v1';
 import {
   loadPhotoSourceV1,
+  prepareAvatarDraftV1,
   preparePhotoDraftV1,
   type PhotoDraftV1,
   type PhotoExportOptionsV1,
@@ -22,6 +24,7 @@ interface PhotoEditorStateV1 {
 export interface PhotoEditorMediaV1 {
   load: typeof loadPhotoSourceV1;
   prepare: typeof preparePhotoDraftV1;
+  prepareAvatar: typeof prepareAvatarDraftV1;
 }
 const defaults = (): PhotoExportOptionsV1 => ({
   portrait: initialPhotoCropV1('portrait'),
@@ -29,9 +32,17 @@ const defaults = (): PhotoExportOptionsV1 => ({
   portraitWidth: 900,
   quality: 0.92,
 });
-const defaultMedia: PhotoEditorMediaV1 = { load: loadPhotoSourceV1, prepare: preparePhotoDraftV1 };
-/** Owns decoded pixels for one mounted student editor. Late work can never cross its scope. */
-export function createPhotoEditorControllerV1(media: PhotoEditorMediaV1 = defaultMedia) {
+const defaultMedia: PhotoEditorMediaV1 = {
+  load: loadPhotoSourceV1,
+  prepare: preparePhotoDraftV1,
+  prepareAvatar: prepareAvatarDraftV1,
+};
+/** Owns decoded pixels for one mounted student editor. Late work can never cross its scope.
+ * In 'avatar' mode only the avatar is encoded; the saved portrait is never re-encoded. */
+export function createPhotoEditorControllerV1(
+  media: PhotoEditorMediaV1 = defaultMedia,
+  mode: 'replace' | 'avatar' = 'replace',
+) {
   let state: PhotoEditorStateV1 = {
     status: 'empty',
     source: null,
@@ -96,8 +107,7 @@ export function createPhotoEditorControllerV1(media: PhotoEditorMediaV1 = defaul
       publish({ ...state, options: { ...state.options, [kind]: { ...controls } }, error: null });
     },
     output(portraitWidth: 600 | 900, quality: number) {
-      if (busy() || ![600, 900].includes(portraitWidth) || ![0.92, 0.86, 0.8].includes(quality))
-        return;
+      if (busy() || ![600, 900].includes(portraitWidth) || !isPhotoQualityV1(quality)) return;
       publish({ ...state, options: { ...state.options, portraitWidth, quality }, error: null });
     },
     async prepare(): Promise<PhotoDraftV1 | undefined> {
@@ -107,7 +117,19 @@ export function createPhotoEditorControllerV1(media: PhotoEditorMediaV1 = defaul
         options = state.options;
       publish({ ...state, status: 'preparing', error: null });
       try {
-        const draft = await media.prepare(source, options, operation.signal);
+        const draft: PhotoDraftV1 =
+          mode === 'avatar'
+            ? {
+                portrait: null,
+                avatar: await media.prepareAvatar(
+                  source,
+                  options.avatar,
+                  options.quality,
+                  operation.signal,
+                ),
+                quality: options.quality,
+              }
+            : await media.prepare(source, options, operation.signal);
         if (!current(operation.id)) return undefined;
         publish({ ...state, status: 'editing' });
         return draft;

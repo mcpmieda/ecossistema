@@ -236,6 +236,30 @@ describe('Frequência page', () => {
     expect(screen.getByText('3ª aula')).toBeTruthy();
   });
 
+  it("never hides an absence on a position the day's latest reading left out (as frequencyCountV2)", async () => {
+    // Read in full with five lessons, but an older reading's X is on the 6th.
+    const months = {
+      '2026-10': summary(
+        '2026-10',
+        [lessonDay('2026-10-19'), lessonDay('2026-10-20')],
+        [{ date: '2026-10-20', slot: 6, mark: 'X' }],
+      ),
+    };
+    render(<FrequencyPageV3 client={clientOf(months)} />);
+    await ready();
+    const button = dayButton(20);
+    expect(button.getAttribute('aria-label')).toContain('leitura incompleta');
+    expect(button.getAttribute('aria-label')).not.toContain('nenhuma falta registrada');
+    expect(screen.getByText('1 falta registrada até agora.')).toBeTruthy();
+    const lessons = [...document.querySelectorAll('.pa3-day-detail .pa3-lesson')];
+    expect(lessons.at(-1)?.textContent).toContain('6ª aula');
+    expect(lessons.at(-1)?.textContent).toContain('Faltou');
+    // The ring counts only 19/10: the day with the orphan mark is not "sem nenhuma falta".
+    expect(document.querySelector('.pa3-guide-ring')?.getAttribute('aria-label')).toMatch(
+      /^Ano letivo 2026, 1 dia de aula contado: 1 dia sem nenhuma falta/u,
+    );
+  });
+
   it("follows the school's today from the server, not the phone's clock", async () => {
     // The phone says 21/10; the school's clock says 20/10.
     render(<FrequencyPageV3 client={clientOf({}, { today: '2026-10-20' })} />);

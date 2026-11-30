@@ -1,6 +1,6 @@
 import type { AdminResponseV1 } from '../../../../shared/student-portal-contracts/admin-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
-import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
+import { PortalClientErrorV1, portalFailureV1 } from '../../student-portal/shared/transport-v1';
 import type { AccountCommandV1 } from './accounts-values-v1';
 
 export type AccountQrResultV1 = Extract<AdminResponseV1, { state: 'qr' }>;
@@ -89,15 +89,9 @@ export function createAccountMutationV1(
       else publish(committed);
     } catch (error) {
       if (current !== generation || controller.signal.aborted) return;
-      const failure =
-        error instanceof PortalClientErrorV1 ? error : new PortalClientErrorV1('network-error');
-      const retryable = [
-        'network-error',
-        'invalid-response',
-        'unavailable',
-        'rate-limited',
-      ].includes(failure.state);
-      retryAt = now() + (failure.retryAfterSeconds ?? 0) * 1000;
+      const failed = portalFailureV1(error, now());
+      const { failure, retryable } = failed;
+      retryAt = failed.retryAt;
       if (!retryable) {
         prepared = undefined;
         operation = undefined;

@@ -7,13 +7,15 @@ import {
   decodePhotoBytesV1,
   assertPhotoPreviewBytesV1,
   clearPhotoBytesV1,
-  sameCommand,
   type PhotoByteImagesV1,
   type PhotoAdminSubjectV1,
   type PhotoAdminFailureStateV1,
 } from '../../../shared/student-photos/admin-http-v1';
 import { readPhotoJsonV1 } from '../../../shared/student-photos/bounded-json-v1';
-import type { PhotoWriteCommandV1 } from '../../../shared/student-photos/write-v1';
+import {
+  samePhotoCommandV1,
+  type PhotoWriteCommandV1,
+} from '../../../shared/student-photos/write-v1';
 import type {
   PhotoPreviewApprovalV1,
   PhotoQualitiesV1,
@@ -88,7 +90,7 @@ export function createPhotoAdminClientV1(fetcher: typeof fetch = fetch) {
       const result = await send(PHOTO_ADMIN_PATHS_V1.preview, input, signal);
       if (
         result.state !== 'preview' ||
-        !sameCommand(result.approval.command, input.command) ||
+        !samePhotoCommandV1(result.approval.command, input.command) ||
         result.approval.qualities.portrait !== input.qualities.portrait ||
         result.approval.qualities.avatar !== input.qualities.avatar
       )

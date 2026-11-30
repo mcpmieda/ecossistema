@@ -62,7 +62,7 @@ const report = {
   wasmSha256: digest(`${directory}/codec.wasm`),
   bridgeSha256: digest('scripts/student-photos/codec-v1/bridge.c'),
   buildScriptSha256: digest('scripts/student-photos/codec-v1/build.sh'),
-  linearMemoryBytes: 33554432, productionApproved: false,
+  linearMemoryBytes: 33554432,
 };
 writeFileSync(`${directory}/provenance.json`, JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify(report));

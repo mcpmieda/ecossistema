@@ -1,4 +1,5 @@
 import {
+  isSchoolDayV1,
   SCHOOL_DAY_COUNTS_V1,
   type SchoolDayKindV1,
 } from '../../../shared/student-portal-contracts/school-calendar-v1';
@@ -85,9 +86,13 @@ export function schoolDayWindowV1(
   const entry = (calendarDays as Array<{ date?: unknown; kind?: unknown }>).find(
     (item) => item?.date === day,
   );
-  const kind = typeof entry?.kind === 'string' ? (entry.kind as SchoolDayKindV1) : null;
+  // An unknown kind from the stored json is not a school day.
+  const kind =
+    typeof entry?.kind === 'string' && Object.hasOwn(SCHOOL_DAY_COUNTS_V1, entry.kind)
+      ? (entry.kind as SchoolDayKindV1)
+      : null;
   return {
-    schoolDay: kind !== null && SCHOOL_DAY_COUNTS_V1[kind] === true,
+    schoolDay: kind !== null && isSchoolDayV1({ date: day, kind }),
     ...span,
     source: 'calendar',
   };

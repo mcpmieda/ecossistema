@@ -40,6 +40,7 @@ describe('actual operational summary and health', () => {
     expect(screen.getByText('Sessões ativas')).toBeTruthy();
     expect(screen.queryByText(/As categorias se sobrepõem/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Sobre Sessões ativas' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sobre Senha a redefinir' })).toBeNull();
     expect(document.querySelectorAll('.pa-stat')).toHaveLength(6);
     // Cards cannot be valid dt/dd groups; the counts are a plain list of label and value.
     expect(document.querySelectorAll('.pa-dashboard-stats > li')).toHaveLength(6);
@@ -56,7 +57,7 @@ describe('actual operational summary and health', () => {
     });
     render(createElement(StudentOverviewV1, mock.props));
     await screen.findByText('Operando normalmente');
-    expect(screen.getByText(/Os totais não foram substituídos por zero/)).toBeTruthy();
+    expect(screen.getByText('Resumo indisponível.')).toBeTruthy();
     expect(document.querySelector('.pa-dashboard-stats, dl')).toBeNull();
     expect(mock.queries.filter((q) => q.operation === 'health')).toHaveLength(1);
   });

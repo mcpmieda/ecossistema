@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   servePortalPhotoV1,
   type OwnPortraitReaderV1,
@@ -18,6 +18,13 @@ import {
   syntheticPhotoHashV1,
 } from './fixture-v1';
 
+const order = vi.hoisted(() => ({ events: [] as string[], lookup: null as unknown }));
+vi.mock('../../../server/student-portal/composition/database-v1', () => ({
+  portalDatabaseV1: async () => {
+    order.events.push('database');
+    return order.lookup;
+  },
+}));
 const cookie = '__Host-student_portal_session=' + 'a'.repeat(43);
 const origin = 'https://aluno.escolaieda.com';
 const env = {
@@ -145,19 +152,51 @@ describe('private photo route', () => {
       expect(await response.text()).toBe('');
     }
   });
-  it('checks stored bytes and checksum without claiming to implement upload decoding', () => {
-    expect(storedPortraitBytesV1(syntheticWebpV1(), syntheticPhotoHashV1)).toEqual(
-      syntheticWebpV1(),
+  it('bounds the delivered bytes without copying them', () => {
+    const bytes = syntheticWebpV1();
+    expect(storedPortraitBytesV1(bytes)).toBe(bytes);
+    for (const value of [new Uint8Array(131073), new Uint8Array(10), 'not-bytes'])
+      expect(() => storedPortraitBytesV1(value)).toThrow('student-photo-content-invalid');
+  });
+});
+
+describe('default photo reader', () => {
+  const storageEnv = {
+    ...env,
+    PHOTO_STORAGE_SERVICE_KEY: 'synthetic-storage-service-key-'.repeat(2),
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    order.events = [];
+  });
+  it('reads the Storage only after the database snapshot ended and refuses bytes that do not match', async () => {
+    order.lookup = {
+      state: 'located',
+      metadata,
+      object: {
+        path: `legacy/${metadata.accountId}/${syntheticPhotoHashV1}.webp`,
+        byteSize: syntheticWebpV1().length,
+        sha256: syntheticPhotoHashV1,
+        width: metadata.width,
+        height: metadata.height,
+      },
+    };
+    let stored = syntheticWebpV1();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        order.events.push('storage');
+        return new Response(stored);
+      }),
     );
-    const changed = syntheticWebpV1();
-    changed[30] = changed[30]! ^ 1;
-    for (const bytes of [
-      changed,
-      new Uint8Array(131073),
-      new Uint8Array(10),
-      new TextEncoder().encode('<svg onload="alert(1)"></svg>'),
-    ])
-      expect(() => storedPortraitBytesV1(bytes, syntheticPhotoHashV1)).toThrow();
-    expect(() => storedPortraitBytesV1(syntheticWebpV1(), '0'.repeat(64))).toThrow();
+    const served = await servePortalPhotoV1(request(portraitContentPathV1(revision)), storageEnv);
+    expect(served.status).toBe(200);
+    expect(new Uint8Array(await served.arrayBuffer())).toEqual(syntheticWebpV1());
+    expect(order.events).toEqual(['database', 'storage']);
+    stored = syntheticWebpV1();
+    stored[30] = stored[30]! ^ 1;
+    const corrupt = await servePortalPhotoV1(request(portraitContentPathV1(revision)), storageEnv);
+    expect(corrupt.status).toBe(503);
+    expect(await corrupt.text()).toBe('');
   });
 });

@@ -16,7 +16,6 @@ const point = (i: number, maintenanceState = 'normal') => ({
   maintenanceState,
   servingEnabled: true,
   credentialsConfigured: true,
-  publicationDue: 0,
   livePending: 0,
   waitingConnections: 0,
   readDurationMs: 10,

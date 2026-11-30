@@ -149,18 +149,16 @@ async function list(f: Fixture) {
   if (r.state !== 'ready' || r.operation !== 'list') throw new Error('synthetic-list-missing');
   return r;
 }
-// The count of the side column follows the rule of the pending view of the screen.
+// The count of the side column and the list follow the same pending rule.
 async function expectPendingCount(f: Fixture) {
-  const rows = (await list(f)).items.filter((item) =>
-    item.kind === 'external' ? item.reason !== 'smecel_only' : item.reconciliation !== 'reconciled',
-  );
+  const rows = (await list(f)).items.length;
   expect(await f.service.execute({ ...base, operation: 'pending-count' })).toEqual({
     contractVersion: 1,
     state: 'ready',
     operation: 'pending-count',
-    pending: rows.length,
+    pending: rows,
   });
-  return rows.length;
+  return rows;
 }
 async function prepareInput(
   f: Fixture,
@@ -371,11 +369,10 @@ it('receives a report before the Relação, activates its mapped batch atomicall
     await pendingFirst.owner.unsafe('SELECT 1 FROM gradebook.student_source_observation_v1'),
   ).toHaveLength(2);
   const people = (await list(pendingFirst)).items;
-  expect(people.find((item) => item.kind === 'person')).toMatchObject({
-    studentUid,
-    reconciliation: 'reconciled',
-    portal: 'without-portal',
-  });
+  // Reconciled, the student leaves the list of pending rows; the external row stays.
+  expect(people.some((item) => item.kind === 'person' && item.studentUid === studentUid)).toBe(
+    false,
+  );
   expect(people.filter((item) => item.kind === 'external')).toHaveLength(1);
   expect(await expectPendingCount(pendingFirst)).toBe(1);
   expect(await pendingFirst.owner.unsafe('SELECT 1 FROM student_portal.account')).toHaveLength(0);
@@ -444,9 +441,11 @@ it('keeps a report row "Somente no Smecel" out of the pending view until the Rel
   expect(await expectPendingCount(f)).toBe(1);
   expect(await mark(true)).toMatchObject({ state: 'committed' });
   expect(await mark(true)).toMatchObject({ state: 'conflict' });
-  expect((await list(f)).items.find((item) => item.kind === 'external')).toMatchObject({
-    reason: 'smecel_only',
-  });
+  expect(
+    (await list(f)).items.some(
+      (item) => item.kind === 'external' && item.sourceId === beta.sourceId,
+    ),
+  ).toBe(false);
   expect(await expectPendingCount(f)).toBe(0);
   expect(await mark(false)).toMatchObject({ state: 'committed' });
   expect(await expectPendingCount(f)).toBe(1);

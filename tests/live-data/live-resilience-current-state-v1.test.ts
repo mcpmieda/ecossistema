@@ -21,8 +21,9 @@ describe('current live resilience documentation', () => {
     for (const evidence of [
       'live-coverage-839.test.ts',
       'live-delivery-839.postgres.ts',
-      'live-ordering-839.workerd.ts',
-      'administrative-live-resilience-839.test.tsx',
+      'live-updates.workerd.ts',
+      'security-outbox-1102.test.ts',
+      'administrative-shell-839.test.tsx',
       'draft-and-cadence-839.test.tsx',
       'live-refresh-scope-839.test.tsx',
       'read-resilience-839.test.ts',

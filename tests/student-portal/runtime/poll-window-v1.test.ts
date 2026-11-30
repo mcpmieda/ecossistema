@@ -40,6 +40,17 @@ describe('schoolDayWindowV1 (issue #1426, 29)', () => {
     });
   });
 
+  it('a legacy day on the wrong weekday, as the Portal, or an unknown kind is not a school day', () => {
+    // 2026-03-01 is a Sunday.
+    expect(
+      schoolDayWindowV1('2026-03-01', [{ date: '2026-03-01', kind: 'letivo' }], bells).schoolDay,
+    ).toBe(false);
+    expect(
+      schoolDayWindowV1('2026-11-16', [{ date: '2026-11-16', kind: 'constructor' }], bells)
+        .schoolDay,
+    ).toBe(false);
+  });
+
   it('without calendar or bells falls back to weekdays from 07:00 to 18:00', () => {
     expect(schoolDayWindowV1('2026-11-16', null, null)).toEqual({
       schoolDay: true,

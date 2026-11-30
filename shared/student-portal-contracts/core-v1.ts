@@ -17,6 +17,12 @@ export const pageCursorV1 = z
   .min(32)
   .max(4096)
   .regex(/^[A-Za-z0-9_-]+$/u);
+// PostgreSQL rejects NUL in text parameters: refuse it here as an invalid request.
+export const nameSearchV1 = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine((value) => !value.includes('\0'), 'Invalid search');
 export const periodV1 = z.enum(['T1', 'T2', 'T3', 'REC1', 'REC2', 'REC3']);
 export const academicLinkV1 = z
   .object({

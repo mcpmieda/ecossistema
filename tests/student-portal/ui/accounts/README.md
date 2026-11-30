@@ -12,7 +12,7 @@ Esta entrega fornece módulos; a montagem nas rotas reais pertence à #757.
 - StudentAccountsV1 exige reader, client, catalog, scope, canWrite e identityKey.
   identityKey deve mudar com a identidade administrativa, inclusive logout.
   O ano do Portal continua2026, independentemente do seletor global do BN.
-- scopeLabel e describeScope são apresentação opcional, nunca identidade.
+- scopeLabel é apresentação opcional, nunca identidade.
   A lista filtra nome literal, estado de autenticação, bloqueio administrativo
   e turma; catálogo autorizado BN integral, incluindo turmas sem contas.
 - Páginas usam100 como limite, cursor opaco do servidor e histórico de navegação

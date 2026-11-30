@@ -6,6 +6,7 @@ import {
   type PhotoVariantMetadataV1,
 } from '../../shared/student-photos/write-v1';
 import { probePhotoSourceV1 } from '../../shared/student-photos/source-probe-v1';
+import { STUDENT_PHOTO_MAX_BYTES_V1 } from '../../shared/student-photos/portrait-v1';
 import type { PhotoWritePortsV1, PhotoVariantV1 } from './write-coordinator-v1';
 
 export const PHOTO_BUCKET_V1 = 'student-photos';
@@ -125,7 +126,10 @@ export class PhotoStorageV1 {
       : null;
     const cached = key ? await this.cache!.match(key).catch(() => undefined) : undefined;
     const response = cached ?? (await this.request(url, 'GET', signal));
-    if (!response.ok || Number(response.headers.get('content-length') ?? 0) > 131072) {
+    if (
+      !response.ok ||
+      Number(response.headers.get('content-length') ?? 0) > STUDENT_PHOTO_MAX_BYTES_V1
+    ) {
       if (await missingObject(response))
         throw new PhotoStorageAbsentV1('student-photo-storage-absent');
       throw new Error(`student-photo-storage-read-${response.status}`);
@@ -198,8 +202,11 @@ export class PhotoStorageV1 {
       'x-upsert': 'false',
     });
     await response.body?.cancel();
-    if (!response.ok && !(await checkExisting())) throw new Error('student-photo-storage-upload');
-    if (!(await checkExisting())) throw new Error('student-photo-storage-verify');
+    // One confirmation either way: a refused POST (a concurrent upload) also ends here.
+    if (!(await checkExisting()))
+      throw new Error(
+        response.ok ? 'student-photo-storage-verify' : 'student-photo-storage-upload',
+      );
     return asset;
   }
   async remove(assetInput: PhotoAssetV1, signal: AbortSignal): Promise<void> {

@@ -2,6 +2,7 @@ import {
   assessmentLabelV1,
   assessmentNamesSchemaV1,
 } from '../../../../../shared/gradebook-contracts/settings/assessment-names-v1';
+import { INSTRUMENT_DESCRIPTION_MAX_CHARS_V9 } from '../../../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import { ACTIVE_INSTRUMENT_PREDICATE_V1 } from '../../../persistence/postgres/active-instrument-predicate-v1';
 import { createGradebookPostgresParametersV1 as parameters } from '../../../persistence/postgres/postgres-parameters-v1';
 import {
@@ -271,8 +272,8 @@ async function readOffersV2(db: GradebookPostgresReadPortV1, request: Performanc
     .sort(orderOffers);
 }
 
-/** The instrument description column: the detail's own, one chosen offer's, labels up to 500
- * characters, or none. */
+/** The instrument description column: the detail's own, one chosen offer's, labels within the
+ * import limit, or none. */
 function factsDescriptionV2(
   factsQuery: ReturnType<typeof parameters>,
   specificOffer: boolean,
@@ -284,7 +285,7 @@ function factsDescriptionV2(
   } else if (options.descriptionOfferId !== undefined) {
     return `CASE WHEN o.id=${factsQuery.param(options.descriptionOfferId)} THEN i.descricao ELSE NULL::text END`;
   } else if (options.includeInstrumentDescriptions === true) {
-    return 'CASE WHEN char_length(i.descricao) <= 500 THEN i.descricao ELSE NULL::text END';
+    return `CASE WHEN char_length(i.descricao) <= ${INSTRUMENT_DESCRIPTION_MAX_CHARS_V9} THEN i.descricao ELSE NULL::text END`;
   } else {
     return 'NULL::text';
   }
@@ -300,7 +301,7 @@ async function readGroupedFactsV2(
   const specificStudent = request.operation !== 'matrix';
   const specificOffer = request.operation === 'cell-detail';
   const grouped = new Map<string, { facts: PerformanceFactV2[]; closing: PerformanceClosingV2 }>();
-  // The V6 label budget is 500 characters. Do not truncate a compound description into a
+  // The V6 label budget is the import limit. Do not truncate a compound description into a
   // participation alias: oversized labels keep their original source and use a generic label.
   const factsQuery = parameters();
   const description = factsDescriptionV2(factsQuery, specificOffer, options);

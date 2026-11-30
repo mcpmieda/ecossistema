@@ -297,7 +297,6 @@ try {
     memoryGrowthDenied: true,
     outboundRequests: outbound,
     cases,
-    productionApproved: false,
   };
   writeFileSync(`${directory}/proof.json`, JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report));

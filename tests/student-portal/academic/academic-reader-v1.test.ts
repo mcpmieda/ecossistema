@@ -2,13 +2,12 @@
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { AcademicStudentReaderPostgresV1 } from '../../../server/student-portal/academic/academic-reader-v1';
 import type { StudentPortalPostgresQueryV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
 import { ACADEMIC_FIXTURE_SQL_V1 } from './academic-fixture-v1';
+import { readOfficialInTransactionV1, readOfficialV1 } from './live-academic-source-fixture-v1';
 
 let pg: PGlite;
-let reader: AcademicStudentReaderPostgresV1;
 let sql: StudentPortalPostgresQueryV1;
 let count = 0;
 let revision: string;
@@ -28,7 +27,6 @@ beforeAll(async () => {
       return (await pg.query<R>(query, [...parameters])).rows;
     },
   };
-  reader = new AcademicStudentReaderPostgresV1(sql);
   revision = String(
     (
       await pg.query<{ revision: string }>(
@@ -72,7 +70,7 @@ describe('official academic snapshot and self allowlist', () => {
         )
       ).rows[0]!.revision;
       count = 0;
-      const result = await reader.readOfficialInTransaction(sql, link, current);
+      const result = await readOfficialInTransactionV1(sql, link, current);
       expect(count).toBe(1);
       expect(result!.subjects[1]!.periods[0]!.final).toEqual({
         kind: 'score',
@@ -91,7 +89,7 @@ describe('official academic snapshot and self allowlist', () => {
         valueMilli: 0,
         meetsMinimum: false,
       });
-      expect(await reader.readOfficial(link, revision)).toBeNull();
+      expect(await readOfficialV1(sql, link, revision)).toBeNull();
       for (const [value, classified] of [
         [5062, false],
         [5063, true],
@@ -110,7 +108,7 @@ describe('official academic snapshot and self allowlist', () => {
             "SELECT academic_generation||':'||academic_counter::text AS revision FROM student_portal.academic_revision WHERE academic_year=2026",
           )
         ).rows[0]!.revision;
-        const self = await reader.readOfficial(link, partialRevision);
+        const self = await readOfficialV1(sql, link, partialRevision);
         const partial = self!.subjects[1]!.periods[0]!.partials![0]!.mark;
         expect(partial).toEqual({
           kind: 'score',
@@ -123,7 +121,7 @@ describe('official academic snapshot and self allowlist', () => {
   });
 
   it('reads one snapshot in one query and preserves official AM/U, zero and absent values', async () => {
-    const result = await reader.readOfficialInTransaction(sql, link, revision);
+    const result = await readOfficialInTransactionV1(sql, link, revision);
     expect(count).toBe(1);
     expect(result?.subjects.map((subject) => subject.label)).toEqual(['PORTUGUES', 'MATEMATICA']);
     expect(result?.subjects.map((subject) => subject.order)).toEqual([0, 1]);
@@ -149,7 +147,7 @@ describe('official academic snapshot and self allowlist', () => {
   });
 
   it('projects only allowed self fields and does not expose internal annual or third-party facts', async () => {
-    const result = await reader.readOfficial(link, revision);
+    const result = await readOfficialV1(sql, link, revision);
     expect(count).toBe(1);
     expect(result?.profile).toMatchObject({
       name: 'SYNTHETIC ACADEMIC ONE',
@@ -165,7 +163,7 @@ describe('official academic snapshot and self allowlist', () => {
   it('preserves NC and RR in applicable recovery and gives RR precedence over a council approval', async () => {
     await pg.exec(`UPDATE gradebook.fechamento SET rec_nc_mask=1,rec_rr_mask=2,rec3=0 WHERE oferta_id=910001;
       INSERT INTO gradebook.conselho_decisao(aluno_id,decisao,justificativa,registrado_por) VALUES (910001,1,'SYNTHETIC ONLY','11111111-1111-4111-8111-111111111111');`);
-    const result = await reader.readOfficialInTransaction(sql, link, revision);
+    const result = await readOfficialInTransactionV1(sql, link, revision);
     expect(result!.subjects[1]!.periods.slice(3).map((period) => period.final)).toEqual([
       { kind: 'nc' },
       { kind: 'rr' },
@@ -181,7 +179,7 @@ describe('official academic snapshot and self allowlist', () => {
     await pg.exec(
       "INSERT INTO gradebook.conselho_decisao(aluno_id,decisao,justificativa,registrado_por) VALUES (910001,2,'SYNTHETIC ONLY','11111111-1111-4111-8111-111111111111')",
     );
-    const pending = await reader.readOfficial(link, revision);
+    const pending = await readOfficialV1(sql, link, revision);
     expect(pending?.profile.result).not.toBe('failed');
     expect(pending?.profile.annualSituation).not.toBe('failed-by-council');
   });
@@ -192,18 +190,18 @@ describe('official academic snapshot and self allowlist', () => {
     await pg.exec(
       "INSERT INTO gradebook.conselho_decisao(aluno_id,decisao,justificativa,registrado_por) VALUES (910001,3,'SYNTHETIC ONLY','11111111-1111-4111-8111-111111111111')",
     );
-    expect((await reader.readOfficial(link, revision))?.profile).toMatchObject({
+    expect((await readOfficialV1(sql, link, revision))?.profile).toMatchObject({
       result: 'failed-attendance',
       annualSituation: 'failed-by-absence',
     });
     await pg.exec(
       'UPDATE gradebook.vinculo SET situacao=7,turma_relacionada_id=910002 WHERE aluno_id=910001',
     );
-    expect((await reader.readOfficial(link, revision))?.profile.result).toBe('failed-attendance');
+    expect((await readOfficialV1(sql, link, revision))?.profile.result).toBe('failed-attendance');
     await pg.exec(
       'UPDATE gradebook.vinculo SET situacao=2,turma_relacionada_id=NULL WHERE aluno_id=910001',
     );
-    const assisted = await reader.readOfficial(link, revision);
+    const assisted = await readOfficialV1(sql, link, revision);
     expect(assisted?.profile).toMatchObject({
       result: 'not-applicable',
       academicState: 'assisted',
@@ -211,7 +209,7 @@ describe('official academic snapshot and self allowlist', () => {
     expect(assisted?.profile).not.toHaveProperty('annualSituation');
     expect(assisted?.subjects.some((subject) => subject.annualSituation !== undefined)).toBe(false);
     await pg.exec('UPDATE gradebook.vinculo SET situacao=1 WHERE aluno_id=910001');
-    expect((await reader.readOfficial(link, revision))?.profile).toMatchObject({
+    expect((await readOfficialV1(sql, link, revision))?.profile).toMatchObject({
       result: 'approved',
       academicState: 'special',
       annualSituation: 'approved-special',
@@ -222,7 +220,7 @@ describe('official academic snapshot and self allowlist', () => {
     await pg.exec(`INSERT INTO gradebook.instrumento(id,oferta_id,trimestre,slot,maximo,descricao) VALUES
       (919001,910001,1,12,NULL,'2'),(919002,910001,1,13,NULL,'3');
       INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor) VALUES (919001,910002,17001);`);
-    const result = await reader.readOfficialInTransaction(sql, link, revision);
+    const result = await readOfficialInTransactionV1(sql, link, revision);
     const partials = result!.subjects[1]!.periods[0]!.partials!;
     expect(partials.find((item) => item.assessmentId === 919001)?.mark).toEqual({ kind: 'absent' });
     expect(partials.some((item) => item.assessmentId === 919002)).toBe(false);
@@ -230,26 +228,40 @@ describe('official academic snapshot and self allowlist', () => {
     await pg.exec(
       'INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor) VALUES (919001,910001,0)',
     );
-    const updated = await reader.readOfficialInTransaction(sql, link, revision);
+    const updated = await readOfficialInTransactionV1(sql, link, revision);
     expect(
       updated!.subjects[1]!.periods[0]!.partials!.find((item) => item.assessmentId === 919001)
         ?.mark,
     ).toEqual({ kind: 'score', valueMilli: 0, maximumMilli: null, meetsMinimum: null });
   });
 
+  it('shortens an activity description longer than the Portal label instead of failing', async () => {
+    const description = 'SYNTHETIC LONG ACTIVITY '.repeat(20).trim();
+    await pg.exec(`INSERT INTO gradebook.instrumento(id,oferta_id,trimestre,slot,maximo,descricao) VALUES
+      (919101,910001,1,12,1000,'${description}');
+      INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor) VALUES (919101,910001,500);`);
+    const result = await readOfficialV1(sql, link, revision);
+    const label = result?.subjects
+      .flatMap((subject) => subject.periods.flatMap((period) => period.partials ?? []))
+      .find((partial) => partial.assessmentId === 919101)?.label;
+    expect(label).toHaveLength(120);
+    expect(label).toBe(`${description.slice(0, 119)}…`);
+  });
+
   it('omits nonapplicable recovery even when a source value exists', async () => {
     await pg.exec(`UPDATE gradebook.nota n SET valor=i.maximo FROM gradebook.instrumento i WHERE n.instrumento_id=i.id AND n.aluno_id=910001;
       UPDATE gradebook.fechamento SET rec1=1000;`);
-    const result = await reader.readOfficial(link, revision);
+    const result = await readOfficialV1(sql, link, revision);
     expect(result!.subjects.every((subject) => subject.periods.length === 3)).toBe(true);
     expect(result!.profile.result).toBe('approved');
   });
 
   it('fails closed for stale revisions, wrong year/id and current exit or historical-only bindings', async () => {
-    expect(await reader.readOfficial(link, `${'a'.repeat(32)}:999`)).toBeNull();
-    expect(await reader.readOfficial({ ...link, studentId: 919999 }, revision)).toBeNull();
+    expect(await readOfficialV1(sql, link, `${'a'.repeat(32)}:999`)).toBeNull();
+    expect(await readOfficialV1(sql, { ...link, studentId: 919999 }, revision)).toBeNull();
     await expect(
-      reader.readOfficial(
+      readOfficialV1(
+        sql,
         { academicYear: 2025, studentId: 910001 } as unknown as typeof link,
         revision,
       ),
@@ -258,13 +270,13 @@ describe('official academic snapshot and self allowlist', () => {
       await pg.exec(
         `UPDATE gradebook.vinculo SET situacao=${status},turma_relacionada_id=${status === 6 ? '910002' : 'NULL'} WHERE aluno_id=910001`,
       );
-      expect(await reader.readOfficial(link, revision)).toBeNull();
+      expect(await readOfficialV1(sql, link, revision)).toBeNull();
     }
   });
 
   it('uses the current class after a move and rejects ambiguous bindings', async () => {
     await pg.exec(`UPDATE gradebook.vinculo SET turma_id=910002 WHERE aluno_id=910001`);
-    expect(await reader.readOfficial(link, revision)).toMatchObject({
+    expect(await readOfficialV1(sql, link, revision)).toMatchObject({
       profile: { classLabel: 'SYNTHETIC NEXT CLASS' },
       subjects: [],
     });
@@ -272,20 +284,20 @@ describe('official academic snapshot and self allowlist', () => {
     await pg.exec(
       'DROP INDEX gradebook.vinculo_um_corrente_por_aluno_uidx; INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,910001,3,910001)',
     );
-    expect(await reader.readOfficial(link, revision)).toBeNull();
+    expect(await readOfficialV1(sql, link, revision)).toBeNull();
   });
 
   it('rejects a second offer for the same subject instead of merging identities or truncating', async () => {
     await pg.exec(`INSERT INTO gradebook.professor(id,ano,nome) VALUES (919999,2026,'SYNTHETIC OTHER TEACHER');
       INSERT INTO gradebook.oferta(id,ano,turma_id,professor_id,disciplina_id) VALUES (919999,2026,910001,919999,910001);`);
-    await expect(reader.readOfficial(link, revision)).rejects.toThrow();
+    await expect(readOfficialV1(sql, link, revision)).rejects.toThrow();
   });
 
   it('preserves all thirteen legitimate partials, including parallel recovery and ten qualitative activities', async () => {
     await pg.exec(`INSERT INTO gradebook.instrumento(id,oferta_id,trimestre,slot,maximo,descricao)
       SELECT 920000+s,910001,1,s,1000,'SYNTHETIC EXTRA '||s FROM generate_series(12,20) s;
       INSERT INTO gradebook.instrumento(id,oferta_id,trimestre,slot,maximo,descricao) VALUES (920003,910001,1,3,13500,'SYNTHETIC PARALLEL');`);
-    const result = await reader.readOfficial(link, revision);
+    const result = await readOfficialV1(sql, link, revision);
     const partials = result?.subjects.find((subject) => subject.subjectId === 910001)?.periods[0]
       ?.partials;
     expect(partials).toHaveLength(13);
@@ -298,11 +310,28 @@ describe('official academic snapshot and self allowlist', () => {
     expect(count).toBe(1);
   });
 
+  it('grades the parallel exam against AV1+AV2 even when its row carries a maximum of its own', async () => {
+    // Synthetic T1: AV1+AV2 maxima 6750+6750; PARA recorded with its own maximum of 10.
+    await pg.exec(`INSERT INTO gradebook.instrumento(id,oferta_id,trimestre,slot,maximo,descricao)
+      VALUES (920003,910001,1,3,10000,'SYNTHETIC PARALLEL');
+      INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor) VALUES (920003,910001,7000);`);
+    const result = await readOfficialInTransactionV1(sql, link, revision);
+    const parallel = result?.subjects
+      .find((subject) => subject.subjectId === 910001)
+      ?.periods[0]?.partials?.find((partial) => partial.assessmentId === 920003);
+    expect(parallel?.mark).toEqual({
+      kind: 'score',
+      valueMilli: 7000,
+      maximumMilli: 13500,
+      meetsMinimum: false,
+    });
+  });
+
   it('does not fabricate a term engine result when required assessment maximums are unavailable', async () => {
     await pg.exec(
       'UPDATE gradebook.instrumento SET maximo=NULL WHERE oferta_id=910001 AND trimestre=2 AND slot=1',
     );
-    await expect(reader.readOfficial(link, revision)).rejects.toThrow(
+    await expect(readOfficialV1(sql, link, revision)).rejects.toThrow(
       'AV1 and AV2 must exist with positive maximums',
     );
   });

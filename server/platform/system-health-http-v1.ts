@@ -3,6 +3,7 @@ import { requireAuth, AuthenticationError, SESSION_COOKIE } from '../auth/sessio
 import { AuthorizationError } from '../auth/roles';
 import { capabilitiesForSession, requireCapability } from '../auth/capabilities';
 import {
+  centroApiRequestAllowedV1,
   enforceOfficialOrigin,
   enforceWriteOrigin,
   HttpError,
@@ -50,29 +51,9 @@ const absentBindingCacheKey = {};
 const reply = (value: unknown, status = 200) =>
   withSecurityHeaders(Response.json(value, { status }), true);
 function guardedRequestV1(request: Request, env: RuntimeEnv): void {
-  const url = new URL(request.url);
   enforceOfficialOrigin(request, env);
   enforceWriteOrigin(request, env);
-  const mode = env.RUNTIME_ENVIRONMENT ?? 'production';
-  if (
-    (mode === 'production' && env.OFFICIAL_ORIGIN !== 'https://admin.escolaieda.com') ||
-    (mode !== 'production' &&
-      (mode !== 'local' || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) ||
-    url.search ||
-    url.hash ||
-    url.username ||
-    url.password ||
-    request.headers.has('x-forwarded-host') ||
-    request.headers.has('x-original-url')
-  )
-    throw new HttpError(403, 'health-forbidden');
-  const host = request.headers.get('host'),
-    site = request.headers.get('sec-fetch-site');
-  if (
-    (host && host.toLowerCase() !== url.host.toLowerCase()) ||
-    (site && site !== 'same-origin' && site !== 'none')
-  )
-    throw new HttpError(403, 'health-forbidden');
+  if (!centroApiRequestAllowedV1(request, env)) throw new HttpError(403, 'health-forbidden');
   if (request.method !== 'POST') throw new HttpError(405, 'health-method');
   const copies = (request.headers.get('cookie') ?? '')
     .split(';')

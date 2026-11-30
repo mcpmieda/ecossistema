@@ -38,6 +38,7 @@ it('does no startup traffic and sends at most one report per category without cr
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
       redirect: 'error',
+      keepalive: true,
     });
     const body = JSON.parse(String(init!.body));
     expect(Object.keys(body).sort()).toEqual([
@@ -132,4 +133,64 @@ it('does not count a module failure again as a render failure', async () => {
   await flush();
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(JSON.parse(String(fetcher.mock.calls[0]![1]!.body)).category).toBe('module-load');
+});
+it('reloads once by itself when a module is missing after a deploy, never in a loop', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const reload = vi.fn();
+  vi.stubGlobal('location', { ...window.location, reload });
+  window.history.replaceState(null, '');
+  const error = new TypeError('Failed to fetch dynamically imported module: /assets/x.js');
+  try {
+    markStudentModuleFailureV1(error);
+  } catch {
+    /* expected */
+  }
+  const Broken = () => {
+    throw error;
+  };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    render(
+      <StudentDiagnosticBoundaryV1>
+        <Broken />
+      </StudentDiagnosticBoundaryV1>,
+    );
+    await flush();
+    expect(screen.getByRole('button', { name: 'Recarregar página' })).toBeTruthy();
+    cleanup();
+  }
+  expect(reload).toHaveBeenCalledTimes(1);
+  // A render error (not a missing module) never reloads by itself.
+  window.history.replaceState(null, '');
+  const Render = () => {
+    throw Error('SYNTHETIC-PRIVATE');
+  };
+  render(
+    <StudentDiagnosticBoundaryV1>
+      <Render />
+    </StudentDiagnosticBoundaryV1>,
+  );
+  await flush();
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+it('reloads once by itself when the CSS of a lazy page is missing after a deploy', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const reload = vi.fn();
+  vi.stubGlobal('location', { ...window.location, reload });
+  window.history.replaceState(null, '');
+  const error = new Error('Unable to preload CSS for /assets/a.css');
+  try {
+    markStudentModuleFailureV1(error);
+  } catch {
+    /* expected */
+  }
+  const Broken = () => {
+    throw error;
+  };
+  render(
+    <StudentDiagnosticBoundaryV1>
+      <Broken />
+    </StudentDiagnosticBoundaryV1>,
+  );
+  await flush();
+  expect(reload).toHaveBeenCalledTimes(1);
 });

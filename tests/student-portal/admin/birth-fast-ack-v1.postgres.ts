@@ -1,8 +1,6 @@
 import postgres from 'postgres';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { BirthYearServiceV1 } from '../birth-year/legacy-birth-fixture-v1';
-import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import {
   installAdminReadFixtureV2,
@@ -28,10 +26,6 @@ let created = false;
 let owner: ReturnType<typeof postgres>;
 let sql: StudentPortalPostgresSqlV1;
 let peer: StudentPortalPostgresSqlV1;
-const cryptography = new PortalCryptoV1(
-  new Map([[1, new Uint8Array(32).fill(7)]]),
-  new Map([[1, new Uint8Array(32).fill(8)]]),
-);
 function connect(role?: string) {
   const url = new URL(target);
   url.pathname = '/' + name;
@@ -61,6 +55,16 @@ afterAll(async () => {
   if (created) await cluster.unsafe('DROP DATABASE ' + name);
   await cluster.end({ timeout: 2 });
 });
+const birthChangedSqlV1 = `INSERT INTO student_portal.audit_event
+  (event_id,occurred_at,actor_id,account_id,scope_json,kind,result,request_id,version,masked_ip)
+  VALUES ($1::uuid,statement_timestamp(),$2::uuid,$3::uuid,$4::text::jsonb,'birth-changed','success',$5::uuid,1,NULL)`;
+const birthChangedV1 = (eventId: string, index: number) => [
+  eventId,
+  READ_ACTOR_V2,
+  readAccountIdV2(index),
+  JSON.stringify({ kind: 'account', academicYear: 2026, accountId: readAccountIdV2(index) }),
+  crypto.randomUUID(),
+];
 async function command(index: number, year: string) {
   const id = readAccountIdV2(index);
   const rows = await owner.unsafe(
@@ -73,7 +77,6 @@ async function command(index: number, year: string) {
     operation: 'birth-write',
     expectedVersion: rows[0]!.account_version,
     idempotencyKey: crypto.randomUUID(),
-    includeSavedBirth: true,
     item: {
       action: 'set',
       accountId: id,
@@ -83,31 +86,14 @@ async function command(index: number, year: string) {
     },
   };
 }
-it('preserves acknowledgement and notification coverage for historical birth fixtures', async () => {
-  const input = await command(2, '2003');
-  const result = await new BirthYearServiceV1(sql, cryptography, 1).write(READ_ACTOR_V2, input);
-  expect(result).toMatchObject({
-    operationId: expect.any(String),
-    version: 1,
-    savedBirth: {
-      accountId: readAccountIdV2(2),
-      classId: 746001,
-      accountVersion: 1,
-      version: 1,
-      year: '2003',
-      confirmation: 'unconfirmed-test',
-    },
-  });
-  const rows = await peer.unsafe(
-    'SELECT birth_year::text AS year_value,version::integer FROM student_portal.account_access_data WHERE account_id=$1::uuid',
-    [readAccountIdV2(2)],
-  );
-  expect(rows).toEqual([{ year_value: '2003', version: 1 }]);
-  expect(JSON.stringify(result)).not.toMatch(/verifier|pepper|digest|password|signature/);
+// The reconciliation still records 'birth-changed' events; each one notifies admin and student.
+it('notifies the admin and the student when a birth change is committed', async () => {
+  const eventId = crypto.randomUUID();
+  await owner.unsafe(birthChangedSqlV1, birthChangedV1(eventId, 2));
   const notices = await owner.unsafe(
     `SELECT audience,domain,account_id::text AS account_id FROM student_portal.live_event_outbox_v1
-    WHERE account_id=$1::uuid ORDER BY audience`,
-    [readAccountIdV2(2)],
+    WHERE source_event_id=$1::uuid ORDER BY audience`,
+    [eventId],
   );
   expect(notices).toEqual([
     { audience: 'admin', domain: 'portal', account_id: readAccountIdV2(2) },
@@ -145,35 +131,11 @@ it('rejects retired birth writers and retries through the admin API without chan
     expect(await snapshot()).toEqual(before);
   }
 });
-it('replays a lost response idempotently without a second write or notification', async () => {
-  const input = await command(4, '2007');
-  const service = new BirthYearServiceV1(sql, cryptography, 1);
-  const first = await service.write(READ_ACTOR_V2, input);
-  const replay = await service.write(READ_ACTOR_V2, input);
-  expect(replay).toEqual(first);
-  const rows = await owner.unsafe(
-    `SELECT count(*)::integer AS count FROM student_portal.live_event_outbox_v1
-    WHERE account_id=$1::uuid`,
-    [readAccountIdV2(4)],
-  );
-  expect(rows).toEqual([{ count: 2 }]);
-});
 it('rolls the durable notification back with its source event', async () => {
   const eventId = crypto.randomUUID();
   await expect(
     owner.begin(async (tx) => {
-      await tx.unsafe(
-        `INSERT INTO student_portal.audit_event
-      (event_id,occurred_at,actor_id,account_id,scope_json,kind,result,request_id,version,masked_ip)
-      VALUES ($1::uuid,statement_timestamp(),$2::uuid,$3::uuid,$4::text::jsonb,'birth-changed','success',$5::uuid,1,NULL)`,
-        [
-          eventId,
-          READ_ACTOR_V2,
-          readAccountIdV2(5),
-          JSON.stringify({ kind: 'account', academicYear: 2026, accountId: readAccountIdV2(5) }),
-          crypto.randomUUID(),
-        ],
-      );
+      await tx.unsafe(birthChangedSqlV1, birthChangedV1(eventId, 5));
       throw new Error('synthetic-rollback');
     }),
   ).rejects.toThrow('synthetic-rollback');
@@ -184,29 +146,4 @@ it('rolls the durable notification back with its source event', async () => {
     [eventId],
   );
   expect(rows).toEqual([{ audit_count: 0, notice_count: 0 }]);
-});
-it('serializes simultaneous edits, confirms only the winning value, and does not replay a superseded value as current', async () => {
-  const first = await command(3, '2004');
-  const second = {
-    ...first,
-    idempotencyKey: crypto.randomUUID(),
-    item: { ...first.item, year: '2005' },
-  };
-  const left = new BirthYearServiceV1(sql, cryptography, 1),
-    right = new BirthYearServiceV1(peer, cryptography, 1);
-  const results = await Promise.allSettled([
-    left.write(READ_ACTOR_V2, first),
-    right.write(READ_ACTOR_V2, second),
-  ]);
-  expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
-  expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
-  const winner = results.findIndex((result) => result.status === 'fulfilled');
-  const original = winner === 0 ? first : second;
-  const saved = results[winner]!;
-  if (saved.status !== 'fulfilled') throw new Error('Expected one winner');
-  expect(saved.value.savedBirth?.year).toBe(original.item.year);
-  await left.write(READ_ACTOR_V2, await command(3, '2006'));
-  const replay = await left.write(READ_ACTOR_V2, original);
-  expect(replay.operationId).toBe(saved.value.operationId);
-  expect(replay).not.toHaveProperty('savedBirth');
 });

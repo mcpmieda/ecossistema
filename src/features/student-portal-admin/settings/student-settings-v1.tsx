@@ -16,11 +16,12 @@ import { CustomizedSettingsV1 } from './customized-settings-v1';
 import type { OpenCustomizationV1 } from './customization-values-v1';
 import type { PortalAdminReadClientV2 } from '../accounts/accounts-client-v2';
 import { SettingsEditorV1, SettingsValueSummaryV1 } from './settings-editors-v1';
-import { parseSettingsDraftV1, settingsDraftV1 } from './settings-draft-v1';
-import { createSettingsMutationV1, type SettingsMutationStateV1 } from './settings-mutation-v1';
+import { parseSettingsDraftV1, settingsDraftV1, type CardFieldV1 } from './settings-draft-v1';
+import { createSettingsMutationV1, type CommandMutationStateV1 } from './settings-mutation-v1';
 import {
   SETTINGS_LABELS_V1,
   PERIODS_V1,
+  booleanLabelsV1,
   changedPastDatesV1,
   calendarChangeLabelV1,
   ownsSettingV1,
@@ -29,7 +30,6 @@ import {
   type SettingsFieldV1,
 } from './settings-values-v1';
 import { useDraftNavigationGuardV1 } from '../../../shared/forms/draft-navigation-v1';
-import { LinkClosureV1 } from './link-closure-v1';
 import { AccessPlanCardV1, AccessPlanSummaryV1, accessPlanOfSettingsV1 } from './access-plan-v1';
 import {
   FinalResultCardV1,
@@ -63,27 +63,20 @@ export type PublicationSlotsV1 = {
 };
 export interface StudentSettingsPropsV1 {
   readonly publication?: ReactNode | ((slots: PublicationSlotsV1) => ReactNode);
-  readonly area?: 'all' | 'policies' | 'general';
   readonly client: PortalAdminClientV1;
   readonly reader?: PortalAdminReadClientV2;
   readonly scope: PolicyScopeV1;
   readonly canWrite: boolean;
   readonly scopeLabel?: string;
-  readonly describeScope?: (scope: PolicyScopeV1) => string;
   readonly onCommitted?: () => void;
   readonly onOpenCustomization?: OpenCustomizationV1;
-  /** Policies area: the tab shown first. */
+  /** The tab shown first. */
   readonly initialCategory?: PolicyCategoryV1;
 }
-const fieldHelp: Record<SettingsFieldV1, string> = {
-  accessEnabled:
-    'Permite a entrada com senha ou QR. Agendamentos abrem e fecham sozinhos. O bloqueio da escola prevalece.',
-  accessSchedule: 'Abrir e Fechar agendados, salvos junto com a entrada no Portal.',
+const fieldHelp: Partial<Record<SettingsFieldV1, string>> = {
   showPartials: 'O aluno vê a nota de cada avaliação e atividade, além da nota do trimestre.',
   autoUpdate:
     'Quando o Banco tiver notas mais novas de um período já publicado, elas são publicadas sem precisar clicar. A primeira publicação de cada período continua manual.',
-  showFinalResult:
-    'Exibe o resultado anual autorizado. Na aba Notas, use os agendamentos do Resultado anual.',
   showTermClosing: 'Exibe uma orientação por disciplina, com as frases aprovadas pela escola.',
   termClosingConclusive:
     'Escolha entre a conclusão do trimestre encerrado e a orientação durante o trimestre.',
@@ -93,11 +86,7 @@ const fieldHelp: Record<SettingsFieldV1, string> = {
     'Mostra ao aluno a grade semanal da turma, como está no Smecel. Desativada, a aba some do Portal e a consulta é recusada.',
   showIncidents:
     'Mostra à família as ocorrências do aluno no Smecel, com a descrição completa, para confirmar a ciência. Desativada, a aba some do Portal.',
-  allowedPeriods:
-    'Define quais notas podem aparecer. Também é necessário publicar e respeitar as datas de divulgação.',
-  risk: 'Os limites de sessão e proteção são uma configuração única. A sessão curta não pode exceder a persistente; a verificação deve começar antes do bloqueio.',
-  calendar:
-    'Campos vazios não definem datas. Personalizar substitui todo o calendário neste nível.',
+  risk: 'A sessão curta não pode exceder a persistente; a verificação deve começar antes do bloqueio.',
 };
 
 function sourceBadgeV1(
@@ -126,39 +115,26 @@ function mutationErrorLabelV1(error: PortalClientErrorV1) {
   return 'Não foi possível confirmar o resultado da operação. Tente a mesma operação novamente ou recarregue o estado antes de uma nova alteração.';
 }
 
-function sourceLabelV1(
-  source: PolicyScopeV1,
-  fixedScope: PolicyScopeV1,
-  label: string,
-  describeScope?: (scope: PolicyScopeV1) => string,
-) {
+function sourceLabelV1(source: PolicyScopeV1, fixedScope: PolicyScopeV1, label: string) {
   if (settingsScopeKeyV1(source) === settingsScopeKeyV1(fixedScope)) return label;
-  return describeScope?.(source) ?? settingsScopeLabelV1(source);
-}
-/** The labels of a yes/no option: the orientation type has its own. */
-function booleanLabelsV1(field: SettingsFieldV1) {
-  return field === 'termClosingConclusive'
-    ? ['Trimestre encerrado', 'Trimestre em andamento']
-    : ['Ativado', 'Desativado'];
+  return settingsScopeLabelV1(source);
 }
 
-/** The field's title (calendar and risk carry their own in compact cards), source and help. */
+/** The field's title (the security card is titled by its tab), source and help. */
 function FieldHeadingV1({
   field,
   settings,
   owns,
   sourceLabel,
-  compact,
 }: Readonly<{
   field: SettingsFieldV1;
   settings: EffectiveSettingsV1;
   owns: boolean;
   sourceLabel: string;
-  compact: boolean;
 }>) {
   return (
     <div className="pa-settings-card-heading">
-      {!(compact && (field === 'calendar' || field === 'risk')) ? (
+      {field !== 'risk' ? (
         <h3>
           {field === 'termClosingConclusive' ? 'Tipo de orientação' : SETTINGS_LABELS_V1[field]}
         </h3>
@@ -168,11 +144,7 @@ function FieldHeadingV1({
           {sourceBadgeV1(settings, field, owns, sourceLabel)}
         </Chip>
       ) : null}
-      <p className="pa-settings-field-help">
-        {field === 'calendar' && settings.scope.kind === 'school'
-          ? 'Campos vazios não definem datas.'
-          : fieldHelp[field]}
-      </p>
+      <p className="pa-settings-field-help">{fieldHelp[field]}</p>
     </div>
   );
 }
@@ -246,7 +218,6 @@ function FieldActionsV1({
   owns,
   dirty,
   boolean,
-  compact,
   disabled,
   prepare,
   review,
@@ -256,7 +227,6 @@ function FieldActionsV1({
   owns: boolean;
   dirty: boolean;
   boolean: boolean;
-  compact: boolean;
   disabled: boolean;
   prepare: () => void;
   review: (review: ReviewIntentV1) => void;
@@ -274,7 +244,7 @@ function FieldActionsV1({
           {owns ? 'Salvar' : 'Personalizar'}
         </Button>
       ) : null}
-      {settings.scope.kind !== 'school' && owns && !(compact && boolean) ? (
+      {settings.scope.kind !== 'school' && owns && !boolean ? (
         <Button
           size="sm"
           variant="ghost"
@@ -297,16 +267,14 @@ function FieldCardV1({
   sourceLabel,
   review,
   onDirtyChange,
-  compact = false,
 }: Readonly<{
-  field: SettingsFieldV1;
+  field: CardFieldV1;
   settings: EffectiveSettingsV1;
   disabled: boolean;
   canWrite: boolean;
   sourceLabel: string;
   review: (review: ReviewIntentV1) => void;
   onDirtyChange: (key: string, dirty: boolean) => void;
-  compact?: boolean;
 }>) {
   const sourceDraft = useMemo(() => settingsDraftV1(field, settings.value), [field, settings]);
   const sourceKey = JSON.stringify(sourceDraft);
@@ -327,10 +295,7 @@ function FieldCardV1({
   const boolean = typeof sourceDraft === 'boolean';
   // A yes/no option as a menu: on a class or shift, or the orientation type on the school.
   const asSelect =
-    canWrite &&
-    boolean &&
-    compact &&
-    (settings.scope.kind !== 'school' || field === 'termClosingConclusive');
+    canWrite && boolean && (settings.scope.kind !== 'school' || field === 'termClosingConclusive');
   function prepare() {
     try {
       const value = parseSettingsDraftV1(field, draft);
@@ -345,13 +310,7 @@ function FieldCardV1({
       className={`pa-settings-card pa-settings-card--${field}${boolean ? ' pa-settings-card--boolean' : ''}`}
     >
       <Card.Header>
-        <FieldHeadingV1
-          field={field}
-          settings={settings}
-          owns={owns}
-          sourceLabel={sourceLabel}
-          compact={compact}
-        />
+        <FieldHeadingV1 field={field} settings={settings} owns={owns} sourceLabel={sourceLabel} />
       </Card.Header>
       <Card.Content>
         {asSelect ? (
@@ -369,7 +328,6 @@ function FieldCardV1({
             field={field}
             value={boolean ? sourceDraft : draft}
             disabled={disabled}
-            compact={compact}
             onChange={(value) => {
               if (boolean) {
                 review({ field, inherit: false, value: parseSettingsDraftV1(field, value) });
@@ -394,7 +352,6 @@ function FieldCardV1({
           owns={owns}
           dirty={dirty}
           boolean={boolean}
-          compact={compact}
           disabled={disabled}
           prepare={prepare}
           review={review}
@@ -496,8 +453,7 @@ function ReviewDialogV1({
                 </ul>
               </div>
             ) : null}
-            {(review.field === 'calendar' && (review.inherit || !review.presentation)) ||
-            review.field === 'autoUpdate' ? (
+            {(review.field === 'calendar' && review.inherit) || review.field === 'autoUpdate' ? (
               <p>As notas já publicadas ou retiradas não serão restauradas por esta alteração.</p>
             ) : null}
           </Modal.Body>
@@ -520,7 +476,7 @@ function SettingsMutationFeedbackV1({
   retry,
   reload,
 }: Readonly<{
-  mutation: SettingsMutationStateV1;
+  mutation: CommandMutationStateV1;
   canWrite: boolean;
   retry: () => void;
   reload: () => void;
@@ -600,7 +556,6 @@ function publicationSlotsV1({
 function SettingsReadyV1({
   publication,
   fieldVersions,
-  area,
   data,
   mutation,
   client,
@@ -619,16 +574,13 @@ function SettingsReadyV1({
   onRefresh,
   onOpenCustomization,
   initialCategory,
-  linksClosed,
-  setClosing,
   onReviewClose,
   onReviewConfirm,
 }: Readonly<{
   publication?: StudentSettingsPropsV1['publication'];
   fieldVersions: Partial<Record<string, number>>;
-  area: 'all' | 'policies' | 'general';
   data: EffectiveSettingsV1;
-  mutation: SettingsMutationStateV1;
+  mutation: CommandMutationStateV1;
   client: PortalAdminClientV1;
   reader?: PortalAdminReadClientV2;
   fixedScope: PolicyScopeV1;
@@ -646,8 +598,6 @@ function SettingsReadyV1({
   onRefresh: () => void;
   onOpenCustomization?: OpenCustomizationV1;
   initialCategory?: PolicyCategoryV1;
-  linksClosed: () => void;
-  setClosing: (value: boolean) => void;
   onReviewClose: () => void;
   onReviewConfirm: () => void;
 }>) {
@@ -660,8 +610,7 @@ function SettingsReadyV1({
   const accessDisabled =
     fieldDisabled || controlledByShift('accessEnabled') || controlledByShift('accessSchedule');
   const gradesDisabled = fieldDisabled || controlledByShift('calendar');
-  const renderField = (field: SettingsFieldV1) => {
-    if (field === 'accessSchedule') return null;
+  const renderField = (field: CardFieldV1) => {
     // The switch and its schedules are one unit, edited on their own card.
     if (field === 'accessEnabled')
       return (
@@ -682,7 +631,6 @@ function SettingsReadyV1({
         settings={data}
         canWrite={canWrite}
         disabled={fieldDisabled || controlledByShift(field)}
-        compact={area === 'policies'}
         sourceLabel={sourceLabel(data.sources[field])}
         review={(intent) => onReview({ ...intent, expectedVersion: data.version })}
         onDirtyChange={onDirtyChange}
@@ -754,61 +702,44 @@ function SettingsReadyV1({
           foram preservadas.
         </p>
       ) : null}
-      {area === 'policies' ? (
-        <PolicyLayoutV1
-          initialCategory={initialCategory}
-          customizations={customizations}
-          calendarEditable={canWrite && fixedScope.kind === 'school'}
-          schoolCalendar={schoolEditors?.calendar}
-          schoolBells={schoolEditors?.bells}
-          field={renderField}
-          shift={fixedScope.kind === 'shift'}
-          grades={
-            <>
-              <GradesIntroV1 />
-              <GradesScopeNoteV1
-                settings={data}
-                sourceLabel={sourceLabel(data.sources.calendar)}
-                canWrite={canWrite}
-                disabled={gradesDisabled}
-                onInherit={() =>
-                  onReview({ field: 'calendar', inherit: true, expectedVersion: data.version })
-                }
-              />
-              {gradeCards()}
-              <FinalResultCardV1
-                key={`${discardVersion}:final:${fieldVersions['grades:final'] ?? 0}`}
-                settings={data}
-                canWrite={canWrite}
-                disabled={gradesDisabled}
-                review={(intent) => onReview({ ...intent, expectedVersion: data.version })}
-                onDirtyChange={onDirtyChange}
-              />
-              <section className="pa-grades-options" aria-labelledby="pa-grades-options-title">
-                <h3 id="pa-grades-options-title">Opções</h3>
-                {renderField('showPartials')}
-                {renderField('autoUpdate')}
-              </section>
-            </>
-          }
-          disabled={busy || review !== null}
-        />
-      ) : null}
-      {area !== 'general' && area !== 'policies' ? (
-        <div className="pa-settings-fields">
-          {(Object.keys(SETTINGS_LABELS_V1) as SettingsFieldV1[]).map((name) => renderField(name))}
-        </div>
-      ) : null}
-      {area !== 'general' && area !== 'policies' ? customizations : null}
-      {area !== 'policies' && fixedScope.kind === 'school' && canWrite ? (
-        <LinkClosureV1
-          key={data.version}
-          client={client}
-          disabled={mutation.state === 'pending' || review !== null || mutation.state === 'error'}
-          onClosed={linksClosed}
-          onBusyChange={setClosing}
-        />
-      ) : null}
+      <PolicyLayoutV1
+        initialCategory={initialCategory}
+        customizations={customizations}
+        calendarEditable={canWrite && fixedScope.kind === 'school'}
+        schoolCalendar={schoolEditors?.calendar}
+        schoolBells={schoolEditors?.bells}
+        field={renderField}
+        shift={fixedScope.kind === 'shift'}
+        grades={
+          <>
+            <GradesIntroV1 />
+            <GradesScopeNoteV1
+              settings={data}
+              sourceLabel={sourceLabel(data.sources.calendar)}
+              canWrite={canWrite}
+              disabled={gradesDisabled}
+              onInherit={() =>
+                onReview({ field: 'calendar', inherit: true, expectedVersion: data.version })
+              }
+            />
+            {gradeCards()}
+            <FinalResultCardV1
+              key={`${discardVersion}:final:${fieldVersions['grades:final'] ?? 0}`}
+              settings={data}
+              canWrite={canWrite}
+              disabled={gradesDisabled}
+              review={(intent) => onReview({ ...intent, expectedVersion: data.version })}
+              onDirtyChange={onDirtyChange}
+            />
+            <section className="pa-grades-options" aria-labelledby="pa-grades-options-title">
+              <h3 id="pa-grades-options-title">Opções</h3>
+              {renderField('showPartials')}
+              {renderField('autoUpdate')}
+            </section>
+          </>
+        }
+        disabled={busy || review !== null}
+      />
       {review && canWrite ? (
         <ReviewDialogV1
           review={review}
@@ -853,23 +784,20 @@ function SettingsLoadV1({
 
 function SettingsScopeV1({
   publication,
-  area = 'all',
   client,
   reader,
   scope,
   canWrite,
   scopeLabel,
-  describeScope,
   onCommitted,
   onOpenCustomization,
   initialCategory,
 }: StudentSettingsPropsV1) {
   const [fixedScope] = useState(() => ({ ...scope }));
   const [load, setLoad] = useState<PortalLoadStateV1<EffectiveSettingsV1>>({ state: 'idle' });
-  const [mutation, setMutation] = useState<SettingsMutationStateV1>({ state: 'idle' });
+  const [mutation, setMutation] = useState<CommandMutationStateV1>({ state: 'idle' });
   const [review, setReview] = useState<ReviewV1 | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [closing, setClosing] = useState(false);
   const [discardVersion, setDiscardVersion] = useState(0);
   const [fieldVersions, setFieldVersions] = useState<Partial<Record<string, number>>>({});
   const submittedField = useRef<string | null>(null);
@@ -940,14 +868,8 @@ function SettingsScopeV1({
     setPendingReset(null);
     submittedField.current = null;
   }, [load, pendingReset]);
-  useEffect(() => {
-    if (!canWrite) {
-      writer.clear();
-      setReview(null);
-    }
-  }, [canWrite, writer]);
   useDraftNavigationGuardV1(dirtyFields.size > 0 || mutation.state === 'pending');
-  const busy = mutation.state === 'pending' || closing;
+  const busy = mutation.state === 'pending';
   const onDirtyChange = useCallback((field: string, dirty: boolean) => {
     setDirtyFields((previous) => {
       if (previous.has(field) === dirty) return previous;
@@ -967,11 +889,6 @@ function SettingsScopeV1({
     setDirtyFields(new Set());
     void reload(false);
   }, [reload, writer]);
-  const linksClosed = useCallback(() => {
-    setNotice('Vínculos de 2026 encerrados. O histórico foi preservado.');
-    void reload(true);
-    onCommitted?.();
-  }, [onCommitted, reload]);
   // An automatic read leaves the editors enabled and redraws them only for changed settings.
   useLiveRefreshV1(() => reload(true, true), {
     domains: ['portal', 'gradebook'],
@@ -980,8 +897,7 @@ function SettingsScopeV1({
       !load.refreshing &&
       (dirtyFields.size === 0 || pendingReset !== null) &&
       review === null &&
-      mutation.state === 'idle' &&
-      !closing,
+      mutation.state === 'idle',
   });
   async function confirm() {
     if (!canWrite || busy || !review || load.state !== 'ready') return;
@@ -1017,19 +933,10 @@ function SettingsScopeV1({
       setNotice('Não foi possível preparar a alteração. Recarregue e revise os valores.');
     }
   }
-  const sourceLabel = (source: PolicyScopeV1) =>
-    sourceLabelV1(source, fixedScope, label, describeScope);
+  const sourceLabel = (source: PolicyScopeV1) => sourceLabelV1(source, fixedScope, label);
   return (
-    <section
-      className={`pa-settings${area === 'policies' ? ' pa-settings--policies' : ''}`}
-      aria-label="Configurações do Aluno"
-    >
+    <section className="pa-settings pa-settings--policies" aria-label="Configurações do Aluno">
       <header className="pa-settings-heading">
-        {area !== 'policies' ? (
-          <div>
-            <p>{label}</p>
-          </div>
-        ) : null}
         <LiveReadNoticeV1 failed={load.state === 'ready' && Boolean(load.refreshError)} />
         {pendingReset && load.state === 'ready' && load.refreshError ? (
           <Button size="sm" variant="secondary" onPress={() => void reload(true)}>
@@ -1048,7 +955,6 @@ function SettingsScopeV1({
           <SettingsReadyV1
             publication={publication}
             fieldVersions={fieldVersions}
-            area={area}
             data={load.data}
             mutation={mutation}
             client={client}
@@ -1067,8 +973,6 @@ function SettingsScopeV1({
             onRefresh={() => void reload(true)}
             onOpenCustomization={onOpenCustomization}
             initialCategory={initialCategory}
-            linksClosed={linksClosed}
-            setClosing={setClosing}
             onReviewClose={() => setReview(null)}
             onReviewConfirm={() => void confirm()}
           />

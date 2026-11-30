@@ -3,7 +3,6 @@ import { Alert } from '@heroui/react/alert';
 import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
 import { Chip } from '@heroui/react/chip';
-import { Skeleton } from '@heroui/react/skeleton';
 import { GraduationCap, LogOut, Star } from 'lucide-react';
 import type { SelfResponseV1 } from '../../../../shared/student-portal-contracts/self-v1';
 import type { PortalLoadStateV1 } from '../shared/latest-request-v1';
@@ -23,10 +22,12 @@ import {
 import { PortalPagesV3 } from '../redesign/portal-pages-v3';
 import { PageLoadingV3 } from '../redesign/page-loading-v3';
 import { markStudentModuleFailureV1 } from '../../../student-portal/diagnostics-v1';
+import { StudentDiagnosticBoundaryV1 } from '../../../student-portal/diagnostic-boundary-v1';
 
 // Frequência, Horário and Ocorrências arrive on demand: with the school's key off they are never
 // downloaded, and Notas never waits for them. Every page is mounted behind the menu (each
 // reads with the sign-in), so a page that is on starts downloading as soon as the portal opens.
+// A page whose download fails shows its own error, inside its own panel.
 const FrequencyPageV3 = lazy(() =>
   import('../redesign/frequency-page-v3')
     .then((module) => ({ default: module.FrequencyPageV3 }))
@@ -47,7 +48,6 @@ const defaultFrequencyClient = createStudentFrequencyClientV2();
 const defaultScheduleClient = createStudentScheduleClientV1();
 const defaultIncidentsClient = createStudentIncidentsClientV1();
 
-const STUDENT_SCHOOL_NAME_V1 = SCHOOL_NAME_V1;
 const outcome = {
   'in-progress': { label: 'Em curso', color: 'default' },
   approved: { label: 'Aprovado', color: 'success' },
@@ -58,8 +58,6 @@ const outcome = {
 
 export interface StudentShellPropsV1 {
   children: ReactNode;
-  schoolName?: string;
-  logo?: ReactNode;
   onLogout?: () => void;
   loggingOut?: boolean;
   busy?: boolean;
@@ -69,8 +67,6 @@ export interface StudentShellPropsV1 {
 /** Presentational shell: no routing, identity provider, requests or persistent student data. */
 export function StudentPortalShellV1({
   children,
-  schoolName = STUDENT_SCHOOL_NAME_V1,
-  logo,
   onLogout,
   loggingOut = false,
   busy = false,
@@ -94,12 +90,12 @@ export function StudentPortalShellV1({
       {hero ?? (
         <header className="pa-shell-header">
           <div className="pa-header-inner">
-            <div className="pa-school-mark" role="img" aria-label={schoolName}>
-              {logo ?? <span className="pa-school-logo-image" aria-hidden="true" />}
+            <div className="pa-school-mark" role="img" aria-label={SCHOOL_NAME_V1}>
+              <span className="pa-school-logo-image" aria-hidden="true" />
             </div>
             <div className="pa-header-title">
               <h1>PORTAL DO ALUNO</h1>
-              <p>{schoolName}</p>
+              <p>{SCHOOL_NAME_V1}</p>
             </div>
             <div className="pa-header-action">
               {onLogout ? (
@@ -192,16 +188,12 @@ function SealCountV1({ count }: Readonly<{ count: number }>) {
 
 export function StudentProfileV1({
   profile,
-  schoolName = STUDENT_SCHOOL_NAME_V1,
-  logo,
   onLogout,
   loggingOut = false,
   portraitSrc,
   seals = 0,
 }: Readonly<{
   profile: SelfResponseV1['profile'];
-  schoolName?: string;
-  logo?: ReactNode;
   onLogout?: () => void;
   loggingOut?: boolean;
   /**
@@ -235,12 +227,12 @@ export function StudentProfileV1({
       <div className="pa-hero-inner">
         <div className="pa-hero-topbar">
           <div className="pa-hero-brand">
-            <div className="pa-hero-brand-mark" role="img" aria-label={schoolName}>
-              {logo ?? <span className="pa-school-logo-image" aria-hidden="true" />}
+            <div className="pa-hero-brand-mark" role="img" aria-label={SCHOOL_NAME_V1}>
+              <span className="pa-school-logo-image" aria-hidden="true" />
             </div>
             <div className="pa-hero-brand-copy">
               <h1>Portal do Aluno</h1>
-              <p className="pa-hero-brand-school">{schoolName}</p>
+              <p className="pa-hero-brand-school">{SCHOOL_NAME_V1}</p>
             </div>
           </div>
 
@@ -310,8 +302,7 @@ export function StudentProfileV1({
   );
 }
 
-type StudentMessageKindV1 =
-  'empty' | 'error' | 'expired' | 'closed' | 'maintenance' | 'unavailable';
+type StudentMessageKindV1 = 'empty' | 'error' | 'expired' | 'closed' | 'unavailable';
 const messages = {
   empty: { title: 'Notas ainda não publicadas', description: '', status: 'default', action: '' },
   closed: {
@@ -331,12 +322,6 @@ const messages = {
     description: 'Entre novamente para continuar.',
     status: 'warning',
     action: 'Entrar',
-  },
-  maintenance: {
-    title: 'Portal em manutenção',
-    description: 'Tente novamente mais tarde.',
-    status: 'warning',
-    action: 'Tentar novamente',
   },
   unavailable: {
     title: 'Portal temporariamente indisponível',
@@ -380,42 +365,11 @@ function StudentPortalMessageV1({
   );
 }
 
-function StudentPageSkeletonV1() {
-  return (
-    <output className="block pa-page-skeleton" aria-label="Carregando perfil e notas">
-      <h2 className="pa-section-title">Perfil do aluno</h2>
-      <Card className="pa-profile-card">
-        <Card.Content className="pa-profile-content" aria-hidden="true">
-          <Skeleton className="pa-skeleton-avatar" />
-          <div className="pa-profile-identity pa-skeleton-lines">
-            <Skeleton className="pa-skeleton-name" />
-            <Skeleton className="pa-skeleton-class" />
-            <Skeleton className="pa-skeleton-chip" />
-          </div>
-        </Card.Content>
-      </Card>
-      <h2 className="pa-section-title pa-grades-title">Minhas notas</h2>
-      <Card className="pa-skeleton-grades" aria-hidden="true">
-        <Card.Content>
-          {[0, 1, 2, 3].map((row) => (
-            <div className="pa-skeleton-row" key={row}>
-              <Skeleton />
-              <Skeleton />
-              <Skeleton />
-            </div>
-          ))}
-        </Card.Content>
-      </Card>
-    </output>
-  );
-}
-
-export type StudentPageStateV1 = PortalLoadStateV1<SelfResponseV1> | { state: 'maintenance' };
 export interface StudentPagePropsV1 extends Omit<
   StudentShellPropsV1,
   'children' | 'busy' | 'hero'
 > {
-  load: StudentPageStateV1;
+  load: PortalLoadStateV1<SelfResponseV1>;
   status?: ReactNode;
   onRetry?: () => void;
   onLogin?: () => void;
@@ -447,18 +401,6 @@ export function StudentPortalPageV1({
   ...shell
 }: Readonly<StudentPagePropsV1>) {
   const gradesHeading = useId();
-  const hero =
-    load.state === 'ready' ? (
-      <StudentProfileV1
-        profile={load.data.profile}
-        seals={brilliantSealCountV1(load.data.subjects, load.data.endedPeriods)}
-        schoolName={shell.schoolName}
-        logo={shell.logo}
-        onLogout={shell.onLogout}
-        loggingOut={shell.loggingOut}
-        portraitSrc={portraitSrc}
-      />
-    ) : undefined;
   if (load.state === 'ready') {
     const data = load.data;
     // Notas, Frequência, Horário and Ocorrências: one page each behind the menu. All but
@@ -469,7 +411,15 @@ export function StudentPortalPageV1({
     return (
       <PortalPagesV3
         {...shell}
-        hero={hero}
+        hero={
+          <StudentProfileV1
+            profile={data.profile}
+            seals={brilliantSealCountV1(data.subjects, data.endedPeriods)}
+            onLogout={shell.onLogout}
+            loggingOut={shell.loggingOut}
+            portraitSrc={portraitSrc}
+          />
+        }
         grades={
           <>
             {status}
@@ -481,65 +431,58 @@ export function StudentPortalPageV1({
                 <StudentPortalMessageV1 kind="empty" />
               </section>
             ) : (
-              <StudentPortalWorkspaceV1 data={data} profile={null} />
+              <StudentPortalWorkspaceV1 data={data} />
             )}
           </>
         }
         frequency={
           data.showFrequency === true ? (
-            <Suspense fallback={<PageLoadingV3 page="frequency" />}>
-              <FrequencyPageV3
-                key={data.profile.accountId}
-                client={frequencyClient}
-                academicYear={data.profile.link.academicYear}
-                onLogin={onLogin}
-                onAuthenticationLost={onAuthenticationLost}
-              />
-            </Suspense>
+            <StudentDiagnosticBoundaryV1 inline key={data.profile.accountId}>
+              <Suspense fallback={<PageLoadingV3 page="frequency" />}>
+                <FrequencyPageV3
+                  client={frequencyClient}
+                  academicYear={data.profile.link.academicYear}
+                  onLogin={onLogin}
+                  onAuthenticationLost={onAuthenticationLost}
+                />
+              </Suspense>
+            </StudentDiagnosticBoundaryV1>
           ) : undefined
         }
         schedule={
           data.showSchedule === true ? (
-            <Suspense fallback={<PageLoadingV3 page="schedule" />}>
-              <SchedulePageV3
-                key={data.profile.accountId}
-                client={scheduleClient}
-                onLogin={onLogin}
-                onAuthenticationLost={onAuthenticationLost}
-              />
-            </Suspense>
+            <StudentDiagnosticBoundaryV1 inline key={data.profile.accountId}>
+              <Suspense fallback={<PageLoadingV3 page="schedule" />}>
+                <SchedulePageV3
+                  client={scheduleClient}
+                  onLogin={onLogin}
+                  onAuthenticationLost={onAuthenticationLost}
+                />
+              </Suspense>
+            </StudentDiagnosticBoundaryV1>
           ) : undefined
         }
         incidents={
           data.showIncidents === true ? (
-            <Suspense fallback={<PageLoadingV3 page="incidents" />}>
-              <IncidentsPageV3
-                key={data.profile.accountId}
-                client={incidentsClient}
-                onAuthenticationLost={onAuthenticationLost}
-              />
-            </Suspense>
+            <StudentDiagnosticBoundaryV1 inline key={data.profile.accountId}>
+              <Suspense fallback={<PageLoadingV3 page="incidents" />}>
+                <IncidentsPageV3
+                  client={incidentsClient}
+                  onAuthenticationLost={onAuthenticationLost}
+                />
+              </Suspense>
+            </StudentDiagnosticBoundaryV1>
           ) : undefined
         }
       />
     );
   }
-  let content: ReactNode = <StudentPageSkeletonV1 />;
-  if (load.state === 'maintenance')
-    content = <StudentPortalMessageV1 kind="maintenance" onAction={onRetry} />;
-  else if (load.state === 'error') {
-    const kind = errorMessageKindV1(load.error.state);
-    content = (
-      <StudentPortalMessageV1 kind={kind} onAction={kind === 'expired' ? onLogin : onRetry} />
-    );
-  }
+  const kind = load.state === 'error' ? errorMessageKindV1(load.error.state) : null;
   return (
-    <StudentPortalShellV1
-      {...shell}
-      hero={hero}
-      busy={load.state === 'idle' || load.state === 'loading'}
-    >
-      {content}
+    <StudentPortalShellV1 {...shell} busy={kind === null}>
+      {kind ? (
+        <StudentPortalMessageV1 kind={kind} onAction={kind === 'expired' ? onLogin : onRetry} />
+      ) : null}
     </StudentPortalShellV1>
   );
 }

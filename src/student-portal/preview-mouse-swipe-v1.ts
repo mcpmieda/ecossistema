@@ -4,6 +4,8 @@
  */
 const IDENTIFIER = 1;
 const MOVE_PX = 4;
+// Safari on the Mac and Firefox without a touch screen cannot build touches: the mouse stays a mouse.
+const TOUCH_SUPPORTED = typeof Touch === 'function' && typeof TouchEvent === 'function';
 let target: EventTarget | null = null;
 let start = { x: 0, y: 0 };
 let last = { x: 0, y: 0 };
@@ -22,14 +24,21 @@ const send = (type: string, x: number, y: number) => {
   );
 };
 const lift = (x: number, y: number) => {
-  send('touchend', x, y);
-  target = null;
-  document.body.style.userSelect = '';
+  try {
+    send('touchend', x, y);
+  } finally {
+    target = null;
+    document.body.style.userSelect = '';
+  }
 };
 
-globalThis.addEventListener('mousedown', (event) => {
+document.addEventListener('mousedown', (event) => {
   // The simulator's own panel and its fields keep the mouse.
-  if (event.button !== 0 || (event.target as Element).closest('details, input, select, textarea'))
+  if (
+    !TOUCH_SUPPORTED ||
+    event.button !== 0 ||
+    (event.target as Element).closest('details, input, select, textarea')
+  )
     return;
   target = event.target;
   start = { x: event.clientX, y: event.clientY };
@@ -37,7 +46,7 @@ globalThis.addEventListener('mousedown', (event) => {
   moved = false;
   send('touchstart', event.clientX, event.clientY);
 });
-globalThis.addEventListener('mousemove', (event) => {
+document.addEventListener('mousemove', (event) => {
   if (!target) return;
   // Released outside the window, so no mouseup came: the finger lifts where it was last seen.
   if (event.buttons === 0) {
@@ -51,7 +60,7 @@ globalThis.addEventListener('mousemove', (event) => {
   document.body.style.userSelect = 'none';
   send('touchmove', event.clientX, event.clientY);
 });
-globalThis.addEventListener('mouseup', (event) => {
+document.addEventListener('mouseup', (event) => {
   if (!target) return;
   lift(event.clientX, event.clientY);
 });

@@ -1,11 +1,11 @@
 // @vitest-environment node
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { AcademicStudentReaderPostgresV1 } from '../../../server/student-portal/academic/academic-reader-v1';
 import { scopedSelfV2 } from '../../../server/student-portal/publication/scoped-self-v2';
 import { dataVectorV1, PERIODS_V1 } from '../../../server/student-portal/publication/state-v1';
-import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
+import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
 import type { StudentPortalPostgresQueryV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
-import { SYNTHETIC_SELF_V1 } from '../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_SELF_V1 } from '../fixtures/contracts-fixtures-v1';
 import { settingsValueV1 } from '../../../shared/student-portal-contracts/policy-v1';
 import {
   resolveSimplifiedTermV1,
@@ -48,15 +48,11 @@ function approvedSource848(
       },
     })),
   };
-  const unsafe = vi.fn(async () => {
-    throw new Error('unexpected-current-academic-query');
-  });
-  const reader = new AcademicStudentReaderPostgresV1({ unsafe });
+  const reader = new AcademicStudentReaderPostgresV1();
   const original = structuredClone(source);
   const projected = reader.projectPreparedSourceV2(fixture.link, PARALLEL_VERSION_848, source);
   if (!projected) throw new Error('expected-approved-projection');
   expect(source).toEqual(original);
-  expect(unsafe).not.toHaveBeenCalled();
   return { source, projected, link: fixture.link };
 }
 

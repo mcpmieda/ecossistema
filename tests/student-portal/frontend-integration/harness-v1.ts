@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
-import { localPortalDatabaseV1 } from '../frontend-foundation/harness-v1';
+import { localPortalDatabaseV1, portalEdgeRuntimeV1 } from '../frontend-foundation/harness-v1';
 
 export interface IntegrationRequestV1 {
   surface: 'admin' | 'student';
@@ -100,16 +100,8 @@ export async function createIntegrationHarnessV1(databaseUrl: string) {
         {
           name: 'edge',
           modules: true,
-          scriptPath: 'node_modules/.cache/student-portal-edge/_worker.js',
-          compatibilityDate: config.compatibility_date,
-          compatibilityFlags: config.compatibility_flags,
+          ...portalEdgeRuntimeV1,
           bindings: config.env.production.vars,
-          assets: {
-            directory: 'node_modules/.cache/student-portal-ui',
-            binding: 'ASSETS',
-            run_worker_first: true,
-            routerConfig: { has_user_worker: true },
-          },
           serviceBindings: { PORTAL_SELF: { name: 'portal', entrypoint: 'PortalSelfEntrypoint' } },
           outboundService: async () => new Response(null, { status: 503 }),
         },

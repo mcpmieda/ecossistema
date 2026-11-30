@@ -65,6 +65,7 @@ function harness() {
       etag: 'synthetic-etag',
     })),
     remove: vi.fn(),
+    publish: vi.fn(async () => undefined),
   };
   return { repository, ports, coordinator: new PhotoWriteCoordinatorV1(repository, ports) };
 }

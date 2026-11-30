@@ -1,15 +1,8 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { versionV1, type FailureV1 } from '../../../shared/student-portal-contracts/core-v1';
-import type {
-  StudentPortalPostgresQueryV1,
-  StudentPortalPostgresSqlV1,
-} from '../persistence/postgres-persistence-v1';
+import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
 
-export const boundSqlV1 = (tx: StudentPortalPostgresQueryV1): StudentPortalPostgresSqlV1 => ({
-  unsafe: (query, parameters) => tx.unsafe(query, parameters),
-  begin: (operation) => operation(tx),
-});
 export const adminDigestV1 = (value: unknown) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export const adminInstantV1 = (value: unknown) =>

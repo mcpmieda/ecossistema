@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+import { portalEdgeRuntimeV1 } from '../frontend-foundation/harness-v1';
 
 const origin = 'https://aluno.escolaieda.com';
 const tenant = 'f04e0fa3-b8dc-4f77-be3c-7dfda0635188';
@@ -59,9 +60,9 @@ beforeAll(async () => {
         ...['edge', 'edge-preview', 'edge-echo'].map((name) => ({
           name,
           modules: true,
-          scriptPath: 'node_modules/.cache/student-portal-edge/_worker.js',
-          compatibilityDate: config.compatibility_date,
-          compatibilityFlags: config.compatibility_flags,
+          scriptPath: portalEdgeRuntimeV1.scriptPath,
+          compatibilityDate: portalEdgeRuntimeV1.compatibilityDate,
+          compatibilityFlags: portalEdgeRuntimeV1.compatibilityFlags,
           bindings: name === 'edge-preview' ? config.env.preview.vars : config.env.production.vars,
           serviceBindings:
             name === 'edge-preview'
@@ -126,7 +127,10 @@ beforeAll(async () => {
           const body = await request.json();
           return Response.json(await env.ADMIN[body.method](body.context, body.request));
         }
-        if (url.pathname === '/admin-http') return env.ADMIN.fetch(new Request('${origin}/healthz'));
+        if (url.pathname === '/admin-http') {
+          try { await env.ADMIN.fetch(new Request('${origin}/healthz')); return new Response('exposed', {status:500}); }
+          catch { return new Response('absent', {status:403}); }
+        }
         return env.SELF.fetch(request);
       } }`,
         },

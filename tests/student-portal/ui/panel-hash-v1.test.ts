@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   claimPanelHashV1,
+  panelAccountIdV1,
+  panelClassIdV1,
   panelHashAccountIdV1,
   readPanelFirstRowsV1,
   readPanelHashParamV1,
@@ -33,6 +35,15 @@ describe('ADM view kept in the address (owner request 29/09/2026)', () => {
   it('accepts only account identifiers', () => {
     writePanelHashParamsV1({ aluno: 'nome do aluno' });
     expect(panelHashAccountIdV1('aluno')).toBeNull();
+  });
+
+  it('reads a record and a class kept by the history with the same rules as the address', () => {
+    expect(panelAccountIdV1(account.toUpperCase())).toBe(account);
+    for (const value of ['-'.repeat(36), 'a'.repeat(36), 756001, null, undefined])
+      expect(panelAccountIdV1(value)).toBeNull();
+    expect(panelClassIdV1(756001)).toBe(756001);
+    for (const value of [0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1, '756001'])
+      expect(panelClassIdV1(value)).toBeNull();
   });
 
   it('restores for the same administrator and starts clean for another one', () => {

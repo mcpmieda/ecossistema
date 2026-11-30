@@ -93,6 +93,8 @@ const dropResetGuardCandidate = '0038_drop_inspect_year_reset_guard_v1.sql';
 const reconciliationRevisionCandidate = '0039_reconciliation_revision_without_reset_v1.sql';
 /** Unused audit-class and link-closure indexes dropped (BD-008, BD-016). */
 const unusedIndexesCandidate = '0040_drop_unused_indexes_v1.sql';
+/** Live outbox keeps only the student security notices (audit ENX-003), not yet applied. */
+const liveOutboxSecurityOnlyCandidate = '0044_live_outbox_security_only_v1.sql';
 
 describe('current canonical project state', () => {
   it('preserves the latest applied Gradebook migration separately from draft candidates', () => {
@@ -156,6 +158,7 @@ describe('current canonical project state', () => {
             dropResetGuardCandidate,
             reconciliationRevisionCandidate,
             unusedIndexesCandidate,
+            liveOutboxSecurityOnlyCandidate,
           ]).has(file),
       )
       .at(-1);
@@ -264,6 +267,7 @@ describe('current canonical project state', () => {
       dropResetGuardCandidate,
       reconciliationRevisionCandidate,
       unusedIndexesCandidate,
+      liveOutboxSecurityOnlyCandidate,
     ]);
     const contract = source('docs/student-identity/RECONCILIATION_V1.md');
     const order = [

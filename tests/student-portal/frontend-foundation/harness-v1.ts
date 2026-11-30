@@ -16,6 +16,23 @@ export function localPortalDatabaseV1(value: string): string {
   return target.toString();
 }
 
+/**
+ * The edge as Pages runs it: its own compatibility date and flags, and the built output directory,
+ * where _routes.json keeps /assets/* off the Function and _headers gives those files their headers.
+ */
+const edgeConfig = JSON.parse(readFileSync('wrangler.student-portal-edge.jsonc', 'utf8'));
+export const portalEdgeRuntimeV1 = {
+  scriptPath: 'node_modules/.cache/student-portal-edge/_worker.js',
+  compatibilityDate: edgeConfig.compatibility_date as string,
+  compatibilityFlags: edgeConfig.compatibility_flags as string[],
+  assets: {
+    directory: 'node_modules/.cache/student-portal-edge',
+    binding: 'ASSETS',
+    run_worker_first: ['/*', '!/assets/*'],
+    routerConfig: { has_user_worker: true },
+  },
+};
+
 /** Test-only workerd composition: real bundles/assets, optional restricted disposable PostgreSQL. */
 export async function createPortalFrontendHarnessV1(databaseUrl?: string) {
   const database = databaseUrl === undefined ? undefined : localPortalDatabaseV1(databaseUrl);
@@ -26,16 +43,8 @@ export async function createPortalFrontendHarnessV1(databaseUrl?: string) {
         ...['edge', 'preview'].map((name) => ({
           name,
           modules: true,
-          scriptPath: 'node_modules/.cache/student-portal-edge/_worker.js',
-          compatibilityDate: config.compatibility_date,
-          compatibilityFlags: config.compatibility_flags,
+          ...portalEdgeRuntimeV1,
           bindings: name === 'preview' ? config.env.preview.vars : config.env.production.vars,
-          assets: {
-            directory: 'node_modules/.cache/student-portal-ui',
-            binding: 'ASSETS',
-            run_worker_first: true,
-            routerConfig: { has_user_worker: true },
-          },
           serviceBindings:
             name === 'preview'
               ? undefined

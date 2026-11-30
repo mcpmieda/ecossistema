@@ -23,10 +23,6 @@ const sample = (): SystemHealthSnapshotV1 => ({
       liveOutboxAvailable: true,
       expiredIp: 0,
       expiredAudit: 0,
-      backlog: false,
-      exhausted: false,
-      publicationDue: 0,
-      oldestPublicationDueMs: 0,
       liveBacklog: false,
       livePending: 0,
       liveRetrying: 0,
@@ -134,23 +130,29 @@ it('keeps a successful public sample visible when the private source is unavaila
   expect(screen.getByRole('heading', { name: 'Não há confirmação suficiente' })).toBeTruthy();
   expect(metric('Entrada pública').getByText('Respondeu')).toBeTruthy();
   expect(metric('Leitura técnica do banco').getAllByText('Sem dados')).toHaveLength(2);
-  expect(metric('Publicações aguardando').getByText('—')).toBeTruthy();
+  expect(metric('Conexões em espera').getByText('—')).toBeTruthy();
+  expect(screen.queryByText('Publicações aguardando')).toBeNull();
 });
 
-it('distinguishes a missing live structure from a healthy zero and caps counts', async () => {
+it('distinguishes a missing live structure from a healthy zero', async () => {
   const data = sample();
   data.portal!.maintenance!.liveOutboxAvailable = false;
-  data.portal!.maintenance!.publicationDue = 1001;
   readHealth.mockResolvedValue(Response.json(data));
   render(<SystemHealthPageV1 />);
   await flush();
   expect(metric('Avisos de atualização').getByText('Sem dados')).toBeTruthy();
   expect(metric('Avisos de atualização').getByText('—')).toBeTruthy();
-  expect(metric('Publicações aguardando').getByText('1.000+')).toBeTruthy();
-  expect(
-    screen.getByRole('rowheader', { name: /Publicações prontas para processamento/u }),
-  ).toBeTruthy();
+  expect(screen.getByRole('rowheader', { name: /Avisos de atualização pendentes/u })).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Não há confirmação suficiente' })).toBeTruthy();
+});
+
+it('caps counts', async () => {
+  const data = sample();
+  data.portal!.maintenance!.livePending = 1001;
+  readHealth.mockResolvedValue(Response.json(data));
+  render(<SystemHealthPageV1 />);
+  await flush();
+  expect(metric('Avisos de atualização').getByText('1.000+')).toBeTruthy();
 });
 
 it.each(['envelope', 'private source', 'public source', 'future envelope'])(

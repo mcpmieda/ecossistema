@@ -7,13 +7,7 @@ import {
   type CollectorPublicKeyV1,
 } from './device-proof-v1';
 
-export async function collectorOpaqueHashV1(value: string): Promise<string> {
-  return Array.from(
-    new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))),
-  )
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
-}
+export { sha256HexV1 as collectorOpaqueHashV1 } from '../../shared/sha256-hex-v1';
 const uuid = z.string().uuid(),
   hash = z.string().regex(/^[a-f0-9]{64}$/u);
 
@@ -28,32 +22,6 @@ export type CollectorPairingAuthorizationV1 = Readonly<{
  * signed-in person authorized. */
 export class CollectorPairingStoreV1 {
   constructor(private readonly sql: CollectorSqlV1) {}
-
-  async create(input: {
-    id: string;
-    publicKey: CollectorPublicKeyV1;
-    pollHash: string;
-    displayCode: string;
-    createdAt: number;
-  }): Promise<void> {
-    const publicKey = collectorPublicKeyV1.parse(input.publicKey),
-      fingerprint = await collectorKeyThumbprintV1(publicKey);
-    await this.sql.query(
-      `INSERT INTO collector_auth.pairings(id,public_key,key_thumbprint,poll_hash,display_code,created_at,expires_at)
-      VALUES($1,$2::text::jsonb,$3,$4,$5,$6,$6::timestamptz+interval '10 minutes')`,
-      [
-        uuid.parse(input.id),
-        JSON.stringify(publicKey),
-        fingerprint,
-        hash.parse(input.pollHash),
-        z
-          .string()
-          .regex(/^\d{6}$/u)
-          .parse(input.displayCode),
-        new Date(input.createdAt).toISOString(),
-      ],
-    );
-  }
 
   /** One statement, one PostgreSQL transaction: quota checks, reservations
    * and pending INSERT are guarded by the same database advisory xact lock.

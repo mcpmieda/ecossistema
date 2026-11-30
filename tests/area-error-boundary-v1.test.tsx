@@ -4,7 +4,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PageContent } from '../src/platform/pages';
 import { StudentPortalAdminPage } from '../src/features/student-portal-admin/student-portal-admin-page';
 import { setupOperationsDomV1 } from './student-portal/ui/overview/dom-v1';
-import { opJsonV1, operationsMockV1 } from './student-portal/ui/overview/fixtures-v1';
+import {
+  CLASS_CATALOG_PATH_V1,
+  classCatalogV1,
+  opJsonV1,
+  operationsMockV1,
+} from './student-portal/ui/overview/fixtures-v1';
 
 vi.mock('../src/platform/system-health-page-v1', () => ({
   SystemHealthPageV1: () => {
@@ -50,6 +55,7 @@ it('a failure in an area of the Painel keeps the Painel and its tabs (A14)', asy
         expiresAt: new Date(Date.now() + 3600_000).toISOString(),
         capabilities: ['platform.settings.read', 'area.painel-do-aluno'],
       });
+    if (path === CLASS_CATALOG_PATH_V1) return opJsonV1(classCatalogV1());
     const input = JSON.parse(String(init.body));
     return opJsonV1(
       input.contractVersion === 2 ? await mock.reader.query(input) : await mock.client.query(input),

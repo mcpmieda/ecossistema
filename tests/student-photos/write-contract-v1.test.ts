@@ -40,6 +40,7 @@ const ports = (): PhotoWritePortsV1 => ({
   validate: vi.fn(),
   upload: vi.fn(),
   remove: vi.fn(),
+  publish: vi.fn(async () => undefined),
 });
 
 describe('administrative photo write contracts', () => {

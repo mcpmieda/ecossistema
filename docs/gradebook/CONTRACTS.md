@@ -53,6 +53,14 @@ Frontend #750 apenas mapeia `true`/`false`/`null` para apresentação azul/verme
 preservando texto e os marcadores; nenhum cálculo ou política acadêmica no browser.
 Não mover nem modificar a classificação descritiva de Desempenho nesta entrega.
 
+Auditoria 2026-11-25 (MAN-077): o Portal ainda fixa 60% no navegador para escrever "Mín. 18 · Máx. 30"
+e o entalhe do medidor, e confere essa linha contra `meetsMinimum`. Para retirá-la sem quebrar abas
+abertas, que validam o self com esquema estrito, a nota `score` do self V1 passou a **aceitar**
+`minimum` opcional (pontos do limiar do trimestre, `null` quando a divisão não é exata). Na publicação
+seguinte, o BN calcula o limiar no núcleo de apresentação (`máximoDaNota × mínimoAnual ÷ máximoAnual`,
+só quando exato, sem arredondar), o leitor o envia nas notas finais de trimestre e REC, e a tela usa
+esse valor e apaga a constante de 60% e as heurísticas. Até lá, nenhum servidor envia o campo.
+
 ### Revisão de parâmetros e limite do produtor
 
 O importador V11 finaliza mudanças efetivas do V9 após o flush físico; criação do
@@ -169,7 +177,7 @@ Baseline inspecionada: `9ac131b6be55f265b224c5096e45b63fbf37374a`, com #702 inte
 | --- | --- |
 | `academic-revision-v1.ts` — AcademicRevisionV1 | Ano 2026, geração aleatória durável de 128 bits + contador decimal positivo (até 20 dígitos), serializados `generation:counter`; nunca `readAt`. D/S persistem; publicação compara por igualdade, sem ordenar strings. |
 | `eligibility-v1.ts` — EligibilityV1 | Chave exclusivamente `(2026, aluno.id)`; vínculo corrente único, excluindo situação 6. S/Auth/Self usam a mesma versão e transação. |
-| `academic-student-reader-v1.ts` — AcademicStudentReaderV1 | Leitura interna individual, estrita e mínima, na transação recebida. Não aceita escolha de aluno pelo navegador; S projeta, Self entrega somente publicação autorizada. |
+| `academic-student-reader-v1.ts` — academicStudentSchemaV1 | Forma interna individual, estrita e mínima, projetada só a partir da edição aprovada (`projectPreparedSourceV2`). Não aceita escolha de aluno pelo navegador; Self entrega somente publicação autorizada. A interface de leitura ao vivo `AcademicStudentReaderV1` foi retirada na auditoria de 25/11/2026 (D19): não tinha consumidor; a consulta ao vivo ficou só como oráculo de teste. |
 | `year-reset-portal-guard-v1.ts` — YearResetPortalGuardV1 | Mesmo handle/conexão/transação do reset; resultado sem lista individual. G implementa ambas as operações; erro/ausência do adapter falha fechado. |
 
 Os ports genéricos recebem o handle transacional real, não iniciam outra conexão. `null` no reader significa indisponível, versão divergente, vínculo ambíguo/inexistente ou saída; nunca libera projeção antiga como fallback. Ano ausente/fora de 2026 não produz identidade Portal. Os contratos BN não recebem conta, senha, QR, nascimento, token nem políticas Portal.
@@ -191,7 +199,7 @@ Relação materializa `aluno.id`; nome não é chave de vínculo Portal. NOVATO 
 | REC | Incluir apenas períodos cuja aplicabilidade oficial seja `true`; omitir os `false`/indeterminados, sem fabricar nota. Aplicável ainda pendente usa `recovery-pending`; não extrapolar regra do calendário. |
 | Instrumentos/ordem | Instrumentos ativos segundo `active-instrument-predicate-v1.ts`, sem evidência bruta. `compareSourceSubjectPresentationV1` de `source/subject-abbreviations-v1.ts`, desempate por ID e `order` contíguo na saída. |
 
-O adapter S converte milésimos para decimal apenas para apresentação e injeta `accountId` a partir da conta autenticada. Mapeia perfil/disciplinas para `shared/student-portal-contracts/ports-v1.ts` da #702; `classId` fica interno e `officialAnnual` não vaza por spread. Resultado anual EM CURSO/EM RECUPERAÇÃO/Conselho pendente → `in-progress`; aprovações → `approved`; reprovações, inclusive R/R e N/C → `failed`; decisão humana 3 → `failed-attendance`; ASSISTIDO → `not-applicable`. O schema não calcula a regra: testes com o núcleo oficial fixam a autoridade, e S deve provar a composição SQL completa.
+O adapter S converte milésimos para decimal apenas para apresentação e injeta `accountId` a partir da conta autenticada. Mapeia perfil/disciplinas para o Self (`shared/student-portal-contracts/self-v1.ts`); as portas `AcademicStudentReaderPortV1` e `AcademicEligibilityPortV1` de `ports-v1.ts`, sem consumidor, foram retiradas na auditoria de 25/11/2026 (D19); `classId` fica interno e `officialAnnual` não vaza por spread. Resultado anual EM CURSO/EM RECUPERAÇÃO/Conselho pendente → `in-progress`; aprovações → `approved`; reprovações, inclusive R/R e N/C → `failed`; decisão humana 3 → `failed-attendance`; ASSISTIDO → `not-applicable`. O schema não calcula a regra: testes com o núcleo oficial fixam a autoridade, e S deve provar a composição SQL completa.
 
 São proibidos campos de professor, nome de arquivo, fórmula, comparação calculada, justificativa, voto, diagnóstico, fonte bruta e dados de terceiros. Schemas estritos rejeitam acréscimos em todas as camadas. O reader interno também contém PII e só pode circular no servidor autorizado, sem logs. Autorização e filtragem de publicação/calendário continuam responsabilidade PA; não são conferidas por `zod.parse`.
 

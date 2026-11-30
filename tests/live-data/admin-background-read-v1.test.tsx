@@ -10,14 +10,19 @@ import { StudentSessionsV1 } from '../../src/features/student-portal-admin/sessi
 import { LiveRefreshAutomaticV1Provider } from '../../src/shared/live-data/live-refresh-scope-v1';
 import { createPortalAdminClientV1 } from '../../src/features/student-portal-admin/shared/admin-client-v1';
 import type { AdminQueryV1 } from '../../shared/student-portal-contracts/admin-v1';
-import { SYNTHETIC_ID_V1 } from '../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_ID_V1 } from '../student-portal/fixtures/contracts-fixtures-v1';
 import { SETTINGS_CLASS_V1, settingsFixtureV1 } from '../student-portal/ui/settings/fixtures-v1';
 import {
   PUBLICATION_META_V1,
   publicationFixtureV1,
   publicationResponseV1,
 } from '../student-portal/ui/publication/fixtures-v1';
-import { operationsMockV1, opJsonV1 } from '../student-portal/ui/overview/fixtures-v1';
+import {
+  CLASS_CATALOG_PATH_V1,
+  classCatalogV1,
+  operationsMockV1,
+  opJsonV1,
+} from '../student-portal/ui/overview/fixtures-v1';
 import { setupOperationsDomV1 } from '../student-portal/ui/overview/dom-v1';
 import { emptyReconciliationReadV1 } from '../student-portal/ui/accounts/fixtures-v1';
 import userEvent from '@testing-library/user-event';
@@ -101,7 +106,9 @@ it('Configurações: the return read keeps every control enabled and the page un
       scopeLabel: 'Turma sintética · 2026',
     }),
   );
-  await until(() => screen.queryByRole('heading', { name: 'Entrada no Portal' }));
+  await until(() => screen.queryAllByRole('heading', { name: 'Entrada no Portal' }).length);
+  // The category tabs measure their scroll shadow once after mounting.
+  await advance(50);
   const page = document.body.innerHTML;
   const disabled = disabledControls();
   answers.hold();
@@ -221,6 +228,8 @@ it('F5 brings the Painel do Aluno back on the same area, class and open record',
         expiresAt: new Date(Date.now() + 3600_000).toISOString(),
         capabilities: ['platform.settings.read', 'area.painel-do-aluno'],
       });
+    // The class catalog is the Gradebook's own HTTP boundary, read through the same fetcher.
+    if (path === CLASS_CATALOG_PATH_V1) return opJsonV1(classCatalogV1());
     const input = JSON.parse(String(init.body));
     if (path === '/api/student-reconciliation/v1')
       return opJsonV1(emptyReconciliationReadV1(input.operation));
@@ -230,25 +239,6 @@ it('F5 brings the Painel do Aluno back on the same area, class and open record',
         : await mock.client.query(input as AdminQueryV1),
     );
   };
-  // The class catalog is the Gradebook's own HTTP boundary.
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () =>
-      opJsonV1({
-        contractVersion: 2,
-        state: 'ready',
-        operation: 'search',
-        context: { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 },
-        items: [
-          {
-            entity: { kind: 'class-group', id: 756001, label: 'SYNTHETIC OP CLASS' },
-            description: null,
-          },
-        ],
-        nextOffset: null,
-      }),
-    ),
-  );
   window.history.replaceState(null, '', '/#/painel-do-aluno?area=accounts');
   const first = render(<StudentPortalAdminPage fetcher={fetcher} />);
   const user = userEvent.setup();

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from 'vitest';
 import { servePortalScheduleV1 } from '../../../../server/student-portal/composition/schedule-v1';
+import { createStudentScheduleClientV1 } from '../../../../src/features/student-portal/schedule/client-v1';
 import type { PortalCompositionEnvV1 } from '../../../../server/student-portal/composition/config-v1';
 import { officialBells2026V1 } from '../../../../shared/student-portal-contracts/school-bells-v1';
 import { officialCalendar2026V1 } from '../../../../shared/student-portal-contracts/school-calendar-2026-start-v1';
@@ -115,6 +116,28 @@ it("returns the student's own grid, read with its account and session only", asy
     schoolYear: null,
   });
   expect(mocks.unsafe.mock.calls[0]?.[1]).toEqual([accountId, sessionId]);
+});
+
+it("is read by the page's client, which needs no `today` (its today comes from `now`)", async () => {
+  mocks.unsafe
+    .mockResolvedValueOnce([{ schedule: grid }])
+    .mockResolvedValueOnce([clock])
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([]);
+  const answer = (await (await servePortalScheduleV1(request(), env)).json()) as Record<
+    string,
+    unknown
+  >;
+  const { today: _today, ...withoutToday } = answer;
+  const signal = new AbortController().signal;
+  for (const body of [answer, withoutToday]) {
+    const read = await createStudentScheduleClientV1(
+      async () =>
+        new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }),
+    ).read(signal);
+    expect(read).not.toHaveProperty('today');
+    expect(read.now).toBe('2026-10-22T12:30:00.000Z');
+  }
 });
 
 it("adds the bells of each class's shift, the days without school and the school year (owner decisions 23 and 27/10/2026)", async () => {

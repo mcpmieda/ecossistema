@@ -5,7 +5,7 @@ import type {
   AdminQueryV1,
 } from '../../../../shared/student-portal-contracts/admin-v1';
 import type { ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
-import { SYNTHETIC_ID_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_ID_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { createPortalAdminClientV1 } from '../../../../src/features/student-portal-admin/shared/admin-client-v1';
 import {
   createPublicationControllerV1,

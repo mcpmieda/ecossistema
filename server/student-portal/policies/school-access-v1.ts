@@ -4,11 +4,10 @@ import {
 } from '../../../shared/student-portal-contracts/policy-v1';
 import type { PolicyScopeV1 } from '../../../shared/student-portal-contracts/core-v1';
 import {
+  accessPlanOfV1,
   combineAccessPlansV1,
-  legacyAccessPlanV1,
-  type AccessPlanV1,
 } from '../../../shared/student-portal-contracts/access-schedule-v1';
-import { enforcedPlanV1 as scheduledPlanV1, type PolicyValueV1 } from './calendar-v1';
+import type { PolicyValueV1 } from './calendar-v1';
 
 const scopeKeyV1 = (scope: PolicyScopeV1) => {
   if (scope.kind === 'school') {
@@ -22,17 +21,6 @@ const scopeKeyV1 = (scope: PolicyScopeV1) => {
   }
   return `account:${scope.accountId.toLowerCase()}`;
 };
-
-function planOfV1(value: PolicyValueV1): AccessPlanV1 {
-  return (
-    scheduledPlanV1(value) ??
-    legacyAccessPlanV1(
-      value.accessEnabled,
-      value.calendar.accessStartsAt ?? value.calendar.yearStartsAt,
-      value.calendar.accessEndsAt ?? value.calendar.yearEndsAt,
-    )
-  );
-}
 
 /**
  * Runtime barrier only: stored overrides and their editing provenance stay intact.
@@ -57,7 +45,7 @@ export function enforceSchoolAccessV1(
       ? { ...local, accessSchedule: null }
       : local;
   if (localValue.accessSchedule !== null || school.accessSchedule !== null) {
-    const combined = combineAccessPlansV1(planOfV1(school), planOfV1(localValue));
+    const combined = combineAccessPlansV1(accessPlanOfV1(school), accessPlanOfV1(localValue));
     // The old window is already inside the combined plan; leaving it would suggest it still acts.
     const calendar = { ...localValue.calendar };
     delete calendar.accessStartsAt;

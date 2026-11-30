@@ -4,6 +4,10 @@ import {
   STUDENT_PHOTO_MAX_WIDTH_V1,
   STUDENT_PHOTO_MAX_HEIGHT_V1,
 } from '../../shared/student-photos/portrait-v1';
+import {
+  PHOTO_AVATAR_MAX_BYTES_V1,
+  PHOTO_AVATAR_MAX_SIDE_V1,
+} from '../../shared/student-photos/crop-v1';
 
 export type WebpPhotoVariantV1 = 'portrait' | 'avatar';
 export type WebpPhotoQualityV1 = 92 | 86 | 80;
@@ -60,7 +64,7 @@ const statuses: readonly WebpCodecFailureV1[] = [
   'unavailable',
 ];
 function maxBytes(variant: WebpPhotoVariantV1): number {
-  return variant === 'portrait' ? STUDENT_PHOTO_MAX_BYTES_V1 : 64 * 1024;
+  return variant === 'portrait' ? STUDENT_PHOTO_MAX_BYTES_V1 : PHOTO_AVATAR_MAX_BYTES_V1;
 }
 function preflight(bytes: Uint8Array, variant: WebpPhotoVariantV1, allowInputMetadata = false) {
   let probe;
@@ -76,7 +80,7 @@ function preflight(bytes: Uint8Array, variant: WebpPhotoVariantV1, allowInputMet
       ? width > STUDENT_PHOTO_MAX_WIDTH_V1 ||
         height > STUDENT_PHOTO_MAX_HEIGHT_V1 ||
         width * 4 !== height * 3
-      : width > 320 || height > 320 || width !== height
+      : width > PHOTO_AVATAR_MAX_SIDE_V1 || width !== height
   )
     throw new WebpCodecErrorV1('dimensions');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

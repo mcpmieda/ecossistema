@@ -14,7 +14,10 @@ import {
   type AnalysisReadingV3,
 } from '../../../../../shared/gradebook-contracts/performance/performance-analysis-v3';
 
-import { SIMPLIFIED_TERM_MAXIMUM_MILLI_V1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
+import {
+  SIMPLIFIED_TERM_MAXIMUM_MILLI_V1,
+  simplifiedQualitativeRecordedMaximumV1,
+} from '../../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import {
   type GradebookPostgresWritePortV1,
   type GradebookPostgresTransactionV1,
@@ -68,10 +71,9 @@ function dimension(
   );
   // BN-DEC-042: a blank instrument was not done; the dimension always has its value.
   const state = resolved.every(Boolean) ? 'complete' : 'partial';
-  const maxima = quantitative
-    ? outcomes.map((value) => value!.quantitativeMaximumMilli)
-    : factsByTerm.flat().map((fact) => fact.maximumMilli);
-  const maximumMilli = maxima.includes(null) ? null : sum(maxima as number[]);
+  const maximumMilli = quantitative
+    ? sum(outcomes.map((value) => value!.quantitativeMaximumMilli))
+    : simplifiedQualitativeRecordedMaximumV1(factsByTerm.flat());
   return {
     state,
     recordedMilli: null,

@@ -41,101 +41,8 @@ function accountFilter(query: AdminQueryV1, parameters: unknown[]): string {
   return predicates.join(' AND ');
 }
 
-function accountListCursorClause(
-  query: AdminQueryV1,
-  after: { id: string; name?: string } | null,
-  parameters: unknown[],
-  key: string,
-  nameOrder: string,
-) {
-  if (query.operation === 'birth-years') {
-    if (!after) return 'TRUE';
-    if (after.name === undefined) throw new Error('student-portal-cursor-invalid-request');
-    parameters.push(after.name, after.id);
-    const nameParameter = '$' + (parameters.length - 1) + '::text';
-    const idParameter = '$' + parameters.length + '::uuid';
-    return `(${nameOrder},a.id)>(${studentNameOrderSqlV1(nameParameter)},${idParameter})`;
-  }
-  parameters.push(after?.id ?? null);
-  const idParameter = '$' + parameters.length + '::uuid';
-  return `(${idParameter} IS NULL OR ${key}>${idParameter})`;
-}
-
-function accountListShape(query: AdminQueryV1) {
-  if (query.operation === 'sessions')
-    return {
-      fields: 'ss.id,ss.account_id,ss.expires_at,ss.revoked_at',
-      join: 'JOIN student_portal.session ss ON ss.account_id=a.id',
-    };
-  if (query.operation === 'birth-years')
-    return {
-      fields:
-        "a.id,a.version::text AS account_version,d.birth_year,d.confirmation,COALESCE(d.version,0)::text AS birth_version,COALESCE(s.name,'') AS name",
-      join: 'LEFT JOIN student_portal.account_birth_v1 d ON d.account_id=a.id',
-    };
-  return {
-    fields: `a.id,a.gradebook_student_id,a.auth_state,a.eligibility,a.blocked,a.version::text,
-      COALESCE(s.name,'') AS name,COALESCE(b.class_name,'') AS class_name`,
-    join: '',
-  };
-}
-
-async function accountListResultV1(
-  tx: StudentPortalPostgresQueryV1,
-  query: AdminQueryV1,
-  selected: Record<string, unknown>[],
-  nextCursor: string | null,
-) {
-  if (query.operation === 'sessions')
-    return {
-      items: selected.map((row) => ({
-        sessionId: row.id,
-        accountId: row.account_id,
-        expiresAt: adminInstantV1(row.expires_at),
-        revokedAt: row.revoked_at === null ? null : adminInstantV1(row.revoked_at),
-      })),
-      nextCursor,
-    };
-  if (query.operation === 'birth-years') {
-    const revision = await tx.unsafe(
-      'SELECT (academic_counter+portal_link_counter)::text AS version FROM student_portal.academic_revision WHERE academic_year=2026',
-    );
-    if (revision.length !== 1) throw new Error('student-portal-admin-unavailable');
-    return {
-      scopeVersion: versionV1.parse(Number(revision[0]!.version)),
-      ...(query.includeReadContext && query.scope.kind === 'account'
-        ? { accountsScopeVersion: await accountsScopeVersionV1(tx) }
-        : {}),
-      items: selected.map((row) => ({
-        accountId: row.id,
-        accountVersion: Number(row.account_version),
-        year: row.birth_year === null ? null : scalarTextV1(row.birth_year),
-        confirmation: row.confirmation,
-        version: Number(row.birth_version),
-      })),
-      nextCursor,
-    };
-  }
-  return {
-    scopeVersion: await accountsScopeVersionV1(tx),
-    items: selected.map((row) => ({
-      accountId: row.id,
-      link:
-        row.gradebook_student_id === null
-          ? null
-          : { academicYear: 2026, studentId: row.gradebook_student_id },
-      name: row.name,
-      classLabel: row.class_name,
-      state: row.auth_state,
-      eligibility: row.eligibility,
-      blocked: row.blocked,
-      version: Number(row.version),
-    })),
-    nextCursor,
-  };
-}
-
-export async function readAccountListV1(
+/** The birth years of the enrolled accounts in scope, by name, with a name and id cursor. */
+export async function readBirthYearsV1(
   tx: StudentPortalPostgresQueryV1,
   query: AdminQueryV1,
   actor: string,
@@ -143,32 +50,58 @@ export async function readAccountListV1(
   cursor: AdminCursorV1,
 ) {
   const after = await cursor.read(query, actor, now);
-  if (after?.at) throw new Error('student-portal-cursor-invalid-request');
-  const alphabetical = query.operation === 'birth-years';
+  if (after && (after.at || after.name === undefined))
+    throw new Error('student-portal-cursor-invalid-request');
   const parameters: unknown[] = [];
   const filter = accountFilter(query, parameters);
-  const key = query.operation === 'sessions' ? 'ss.id' : 'a.id';
   const nameOrder = studentNameOrderSqlV1("COALESCE(s.name,'')");
-  const cursorClause = accountListCursorClause(query, after, parameters, key, nameOrder);
+  let cursorClause = 'TRUE';
+  if (after) {
+    parameters.push(after.name, after.id);
+    const nameParameter = '$' + (parameters.length - 1) + '::text';
+    const idParameter = '$' + parameters.length + '::uuid';
+    cursorClause = `(${nameOrder},a.id)>(${studentNameOrderSqlV1(nameParameter)},${idParameter})`;
+  }
   parameters.push(query.page.limit + 1);
-  const shape = accountListShape(query);
-  const closedFilter = alphabetical ? 'AND a.closed_at IS NULL' : '';
-  const orderBy = alphabetical ? nameOrder + ',a.id' : key;
   const rows = await tx.unsafe(
-    `SELECT ${shape.fields} ${ACCOUNT_JOIN_V1} ${shape.join} WHERE ${filter}
-    ${closedFilter}
-    AND ${cursorClause}
-    ORDER BY ${orderBy} LIMIT $${parameters.length}`,
+    `SELECT a.id,a.version::text AS account_version,d.birth_year,d.confirmation,
+      COALESCE(d.version,0)::text AS birth_version,COALESCE(s.name,'') AS name
+    ${ACCOUNT_JOIN_V1} LEFT JOIN student_portal.account_birth_v1 d ON d.account_id=a.id
+    WHERE ${filter} AND ${cursorClause}
+    ORDER BY ${nameOrder},a.id LIMIT $${parameters.length}`,
     parameters,
   );
   const selected = rows.slice(0, query.page.limit);
-  let nextCursor: string | null = null;
-  if (rows.length > query.page.limit) {
-    const last = selected.at(-1)!;
-    const name = alphabetical ? String(last.name) : undefined;
-    nextCursor = await cursor.next(query, actor, now, z.uuid().parse(last.id), undefined, name);
-  }
-  return accountListResultV1(tx, query, selected, nextCursor);
+  const last = selected.at(-1);
+  const nextCursor =
+    rows.length > query.page.limit
+      ? await cursor.next(
+          query,
+          actor,
+          now,
+          z.uuid().parse(last!.id),
+          undefined,
+          String(last!.name),
+        )
+      : null;
+  const revision = await tx.unsafe(
+    'SELECT (academic_counter+portal_link_counter)::text AS version FROM student_portal.academic_revision WHERE academic_year=2026',
+  );
+  if (revision.length !== 1) throw new Error('student-portal-admin-unavailable');
+  return {
+    scopeVersion: versionV1.parse(Number(revision[0]!.version)),
+    ...(query.includeReadContext && query.scope.kind === 'account'
+      ? { accountsScopeVersion: await accountsScopeVersionV1(tx) }
+      : {}),
+    items: selected.map((row) => ({
+      accountId: row.id,
+      accountVersion: Number(row.account_version),
+      year: row.birth_year === null ? null : scalarTextV1(row.birth_year),
+      confirmation: row.confirmation,
+      version: Number(row.birth_version),
+    })),
+    nextCursor,
+  };
 }
 
 /** A stored detail that no longer fits the contract is left out rather than failing the list. */
@@ -237,7 +170,7 @@ export async function readAuditV1(
       : '';
   const rows = await tx.unsafe(
     `SELECT e.event_id,e.occurred_at,to_char(e.occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at,e.actor_id,e.account_id,e.scope_json,e.kind,e.result,
-    e.request_id,e.version::text,e.masked_ip,to_jsonb(e)->'detail_json' AS detail_json ${query.includeEntities ? ',e.actor_name,e.subject_name,e.subject_class_id,e.subject_class_label' : ''} ${ipColumns}
+    e.request_id,e.version::text,e.masked_ip,e.detail_json ${query.includeEntities ? ',e.actor_name,e.subject_name,e.subject_class_id,e.subject_class_label' : ''} ${ipColumns}
     FROM student_portal.audit_event e WHERE ${predicates.join(' AND ')} ORDER BY e.occurred_at DESC,e.event_id DESC
     LIMIT ${bind(query.operation === 'audit-detail' ? 1 : query.page.limit + 1)}`,
     parameters,
@@ -292,23 +225,6 @@ export async function readAuditV1(
   };
 }
 
-export async function readAdminHealthV1(tx: StudentPortalPostgresQueryV1, query: AdminQueryV1) {
-  const parameters: unknown[] = [];
-  const filter = accountFilter(query, parameters);
-  // Both reads are independent: they share the connection without waiting for each other.
-  const [rows, maintenance] = await Promise.all([
-    tx.unsafe(
-      `SELECT
-    COALESCE(bool_or(j.state='failed' AND j.attempts>=5),false) AS intervention,
-    COALESCE(bool_or(j.state IN ('queued','running') AND j.next_attempt_at<statement_timestamp()-interval '5 minutes'
-      AND (j.lease_until IS NULL OR j.lease_until<statement_timestamp())),false) AS attention
-    ${ACCOUNT_JOIN_V1} JOIN student_portal.publication_job j ON j.account_id=a.id WHERE ${filter}`,
-      parameters,
-    ),
-    portalMaintenanceHealthV1(tx),
-  ]);
-  let status: 'intervention' | 'attention' | 'normal' = 'normal';
-  if (rows[0]?.intervention || maintenance.status === 'intervention') status = 'intervention';
-  else if (rows[0]?.attention || maintenance.status === 'attention') status = 'attention';
-  return { status };
+export async function readAdminHealthV1(tx: StudentPortalPostgresQueryV1) {
+  return { status: (await portalMaintenanceHealthV1(tx)).status };
 }

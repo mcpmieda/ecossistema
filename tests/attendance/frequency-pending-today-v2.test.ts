@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { withLessonDaysV2 } from '../../server/attendance/service-v2';
 import {
   frequencyCountV2,
+  frequencyPercentageV2,
   pendingTodayV2,
   type FrequencySummaryV2,
 } from '../../shared/attendance-contracts/frequency-v2';
@@ -90,5 +91,8 @@ describe('FP "a confirmar" only on its own day', () => {
       DAY,
     );
     expect(count).toEqual({ lessons: 0, absences: 0, justified: 0, reliable: true });
+    expect(frequencyPercentageV2(count)).toBeNull();
+    expect(frequencyPercentageV2({ lessons: 10, absences: 1, reliable: false })).toBeNull();
+    expect(frequencyPercentageV2({ lessons: 10, absences: 1, reliable: true })).toBe(90);
   });
 });

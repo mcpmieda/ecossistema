@@ -19,6 +19,7 @@ import {
 
 export function createPortalSelfClientV1(options: PortalTransportOptionsV1 = {}) {
   const send = createPortalTransportV1({
+    timeoutMs: 15_000,
     ...options,
     respectRetryAfter: true,
     acceptAccessClosed: true,

@@ -47,34 +47,26 @@ export const eligibilitySchemaV1 = z
     ) {
       ctx.addIssue({ code: 'custom', message: 'Invalid current binding', path: ['current'] });
     }
-    let state: 'unresolved' | 'exit' | 'eligible';
-    if (current === null) {
-      state = 'unresolved';
-    } else if ([3, 4, 5].includes(current.status ?? 0)) {
-      state = 'exit';
-    } else {
-      state = 'eligible';
-    }
-    if (value.state !== state)
+    if (value.state !== eligibilityStateOfV1(current?.status, current === null))
       ctx.addIssue({ code: 'custom', message: 'Inconsistent eligibility', path: ['state'] });
   });
 export type EligibilityV1 = z.infer<typeof eligibilitySchemaV1>;
 
-/** Select by stable year/id only; history (6) can never become current. */
+/**
+ * Select by stable year/id only; history (6) can never become current. Callers pass bindings
+ * they already validated; the final parse still checks the link and the selected binding.
+ */
 export function resolveEligibilityV1(
   link: PortalAcademicLinkV1,
   dataVersion: string,
   bindings: readonly z.infer<typeof academicBindingSchemaV1>[],
 ): EligibilityV1 {
-  portalAcademicLinkSchemaV1.parse(link);
-  const candidates = bindings
-    .map((item) => academicBindingSchemaV1.parse(item))
-    .filter(
-      (item) =>
-        item.academicYear === link.academicYear &&
-        item.studentId === link.studentId &&
-        item.status !== 6,
-    );
+  const candidates = bindings.filter(
+    (item) =>
+      item.academicYear === link.academicYear &&
+      item.studentId === link.studentId &&
+      item.status !== 6,
+  );
   const current = candidates.length === 1 ? candidates[0]! : null;
   return eligibilitySchemaV1.parse({
     contractVersion: 1,

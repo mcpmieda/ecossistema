@@ -4,13 +4,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StudentAccountsV1 } from '../../../../src/features/student-portal-admin/accounts/student-accounts-v1';
 import type { AccountSlotContextV1 } from '../../../../src/features/student-portal-admin/accounts/account-detail-v1';
-import { SYNTHETIC_QR_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_QR_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { clearPhotoMemoryV1 } from '../../../../src/features/student-photos/photo-memory-v1';
 import {
   PHOTO_AVATAR_BATCH_PATH_V1,
   PHOTO_AVATAR_BATCH_TYPE_V1,
   encodePhotoAvatarBatchV1,
 } from '../../../../shared/student-photos/avatar-batch-v1';
+import { notifyLiveChangeV1 } from '../../../../src/shared/live-data/live-refresh-v1';
 import { controlledContinuousObserverV1 } from '../continuous-observer-v1';
 import {
   accountsMockV1,
@@ -20,6 +21,25 @@ import {
   ACCOUNT_META_V1,
   ACCOUNT_CLASS_V1,
 } from './fixtures-v1';
+import { QR_CLASS_V1, QR_META_V1, qrJsonV1, qrMockV1 } from '../credentials/fixtures-v1';
+
+// The class list's PDF of cards, without painting them: the synthetic artifact of the QR tests.
+vi.mock(
+  '../../../../src/features/student-portal-admin/credentials/qr-access-card-pdf-v1',
+  async (original) => {
+    const { syntheticQrRendererV1 } = await import('../credentials/fixtures-v1');
+    return {
+      ...(await original<object>()),
+      prepareQrCardArtV1: () => async () => new Blob(),
+      renderQrAccessCardsPdfV1: (
+        cards: Parameters<typeof syntheticQrRendererV1>[0],
+        _year: number,
+        signal: AbortSignal,
+        progress: (completed: number, total: number) => void,
+      ) => syntheticQrRendererV1(cards, 'pdf', signal, progress),
+    };
+  },
+);
 function setupAccountsDomV1() {
   Object.defineProperty(Element.prototype, 'getAnimations', {
     configurable: true,
@@ -717,4 +737,138 @@ it('confirms a complete reset and tells the operator to reprint the current QR',
   await screen.findByText(/Conta redefinida: o QR anterior/);
   expect(mock.writes[0]?.operation).toBe('account-reset');
   expect(screen.getByText(/Reimprima o QR atual/)).toBeTruthy();
+});
+
+describe('PDF of QR from the class list', () => {
+  beforeEach(() => {
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: vi.fn(() => 'blob:synthetic-private-qr'),
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(URL, 'createObjectURL');
+    Reflect.deleteProperty(URL, 'revokeObjectURL');
+  });
+  const renderClassV1 = (mock: ReturnType<typeof qrMockV1>) => {
+    const { renderArtifact: _real, ...props } = mock.props;
+    render(createElement(StudentAccountsV1, { ...props, scope: QR_CLASS_V1 }));
+    return screen.findByRole('button', { name: 'Abrir ficha de SYNTHETIC PRINT 001' });
+  };
+  const pdf = () => screen.getByRole('button', { name: 'Baixar PDF' });
+  const tick = () =>
+    userEvent.setup().click(screen.getAllByRole('checkbox', { name: /^Selecionar para QR/ })[0]!);
+
+  it('repeats a later chunk once with the version read again after a school-wide change', async () => {
+    let writes = 0;
+    const mock = qrMockV1({
+      count: 8,
+      write: () => {
+        // An account outside the class changes between the first and the second chunk.
+        if (++writes === 2) mock.setScopeVersion(756);
+        return undefined;
+      },
+    });
+    await renderClassV1(mock);
+    expect(await screen.findByText('Lista inteira · 8')).toBeTruthy();
+    fireEvent.click(pdf());
+    await waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1));
+    expect(mock.writes.map((entry) => entry.expectedVersion)).toEqual([755, 755, 756]);
+    expect(mock.writes[2]).toMatchObject({
+      accountIds: (mock.writes[1] as unknown as { accountIds: readonly string[] }).accountIds,
+    });
+    expect(mock.writes[2]!.idempotencyKey).not.toBe(mock.writes[1]!.idempotencyKey);
+    expect(screen.queryByText(/A turma mudou/)).toBeNull();
+  });
+  it('still stops when the first chunk meets a conflict', async () => {
+    const mock = qrMockV1({ count: 8 });
+    await renderClassV1(mock);
+    await screen.findByText('Lista inteira · 8');
+    mock.setScopeVersion(756);
+    fireEvent.click(pdf());
+    await screen.findByText(/A turma mudou/);
+    expect(mock.writes).toHaveLength(1);
+    expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
+  });
+  it('keeps the ticks and the ready PDF when the list is read again with a new version', async () => {
+    const mock = qrMockV1({
+      // The batch issued credentials: the list read after it carries a new school version.
+      query: () => {
+        if (mock.writes.length) mock.setScopeVersion(756);
+        return undefined;
+      },
+    });
+    await renderClassV1(mock);
+    await tick();
+    expect(screen.getByText('1 selecionados')).toBeTruthy();
+    fireEvent.click(pdf());
+    await waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(mock.queries.filter((query) => query.operation === 'accounts-read')).toHaveLength(2),
+    );
+    expect(await screen.findByText('1 selecionados')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Baixar PDF pronto' }));
+    expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(2);
+    expect(mock.writes).toHaveLength(1);
+  });
+  it('drops a tick that lost eligibility from the table, the QR and the bulk operations alike', async () => {
+    const mock = qrMockV1();
+    await renderClassV1(mock);
+    const boxes = () =>
+      screen.getAllByRole<HTMLInputElement>('checkbox', { name: /^Selecionar para QR/ });
+    const bulk = () => within(screen.getByRole('region', { name: 'Operações em massa' }));
+    const reread = async (index: number) => {
+      const reads = mock.queries.length;
+      Object.assign(mock.accounts[index]!, {
+        firstAccess: { state: 'birth-unconfirmed', qrIssued: true, recoveryReady: true },
+      });
+      act(() => notifyLiveChangeV1('portal', { broadcast: false }));
+      await waitFor(() => expect(mock.queries.length).toBeGreaterThan(reads));
+      await waitFor(() => expect(boxes()[index]!.disabled).toBe(true));
+    };
+    const user = userEvent.setup();
+    await user.click(boxes()[0]!);
+    await user.click(boxes()[1]!);
+    expect(screen.getByText('2 selecionados')).toBeTruthy();
+    expect(bulk().getByText(/· 2 selecionados$/)).toBeTruthy();
+    await reread(0);
+    expect(boxes().map((box) => box.checked)).toEqual([false, true, false]);
+    expect(screen.getByText('1 selecionados')).toBeTruthy();
+    expect(bulk().getByText(/· 1 selecionados$/)).toBeTruthy();
+    // With every tick gone, neither tool turns into the whole class: a new selection is needed.
+    await reread(1);
+    expect(boxes().every((box) => !box.checked)).toBe(true);
+    expect(screen.getByText('0 selecionados')).toBeTruthy();
+    expect(pdf().hasAttribute('disabled')).toBe(true);
+    expect(bulk().getByText(/· 0 selecionados$/)).toBeTruthy();
+    expect(bulk().getByRole('button', { name: 'Bloquear acesso' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    await user.click(boxes()[2]!);
+    expect(screen.getByText('1 selecionados')).toBeTruthy();
+    expect(bulk().getByRole('button', { name: 'Bloquear acesso' }).hasAttribute('disabled')).toBe(
+      false,
+    );
+    expect(mock.writes).toHaveLength(0);
+  });
+  it('drops the ticks when access is lost, and they do not return with the list', async () => {
+    const mock = qrMockV1({
+      write: () => Promise.resolve(qrJsonV1({ ...QR_META_V1, state: 'forbidden' }, 403)),
+    });
+    await renderClassV1(mock);
+    await tick();
+    fireEvent.click(pdf());
+    await screen.findByText('Sem permissão para esta consulta.');
+    expect(screen.queryByText('SYNTHETIC PRINT 001')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    await screen.findByRole('button', { name: 'Abrir ficha de SYNTHETIC PRINT 001' });
+    expect(await screen.findByText('Lista inteira · 3')).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole<HTMLInputElement>('checkbox', { name: /^Selecionar para QR/ })
+        .every((checkbox) => !checkbox.checked),
+    ).toBe(true);
+  });
 });

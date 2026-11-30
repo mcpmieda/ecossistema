@@ -195,6 +195,12 @@ it('on a day without school says why, from the ADM calendar, and counts to the n
     { date: '2026-10-14', kind: 'feriado' as const, note: 'Antecipação do dia 28' },
   ];
   render(<SchedulePageV3 classes={[morning()]} daysOff={daysOff} />);
+  // Said once, in today's own panel (over its faded timetable), never again on top of the page.
+  expect(document.querySelector('.pa3-schedule > .pa3-schedule-off')).toBeNull();
+  const todayPanel = document.querySelector<HTMLElement>(
+    '.pa3-schedule-day .pa3-day-panel:not([aria-hidden])',
+  )!;
+  expect(within(todayPanel).getAllByText('Sem aula hoje')).toHaveLength(1);
   expect(screen.getAllByText('Sem aula hoje')[0]).toBeTruthy();
   expect(screen.getAllByText('Feriado · Nossa Senhora Aparecida')[0]).toBeTruthy();
   // No lesson going on: the clock runs to Tuesday's first lesson (Wednesday is a holiday too).
@@ -315,9 +321,13 @@ it("ends the year at the calendar's last lesson, whatever its date (owner reques
   cleanup();
   // A weekday the calendar does not mark, after the year: no lesson going on.
   at('2026-12-23T08:00:00');
+  const ticks = vi.spyOn(window, 'setInterval');
   render(<SchedulePageV3 classes={[morning()]} schoolYear={schoolYear} />);
   expect(nowTitle()).toBe('O ano letivo terminou.');
   expect(document.querySelector('.pa3-schedule-row.is-now')).toBeNull();
+  // Nothing counts any more: no tick every second.
+  expect(ticks.mock.calls.some(([, delay]) => delay === 1000)).toBe(false);
+  ticks.mockRestore();
   // The year ends where the calendar says: one marked a day later still has lessons that day.
   cleanup();
   at('2026-12-15T13:00:00');
@@ -348,9 +358,20 @@ it('changes the day with a sideways swipe on a phone, never with a vertical one'
   // Up the page: the page's scroll, the day stays.
   drag([150, 300], [160, 100]);
   expect(shownDay()).toBe('Hoje, quinta-feira');
+  // The chips' pill follows the finger toward Friday, then rests on the day shown again.
+  const pill = () => document.querySelector<HTMLElement>('.pa3-week-pill')!;
+  fireEvent.touchStart(slider, { touches: [{ clientX: 150, clientY: 300 }] });
+  fireEvent.touchMove(slider, { touches: [{ clientX: 120, clientY: 300 }] });
+  expect(pill().classList.contains('is-dragging')).toBe(true);
+  expect(pill().style.getPropertyValue('--pa3-week-at')).toBe('3.1');
   // A short sideways move slides back.
-  drag([150, 300], [120, 300]);
+  fireEvent.touchEnd(slider, { changedTouches: [{ clientX: 120, clientY: 300 }] });
+  act(() => {
+    vi.advanceTimersByTime(300);
+  });
   expect(shownDay()).toBe('Hoje, quinta-feira');
+  expect(pill().classList.contains('is-dragging')).toBe(false);
+  expect(pill().style.getPropertyValue('--pa3-week-at')).toBe('3');
   // A swipe to the left: Friday; to the right twice: Thursday, then Wednesday.
   drag([250, 300], [60, 305]);
   expect(shownDay()).toBe('Sexta-feira');

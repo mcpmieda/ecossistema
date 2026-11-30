@@ -5,6 +5,19 @@ import type {
 } from '../persistence/postgres-persistence-v1';
 
 const count = z.number().int().nonnegative().safe();
+
+/** The only way a metric leaves the Portal: its closed schema must accept it (no identifier, SQL
+ * or driver error reaches a log), and a logging failure never changes the outcome it reports. */
+function emitValidatedV1<T>(schema: z.ZodType<T>, metric: unknown, sink: (value: T) => void) {
+  const parsed = schema.safeParse(metric);
+  if (!parsed.success) return;
+  try {
+    sink(parsed.data);
+  } catch {
+    /* Telemetry is outside the result. */
+  }
+}
+
 export const portalMetricV1 = z
   .object({
     event: z.literal('student-portal-operation-v1'),
@@ -14,7 +27,6 @@ export const portalMetricV1 = z
       'admin-query',
       'admin-command',
       'cleanup',
-      'publication',
       'live',
       'live-drain',
     ]),
@@ -72,13 +84,7 @@ export function emitPortalRiskVerifyMetricV1(
   metric: PortalRiskVerifyMetricV1,
   sink: (value: PortalRiskVerifyMetricV1) => void = console.info,
 ): void {
-  const parsed = portalRiskVerifyMetricV1.safeParse(metric);
-  if (!parsed.success) return;
-  try {
-    sink(parsed.data);
-  } catch {
-    /* Telemetry must never alter the auth outcome. */
-  }
+  emitValidatedV1(portalRiskVerifyMetricV1, metric, sink);
 }
 
 export const portalOperationBurstMetricV1 = z
@@ -107,7 +113,6 @@ export const portalOperationBurstMetricV1 = z
       'admin-import',
       'admin-write',
       'admin-export',
-      'admin-live',
       'admin-revoke',
     ]),
     outcome: z.enum(['allowed', 'limited', 'unavailable']),
@@ -119,26 +124,8 @@ export function emitPortalOperationBurstMetricV1(
   metric: unknown,
   sink: (value: z.infer<typeof portalOperationBurstMetricV1>) => void = console.info,
 ): void {
-  const parsed = portalOperationBurstMetricV1.safeParse(metric);
-  if (!parsed.success) return;
-  try {
-    sink(parsed.data);
-  } catch {
-    /* Telemetry never changes access or a committed outcome. */
-  }
+  emitValidatedV1(portalOperationBurstMetricV1, metric, sink);
 }
-
-export const portalDbLifecycleMetricV1 = z
-  .object({
-    event: z.literal('student-portal-db-lifecycle-v1'),
-    operation: portalMetricV1.shape.operation,
-    outcome: portalMetricV1.shape.outcome,
-    openRoleMs: count,
-    applicationMs: count,
-    attempts: z.number().int().min(1).max(2),
-  })
-  .strict();
-export type PortalDbLifecycleMetricV1 = z.infer<typeof portalDbLifecycleMetricV1>;
 
 export const portalLiveCloseMetricV1 = z
   .object({
@@ -163,12 +150,11 @@ export type PortalLiveCloseMetricV1 = z.infer<typeof portalLiveCloseMetricV1>;
 export const portalEdgeResultMetricV1 = z
   .object({
     event: z.literal('student-portal-edge-result-v1'),
-    family: z.enum(['document', 'asset', 'icon-probe', 'health', 'diagnostic', 'api', 'other']),
+    family: z.enum(['document', 'icon-probe', 'health', 'diagnostic', 'api', 'other']),
     result: z.enum([
       'origin-rejected',
       'method-rejected',
       'binding-missing',
-      'asset-miss',
       'document-miss',
       'route-miss',
       'upstream-error',
@@ -258,76 +244,33 @@ export function emitPortalMetricV1(
   metric: PortalMetricV1,
   sink: (value: PortalMetricV1) => void = console.info,
 ): void {
-  const parsed = portalMetricV1.safeParse(metric);
-  if (!parsed.success) return;
-  try {
-    sink(parsed.data);
-  } catch {
-    /* Telemetry is outside the commit outcome. */
-  }
+  emitValidatedV1(portalMetricV1, metric, sink);
 }
 
 export function emitPortalAuthBurstMetricV1(
   metric: PortalAuthBurstMetricV1,
   sink: (value: PortalAuthBurstMetricV1) => void = console.info,
 ): void {
-  const parsed = portalAuthBurstMetricV1.safeParse(metric);
-  if (!parsed.success) return;
-  try {
-    sink(parsed.data);
-  } catch {
-    /* Telemetry must never alter auth outcome. */
-  }
-}
-
-export function emitPortalDbLifecycleMetricV1(
-  metric: PortalDbLifecycleMetricV1,
-  sink: (value: PortalDbLifecycleMetricV1) => void = console.info,
-): void {
-  const parsed = portalDbLifecycleMetricV1.safeParse(metric);
-  if (!parsed.success) return;
-  try {
-    sink(parsed.data);
-  } catch {
-    /* Telemetry must never alter DB outcome. */
-  }
+  emitValidatedV1(portalAuthBurstMetricV1, metric, sink);
 }
 
 export function emitPortalLiveCloseMetricV1(
   metric: PortalLiveCloseMetricV1,
   sink: (value: PortalLiveCloseMetricV1) => void = console.info,
 ): void {
-  const parsed = portalLiveCloseMetricV1.safeParse(metric);
-  if (!parsed.success) return;
-  try {
-    sink(parsed.data);
-  } catch {
-    /* Telemetry must never alter the socket lifecycle. */
-  }
+  emitValidatedV1(portalLiveCloseMetricV1, metric, sink);
 }
 
 export function emitPortalEdgeResultMetricV1(
   metric: PortalEdgeResultMetricV1,
   sink: (value: PortalEdgeResultMetricV1) => void = console.info,
 ): void {
-  const parsed = portalEdgeResultMetricV1.safeParse(metric);
-  if (!parsed.success) return;
-  try {
-    sink(parsed.data);
-  } catch {
-    /* Telemetry must never alter the edge response. */
-  }
+  emitValidatedV1(portalEdgeResultMetricV1, metric, sink);
 }
 
 export function emitPortalAuthResultMetricV1(
   metric: PortalAuthResultMetricV1,
   sink: (value: PortalAuthResultMetricV1) => void = console.info,
 ): void {
-  const parsed = portalAuthResultMetricV1.safeParse(metric);
-  if (!parsed.success) return;
-  try {
-    sink(parsed.data);
-  } catch {
-    /* Telemetry must never alter the auth outcome. */
-  }
+  emitValidatedV1(portalAuthResultMetricV1, metric, sink);
 }

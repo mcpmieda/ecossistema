@@ -7,7 +7,6 @@ import {
   portalKeysV1,
   type PortalCompositionEnvV1,
 } from '../../server/student-portal/composition/config-v1';
-import type { PortalMaintenanceSampleV1 } from '../../shared/system-health-v1';
 
 vi.mock('../../server/student-portal/composition/database-v1', () => ({
   portalDatabaseV1: vi.fn(),
@@ -34,21 +33,21 @@ function env() {
     PORTAL_DB: {},
   } as unknown as PortalCompositionEnvV1;
 }
-const healthy: PortalMaintenanceSampleV1 = {
+const healthy: Awaited<ReturnType<typeof portalMaintenanceHealthV1>> = {
   status: 'normal',
   liveOutboxAvailable: true,
   expiredIp: 0,
   expiredAudit: 0,
-  backlog: false,
-  exhausted: false,
-  publicationDue: 0,
-  oldestPublicationDueMs: 0,
   liveBacklog: false,
   livePending: 0,
   liveRetrying: 0,
   oldestLiveDueMs: 0,
   waitingConnections: 0,
   oldestWaitingQueryMs: 0,
+  backlog: false,
+  exhausted: false,
+  publicationDue: 0,
+  oldestPublicationDueMs: 0,
 };
 beforeEach(() => vi.resetAllMocks());
 describe('private Portal monitoring RPC', () => {
@@ -78,8 +77,7 @@ describe('private Portal monitoring RPC', () => {
     expect(result.maintenance).toEqual(healthy);
     expect(tx.unsafe.mock.calls.map(([sql]) => sql)).toEqual([
       'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY',
-      "SET LOCAL statement_timeout = '1500ms'",
-      "SET LOCAL lock_timeout = '250ms'",
+      "SELECT set_config('statement_timeout','1500ms',true), set_config('lock_timeout','250ms',true)",
     ]);
     expect(portalMaintenanceHealthV1).toHaveBeenCalledWith(tx);
   });

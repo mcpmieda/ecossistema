@@ -2,7 +2,7 @@ import { schoolDateTimeTextV1 } from '../../shared/locale-format-v1';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Card, Chip, Table } from '@heroui/react';
 import { healthDeadlineV1, readHealthJsonV1 } from '../../shared/health-io-v1';
-import { cappedHealthCountV1, type HealthStateV1 } from '../../shared/system-health-v1';
+import type { HealthStateV1 } from '../../shared/system-health-v1';
 import {
   HEALTH_HISTORY_BODY_BYTES_V1,
   HEALTH_HISTORY_RETENTION_MS_V1,
@@ -223,7 +223,6 @@ function HistoryReader({ onDenied }: Readonly<{ onDenied: () => void }>) {
                         Verificação (Bahia)
                       </Table.Column>
                       <Table.Column id="state">Estado na amostra</Table.Column>
-                      <Table.Column id="publication">Publicações aguardando</Table.Column>
                       <Table.Column id="connections">Conexões em espera</Table.Column>
                       <Table.Column id="duration">Leitura de filas</Table.Column>
                     </Table.Header>
@@ -243,9 +242,6 @@ function HistoryReader({ onDenied }: Readonly<{ onDenied: () => void }>) {
                             {change === 'recovered' ? (
                               <p className="mt-1 text-xs text-muted">Recuperação observada</p>
                             ) : null}
-                          </Table.Cell>
-                          <Table.Cell className="py-2">
-                            {cappedHealthCountV1(point.publicationDue)}
                           </Table.Cell>
                           <Table.Cell className="py-2">
                             {point.waitingConnections.toLocaleString('pt-BR')}

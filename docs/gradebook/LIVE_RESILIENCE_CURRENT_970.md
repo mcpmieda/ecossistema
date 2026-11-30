@@ -19,8 +19,7 @@ commit acadêmico/Portal
   → live_event_outbox_v1
   → claim/lease curto
   → publicação Durable Object fora da transação PostgreSQL
-  → cursor/change ou resync
-  → invalidação local autorizada
+  → reauthorize no canal de segurança do aluno (só avisos de segurança, desde a 0044)
   → reader refaz GET/POST autorizado
 ```
 
@@ -32,17 +31,14 @@ O aviso não transporta nota, nome, nascimento, QR, senha ou payload acadêmico.
 | --- | --- | --- |
 | causas BN → outbox | `tests/student-portal/persistence/live-coverage-839.test.ts` | PROVADO EM TESTE |
 | replay do mesmo evento não duplica | `live-coverage-839.test.ts` | PROVADO EM TESTE |
-| roteamento admin/aluno por causa | `live-coverage-839.test.ts` | PROVADO EM TESTE |
+| roteamento admin/aluno por causa (0011/0017) | `live-coverage-839.test.ts` | HISTÓRICO: retirado pela ENX-003/0044 |
+| só aviso de segurança do aluno entra no outbox (0044) | `tests/student-portal/security/security-outbox-1102.test.ts` | PROVADO EM TESTE (0044 ainda não aplicada) |
 | login/login-failed não viram mudança de dados | `live-coverage-839.test.ts` | PROVADO EM TESTE |
 | claim/ack/retry com postgres.js real | `tests/student-portal/runtime/live-delivery-839.postgres.ts` | PROVADO EM POSTGRESQL LOCAL |
 | drainers concorrentes/lease | `live-delivery-839.postgres.ts` | PROVADO EM POSTGRESQL LOCAL |
-| evento fora de ordem → resync | `tests/student-portal/runtime/live-ordering-839.workerd.ts` | PROVADO EM WORKERD |
-| cursor igual/à frente → revalidação segura | `live-ordering-839.workerd.ts` | PROVADO EM WORKERD |
-| socket único por sessão ADM | `tests/live-data/administrative-live-resilience-839.test.tsx` | PROVADO EM TESTE |
-| troca de identidade descarta conexão anterior | `administrative-live-resilience-839.test.tsx` | PROVADO EM TESTE |
-| 4401/4403 é terminal no escopo | `administrative-live-resilience-839.test.tsx` | PROVADO EM TESTE |
-| offline/hidden + backoff | `administrative-live-resilience-839.test.tsx` | PROVADO EM TESTE |
-| mudança remota não ecoa via BroadcastChannel | `administrative-live-resilience-839.test.tsx` | PROVADO EM TESTE |
+| aviso de segurança → reauthorize; demais eventos sem destinatário | `tests/student-portal/runtime/live-updates.workerd.ts` | PROVADO EM WORKERD |
+| socket do ADM (sessão única, troca de identidade, 4401/4403, offline/backoff, eco via BroadcastChannel) | — | HISTÓRICO: o ADM não abre WebSocket desde 03/11/2026; a rota saiu na ENX-003 |
+| ADM sem canal live (nenhum WebSocket) | `tests/live-data/administrative-shell-839.test.tsx` | PROVADO EM TESTE |
 | draft local não é sobrescrito | `tests/live-data/draft-and-cadence-839.test.tsx` | PROVADO EM TESTE |
 | expectedVersion original permanece | `draft-and-cadence-839.test.tsx` | PROVADO EM TESTE |
 | área oculta pausa scheduler sem desmontar draft | `tests/live-data/live-refresh-scope-839.test.tsx` | PROVADO EM TESTE |

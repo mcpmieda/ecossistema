@@ -16,6 +16,26 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("shows the student's photo by the account, never by the row key", async () => {
+  const mock = customizationsUiFixture827();
+  // Photos are read apart from the Portal client; a row key would never reach this request.
+  const photos = vi.fn(async () => new Response(null, { status: 404 }));
+  vi.stubGlobal('fetch', photos);
+  render(
+    <CustomizedSettingsV1
+      reader={createPortalAdminReadClientV2({ fetch: mock.fetcher })}
+      client={createPortalAdminClientV1({ fetch: mock.fetcher })}
+      scope={ACCOUNT_SCHOOL_V1}
+      canWrite
+      onOpen={() => {}}
+    />,
+  );
+  await screen.findByRole('button', { name: 'Abrir personalizações de SYNTHETIC ACCOUNT 001' });
+  await vi.waitFor(() =>
+    expect(JSON.stringify(photos.mock.calls)).toContain(mock.accounts[0]!.accountId),
+  );
+});
+
 it('keeps search input immediate and sends one query after consecutive keystrokes', async () => {
   const mock = customizationsUiFixture827();
   render(

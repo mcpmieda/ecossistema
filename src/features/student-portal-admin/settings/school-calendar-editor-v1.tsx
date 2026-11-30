@@ -1,4 +1,4 @@
-import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
+import { schoolIsoDateV1 } from '../../../../shared/locale-format-v1';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -23,9 +23,10 @@ import {
   type SchoolDayKindV1,
 } from '../../../../shared/student-portal-contracts/school-calendar-v1';
 import { officialCalendar2026V1 } from '../../../../shared/student-portal-contracts/school-calendar-2026-start-v1';
-import { calendarChangeLabelV1, changedPastDatesV1, type CalendarV1 } from './settings-values-v1';
+import type { CalendarV1 } from './settings-values-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
+import { useDraftNavigationGuardV1 } from '../../../shared/forms/draft-navigation-v1';
 import './school-calendar-editor-v1.css';
 
 /*
@@ -119,10 +120,9 @@ const MARKERS = [
 ] as const;
 type MarkerKeyV1 = (typeof MARKERS)[number]['key'];
 type MarkersV1 = Record<MarkerKeyV1, string | null>;
-const LOCAL_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: SCHOOL_TIME_ZONE_V1 });
 /** The school day an instant names: an end is the day before its moment (its last day). */
 const dateOfInstant = (instant: string | null, end: boolean) =>
-  instant ? LOCAL_DATE.format(new Date(Date.parse(instant) - Number(end))) : null;
+  instant ? schoolIsoDateV1(new Date(Date.parse(instant) - Number(end))) : null;
 /** Back to the instant, at the day's first moment in Brasília (UTC−3, no daylight saving). */
 const instantOfDate = (date: string, end: boolean) => {
   const day = end
@@ -134,8 +134,6 @@ const markersOf = (calendar: CalendarV1): MarkersV1 =>
   Object.fromEntries(
     MARKERS.map(({ key, end }) => [key, dateOfInstant(calendar[key] ?? null, end)]),
   ) as MarkersV1;
-const shortDate = (date: string) =>
-  `${date.slice(8)}/${date.slice(5, 7)}${date.startsWith('2026') ? '' : '/' + date.slice(0, 4)}`;
 
 /** Only unmarked Saturdays and Sundays lie between the two days (no class day in between). */
 function weekendBetweenV1(days: ReadonlyMap<string, DayV1>, from: string, to: string) {
@@ -198,7 +196,6 @@ function paintedDayV1(brush: Exclude<BrushV1, 'clear'>, note: string): DayV1 {
   return { kind: brush, ...(DESCRIBED.has(brush) && text ? { note: text.slice(0, 80) } : {}) };
 }
 
-/** Nothing saved yet: the official calendar on screen still has to be checked and saved. */
 const DAY_LIMIT_MESSAGE_V1 = `O limite é ${SCHOOL_DAYS_REQUIRED_V1} dias letivos. Desmarque um dia letivo antes de marcar outro.`;
 
 /** The first main date out of the year's order (an end may share the day of the next start). */
@@ -227,7 +224,7 @@ const WEEKDAY_MESSAGE_V1: Partial<Record<SchoolDayKindV1, string>> = {
  * only on a single click (a drag passes over weekends quietly); `message` undefined keeps the
  * message shown.
  */
-export function paintStepV1(
+function paintStepV1(
   current: Map<string, DayV1>,
   date: string,
   brush: BrushV1,
@@ -274,11 +271,9 @@ function misplacedDayV1(days: ReadonlyMap<string, DayV1>): string | null {
   return wrong[0] ?? null;
 }
 
-/** Main dates already reached that this save changes: they take effect at once. */
 /**
  * The main dates on screen against the policy as read: whether any changed, which are still
- * unmarked, and the ones already reached that this save changes (they take effect at once, so the
- * editor asks first).
+ * unmarked, and the ones this save changes with immediate effect (the editor asks first).
  */
 export function markerStateV1(
   markers: MarkersV1 | null,
@@ -295,10 +290,19 @@ export function markerStateV1(
   return { changed, pending, past: changed ? pastMarkersV1(policy, markers) : [] };
 }
 
+/**
+ * The server's rule (policy-service immediateCalendarChange): a blank date counts as already in
+ * force, so clearing a date or marking a pending one also takes effect at once.
+ */
 function pastMarkersV1(policy: { calendar: CalendarV1; markers: MarkersV1 }, markers: MarkersV1) {
-  return changedPastDatesV1(policy.calendar, movedCalendarV1(policy, markers), Date.now()).map(
-    (key) => MARKERS.find((marker) => marker.key === key)?.label ?? calendarChangeLabelV1(key),
-  );
+  const now = Date.now();
+  const after = movedCalendarV1(policy, markers);
+  const settled = (value: string | null) => value === null || Date.parse(value) <= now;
+  return MARKERS.filter(({ key }) => {
+    const before = policy.calendar[key] ?? null;
+    const next = after[key] ?? null;
+    return before !== next && (settled(before) || settled(next));
+  }).map(({ label }) => label);
 }
 
 /**
@@ -359,6 +363,7 @@ function SaveLabelV1({ saving }: Readonly<{ saving: boolean }>) {
   return <>{saving ? 'Salvando…' : 'Salvar calendário'}</>;
 }
 
+/** Nothing saved yet: the official calendar on screen still has to be checked and saved. */
 function OfficialCalendarNoticeV1({ unsaved }: Readonly<{ unsaved: boolean }>) {
   if (!unsaved) return null;
   return (
@@ -422,12 +427,8 @@ export function SchoolCalendarEditorV1({
   const [brush, setBrush] = useState<BrushV1>('feriado');
   const [note, setNote] = useState('');
   const painting = useRef(false);
-  // The school's Calendário policy as read (its version guards the write) and the main dates.
-  const [policy, setPolicy] = useState<{
-    version: number;
-    calendar: CalendarV1;
-    markers: MarkersV1;
-  } | null>(null);
+  // The school's Calendário policy as read and its main dates.
+  const [policy, setPolicy] = useState<{ calendar: CalendarV1; markers: MarkersV1 } | null>(null);
   const [markers, setMarkers] = useState<MarkersV1 | null>(null);
   const [armed, setArmed] = useState<MarkerKeyV1 | null>(null);
   const [confirmingPast, setConfirmingPast] = useState(false);
@@ -440,32 +441,21 @@ export function SchoolCalendarEditorV1({
     async (signal?: AbortSignal, keepOnFailure = false) => {
       setState('loading');
       try {
-        const result = await client.query(
-          {
-            contractVersion: 1,
-            operation: 'school-calendar',
-            scope: { kind: 'school', academicYear: 2026 },
-            page: { limit: 1 },
-          },
-          signal,
-        );
-        if (result.state !== 'school-calendar') throw new PortalClientErrorV1('invalid-response');
-        const settings = await client.query(
-          {
-            contractVersion: 1,
-            operation: 'settings',
-            scope: { kind: 'school', academicYear: 2026 },
-            page: { limit: 1 },
-          },
-          signal,
-        );
-        if (settings.state !== 'settings') throw new PortalClientErrorV1('invalid-response');
+        const scope = { kind: 'school', academicYear: 2026 } as const;
+        const [result, settings] = await Promise.all([
+          client.query(
+            { contractVersion: 1, operation: 'school-calendar', scope, page: { limit: 1 } },
+            signal,
+          ),
+          client.query(
+            { contractVersion: 1, operation: 'settings', scope, page: { limit: 1 } },
+            signal,
+          ),
+        ]);
+        if (result.state !== 'school-calendar' || settings.state !== 'settings')
+          throw new PortalClientErrorV1('invalid-response');
         const read = markersOf(settings.settings.value.calendar);
-        setPolicy({
-          version: settings.settings.version,
-          calendar: settings.settings.value.calendar,
-          markers: read,
-        });
+        setPolicy({ calendar: settings.settings.value.calendar, markers: read });
         setMarkers({ ...read });
         setArmed(null);
         const days = mapOf(result.calendar?.days ?? []);
@@ -504,6 +494,18 @@ export function SchoolCalendarEditorV1({
   const misplaced = useMemo(() => (draft ? misplacedDayV1(draft) : null), [draft]);
   const { changed: markersChanged, pending, past: pastMarkers } = markerStateV1(markers, policy);
   const changed = daysChanged || markersChanged;
+  // With nothing saved yet, the official calendar on screen is not an edit to protect.
+  const daysEdited = useMemo(
+    () =>
+      daysChanged &&
+      !(
+        saved?.version === 0 &&
+        draft &&
+        JSON.stringify(listOf(draft)) === JSON.stringify(listOf(mapOf(officialCalendar2026V1())))
+      ),
+    [daysChanged, saved, draft],
+  );
+  useDraftNavigationGuardV1(canWrite && (daysEdited || markersChanged || state === 'saving'));
   // In the year's order, as the server requires (an end may share the day of the next start).
   const outOfOrder = useMemo(() => outOfOrderV1(markers), [markers]);
   const markersAt = (date: string) =>
@@ -778,7 +780,7 @@ export function SchoolCalendarEditorV1({
                       <Flag size={14} aria-hidden="true" />
                       <span className="pa-school-mark__label">{label}</span>
                       <Chip size="sm" variant="soft" color={date ? 'accent' : 'warning'}>
-                        {date ? shortDate(date) : 'Pendente'}
+                        {date ? dayLabel(date) : 'Pendente'}
                       </Chip>
                     </ToggleButton>
                     {date && canWrite ? (
@@ -858,9 +860,7 @@ export function SchoolCalendarEditorV1({
         <Alert status="warning" className="pa-school-calendar__confirm">
           <Alert.Indicator />
           <Alert.Content>
-            <Alert.Title>
-              Estas datas já chegaram e mudam no Portal assim que você salvar:
-            </Alert.Title>
+            <Alert.Title>Estas datas mudam no Portal assim que você salvar:</Alert.Title>
             <Alert.Description>{pastMarkers.join(', ')}.</Alert.Description>
             <div className="pa-settings-actions">
               <Button
@@ -897,7 +897,7 @@ export function SchoolCalendarEditorV1({
             variant="secondary"
             isDisabled={!changed || state === 'saving'}
             onPress={() => {
-              setDraft(new Map(saved.days));
+              setDraft(saved.version === 0 ? mapOf(officialCalendar2026V1()) : new Map(saved.days));
               setMarkers(policy ? { ...policy.markers } : null);
               setArmed(null);
               setConfirmingPast(false);

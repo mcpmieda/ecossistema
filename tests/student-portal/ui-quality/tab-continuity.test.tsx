@@ -6,10 +6,15 @@ import { usePortalAdminIdentityV1 } from '../../../src/features/student-portal-a
 import { StudentPortalAdminPage } from '../../../src/features/student-portal-admin/student-portal-admin-page';
 import { ReconciliationSurfaceV1 } from '../../../src/features/student-portal-admin/reconciliation-surface-v1';
 import { PortalClientErrorV1 } from '../../../src/features/student-portal/shared/transport-v1';
-import { SYNTHETIC_QR_V1 } from '../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_QR_V1 } from '../fixtures/contracts-fixtures-v1';
 import { clientFixtureV1 } from '../ui/auth/fixtures-v1';
 import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
-import { opJsonV1, operationsMockV1 } from '../ui/overview/fixtures-v1';
+import {
+  CLASS_CATALOG_PATH_V1,
+  classCatalogV1,
+  opJsonV1,
+  operationsMockV1,
+} from '../ui/overview/fixtures-v1';
 import { emptyReconciliationReadV1 } from '../ui/accounts/fixtures-v1';
 
 beforeEach(setupOperationsDomV1);
@@ -40,6 +45,7 @@ it.each(['accounts', 'credentials', 'birth'])(
     const mock = operationsMockV1();
     const fetcher = vi.fn(async (path: string, init: RequestInit) => {
       if (path === '/api/me') return opJsonV1(identity('synthetic-original-' + area, true));
+      if (path === CLASS_CATALOG_PATH_V1) return opJsonV1(classCatalogV1());
       if (path === '/api/student-reconciliation/v1')
         throw new Error('Alunos must not read reconciliation');
       const input = JSON.parse(String(init.body));
@@ -98,6 +104,7 @@ it.each([false, true])(
     );
     const fetcher = vi.fn(async (path: string, init: RequestInit) => {
       if (path === '/api/me') return opJsonV1(identity('synthetic-students', canWrite));
+      if (path === CLASS_CATALOG_PATH_V1) return opJsonV1(classCatalogV1());
       const input = JSON.parse(String(init.body));
       if (path === '/api/student-reconciliation/v1') {
         if (input.operation === 'detail') {
@@ -116,6 +123,7 @@ it.each([false, true])(
           });
         }
         const response = emptyReconciliationReadV1(input.operation);
+        // The server lists pending rows only (the pending-count rule).
         if (response.state === 'ready' && response.operation === 'list')
           response.items = [
             {
@@ -133,21 +141,6 @@ it.each([false, true])(
               accountId,
               possibleSamePerson: false,
             },
-            {
-              kind: 'person',
-              studentUid: '44444444-4444-4444-8444-444444444444',
-              academicStudentId: 2,
-              academicYear: 2026,
-              name: 'SYNTHETIC RECONCILED ACCOUNT',
-              relationName: 'SYNTHETIC RECONCILED ACCOUNT',
-              classId: null,
-              classLabel: null,
-              version: 1,
-              reconciliation: 'reconciled',
-              portal: 'without-portal',
-              accountId: null,
-              possibleSamePerson: false,
-            },
           ];
         return opJsonV1(response);
       }
@@ -161,7 +154,6 @@ it.each([false, true])(
     const source = await screen.findByLabelText('Fonte do nome exibido');
     expect(source.hasAttribute('disabled')).toBe(!canWrite);
     expect(screen.getByRole('region', { name: 'Conciliação' })).toBeTruthy();
-    expect(screen.queryByText('SYNTHETIC RECONCILED ACCOUNT')).toBeNull();
     expect(await screen.findByText('1 pendência carregada')).toBeTruthy();
     expect(screen.queryByRole('tablist', { name: 'Áreas do Painel do Aluno' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Acessos e QR' })).toBeNull();
@@ -195,6 +187,7 @@ it.each(['identity', 'capability'] as const)(
     let canWrite = true;
     const fetcher = vi.fn(async (path: string, init: RequestInit) => {
       if (path === '/api/me') return opJsonV1(identity(key, canWrite));
+      if (path === CLASS_CATALOG_PATH_V1) return opJsonV1(classCatalogV1());
       const input = JSON.parse(String(init.body));
       if (path === '/api/student-reconciliation/v1')
         return opJsonV1(emptyReconciliationReadV1(input.operation));

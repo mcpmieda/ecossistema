@@ -1,3 +1,4 @@
+import { sha256HexV1 } from '../../../shared/sha256-hex-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../../shared/school-time-zone-v1';
 import type { GradebookPostgresTransactionV1 } from '../../gradebook/persistence/postgres/postgres-database-v1';
 import { lockResetWriterV1 } from '../../student-portal/integration/year-reset/writer-v1';
@@ -33,12 +34,7 @@ function stableV1(input: unknown): string {
       .join(',')}}`;
   return JSON.stringify(input);
 }
-export async function digestV1(input: unknown): Promise<string> {
-  const bytes = new Uint8Array(
-    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(stableV1(input))),
-  );
-  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
+export const digestV1 = (input: unknown) => sha256HexV1(stableV1(input));
 /** Text of a database scalar. A driver object never reaches a comparison as "[object Object]". */
 export function scalarTextV1(v: unknown): string {
   if (typeof v === 'string') return v;

@@ -51,9 +51,10 @@ const clientFailureV1 = (error: unknown) =>
 
 /** The server enforces capability and 90 days. A conservative monotonic clock removes
  * the returned IP at its remaining deadline; the whole private detail expires after 5 min.
+ * The server's clock comes with the detail (includeReadContext): without it nothing is shown.
  */
 export function createAuditDetailV1(
-  props: Pick<OperationsPropsV1, 'client' | 'reader' | 'canWrite'>,
+  props: Pick<OperationsPropsV1, 'client' | 'canWrite'>,
   publish: (state: AuditDetailStateV1) => void,
   monotonic = () => performance.now(),
 ) {
@@ -85,14 +86,6 @@ export function createAuditDetailV1(
       safe.ipExpiresAt = null;
     }, delay);
   }
-  async function readClock(scope: ScopeV1, signal: AbortSignal) {
-    const clock = await props.reader.query(
-      { contractVersion: 2, operation: 'accounts-read', scope, page: { limit: 1 } },
-      signal,
-    );
-    if (clock.state !== 'accounts-read') throw new PortalClientErrorV1('invalid-response');
-    return clock.observedAt;
-  }
   async function open(scope: ScopeV1, eventId: string) {
     if (!props.canWrite) return;
     if (Date.now() < retryAt) {
@@ -119,16 +112,9 @@ export function createAuditDetailV1(
         controller.signal,
       );
       if (generation !== current || controller.signal.aborted) return;
-      if (!matchingDetailV1(detail, scope, eventId))
+      if (!matchingDetailV1(detail, scope, eventId) || !detail.observedAt)
         throw new PortalClientErrorV1('invalid-response');
-      // Missing clock metadata uses the complete authorized read.
-      let observedAt = detail.observedAt;
-      if (!observedAt) {
-        const clock = await readClock(scope, controller.signal);
-        if (generation !== current || controller.signal.aborted) return;
-        observedAt = clock;
-      }
-      const serverNow = Date.parse(observedAt) + Math.max(0, monotonic() - started);
+      const serverNow = Date.parse(detail.observedAt) + Math.max(0, monotonic() - started);
       const remainingMetadata = metadataEndV1(detail.event.at).getTime() - serverNow;
       if (remainingMetadata <= 0) {
         publish({ state: 'expired' });

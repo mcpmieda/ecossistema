@@ -9,6 +9,7 @@ import type {
   ReportClassLinkV1,
 } from '../../../../shared/student-identity/reconciliation-v1';
 import type { ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
+import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
 import {
   reconciliationMessageV1,
   reconciliationMutationV1,
@@ -20,7 +21,6 @@ import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import type { PortalAdminReadClientV2 } from './accounts-client-v2';
 import { AccountCloseV1 } from './account-close-v1';
 import { RemoveStudentV1 } from './remove-student-v1';
-import { readReconciliationListV1 } from './reconciliation-list-read-v1';
 import { PreparedReportV1 } from '../../gradebook/import/student-report-import-v1';
 import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
 import { allowDraftNavigationV1 } from '../../../shared/forms/draft-navigation-v1';
@@ -47,6 +47,14 @@ const statusV1: Record<string, string> = {
   smecel_only: 'Somente no Smecel',
 };
 const stateLabelV1 = (value: string) => statusV1[value] ?? 'Pendente';
+/** A transport failure carries an internal code: the operator reads words, never the code. */
+function failureMessageV1(cause: unknown) {
+  if (cause instanceof PortalClientErrorV1)
+    return cause.state === 'rate-limited'
+      ? 'Limite temporário. Aguarde para consultar novamente.'
+      : 'Consulta indisponível. Tente novamente.';
+  return cause instanceof Error ? cause.message : 'Consulta indisponível.';
+}
 const dateLabelV1 = (value: string) =>
   value.includes('T')
     ? new Date(value).toLocaleString('pt-BR')
@@ -231,15 +239,20 @@ export function StudentReconciliationV1({
   const [prepared, setPrepared] = useState<PreparedReconciliationV1 | null>(null);
   const [pendingBatch, setPendingBatch] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A decision in flight is apart from the list read, which a search or a class change restarts.
+  const [mutating, setMutating] = useState(false);
   const [error, setError] = useState('');
   const [mutationRetry, setMutationRetry] = useState<ReconciliationRequestV1 | null>(null);
   const [notice, setNotice] = useState('');
   const [focusFeedback, setFocusFeedback] = useState(false);
   const active = useRef<AbortController | null>(null);
+  // A decision outlives the list read: a search or a class change must not cancel it.
+  const mutationAbort = useRef<AbortController | null>(null);
   const detailRead = useRef<AbortController | null>(null);
   const returnFocus = useRef<string | null>(null);
   const classId = scope.kind === 'class' ? scope.classId : null;
   const locked = busy || Boolean(mutationRetry);
+  const working = busy || mutating;
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 250);
     return () => clearTimeout(timer);
@@ -251,13 +264,17 @@ export function StudentReconciliationV1({
     setPendingBatch(null);
     setRefresh((value) => value + 1);
   }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    mutationAbort.current = controller;
+    return () => controller.abort();
+  }, []);
   const load = useCallback(
     async (next: string | null, signal: AbortSignal) => {
       setBusy(true);
       setError('');
       try {
-        const result = await readReconciliationListV1(
-          client,
+        const result = await client.request(
           {
             contractVersion: 1,
             academicYear: 2026,
@@ -284,9 +301,8 @@ export function StudentReconciliationV1({
           setPendingBatch(null);
           setPrepared(null);
           setContext(null);
-          setCatalog(null);
           setFocusFeedback(false);
-          setError(cause instanceof Error ? cause.message : 'Consulta indisponível.');
+          setError(failureMessageV1(cause));
         }
       } finally {
         if (!signal.aborted) setBusy(false);
@@ -305,6 +321,14 @@ export function StudentReconciliationV1({
     setPendingBatch(null);
     setPrepared(null);
     void load(null, controller.signal);
+    return () => {
+      controller.abort();
+      detailRead.current?.abort();
+    };
+  }, [client, load, refresh]);
+  // The catalog only depends on the year: a search or a class change does not read it again.
+  useEffect(() => {
+    const controller = new AbortController();
     void client
       .request({ contractVersion: 1, academicYear: 2026, operation: 'catalog' }, controller.signal)
       .then((result) => {
@@ -318,11 +342,8 @@ export function StudentReconciliationV1({
       .catch(() => {
         if (!controller.signal.aborted) setCatalog(null);
       });
-    return () => {
-      controller.abort();
-      detailRead.current?.abort();
-    };
-  }, [client, load, refresh]);
+    return () => controller.abort();
+  }, [client, refresh]);
   async function open(item: ReconciliationListItemV1) {
     setNotice('');
     detailRead.current?.abort();
@@ -359,7 +380,7 @@ export function StudentReconciliationV1({
       if (!controller.signal.aborted) {
         setSelected(null);
         setFocusFeedback(true);
-        setError(cause instanceof Error ? cause.message : 'Consulta indisponível.');
+        setError(failureMessageV1(cause));
       }
     } finally {
       if (!controller.signal.aborted) setBusy(false);
@@ -396,22 +417,23 @@ export function StudentReconciliationV1({
     setError(reconciliationMessageV1(result));
   }
   async function mutate(request: ReconciliationRequestV1) {
-    if (busy || (mutationRetry && mutationRetry !== request)) return;
-    setBusy(true);
+    if (working || (mutationRetry && mutationRetry !== request)) return;
+    setMutating(true);
     setMutationRetry(request);
     setNotice('');
     setError('');
+    const signal = mutationAbort.current?.signal;
     try {
-      const result = await client.request(request, active.current?.signal);
+      const result = await client.request(request, signal);
       setMutationRetry(null);
       settle(result, request);
     } catch {
-      if (!active.current?.signal.aborted) {
+      if (!signal?.aborted) {
         setFocusFeedback(true);
         setError('Resposta não confirmada. Tente novamente.');
       }
     } finally {
-      if (!active.current?.signal.aborted) setBusy(false);
+      if (!signal?.aborted) setMutating(false);
     }
   }
   // The closed record leaves the list: the Conciliação counts it as settled.
@@ -593,6 +615,7 @@ export function StudentReconciliationV1({
             aria-label="Buscar aluno ou pendência"
             value={search}
             onChange={setSearch}
+            isDisabled={Boolean(mutationRetry)}
             className="min-w-48 flex-1"
           >
             <SearchField.Group>
@@ -601,7 +624,7 @@ export function StudentReconciliationV1({
               <SearchField.ClearButton aria-label="Limpar busca" />
             </SearchField.Group>
           </SearchField>
-          <Button variant="secondary" isDisabled={busy} onPress={reload}>
+          <Button variant="secondary" isDisabled={working} onPress={reload}>
             Atualizar
           </Button>
           {context ? (
@@ -631,16 +654,16 @@ export function StudentReconciliationV1({
         <ReconciliationFeedbackV1
           key={error || notice}
           message={error || notice}
-          busy={busy}
+          busy={working}
           focus={focusFeedback}
         />
       ) : null}
-      {mutationRetry && !busy ? (
+      {mutationRetry && !working ? (
         <Button variant="secondary" onPress={() => void mutate(mutationRetry)}>
           Repetir mesma solicitação
         </Button>
       ) : null}
-      {busy ? <output className="block">Carregando…</output> : null}
+      {working ? <output className="block">Carregando…</output> : null}
       {selected ? selectedCard(selected) : listSection()}
     </section>
   );

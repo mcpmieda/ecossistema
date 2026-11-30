@@ -7,7 +7,7 @@ import {
   StudentProfileV1,
   type StudentPagePropsV1,
 } from '../../../../src/features/student-portal/shell/student-shell-v1';
-import { SYNTHETIC_SELF_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_SELF_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { PortalClientErrorV1 } from '../../../../src/features/student-portal/shared/transport-v1';
 import { setupOperationsDomV1 } from '../overview/dom-v1';
 import { selfResponseV1 } from '../../../../shared/student-portal-contracts/self-v1';
@@ -144,7 +144,6 @@ describe('student shell and canonical profile', () => {
   it('clears protected profile and grade content in loading, errors and expiration', () => {
     const view = render(page());
     view.rerender(page({ load: { state: 'loading' } }));
-    expect(screen.getByRole('status', { name: 'Carregando perfil e notas' })).toBeTruthy();
     expect(screen.queryByText('Estudante de exemplo')).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getByRole('main').getAttribute('aria-busy')).toBe('true');
@@ -159,7 +158,7 @@ describe('student shell and canonical profile', () => {
     expect(screen.getByRole('alert').textContent).toContain('Sessão expirada');
     expect(screen.queryByRole('table')).toBeNull();
   });
-  it('keeps no publication, maintenance and generic unavailability distinct', () => {
+  it('keeps no publication and generic unavailability distinct', () => {
     const empty = selfResponseV1.parse({
       ...SYNTHETIC_SELF_V1,
       state: 'no-publication',
@@ -170,13 +169,34 @@ describe('student shell and canonical profile', () => {
       within(screen.getByRole('region', { name: 'Minhas notas' })).getByRole('status').textContent,
     ).toBe('Notas ainda não publicadas');
     expect(screen.getByText('Estudante de exemplo')).toBeTruthy();
-    view.rerender(page({ load: { state: 'maintenance' } }));
-    expect(screen.getByRole('alert').textContent).toContain('Portal em manutenção');
     view.rerender(
       page({ load: { state: 'error', error: new PortalClientErrorV1('unavailable') } }),
     );
     expect(screen.getByRole('alert').textContent).toContain('Portal temporariamente indisponível');
     expect(screen.queryByText('Estudante de exemplo')).toBeNull();
+  });
+  it('keeps the grades when a page on demand fails to download', async () => {
+    vi.resetModules();
+    vi.doMock('../../../../src/features/student-portal/redesign/frequency-page-v3', () => {
+      throw new Error('synthetic chunk failure');
+    });
+    try {
+      const shell = await import('../../../../src/features/student-portal/shell/student-shell-v1');
+      render(
+        createElement(shell.StudentPortalPageV1, {
+          load: { state: 'ready', data: { ...SYNTHETIC_SELF_V1, showFrequency: true } },
+          frequencyClient: { readYear: vi.fn(() => new Promise<never>(() => undefined)) },
+        }),
+      );
+      const failure = await screen.findByText('Não foi possível carregar esta área.');
+      expect(failure.closest('#pa3-panel-frequency')).toBeTruthy();
+      expect(screen.getByRole('heading', { name: 'Minhas notas' })).toBeTruthy();
+      expect(screen.getByText('Estudante de exemplo')).toBeTruthy();
+      expect(screen.getAllByRole('main')).toHaveLength(1);
+    } finally {
+      vi.doUnmock('../../../../src/features/student-portal/redesign/frequency-page-v3');
+      vi.resetModules();
+    }
   });
   it('shows a closed access state without retaining protected content or calling it missing grades', () => {
     const view = render(page());

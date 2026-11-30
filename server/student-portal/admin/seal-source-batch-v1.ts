@@ -80,13 +80,8 @@ export async function sealContextsBatchV1(
   const policies = createPolicyResolutionMemoV1();
   for (const row of rows) {
     const account = accountFromRowV1(row);
-    if (
-      !account.link ||
-      account.closedAt !== null ||
-      account.blocked ||
-      account.eligibility !== 'eligible'
-    )
-      continue;
+    // The WHERE above already keeps only open, unblocked, eligible and linked accounts.
+    if (!account.link) continue;
     const eligibility = resolveEligibilityV1(
       account.link,
       academicVersionSchemaV1.parse(row.data_version),

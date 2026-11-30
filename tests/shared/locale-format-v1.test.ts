@@ -9,6 +9,8 @@ import {
   PT_BR_UP_TO_2_DECIMALS_V1,
   PT_BR_UP_TO_3_DECIMALS_V1,
   schoolDateTimeTextV1,
+  schoolIsoDateV1,
+  schoolShortDateMediumTimeTextV1,
   schoolShortDateTimeTextV1,
 } from '../../shared/locale-format-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../shared/school-time-zone-v1';
@@ -103,6 +105,25 @@ describe('datas pt-BR com DateTimeFormat reutilizado', () => {
           timeZone: SCHOOL_TIME_ZONE_V1,
         }),
       );
+  });
+
+  it('fuso da escola com segundos: igual a toLocaleString com timeStyle medium', () => {
+    for (const value of [...instants, ...invalid])
+      expect(schoolShortDateMediumTimeTextV1(value), String(value)).toBe(
+        new Date(value).toLocaleString('pt-BR', {
+          dateStyle: 'short',
+          timeStyle: 'medium',
+          timeZone: SCHOOL_TIME_ZONE_V1,
+        }),
+      );
+  });
+
+  it('dia da escola em AAAA-MM-DD: 02:00Z ainda é o dia anterior', () => {
+    expect(schoolIsoDateV1(new Date('2026-03-02T02:00:00Z'))).toBe('2026-03-01');
+    expect(schoolIsoDateV1(new Date('2026-03-02T03:00:00Z'))).toBe('2026-03-02');
+    expect(schoolIsoDateV1()).toBe(
+      new Intl.DateTimeFormat('en-CA', { timeZone: SCHOOL_TIME_ZONE_V1 }).format(new Date()),
+    );
   });
 
   it('fuso do aparelho: igual ao formatter montado por chamada', () => {

@@ -6,8 +6,8 @@ import { TERM_CLOSING_CATALOG_V1 } from './term-closing-catalog-v1';
  * The server emits only message codes and variant indices; this catalog is the single source of
  * wording for the student page and the admin preview. The school approved it (D6); the
  * feature stays behind the `showTermClosing` policy (off by default), which the school turns on.
- * R1: phrases never carry numbers, ranges or activity names; only `{disciplina}`, `{lista}` and
- * `{trimestre}` placeholders are filled at render time.
+ * R1: phrases never carry numbers, ranges or activity names; only `{trimestre}`, `{lista}`,
+ * `{pede}` and `{merece}` placeholders are filled at render time. Every phrase starts capitalized.
  */
 export { TERM_CLOSING_CATALOG_V1 };
 
@@ -24,7 +24,7 @@ const termClosingKindV1 = (code: string) => code.replace(/^progress\./u, '').spl
 const modeOfCodeV1 = (code: string): TermClosingModeV1 =>
   code.startsWith('progress.') ? 'progress' : 'conclusion';
 
-export const termClosingMessageV1 = z
+const termClosingMessageV1 = z
   .object({ code: termClosingCodeV1, variant: z.number().int().nonnegative() })
   .strict()
   .refine((value) => value.variant < TERM_CLOSING_CATALOG_V1[value.code].length, 'Unknown variant');
@@ -78,11 +78,15 @@ export const termClosingSummaryV1 = z
     message: prefixed('summary'),
     attentionSubjectIds: z.array(z.number().int().positive()).max(100),
   })
-  .strict();
+  .strict()
+  .refine(
+    (value) => modeOfCodeV1(value.message.code) === value.mode,
+    'Message must match the summary mode',
+  );
 export type TermClosingSummaryV1 = z.infer<typeof termClosingSummaryV1>;
 
 const ORDINAL_V1: Record<TermClosingPeriodV1, string> = { T1: '1º', T2: '2º', T3: '3º' };
-/** "Fechamento do 1º trimestre" (D10), or "Acompanhamento do 2º trimestre" in progress mode. */
+/** "Relatório do 1º trimestre" (D10), or "Acompanhamento do 2º trimestre" in progress mode. */
 export const termClosingLabelV1 = (
   period: TermClosingPeriodV1,
   mode: TermClosingModeV1 = 'conclusion',
@@ -117,6 +121,5 @@ export function renderTermClosingMessageV1(
     .replaceAll('{trimestre}', `${ORDINAL_V1[context.period]} trimestre`)
     .replaceAll('{lista}', joinListV1(list))
     .replaceAll('{pede}', plural ? 'pedem' : 'pede')
-    .replaceAll('{merece}', plural ? 'merecem' : 'merece')
-    .replace(/^([a-zà-ú])/u, (letter) => letter.toLocaleUpperCase('pt-BR'));
+    .replaceAll('{merece}', plural ? 'merecem' : 'merece');
 }

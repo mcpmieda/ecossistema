@@ -29,13 +29,13 @@ describe('trimester value under the Boletim tab', () => {
             period.final.maximum,
             period.final.value * 100 >= period.final.maximum * 60,
           );
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={data} />);
     expect(termValueText()).toBe('Mín. 18 · Máx. 30');
   });
 
   it('a school with another minimum (22,5 of 30 needed) shows only what the trimester is worth', () => {
     // The shared fixture: 22,499/30 below the minimum and 22,5/30 above it, i.e. a 75% minimum.
-    render(<StudentPortalWorkspaceV1 data={gradesFixtureV1(false)} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={gradesFixtureV1(false)} />);
     expect(termValueText()).toBe('Máx. 30');
   });
 });

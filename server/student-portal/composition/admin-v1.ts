@@ -1,4 +1,4 @@
-import { adminCommandOperationV1, limitAdminOperationV1 } from './admin-rate-limit-v1';
+import { adminCommandOperationV1, limitTrustedOperationV1 } from './admin-rate-limit-v1';
 import { portalLiveStubV1 } from '../live/live-connect-v1';
 import {
   adminResponseV1,
@@ -12,6 +12,7 @@ import { withAuditSqlV1 } from '../observability/audit-context-v1';
 import { scopedPublicationEnabledV2 } from '../publication/scoped-source-v2';
 import { portalFailureV1 } from '../runtime/http-v1';
 import { portalKeysV1, type PortalCompositionEnvV1 } from './config-v1';
+import { portalContextFreshV1 } from './monitoring-v1';
 import { portalDatabaseV1 } from './database-v1';
 
 /** Invoked exclusively by the named RPC capability; never dispatched from public HTTP. */
@@ -27,12 +28,8 @@ export async function portalAdminRpcV1(
     ...portalFailureV1(state),
     requestId: trusted.data.requestId,
   });
-  const age = Date.now() - Date.parse(trusted.data.authenticatedAt);
   if (
-    env.PORTAL_ENVIRONMENT !== 'production' ||
-    trusted.data.tenantId.toLowerCase() !== env.PORTAL_ADMIN_TENANT_ID.toLowerCase() ||
-    age < 0 ||
-    age > 300_000 ||
+    !portalContextFreshV1(env, trusted.data) ||
     (kind === 'command' && trusted.data.capability !== 'platform.settings.write')
   )
     return fail('forbidden');
@@ -44,7 +41,7 @@ export async function portalAdminRpcV1(
     !(kind === 'query' && parsed.data.operation === 'health')
   )
     return fail('unavailable');
-  const limited = await limitAdminOperationV1(
+  const limited = await limitTrustedOperationV1(
     env,
     trusted.data,
     kind === 'query' ? 'read' : adminCommandOperationV1(parsed.data.operation),

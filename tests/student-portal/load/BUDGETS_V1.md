@@ -1,5 +1,7 @@
 # Orçamentos propostos antes da carga #714
 
+`birth-batch` saiu do contrato ADM (auditoria 2026-11-25, ENX-115); os orçamentos de `birth-batch` abaixo ficam como registro histórico.
+
 Ambiente: dados inteiramente sintéticos em PostgreSQL local descartável; papel student_portal_app, múltiplas conexões; módulos empacotados e executados em workerd. Nenhuma carga no ADM/BN produtivo. Medições locais não são latência de rede remota nem CPU faturada Cloudflare.
 
 - Pool: 1 conexão por invocação, concorrência ensaiada 1/2/5; limite de origem existente 5, papel 10. Nenhum aumento.

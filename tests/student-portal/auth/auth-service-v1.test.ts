@@ -5,13 +5,15 @@ import { AuthServiceV1 } from '../../../server/student-portal/auth/auth-service-
 import { QrServiceV1 } from '../../../server/student-portal/auth/qr-service-v1';
 import { SessionServiceV1 } from '../../../server/student-portal/auth/session-service-v1';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
-import { BirthYearServiceV1 } from '../birth-year/legacy-birth-fixture-v1';
+import { writeBirthFixtureV1 } from '../smoke/legacy-seed-fixture-v1';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import type { CryptoPortV1 } from '../../../shared/student-portal-contracts/ports-v1';
 import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
+import { accountsScopeVersionV1 } from '../../../server/student-portal/admin/common-v1';
 import { servePortalAuthV1 } from '../../../server/student-portal/http/auth/handler-v1';
 import { ACCESS_CLOSED_ACCEPT_HEADER_V1 } from '../../../shared/student-portal-contracts/auth-v1';
+import { initializePolicyDefaultsFixtureV1 } from '../policies/policy-defaults-fixture';
 
 const ACTOR = '11111111-1111-4111-8111-111111111111';
 const SCHOOL = { kind: 'school', academicYear: 2026 } as const;
@@ -25,7 +27,6 @@ let sql: StudentPortalPostgresSqlV1;
 let auth: AuthServiceV1;
 let qrService: QrServiceV1;
 let sessions: SessionServiceV1;
-let birth: BirthYearServiceV1;
 let policy: PolicyServiceV1;
 let accountId: string;
 let qr: string;
@@ -91,7 +92,6 @@ beforeAll(async () => {
   auth = new AuthServiceV1(sql, cryptoPort, 1, risk);
   qrService = new QrServiceV1(sql, cryptoPort, 1);
   sessions = new SessionServiceV1(sql, cryptoPort);
-  birth = new BirthYearServiceV1(sql, cryptoPort, 1);
   policy = new PolicyServiceV1(sql);
 }, 30_000);
 
@@ -115,25 +115,11 @@ async function command(operation: string, extra: Record<string, unknown> = {}) {
     ...extra,
   };
 }
-async function birthWrite(action = 'set', year = '2001', confirmation = 'confirmed') {
-  const rows = (
-    await pg.query<{ version: string }>(
-      'SELECT version::text FROM student_portal.account_access_data WHERE account_id=$1',
-      [accountId],
-    )
-  ).rows;
-  return birth.write(ACTOR, {
-    contractVersion: 1,
-    operation: 'birth-write',
-    expectedVersion: await version(),
-    idempotencyKey: id(),
-    item: {
-      accountId,
-      expectedVersion: Number(rows[0]?.version ?? 0),
-      action,
-      ...(action === 'set' ? { year, confirmation } : {}),
-    },
-  });
+async function birthWrite(
+  year: string | null = '2001',
+  confirmation: 'confirmed' | 'unconfirmed-test' = 'confirmed',
+) {
+  await writeBirthFixtureV1(sql, cryptoPort, accountId, year, confirmation);
 }
 async function proof() {
   const result = await auth.challenge({ contractVersion: 1, qr, pin: '2001' }, id());
@@ -165,7 +151,7 @@ beforeEach(async () => {
     student_portal.session,student_portal.auth_attempt,student_portal.auth_challenge;
     UPDATE student_portal.account SET version=0,pin_version=0,security_version=0,auth_state='pending-activation',blocked=false,eligibility='eligible';
     UPDATE gradebook.vinculo SET situacao=NULL,turma_id=900001;`);
-  await policy.initializeDefaults();
+  await initializePolicyDefaultsFixtureV1(sql);
   const current = await policy.read(SCHOOL);
   const now = Date.now();
   await policy.mutate(ACTOR, {
@@ -515,7 +501,7 @@ describe('auth with real schema, policies, birth service and scrypt', () => {
 
   it('birth correction/clear rejects old proofs without revoking a valid session, and unconfirmed birth cannot activate', async () => {
     const old = await proof();
-    await birthWrite('set', '2002');
+    await birthWrite('2002');
     expect(
       await auth.activate(
         {
@@ -530,14 +516,14 @@ describe('auth with real schema, policies, birth service and scrypt', () => {
     ).toMatchObject({ state: 'unauthenticated' });
     await birthWrite();
     const signed = await activate();
-    await birthWrite('clear');
+    await birthWrite(null);
     expect(await new SessionServiceV1(sql, cryptoPort).read(signed.token, id())).toHaveProperty(
       'state',
       'authenticated',
     );
     await birthWrite();
     await qrService.command(ACTOR, await command('password-reset', { confirmed: true }));
-    await birthWrite('set', '2001', 'unconfirmed-test');
+    await birthWrite('2001', 'unconfirmed-test');
     const failuresBefore = Number(
       (
         await pg.query<{ count: string }>(
@@ -805,12 +791,11 @@ describe('auth with real schema, policies, birth service and scrypt', () => {
     );
     expect(second).toHaveProperty('token');
     const scope = { kind: 'class', academicYear: 2026, classId: 900001 } as const;
-    const snapshot = await sessions.readRevocationScope(scope);
     const input = {
       contractVersion: 1,
       operation: 'sessions-revoke',
       scope,
-      expectedVersion: snapshot.version,
+      expectedVersion: await accountsScopeVersionV1(sql),
       idempotencyKey: id(),
       confirmed: true,
     };
@@ -825,21 +810,23 @@ describe('auth with real schema, policies, birth service and scrypt', () => {
 
   it('cannot reuse an old class confirmation when removing an account would offset the revision increase', async () => {
     const scope = { kind: 'class', academicYear: 2026, classId: 900001 } as const;
-    const before = await sessions.readRevocationScope(scope);
+    const before = await accountsScopeVersionV1(sql);
     await pg.exec(`INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES
       (900002,2026,'A2','SYNTHETIC MOVED AUTH CLASS',6,'TESTE') ON CONFLICT DO NOTHING;
       UPDATE gradebook.vinculo SET turma_id=900002 WHERE aluno_id=900001;
       UPDATE student_portal.academic_revision SET academic_counter=academic_counter+
         (SELECT version FROM student_portal.account WHERE gradebook_student_id=900001) WHERE academic_year=2026;`);
-    const after = await sessions.readRevocationScope(scope);
-    expect(after.count).toBe(0);
-    expect(after.version).toBeGreaterThan(before.version);
+    const remaining = await pg.query(
+      `SELECT 1 FROM student_portal.academic_binding_v1 WHERE class_id=900001 AND academic_year=2026`,
+    );
+    expect(remaining.rows).toHaveLength(0);
+    expect(await accountsScopeVersionV1(sql)).toBeGreaterThan(before);
     await expect(
       sessions.revoke(ACTOR, {
         contractVersion: 1,
         operation: 'sessions-revoke',
         scope,
-        expectedVersion: before.version,
+        expectedVersion: before,
         idempotencyKey: id(),
         confirmed: true,
       }),
@@ -934,7 +921,12 @@ describe('auth with real schema, policies, birth service and scrypt', () => {
     expect(
       (await call('/api/student/auth/login', {}, { origin: 'https://attacker.invalid' })).status,
     ).toBe(403);
-    expect((await call('/api/student/auth/login', { data: 'x'.repeat(8192) })).status).toBe(413);
+    const oversized = await call('/api/student/auth/login', { data: 'x'.repeat(8192) });
+    expect(oversized.status).toBe(413);
+    expect(await oversized.json()).toMatchObject({ state: 'body-too-large' });
+    const wrongType = await call('/api/student/auth/login', {}, { 'Content-Type': 'text/plain' });
+    expect(wrongType.status).toBe(400);
+    expect(await wrongType.json()).toMatchObject({ state: 'invalid-request' });
     const persistent = await call('/api/student/auth/login', {
       contractVersion: 1,
       qr,
@@ -1070,12 +1062,15 @@ describe('terminal auth result and audited refusal reasons (#1207)', () => {
       expect(serialized).not.toContain(secret);
   });
 
-  it('reports the service rate limit as blocked and an unknown card as denied', async () => {
-    const limited = new AuthServiceV1(sql, cryptoPort, 1, risk, undefined, async () => false);
+  it('reports the durable attempt block as blocked and an unknown card as denied', async () => {
+    await activate();
+    await pg.exec(`INSERT INTO student_portal.auth_attempt(account_id,failures,window_started_at,blocked_until)
+      SELECT id,5,statement_timestamp(),statement_timestamp()+interval '1 hour' FROM student_portal.account
+      ON CONFLICT (account_id) DO UPDATE SET failures=5,blocked_until=excluded.blocked_until`);
     expect(
       (
         await capture(() =>
-          limited.login({ contractVersion: 1, qr, password: '482913', keepConnected: false }, id()),
+          auth.login({ contractVersion: 1, qr, password: '482913', keepConnected: false }, id()),
         )
       ).logged,
     ).toEqual([{ event, step: 'login', outcome: 'blocked' }]);
