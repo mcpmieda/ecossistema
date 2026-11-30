@@ -24,5 +24,5 @@ it('there is only one Portal preview', () => {
     readdirSync('src/student-portal')
       .filter((file) => file.endsWith('.html'))
       .sort(),
-  ).toEqual(['index.html', 'login-preview.html', 'ui-preview.html']);
+  ).toEqual(['index.html', 'ui-preview.html']);
 });

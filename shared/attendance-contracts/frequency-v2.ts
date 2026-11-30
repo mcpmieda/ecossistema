@@ -765,6 +765,15 @@ export function frequencyCountV2(
   };
 }
 
+/** Presence of a month's counts in percent with one decimal; null while unknown or without lessons. */
+export function frequencyPercentageV2(
+  count: Pick<FrequencyCountV2, 'lessons' | 'absences' | 'reliable'>,
+): number | null {
+  return count.reliable && count.lessons
+    ? Math.round(((count.lessons - count.absences) / count.lessons) * 1000) / 10
+    : null;
+}
+
 /** Same UTF-8 bytes in Python and JS; no locale-sensitive key ordering. */
 function compareCanonicalKeys(left: string, right: string): number {
   if (left < right) return -1;

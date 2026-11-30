@@ -111,7 +111,7 @@ let previewBells: { version: number; bells: unknown } = {
   version: 1,
   bells: officialBells2026V1(),
 };
-export const localStudents = syntheticView
+const localStudents = syntheticView
   ? undefined
   : Object.values(
       import.meta.glob<LocalStudent[]>('./local-data.json', { eager: true, import: 'default' }),
@@ -257,15 +257,8 @@ async function previewPhotoFetchV1(path: string, init: RequestInit): Promise<Res
   return undefined;
 }
 
-/** The signed-in reader and the class search of the shell. */
+/** The class search of the shell. */
 function previewPlatformFetchV1(path: string, init: RequestInit): Response | undefined {
-  if (path === '/api/me')
-    return opJsonV1({
-      authenticated: true,
-      identityKey: 'preview-sintetico-admin',
-      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
-      capabilities: ['platform.settings.read', 'platform.settings.write', 'area.painel-do-aluno'],
-    });
   if (path === '/api/gradebook/operational-workspace') {
     const input = JSON.parse(scalarTextV1(init.body)) as {
       offset: number;
@@ -433,15 +426,8 @@ function previewOriginV1(scope: PreviewScopeV1) {
   });
 }
 
-/** The admin commands: accepted, refused or simulated as the panel would see them. */
 async function previewCommandV1(init: RequestInit): Promise<Response> {
-  const command = JSON.parse(scalarTextV1(init.body)) as {
-    operation: string;
-    accountId?: string;
-    accountIds?: string[];
-    mode?: 'qr-only' | 'qr-name' | 'qr-name-class';
-    expectedVersion?: number;
-  };
+  const command = JSON.parse(scalarTextV1(init.body)) as PreviewCommandV1;
   if (command.operation === 'qr-batch') {
     const batch = await previewQrBatchV1(command, init);
     if (batch) return batch;
@@ -786,9 +772,11 @@ async function previewSchoolQueryV1(
     return opJsonV1({
       ...meta,
       state: 'school-calendar',
-      calendar: previewCalendar.version
-        ? { academicYear: 2026, version: previewCalendar.version, days: previewCalendar.days }
-        : null,
+      calendar: {
+        academicYear: 2026,
+        version: previewCalendar.version,
+        days: previewCalendar.days,
+      },
     });
   if (query.operation === 'school-bells')
     return opJsonV1({

@@ -6,6 +6,7 @@ import {
   frequencyContentHashV2,
   frequencyRequestV2,
   frequencyCountV2,
+  frequencyPercentageV2,
   pendingTodayV2,
   frequencyPayloadHashV2,
   frequencyScheduleHashV2,
@@ -385,10 +386,7 @@ export function withLessonDaysV2(
     absences: count.reliable ? count.absences : null,
     justified: count.reliable ? count.justified : null,
     denominator: count.reliable ? count.lessons : null,
-    percentage:
-      count.reliable && count.lessons
-        ? Math.round(((count.lessons - count.absences) / count.lessons) * 1000) / 10
-        : null,
+    percentage: frequencyPercentageV2(count),
     coverage: count.reliable ? 'reliable' : 'incomplete',
   };
 }

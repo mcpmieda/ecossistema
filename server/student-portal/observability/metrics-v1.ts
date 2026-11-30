@@ -163,12 +163,11 @@ export type PortalLiveCloseMetricV1 = z.infer<typeof portalLiveCloseMetricV1>;
 export const portalEdgeResultMetricV1 = z
   .object({
     event: z.literal('student-portal-edge-result-v1'),
-    family: z.enum(['document', 'asset', 'icon-probe', 'health', 'diagnostic', 'api', 'other']),
+    family: z.enum(['document', 'icon-probe', 'health', 'diagnostic', 'api', 'other']),
     result: z.enum([
       'origin-rejected',
       'method-rejected',
       'binding-missing',
-      'asset-miss',
       'document-miss',
       'route-miss',
       'upstream-error',

@@ -5,12 +5,13 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
 import { SECURITY_HEADERS } from '../../server/http/security';
+import { PUBLIC_DEMO_SECURITY_HEADERS_V1 } from '../../shared/public-demo-control-v1';
 
 /*
  * React Aria (under HeroUI) injects one <style> for pressable elements (it skips it under tests,
  * so the text is read from the installed source). Both apps keep style-src 'self' and allow
  * exactly that element by its sha256. If a library update changes the text, this fails:
- * update the hash in the three policies below.
+ * update the hash in every policy below.
  */
 function pressableStyleTextV1() {
   const root = dirname(createRequire(import.meta.url).resolve('react-aria/package.json'));
@@ -34,6 +35,8 @@ it("allows React Aria's injected pressable style by its exact hash, and nothing 
       readFileSync('workers/student-portal/build-edge.mjs', 'utf8').match(
         /const ASSET_CSP_V1 =\s*"([^"]+)"/u,
       )?.[1] ?? '',
+    'Public demo (shared/public-demo-control-v1.ts)':
+      PUBLIC_DEMO_SECURITY_HEADERS_V1['Content-Security-Policy'],
   };
   for (const [where, policy] of Object.entries(policies)) {
     expect(policy.match(/style-src ([^;]+)/u)?.[1], where).toBe(`'self' ${hash}`);

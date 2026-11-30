@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from 'react';
 import { Alert } from '@heroui/react/alert';
 import { Button } from '@heroui/react/button';
+import { shouldReloadFailedModuleV1 } from '../shared/live-data/route-load-failure-v1';
 import { isStudentModuleFailureV1, reportStudentDiagnosticV1 } from './diagnostics-v1';
 
 export class StudentDiagnosticBoundaryV1 extends Component<
@@ -11,8 +12,17 @@ export class StudentDiagnosticBoundaryV1 extends Component<
   static getDerivedStateFromError() {
     return { failed: true };
   }
+  /** A file missing after a deploy reloads the page once by itself, as the Centro does. */
   override componentDidCatch(error: Error): void {
-    if (!isStudentModuleFailureV1(error)) reportStudentDiagnosticV1('render');
+    if (!isStudentModuleFailureV1(error)) {
+      reportStudentDiagnosticV1('render');
+      return;
+    }
+    try {
+      if (shouldReloadFailedModuleV1(error, window.history, Date.now())) window.location.reload();
+    } catch {
+      // The message below remains if the reload is blocked.
+    }
   }
   override render() {
     if (!this.state.failed) return this.props.children;

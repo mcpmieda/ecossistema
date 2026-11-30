@@ -3,6 +3,7 @@ import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import {
   cleanupPortalHistoryV1,
+  portalSchedulerLateV1,
   readPortalHistoryV1,
   recordPortalHistoryV1,
 } from '../../../server/student-portal/observability/health-history-v1';
@@ -126,6 +127,21 @@ it('does not store an unvalidated maintenance payload', async () => {
     })),
   ).rejects.toThrow('health-history-unavailable');
   expect((await readPortalHistoryV1(adapter(portal), null)).points).toEqual([]);
+});
+it("does not count the Portal cron's own safety-net samples as the minute run's sign of life", async () => {
+  const sample = (minutesAgo: number, secondsIntoBucket: number) =>
+    owner.unsafe(`${insert}
+      SELECT b, b + interval '${secondsIntoBucket} seconds', true,true,'normal',0,0,0,1
+      FROM (SELECT date_bin(interval '5 minutes', now() - interval '${minutesAgo} minutes',
+        timestamptz '2000-01-01 00:00:00+00') AS b) AS bucket`);
+  expect(await portalSchedulerLateV1(adapter(portal))).toBe(true);
+  // The minute run stopped 15 min ago; the safety net wrote 5 min ago, on its :x2/:x7 minute.
+  await sample(15, 10);
+  await sample(5, 150);
+  expect(await portalSchedulerLateV1(adapter(portal))).toBe(true);
+  await owner.unsafe('DELETE FROM system_health.portal_sample_v1');
+  await sample(5, 10);
+  expect(await portalSchedulerLateV1(adapter(portal))).toBe(false);
 });
 it('excludes the exact expired boundary, older records and future samples independently of cleanup', async () => {
   await owner.unsafe(`${insert}
