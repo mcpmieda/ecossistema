@@ -8,7 +8,6 @@ import {
   SYNTHETIC_QR_V1,
   SYNTHETIC_SELF_V1,
 } from '../fixtures/contracts-fixtures-v1';
-import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
 import { clientFixtureV1, REQUIRED, SESSION } from '../ui/auth/fixtures-v1';
 
 const meta = { contractVersion: 1, requestId: SYNTHETIC_ID_V1 };
@@ -125,7 +124,6 @@ it.each([false, true])(
 );
 
 beforeEach(() => {
-  setupOperationsDomV1();
   window.history.replaceState(null, '', '/');
 });
 afterEach(() => {

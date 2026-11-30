@@ -2,12 +2,10 @@
 import { readFileSync } from 'node:fs';
 import { act, cleanup, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { PerformanceAnalyticsWorkspaceV6 } from '../../../src/features/gradebook/performance/performance-analytics-workspace-v6';
 import { learningFixtureV1 } from './learning-fixture-v1';
-import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

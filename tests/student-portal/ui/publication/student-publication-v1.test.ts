@@ -1,7 +1,7 @@
 import { createElement, StrictMode } from 'react';
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import type {
   AdminCommandV1,
   AdminQueryV1,
@@ -16,31 +16,12 @@ const json = (data: unknown, status = 200) =>
     status,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
-beforeEach(() => {
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-function setup(
-  options: { write?: (command: AdminCommandV1) => Promise<Response>; materialize?: boolean } = {},
-) {
+function setup(options: { write?: (command: AdminCommandV1) => Promise<Response> } = {}) {
   const fixture = publicationFixtureV1(),
     writes: AdminCommandV1[] = [],
     bodies: string[] = [];
@@ -63,9 +44,6 @@ function setup(
         if (command.operation === 'unpublish') {
           item.publishedRevision = null;
           item.state = 'available';
-        } else if (options.materialize && 'targetDataVersion' in command) {
-          item.publishedRevision = command.targetDataVersion;
-          item.state = 'published';
         }
       }
       return json({

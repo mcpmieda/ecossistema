@@ -5,6 +5,9 @@ import {
   notifyLiveChangeV1,
   subscribeLiveRefreshV1,
 } from '../../src/shared/live-data/live-refresh-v1';
+
+// Automatic mode: cadence and notices. The ADM keeps it off (ADMIN_AUTOMATIC_READS_V1).
+const automatic = () => true;
 const disposers: Array<() => void> = [];
 beforeEach(() => {
   vi.useFakeTimers();
@@ -25,7 +28,13 @@ it('coalesces changes, never overlaps reads, and follows an invalidation receive
         resolve = done;
       }),
   );
-  disposers.push(subscribeLiveRefreshV1({ domains: ['portal'], refresh }));
+  disposers.push(
+    subscribeLiveRefreshV1({
+      automatic,
+      domains: ['portal'],
+      refresh,
+    }),
+  );
   notifyLiveChangeV1('portal');
   notifyLiveChangeV1('portal');
   await vi.advanceTimersByTimeAsync(250);
@@ -42,7 +51,12 @@ it('pauses hidden/offline and honors eligibility/retry deadlines without replayi
   let allowed = false;
   const refresh = vi.fn(async () => undefined);
   disposers.push(
-    subscribeLiveRefreshV1({ domains: ['portal'], refresh, canRefresh: () => allowed }),
+    subscribeLiveRefreshV1({
+      automatic,
+      domains: ['portal'],
+      refresh,
+      canRefresh: () => allowed,
+    }),
   );
   notifyLiveChangeV1('portal');
   await vi.advanceTimersByTimeAsync(1_000);
@@ -64,7 +78,11 @@ it('pauses hidden/offline and honors eligibility/retry deadlines without replayi
 });
 it('does not refresh unrelated modules and stops after disposal', async () => {
   const refresh = vi.fn(async () => undefined);
-  const dispose = subscribeLiveRefreshV1({ domains: ['portal'], refresh });
+  const dispose = subscribeLiveRefreshV1({
+    automatic,
+    domains: ['portal'],
+    refresh,
+  });
   disposers.push(dispose);
   notifyLiveChangeV1('gradebook');
   await vi.advanceTimersByTimeAsync(1_000);

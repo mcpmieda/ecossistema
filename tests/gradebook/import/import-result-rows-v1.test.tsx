@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { NotesImportPanel } from '../../../src/features/gradebook/import/import-panel';
-import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 
 /** Issue #1450, 109: after a manual import, one line per workbook saying whether grades went in. */
 const { writes, result, flow } = vi.hoisted(() => ({
@@ -85,7 +84,6 @@ vi.mock('../../../src/features/gradebook/import/use-import-batch', () => {
   return { isMasterRelationResult: () => false, useImportBatch: () => state };
 });
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

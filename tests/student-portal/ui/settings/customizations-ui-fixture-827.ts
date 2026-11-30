@@ -41,7 +41,7 @@ export function customizationsUiFixture827(count = 1) {
     identity: 'synthetic-customizations-827',
     write: true,
     denied: false,
-    reject: null as null | 'network' | 'conflict',
+    reject: null as null | 'conflict',
   };
   const queries: (AdminReadQueryV2 | AdminQueryV1)[] = [];
   const commands: AdminCommandV1[] = [];
@@ -133,7 +133,6 @@ export function customizationsUiFixture827(count = 1) {
     if ('expectedVersion' in input) {
       commands.push(input);
       bodies.push(String(init.body));
-      if (state.reject === 'network') throw new TypeError('SYNTHETIC response lost');
       if (state.reject === 'conflict') return accountJsonV1({ ...meta, state: 'conflict' }, 409);
       if (input.operation === 'publication-inherit') {
         if (input.scope.kind === 'account') state.individual = false;

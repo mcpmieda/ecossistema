@@ -10,7 +10,7 @@ const PREFIX_V1 = 'step-v1:';
 /** Which step put the current entry there, so a screen only takes away an entry it added itself. */
 const OWNER_V1 = 'step-v1#';
 /** Changes this close to a load or to another change are one step (a choice that sets two things). */
-const SETTLE_MS_V1 = 400;
+export const SETTLE_MS_V1 = 400;
 const JOINED_MS_V1 = 150;
 let lastStepAt = 0;
 let lastPushId = 0;

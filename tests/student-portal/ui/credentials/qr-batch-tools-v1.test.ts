@@ -6,13 +6,6 @@ import { QR_CLASS_V1, QR_META_V1, qrJsonV1, qrMockV1, syntheticQrRendererV1 } fr
 import { qrPrintIdV1 } from '../../qr-print/fixtures-v1';
 
 beforeEach(() => {
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
   Object.defineProperty(URL, 'createObjectURL', {
     configurable: true,
     value: vi.fn(() => 'blob:synthetic-private-qr'),

@@ -2,7 +2,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { Drawer } from '@heroui/react';
 import { PerformanceStudentDetailV2 } from '../../../src/features/gradebook/performance/performance-student-detail-v2';
 import { GradeValue } from '../../../src/features/gradebook/performance/performance-display-v2';
@@ -14,7 +14,6 @@ import {
 } from '../../../server/student-portal/academic/academic-reader-v1';
 import { SYNTHETIC_SELF_V1 } from '../../student-portal/fixtures/contracts-fixtures-v1';
 import { selfResponseV1 } from '../../../shared/student-portal-contracts/self-v1';
-import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 import {
   PARALLEL_ACCOUNT_848,
   PARALLEL_VERSION_848,
@@ -22,7 +21,6 @@ import {
   type ParallelOptions848,
 } from './parallel-visibility-fixture-848';
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

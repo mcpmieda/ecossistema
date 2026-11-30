@@ -7,7 +7,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GradebookYearProvider } from '../../../src/platform/gradebook-year-provider';
 import { RelationalPerformancePageV2 } from '../../../src/features/gradebook/performance/relational-performance-page-v2';
 import { performanceAnalyticsFixtureV6 } from './performance-analytics-fixture-v6';
-import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 
 const context = { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 };
 const labels = ['Visão geral', 'Notas', 'Turmas', 'Alunos', 'Componentes', 'Professores'];
@@ -17,7 +16,6 @@ let stylesheet: HTMLStyleElement;
 let requests: Record<string, unknown>[];
 
 beforeEach(() => {
-  setupOperationsDomV1();
   Object.defineProperty(Element.prototype, 'scrollIntoView', {
     configurable: true,
     value: vi.fn(),

@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { useBackClosesOverlayV1 } from '../src/platform/back-closes-overlay-v1';
-import { useHistoryStepV1 } from '../src/shared/ui/history-step-v1';
+import { RELEASE_MS_V1, useBackClosesOverlayV1 } from '../src/platform/back-closes-overlay-v1';
+import { SETTLE_MS_V1, useHistoryStepV1 } from '../src/shared/ui/history-step-v1';
 
 const tick = (ms = 0) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 async function phoneBack() {
@@ -82,12 +82,12 @@ const list = () => document.querySelector('[data-slot="select-popover"]');
 describe('option lists and steps v1', () => {
   it('picking an option keeps the choice and one back undoes it', async () => {
     render(<PeriodList />);
-    await tick(450);
+    await tick(SETTLE_MS_V1 + 50);
     fireEvent.click(screen.getByText('Período'));
     await tick(20);
     expect(state()).toContain('__centroOverlayV1');
     fireEvent.click(screen.getByText('Opção 3'));
-    await tick(600);
+    await tick(RELEASE_MS_V1 + 200);
     expect(screen.getByTestId('period').textContent).toBe('3');
     expect(state()).not.toContain('__centroOverlayV1');
     expect(state()).not.toContain('released');
@@ -97,7 +97,7 @@ describe('option lists and steps v1', () => {
 
   it('back closes an open option list without changing the choice under it', async () => {
     render(<PeriodList />);
-    await tick(450);
+    await tick(SETTLE_MS_V1 + 50);
     fireEvent.click(screen.getByText('Próximo'));
     await tick(200);
     fireEvent.click(screen.getByText('Período'));
@@ -111,7 +111,7 @@ describe('option lists and steps v1', () => {
 
   it('a list closed without a choice leaves no back press in vain', async () => {
     render(<PeriodList />);
-    await tick(450);
+    await tick(SETTLE_MS_V1 + 50);
     fireEvent.click(screen.getByText('Próximo'));
     await tick(200);
     const length = window.history.length;
@@ -119,7 +119,7 @@ describe('option lists and steps v1', () => {
     await tick(20);
     // Closed on the page (a tap outside): the extra entry goes away by itself.
     fireEvent.keyDown(list()!, { key: 'Escape' });
-    await tick(600);
+    await tick(RELEASE_MS_V1 + 200);
     expect(state()).not.toContain('released');
     expect(window.history.length).toBeGreaterThanOrEqual(length);
     await phoneBack();
@@ -128,7 +128,7 @@ describe('option lists and steps v1', () => {
 
   it('a refused back keeps the screen and its entry', async () => {
     const { rerender } = render(<PeriodList />);
-    await tick(450);
+    await tick(SETTLE_MS_V1 + 50);
     fireEvent.click(screen.getByText('Próximo'));
     await tick(200);
     rerender(<PeriodList locked />);
@@ -168,7 +168,7 @@ function TwoSteps() {
 describe('steps of two screens v1', () => {
   it('going back to a tab after another screen changed keeps both choices', async () => {
     render(<TwoSteps />);
-    await tick(450);
+    await tick(SETTLE_MS_V1 + 50);
     fireEvent.click(screen.getByText('Alunos'));
     await tick(200);
     fireEvent.click(screen.getByText('2º tri'));

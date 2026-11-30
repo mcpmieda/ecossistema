@@ -10,7 +10,6 @@ import { createPortalAdminClientV1 } from '../../../../src/features/student-port
 import { createPortalAdminReadClientV2 } from '../../../../src/features/student-portal-admin/accounts/accounts-client-v2';
 import type { BirthValueV1 } from '../../../../src/features/student-portal-admin/birth-year/birth-read-v1';
 
-const BIRTH_CLASS_V1 = { kind: 'class', academicYear: 2026, classId: 754001 } as const;
 const birthIdV1 = (n: number) => '75400000-0000-4000-8000-' + String(n).padStart(12, '0');
 export const BIRTH_META_V1 = { contractVersion: 1 as const, requestId: birthIdV1(9000) };
 export const birthJsonV1 = (value: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -60,8 +59,7 @@ export function birthMockV1(
     ]),
   );
   const queries: BirthQueryV1[] = [],
-    writes: AdminCommandV1[] = [],
-    bodies: string[] = [];
+    writes: AdminCommandV1[] = [];
   const scopeVersion = 47;
   function defaultQuery(query: BirthQueryV1): Response {
     const scope = query.scope;
@@ -108,9 +106,7 @@ export function birthMockV1(
     const body = String(init.body),
       data = JSON.parse(body);
     if (_path.endsWith('/command')) {
-      const command = data as AdminCommandV1;
-      writes.push(command);
-      bodies.push(body);
+      writes.push(data as AdminCommandV1);
       // The retired manual birth commands are refused; record-birth only reads.
       return birthJsonV1({ ...BIRTH_META_V1, state: 'invalid-request' }, 400);
     }
@@ -125,18 +121,9 @@ export function birthMockV1(
     births,
     queries,
     writes,
-    bodies,
     client,
     reader,
     defaultQuery,
     scopeVersion,
-    props: {
-      client,
-      reader,
-      scope: BIRTH_CLASS_V1,
-      identityKey: 'synthetic-operator-754',
-      canWrite: true,
-      scopeLabel: 'SYNTHETIC BIRTH CLASS',
-    },
   };
 }

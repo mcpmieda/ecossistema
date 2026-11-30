@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { useBackClosesOverlayV1 } from '../src/platform/back-closes-overlay-v1';
+import { RELEASE_MS_V1, useBackClosesOverlayV1 } from '../src/platform/back-closes-overlay-v1';
 
 const tick = (ms = 0) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 const activation = { isActive: true };
@@ -90,7 +90,7 @@ it('a link tapped as the search closes takes the released entry, so one back ret
   await tick(20);
   expect(screen.queryByTestId('search')).toBeNull();
   fireEvent.click(link);
-  await tick(600);
+  await tick(RELEASE_MS_V1 + 200);
   expect(window.location.hash).toBe('#/painel-do-aluno');
   expect(window.history).toHaveLength(start + 1);
   window.history.back();

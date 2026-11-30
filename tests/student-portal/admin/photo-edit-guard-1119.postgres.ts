@@ -18,16 +18,10 @@ import {
   type PhotoAssetsV1,
 } from '../../../shared/student-photos/write-v1';
 import { probePhotoSourceV1 } from '../../../shared/student-photos/source-probe-v1';
+import { syntheticWebpHeaderV1 } from '../photos/fixture-v1';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Photo edit tests require disposable local PostgreSQL');
+const target = portalTestDatabaseUrlV1('Photo edit tests require disposable local PostgreSQL');
 const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
 const name = 'photo_edit_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 let db: ReturnType<typeof postgres>;
@@ -106,19 +100,6 @@ function database(): PhotoWriteDatabaseV1 {
     },
   };
 }
-function inputBytes(width: number, height: number): Uint8Array {
-  // Synthetic codec port below isolates orchestration. This is not a decoder fixture.
-  const b = new Uint8Array(30),
-    v = new DataView(b.buffer);
-  b.set(new TextEncoder().encode('RIFF'));
-  v.setUint32(4, 22, true);
-  b.set(new TextEncoder().encode('WEBPVP8 '), 8);
-  v.setUint32(16, 10, true);
-  b.set([0x9d, 1, 0x2a], 23);
-  v.setUint16(26, width, true);
-  v.setUint16(28, height, true);
-  return b;
-}
 
 beforeAll(async () => {
   await cluster.unsafe('CREATE DATABASE ' + name);
@@ -135,16 +116,24 @@ beforeAll(async () => {
     END LOOP;
   END $$;
   CREATE SCHEMA gradebook;
-  CREATE TABLE gradebook.student_identity(id uuid PRIMARY KEY);`,
+  CREATE TABLE gradebook.student_identity(id uuid PRIMARY KEY);
+  CREATE TABLE gradebook.aluno(id integer PRIMARY KEY,ano integer,student_uid uuid REFERENCES gradebook.student_identity(id));
+  CREATE SCHEMA student_portal;
+  CREATE TABLE student_portal.account(id uuid PRIMARY KEY,academic_year integer,student_uid uuid REFERENCES gradebook.student_identity(id));`,
     [],
     { prepare: false },
   );
   const connection = await db.reserve();
   try {
+    // Production's photo schema: every migration, not the early write journal alone.
     for (const file of [
       '0001_private_delivery_v1.sql',
       '0002_write_journal_v1.sql',
+      '0003_runtime_catalog_v1.sql',
       '0004_resumable_payload_v1.sql',
+      '0005_supabase_storage_v1.sql',
+      '0006_drop_legacy_profile_photo_v1.sql',
+      '0007_drop_write_audit_inline_image_v1.sql',
     ])
       await connection.unsafe(readFileSync('migrations/student-photos/' + file, 'utf8'), [], {
         prepare: false,
@@ -316,7 +305,7 @@ it('composes preview, real journal and per-transfer guard, with no database tran
   const ctx = await context(),
     cmd = command('replace'),
     sent: Uint8Array[] = [];
-  const input = { portrait: inputBytes(24, 32), avatar: inputBytes(16, 16) };
+  const input = { portrait: syntheticWebpHeaderV1(24, 32), avatar: syntheticWebpHeaderV1(16, 16) };
   const codec: PhotoEditServiceOptionsV1['codec'] = {
     normalize: async (b, _variant, quality) => {
       const probe = probePhotoSourceV1(b),

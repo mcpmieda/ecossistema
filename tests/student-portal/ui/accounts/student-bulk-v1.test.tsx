@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudentBulkV1 } from '../../../../src/features/student-portal-admin/accounts/student-bulk-v1';
 import {
   BULK_CONCURRENCY_V1,
@@ -9,7 +9,6 @@ import {
 } from '../../../../src/features/student-portal-admin/accounts/student-bulk-controller-v1';
 import { createPortalAdminClientV1 } from '../../../../src/features/student-portal-admin/shared/admin-client-v1';
 import { opIdV1, OP_CLASS_V1, OP_META_V1, opJsonV1 } from '../overview/fixtures-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 const query = {
   contractVersion: 1,
   operation: 'bulk-preview',
@@ -49,12 +48,15 @@ const issuedNow = (serverOffset = 0) => {
     expiresAt: new Date(at + 300_000).toISOString(),
   };
 };
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+/** The component builds its own controller; the UI tests need only the client. */
+function uiSetup(fetch: NonNullable<Parameters<typeof createPortalAdminClientV1>[0]>['fetch']) {
+  return { client: createPortalAdminClientV1({ fetch }), unauthorized: vi.fn() };
+}
 function setup(fetch: NonNullable<Parameters<typeof createPortalAdminClientV1>[0]>['fetch']) {
   const client = createPortalAdminClientV1({ fetch });
   let state!: BulkStateV1;
@@ -387,7 +389,7 @@ describe('bulk preview and execution', () => {
     s.controller.dispose();
   });
   it('accepts the phrase typed in lower case, as the field shows it', async () => {
-    const s = setup(async (_path, init) =>
+    const s = uiSetup(async (_path, init) =>
       JSON.parse(init.body as string).operation === 'bulk-preview'
         ? opJsonV1(preview([1], 1, { action: 'block' }))
         : committed(),
@@ -410,10 +412,9 @@ describe('bulk preview and execution', () => {
       name: 'Confirmar bloquear acesso',
     }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(false);
-    s.controller.dispose();
   });
   it('keeps naming the previewed target when the table selection is cleared under the dialog', async () => {
-    const s = setup(async (_path, init) =>
+    const s = uiSetup(async (_path, init) =>
       JSON.parse(init.body as string).operation === 'bulk-preview'
         ? opJsonV1(preview([1, 2], 2, { action: 'block' }))
         : committed(),
@@ -432,11 +433,10 @@ describe('bulk preview and execution', () => {
     view.rerender(<StudentBulkV1 {...props} selected={new Set()} />);
     expect(screen.getByText('Somente selecionados')).toBeTruthy();
     expect(screen.queryByText('Turma inteira')).toBeNull();
-    s.controller.dispose();
   });
   it('requires the explicit destructive phrase before account reset and displays per-account outcomes', async () => {
     let writes = 0;
-    const s = setup(async (_path, init) => {
+    const s = uiSetup(async (_path, init) => {
       if (JSON.parse(init.body as string).operation === 'bulk-preview')
         return opJsonV1(preview([1]));
       writes++;
@@ -472,10 +472,9 @@ describe('bulk preview and execution', () => {
     expect(await screen.findByText(/1 concluídos/)).toBeTruthy();
     expect(screen.getByRole('progressbar', { name: /Progresso da operação/ })).toBeTruthy();
     expect(screen.queryByText('SYNTHETIC BULK 1 · SYNTHETIC CLASS')).toBeNull();
-    s.controller.dispose();
   });
   it('asks the list to read again once when a run with writes stops, never per item', async () => {
-    const s = setup(async (_path, init) =>
+    const s = uiSetup(async (_path, init) =>
       JSON.parse(init.body as string).operation === 'bulk-preview'
         ? opJsonV1(preview([1, 2, 3], 3, { action: 'block' }))
         : committed(),
@@ -505,11 +504,10 @@ describe('bulk preview and execution', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(await screen.findByRole('button', { name: 'Bloquear acesso' })).toBeTruthy();
     expect(onCommitted).toHaveBeenCalledOnce();
-    s.controller.dispose();
   });
   it('prepares each clicked action directly and requires its own command before writing', async () => {
     const writes: string[] = [];
-    const s = setup(async (_path, init) => {
+    const s = uiSetup(async (_path, init) => {
       const body = JSON.parse(init.body as string);
       if (body.operation === 'bulk-preview')
         return opJsonV1(preview([1], 1, { action: body.action }));
@@ -545,6 +543,5 @@ describe('bulk preview and execution', () => {
     fireEvent.change(input, { target: { value: 'BLOQUEAR ACESSO' } });
     await act(async () => fireEvent.click(confirm));
     expect(writes).toEqual(['block']);
-    s.controller.dispose();
   });
 });

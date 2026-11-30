@@ -25,7 +25,7 @@ import { PhotoCatalogRepositoryV1 } from '../catalog-repository-v1';
 import { createPhotoRuntimeServiceV1 } from '../runtime-service-v1';
 import type { StudentWebpCodecV1 } from '../webp-codec-v1';
 import { servePhotoAdminV1 } from './admin-v1';
-import { PhotoStorageV1 } from '../storage-v1';
+import { readOnlyPhotoStorageV1 } from '../storage-v1';
 import { readAvatarBatchV1 } from '../avatar-batch-service-v1';
 import {
   PHOTO_AVATAR_BATCH_PATH_V1,
@@ -142,14 +142,9 @@ async function serveAvatarBatchV1(
   const batch = photoAvatarBatchRequestV1.parse(await readPhotoJsonV1(request, request.signal));
   // Read-only transport: any upload or removal attempted through it is refused. Bytes are kept in the
   // Worker's own cache by SHA-256, as in the Portal; each read is still authorized.
-  const storage = new PhotoStorageV1(
-    env.PHOTO_STORAGE_SERVICE_KEY,
-    async () => {
-      throw new PhotoWriteErrorV1('invalid');
-    },
-    fetch,
-    (globalThis as { caches?: { default?: Cache } }).caches?.default,
-  );
+  const storage = readOnlyPhotoStorageV1(env.PHOTO_STORAGE_SERVICE_KEY, async () => {
+    throw new PhotoWriteErrorV1('invalid');
+  });
   const images = await readAvatarBatchV1(
     batch.subjects,
     {

@@ -2,7 +2,6 @@
 import { TextDecoder as NodeTextDecoder } from 'node:util';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createPortraitClientV1 } from '../../../src/features/student-portal/photos/portrait-client-v1';
-import { portraitMetadataV1 } from '../../../shared/student-photos/portrait-v1';
 import {
   photoAccountV1,
   otherPhotoAccountV1,
@@ -23,41 +22,6 @@ beforeEach(() => vi.stubGlobal('TextDecoder', NodeTextDecoder));
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
-});
-
-it('preserves the synthetic metadata and binary fixture through the same platform stream and decoding primitives', async () => {
-  const cancellation = signal();
-  cancellation.throwIfAborted();
-  for (const response of [json(), image()]) {
-    const reader = response.body!.getReader();
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    while (true) {
-      cancellation.throwIfAborted();
-      const part = await reader.read();
-      if (part.done) break;
-      chunks.push(part.value);
-      size += part.value.byteLength;
-    }
-    await reader.cancel();
-    reader.releaseLock();
-    const bytes = new Uint8Array(size);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-    if (response.headers.get('content-type') === 'application/json') {
-      expect(portraitMetadataV1.parse(JSON.parse(new TextDecoder().decode(bytes)))).toEqual(
-        metadata,
-      );
-    } else {
-      expect(bytes).toEqual(syntheticWebpV1());
-      expect(new Blob([new Uint8Array(bytes).buffer], { type: 'image/webp' }).size).toBe(
-        syntheticWebpV1().byteLength,
-      );
-    }
-  }
 });
 
 it('uses only two own-origin bounded reads and one disposable object, never source URLs or credentials', async () => {

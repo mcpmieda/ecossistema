@@ -7,6 +7,9 @@ import {
 import { createLatestPortalRequestV1 } from '../../src/features/student-portal/shared/latest-request-v1';
 import { mockSecureJitterV1 } from './secure-jitter-fixture';
 
+// Automatic mode: cadence and notices. The ADM keeps it off (ADMIN_AUTOMATIC_READS_V1).
+const automatic = () => true;
+
 const dispose: Array<() => void> = [];
 beforeEach(() => {
   vi.useFakeTimers();
@@ -28,7 +31,13 @@ it('backs off displayed failures rather than retrying every thirty seconds, then
   const load = vi.fn(async () => {
     throw new Error('offline');
   });
-  dispose.push(subscribeLiveRefreshV1({ domains: ['portal'], refresh: () => reader.run(load) }));
+  dispose.push(
+    subscribeLiveRefreshV1({
+      automatic,
+      domains: ['portal'],
+      refresh: () => reader.run(load),
+    }),
+  );
   await vi.advanceTimersByTimeAsync(30_000);
   expect(load).toHaveBeenCalledTimes(1);
   await vi.advanceTimersByTimeAsync(30_000);

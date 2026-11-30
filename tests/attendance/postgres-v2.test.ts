@@ -197,8 +197,9 @@ afterAll(async () => {
 describe('frequency V2 private PostgreSQL service', () => {
   it("dates a collection and the Portal's today by the school's day, whatever zone the agenda keeps (BUG-054)", async () => {
     const [clock] = (
-      await pg.query<{ base: string; ahead: string; behind: string }>(
+      await pg.query<{ base: string; next: string; ahead: string; behind: string }>(
         `SELECT (clock_timestamp() AT TIME ZONE 'America/Bahia')::date::text AS base,
+        ((clock_timestamp() AT TIME ZONE 'America/Bahia')::date + 1)::text AS next,
         (clock_timestamp() AT TIME ZONE 'Pacific/Kiritimati')::date::text AS ahead,
         (clock_timestamp() AT TIME ZONE 'Pacific/Pago_Pago')::date::text AS behind`,
       )
@@ -224,18 +225,22 @@ describe('frequency V2 private PostgreSQL service', () => {
       },
       actor,
     );
-    // The agenda's tomorrow is refused; the school's today is accepted even where the agenda's
-    // day has not come yet.
-    const testDate = ahead ? clock!.ahead : clock!.base;
-    const input = collection({
-      observedAt: new Date(Date.now() - 5000).toISOString(),
-      rosterComplete: false,
-      coverage: [{ recordKey: 'r1', date: testDate, slots: [1], complete: false }],
-      marks: [],
+    // The school's tomorrow is refused and the school's today accepted, whichever day the agenda's
+    // zone is on.
+    const input = (date: string) =>
+      collection({
+        observedAt: new Date(Date.now() - 5000).toISOString(),
+        rosterComplete: false,
+        coverage: [{ recordKey: 'r1', date, slots: [1], complete: false }],
+        marks: [],
+      });
+    await expect(service.execute(input(clock!.next), actor)).rejects.toMatchObject({
+      code: 'source-invalid',
+      detail: 'coverage-after-capture',
     });
-    if (ahead)
-      await expect(service.execute(input, actor)).rejects.toMatchObject({ code: 'source-invalid' });
-    else await expect(service.execute(input, actor)).resolves.toMatchObject({ state: 'committed' });
+    await expect(service.execute(input(clock!.base), actor)).resolves.toMatchObject({
+      state: 'committed',
+    });
     expect((await portalRead()).today).toBe(clock!.base);
   });
   it('accepts small client clock skew, rejects larger future timestamps', async () => {
@@ -1698,22 +1703,40 @@ describe('frequency V2 private PostgreSQL service', () => {
     ]);
   });
   it('rejects future/year/slot/membership/duplicate and proven enrollment violations atomically', async () => {
-    for (const input of [
-      collection({ marks: [{ recordKey: 'r1', date: '2026-01-05', slot: 7 as 1, mark: 'X' }] }),
-      collection({ marks: [{ recordKey: 'wrong', date: '2026-01-05', slot: 1, mark: 'X' }] }),
-      collection({ observedAt: '2099-01-01T00:00:00Z' }),
-      collection({
-        coverage: [{ recordKey: 'r1', date: '2027-01-01', slots: [1], complete: true }],
-        marks: [],
-      }),
-      collection({
-        records: [
-          { recordKey: 'r1', originalName: 'ALUNA SINTETICA UM', originalClass: '6A' },
-          { recordKey: 'r1', originalName: 'ALUNA SINTETICA UM', originalClass: '6A' },
-        ],
-      }),
-    ])
-      await expect(service.execute(input, actor)).rejects.toBeDefined();
+    for (const [input, code, detail] of [
+      [
+        collection({ marks: [{ recordKey: 'r1', date: '2026-01-05', slot: 7 as 1, mark: 'X' }] }),
+        'invalid-request',
+        undefined,
+      ],
+      [
+        collection({ marks: [{ recordKey: 'wrong', date: '2026-01-05', slot: 1, mark: 'X' }] }),
+        'source-invalid',
+        'mark-unknown-record',
+      ],
+      [collection({ observedAt: '2099-01-01T00:00:00Z' }), 'source-invalid', 'observed-in-future'],
+      [
+        collection({
+          coverage: [{ recordKey: 'r1', date: '2027-01-01', slots: [1], complete: true }],
+          marks: [],
+        }),
+        'source-invalid',
+        'coverage-other-year',
+      ],
+      [
+        collection({
+          records: [
+            { recordKey: 'r1', originalName: 'ALUNA SINTETICA UM', originalClass: '6A' },
+            { recordKey: 'r1', originalName: 'ALUNA SINTETICA UM', originalClass: '6A' },
+          ],
+        }),
+        'source-invalid',
+        'duplicate-record',
+      ],
+    ] as const)
+      await expect(service.execute(input, actor)).rejects.toMatchObject(
+        detail ? { code, detail } : { code },
+      );
     await pg.exec("UPDATE gradebook.student_source_observation_v1 SET enrolled_at='2026-01-06'");
     await expect(service.execute(collection(), actor)).rejects.toMatchObject({
       code: 'source-invalid',
@@ -2131,10 +2154,10 @@ describe('frequency V2 private PostgreSQL service', () => {
           await tx.query(`SET LOCAL ROLE ${role}`);
           return tx.query('SELECT * FROM attendance.source_mark_v2');
         }),
-      ).rejects.toBeDefined();
+      ).rejects.toMatchObject({ code: '42501' });
     await expect(
       database.executeNative("UPDATE attendance.source_mark_v2 SET mark='J'", []),
-    ).rejects.toBeDefined();
+    ).rejects.toThrow('frequency-evidence-immutable');
   });
 
   it('a known computer status takes only the shared reset lock, never the year lock (issue #1426, 15)', async () => {

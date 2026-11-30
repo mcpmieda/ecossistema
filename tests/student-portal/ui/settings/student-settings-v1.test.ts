@@ -1,7 +1,7 @@
 import { createElement, StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudentSettingsV1 } from '../../../../src/features/student-portal-admin/settings/student-settings-v1';
 import { createPortalAdminClientV1 } from '../../../../src/features/student-portal-admin/shared/admin-client-v1';
 import { SYNTHETIC_ID_V1 } from '../../fixtures/contracts-fixtures-v1';
@@ -11,14 +11,12 @@ import type {
 } from '../../../../shared/student-portal-contracts/admin-v1';
 import type { EffectiveSettingsV1 } from '../../../../shared/student-portal-contracts/policy-v1';
 import { SETTINGS_CLASS_V1, SETTINGS_SCHOOL_V1, settingsFixtureV1 } from './fixtures-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
     status,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
 const base = { contractVersion: 1, requestId: SYNTHETIC_ID_V1 } as const;
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

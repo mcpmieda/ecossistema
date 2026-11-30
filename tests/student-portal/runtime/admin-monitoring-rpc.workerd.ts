@@ -27,7 +27,7 @@ beforeAll(async () => {
           },
           script: `export default { async fetch(request,env) {
         const input=await request.json();
-        try { return Response.json(await env[input.binding].monitoringCapacity(input.context)); }
+        try { return Response.json(await env[input.binding][input.method](input.context)); }
         catch { return new Response(null,{status:403}); }
       } }`,
         },
@@ -44,20 +44,27 @@ const authority = () => ({
   authenticatedAt: new Date().toISOString(),
   capability: 'platform.settings.read',
 });
-it('exposes capacity only on named ADM RPC and checks authority before missing database configuration', async () => {
-  const caller = await runtime.getWorker('caller');
-  const invoke = (binding: string, context: unknown) =>
-    caller.fetch('http://caller/', { method: 'POST', body: JSON.stringify({ binding, context }) });
-  for (const binding of ['SELF', 'DEFAULT'])
-    expect((await invoke(binding, authority())).status).toBe(403);
-  for (const bad of [{}, { ...authority(), tenantId: crypto.randomUUID() }])
-    expect((await invoke('ADMIN', bad)).status).toBe(403);
-  const allowed = await invoke('ADMIN', authority());
-  expect(allowed.status).toBe(200);
-  expect(await allowed.json()).toMatchObject({
-    version: 1,
-    source: 'postgresql',
-    state: 'unconfigured',
-    metrics: null,
-  });
-});
+it.each([
+  [
+    'monitoringCapacity',
+    { version: 1, source: 'postgresql', state: 'unconfigured', metrics: null },
+  ],
+  ['monitoringReview', { state: 'unconfigured', coverage: 'partial', hours: [], operations: [] }],
+])(
+  'exposes %s only on the named ADM RPC and checks authority before missing database configuration',
+  async (method, expected) => {
+    const caller = await runtime.getWorker('caller');
+    const invoke = (binding: string, context: unknown) =>
+      caller.fetch('http://caller/', {
+        method: 'POST',
+        body: JSON.stringify({ binding, method, context }),
+      });
+    for (const binding of ['SELF', 'DEFAULT'])
+      expect((await invoke(binding, authority())).status).toBe(403);
+    for (const bad of [{}, { ...authority(), tenantId: crypto.randomUUID() }])
+      expect((await invoke('ADMIN', bad)).status).toBe(403);
+    const allowed = await invoke('ADMIN', authority());
+    expect(allowed.status).toBe(200);
+    expect(await allowed.json()).toMatchObject(expected);
+  },
+);

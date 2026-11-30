@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useStudentSessionV1 } from '../../../../src/features/student-portal/auth/student-session-v1';
 import { PortalClientErrorV1 } from '../../../../src/features/student-portal/shared/transport-v1';
 import { SYNTHETIC_SELF_V1 } from '../../fixtures/contracts-fixtures-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 import { clientFixtureV1, NOW, SESSION } from './fixtures-v1';
 
 class SecuritySocket {
@@ -20,7 +19,6 @@ class SecuritySocket {
 }
 
 beforeEach(() => {
-  setupOperationsDomV1();
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   SecuritySocket.sockets = [];

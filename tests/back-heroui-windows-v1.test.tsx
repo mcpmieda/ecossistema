@@ -3,7 +3,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBackClosesOverlayV1 } from '../src/platform/back-closes-overlay-v1';
-import { useHistoryStepV1 } from '../src/shared/ui/history-step-v1';
+import { SETTLE_MS_V1, useHistoryStepV1 } from '../src/shared/ui/history-step-v1';
 
 const tick = (ms = 0) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 async function phoneBack() {
@@ -18,6 +18,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const parseTab = (value: unknown) =>
@@ -84,7 +85,7 @@ const panel = () => document.querySelector('[data-slot="drawer-dialog"]:not([dat
 describe('phone back with HeroUI windows v1', () => {
   it('closes a HeroUI side panel instead of undoing the tab chosen before it', async () => {
     render(<Screen />);
-    await tick(450);
+    await tick(SETTLE_MS_V1 + 50);
     act(() => screen.getByText('Notas').click());
     await tick(200);
     act(() => screen.getByText('Abrir aluno').click());
@@ -97,7 +98,7 @@ describe('phone back with HeroUI windows v1', () => {
 
   it('walks the steps inside the panel back one at a time before closing it', async () => {
     render(<Screen />);
-    await tick(450);
+    await tick(SETTLE_MS_V1 + 50);
     act(() => screen.getByText('Notas').click());
     await tick(200);
     act(() => screen.getByText('Abrir aluno').click());
@@ -117,7 +118,7 @@ describe('phone back with HeroUI windows v1', () => {
 
   it('the button at the bottom takes the same step back as the one at the top', async () => {
     render(<Screen />);
-    await tick(450);
+    await tick(SETTLE_MS_V1 + 50);
     act(() => screen.getByText('Abrir aluno').click());
     await waitFor(() => expect(panel()).not.toBeNull());
     act(() => screen.getByText('Ver trimestre').click());
@@ -132,7 +133,7 @@ describe('phone back with HeroUI windows v1', () => {
 
   it('closing with Fechar leaves the history as it was before the panel', async () => {
     render(<Screen />);
-    await tick(450);
+    await tick(SETTLE_MS_V1 + 50);
     const length = window.history.length;
     act(() => screen.getByText('Abrir aluno').click());
     await waitFor(() => expect(panel()).not.toBeNull());
@@ -148,7 +149,7 @@ describe('phone back with HeroUI windows v1', () => {
 describe('phone back without entries Chrome would skip v1', () => {
   it('each step inside the panel gets its entry at the tap, and back never adds one', async () => {
     render(<Screen />);
-    await tick(450);
+    await tick(SETTLE_MS_V1 + 50);
     act(() => screen.getByText('Notas').click());
     await tick(200);
     act(() => screen.getByText('Abrir aluno').click());
@@ -165,7 +166,7 @@ describe('phone back without entries Chrome would skip v1', () => {
     expect(panel()).not.toBeNull();
     await phoneBack();
     await waitFor(() => expect(panel()).toBeNull());
-    await tick(450);
+    await tick(SETTLE_MS_V1 + 50);
     expect(screen.getByTestId('tab').textContent).toBe('notes');
     // Going back added nothing: an entry added without a tap is one Chrome skips later.
     expect(push).not.toHaveBeenCalled();
@@ -173,7 +174,7 @@ describe('phone back without entries Chrome would skip v1', () => {
 
   it("the panel's own Voltar takes the step's entry away", async () => {
     render(<Screen />);
-    await tick(450);
+    await tick(SETTLE_MS_V1 + 50);
     act(() => screen.getByText('Abrir aluno').click());
     await waitFor(() => expect(panel()).not.toBeNull());
     await tick(50);
@@ -190,13 +191,12 @@ describe('phone back without entries Chrome would skip v1', () => {
   it("with the browser's activation state, a change without a new tap adds no entry", async () => {
     vi.stubGlobal('navigator', { ...navigator, userActivation: { isActive: true } });
     render(<Screen />);
-    await tick(450);
+    await tick(SETTLE_MS_V1 + 50);
     const push = vi.spyOn(window.history, 'pushState');
     act(() => screen.getByText('Notas').click());
     await tick(200);
     // No real tap was counted here (a synthetic click is not trusted): the step replaced the entry.
     expect(push).not.toHaveBeenCalled();
     expect(screen.getByTestId('tab').textContent).toBe('notes');
-    vi.unstubAllGlobals();
   });
 });

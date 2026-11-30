@@ -7,7 +7,6 @@ import {
 } from '../../../src/features/student-portal-admin/accounts/accounts-values-v1';
 import { birthStateLabelV1 } from '../../../src/features/student-portal-admin/accounts/record-birth-v1';
 import { LiveRefreshAutomaticV1Provider } from '../../../src/shared/live-data/live-refresh-scope-v1';
-import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
 import { accountsMockV1 } from '../ui/accounts/fixtures-v1';
 
 vi.mock('../../../src/features/student-photos/student-photo-panel-v1', () => ({
@@ -15,7 +14,6 @@ vi.mock('../../../src/features/student-photos/student-photo-panel-v1', () => ({
 }));
 
 beforeEach(() => {
-  setupOperationsDomV1();
   vi.useFakeTimers();
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
 });

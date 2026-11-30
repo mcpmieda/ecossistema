@@ -54,11 +54,9 @@ describe('server-side teacher workbook preparation', () => {
       lastModified: 0,
       xlsx,
     });
-    // Before BN-DEC-045 the whole file is blocked; with it, only that grade and its AM are held.
-    if (prepared.outcome !== 'ready') {
-      expect(prepared.outcome).toBe('blocked');
-      return;
-    }
+    // BN-DEC-045: only that grade and its AM are held; the file is still prepared.
+    expect(prepared.outcome).toBe('ready');
+    if (prepared.outcome !== 'ready') throw new Error('unexpected');
     expect(JSON.stringify(prepared.request)).not.toContain('-1000');
     expect(JSON.stringify(prepared.request)).toContain('["u"]');
   });

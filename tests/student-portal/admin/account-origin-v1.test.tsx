@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AccountDetailV1 } from '../../../src/features/student-portal-admin/accounts/account-detail-v1';
 import { originLinesV1 } from '../../../src/features/student-portal-admin/accounts/record-origin-v1';
 import { LiveRefreshAutomaticV1Provider } from '../../../src/shared/live-data/live-refresh-scope-v1';
-import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
 import { accountJsonV1, accountsMockV1, ACCOUNT_META_V1 } from '../ui/accounts/fixtures-v1';
 
 vi.mock('../../../src/features/student-photos/student-photo-panel-v1', () => ({
@@ -11,7 +10,6 @@ vi.mock('../../../src/features/student-photos/student-photo-panel-v1', () => ({
 }));
 
 beforeEach(() => {
-  setupOperationsDomV1();
   vi.useFakeTimers();
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
 });

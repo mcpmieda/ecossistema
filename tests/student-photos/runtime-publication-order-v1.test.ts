@@ -49,8 +49,8 @@ vi.mock('../../server/student-photos/catalog-repository-v1', async (importOrigin
     },
   };
 });
-vi.mock('../../server/student-photos/storage-v1', () => ({
-  PhotoStorageV1: class {
+vi.mock('../../server/student-photos/storage-v1', () => {
+  class PhotoStorageV1 {
     async upload() {
       throw new Error('already-uploaded');
     }
@@ -61,8 +61,9 @@ vi.mock('../../server/student-photos/storage-v1', () => ({
       controls.trace.push('remove');
       if (controls.cleanupFails) throw new Error('synthetic-etag-conflict');
     }
-  },
-}));
+  }
+  return { PhotoStorageV1, readOnlyPhotoStorageV1: () => new PhotoStorageV1() };
+});
 const context = { actorId: ACTOR, studentUid: STUDENT };
 beforeEach(() => {
   controls.trace.length = 0;

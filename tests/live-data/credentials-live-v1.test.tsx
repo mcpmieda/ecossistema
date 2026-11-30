@@ -5,28 +5,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mockSecureJitterV1 } from './secure-jitter-fixture';
 import { StudentAccountsV1 } from '../../src/features/student-portal-admin/accounts/student-accounts-v1';
 import { notifyLiveChangeV1 } from '../../src/shared/live-data/live-refresh-v1';
+import { LiveRefreshAutomaticV1Provider } from '../../src/shared/live-data/live-refresh-scope-v1';
 import { QR_CLASS_V1, qrMockV1 } from '../student-portal/ui/credentials/fixtures-v1';
 
 beforeEach(() => {
-  Object.defineProperty(Element.prototype, 'getAnimations', {
-    configurable: true,
-    value: () => [],
-  });
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
 });
@@ -46,7 +28,13 @@ it.each([0, 0.999])(
       recoveryReady: false,
     };
     const { renderArtifact: _synthetic, ...props } = mock.props;
-    render(createElement(StudentAccountsV1, { ...props, scope: QR_CLASS_V1 }));
+    // As in the ADM (ADMIN_AUTOMATIC_READS_V1 = false): no read on notices, only on focus.
+    render(
+      createElement(LiveRefreshAutomaticV1Provider, {
+        enabled: false,
+        children: createElement(StudentAccountsV1, { ...props, scope: QR_CLASS_V1 }),
+      }),
+    );
     await screen.findByRole('button', { name: 'Abrir ficha de SYNTHETIC PRINT 001' });
     const qrBoxes = () => screen.getAllByRole('checkbox', { name: /^Selecionar para QR/ });
     const checkbox = qrBoxes()[0]!;
@@ -59,6 +47,12 @@ it.each([0, 0.999])(
     const delay = 250 + jitter;
     mock.accounts[0]!.firstAccess = { state: 'ready', qrIssued: true, recoveryReady: true };
     act(() => notifyLiveChangeV1('portal'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(delay + 1_000);
+    });
+    expect(qrBoxes()[0]).toBe(checkbox);
+    expect((checkbox as HTMLInputElement).disabled).toBe(true);
+    act(() => window.dispatchEvent(new Event('focus')));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(delay - 1);
     });

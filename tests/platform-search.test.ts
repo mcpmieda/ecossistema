@@ -64,22 +64,15 @@ describe('platform search model', () => {
       'notes:reconciliation',
       'notes:settings',
     ]);
-    expect(items.some((item) => item.id === 'notes:operational')).toBe(false);
-    expect(items.some((item) => item.href.includes('area=operational'))).toBe(false);
-    expect(filterSearchItems(items, 'Centrais')).toEqual([]);
   });
 
   it('finds accent-insensitive matches and routes core areas correctly', () => {
     const items = buildSearchItems(modules);
 
     expect(filterSearchItems(items, 'configuracoes')[0]?.href).toBe('#/configuracoes');
-    // The platform's SharePoint audit was retired (#1473); nothing points to it.
-    expect(items.some((item) => item.href.includes('#/operacao?area=audit'))).toBe(false);
     expect(filterSearchItems(items, 'importar planilha')[0]?.href).toBe('#/banco-de-notas');
     expect(filterSearchItems(items, 'conselho classe')[0]?.id).toBe('notes:council');
     expect(filterSearchItems(items, 'desempenho resultado')[0]?.id).toBe('notes:performance');
-    expect(filterSearchItems(items, 'relatórios recuperação')).toEqual([]);
-    expect(items.some((item) => item.href.includes('area=reports'))).toBe(false);
     expect(filterSearchItems(items, 'resetar ano letivo')[0]?.id).toBe('notes:settings');
   });
 

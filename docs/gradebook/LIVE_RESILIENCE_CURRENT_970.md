@@ -32,7 +32,7 @@ O aviso não transporta nota, nome, nascimento, QR, senha ou payload acadêmico.
 | causas BN → outbox | `tests/student-portal/persistence/live-coverage-839.test.ts` | PROVADO EM TESTE |
 | replay do mesmo evento não duplica | `live-coverage-839.test.ts` | PROVADO EM TESTE |
 | roteamento admin/aluno por causa (0011/0017) | `live-coverage-839.test.ts` | HISTÓRICO: retirado pela ENX-003/0044 |
-| só aviso de segurança do aluno entra no outbox (0044) | `tests/student-portal/security/security-outbox-1102.test.ts` | PROVADO EM TESTE (0044 ainda não aplicada) |
+| só aviso de segurança do aluno entra no outbox (0044) | `tests/student-portal/admin/security-outbox-1102.postgres.ts` | PROVADO EM POSTGRESQL LOCAL |
 | login/login-failed não viram mudança de dados | `live-coverage-839.test.ts` | PROVADO EM TESTE |
 | claim/ack/retry com postgres.js real | `tests/student-portal/runtime/live-delivery-839.postgres.ts` | PROVADO EM POSTGRESQL LOCAL |
 | drainers concorrentes/lease | `live-delivery-839.postgres.ts` | PROVADO EM POSTGRESQL LOCAL |
@@ -43,10 +43,11 @@ O aviso não transporta nota, nome, nascimento, QR, senha ou payload acadêmico.
 | expectedVersion original permanece | `draft-and-cadence-839.test.tsx` | PROVADO EM TESTE |
 | área oculta pausa scheduler sem desmontar draft | `tests/live-data/live-refresh-scope-839.test.tsx` | PROVADO EM TESTE |
 | formulário sujo/operação ativa bloqueia refresh | `live-refresh-scope-839.test.tsx` | PROVADO EM TESTE |
-| fallback interativo 30s preservado | `tests/live-data/read-resilience-839.test.ts` | PROVADO EM TESTE |
-| analytics pesado pode usar 120s | `read-resilience-839.test.ts` + configuração explícita | PROVADO EM TESTE |
-| falha aplica cooldown/backoff até 5min | `read-resilience-839.test.ts` | PROVADO EM TESTE |
-| aviso de commit antecipa polling | `read-resilience-839.test.ts` | PROVADO EM TESTE |
+| modo automático (desligado no ADM por `ADMIN_AUTOMATIC_READS_V1`): cadência interativa de 30s | `tests/live-data/read-resilience-839.test.ts` | PROVADO EM TESTE |
+| modo automático: analytics pesado pode usar 120s | `read-resilience-839.test.ts` + configuração explícita | PROVADO EM TESTE |
+| modo automático: falha aplica cooldown/backoff até 5min | `read-resilience-839.test.ts` | PROVADO EM TESTE |
+| modo automático: aviso de commit antecipa a leitura | `read-resilience-839.test.ts` | PROVADO EM TESTE |
+| ADM sem relógio e sem leitura por aviso; relê ao voltar à janela | `tests/live-data/administrative-shell-839.test.tsx`, `tests/live-data/credentials-live-v1.test.tsx` | PROVADO EM TESTE |
 | fan-out local ~600 sockets | `LIVE_DATA_V1.md` / workerd | SINTÉTICO, NÃO PRODUÇÃO |
 
 ## Invariantes preservadas
@@ -55,8 +56,7 @@ O aviso não transporta nota, nome, nascimento, QR, senha ou payload acadêmico.
 - CAS/`expectedVersion` continua decidindo conflito real;
 - `idempotencyKey` continua pertencendo ao comando original;
 - um evento live não altera draft;
-- uma conexão live não elimina fallback de leitura;
-- não há polling zero prometido;
+- no ADM a leitura automática fica desligada: a tela relê ao voltar à janela ou por ação do usuário;
 - resposta atrasada pode ser descartada pelo reader sem reverter estado mais novo;
 - troca/perda de identidade encerra o escopo anterior;
 - falha de live degrada para recuperação periódica, não para dado inventado.

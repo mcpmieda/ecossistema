@@ -86,6 +86,8 @@ it('uses the imported revision for direct removal', async () => {
     expectedRevision: revision,
   });
   expect(spies.save.mock.calls[0]?.[2]).toBeNull();
+  await waitFor(() => expect(screen.queryByText('Processando foto…')).toBeNull());
+  expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
 });
 it('opens the file picker directly for a student without a photo, then the editor with the choice', async () => {
   const user = userEvent.setup();

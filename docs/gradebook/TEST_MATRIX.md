@@ -64,7 +64,7 @@ Todo teste versionado usa dados sintéticos ou anonimizados. Arquivos reais são
 ## CELL — Semântica de célula
 
 - `CELL-001`: vazio é ausência, não zero.
-- `CELL-002`: `0,1` manual preserva origem e vale zero semanticamente.
+- `CELL-002`: `0,1` manual é nota decimal comum (#837); evidência: `tests/gradebook/source/synthetic-source.test.ts`.
 - `CELL-003`: zero manual legado permanece zero real.
 - `CELL-004`: número positivo manual é lançamento.
 - `CELL-005`: número negativo é preservado e auditado.

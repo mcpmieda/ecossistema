@@ -40,27 +40,7 @@ vi.mock(
     };
   },
 );
-function setupAccountsDomV1() {
-  Object.defineProperty(Element.prototype, 'getAnimations', {
-    configurable: true,
-    value: () => [],
-  });
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-}
+function setupAccountsDomV1() {}
 // The record's QR code tab holds "Mudar QR" (10/11/2026): a minimal tab with the same action.
 const QR_SLOTS_V1 = {
   credentials: (context: AccountSlotContextV1) =>

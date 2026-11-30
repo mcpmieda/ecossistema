@@ -23,8 +23,10 @@ export const readContextV2 = () => ({
   authenticatedAt: new Date().toISOString(),
   capability: 'platform.settings.read' as const,
 });
-export function readApiV2(sql: StudentPortalPostgresSqlV1) {
+/** scopedPublication: true is production (PORTAL_PUBLICATION_MODE scoped-v2); off is the fallback. */
+export function readApiV2(sql: StudentPortalPostgresSqlV1, { scopedPublication = false } = {}) {
   return new PortalAdminApiV1(sql, {
+    scopedPublication,
     tenantId: READ_TENANT_V2,
     cursorSecret: 'synthetic-admin-read-746-cursor-secret-'.repeat(3),
     cryptoPort: new PortalCryptoV1(

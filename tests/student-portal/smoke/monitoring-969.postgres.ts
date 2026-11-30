@@ -7,17 +7,10 @@ import {
   type PortalMonitorSampleV1,
 } from '../../../shared/system-health-v1';
 import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
 // This suite owns its disposable database; no existing schema or production fallback is used.
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Monitoring #969 requires disposable local PostgreSQL.');
+const target = portalTestDatabaseUrlV1('Monitoring #969 requires disposable local PostgreSQL.');
 const databaseName = 'portal969_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
 const clients: ReturnType<typeof postgres>[] = [];

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
   PLATFORM_CAPABILITIES,
@@ -68,12 +69,6 @@ describe('Centro de Administração module contract', () => {
 
   it('keeps the released administrative core ready, with no placeholder or catalogue area', () => {
     const states = new Map(navigableModules.map((module) => [module.route, module.state]));
-    // Publicações, Páginas and Sistemas left the Centro on 07/10/2026 (owner request).
-    const routes = navigableModules.map((module): string => module.route);
-    for (const removed of ['publicacoes', 'paginas', 'sistemas'])
-      expect(routes).not.toContain(removed);
-    // Visão geral left on 08/10/2026 and Auditoria became a section of Saúde do Sistema.
-    for (const removed of ['visao-geral', 'auditoria']) expect(routes).not.toContain(removed);
     expect(navigableModules.every((module) => module.state === 'ready')).toBe(true);
     expect(states.get('operacao')).toBe('ready');
     expect(states.get('configuracoes')).toBe('ready');

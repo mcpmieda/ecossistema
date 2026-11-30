@@ -96,17 +96,16 @@ it.each([
   expect((await handleSystemHealthRequestV1(request(body), env))?.status).toBe(400);
   expect(monitoringHistory).not.toHaveBeenCalled();
 });
-const invalidHeaders: Record<string, string>[] = [
-  { Origin: 'https://untrusted.invalid' },
-  { Cookie: '' },
-  { Cookie: `${SESSION_COOKIE}=a; ${SESSION_COOKIE}=b` },
-  { 'x-forwarded-host': 'untrusted.invalid' },
-];
-it.each(invalidHeaders)('preserves the origin and cookie boundary', async (headers) => {
+it('passes through the shared origin and cookie guard', async () => {
   const { env, monitoringHistory } = fixture();
   expect(
-    (await handleSystemHealthRequestV1(request(undefined, headers), env))?.status,
-  ).toBeGreaterThanOrEqual(400);
+    (
+      await handleSystemHealthRequestV1(
+        request(undefined, { Origin: 'https://untrusted.invalid' }),
+        env,
+      )
+    )?.status,
+  ).toBe(403);
   expect(monitoringHistory).not.toHaveBeenCalled();
 });
 it('keeps an older backend unconfigured and does not echo malformed responses', async () => {

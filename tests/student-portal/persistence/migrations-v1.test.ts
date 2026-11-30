@@ -169,6 +169,23 @@ describe('student_portal additive schema and ACL', () => {
     await expect(
       pg.exec('DELETE FROM gradebook.aluno WHERE id=1 AND ano=2026'),
     ).rejects.toMatchObject({ code: '23503' });
+    // The year reset guard sees the live link through its function, never the Portal tables.
+    await pg.exec('SET ROLE gradebook_app');
+    try {
+      const guard = (
+        await pg.query<{ linked_count: bigint; state: string; portal_link_revision: string }>(
+          'SELECT * FROM student_portal.inspect_year_reset_guard_v1(2026::smallint)',
+        )
+      ).rows[0]!;
+      expect(Number(guard.linked_count)).toBe(1);
+      expect(guard.state).toBe('portal-linked-accounts');
+      expect(guard.portal_link_revision).toMatch(/^[a-f0-9]{32}:[1-9][0-9]{0,19}$/u);
+      await expect(pg.query('SELECT * FROM student_portal.account')).rejects.toMatchObject({
+        code: '42501',
+      });
+    } finally {
+      await pg.exec('RESET ROLE');
+    }
 
     await pg.exec(`INSERT INTO student_portal.link_closure
       (account_id,academic_year,gradebook_student_id,closed_at,version)
@@ -216,11 +233,20 @@ describe('student_portal additive schema and ACL', () => {
 
   it('exposes only narrow integration functions to gradebook_app and records an idempotent revision', async () => {
     const privileges = (
-      await pg.query<{ revision_execute: boolean; guard_execute: boolean }>(`SELECT
+      await pg.query(`SELECT
       has_function_privilege('gradebook_app','student_portal.record_gradebook_change_v1(uuid,smallint,text,boolean,integer[],timestamptz)','EXECUTE') AS revision_execute,
-      has_function_privilege('gradebook_app','student_portal.inspect_year_reset_guard_v1(smallint)','EXECUTE') AS guard_execute`)
+      has_function_privilege('gradebook_app','student_portal.inspect_year_reset_guard_v1(smallint)','EXECUTE') AS guard_execute,
+      has_schema_privilege('gradebook_app','student_portal','USAGE') AS schema_usage,
+      has_table_privilege('gradebook_app','student_portal.account','SELECT') AS account_select,
+      has_table_privilege('gradebook_app','student_portal.account','INSERT') AS account_insert`)
     ).rows[0];
-    expect(privileges).toEqual({ revision_execute: true, guard_execute: true });
+    expect(privileges).toEqual({
+      revision_execute: true,
+      guard_execute: true,
+      schema_usage: true,
+      account_select: false,
+      account_insert: false,
+    });
     const before = (
       await pg.query<{ academic_counter: number; reset_counter: number }>(
         `SELECT academic_counter::integer,reset_counter::integer FROM student_portal.academic_revision WHERE academic_year=2026`,

@@ -39,7 +39,7 @@ export async function readAdminV2(
   requestId: string,
   now: Date,
   cursor: AdminCursorV1,
-  pendingSealWrites?: SealCacheWriteV1[],
+  pendingSealWrites: SealCacheWriteV1[],
 ) {
   if (query.operation === 'closing-preview') return readClosingPreviewV2(tx, query, requestId, now);
   if (query.operation === 'account-origin') return readAccountOriginV1(tx, query, requestId, now);

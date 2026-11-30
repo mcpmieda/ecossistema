@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { GradebookSettingsPageV1 } from '../../../src/features/gradebook/settings/gradebook-settings-page-v1';
@@ -8,7 +8,6 @@ import {
   GradebookYearContext,
   type GradebookYearContextValue,
 } from '../../../src/platform/gradebook-year-context';
-import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 
 const COUNTS = {
   academicYear: 1,
@@ -68,7 +67,6 @@ function stubFetch(reset: (request: { operation: string; year: number }) => Prom
   );
 }
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

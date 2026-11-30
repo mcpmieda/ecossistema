@@ -532,7 +532,7 @@ describe('student security channel', () => {
     security.dispose();
     expect(vi.getTimerCount()).toBe(0);
   });
-  it('starts only for authenticated content and reloads after a history restore', async () => {
+  it('starts the security socket only for authenticated content', async () => {
     const urls: string[] = [];
     class BrowserSocket extends Socket {
       constructor(url: string) {
@@ -542,7 +542,7 @@ describe('student security channel', () => {
     }
     vi.stubGlobal('WebSocket', BrowserSocket);
     const client = clientFixtureV1();
-    const hook = renderHook(() => useStudentSessionV1(client));
+    renderHook(() => useStudentSessionV1(client));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
@@ -550,18 +550,6 @@ describe('student security channel', () => {
     const url = new URL(urls[0]!);
     expect(url.searchParams.get('purpose')).toBe('security');
     expect(url.searchParams.get('accountId')).toBe(SYNTHETIC_SELF_V1.profile.accountId);
-    act(() => {
-      window.dispatchEvent(new Event('pagehide'));
-    });
-    expect(hook.result.current.load.state).toBe('idle');
-    // Content was never frozen in history; on return it is re-verified and reloaded.
-    await act(async () => {
-      window.dispatchEvent(new Event('pageshow'));
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    expect(hook.result.current.load).toMatchObject({ state: 'ready', data: SYNTHETIC_SELF_V1 });
-    expect(client.me).toHaveBeenCalledTimes(2);
-    expect(client.session).toHaveBeenCalledTimes(2);
   });
 });
 

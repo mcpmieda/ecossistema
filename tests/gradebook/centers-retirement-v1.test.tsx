@@ -21,8 +21,12 @@ vi.mock('../../src/features/gradebook/import/import-panel', () => ({
     <input aria-label="Importação sintética" defaultValue="lote em andamento" />
   ),
 }));
+const auditFailure = vi.hoisted(() => ({ fail: false }));
 vi.mock('../../src/features/gradebook/audit-workspace/gradebook-audit-surface', () => ({
-  GradebookAuditSurface: () => <span>Auditoria sintética</span>,
+  GradebookAuditSurface: () => {
+    if (auditFailure.fail) throw new Error('synthetic-audit-failure');
+    return <span>Auditoria sintética</span>;
+  },
 }));
 vi.mock('../../src/features/gradebook/performance/relational-performance-page-v2', () => ({
   RelationalPerformancePageV2: () => <span>Desempenho sintético</span>,
@@ -118,4 +122,18 @@ describe('retirada da superfície Centrais', () => {
       expect(window.location.hash).toBe(`#/painel-do-aluno?area=${retired}`);
     },
   );
+});
+
+it('keeps a failing area isolated with a way back to the Importação', async () => {
+  auditFailure.fail = true;
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  try {
+    window.history.replaceState(null, '', '#/banco-de-notas?area=audit');
+    render(<GradebookWorkspaceShell />);
+    expect(await screen.findByRole('button', { name: 'Voltar à Importação' })).toBeTruthy();
+    expect(screen.getByRole('alert')).toBeTruthy();
+  } finally {
+    auditFailure.fail = false;
+    quiet.mockRestore();
+  }
 });

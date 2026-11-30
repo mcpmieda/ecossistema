@@ -4,6 +4,7 @@ import {
   createPortalStatusClientV1,
   PortalClosedNoticeV1,
   PortalSignedInNoticesV1,
+  syncPortalClockV1,
   usePortalNoticesV1,
   type PortalStatusClientV1,
 } from '../../../../src/features/student-portal/shell/portal-notices-v1';
@@ -17,6 +18,10 @@ const base: PortalNoticesV1 = {
 };
 afterEach(() => {
   cleanup();
+  // A test that learned the server clock must not shift the next one's countdown: with the
+  // clock frozen, both readings agree to the millisecond and the offset returns to exactly zero.
+  vi.useFakeTimers();
+  syncPortalClockV1(new Date().toISOString());
   vi.useRealTimers();
   localStorage.clear();
 });
@@ -102,7 +107,6 @@ it('remembers "Entendi" on this device for that closing only', () => {
   expect(screen.getByText('Lançamento de notas encerrado')).toBeTruthy();
 });
 
-// Last on purpose: it teaches the module the server clock for the rest of the file.
 it('counts down on the server clock, not on a wrong phone clock', async () => {
   vi.useFakeTimers({ now: Date.parse('2026-10-01T12:00:00-03:00') });
   const read: PortalStatusClientV1 = () =>

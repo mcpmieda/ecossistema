@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { learningFixtureV1 } from './learning-fixture-v1';
-import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 import { PerformanceAnalyticsWorkspaceV6 } from '../../../src/features/gradebook/performance/performance-analytics-workspace-v6';
 import {
   AnalyticsCompositionV6,
@@ -24,7 +23,6 @@ import { performanceAnalysisRequestSchemaV3 } from '../../../shared/gradebook-co
 import { performanceTermComparisonRequestSchemaV4 } from '../../../shared/gradebook-contracts/performance/performance-term-comparison-v4';
 import type { PerformanceDashboardV5 } from '../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

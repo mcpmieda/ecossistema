@@ -6,7 +6,6 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ClassTabsV1 } from '../../../src/shared/ui/class-tabs-v1';
-import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
 
 const items = Array.from({ length: 15 }, (_, index) => ({
   id: index + 1,
@@ -14,7 +13,6 @@ const items = Array.from({ length: 15 }, (_, index) => ({
 }));
 let stylesheet: HTMLStyleElement;
 beforeEach(() => {
-  setupOperationsDomV1();
   stylesheet = document.createElement('style');
   // Reproduce the upstream full-width tab before applying the actual application rules.
   // This is a native DOM/selector regression, not a browser geometry measurement.

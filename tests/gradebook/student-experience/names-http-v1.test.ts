@@ -13,15 +13,7 @@ const env = {
   ...testEnv,
   RUNTIME_ENVIRONMENT: 'local',
   GRADEBOOK_STORAGE_PROVIDER: 'postgres',
-  GRADEBOOK_DATABASE: {
-    transaction,
-    prepare: () => {
-      throw new Error('outside-transaction');
-    },
-    exec: () => {
-      throw new Error('outside-transaction');
-    },
-  },
+  GRADEBOOK_DATABASE: { transaction },
 } as unknown as RuntimeEnv;
 async function request(
   role: 'ADMINISTRADOR' | 'PROFESSOR' | null,

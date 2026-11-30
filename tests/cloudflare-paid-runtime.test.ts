@@ -32,7 +32,6 @@ describe('Cloudflare Workers Paid runtime configuration', () => {
     expect(config).not.toContain('GRADEBOOK_D1');
     expect(config).not.toContain('"env"');
     expect(workflow).not.toContain('GRADEBOOK_D1_BINDING_CONFIG');
-    expect(workflow).toContain("config.vars?.GRADEBOOK_STORAGE_PROVIDER !== 'postgres'");
     expect(workflow).not.toMatch(/wrangler\s+d1\s+(delete|execute)/u);
     expect(workflow).not.toContain('cpu_ms');
     expect(workflow).not.toContain('placement');

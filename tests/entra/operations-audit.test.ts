@@ -672,33 +672,24 @@ describe('Entra operations read-only audit', () => {
       async () => new Response('provider-secret-body-MUST_NOT_LEAK', { status: 403 }),
     );
 
-    await expect(
-      auditEntraOperations({
-        accessToken: TOKEN,
-        webApplicationObjectId: WEB_OBJECT,
-        graphApplicationObjectId: GRAPH_OBJECT,
-        operationsClientId: OPS_APP_ID,
-        fetcher,
-      }),
-    ).rejects.toEqual(
+    const error = await auditEntraOperations({
+      accessToken: TOKEN,
+      webApplicationObjectId: WEB_OBJECT,
+      graphApplicationObjectId: GRAPH_OBJECT,
+      operationsClientId: OPS_APP_ID,
+      fetcher,
+    }).then(
+      () => null,
+      (cause: unknown) => cause,
+    );
+    expect(error).toEqual(
       expect.objectContaining<Partial<EntraOperationsAuditError>>({
         name: 'EntraOperationsAuditError',
         status: 403,
       }),
     );
-
-    try {
-      await auditEntraOperations({
-        accessToken: TOKEN,
-        webApplicationObjectId: WEB_OBJECT,
-        graphApplicationObjectId: GRAPH_OBJECT,
-        operationsClientId: OPS_APP_ID,
-        fetcher,
-      });
-    } catch (error) {
-      expect(String(error)).not.toContain(TOKEN);
-      expect(String(error)).not.toContain('MUST_NOT_LEAK');
-    }
+    expect(String(error)).not.toContain(TOKEN);
+    expect(String(error)).not.toContain('MUST_NOT_LEAK');
   });
 
   it('reports the failed stage of a transport error and frees refused response bodies', async () => {

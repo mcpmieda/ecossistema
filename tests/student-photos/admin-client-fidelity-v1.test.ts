@@ -35,7 +35,7 @@ describe('preview source and selected quality fidelity', () => {
     const fetcher = vi.fn<typeof fetch>(async () => Response.json(result));
     await expect(
       createPhotoAdminClientV1(fetcher).preview(subject, command, qualities, images(), signal()),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: 'conflict' });
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
   it('checks against frozen request bytes rather than caller buffers changed during the request', async () => {

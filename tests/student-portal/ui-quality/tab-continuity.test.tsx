@@ -1,6 +1,6 @@
 import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { StudentPortalApp } from '../../../src/student-portal/app';
 import { usePortalAdminIdentityV1 } from '../../../src/features/student-portal-admin/shared/admin-identity-v1';
 import { StudentPortalAdminPage } from '../../../src/features/student-portal-admin/student-portal-admin-page';
@@ -8,7 +8,6 @@ import { ReconciliationSurfaceV1 } from '../../../src/features/student-portal-ad
 import { PortalClientErrorV1 } from '../../../src/features/student-portal/shared/transport-v1';
 import { SYNTHETIC_QR_V1 } from '../fixtures/contracts-fixtures-v1';
 import { clientFixtureV1 } from '../ui/auth/fixtures-v1';
-import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
 import {
   CLASS_CATALOG_PATH_V1,
   classCatalogV1,
@@ -17,7 +16,6 @@ import {
 } from '../ui/overview/fixtures-v1';
 import { emptyReconciliationReadV1 } from '../ui/accounts/fixtures-v1';
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

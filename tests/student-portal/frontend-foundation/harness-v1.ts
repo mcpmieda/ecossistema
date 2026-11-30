@@ -33,9 +33,8 @@ export const portalEdgeRuntimeV1 = {
   },
 };
 
-/** Test-only workerd composition: real bundles/assets, optional restricted disposable PostgreSQL. */
-export async function createPortalFrontendHarnessV1(databaseUrl?: string) {
-  const database = databaseUrl === undefined ? undefined : localPortalDatabaseV1(databaseUrl);
+/** Test-only workerd composition: real bundles and assets, no database. */
+export async function createPortalFrontendHarnessV1() {
   const config = JSON.parse(readFileSync('wrangler.student-portal.jsonc', 'utf8'));
   const runtime = new Miniflare(
     convertV4MiniflareOptions({
@@ -57,7 +56,6 @@ export async function createPortalFrontendHarnessV1(databaseUrl?: string) {
           scriptPath: 'node_modules/.cache/student-portal/index.js',
           compatibilityDate: config.compatibility_date,
           compatibilityFlags: config.compatibility_flags,
-          ...(database ? { hyperdrives: { PORTAL_DB: database } } : {}),
           bindings: {
             ...config.env.production.vars,
             PORTAL_ADMIN_TENANT_ID: '22222222-2222-4222-8222-222222222222',

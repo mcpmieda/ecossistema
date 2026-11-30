@@ -4,14 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { StudentPortalWorkspaceV1 } from '../../../../src/features/student-portal/workspace/student-workspace-v1';
 import { gradesFixtureV1 } from '../grades/fixtures-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 
 /*
  * Review 13/11/2026: A8 (N/C and R/R on a recovery), A10 (scroll on Boletim ⇄ Disciplina), A16
  * (meter percent in integers) and A17 (a drop of exactly 10 points).
  */
 beforeEach(() => {
-  setupOperationsDomV1();
   window.history.replaceState(null, '', window.location.href);
 });
 afterEach(() => {

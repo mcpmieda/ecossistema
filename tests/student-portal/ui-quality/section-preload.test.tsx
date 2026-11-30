@@ -1,8 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { StudentPortalAdminPage } from '../../../src/features/student-portal-admin/student-portal-admin-page';
-import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
 import {
   CLASS_CATALOG_PATH_V1,
   classCatalogV1,
@@ -10,7 +9,6 @@ import {
   operationsMockV1,
 } from '../ui/overview/fixtures-v1';
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

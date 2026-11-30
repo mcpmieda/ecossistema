@@ -104,7 +104,7 @@ async function fixture(directoryAgeSeconds = 0) {
 }
 
 describe('collector owner-only candidate relational authority', () => {
-  it('consumes a nonce once; concurrent callers have only one winner', async () => {
+  it('consumes a nonce once (sequential replay; real concurrency is in pairing-admission-v2)', async () => {
     const { db, store } = await fixture();
     const attempts = await Promise.all(
       Array.from({ length: 8 }, () => store.consumeAndAuthorize(proof)),

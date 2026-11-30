@@ -30,8 +30,16 @@ beforeAll(async () => {
 afterAll(async () => {
   await pg?.close();
 });
-it('opens the disposable database with the read fixture', async () => {
-  expect((await pg.query('SELECT 1 AS one')).rows).toEqual([{ one: 1 }]);
+// The same read cases run on native PostgreSQL (read-v2.postgres.ts); this copy runs them anywhere.
+it('installs the synthetic read class: 106 enrolled students and their accounts', async () => {
+  expect(
+    (
+      await pg.query<{ students: number; accounts: number }>(
+        `SELECT (SELECT count(*)::integer FROM gradebook.vinculo WHERE turma_id=746001) AS students,
+          (SELECT count(*)::integer FROM student_portal.account) AS accounts`,
+      )
+    ).rows,
+  ).toEqual([{ students: 106, accounts: 106 }]);
 });
 adminReadCasesV2(() => ({
   sql,
