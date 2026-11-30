@@ -56,3 +56,18 @@ it('recovers an equivalent module load error after navigating to another area', 
   state = null;
   expect(shouldReloadFailedModuleV1(missing, navigation, 1_000_002)).toBe(true);
 });
+
+it('reloads when the CSS of a lazy area is missing after a deploy', () => {
+  let state: unknown = null;
+  const navigation = {
+    get state() {
+      return state;
+    },
+    replaceState: (next: unknown) => {
+      state = next;
+    },
+  };
+  expect(
+    shouldReloadFailedModuleV1(new Error('Unable to preload CSS for /assets/a.css'), navigation, 1),
+  ).toBe(true);
+});

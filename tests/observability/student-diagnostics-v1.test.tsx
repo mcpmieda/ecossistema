@@ -172,3 +172,25 @@ it('reloads once by itself when a module is missing after a deploy, never in a l
   await flush();
   expect(reload).toHaveBeenCalledTimes(1);
 });
+it('reloads once by itself when the CSS of a lazy page is missing after a deploy', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const reload = vi.fn();
+  vi.stubGlobal('location', { ...window.location, reload });
+  window.history.replaceState(null, '');
+  const error = new Error('Unable to preload CSS for /assets/a.css');
+  try {
+    markStudentModuleFailureV1(error);
+  } catch {
+    /* expected */
+  }
+  const Broken = () => {
+    throw error;
+  };
+  render(
+    <StudentDiagnosticBoundaryV1>
+      <Broken />
+    </StudentDiagnosticBoundaryV1>,
+  );
+  await flush();
+  expect(reload).toHaveBeenCalledTimes(1);
+});
