@@ -269,11 +269,13 @@ test('deadline cancels an unfinished response stream', async () => {
 });
 test('controller does not poll until started and coalesces refresh clicks', async () => {
   let calls = 0;
+  let finish = (_: Response) => {};
   const monitor = createHealthMonitorV1({
-    fetcher: async () => {
+    fetcher: () => {
       calls++;
-      await delay(15);
-      return Response.json(snapshot());
+      return new Promise<Response>((resolve) => {
+        finish = resolve;
+      });
     },
   });
   await delay();
@@ -281,7 +283,10 @@ test('controller does not poll until started and coalesces refresh clicks', asyn
   monitor.start();
   void monitor.refresh();
   void monitor.refresh();
-  await delay(35);
+  await delay();
+  assert.equal(calls, 1);
+  finish(Response.json(snapshot()));
+  await delay();
   assert.equal(calls, 1);
   assert.ok(monitor.getState().snapshot);
   monitor.stop();

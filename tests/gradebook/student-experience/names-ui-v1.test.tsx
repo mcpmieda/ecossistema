@@ -28,6 +28,7 @@ const ready = (year = 2026, version = 0, names = {}) => ({
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 function Demo({
@@ -59,14 +60,14 @@ describe('HeroUI assessment names', () => {
         <Demo />
       </StrictMode>,
     );
-    const user = userEvent.setup();
     const field = await screen.findByRole('textbox', { name: 'Avaliação 2 do 1º trimestre' });
     expect(screen.getAllByRole('textbox')).toHaveLength(6);
     expect(requests.filter((r) => r.operation === 'save')).toHaveLength(0);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     await user.type(field, 'Simulado');
-    await waitFor(() => expect(requests.filter((r) => r.operation === 'save')).toHaveLength(1), {
-      timeout: 2500,
-    });
+    await act(() => vi.advanceTimersByTimeAsync(650));
+    await waitFor(() => expect(requests.filter((r) => r.operation === 'save')).toHaveLength(1));
     await screen.findByText('Salvo');
     expect(requests.find((r) => r.operation === 'save')).toMatchObject({
       year: 2026,
@@ -111,9 +112,11 @@ describe('HeroUI assessment names', () => {
       await late;
     });
     expect(screen.queryByDisplayValue('Obsoleto')).toBeNull();
-    const user = userEvent.setup();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     await user.type(screen.getByRole('textbox', { name: 'Avaliação 1 do 1º trimestre' }), '!');
-    await waitFor(() => expect(scope.clearAuthorization).toHaveBeenCalledOnce(), { timeout: 2500 });
+    await act(() => vi.advanceTimersByTimeAsync(650));
+    await waitFor(() => expect(scope.clearAuthorization).toHaveBeenCalledOnce());
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByDisplayValue('Atual!')).toBeNull();
   });
