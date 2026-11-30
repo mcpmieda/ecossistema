@@ -1,4 +1,4 @@
-import { Chip, Surface } from '@heroui/react';
+import { Surface } from '@heroui/react';
 import { schoolShortDateTimeTextV1 } from '../../shared/locale-format-v1';
 
 export { BrandMark } from '../shared/brand/school-mark-v1';

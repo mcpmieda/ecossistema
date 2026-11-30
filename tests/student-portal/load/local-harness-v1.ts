@@ -5,6 +5,11 @@ import { basename, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 
+const PORTAL_CONFIG_V1 = JSON.parse(readFileSync('wrangler.student-portal.jsonc', 'utf8')) as {
+  compatibility_date: string;
+  compatibility_flags: string[];
+};
+
 export async function createLocalPortalHarnessV1(
   connectionString: string,
   servingEnabled = 'true',
@@ -42,8 +47,9 @@ export async function createLocalPortalHarnessV1(
         name: 'portal-harness-714',
         modules: true,
         script: readFileSync(join(directory, 'harness-worker.js'), 'utf8'),
-        compatibilityDate: '2026-09-11',
-        compatibilityFlags: ['nodejs_compat'],
+        // The production Worker's date and flags (audit MAN-086).
+        compatibilityDate: PORTAL_CONFIG_V1.compatibility_date,
+        compatibilityFlags: PORTAL_CONFIG_V1.compatibility_flags,
         ratelimits: {
           AUTH_GLOBAL: { namespace_id: '100714', simple: { limit: 600, period: 60 } },
           AUTH_SUBJECT: { namespace_id: '200714', simple: { limit: 30, period: 60 } },
