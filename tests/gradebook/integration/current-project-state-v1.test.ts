@@ -63,6 +63,8 @@ const dropBulletinCandidate = '0022_drop_boletim_snapshot_v1.sql';
 const diagnosticsCurrentOnlyCandidate = '0024_import_diagnostics_current_only_v1.sql';
 /** Drop of the retired granular history and unused indexes (audit BD-005/BD-006, D19), not yet applied. */
 const granularHistoryDropCandidate = '0025_drop_granular_history_and_unused_indexes_v1.sql';
+/** Drop of the Auditoria treatment trail without any screen (audit ENX-001, D19), not yet applied. */
+const auditTreatmentDropCandidate = '0026_drop_import_diagnostic_treatment_v1.sql';
 /** Retention of unreachable publication editions (owner request of 14/10/2026), not yet applied. */
 const retentionCandidate = '0026_publication_source_retention_v1.sql';
 /** Política Frequência (owner request of 20/10/2026), applied as 20261020115021 (POSTFLIGHT_0027). */
@@ -112,6 +114,7 @@ describe('current canonical project state', () => {
             dropBulletinCandidate,
             diagnosticsCurrentOnlyCandidate,
             granularHistoryDropCandidate,
+            auditTreatmentDropCandidate,
           ]).has(file),
       )
       .at(-1);
@@ -245,6 +248,7 @@ describe('current canonical project state', () => {
       dropBulletinCandidate,
       diagnosticsCurrentOnlyCandidate,
       granularHistoryDropCandidate,
+      auditTreatmentDropCandidate,
     ]);
     expect(
       migrationFiles('migrations/student-portal').filter((file) => Number(file.slice(0, 4)) === 25),

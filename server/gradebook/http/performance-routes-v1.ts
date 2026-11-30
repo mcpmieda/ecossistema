@@ -1,98 +1,55 @@
-import { performanceAnalyticsRequestSchemaV6 } from '../../../shared/gradebook-contracts/performance/performance-analytics-v6';
 import { createPerformanceAnalyticsV6 } from '../application/read-models/performance/performance-analytics-v6';
-import { performanceAnalysisRequestSchemaV3 } from '../../../shared/gradebook-contracts/performance/performance-analysis-v3';
 import { createPerformanceAnalysisV3 } from '../application/read-models/performance/performance-analysis-v3';
-import { performanceDashboardRequestSchemaV5 } from '../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
 import { createPerformanceDashboardV5 } from '../application/read-models/performance/performance-dashboard-v5';
-import { performanceTermComparisonRequestSchemaV4 } from '../../../shared/gradebook-contracts/performance/performance-term-comparison-v4';
 import { createPerformanceTermComparisonV4 } from '../application/read-models/performance/performance-term-comparison-v4';
-import { performanceRequestSchemaV2 } from '../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { createRelationalPerformanceV2 } from '../application/read-models/performance/relational-performance-v2';
 import type { GradebookPostgresWritePortV1 } from '../persistence/postgres/postgres-database-v1';
-import type { PlatformCapability } from '../../../shared/platform-contract';
-import { capabilitiesForSession } from '../../auth/capabilities';
-import { AuthenticationError, requireAuth } from '../../auth/session';
-import { AuthorizationError } from '../../auth/roles';
+import { requireAuth } from '../../auth/session';
 import type { RuntimeEnv } from '../../env';
 import {
   enforceOfficialOrigin,
   enforceWriteOrigin,
   HttpError,
   noStoreJsonV1,
+  noStoreResponseV1,
   readBoundedJson,
 } from '../../http/security';
-import {
-  authorizeGradebookRuntimeV1,
-  type GradebookRuntimeAuthorizationV1,
-} from '../authorization-v1';
+import { requestErrorStatusV1 } from '../../http/request-error-v1';
+import { authorizeGradebookRuntimeV1 } from '../authorization-v1';
 import { retiredGradebookRequestV1 } from './retired-request-v1';
 
 const GRADEBOOK_PERFORMANCE_ROUTE_V1 = '/api/gradebook/performance';
 
-function notAuthorized(status: 401 | 403): Response {
-  return noStoreJsonV1({ transportVersion: 1, state: 'not-authorized' }, status);
-}
-
-function unavailable(status = 503): Response {
-  return noStoreJsonV1({ transportVersion: 1, state: 'unavailable' }, status);
-}
-
 interface PerformanceRequestHandlerDependenciesV1 {
-  authorizeRequest(
-    request: Request,
-    env: RuntimeEnv,
-  ): Promise<{
-    readonly runtimeAuthorization: GradebookRuntimeAuthorizationV1;
-    readonly capabilities: readonly PlatformCapability[];
-  }>;
+  authorizeRequest(request: Request, env: RuntimeEnv): Promise<void>;
 }
 
 const defaultDependencies: PerformanceRequestHandlerDependenciesV1 = {
   async authorizeRequest(request, env) {
     const session = await requireAuth(request, env);
-    const capabilities = capabilitiesForSession(session);
-    return {
-      runtimeAuthorization: authorizeGradebookRuntimeV1(session, ['desempenho']),
-      capabilities,
-    };
+    authorizeGradebookRuntimeV1(session, ['desempenho']);
   },
 };
 
-type CurrentPerformanceVersionV1 = 2 | 3 | 4 | 5 | 6;
+/** Each current transport and its read model; the read model validates its own request. */
+const CURRENT_PERFORMANCE_SERVICES_V1 = {
+  2: createRelationalPerformanceV2,
+  3: createPerformanceAnalysisV3,
+  4: createPerformanceTermComparisonV4,
+  5: createPerformanceDashboardV5,
+  6: createPerformanceAnalyticsV6,
+} as const;
 
-interface CurrentPerformanceReadResponseV1 {
-  readonly state: string;
-}
+type CurrentPerformanceVersionV1 = keyof typeof CURRENT_PERFORMANCE_SERVICES_V1;
 
-type CurrentPerformanceHandlerV1 = (payload: unknown, env: RuntimeEnv) => Promise<Response | null>;
-
-function hasCurrentPerformanceVersionV1(
-  payload: unknown,
-  version: CurrentPerformanceVersionV1,
-): boolean {
-  return (
-    payload !== null &&
-    typeof payload === 'object' &&
-    'transportVersion' in payload &&
-    payload.transportVersion === version
-  );
-}
-
-function currentPerformanceFailureV1(
-  version: CurrentPerformanceVersionV1,
-  state: 'invalid-request' | 'unavailable',
-  status: 400 | 503,
-): Response {
-  return noStoreJsonV1({ transportVersion: version, state }, status);
-}
-
-function currentPerformanceDatabaseV1(env: RuntimeEnv): GradebookPostgresWritePortV1 | null {
-  const environment = env.RUNTIME_ENVIRONMENT ?? 'production';
-  if (env.GRADEBOOK_STORAGE_PROVIDER !== 'postgres') return null;
-  if (!['production', 'local', 'preview'].includes(environment)) return null;
-  if (environment === 'production' && env.GRADEBOOK_PRODUCTION_ENABLED !== 'true') return null;
-  if (!env.GRADEBOOK_DATABASE) return null;
-  return env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1;
+function currentPerformanceVersionV1(payload: unknown): CurrentPerformanceVersionV1 | null {
+  const version =
+    payload !== null && typeof payload === 'object' && 'transportVersion' in payload
+      ? payload.transportVersion
+      : null;
+  return typeof version === 'number' && Object.hasOwn(CURRENT_PERFORMANCE_SERVICES_V1, version)
+    ? (version as CurrentPerformanceVersionV1)
+    : null;
 }
 
 function currentPerformanceStatusV1(state: string): number {
@@ -114,96 +71,19 @@ function currentPerformanceStatusV1(state: string): number {
 
 async function executeCurrentPerformanceReadV1(
   version: CurrentPerformanceVersionV1,
+  payload: unknown,
   env: RuntimeEnv,
-  execute: (database: GradebookPostgresWritePortV1) => Promise<CurrentPerformanceReadResponseV1>,
 ): Promise<Response> {
-  const database = currentPerformanceDatabaseV1(env);
-  if (database === null) return currentPerformanceFailureV1(version, 'unavailable', 503);
+  const unavailable = () => noStoreJsonV1({ transportVersion: version, state: 'unavailable' }, 503);
+  if (!env.GRADEBOOK_DATABASE) return unavailable();
   try {
-    const response = await execute(database);
+    const response = await CURRENT_PERFORMANCE_SERVICES_V1[version](
+      env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
+    ).execute(payload);
     return noStoreJsonV1(response, currentPerformanceStatusV1(response.state));
   } catch {
-    return currentPerformanceFailureV1(version, 'unavailable', 503);
+    return unavailable();
   }
-}
-
-async function handlePerformanceAnalyticsV6(
-  payload: unknown,
-  env: RuntimeEnv,
-): Promise<Response | null> {
-  if (!hasCurrentPerformanceVersionV1(payload, 6)) return null;
-  const parsed = performanceAnalyticsRequestSchemaV6.safeParse(payload);
-  if (!parsed.success) return currentPerformanceFailureV1(6, 'invalid-request', 400);
-  return executeCurrentPerformanceReadV1(6, env, (database) =>
-    createPerformanceAnalyticsV6(database).execute(parsed.data),
-  );
-}
-
-async function handlePerformanceDashboardV5(
-  payload: unknown,
-  env: RuntimeEnv,
-): Promise<Response | null> {
-  if (!hasCurrentPerformanceVersionV1(payload, 5)) return null;
-  const parsed = performanceDashboardRequestSchemaV5.safeParse(payload);
-  if (!parsed.success) return currentPerformanceFailureV1(5, 'invalid-request', 400);
-  return executeCurrentPerformanceReadV1(5, env, (database) =>
-    createPerformanceDashboardV5(database).execute(parsed.data),
-  );
-}
-
-async function handlePerformanceTermComparisonV4(
-  payload: unknown,
-  env: RuntimeEnv,
-): Promise<Response | null> {
-  if (!hasCurrentPerformanceVersionV1(payload, 4)) return null;
-  const parsed = performanceTermComparisonRequestSchemaV4.safeParse(payload);
-  if (!parsed.success) return currentPerformanceFailureV1(4, 'invalid-request', 400);
-  return executeCurrentPerformanceReadV1(4, env, (database) =>
-    createPerformanceTermComparisonV4(database).execute(parsed.data),
-  );
-}
-
-async function handlePerformanceAnalysisV3(
-  payload: unknown,
-  env: RuntimeEnv,
-): Promise<Response | null> {
-  if (!hasCurrentPerformanceVersionV1(payload, 3)) return null;
-  const parsed = performanceAnalysisRequestSchemaV3.safeParse(payload);
-  if (!parsed.success) return currentPerformanceFailureV1(3, 'invalid-request', 400);
-  return executeCurrentPerformanceReadV1(3, env, (database) =>
-    createPerformanceAnalysisV3(database).execute(parsed.data),
-  );
-}
-
-async function handleRelationalPerformanceV2(
-  payload: unknown,
-  env: RuntimeEnv,
-): Promise<Response | null> {
-  if (!hasCurrentPerformanceVersionV1(payload, 2)) return null;
-  const parsed = performanceRequestSchemaV2.safeParse(payload);
-  if (!parsed.success) return currentPerformanceFailureV1(2, 'invalid-request', 400);
-  return executeCurrentPerformanceReadV1(2, env, (database) =>
-    createRelationalPerformanceV2(database).execute(parsed.data),
-  );
-}
-
-const CURRENT_PERFORMANCE_HANDLERS_V1: readonly CurrentPerformanceHandlerV1[] = [
-  handlePerformanceAnalyticsV6,
-  handlePerformanceDashboardV5,
-  handlePerformanceTermComparisonV4,
-  handlePerformanceAnalysisV3,
-  handleRelationalPerformanceV2,
-];
-
-async function handleCurrentPerformanceRequestV1(
-  payload: unknown,
-  env: RuntimeEnv,
-): Promise<Response | null> {
-  for (const handler of CURRENT_PERFORMANCE_HANDLERS_V1) {
-    const response = await handler(payload, env);
-    if (response !== null) return response;
-  }
-  return null;
 }
 
 export function createPerformanceRequestHandlerV1(
@@ -219,19 +99,21 @@ export function createPerformanceRequestHandlerV1(
     try {
       await dependencies.authorizeRequest(request, env);
     } catch (cause) {
-      if (cause instanceof AuthenticationError) return notAuthorized(401);
-      if (cause instanceof AuthorizationError) return notAuthorized(403);
-      return unavailable(500);
+      const status = requestErrorStatusV1(cause, 500);
+      return noStoreJsonV1(
+        { transportVersion: 1, state: status >= 500 ? 'unavailable' : 'not-authorized' },
+        status,
+      );
     }
 
     let payload: unknown;
     try {
       payload = await readBoundedJson(request, 32_768);
-    } catch {
-      return retiredGradebookRequestV1(null);
+    } catch (cause) {
+      return noStoreResponseV1(null, cause instanceof HttpError ? cause.status : 400);
     }
-    const currentResponse = await handleCurrentPerformanceRequestV1(payload, env);
-    if (currentResponse !== null) return currentResponse;
+    const version = currentPerformanceVersionV1(payload);
+    if (version !== null) return executeCurrentPerformanceReadV1(version, payload, env);
 
     return retiredGradebookRequestV1(payload);
   };

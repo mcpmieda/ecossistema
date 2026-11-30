@@ -12,12 +12,12 @@ export interface CurrentGradebookRecoveryQueryV1 {
 }
 
 export const GRADEBOOK_CURRENT_CATALOG_V1 = {
-  tables: 28,
-  columns: 231,
-  constraints: 202,
-  indexes: 65,
-  foreignKeys: 48,
-  sequences: 13,
+  tables: 27,
+  columns: 212,
+  constraints: 188,
+  indexes: 61,
+  foreignKeys: 47,
+  sequences: 12,
   functions: 4,
   triggers: 3,
 } as const;
@@ -41,7 +41,6 @@ export const GRADEBOOK_CURRENT_TABLES_V1 = [
   'fechamento_historico',
   'importacao',
   'importacao_diagnostico',
-  'importacao_diagnostico_tratamento',
   'instrumento',
   'instrumento_historico',
   'nota',
@@ -61,7 +60,6 @@ export const GRADEBOOK_CURRENT_SEQUENCE_NAMES_V1 = [
   'conselho_votacao_historico_id_seq',
   'disciplina_id_seq',
   'importacao_diagnostico_id_seq',
-  'importacao_diagnostico_tratamento_id_seq',
   'importacao_id_seq',
   'instrumento_id_seq',
   'oferta_id_seq',
@@ -90,6 +88,7 @@ export const GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 = [
   '0021_vinculo_fora_da_relacao_v1.sql',
   '0022_drop_boletim_snapshot_v1.sql',
   '0024_import_diagnostics_current_only_v1.sql',
+  '0026_drop_import_diagnostic_treatment_v1.sql',
   'current_cross_schema_indexes_v1.sql',
 ] as const;
 

@@ -79,9 +79,6 @@ beforeAll(async () => {
   await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
   await pg.exec('CREATE ROLE gradebook_app NOLOGIN NOSUPERUSER NOBYPASSRLS;');
   await pg.exec(
-    readFileSync('migrations/gradebook-simplified/0006_import_diagnostic_treatment_v1.sql', 'utf8'),
-  );
-  await pg.exec(
     readFileSync('migrations/gradebook-simplified/0019_import_diagnostics_origin_v1.sql', 'utf8'),
   );
   // Rows written before the origin existed and left once 0019 was applied: one of a file never read
@@ -130,9 +127,7 @@ beforeEach(async () => {
   failCoordination = false;
   transactions = 0;
   queries.length = 0;
-  await pg.exec(
-    'TRUNCATE gradebook.importacao_diagnostico_tratamento, gradebook.importacao_diagnostico;',
-  );
+  await pg.exec('TRUNCATE gradebook.importacao_diagnostico;');
   mocks.auth.mockReset().mockResolvedValue({ oid: '00000000-0000-4000-8000-000000000001' });
   mocks.authorize.mockReset().mockReturnValue({});
 });
@@ -180,10 +175,10 @@ async function request(
 }
 
 describe('atomic current diagnostic snapshot on the complete relational schema', () => {
-  it('uses eleven physical calls for a changed one-year snapshot and seven for an identical one', async () => {
+  it('uses ten physical calls for a changed one-year snapshot and seven for an identical one', async () => {
     expect(await replace(database, observation(['a', 'z', 'A']))).toBe(3);
     // The SQL facade counts physical unsafe calls, including locks and revisions.
-    expect(queries).toHaveLength(11);
+    expect(queries).toHaveLength(10);
     const annualLock = queries.findIndex(
       (query) => query === 'SELECT pg_advisory_xact_lock(613,$1::integer)',
     );
@@ -456,52 +451,12 @@ describe('atomic current diagnostic snapshot on the complete relational schema',
     expect(await state()).toMatchObject([{ chave: 'current', hash: 'b'.repeat(64) }]);
   });
 
-  it('deletes Audit treatment when the next source snapshot resolves its diagnostic', async () => {
-    await pg.exec(
-      'INSERT INTO gradebook.ano_letivo (ano,minimo_aprovacao,max_componentes_conselho) VALUES (2026,60000,2) ON CONFLICT DO NOTHING',
-    );
-    await replace(database, observation(['keep', 'resolved'], { year: 2026 }));
-    const diagnostics = await pg.query<{ id: number; chave: string }>(
-      'SELECT id,chave FROM gradebook.importacao_diagnostico WHERE ano=2026 ORDER BY chave',
-    );
-    const resolved = diagnostics.rows.find((row) => row.chave === 'resolved')!;
-    const keep = diagnostics.rows.find((row) => row.chave === 'keep')!;
-    for (const [row, key] of [
-      [resolved, 'idem-resolved'],
-      [keep, 'idem-keep'],
-    ] as const) {
-      await pg.query(
-        `INSERT INTO gradebook.importacao_diagnostico_tratamento
-        (diagnostico_origem_id,ano,arquivo,hash,chave,nivel,codigo,campo,acao,nota,chave_idempotencia,registrado_por)
-        VALUES ($1,2026,'synthetic.xlsx',decode(repeat('a',64),'hex'),$2,'blocking-error','invalid-text','assessment',1,NULL,$3,'00000000-0000-4000-8000-000000000001')`,
-        [row.id, row.chave, key],
-      );
-    }
-    await replace(database, observation(['keep'], { year: 2026, hash: 'b' }));
-    expect(
-      (
-        await pg.query(
-          'SELECT chave FROM gradebook.importacao_diagnostico_tratamento ORDER BY chave',
-        )
-      ).rows,
-    ).toEqual([{ chave: 'keep' }]);
-  });
-
   it('preserves the exact previous rows if insertion fails after deletion', async () => {
     await pg.exec(
       'INSERT INTO gradebook.ano_letivo (ano,minimo_aprovacao,max_componentes_conselho) VALUES (2026,60000,2) ON CONFLICT DO NOTHING',
     );
     await replace(database, observation(['old'], { year: 2026 }));
     const previous = await state();
-    const row = previous[0]!;
-    await pg.query(
-      `INSERT INTO gradebook.importacao_diagnostico_tratamento
-      (diagnostico_origem_id,ano,arquivo,hash,chave,nivel,codigo,campo,acao,nota,chave_idempotencia,registrado_por)
-      VALUES ($1,2026,'synthetic.xlsx',decode(repeat('a',64),'hex'),'old','blocking-error','invalid-text','assessment',1,NULL,'rollback-treatment','00000000-0000-4000-8000-000000000001')`,
-      [row.id],
-    );
-    const treatments = (await pg.query('SELECT * FROM gradebook.importacao_diagnostico_tratamento'))
-      .rows;
     const revisions = (
       await pg.query('SELECT * FROM student_portal.academic_revision ORDER BY academic_year')
     ).rows;
@@ -512,9 +467,6 @@ describe('atomic current diagnostic snapshot on the complete relational schema',
       replace(database, observation(['new'], { hash: 'b', year: 2026 })),
     ).rejects.toThrow('synthetic-insert-failure');
     expect(await state()).toEqual(previous);
-    expect(
-      (await pg.query('SELECT * FROM gradebook.importacao_diagnostico_tratamento')).rows,
-    ).toEqual(treatments);
     expect(
       (await pg.query('SELECT * FROM student_portal.academic_revision ORDER BY academic_year'))
         .rows,
@@ -587,8 +539,8 @@ describe('atomic current diagnostic snapshot on the complete relational schema',
   it('supports the existing 5,000-item bound without per-item SQL', async () => {
     const value = observation(Array.from({ length: 5000 }, (_, index) => `key-${index}`));
     expect(await replace(database, value)).toBe(5000);
-    expect(queries.length).toBeLessThanOrEqual(13);
-    expect(queries.filter((query) => /^(DELETE|INSERT) /u.test(query))).toHaveLength(3);
+    expect(queries.length).toBeLessThanOrEqual(12);
+    expect(queries.filter((query) => /^(DELETE|INSERT) /u.test(query))).toHaveLength(2);
     expect(await state()).toHaveLength(5000);
     const counts = (
       await pg.query(

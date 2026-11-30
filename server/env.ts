@@ -27,6 +27,7 @@ export type RuntimeEnv = Omit<
   RuntimeSecrets & {
     OFFICIAL_ORIGIN: string;
     RUNTIME_ENVIRONMENT?: RuntimeEnvironment;
+    /** Read only by the Conselho route, until PR #1559 lands; no other route is gated by it. */
     GRADEBOOK_PRODUCTION_ENABLED?: 'true' | 'false';
     GRADEBOOK_STORAGE_PROVIDER?: 'd1' | 'postgres';
     GRADEBOOK_D1?: unknown;

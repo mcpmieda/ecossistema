@@ -5,10 +5,7 @@ import {
   createGradebookPostgresDatabaseFromSqlV1,
   type GradebookPostgresDatabaseV1,
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
-import {
-  GRADEBOOK_POSTGRES_FAILURE_HEADER_V1,
-  withOfficialGradebookDatabaseV1,
-} from '../../../server/gradebook/persistence/postgres/official-gradebook-database-v1';
+import { withOfficialGradebookDatabaseV1 } from '../../../server/gradebook/persistence/postgres/official-gradebook-database-v1';
 
 function database() {
   const unsafe = vi.fn(async () => Object.assign([{ ok: 1 }], { count: 1 }));
@@ -89,7 +86,8 @@ describe('official gradebook PostgreSQL authority #806', () => {
     expect(postgres.transaction).toHaveBeenCalledOnce();
     expect(postgres.close).toHaveBeenCalledOnce();
   });
-  it('exposes only the closed Postgres diagnostic on failed official responses', async () => {
+  it('logs only the closed Postgres diagnostic of a failed response, never sending it to the client', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const postgres = database();
     const diagnostic = {
       operation: 'SELECT',
@@ -107,11 +105,16 @@ describe('official gradebook PostgreSQL authority #806', () => {
       },
       { createPostgresDatabase: async () => postgres },
     );
-    expect(JSON.parse(response!.headers.get(GRADEBOOK_POSTGRES_FAILURE_HEADER_V1)!)).toEqual(
-      diagnostic,
-    );
-    expect(response!.headers.get(GRADEBOOK_POSTGRES_FAILURE_HEADER_V1)).not.toContain('hyperdrive');
+    expect(response!.headers.get('X-Gradebook-Postgres-Failure')).toBeNull();
+    expect(error).toHaveBeenCalledOnce();
+    expect(JSON.parse(String(error.mock.calls[0]?.[0]))).toEqual({
+      message: 'gradebook_postgres_failure',
+      status: 503,
+      ...diagnostic,
+    });
+    expect(String(error.mock.calls[0]?.[0])).not.toContain('hyperdrive');
     expect(postgres.close).toHaveBeenCalledOnce();
+    error.mockRestore();
   });
   it.each([undefined, 'd1'])(
     'never reads either store for invalid production provider %s',

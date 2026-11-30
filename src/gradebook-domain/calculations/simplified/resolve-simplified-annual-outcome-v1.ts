@@ -124,19 +124,13 @@ export function resolveSimplifiedAnnualOutcomeV1(
     };
   }
 
-  if (
-    input.components.length === 0 ||
-    input.components.some((component) => component.classification === 'in-progress')
-  ) {
+  if (input.components.length === 0) {
     return {
       ...base,
       state: 'in-progress',
       visibleResult: 'EM CURSO',
       councilEligibility: 'not-applicable',
-      reasons:
-        input.components.length === 0
-          ? ['components:not-yet-available']
-          : ['component:in-progress'],
+      reasons: ['components:not-yet-available'],
     };
   }
 

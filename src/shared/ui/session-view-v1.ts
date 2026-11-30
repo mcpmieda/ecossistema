@@ -6,7 +6,7 @@
  */
 import {
   VIEW_PREFERENCE_KEY_PATTERN_V1,
-  VIEW_PREFERENCE_MAX_VALUE_CHARS_V1,
+  viewPreferenceTextFitsV1,
   viewPreferencesResponseSchemaV1,
 } from '../../../shared/gradebook-contracts/settings/view-preferences-v1';
 
@@ -78,7 +78,7 @@ export function writeSessionViewV1(key: string, value: unknown): void {
     return;
   }
   if (!accountSync || !VIEW_PREFERENCE_KEY_PATTERN_V1.test(key)) return;
-  if (text.length > VIEW_PREFERENCE_MAX_VALUE_CHARS_V1 || known.get(key) === text) return;
+  if (!viewPreferenceTextFitsV1(text) || known.get(key) === text) return;
   known.set(key, text);
   pending[key] = value;
   // The address changes on every screen and only the last one matters: it goes with the next

@@ -16,11 +16,7 @@ function request(body: unknown): Request {
 }
 
 function handler() {
-  return createPerformanceRequestHandlerV1({
-    async authorizeRequest() {
-      return { runtimeAuthorization: {} as never, capabilities: ['platform.settings.read'] };
-    },
-  });
+  return createPerformanceRequestHandlerV1({ async authorizeRequest() {} });
 }
 async function json(response: Response): Promise<Record<string, unknown>> {
   return (await response.json()) as Record<string, unknown>;
@@ -52,6 +48,11 @@ describe('Performance HTTP V1 retirement', () => {
   );
   it('mantém dispatch explícito e gate fail-closed para transportes V2 a V6', async () => {
     const route = handler();
+    const down = () => Promise.reject(new Error('synthetic-database-down'));
+    const unavailableDatabase = {
+      ...env,
+      GRADEBOOK_DATABASE: { query: down, executeNative: down, transaction: down },
+    } as RuntimeEnv;
     const validCurrentRequests = [
       { transportVersion: 2, operation: 'classes', year: 2026, offset: 0, limit: 100 },
       {
@@ -99,16 +100,18 @@ describe('Performance HTTP V1 retirement', () => {
     ] as const;
 
     for (const value of validCurrentRequests) {
-      const response = await route(request(value), env);
-      expect(response?.status).toBe(503);
-      expect(await json(response as Response)).toEqual({
-        transportVersion: value.transportVersion,
-        state: 'unavailable',
-      });
+      for (const current of [env, unavailableDatabase]) {
+        const response = await route(request(value), current);
+        expect(response?.status).toBe(503);
+        expect(await json(response as Response)).toEqual({
+          transportVersion: value.transportVersion,
+          state: 'unavailable',
+        });
+      }
     }
 
     for (const transportVersion of [2, 3, 4, 5, 6] as const) {
-      const response = await route(request({ transportVersion }), env);
+      const response = await route(request({ transportVersion }), unavailableDatabase);
       expect(response?.status).toBe(400);
       expect(await json(response as Response)).toEqual({
         transportVersion,

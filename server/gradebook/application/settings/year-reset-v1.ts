@@ -49,7 +49,6 @@ const RESET_TABLES_V1 = [
   'conselho_votacao',
   'conselho_fechamento',
   'conselho_sessao',
-  'importacao_diagnostico_tratamento',
   'nota',
   'fechamento_historico',
   'fechamento',
@@ -111,7 +110,6 @@ async function loadCounts(
        (SELECT count(*)::integer FROM gradebook.fechamento f JOIN gradebook.oferta o ON o.id=f.oferta_id,y WHERE o.ano=y.ano) AS closures,
        (SELECT count(*)::integer FROM gradebook.importacao i,y WHERE i.ano=y.ano) AS imports,
        (SELECT count(*)::integer FROM gradebook.importacao_diagnostico d,y WHERE d.ano=y.ano) AS diagnostics,
-       (SELECT count(*)::integer FROM gradebook.importacao_diagnostico_tratamento t,y WHERE t.ano=y.ano) AS audit_trail,
        ((SELECT count(*) FROM gradebook.conselho_decisao c JOIN gradebook.aluno a ON a.id=c.aluno_id,y WHERE a.ano=y.ano)
         +(SELECT count(*) FROM gradebook.conselho_sessao c,y WHERE c.ano=y.ano)
         +(SELECT count(*) FROM gradebook.conselho_sessao_historico c,y WHERE c.ano=y.ano)
@@ -147,7 +145,6 @@ async function loadCounts(
     closures: integer(row.closures),
     imports: integer(row.imports),
     diagnostics: integer(row.diagnostics),
-    auditTrail: integer(row.audit_trail),
     council: integer(row.council),
     histories: integer(row.histories),
     reconciliation: integer(row.reconciliation),
@@ -227,7 +224,6 @@ async function removeYear(database: GradebookPostgresTransactionV1, year: number
     'conselho_votacao',
     'conselho_fechamento',
     'conselho_sessao',
-    'importacao_diagnostico_tratamento',
   ] as const) {
     await run(`DELETE FROM gradebook.${table} WHERE ano=$1`);
   }

@@ -1,5 +1,7 @@
 # Trilha humana da Auditoria V1 — #674
 
+> **Retirada em 30/11/2026** (auditoria ENX-001, decisão D19 de 29/11/2026). Sem tela desde a BN-DEC-046, a rota `/api/gradebook/audit-treatment`, o serviço, o contrato e a contagem "Trilha de auditoria" do reset anual saíram; a `gradebook-simplified/0026` remove a tabela depois do deploy. Este documento fica como histórico.
+
 ## Separação de responsabilidades
 
 `gradebook.importacao_diagnostico` continua sendo apenas a fotografia das pendências atuais. A reimportação substitui esse conjunto de forma atômica; corrigir a fonte faz o achado desaparecer da lista.

@@ -7,12 +7,7 @@ import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 const { writes, result, flow } = vi.hoisted(() => ({
   flow: { progress: null as unknown },
   writes: (academicRecordVersions: number) => ({
-    logicalSources: 0,
-    sourceFileVersions: 0,
-    importBatchVersions: 1,
-    assessmentComponentVersions: 0,
     academicRecordVersions,
-    logicalSourceRecordAssociationVersions: 0,
     total: academicRecordVersions + 1,
   }),
   result: (id: string) => ({

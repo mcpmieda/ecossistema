@@ -1,12 +1,12 @@
 import type { RuntimeEnv } from '../../../server/env';
-import { requireAuth, AuthenticationError } from '../../../server/auth/session';
-import { AuthorizationError } from '../../../server/auth/roles';
+import { requireAuth } from '../../../server/auth/session';
 import { capabilitiesForSession, requireCapability } from '../../../server/auth/capabilities';
 import {
   enforceOfficialOrigin,
   HttpError,
   withSecurityHeaders,
 } from '../../../server/http/security';
+import { requestErrorStatusV1 } from '../../../server/http/request-error-v1';
 import { buildPlatformSnapshot } from '../../../server/platform/snapshot';
 
 /** Only the native capability-filtered module catalog. */
@@ -23,12 +23,7 @@ export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {
       true,
     );
   } catch (error) {
-    const status =
-      error instanceof HttpError ||
-      error instanceof AuthenticationError ||
-      error instanceof AuthorizationError
-        ? error.status
-        : 503;
+    const status = requestErrorStatusV1(error, 503);
     return withSecurityHeaders(
       Response.json({ error: 'Platform bootstrap unavailable', correlationId }, { status }),
       true,

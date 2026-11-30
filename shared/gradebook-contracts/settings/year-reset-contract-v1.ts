@@ -28,7 +28,6 @@ export const yearResetCountsSchemaV1 = z
     closures: count,
     imports: count,
     diagnostics: count,
-    auditTrail: count,
     council: count,
     histories: count,
     reconciliation: count,

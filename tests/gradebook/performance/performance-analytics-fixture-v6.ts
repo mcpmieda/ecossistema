@@ -95,14 +95,9 @@ export function performanceAnalyticsFixtureV6({
     statistics: {
       classRows: rows.length,
       visibleRows: rows.length,
-      eligibleRows: rows.length,
-      recoveryUnknownRows: 0,
       consideredCells: rows.length * offers.length,
       completeCells: rows.flatMap((row) => row.cells).filter((cell) => cell.state === 'complete')
         .length,
-      noShowCells: 0,
-      incompleteCells: 0,
-      attentionRows: 0,
     },
     comparison: { available: false, reason: 'comparability-not-contracted' },
   };

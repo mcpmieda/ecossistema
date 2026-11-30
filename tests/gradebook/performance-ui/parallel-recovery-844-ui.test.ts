@@ -16,7 +16,6 @@ const cell: PerformanceCellV2 = {
   sourceReferenceMilli: null,
   sourceComparison: 'unavailable',
   recoveryApplicable: null,
-  warningCodes: [],
 };
 afterEach(() => {
   vi.unstubAllGlobals();

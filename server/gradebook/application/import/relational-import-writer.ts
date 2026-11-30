@@ -36,6 +36,7 @@ import {
 } from './import-relational-relation-plan-v9';
 import { buildRelationalImportInstrumentPlanV11 } from './import-relational-instrument-plan-v11';
 import { materializeRelationalImportInstrumentPlanV11 } from '../../persistence/postgres/relational-import-instrument-batch-v11';
+import { BUFFERED_IMPORT_SQL_V11 as SQL } from '../../persistence/postgres/relational-import-write-buffer-v11';
 import {
   IMPORT_OFFER_READ_BLOCK_SIZE_V11,
   loadRelationalImportReadSetV11,
@@ -55,6 +56,8 @@ type ImportStateV9 = {
   importId: number | null;
   writes: number;
   academicWrites: number;
+  /** Note and closing rows written: what the summary reports as grades. */
+  gradeWrites: number;
   sourceStudentIds: Set<number>;
   globalAcademicChange: boolean;
   warnings: readonly RelationMovementWarningV9[];
@@ -119,30 +122,23 @@ async function academicRun(
   return changes;
 }
 
+/** A note or closing write, counted as a grade in the summary. */
+async function gradeRun(
+  database: GradebookPostgresWritePortV1,
+  state: ImportStateV9,
+  query: string,
+  values: readonly GradebookPostgresScalarV1[],
+): Promise<void> {
+  const changes = await academicRun(database, state, query, values);
+  state.writes += changes;
+  state.gradeWrites += changes;
+}
+
 async function lockAcademicYear(
   database: GradebookPostgresWritePortV1,
   ano: number,
 ): Promise<void> {
   await lockResetWriterV1(database, ano);
-}
-
-function summary(writes: number, importWritten: boolean) {
-  const committedWrites = {
-    logicalSources: 0,
-    sourceFileVersions: 0,
-    importBatchVersions: importWritten ? 1 : 0,
-    assessmentComponentVersions: 0,
-    academicRecordVersions: Math.max(0, writes - (importWritten ? 1 : 0)),
-    logicalSourceRecordAssociationVersions: 0,
-    total: writes,
-  } as const;
-  return {
-    assessmentDefinitions: { total: 0, resolved: 0, blocked: 0 },
-    assessmentComponents: { unchanged: 0, new: 0, changed: 0, blocked: 0 },
-    academicRecords: { unchanged: 0, new: 0, changed: 0, missingFromNewSource: 0, blocked: 0 },
-    plannedWrites: committedWrites,
-    committedWrites,
-  } as const;
 }
 
 async function ensureImport(
@@ -200,20 +196,17 @@ interface ExistingClassV9 {
   readonly turno: string;
 }
 
+/** `classRows` are the year's classes the preview read under the same year lock. */
 async function resolveRelationClasses(
   database: GradebookPostgresWritePortV1,
   state: ImportStateV9,
   request: GradebookRelationImportRequestV9,
+  classRows: readonly Row[],
 ): Promise<ReadonlyMap<string, ExistingClassV9>> {
+  const existingClasses = new Map(classRows.map((row) => [classKey(String(row.codigo)), row]));
   const result = new Map<string, ExistingClassV9>();
   for (const source of request.turmas) {
-    const current = await first<Row>(
-      database,
-      `SELECT id, codigo, nome, etapa, turno
-       FROM gradebook.turma
-       WHERE ano = $1 AND upper(btrim(codigo)) = upper(btrim($2))`,
-      [request.ano, source.codigo],
-    );
+    const current = existingClasses.get(classKey(source.codigo));
     if (!current) {
       const created = await changedFirst<Row>(
         database,
@@ -444,11 +437,13 @@ async function assertRelationIdentityEvidenceV9(
   }
 }
 
+/** `studentNames` holds the year's bound students the preview read; the FK keeps them in the year. */
 async function resolveRelationComponentStudentV9(
   database: GradebookPostgresWritePortV1,
   state: ImportStateV9,
   request: GradebookRelationImportRequestV9,
   component: RelationComponentV9,
+  studentNames: Map<number, string>,
 ): Promise<number> {
   let alunoId = component.seedAlunoId;
   if (alunoId === null) {
@@ -461,19 +456,14 @@ async function resolveRelationComponentStudentV9(
     return asNumber(created.id, 'aluno-id');
   }
 
-  const current = await first<Row>(
-    database,
-    'SELECT nome FROM gradebook.aluno WHERE id = $1 AND ano = $2',
-    [alunoId, request.ano],
-  );
-  if (!current) {
-    throw new RelationalImportErrorV9('conflict', `Aluno existente fora do ano ${request.ano}.`);
-  }
-  if (String(current.nome) !== component.preferred.nome) {
+  const currentName = studentNames.get(alunoId);
+  if (currentName === undefined) throw new Error('relation-seed-student-missing');
+  if (currentName !== component.preferred.nome) {
     await changedRun(database, state, 'UPDATE gradebook.aluno SET nome = $1 WHERE id = $2', [
       component.preferred.nome,
       alunoId,
     ]);
+    studentNames.set(alunoId, component.preferred.nome);
   }
   return alunoId;
 }
@@ -568,7 +558,10 @@ async function previewRelationV9(
   database: GradebookPostgresWritePortV1,
   request: GradebookRelationImportRequestV9,
   actorId: string | undefined,
-): Promise<ReturnType<typeof parseExistingRelationBindingsV9>> {
+): Promise<{
+  existing: ReturnType<typeof parseExistingRelationBindingsV9>;
+  classRows: readonly Row[];
+}> {
   const classRows = await all<Row>(
     database,
     'SELECT id, codigo, nome, etapa, turno FROM gradebook.turma WHERE ano=$1 ORDER BY id',
@@ -602,7 +595,7 @@ async function previewRelationV9(
     throw new RelationalImportErrorV9(cause.state, cause.reason, movementReview);
   }
   await assertRelationIdentityEvidenceV9(database, request, previewPlan);
-  return existing;
+  return { existing, classRows };
 }
 
 async function persistRelation(
@@ -611,7 +604,7 @@ async function persistRelation(
   state: ImportStateV9,
   actorId: string | undefined,
 ): Promise<void> {
-  const existing = await previewRelationV9(database, request, actorId);
+  const { existing, classRows } = await previewRelationV9(database, request, actorId);
   await lockAcademicYear(database, request.ano);
   const year = await first<Row>(database, 'SELECT ano FROM gradebook.ano_letivo WHERE ano = $1', [
     request.ano,
@@ -625,13 +618,20 @@ async function persistRelation(
     );
   }
 
-  const classes = await resolveRelationClasses(database, state, request);
+  const classes = await resolveRelationClasses(database, state, request, classRows);
   const plan = relationPlanOrThrowV9(request, classes, existing);
   state.warnings = plan.warnings;
 
+  const studentNames = new Map(existing.map((binding) => [binding.alunoId, binding.nome]));
   const alunoForSource = new Map<number, number>();
   for (const component of plan.components) {
-    const alunoId = await resolveRelationComponentStudentV9(database, state, request, component);
+    const alunoId = await resolveRelationComponentStudentV9(
+      database,
+      state,
+      request,
+      component,
+      studentNames,
+    );
     for (const item of component.items) alunoForSource.set(item.index, alunoId);
   }
 
@@ -803,31 +803,16 @@ async function reconcileInstrumentNotesV9(
 
     if (mutation.kind === 'preserve') continue;
     if (mutation.kind === 'delete') {
-      state.writes += await academicRun(
-        database,
-        state,
-        'DELETE FROM gradebook.nota WHERE instrumento_id = $1 AND aluno_id = $2',
-        [instrument.id, alunoId],
-      );
+      await gradeRun(database, state, SQL.noteDelete, [instrument.id, alunoId]);
       notes.delete(noteKey);
       continue;
     }
     if (mutation.kind === 'insert') {
-      state.writes += await academicRun(
-        database,
-        state,
-        'INSERT INTO gradebook.nota (instrumento_id, aluno_id, valor) VALUES ($1, $2, $3)',
-        [instrument.id, alunoId, mutation.value],
-      );
+      await gradeRun(database, state, SQL.noteInsert, [instrument.id, alunoId, mutation.value]);
       notes.set(noteKey, mutation.value);
       continue;
     }
-    state.writes += await academicRun(
-      database,
-      state,
-      'UPDATE gradebook.nota SET valor = $1 WHERE instrumento_id = $2 AND aluno_id = $3',
-      [mutation.value, instrument.id, alunoId],
-    );
+    await gradeRun(database, state, SQL.noteUpdate, [mutation.value, instrument.id, alunoId]);
     notes.set(noteKey, mutation.value);
   }
 }
@@ -862,56 +847,39 @@ async function writeClosingRowV9(
   },
 ) {
   if (empty && current.exists) {
-    state.writes += await academicRun(
-      database,
-      state,
-      `DELETE FROM gradebook.fechamento WHERE oferta_id = $1 AND aluno_id = $2`,
-      [ofertaId, alunoId],
-    );
+    await gradeRun(database, state, SQL.closingDelete, [ofertaId, alunoId]);
     closing.delete(alunoId);
     return;
   }
   if (empty) return;
   if (!current.exists) {
-    state.writes += await academicRun(
-      database,
-      state,
-      `INSERT INTO gradebook.fechamento (oferta_id, aluno_id, am1_fonte, am2_fonte, am3_fonte, rec1, rec2, rec3, rec_nc_mask, rec_rr_mask, u_fonte) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-      [
-        ofertaId,
-        alunoId,
-        next.am[0],
-        next.am[1],
-        next.am[2],
-        next.rec[0],
-        next.rec[1],
-        next.rec[2],
-        next.ncMask,
-        next.rrMask,
-        next.u,
-      ],
-    );
+    await gradeRun(database, state, SQL.closingInsert, [
+      ofertaId,
+      alunoId,
+      next.am[0],
+      next.am[1],
+      next.am[2],
+      next.rec[0],
+      next.rec[1],
+      next.rec[2],
+      next.ncMask,
+      next.rrMask,
+      next.u,
+    ]);
   } else {
-    state.writes += await academicRun(
-      database,
-      state,
-      `UPDATE gradebook.fechamento
-       SET am1_fonte = $1, am2_fonte = $2, am3_fonte = $3, rec1 = $4, rec2 = $5, rec3 = $6, rec_nc_mask = $7, rec_rr_mask = $8, u_fonte = $9
-       WHERE oferta_id = $10 AND aluno_id = $11`,
-      [
-        next.am[0],
-        next.am[1],
-        next.am[2],
-        next.rec[0],
-        next.rec[1],
-        next.rec[2],
-        next.ncMask,
-        next.rrMask,
-        next.u,
-        ofertaId,
-        alunoId,
-      ],
-    );
+    await gradeRun(database, state, SQL.closingUpdate, [
+      next.am[0],
+      next.am[1],
+      next.am[2],
+      next.rec[0],
+      next.rec[1],
+      next.rec[2],
+      next.ncMask,
+      next.rrMask,
+      next.u,
+      ofertaId,
+      alunoId,
+    ]);
   }
   closing.set(alunoId, { ...next, exists: true });
 }
@@ -1009,20 +977,16 @@ async function processOffer(
     if (changes.length === 0) continue;
     const importId = await ensureImport(database, state, request, 2);
     for (const change of changes) {
-      state.writes += await run(
-        database,
-        `INSERT INTO gradebook.fechamento_historico (importacao_id, oferta_id, aluno_id, campo, valor_anterior, valor_novo, estado_anterior, estado_novo) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [
-          importId,
-          ofertaId,
-          alunoId,
-          change.campo,
-          change.oldValue,
-          change.newValue,
-          change.oldState,
-          change.newState,
-        ],
-      );
+      state.writes += await run(database, SQL.closingHistory, [
+        importId,
+        ofertaId,
+        alunoId,
+        change.campo,
+        change.oldValue,
+        change.newValue,
+        change.oldState,
+        change.newState,
+      ]);
     }
     await writeClosingRowV9(database, state, { ofertaId, alunoId, current, next, empty, closing });
   }
@@ -1155,6 +1119,7 @@ export function createRelationalImportWriter(
               importId: null,
               writes: 0,
               academicWrites: 0,
+              gradeWrites: 0,
               sourceStudentIds: new Set(),
               globalAcademicChange: false,
               warnings: [],
@@ -1178,7 +1143,9 @@ export function createRelationalImportWriter(
         return {
           transportVersion: 9,
           state: result.writes === 0 ? 'no-changes' : 'applied',
-          summary: summary(result.writes, result.importId !== null),
+          summary: {
+            committedWrites: { academicRecordVersions: result.gradeWrites, total: result.writes },
+          },
           ...(result.warnings.length > 0 ? { warnings: result.warnings } : {}),
         };
       } catch (cause) {

@@ -21,43 +21,38 @@ import type {
 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 
 // Invented fixture only. All three original baseline repetitions had these exact
-// hashes and committed-write summaries: a7cd386 + F2 observer working tree, whose
+// hashes and committed-write totals: a7cd386 + F2 observer working tree, whose
 // unchanged implementation was subsequently committed as fe985 (before F3/F4/F5).
+// `grades` counts only note and closing rows (audit BUG-057).
 const BASELINE_V11 = {
   'M01-first-15-offers': {
     digest: '483b243b73d9256e2912ffb18d5b6f617d034b485cfbbbe3fc7f421cce1fa0ec',
-    records: 677,
-    imports: 1,
+    grades: 390,
     total: 678,
   },
   'M02-identical-15-offers': {
     digest: '483b243b73d9256e2912ffb18d5b6f617d034b485cfbbbe3fc7f421cce1fa0ec',
-    records: 0,
-    imports: 0,
+    grades: 0,
     total: 0,
   },
   'M03-one-mark': {
     digest: '6e6709403d577f6a2f5282c265267bb22729d0701a7c3290669eaa4bffb312da',
-    records: 1,
-    imports: 0,
+    grades: 1,
     total: 1,
   },
   'M04-instrument-metadata': {
     digest: 'afe124f524a60ee92300a8ff2c33a9f3e531512cf9b957403592894f9fc22c7d',
-    records: 1,
-    imports: 0,
+    grades: 0,
     total: 1,
   },
   'M05-unavailable-preserves': {
     digest: 'afe124f524a60ee92300a8ff2c33a9f3e531512cf9b957403592894f9fc22c7d',
-    records: 0,
-    imports: 0,
+    grades: 0,
     total: 0,
   },
   'M05-authoritative-remove': {
     digest: '220f01a8a35132b9db1e68b81f213cfcd05f3d30cf77802bc18587b5adfd9a4e',
-    records: 9,
-    imports: 0,
+    grades: 0,
     total: 9,
   },
 } as const;
@@ -222,12 +217,7 @@ async function runRepetition(
       if (response.state !== 'applied' && response.state !== 'no-changes')
         throw new Error('synthetic-benchmark-refusal');
       expect(response.summary.committedWrites, scenario).toEqual({
-        logicalSources: 0,
-        sourceFileVersions: 0,
-        importBatchVersions: expected.imports,
-        assessmentComponentVersions: 0,
-        academicRecordVersions: expected.records,
-        logicalSourceRecordAssociationVersions: 0,
+        academicRecordVersions: expected.grades,
         total: expected.total,
       });
       const facts = (await pg.query<Record<string, unknown>>(FACTS_SQL_V11)).rows[0];

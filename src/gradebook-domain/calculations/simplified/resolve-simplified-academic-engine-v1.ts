@@ -5,6 +5,10 @@ export const SIMPLIFIED_TERM_MAXIMUM_MILLI_V1 = Object.freeze({
   2: 30_000,
   3: 40_000,
 } as const);
+export const SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1 =
+  SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[1] +
+  SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[2] +
+  SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[3];
 
 const SIMPLIFIED_ROUNDING_LOWER_MILLI_V1 = 300 as const;
 const SIMPLIFIED_ROUNDING_UPPER_MILLI_V1 = 750 as const;
@@ -18,25 +22,6 @@ export interface SimplifiedInstrumentFactV1 {
   readonly slot: SimplifiedInstrumentSlotV1;
   readonly maximumMilli: number | null;
   readonly valueMilli: number | null;
-}
-
-export const SIMPLIFIED_ENGINE_WARNING_CODES_V1 = [
-  'value-above-maximum',
-  'parallel-present-when-not-applicable',
-  'quantitative-maximum-mismatch',
-  'qualitative-maximum-incomplete',
-  'qualitative-maximum-mismatch',
-  'recovery-above-term-maximum',
-  'recovery-present-when-not-applicable',
-] as const;
-type SimplifiedEngineWarningCodeV1 = (typeof SIMPLIFIED_ENGINE_WARNING_CODES_V1)[number];
-
-export interface SimplifiedEngineWarningV1 {
-  readonly code: SimplifiedEngineWarningCodeV1;
-  readonly term: SimplifiedAcademicTermV1;
-  readonly slot?: SimplifiedInstrumentSlotV1;
-  readonly valueMilli?: number;
-  readonly maximumMilli?: number;
 }
 
 export interface SimplifiedCoverageV1 {
@@ -67,7 +52,6 @@ export interface SimplifiedTermOutcomeV1 {
   readonly rawMilli: number;
   readonly roundedMilli: number;
   readonly coverage: SimplifiedCoverageV1;
-  readonly warnings: readonly SimplifiedEngineWarningV1[];
 }
 
 export type SimplifiedRecoveryValueV1 = number | null | 'NC' | 'RR';
@@ -83,7 +67,6 @@ interface SimplifiedComponentRecoveryInputV1 {
 }
 
 export const SIMPLIFIED_COMPONENT_CLASSIFICATIONS_V1 = [
-  'in-progress',
   'approved-direct',
   'recovery-pending',
   'approved-after-recovery',
@@ -96,21 +79,19 @@ export type SimplifiedComponentClassificationV1 =
 
 export interface SimplifiedRecoveryTermOutcomeV1 {
   readonly term: SimplifiedAcademicTermV1;
-  readonly applicable: boolean | null;
+  readonly applicable: boolean;
   readonly source: SimplifiedRecoveryValueV1;
   readonly replacementMilli: number | null;
 }
 
 export interface SimplifiedComponentRecoveryOutcomeV1 {
   readonly originalTotalMilli: number;
-  readonly originalComplete: boolean;
-  readonly recoveryRequired: boolean | null;
+  readonly recoveryRequired: boolean;
   readonly recoveryTerms: Readonly<
     Record<SimplifiedAcademicTermV1, SimplifiedRecoveryTermOutcomeV1>
   >;
   readonly postRecoveryTotalMilli: number | null;
   readonly classification: SimplifiedComponentClassificationV1;
-  readonly warnings: readonly SimplifiedEngineWarningV1[];
 }
 
 function assertMilli(value: number, label: string, allowZero = true): void {
@@ -167,27 +148,6 @@ function sumValues(
   return slots.reduce((total, slot) => total + (facts.get(slot)?.valueMilli ?? 0), 0);
 }
 
-function valueWarning(
-  term: SimplifiedAcademicTermV1,
-  fact: SimplifiedInstrumentFactV1,
-  effectiveMaximum: number | null = fact.maximumMilli,
-): SimplifiedEngineWarningV1 | null {
-  if (
-    fact.valueMilli === null ||
-    effectiveMaximum === null ||
-    fact.valueMilli <= effectiveMaximum
-  ) {
-    return null;
-  }
-  return {
-    code: 'value-above-maximum',
-    term,
-    slot: fact.slot,
-    valueMilli: fact.valueMilli,
-    maximumMilli: effectiveMaximum,
-  };
-}
-
 /**
  * Points actually distributed to the qualitative activities (slots 11+): the sum of their recorded
  * maxima; null when none was distributed or one maximum is unknown. Desempenho (qualitative lens)
@@ -227,47 +187,9 @@ export function resolveSimplifiedTermV1(input: SimplifiedTermInputV1): Simplifie
   const parallelEligible =
     quantitativeOriginal * 5 < expectedQuantitative * 3 && totalBeforeParallel * 5 < maximum * 3;
   const parallelApplicable = parallelEligible || parallel !== null;
-  const quantitativeConsidered =
-    parallelApplicable && parallel !== null && parallel > quantitativeOriginal
-      ? parallel
-      : quantitativeOriginal;
+  // BN-DEC-035: considered = max(Q, P); an absent PARA does not take part.
+  const quantitativeConsidered = Math.max(quantitativeOriginal, parallel ?? 0);
   const raw = quantitativeConsidered + qualitativeOperational;
-
-  const warnings: SimplifiedEngineWarningV1[] = [];
-  for (const fact of facts.values()) {
-    const effectiveMaximum = fact.slot === 3 ? quantitativeMaximum : fact.maximumMilli;
-    const warning = valueWarning(input.term, fact, effectiveMaximum);
-    if (warning) warnings.push(warning);
-  }
-  // The historical parallel-present-when-not-applicable code remains decodable,
-  // but a recorded PARA is now an allowed exception and must not emit that warning.
-  if (quantitativeMaximum !== expectedQuantitative) {
-    warnings.push({
-      code: 'quantitative-maximum-mismatch',
-      term: input.term,
-      maximumMilli: quantitativeMaximum,
-      valueMilli: expectedQuantitative,
-    });
-  }
-
-  const qualitativeMaximumFacts = qualitativeSlots.map((slot) => facts.get(slot)!);
-  const hasUnknownQualitativeMaximum = qualitativeMaximumFacts.some(
-    (fact) => fact.maximumMilli === null,
-  );
-  const qualitativeMaximum = qualitativeMaximumFacts.reduce(
-    (total, fact) => total + (fact.maximumMilli ?? 0),
-    0,
-  );
-  if (hasUnknownQualitativeMaximum) {
-    warnings.push({ code: 'qualitative-maximum-incomplete', term: input.term });
-  } else if (qualitativeMaximum !== expectedQualitative) {
-    warnings.push({
-      code: 'qualitative-maximum-mismatch',
-      term: input.term,
-      maximumMilli: qualitativeMaximum,
-      valueMilli: expectedQualitative,
-    });
-  }
 
   // An existing PARA participates when normally eligible or numerically recorded.
   // The exception is already resolved, so it never creates a missing-slot pendency.
@@ -307,7 +229,6 @@ export function resolveSimplifiedTermV1(input: SimplifiedTermInputV1): Simplifie
       missingSlots,
       reasons,
     },
-    warnings,
   };
 }
 
@@ -327,57 +248,29 @@ function orderedTerms(
 type RecoveryTermInputV1 = SimplifiedComponentRecoveryInputV1['terms'][number];
 type RecoverySourceV1 = SimplifiedComponentRecoveryInputV1['recovery'][SimplifiedAcademicTermV1];
 
-/** A recovery value where none applies, or above the term's maximum. */
-function recoveryWarningsV1(
-  warnings: SimplifiedEngineWarningV1[],
-  termNumber: SimplifiedAcademicTermV1,
-  term: RecoveryTermInputV1,
-  source: RecoverySourceV1,
-  applicable: boolean | null,
-) {
-  if (applicable === false && source !== null) {
-    warnings.push({
-      code: 'recovery-present-when-not-applicable',
-      term: termNumber,
-      valueMilli: typeof source === 'number' ? source : undefined,
-      maximumMilli: term.termMaximumMilli,
-    });
-  }
-  if (typeof source === 'number' && source > term.termMaximumMilli) {
-    warnings.push({
-      code: 'recovery-above-term-maximum',
-      term: termNumber,
-      valueMilli: source,
-      maximumMilli: term.termMaximumMilli,
-    });
-  }
-}
-
 /** The term's value after recovery: the recovery grade where it applies, the term grade where it
  * does not, and none while it is pending, missing, NC or RR. */
 function recoveryReplacementV1(
   term: RecoveryTermInputV1,
   source: RecoverySourceV1,
-  applicable: boolean | null,
+  applicable: boolean,
 ): number | null {
-  if (applicable === false) return term.roundedMilli;
-  if (applicable === null) return null;
+  if (!applicable) return term.roundedMilli;
   return typeof source === 'number' ? source : null;
 }
 
-/** RR first, then an incomplete year, direct approval, NC, a pending recovery, and the total. */
+/** RR first, then direct approval, NC, a pending recovery, and the total. Every term result is
+ * final as it stands (BN-DEC-042), so the year is never incomplete. */
 function componentClassificationV1(facts: {
   hasRr: boolean;
-  originalComplete: boolean;
-  recoveryRequired: boolean | null;
+  recoveryRequired: boolean;
   hasNc: boolean;
   missingApplicableRecovery: boolean;
   postRecoveryTotal: number | null;
   minimumApprovalMilli: number;
 }): SimplifiedComponentClassificationV1 {
   if (facts.hasRr) return 'failed-repeat';
-  if (!facts.originalComplete) return 'in-progress';
-  if (facts.recoveryRequired === false) return 'approved-direct';
+  if (!facts.recoveryRequired) return 'approved-direct';
   if (facts.hasNc) return 'failed-no-show';
   if (facts.missingApplicableRecovery || facts.postRecoveryTotal === null)
     return 'recovery-pending';
@@ -391,10 +284,7 @@ export function resolveSimplifiedComponentRecoveryV1(
   assertMilli(input.minimumApprovalMilli, 'minimumApprovalMilli', false);
   const terms = orderedTerms(input.terms);
   const originalTotal = terms[1].roundedMilli + terms[2].roundedMilli + terms[3].roundedMilli;
-  const originalComplete =
-    terms[1].coverage.complete && terms[2].coverage.complete && terms[3].coverage.complete;
-  const recoveryRequired = originalComplete ? originalTotal < input.minimumApprovalMilli : null;
-  const warnings: SimplifiedEngineWarningV1[] = [];
+  const recoveryRequired = originalTotal < input.minimumApprovalMilli;
 
   const recoveryTerms = {} as Record<SimplifiedAcademicTermV1, SimplifiedRecoveryTermOutcomeV1>;
   let hasRr = false;
@@ -403,11 +293,7 @@ export function resolveSimplifiedComponentRecoveryV1(
     const source = input.recovery[termNumber];
     if (typeof source === 'number') assertMilli(source, `recovery[${termNumber}]`);
     if (source === 'RR') hasRr = true;
-    const applicable =
-      recoveryRequired === null
-        ? null
-        : recoveryRequired && term.roundedMilli * 5 < term.termMaximumMilli * 3;
-    recoveryWarningsV1(warnings, termNumber, term, source, applicable);
+    const applicable = recoveryRequired && term.roundedMilli * 5 < term.termMaximumMilli * 3;
     const replacement = recoveryReplacementV1(term, source, applicable);
 
     recoveryTerms[termNumber] = {
@@ -432,7 +318,6 @@ export function resolveSimplifiedComponentRecoveryV1(
 
   const classification = componentClassificationV1({
     hasRr,
-    originalComplete,
     recoveryRequired,
     hasNc,
     missingApplicableRecovery,
@@ -442,11 +327,9 @@ export function resolveSimplifiedComponentRecoveryV1(
 
   return {
     originalTotalMilli: originalTotal,
-    originalComplete,
     recoveryRequired,
     recoveryTerms,
     postRecoveryTotalMilli: postRecoveryTotal,
     classification,
-    warnings,
   };
 }

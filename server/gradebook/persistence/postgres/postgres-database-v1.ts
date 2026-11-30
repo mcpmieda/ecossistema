@@ -19,9 +19,8 @@ export interface GradebookPostgresSqlV1 extends GradebookPostgresQuerySqlV1 {
   end?(options?: { readonly timeout?: number }): Promise<void>;
 }
 
-const NUMERIC_COLUMNS =
-  /(?:^|_)(?:count|version|term|year|size_bytes|sequence|index|write_count)$/u;
-const JSON_COLUMNS = /(?:^|_)(?:json|intent)$/u;
+const NUMERIC_COLUMNS = /(?:^|_)(?:count|version|term|year|sequence|index)$/u;
+const JSON_COLUMNS = /(?:^|_)json$/u;
 const POSTGRES_TEXT_OID_V1 = 25;
 
 export interface GradebookPostgresDatabaseOptionsV1 {
@@ -65,16 +64,21 @@ export interface GradebookPostgresTransactionalPortV1 extends GradebookPostgresW
   transaction<T>(operation: (database: GradebookPostgresWritePortV1) => Promise<T>): Promise<T>;
 }
 
+/** The port itself when it can open its own transaction; null otherwise. */
+export function transactionalDatabaseV1(
+  database: GradebookPostgresWritePortV1,
+): GradebookPostgresTransactionalPortV1 | null {
+  return typeof (database as { transaction?: unknown }).transaction === 'function'
+    ? (database as GradebookPostgresTransactionalPortV1)
+    : null;
+}
+
 export function requireTransactionDatabaseV1(
   database: GradebookPostgresWritePortV1,
 ): GradebookPostgresTransactionalPortV1 {
-  if (
-    !('transaction' in database) ||
-    typeof (database as { transaction?: unknown }).transaction !== 'function'
-  ) {
-    throw new Error('gradebook-relational-import-requires-postgres');
-  }
-  return database as GradebookPostgresTransactionalPortV1;
+  const transactional = transactionalDatabaseV1(database);
+  if (!transactional) throw new Error('gradebook-relational-import-requires-postgres');
+  return transactional;
 }
 
 export interface GradebookPostgresDatabaseV1 extends GradebookPostgresWritePortV1 {
@@ -162,46 +166,9 @@ function normalizeValue(column: string, value: unknown): unknown {
 }
 
 function normalizeRow(row: PostgresRowV1): PostgresRowV1 {
-  const normalized = Object.fromEntries(
+  return Object.fromEntries(
     Object.entries(row).map(([column, value]) => [column, normalizeValue(column, value)]),
   );
-  const parseObject = (column: string): Record<string, unknown> | null => {
-    const value = normalized[column];
-    if (typeof value !== 'string') return null;
-    try {
-      const parsed: unknown = JSON.parse(value);
-      return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-        ? (parsed as Record<string, unknown>)
-        : null;
-    } catch {
-      return null;
-    }
-  };
-  const payload = parseObject('payload_json');
-  const filePayload = parseObject('file_payload_json');
-  const setWhenPresent = (column: string, value: unknown) => {
-    if (column in normalized && (typeof value === 'string' || value === null)) {
-      normalized[column] = value;
-    }
-  };
-
-  if (payload) {
-    setWhenPresent('received_at', payload.receivedAt);
-    setWhenPresent('updated_at', payload.updatedAt);
-    setWhenPresent('emitted_at', payload.emittedAt);
-    setWhenPresent('decided_at', payload.decidedAt);
-    const manifest = payload.manifest;
-    if (manifest !== null && typeof manifest === 'object' && !Array.isArray(manifest)) {
-      const sourceManifest = manifest as Record<string, unknown>;
-      setWhenPresent('last_modified_at', sourceManifest.lastModifiedAt);
-      setWhenPresent('read_at', sourceManifest.readAt);
-    }
-  }
-  const sourceFile = filePayload?.sourceFile;
-  if (sourceFile !== null && typeof sourceFile === 'object' && !Array.isArray(sourceFile)) {
-    setWhenPresent('last_modified_at', (sourceFile as Record<string, unknown>).lastModifiedAt);
-  }
-  return normalized;
 }
 
 class GradebookPostgresFacadeV1 implements GradebookPostgresWritePortV1 {

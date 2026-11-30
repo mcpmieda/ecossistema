@@ -5,14 +5,11 @@ import {
   type ViewPreferencesSaveV1,
 } from '../../../../shared/gradebook-contracts/settings/view-preferences-v1';
 import type {
-  GradebookPostgresTransactionV1,
+  GradebookPostgresTransactionalPortV1,
   GradebookPostgresWritePortV1,
 } from '../../persistence/postgres/postgres-database-v1';
 import { postgresJsonTextV1 } from '../../persistence/postgres/postgres-values-v1';
 
-type Database = GradebookPostgresWritePortV1 & {
-  transaction?<T>(run: (db: GradebookPostgresTransactionV1) => Promise<T>): Promise<T>;
-};
 type ViewsV1 = ViewPreferencesSaveV1['views'];
 
 const ACTOR_PATTERN_V1 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -35,7 +32,7 @@ async function readViews(db: GradebookPostgresWritePortV1, actorId: string): Pro
 }
 
 /** Each account reads and writes only its own rows; the actor comes from the session. */
-export function createViewPreferencesServiceV1(database: Database) {
+export function createViewPreferencesServiceV1(database: GradebookPostgresTransactionalPortV1) {
   return {
     async read(actorId: string): Promise<ViewPreferencesResponseV1> {
       if (!ACTOR_PATTERN_V1.test(actorId)) return failure('not-authorized');
@@ -50,7 +47,6 @@ export function createViewPreferencesServiceV1(database: Database) {
       if (!ACTOR_PATTERN_V1.test(actorId)) return failure('not-authorized');
       const parsed = viewPreferencesSaveSchemaV1.safeParse(input);
       if (!parsed.success) return failure('invalid-request');
-      const entries = Object.entries(parsed.data.views);
       const write = async (db: GradebookPostgresWritePortV1) => {
         await db.executeNative(
           `INSERT INTO admin_preferences.view_state_v1 (actor_id, view_key, view_value)
@@ -58,7 +54,7 @@ export function createViewPreferencesServiceV1(database: Database) {
              FROM jsonb_each($2::jsonb) AS entry
            ON CONFLICT (actor_id, view_key)
            DO UPDATE SET view_value=EXCLUDED.view_value, updated_at=statement_timestamp()`,
-          [actorId, postgresJsonTextV1(JSON.stringify(Object.fromEntries(entries)))],
+          [actorId, postgresJsonTextV1(JSON.stringify(parsed.data.views))],
         );
         // Old choices that no screen asks for any more do not pile up.
         await db.executeNative(
@@ -70,11 +66,7 @@ export function createViewPreferencesServiceV1(database: Database) {
         return readViews(db, actorId);
       };
       try {
-        const views =
-          typeof database.transaction === 'function'
-            ? await database.transaction(write)
-            : await write(database);
-        return { contractVersion: 1, state: 'ready', views };
+        return { contractVersion: 1, state: 'ready', views: await database.transaction(write) };
       } catch {
         return failure('unavailable');
       }

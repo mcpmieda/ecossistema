@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { handleAssessmentNamesRequestV1 } from '../../../server/gradebook/http/assessment-names-routes-v1';
+import { withOfficialGradebookDatabaseV1 } from '../../../server/gradebook/persistence/postgres/official-gradebook-database-v1';
 import { seal } from '../../../server/auth/sealed';
 import { SESSION_COOKIE } from '../../../server/auth/session';
 import { testEnv } from '../../fixtures';
@@ -55,23 +56,16 @@ describe('assessment names HTTP security', () => {
     }
     expect(transaction).toHaveBeenCalledTimes(1);
   });
-  it('rejects provider/gate, hostile origin, method and oversized body before touching storage', async () => {
+  it('rejects a non-PostgreSQL provider, hostile origin, method and oversized body before touching storage', async () => {
     transaction.mockClear();
+    // The official wrapper owns the provider: with 'd1' its database never opens.
     expect(
       (
-        await handleAssessmentNamesRequestV1(await request('ADMINISTRADOR'), {
-          ...env,
-          RUNTIME_ENVIRONMENT: 'production',
-          GRADEBOOK_PRODUCTION_ENABLED: 'false',
-        })
-      )?.status,
-    ).toBe(503);
-    expect(
-      (
-        await handleAssessmentNamesRequestV1(await request('ADMINISTRADOR'), {
-          ...env,
-          GRADEBOOK_STORAGE_PROVIDER: 'd1',
-        })
+        await withOfficialGradebookDatabaseV1(
+          { ...env, GRADEBOOK_STORAGE_PROVIDER: 'd1' },
+          async (execution) =>
+            handleAssessmentNamesRequestV1(await request('ADMINISTRADOR'), execution),
+        )
       )?.status,
     ).toBe(503);
     await expect(

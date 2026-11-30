@@ -86,8 +86,7 @@ function fixture(
                   student_uid: '11111111-1111-4111-8111-111111111111',
                 },
               ];
-            } else if (options.existing && text.startsWith('SELECT nome FROM'))
-              rows = [{ nome: 'ALUNO SINTETICO' }];
+            }
             return Object.assign(rows, { count: text.startsWith('INSERT') ? 1 : rows.length });
           },
         });
@@ -156,7 +155,8 @@ describe('V9 native import port', () => {
     expect(response).toMatchObject({
       transportVersion: 9,
       state: 'applied',
-      summary: { committedWrites: { importBatchVersions: 0, academicRecordVersions: 4, total: 4 } },
+      // A Relação writes no grade, so the screen shows "Dados atualizados" (BUG-057).
+      summary: { committedWrites: { academicRecordVersions: 0, total: 4 } },
     });
     expect(events).toEqual(['begin', 'commit']);
     expectValidatedRelationPreviewV9(calls);
@@ -197,12 +197,11 @@ describe('V9 native import port', () => {
       summary: { committedWrites: { total: 0 } },
     });
     expectValidatedRelationPreviewV9(calls);
-    expect(calls).toHaveLength(13);
+    // Classes and student names come from the preview's reads, never one SELECT per row (DES-017).
+    expect(calls).toHaveLength(11);
     expect(calls.every(({ text }) => text.startsWith('SELECT'))).toBe(true);
-    expect(calls.at(-2)).toEqual({
-      text: 'SELECT nome FROM gradebook.aluno WHERE id = $1 AND ano = $2',
-      values: [20, 2026],
-    });
+    expect(calls.filter(({ text }) => text.startsWith('SELECT id, codigo'))).toHaveLength(1);
+    expect(calls.some(({ text }) => text.includes('FROM gradebook.aluno WHERE id'))).toBe(false);
     // The places no longer in the Relação are read; with none to change, nothing is written.
     expect(calls.at(-1)?.text).toContain('fora_da_relacao');
     expect(events).toEqual(['begin', 'commit']);

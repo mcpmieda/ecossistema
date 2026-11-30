@@ -76,9 +76,6 @@ describe('BN-DEC-035: PARA improves Q; it is never an extra assessment', () => {
           expect(outcome.rawMilli).toBe(Math.max(q, parallel) + qualitative!);
           expect(outcome.coverage.complete).toBe(true);
           expect(outcome.coverage.resolvedSlots).toContain(3);
-          expect(outcome.warnings.map((warning) => warning.code)).not.toContain(
-            'parallel-present-when-not-applicable',
-          );
           expect(f.detail.terms[term - 1]!.showParallel).toBe(true);
           const assessments = analysis(f, 'assessments');
           const index = assessments.columns.findIndex((column) => column.slot === 3);

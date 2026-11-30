@@ -54,29 +54,7 @@ const body = {
     },
   ],
 };
-const summary = {
-  assessmentDefinitions: { total: 0, resolved: 0, blocked: 0 },
-  assessmentComponents: { unchanged: 0, new: 0, changed: 0, blocked: 0 },
-  academicRecords: { unchanged: 0, new: 0, changed: 0, missingFromNewSource: 0, blocked: 0 },
-  plannedWrites: {
-    logicalSources: 0,
-    sourceFileVersions: 0,
-    importBatchVersions: 0,
-    assessmentComponentVersions: 0,
-    academicRecordVersions: 1,
-    logicalSourceRecordAssociationVersions: 0,
-    total: 1,
-  },
-  committedWrites: {
-    logicalSources: 0,
-    sourceFileVersions: 0,
-    importBatchVersions: 0,
-    assessmentComponentVersions: 0,
-    academicRecordVersions: 1,
-    logicalSourceRecordAssociationVersions: 0,
-    total: 1,
-  },
-};
+const summary = { committedWrites: { academicRecordVersions: 1, total: 1 } };
 const applied = { transportVersion: 9, state: 'applied', summary };
 let physical: ReturnType<typeof vi.fn>;
 let database: GradebookPostgresDatabaseV1;
@@ -225,10 +203,7 @@ describe('optional diagnostics after the official wrapper close boundary', () =>
     const source = {
       transportVersion: 9,
       state: 'no-changes',
-      summary: {
-        ...summary,
-        committedWrites: { ...summary.committedWrites, academicRecordVersions: 0, total: 0 },
-      },
+      summary: { committedWrites: { academicRecordVersions: 0, total: 0 } },
     };
     mocks.execute.mockImplementation(async (wrapped: GradebookPostgresDatabaseV1) => {
       await wrapped.transaction((tx) => tx.query('SELECT id FROM gradebook.professor', []));
