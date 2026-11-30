@@ -156,7 +156,7 @@ describe('student authentication forms', () => {
       else Reflect.deleteProperty(navigator, 'mediaDevices');
     }
   });
-  it('accepts paste/leading zero, leaves keep connected off by default and sends the explicit choice', async () => {
+  it('accepts paste/leading zero, leaves keep connected on by default and sends the explicit choice', async () => {
     const client = clientFixtureV1();
     client.challenge.mockResolvedValueOnce(REQUIRED('password'));
     const s = view(client);
@@ -165,13 +165,13 @@ describe('student authentication forms', () => {
     await s.user.paste('001234');
     expect((password as HTMLInputElement).value).toBe('001234');
     const keep = screen.getByRole('checkbox', { name: 'Manter conectado neste celular' });
-    expect((keep as HTMLInputElement).checked).toBe(false);
+    expect((keep as HTMLInputElement).checked).toBe(true);
     await s.user.click(keep);
     await s.user.click(screen.getByRole('button', { name: 'Entrar' }));
     await waitFor(() => expect(s.success).toHaveBeenCalledOnce());
     expect(client.login.mock.calls[0]?.[0]).toMatchObject({
       password: '001234',
-      keepConnected: true,
+      keepConnected: false,
     });
     expect(screen.queryByLabelText('Senha de 6 números')).toBeNull();
   });
@@ -400,7 +400,7 @@ it('explains how to lift a camera the browser already reports as denied', async 
   }
 });
 
-it('starts the next card with keep connected unchecked on a shared phone', async () => {
+it('starts the next card with keep connected checked again', async () => {
   vi.spyOn(qrMediaV1, 'readQrImageV1').mockResolvedValueOnce(SYNTHETIC_QR_V1);
   const client = clientFixtureV1();
   client.challenge.mockResolvedValue(REQUIRED('password'));
@@ -410,7 +410,7 @@ it('starts the next card with keep connected unchecked on a shared phone', async
   expect(
     (screen.getByRole('checkbox', { name: 'Manter conectado neste celular' }) as HTMLInputElement)
       .checked,
-  ).toBe(true);
+  ).toBe(false);
   await s.user.click(screen.getByRole('button', { name: 'Usar outro cartão' }));
   const file = new File(['synthetic-image'], 'synthetic.png', { type: 'image/png' });
   await s.user.upload(screen.getByLabelText('Imagem do QR'), file);
@@ -418,7 +418,7 @@ it('starts the next card with keep connected unchecked on a shared phone', async
   expect(
     (screen.getByRole('checkbox', { name: 'Manter conectado neste celular' }) as HTMLInputElement)
       .checked,
-  ).toBe(false);
+  ).toBe(true);
 });
 
 it('tells screen readers the wait in minutes, never a second-by-second count', async () => {
