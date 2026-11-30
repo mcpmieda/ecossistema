@@ -8,7 +8,7 @@ import {
   type PortalLoadStateV1,
 } from '../../student-portal/shared/latest-request-v1';
 import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
-import { createSettingsMutationV1, type SettingsMutationStateV1 } from './settings-mutation-v1';
+import { createSettingsMutationV1, type CommandMutationStateV1 } from './settings-mutation-v1';
 import { SettingsCheckboxV1 } from './settings-editors-v1';
 import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
 import './student-settings-v1.css';
@@ -20,10 +20,37 @@ const closureRetryText = (retryable: boolean) =>
     ? 'O resultado do encerramento ainda não foi confirmado. Repetir mantém exatamente a mesma operação.'
     : 'A operação não foi autorizada ou não pôde ser validada. Recarregue o estado antes de tentar novamente.';
 /** A conflict asks for a new preview; any other failure says whether the same closing can be repeated. */
-const closureErrorTextV1 = (mutation: Extract<SettingsMutationStateV1, { state: 'error' }>) =>
+const closureErrorTextV1 = (mutation: Extract<CommandMutationStateV1, { state: 'error' }>) =>
   mutation.error.state === 'conflict'
     ? 'Os vínculos ou a prévia mudaram. Prepare uma nova prévia e confira a contagem.'
     : closureRetryText(mutation.retryable);
+
+/** A failed closing: what happened, repeating the same closing when allowed, or a new preview. */
+function ClosureErrorV1({
+  mutation,
+  retryReady,
+  onRetry,
+  onPreview,
+}: Readonly<{
+  mutation: Extract<CommandMutationStateV1, { state: 'error' }>;
+  retryReady: boolean;
+  onRetry: () => void;
+  onPreview: () => void;
+}>) {
+  return (
+    <div className="pa-settings-error" role="alert">
+      <p>{closureErrorTextV1(mutation)}</p>
+      {mutation.retryable ? (
+        <Button size="sm" variant="secondary" isDisabled={!retryReady} onPress={onRetry}>
+          Repetir o mesmo encerramento
+        </Button>
+      ) : null}
+      <Button size="sm" variant="ghost" onPress={onPreview}>
+        Consultar uma nova prévia
+      </Button>
+    </div>
+  );
+}
 
 /**
  * Configurações: closing the year's links, for the whole school. The preview token never enters
@@ -32,7 +59,7 @@ const closureErrorTextV1 = (mutation: Extract<SettingsMutationStateV1, { state: 
 export function LinkClosureV1({ client }: Readonly<{ client: PortalAdminClientV1 }>) {
   const proof = useRef<PreviewResponseV1 | null>(null);
   const [load, setLoad] = useState<PortalLoadStateV1<PreviewV1>>({ state: 'idle' });
-  const [mutation, setMutation] = useState<SettingsMutationStateV1>({ state: 'idle' });
+  const [mutation, setMutation] = useState<CommandMutationStateV1>({ state: 'idle' });
   const [text, setText] = useState(''),
     [understood, setUnderstood] = useState(false);
   const [expired, setExpired] = useState(false);
@@ -196,22 +223,12 @@ export function LinkClosureV1({ client }: Readonly<{ client: PortalAdminClientV1
             </div>
           ) : null}
           {mutation.state === 'error' ? (
-            <div className="pa-settings-error" role="alert">
-              <p>{closureErrorTextV1(mutation)}</p>
-              {mutation.retryable ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  isDisabled={!retryReady}
-                  onPress={() => void writer.retry()}
-                >
-                  Repetir o mesmo encerramento
-                </Button>
-              ) : null}
-              <Button size="sm" variant="ghost" onPress={() => void preview()}>
-                Consultar uma nova prévia
-              </Button>
-            </div>
+            <ClosureErrorV1
+              mutation={mutation}
+              retryReady={retryReady}
+              onRetry={() => void writer.retry()}
+              onPreview={() => void preview()}
+            />
           ) : null}
         </Card.Content>
       </Card>

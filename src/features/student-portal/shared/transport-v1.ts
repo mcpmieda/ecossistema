@@ -20,15 +20,15 @@ export class PortalClientErrorV1 extends Error {
     this.name = 'PortalClientErrorV1';
   }
 }
-const RETRYABLE_STATES_V1: readonly string[] = [
+const RETRYABLE_STATES_V1: ReadonlySet<string> = new Set([
   'network-error',
   'invalid-response',
   'unavailable',
   'rate-limited',
-];
+]);
 /** A write whose answer was not confirmed: the same prepared command may be sent again. */
 export const isPortalRetryableV1 = (error: PortalClientErrorV1) =>
-  RETRYABLE_STATES_V1.includes(error.state);
+  RETRYABLE_STATES_V1.has(error.state);
 /** A failed write: the error, whether it may be repeated, and not before when (Retry-After). */
 export function portalFailureV1(error: unknown, now: number) {
   const failure =

@@ -1,9 +1,9 @@
 import type { GradebookPostgresReadPortV1 } from '../../../gradebook/persistence/postgres/postgres-database-v1';
-import { bytesToHexV1, sha256HexV1 } from '../../../../shared/sha256-hex-v1';
+import { bytesToHexV1 } from '../../../../shared/sha256-hex-v1';
 
 type ProofState = 'clear' | 'portal-linked-accounts' | 'not-found' | 'preview-changed';
 
-export const yearResetDigestV1 = sha256HexV1;
+export { sha256HexV1 as yearResetDigestV1 } from '../../../../shared/sha256-hex-v1';
 
 export function newYearResetTokenV1(): string {
   return bytesToHexV1(crypto.getRandomValues(new Uint8Array(32)));

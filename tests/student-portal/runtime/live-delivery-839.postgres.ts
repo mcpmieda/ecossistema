@@ -47,7 +47,6 @@ const env: PortalCompositionEnvV1 = {
       publish: async (input) => {
         if (failDelivery) throw new Error('synthetic-delivery-failure');
         accepted.push(input as LivePublishEventV1);
-        return 'delivered' as const;
       },
     }),
   },

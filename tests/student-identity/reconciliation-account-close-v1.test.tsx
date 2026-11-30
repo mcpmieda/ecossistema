@@ -313,7 +313,7 @@ it('depois de um conflito ao encerrar, recarrega a conta e volta a oferecer o en
   account.version += 1;
   fireEvent.click(screen.getByRole('button', { name: 'Recarregar' }));
   await advance();
-  expect(mock.queries.filter((query) => query.operation === 'accounts-read').length).toBe(
+  expect(mock.queries.filter((query) => query.operation === 'accounts-read')).toHaveLength(
     reads + 1,
   );
   expect(screen.queryByText(/A conta mudou/)).toBeNull();

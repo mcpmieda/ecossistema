@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { customizationsResponseV1 } from '../../../shared/student-portal-contracts/customizations-v1';
 import {
   completeStoredPolicyValueV1,
+  policyScopeKeyV1,
   settingsValueV1,
 } from '../../../shared/student-portal-contracts/policy-v1';
 import { versionV1 } from '../../../shared/student-portal-contracts/core-v1';
@@ -12,7 +13,6 @@ import {
   SCHOOL_RELEASE_KEYS_V1,
   releaseSelectionSqlV1,
 } from '../publication/release-selection-v1';
-import { policyScopeKeyV1 } from '../../../shared/student-portal-contracts/policy-v1';
 import type { AdminCursorV1 } from './cursor-v1';
 import { ACCOUNT_JOIN_V1 } from './queries-v1';
 

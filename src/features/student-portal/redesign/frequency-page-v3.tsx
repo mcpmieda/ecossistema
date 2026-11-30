@@ -180,10 +180,8 @@ function lessonsByDayV3(
       if (group) list[index] = lessons;
       else list.push(lessons);
     }
-    map.set(
-      date,
-      list.sort((a, b) => a.shift.localeCompare(b.shift)),
-    );
+    list.sort((a, b) => a.shift.localeCompare(b.shift));
+    map.set(date, list);
   }
   return map;
 }

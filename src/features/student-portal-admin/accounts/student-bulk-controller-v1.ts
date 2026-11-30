@@ -88,6 +88,34 @@ function checkPreviewProgressV1(
     throw new PortalClientErrorV1('invalid-response');
 }
 
+/** Every page of one preview, each checked against the first: its accounts with their proofs. */
+async function readPreviewPagesV1(
+  client: PortalAdminClientV1,
+  query: Omit<BulkPreviewQueryV1, 'page'>,
+  signal: AbortSignal,
+  onTotal: (total: number) => void,
+) {
+  let first: Preview | undefined;
+  let cursor: string | undefined;
+  const ids = new Set<string>(),
+    cursors = new Set<string>();
+  const all: PreviewEntryV1[] = [];
+  do {
+    const response = bulkPreviewResponseV1.parse(
+      await client.query({ ...query, page: { limit: 100, ...(cursor ? { cursor } : {}) } }, signal),
+    );
+    signal.throwIfAborted();
+    first = checkPreviewPageV1(response, query, first);
+    collectPreviewItemsV1(response, query, ids, all);
+    checkPreviewProgressV1(response, first, all.length, cursors);
+    onTotal(first.totalCount);
+    cursor = response.nextCursor ?? undefined;
+    if (cursor) cursors.add(cursor);
+  } while (cursor);
+  if (all.length !== first?.totalCount) throw new PortalClientErrorV1('invalid-response');
+  return { first, all };
+}
+
 /** How far a run got when access was lost: counts only, never the students' names. */
 export type BulkInterruptedV1 = { written: number; targets: number };
 
@@ -126,32 +154,15 @@ export function createStudentBulkControllerV1(
     stop = false;
     emit({ phase: 'loading', items: [], total: 0 });
     try {
-      let first: Preview | undefined;
-      let cursor: string | undefined;
-      const ids = new Set<string>(),
-        cursors = new Set<string>();
-      const all: PreviewEntryV1[] = [];
       const requestedAt = Date.now();
-      do {
-        const response = bulkPreviewResponseV1.parse(
-          await client.query(
-            { ...query, page: { limit: 100, ...(cursor ? { cursor } : {}) } },
-            controller.signal,
-          ),
-        );
-        controller.signal.throwIfAborted();
-        first = checkPreviewPageV1(response, query, first);
-        collectPreviewItemsV1(response, query, ids, all);
-        checkPreviewProgressV1(response, first, all.length, cursors);
-        emit({ phase: 'loading', items: [], total: first.totalCount });
-        cursor = response.nextCursor ?? undefined;
-        if (cursor) cursors.add(cursor);
-      } while (cursor);
-      if (all.length !== first?.totalCount) throw new PortalClientErrorV1('invalid-response');
+      const { first, all } = await readPreviewPagesV1(client, query, controller.signal, (total) =>
+        emit({ phase: 'loading', items: [], total }),
+      );
       // A computer clock ahead or behind the server's must not shorten or stretch the validity:
       // only its length is used, and the request precedes the server's createdAt.
       const validity = Date.parse(first.expiresAt) - Date.parse(first.createdAt);
-      if (!(validity > 0)) throw new PortalClientErrorV1('invalid-response');
+      if (Number.isNaN(validity) || validity <= 0)
+        throw new PortalClientErrorV1('invalid-response');
       expiresAt = requestedAt + validity;
       if (Date.now() >= expiresAt) throw new PortalClientErrorV1('conflict');
       const chosen = selected?.size ? all.filter(({ item }) => selected.has(item.accountId)) : all;

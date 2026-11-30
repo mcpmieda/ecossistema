@@ -698,6 +698,15 @@ const ACCOUNT_TABLE_CLASS_V1 = {
   all: 'pa-account-table',
 } as const;
 
+/** Asks for the avatars before the rows mount, so both appear together. */
+function primeAvatarPhotosV1(accountIds: readonly string[]) {
+  try {
+    primePhotoMemoryV1(accountIds.map((accountId) => studentAvatarPhotoV1(accountId)));
+  } catch {
+    /* Photos are optional; the rows ask when they mount. */
+  }
+}
+
 const AccountsResultsV1 = memo(function AccountsResultsV1(
   props: AccountsBodyPropsV1 & {
     query: AdminReadQueryV2;
@@ -758,16 +767,7 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   const restorable = restorableViewV1(props);
   const rowsView = props.identityKey + '|' + settingsScopeKeyV1(props.scope);
   useEffect(() => {
-    if (!restorable) return;
-    try {
-      primePhotoMemoryV1(
-        readPanelFirstRowsV1(rowsView, ROW_WINDOW_V1).map((accountId) =>
-          studentAvatarPhotoV1(accountId),
-        ),
-      );
-    } catch {
-      /* Photos are optional; the rows ask when they mount. */
-    }
+    if (restorable) primeAvatarPhotosV1(readPanelFirstRowsV1(rowsView, ROW_WINDOW_V1));
     // Only when the list mounts: any later view is shown from what was already read.
   }, []);
   // The photos of the first rows are asked for when the accounts arrive, before the rows mount,
@@ -780,11 +780,7 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
       props.order,
       null,
     ).slice(0, rowWindow);
-    try {
-      primePhotoMemoryV1(first.map((account) => studentAvatarPhotoV1(account.accountId)));
-    } catch {
-      /* Photos are optional; the rows ask again when they mount. */
-    }
+    primeAvatarPhotosV1(first.map((account) => account.accountId));
   };
   const load = useCallback(
     async (cursor: string | undefined, signal: AbortSignal) => {

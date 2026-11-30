@@ -26,8 +26,8 @@ const label = z.string().min(1).max(ACADEMIC_LABEL_MAX_V1);
 export function academicLabelV1(value: string): string {
   if (value.length <= ACADEMIC_LABEL_MAX_V1) return value;
   let end = ACADEMIC_LABEL_MAX_V1 - 1;
-  const last = value.charCodeAt(end - 1);
-  if (last >= 0xd800 && last <= 0xdbff) end -= 1;
+  const last = value.charAt(end - 1);
+  if (last >= '\ud800' && last <= '\udbff') end -= 1;
   return `${value.slice(0, end)}…`;
 }
 export const academicSubjectSchemaV1 = z

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { sha256HexV1 } from '../../shared/sha256-hex-v1';
 import type { CollectorSqlV1 } from './authorization-store-v1';
 import type { CollectorDirectoryEvidenceV1, CollectorGrantBindingV1 } from './directory-v1';
 import {
@@ -8,7 +7,7 @@ import {
   type CollectorPublicKeyV1,
 } from './device-proof-v1';
 
-export const collectorOpaqueHashV1 = sha256HexV1;
+export { sha256HexV1 as collectorOpaqueHashV1 } from '../../shared/sha256-hex-v1';
 const uuid = z.string().uuid(),
   hash = z.string().regex(/^[a-f0-9]{64}$/u);
 

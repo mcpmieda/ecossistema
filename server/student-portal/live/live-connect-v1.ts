@@ -12,7 +12,7 @@ export interface SecurityRenewalV1 {
 export interface LiveStubV1 {
   fetch(request: Request): Promise<Response>;
   renewSecurity(input: SecurityRenewalV1): Promise<boolean>;
-  publish(input: unknown): Promise<'delivered'>;
+  publish(input: unknown): Promise<void>;
   presence(
     input: unknown,
   ): Promise<{ connectedStudents: number; observedAt: string; windowSeconds: number }>;

@@ -67,12 +67,9 @@ async function metadataOf(value: ValidatedPhotoBytesV1): Promise<PhotoVariantMet
 }
 /** Sanitized trace of a write left pending: the stage and an internal code, never people or bytes. */
 function notePendingV1(stage: string, error: unknown): void {
-  const reason =
-    error instanceof Error && /^student-photo-[a-z-]+(?:-\d{3})?$/u.test(error.message)
-      ? error.message
-      : error instanceof Error
-        ? error.name
-        : 'unknown';
+  let reason = 'unknown';
+  if (error instanceof Error)
+    reason = /^student-photo-[a-z-]+(?:-\d{3})?$/u.test(error.message) ? error.message : error.name;
   console.warn('student-photo-write-pending', stage, reason);
 }
 const resultOf = (requestId: string, cleanupPending: boolean): PhotoWriteResultV1 => ({

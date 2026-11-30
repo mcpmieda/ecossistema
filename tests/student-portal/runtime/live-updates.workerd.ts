@@ -40,7 +40,7 @@ beforeAll(async () => {
         const url = new URL(request.url);
         const audience = url.searchParams.get('audience') || 'student';
         const stub = env.LIVE.get(env.LIVE.idFromName(audience + ':2026'));
-        if (url.pathname === '/publish') return Response.json({result:await stub.publish(await request.json())});
+        if (url.pathname === '/publish') { await stub.publish(await request.json()); return new Response(null,{status:204}); }
         if (url.pathname === '/student') return stub.fetch(new Request('https://live.internal/connect', {headers:{
           Upgrade:'websocket','x-live-audience':'student','x-live-purpose':url.searchParams.get('purpose') || 'security',
           'x-live-expires-at':new Date(Date.now()+60000).toISOString(),
@@ -123,7 +123,7 @@ describe('security-only live channel', () => {
         method: 'POST',
         body,
       });
-      expect(await response.json()).toEqual({ result: 'delivered' });
+      expect(response.status).toBe(204);
     }
     expect(await silent).toBeInstanceOf(Error);
     socket.close();
@@ -149,7 +149,7 @@ describe('security-only live channel', () => {
       method: 'POST',
       body: event('00000000000000000003', { securityRelevant: true }),
     });
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(204);
     expect(
       (await Promise.all(received)).every(
         (message) => (message as { type?: string }).type === 'reauthorize',

@@ -19,7 +19,7 @@ export interface StudentCredentialsPropsV1 {
   /** Inside a student record: the record's "Mudar QR", shown at the top of this tab. */
   regenerateQr?: { disabled: boolean; open: () => void };
 }
-export function StudentCredentialsV1(props: StudentCredentialsPropsV1) {
+export function StudentCredentialsV1(props: Readonly<StudentCredentialsPropsV1>) {
   const key =
     props.identityKey +
     ':' +

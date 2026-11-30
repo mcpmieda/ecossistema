@@ -70,7 +70,7 @@ function QrErrorV1({
   );
 }
 
-export function IndividualQrV1(props: StudentCredentialsPropsV1) {
+export function IndividualQrV1(props: Readonly<StudentCredentialsPropsV1>) {
   const { client, reader, canWrite, scope, renderArtifact } = props;
   const [state, setState] = useState<QrOperationStateV1>({ state: 'idle' });
   const [notice, setNotice] = useState('');

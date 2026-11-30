@@ -10,8 +10,6 @@ export type CommandMutationStateV1 =
   | { state: 'idle' | 'pending' | 'expired' }
   | { state: 'committed'; version: number }
   | { state: 'error'; error: PortalClientErrorV1; retryable: boolean; retryAt: number };
-/** Without a maximum age, a settings command is never 'expired'. */
-export type SettingsMutationStateV1 = CommandMutationStateV1;
 
 /**
  * One intended command. An unconfirmed answer repeats the same bytes, CAS and idempotency key
@@ -86,7 +84,7 @@ export function createCommandMutationV1(
 /** Same intended command keeps the original bytes, CAS and idempotency key on an uncertain retry. */
 export function createSettingsMutationV1(
   client: PortalAdminClientV1,
-  publish: (state: SettingsMutationStateV1) => void,
+  publish: (state: CommandMutationStateV1) => void,
   now: () => number = Date.now,
 ) {
   const core = createCommandMutationV1(client, publish, {}, now);

@@ -219,10 +219,11 @@ export class PortalLiveUpdatesV1
   }
 
   /** Only a security notice reaches a socket: it invalidates presence and asks to reauthorize.
-   * Any other event (admin rows, academic changes) has no receiver and is acknowledged as is. */
-  async publish(input: unknown): Promise<'delivered'> {
+   * Any other event (admin rows, academic changes) has no receiver and is acknowledged as is.
+   * Returning acknowledges the event; only a thrown error leaves it for another attempt. */
+  async publish(input: unknown): Promise<void> {
     const event = livePublishEventV1.parse(input);
-    if (event.audience !== 'student' || !event.securityRelevant) return 'delivered';
+    if (event.audience !== 'student' || !event.securityRelevant) return;
     const now = Date.now();
     for (const socket of this.ctx.getWebSockets('student')) {
       const identity = socketAttachmentV1.safeParse(socket.deserializeAttachment());
@@ -232,7 +233,6 @@ export class PortalLiveUpdatesV1
       }
       if (this.matches(identity.data, event)) reauthorizeV1(socket, identity.data);
     }
-    return 'delivered';
   }
 
   private matches(identity: z.infer<typeof socketIdentityV1>, event: LivePublishEventV1): boolean {

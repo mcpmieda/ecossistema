@@ -17,7 +17,7 @@ import type { OpenCustomizationV1 } from './customization-values-v1';
 import type { PortalAdminReadClientV2 } from '../accounts/accounts-client-v2';
 import { SettingsEditorV1, SettingsValueSummaryV1 } from './settings-editors-v1';
 import { parseSettingsDraftV1, settingsDraftV1, type CardFieldV1 } from './settings-draft-v1';
-import { createSettingsMutationV1, type SettingsMutationStateV1 } from './settings-mutation-v1';
+import { createSettingsMutationV1, type CommandMutationStateV1 } from './settings-mutation-v1';
 import {
   SETTINGS_LABELS_V1,
   PERIODS_V1,
@@ -476,7 +476,7 @@ function SettingsMutationFeedbackV1({
   retry,
   reload,
 }: Readonly<{
-  mutation: SettingsMutationStateV1;
+  mutation: CommandMutationStateV1;
   canWrite: boolean;
   retry: () => void;
   reload: () => void;
@@ -580,7 +580,7 @@ function SettingsReadyV1({
   publication?: StudentSettingsPropsV1['publication'];
   fieldVersions: Partial<Record<string, number>>;
   data: EffectiveSettingsV1;
-  mutation: SettingsMutationStateV1;
+  mutation: CommandMutationStateV1;
   client: PortalAdminClientV1;
   reader?: PortalAdminReadClientV2;
   fixedScope: PolicyScopeV1;
@@ -795,7 +795,7 @@ function SettingsScopeV1({
 }: StudentSettingsPropsV1) {
   const [fixedScope] = useState(() => ({ ...scope }));
   const [load, setLoad] = useState<PortalLoadStateV1<EffectiveSettingsV1>>({ state: 'idle' });
-  const [mutation, setMutation] = useState<SettingsMutationStateV1>({ state: 'idle' });
+  const [mutation, setMutation] = useState<CommandMutationStateV1>({ state: 'idle' });
   const [review, setReview] = useState<ReviewV1 | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [discardVersion, setDiscardVersion] = useState(0);
