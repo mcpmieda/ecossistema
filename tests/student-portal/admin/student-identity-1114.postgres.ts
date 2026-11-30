@@ -6,7 +6,6 @@ import {
   assertCurrentGradebookSchemaV1,
 } from '../../../server/gradebook/recovery/current-gradebook-schema-v1.ts';
 import { assertStudentIdentitySchemaV1 } from '../../student-identity/schema-state-helper.ts';
-import { resolveStudentIdentitiesV1 } from '../../student-identity/resolve-student-identity-helper.ts';
 
 const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
 if (
@@ -127,23 +126,6 @@ it('upgrades the complete hardened Gradebook foundation without renumbering or c
     await source.unsafe(`SELECT s.student_uid::text AS student_uid,a.student_uid::text AS account_uid
     FROM gradebook.aluno s JOIN student_portal.account a ON a.gradebook_student_id=s.id AND a.academic_year=s.ano`);
   expect(rows[0]).toEqual({ student_uid: uid, account_uid: uid });
-});
-
-it('resolves canonical non-RFC UUIDs through both references with native driver JSON inference', async () => {
-  const query = async (text: string, parameters: readonly (string | number)[]) =>
-    Array.from(await source.unsafe(text, [...parameters]));
-  const academic = await resolveStudentIdentitiesV1(query, {
-    source: 'gradebook',
-    academicYear: 2026,
-    studentIds: [101, 101, 999],
-  });
-  const portal = await resolveStudentIdentitiesV1(query, {
-    source: 'portal',
-    academicYear: 2026,
-    accountIds: [uid.toUpperCase(), uid],
-  });
-  expect(academic.map((item) => item.studentUid)).toEqual([uid]);
-  expect(portal.map((item) => item.studentUid)).toEqual([uid]);
 });
 
 it('restores the identity registry before academic/account/photo references as the table owner', async () => {

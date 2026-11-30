@@ -35,8 +35,6 @@ import {
   type TxV1,
 } from './storage-v1';
 
-export const classReferenceV1 = reportClassReferenceV1;
-
 type ReportRowInputV1 = ReconciliationPrepareV1['rows'][number];
 type ClassLinkV1 = ReconciliationPrepareV1['classLinks'][number];
 type DomainV1 = Awaited<ReturnType<typeof loadDomainV1>>;
@@ -75,7 +73,7 @@ function classMappingV1(
   classes: readonly DbRowV1[],
 ): ReadonlyMap<string, ClassLinkV1> {
   const mapping = new Map(
-    request.classLinks.map((m) => [classReferenceV1(m.classLabel, m.shift, m.stageLabel), m]),
+    request.classLinks.map((m) => [reportClassReferenceV1(m.classLabel, m.shift, m.stageLabel), m]),
   );
   const unknownClass = [...mapping.values()].some(
     (m) => m.gradebookClassId !== null && !classes.some((c) => c.id === m.gradebookClassId),
@@ -143,7 +141,7 @@ function rowStageV1(
 
 function preparedRowV1(row: ReportRowInputV1, input: RowInputV1): PreparedRowV1 | null {
   const classification = classifyReportClassV1(row.classLabel, row.stageLabel, row.shift);
-  const link = input.mapping.get(classReferenceV1(row.classLabel, row.shift, row.stageLabel));
+  const link = input.mapping.get(reportClassReferenceV1(row.classLabel, row.shift, row.stageLabel));
   if (!rowInScopeV1(row, classification, link, input)) return null;
   const values = rowValuesV1(row, input);
   if (!values) return null;
@@ -256,7 +254,8 @@ function sourceOrderDifferenceV1(incoming: string | null, current: unknown): str
     : null;
 }
 
-/** A changed report must be conferred when origins or classes disappear or its date cannot order it. */
+/** A changed report must be conferred when origins or classes of the current report disappear or
+ * its date cannot order it. Origins that left an earlier report are not counted again. */
 function reportDifferencesV1(
   current: DbRowV1 | undefined,
   contentDigest: string,
@@ -266,12 +265,19 @@ function reportDifferencesV1(
 ): string[] {
   if (!current || current.digest === contentDigest) return [];
   const differences: string[] = [];
-  const missing = domain.sources.filter(
-    (s) => !rows.some((r) => r.targetSourceId === s.sourceId),
-  ).length;
+  const currentId = scalarTextV1(current.id);
+  const inCurrent = new Set(
+    domain.observations
+      .filter((o) => o.last_batch_id === currentId)
+      .map((o) => scalarTextV1(o.source_id)),
+  );
+  const previous = domain.sources.filter((s) => inCurrent.has(s.sourceId));
+  const targeted = new Set(rows.map((r) => r.targetSourceId));
+  const missing = previous.filter((s) => !targeted.has(s.sourceId)).length;
   if (missing) differences.push(`${missing} origem(ns) não encontrada(s) no relatório.`);
-  const oldClasses = new Set(domain.sources.map((s) => s.current.classKey));
-  const missingClasses = [...oldClasses].filter((k) => !rows.some((r) => r.classKey === k)).length;
+  const oldClasses = new Set(previous.map((s) => s.current.classKey));
+  const newClasses = new Set(rows.map((r) => r.classKey));
+  const missingClasses = [...oldClasses].filter((k) => !newClasses.has(k)).length;
   if (missingClasses) differences.push(`${missingClasses} turma(s) ausente(s) ou alterada(s).`);
   const order = sourceOrderDifferenceV1(request.sourceGeneratedAt, current.source_generated_at);
   if (order) differences.push(order);
@@ -281,12 +287,6 @@ function reportDifferencesV1(
 function batchStateV1(relationAvailable: boolean, differences: number) {
   if (!relationAvailable) return 'awaiting_relation';
   return differences ? 'review_required' : 'preparing';
-}
-
-/** PostgreSQL text[] literal of the fixed difference sentences. */
-function textArrayLiteralV1(values: readonly string[]): string {
-  const quoted = values.map((value) => '"' + value.replaceAll('"', String.raw`\"`) + '"');
-  return '{' + quoted.join(',') + '}';
 }
 
 export async function prepareReportV1(
@@ -299,8 +299,8 @@ export async function prepareReportV1(
     ...request,
     rows: [...request.rows].sort((a, b) => a.sourceRow - b.sourceRow),
     classLinks: [...request.classLinks].sort((a, b) =>
-      classReferenceV1(a.classLabel, a.shift, a.stageLabel).localeCompare(
-        classReferenceV1(b.classLabel, b.shift, b.stageLabel),
+      reportClassReferenceV1(a.classLabel, a.shift, a.stageLabel).localeCompare(
+        reportClassReferenceV1(b.classLabel, b.shift, b.stageLabel),
       ),
     ),
   });
@@ -359,7 +359,7 @@ export async function prepareReportV1(
     `INSERT INTO gradebook.student_report_batch_v1
     (id,academic_year,generation,actor_id,source_generated_at,source_evidence,normalization_version,digest,request_digest,idempotency_key,
      base_revision,base_academic_revision,state,expires_at,differences,class_links)
-    VALUES($1::uuid,$2,$3::uuid,$4::uuid,$5::timestamptz,$6,1,$7,$8,$9::uuid,$10,$11,$12,$13::timestamptz,$14::text[],$15::text::jsonb)`,
+    VALUES($1::uuid,$2,$3::uuid,$4::uuid,$5::timestamptz,$6,1,$7,$8,$9::uuid,$10,$11,$12,$13::timestamptz,ARRAY(SELECT jsonb_array_elements_text($14::text::jsonb)),$15::text::jsonb)`,
     [
       id,
       request.academicYear,
@@ -374,7 +374,7 @@ export async function prepareReportV1(
       await academicRevisionV1(tx, request.academicYear),
       batchStateV1(context.relationAvailable, differences.length),
       expiresAt,
-      textArrayLiteralV1(differences),
+      JSON.stringify(differences),
       JSON.stringify(request.classLinks),
     ],
   );

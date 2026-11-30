@@ -175,20 +175,21 @@ async function removeStudentWithPortalV1(
   });
   if (unlinked.state !== 'committed') return unlinked;
   const after = await accountOriginV1(portal, context, input.accountId).catch(() => null);
-  const closed = after?.closable
-    ? await portal
-        .command(context, {
-          contractVersion: 1,
-          operation: 'account-close',
-          accountId: input.accountId,
-          expectedVersion: after.version,
-          idempotencyKey: crypto.randomUUID(),
-          confirmed: true,
-        })
-        .catch(() => null)
-    : null;
-  if (closed?.state !== 'committed') return { ...unlinked, accountClosed: false };
-  return finish(true);
+  if (after?.closable)
+    await portal
+      .command(context, {
+        contractVersion: 1,
+        operation: 'account-close',
+        accountId: input.accountId,
+        expectedVersion: after.version,
+        idempotencyKey: crypto.randomUUID(),
+        confirmed: true,
+      })
+      .catch(() => null);
+  // The last step itself checks that no open account is left, so it also finishes a removal whose
+  // closing answer was lost or that a repeated request resumes.
+  const removed = await finish(true);
+  return removed.state === 'committed' ? removed : { ...unlinked, accountClosed: false };
 }
 
 /** The browser can submit allowlisted observations, never prepared verifiers or a trusted actor. */
@@ -242,7 +243,18 @@ export async function handleStudentReconciliationRequestV1(
     if (input.operation !== 'stage' || result.state !== 'ready') return responseV1(result);
     return await stageCredentialsV1(env, context, input);
   } catch (error) {
-    // Database diagnostics can contain supplied cells. The transport never logs error messages/payloads.
+    // Database diagnostics can contain supplied cells: only the error type and SQLSTATE are logged,
+    // never its message or the payload.
+    if (!(error instanceof HttpError)) {
+      const code = (error as { code?: unknown } | null)?.code;
+      console.error(
+        JSON.stringify({
+          event: 'student_reconciliation_failed',
+          errorType: error instanceof Error ? error.name : 'unknown',
+          sqlState: typeof code === 'string' && /^[0-9A-Z]{5}$/u.test(code) ? code : undefined,
+        }),
+      );
+    }
     return responseV1(
       { contractVersion: 1, state: error instanceof HttpError ? 'invalid-request' : 'unavailable' },
       error instanceof HttpError ? error.status : 503,

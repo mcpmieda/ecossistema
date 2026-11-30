@@ -47,9 +47,8 @@ export async function resolveReconciledSourcesV2(
     [2026],
   );
   const decisionVersion = Number(scope?.revision ?? 0);
-  const rows = normalized.length
-    ? await tx.query(
-        `WITH wanted AS (
+  const rows = await tx.query(
+    `WITH wanted AS (
     SELECT * FROM jsonb_to_recordset($1::text::jsonb) AS w(ordinal integer,name_key text,class_key text,inep_key text,birth_date date,filiation1_key text))
     SELECT w.ordinal,o.id::text,o.source_id::text,l.student_uid::text,r.review_required AS source_review,l.review_required AS link_review,r.smecel_only
     FROM wanted w JOIN gradebook.student_source_observation_v1 o ON o.academic_year=2026 AND o.name_key=w.name_key
@@ -58,9 +57,8 @@ export async function resolveReconciledSourcesV2(
     LEFT JOIN gradebook.student_source_link_v1 l ON l.source_id=o.source_id AND l.academic_year=o.academic_year
     WHERE (w.inep_key IS NULL OR o.inep_key=w.inep_key) AND (w.birth_date IS NULL OR o.birth_date=w.birth_date)
       AND (w.filiation1_key IS NULL OR o.filiation1_key=w.filiation1_key) ORDER BY w.ordinal,o.id`,
-        [JSON.stringify(normalized)],
-      )
-    : [];
+    [JSON.stringify(normalized)],
+  );
   const groups = new Map<number, Record<string, unknown>[]>();
   for (const row of rows) {
     const ordinal = Number(row.ordinal);
