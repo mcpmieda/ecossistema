@@ -20,7 +20,6 @@ import { resolveReconciledSourcesV2 } from '../../server/student-identity/reconc
 import type {
   FrequencyActorV2,
   FrequencyCollectionV2,
-  FrequencySummaryV2,
 } from '../../shared/attendance-contracts/frequency-v2';
 
 const resolveOneSource = async (
@@ -218,7 +217,6 @@ native('frequency V2 complete native migration stack', () => {
       state: 'committed',
       resolvedRecords: 1,
     });
-    expect((await service.summary(2026, uid, '2026-01', async () => true)).marks).toHaveLength(1);
     const evidence = {
       academicYear: 2026 as const,
       sourceSnapshotRef: 'synthetic',
@@ -510,11 +508,8 @@ native('frequency V2 complete native migration stack', () => {
       }),
     ).toMatchObject({ state: 'ready', operation: 'execute' });
     const [remaining] = await exec(
-      `SELECT (SELECT count(*)::integer FROM attendance.batch_v2) AS batches,(SELECT count(*)::integer FROM attendance.receipt_v2) AS receipts,(SELECT count(*)::integer FROM gradebook.student_identity WHERE id='${uid}') AS identities,(SELECT paused FROM attendance.school_state_v2 WHERE academic_year=2026) AS paused`,
+      `SELECT (SELECT count(*)::integer FROM attendance.batch_v2) AS batches,(SELECT count(*)::integer FROM attendance.occurrence_v2) AS marks,(SELECT count(*)::integer FROM attendance.receipt_v2) AS receipts,(SELECT count(*)::integer FROM gradebook.student_identity WHERE id='${uid}') AS identities,(SELECT paused FROM attendance.school_state_v2 WHERE academic_year=2026) AS paused`,
     );
-    expect(remaining).toEqual({ batches: 0, receipts: 0, identities: 1, paused: true });
-    expect(
-      ((await service.summary(2026, uid, '2026-01', async () => true)) as FrequencySummaryV2).marks,
-    ).toEqual([]);
+    expect(remaining).toEqual({ batches: 0, marks: 0, receipts: 0, identities: 1, paused: true });
   }, 60000);
 });

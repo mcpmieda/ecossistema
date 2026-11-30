@@ -484,14 +484,6 @@ export const frequencyRequestV2 = z.discriminatedUnion('operation', [
       reason: z.string().trim().min(1).max(500),
     })
     .strict(),
-  z
-    .object({
-      operation: z.literal('monthly-summary'),
-      ...read,
-      studentUid: uid,
-      month: z.string().regex(/^2026-(0[1-9]|1[0-2])$/u),
-    })
-    .strict(),
 ]);
 export type FrequencyRequestV2 = z.infer<typeof frequencyRequestV2>;
 export type FrequencyCollectionV2 = Extract<FrequencyRequestV2, { operation: 'collect' }>;

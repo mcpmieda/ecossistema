@@ -40,17 +40,11 @@ import { lockYearResetSharedV1 } from '../student-portal/integration/year-reset/
 import { lockResetWriterV1 } from '../student-portal/integration/year-reset/writer-v1';
 import { recordFrequencyResetWriteV2 } from '../student-portal/integration/year-reset/frequency-writer-v2';
 import { onlineSecondsV2 } from './agenda-quiet-v2';
-import {
-  FREQUENCY_FAILURE_RETENTION_DAYS_V2,
-  insertFrequencyFailureV2,
-  purgeFrequencyOperationalRowsV2,
-} from './failure-log-v2';
+import { FREQUENCY_FAILURE_RETENTION_DAYS_V2, insertFrequencyFailureV2 } from './failure-log-v2';
 import type {
   GradebookPostgresDatabaseV1,
   GradebookPostgresTransactionV1,
 } from '../gradebook/persistence/postgres/postgres-database-v1';
-
-export type { FrequencyRequestV2 } from '../../shared/attendance-contracts/frequency-v2';
 
 type Tx = GradebookPostgresTransactionV1;
 type Row = Record<string, unknown>;
@@ -84,10 +78,7 @@ type IncomingOccurrence = {
   recordKey: string;
   changed: boolean;
 };
-type Mutation = Exclude<
-  FrequencyRequestV2,
-  { operation: 'status' | 'receipt' | 'monthly-summary' }
->;
+type Mutation = Exclude<FrequencyRequestV2, { operation: 'status' | 'receipt' }>;
 type Context = { tx: Tx; row: Row; actor: FrequencyActorV2 };
 
 const truth = (v: unknown) => v === true || v === 1;
@@ -101,7 +92,8 @@ function text(value: unknown): string {
   throw new FrequencyErrorV2('unavailable', 503, 'unexpected-database-value');
 }
 const iso = (v: unknown) => new Date(text(v)).toISOString();
-const DEVICE_ONLY = new Set([
+/** Only an authorized computer sends these; the ADM's route refuses them before the database. */
+export const DEVICE_ONLY_OPERATIONS_V2: ReadonlySet<string> = new Set([
   'lease',
   'collect',
   'collect-unchanged',
@@ -121,12 +113,7 @@ const COLLECTING = new Set([
   'student-report-collect',
   'student-report-unchanged',
 ]);
-const ADMIN_ONLY = new Set([
-  'revoke-device',
-  'resolve-conflict',
-  'monthly-summary',
-  'set-preferred-device',
-]);
+const ADMIN_ONLY = new Set(['revoke-device', 'resolve-conflict', 'set-preferred-device']);
 /**
  * How long a reserve waits for the preferred computer (migrations/attendance/0019): past it, a
  * preferred computer that took no lease since the reserve began waiting no longer holds the slot.
@@ -153,6 +140,21 @@ function fail(code: string, status = 409, detail = ''): never {
 function rejectSource(condition: boolean, detail: string): void {
   if (condition) fail('source-invalid', 400, detail);
 }
+/** The Windows collector diagnoses skew beyond five seconds using serverTime: a capture whose clock
+ * is slightly ahead is accepted; one further ahead is refused. */
+const CLOCK_SKEW_MS_V2 = 5000;
+async function rejectFutureObservation(tx: Tx, observedAt: string, now?: unknown): Promise<void> {
+  const current = now ?? (await tx.query<Row>('SELECT clock_timestamp()::text AS now', []))[0]!.now;
+  rejectSource(
+    Date.parse(observedAt) > Date.parse(text(current)) + CLOCK_SKEW_MS_V2,
+    'observed-in-future',
+  );
+}
+/** A capture older than the last one kept never replaces it. */
+function rejectOlderObservation(last: unknown, observedAt: string): void {
+  if (last !== null && last !== undefined && new Date(text(last)) > new Date(observedAt))
+    fail('source-invalid', 409, 'older-than-last-collection');
+}
 function admin(actor: FrequencyActorV2) {
   if (actor.mode !== 'admin') fail('not-authorized', 403);
 }
@@ -176,7 +178,7 @@ async function school(tx: Tx, year: number, tenant: string): Promise<Row> {
     [year, tenant],
   );
   const [row] = await tx.query<Row>(
-    'SELECT *,clock_timestamp()::text AS server_time FROM attendance.school_state_v2 WHERE academic_year=$1 FOR UPDATE',
+    'SELECT *,clock_timestamp()::text AS server_time,lease_until>clock_timestamp() AS live FROM attendance.school_state_v2 WHERE academic_year=$1 FOR UPDATE',
     [year],
   );
   if (row?.tenant_id !== tenant) fail('not-authorized', 403);
@@ -278,51 +280,6 @@ async function sourcesValid(tx: Tx, rows: readonly Row[]) {
   );
   return results.map((r) => truth(r.valid));
 }
-async function summaryInTx(
-  tx: Tx,
-  year: number,
-  uid: string,
-  month: string,
-): Promise<FrequencySummaryV2> {
-  const origins = await tx.query<Row>(
-    `SELECT o.id::text AS occurrence_id,o.date::text,o.slot,o.shift,o.mark,c.id::text AS conflict_id,
-    b.academic_year,b.class_id,b.id::text AS batch_id,b.source_class_label,
-    (CASE WHEN cs.last_batch_id=b.id THEN cs.last_observed_at ELSE b.observed_at END)::text AS observed_at,
-    (CASE WHEN cs.last_batch_id=b.id THEN cs.last_received_at ELSE b.received_at END)::text AS received_at,
-    s.record_key,s.original_name,s.original_class,s.student_uid::text,s.source_ids_json,s.observation_ids_json
-    FROM attendance.occurrence_v2 o JOIN attendance.origin_v2 p ON p.occurrence_id=o.id
-    JOIN attendance.source_row_v2 s ON s.batch_id=p.batch_id AND s.record_key=p.record_key
-    JOIN attendance.batch_v2 b ON b.id=p.batch_id
-    LEFT JOIN attendance.class_state_v2 cs ON cs.academic_year=b.academic_year AND cs.class_id=b.class_id
-    LEFT JOIN attendance.conflict_v2 c ON c.occurrence_id=o.id AND c.state='open'
-    WHERE o.academic_year=$1 AND o.student_uid=$2::uuid AND o.date>=$3::date AND o.date<($3::date+interval '1 month')
-    ORDER BY o.date,o.shift,o.slot,b.received_at`,
-    [year, uid, `${month}-01`],
-  );
-  const coverage = await tx.query<Row>(LESSON_DAYS_SQL_V2, [year, uid, `${month}-01`]);
-  const valid = await sourcesValid(tx, coverage);
-  // The school's today, as the collector's clock check reads it (the agenda's timezone).
-  const [clock] = await tx.query<Row>(
-    `SELECT (clock_timestamp() AT TIME ZONE COALESCE((SELECT schedule_json->>'timezone' FROM attendance.school_state_v2 WHERE academic_year=$1),'${SCHOOL_TIME_ZONE_V1}'))::date::text AS today`,
-    [year],
-  );
-  return withLessonDaysV2(
-    await summarizeFrequencyOriginsV2(tx, origins, month),
-    coverage.filter((_, index) => valid[index]),
-    text(clock!.today),
-  );
-}
-/**
- * The student's lesson days in the month: for each class, record and date, the latest coverage the
- * collector sent (each collection stores only the days that changed). Parameters: year, student
- * uid, first day of the month. The caller still checks each row's identity evidence.
- */
-const LESSON_DAYS_SQL_V2 = `SELECT DISTINCT ON(b.class_id,c.record_key,c.date) c.date::text,b.shift,c.slots_json,c.complete,c.pending_json,
-    b.academic_year,b.class_id,s.student_uid::text,s.source_ids_json,s.observation_ids_json
-    FROM attendance.coverage_v2 c JOIN attendance.batch_v2 b ON b.id=c.batch_id
-    JOIN attendance.source_row_v2 s ON s.batch_id=c.batch_id AND s.record_key=c.record_key
-    WHERE b.academic_year=$1 AND s.student_uid=$2::uuid AND c.date>=$3::date AND c.date<($3::date+interval '1 month')
-    ORDER BY b.class_id,c.record_key,c.date,b.received_at DESC,b.id DESC`;
 /**
  * Adds the Smecel lesson days to a month's summary. The counts follow the Smecel: lessons are the
  * positions of the days, absences are X, justified are J (the yellow icon and the blue X) and do
@@ -390,27 +347,6 @@ export function withLessonDaysV2(
     coverage: count.reliable ? 'reliable' : 'incomplete',
   };
 }
-async function summarizeFrequencyOriginsV2(
-  tx: Tx,
-  origins: readonly Row[],
-  month: string,
-): Promise<FrequencySummaryV2> {
-  const unique = [
-    ...new Map(origins.map((r) => [`${text(r.batch_id)}:${text(r.record_key)}`, r])).values(),
-  ];
-  const valid = await sourcesValid(tx, unique);
-  const validity = new Map(
-    unique.map((r, i) => [`${text(r.batch_id)}:${text(r.record_key)}`, valid[i]!]),
-  );
-  return summarizeFrequencyPublicOriginsV2(
-    origins.map((r) => ({
-      ...r,
-      mapping_valid: validity.get(`${text(r.batch_id)}:${text(r.record_key)}`)!,
-    })),
-    month,
-  );
-}
-/** The private reader supplies mapping_valid after checking its central evidence. */
 /** One read of the student's year (attendance 0012, read_portal_frequency_v4). */
 export type PortalFrequencyYearReadV2 = {
   origins: readonly Row[];
@@ -610,7 +546,6 @@ function unresolvedView(u: Row): FrequencyUnresolvedV2 {
   };
 }
 async function adminDiagnostics(tx: Tx, year: number) {
-  await purgeFrequencyOperationalRowsV2(tx);
   const conflicts = await tx.query<Row>(
     `SELECT c.id::text,c.revision,c.marks_json,o.student_uid::text,COALESCE(sp.name,a.nome,'Aluno') AS student_name,
     o.date::text,o.slot,o.shift,MIN(b.source_class_label) AS class_label
@@ -673,8 +608,9 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
     row.report_schedule_json === null || row.report_schedule_json === undefined
       ? null
       : json<FrequencyReportScheduleV2>(row.report_schedule_json);
-  // Away from the agenda the Coletor asks only every 15 min: it is still online. A revoked computer
-  // stays listed only while its failures are kept (they show its name), then leaves the list.
+  // Away from the agenda the Coletor asks less often (agenda-quiet-v2): it is still online. A
+  // revoked computer stays listed only while its failures are kept (they show its name), then
+  // leaves the list.
   const devices = await tx.query<Row>(
     `SELECT p.device_id::text,p.revoked_at::text,p.grant_state,d.label,d.state,d.last_seen_at::text,d.class_id,d.code,d.last_collection_at::text,
     d.last_seen_at>clock_timestamp()-$3::integer*interval '1 second' AS online
@@ -700,11 +636,7 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
     actor.mode === 'admin'
       ? await adminDiagnostics(tx, year)
       : { conflicts: [], unresolved: [], failures: [] };
-  const [clock] = await tx.query<Row>(
-    `SELECT clock_timestamp()::text AS now,lease_until>clock_timestamp() AS live FROM attendance.school_state_v2 WHERE academic_year=$1`,
-    [year],
-  );
-  const live = truth(clock!.live);
+  const live = truth(row.live);
   const paused = truth(row.paused);
   const [report] = await tx.query<Row>(
     `SELECT last_observed_at::text,last_received_at::text,last_changed_at::text,outcome,rows,notes_json FROM attendance.student_report_state_v2 WHERE academic_year=$1`,
@@ -714,7 +646,7 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
     contractVersion: 2,
     state: 'ready',
     academicYear: 2026,
-    serverTime: iso(clock!.now),
+    serverTime: iso(row.server_time),
     settings: {
       revision: Number(row.revision),
       paused,
@@ -867,26 +799,21 @@ async function followLatestReading(tx: Tx, year: number, classId: number, actorI
   await tx.executeNative(FOLLOW_LATEST_READING_SQL, [year, classId, actorId]);
 }
 
-/** A snapshot cannot certify evidence from a day after its own capture; the school zone governs both. */
+/** A snapshot cannot certify evidence from a day after its own capture. Both days are the school's
+ * (SCHOOL_TIME_ZONE_V1), as in the Portal and the Horário, whatever zone the Coletor's agenda keeps. */
 async function checkCollectionClock(tx: Tx, input: FrequencyCollectionV2) {
   const [clock] = await tx.query<Row>(
     `SELECT clock_timestamp()::text AS now,
-      (clock_timestamp() AT TIME ZONE COALESCE(schedule_json->>'timezone','${SCHOOL_TIME_ZONE_V1}'))::date::text AS today,
-      ($2::timestamptz AT TIME ZONE COALESCE(schedule_json->>'timezone','${SCHOOL_TIME_ZONE_V1}'))::date::text AS observed_day
-      FROM attendance.school_state_v2 WHERE academic_year=$1`,
-    [input.academicYear, input.observedAt],
+      (clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today,
+      ($1::timestamptz AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS observed_day`,
+    [input.observedAt],
   );
   const today = text(clock!.today);
   const observedDay = text(clock!.observed_day);
   const cutoff = observedDay < today ? observedDay : today;
   validateCollection(input, cutoff);
-  // The Windows collector diagnoses skew beyond five seconds using serverTime.
-  // A capture whose clock is slightly ahead must not be rejected by the
-  // server; future civil dates are still rejected against the school day.
-  rejectSource(
-    new Date(input.observedAt).getTime() > new Date(text(clock!.now)).getTime() + 5000,
-    'observed-in-future',
-  );
+  // Future civil dates are refused against the school day above; the instant only beyond the skew.
+  await rejectFutureObservation(tx, input.observedAt, clock!.now);
   return cutoff;
 }
 /**
@@ -931,11 +858,7 @@ async function lockClassState(tx: Tx, input: FrequencyCollectionV2) {
     [input.academicYear, input.classId],
   );
   if (Number(classState!.revision) !== input.expectedRevision) fail('revision-conflict');
-  if (
-    classState!.last_observed_at &&
-    new Date(text(classState!.last_observed_at)) > new Date(input.observedAt)
-  )
-    fail('source-invalid', 409, 'older-than-last-collection');
+  rejectOlderObservation(classState!.last_observed_at, input.observedAt);
   return classState!;
 }
 async function touchCollectingDevice(
@@ -1176,7 +1099,7 @@ export async function collectionEvents(
   sources: StoredSource[],
 ) {
   const allPrior = await tx.query<Row>(
-    `SELECT DISTINCT ON(p.record_key,o.student_uid,o.date,o.slot) p.record_key,o.student_uid::text,o.date::text,o.slot,p.mark FROM attendance.origin_v2 p JOIN attendance.occurrence_v2 o ON o.id=p.occurrence_id JOIN attendance.source_row_v2 s ON s.batch_id=p.batch_id AND s.record_key=p.record_key JOIN attendance.batch_v2 b ON b.id=p.batch_id WHERE b.academic_year=$1 AND b.class_id=$2 AND b.id<>$3::uuid ORDER BY p.record_key,o.student_uid,o.date,o.slot,b.received_at DESC,b.id DESC`,
+    `SELECT DISTINCT ON(p.record_key,o.student_uid,o.date,o.slot) p.record_key,o.student_uid::text,o.date::text,o.slot,p.mark FROM attendance.origin_v2 p JOIN attendance.occurrence_v2 o ON o.id=p.occurrence_id JOIN attendance.batch_v2 b ON b.id=p.batch_id WHERE b.academic_year=$1 AND b.class_id=$2 AND b.id<>$3::uuid ORDER BY p.record_key,o.student_uid,o.date,o.slot,b.received_at DESC,b.id DESC`,
     [input.academicYear, input.classId, input.requestId],
   );
   const events: IncomingOccurrence[] = [];
@@ -1456,13 +1379,16 @@ async function waitsForPreferred(
   if (!state || !truth(state.online)) return false;
   return !(truth(state.waiting) && truth(state.lapsed));
 }
-/** Records when a reserve began waiting; its refusal rolled the operation's transaction back. */
+/** Records when a reserve began waiting; its refusal rolled the operation's transaction back. The
+ * reserve's row exists (its status and lease came first): this only updates it, under the reset lock
+ * like every write of the year, and never recreates the row a reset just removed. */
 async function markPreferredWait(tx: Tx, year: number, deviceId: string): Promise<void> {
+  await lockYearResetSharedV1(tx);
   await tx.executeNative(
-    `INSERT INTO attendance.device_status_v2(academic_year,device_id,last_seen_at,lease_waiting_since) VALUES($1,$2::uuid,clock_timestamp(),clock_timestamp())
-    ON CONFLICT(academic_year,device_id) DO UPDATE SET last_seen_at=EXCLUDED.last_seen_at,
-      lease_waiting_since=CASE WHEN device_status_v2.lease_waiting_since>clock_timestamp()-$3::integer*interval '1 second'
-        THEN device_status_v2.lease_waiting_since ELSE EXCLUDED.lease_waiting_since END`,
+    `UPDATE attendance.device_status_v2 SET last_seen_at=clock_timestamp(),
+      lease_waiting_since=CASE WHEN lease_waiting_since>clock_timestamp()-$3::integer*interval '1 second'
+        THEN lease_waiting_since ELSE clock_timestamp() END
+    WHERE academic_year=$1 AND device_id=$2::uuid`,
     [year, deviceId, PREFERRED_WAIT_RESET_SECONDS_V2],
   );
 }
@@ -1490,14 +1416,8 @@ async function acquireLease(
   input: Extract<Mutation, { operation: 'lease' }>,
 ): Promise<Row> {
   if (truth(row.paused)) fail('paused');
-  const [clock] = await tx.query<Row>(
-    `SELECT lease_until>clock_timestamp() AS live FROM attendance.school_state_v2 WHERE academic_year=$1`,
-    [input.academicYear],
-  );
-  if (
-    truth(clock!.live) &&
-    (row.lease_device !== actor.deviceId || row.lease_actor !== actor.actorId)
-  )
+  // The school row is held FOR UPDATE since school(): only time could change `live` since then.
+  if (truth(row.live) && (row.lease_device !== actor.deviceId || row.lease_actor !== actor.actorId))
     fail('lease-busy');
   if (await waitsForPreferred(tx, row, input.academicYear, device(actor)))
     fail('lease-busy', 409, PREFERRED_WAIT_DETAIL_V2);
@@ -1508,8 +1428,8 @@ async function acquireLease(
     )
   ).rows;
   await tx.executeNative(
-    `INSERT INTO attendance.device_status_v2(academic_year,device_id,last_seen_at,last_lease_at) VALUES($1,$2::uuid,clock_timestamp(),clock_timestamp())
-    ON CONFLICT(academic_year,device_id) DO UPDATE SET last_seen_at=EXCLUDED.last_seen_at,last_lease_at=EXCLUDED.last_lease_at`,
+    `INSERT INTO attendance.device_status_v2(academic_year,device_id,last_seen_at) VALUES($1,$2::uuid,clock_timestamp())
+    ON CONFLICT(academic_year,device_id) DO UPDATE SET last_seen_at=EXCLUDED.last_seen_at`,
     [input.academicYear, device(actor)],
   );
   await tx.executeNative(
@@ -1666,11 +1586,7 @@ async function collectSchedule(
   actor: FrequencyActorV2,
 ): Promise<Row> {
   await liveLease(tx, input, actor);
-  const [clock] = await tx.query<Row>(`SELECT clock_timestamp()::text AS now`, []);
-  rejectSource(
-    new Date(input.observedAt).getTime() > new Date(text(clock!.now)).getTime() + 5000,
-    'observed-in-future',
-  );
+  await rejectFutureObservation(tx, input.observedAt);
   const classes: { classId: number; changed: boolean }[] = [];
   for (const item of input.classes) {
     await matchSourceClass(tx, { academicYear: input.academicYear, ...item });
@@ -1681,8 +1597,7 @@ async function collectSchedule(
       WHERE s.academic_year=$1 AND s.class_id=$2 FOR UPDATE OF s`,
       [input.academicYear, item.classId],
     );
-    if (state && new Date(text(state.last_observed_at)) > new Date(input.observedAt))
-      fail('source-invalid', 409, 'older-than-last-collection');
+    rejectOlderObservation(state?.last_observed_at, input.observedAt);
     if (state && text(state.content_hash) === contentHash) {
       await tx.executeNative(
         `UPDATE attendance.schedule_state_v2 SET last_observed_at=$3::timestamptz,last_received_at=clock_timestamp() WHERE academic_year=$1 AND class_id=$2`,
@@ -1798,17 +1713,12 @@ async function collectIncidents(
   actor: FrequencyActorV2,
 ): Promise<Row> {
   await liveLease(tx, input, actor);
-  const [clock] = await tx.query<Row>(`SELECT clock_timestamp()::text AS now`, []);
-  rejectSource(
-    new Date(input.observedAt).getTime() > new Date(text(clock!.now)).getTime() + 5000,
-    'observed-in-future',
-  );
+  await rejectFutureObservation(tx, input.observedAt);
   const [state] = await tx.query<Row>(
     `SELECT evidence_hash,last_observed_at::text FROM attendance.incident_state_v2 WHERE academic_year=$1 FOR UPDATE`,
     [input.academicYear],
   );
-  if (state && new Date(text(state.last_observed_at)) > new Date(input.observedAt))
-    fail('source-invalid', 409, 'older-than-last-collection');
+  rejectOlderObservation(state?.last_observed_at, input.observedAt);
   const links = await incidentStudents(tx, input);
   const rows = await Promise.all(
     input.students.flatMap((student) =>
@@ -1989,17 +1899,12 @@ async function studentReportState(
   actor: FrequencyActorV2,
 ) {
   await liveLease(tx, input, actor);
-  const [clock] = await tx.query<Row>(`SELECT clock_timestamp()::text AS now`, []);
-  rejectSource(
-    new Date(input.observedAt).getTime() > new Date(text(clock!.now)).getTime() + 5000,
-    'observed-in-future',
-  );
+  await rejectFutureObservation(tx, input.observedAt);
   const [state] = await tx.query<Row>(
     `SELECT evidence_hash,core_hash,last_observed_at::text,outcome,batch_id::text,notes_json FROM attendance.student_report_state_v2 WHERE academic_year=$1 FOR UPDATE`,
     [input.academicYear],
   );
-  if (state && new Date(text(state.last_observed_at)) > new Date(input.observedAt))
-    fail('source-invalid', 409, 'older-than-last-collection');
+  rejectOlderObservation(state?.last_observed_at, input.observedAt);
   return state;
 }
 function studentReportReply(
@@ -2179,7 +2084,7 @@ function authorizeOperation(input: FrequencyRequestV2, actor: FrequencyActorV2) 
     !studentUidV1.safeParse(actor.tenantId).success
   )
     fail('not-authorized', 403);
-  if (DEVICE_ONLY.has(input.operation)) device(actor);
+  if (DEVICE_ONLY_OPERATIONS_V2.has(input.operation)) device(actor);
   if (ADMIN_ONLY.has(input.operation)) admin(actor);
   if (
     input.operation === 'rename-device' &&
@@ -2196,21 +2101,12 @@ function authorizeOperation(input: FrequencyRequestV2, actor: FrequencyActorV2) 
  * the year's lock first, before the device lock, in the same order as every writer.
  */
 async function statusRead(tx: Tx, year: number, actor: FrequencyActorV2) {
-  const known =
-    actor.mode !== 'device' ||
-    (
-      await tx.query<Row>(
-        'SELECT 1 AS known FROM attendance.device_status_v2 WHERE academic_year=$1 AND device_id=$2::uuid',
-        [year, device(actor)],
-      )
-    ).length > 0;
-  const [state] = known
-    ? await tx.query<Row>(
-        'SELECT 1 AS present FROM attendance.school_state_v2 WHERE academic_year=$1',
-        [year],
-      )
-    : [];
-  if (!known || !state) {
+  const [seen] = await tx.query<Row>(
+    `SELECT EXISTS(SELECT 1 FROM attendance.school_state_v2 WHERE academic_year=$1) AS present,
+      ($2::uuid IS NULL OR EXISTS(SELECT 1 FROM attendance.device_status_v2 WHERE academic_year=$1 AND device_id=$2::uuid)) AS known`,
+    [year, actor.mode === 'device' ? device(actor) : null],
+  );
+  if (!truth(seen?.known) || !truth(seen?.present)) {
     await lockResetWriterV1(tx, year);
     await lockDevice(tx, actor);
     return statusOperation(tx, await school(tx, year, actor.tenantId), actor, year);
@@ -2218,7 +2114,7 @@ async function statusRead(tx: Tx, year: number, actor: FrequencyActorV2) {
   await lockYearResetSharedV1(tx);
   await lockDevice(tx, actor);
   const [row] = await tx.query<Row>(
-    'SELECT *,clock_timestamp()::text AS server_time FROM attendance.school_state_v2 WHERE academic_year=$1',
+    'SELECT *,clock_timestamp()::text AS server_time,lease_until>clock_timestamp() AS live FROM attendance.school_state_v2 WHERE academic_year=$1',
     [year],
   );
   if (row?.tenant_id !== actor.tenantId) fail('not-authorized', 403);
@@ -2243,15 +2139,14 @@ async function priorReceipt(
   input: Mutation | Extract<FrequencyRequestV2, { operation: 'receipt' }>,
   actor: FrequencyActorV2,
 ) {
-  const [retired] = await tx.query<Row>(
-    `SELECT request_id FROM attendance.retired_request_v2 WHERE academic_year=$1 AND request_id=$2::uuid`,
+  // One round trip: a request retired at the year's turn is refused before its receipt is read.
+  const [found] = await tx.query<Row>(
+    `SELECT EXISTS(SELECT 1 FROM attendance.retired_request_v2 x WHERE x.academic_year=$1 AND x.request_id=$2::uuid) AS retired,r.*
+    FROM (SELECT 1) one LEFT JOIN attendance.receipt_v2 r ON r.academic_year=$1 AND r.request_id=$2::uuid`,
     [input.academicYear, input.requestId],
   );
-  if (retired) fail('revision-conflict', 409, 'request-retired');
-  const [receipt] = await tx.query<Row>(
-    `SELECT * FROM attendance.receipt_v2 WHERE academic_year=$1 AND request_id=$2::uuid`,
-    [input.academicYear, input.requestId],
-  );
+  if (truth(found?.retired)) fail('revision-conflict', 409, 'request-retired');
+  const receipt = found?.request_id == null ? undefined : found;
   if (
     receipt &&
     (receipt.actor_id !== actor.actorId || receipt.device_id !== (actor.deviceId ?? null))
@@ -2286,7 +2181,6 @@ async function finishMutation(
       actor,
       input.operation === 'heartbeat',
     );
-  if (input.operation === 'heartbeat') await purgeFrequencyOperationalRowsV2(tx);
   if (input.operation === 'lease')
     await liveLease(
       tx,
@@ -2301,13 +2195,14 @@ async function runOperation(
   input: FrequencyRequestV2,
   actor: FrequencyActorV2,
   operation: (context: Context, input: Mutation) => Promise<Row> = mutate,
-): Promise<Row | FrequencyStatusV2 | FrequencySummaryV2> {
+): Promise<Row | FrequencyStatusV2> {
   if (input.operation === 'status') return statusRead(tx, input.academicYear, actor);
-  await lockResetWriterV1(tx, input.academicYear);
+  // Lease, heartbeat and release are no write a reset must see (finishMutation): the shared reset
+  // lock keeps them out of a reset without queueing behind the year's lock of grade imports.
+  if (UNLEASED.has(input.operation)) await lockYearResetSharedV1(tx);
+  else await lockResetWriterV1(tx, input.academicYear);
   await lockDevice(tx, actor);
   const row = await school(tx, input.academicYear, actor.tenantId);
-  if (input.operation === 'monthly-summary')
-    return summaryInTx(tx, input.academicYear, input.studentUid, input.month);
   const receipt = await priorReceipt(tx, input, actor);
   if (input.operation === 'receipt')
     return {
@@ -2336,10 +2231,7 @@ async function runOperation(
 }
 export function createFrequencyServiceV2(database: GradebookPostgresDatabaseV1) {
   return {
-    async execute(
-      payload: unknown,
-      actor: FrequencyActorV2,
-    ): Promise<Row | FrequencyStatusV2 | FrequencySummaryV2> {
+    async execute(payload: unknown, actor: FrequencyActorV2): Promise<Row | FrequencyStatusV2> {
       const parsed = frequencyRequestV2.safeParse(payload);
       if (!parsed.success) fail('invalid-request', 400);
       const input = parsed.data;
@@ -2347,10 +2239,11 @@ export function createFrequencyServiceV2(database: GradebookPostgresDatabaseV1) 
       try {
         return await database.transaction((tx) => runOperation(tx, input, actor));
       } catch (error) {
+        // The reserve's 'lease-busy' stands even if recording its wait fails.
         if (error instanceof FrequencyErrorV2 && error.detail === PREFERRED_WAIT_DETAIL_V2)
-          await database.transaction((tx) =>
-            markPreferredWait(tx, input.academicYear, device(actor)),
-          );
+          await database
+            .transaction((tx) => markPreferredWait(tx, input.academicYear, device(actor)))
+            .catch(() => undefined);
         throw error;
       }
     },
@@ -2367,27 +2260,6 @@ export function createFrequencyServiceV2(database: GradebookPostgresDatabaseV1) 
             finishStudentReport(context.tx, input, context.actor, result),
           ) as Promise<Row>,
       );
-    },
-    async summary(
-      year: number,
-      studentUid: string,
-      month: string,
-      authorize: () => Promise<boolean>,
-    ): Promise<FrequencySummaryV2> {
-      if (!(await authorize())) fail('not-authorized', 403);
-      const parsed = frequencyRequestV2.safeParse({
-        operation: 'monthly-summary',
-        academicYear: year,
-        studentUid,
-        month,
-      });
-      if (!parsed.success) fail('invalid-request', 400);
-      return database.transaction(async (tx) => {
-        await lockResetWriterV1(tx, year);
-        const value = await summaryInTx(tx, year, studentUid, month);
-        if (!(await authorize())) fail('not-authorized', 403);
-        return value;
-      });
     },
   };
 }

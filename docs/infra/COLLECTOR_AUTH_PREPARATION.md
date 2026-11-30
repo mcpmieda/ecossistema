@@ -102,7 +102,11 @@ A retirada via navegador exige sessão validada e dono tenant/actor/device/key,
 CSRF e confirmação; não autoriza acesso nem retira credencial de outra pessoa.
 
 O PC salva device.json público antes do claim. Até o claim, acesso é negado.
-Pareamentos vencidos sem claim são aposentados junto com device e refresh.
+Pareamentos vencidos sem claim são aposentados junto com device e refresh pela tarefa
+`collector-frequency-retention-v2` (pg_cron, a cada 15 min); desde a auditoria DES-002 nenhuma
+requisição repete essa limpeza. Uma falha de banco no meio de uma requisição (conexão, tempo de
+comando ou de trava) responde 503 `ACCESS_UNAVAILABLE` e gera o log `collector_storage_failed`
+(só o tipo do erro e o SQLSTATE), em vez de 400/403 (auditoria BUG-003).
 Cancelar cobre a corrida de conclusão; a origem de autenticação nunca é reescrita.
 
 ## Configuração e limites
