@@ -157,6 +157,9 @@ A revisão interna independente não encontrou achado concreto restante no escop
 revisado; TPM e persistência real no Windows permanecem sem prova.
 peer-fixture-v1.ts compila os verificadores atuais para QA CNG por stdin, somente
 chaves públicas/desafios/assinaturas. Não é serviço nem parte do pacote desktop.
+O ensaio sintético `collector-auth-trial` saiu na auditoria 2026-11-25 (VOL-001): a trava
+de bytes das migrations aplicadas 0001–0003 está em `tests/collector/access-service-v1.test.ts`
+e a cadeia completa roda no PostgreSQL nativo do job `native-frequency`.
 
 Fontes: [Microsoft: scopes OIDC](https://learn.microsoft.com/en-us/entra/identity-platform/scopes-oidc)
 e [OpenID Connect: max_age/auth_time](https://openid.net/specs/openid-connect-core-1_0.html).

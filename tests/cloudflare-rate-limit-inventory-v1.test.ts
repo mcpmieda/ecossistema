@@ -354,6 +354,8 @@ describe('bounded Cloudflare rate limit metadata inventory', () => {
     const execute = workflow.split('\n  execute:')[1]!;
     expect(execute).toContain('github.actor_id == github.repository_owner_id');
     expect(execute).toContain('ref: refs/heads/main');
+    expect(execute).not.toContain('repository:');
+    expect(execute).toContain('node-version: 22');
     expect(execute).toContain("steps.request.outputs.operation == 'portal'");
     expect(execute).toContain('scripts/cloudflare-rate-limit-inventory-v1.ts');
     expect(execute).toContain('secrets.CLOUDFLARE_DEPLOY_TOKEN');

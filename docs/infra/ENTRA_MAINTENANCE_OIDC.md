@@ -135,9 +135,12 @@ O reparo falha fechado e só remove o certificado mais novo do slot selecionado 
 - o alvo possui exatamente 3 certificados;
 - existem exatamente 2 certificados no slot selecionado e 1 no slot oposto;
 - o candidato mais novo tem menos de 24 horas;
+- não existe marcador `entra-pages-secret-written-<alvo>-<slot>` (artefato que a rotação publica logo depois de gravar o secret Pages) criado após esse candidato;
 - não existe deploy manual de produção concluído com sucesso após a criação desse candidato;
 - a identidade Maintenance continua restrita aos dois Application Objects oficiais e a `Application.ReadWrite.OwnedBy`.
 
 Depois da remoção, o workflow relê o Entra e exige retorno a exatamente 2 certificados sem password credentials. O reparo não altera secret Pages e não executa deploy.
+
+Se o secret Pages já foi gravado (a rotação falhou no Worker notas, no deploy ou foi interrompida depois da gravação), não use `repair-orphan`: rode o deploy oficial e depois `finalize`.
 
 O rollback automático da operação `rotate` tenta a remoção do certificado novo até 3 vezes. Se ainda assim falhar, o job emite somente um aviso sanitizado e exige `repair-orphan` antes da próxima rotação.

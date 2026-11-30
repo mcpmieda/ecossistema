@@ -81,7 +81,6 @@ describe('retired teacher-assignment maintenance transport', () => {
         {
           ...testEnv,
           RUNTIME_ENVIRONMENT: 'production',
-          GRADEBOOK_PRODUCTION_ENABLED: 'true',
           GRADEBOOK_D1: { prepare, exec: vi.fn() },
         },
         'ADMINISTRADOR',

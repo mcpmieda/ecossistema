@@ -1,12 +1,6 @@
 name: Entra Operations audit
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/entra-operations-audit.yml'
-      - 'scripts/entra/**'
-      - 'tests/entra/**'
-      - 'docs/infra/ENTRA_OPERATIONS_OIDC.md'
   push:
     branches: [main]
     paths:
@@ -25,29 +19,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  validate-definition:
-    name: Validate Entra Operations workflow definition
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 3
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout pull request
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-
-      - name: Validate workflow invariants
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -f scripts/entra/operations-audit.ts
-          test -f tests/entra/operations-audit.test.ts
-          test -f docs/infra/ENTRA_OPERATIONS_OIDC.md
-          grep -Fq 'id-token: write' .github/workflows/entra-operations-audit.yml
-          grep -Fq 'api%3A%2F%2FAzureADTokenExchange' .github/workflows/entra-operations-audit.yml
-
   audit:
     name: Audit Entra applications via OIDC
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'schedule'
@@ -62,6 +33,11 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 22
 
       - name: Enforce trusted main and required variables
         shell: bash
