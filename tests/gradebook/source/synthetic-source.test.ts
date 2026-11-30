@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { GradebookImportResultCellObservationV4 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import { SOURCE_CONTRACT_V1 } from '../../../shared/gradebook-contracts/source/source-contract-v1';
 import { type SourceAssessmentSlotV2 } from '../../../shared/gradebook-contracts/source/source-contract-v2';
+import { createGradebookCanonicalImportRequestV9 } from '../../../src/features/gradebook/import/canonical-import-v9';
 import {
   recognizeWorkbook,
   type GradeSheetRecognition,
@@ -16,6 +17,7 @@ import {
   createSyntheticFile,
   createSyntheticSheetJs,
 } from '../fixtures/synthetic-teacher-workbooks';
+import { decimalGradeBatch837 } from '../import/decimal-grades-837-fixture';
 
 const SYNTHETIC_SHA256 = 'a'.repeat(64);
 
@@ -142,11 +144,14 @@ describe('massa sintética — semântica observável das células', () => {
     );
   });
 
-  it('CELL-007: fórmula com cache zero permanece ausência', () => {
-    expect(requiredStudent('6A1º', 5).termResultObservations?.parallelAssessment).toMatchObject({
-      classification: 'formula-zero',
-      cachedValue: 0,
-    });
+  it('CELL-007: fórmula com cache zero é ausência em AM e zero real nos instrumentos (BN-DEC-031)', () => {
+    const request = createGradebookCanonicalImportRequestV9(
+      decimalGradeBatch837({ Z5: { v: 0, f: 'SUM(R5:S5)' }, AM5: { v: 0, f: 'SUM(R5:S5)' } }),
+    );
+    if (request.operation !== 'persist-notas') throw new Error('Pedido de notas esperado.');
+    const [, valores, am] = request.ofertas[0]!.trimestres[0].alunos[0]!;
+    expect(valores[2]).toBe(0);
+    expect(am).toBeNull();
   });
 
   it('CELL-008/CELL-009: fórmula sem cache e texto inválido não inventam nota', () => {

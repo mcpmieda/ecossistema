@@ -83,16 +83,9 @@ async function compareWorkbookWorkersV1(reader, xlsx, workerUrl, onProgress, rep
         ? await client.read(item.file, item.data.slice(0), item.manifest, index, true, (value) => {
             timing = value;
           })
-        : reader.readWorkbookData(
-            item.file,
-            item.data,
-            xlsx,
-            item.manifest,
-            (value) => {
-              timing = value;
-            },
-            true,
-          );
+        : reader.readWorkbookData(item.file, item.data, xlsx, item.manifest, (value) => {
+            timing = value;
+          });
     } catch (cause) {
       readError = cause instanceof Error ? cause.message : String(cause);
     }

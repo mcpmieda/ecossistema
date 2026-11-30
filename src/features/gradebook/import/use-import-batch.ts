@@ -55,7 +55,7 @@ export type ImportPersistenceStateV9 =
       readonly kind?: 'validation' | 'runtime';
     };
 
-export type ImportFlowProgressStageV9 = 'preparing' | 'recognizing' | 'saving' | 'completed';
+export type ImportFlowProgressStageV9 = 'preparing' | 'saving' | 'completed';
 
 export interface ImportFlowProgressV9 {
   readonly current: number;

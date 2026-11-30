@@ -243,7 +243,7 @@ function createBatchResult(
 export async function importWorkbookBatch(
   files: File[],
   xlsx: SheetJs,
-  onProgress: (progress: BatchProgress) => void,
+  onProgress: (progress: BatchProgress & { stage: 'preparing' }) => void,
   runtime: ImportBatchRuntime = {},
 ): Promise<BatchResult> {
   const receivedAt = (runtime.now?.() ?? new Date()).toISOString();

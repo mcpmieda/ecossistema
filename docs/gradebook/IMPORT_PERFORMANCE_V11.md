@@ -171,7 +171,7 @@ de biblioteca/zero reconhecidos. O clique cria um snapshot JSON legível; não r
 da cauda. Sucesso aparece somente após o Clipboard confirmar. Se o Clipboard estiver ausente,
 lançar ou rejeitar, o mesmo snapshot fica em campo somente leitura para seleção/cópia manual.
 Fechar/recarregar a tela apaga o histórico; iniciar outro lote o substitui. A cópia não pausa nem
-reenvia operações. Eventos descartados e retomadas omitidas aparecem no painel e no JSON.
+reenvia operações. Eventos descartados e retomadas omitidas aparecem no JSON copiado.
 
 `status` é `in-progress`, `paused` ou `finished`, separado de `final.outcome` e da cobertura.
 `finished` pode descrever falha; `completed` legado indica término do scheduler, sem garantir todas

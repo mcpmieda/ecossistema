@@ -105,7 +105,7 @@ Todo teste versionado usa dados sintéticos ou anonimizados. Arquivos reais são
 - `CELL-004`: número positivo manual é lançamento.
 - `CELL-005`: número negativo é preservado e auditado.
 - `CELL-006`: fórmula não zero conserva fórmula/cache e é válida.
-- `CELL-007`: fórmula zero é ausência segundo o contrato vigente.
+- `CELL-007`: fórmula com cache zero é ausência em AM/REC/U e zero real nos instrumentos granulares (BN-DEC-031).
 - `CELL-008`: fórmula sem cache/erro gera ocorrência.
 - `CELL-009`: texto inválido não é convertido em nota.
 - `CELL-010`: não aplicável, não lançada e campo inexistente são distintos.

@@ -18,10 +18,12 @@ import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
 import { usePlatformCapabilitiesV1 } from '../../../platform/capabilities-context-v1';
 import type { GradebookRelationWarningV9 } from '../../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 
-/** Label and the bar's start and end for each stage; saving (audit and writes) is the longest. */
+/**
+ * Label and the bar's start and end for each stage. Preparing covers hashing and recognition of
+ * each file in turn, so the bar never moves back between files; saving covers audit and writes.
+ */
 const PROGRESS_STAGE = {
-  preparing: ['Preparando e calculando SHA-256', 0, 20],
-  recognizing: ['Reconhecendo estrutura', 20, 50],
+  preparing: ['Preparando e calculando SHA-256', 0, 50],
   saving: ['Salvando no Banco', 50, 100],
   completed: ['Concluído', 100, 100],
 } as const;

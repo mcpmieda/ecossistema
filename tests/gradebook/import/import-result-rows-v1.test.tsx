@@ -114,8 +114,8 @@ it('shows one line per workbook and only a link to the Auditoria for its problem
 });
 
 it.each([
-  ['preparing', 1, 2, 'Preparando e calculando SHA-256', '10%'],
-  ['recognizing', 2, 2, 'Reconhecendo estrutura', '50%'],
+  ['preparing', 1, 2, 'Preparando e calculando SHA-256', '25%'],
+  ['preparing', 2, 2, 'Preparando e calculando SHA-256', '50%'],
   ['saving', 1, 2, 'Salvando no Banco', '75%'],
   ['completed', 2, 2, 'Concluído', '100%'],
 ])('the bar spends half its length saving (%s %i/%i)', (stage, current, total, label, value) => {
