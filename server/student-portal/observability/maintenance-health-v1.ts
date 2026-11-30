@@ -48,7 +48,7 @@ export async function portalMaintenanceHealthV1(tx: StudentPortalPostgresQueryV1
   const liveOutbox = await hasLiveOutboxV1(tx);
   const liveColumns = liveOutbox
     ? `EXISTS(SELECT 1 FROM student_portal.live_event_outbox_v1
-        WHERE delivered_at IS NULL AND next_attempt_at<statement_timestamp()-interval '5 minutes'
+        WHERE delivered_at IS NULL AND next_attempt_at<statement_timestamp()-interval '5 minutes' AND attempts<20
           AND (lease_until IS NULL OR lease_until<statement_timestamp())) AS live_backlog,
       (SELECT count(*)::integer FROM (SELECT 1 FROM student_portal.live_event_outbox_v1
         WHERE delivered_at IS NULL LIMIT 1001) q) AS live_pending,
@@ -56,7 +56,7 @@ export async function portalMaintenanceHealthV1(tx: StudentPortalPostgresQueryV1
         WHERE delivered_at IS NULL AND attempts>0 LIMIT 1001) q) AS live_retrying,
       COALESCE((SELECT GREATEST(0,extract(epoch FROM statement_timestamp()-q.next_attempt_at)*1000)
         FROM (SELECT next_attempt_at FROM student_portal.live_event_outbox_v1
-          WHERE delivered_at IS NULL AND next_attempt_at<=statement_timestamp()
+          WHERE delivered_at IS NULL AND next_attempt_at<=statement_timestamp() AND attempts<20
             AND (lease_until IS NULL OR lease_until<statement_timestamp())
           ORDER BY next_attempt_at,id LIMIT 1) q),0)::double precision AS oldest_live_due_ms,`
     : `false AS live_backlog,

@@ -85,6 +85,10 @@ const preActivationResetCandidate = '0036_pre_activation_attempt_reset_v1.sql';
 const pruneClassCandidate = '0037_publication_prune_class_capture_trigger_v1.sql';
 /** Removal of the unused reset guard (ENX-019, decision D19). */
 const dropResetGuardCandidate = '0038_drop_inspect_year_reset_guard_v1.sql';
+/** Conciliação revision without the reset counter and unchanged birth rows kept (BUG-001, DES-011). */
+const reconciliationRevisionCandidate = '0039_reconciliation_revision_without_reset_v1.sql';
+/** Unused audit-class and link-closure indexes dropped (BD-008, BD-016). */
+const unusedIndexesCandidate = '0040_drop_unused_indexes_v1.sql';
 
 describe('current canonical project state', () => {
   it('preserves the latest applied Gradebook migration separately from draft candidates', () => {
@@ -144,6 +148,8 @@ describe('current canonical project state', () => {
             preActivationResetCandidate,
             pruneClassCandidate,
             dropResetGuardCandidate,
+            reconciliationRevisionCandidate,
+            unusedIndexesCandidate,
           ]).has(file),
       )
       .at(-1);
@@ -248,6 +254,8 @@ describe('current canonical project state', () => {
       preActivationResetCandidate,
       pruneClassCandidate,
       dropResetGuardCandidate,
+      reconciliationRevisionCandidate,
+      unusedIndexesCandidate,
     ]);
     const contract = source('docs/student-identity/RECONCILIATION_V1.md');
     const order = [

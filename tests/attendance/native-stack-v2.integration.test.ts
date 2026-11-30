@@ -141,6 +141,7 @@ native('frequency V2 complete native migration stack', () => {
       'migrations/student-portal/0031_school_bells_parada_v1.sql',
       'migrations/student-portal/0032_incident_policy_v1.sql',
       'migrations/student-portal/0033_reconciliation_cleanup_idle_v1.sql',
+      'migrations/student-portal/0039_reconciliation_revision_without_reset_v1.sql',
       'migrations/gradebook-simplified/0016_reconciliation_year_reset_v1.sql',
       'migrations/gradebook-simplified/0018_smecel_only_source_v1.sql',
       ...readdirSync('migrations/collector')

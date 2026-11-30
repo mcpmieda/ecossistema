@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
+import { cleanupPortalLiveEventsV1 } from '../../../server/student-portal/live/live-outbox-v1';
+import { portalMaintenanceHealthV1 } from '../../../server/student-portal/observability/maintenance-health-v1';
+import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 
 let pg: PGlite;
 const REVISION = '11111111111111111111111111111111:2';
@@ -128,5 +131,39 @@ describe('transactional live notification outbox', () => {
     expect(columns).not.toEqual(
       expect.arrayContaining(['year', 'confirmation', 'verifier', 'password', 'qr', 'secret']),
     );
+  });
+
+  it('drops notices stuck for 20 attempts or a day, keeps leased and recent ones, and stops alerting on them', async () => {
+    const sql = {
+      unsafe: async (query: string, args?: readonly unknown[]) =>
+        (await pg.query(query, [...(args ?? [])])).rows,
+    } as unknown as StudentPortalPostgresSqlV1;
+    await pg.exec('TRUNCATE student_portal.live_event_outbox_v1');
+    const insert = (values: string) =>
+      pg.exec(`INSERT INTO student_portal.live_event_outbox_v1
+        (source_event_id,audience,domain,version,occurred_at,attempts,next_attempt_at,lease_until,delivered_at)
+        VALUES ${values}`);
+    await insert(
+      `(gen_random_uuid(),'admin','gradebook','synthetic:1',now(),20,now()-interval '10 minutes',NULL,NULL)`,
+    );
+    expect(await portalMaintenanceHealthV1(sql)).toMatchObject({
+      status: 'normal',
+      liveBacklog: false,
+      oldestLiveDueMs: 0,
+      livePending: 1,
+    });
+    await insert(`(gen_random_uuid(),'admin','gradebook','synthetic:2',now()-interval '2 days',3,now(),NULL,NULL),
+      (gen_random_uuid(),'admin','gradebook','synthetic:3',now()-interval '2 days',3,now(),now()+interval '30 seconds',NULL),
+      (gen_random_uuid(),'admin','gradebook','synthetic:4',now(),0,now(),NULL,NULL),
+      (gen_random_uuid(),'admin','gradebook','synthetic:5',now()-interval '3 days',1,now(),NULL,now()-interval '3 days')`);
+    expect(await cleanupPortalLiveEventsV1(sql)).toBe(2);
+    expect(await cleanupPortalLiveEventsV1(sql)).toBe(0);
+    expect(
+      (
+        await pg.query<{ version: string }>(
+          'SELECT version FROM student_portal.live_event_outbox_v1 ORDER BY version',
+        )
+      ).rows.map((row) => row.version),
+    ).toEqual(['synthetic:3', 'synthetic:4', 'synthetic:5']);
   });
 });

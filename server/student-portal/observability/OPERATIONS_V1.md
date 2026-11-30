@@ -40,7 +40,7 @@ O IP de rede é metadata, nunca identidade. Pages deve obter o header da requisi
 
 Listas nunca retornam IP bruto. Detalhe exige capability write e prazo válido; a leitura já oculta IP após90dias e eventos após12meses. `cleanupPortalV1` remove fisicamente até100 registros por família/passagem e retorna apenas contagens. Agendar a limpeza, acompanhar backlog e repetir passagens limitadas para drenar atrasos. Uma indisponibilidade de cron exige intervenção: ocultação na leitura não prova que o expurgo físico ocorreu dentro do prazo.
 
-O ledger `revision_event`, autoridade de revisões e tombstones de encerramento são dados de integridade, não a auditoria de acesso sujeita a essa limpeza. Não ampliar DELETE nem contornar ACL para eliminá-los. Não apagar contas ou revogações necessárias para impedir reativação.
+O ledger `revision_event`, autoridade de revisões e tombstones de encerramento são dados de integridade, não a auditoria de acesso sujeita a essa limpeza. Não ampliar DELETE nem contornar ACL para eliminá-los. Não apagar contas ou revogações necessárias para impedir reativação. As sessões saem 5 meses após o login, só depois de revogadas ou vencidas (decisão D06 de 29/11/2026); sem a linha, o token não autentica.
 
 ## Sinais e reação
 
@@ -53,7 +53,7 @@ O ledger `revision_event`, autoridade de revisões e tombstones de encerramento 
 | Consulta aguardando lock | idade da consulta≥1000ms | attention; verificar operação concorrente; não retirar locks ou executar reset para liberar |
 | Lock timeout/statement timeout | contador>0 | observar SQLSTATE agregado55P03/57014, reduzir concorrência e investigar; resposta deve continuar503 sem detalhes do driver |
 | Falha de chave, driver ou integridade | unavailable | manter fail-closed; conferir configuração/versões, sem fallback ou reativação |
-| Outbox live pendente | profundidade agregada + idade do item devido mais antigo | observar drenagem; >5min sem lease válido entra em attention |
+| Outbox live pendente | profundidade agregada + idade do item devido mais antigo | observar drenagem; >5min sem lease válido entra em attention; aviso sem entrega após 20 tentativas ou 1 dia deixa de ser tentado e sai na limpeza (a reconexão já relê) |
 | Fila de publicação devida | profundidade agregada + idade do item devido mais antigo | acompanhar consumo/leases; não inferir CPU ou capacidade apenas pelo atraso |
 
 `livePending`, `liveRetrying`, `oldestLiveDueMs`, `publicationDue` e `oldestPublicationDueMs` são agregados sanitizados e limitados. Contagens são capadas em 1001 para diagnóstico operacional; não são inventário exato acima desse teto. Idade é calculada a partir do próximo instante devido, não tempo de CPU. Nenhum desses campos contém conta, aluno, turma, payload ou erro bruto. Eles tornam backlog observável no endpoint interno, mas **não criam dashboard nem alerta externo** por si só.
