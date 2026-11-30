@@ -6,6 +6,7 @@ import { StudentPhotoEditorV1 } from '../../src/features/student-photos/student-
 import { StudentPhotoAvatarV1 } from '../../src/features/student-photos/student-photo-avatar-v1';
 import type { PhotoEditorMediaV1 } from '../../src/features/student-photos/draft-controller-v1';
 import type { PhotoDraftV1, PhotoSourceV1 } from '../../src/features/student-photos/browser-v1';
+import { PhotoPreparationErrorV1 } from '../../shared/student-photos/crop-v1';
 
 afterEach(() => {
   cleanup();
@@ -145,6 +146,29 @@ it('adjusting the avatar shows only its crop and quality, and keeps a save failu
   const dialog = screen.getByRole('dialog', { name: 'Editar foto do aluno' });
   expect(within(dialog).getByRole('alert').textContent).toBe(
     'A foto não foi salva. A anterior continua valendo.',
+  );
+});
+it('adjusting the avatar over the byte limit does not point to the width it hides', async () => {
+  const user = userEvent.setup();
+  const media: PhotoEditorMediaV1 = {
+    load: async () => source(),
+    prepare: vi.fn(),
+    prepareAvatar: vi.fn().mockRejectedValue(new PhotoPreparationErrorV1('budget')),
+  };
+  render(
+    <StudentPhotoEditorV1
+      ownerKey="synthetic-a"
+      mode="avatar"
+      initialPhoto={file()}
+      media={media}
+      onPrepared={vi.fn()}
+      onCancel={vi.fn()}
+    />,
+  );
+  await screen.findByAltText('Prévia: Avatar');
+  await user.click(screen.getByRole('button', { name: 'Salvar foto' }));
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'A foto ultrapassou o limite. Escolha outra qualidade e tente novamente.',
   );
 });
 it('preserves a stable colored fallback and rejects media from another owner or an external host', () => {

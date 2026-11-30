@@ -28,6 +28,8 @@ const errorText = {
   unsupported: 'Este navegador não oferece as ferramentas necessárias para editar a foto.',
   webp: 'No iPhone, iPad e Safari não é possível preparar a foto. Use Chrome, Edge ou Firefox em um computador.',
 } as const;
+/** Adjusting the avatar has no width choice. */
+const avatarBudgetText = 'A foto ultrapassou o limite. Escolha outra qualidade e tente novamente.';
 
 /** Mount lazily from an authorized administrative sheet; changing owner destroys the whole draft. */
 export function StudentPhotoEditorV1({
@@ -58,6 +60,10 @@ function PhotoEditorSessionV1({
   }, [controller, initialPhoto]);
   const busy = state.status === 'loading' || state.status === 'preparing';
   const kinds = mode === 'avatar' ? (['avatar'] as const) : (['portrait', 'avatar'] as const);
+  const error =
+    state.error === 'budget' && mode === 'avatar'
+      ? avatarBudgetText
+      : state.error && errorText[state.error];
   const cancel = () => {
     controller.reset();
     onCancel();
@@ -97,8 +103,8 @@ function PhotoEditorSessionV1({
                 {state.status === 'loading' ? 'Abrindo foto…' : 'Preparando enquadramentos…'}
               </output>
             ) : null}
-            {state.error ? <p role="alert">{errorText[state.error]}</p> : null}
-            {failure && !state.error ? <p role="alert">{failure}</p> : null}
+            {error ? <p role="alert">{error}</p> : null}
+            {failure && !error ? <p role="alert">{failure}</p> : null}
             {state.source ? (
               <>
                 <div className="student-photo-grid">

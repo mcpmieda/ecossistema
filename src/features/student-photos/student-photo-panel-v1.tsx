@@ -44,13 +44,16 @@ function dispose(value: Confirmation | null) {
 }
 /** Opening the record never shows a write failure nobody asked for. */
 const READ_FAILED_V1 = 'Não foi possível carregar a foto agora.';
-function messageFor(error: unknown) {
+function messageFor(error: unknown, kind: 'replace' | 'avatar') {
   if (error instanceof PhotoAdminClientErrorV1) {
     if (error.code === 'forbidden') return 'Sua permissão não permite alterar esta foto.';
     if (error.code === 'unauthenticated')
       return 'Sua sessão precisa ser renovada para alterar a foto.';
+    // Adjusting the avatar has no width choice.
     if (error.code === 'too-large')
-      return 'O WebP final ficou grande demais. Escolha 600 px ou outra qualidade no editor.';
+      return kind === 'avatar'
+        ? 'O WebP final ficou grande demais. Escolha outra qualidade no editor.'
+        : 'O WebP final ficou grande demais. Escolha 600 px ou outra qualidade no editor.';
     if (error.code === 'conflict' || error.code === 'busy')
       return 'A foto mudou ou existe uma operação pendente. Atualize os dados antes de continuar.';
   }
@@ -149,6 +152,17 @@ function PhotoPanelSessionV1({
     setCanWrite(result.canWrite && allowedByParent);
     return result.catalog;
   }
+  /** Once the server answered a write, a failed re-read is a read failure, never "not saved". */
+  async function reread(signal: AbortSignal) {
+    try {
+      return await refresh(signal);
+    } catch (error) {
+      if (signal.aborted) throw error;
+      setReadFailed(true);
+      setMessage(READ_FAILED_V1);
+      return null;
+    }
+  }
   useEffect(() => {
     const controller = new AbortController();
     active.current = controller;
@@ -187,7 +201,7 @@ function PhotoPanelSessionV1({
       await operation(signal);
     } catch (error) {
       if (signal.aborted) return;
-      setMessage(messageFor(error));
+      setMessage(messageFor(error, kind));
       // "Atualize os dados antes de continuar" needs the button that re-reads them.
       if (
         error instanceof PhotoAdminClientErrorV1 &&
@@ -297,17 +311,18 @@ function PhotoPanelSessionV1({
       signal,
     );
     if (result.state === 'pending') {
+      await reread(signal);
       setMessage(
         'O envio ainda não foi confirmado. Use “Concluir operação” para terminar sem duplicar a foto.',
       );
-      await refresh(signal);
       return;
     }
     discard();
     setRemoving(false);
     setEditing(false);
     setInitialPhoto(undefined);
-    const current = await refresh(signal);
+    const current = await reread(signal);
+    if (!current) return;
     announcePhotoChangeV1(subject, current);
     setMessage(
       result.cleanupPending
@@ -428,14 +443,10 @@ function PhotoPanelSessionV1({
               isDisabled={busy}
               onPress={() =>
                 void run(async (signal) => {
-                  try {
-                    await refresh(signal);
-                  } catch {
-                    if (!signal.aborted) {
-                      setReadFailed(true);
-                      setMessage(READ_FAILED_V1);
-                    }
-                  }
+                  const current = await reread(signal);
+                  // A write whose re-read failed was never announced to the other views.
+                  if (current && current.revision !== catalog?.revision)
+                    announcePhotoChangeV1(subject, current);
                 })
               }
             >
