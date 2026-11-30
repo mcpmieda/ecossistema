@@ -25,7 +25,7 @@ describe('student authentication state machine', () => {
     const s = setup();
     s.client.challenge.mockRejectedValueOnce(new PortalClientErrorV1('access-closed', 403));
     await s.flow.begin(SYNTHETIC_QR_V1);
-    expect(s.state()).toMatchObject({ step: 'scan', message: 'Acesso ao Portal fechado.' });
+    expect(s.state()).toMatchObject({ step: 'scan', notice: 'access-closed' });
     expect(s.success).not.toHaveBeenCalled();
     s.flow.dispose();
   });
@@ -84,10 +84,7 @@ describe('student authentication state machine', () => {
     await vi.advanceTimersByTimeAsync(599_999);
     expect(s.state().step).toBe('create');
     await vi.advanceTimersByTimeAsync(1);
-    expect(s.state()).toMatchObject({
-      step: 'scan',
-      message: 'O prazo para criar a senha terminou. Leia o QR novamente.',
-    });
+    expect(s.state()).toMatchObject({ step: 'scan', notice: 'expired' });
     s.client.challenge.mockResolvedValueOnce(PROOF);
     await s.flow.begin(SYNTHETIC_QR_V1);
     await s.flow.activate('482913', '482913', false);
@@ -207,8 +204,7 @@ it('discards a revoked QR after a stale password screen and never resubmits the 
   s.client.login.mockRejectedValueOnce(new PortalClientErrorV1('unauthenticated', 401));
   s.client.challenge.mockRejectedValueOnce(new PortalClientErrorV1('unauthenticated', 401));
   await s.flow.login('001234', false);
-  expect(s.state()).toMatchObject({ step: 'scan', needsRisk: false });
-  expect(s.state().message).toContain('Leia o cartão atual');
+  expect(s.state()).toMatchObject({ step: 'scan', needsRisk: false, notice: 'qr-replaced' });
   await s.flow.login('001234', false);
   expect(s.client.login).toHaveBeenCalledOnce();
   expect(s.success).not.toHaveBeenCalled();
@@ -219,18 +215,17 @@ it('discards a revoked QR after a stale password screen and never resubmits the 
 });
 
 it.each([
-  ['unavailable', 'O serviço de acesso está temporariamente indisponível'],
-  ['network-error', 'Não foi possível conectar'],
+  ['unavailable', 'unavailable'],
+  ['network-error', 'network'],
 ] as const)(
   'distinguishes %s from invalid credentials without replaying login',
-  async (code, message) => {
+  async (code, notice) => {
     const s = setup();
     s.client.challenge.mockResolvedValueOnce(REQUIRED('password'));
     await s.flow.begin(SYNTHETIC_QR_V1);
     s.client.login.mockRejectedValueOnce(new PortalClientErrorV1(code));
     await s.flow.login('001234', false);
-    expect(s.state()).toMatchObject({ step: 'password' });
-    expect(s.state().message).toContain(message);
+    expect(s.state()).toMatchObject({ step: 'password', notice });
     expect(s.client.login).toHaveBeenCalledOnce();
     expect(s.client.challenge).toHaveBeenCalledOnce();
     s.flow.dispose();

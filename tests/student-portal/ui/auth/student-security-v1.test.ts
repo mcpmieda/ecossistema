@@ -33,6 +33,12 @@ class Socket implements StudentSecuritySocketV1 {
     } as MessageEvent);
   }
 }
+const RENEWABLE = {
+  contractVersion: 1,
+  type: 'security-connected',
+  expiresAt: SESSION.expiresAt,
+  renewable: true,
+};
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
@@ -71,9 +77,9 @@ async function setup() {
   };
 }
 describe('student security channel', () => {
-  it('falls back to legacy connection URL after unacknowledged handshake failures in a row', async () => {
+  it('offers renewal on every connection, even after drops in a row', async () => {
     const sockets: Socket[] = [];
-    const connect = vi.fn((_connectionId?: string) => {
+    const connect = vi.fn((_connectionId: string) => {
       const socket = new Socket();
       sockets.push(socket);
       return socket;
@@ -83,54 +89,12 @@ describe('student security channel', () => {
       authorize: vi.fn().mockResolvedValue(undefined),
       onAuthorized: () => true,
     });
-    expect(connect.mock.calls[0]![0]).toMatch(/^[0-9a-f-]{36}$/u);
-    sockets[0]!.onerror?.(new Event('error'));
-    await vi.advanceTimersByTimeAsync(1000);
-    // One drop is as likely the network as an older server: renewal is still offered.
-    expect(connect.mock.calls[1]![0]).toMatch(/^[0-9a-f-]{36}$/u);
-    sockets[1]!.onerror?.(new Event('error'));
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(connect.mock.calls[2]![0]).toBeUndefined();
-    sockets[2]!.message({
-      contractVersion: 1,
-      type: 'security-connected',
-      expiresAt: SESSION.expiresAt,
-    });
-    await vi.advanceTimersByTimeAsync(45_000);
-    expect(connect).toHaveBeenCalledTimes(4);
-    expect(connect.mock.calls[3]![0]).toBeUndefined();
-    security.dispose();
-  });
-  it('offers renewal again after a while on the legacy URL, falling back at the first miss', async () => {
-    const sockets: Socket[] = [];
-    const connect = vi.fn((_connectionId?: string) => {
-      const socket = new Socket();
-      sockets.push(socket);
-      return socket;
-    });
-    const security = createStudentSecurityV1({
-      connect,
-      authorize: vi.fn().mockResolvedValue(undefined),
-      onAuthorized: () => true,
-    });
-    sockets[0]!.onerror?.(new Event('error'));
-    await vi.advanceTimersByTimeAsync(1000);
-    sockets[1]!.onerror?.(new Event('error'));
-    await vi.advanceTimersByTimeAsync(2000);
-    // Ten legacy connections, each confirmed and rotated.
-    for (let legacy = 0; legacy < 10; legacy++) {
-      expect(connect.mock.calls.at(-1)![0]).toBeUndefined();
-      sockets.at(-1)!.open();
-      sockets
-        .at(-1)!
-        .message({ contractVersion: 1, type: 'security-connected', expiresAt: SESSION.expiresAt });
-      await vi.advanceTimersByTimeAsync(45_000);
+    for (let drop = 0; drop < 3; drop++) {
+      sockets.at(-1)!.onerror?.(new Event('error'));
+      await vi.advanceTimersByTimeAsync(15_000);
     }
-    const probe = sockets.length - 1;
-    expect(connect.mock.calls[probe]![0]).toMatch(/^[0-9a-f-]{36}$/u);
-    sockets[probe]!.onerror?.(new Event('error'));
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(connect.mock.calls[probe + 1]![0]).toBeUndefined();
+    expect(connect).toHaveBeenCalledTimes(4);
+    for (const [id] of connect.mock.calls) expect(id).toMatch(/^[0-9a-f-]{36}$/u);
     security.dispose();
   });
   it('renews a supported socket eight times without reconnecting or rereading academics', async () => {
@@ -189,57 +153,46 @@ describe('student security channel', () => {
     s.dispose();
   });
 
-  it('keeps eight healthy rotations free of duplicate HTTP and academic reads', async () => {
+  it('ignores handshakes without renewal and duplicate confirmations', async () => {
     const s = await setup();
-    const confirm = () => {
-      s.sockets.at(-1)!.open();
-      s.sockets
-        .at(-1)!
-        .message({ contractVersion: 1, type: 'security-connected', expiresAt: SESSION.expiresAt });
-    };
-    confirm();
-    for (let cycle = 0; cycle < 8; cycle++) {
-      await vi.advanceTimersByTimeAsync(45_000);
-      confirm();
-    }
-    expect(s.sockets).toHaveLength(9);
-    expect(s.client.session).toHaveBeenCalledTimes(1);
-    expect(s.client.me).toHaveBeenCalledTimes(1);
-    s.dispose();
-  });
-  it('supports old confirmations with one HTTP check and ignores duplicate confirmations', async () => {
-    const s = await setup();
+    s.client.session.mockResolvedValue({ ...SESSION, liveRenewed: true });
     s.sockets[0]!.open();
     s.sockets[0]!.message({ contractVersion: 1, type: 'security-connected' });
-    await vi.advanceTimersByTimeAsync(0);
-    s.sockets[0]!.message({ contractVersion: 1, type: 'security-connected' });
-    expect(s.client.session).toHaveBeenCalledTimes(2);
-    s.dispose();
-  });
-  it('uses handshake start for the deadline and ignores old socket callbacks', async () => {
-    const s = await setup();
-    s.sockets[0]!.open();
-    const oldMessage = s.sockets[0]!.onmessage!;
-    await vi.advanceTimersByTimeAsync(30_000);
     s.sockets[0]!.message({
       contractVersion: 1,
       type: 'security-connected',
       expiresAt: SESSION.expiresAt,
     });
-    await vi.advanceTimersByTimeAsync(15_000);
-    oldMessage({
-      data: JSON.stringify({
-        contractVersion: 1,
-        type: 'security-connected',
-        expiresAt: SESSION.expiresAt,
-      }),
-    } as MessageEvent);
-    oldMessage({
-      data: JSON.stringify({ contractVersion: 1, type: 'reauthorize' }),
-    } as MessageEvent);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.client.session).toHaveBeenCalledTimes(1);
+    // An already ended lease is confirmed over HTTP once.
+    const ended = { ...RENEWABLE, expiresAt: new Date(NOW - 1).toISOString() };
+    s.sockets[0]!.message(ended);
+    await vi.advanceTimersByTimeAsync(0);
+    s.sockets[0]!.message(ended);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.client.session).toHaveBeenCalledTimes(2);
+    s.dispose();
+  });
+  it('uses handshake start for the deadline and ignores old socket callbacks', async () => {
+    const s = await setup();
+    s.client.session.mockResolvedValue({ ...SESSION, liveRenewed: true });
+    s.sockets[0]!.open();
+    await vi.advanceTimersByTimeAsync(30_000);
+    s.sockets[0]!.message(RENEWABLE);
     await vi.advanceTimersByTimeAsync(14_999);
     expect(s.client.session).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
+    expect(s.client.session).toHaveBeenCalledTimes(2);
+    const oldMessage = s.sockets[0]!.onmessage!;
+    s.sockets[0]!.onclose?.(new CloseEvent('close'));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(s.sockets).toHaveLength(2);
+    oldMessage({ data: JSON.stringify(RENEWABLE) } as MessageEvent);
+    oldMessage({
+      data: JSON.stringify({ contractVersion: 1, type: 'reauthorize' }),
+    } as MessageEvent);
+    await vi.advanceTimersByTimeAsync(0);
     expect(s.client.session).toHaveBeenCalledTimes(2);
     s.dispose();
   });
@@ -287,8 +240,7 @@ describe('student security channel', () => {
     s.dispose();
     const fresh = await setup();
     fresh.sockets[0]!.message({
-      contractVersion: 1,
-      type: 'security-connected',
+      ...RENEWABLE,
       expiresAt: new Date(Date.now() + 2_000).toISOString(),
     });
     await vi.advanceTimersByTimeAsync(2_000);
@@ -299,21 +251,16 @@ describe('student security channel', () => {
     expect(fresh.client.session).toHaveBeenCalledTimes(1);
     fresh.dispose();
   });
-  it('orders manual refresh and socket observations even while the academic read is pending', async () => {
+  it('orders manual refresh and socket observations', async () => {
     const s = await setup();
+    const account = SYNTHETIC_SELF_V1.profile.accountId;
     await vi.advanceTimersByTimeAsync(1_000);
     s.client.session.mockResolvedValueOnce({
       ...SESSION,
       expiresAt: new Date(NOW + 3_000).toISOString(),
     });
-    await s.session.refresh(true);
-    expect(
-      s.session.acceptSecurityAuthorization(
-        SESSION.expiresAt,
-        SYNTHETIC_SELF_V1.profile.accountId,
-        NOW,
-      ),
-    ).toBe(false);
+    await s.session.refresh();
+    expect(s.session.acceptSecurityAuthorization(SESSION.expiresAt, account, NOW)).toBe(false);
     let resolve!: (value: typeof SYNTHETIC_SELF_V1) => void;
     s.client.me.mockImplementationOnce(
       () =>
@@ -321,17 +268,20 @@ describe('student security channel', () => {
           resolve = done;
         }),
     );
-    const refresh = s.session.refresh(true);
+    s.client.session.mockResolvedValueOnce({
+      ...SESSION,
+      expiresAt: new Date(NOW + 4_000).toISOString(),
+    });
+    const refresh = s.session.refresh();
+    expect(s.publish.mock.lastCall![0]).toEqual({ state: 'loading' });
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(
-      s.session.acceptSecurityAuthorization(
-        new Date(NOW + 4_000).toISOString(),
-        SYNTHETIC_SELF_V1.profile.accountId,
-        Date.now(),
-      ),
-    ).toBe(true);
+    // Nothing is on screen while the read runs: a socket observation does not apply to it.
+    expect(s.session.acceptSecurityAuthorization(SESSION.expiresAt, account, Date.now())).toBe(
+      false,
+    );
     resolve(SYNTHETIC_SELF_V1);
     await refresh;
+    expect(s.publish.mock.lastCall![0]).toEqual({ state: 'ready', data: SYNTHETIC_SELF_V1 });
     await vi.advanceTimersByTimeAsync(2_000);
     expect(s.publish.mock.lastCall![0]).toMatchObject({
       state: 'error',
@@ -364,14 +314,11 @@ describe('student security channel', () => {
   });
   it('uses confirmed handshakes without HTTP and revalidates only session on security notices', async () => {
     const s = await setup();
+    s.client.session.mockResolvedValue({ ...SESSION, liveRenewed: true });
     s.sockets[0]!.open();
     await vi.advanceTimersByTimeAsync(0);
     expect(s.client.session).toHaveBeenCalledTimes(1);
-    s.sockets[0]!.message({
-      contractVersion: 1,
-      type: 'security-connected',
-      expiresAt: SESSION.expiresAt,
-    });
+    s.sockets[0]!.message(RENEWABLE);
     await vi.advanceTimersByTimeAsync(0);
     expect(s.client.session).toHaveBeenCalledTimes(1);
     s.sockets[0]!.message({ contractVersion: 1, type: 'reauthorize' });
@@ -626,7 +573,7 @@ it('honors session Retry-After without extending a security lease or repeating o
     .mockResolvedValue(undefined);
   const security = createStudentSecurityV1({ connect: () => socket, authorize });
   socket.open();
-  socket.message({ contractVersion: 1, type: 'security-connected' });
+  socket.message({ contractVersion: 1, type: 'reauthorize' });
   await vi.advanceTimersByTimeAsync(0);
   expect(authorize).toHaveBeenCalledTimes(1);
   socket.message({ contractVersion: 1, type: 'reauthorize' });

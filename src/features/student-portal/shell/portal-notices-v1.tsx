@@ -1,5 +1,5 @@
 import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from '@heroui/react/alert';
 import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
@@ -13,7 +13,7 @@ import './portal-notices-v1.css';
 import { usePortalPreferenceKeyV1 } from './preference-scope-v1';
 
 export function createPortalStatusClientV1(options: PortalTransportOptionsV1 = {}) {
-  const send = createPortalTransportV1(options);
+  const send = createPortalTransportV1({ timeoutMs: 15_000, ...options });
   return (signal?: AbortSignal) => send('/api/student/status', portalStatusResponseV1, signal);
 }
 export type PortalStatusClientV1 = ReturnType<typeof createPortalStatusClientV1>;
@@ -39,7 +39,7 @@ export function usePortalNoticesV1(read: PortalStatusClientV1, key: string | nul
     const controller = new AbortController();
     read(controller.signal).then(
       (response) => {
-        clockOffsetMsV1 = Date.parse(response.serverNow) - Date.now();
+        syncPortalClockV1(response.serverNow);
         setNotices({ key, value: response.notices });
       },
       () => {
@@ -269,8 +269,10 @@ export function PortalSignedInNoticesV1({
   const ended = notices.disclosureEnded;
   const scopedKey = usePortalPreferenceKeyV1(ended ? storageKeyV1(ended) : '');
   const key = ended ? scopedKey : null;
-  const [dismissed, setDismissed] = useState(() => (key ? dismissedV1(key) : true));
-  useEffect(() => setDismissed(key ? dismissedV1(key) : true), [key]);
+  // Read once per closing; "Entendi" also closes it on a device without storage.
+  const stored = useMemo(() => (key ? dismissedV1(key) : true), [key]);
+  const [closedKey, setClosedKey] = useState<string | null>(null);
+  const dismissed = stored || closedKey === key;
   return (
     <>
       {notices.gradesReleaseAt && !hasGrades ? (
@@ -303,7 +305,7 @@ export function PortalSignedInNoticesV1({
                 } catch {
                   // Without storage the notice still closes for this visit.
                 }
-                setDismissed(true);
+                setClosedKey(key);
               }}
             >
               Entendi

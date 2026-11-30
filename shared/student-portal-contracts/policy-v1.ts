@@ -2,6 +2,7 @@ import { LEGACY_SCHOOL_TIME_ZONE_V1, SCHOOL_TIME_ZONE_V1 } from '../school-time-
 import { z } from 'zod';
 import { instantV1, periodV1, policyScopeV1, versionV1 } from './core-v1';
 import { accessScheduleV1 } from './access-schedule-v1';
+import { CHALLENGE_TTL_MAX_SECONDS_V1 } from './auth-v1';
 
 const seconds = z.number().int().min(60).max(31_536_000);
 export const riskPolicyV1 = z
@@ -12,7 +13,7 @@ export const riskPolicyV1 = z
     blockAfter: z.number().int().min(2).max(20),
     blockSeconds: z.number().int().min(60).max(86400),
     failureWindowSeconds: z.number().int().min(60).max(86400),
-    challengeTtlSeconds: z.number().int().min(30).max(600),
+    challengeTtlSeconds: z.number().int().min(30).max(CHALLENGE_TTL_MAX_SECONDS_V1),
   })
   .strict()
   .refine(

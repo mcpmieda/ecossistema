@@ -363,6 +363,30 @@ it('aborts before networking and rejects missing no-store on success', async () 
   await expect(client.session()).rejects.toMatchObject({ state: 'invalid-response' });
 });
 
+it('ends a student request that never answers as a network error, keeping caller aborts', async () => {
+  vi.useFakeTimers();
+  try {
+    const fetch = vi.fn<PortalFetchV1>(
+      (_path, init) =>
+        new Promise((_, reject) =>
+          init.signal!.addEventListener('abort', () => reject(init.signal!.reason)),
+        ),
+    );
+    const client = createPortalSelfClientV1({ fetch });
+    const stalled = expect(client.me()).rejects.toMatchObject({ state: 'network-error' });
+    await vi.advanceTimersByTimeAsync(15_000);
+    await stalled;
+    const controller = new AbortController();
+    const cancelled = expect(client.me(controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    controller.abort();
+    await cancelled;
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('keeps session cooldown across reconnection IDs without applying it to another account', async () => {
   const fetch = vi.fn<PortalFetchV1>(async () =>
     json({ contractVersion: 1, requestId: id, state: 'rate-limited', retryAfterSeconds: 60 }, 429, {
