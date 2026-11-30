@@ -7,7 +7,10 @@ import { POLICY_FIELDS_V1 } from '../../../shared/student-portal-contracts/polic
 import { adminCommandV1, adminQueryV1 } from '../../../shared/student-portal-contracts/admin-v1';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
-import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
+import {
+  initialPolicyDefaultsV1,
+  initializePolicyDefaultsFixtureV1,
+} from '../policies/policy-defaults-fixture';
 import { readScopedSourcesV2 } from '../../../server/student-portal/publication/scoped-source-v2';
 import {
   CUSTOM_ACCOUNT_V1 as ACCOUNT,
@@ -63,7 +66,7 @@ afterAll(async () => pg?.close());
 beforeEach(async () => {
   await resetCustomizationFixtureV1(sql);
   await sql.unsafe('DELETE FROM student_portal.setting');
-  await policy.initializeDefaults();
+  await initializePolicyDefaultsFixtureV1(sql);
   await sql.unsafe('DELETE FROM student_portal.publication_auto_approval_v2');
   await sql.unsafe(
     "UPDATE gradebook.turma SET turno=CASE id WHEN 746001 THEN ' matutino ' WHEN 746002 THEN 'VESPERTINO' ELSE 'TESTE' END WHERE ano=2026",
@@ -91,14 +94,15 @@ async function inherit(scope: PolicyScopeV1, keys: readonly string[]) {
     idempotencyKey: crypto.randomUUID(),
   });
 }
-async function inventory(operation: 'customizations-read' | 'settings-overrides', cursor?: string) {
+async function inventory(cursor?: string) {
   const result = await customizationApiV1(sql).query(readContextV2(), {
     contractVersion: 2,
-    operation,
+    operation: 'customizations-read',
     scope: SCHOOL,
     page: { limit: 1, ...(cursor ? { cursor } : {}) },
   });
-  if (result.state !== operation) throw new Error(`Unexpected inventory state: ${result.state}`);
+  if (result.state !== 'customizations-read')
+    throw new Error(`Unexpected inventory state: ${result.state}`);
   return result;
 }
 async function advanceSource() {
@@ -251,7 +255,7 @@ it('rejects new settings for absent shifts but permits removing an old shift ove
   expect(
     await sql.unsafe("SELECT 1 FROM student_portal.setting WHERE scope_key='shift:2026:MATUTINO'"),
   ).toEqual([]);
-  for (const operation of ['publication', 'sessions', 'accounts'])
+  for (const operation of ['publication', 'birth-years', 'audit'])
     expect(
       adminQueryV1.safeParse({ contractVersion: 1, operation, scope: MORNING, page: { limit: 1 } })
         .success,
@@ -283,21 +287,18 @@ it('paginates shift owners and lists schedules without a school schedule, hiding
   await set(CLASS, { showPartials: true });
   await set(MORNING, { showPartials: false, accessSchedule: [] });
   await set(AFTERNOON, { accessSchedule: [] });
-  for (const operation of ['customizations-read', 'settings-overrides'] as const) {
-    let page = await inventory(operation);
-    const items = [...page.items];
-    while (page.nextCursor) {
-      page = await inventory(operation, page.nextCursor);
-      items.push(...page.items);
-    }
-    const shifts = items.filter((item) => item.scope.kind === 'shift');
-    expect(shifts).toHaveLength(2);
-    expect(shifts.every((item) => item.value?.accessSchedule?.length === 0)).toBe(true);
-    if (operation === 'customizations-read')
-      expect(items.some((item) => item.scope.kind === 'class')).toBe(false);
+  let page = await inventory();
+  const items = [...page.items];
+  while (page.nextCursor) {
+    page = await inventory(page.nextCursor);
+    items.push(...page.items);
   }
+  const shifts = items.filter((item) => item.scope.kind === 'shift');
+  expect(shifts).toHaveLength(2);
+  expect(shifts.every((item) => item.value?.accessSchedule?.length === 0)).toBe(true);
+  expect(items.some((item) => item.scope.kind === 'class')).toBe(false);
   await inherit(MORNING, ['showPartials']);
-  expect((await inventory('customizations-read')).items[0]).toMatchObject({
+  expect((await inventory()).items[0]).toMatchObject({
     scope: CLASS,
     value: { showPartials: true },
   });

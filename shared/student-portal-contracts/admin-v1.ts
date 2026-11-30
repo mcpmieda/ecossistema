@@ -257,8 +257,6 @@ export const adminQueryV1 = z
   .object({
     contractVersion: z.literal(1),
     operation: z.enum([
-      'accounts',
-      'sessions',
       'birth-years',
       'settings',
       'publication',
@@ -427,35 +425,6 @@ const base = { contractVersion: z.literal(1), requestId: portalIdV1 };
 const paging = { nextCursor: pageCursorV1.nullable() };
 export const adminResponseV1 = z.discriminatedUnion('state', [
   bulkPreviewResponseV1,
-  z
-    .object({
-      ...base,
-      state: z.literal('accounts'),
-      scopeVersion: versionV1,
-      items: z.array(accountSummaryV1).max(100),
-      ...paging,
-    })
-    .strict(),
-  z
-    .object({
-      ...base,
-      state: z.literal('sessions'),
-      version: versionV1,
-      items: z
-        .array(
-          z
-            .object({
-              sessionId: portalIdV1,
-              accountId: portalIdV1,
-              expiresAt: instantV1,
-              revokedAt: instantV1.nullable(),
-            })
-            .strict(),
-        )
-        .max(100),
-      ...paging,
-    })
-    .strict(),
   z
     .object({
       ...base,

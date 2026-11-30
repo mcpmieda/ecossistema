@@ -15,6 +15,8 @@ import {
   completeStoredPolicyValueV1,
   effectiveSettingsV1,
   OPTIONAL_STORED_POLICY_DEFAULTS_V1,
+  POLICY_FIELDS_V1,
+  policyScopeKeyV1,
   settingsValueV1,
   type EffectiveSettingsV1,
 } from '../../../shared/student-portal-contracts/policy-v1';
@@ -27,40 +29,17 @@ import {
   type StudentPortalPostgresQueryV1,
   type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
-import { initialPolicyDefaultsV1 } from './defaults-v1';
 import { normalizeCalendarV1 } from './calendar-v1';
 
-const FIELDS = [
-  'accessEnabled',
-  'accessSchedule',
-  'showPartials',
-  'autoUpdate',
-  'showFinalResult',
-  'showTermClosing',
-  'termClosingConclusive',
-  'showFrequency',
-  'showSchedule',
-  'showIncidents',
-  'allowedPeriods',
-  'risk',
-  'calendar',
-] as const;
+const FIELDS = POLICY_FIELDS_V1;
 type Field = (typeof FIELDS)[number];
-/** Added by migrations 0020 (fechamento do trimestre), 0021 (schedules), 0027 (frequência), 0028 (horário) and 0032 (ocorrências). Absent school rows read as off / none. */
-const OPTIONAL_SCHOOL_FIELDS: ReadonlySet<Field> = new Set<Field>([
-  'showTermClosing',
-  'termClosingConclusive',
-  'accessSchedule',
-  'showFrequency',
-  'showSchedule',
-  'showIncidents',
-]);
+/** Options added after the first school seed: an absent school row reads as its default. */
+const OPTIONAL_SCHOOL_FIELDS: ReadonlySet<Field> = new Set(
+  Object.keys(OPTIONAL_STORED_POLICY_DEFAULTS_V1) as Field[],
+);
 const REQUIRED_SCHOOL_FIELD_COUNT = FIELDS.length - OPTIONAL_SCHOOL_FIELDS.size;
-const schoolFieldCountValidV1 = (count: number) =>
+export const schoolFieldCountValidV1 = (count: number) =>
   count >= REQUIRED_SCHOOL_FIELD_COUNT && count <= FIELDS.length;
-/** Before migration 0020 the school row may be absent: the feature then reads as off. */
-const OPTIONAL_SCHOOL_DEFAULTS_V1: Partial<Record<Field, unknown>> =
-  OPTIONAL_STORED_POLICY_DEFAULTS_V1;
 const schoolValueV1 = (school: readonly StoredRowV1[]) =>
   completeStoredPolicyValueV1(
     Object.fromEntries(school.map((row) => [row.field_key, row.value_json])),
@@ -82,13 +61,6 @@ const accountVersionV1 = z.coerce.number().int().safe().nonnegative();
 function normalizedScope(input: PolicyScopeV1): PolicyScopeV1 {
   const scope = policyScopeV1.parse(input);
   return scope.kind === 'account' ? { ...scope, accountId: scope.accountId.toLowerCase() } : scope;
-}
-
-function key(scope: PolicyScopeV1): string {
-  if (scope.kind === 'school') return 'school:2026';
-  if (scope.kind === 'class') return `class:2026:${scope.classId}`;
-  if (scope.kind === 'shift') return `shift:2026:${scope.shift}`;
-  return `account:2026:${scope.accountId}`;
 }
 
 function canonical(input: unknown): string {
@@ -129,7 +101,7 @@ async function writeField(
     ON CONFLICT (scope_key,field_key) DO UPDATE SET value_json=EXCLUDED.value_json,
       source_scope_json=EXCLUDED.source_scope_json,version=EXCLUDED.version,updated_at=statement_timestamp()`,
     [
-      key(scope),
+      policyScopeKeyV1(scope),
       field,
       scope.kind,
       scope.kind === 'class' ? scope.classId : null,
@@ -193,7 +165,7 @@ function immediateCalendarChange(previous: unknown, next: unknown, now: number):
 }
 
 function schoolDefaultsV1(records: readonly StoredRowV1[]) {
-  const school = records.filter((row) => row.scope_key === key(SCHOOL));
+  const school = records.filter((row) => row.scope_key === policyScopeKeyV1(SCHOOL));
   const present = new Set(school.map((row) => row.field_key));
   const complete =
     schoolFieldCountValidV1(school.length) &&
@@ -201,7 +173,12 @@ function schoolDefaultsV1(records: readonly StoredRowV1[]) {
     FIELDS.every((field) => present.has(field) || OPTIONAL_SCHOOL_FIELDS.has(field)) &&
     new Set(school.map((row) => row.version)).size === 1;
   if (!complete) throw new Error('student-portal-policy-defaults-unavailable');
-  if (school.some((row) => key(normalizedScope(row.source_scope_json)) !== key(SCHOOL)))
+  if (
+    school.some(
+      (row) =>
+        policyScopeKeyV1(normalizedScope(row.source_scope_json)) !== policyScopeKeyV1(SCHOOL),
+    )
+  )
     throw new Error('student-portal-policy-defaults-unavailable');
   try {
     const defaults = settingsValueV1.parse(schoolValueV1(school));
@@ -233,10 +210,10 @@ function resolvedValuesV1(records: readonly StoredRowV1[], chain: readonly Polic
   const value: Record<string, unknown> = {};
   const sources: Record<string, PolicyScopeV1> = {};
   for (const origin of chain) {
-    const originKey = key(origin);
+    const originKey = policyScopeKeyV1(origin);
     for (const row of records.filter((item) => item.scope_key === originKey)) {
       // Foundation snapshots may annotate inherited values. Only the owning scope overrides.
-      if (key(normalizedScope(row.source_scope_json)) !== originKey) continue;
+      if (policyScopeKeyV1(normalizedScope(row.source_scope_json)) !== originKey) continue;
       value[row.field_key] =
         row.field_key === 'calendar' ? normalizeCalendarV1(row.value_json) : row.value_json;
       sources[row.field_key] = origin;
@@ -296,7 +273,7 @@ export function resolvePolicyValuesRowsV1(
       records,
       scopeChainV1(scope, targetClassV1(target), targetShiftV1(scope, target)),
     );
-    for (const [field, fallback] of Object.entries(OPTIONAL_SCHOOL_DEFAULTS_V1))
+    for (const [field, fallback] of Object.entries(OPTIONAL_STORED_POLICY_DEFAULTS_V1))
       if (!(field in value)) {
         value[field] = fallback;
         sources[field] = SCHOOL;
@@ -406,7 +383,7 @@ async function clearScheduleV1(
   if (!command.acknowledgeImmediateEffect)
     throw new Error('student-portal-policy-immediate-confirmation-required');
   await tx.unsafe('DELETE FROM student_portal.setting WHERE scope_key=$1 AND field_key=$2', [
-    key(scope),
+    policyScopeKeyV1(scope),
     'accessSchedule',
   ]);
   return true;
@@ -450,7 +427,7 @@ async function applySettingsInheritV1(
   for (const field of command.keys) {
     const deleted = await tx.unsafe(
       'DELETE FROM student_portal.setting WHERE scope_key=$1 AND field_key=$2 RETURNING field_key',
-      [key(scope), field],
+      [policyScopeKeyV1(scope), field],
     );
     changed ||= deleted.length > 0;
   }
@@ -570,29 +547,6 @@ export class PolicyServiceV1 implements EffectivePolicyPortV1 {
     return resolvePolicySnapshotRowsV1(scope, rows);
   }
 
-  async initializeDefaults() {
-    return this.sql.begin(async (tx) => {
-      await lockYear(tx);
-      const rows = await tx.unsafe(
-        "SELECT field_key FROM student_portal.setting WHERE scope_key='school:2026' FOR UPDATE",
-      );
-      if (rows.length === 0) {
-        const defaults = initialPolicyDefaultsV1();
-        // No row already reads as off for showFrequency, showSchedule and showIncidents, so the
-        // bootstrap never needs migrations 0027, 0028 or 0032.
-        for (const field of FIELDS)
-          if (
-            defaults[field] !== null &&
-            field !== 'showFrequency' &&
-            field !== 'showSchedule' &&
-            field !== 'showIncidents'
-          )
-            await writeField(tx, SCHOOL, field, defaults[field], 1);
-      }
-      return this.readSnapshotInTransaction(tx, SCHOOL);
-    });
-  }
-
   async mutate(actorId: string, input: unknown) {
     return this.sql.begin((tx) => this.mutateInTransaction(tx, actorId, input));
   }
@@ -638,7 +592,7 @@ export class PolicyServiceV1 implements EffectivePolicyPortV1 {
 
       const stored = await tx.unsafe(
         'SELECT field_key,value_json,source_scope_json FROM student_portal.setting WHERE scope_key=$1 FOR UPDATE',
-        [key(scope)],
+        [policyScopeKeyV1(scope)],
       );
       const nextEpoch = versionV1.parse(before.epoch + 1);
       const changed = await applySettingsCommandV1(

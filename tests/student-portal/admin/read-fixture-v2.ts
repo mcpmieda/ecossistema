@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
-import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
-import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
+import { SelfProjectionReaderV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
+import { readPortalSnapshotV2 } from '../../../server/student-portal/auth/read-snapshot-v2';
+import {
+  initialPolicyDefaultsV1,
+  initializePolicyDefaultsFixtureV1,
+} from '../policies/policy-defaults-fixture';
 import { PortalAdminApiV1 } from '../../../server/student-portal/admin/api-v1';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
@@ -32,6 +36,13 @@ export function readApiV2(sql: StudentPortalPostgresSqlV1) {
   });
 }
 
+/** The Self payload the Portal serves to this account, read in its own snapshot. */
+export function readSelfV2(sql: StudentPortalPostgresSqlV1, accountId: string) {
+  return readPortalSnapshotV2(sql, (tx) =>
+    new SelfProjectionReaderV1(sql).readInTransaction(tx, accountId, crypto.randomUUID(), true),
+  );
+}
+
 /** Entirely synthetic, fresh disposable database only. No production fallback. */
 export async function installAdminReadFixtureV2(
   database: { exec(sql: string): Promise<unknown> },
@@ -58,7 +69,7 @@ export async function installAdminReadFixtureV2(
     GRANT USAGE ON SCHEMA gradebook TO gradebook_app;
     GRANT SELECT ON gradebook.ano_letivo,gradebook.turma,gradebook.aluno,gradebook.vinculo,gradebook.professor,gradebook.disciplina TO gradebook_app;
   `);
-  await new PolicyServiceV1(sql).initializeDefaults();
+  await initializePolicyDefaultsFixtureV1(sql);
 }
 
 export async function resetAdminReadFixtureV2(sql: StudentPortalPostgresSqlV1) {

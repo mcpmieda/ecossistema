@@ -74,31 +74,34 @@ function securityQueryAllowedV1(url: URL): boolean {
     url.searchParams.get('purpose') === 'security'
   );
 }
+/** What every Portal request shares: production or loopback local only (no preview credentials
+ * or data before isolated provisioning), the official origin, and no host or forwarding override. */
+function portalBaseRequestAllowedV1(
+  request: Request,
+  url: URL,
+  environment: string,
+  origin: string,
+): boolean {
+  if (environment === 'production' && origin !== 'https://aluno.escolaieda.com') return false;
+  if (environment !== 'local' && environment !== 'production') return false;
+  if (environment === 'local' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
+    return false;
+  if (url.origin !== origin || url.username || url.password) return false;
+  const host = request.headers.get('host');
+  if (host !== null && host.toLowerCase() !== url.host.toLowerCase()) return false;
+  if (request.headers.has('x-forwarded-host') || request.headers.has('x-original-url'))
+    return false;
+  const source = request.headers.get('origin');
+  return source === null || source === origin;
+}
 export function portalRequestOriginAllowedV1(
   request: Request,
   environment: string,
   origin: string,
 ): boolean {
   const url = new URL(request.url);
-  if (environment === 'production' && origin !== 'https://aluno.escolaieda.com') return false;
-  if (environment === 'preview') return false; // No preview credentials or data before isolated provisioning.
-  if (environment !== 'local' && environment !== 'production') return false;
-  if (environment === 'local' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
-    return false;
-  if (
-    url.origin !== origin ||
-    url.username ||
-    url.password ||
-    !securityQueryAllowedV1(url) ||
-    url.hash
-  )
-    return false;
-  const host = request.headers.get('host');
-  if (host !== null && host.toLowerCase() !== url.host.toLowerCase()) return false;
-  if (request.headers.has('x-forwarded-host') || request.headers.has('x-original-url'))
-    return false;
-  const source = request.headers.get('origin');
-  if (source !== null && source !== origin) return false;
+  if (!portalBaseRequestAllowedV1(request, url, environment, origin)) return false;
+  if (!securityQueryAllowedV1(url) || url.hash) return false;
   const site = request.headers.get('sec-fetch-site');
   return site === null || site === 'same-origin' || site === 'none';
 }
@@ -118,17 +121,7 @@ export function portalDocumentNavigationAllowedV1(
 ): boolean {
   const url = new URL(request.url);
   if (!anyPath && url.pathname !== '/' && url.pathname !== '/access') return false;
-  if (environment === 'production' && origin !== 'https://aluno.escolaieda.com') return false;
-  if (environment !== 'local' && environment !== 'production') return false;
-  if (environment === 'local' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
-    return false;
-  if (url.origin !== origin || url.username || url.password) return false;
-  const host = request.headers.get('host');
-  if (host !== null && host.toLowerCase() !== url.host.toLowerCase()) return false;
-  if (request.headers.has('x-forwarded-host') || request.headers.has('x-original-url'))
-    return false;
-  const source = request.headers.get('origin');
-  if (source !== null && source !== origin) return false;
+  if (!portalBaseRequestAllowedV1(request, url, environment, origin)) return false;
   const destination = request.headers.get('sec-fetch-dest');
   return destination === null || destination === 'document';
 }

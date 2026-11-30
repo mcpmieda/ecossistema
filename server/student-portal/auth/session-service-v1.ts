@@ -17,7 +17,7 @@ import type {
   StudentPortalPostgresQueryV1,
   StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
-import { accessEndV1, sessionExpiryV1 } from '../policies/calendar-v1';
+import { accessEndV1, sessionExpiryV1, sessionTokenEndV1 } from '../policies/calendar-v1';
 import { readPortalSnapshotV2 } from './read-snapshot-v2';
 import { scopeParametersV1 } from '../publication/state-v1';
 import {
@@ -110,14 +110,6 @@ export class SessionServiceV1 {
       FROM student_portal.academic_revision r WHERE r.academic_year=2026`);
     if (revision.length !== 1) throw new Error('student-portal-session-scope-unavailable');
     return { accounts, version: versionV1.parse(Number(revision[0]!.version)) };
-  }
-
-  /** This administrative read may be nested in the V1 facade's already-started transaction. */
-  async readRevocationScope(scope: ScopeV1) {
-    return authTransactionV1(this.sql, async (tx) => {
-      const snapshot = await this.revocationScope(tx, scope);
-      return { version: snapshot.version, count: snapshot.accounts.length };
-    });
   }
 
   async revoke(actorId: string, input: unknown) {
@@ -226,12 +218,11 @@ export class SessionServiceV1 {
       )
         return null;
       const persistent = z.boolean().parse(row.persistent);
-      const ttl = persistent
-        ? context.policy.enforcedValue.risk.persistentSeconds
-        : context.policy.enforcedValue.risk.shortSeconds;
-      const tokenEnd = Math.min(
+      const tokenEnd = sessionTokenEndV1(
+        context.policy.enforcedValue,
+        authInstantV1(row.created_at).getTime(),
         authInstantV1(row.expires_at).getTime(),
-        authInstantV1(row.created_at).getTime() + ttl * 1000,
+        persistent,
       );
       if (tokenEnd <= context.now.getTime()) return null;
       await this.onVerifiedAccount?.(context.account.id);

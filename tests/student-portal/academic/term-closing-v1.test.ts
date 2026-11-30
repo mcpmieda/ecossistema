@@ -339,7 +339,7 @@ describe('Self display rules (D2, D8, D9, R2, R3)', async () => {
   const { attachTermClosingsV1, endedPeriodsV1, termClosingTargetsV1 } =
     await import('../../../server/student-portal/publication/term-closing-self-v1');
   const { initialPolicyDefaultsV1 } =
-    await import('../../../server/student-portal/policies/defaults-v1');
+    await import('../policies/policy-defaults-fixture');
   const { SYNTHETIC_SELF_V1 } =
     await import('../../../shared/student-portal-contracts/fixtures-v1');
   const now = new Date('2026-06-01T12:00:00Z');

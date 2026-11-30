@@ -8,7 +8,7 @@ import {
 import { publicationContextV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
 import { scopedSelfV2 } from '../../../server/student-portal/publication/scoped-self-v2';
 import { brilliantSealCountV1 } from '../../../shared/student-portal-contracts/brilliant-seal-v1';
-import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
+import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
 import { PERIODS_V1 } from '../../../server/student-portal/publication/state-v1';
 import {
   parallelFixture848,
@@ -136,7 +136,16 @@ function database(fixtures: Fixture[]) {
         // Production disables dynamic array type discovery; IDs must cross as JSON text.
         expect(sql).toContain('jsonb_array_elements_text($1::text::jsonb)');
         expect(values).toEqual([JSON.stringify(fixtures.map((item) => item.row.id))]);
-        rows = fixtures.map((item) => item.row);
+        // As the statement's WHERE: open, unblocked, eligible and linked accounts only.
+        rows = fixtures
+          .map((item) => item.row)
+          .filter(
+            (row) =>
+              row.closed_at === null &&
+              !row.blocked &&
+              row.eligibility === 'eligible' &&
+              row.gradebook_student_id !== null,
+          );
       } else if (sql.includes('SELECT a.id ') && sql.includes('LIMIT 201'))
         rows = fixtures.map(({ row }) => ({ id: row.id }));
       else if (sql.includes('selected.*'))

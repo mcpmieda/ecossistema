@@ -81,12 +81,15 @@ function scriptedHarness(
         };
       if (input.operation === 'settings')
         body = { ...base, state: 'settings', settings: settingsFixtureV1() };
-      if (input.operation === 'accounts')
+      if (input.operation === 'accounts-read')
         body = {
           ...base,
-          state: 'accounts',
+          contractVersion: 2,
+          observedAt: '2026-01-01T00:00:00.000Z',
+          state: 'accounts-read',
           scopeVersion: 1,
           nextCursor: null,
+          lastAuthenticationWindowMonths: 12,
           items: cards.map((card) => ({
             accountId: card.accountId,
             link: null,
@@ -96,6 +99,18 @@ function scriptedHarness(
             eligibility: 'eligible',
             blocked: false,
             version: 1,
+            linkClosed: false,
+            classId: null,
+            access: {
+              state: 'resolved',
+              enabled: true,
+              source: null,
+              settingsVersion: null,
+              accessPermitted: true,
+            },
+            lastAuthenticationAt: null,
+            validSessionCount: 0,
+            firstAccess: { state: 'ready', qrIssued: true, recoveryReady: true },
           })),
         };
     } else if (path === '/harness/reconciliation/stage') {

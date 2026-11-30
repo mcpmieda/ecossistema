@@ -1,4 +1,5 @@
-import type { RuntimeEnv } from '../env';
+/** The only setting these guards read; kept structural so the Portal Worker can import this module. */
+type OfficialOriginEnv = { readonly OFFICIAL_ORIGIN: string };
 
 type BoundedBodyRequest = Pick<Request, 'body' | 'headers'>;
 
@@ -51,12 +52,12 @@ export function withSecurityHeaders(response: Response, protectedRoute = false):
   });
 }
 
-export function enforceOfficialOrigin(request: Request, env: RuntimeEnv): void {
+export function enforceOfficialOrigin(request: Request, env: OfficialOriginEnv): void {
   if (new URL(request.url).origin !== env.OFFICIAL_ORIGIN)
     throw new HttpError(421, 'Misdirected request');
 }
 
-export function enforceWriteOrigin(request: Request, env: RuntimeEnv): void {
+export function enforceWriteOrigin(request: Request, env: OfficialOriginEnv): void {
   const origin = request.headers.get('Origin');
   if (origin !== env.OFFICIAL_ORIGIN) throw new HttpError(403, 'Invalid origin');
 }
@@ -122,7 +123,7 @@ export async function readBoundedJson(
     throw new HttpError(415, 'Expected application/json');
   const bytes = await readBoundedBody(request, maxBytes);
   try {
-    return JSON.parse(new TextDecoder().decode(bytes));
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch {
     throw new HttpError(400, 'Invalid JSON');
   }

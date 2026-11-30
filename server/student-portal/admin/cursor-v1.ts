@@ -7,8 +7,7 @@ import type { AdminQueryV1 } from '../../../shared/student-portal-contracts/admi
 import type { AdminReadQueryV2 } from '../../../shared/student-portal-contracts/admin-read-v2';
 
 type Query = AdminQueryV1 | AdminReadQueryV2;
-const scopedInventory = (query: Query) =>
-  ['settings-overrides', 'customizations-read'].includes(query.operation);
+const scopedInventory = (query: Query) => query.operation === 'customizations-read';
 const settingsKeyV1 = z
   .string()
   .regex(

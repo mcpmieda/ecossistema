@@ -12,6 +12,7 @@ import {
 } from '../../../../shared/student-portal-contracts/auth-v1';
 import { ERROR_HTTP_V1, type FailureV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import { portalJsonV1, portalRequestOriginAllowedV1 } from '../../runtime/http-v1';
+import { HttpError, readBoundedJson } from '../../../http/security';
 import type { AuthServiceV1 } from '../../auth/auth-service-v1';
 import type { SessionServiceV1 } from '../../auth/session-service-v1';
 
@@ -46,41 +47,6 @@ function cookie(token: string, expiresAt: string, persistent: boolean): string {
   if (!/^[A-Za-z0-9_-]{43}$/u.test(token)) throw new Error('student-portal-session-token-invalid');
   return `${COOKIE}${token}${FLAGS}${persistent ? '; Expires=' + new Date(expiresAt).toUTCString() : ''}`;
 }
-async function readBody(request: Request): Promise<unknown> {
-  const length = request.headers.get('content-length');
-  if (length !== null && (!/^\d+$/u.test(length) || Number(length) > AUTH_BODY_BYTES_V1))
-    throw new Error('body-too-large');
-  const reader = request.body?.getReader();
-  if (!reader) throw new Error('invalid-request');
-  let size = 0;
-  const chunks: Uint8Array[] = [];
-  try {
-    for (;;) {
-      const chunk = await reader.read();
-      if (chunk.done) break;
-      size += chunk.value.byteLength;
-      if (size > AUTH_BODY_BYTES_V1) {
-        await reader.cancel();
-        throw new Error('body-too-large');
-      }
-      chunks.push(chunk.value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  try {
-    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as unknown;
-  } catch {
-    throw new Error('invalid-request');
-  }
-}
-
 type FailV1 = (state: FailureV1['state']) => Response;
 type RequestIdV1 = ReturnType<typeof crypto.randomUUID>;
 
@@ -152,9 +118,9 @@ function authResponseV1(
 
 function authFailureV1(error: unknown, requestId: RequestIdV1, fail: FailV1) {
   if (error instanceof PortalRateLimitErrorV1) return portalRateLimitResponseV1(error, requestId);
-  if (error instanceof ZodError || (error instanceof Error && error.message === 'invalid-request'))
-    return fail('invalid-request');
-  if (error instanceof Error && error.message === 'body-too-large') return fail('body-too-large');
+  if (error instanceof HttpError)
+    return fail(error.status === 413 ? 'body-too-large' : 'invalid-request');
+  if (error instanceof ZodError) return fail('invalid-request');
   return fail('unavailable'); // Never serialize provider errors, SQL, inputs or credentials.
 }
 
@@ -201,12 +167,7 @@ async function serveRouteV1(
   try {
     if (route === 'session')
       return await serveSessionReadV1(request, sessions, { requestId, acceptAccessClosed, fail });
-    if (
-      request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !==
-      'application/json'
-    )
-      return fail('invalid-request');
-    const input = await readBody(request);
+    const input = await readBoundedJson(request, AUTH_BODY_BYTES_V1);
     if (route === 'logout') return await serveLogoutV1(request, sessions, input, requestId);
     return authResponseV1(await auth[route](input, requestId), acceptAccessClosed, fail);
   } catch (error) {

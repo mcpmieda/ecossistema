@@ -12,10 +12,9 @@ import {
   recordResetWriteV1,
 } from '../../../server/student-portal/integration/year-reset/writer-v1';
 import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publication/scoped-publication-service-v2';
-import { SelfProjectionReaderV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
 import { currentRevisionV1 } from '../../../server/student-portal/publication/state-v1';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
-import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
+import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import type { GradebookNotesImportRequestV9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import {
@@ -23,6 +22,7 @@ import {
   readAccountIdV2,
   READ_ACTOR_V2,
   READ_SCHOOL_V2,
+  readSelfV2,
 } from './read-fixture-v2';
 
 // Never connect this destructive fixture to an external or production database.
@@ -97,8 +97,7 @@ function notes(
   };
 }
 const importer = () => createGradebookImportService(gradebook);
-const self = (account = own) =>
-  new SelfProjectionReaderV1(portal).read(account, crypto.randomUUID());
+const self = (account = own) => readSelfV2(portal, account);
 const ownTerm = async () =>
   (await self())?.subjects[0]?.periods.find((item) => item.period === 'T1');
 const preparation = async () =>

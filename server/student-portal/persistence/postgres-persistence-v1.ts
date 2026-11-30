@@ -385,7 +385,7 @@ class StudentPortalTransaction implements PortalTransactionV1 {
     const result = await rows(
       this.sql,
       `UPDATE student_portal.session s SET revoked_at=$1::timestamptz
-        WHERE ${predicate} AND s.revoked_at IS NULL
+        WHERE ${predicate} AND s.revoked_at IS NULL AND s.expires_at>$1::timestamptz
         RETURNING s.id`,
       parameters,
     );
@@ -770,7 +770,7 @@ class StudentPortalTransaction implements PortalTransactionV1 {
     await rows(
       this.sql,
       `UPDATE student_portal.session SET revoked_at=$1::timestamptz
-        WHERE account_id=$2::uuid AND revoked_at IS NULL`,
+        WHERE account_id=$2::uuid AND revoked_at IS NULL AND expires_at>$1::timestamptz`,
       [closedAt, accountId],
     );
     await rows(
@@ -859,10 +859,4 @@ export class StudentPortalPostgresPersistenceV1 implements PersistencePortV1 {
     );
     return result[0] ? sessionFromRow(result[0]) : null;
   }
-}
-
-export function createStudentPortalPostgresPersistenceV1(
-  sql: StudentPortalPostgresSqlV1,
-): PersistencePortV1 {
-  return new StudentPortalPostgresPersistenceV1(sql);
 }

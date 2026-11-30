@@ -10,8 +10,10 @@ import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import type { CryptoPortV1 } from '../../../shared/student-portal-contracts/ports-v1';
 import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
+import { accountsScopeVersionV1 } from '../../../server/student-portal/admin/common-v1';
 import { servePortalAuthV1 } from '../../../server/student-portal/http/auth/handler-v1';
 import { ACCESS_CLOSED_ACCEPT_HEADER_V1 } from '../../../shared/student-portal-contracts/auth-v1';
+import { initializePolicyDefaultsFixtureV1 } from '../policies/policy-defaults-fixture';
 
 const ACTOR = '11111111-1111-4111-8111-111111111111';
 const SCHOOL = { kind: 'school', academicYear: 2026 } as const;
@@ -165,7 +167,7 @@ beforeEach(async () => {
     student_portal.session,student_portal.auth_attempt,student_portal.auth_challenge;
     UPDATE student_portal.account SET version=0,pin_version=0,security_version=0,auth_state='pending-activation',blocked=false,eligibility='eligible';
     UPDATE gradebook.vinculo SET situacao=NULL,turma_id=900001;`);
-  await policy.initializeDefaults();
+  await initializePolicyDefaultsFixtureV1(sql);
   const current = await policy.read(SCHOOL);
   const now = Date.now();
   await policy.mutate(ACTOR, {
@@ -805,12 +807,11 @@ describe('auth with real schema, policies, birth service and scrypt', () => {
     );
     expect(second).toHaveProperty('token');
     const scope = { kind: 'class', academicYear: 2026, classId: 900001 } as const;
-    const snapshot = await sessions.readRevocationScope(scope);
     const input = {
       contractVersion: 1,
       operation: 'sessions-revoke',
       scope,
-      expectedVersion: snapshot.version,
+      expectedVersion: await accountsScopeVersionV1(sql),
       idempotencyKey: id(),
       confirmed: true,
     };
@@ -825,21 +826,23 @@ describe('auth with real schema, policies, birth service and scrypt', () => {
 
   it('cannot reuse an old class confirmation when removing an account would offset the revision increase', async () => {
     const scope = { kind: 'class', academicYear: 2026, classId: 900001 } as const;
-    const before = await sessions.readRevocationScope(scope);
+    const before = await accountsScopeVersionV1(sql);
     await pg.exec(`INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES
       (900002,2026,'A2','SYNTHETIC MOVED AUTH CLASS',6,'TESTE') ON CONFLICT DO NOTHING;
       UPDATE gradebook.vinculo SET turma_id=900002 WHERE aluno_id=900001;
       UPDATE student_portal.academic_revision SET academic_counter=academic_counter+
         (SELECT version FROM student_portal.account WHERE gradebook_student_id=900001) WHERE academic_year=2026;`);
-    const after = await sessions.readRevocationScope(scope);
-    expect(after.count).toBe(0);
-    expect(after.version).toBeGreaterThan(before.version);
+    const remaining = await pg.query(
+      `SELECT 1 FROM student_portal.academic_binding_v1 WHERE class_id=900001 AND academic_year=2026`,
+    );
+    expect(remaining.rows).toHaveLength(0);
+    expect(await accountsScopeVersionV1(sql)).toBeGreaterThan(before);
     await expect(
       sessions.revoke(ACTOR, {
         contractVersion: 1,
         operation: 'sessions-revoke',
         scope,
-        expectedVersion: before.version,
+        expectedVersion: before,
         idempotencyKey: id(),
         confirmed: true,
       }),

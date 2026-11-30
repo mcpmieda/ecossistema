@@ -7,7 +7,8 @@ import {
 } from '../persistence/postgres-persistence-v1';
 import { authNowV1 } from '../auth/transaction-v1';
 import { publicationDigestV1 } from './state-v1';
-import { scopedKeyV2, scopedSummaryV2 } from './scoped-source-v2';
+import { scopedSummaryV2 } from './scoped-source-v2';
+import { policyScopeKeyV1 } from '../../../shared/student-portal-contracts/policy-v1';
 
 type ScopedSummaryValueV2 = Awaited<ReturnType<typeof scopedSummaryV2>>;
 type PublicationPeriodV2 = ScopedSummaryValueV2['items'][number]['period'];
@@ -52,7 +53,7 @@ function releaseValuesV2(
   now: Date,
 ) {
   return [
-    scopedKeyV2(scope),
+    policyScopeKeyV1(scope),
     scope.kind,
     scope.kind === 'class' ? scope.classId : null,
     scope.kind === 'account' ? scope.accountId : null,

@@ -7,6 +7,7 @@ import {
 } from '../../../../shared/student-portal-contracts/core-v1';
 import {
   calendarV1,
+  policyScopeKeyV1,
   settingsOverrideV1,
   type EffectiveSettingsV1,
 } from '../../../../shared/student-portal-contracts/policy-v1';
@@ -52,17 +53,7 @@ export const CALENDAR_LABELS_V1 = {
   finalDisclosureAt: 'Divulgação do resultado final',
 } as const;
 export function settingsScopeKeyV1(input: PolicyScopeV1): string {
-  const scope = policyScopeV1.parse(input);
-  if (scope.kind === 'school') {
-    return 'school:2026';
-  }
-  if (scope.kind === 'class') {
-    return `class:2026:${scope.classId}`;
-  }
-  if (scope.kind === 'shift') {
-    return `shift:2026:${scope.shift}`;
-  }
-  return `account:2026:${scope.accountId.toLowerCase()}`;
+  return policyScopeKeyV1(policyScopeV1.parse(input));
 }
 export function settingsScopeLabelV1(scope: PolicyScopeV1): string {
   if (scope.kind === 'school') {

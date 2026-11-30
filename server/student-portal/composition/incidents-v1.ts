@@ -5,6 +5,7 @@ import { portalDatabaseV1 } from './database-v1';
 import { SessionServiceV1 } from '../auth/session-service-v1';
 import { sessionCookieTokenV1 } from '../http/auth/handler-v1';
 import { portalRequestOriginAllowedV1, portalSessionJsonV1 } from '../runtime/http-v1';
+import { readBoundedJson } from '../../http/security';
 import {
   checkPortalOperationV1,
   PortalRateLimitErrorV1,
@@ -39,42 +40,13 @@ const instant = (value: string | null) => (value === null ? null : new Date(valu
 const response = portalSessionJsonV1;
 const fail = (state: string, status: number) => response({ contractVersion: 1, state }, status);
 
-/** The request body: a small JSON object with the version confirmed, nothing else. It is read
- * bounded (header and bytes), so an oversized or broken body is refused without holding it. */
+/** The request body: a small JSON object with the version confirmed, nothing else, read bounded. */
 async function acknowledgedIdOf(request: Request): Promise<string | null> {
-  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))
-    return null;
-  const length = request.headers.get('content-length');
-  if (length !== null && (!/^\d+$/u.test(length) || Number(length) > ACK_BODY_BYTES)) return null;
-  const reader = request.body?.getReader();
-  if (!reader) return null;
   try {
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    for (;;) {
-      const chunk = await reader.read();
-      if (chunk.done) break;
-      size += chunk.value.byteLength;
-      if (size > ACK_BODY_BYTES) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(chunk.value);
-    }
-    const bytes = new Uint8Array(size);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-    const parsed = bodySchema.safeParse(
-      JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)),
-    );
+    const parsed = bodySchema.safeParse(await readBoundedJson(request, ACK_BODY_BYTES));
     return parsed.success ? parsed.data.id : null;
   } catch {
     return null;
-  } finally {
-    reader.releaseLock();
   }
 }
 

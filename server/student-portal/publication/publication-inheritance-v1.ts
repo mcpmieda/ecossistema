@@ -7,7 +7,7 @@ import {
 } from '../persistence/postgres-persistence-v1';
 import { authNowV1 } from '../auth/transaction-v1';
 import { publicationDigestV1 } from './state-v1';
-import { scopedKeyV2 } from './scoped-source-v2';
+import { policyScopeKeyV1 } from '../../../shared/student-portal-contracts/policy-v1';
 
 /** Same brief publication mutex, CAS and receipt discipline as explicit releases.
  * The strict command schema excludes the school. No DELETE or privileged routine. */
@@ -55,7 +55,7 @@ export async function inheritPublicationV1(
         SET inherit_version=version
         WHERE academic_year=2026 AND scope_key=$1 AND scope_kind=$2 AND period=$3
           AND version=$4 AND inherit_version<version RETURNING version`,
-        [scopedKeyV2(scope), scope.kind, command.period, command.expectedDecisionVersion],
+        [policyScopeKeyV1(scope), scope.kind, command.period, command.expectedDecisionVersion],
       );
       if (changed.length !== 1) throw new Error('student-portal-publication-version-conflict');
       const version = versionV1.parse(current + 1);

@@ -9,7 +9,7 @@ import { ACCOUNT_JOIN_V1, ENROLLED_ACCOUNT_SQL_V1 } from './queries-v1';
 import { ADMIN_ACCOUNT_FIELDS_V2, accountReadContextV2 } from './account-read-context-v2';
 import { createPolicyResolutionMemoV1 } from '../policies/policy-service-v1';
 import type { AdminCursorV1 } from './cursor-v1';
-import { accessEndV1 } from '../policies/calendar-v1';
+import { accessEndV1, sessionTokenEndV1 } from '../policies/calendar-v1';
 
 type SessionContextV2 = Awaited<ReturnType<typeof accountReadContextV2>>;
 // Built once: a schema created for each session costs more than the validation it performs.
@@ -21,13 +21,17 @@ type SessionItemV2 = Extract<
 >['items'][number];
 type SessionViewV2 = AdminReadQueryV2['sessionView'];
 
-function sessionScopeSqlV2(scope: AdminReadQueryV2['scope']) {
+/** The accounts of the scope: the listed (enrolled) ones, or all that `sessions-revoke` reaches
+ * (SessionServiceV1.revocationScope, which also covers a class's assistido students). */
+function sessionScopeSqlV2(scope: AdminReadQueryV2['scope'], enrolledOnly: boolean) {
   const values: unknown[] = [];
   const bind = (value: unknown) => {
     values.push(value);
     return '$' + values.length;
   };
-  const where = ['a.academic_year=2026', ENROLLED_ACCOUNT_SQL_V1];
+  const where = enrolledOnly
+    ? ['a.academic_year=2026', ENROLLED_ACCOUNT_SQL_V1]
+    : ['a.academic_year=2026'];
   if (scope.kind === 'account') where.push('a.id=' + bind(scope.accountId) + '::uuid');
   if (scope.kind === 'class')
     where.push(`EXISTS (SELECT 1 FROM student_portal.academic_binding_v1 bb
@@ -129,18 +133,18 @@ function effectiveSessionExpiryV2(
   if (!policy) return null;
   const end = accessEndV1(policy.enforcedValue, now);
   if (end === Number.NEGATIVE_INFINITY) return null;
-  const durationSeconds = persistent
-    ? policy.enforcedValue.risk.persistentSeconds
-    : policy.enforcedValue.risk.shortSeconds;
-  return new Date(
-    Math.min(Date.parse(expiresAt), end, created + durationSeconds * 1000),
-  ).toISOString();
+  const tokenEnd = sessionTokenEndV1(
+    policy.enforcedValue,
+    created,
+    Date.parse(expiresAt),
+    persistent,
+  );
+  return new Date(Math.min(tokenEnd, end)).toISOString();
 }
 
 function sessionValidityV2(
   row: Record<string, unknown>,
   context: SessionContextV2,
-  created: number,
   expiresAt: string,
   effectiveExpiresAt: string | null,
   revokedAt: string | null,
@@ -151,14 +155,15 @@ function sessionValidityV2(
   const current =
     context.item.access.accessPermitted &&
     context.item.state === 'active' &&
-    Number(row.security_version) === context.securityVersion &&
-    created <= now.getTime();
+    Number(row.security_version) === context.securityVersion;
   return current ? 'valid' : 'unavailable';
 }
 
 /** One repeatable-read snapshot. <=100 returned sessions. Filtered feeds scan <=500 rows;
  * <=100 policy contexts per SQL batch, no per-session queries.
- * The membership predicate mirrors SessionServiceV1.revocationScope, including ambiguity.
+ * The list shows the enrolled students; the revocable total and the version follow
+ * SessionServiceV1.revocationScope, including ambiguity, and count what the revocation changes
+ * (sessions neither revoked nor past their stored expiry).
  * No tokens, hashes, credentials, audit IP or birth data cross this boundary.
  */
 export async function readSessionsV2(
@@ -171,13 +176,15 @@ export async function readSessionsV2(
 ) {
   const after = await cursor.read(query, actor, now);
   if (after?.at) throw new Error('student-portal-cursor-invalid-request');
-  const { predicate, values } = sessionScopeSqlV2(query.scope);
+  const { predicate, values } = sessionScopeSqlV2(query.scope, true);
+  const revocation = sessionScopeSqlV2(query.scope, false);
   const totals = await tx.unsafe(
-    `SELECT count(ss.id) FILTER (WHERE ss.revoked_at IS NULL)::integer AS revocable_count,
+    `SELECT count(ss.id) FILTER (WHERE ss.revoked_at IS NULL
+      AND ss.expires_at>$${revocation.values.length + 1}::timestamptz)::integer AS revocable_count,
     COALESCE(max(a.version),0)::text AS account_version
     FROM student_portal.account a LEFT JOIN student_portal.session ss ON ss.account_id=a.id
-    WHERE ${predicate}`,
-    values,
+    WHERE ${revocation.predicate}`,
+    [...revocation.values, now.toISOString()],
   );
   const version = await sessionVersionV2(tx, query, totals[0]!.account_version);
   const contexts = new Map<string, SessionContextV2>();
@@ -262,14 +269,6 @@ function mapSession(
     effectiveExpiresAt,
     revokedAt,
     persistent,
-    validity: sessionValidityV2(
-      row,
-      context,
-      created,
-      expiresAt,
-      effectiveExpiresAt,
-      revokedAt,
-      now,
-    ),
+    validity: sessionValidityV2(row, context, expiresAt, effectiveExpiresAt, revokedAt, now),
   };
 }

@@ -6,7 +6,7 @@ import { SessionServiceV1 } from '../../../server/student-portal/auth/session-se
 import { SelfProjectionReaderV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
 import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publication/scoped-publication-service-v2';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
-import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
+import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
 import type {
   StudentPortalPostgresSqlV1,
   StudentPortalPostgresQueryV1,
@@ -16,6 +16,7 @@ import {
   readAccountIdV2,
   READ_ACTOR_V2,
   READ_SCHOOL_V2,
+  readSelfV2,
 } from './read-fixture-v2';
 
 const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
@@ -199,10 +200,7 @@ it('prepares only the affected class, retains unrelated editions and publishes u
     written_sources: 1,
   });
   expect(await score()).toMatchObject({ value: 9 });
-  expect(
-    (await new SelfProjectionReaderV1(sql).read(readAccountIdV2(1), crypto.randomUUID()))?.profile
-      .accountId,
-  ).toBe(own);
+  expect((await readSelfV2(sql, readAccountIdV2(1)))?.profile.accountId).toBe(own);
 });
 it('expands instrument metadata changes to classmates, not the school', async () => {
   await ownerSql().begin(async (tx) => {

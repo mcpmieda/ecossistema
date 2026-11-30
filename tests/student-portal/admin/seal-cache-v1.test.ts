@@ -7,7 +7,7 @@ import {
   sealCacheTemporalV1,
   type SealCacheWriteV1,
 } from '../../../server/student-portal/admin/seal-cache-v1';
-import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
+import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
 import { SYNTHETIC_SELF_V1 } from '../../../shared/student-portal-contracts/fixtures-v1';
 
 const accountId = '75600000-0000-4000-8000-000000009901';

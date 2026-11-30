@@ -12,7 +12,7 @@ const id = '22222222-2222-4222-8222-222222222222';
 const now = new Date('2026-10-11T12:00:00.000Z');
 const query = adminQueryV1.parse({
   contractVersion: 1,
-  operation: 'accounts',
+  operation: 'birth-years',
   scope: { kind: 'school', academicYear: 2026 },
   page: { limit: 1 },
 });
@@ -29,7 +29,7 @@ describe('bounded V1 cursor envelope compatibility', () => {
         adminResponseV1.safeParse({
           contractVersion: 1,
           requestId: actor,
-          state: 'accounts',
+          state: 'birth-years',
           scopeVersion: 0,
           items: [],
           nextCursor: token,

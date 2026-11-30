@@ -9,6 +9,7 @@ import type {
 } from '../persistence/postgres-persistence-v1';
 import { authNowV1, authTransactionV1 } from '../auth/transaction-v1';
 import { accountsScopeVersionV1, adminDigestV1 } from './common-v1';
+import { schoolFieldCountValidV1 } from '../policies/policy-service-v1';
 
 const count = z.coerce.number().int().nonnegative().safe();
 
@@ -91,8 +92,7 @@ export async function startPopulationV1(
       const advanced =
         await tx.unsafe(`UPDATE student_portal.setting SET version=version+1,updated_at=statement_timestamp()
         WHERE scope_key='school:2026' RETURNING field_key`);
-      // 7 school fields before migration 0020, 9 after it.
-      if (advanced.length < 7 || advanced.length > 9)
+      if (!schoolFieldCountValidV1(advanced.length))
         throw new Error('student-portal-policy-defaults-unavailable');
       await tx.unsafe(
         "UPDATE student_portal.publication_job SET state='failed',lease_until=NULL,updated_at=statement_timestamp() WHERE state IN ('queued','running')",

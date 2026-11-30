@@ -3,9 +3,7 @@ import { sessionsCasesV2 } from './sessions-cases-v2';
 import {
   adminClassCatalogRequestV2,
   adminReadQueryV2,
-  adminReadResponseV2,
 } from '../../../shared/student-portal-contracts/admin-read-v2';
-import { adminResponseV1 } from '../../../shared/student-portal-contracts/admin-v1';
 import { createRelationalWorkspaceV2 } from '../../../server/gradebook/application/operational-workspace/relational-workspace-v2';
 import {
   createGradebookPostgresDatabaseFromSqlV1,
@@ -76,16 +74,6 @@ export function adminReadCasesV2(
           adminReadQueryV2.safeParse(input({ operation: 'sessions-read', page: { limit: 400 } }))
             .success,
         ).toBe(false);
-        expect(
-          adminResponseV1.safeParse({
-            contractVersion: 1,
-            state: 'accounts',
-            requestId: readContextV2().requestId,
-            scopeVersion: 0,
-            items: first.items,
-            nextCursor: null,
-          }).success,
-        ).toBe(false);
       } finally {
         await admin.unsafe(
           'DELETE FROM student_portal.account WHERE gradebook_student_id BETWEEN 746107 AND 746406',
@@ -96,7 +84,7 @@ export function adminReadCasesV2(
         await admin.unsafe('DELETE FROM gradebook.aluno WHERE id BETWEEN 746107 AND 746406');
       }
     });
-    it('returns complete keyset pages without N+1 and preserves V1 response shape', async () => {
+    it('returns complete keyset pages without N+1 and refuses the retired V1 account list', async () => {
       const first = await read();
       const firstCalls = get().calls();
       expect(first.items).toHaveLength(100);
@@ -130,8 +118,7 @@ export function adminReadCasesV2(
         contractVersion: 1,
         operation: 'accounts',
       });
-      expect(adminResponseV1.safeParse(legacy).success).toBe(true);
-      expect(adminReadResponseV2.safeParse(legacy).success).toBe(false);
+      expect(legacy.state).toBe('invalid-request');
     });
     it('adds read context only when requested, preserving strict responses for open older clients', async () => {
       const api = readApiV2(get().sql);

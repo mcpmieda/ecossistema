@@ -65,7 +65,7 @@ describe('Portal V1 identity and envelope', () => {
     expect(
       adminQueryV1.safeParse({ ...query, operation: 'audit-detail', eventId: id }).success,
     ).toBe(true);
-    for (const operation of ['accounts', 'health', 'audit', 'publication']) {
+    for (const operation of ['health', 'audit', 'publication']) {
       expect(adminQueryV1.safeParse({ ...query, operation }).success).toBe(false);
     }
     expect(
@@ -420,9 +420,11 @@ describe('Portal V1 admin and self privacy', () => {
     }
   });
   it('bounds queries and requires safe responses', () => {
+    for (const operation of ['accounts', 'sessions'])
+      expect(
+        adminQueryV1.safeParse({ contractVersion: 1, operation, scope, page: {} }).success,
+      ).toBe(false);
     for (const operation of [
-      'accounts',
-      'sessions',
       'birth-years',
       'settings',
       'publication',
@@ -440,7 +442,7 @@ describe('Portal V1 admin and self privacy', () => {
     expect(
       adminResponseV1.safeParse({
         ...envelope,
-        state: 'accounts',
+        state: 'birth-years',
         scopeVersion: 0,
         items: [],
         nextCursor: null,
@@ -471,14 +473,7 @@ describe('Portal V1 admin and self privacy', () => {
       maskedIp: null,
     };
     const responses = [
-      ...['accounts', 'birth-years'].map((state) => ({
-        ...envelope,
-        state,
-        scopeVersion: 0,
-        items: [],
-        nextCursor: null,
-      })),
-      { ...envelope, state: 'sessions', version: 0, items: [], nextCursor: null },
+      { ...envelope, state: 'birth-years', scopeVersion: 0, items: [], nextCursor: null },
       { ...envelope, state: 'audit', items: [], nextCursor: null },
       { ...envelope, state: 'settings', settings: { scope, version: 1, value, sources } },
       {
@@ -557,18 +552,9 @@ describe('Portal V1 admin and self privacy', () => {
         adminResponseV1.safeParse({ ...response, items: [{ ...item, [privateKey]: 'private' }] })
           .success,
       ).toBe(false);
-    for (const [state, key] of [
-      ['accounts', 'scopeVersion'],
-      ['sessions', 'version'],
-    ] as const) {
-      const base = { ...envelope, state, items: [], nextCursor: null };
-      expect(adminResponseV1.safeParse(base).success).toBe(false);
-      expect(adminResponseV1.safeParse({ ...base, [key]: 0 }).success).toBe(true);
-      expect(adminResponseV1.safeParse({ ...base, [key]: Number.MAX_SAFE_INTEGER }).success).toBe(
-        true,
-      );
-      expect(adminResponseV1.safeParse({ ...base, [key]: -1 }).success).toBe(false);
-    }
+    expect(
+      adminResponseV1.safeParse({ ...response, scopeVersion: Number.MAX_SAFE_INTEGER }).success,
+    ).toBe(true);
   });
   it('enforces the three print modes without adding secrets or names to QR-only', () => {
     for (const card of [
