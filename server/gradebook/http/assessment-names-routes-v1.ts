@@ -74,7 +74,6 @@ export function createAssessmentNamesRequestHandlerV1() {
     if (
       env.GRADEBOOK_STORAGE_PROVIDER !== 'postgres' ||
       !['production', 'local', 'preview'].includes(environment) ||
-      (environment === 'production' && env.GRADEBOOK_PRODUCTION_ENABLED !== 'true') ||
       !env.GRADEBOOK_DATABASE
     ) {
       return failure('unavailable', 503);

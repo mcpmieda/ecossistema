@@ -55,10 +55,4 @@ export default [
       '@typescript-eslint/no-floating-promises': 'error',
     },
   },
-  {
-    files: ['server/gradebook/application/import/relational-import-writer.ts'],
-    rules: {
-      '@typescript-eslint/no-unnecessary-type-parameters': 'off',
-    },
-  },
 ];

@@ -429,10 +429,10 @@ describe('existing HTTP endpoint, real sealed synthetic sessions and relational 
     expect(transactions).toBe(0);
     expect(result.headers.get('Cache-Control')).toContain('no-store');
   });
-  it('enforces the original productive runtime gate', async () => {
+  it('fails closed in production without the official database', async () => {
     const result = await http(search(), 'ADMINISTRADOR', {
       RUNTIME_ENVIRONMENT: 'production',
-      GRADEBOOK_PRODUCTION_ENABLED: 'false',
+      GRADEBOOK_DATABASE: undefined,
     });
     expect(result.status).toBe(503);
     expect(queries).toHaveLength(0);

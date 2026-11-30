@@ -11,6 +11,5 @@ export default defineConfig({
     // Hooks pay the same cold imports (beforeAll loads real libraries), so they share the budget.
     hookTimeout: 20_000,
     setupFiles: ['tests/testing-library-v1.ts'],
-    coverage: { reporter: ['text', 'json-summary'] },
   },
 });

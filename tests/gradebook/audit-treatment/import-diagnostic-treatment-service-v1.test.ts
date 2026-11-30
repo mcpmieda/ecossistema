@@ -271,11 +271,11 @@ describe('import diagnostic treatment V1 HTTP boundary', () => {
     });
   });
 
-  it('keeps the production gate fail-closed', async () => {
+  it('fails closed in production without the official database', async () => {
     const response = await http(
       { contractVersion: 1, operation: 'history', year: 2026, limit: 100, cursor: null },
       'ADMINISTRADOR',
-      { RUNTIME_ENVIRONMENT: 'production', GRADEBOOK_PRODUCTION_ENABLED: 'false' },
+      { RUNTIME_ENVIRONMENT: 'production', GRADEBOOK_DATABASE: undefined },
     );
     expect(response.status).toBe(503);
   });

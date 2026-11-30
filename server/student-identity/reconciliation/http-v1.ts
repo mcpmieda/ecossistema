@@ -66,7 +66,6 @@ function coreAvailableV1(env: RuntimeEnv): boolean {
   return (
     env.GRADEBOOK_STORAGE_PROVIDER === 'postgres' &&
     ['production', 'local', 'preview'].includes(environment) &&
-    (environment !== 'production' || env.GRADEBOOK_PRODUCTION_ENABLED === 'true') &&
     Boolean(env.GRADEBOOK_DATABASE)
   );
 }

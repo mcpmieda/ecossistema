@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Plugin } from 'vite';
+import { repositoryModuleIdV1 } from './browser-boundary-v1.ts';
 
 /** Reviewed, versioned synthetic portrait and school artwork; never copy public/ wholesale. */
 const PUBLIC_DEMO_IMAGES_V1: Readonly<Record<string, string>> = {
@@ -34,7 +35,7 @@ export function publicDemoBoundaryV1(): Plugin {
     moduleParsed(info) {
       if (/[?&](?:inline|raw)(?:[&=]|$)/u.test(info.id))
         this.error(`Inline or raw import in public demo: ${info.id}`);
-      const file = info.id.replaceAll('\\', '/');
+      const file = repositoryModuleIdV1(info.id);
       if (
         /\/local-test\//u.test(file) ||
         /\/src\/features\/student-portal\/(?:auth|photos|live)\//u.test(file)

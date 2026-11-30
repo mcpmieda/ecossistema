@@ -33,13 +33,12 @@ function unavailable(status = 503): Response {
 function notAuthorized(status: 401 | 403): Response {
   return noStoreJson({ contractVersion: 1, state: 'not-authorized' }, status);
 }
-/** Postgres storage, in a known environment, and in production only once enabled. */
+/** Postgres storage in a known environment. */
 function relationalStorageReadyV2(env: RuntimeEnv): boolean {
   const environment = env.RUNTIME_ENVIRONMENT ?? 'production';
   return (
     env.GRADEBOOK_STORAGE_PROVIDER === 'postgres' &&
     ['production', 'local', 'preview'].includes(environment) &&
-    (environment !== 'production' || env.GRADEBOOK_PRODUCTION_ENABLED === 'true') &&
     Boolean(env.GRADEBOOK_DATABASE)
   );
 }

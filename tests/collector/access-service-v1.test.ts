@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { webcrypto } from 'node:crypto';
+import { createHash, webcrypto } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { readFile } from 'node:fs/promises';
 import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
@@ -293,5 +293,22 @@ describe('collector broker composition, with the directory read by the server it
     await f.store.revokeDevice(ids.device, ids.tenant, ids.actor);
     await expect(f.service.authorizeFrequency(proof, payload)).rejects.toThrow('denied');
     expect(f.graph).not.toHaveBeenCalled();
+  });
+});
+
+describe('applied collector migrations', () => {
+  it.each([
+    [
+      '0001_device_authorization.sql',
+      'db339aec4068487cbe8fafc84899fdd30d0918e7e631b93e5144855b042d3114',
+    ],
+    [
+      '0002_pending_pairings.sql',
+      'e6dd06affb78ae3f42d68995cea74aec9433b3cb86e73aa3afde34f7b3862db1',
+    ],
+    ['0003_runtime_access.sql', 'fdcf306b473c81249b103510a43e780993fed7d453f97d9d305627ac310185db'],
+  ])('keeps %s byte-for-byte as applied in production', async (name, sha256) => {
+    const sql = await readFile(new URL(`../../migrations/collector/${name}`, import.meta.url));
+    expect(createHash('sha256').update(sql).digest('hex')).toBe(sha256);
   });
 });

@@ -28,7 +28,7 @@ Estado atual do código; o histórico da fundação (#705, #715) fica nas issues
 
 - `npm run test:student-portal-runtime`: bundles reais em workerd (Miniflare), sem bindings remotos; a entrada roda com o mesmo roteamento de assets do Pages.
 - `npm run test:student-portal-postgres`: exige `PORTAL_TEST_DATABASE_URL` apontando para `postgres://<administrador-local>@127.0.0.1:<porta>/portal705_test`, banco local e descartável; recusa destinos remotos.
-- `deploy-student-portal.yml` roda os gates PostgreSQL do Portal e do Banco de Notas nas PRs. A publicação (Worker, entrada Pages e Centro, nessa ordem) é feita só pelo workflow oficial `deploy-cloudflare-pages.yml`.
+- `deploy-student-portal.yml` roda os gates PostgreSQL do Portal, do Banco de Notas e da frequência/Coletor nas PRs. A publicação (Worker, entrada Pages e Centro, nessa ordem) é feita só pelo workflow oficial `deploy-cloudflare-pages.yml`.
 
 ## Prova Hyperdrive manual (#705)
 

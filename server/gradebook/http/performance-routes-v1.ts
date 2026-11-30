@@ -90,7 +90,6 @@ function currentPerformanceDatabaseV1(env: RuntimeEnv): GradebookPostgresWritePo
   const environment = env.RUNTIME_ENVIRONMENT ?? 'production';
   if (env.GRADEBOOK_STORAGE_PROVIDER !== 'postgres') return null;
   if (!['production', 'local', 'preview'].includes(environment)) return null;
-  if (environment === 'production' && env.GRADEBOOK_PRODUCTION_ENABLED !== 'true') return null;
   if (!env.GRADEBOOK_DATABASE) return null;
   return env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1;
 }

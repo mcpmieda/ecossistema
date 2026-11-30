@@ -62,7 +62,7 @@ describe('assessment names HTTP security', () => {
         await handleAssessmentNamesRequestV1(await request('ADMINISTRADOR'), {
           ...env,
           RUNTIME_ENVIRONMENT: 'production',
-          GRADEBOOK_PRODUCTION_ENABLED: 'false',
+          GRADEBOOK_DATABASE: undefined,
         })
       )?.status,
     ).toBe(503);

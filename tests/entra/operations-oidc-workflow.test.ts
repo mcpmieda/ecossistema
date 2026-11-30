@@ -39,6 +39,7 @@ describe('Entra Operations OIDC workflow', () => {
     );
     expect(workflow).toContain('https://graph.microsoft.com/.default');
     expect(workflow).toContain('scripts/entra/operations-audit.ts');
+    expect(workflow).toContain('node-version: 22');
   });
 
   it('starts the audit CLI under Node strip-only TypeScript without unsupported syntax', () => {

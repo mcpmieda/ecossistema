@@ -98,7 +98,7 @@ describe('year reset V1 HTTP and UI boundary', () => {
       (
         await http('ADMINISTRADOR', {
           RUNTIME_ENVIRONMENT: 'production',
-          GRADEBOOK_PRODUCTION_ENABLED: 'false',
+          GRADEBOOK_DATABASE: undefined,
         })
       ).status,
     ).toBe(503);

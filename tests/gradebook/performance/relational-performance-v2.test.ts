@@ -517,10 +517,10 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
       expect(queries).toHaveLength(0);
     },
   );
-  it('does not bypass the production runtime gate', async () => {
+  it('fails closed in production without the official database', async () => {
     const response = await http(matrixRequest(), 'ADMINISTRADOR', {
       RUNTIME_ENVIRONMENT: 'production',
-      GRADEBOOK_PRODUCTION_ENABLED: 'false',
+      GRADEBOOK_DATABASE: undefined,
     });
     expect(response.status).toBe(503);
     expect(queries).toHaveLength(0);
@@ -800,7 +800,7 @@ describe('analytical lenses V3 preserve V2 facts and one read snapshot', () => {
       (
         await http(analysisRequest(), 'ADMINISTRADOR', {
           RUNTIME_ENVIRONMENT: 'production',
-          GRADEBOOK_PRODUCTION_ENABLED: 'false',
+          GRADEBOOK_DATABASE: undefined,
         })
       ).status,
     ).toBe(503);
@@ -977,7 +977,7 @@ describe('performance dashboard V5', () => {
       (
         await http(dashboardRequest(), 'ADMINISTRADOR', {
           RUNTIME_ENVIRONMENT: 'production',
-          GRADEBOOK_PRODUCTION_ENABLED: 'false',
+          GRADEBOOK_DATABASE: undefined,
         })
       ).status,
     ).toBe(503);
