@@ -87,6 +87,7 @@ async function october(response: Response) {
 beforeEach(() => {
   mocks.unsafe.mockReset();
   mocks.showFrequency = true;
+  mocks.showSchedule = false;
   mocks.limit = null;
 });
 
