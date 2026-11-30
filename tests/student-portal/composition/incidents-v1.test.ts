@@ -1,71 +1,33 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from 'vitest';
-import { servePortalIncidentsV1 } from '../../../../server/student-portal/composition/incidents-v1';
-import type { PortalCompositionEnvV1 } from '../../../../server/student-portal/composition/config-v1';
+import { servePortalIncidentsV1 } from '../../../server/student-portal/composition/incidents-v1';
 
-const mocks = vi.hoisted(() => ({
-  unsafe:
-    vi.fn<(query: string, values?: readonly unknown[]) => Promise<Record<string, unknown>[]>>(),
-  showIncidents: true,
-  // The SessionServiceV1 snapshot flag: a read is read-only, a confirmation is not.
-  snapshots: [] as boolean[],
-}));
-const accountId = '11111111-1111-4111-8111-111111111111';
-const sessionId = '22222222-2222-4222-8222-222222222222';
-const versionId = '33333333-3333-4333-8333-333333333333';
-vi.mock('../../../../server/student-portal/composition/config-v1', () => ({
-  portalKeysV1: () => ({ cryptoPort: {} }),
-}));
-vi.mock('../../../../server/student-portal/composition/database-v1', () => ({
-  portalDatabaseV1: async (
-    _env: unknown,
-    _operation: unknown,
-    run: (sql: unknown) => Promise<unknown>,
-  ) => run({}),
-}));
-vi.mock('../../../../server/student-portal/http/auth/handler-v1', () => ({
-  sessionCookieTokenV1: () => 'a'.repeat(43),
-}));
+import {
+  COMPOSITION_ACCOUNT_V1 as accountId,
+  COMPOSITION_ENV_V1 as env,
+  COMPOSITION_SESSION_V1 as sessionId,
+  compositionMocksV1 as mocks,
+} from './portal-composition-mocks-v1';
 vi.mock(
-  '../../../../server/student-portal/observability/operation-burst-v1',
-  async (importOriginal) => {
-    const actual =
-      await importOriginal<
-        typeof import('../../../../server/student-portal/observability/operation-burst-v1')
-      >();
-    return { ...actual, checkPortalOperationV1: async () => {} };
-  },
+  '../../../server/student-portal/composition/config-v1',
+  async () => (await import('./portal-composition-mocks-v1')).configModuleV1,
 );
-vi.mock('../../../../server/student-portal/auth/session-service-v1', () => ({
-  SessionServiceV1: class {
-    constructor(_sql: unknown, _crypto: unknown, _ip: unknown, snapshot: boolean) {
-      mocks.snapshots.push(snapshot);
-    }
-    async withAuthorized<T>(
-      _token: string,
-      operation: (
-        context: { account: { id: string }; policy: { enforcedValue: { showIncidents: boolean } } },
-        tx: { unsafe: typeof mocks.unsafe },
-        session: { id: string; expiresAt: string; persistent: boolean },
-      ) => Promise<T>,
-    ) {
-      return operation(
-        {
-          account: { id: accountId },
-          policy: { enforcedValue: { showIncidents: mocks.showIncidents } },
-        },
-        { unsafe: mocks.unsafe },
-        { id: sessionId, expiresAt: '2026-10-29T13:00:00.000Z', persistent: false },
-      );
-    }
-  },
-}));
-const env = {
-  PORTAL_ENVIRONMENT: 'production',
-  PORTAL_ORIGIN: 'https://aluno.escolaieda.com',
-  PORTAL_ADMIN_TENANT_ID: accountId,
-  PORTAL_SERVING_ENABLED: 'true',
-} satisfies PortalCompositionEnvV1;
+vi.mock(
+  '../../../server/student-portal/composition/database-v1',
+  async () => (await import('./portal-composition-mocks-v1')).databaseModuleV1,
+);
+vi.mock(
+  '../../../server/student-portal/http/auth/handler-v1',
+  async () => (await import('./portal-composition-mocks-v1')).handlerModuleV1,
+);
+vi.mock('../../../server/student-portal/observability/operation-burst-v1', async (importOriginal) =>
+  (await import('./portal-composition-mocks-v1')).operationBurstModuleV1(importOriginal as never),
+);
+vi.mock(
+  '../../../server/student-portal/auth/session-service-v1',
+  async () => (await import('./portal-composition-mocks-v1')).sessionServiceModuleV1,
+);
+const versionId = '33333333-3333-4333-8333-333333333333';
 const read = (query = '') => new Request(env.PORTAL_ORIGIN + '/api/student/incidents' + query);
 const acknowledge = (body: unknown = { id: versionId }, type = 'application/json') =>
   new Request(env.PORTAL_ORIGIN + '/api/student/incidents/acknowledge', {
@@ -87,12 +49,14 @@ const stored = (fields: Record<string, unknown> = {}) => ({
 });
 beforeEach(() => {
   mocks.unsafe.mockReset();
-  mocks.showIncidents = true;
-  mocks.snapshots = [];
+  mocks.snapshots.length = 0;
+  mocks.expiresAt = '2026-10-29T13:00:00.000Z';
+  mocks.limit = null;
+  mocks.policy.showIncidents = true;
 });
 
 it('refuses the read and the confirmation without touching the records when the Ocorrências policy is off', async () => {
-  mocks.showIncidents = false;
+  mocks.policy.showIncidents = false;
   for (const request of [read(), acknowledge()]) {
     const response = await servePortalIncidentsV1(request, env);
     expect(response.status).toBe(403);

@@ -1,79 +1,33 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from 'vitest';
-import { officialBells2026V1 } from '../../../../shared/student-portal-contracts/school-bells-v1';
-import { servePortalFrequencyV2 } from '../../../../server/student-portal/composition/frequency-v2';
-import type { PortalCompositionEnvV1 } from '../../../../server/student-portal/composition/config-v1';
+import { officialBells2026V1 } from '../../../shared/student-portal-contracts/school-bells-v1';
+import { servePortalFrequencyV2 } from '../../../server/student-portal/composition/frequency-v2';
 
-const mocks = vi.hoisted(() => ({
-  unsafe:
-    vi.fn<(query: string, values?: readonly unknown[]) => Promise<Record<string, unknown>[]>>(),
-  effectiveExpiry: '2026-10-14T13:00:00.000Z',
-  showFrequency: true,
-  showSchedule: false,
-  limit: null as null | 'rate-limited' | 'unavailable',
-}));
-const accountId = '11111111-1111-4111-8111-111111111111';
-const sessionId = '22222222-2222-4222-8222-222222222222';
-vi.mock('../../../../server/student-portal/composition/config-v1', () => ({
-  portalKeysV1: () => ({ cryptoPort: {} }),
-}));
-vi.mock('../../../../server/student-portal/composition/database-v1', () => ({
-  portalDatabaseV1: async (
-    _env: unknown,
-    _operation: unknown,
-    run: (sql: unknown) => Promise<unknown>,
-  ) => run({}),
-}));
-vi.mock('../../../../server/student-portal/http/auth/handler-v1', () => ({
-  sessionCookieTokenV1: () => 'a'.repeat(43),
-}));
+import {
+  COMPOSITION_ACCOUNT_V1 as accountId,
+  COMPOSITION_ENV_V1 as env,
+  COMPOSITION_SESSION_V1 as sessionId,
+  compositionMocksV1 as mocks,
+} from './portal-composition-mocks-v1';
 vi.mock(
-  '../../../../server/student-portal/observability/operation-burst-v1',
-  async (importOriginal) => {
-    const actual =
-      await importOriginal<
-        typeof import('../../../../server/student-portal/observability/operation-burst-v1')
-      >();
-    return {
-      ...actual,
-      checkPortalOperationV1: async () => {
-        if (mocks.limit) throw new actual.PortalRateLimitErrorV1(mocks.limit);
-      },
-    };
-  },
+  '../../../server/student-portal/composition/config-v1',
+  async () => (await import('./portal-composition-mocks-v1')).configModuleV1,
 );
-vi.mock('../../../../server/student-portal/auth/session-service-v1', () => ({
-  SessionServiceV1: class {
-    async withAuthorized<T>(
-      _token: string,
-      operation: (
-        context: {
-          account: { id: string };
-          policy: { enforcedValue: { showFrequency: boolean; showSchedule: boolean } };
-        },
-        tx: { unsafe: typeof mocks.unsafe },
-        session: { id: string; expiresAt: string; persistent: boolean },
-      ) => Promise<T>,
-    ) {
-      return operation(
-        {
-          account: { id: accountId },
-          policy: {
-            enforcedValue: { showFrequency: mocks.showFrequency, showSchedule: mocks.showSchedule },
-          },
-        },
-        { unsafe: mocks.unsafe },
-        { id: sessionId, expiresAt: mocks.effectiveExpiry, persistent: false },
-      );
-    }
-  },
-}));
-const env = {
-  PORTAL_ENVIRONMENT: 'production',
-  PORTAL_ORIGIN: 'https://aluno.escolaieda.com',
-  PORTAL_ADMIN_TENANT_ID: accountId,
-  PORTAL_SERVING_ENABLED: 'true',
-} satisfies PortalCompositionEnvV1;
+vi.mock(
+  '../../../server/student-portal/composition/database-v1',
+  async () => (await import('./portal-composition-mocks-v1')).databaseModuleV1,
+);
+vi.mock(
+  '../../../server/student-portal/http/auth/handler-v1',
+  async () => (await import('./portal-composition-mocks-v1')).handlerModuleV1,
+);
+vi.mock('../../../server/student-portal/observability/operation-burst-v1', async (importOriginal) =>
+  (await import('./portal-composition-mocks-v1')).operationBurstModuleV1(importOriginal as never),
+);
+vi.mock(
+  '../../../server/student-portal/auth/session-service-v1',
+  async () => (await import('./portal-composition-mocks-v1')).sessionServiceModuleV1,
+);
 // The school's today in every read (attendance 0012); after the synthetic days of October.
 const TODAY = '2026-10-22';
 const request = () => new Request(env.PORTAL_ORIGIN + '/api/student/frequency?year=2026');
@@ -86,9 +40,11 @@ async function october(response: Response) {
 }
 beforeEach(() => {
   mocks.unsafe.mockReset();
-  mocks.showFrequency = true;
-  mocks.showSchedule = false;
+  mocks.snapshots.length = 0;
+  mocks.expiresAt = '2026-10-14T13:00:00.000Z';
   mocks.limit = null;
+  mocks.policy.showFrequency = true;
+  mocks.policy.showSchedule = false;
 });
 
 it('answers 429 with Retry-After only for a reached limit and 503 for an unavailable limiter', async () => {
@@ -105,7 +61,7 @@ it('answers 429 with Retry-After only for a reached limit and 503 for an unavail
 });
 
 it('refuses the read without touching attendance data when the Frequência policy is off', async () => {
-  mocks.showFrequency = false;
+  mocks.policy.showFrequency = false;
   const response = await servePortalFrequencyV2(request(), env);
   expect(response.status).toBe(403);
   expect(await response.json()).toEqual({ contractVersion: 2, state: 'forbidden' });
@@ -142,7 +98,7 @@ it('checks the effective policy/session expiration with database time after read
   // One read of the whole year; the month is worked out from it.
   expect(mocks.unsafe.mock.calls[0]?.[1]).toEqual([accountId, sessionId, '2026-01', '2026-12']);
   expect(mocks.unsafe.mock.calls[1]?.[0]).toContain('clock_timestamp()');
-  expect(mocks.unsafe.mock.calls[1]?.[1]).toEqual([mocks.effectiveExpiry]);
+  expect(mocks.unsafe.mock.calls[1]?.[1]).toEqual([mocks.expiresAt]);
   expect(result.status).toBe(401);
   expect(await result.text()).not.toContain('PRIVATE_SYNTHETIC_CLASS');
   expect(result.headers.get('Cache-Control')).toContain('no-store');
@@ -160,6 +116,8 @@ it('returns a private incomplete summary only while the effective session remain
     .mockResolvedValueOnce([{ active: true }]);
   const result = await servePortalFrequencyV2(request(), env);
   expect(result.status).toBe(200);
+  // A read runs in a read-only session snapshot.
+  expect(mocks.snapshots).toEqual([true]);
   expect(await october(result)).toMatchObject({
     contractVersion: 2,
     state: 'ready',
@@ -452,7 +410,7 @@ it("adds the days without school, each lesson's time and, with the Horário on, 
         env,
       )
     ).json();
-  mocks.showSchedule = true;
+  mocks.policy.showSchedule = true;
   mocks.unsafe
     .mockReset()
     .mockResolvedValueOnce([frequency])
@@ -470,7 +428,7 @@ it("adds the days without school, each lesson's time and, with the Horário on, 
     grid: [{ shift: 'matutino', lessons: [{ weekday: 1, slot: 3, subject: 'MATEMATICA' }] }],
   });
   // Horário off: no subject, and the grid is never read.
-  mocks.showSchedule = false;
+  mocks.policy.showSchedule = false;
   mocks.unsafe
     .mockReset()
     .mockResolvedValueOnce([frequency])
@@ -511,7 +469,7 @@ it('sends the school day the current grid was first read, never the last collect
       )
     ).json()) as { grid: unknown };
   };
-  mocks.showSchedule = true;
+  mocks.policy.showSchedule = true;
   const current = {
     label: '6º ANO A - MATUTINO',
     observedAt: '2026-11-12 07:10:00-03',

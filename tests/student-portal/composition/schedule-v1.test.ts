@@ -1,68 +1,35 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from 'vitest';
-import { servePortalScheduleV1 } from '../../../../server/student-portal/composition/schedule-v1';
-import { createStudentScheduleClientV1 } from '../../../../src/features/student-portal/schedule/client-v1';
-import type { PortalCompositionEnvV1 } from '../../../../server/student-portal/composition/config-v1';
-import { officialBells2026V1 } from '../../../../shared/student-portal-contracts/school-bells-v1';
-import { officialCalendar2026V1 } from '../../../../shared/student-portal-contracts/school-calendar-2026-start-v1';
+import { servePortalScheduleV1 } from '../../../server/student-portal/composition/schedule-v1';
+import { createStudentScheduleClientV1 } from '../../../src/features/student-portal/schedule/client-v1';
+import { officialBells2026V1 } from '../../../shared/student-portal-contracts/school-bells-v1';
+import { officialCalendar2026V1 } from '../../../shared/student-portal-contracts/school-calendar-2026-start-v1';
 
-const mocks = vi.hoisted(() => ({
-  unsafe:
-    vi.fn<(query: string, values?: readonly unknown[]) => Promise<Record<string, unknown>[]>>(),
-  showSchedule: true,
-}));
-const accountId = '11111111-1111-4111-8111-111111111111';
-const sessionId = '22222222-2222-4222-8222-222222222222';
-vi.mock('../../../../server/student-portal/composition/config-v1', () => ({
-  portalKeysV1: () => ({ cryptoPort: {} }),
-}));
-vi.mock('../../../../server/student-portal/composition/database-v1', () => ({
-  portalDatabaseV1: async (
-    _env: unknown,
-    _operation: unknown,
-    run: (sql: unknown) => Promise<unknown>,
-  ) => run({}),
-}));
-vi.mock('../../../../server/student-portal/http/auth/handler-v1', () => ({
-  sessionCookieTokenV1: () => 'a'.repeat(43),
-}));
+import {
+  COMPOSITION_ACCOUNT_V1 as accountId,
+  COMPOSITION_ENV_V1 as env,
+  COMPOSITION_SESSION_V1 as sessionId,
+  compositionMocksV1 as mocks,
+} from './portal-composition-mocks-v1';
 vi.mock(
-  '../../../../server/student-portal/observability/operation-burst-v1',
-  async (importOriginal) => {
-    const actual =
-      await importOriginal<
-        typeof import('../../../../server/student-portal/observability/operation-burst-v1')
-      >();
-    return { ...actual, checkPortalOperationV1: async () => {} };
-  },
+  '../../../server/student-portal/composition/config-v1',
+  async () => (await import('./portal-composition-mocks-v1')).configModuleV1,
 );
-vi.mock('../../../../server/student-portal/auth/session-service-v1', () => ({
-  SessionServiceV1: class {
-    async withAuthorized<T>(
-      _token: string,
-      operation: (
-        context: { account: { id: string }; policy: { enforcedValue: { showSchedule: boolean } } },
-        tx: { unsafe: typeof mocks.unsafe },
-        session: { id: string; expiresAt: string; persistent: boolean },
-      ) => Promise<T>,
-    ) {
-      return operation(
-        {
-          account: { id: accountId },
-          policy: { enforcedValue: { showSchedule: mocks.showSchedule } },
-        },
-        { unsafe: mocks.unsafe },
-        { id: sessionId, expiresAt: '2026-10-22T13:00:00.000Z', persistent: false },
-      );
-    }
-  },
-}));
-const env = {
-  PORTAL_ENVIRONMENT: 'production',
-  PORTAL_ORIGIN: 'https://aluno.escolaieda.com',
-  PORTAL_ADMIN_TENANT_ID: accountId,
-  PORTAL_SERVING_ENABLED: 'true',
-} satisfies PortalCompositionEnvV1;
+vi.mock(
+  '../../../server/student-portal/composition/database-v1',
+  async () => (await import('./portal-composition-mocks-v1')).databaseModuleV1,
+);
+vi.mock(
+  '../../../server/student-portal/http/auth/handler-v1',
+  async () => (await import('./portal-composition-mocks-v1')).handlerModuleV1,
+);
+vi.mock('../../../server/student-portal/observability/operation-burst-v1', async (importOriginal) =>
+  (await import('./portal-composition-mocks-v1')).operationBurstModuleV1(importOriginal as never),
+);
+vi.mock(
+  '../../../server/student-portal/auth/session-service-v1',
+  async () => (await import('./portal-composition-mocks-v1')).sessionServiceModuleV1,
+);
 const request = (query = '') => new Request(env.PORTAL_ORIGIN + '/api/student/schedule' + query);
 const grid = {
   classes: [
@@ -76,11 +43,14 @@ const grid = {
 };
 beforeEach(() => {
   mocks.unsafe.mockReset();
-  mocks.showSchedule = true;
+  mocks.snapshots.length = 0;
+  mocks.expiresAt = '2026-10-22T13:00:00.000Z';
+  mocks.limit = null;
+  mocks.policy.showSchedule = true;
 });
 
 it('refuses the read without touching the grid when the Horário policy is off', async () => {
-  mocks.showSchedule = false;
+  mocks.policy.showSchedule = false;
   const response = await servePortalScheduleV1(request(), env);
   expect(response.status).toBe(403);
   expect(await response.json()).toEqual({ contractVersion: 1, state: 'forbidden' });
@@ -96,6 +66,8 @@ it("returns the student's own grid, read with its account and session only", asy
     .mockResolvedValueOnce([]);
   const response = await servePortalScheduleV1(request(), env);
   expect(response.status).toBe(200);
+  // A read runs in a read-only session snapshot.
+  expect(mocks.snapshots).toEqual([true]);
   expect(response.headers.get('Cache-Control')).toContain('no-store');
   expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
   expect(response.headers.get('Content-Security-Policy')).toBe(
