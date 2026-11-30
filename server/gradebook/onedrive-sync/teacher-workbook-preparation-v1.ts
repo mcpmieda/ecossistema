@@ -39,7 +39,7 @@ export type TeacherWorkbookPreparationV1 =
       readonly summary: PreparationSummaryV1;
     };
 
-/** What the panel's preview shows of a test read: its time and how many diagnostics it found. */
+/** What the panel's preview shows of a test read: its time and how many findings go to the Auditoria. */
 export type PreparationSummaryV1 = {
   readonly prepareMs: number;
   readonly diagnostics: number;
@@ -77,7 +77,7 @@ export async function prepareTeacherWorkbookV1(input: {
     request = createGradebookCanonicalImportRequestV9(success);
   } catch {
     // Same rule as the browser: nothing that the builder refuses is ever persisted.
-    const summary = { prepareMs: now() - started, diagnostics: diagnostics.length };
+    const summary = { prepareMs: now() - started, diagnostics: audit.diagnostics.length };
     if (blocking > 0) return { outcome: 'blocked', audit, summary };
     return { outcome: 'unreadable', code: 'CANONICAL-REJECTED', summary };
   }
@@ -91,6 +91,6 @@ export async function prepareTeacherWorkbookV1(input: {
     request,
     audit,
     studentNames,
-    summary: { prepareMs: now() - started, diagnostics: diagnostics.length },
+    summary: { prepareMs: now() - started, diagnostics: audit.diagnostics.length },
   };
 }

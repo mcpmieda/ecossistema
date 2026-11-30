@@ -23,7 +23,6 @@ const COUNTS = {
   closures: 0,
   imports: 1,
   diagnostics: 0,
-  auditTrail: 0,
   council: 0,
   histories: 0,
   reconciliation: 0,

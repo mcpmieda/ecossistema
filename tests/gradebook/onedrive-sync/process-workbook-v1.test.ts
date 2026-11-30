@@ -2,7 +2,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { isGradebookImportDiagnosticsAuditRequestV1 } from '../../../shared/gradebook-contracts/imports/import-diagnostics-v1';
 import type { GradebookImportPersistenceResponseV9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
-import { SOURCE_CELL_MAP_V1 } from '../../../shared/gradebook-contracts/source/source-contract-v1';
 import { InvalidImportDiagnosticsSnapshotV1 } from '../../../server/gradebook/application/import/import-diagnostics-snapshot-v1';
 import type { GradebookPostgresDatabaseV1 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { WorkbookTooLargeError } from '../../../server/gradebook/onedrive-sync/graph-drive-v1';
@@ -222,7 +221,8 @@ describe('one sync read', () => {
     const workbook = structuredClone(
       WORKBOOK_READER_EQUIVALENCE_CASES_V1.find((item) => item.id === 'teacher')!.workbook,
     );
-    const classCell = SOURCE_CELL_MAP_V1.metadata.classGroup;
+    // K3: the class the grades are written to (read directly by the recognizer).
+    const classCell = 'K3';
     for (const name of workbook.SheetNames) {
       const sheet = workbook.Sheets[name] as Record<string, { v?: unknown }>;
       if (sheet[classCell]?.v === '6A') sheet[classCell] = { v: 'TURMA SINTÉTICA SEM CÓDIGO XY' };
