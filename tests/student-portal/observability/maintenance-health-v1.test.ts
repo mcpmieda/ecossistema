@@ -50,9 +50,8 @@ describe('portal maintenance health bounded backlog metrics', () => {
       liveRetrying: 12,
       oldestLiveDueMs: 91_000,
     });
-    expect(Object.keys(health)).not.toEqual(
-      expect.arrayContaining(['accountId', 'studentId', 'classId', 'payload', 'sql']),
-    );
+    for (const forbidden of ['accountId', 'studentId', 'classId', 'payload', 'sql'])
+      expect(Object.keys(health)).not.toContain(forbidden);
   });
 
   it('still sends the constant legacy queue keys required by the previous Centro', async () => {
