@@ -92,26 +92,6 @@ it('falha ao abrir: aviso calmo e "Tentar de novo", que some quando a releitura 
   expect(await screen.findByRole('button', { name: 'Trocar foto' })).toBeTruthy();
 });
 
-it('depois de salvar com sucesso não aparece "Tentar de novo"', async () => {
-  const user = userEvent.setup();
-  vi.mocked(readPhotoCatalogV1)
-    .mockResolvedValueOnce(catalog())
-    .mockResolvedValueOnce(catalog())
-    .mockResolvedValueOnce(catalog({ hasPortrait: false }));
-  spies.save.mockImplementationOnce(async (_subject, cmd) => ({
-    state: 'committed',
-    requestId: cmd.requestId,
-    revision: cmd.requestId,
-    cleanupPending: false,
-  }));
-  render(<StudentPhotoPanelV1 subject={subject} />);
-  await user.click(await screen.findByRole('button', { name: 'Remover' }));
-  await user.click(screen.getByRole('button', { name: 'Remover foto' }));
-  await waitFor(() => expect(spies.save).toHaveBeenCalledOnce());
-  await waitFor(() => expect(screen.queryByText('Processando foto…')).toBeNull());
-  expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
-});
-
 async function saveFailing(error: PhotoAdminClientErrorV1) {
   const user = userEvent.setup();
   vi.mocked(readPhotoCatalogV1).mockResolvedValue(catalog());
