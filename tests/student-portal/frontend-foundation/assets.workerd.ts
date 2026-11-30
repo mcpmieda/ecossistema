@@ -58,6 +58,13 @@ it('keeps document policy scoped, JSON closed, preview blocked and missing paths
   expect(
     (await harness.fetch(origin, { headers: { origin: 'https://invalid.example' } })).status,
   ).toBe(403);
+  expect(
+    (
+      await harness.fetch(`${origin}/api/student/session`, {
+        headers: { origin: 'https://invalid.example' },
+      })
+    ).status,
+  ).toBe(403);
 });
 
 it('refuses nonlocal PostgreSQL and forces the restricted role for optional composition', () => {

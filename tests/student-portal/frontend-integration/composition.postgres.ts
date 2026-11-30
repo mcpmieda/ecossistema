@@ -1,7 +1,7 @@
 import { seedExistingBirthFixtureV1 } from '../smoke/legacy-seed-fixture-v1';
 import postgres from 'postgres';
 import { beforeAll, afterAll, expect, it } from 'vitest';
-import { createIntegrationHarnessV1, type IntegrationRequestV1 } from './harness-v1';
+import { createIntegrationHarnessV1 } from './harness-v1';
 import { installIntegrationFixtureV1 } from './fixture-v1';
 import { localPortalDatabaseV1 } from '../frontend-foundation/harness-v1';
 import { createPortalAdminClientV1 } from '../../../src/features/student-portal-admin/shared/admin-client-v1';
@@ -333,28 +333,4 @@ it('composes typed clients, actual SQL/RPC, activation, official publication, re
   }
   await student.logout();
   await expect(student.session()).rejects.toMatchObject({ state: 'unauthenticated' });
-});
-it('serves actual compiled HTML/assets and separates public documents from self/admin boundaries', async () => {
-  for (const path of ['/', '/access']) {
-    const response = await harness.fetch({ surface: 'student', path });
-    expect(response.status).toBe(200);
-    expect(response.headers.get('Content-Type')).toContain('text/html');
-    expect(response.headers.get('Permissions-Policy')).toContain('camera=(self)');
-    expect(response.headers.get('Cache-Control')).toBe('no-store');
-  }
-  const rejected: IntegrationRequestV1[] = [
-    { surface: 'student', path: '/api/student-portal/admin/query' },
-    { surface: 'student', path: '/not-found' },
-    { surface: 'student', path: '/assets/not-found.js' },
-  ];
-  for (const input of rejected) expect((await harness.fetch(input)).status).toBe(404);
-  expect(
-    (
-      await harness.fetch({
-        surface: 'student',
-        path: '/api/student/session',
-        origin: 'https://foreign.invalid',
-      })
-    ).status,
-  ).toBe(403);
 });
