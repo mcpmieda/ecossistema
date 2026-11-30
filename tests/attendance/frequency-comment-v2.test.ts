@@ -66,8 +66,8 @@ describe('frequency comment (owner decisions 22/10/2026)', () => {
     );
   });
 
-  it('no pace at the start of the year from less than two days missed (owner decision 29/11/2026)', () => {
-    const start = (absent: Record<string, number>, today: string) =>
+  it('no pace from less than two days missed (owner decision 29/11/2026)', () => {
+    const start = (absent: Record<string, number>, today: string, remainingSchoolDays = 199) =>
       frequencyCommentV2({
         months: [
           {
@@ -79,13 +79,15 @@ describe('frequency comment (owner decisions 22/10/2026)', () => {
         ],
         today,
         schoolDays: 200,
-        remainingSchoolDays: 199,
+        remainingSchoolDays,
       });
     // Two lessons of five on the first day: never "cerca de 0 dias".
     expect(start({ '2026-02-02': 2 }, '2026-02-03')).toBeNull();
     // One whole day missed at the start: no warning yet.
     expect(start({ '2026-02-02': 5 }, '2026-02-03')).toBeNull();
     expect(start({ '2026-02-02': 0, '2026-02-03': 5 }, '2026-02-04')).toBeNull();
+    // A short history later in the year (a student transferred in): one whole day of two read.
+    expect(start({ '2026-08-03': 5, '2026-08-04': 0 }, '2026-08-05', 100)).toBeNull();
     // Two whole days of the first three: the pace now warns.
     expect(start({ '2026-02-02': 5, '2026-02-03': 0, '2026-02-04': 5 }, '2026-02-05')).toEqual({
       kind: 'will-pass',
@@ -194,6 +196,23 @@ describe('frequency comment (owner decisions 22/10/2026)', () => {
     // A justified absence is still an absence (owner request 01/11/2026): no "Nenhuma falta" over it.
     expect(year(recent(5), { mark: 'J' })).toBeNull();
     expect(year([weekdays[10]!], { mark: 'J' })?.kind).toBe('none-recently');
+  });
+
+  it('a mark on a position the reading of its day does not hold is never "sem falta"', () => {
+    const sixth = (date: string): MarkV2 => ({ date, slot: 6, shift: 'MATUTINO', mark: 'X' });
+    const comment = (dates: readonly string[], marks: MarkV2[]) =>
+      frequencyCommentV2({
+        months: [{ days: dates.map(lessonDay), marks }],
+        today: TODAY,
+        schoolDays: 200,
+        remainingSchoolDays: 39,
+      });
+    // The calendar shows the 6th lesson "Faltou" on a day read incomplete: no praise at the top.
+    expect(comment(['2026-10-19', '2026-10-20'], [sixth('2026-10-20')])).toBeNull();
+    // On a date with no lesson day as well.
+    expect(comment(['2026-10-19'], [sixth('2026-10-20')])).toBeNull();
+    // An old one still counts as an absence this year, not in the last four weeks.
+    expect(comment(weekdays, [sixth(weekdays[10]!)])?.kind).toBe('none-recently');
   });
 
   it('nothing to say: no sentence', () => {
