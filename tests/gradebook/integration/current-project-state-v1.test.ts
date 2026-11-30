@@ -81,6 +81,8 @@ const publicationWorkMemCandidate = '0034_publication_work_mem_v1.sql';
 const yearCoordinationCandidate = '0035_year_coordination_exists_first_v1.sql';
 /** One-time reset of wrong-attempt counts of accounts not yet (re)activated (audit SEG-022, D07). */
 const preActivationResetCandidate = '0036_pre_activation_attempt_reset_v1.sql';
+/** Live outbox keeps only the student security notices (audit ENX-003), not yet applied. */
+const liveOutboxSecurityOnlyCandidate = '0044_live_outbox_security_only_v1.sql';
 
 describe('current canonical project state', () => {
   it('preserves the latest applied Gradebook migration separately from draft candidates', () => {
@@ -138,6 +140,7 @@ describe('current canonical project state', () => {
             publicationWorkMemCandidate,
             yearCoordinationCandidate,
             preActivationResetCandidate,
+            liveOutboxSecurityOnlyCandidate,
           ]).has(file),
       )
       .at(-1);
@@ -240,6 +243,7 @@ describe('current canonical project state', () => {
       publicationWorkMemCandidate,
       yearCoordinationCandidate,
       preActivationResetCandidate,
+      liveOutboxSecurityOnlyCandidate,
     ]);
     const contract = source('docs/student-identity/RECONCILIATION_V1.md');
     const order = [

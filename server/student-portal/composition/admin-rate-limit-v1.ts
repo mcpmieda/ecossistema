@@ -9,13 +9,12 @@ import {
 import { portalFailureV1 } from '../runtime/http-v1';
 import type { PortalCompositionEnvV1 } from './config-v1';
 
-const operationSchema = z.enum(['read', 'import', 'write', 'export', 'live', 'revoke']);
+const operationSchema = z.enum(['read', 'import', 'write', 'export', 'revoke']);
 const bindings = {
   read: 'PORTAL_ADMIN_READ',
   import: 'PORTAL_ADMIN_IMPORT',
   write: 'PORTAL_ADMIN_WRITE',
   export: 'PORTAL_ADMIN_EXPORT',
-  live: 'PORTAL_ADMIN_LIVE',
   revoke: 'PORTAL_ADMIN_REVOKE',
 } as const;
 

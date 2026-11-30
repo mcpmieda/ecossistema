@@ -18,11 +18,8 @@ vi.mock('../../../server/student-portal/publication/scoped-self-v2', () => ({
   scopedSelfV2: mocks.self,
 }));
 vi.mock('../../../server/student-portal/persistence/postgres-persistence-v1', () => ({
-  StudentPortalPostgresPersistenceV1: class {
-    transaction<T>(run: (store: unknown) => Promise<T>) {
-      return run({});
-    }
-  },
+  boundSqlV1: (tx: unknown) => tx,
+  portalStoreV1: () => ({}),
 }));
 const { readSealsV1 } = await import('../../../server/student-portal/admin/seals-read-v1');
 

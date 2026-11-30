@@ -107,7 +107,6 @@ export const portalOperationBurstMetricV1 = z
       'admin-import',
       'admin-write',
       'admin-export',
-      'admin-live',
       'admin-revoke',
     ]),
     outcome: z.enum(['allowed', 'limited', 'unavailable']),

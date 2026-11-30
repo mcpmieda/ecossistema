@@ -19,8 +19,7 @@ commit acadêmico/Portal
   → live_event_outbox_v1
   → claim/lease curto
   → publicação Durable Object fora da transação PostgreSQL
-  → cursor/change ou resync
-  → invalidação local autorizada
+  → reauthorize no canal de segurança do aluno (só avisos de segurança, desde a 0044)
   → reader refaz GET/POST autorizado
 ```
 
@@ -36,8 +35,7 @@ O aviso não transporta nota, nome, nascimento, QR, senha ou payload acadêmico.
 | login/login-failed não viram mudança de dados | `live-coverage-839.test.ts` | PROVADO EM TESTE |
 | claim/ack/retry com postgres.js real | `tests/student-portal/runtime/live-delivery-839.postgres.ts` | PROVADO EM POSTGRESQL LOCAL |
 | drainers concorrentes/lease | `live-delivery-839.postgres.ts` | PROVADO EM POSTGRESQL LOCAL |
-| evento fora de ordem → resync | `tests/student-portal/runtime/live-ordering-839.workerd.ts` | PROVADO EM WORKERD |
-| cursor igual/à frente → revalidação segura | `live-ordering-839.workerd.ts` | PROVADO EM WORKERD |
+| aviso de segurança → reauthorize; demais eventos sem destinatário | `tests/student-portal/runtime/live-updates.workerd.ts` | PROVADO EM WORKERD |
 | socket único por sessão ADM | `tests/live-data/administrative-live-resilience-839.test.tsx` | PROVADO EM TESTE |
 | troca de identidade descarta conexão anterior | `administrative-live-resilience-839.test.tsx` | PROVADO EM TESTE |
 | 4401/4403 é terminal no escopo | `administrative-live-resilience-839.test.tsx` | PROVADO EM TESTE |

@@ -8,7 +8,7 @@ import type {
   auditEventV1,
 } from '../../../shared/student-portal-contracts/admin-v1';
 import {
-  StudentPortalPostgresPersistenceV1,
+  portalStoreV1,
   type StudentPortalPostgresQueryV1,
   type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
@@ -23,15 +23,11 @@ export function authTransactionV1<T>(
   operation: (tx: StudentPortalPostgresQueryV1, store: PortalTransactionV1) => Promise<T>,
   yearMode: 'exclusive' | 'shared' = 'exclusive',
 ): Promise<T> {
-  return sql.begin((tx) =>
-    new StudentPortalPostgresPersistenceV1({
-      unsafe: (query, parameters) => tx.unsafe(query, parameters),
-      begin: (callback) => callback(tx),
-    }).transaction(async (store) => {
-      await store.lockAcademicYear(2026, yearMode);
-      return operation(tx, store);
-    }),
-  );
+  return sql.begin(async (tx) => {
+    const store = portalStoreV1(tx);
+    await store.lockAcademicYear(2026, yearMode);
+    return operation(tx, store);
+  });
 }
 /** Account-local work shares the academic snapshot barrier; account/credential/job locks still serialize mutations. */
 export function accountTransactionV1<T>(
@@ -64,7 +60,7 @@ export async function accessContextV1(
     account.eligibility !== 'eligible'
   )
     return null;
-  const eligibility = await new AcademicEligibilityReaderPostgresV1(tx).readInTransaction(
+  const eligibility = await new AcademicEligibilityReaderPostgresV1().readInTransaction(
     tx,
     account.link,
   );

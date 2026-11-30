@@ -188,6 +188,20 @@ function valueWarning(
   };
 }
 
+/**
+ * Points actually distributed to the qualitative activities (slots 11+): the sum of their recorded
+ * maxima; null when none was distributed or one maximum is unknown. Desempenho (qualitative lens)
+ * and the Portal's trimester closing measure the activities against it.
+ */
+export function simplifiedQualitativeRecordedMaximumV1(
+  facts: readonly { readonly slot: number; readonly maximumMilli: number | null }[],
+): number | null {
+  const qualitative = facts.filter((fact) => fact.slot >= 11);
+  if (qualitative.some((fact) => fact.maximumMilli === null)) return null;
+  const total = qualitative.reduce((sum, fact) => sum + fact.maximumMilli!, 0);
+  return total > 0 ? total : null;
+}
+
 export function resolveSimplifiedTermV1(input: SimplifiedTermInputV1): SimplifiedTermOutcomeV1 {
   const maximum = termMaximum(input.term);
   const expectedQuantitative = expectedQuantitativeMaximum(input.term);

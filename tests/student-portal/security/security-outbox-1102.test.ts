@@ -121,3 +121,41 @@ it('classifies relation changes as security but academic marks only as academic 
     ).toEqual([{ security_relevant: expected }, { security_relevant: expected }]);
   }
 });
+it('0044 keeps only the student security notice, drops pending rows nobody receives and keeps the ACL', async () => {
+  await audit('published');
+  const before = await acl();
+  await pg.exec(
+    readFileSync('migrations/student-portal/0044_live_outbox_security_only_v1.sql', 'utf8'),
+  );
+  expect(await acl()).toEqual(before);
+  expect(
+    (
+      await pg.query(
+        "SELECT count(*)::integer AS count FROM student_portal.live_event_outbox_v1 WHERE delivered_at IS NULL AND (audience='admin' OR NOT security_relevant)",
+      )
+    ).rows,
+  ).toEqual([{ count: 0 }]);
+  const rows = async (id: string) =>
+    (
+      await pg.query(
+        'SELECT audience,security_relevant FROM student_portal.live_event_outbox_v1 WHERE source_event_id=$1',
+        [id],
+      )
+    ).rows;
+  for (const [cause, expected] of [
+    ['relation', [{ audience: 'student', security_relevant: true }]],
+    ['academic-policy', [{ audience: 'student', security_relevant: true }]],
+    ['marks', []],
+    ['council', []],
+  ] as const) {
+    const id = crypto.randomUUID();
+    await pg.query(
+      'SELECT student_portal.record_gradebook_change_v1($1,2026::smallint,$2,true,ARRAY[910001],statement_timestamp())',
+      [id, cause],
+    );
+    expect(await rows(id)).toEqual(expected);
+  }
+  expect(await audit('session-revoked')).toEqual([{ security_relevant: true }]);
+  expect(await audit('session-revoked', 'denied')).toEqual([]);
+  expect(await audit('published')).toEqual([]);
+});

@@ -45,11 +45,7 @@ function drawer(options: ParallelOptions848) {
 /** The student's own view: open the subject from the Boletim and read its activities. */
 async function portal(options: ParallelOptions848) {
   const fixture = parallelFixture848(options);
-  const reader = new AcademicStudentReaderPostgresV1({
-    async unsafe() {
-      throw new Error('unexpected-query');
-    },
-  });
+  const reader = new AcademicStudentReaderPostgresV1();
   const source = reader.projectPreparedSourceV2(
     fixture.link,
     PARALLEL_VERSION_848,

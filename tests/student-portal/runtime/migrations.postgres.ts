@@ -18,9 +18,10 @@ import { QrServiceV1 } from '../../../server/student-portal/auth/qr-service-v1';
 import { SessionServiceV1 } from '../../../server/student-portal/auth/session-service-v1';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
 import {
-  AcademicStudentReaderPostgresV1,
   ACADEMIC_STUDENT_QUERY_V1,
-} from '../../../server/student-portal/academic/academic-reader-v1';
+  readOfficialInTransactionV1,
+  readOfficialV1,
+} from '../academic/live-academic-source-fixture-v1';
 import { ACADEMIC_FIXTURE_SQL_V1 } from '../academic/academic-fixture-v1';
 import { BirthYearServiceV1 } from '../birth-year/legacy-birth-fixture-v1';
 import type { CryptoPortV1 } from '../../../shared/student-portal-contracts/ports-v1';
@@ -1367,12 +1368,12 @@ describe('native lifecycle transactions and least privilege', () => {
         await portal`SELECT revoked_at IS NOT NULL AS revoked FROM student_portal.session WHERE token_hash='synthetic-native-707-session'`
       )[0]?.revoked,
     ).toBe(true);
-    const eligibility = new AcademicEligibilityReaderPostgresV1(
-      portal as unknown as StudentPortalPostgresSqlV1,
-    );
-    expect(await eligibility.readCurrent({ academicYear: 2026, studentId: 900020 })).toMatchObject({
-      state: 'exit',
-    });
+    expect(
+      await new AcademicEligibilityReaderPostgresV1().readInTransaction(
+        portal as unknown as StudentPortalPostgresSqlV1,
+        { academicYear: 2026, studentId: 900020 },
+      ),
+    ).toMatchObject({ state: 'exit' });
   });
 
   it('rejects stale closure then commits a tombstone and cannot repopulate the closed identity', async () => {
@@ -1641,9 +1642,7 @@ describe('historical owner fixture birth CAS and PIN invalidation', () => {
 });
 
 describe('native official academic reader and query plan', () => {
-  const reader = new AcademicStudentReaderPostgresV1(
-    portal as unknown as StudentPortalPostgresSqlV1,
-  );
+  const portalSql = portal as unknown as StudentPortalPostgresSqlV1;
   let revision: string;
   it('reads through only approved views with the production Portal role and preserves source facts', async () => {
     await admin.unsafe(ACADEMIC_FIXTURE_SQL_V1);
@@ -1652,7 +1651,11 @@ describe('native official academic reader and query plan', () => {
         await portal`SELECT academic_generation||':'||academic_counter::text AS revision FROM student_portal.academic_revision WHERE academic_year=2026`
       )[0]!.revision,
     );
-    const result = await reader.readOfficial({ academicYear: 2026, studentId: 910001 }, revision);
+    const result = await readOfficialV1(
+      portalSql,
+      { academicYear: 2026, studentId: 910001 },
+      revision,
+    );
     expect(result!.subjects.map((subject) => subject.label)).toEqual(['PORTUGUES', 'MATEMATICA']);
     expect(result!.subjects[1]!.periods[0]!.final).toMatchObject({
       kind: 'score',
@@ -1666,8 +1669,8 @@ describe('native official academic reader and query plan', () => {
       value: 0,
       meetsMinimum: false,
     });
-    const official = await reader.readOfficialInTransaction(
-      portal as unknown as StudentPortalPostgresSqlV1,
+    const official = await readOfficialInTransactionV1(
+      portalSql,
       { academicYear: 2026, studentId: 910001 },
       revision,
     );
@@ -1681,7 +1684,11 @@ describe('native official academic reader and query plan', () => {
       /PRIVATE TEACHER|ACADEMIC OTHER|officialAnnual|sourceAm|offerId/,
     );
     expect(
-      await reader.readOfficial({ academicYear: 2026, studentId: 910001 }, `${'b'.repeat(32)}:999`),
+      await readOfficialV1(
+        portalSql,
+        { academicYear: 2026, studentId: 910001 },
+        `${'b'.repeat(32)}:999`,
+      ),
     ).toBeNull();
   });
   it('executes a bounded statement plan and rejects a fresh exit even before lifecycle jobs run', async () => {
@@ -1694,7 +1701,7 @@ describe('native official academic reader and query plan', () => {
     expect(report['Execution Time']).toBeLessThan(5000);
     await admin`UPDATE gradebook.vinculo SET situacao=3 WHERE aluno_id=910001`;
     expect(
-      await reader.readOfficial({ academicYear: 2026, studentId: 910001 }, revision),
+      await readOfficialV1(portalSql, { academicYear: 2026, studentId: 910001 }, revision),
     ).toBeNull();
   });
 });

@@ -13,7 +13,7 @@ import {
 } from '../../../server/student-portal/integration/year-reset/writer-v1';
 import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publication/scoped-publication-service-v2';
 import { SelfProjectionReaderV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
-import { currentRevisionV1 } from '../../../server/student-portal/publication/state-v1';
+import { currentRevisionV1 } from '../academic/live-academic-source-fixture-v1';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
 import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';

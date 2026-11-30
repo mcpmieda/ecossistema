@@ -150,23 +150,6 @@ export interface PersistencePortV1 {
 export interface EffectivePolicyPortV1 {
   read(scope: ScopeV1): Promise<EffectiveSettingsV1>;
 }
-export interface AcademicEligibilityPortV1 {
-  readCurrent(link: AcademicLinkV1): Promise<{
-    state: z.infer<typeof eligibilityStateV1>;
-    classId: number | null;
-    dataVersion: string;
-  }>;
-}
-export interface AcademicStudentReaderPortV1 {
-  readOfficial(
-    link: AcademicLinkV1,
-    expectedDataVersion: string,
-  ): Promise<{
-    dataVersion: string;
-    profile: SelfResponseV1['profile'];
-    subjects: SelfResponseV1['subjects'];
-  } | null>;
-}
 export interface PublishedProjectionPortV1 {
   readAuthorized(accountId: string, expected: RevisionsV1): Promise<SelfResponseV1 | null>;
 }
@@ -182,7 +165,7 @@ export interface PortalAdminEntrypointV1 {
   ): Promise<AdminResponseV1 | FailureV1>;
 }
 /** Internal service capability only; never accepted as identity from public HTTP. */
-export type AdminOperationV1 = 'read' | 'import' | 'write' | 'export' | 'live' | 'revoke';
+export type AdminOperationV1 = 'read' | 'import' | 'write' | 'export' | 'revoke';
 export interface ReconciliationCredentialRequestV1 {
   contractVersion: 1;
   batchId: string;
@@ -204,5 +187,4 @@ export interface PortalAdminServiceBindingV1 extends PortalAdminEntrypointV1 {
     operation: AdminOperationV1,
   ): Promise<FailureV1 | null>;
   drainLive?(context: LiveDrainContextV1): Promise<boolean>;
-  fetch?(request: Request): Promise<Response>;
 }
