@@ -126,7 +126,10 @@ beforeAll(async () => {
           const body = await request.json();
           return Response.json(await env.ADMIN[body.method](body.context, body.request));
         }
-        if (url.pathname === '/admin-http') return env.ADMIN.fetch(new Request('${origin}/healthz'));
+        if (url.pathname === '/admin-http') {
+          try { await env.ADMIN.fetch(new Request('${origin}/healthz')); return new Response('exposed', {status:500}); }
+          catch { return new Response('absent', {status:403}); }
+        }
         return env.SELF.fetch(request);
       } }`,
         },
