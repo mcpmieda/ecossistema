@@ -280,7 +280,10 @@ export async function guardAdminOperationV1(
   env: RuntimeEnv,
 ): Promise<Response | null> {
   const raw = new URL(request.url).pathname;
-  const path = raw.toLowerCase().replace(/\/+$/u, '');
+  // Trailing slashes trimmed without a regex: `/\/+$/` backtracks on long runs of slashes.
+  let end = raw.length;
+  while (end > 0 && raw.charCodeAt(end - 1) === 47) end -= 1;
+  const path = raw.slice(0, end).toLowerCase();
   const route = routes[path];
   if (!route) return null;
   // Pages routes a trailing slash or other casing to the same Function: only the exact path is served.

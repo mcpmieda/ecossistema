@@ -79,8 +79,8 @@ const idleCleanupCandidate = '0033_reconciliation_cleanup_idle_v1.sql';
 const publicationWorkMemCandidate = '0034_publication_work_mem_v1.sql';
 /** Year coordination returns early for an existing year; drops publication_source_rows_v2. */
 const yearCoordinationCandidate = '0035_year_coordination_exists_first_v1.sql';
-/** Pre-activation PIN attempt reset (SEG-022, owner decision D07 of 29/11/2026). */
-const attemptResetCandidate = '0036_pre_activation_attempt_reset_v1.sql';
+/** One-time reset of wrong-attempt counts of accounts not yet (re)activated (audit SEG-022, D07). */
+const preActivationResetCandidate = '0036_pre_activation_attempt_reset_v1.sql';
 /** Conciliação revision without the reset counter and unchanged birth rows kept (BUG-001, DES-011). */
 const reconciliationRevisionCandidate = '0039_reconciliation_revision_without_reset_v1.sql';
 /** Unused audit-class and link-closure indexes dropped (BD-008, BD-016). */
@@ -141,7 +141,7 @@ describe('current canonical project state', () => {
             idleCleanupCandidate,
             publicationWorkMemCandidate,
             yearCoordinationCandidate,
-            attemptResetCandidate,
+            preActivationResetCandidate,
             reconciliationRevisionCandidate,
             unusedIndexesCandidate,
           ]).has(file),
@@ -245,7 +245,7 @@ describe('current canonical project state', () => {
       idleCleanupCandidate,
       publicationWorkMemCandidate,
       yearCoordinationCandidate,
-      attemptResetCandidate,
+      preActivationResetCandidate,
       reconciliationRevisionCandidate,
       unusedIndexesCandidate,
     ]);
