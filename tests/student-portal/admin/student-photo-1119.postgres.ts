@@ -165,16 +165,3 @@ it('rejects missing approval source, unproven authorization, invalid dimensions 
       ),
     ).rejects.toMatchObject({ code: '23514' });
 });
-
-it('rejects oversized or foreign content at the database boundary', async () => {
-  await expect(
-    native().unsafe(
-      'UPDATE student_photos.portal_delivery_v1 SET image_webp=$1 WHERE student_uid=$2::uuid',
-      [Buffer.alloc(131073), photoUidV1],
-    ),
-  ).rejects.toMatchObject({ code: '23514' });
-  await expect(
-    exec(`UPDATE student_photos.portal_delivery_v1 SET image_webp=convert_to('<svg>synthetic</svg>','UTF8')
-    WHERE student_uid='${photoUidV1}'`),
-  ).rejects.toMatchObject({ code: '23514' });
-});

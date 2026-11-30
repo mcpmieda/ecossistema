@@ -46,7 +46,6 @@ const BY_STUDENT_UID_V1: readonly (readonly [string, string])[] = [
   ['student_photos.photo_family_v1', 'student_uid'],
   ['student_photos.asset_delivery_v1', 'student_uid'],
   ['student_photos.write_operation_v1', 'student_uid'],
-  ['student_photos.write_audit_v1', 'student_uid'],
   ['student_photos.recovery_audit_v1', 'student_uid'],
 ];
 

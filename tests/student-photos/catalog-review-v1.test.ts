@@ -39,7 +39,7 @@ describe('private Storage catalog', () => {
     });
     const service = new PhotoCatalogServiceV1(env, repository, async () => undefined);
     expect((await service.open(context, new AbortController().signal)).initialized).toBe(true);
-    expect(repository.initialize).toHaveBeenCalledWith(context, null);
+    expect(repository.initialize).toHaveBeenCalledWith(context);
   });
 
   it('reads the exact private asset after authorization', async () => {

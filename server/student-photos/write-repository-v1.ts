@@ -84,18 +84,6 @@ export class PhotoWriteRepositoryV1 {
       [parsed.requestId, JSON.stringify(parsed)],
     );
   }
-  private async audit(
-    tx: PhotoWriteQueryV1,
-    receipt: PhotoWriteReceiptV1,
-    event: string,
-    assetKey: string | null = null,
-  ) {
-    await tx.query(
-      `INSERT INTO student_photos.write_audit_v1(request_id,student_uid,actor_id,event,asset_key)
-      VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5)`,
-      [receipt.requestId, receipt.studentUid, receipt.actorId, event, assetKey],
-    );
-  }
   private async stage(
     tx: PhotoWriteQueryV1,
     receipt: PhotoWriteReceiptV1,
@@ -178,7 +166,6 @@ export class PhotoWriteRepositoryV1 {
         ],
       );
       await this.stage(tx, receipt, payload);
-      await this.audit(tx, receipt, removing ? 'committed' : 'prepared');
       return receipt;
     });
   }
@@ -221,7 +208,6 @@ export class PhotoWriteRepositoryV1 {
         [context.studentUid, JSON.stringify(assets), requestId],
       );
       await this.store(tx, committed);
-      await this.audit(tx, committed, 'committed');
       return committed;
     });
   }
@@ -229,11 +215,9 @@ export class PhotoWriteRepositoryV1 {
     contextInput: PhotoWriteContextV1,
     requestIdInput: string,
     asset: PhotoAssetV1,
-    outcome: 'deleted' | 'already-absent',
   ): Promise<PhotoWriteReceiptV1> {
     const context = photoWriteContextV1.parse(contextInput),
       requestId = photoWriteCommandV1.shape.requestId.parse(requestIdInput);
-    if (!['deleted', 'already-absent'].includes(outcome)) throw new PhotoWriteErrorV1('invalid');
     return this.transaction(async (tx) => {
       const family = await this.family(tx, context.studentUid),
         receipt = await this.receipt(tx, context, requestId);
@@ -252,7 +236,6 @@ export class PhotoWriteRepositoryV1 {
         cleanup: receipt.cleanup.filter((item) => photoAssetKeyV1(item) !== key),
       };
       await this.store(tx, updated);
-      await this.audit(tx, updated, 'cleanup-' + outcome, key);
       return updated;
     });
   }
@@ -277,7 +260,6 @@ export class PhotoWriteRepositoryV1 {
         'UPDATE student_photos.photo_family_v1 SET pending_request=NULL WHERE student_uid=$1::uuid',
         [context.studentUid],
       );
-      await this.audit(tx, completed, 'complete');
       return completed;
     });
   }

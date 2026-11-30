@@ -118,7 +118,6 @@ function harness() {
       },
       remove: async (asset) => {
         await callback({ kind: 'remove', asset });
-        return 'deleted';
       },
     };
   });

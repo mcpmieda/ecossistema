@@ -28,7 +28,7 @@ export class PhotoCatalogServiceV1 {
     if (!family) {
       await this.authorize(context);
       signal.throwIfAborted();
-      await this.repository.initialize(context, null);
+      await this.repository.initialize(context);
       family = await this.repository.family(context.studentUid);
     }
     if (family?.assets.portrait) {

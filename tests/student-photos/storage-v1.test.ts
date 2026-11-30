@@ -73,8 +73,11 @@ it('keeps objects private, immutable, verified and guarded through upload, read 
   objects.set(asset.itemId, new Uint8Array(bytes.length).fill(1));
   await expect(storage.read(asset, signal)).rejects.toThrow('student-photo-storage-integrity');
   objects.set(asset.itemId, new Uint8Array(bytes));
-  expect(await storage.remove(asset, signal)).toBe('deleted');
-  expect(await storage.remove(asset, signal)).toBe('already-absent');
+  await storage.remove(asset, signal);
+  expect(objects.has(asset.itemId)).toBe(false);
+  // An already absent file completes the cleanup without another DELETE.
+  await storage.remove(asset, signal);
+  expect(fetcher.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(1);
   expect(authorize).toHaveBeenCalled();
 });
 
