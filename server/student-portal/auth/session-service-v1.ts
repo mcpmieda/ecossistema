@@ -93,7 +93,7 @@ async function revokeAccountSessionsV1(
   const revoked = await tx.unsafe(
     `UPDATE student_portal.session s SET revoked_at=$2::timestamptz
     WHERE s.account_id IN (SELECT value::uuid FROM jsonb_array_elements_text($1::text::jsonb))
-      AND s.revoked_at IS NULL${command.sessionId ? ' AND s.id=$3::uuid' : ''}
+      AND s.revoked_at IS NULL AND s.expires_at>$2::timestamptz${command.sessionId ? ' AND s.id=$3::uuid' : ''}
     RETURNING s.account_id`,
     [ids, now.toISOString(), ...(command.sessionId ? [command.sessionId] : [])],
   );
