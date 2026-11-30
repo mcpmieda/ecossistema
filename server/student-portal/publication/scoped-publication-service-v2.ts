@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { adminCommandV1 } from '../../../shared/student-portal-contracts/admin-v1';
 import { versionV1, type ScopeV1 } from '../../../shared/student-portal-contracts/core-v1';
 import {
+  receiptExpiresAtV1,
+  replayReceiptV1,
   StudentPortalPostgresPersistenceV1,
   type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
@@ -101,17 +103,16 @@ export class ScopedPublicationServiceV2 {
       return new StudentPortalPostgresPersistenceV1(bound).transaction(async (store) => {
         const now = await authNowV1(tx);
         // Use the existing namespace and canonical digest so a retry across the deployment cannot duplicate a decision.
-        const receipt = await store.readIdempotency(command.idempotencyKey, receiptActor);
-        if (receipt && Date.parse(receipt.expiresAt) > now.getTime()) {
-          if (receipt.requestDigest !== digest)
-            throw new Error('student-portal-publication-idempotency-conflict');
-          return { operationId: receipt.operationId, version: receipt.version };
-        }
-        if (receipt)
-          await tx.unsafe(
-            'DELETE FROM student_portal.operation_receipt WHERE idempotency_key=$1 AND actor_id=$2',
-            [command.idempotencyKey, receiptActor],
-          );
+        const replay = await replayReceiptV1(
+          tx,
+          store,
+          command.idempotencyKey,
+          receiptActor,
+          digest,
+          now,
+          'student-portal-publication-idempotency-conflict',
+        );
+        if (replay) return replay;
         const current = versionV1.parse(Number(control[0]!.version));
         if (current !== command.expectedVersion)
           throw new Error('student-portal-publication-version-conflict');
@@ -151,7 +152,7 @@ export class ScopedPublicationServiceV2 {
           requestDigest: digest,
           operationId,
           version,
-          expiresAt: new Date(now.getTime() + 86_400_000).toISOString(),
+          expiresAt: receiptExpiresAtV1(now),
         });
         return { operationId, version };
       });

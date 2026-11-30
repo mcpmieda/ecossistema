@@ -25,6 +25,8 @@ import type {
   PortalTransactionV1,
 } from '../../../shared/student-portal-contracts/ports-v1';
 import {
+  receiptExpiresAtV1,
+  replayReceiptV1,
   StudentPortalPostgresPersistenceV1,
   type StudentPortalPostgresQueryV1,
   type StudentPortalPostgresSqlV1,
@@ -333,28 +335,6 @@ async function statementNowV1(tx: StudentPortalPostgresQueryV1) {
   return raw instanceof Date ? raw : new Date(z.string().parse(raw));
 }
 
-async function receiptReplayV1(
-  tx: StudentPortalPostgresQueryV1,
-  persistence: PortalTransactionV1,
-  command: SettingsCommandV1,
-  receiptActor: string,
-  requestDigest: string,
-  now: Date,
-) {
-  const existing = await persistence.readIdempotency(command.idempotencyKey, receiptActor);
-  if (!existing) return null;
-  if (Date.parse(existing.expiresAt) <= now.getTime()) {
-    await tx.unsafe(
-      'DELETE FROM student_portal.operation_receipt WHERE idempotency_key=$1 AND actor_id=$2',
-      [command.idempotencyKey, receiptActor],
-    );
-    return null;
-  }
-  if (existing.requestDigest !== requestDigest)
-    throw new Error('student-portal-policy-idempotency-conflict');
-  return { operationId: existing.operationId, version: existing.version };
-}
-
 function storedMatchesV1(
   previous: Record<string, unknown> | undefined,
   value: unknown,
@@ -497,7 +477,7 @@ async function savePolicyMutationV1(
     requestDigest,
     operationId,
     version,
-    expiresAt: new Date(now.getTime() + 86_400_000).toISOString(),
+    expiresAt: receiptExpiresAtV1(now),
   });
   return { operationId, version };
 }
@@ -568,13 +548,14 @@ export class PolicyServiceV1 implements EffectivePolicyPortV1 {
       const now = await statementNowV1(tx);
       const receiptActor = `policy:${actor}`;
       const requestDigest = await hash({ ...command, scope });
-      const replay = await receiptReplayV1(
+      const replay = await replayReceiptV1(
         tx,
         persistence,
-        command,
+        command.idempotencyKey,
         receiptActor,
         requestDigest,
         now,
+        'student-portal-policy-idempotency-conflict',
       );
       if (replay) return replay;
 

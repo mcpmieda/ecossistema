@@ -11,7 +11,8 @@ import {
 import { accessGateV1, sessionExpiryV1 } from '../policies/calendar-v1';
 import { adminInstantV1 } from './common-v1';
 
-/** Shared bounded account/policy snapshot; never a second academic rule. */
+/** Shared bounded account/policy snapshot; never a second academic rule. Birth and PIN state are
+ * one scalar subquery each, which a page still evaluates only for the rows past its limit. */
 export const ADMIN_ACCOUNT_FIELDS_V2 = `a.id,a.gradebook_student_id,a.auth_state,a.eligibility,a.blocked,
     a.version::text AS account_version,a.security_version::text,a.closed_at,
     COALESCE(s.name,'') AS name,COALESCE(b.class_name,'') AS class_name,b.class_id,
@@ -28,13 +29,11 @@ export const ADMIN_ACCOUNT_FIELDS_V2 = `a.id,a.gradebook_student_id,a.auth_state
           WHERE c.academic_year=2026 AND c.class_id=b.class_id)
         OR p.scope_key='account:2026:'||a.id::text),'[]'::jsonb) AS settings_rows,
     (SELECT c.shift FROM student_portal.academic_class_v1 c WHERE c.academic_year=2026 AND c.class_id=b.class_id) AS shift,
-    (SELECT d.birth_year FROM student_portal.account_birth_v1 d WHERE d.account_id=a.id) AS birth_year,
-    (SELECT d.confirmation FROM student_portal.account_birth_v1 d WHERE d.account_id=a.id) AS birth_confirmation,
-    (SELECT d.source FROM student_portal.account_birth_v1 d WHERE d.account_id=a.id) AS birth_source,
+    (SELECT jsonb_build_object('year',d.birth_year,'confirmation',d.confirmation,'source',d.source)
+      FROM student_portal.account_birth_v1 d WHERE d.account_id=a.id) AS birth,
     EXISTS(SELECT 1 FROM student_portal.qr_credential q WHERE q.account_id=a.id AND q.state='active') AS qr_issued,
-    EXISTS(SELECT 1 FROM student_portal.password_credential c WHERE c.account_id=a.id AND c.pin_verifier IS NOT NULL) AS pin_registered,
-    EXISTS(SELECT 1 FROM student_portal.password_credential c WHERE c.account_id=a.id AND c.pin_verifier IS NOT NULL
-      AND c.pin_version=a.pin_version) AS pin_current`;
+    (SELECT CASE WHEN c.pin_verifier IS NULL THEN 'none' WHEN c.pin_version=a.pin_version THEN 'current' ELSE 'outdated' END
+      FROM student_portal.password_credential c WHERE c.account_id=a.id) AS pin_state`;
 
 // Built once: a schema created for each account costs more than the validation it performs.
 const accountIdV2 = z.uuid();
@@ -45,25 +44,25 @@ const securityVersionV2 = z.coerce.number().int().nonnegative().safe();
 
 function firstAccessV2(row: Record<string, unknown>) {
   const qrIssued = row.qr_issued === true;
+  const birth = (row.birth ?? null) as {
+    year: unknown;
+    confirmation: unknown;
+    source: unknown;
+  } | null;
+  const birthYear = birth?.year ?? null;
+  const pinRegistered = row.pin_state === 'current' || row.pin_state === 'outdated';
+  const pinCurrent = row.pin_state === 'current';
   const recoveryReady =
-    row.birth_year !== null &&
-    row.birth_confirmation === 'confirmed' &&
-    row.pin_registered === true &&
-    row.pin_current === true;
+    birthYear !== null && birth?.confirmation === 'confirmed' && pinRegistered && pinCurrent;
   if (row.auth_state === 'active')
     return { state: 'not-required' as const, qrIssued, recoveryReady };
-  if (row.birth_year === null) return { state: 'birth-missing' as const, qrIssued, recoveryReady };
-  if (row.birth_confirmation !== 'confirmed')
+  if (birthYear === null) return { state: 'birth-missing' as const, qrIssued, recoveryReady };
+  if (birth?.confirmation !== 'confirmed')
     return { state: 'birth-unconfirmed' as const, qrIssued, recoveryReady };
-  if (
-    row.pin_registered !== true &&
-    !qrIssued &&
-    ['report', 'profile'].includes(String(row.birth_source))
-  )
+  if (!pinRegistered && !qrIssued && ['report', 'profile'].includes(String(birth.source)))
     return { state: 'qr-missing' as const, qrIssued, recoveryReady };
-  if (row.pin_registered !== true)
-    return { state: 'pin-missing' as const, qrIssued, recoveryReady };
-  if (row.pin_current !== true) return { state: 'pin-outdated' as const, qrIssued, recoveryReady };
+  if (!pinRegistered) return { state: 'pin-missing' as const, qrIssued, recoveryReady };
+  if (!pinCurrent) return { state: 'pin-outdated' as const, qrIssued, recoveryReady };
   if (!qrIssued) return { state: 'qr-missing' as const, qrIssued, recoveryReady };
   return { state: 'ready' as const, qrIssued, recoveryReady };
 }

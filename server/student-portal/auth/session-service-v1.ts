@@ -13,9 +13,11 @@ import type {
   CryptoPortV1,
   PortalTransactionV1,
 } from '../../../shared/student-portal-contracts/ports-v1';
-import type {
-  StudentPortalPostgresQueryV1,
-  StudentPortalPostgresSqlV1,
+import {
+  receiptExpiresAtV1,
+  replayReceiptV1,
+  type StudentPortalPostgresQueryV1,
+  type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
 import { accessEndV1, sessionExpiryV1, sessionTokenEndV1 } from '../policies/calendar-v1';
 import { readPortalSnapshotV2 } from './read-snapshot-v2';
@@ -127,17 +129,16 @@ export class SessionServiceV1 {
     const receiptActor = `sessions-revoke:${actor}`;
     return authTransactionV1(this.sql, async (tx, store) => {
       const now = await authNowV1(tx);
-      const receipt = await store.readIdempotency(command.idempotencyKey, receiptActor);
-      if (receipt && Date.parse(receipt.expiresAt) > now.getTime()) {
-        if (receipt.requestDigest !== digest)
-          throw new Error('student-portal-session-idempotency-conflict');
-        return { operationId: receipt.operationId, version: receipt.version };
-      }
-      if (receipt)
-        await tx.unsafe(
-          'DELETE FROM student_portal.operation_receipt WHERE idempotency_key=$1 AND actor_id=$2',
-          [command.idempotencyKey, receiptActor],
-        );
+      const replay = await replayReceiptV1(
+        tx,
+        store,
+        command.idempotencyKey,
+        receiptActor,
+        digest,
+        now,
+        'student-portal-session-idempotency-conflict',
+      );
+      if (replay) return replay;
       const snapshot = await this.revocationScope(tx, scope);
       if (snapshot.version !== command.expectedVersion)
         throw new Error('student-portal-session-version-conflict');
@@ -167,7 +168,7 @@ export class SessionServiceV1 {
         requestDigest: digest,
         operationId,
         version,
-        expiresAt: new Date(now.getTime() + 86_400_000).toISOString(),
+        expiresAt: receiptExpiresAtV1(now),
       });
       return { operationId, version };
     });

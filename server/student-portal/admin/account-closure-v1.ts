@@ -3,9 +3,11 @@ import {
   type AdminReadQueryV2,
 } from '../../../shared/student-portal-contracts/admin-read-v2';
 import type { AdminCommandV1 } from '../../../shared/student-portal-contracts/admin-v1';
-import type {
-  StudentPortalPostgresQueryV1,
-  StudentPortalPostgresSqlV1,
+import {
+  receiptExpiresAtV1,
+  replayReceiptV1,
+  type StudentPortalPostgresQueryV1,
+  type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
 import { authNowV1, authTransactionV1 } from '../auth/transaction-v1';
 import { adminDigestV1 } from './common-v1';
@@ -90,17 +92,16 @@ export async function closeUnusedAccountV1(
     const now = await authNowV1(tx);
     const digest = adminDigestV1(command);
     const receiptActor = `account-close:${actor}`;
-    const receipt = await store.readIdempotency(command.idempotencyKey, receiptActor);
-    if (receipt && Date.parse(receipt.expiresAt) > now.getTime()) {
-      if (receipt.requestDigest !== digest)
-        throw new Error('student-portal-account-close-conflict');
-      return { operationId: receipt.operationId, version: receipt.version };
-    }
-    if (receipt)
-      await tx.unsafe(
-        'DELETE FROM student_portal.operation_receipt WHERE idempotency_key=$1 AND actor_id=$2',
-        [command.idempotencyKey, receiptActor],
-      );
+    const replay = await replayReceiptV1(
+      tx,
+      store,
+      command.idempotencyKey,
+      receiptActor,
+      digest,
+      now,
+      'student-portal-account-close-conflict',
+    );
+    if (replay) return replay;
     const accountId = command.accountId.toLowerCase();
     const closedAt = now.toISOString();
     const result = await store.closeUnusedAccountLink(accountId, command.expectedVersion, closedAt);
@@ -123,7 +124,7 @@ export async function closeUnusedAccountV1(
       requestDigest: digest,
       operationId,
       version: result.version,
-      expiresAt: new Date(now.getTime() + 86_400_000).toISOString(),
+      expiresAt: receiptExpiresAtV1(now),
     });
     return { operationId, version: result.version };
   });

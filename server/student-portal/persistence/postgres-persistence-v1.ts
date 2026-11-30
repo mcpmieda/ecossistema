@@ -860,3 +860,30 @@ export class StudentPortalPostgresPersistenceV1 implements PersistencePortV1 {
     return result[0] ? sessionFromRow(result[0]) : null;
   }
 }
+
+/** Until when an operation receipt answers a retry of the same request: one day. */
+export const receiptExpiresAtV1 = (now: Date) => new Date(now.getTime() + 86_400_000).toISOString();
+
+/** The stored answer to a retried command, or null when the command must run: no receipt, or an
+ * expired one (removed so the key can be used again). Another request under the key is refused. */
+export async function replayReceiptV1(
+  tx: StudentPortalPostgresQueryV1,
+  store: PortalTransactionV1,
+  key: string,
+  actor: string,
+  digest: string,
+  now: Date,
+  conflict: string,
+): Promise<{ operationId: string; version: number } | null> {
+  const receipt = await store.readIdempotency(key, actor);
+  if (!receipt) return null;
+  if (Date.parse(receipt.expiresAt) <= now.getTime()) {
+    await tx.unsafe(
+      'DELETE FROM student_portal.operation_receipt WHERE idempotency_key=$1 AND actor_id=$2',
+      [key, actor],
+    );
+    return null;
+  }
+  if (receipt.requestDigest !== digest) throw new Error(conflict);
+  return { operationId: receipt.operationId, version: receipt.version };
+}

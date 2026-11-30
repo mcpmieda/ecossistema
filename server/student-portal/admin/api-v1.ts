@@ -1,6 +1,10 @@
 import { closeUnusedAccountV1 } from './account-closure-v1';
-import { readSchoolCalendarV1, setSchoolCalendarV1 } from './school-calendar-v1';
-import { readSchoolBellsV1, setSchoolBellsV1 } from './school-bells-v1';
+import {
+  readSchoolBellsV1,
+  readSchoolCalendarV1,
+  setSchoolBellsV1,
+  setSchoolCalendarV1,
+} from './school-documents-v1';
 import { withAuditSqlV1 } from '../observability/audit-context-v1';
 import { z } from 'zod';
 import {
