@@ -115,6 +115,18 @@ describe('F9 — shell, isolamento e code splitting', () => {
     expect(shell).toContain('min-w-0');
     expect(shell).not.toContain('min-w-[1024px]');
   });
+
+  it('mantém o Desempenho em HeroUI e sem regra acadêmica nos widgets', () => {
+    const widgets = source(
+      'src/features/gradebook/performance/performance-dashboard-widgets-v5.tsx',
+    );
+
+    expect(
+      source('src/features/gradebook/performance/relational-performance-page-v2.tsx'),
+    ).not.toContain('<select');
+    expect(widgets).not.toContain('minimumApprovalMilli');
+    expect(widgets).not.toContain('valueMilli >=');
+  });
 });
 
 describe('F9 — privacidade, auth e transporte', () => {

@@ -121,6 +121,8 @@ describe('current Gradebook recovery catalog V1', () => {
       expect(portal).toContain(index);
     }
     expect(supplement).toContain('NOT a production migration');
+    expect(supplement).toContain('student-portal/0010_incremental_publication_v3.sql');
+    expect(supplement).toContain('CREATE INDEX IF NOT EXISTS');
   });
 
   it('keeps recovery V2 explicitly historical instead of relabeling old data as current', () => {

@@ -20,6 +20,13 @@ const cases = [
     expected: retired,
   },
   {
+    name: 'workspace-maintenance-v1',
+    path: 'operational-workspace',
+    handler: handleOperationalWorkspaceRequestV1,
+    body: { maintenanceVersion: 1, operation: 'teacher-state' },
+    expected: retired,
+  },
+  {
     name: 'performance-v1',
     path: 'performance',
     handler: handlePerformanceRequestV1,

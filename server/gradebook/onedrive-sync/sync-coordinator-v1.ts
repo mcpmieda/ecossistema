@@ -45,6 +45,7 @@ import {
 import type { LinkRefreshInputV1, LinkRefreshResultV1 } from './links/run-link-refresh-v1';
 import { WRITE_QUEUE_DEADLINE_CODE_V1, type ProcessWorkbookInputV1 } from './process-workbook-v1';
 import {
+  acknowledgedLinkWriteV1,
   DEFAULT_SYNC_SETTINGS_V1,
   expiredLeasesV1,
   filesToStartV1,
@@ -731,25 +732,9 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     );
   }
 
-  /**
-   * The refresh's own save changed only what the links keep, not the cells the grades are read
-   * from: a workbook of the grades already read at the version written over is not read again.
-   * A save that recalculated cells did change them (#1541): it is read as any other save.
-   */
   private acknowledgeLinkWrite(id: string, result: LinkRefreshResultV1): void {
-    if (result.recalc && result.recalc.cells > 0) return;
-    const before = result.seen?.hash ?? null;
-    const after = result.written?.hash ?? null;
-    if (!before || !after) return;
-    const file = this.file(id);
-    if (!file || file.removed || file.state !== 'idle') return;
-    if (file.hash !== before || file.processedHash !== before) return;
-    this.saveFile({
-      ...file,
-      hash: after,
-      processedHash: after,
-      modifiedAt: result.written?.modifiedAt ?? file.modifiedAt,
-    });
+    const next = acknowledgedLinkWriteV1(this.file(id), result);
+    if (next) this.saveFile(next);
   }
 
   /** Its files leave the list (a read in progress ends as removed); grades already written stay. */

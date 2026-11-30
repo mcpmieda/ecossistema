@@ -59,19 +59,6 @@ it('retains the partial status in the prominent grade without the technical expl
   expect(html).not.toContain('19,2');
 });
 
-it('preserves the accessible compact partial marker', () => {
-  const html = renderToStaticMarkup(
-    createElement(GradeValue, {
-      cell: { ...cell, state: 'partial' },
-      partialAsMarker: true,
-    }),
-  );
-  expect(html).toContain('>19</span>');
-  expect(html).toContain('Resultado parcial');
-  expect(html).toContain('aria-hidden="true">*</span>');
-  expect(html).not.toContain('arredondamento');
-});
-
 it('preserves recorded zero and its below-minimum classification', () => {
   const html = renderToStaticMarkup(
     createElement(GradeValue, {

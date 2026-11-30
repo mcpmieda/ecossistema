@@ -1,4 +1,5 @@
 import { schoolInstantOfV1, schoolIsoDateV1 } from '../../../shared/locale-format-v1';
+import type { LinkRefreshResultV1 } from './links/run-link-refresh-v1';
 
 /**
  * Pure rules of the Notas OneDrive sync. The coordinator (a Durable Object) stores this state
@@ -317,6 +318,30 @@ export function rereadFileV1(file: SyncFileV1, now: number): SyncFileV1 {
     dueAt: now,
     attempts: 0,
     rereading: true,
+  };
+}
+
+/**
+ * The refresh's own save changed only what the links keep, not the cells the grades are read
+ * from: a workbook of the grades already read at the version written over is not read again.
+ * A save that recalculated cells did change them (#1541): it is read as any other save.
+ * Returns the file to store, or null when nothing changes.
+ */
+export function acknowledgedLinkWriteV1(
+  file: SyncFileV1 | null,
+  result: LinkRefreshResultV1,
+): SyncFileV1 | null {
+  if (result.recalc && result.recalc.cells > 0) return null;
+  const before = result.seen?.hash ?? null;
+  const after = result.written?.hash ?? null;
+  if (!before || !after) return null;
+  if (!file || file.removed || file.state !== 'idle') return null;
+  if (file.hash !== before || file.processedHash !== before) return null;
+  return {
+    ...file,
+    hash: after,
+    processedHash: after,
+    modifiedAt: result.written?.modifiedAt ?? file.modifiedAt,
   };
 }
 

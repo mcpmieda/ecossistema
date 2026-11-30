@@ -6,6 +6,7 @@ import {
 } from '../../../server/gradebook/onedrive-sync/links/link-rules-v1';
 import type { LinkRefreshResultV1 } from '../../../server/gradebook/onedrive-sync/links/run-link-refresh-v1';
 import {
+  acknowledgedLinkWriteV1,
   DEFAULT_SYNC_SETTINGS_V1,
   newSyncFileV1,
   observeFileV1,
@@ -24,15 +25,15 @@ vi.mock('../../../server/gradebook/onedrive-sync/graph-drive-v1', async (importO
   ...graph,
 }));
 
-vi.mock('cloudflare:workers', () => ({
-  WorkerEntrypoint: class {
+vi.mock('cloudflare:workers', () => {
+  class Base {
     constructor(
       protected ctx: unknown,
       protected env: unknown,
     ) {}
-  },
-  DurableObject: class {},
-}));
+  }
+  return { WorkerEntrypoint: Base, DurableObject: Base };
+});
 
 const {
   default: worker,
@@ -459,15 +460,23 @@ describe('a coordinator left on older code after a deploy', () => {
   });
 });
 
-describe('database write line of the coordinator (issue #1426, 30)', () => {
-  type Line = { beginWrite(): Promise<string>; endWrite(token: string): void };
-  const line = (): Line => {
-    const proto = NotasSyncCoordinatorV1.prototype as unknown as Record<string, unknown>;
-    const self: Record<string, unknown> = { writer: null, writeQueue: [], writeWatch: null };
-    for (const name of ['beginWrite', 'endWrite', 'grantWriteV1', 'watchWriteTurnV1'])
-      self[name] = (proto[name] as (...args: unknown[]) => unknown).bind(self);
-    return self as unknown as Line;
+/** A real coordinator over a storage that only records the first word of each statement. */
+function coordinatorV1() {
+  const statements: string[] = [];
+  const exec = (query: string) => {
+    statements.push(query.trim().split(/\s/u)[0]!);
+    return { toArray: () => [] };
   };
+  const coordinator = new NotasSyncCoordinatorV1(
+    { storage: { sql: { exec } } } as unknown as DurableObjectState,
+    {} as ConstructorParameters<typeof NotasSyncCoordinatorV1>[1],
+  );
+  statements.length = 0;
+  return { coordinator, statements };
+}
+
+describe('database write line of the coordinator (issue #1426, 30)', () => {
+  const line = () => coordinatorV1().coordinator;
 
   it('hands the turn in order and nobody cuts in between', async () => {
     const coordinator = line();
@@ -516,19 +525,6 @@ describe('database write line of the coordinator (issue #1426, 30)', () => {
 });
 
 describe('a teacher workbook written by the links refresh (#1541)', () => {
-  type Ack = { acknowledgeLinkWrite(id: string, result: LinkRefreshResultV1): void };
-  const coordinator = (file: SyncFileV1 | null) => {
-    const saved: SyncFileV1[] = [];
-    const proto = NotasSyncCoordinatorV1.prototype as unknown as Record<string, unknown>;
-    const self: Record<string, unknown> = {
-      file: () => file,
-      saveFile: (next: SyncFileV1) => saved.push(next),
-    };
-    self.acknowledgeLinkWrite = (
-      proto.acknowledgeLinkWrite as (...args: unknown[]) => unknown
-    ).bind(self);
-    return { ack: self as unknown as Ack, saved };
-  };
   const written = (writtenHash: string | null): LinkRefreshResultV1 => ({
     outcome: 'written',
     code: null,
@@ -555,14 +551,16 @@ describe('a teacher workbook written by the links refresh (#1541)', () => {
   });
 
   it('is not read again when its grades were already read at the version written over', () => {
-    const { ack, saved } = coordinator(read());
-    ack.acknowledgeLinkWrite('w1', written('h2'));
-    expect(saved).toEqual([
-      expect.objectContaining({ hash: 'h2', processedHash: 'h2', modifiedAt: 't2', state: 'idle' }),
-    ]);
+    const saved = acknowledgedLinkWriteV1(read(), written('h2'));
+    expect(saved).toMatchObject({
+      hash: 'h2',
+      processedHash: 'h2',
+      modifiedAt: 't2',
+      state: 'idle',
+    });
     // The save OneDrive then reports is the one already accounted for.
     const after = { ...observed, modifiedAt: 't2', hash: 'h2' };
-    expect(observeFileV1(saved[0]!, after, 0)).toMatchObject({ state: 'idle' });
+    expect(observeFileV1(saved!, after, 0)).toMatchObject({ state: 'idle' });
   });
 
   it('is read as usual in any other case', () => {
@@ -571,36 +569,25 @@ describe('a teacher workbook written by the links refresh (#1541)', () => {
       read({ state: 'pending' }),
       read({ removed: true }),
       null,
-    ]) {
-      const { ack, saved } = coordinator(file);
-      ack.acknowledgeLinkWrite('w1', written('h2'));
-      expect(saved).toEqual([]);
-    }
-    const { ack, saved } = coordinator(read());
-    ack.acknowledgeLinkWrite('w1', written(null));
-    expect(saved).toEqual([]);
+    ])
+      expect(acknowledgedLinkWriteV1(file, written('h2'))).toBeNull();
+    expect(acknowledgedLinkWriteV1(read(), written(null))).toBeNull();
   });
 
   it('is read again when the refresh recalculated cells the grades are read from', () => {
     const recalc = (cells: number) => ({ cells, skipped: 0, mismatches: 0, note: null });
-    const { ack, saved } = coordinator(read());
-    ack.acknowledgeLinkWrite('w1', { ...written('h2'), recalc: recalc(40) });
-    expect(saved).toEqual([]);
+    expect(acknowledgedLinkWriteV1(read(), { ...written('h2'), recalc: recalc(40) })).toBeNull();
     // Recalculation on, but nothing to write: the save is still the links' own.
-    const quiet = coordinator(read());
-    quiet.ack.acknowledgeLinkWrite('w1', { ...written('h2'), recalc: recalc(0) });
-    expect(quiet.saved).toEqual([expect.objectContaining({ processedHash: 'h2' })]);
+    expect(acknowledgedLinkWriteV1(read(), { ...written('h2'), recalc: recalc(0) })).toMatchObject({
+      processedHash: 'h2',
+    });
   });
 });
 
 describe('records of workbooks with links that left (audit BD-013)', () => {
   const coordinator = () => {
-    const statements: string[] = [];
-    const proto = NotasSyncCoordinatorV1.prototype as unknown as Record<string, unknown>;
-    const self = {
-      ctx: { storage: { sql: { exec: (query: string) => statements.push(query.split(' ')[0]!) } } },
-    };
-    const save = (proto.saveLinkFile as (file: LinkFileV1) => void).bind(self);
+    const { coordinator, statements } = coordinatorV1();
+    const save = (file: LinkFileV1) => coordinator['saveLinkFile'](file);
     return { save, statements };
   };
   const link = newLinkFileV1(

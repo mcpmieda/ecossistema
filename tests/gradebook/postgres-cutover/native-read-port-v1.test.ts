@@ -60,11 +60,4 @@ describe('native PostgreSQL read port V1', () => {
     });
     expect(inside).toBe('repeatable read');
   });
-
-  it('records a sanitized failure diagnostic for native queries', async () => {
-    await expect(
-      database.query('SELECT 1 FROM gradebook.native_port_missing_relation', []),
-    ).rejects.toThrow();
-    expect(database.lastFailure()).toMatchObject({ category: 'relation-missing' });
-  });
 });

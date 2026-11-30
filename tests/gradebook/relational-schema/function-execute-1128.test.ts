@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest';
 
 const root = 'migrations/gradebook-simplified/';
 const migration = readFileSync(root + '0014_function_execute_hardening_v1.sql', 'utf8');
@@ -12,6 +12,7 @@ const signatures = [
   'gradebook.validar_nota_vinculo()',
 ];
 const functionList = signatures.join(', ');
+let template: PGlite;
 let pg: PGlite;
 
 async function publicExecute() {
@@ -47,8 +48,9 @@ async function preservedCatalog() {
   ).rows;
 }
 
-beforeEach(async () => {
-  pg = new PGlite();
+// The schema is built once; each case starts from its own clone (roles and ACLs included).
+beforeAll(async () => {
+  pg = template = new PGlite();
   await pg.exec(readFileSync(root + '0001_current_schema.sql', 'utf8'));
   await pg.exec(`
     CREATE ROLE anon NOLOGIN NOSUPERUSER NOBYPASSRLS;
@@ -91,10 +93,18 @@ beforeEach(async () => {
     INSERT INTO gradebook.nota (instrumento_id,aluno_id,valor) VALUES (1,1,0);
     INSERT INTO gradebook.fechamento (oferta_id,aluno_id,am1_fonte) VALUES (1,1,9000);
   `);
-}, 30_000);
+}, 60_000);
+
+beforeEach(async () => {
+  pg = (await template.clone()) as PGlite;
+});
 
 afterEach(async () => {
   await pg?.close();
+});
+
+afterAll(async () => {
+  await template?.close();
 });
 
 it('proves observed PUBLIC true -> false without changing definitions, triggers, schema/table ACLs, defaults or facts', async () => {

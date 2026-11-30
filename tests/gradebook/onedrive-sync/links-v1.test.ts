@@ -71,6 +71,7 @@ import {
   xlsbFormulaRefsV1,
 } from '../../../server/gradebook/onedrive-sync/links/formula-references-v1';
 import { loadRealSheetJsV1 } from '../fixtures/sheetjs-real-v1';
+import { syntheticGraphEnvV1 } from './graph-env-fixture-v1';
 
 /* ------------------------------------------------------------------ synthetic packages */
 
@@ -1242,31 +1243,6 @@ describe('links refresh run', () => {
 /* ------------------------------------------------------------------ Graph upload */
 
 describe('graphReplaceWorkbookV1', () => {
-  async function env() {
-    const pair = await crypto.subtle.generateKey(
-      {
-        name: 'RSASSA-PKCS1-v1_5',
-        modulusLength: 2048,
-        publicExponent: new Uint8Array([1, 0, 1]),
-        hash: 'SHA-256',
-      },
-      true,
-      ['sign', 'verify'],
-    );
-    const base64 = Buffer.from(
-      new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey)),
-    ).toString('base64');
-    return {
-      TENANT_ID: '00000000-0000-4000-8000-000000000001',
-      GRAPH_CLIENT_ID: '00000000-0000-4000-8000-000000000002',
-      GRAPH_CREDENTIAL_A: JSON.stringify({
-        privateKeyPkcs8: `-----BEGIN PRIVATE KEY-----\n${base64}\n-----END PRIVATE KEY-----`,
-        certificateThumbprint: 'synthetic-thumbprint-value',
-        keyId: crypto.randomUUID(),
-        createdAt: '2026-01-01T00:00:00.000Z',
-      }),
-    };
-  }
   const UPLOAD =
     'https://synthetic-my.sharepoint.com/personal/escola/_api/v2.0/uploadSession?guid=1';
 
@@ -1300,7 +1276,9 @@ describe('graphReplaceWorkbookV1', () => {
           file: { hashes: { quickXorHash: 'h8' } },
         }),
     );
-    expect(await graphReplaceWorkbookV1(await env(), input, mock.dependencies)).toEqual({
+    expect(
+      await graphReplaceWorkbookV1(await syntheticGraphEnvV1(), input, mock.dependencies),
+    ).toEqual({
       outcome: 'written',
       eTag: '"{ITEM},8"',
       quickXorHash: 'h8',
@@ -1317,21 +1295,27 @@ describe('graphReplaceWorkbookV1', () => {
       () => new Response(null, { status: 412 }),
       () => new Response(null),
     );
-    expect(await graphReplaceWorkbookV1(await env(), input, changed.dependencies)).toEqual({
+    expect(
+      await graphReplaceWorkbookV1(await syntheticGraphEnvV1(), input, changed.dependencies),
+    ).toEqual({
       outcome: 'changed',
     });
     const openAtSession = graph(
       () => new Response(null, { status: 423 }),
       () => new Response(null),
     );
-    expect(await graphReplaceWorkbookV1(await env(), input, openAtSession.dependencies)).toEqual({
+    expect(
+      await graphReplaceWorkbookV1(await syntheticGraphEnvV1(), input, openAtSession.dependencies),
+    ).toEqual({
       outcome: 'locked',
     });
     const openAtUpload = graph(
       () => Response.json({ uploadUrl: UPLOAD }),
       () => new Response(null, { status: 423 }),
     );
-    expect(await graphReplaceWorkbookV1(await env(), input, openAtUpload.dependencies)).toEqual({
+    expect(
+      await graphReplaceWorkbookV1(await syntheticGraphEnvV1(), input, openAtUpload.dependencies),
+    ).toEqual({
       outcome: 'locked',
     });
     expect(openAtUpload.calls.at(-1)).toMatchObject({ method: 'DELETE', url: UPLOAD });
@@ -1342,7 +1326,9 @@ describe('graphReplaceWorkbookV1', () => {
       () => Response.json({ uploadUrl: 'https://evil.example/upload' }),
       () => new Response(null),
     );
-    await expect(graphReplaceWorkbookV1(await env(), input, mock.dependencies)).rejects.toThrow();
+    await expect(
+      graphReplaceWorkbookV1(await syntheticGraphEnvV1(), input, mock.dependencies),
+    ).rejects.toThrow();
     expect(mock.calls.some((call) => call.method === 'PUT')).toBe(false);
   });
 
@@ -1351,13 +1337,17 @@ describe('graphReplaceWorkbookV1', () => {
       () => Response.json({ uploadUrl: UPLOAD }),
       () => new Response(null),
     );
-    expect(await graphProbeLockV1(await env(), input, free.dependencies)).toBe('free');
+    expect(await graphProbeLockV1(await syntheticGraphEnvV1(), input, free.dependencies)).toBe(
+      'free',
+    );
     expect(free.calls.map((call) => call.method)).toEqual(['POST', 'DELETE']);
     const open = graph(
       () => new Response(null, { status: 423 }),
       () => new Response(null),
     );
-    expect(await graphProbeLockV1(await env(), input, open.dependencies)).toBe('locked');
+    expect(await graphProbeLockV1(await syntheticGraphEnvV1(), input, open.dependencies)).toBe(
+      'locked',
+    );
   });
 });
 
