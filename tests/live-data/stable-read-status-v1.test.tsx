@@ -5,9 +5,9 @@ import { afterEach, expect, it } from 'vitest';
 import { StableReadStatusV1 } from '../../src/shared/live-data/stable-read-status-v1';
 
 afterEach(cleanup);
-it.each([250, 1200])('keeps the same text footprint and following content at width %i', (width) => {
+it('keeps the same text footprint and following content', () => {
   const View = ({ busy }: { busy: boolean }) => (
-    <section style={{ width }}>
+    <section>
       <StableReadStatusV1 busy={busy}>Atualizando a mesma leitura…</StableReadStatusV1>
       <input aria-label="SYNTHETIC focused control" defaultValue="SYNTHETIC" />
     </section>

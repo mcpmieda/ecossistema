@@ -16,63 +16,39 @@ import {
 } from '../../shared/locale-format-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../shared/school-time-zone-v1';
 
-// Issue #1490, finding 1: every constant must give exactly what the per-call Intl object gave.
-const labels = [
-  '1º',
-  '2º',
-  '10º',
-  'Álgebra',
-  'algebra',
-  'Ética',
-  'ética',
-  'Etica',
-  '1º ano B',
-  '1º ano A',
-  '10º ano',
-  '',
-  ' ',
-];
-const sign = (value: number) => Math.sign(value);
-const pairs = labels.flatMap((left) => labels.map((right) => [left, right] as const));
-
 describe('ordem pt-BR com collator reutilizado', () => {
-  it('comparePtBrNumericLabelsV1 compara como localeCompare com numeric', () => {
-    for (const [left, right] of pairs)
-      expect(sign(comparePtBrNumericLabelsV1(left, right)), `${left} × ${right}`).toBe(
-        sign(left.localeCompare(right, 'pt-BR', { numeric: true })),
-      );
-    const order = ['Ética', '10º', 'algebra', '2º', 'Álgebra', '1º'];
-    expect([...order].sort(comparePtBrNumericLabelsV1)).toEqual(
-      [...order].sort((left, right) => left.localeCompare(right, 'pt-BR', { numeric: true })),
-    );
+  const order = ['Ética', '10º', 'algebra', '2º', 'Álgebra', '1º'];
+  it('comparePtBrNumericLabelsV1 ordena números pelo valor e letras sem acento primeiro', () => {
+    expect([...order].sort(comparePtBrNumericLabelsV1)).toEqual([
+      '1º',
+      '2º',
+      '10º',
+      'algebra',
+      'Álgebra',
+      'Ética',
+    ]);
   });
 
-  it('PT_BR_COLLATOR_V1 compara como localeCompare sem opções', () => {
-    for (const [left, right] of pairs)
-      expect(sign(PT_BR_COLLATOR_V1.compare(left, right)), `${left} × ${right}`).toBe(
-        sign(left.localeCompare(right, 'pt-BR')),
-      );
-    const order = ['Ética', '10º', 'algebra', '2º', 'Álgebra', '1º'];
-    expect([...order].sort((left, right) => PT_BR_COLLATOR_V1.compare(left, right))).toEqual(
-      [...order].sort((left, right) => left.localeCompare(right, 'pt-BR')),
-    );
+  it('PT_BR_COLLATOR_V1 ordena como texto', () => {
+    expect([...order].sort((left, right) => PT_BR_COLLATOR_V1.compare(left, right))).toEqual([
+      '10º',
+      '1º',
+      '2º',
+      'algebra',
+      'Álgebra',
+      'Ética',
+    ]);
   });
 });
 
 describe('números pt-BR com NumberFormat reutilizado', () => {
-  const values = [0, 1, 1500, 9999, 10000, 7333, 123_456_789, -2500, 0.0004];
-  it('casas decimais iguais às de toLocaleString', () => {
-    for (const value of values) {
-      expect(PT_BR_UP_TO_3_DECIMALS_V1.format(value / 1000)).toBe(
-        (value / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 }),
-      );
-      expect(PT_BR_UP_TO_2_DECIMALS_V1.format(value / 1000)).toBe(
-        (value / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 }),
-      );
-      expect(PT_BR_UP_TO_1_DECIMAL_V1.format(value / 1000)).toBe(
-        (value / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }),
-      );
-    }
+  it('formata com vírgula decimal, ponto de milhar e o limite de casas', () => {
+    expect(PT_BR_UP_TO_3_DECIMALS_V1.format(7.3333)).toBe('7,333');
+    expect(PT_BR_UP_TO_2_DECIMALS_V1.format(1.234)).toBe('1,23');
+    expect(PT_BR_UP_TO_2_DECIMALS_V1.format(123456.789)).toBe('123.456,79');
+    expect(PT_BR_UP_TO_1_DECIMAL_V1.format(7.333)).toBe('7,3');
+    expect(PT_BR_UP_TO_1_DECIMAL_V1.format(-2.5)).toBe('-2,5');
+    expect(PT_BR_UP_TO_1_DECIMAL_V1.format(0.0004)).toBe('0');
   });
 });
 

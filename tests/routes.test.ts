@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { PLATFORM_CAPABILITIES } from '../shared/platform-contract';
 import { onRequest } from '../functions/[[path]]';

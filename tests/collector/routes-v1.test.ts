@@ -1,8 +1,7 @@
 // @vitest-environment node
 import { webcrypto } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
-import { readFile, mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { beforeAll, beforeEach, afterAll, describe, it, expect, vi } from 'vitest';
 import type { RuntimeEnv } from '../../server/env';
 import {
@@ -208,16 +207,6 @@ async function fixture() {
     expect(html).not.toContain(pair.pollToken);
     // Nothing to type and nothing to tick: one button.
     expect(html).not.toMatch(/type="(text|checkbox)"/u);
-    if (process.env.COLLECTOR_RENDER_QA) {
-      const directory = process.env.COLLECTOR_RENDER_QA;
-      await mkdir(directory, { recursive: true });
-      await writeFile(join(directory, 'confirmation.html'), html, 'utf8');
-      await writeFile(
-        join(directory, 'style.css'),
-        await (await request('/frequency-collector/style.css')).text(),
-        'utf8',
-      );
-    }
     const setCookie = page.headers.get('Set-Cookie')!;
     expect(setCookie).toMatch(
       /^__Host-collector_confirm=[A-Za-z0-9_-]+;.*HttpOnly; Secure; SameSite=Strict; Max-Age=600/u,

@@ -110,8 +110,8 @@ it('keeps absent data unknown while the first read is pending', async () => {
   expect(readHealth.mock.calls[0]![1]?.signal?.aborted).toBe(true);
 });
 
-it.each(['area.saude'])('does not read monitoring without %s', async (capability) => {
-  render(page(CAPABILITIES.filter((item) => item !== capability)));
+it('does not read monitoring without area.saude', async () => {
+  render(page(CAPABILITIES.filter((item) => item !== 'area.saude')));
   await flush();
   expect(screen.getByRole('status').textContent).toBe('Acesso ao monitoramento não autorizado.');
   expect(readHealth).not.toHaveBeenCalled();
