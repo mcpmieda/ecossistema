@@ -107,6 +107,13 @@ function ClassWork() {
     }
   };
   const allBooks = students.flatMap((item) => item.books);
+  const tick = (copyId: number, on: boolean) =>
+    setMarked((all) => {
+      const next = new Set(all);
+      if (on) next.add(copyId);
+      else next.delete(copyId);
+      return next;
+    });
 
   return (
     <Card className="lib-card">
@@ -202,47 +209,48 @@ function ClassWork() {
                   {item.name}
                   {item.left && <span className="text-danger"> · saiu</span>}
                 </button>
-                {data.kit.map((title) => {
-                  const book = item.books.find((entry) => entry.titleId === title.id);
-                  if (!book)
-                    return (
-                      <span key={title.id} className="text-muted">
-                        —
-                      </span>
-                    );
-                  return returning ? (
-                    <Checkbox
-                      key={title.id}
-                      aria-label={`Devolver ${book.code}`}
-                      isSelected={marked.has(book.copyId)}
-                      onChange={(on) =>
-                        setMarked((all) => {
-                          const copy = new Set(all);
-                          if (on) copy.add(book.copyId);
-                          else copy.delete(book.copyId);
-                          return copy;
-                        })
-                      }
-                    >
-                      <Checkbox.Content>
-                        <Checkbox.Control>
-                          <Checkbox.Indicator />
-                        </Checkbox.Control>
-                        <span className="font-mono text-xs">{book.code}</span>
-                      </Checkbox.Content>
-                    </Checkbox>
-                  ) : (
-                    <button key={title.id} type="button" onClick={() => openCopy(book.code)}>
-                      <Chip
-                        size="sm"
-                        variant="soft"
-                        color={book.status === 'perdido' ? 'danger' : 'success'}
+                {returning ? (
+                  // Returning: every copy the student has, kit or not, can be ticked.
+                  <span className="lib-class__all">
+                    {item.books.length === 0 && <span className="text-muted">—</span>}
+                    {item.books.map((book) => (
+                      <Checkbox
+                        key={book.copyId}
+                        aria-label={`Devolver ${book.code}`}
+                        isSelected={marked.has(book.copyId)}
+                        onChange={(on) => tick(book.copyId, on)}
                       >
-                        {book.code}
-                      </Chip>
-                    </button>
-                  );
-                })}
+                        <Checkbox.Content>
+                          <Checkbox.Control>
+                            <Checkbox.Indicator />
+                          </Checkbox.Control>
+                          <span className="font-mono text-xs">{book.code}</span>
+                        </Checkbox.Content>
+                      </Checkbox>
+                    ))}
+                  </span>
+                ) : (
+                  data.kit.map((title) => {
+                    const book = item.books.find((entry) => entry.titleId === title.id);
+                    if (!book)
+                      return (
+                        <span key={title.id} className="text-muted">
+                          —
+                        </span>
+                      );
+                    return (
+                      <button key={title.id} type="button" onClick={() => openCopy(book.code)}>
+                        <Chip
+                          size="sm"
+                          variant="soft"
+                          color={book.status === 'perdido' ? 'danger' : 'success'}
+                        >
+                          {book.code}
+                        </Chip>
+                      </button>
+                    );
+                  })
+                )}
               </div>
             ))}
           </div>

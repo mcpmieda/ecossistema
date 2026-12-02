@@ -143,6 +143,7 @@ function useCreateTitle() {
   const [genres, setGenres] = useState<Named[]>(lists.genres);
   const set = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
   const creator = useCreateTitle();
+  const [savedId, setSavedId] = useState<number | null>(null);
 
   useEffect(() => setGenres(lists.genres), [lists.genres]);
   useEffect(() => {
@@ -235,11 +236,22 @@ function useCreateTitle() {
       return setProblem('A quantidade vai de 1 a 500.');
     setBusy(true);
     try {
-      let id = title?.id ?? null;
-      if (title) await api(`titles/${title.id}`, { method: 'PUT', body: input });
-      else id = await creator.create(input);
+      // Book saved but cover not: only the cover is sent again, never a second book.
+      let id = savedId ?? title?.id ?? null;
+      if (savedId === null) {
+        if (title) await api(`titles/${title.id}`, { method: 'PUT', body: input });
+        else id = await creator.create(input);
+      }
       if (id === null) return;
-      if (cover && id) await uploadPhoto(cover, id, { cover: true }).catch(() => undefined);
+      if (cover) {
+        try {
+          await uploadPhoto(cover, id, { cover: true });
+        } catch (error) {
+          setSavedId(id);
+          changed();
+          return setProblem('Livro salvo. A capa não foi enviada: ' + errorText(error));
+        }
+      }
       changed();
       onSaved(id);
     } catch (error) {
@@ -502,8 +514,13 @@ function useCreateTitle() {
             <Button variant="secondary" isDisabled={busy} onPress={onClose}>
               Cancelar
             </Button>
+            {savedId !== null && (
+              <Button variant="ghost" onPress={() => onSaved(savedId)}>
+                Seguir sem a capa
+              </Button>
+            )}
             <Button variant="primary" isPending={busy} onPress={() => void save()}>
-              Salvar
+              {savedId === null ? 'Salvar' : 'Enviar a capa de novo'}
             </Button>
           </Modal.Footer>
         </Modal.Dialog>

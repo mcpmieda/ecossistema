@@ -473,3 +473,10 @@ button.lib-row:hover {
     padding-inline: 0.75rem;
   }
 }
+
+.lib-class__all {
+  grid-column: 3 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
