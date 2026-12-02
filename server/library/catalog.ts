@@ -19,6 +19,7 @@ import {
   Refusal,
   rows,
   STUDENTS,
+  text,
   type Db,
   type Tx,
   type Param,
@@ -38,7 +39,7 @@ const TITLE_FROM = `library.title t LEFT JOIN library.subject s ON s.id = t.subj
 const titleRow = (row: Row): TitleRow => ({
   id: Number(row.id),
   kind: row.kind as Kind,
-  name: String(row.name),
+  name: text(row.name),
   authors: (row.authors as string[] | null) ?? [],
   subject: (row.subject as string | null) ?? null,
   grade: row.grade === null ? null : Number(row.grade),
@@ -120,7 +121,7 @@ export async function copyRows(db: Db, where: string, params: Param[]): Promise<
   );
   return found.map((row) => ({
     id: Number(row.id),
-    code: String(row.code),
+    code: text(row.code),
     status: row.status as CopyRow['status'],
     condition: (row.condition as CopyRow['condition']) ?? null,
     place: (row.place as string | null) ?? null,
@@ -134,11 +135,11 @@ export const holderOf = (row: Row): Holder | null =>
     : {
         loanId: Number(row.loan_id),
         person: row.teacher_oid
-          ? { type: 'teacher', id: String(row.teacher_oid) }
-          : { type: 'student', id: String(row.student_uid) },
-        name: String(row.holder ?? 'SEM CADASTRO NA RELAÇÃO'),
+          ? { type: 'teacher', id: text(row.teacher_oid) }
+          : { type: 'student', id: text(row.student_uid) },
+        name: text(row.holder ?? 'SEM CADASTRO NA RELAÇÃO'),
         group: (row.holder_group as string | null) ?? null,
-        outOn: String(row.out_on),
+        outOn: text(row.out_on),
         dueOn: (row.due_on as string | null) ?? null,
       };
 
@@ -185,8 +186,8 @@ export async function inventoryCopies(db: Db, placeId: number | null) {
   );
   return found.map((row) => ({
     id: Number(row.id),
-    code: String(row.code),
-    title: String(row.title),
+    code: text(row.code),
+    title: text(row.title),
     status: row.status as CopyRow['status'],
     condition: (row.condition as CopyRow['condition']) ?? null,
     out: row.out === 1,
@@ -224,7 +225,7 @@ export async function getTitle(db: Db, id: number): Promise<TitleDetail> {
     year: number(row.year),
     volume: (row.volume as string | null) ?? null,
     isbn: (row.isbn as string | null) ?? null,
-    genres: genres.map((genre) => ({ id: Number(genre.id), name: String(genre.name) })),
+    genres: genres.map((genre) => ({ id: Number(genre.id), name: text(genre.name) })),
     placeId: number(row.place_id),
     subjectId: number(row.subject_id),
     cycleStart: number(row.cycle_start),
@@ -461,8 +462,8 @@ export async function lists(db: Db): Promise<Lists> {
   ]);
   const named = (row: Row): Named => ({
     id: Number(row.id),
-    name: String(row.name),
-    ...(row.code ? { code: String(row.code) } : {}),
+    name: text(row.name),
+    ...(row.code ? { code: text(row.code) } : {}),
     ...(row.parent_id === undefined
       ? {}
       : { parentId: row.parent_id === null ? null : Number(row.parent_id) }),
@@ -473,61 +474,66 @@ export async function lists(db: Db): Promise<Lists> {
 const LIST_TABLES = { genres: 'genre', places: 'place', subjects: 'subject' } as const;
 export type ListName = keyof typeof LIST_TABLES;
 
-/** Adds or renames a genre, place or subject. A subject's code is fixed once a book uses it. */
+type ListInput = { name: string; code?: string; parentId?: number | null };
+
+/** A subject's code goes on the labels: fixed once a book uses it. */
+async function saveSubject(db: Db, id: number | null, input: ListInput) {
+  const code = (input.code ?? '').trim().toUpperCase();
+  if (!/^[A-Z]{2,5}$/u.test(code) || code === 'LIT')
+    throw new Refusal(400, 'A sigla tem de 2 a 5 letras e não pode ser LIT.');
+  if (!id) {
+    await db.executeNative('INSERT INTO library.subject (name, code) VALUES ($1, $2)', [
+      input.name,
+      code,
+    ]);
+    return;
+  }
+  const used = await one(
+    db,
+    `SELECT 1 FROM library.title t JOIN library.subject s ON s.id = t.subject_id
+     WHERE s.id = $1 AND s.code <> $2`,
+    [id, code],
+  );
+  if (used) throw new Refusal(409, 'A sigla já está nas etiquetas e não pode mudar.');
+  await db.executeNative('UPDATE library.subject SET name = $2, code = $3 WHERE id = $1', [
+    id,
+    input.name,
+    code,
+  ]);
+}
+
+async function savePlace(db: Db, id: number | null, input: ListInput) {
+  if (id && input.parentId === id) throw new Refusal(400, 'Um local não fica dentro dele mesmo.');
+  if (id)
+    await db.executeNative('UPDATE library.place SET name = $2, parent_id = $3 WHERE id = $1', [
+      id,
+      input.name,
+      input.parentId ?? null,
+    ]);
+  else
+    await db.executeNative('INSERT INTO library.place (name, parent_id) VALUES ($1, $2)', [
+      input.name,
+      input.parentId ?? null,
+    ]);
+}
+
+async function saveGenre(db: Db, id: number | null, input: ListInput) {
+  if (id)
+    await db.executeNative('UPDATE library.genre SET name = $2 WHERE id = $1', [id, input.name]);
+  else await db.executeNative('INSERT INTO library.genre (name) VALUES ($1)', [input.name]);
+}
+
+const SAVE_LIST = { subjects: saveSubject, places: savePlace, genres: saveGenre };
+
+/** Adds or renames a genre, place or subject. */
 export async function saveListItem(
   db: Db,
   list: ListName,
   id: number | null,
-  input: { name: string; code?: string; parentId?: number | null },
+  input: ListInput,
 ): Promise<void> {
-  const table = LIST_TABLES[list];
   try {
-    if (list === 'subjects') {
-      const code = (input.code ?? '').trim().toUpperCase();
-      if (!/^[A-Z]{2,5}$/u.test(code) || code === 'LIT')
-        throw new Refusal(400, 'A sigla tem de 2 a 5 letras e não pode ser LIT.');
-      if (id) {
-        const used = await one(
-          db,
-          `SELECT 1 FROM library.title t JOIN library.subject s ON s.id = t.subject_id
-           WHERE s.id = $1 AND s.code <> $2`,
-          [id, code],
-        );
-        if (used) throw new Refusal(409, 'A sigla já está nas etiquetas e não pode mudar.');
-        await db.executeNative('UPDATE library.subject SET name = $2, code = $3 WHERE id = $1', [
-          id,
-          input.name,
-          code,
-        ]);
-      } else
-        await db.executeNative('INSERT INTO library.subject (name, code) VALUES ($1, $2)', [
-          input.name,
-          code,
-        ]);
-      return;
-    }
-    if (list === 'places') {
-      if (id && input.parentId === id)
-        throw new Refusal(400, 'Um local não fica dentro dele mesmo.');
-      if (id)
-        await db.executeNative('UPDATE library.place SET name = $2, parent_id = $3 WHERE id = $1', [
-          id,
-          input.name,
-          input.parentId ?? null,
-        ]);
-      else
-        await db.executeNative('INSERT INTO library.place (name, parent_id) VALUES ($1, $2)', [
-          input.name,
-          input.parentId ?? null,
-        ]);
-      return;
-    }
-    if (id)
-      await db.executeNative(`UPDATE library.${table} SET name = $2 WHERE id = $1`, [
-        id,
-        input.name,
-      ]);
-    else await db.executeNative(`INSERT INTO library.${table} (name) VALUES ($1)`, [input.name]);
+    await SAVE_LIST[list](db, id, input);
   } catch (error) {
     if ((error as { code?: string }).code === '23505')
       throw new Refusal(409, 'Já existe um cadastro com esse nome ou sigla.');

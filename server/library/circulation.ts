@@ -45,9 +45,28 @@ const closeLoan = (db: Tx, loanId: number, actor: string) =>
  * someone else is refused with that person's name, unless the librarian confirmed: then it is
  * returned first. A copy that had "sumiu" is evidently back.
  */
+type LendInput = { copyIds: number[]; dueOn?: string | null; note?: string; replace?: boolean };
+
+/** The refusals before a loan: missing books, textbooks to a teacher, the date, someone else's book. */
+function checkLend(copies: Locked[], input: LendInput, borrower: Borrower) {
+  if (copies.length !== input.copyIds.length)
+    throw new Refusal(404, 'Algum livro não existe mais. Atualize a tela.');
+  if (borrower.teacherOid && copies.some((copy) => copy.kind === 'did'))
+    throw new Refusal(400, 'Livro didático é entregue só a alunos.');
+  if (copies.some((copy) => copy.kind === 'lit') && !input.dueOn)
+    throw new Refusal(400, 'Informe a data de devolução.');
+  if (input.dueOn && input.dueOn < today())
+    throw new Refusal(400, 'A data de devolução já passou.');
+  const busy = copies.filter((copy) => copy.loan_id !== null && copy.same !== 1);
+  if (busy.length && !input.replace)
+    throw new Refusal(409, 'Livro ainda com outra pessoa.', {
+      holders: busy.map((copy) => ({ code: copy.code, name: copy.holder })),
+    });
+}
+
 export async function lend(
   db: Db,
-  input: { copyIds: number[]; dueOn?: string | null; note?: string; replace?: boolean },
+  input: LendInput,
   borrower: Borrower,
   actor: string,
 ): Promise<void> {
@@ -55,19 +74,7 @@ export async function lend(
     throw new Refusal(404, 'Professor não encontrado.');
   await db.transaction(async (tx) => {
     const copies = await lockCopies(tx, input.copyIds, borrower);
-    if (copies.length !== input.copyIds.length)
-      throw new Refusal(404, 'Algum livro não existe mais. Atualize a tela.');
-    if (borrower.teacherOid && copies.some((copy) => copy.kind === 'did'))
-      throw new Refusal(400, 'Livro didático é entregue só a alunos.');
-    const lit = copies.some((copy) => copy.kind === 'lit');
-    if (lit && !input.dueOn) throw new Refusal(400, 'Informe a data de devolução.');
-    if (input.dueOn && input.dueOn < today())
-      throw new Refusal(400, 'A data de devolução já passou.');
-    const busy = copies.filter((copy) => copy.loan_id !== null && copy.same !== 1);
-    if (busy.length && !input.replace)
-      throw new Refusal(409, 'Livro ainda com outra pessoa.', {
-        holders: busy.map((copy) => ({ code: copy.code, name: copy.holder })),
-      });
+    checkLend(copies, input, borrower);
     for (const copy of copies) {
       if (copy.same === 1 && copy.loan_id !== null) continue;
       if (copy.loan_id !== null) await closeLoan(tx, Number(copy.loan_id), actor);

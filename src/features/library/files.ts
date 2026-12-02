@@ -1,3 +1,4 @@
+import { scalarTextV1 } from '../../../shared/scalar-text-v1';
 import { api } from './api';
 
 /** A photo or picture reduced to WebP (longest side 1000 px), which keeps the storage small. */
@@ -129,7 +130,8 @@ export async function toPdf(table: Table): Promise<void> {
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const columns = Object.keys(table.rows[0] ?? {});
-  const text = (value: unknown) => (value === null || value === undefined ? '' : String(value));
+  const text = (value: unknown) =>
+    value === null || value === undefined ? '' : scalarTextV1(value);
   const size = 8;
   const widths = columns.map((column) =>
     Math.min(

@@ -1,5 +1,4 @@
-/* Biblioteca: compact on the computer and the phone (spec §10). Only the Biblioteca's own
-   classes; HeroUI's components keep their look with tighter spacing. */
+/* Biblioteca, compact on the computer and on the phone, with HeroUI's own look */
 .lib {
   display: grid;
   gap: 0.75rem;

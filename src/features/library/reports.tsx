@@ -33,7 +33,7 @@ export function ReportsSection() {
   const rows = data ?? [];
   const table = { title: chosen.name, rows };
   const save = (write: (value: typeof table) => Promise<void>) =>
-    write(table).catch((failure: unknown) => setProblem(errorText(failure)));
+    write(table).catch((error_: unknown) => setProblem(errorText(error_)));
   const columns = Object.keys(rows[0] ?? {}).map((key) => ({
     id: key,
     label: key,

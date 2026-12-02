@@ -30,8 +30,8 @@ export function CopyDrawer({ code, onClose }: Readonly<{ code: string; onClose: 
       await work();
       changed();
       setMode(null);
-    } catch (failure) {
-      setProblem(errorText(failure));
+    } catch (error_) {
+      setProblem(errorText(error_));
     }
   };
   if (!data)

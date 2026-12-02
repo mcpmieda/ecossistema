@@ -89,8 +89,8 @@ export function InventorySection() {
       update(() => ({}));
       setEnding(false);
       changed();
-    } catch (failure) {
-      setProblem(errorText(failure));
+    } catch (error_) {
+      setProblem(errorText(error_));
     }
   };
 

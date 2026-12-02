@@ -166,8 +166,8 @@ export function ReaderDrawer({
       changed();
       setSelected(new Set());
       setMode(null);
-    } catch (failure) {
-      setProblem(errorText(failure));
+    } catch (error_) {
+      setProblem(errorText(error_));
     }
   };
   const section = (literary: boolean) => {

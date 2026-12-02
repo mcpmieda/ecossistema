@@ -10,7 +10,7 @@ import type {
 } from '../../shared/library/library';
 import type { RuntimeEnv } from '../env';
 import { graphGroupsPortV1 } from '../platform/groups/groups-graph-v1';
-import { fold, foldText, one, Refusal, rows, STUDENTS, YEAR, type Db, type Row } from './db';
+import { fold, foldText, one, Refusal, rows, STUDENTS, YEAR, text, type Db, type Row } from './db';
 
 export type Teacher = { id: string; name: string };
 
@@ -32,9 +32,9 @@ export async function teachers(env: RuntimeEnv): Promise<Teacher[]> {
 }
 
 const student = (row: Row): Reader => ({
-  person: { type: 'student', id: String(row.uid) },
-  name: String(row.name),
-  group: String(row.class_name),
+  person: { type: 'student', id: text(row.uid) },
+  name: text(row.name),
+  group: text(row.class_name),
   left: row.left_school === 1,
 });
 
@@ -65,16 +65,16 @@ export async function searchPeople(db: Db, env: RuntimeEnv, query: string): Prom
 }
 
 export const historyRow = (row: Row): HistoryRow => ({
-  code: String(row.code),
-  title: String(row.title),
+  code: text(row.code),
+  title: text(row.title),
   kind: row.kind as Kind,
-  name: String(row.reader ?? ''),
-  outOn: String(row.out_on),
+  name: text(row.reader ?? ''),
+  outOn: text(row.out_on),
   dueOn: (row.due_on as string | null) ?? null,
   returnedOn: (row.returned_on as string | null) ?? null,
   condition: (row.return_condition as HistoryRow['condition']) ?? null,
   note: (row.note as string | null) ?? null,
-  outBy: String(row.out_by),
+  outBy: text(row.out_by),
   inBy: (row.in_by as string | null) ?? null,
 });
 
@@ -138,7 +138,7 @@ export async function classes(db: Db): Promise<ClassRow[]> {
   );
   return found.map((row) => ({
     id: Number(row.id),
-    name: String(row.name),
+    name: text(row.name),
     grade: Number(row.grade),
   }));
 }
@@ -184,20 +184,20 @@ export async function classDetail(db: Db, classId: number): Promise<ClassDetail>
     grade: Number(info.grade),
     kit: kit.map((row) => ({
       id: Number(row.id),
-      name: String(row.name),
-      subject: String(row.subject),
+      name: text(row.name),
+      subject: text(row.subject),
     })),
     students: students.map((row) => ({
-      uid: String(row.uid),
+      uid: text(row.uid),
       number: Number(row.number),
-      name: String(row.name),
+      name: text(row.name),
       left: row.left_school === 1,
       books: books
         .filter((book) => book.uid === row.uid)
         .map((book) => ({
           titleId: Number(book.title_id),
           copyId: Number(book.copy_id),
-          code: String(book.code),
+          code: text(book.code),
           status: book.status as Status,
         })),
     })),

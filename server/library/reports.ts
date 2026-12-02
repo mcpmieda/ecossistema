@@ -1,6 +1,17 @@
 import type { Overview, ReportRow } from '../../shared/library/library';
 import type { RuntimeEnv } from '../env';
-import { one, PLACES, Refusal, rows, STUDENTS, today, type Db, type Param, type Row } from './db';
+import {
+  one,
+  PLACES,
+  Refusal,
+  rows,
+  STUDENTS,
+  today,
+  text,
+  type Db,
+  type Param,
+  type Row,
+} from './db';
 import { teachers } from './people';
 
 const ITEMS = 8;
@@ -71,28 +82,26 @@ export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
   const left = new Map<string, Overview['left'][number]>();
   for (const row of open) {
     // Without the group (Entra away) nobody is called gone: only students are judged then.
-    const gone = row.oid
-      ? staff.length > 0 && !inGroup.has(String(row.oid))
-      : row.left_school === 1;
+    const gone = row.oid ? staff.length > 0 && !inGroup.has(text(row.oid)) : row.left_school === 1;
     if (!gone) continue;
-    const key = String(row.uid ?? row.oid);
+    const key = text(row.uid ?? row.oid);
     const entry = left.get(key) ?? {
       person: row.oid
-        ? { type: 'teacher' as const, id: String(row.oid) }
-        : { type: 'student' as const, id: String(row.uid) },
-      name: String(row.name),
+        ? { type: 'teacher' as const, id: text(row.oid) }
+        : { type: 'student' as const, id: text(row.uid) },
+      name: text(row.name),
       group: (row.class_name as string | null) ?? null,
       left: true,
       books: [],
     };
-    entry.books.push(String(row.book));
+    entry.books.push(text(row.book));
     left.set(key, entry);
   }
   const attention = (key: string, label: string, list: Row[]) => ({
     key,
     label,
     count: list.length,
-    items: list.slice(0, ITEMS).map((row) => String(row.item)),
+    items: list.slice(0, ITEMS).map((row) => text(row.item)),
   });
   const number = (value: unknown) => Number(value ?? 0);
   return {

@@ -64,9 +64,9 @@ function ClassWork() {
     try {
       const copy = await api<CopyDetail>('copies/' + encodeURIComponent(code));
       if (copy.title.kind !== 'did') return setStatus(`${copy.code} é literário: use Emprestar.`);
-      const title = data.kit.find((item) => item.id === copy.title.id);
+      const inKit = data.kit.some((item) => item.id === copy.title.id);
       if (
-        !title &&
+        !inKit &&
         !(await confirm(
           `${copy.code} não é do ${data.grade}º ano`,
           <p className="lib-big">Entregar mesmo assim?</p>,
@@ -83,8 +83,8 @@ function ClassWork() {
         return setStatus(null);
       if (await lend({ person: { type: 'student', id: student.uid }, copyIds: [copy.id] }))
         setStatus(`${copy.code} → ${student.name}`);
-    } catch (failure) {
-      setStatus(errorText(failure));
+    } catch (error_) {
+      setStatus(errorText(error_));
     }
   };
 
@@ -102,8 +102,8 @@ function ClassWork() {
       setMarked(new Set());
       setReturning(false);
       changed();
-    } catch (failure) {
-      setProblem(errorText(failure));
+    } catch (error_) {
+      setProblem(errorText(error_));
     }
   };
   const allBooks = students.flatMap((item) => item.books);

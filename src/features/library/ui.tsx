@@ -149,11 +149,14 @@ export function Choice({
   className?: string;
 }>) {
   const all = empty ? [{ id: '', name: empty }, ...items] : items;
+  // "None" is the empty key when allowed; otherwise nothing is chosen yet.
+  let selected: string | null = empty ? '' : null;
+  if (value !== null) selected = String(value);
   return (
     <Select
       className={className}
       placeholder="Escolha"
-      selectedKey={value === null ? (empty ? '' : null) : String(value)}
+      selectedKey={selected}
       onSelectionChange={(key) => onChange(key === null || key === '' ? null : String(key))}
     >
       <Label className="lib-label">{label}</Label>

@@ -46,8 +46,8 @@ function ListCard({
       else if (editing) await api(`lists/${list}/${editing.id}`, { method: 'PUT', body });
       setEditing(null);
       changed();
-    } catch (failure) {
-      setProblem(errorText(failure));
+    } catch (error_) {
+      setProblem(errorText(error_));
     }
   };
   return (
@@ -120,8 +120,8 @@ function ListCard({
                   try {
                     await api(`lists/${list}/${item.id}`, { method: 'DELETE' });
                     changed();
-                  } catch (failure) {
-                    setProblem(errorText(failure));
+                  } catch (error_) {
+                    setProblem(errorText(error_));
                   }
                 }}
               >
