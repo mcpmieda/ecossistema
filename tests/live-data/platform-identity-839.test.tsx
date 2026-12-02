@@ -111,6 +111,13 @@ it('clears pagehide content and rechecks before showing a restored page', async 
   await flush();
   expect(result.current.identity?.identityKey).toBe('synthetic-other-session');
 });
+it('the first pageshow does not ask again and cancel the first request', async () => {
+  renderHook(usePlatformIdentityV1);
+  await act(async () => window.dispatchEvent(new Event('pageshow')));
+  await flush();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(fetcher.mock.calls[0]![1]?.signal?.aborted).toBe(false);
+});
 it('ignores an obsolete initial response during StrictMode replay', async () => {
   let resolve!: (response: Response) => void;
   fetcher.mockReturnValueOnce(

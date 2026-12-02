@@ -111,7 +111,9 @@ export function usePlatformIdentityV1() {
     const focus = () => {
       if (document.visibilityState !== 'hidden' && navigator.onLine !== false) void refresh();
     };
+    let hidden = false;
     const hide = () => {
+      hidden = true;
       stop();
       known.current = null;
       flushSync(() => {
@@ -119,7 +121,11 @@ export function usePlatformIdentityV1() {
         setAccessError(false);
       });
     };
-    const show = () => {
+    // The ordinary pageshow of the first load must not ask again: it cancelled the first /api/me,
+    // and a cancelled request is what made the second one fail on a cold server (shared-flight-v1).
+    const show = (event: PageTransitionEvent) => {
+      if (!hidden && !event.persisted) return;
+      hidden = false;
       if (document.visibilityState !== 'hidden') void refresh(true);
     };
     window.addEventListener('focus', focus);

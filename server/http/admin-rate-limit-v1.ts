@@ -333,6 +333,16 @@ export async function guardAdminOperationV1(
       failure.success && failure.data.state === 'rate-limited' ? 429 : 503,
     );
   } catch (error) {
+    if (!(error instanceof HttpError))
+      // A 503 here once hid a shared read failing for a cancelled request (shared-flight-v1).
+      console.error(
+        JSON.stringify({
+          event: 'admin_guard_failed',
+          path,
+          error:
+            error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 200) : 'unknown',
+        }),
+      );
     return denied(path, payload, error instanceof HttpError ? error.status : 503);
   }
 }
