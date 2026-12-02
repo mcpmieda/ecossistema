@@ -294,7 +294,8 @@ describe('StudentPortalPostgresPersistenceV1', () => {
         requestDigest: 'a'.repeat(64),
         operationId: '55555555-5555-4555-8555-555555555555',
         version: 1,
-        expiresAt: '2026-12-01T12:00:00.000Z',
+        // After the database's own now (created_at): a past date fails the expiry check.
+        expiresAt: '2099-12-01T12:00:00.000Z',
       });
       await tx.appendAudit({
         eventId: '66666666-6666-4666-8666-666666666666',

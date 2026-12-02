@@ -1,0 +1,219 @@
+import { z } from 'zod';
+
+/** Biblioteca: what the Centro's page and server share (docs/biblioteca/ESPECIFICACAO.md). */
+
+export type Kind = 'lit' | 'did';
+export const STATUSES = ['disponivel', 'emprestado', 'sumiu', 'perdido'] as const;
+export type Status = (typeof STATUSES)[number];
+export const CONDITIONS = ['otimo', 'bom', 'regular', 'ruim'] as const;
+export type Condition = (typeof CONDITIONS)[number];
+
+export const CONDITION_LABELS: Record<Condition, string> = {
+  otimo: 'ÓTIMO',
+  bom: 'BOM',
+  regular: 'REGULAR',
+  ruim: 'RUIM',
+};
+export const statusLabel = (status: Status, kind: Kind): string =>
+  ({
+    disponivel: 'DISPONÍVEL',
+    emprestado: kind === 'did' ? 'ENTREGUE' : 'EMPRESTADO',
+    sumiu: 'SUMIU',
+    perdido: 'PERDIDO',
+  })[status];
+
+/** A return in a worse state than the copy had asks for a short sentence. */
+export const isWorse = (before: Condition | null, after: Condition | null): boolean =>
+  before !== null && after !== null && CONDITIONS.indexOf(after) > CONDITIONS.indexOf(before);
+
+/** The address printed in every label's QR; the page there is public and the same for all books. */
+export const LABEL_URL = 'https://admin.escolaieda.com/l/?';
+const CODE = /^[A-Z]{2,5}\d{0,2}-\d{4,}$/u;
+
+/** The copy code in a scanned QR (the label's link) or typed text; null when there is none. */
+export function codeFromScan(value: string): string | null {
+  const text = value.trim().toUpperCase();
+  const code = text.includes('?') ? text.slice(text.lastIndexOf('?') + 1) : text;
+  return CODE.test(code) ? code : null;
+}
+
+/**
+ * Ways a typed code may be meant: "mat42", "MAT7-0042", "42". Each pair is a prefix pattern (SQL
+ * LIKE) and a number. "mat742" may be MAT7 nº 42 or a MAT prefix nº 742.
+ */
+export function codeSearchPairs(query: string): [string, number][] {
+  const match = /^([A-Z]*)(\d{1,6})$/u.exec(query.toUpperCase().replaceAll(/[^A-Z0-9]/gu, ''));
+  if (!match) return [];
+  const [, letters = '', digits = ''] = match;
+  const pairs: [string, number][] = [[letters ? letters + '%' : '%', Number(digits)]];
+  if (letters && digits.length > 1) pairs.push([letters + digits[0], Number(digits.slice(1))]);
+  return pairs;
+}
+
+/** Short typed fields are kept in capitals (title, author, publisher, place, genre). */
+export const upper = (value: string): string =>
+  value.trim().replaceAll(/\s+/gu, ' ').toLocaleUpperCase('pt-BR');
+
+const shortText = (max: number) => z.string().trim().min(1).max(max).transform(upper);
+const optionalShort = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((value) => (value ? upper(value) : null))
+    .nullable()
+    .optional();
+const id = z.number().int().positive();
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
+const condition = z.enum(CONDITIONS);
+
+export const titleInput = z
+  .object({
+    kind: z.enum(['lit', 'did']),
+    name: shortText(200),
+    authors: z.array(shortText(120)).max(10).default([]),
+    publisher: optionalShort(120),
+    year: z.number().int().min(1500).max(2100).nullable().optional(),
+    volume: optionalShort(20),
+    isbn: z
+      .string()
+      .regex(/^(\d{9}[\dX]|\d{13})$/u)
+      .nullable()
+      .optional(),
+    genres: z.array(id).max(10).default([]),
+    placeId: id.nullable().optional(),
+    subjectId: id.nullable().optional(),
+    grade: z.number().int().min(1).max(12).nullable().optional(),
+    cycleStart: z.number().int().min(2000).max(2100).nullable().optional(),
+    cycleEnd: z.number().int().min(2000).max(2100).nullable().optional(),
+    /** Only when creating: how many copies, and the ones not in the default state. */
+    quantity: z.number().int().min(1).max(500).optional(),
+    conditions: z.partialRecord(condition, z.number().int().min(0).max(500)).optional(),
+  })
+  .strict();
+export type TitleInput = z.input<typeof titleInput>;
+
+export const person = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('student'), id: z.string().uuid() }).strict(),
+  z.object({ type: z.literal('teacher'), id: z.string().uuid() }).strict(),
+]);
+export type PersonRef = z.infer<typeof person>;
+
+export const lendInput = z
+  .object({
+    person,
+    copyIds: z.array(id).min(1).max(30),
+    dueOn: isoDate.nullable().optional(),
+    note: z.string().trim().max(300).optional(),
+    /** Confirmed: a copy still with someone is returned first and handed over. */
+    replace: z.boolean().optional(),
+  })
+  .strict();
+export const returnInput = z
+  .object({
+    copyIds: z.array(id).min(1).max(200),
+    condition: condition.nullable().optional(),
+    note: z.string().trim().max(300).optional(),
+  })
+  .strict();
+export const copiesInput = z
+  .object({
+    copyIds: z.array(id).min(1).max(1000),
+    placeId: id.nullable().optional(),
+    condition: condition.optional(),
+  })
+  .strict();
+export const inventoryInput = z
+  .object({
+    found: z.array(z.object({ id, condition: condition.nullable() }).strict()).max(5000),
+    missing: z.array(id).max(5000),
+  })
+  .strict();
+export const nameInput = z
+  .object({ name: shortText(60), code: z.string().optional(), parentId: id.nullable().optional() })
+  .strict();
+
+export type CopyRow = {
+  id: number;
+  code: string;
+  status: Status;
+  condition: Condition | null;
+  place: string | null;
+  holder: Holder | null;
+};
+export type Holder = {
+  loanId: number;
+  person: PersonRef;
+  name: string;
+  group: string | null;
+  outOn: string;
+  dueOn: string | null;
+};
+export type TitleRow = {
+  id: number;
+  kind: Kind;
+  name: string;
+  authors: string[];
+  subject: string | null;
+  grade: number | null;
+  place: string | null;
+  copies: number;
+  available: number;
+  coverId: number | null;
+};
+export type TitleDetail = TitleRow & {
+  publisher: string | null;
+  year: number | null;
+  volume: string | null;
+  isbn: string | null;
+  genres: { id: number; name: string }[];
+  placeId: number | null;
+  subjectId: number | null;
+  cycleStart: number | null;
+  cycleEnd: number | null;
+  copyList: CopyRow[];
+  photos: { id: number; cover: boolean; fromReturn: boolean }[];
+};
+export type HistoryRow = {
+  code: string;
+  title: string;
+  kind: Kind;
+  name: string;
+  outOn: string;
+  dueOn: string | null;
+  returnedOn: string | null;
+  condition: Condition | null;
+  note: string | null;
+  outBy: string;
+  inBy: string | null;
+};
+export type CopyDetail = CopyRow & {
+  title: { id: number; kind: Kind; name: string };
+  history: HistoryRow[];
+};
+export type Reader = { person: PersonRef; name: string; group: string | null; left: boolean };
+export type ReaderDetail = Reader & {
+  open: (HistoryRow & { copyId: number; loanId: number; status: Status })[];
+  history: HistoryRow[];
+};
+export type Overview = {
+  lit: { titles: number; copies: number; available: number; out: number; overdue: number };
+  did: { titles: number; copies: number; delivered: number; lost: number };
+  attention: { key: string; label: string; count: number; items: string[] }[];
+  left: (Reader & { books: string[] })[];
+};
+export type Named = { id: number; name: string; code?: string; parentId?: number | null };
+export type ClassRow = { id: number; name: string; grade: number };
+export type ClassDetail = {
+  name: string;
+  grade: number;
+  kit: { id: number; name: string; subject: string }[];
+  students: {
+    uid: string;
+    number: number;
+    name: string;
+    left: boolean;
+    books: { titleId: number; copyId: number; code: string; status: Status }[];
+  }[];
+};
+export type ReportRow = Record<string, string | number | null>;

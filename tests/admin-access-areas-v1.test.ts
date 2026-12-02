@@ -279,7 +279,8 @@ describe('#1513: areas of the Centro opened to people outside the admin group', 
   });
 
   it('#1530 A6: the areas in the code are the ones the table accepts', () => {
-    const sql = readFileSync('migrations/admin-access/0001_area_grant_v1.sql', 'utf8');
+    // The rule in force: 0007 (Biblioteca) replaced the check of 0001.
+    const sql = readFileSync('migrations/admin-access/0007_area_biblioteca_v1.sql', 'utf8');
     const accepted = /areas <@ ARRAY\[([^\]]+)\]/u.exec(sql)?.[1] ?? '';
     expect(accepted.match(/'[a-z-]+'/gu)?.map((value) => value.slice(1, -1))).toEqual([
       ...ACCESS_AREA_IDS,

@@ -34,7 +34,7 @@ Topologia, origem, cookies, headers, roles SQL e bindings permanecem. O harness 
 
 ## Desenho histórico da preparação #743 (interfaces substituídas pela composição acima)
 
-O backend existente e a topologia Pages aluno → PORTAL_SELF → Worker/PORTAL_DB e ADM Entra → PORTAL_SERVICE privado permanecem. #744 acrescenta build estudantil separado; #757 monta o produto. HTML/assets têm headers próprios, separados do JSON default-src none. A permissão de câmera pertence ao host aluno; ADM conserva camera=(). /access usa fragmento QR local, não o roteamento de hash do ADM. Nada de bundle Entra/SQL/BN no navegador estudantil, API administrativa pública ou binding produtivo em preview.
+O backend existente e a topologia Pages aluno → PORTAL_SELF → Worker/PORTAL_DB e ADM Entra → PORTAL_SERVICE privado permanecem. #744 acrescenta build estudantil separado; #757 monta o produto. HTML/assets têm headers próprios, separados do JSON default-src none. A permissão de câmera pertence ao host aluno; no ADM, só as páginas (`public/_headers`) liberam camera=(self), para o leitor de códigos da Biblioteca; as respostas da API conservam camera=(). /access usa fragmento QR local, não o roteamento de hash do ADM. Nada de bundle Entra/SQL/BN no navegador estudantil, API administrativa pública ou binding produtivo em preview.
 
 Interfaces de UI (somente composição, sem nova autoridade HTTP):
 

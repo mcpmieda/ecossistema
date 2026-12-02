@@ -1,0 +1,254 @@
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import {
+  Alert,
+  AlertDialog,
+  Button,
+  Chip,
+  Drawer,
+  Input,
+  Label,
+  ListBox,
+  Select,
+  Spinner,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+} from '@heroui/react';
+import {
+  CONDITION_LABELS,
+  CONDITIONS,
+  statusLabel,
+  type Condition,
+  type Kind,
+  type Named,
+  type PersonRef,
+  type Status,
+} from '../../../shared/library/library';
+import { schoolIsoDateV1 } from '../../../shared/locale-format-v1';
+
+/** What every part of the Biblioteca reaches: the detail panels, the lists and the refresh. */
+export type LibraryContextValue = {
+  version: number;
+  changed: () => void;
+  openCopy: (code: string) => void;
+  openTitle: (id: number) => void;
+  openReader: (person: PersonRef) => void;
+  lists: { genres: Named[]; places: Named[]; subjects: Named[] };
+};
+export const LibraryContext = createContext<LibraryContextValue | null>(null);
+export function useLibrary(): LibraryContextValue {
+  const value = useContext(LibraryContext);
+  if (!value) throw new Error('library-context-missing');
+  return value;
+}
+
+export const formatDate = (iso: string | null) =>
+  iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—';
+export const todayIso = () => schoolIsoDateV1();
+
+export function Problem({ message }: Readonly<{ message?: string | null }>) {
+  if (!message) return null;
+  return (
+    <Alert status="danger" className="lib-alert">
+      <Alert.Indicator />
+      <Alert.Content>
+        <Alert.Title>{message}</Alert.Title>
+      </Alert.Content>
+    </Alert>
+  );
+}
+
+export function Loading({ label = 'Carregando…' }: Readonly<{ label?: string }>) {
+  return (
+    <output className="flex items-center gap-2 py-3 text-sm text-muted">
+      <Spinner size="sm" color="accent" /> {label}
+    </output>
+  );
+}
+
+const STATUS_COLORS = {
+  disponivel: 'success',
+  emprestado: 'accent',
+  sumiu: 'warning',
+  perdido: 'danger',
+} as const;
+export function StatusChip({ status, kind }: Readonly<{ status: Status; kind: Kind }>) {
+  return (
+    <Chip size="sm" variant="soft" color={STATUS_COLORS[status]}>
+      {statusLabel(status, kind)}
+    </Chip>
+  );
+}
+
+/** ÓTIMO · BOM · REGULAR · RUIM; pressing the chosen one again clears it when allowed. */
+export function ConditionPicker({
+  value,
+  onChange,
+  label = 'Estado',
+}: Readonly<{
+  value: Condition | null;
+  onChange: (value: Condition | null) => void;
+  label?: string;
+}>) {
+  return (
+    <ToggleButtonGroup
+      aria-label={label}
+      size="sm"
+      selectionMode="single"
+      selectedKeys={value ? [value] : []}
+      onSelectionChange={(keys) => onChange(([...keys][0] as Condition | undefined) ?? null)}
+    >
+      {CONDITIONS.map((condition) => (
+        <ToggleButton key={condition} id={condition}>
+          {CONDITION_LABELS[condition]}
+        </ToggleButton>
+      ))}
+    </ToggleButtonGroup>
+  );
+}
+
+export function Field({
+  label,
+  value,
+  onChange,
+  type = 'text',
+  placeholder,
+  className,
+  autoFocus,
+}: Readonly<{
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: string;
+  placeholder?: string;
+  className?: string;
+  autoFocus?: boolean;
+}>) {
+  return (
+    <TextField className={className} value={value} onChange={onChange} type={type}>
+      <Label className="lib-label">{label}</Label>
+      <Input placeholder={placeholder} autoFocus={autoFocus} />
+    </TextField>
+  );
+}
+
+export function Choice({
+  label,
+  items,
+  value,
+  onChange,
+  empty,
+  className,
+}: Readonly<{
+  label: string;
+  items: { id: number | string; name: string }[];
+  value: number | string | null;
+  onChange: (value: string | null) => void;
+  /** The label of "none"; without it a choice is required. */
+  empty?: string;
+  className?: string;
+}>) {
+  const all = empty ? [{ id: '', name: empty }, ...items] : items;
+  return (
+    <Select
+      className={className}
+      placeholder="Escolha"
+      selectedKey={value === null ? (empty ? '' : null) : String(value)}
+      onSelectionChange={(key) => onChange(key === null || key === '' ? null : String(key))}
+    >
+      <Label className="lib-label">{label}</Label>
+      <Select.Trigger>
+        <Select.Value />
+        <Select.Indicator />
+      </Select.Trigger>
+      <Select.Popover>
+        <ListBox>
+          {all.map((item) => (
+            <ListBox.Item key={item.id} id={String(item.id)} textValue={item.name}>
+              {item.name}
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+          ))}
+        </ListBox>
+      </Select.Popover>
+    </Select>
+  );
+}
+
+/** A yes/no question before something that cannot be undone. */
+export function useConfirm(): [
+  ReactNode,
+  (title: string, detail?: ReactNode, action?: string) => Promise<boolean>,
+] {
+  const [asked, setAsked] = useState<{
+    title: string;
+    detail?: ReactNode;
+    action: string;
+    answer: (yes: boolean) => void;
+  } | null>(null);
+  const close = (yes: boolean) => {
+    asked?.answer(yes);
+    setAsked(null);
+  };
+  const dialog = (
+    <AlertDialog.Backdrop isOpen={asked !== null} onOpenChange={(open) => !open && close(false)}>
+      <AlertDialog.Container size="sm" placement="center">
+        <AlertDialog.Dialog>
+          <AlertDialog.Header>
+            <AlertDialog.Heading>{asked?.title}</AlertDialog.Heading>
+          </AlertDialog.Header>
+          {asked?.detail && <AlertDialog.Body>{asked.detail}</AlertDialog.Body>}
+          <AlertDialog.Footer>
+            <Button variant="secondary" onPress={() => close(false)}>
+              Cancelar
+            </Button>
+            <Button
+              variant={asked?.action === 'Excluir' ? 'danger' : 'primary'}
+              onPress={() => close(true)}
+            >
+              {asked?.action}
+            </Button>
+          </AlertDialog.Footer>
+        </AlertDialog.Dialog>
+      </AlertDialog.Container>
+    </AlertDialog.Backdrop>
+  );
+  const ask = (title: string, detail?: ReactNode, action = 'Confirmar') =>
+    new Promise<boolean>((answer) => setAsked({ title, detail, action, answer }));
+  return [dialog, ask];
+}
+
+/** The side panel of a book, a copy or a reader: full width on the phone. */
+export function Panel({
+  title,
+  onClose,
+  children,
+  footer,
+}: Readonly<{ title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode }>) {
+  return (
+    <Drawer.Backdrop isOpen onOpenChange={(open) => !open && onClose()}>
+      <Drawer.Content placement="right">
+        <Drawer.Dialog className="lib-panel">
+          <Drawer.CloseTrigger aria-label="Fechar" />
+          <Drawer.Header className="lib-panel__head">
+            <Drawer.Heading className="lib-panel__title">{title}</Drawer.Heading>
+          </Drawer.Header>
+          <Drawer.Body className="lib-panel__body">{children}</Drawer.Body>
+          {footer && <Drawer.Footer className="lib-panel__foot">{footer}</Drawer.Footer>}
+        </Drawer.Dialog>
+      </Drawer.Content>
+    </Drawer.Backdrop>
+  );
+}
+
+/** A big, short warning that still lets the work go on. */
+export function Warning({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <Alert status="warning" className="lib-warning">
+      <Alert.Indicator />
+      <Alert.Content>
+        <Alert.Title>{children}</Alert.Title>
+      </Alert.Content>
+    </Alert>
+  );
+}

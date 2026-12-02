@@ -1,0 +1,288 @@
+import { useState } from 'react';
+import { Button, Card, Checkbox, Chip, Tabs } from '@heroui/react';
+import { ChevronRight, ScanLine, Undo2 } from 'lucide-react';
+import type { ClassDetail, ClassRow, CopyDetail } from '../../../shared/library/library';
+import { api, errorText, useLoad } from './api';
+import { useLend } from './circulation';
+import { Scanner } from './scanner';
+import { TitleList } from './titles';
+import { Choice, Loading, Problem, useConfirm, useLibrary, Warning } from './ui';
+
+/** Didáticos: delivery and return by class, and the textbooks themselves. */
+export function TextbooksSection() {
+  return (
+    <Tabs className="lib-tabs" defaultSelectedKey="turmas">
+      <Tabs.ListContainer>
+        <Tabs.List aria-label="Didáticos">
+          <Tabs.Tab id="turmas">
+            Entrega e devolução
+            <Tabs.Indicator />
+          </Tabs.Tab>
+          <Tabs.Tab id="livros">
+            Livros e etiquetas
+            <Tabs.Indicator />
+          </Tabs.Tab>
+        </Tabs.List>
+      </Tabs.ListContainer>
+      <Tabs.Panel id="turmas">
+        <ClassWork />
+      </Tabs.Panel>
+      <Tabs.Panel id="livros">
+        <TitleList kind="did" />
+      </Tabs.Panel>
+    </Tabs>
+  );
+}
+
+type Student = ClassDetail['students'][number];
+
+function ClassWork() {
+  const { version, changed, openCopy, openReader } = useLibrary();
+  const classes = useLoad<ClassRow[]>('classes');
+  const [classId, setClassId] = useState<string | null>(null);
+  const { data, error, loading } = useLoad<ClassDetail>(
+    classId ? `classes/${classId}` : null,
+    version,
+  );
+  const [current, setCurrent] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const [returning, setReturning] = useState(false);
+  const [marked, setMarked] = useState<Set<number>>(new Set());
+  const [problem, setProblem] = useState<string | null>(null);
+  const { lend, dialog: lendDialog } = useLend();
+  const [dialog, confirm] = useConfirm();
+
+  const students = data?.students ?? [];
+  const student = students.find((item) => item.uid === current) ?? null;
+  const missing = (item: Student) =>
+    data!.kit.filter((title) => !item.books.some((book) => book.titleId === title.id));
+
+  /** One scanned book for the student being served, after the short warnings that apply. */
+  const deliver = async (code: string) => {
+    if (!data || !student) return setStatus('Escolha o aluno primeiro.');
+    try {
+      const copy = await api<CopyDetail>('copies/' + encodeURIComponent(code));
+      if (copy.title.kind !== 'did') return setStatus(`${copy.code} é literário: use Emprestar.`);
+      const title = data.kit.find((item) => item.id === copy.title.id);
+      if (
+        !title &&
+        !(await confirm(
+          `${copy.code} não é do ${data.grade}º ano`,
+          <p className="lib-big">Entregar mesmo assim?</p>,
+        ))
+      )
+        return setStatus(null);
+      if (
+        student.books.some((book) => book.titleId === copy.title.id && book.copyId !== copy.id) &&
+        !(await confirm(
+          `${student.name} já tem este livro`,
+          <p className="lib-big">Entregar outro?</p>,
+        ))
+      )
+        return setStatus(null);
+      if (await lend({ person: { type: 'student', id: student.uid }, copyIds: [copy.id] }))
+        setStatus(`${copy.code} → ${student.name}`);
+    } catch (failure) {
+      setStatus(errorText(failure));
+    }
+  };
+
+  const next = () => {
+    const index = students.findIndex((item) => item.uid === current);
+    const following = students.slice(index + 1).find((item) => !item.left);
+    setCurrent(following?.uid ?? null);
+    setStatus(following ? null : 'Fim da turma.');
+  };
+
+  const giveBack = async () => {
+    setProblem(null);
+    try {
+      await api('return', { body: { copyIds: [...marked] } });
+      setMarked(new Set());
+      setReturning(false);
+      changed();
+    } catch (failure) {
+      setProblem(errorText(failure));
+    }
+  };
+  const allBooks = students.flatMap((item) => item.books);
+
+  return (
+    <Card className="lib-card">
+      <Card.Content className="grid gap-2">
+        <div className="lib-toolbar">
+          <Choice
+            label="Turma"
+            items={(classes.data ?? []).map((item) => ({ id: item.id, name: item.name }))}
+            value={classId}
+            onChange={(value) => {
+              setClassId(value);
+              setCurrent(null);
+              setMarked(new Set());
+            }}
+          />
+          {data && (
+            <span className="lib-toolbar__end">
+              <Button
+                variant="primary"
+                isDisabled={!data.kit.length}
+                onPress={() => {
+                  setCurrent(
+                    current ??
+                      students.find((item) => !item.left && missing(item).length)?.uid ??
+                      null,
+                  );
+                  setScanning(true);
+                }}
+              >
+                <ScanLine className="size-4" /> Entregar com a câmera
+              </Button>
+              <Button
+                variant={returning ? 'primary' : 'secondary'}
+                onPress={() => setReturning(!returning)}
+              >
+                <Undo2 className="size-4" /> Devolução da turma
+              </Button>
+            </span>
+          )}
+        </div>
+        <Problem message={classes.error ?? error ?? problem} />
+        {loading && <Loading />}
+        {data && !data.kit.length && (
+          <Warning>
+            Nenhum didático do {data.grade}º ano no ciclo deste ano. Cadastre em “Livros e
+            etiquetas”.
+          </Warning>
+        )}
+        {data && returning && (
+          <div className="lib-selection">
+            <strong>{marked.size} marcado(s)</strong>
+            <Button
+              size="sm"
+              variant="secondary"
+              onPress={() => setMarked(new Set(allBooks.map((book) => book.copyId)))}
+            >
+              Marcar todos
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              isDisabled={!marked.size}
+              onPress={() => void giveBack()}
+            >
+              Devolver marcados
+            </Button>
+          </div>
+        )}
+        {data && (
+          <div className="lib-class" style={{ '--kit': data.kit.length } as React.CSSProperties}>
+            <div className="lib-class__row lib-class__head">
+              <span>Nº</span>
+              <span>Aluno</span>
+              {data.kit.map((title) => (
+                <span key={title.id} title={title.name}>
+                  {title.subject}
+                </span>
+              ))}
+            </div>
+            {students.map((item) => (
+              <div
+                key={item.uid}
+                className="lib-class__row"
+                data-current={item.uid === current || undefined}
+                data-left={item.left || undefined}
+              >
+                <span className="text-muted">{item.number}</span>
+                <button
+                  type="button"
+                  className="lib-link text-left"
+                  onClick={() => openReader({ type: 'student', id: item.uid })}
+                >
+                  {item.name}
+                  {item.left && <span className="text-danger"> · saiu</span>}
+                </button>
+                {data.kit.map((title) => {
+                  const book = item.books.find((entry) => entry.titleId === title.id);
+                  if (!book)
+                    return (
+                      <span key={title.id} className="text-muted">
+                        —
+                      </span>
+                    );
+                  return returning ? (
+                    <Checkbox
+                      key={title.id}
+                      aria-label={`Devolver ${book.code}`}
+                      isSelected={marked.has(book.copyId)}
+                      onChange={(on) =>
+                        setMarked((all) => {
+                          const copy = new Set(all);
+                          if (on) copy.add(book.copyId);
+                          else copy.delete(book.copyId);
+                          return copy;
+                        })
+                      }
+                    >
+                      <Checkbox.Content>
+                        <Checkbox.Control>
+                          <Checkbox.Indicator />
+                        </Checkbox.Control>
+                        <span className="font-mono text-xs">{book.code}</span>
+                      </Checkbox.Content>
+                    </Checkbox>
+                  ) : (
+                    <button key={title.id} type="button" onClick={() => openCopy(book.code)}>
+                      <Chip
+                        size="sm"
+                        variant="soft"
+                        color={book.status === 'perdido' ? 'danger' : 'success'}
+                      >
+                        {book.code}
+                      </Chip>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        )}
+      </Card.Content>
+      <Scanner
+        open={scanning}
+        onClose={() => setScanning(false)}
+        onCode={(code) => void deliver(code)}
+        status={status}
+        title="Entregar didáticos"
+      >
+        {student ? (
+          <div className="lib-serving">
+            <p className="lib-big">
+              {student.number}. <strong>{student.name}</strong>
+            </p>
+            <p className="text-sm text-muted">
+              Falta:{' '}
+              {missing(student)
+                .map((title) => title.subject)
+                .join(', ') || 'nada'}
+            </p>
+            <Button size="sm" variant="secondary" onPress={next}>
+              Próximo aluno <ChevronRight className="size-4" />
+            </Button>
+          </div>
+        ) : (
+          <Choice
+            label="Aluno"
+            items={students
+              .filter((item) => !item.left)
+              .map((item) => ({ id: item.uid, name: `${item.number}. ${item.name}` }))}
+            value={null}
+            onChange={setCurrent}
+          />
+        )}
+      </Scanner>
+      {dialog}
+      {lendDialog}
+    </Card>
+  );
+}

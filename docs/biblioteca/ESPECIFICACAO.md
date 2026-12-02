@@ -45,6 +45,7 @@ O que não estiver aqui não será construído.
   - as linhas de corte são finas e cinza-claro;
   - cabem cerca de 20 etiquetas por folha.
 - As etiquetas são impressas em lote, a partir dos exemplares selecionados. Também dá para reimprimir uma etiqueta sozinha.
+- **Didático: cada etiqueta sai em dobro** (o mesmo código duas vezes), para colar em dois lugares do livro. Literário: uma só.
 
 ### 3.3 QR e página pública
 

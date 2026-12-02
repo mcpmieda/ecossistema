@@ -15,9 +15,13 @@ const StudentPortalAdminPage = preloadedSectionV1(() =>
     (module) => module.StudentPortalAdminPage,
   ),
 );
+const LibraryPage = preloadedSectionV1(() =>
+  import('../features/library/library-page').then((module) => module.LibraryPage),
+);
 const ROUTE_PAGES_V1 = [
   [StudentPortalAdminPage, 'area.painel-do-aluno'],
   [SystemHealthPage, 'area.saude'],
+  [LibraryPage, 'area.biblioteca'],
 ] as const;
 // The page in the address is needed as soon as the session is confirmed: ask for it at once,
 // while the session is still being checked.
@@ -25,6 +29,7 @@ if (typeof window !== 'undefined') {
   const opened = normalizePlatformRoute(window.location.hash.replace(/^#\/?/u, ''));
   if (opened === 'painel-do-aluno') StudentPortalAdminPage.preload();
   if (opened === 'operacao') SystemHealthPage.preload();
+  if (opened === 'biblioteca') LibraryPage.preload();
 }
 import { formatDate, PageHeader } from './presentation';
 import { AccessGrantsSettingV1 } from './access-grants-setting-v1';
@@ -267,6 +272,7 @@ function SettingsPage() {
  */
 export const PageContent = memo(function PageContent({
   route,
+  section = '',
 }: Readonly<{
   route: PlatformRoute;
   section?: string;
@@ -301,6 +307,14 @@ export const PageContent = memo(function PageContent({
         <AreaErrorBoundaryV1 key="operacao" label="Saúde do Sistema">
           <Suspense fallback={<output className="block">Carregando Saúde…</output>}>
             <SystemHealthPage />
+          </Suspense>
+        </AreaErrorBoundaryV1>
+      );
+    case 'biblioteca':
+      return (
+        <AreaErrorBoundaryV1 key="biblioteca" label="Biblioteca">
+          <Suspense fallback={<output className="block">Carregando Biblioteca…</output>}>
+            <LibraryPage section={section} />
           </Suspense>
         </AreaErrorBoundaryV1>
       );

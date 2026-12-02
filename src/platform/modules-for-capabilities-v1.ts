@@ -26,6 +26,15 @@ export const CORE_MODULES_V1: readonly CoreModuleContract[] = [
     capabilities: ['platform.settings.read'],
   },
   STUDENT_PORTAL_MODULE,
+  {
+    id: 'library',
+    name: 'Biblioteca',
+    description: 'Acervo literário, empréstimos e livros didáticos.',
+    route: 'biblioteca',
+    state: 'ready',
+    requiredRole: 'ADMINISTRADOR',
+    capabilities: ['area.biblioteca'],
+  },
 ];
 
 /**

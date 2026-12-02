@@ -110,6 +110,18 @@ async function createBackend(server: ViteDevServer) {
     );
   }
   await pg.exec(SEED);
+  // The Biblioteca: the students' lasting identity (Portal lineage, absent here) and its schema.
+  await pg.exec(`
+    CREATE TABLE IF NOT EXISTS gradebook.student_identity (id uuid PRIMARY KEY);
+    ALTER TABLE gradebook.aluno ADD COLUMN IF NOT EXISTS student_uid uuid;
+    UPDATE gradebook.aluno SET student_uid = gen_random_uuid() WHERE student_uid IS NULL;
+    INSERT INTO gradebook.student_identity SELECT student_uid FROM gradebook.aluno ON CONFLICT DO NOTHING;
+  `);
+  await pg.exec(readFileSync(path.join(ROOT, 'migrations/library/0001_library_v1.sql'), 'utf8'));
+  const library = (await load('/server/library/http.ts')).serveLibrary as (
+    request: Request,
+    env: unknown,
+  ) => Promise<Response>;
   const run = async (query: Query, text: string, values: readonly unknown[]) => {
     const result = await query(text, [...values]);
     return Object.assign(result.rows, { count: result.affectedRows ?? result.rows.length });
@@ -159,6 +171,8 @@ async function createBackend(server: ViteDevServer) {
   const env = {
     ...testEnv,
     RUNTIME_ENVIRONMENT: 'local',
+    // No Entra here: the Biblioteca lists no teachers instead of calling Graph.
+    GROUP_PROFESSOR_ID: '',
     GRADEBOOK_STORAGE_PROVIDER: 'postgres',
     GRADEBOOK_DATABASE: database,
   };
@@ -187,6 +201,7 @@ async function createBackend(server: ViteDevServer) {
           },
           body: method === 'GET' || method === 'HEAD' ? undefined : new Uint8Array(body),
         });
+      if (pathname.startsWith('/api/library/')) return library(request(), env);
       if (pathname === '/api/gradebook/import-persistence')
         return importHandler(request(), env, () => undefined, importObservation()).catch(
           importError,
@@ -219,7 +234,7 @@ export function admPreviewGradebookV1(): Plugin {
       let backend: ReturnType<typeof createBackend> | undefined;
       server.middlewares.use((request, response, next) => {
         const url = new URL(request.url ?? '/', 'http://127.0.0.1');
-        if (!url.pathname.startsWith('/api/gradebook/')) return next();
+        if (!/^\/api\/(gradebook|library)\//u.test(url.pathname)) return next();
         const fail = (status: number, detail: string) => {
           response.writeHead(status, {
             'Content-Type': 'application/json',
