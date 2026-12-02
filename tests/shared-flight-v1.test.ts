@@ -23,6 +23,30 @@ describe('reads shared between requests never wait forever (issue #1450, finding
     expect(own).toHaveBeenCalledTimes(1);
   });
 
+  it('a read cancelled with the request that started it is read again, not answered with its error', async () => {
+    // The browser cancels the first /api/me; the runtime fails the read for the request that joined it.
+    const own = vi.fn(async () => 'own');
+    const cancelled = Promise.reject(new Error('A hanging Promise was canceled.'));
+    await expect(joinFlightV1(cancelled, 4000, own)).resolves.toBe('own');
+    expect(own).toHaveBeenCalledTimes(1);
+    const cache = createSharedReadCacheV1<string>(4000);
+    let fail: (error: Error) => void = () => undefined;
+    const settle = (outcome: { value: string } | { error: unknown }) => {
+      if ('error' in outcome) throw outcome.error;
+      return { value: outcome.value, until: 10_000 };
+    };
+    const first = cache.read(
+      'k',
+      0,
+      () => new Promise<string>((_, reject) => (fail = reject)),
+      settle,
+    );
+    const second = cache.read('k', 10, async () => 'again', settle);
+    fail(new Error('A hanging Promise was canceled.'));
+    await expect(first).rejects.toThrow('hanging');
+    await expect(second).resolves.toBe('again');
+  });
+
   it('a shared read is asked once, kept until its time, and never overwrites a local change', async () => {
     const cache = createSharedReadCacheV1<string>(4000);
     const settle = (outcome: { value: string } | { error: unknown }) => ({

@@ -1,8 +1,10 @@
 /**
  * Joins a read already started by another request of this isolate, but never waits on it for longer
- * than `maxWaitMs`. In Workers and Pages Functions the I/O belongs to the
- * request that started it: when that request is cancelled, the promise never settles in the others
- * ("A hanging Promise was canceled"). Past the wait, the caller makes its own read instead.
+ * than `maxWaitMs`. In Workers and Pages Functions the I/O belongs to the request that started it:
+ * when that request is cancelled (the browser gave up on it), the read either never settles in the
+ * others or fails there with "A hanging Promise was canceled". In both cases the caller makes its
+ * own read instead: the Centro asks /api/me twice on opening, and the second answer used to be that
+ * error (503, "Não foi possível verificar seu acesso") on a cold instance.
  */
 export async function joinFlightV1<T>(
   flight: Promise<T>,
@@ -13,7 +15,7 @@ export async function joinFlightV1<T>(
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const result = await Promise.race([
-      flight,
+      flight.catch(() => stale),
       new Promise<typeof stale>((resolve) => {
         timer = setTimeout(() => resolve(stale), Math.max(0, maxWaitMs));
       }),
