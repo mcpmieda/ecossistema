@@ -318,31 +318,36 @@ export async function guardAdminOperationV1(
     if (inspectsBodyV1(route, request))
       payload = await classificationPayload(request, route.bodyBytes!);
     if (retiredTransportV1(path, payload)) return null;
-    const binding = env.PORTAL_SERVICE as PortalAdminServiceBindingV1 | undefined;
-    if (typeof binding?.limitOperation !== 'function') return denied(path, payload, 503);
-    const context = adminContextV1(session, env);
-    const result = await binding.limitOperation(
-      context,
-      classifyAdminOperationV1(path, request.method, payload),
-    );
-    if (result === null) return null;
-    const failure = failureV1.safeParse(result);
-    return denied(
-      path,
-      payload,
-      failure.success && failure.data.state === 'rate-limited' ? 429 : 503,
-    );
+    return await quotaV1(env, session, path, request.method, payload);
   } catch (error) {
-    if (!(error instanceof HttpError))
-      // A 503 here once hid a shared read failing for a cancelled request (shared-flight-v1).
-      console.error(
-        JSON.stringify({
-          event: 'admin_guard_failed',
-          path,
-          error:
-            error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 200) : 'unknown',
-        }),
-      );
-    return denied(path, payload, error instanceof HttpError ? error.status : 503);
+    return guardFailureV1(path, payload, error);
   }
+}
+
+/** The person's budget for this operation, asked of the Portal's private Worker. */
+async function quotaV1(
+  env: RuntimeEnv,
+  session: NonNullable<Awaited<ReturnType<typeof readSession>>>,
+  path: string,
+  method: string,
+  payload: PayloadV1,
+): Promise<Response | null> {
+  const binding = env.PORTAL_SERVICE as PortalAdminServiceBindingV1 | undefined;
+  if (typeof binding?.limitOperation !== 'function') return denied(path, payload, 503);
+  const result = await binding.limitOperation(
+    adminContextV1(session, env),
+    classifyAdminOperationV1(path, method, payload),
+  );
+  if (result === null) return null;
+  const failure = failureV1.safeParse(result);
+  const limited = failure.success && failure.data.state === 'rate-limited';
+  return denied(path, payload, limited ? 429 : 503);
+}
+
+/** An unexpected failure is logged: a 503 here once hid a shared read cancelled with its request. */
+function guardFailureV1(path: string, payload: PayloadV1, error: unknown): Response {
+  if (error instanceof HttpError) return denied(path, payload, error.status);
+  const text = error instanceof Error ? `${error.name}: ${error.message}` : 'unknown';
+  console.error(JSON.stringify({ event: 'admin_guard_failed', path, error: text.slice(0, 200) }));
+  return denied(path, payload, 503);
 }
