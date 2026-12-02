@@ -1,0 +1,186 @@
+import type { RuntimeEnv } from '../env';
+import { HttpError } from '../http/security';
+import { one, Refusal, rows, type Db } from './db';
+
+/** Book photos: WebP files in the private bucket library-photos, with the photos' own key. */
+const STORAGE = 'https://knzzyqgafdkwzjmdrfea.supabase.co/storage/v1/object/library-photos';
+export const PHOTO_MAX_BYTES = 1024 * 1024;
+
+function storageHeaders(env: RuntimeEnv, extra: Record<string, string> = {}): Headers {
+  const key = env.PHOTO_STORAGE_SERVICE_KEY;
+  if (!key) throw new HttpError(503, 'Unavailable');
+  return new Headers({ apikey: key, Authorization: `Bearer ${key}`, ...extra });
+}
+
+const isWebp = (bytes: Uint8Array) =>
+  bytes.length > 12 &&
+  new TextDecoder().decode(bytes.subarray(0, 4)) === 'RIFF' &&
+  new TextDecoder().decode(bytes.subarray(8, 12)) === 'WEBP';
+
+/** Stores a photo of a title: the cover, another photo, or one taken at a return (loanId). */
+export async function addPhoto(
+  db: Db,
+  env: RuntimeEnv,
+  input: { titleId: number; loanId: number | null; cover: boolean; bytes: Uint8Array },
+): Promise<number> {
+  if (!isWebp(input.bytes)) throw new Refusal(400, 'A foto não pôde ser lida. Tente outra.');
+  const title = await one(db, 'SELECT 1 FROM library.title WHERE id = $1', [input.titleId]);
+  if (!title) throw new Refusal(404, 'Este livro não existe mais.');
+  const path = `t${input.titleId}/${crypto.randomUUID()}.webp`;
+  const upload = await fetch(`${STORAGE}/${path}`, {
+    method: 'POST',
+    headers: storageHeaders(env, { 'Content-Type': 'image/webp', 'x-upsert': 'false' }),
+    body: input.bytes.slice().buffer,
+    redirect: 'manual',
+  });
+  await upload.body?.cancel();
+  if (!upload.ok) throw new HttpError(502, 'Photo storage failed');
+  try {
+    return await db.transaction(async (tx) => {
+      if (input.cover)
+        await tx.executeNative(
+          'UPDATE library.photo SET cover = false WHERE title_id = $1 AND cover',
+          [input.titleId],
+        );
+      const created = await one<{ id: number }>(
+        tx,
+        `INSERT INTO library.photo (title_id, loan_id, cover, path)
+         VALUES ($1, (SELECT id FROM library.loan WHERE id = $2), $3::boolean, $4) RETURNING id`,
+        [input.titleId, input.loanId, input.cover ? 'true' : 'false', path],
+      );
+      return Number(created!.id);
+    });
+  } catch (error) {
+    await removeFiles(env, [path]);
+    throw error;
+  }
+}
+
+export async function setCover(db: Db, id: number): Promise<void> {
+  await db.transaction(async (tx) => {
+    const photo = await one<{ title_id: number }>(
+      tx,
+      'SELECT title_id FROM library.photo WHERE id = $1',
+      [id],
+    );
+    if (!photo) throw new Refusal(404, 'Esta foto não existe mais.');
+    // Two steps: the unique cover index is checked row by row, so the old cover goes first.
+    await tx.executeNative('UPDATE library.photo SET cover = false WHERE title_id = $1 AND cover', [
+      photo.title_id,
+    ]);
+    await tx.executeNative('UPDATE library.photo SET cover = true WHERE id = $1', [id]);
+  });
+}
+
+/** The file goes for good; nothing of the photo is kept (owner decision, spec §5.3). */
+export async function deletePhoto(db: Db, env: RuntimeEnv, id: number): Promise<void> {
+  const photo = await one<{ path: string }>(
+    db,
+    'DELETE FROM library.photo WHERE id = $1 RETURNING path',
+    [id],
+  );
+  if (photo) await removeFiles(env, [photo.path]);
+}
+
+/** Removes files from Storage. A failure only leaves an unreachable file behind: it is logged. */
+export async function removeFiles(env: RuntimeEnv, paths: string[]): Promise<void> {
+  if (!paths.length) return;
+  try {
+    const response = await fetch(STORAGE, {
+      method: 'DELETE',
+      headers: storageHeaders(env, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ prefixes: paths }),
+      redirect: 'manual',
+    });
+    await response.body?.cancel();
+    if (!response.ok) throw new Error(`status ${response.status}`);
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        event: 'library_photo_remove_failed',
+        files: paths.length,
+        error: String(error),
+      }),
+    );
+  }
+}
+
+/** The image, for a signed-in librarian only; private cache, since a path never changes. */
+export async function photoResponse(db: Db, env: RuntimeEnv, id: number): Promise<Response> {
+  const [photo] = await rows<{ path: string }>(db, 'SELECT path FROM library.photo WHERE id = $1', [
+    id,
+  ]);
+  if (!photo) throw new Refusal(404, 'Esta foto não existe mais.');
+  const file = await fetch(
+    `${STORAGE.replace('/object/', '/object/authenticated/')}/${photo.path}`,
+    {
+      headers: storageHeaders(env),
+      redirect: 'manual',
+    },
+  );
+  if (!file.ok || !file.body) {
+    await file.body?.cancel();
+    throw new HttpError(502, 'Photo storage failed');
+  }
+  return new Response(file.body, {
+    headers: {
+      'Content-Type': 'image/webp',
+      'Cache-Control': 'private, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
+/**
+ * A book's data by its ISBN, from BrasilAPI (only the ISBN leaves the school). The cover, when
+ * there is one, comes as a data URL so the page can turn it into the book's WebP cover.
+ */
+export async function isbnLookup(isbn: string) {
+  if (!/^(\d{9}[\dX]|\d{13})$/u.test(isbn)) throw new Refusal(400, 'ISBN inválido.');
+  const response = await fetch(`https://brasilapi.com.br/api/isbn/v1/${isbn}`, {
+    signal: AbortSignal.timeout(8000),
+  });
+  if (response.status === 404) {
+    await response.body?.cancel();
+    throw new Refusal(404, 'Livro não encontrado pelo ISBN. Preencha à mão.');
+  }
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Refusal(502, 'A busca pelo ISBN não respondeu. Tente de novo ou preencha à mão.');
+  }
+  const book = (await response.json()) as {
+    title?: string;
+    subtitle?: string | null;
+    authors?: string[];
+    publisher?: string | null;
+    year?: number | null;
+    cover_url?: string | null;
+  };
+  return {
+    name: [book.title, book.subtitle].filter(Boolean).join(': ').toUpperCase(),
+    authors: (book.authors ?? []).map((author) => author.toUpperCase()).slice(0, 10),
+    publisher: book.publisher?.toUpperCase() ?? null,
+    year: typeof book.year === 'number' ? book.year : null,
+    cover: book.cover_url ? await coverDataUrl(book.cover_url) : null,
+  };
+}
+
+async function coverDataUrl(address: string): Promise<string | null> {
+  try {
+    const url = new URL(address);
+    if (url.protocol !== 'https:') return null;
+    const image = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    const type = image.headers.get('Content-Type')?.split(';')[0] ?? '';
+    if (!image.ok || !/^image\/(jpeg|png|webp)$/u.test(type)) {
+      await image.body?.cancel();
+      return null;
+    }
+    const bytes = new Uint8Array(await image.arrayBuffer());
+    if (bytes.length > PHOTO_MAX_BYTES) return null;
+    let binary = '';
+    for (const byte of bytes) binary += String.fromCodePoint(byte);
+    return `data:${type};base64,${btoa(binary)}`;
+  } catch {
+    return null;
+  }
+}

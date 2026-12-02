@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
 import {
+  BookMarked,
+  BookOpen,
   ChartColumn,
   Circle,
+  ClipboardCheck,
   CloudCog,
   Gavel,
   HeartPulse,
@@ -34,6 +37,11 @@ import {
   studentPortalSections,
 } from './student-portal-module';
 import { platformHref, routeIcons } from './routes';
+import {
+  LIBRARY_SECTIONS,
+  libraryHref,
+  librarySectionFromHash,
+} from '../features/library/sections';
 import { guardDraftLinkV1, SectionLinksV1 } from './section-links-v1';
 
 /*
@@ -105,12 +113,29 @@ export function serviceSectionsV2(route: PlatformRoute): ServiceSectionV2[] {
       }));
   if (route === 'operacao')
     return [{ id: 'health', label: 'Saúde', href: '#/operacao', icon: HeartPulse }];
+  if (route === 'biblioteca')
+    return LIBRARY_SECTIONS.map((section) => ({
+      id: section.id,
+      label: section.label,
+      href: libraryHref(section.id),
+      icon: LIBRARY_SECTION_ICONS[section.id] ?? Circle,
+    }));
   return [];
 }
+const LIBRARY_SECTION_ICONS: Record<string, LucideIcon> = {
+  inicio: LayoutDashboard,
+  literario: BookOpen,
+  didaticos: BookMarked,
+  leitores: Users,
+  inventario: ClipboardCheck,
+  relatorios: ChartColumn,
+  cadastros: Settings2,
+};
 /** The section in the address; each service falls back to its own first section. */
 export function serviceSectionFromHashV2(route: PlatformRoute, hash: string): string {
   // The platform's SharePoint Auditoria was retired: Saúde is the only section.
   if (route === 'operacao') return 'health';
+  if (route === 'biblioteca') return librarySectionFromHash(hash);
   if (route === 'painel-do-aluno') {
     const section = portalSectionFromHash(hash);
     return section === 'credentials' ? 'accounts' : section;
@@ -124,6 +149,7 @@ export function serviceSectionFromHashV2(route: PlatformRoute, hash: string): st
 const TOP_ORDER_V2: readonly PlatformRoute[] = [
   'banco-de-notas',
   'painel-do-aluno',
+  'biblioteca',
   'operacao',
   'configuracoes',
 ];

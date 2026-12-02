@@ -1,6 +1,7 @@
 import type { CoreModuleContract, PlatformRoute } from '../../shared/platform-contract';
 import { notesModule, notesSectionCapabilityV1, notesSections } from './notes-module';
 import { platformHref } from './routes';
+import { LIBRARY_SECTIONS, libraryHref } from '../features/library/sections';
 import {
   studentPortalModule,
   studentPortalSections,
@@ -78,7 +79,18 @@ export function buildSearchItems(modules: readonly CoreModuleContract[]): Platfo
         route: studentPortalModule.route,
       }))
     : [];
-  return [...core, ...notes, ...portal];
+  const library = modules.some((module) => module.route === 'biblioteca')
+    ? LIBRARY_SECTIONS.map((section) => ({
+        id: 'library:' + section.id,
+        label: section.label,
+        description: 'Biblioteca · ' + section.description,
+        category: 'Seção' as const,
+        href: libraryHref(section.id),
+        searchText: normalizeSearch(`biblioteca livros ${section.label} ${section.description}`),
+        route: 'biblioteca' as const,
+      }))
+    : [];
+  return [...core, ...notes, ...portal, ...library];
 }
 
 export function filterSearchItems(

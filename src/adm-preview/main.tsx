@@ -247,6 +247,8 @@ function answerV1(request: PreviewRequestV1): Promise<Response> | Response | nul
   if (path === '/api/gradebook/import-diagnostics' && (init?.method ?? 'GET') === 'GET')
     return json(previewAuditV1());
   if (path.startsWith('/api/gradebook/')) return gradebookV1(request);
+  // The Biblioteca's real handlers, over the same local database.
+  if (path.startsWith('/api/library/')) return nativeFetch(request.input, init);
   // A healthy system; `?saude=attention` or `?saude=critical` in the address shows the others.
   if (path === '/api/platform/system-health') return json(syntheticHealth());
   if (path === '/api/student-reconciliation/v1' && typeof init?.body === 'string')

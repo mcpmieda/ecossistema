@@ -82,6 +82,21 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
 };
 const routes = ADMIN_OPERATION_ROUTES_V1;
 
+/**
+ * The Biblioteca's paths carry ids and copy codes (/api/library/copies/MAT7-0042), so one entry covers
+ * them with their case kept; its own router matches them exactly. A grid of book covers reads many
+ * photos at once: those image reads stay outside the read budget, each still checked by the router.
+ */
+const LIBRARY_ROUTE_V1: RouteV1 = {
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+  operation: 'write',
+};
+const libraryRouteV1 = (raw: string, method: string): RouteV1 | undefined =>
+  raw.startsWith('/api/library/') &&
+  !(method === 'GET' && /^\/api\/library\/photos\/\d+$/u.test(raw))
+    ? LIBRARY_ROUTE_V1
+    : undefined;
+
 // Only small, mixed-operation transports are inspected. Import/image bodies remain untouched.
 async function classificationPayload(request: Request, maximum: number): Promise<PayloadV1> {
   if (
@@ -288,10 +303,11 @@ export async function guardAdminOperationV1(
 ): Promise<Response | null> {
   const raw = new URL(request.url).pathname;
   const path = canonicalPathV1(raw);
-  const route = routes[path];
+  const library = libraryRouteV1(raw, request.method);
+  const route = routes[path] ?? library;
   if (!route) return null;
   // Pages routes a trailing slash or other casing to the same Function: only the exact path is served.
-  if (path !== raw) return denied(path, {}, 404);
+  if (!library && path !== raw) return denied(path, {}, 404);
   let payload: PayloadV1 = {};
   try {
     enforceOfficialOrigin(request, env);

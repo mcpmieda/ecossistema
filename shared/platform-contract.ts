@@ -2,6 +2,7 @@ export const PLATFORM_ROUTES = [
   'operacao',
   'banco-de-notas',
   'painel-do-aluno',
+  'biblioteca',
   'configuracoes',
 ] as const;
 
@@ -15,6 +16,7 @@ export const PLATFORM_CAPABILITIES = [
   'area.importacao',
   'area.painel-do-aluno',
   'area.saude',
+  'area.biblioteca',
 ] as const;
 
 export type PlatformRoute = (typeof PLATFORM_ROUTES)[number];
@@ -30,6 +32,7 @@ export const ACCESS_AREAS = [
   { id: 'importacao', label: 'Importação', detail: 'Importação, Auditoria e OneDrive' },
   { id: 'painel-do-aluno', label: 'Painel do Aluno', detail: 'Painel do Aluno e Conciliação' },
   { id: 'saude', label: 'Saúde', detail: 'Saúde do sistema' },
+  { id: 'biblioteca', label: 'Biblioteca', detail: 'Acervo, empréstimos e didáticos' },
 ] as const;
 export type AccessArea = (typeof ACCESS_AREAS)[number]['id'];
 export const ACCESS_AREA_IDS: readonly AccessArea[] = ACCESS_AREAS.map((area) => area.id);

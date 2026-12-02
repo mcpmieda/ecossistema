@@ -1,0 +1,264 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Button, SearchField } from '@heroui/react';
+import {
+  isWorse,
+  type Condition,
+  type PersonRef,
+  type Reader,
+} from '../../../shared/library/library';
+import { api, errorText, LibraryError } from './api';
+import { uploadPhoto } from './files';
+import { PhotoPick } from './title-form';
+import { ConditionPicker, Field, Problem, todayIso, useConfirm, useLibrary, Warning } from './ui';
+
+/** Finds a student of the Relação or a teacher by name. */
+export function PersonSearch({
+  onPick,
+  teachers = true,
+}: Readonly<{ onPick: (reader: Reader) => void; teachers?: boolean }>) {
+  const [text, setText] = useState('');
+  const [found, setFound] = useState<Reader[]>([]);
+  useEffect(() => {
+    if (text.trim().length < 2) return setFound([]);
+    const timer = window.setTimeout(() => {
+      api<Reader[]>('people?q=' + encodeURIComponent(text)).then(
+        (list) =>
+          setFound(teachers ? list : list.filter((reader) => reader.person.type === 'student')),
+        () => setFound([]),
+      );
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [text, teachers]);
+  return (
+    <div className="grid gap-1">
+      <SearchField aria-label="Nome do leitor" value={text} onChange={setText} autoFocus>
+        <SearchField.Group>
+          <SearchField.SearchIcon />
+          <SearchField.Input
+            placeholder={teachers ? 'Nome do aluno ou professor' : 'Nome do aluno'}
+          />
+          <SearchField.ClearButton />
+        </SearchField.Group>
+      </SearchField>
+      {found.length > 0 && (
+        <ul className="lib-rows">
+          {found.map((reader) => (
+            <li key={reader.person.type + reader.person.id}>
+              <button type="button" className="lib-row" onClick={() => onPick(reader)}>
+                <span className="font-medium">{reader.name}</span>
+                <span className="text-muted">{reader.group}</span>
+                {reader.left && <span className="lib-row__end text-danger">saiu da escola</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Lends (literary: a return date) or delivers (textbook) copies to a person. A copy still with
+ * someone else asks first, with that person's name in large letters.
+ */
+export function useLend() {
+  const { changed } = useLibrary();
+  const [dialog, confirm] = useConfirm();
+  const lend = async (input: {
+    person: PersonRef;
+    copyIds: number[];
+    dueOn?: string | null;
+    note?: string;
+  }): Promise<boolean> => {
+    try {
+      await api('lend', { body: input });
+    } catch (error) {
+      const holders =
+        error instanceof LibraryError
+          ? (error.extra.holders as { code: string; name: string }[] | undefined)
+          : undefined;
+      if (!holders) throw error;
+      const yes = await confirm(
+        'Este livro ainda está com outra pessoa',
+        <div className="grid gap-1">
+          {holders.map((holder) => (
+            <p key={holder.code} className="lib-big">
+              {holder.code}: <strong>{holder.name}</strong>
+            </p>
+          ))}
+          <p>Marcar como devolvido e entregar para o novo leitor?</p>
+        </div>,
+        'Sim, trocar',
+      );
+      if (!yes) return false;
+      await api('lend', { body: { ...input, replace: true } });
+    }
+    changed();
+    return true;
+  };
+  return { lend, dialog };
+}
+
+export function LendBox({
+  copyIds,
+  literary,
+  onDone,
+  person,
+}: Readonly<{
+  copyIds: number[];
+  literary: boolean;
+  onDone: () => void;
+  /** Already chosen (the reader's own page). */
+  person?: Reader;
+}>) {
+  const [reader, setReader] = useState<Reader | null>(person ?? null);
+  const [dueOn, setDueOn] = useState('');
+  const [note, setNote] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { lend, dialog } = useLend();
+  const send = async () => {
+    if (!reader) return;
+    setProblem(null);
+    setBusy(true);
+    try {
+      if (
+        await lend({
+          person: reader.person,
+          copyIds,
+          dueOn: literary ? dueOn : null,
+          note: note || undefined,
+        })
+      )
+        onDone();
+    } catch (error) {
+      setProblem(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="lib-box">
+      {reader ? (
+        <p className="lib-big">
+          Para <strong>{reader.name}</strong> <span className="text-muted">({reader.group})</span>
+          {!person && (
+            <Button size="sm" variant="ghost" onPress={() => setReader(null)}>
+              trocar
+            </Button>
+          )}
+        </p>
+      ) : (
+        <PersonSearch onPick={setReader} teachers={literary} />
+      )}
+      {reader?.left && <Warning>Este leitor saiu da escola.</Warning>}
+      {literary && (
+        <div className="lib-form__row">
+          <Field
+            label="Devolver até"
+            type="date"
+            value={dueOn}
+            onChange={setDueOn}
+            className="lib-form__date"
+          />
+          <Field label="Anotação (opcional)" value={note} onChange={setNote} className="flex-1" />
+        </div>
+      )}
+      <Problem message={problem} />
+      <Button
+        variant="primary"
+        isDisabled={!reader || (literary && !dueOn) || (literary && dueOn < todayIso())}
+        isPending={busy}
+        onPress={() => void send()}
+      >
+        {literary ? 'Emprestar' : 'Entregar'}
+      </Button>
+      {dialog}
+    </div>
+  );
+}
+
+/** Returns copies: state (optional), the sentence when it came back worse, a photo if wanted. */
+export function ReturnBox({
+  copyIds,
+  before,
+  titleId,
+  onDone,
+  children,
+}: Readonly<{
+  copyIds: number[];
+  /** The state the copy had; null for several copies at once. */
+  before: Condition | null;
+  titleId: number | null;
+  onDone: () => void;
+  children?: ReactNode;
+}>) {
+  const { changed } = useLibrary();
+  const [condition, setCondition] = useState<Condition | null>(null);
+  const [note, setNote] = useState('');
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [asked, setAsked] = useState(false);
+  /** The return is saved but its photo is not: only the photo is sent again. */
+  const [photoLoan, setPhotoLoan] = useState<number | null>(null);
+  const worse = isWorse(before, condition) || asked;
+  const sendPhoto = async (loanId: number) => {
+    try {
+      await uploadPhoto(photo!, titleId!, { loanId });
+      onDone();
+    } catch (error) {
+      setPhotoLoan(loanId);
+      setProblem('Devolução feita. A foto não foi enviada: ' + errorText(error));
+    }
+  };
+  const send = async () => {
+    setProblem(null);
+    setBusy(true);
+    try {
+      if (photoLoan !== null) return await sendPhoto(photoLoan);
+      const { loanIds } = await api<{ loanIds: number[] }>('return', {
+        body: { copyIds, condition, note: note || undefined },
+      });
+      changed();
+      if (photo && titleId && loanIds[0]) await sendPhoto(loanIds[0]);
+      else onDone();
+    } catch (error) {
+      // The server knows each copy's state; it asks for the sentence when one came back worse.
+      if (error instanceof LibraryError && error.extra.needsNote) setAsked(true);
+      setProblem(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="lib-box">
+      {children}
+      <ConditionPicker value={condition} onChange={setCondition} label="Estado em que voltou" />
+      {(worse || note) && (
+        <Field label="O que aconteceu? (curto)" value={note} onChange={setNote} autoFocus={worse} />
+      )}
+      {condition === 'ruim' && <Warning>Livro RUIM: tire uma foto.</Warning>}
+      {titleId && (
+        <div className="flex items-center gap-2">
+          <PhotoPick onPick={setPhoto} />
+          {photo && <span className="text-sm text-success">Foto pronta</span>}
+        </div>
+      )}
+      <Problem message={problem} />
+      <Button
+        variant="primary"
+        isDisabled={worse && !note.trim()}
+        isPending={busy}
+        onPress={() => void send()}
+      >
+        {photoLoan === null ? 'Devolver' : 'Enviar a foto de novo'}
+      </Button>
+      {photoLoan !== null && (
+        <Button variant="ghost" onPress={onDone}>
+          Seguir sem a foto
+        </Button>
+      )}
+    </div>
+  );
+}

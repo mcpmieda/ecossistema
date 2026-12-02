@@ -1,0 +1,482 @@
+/* Biblioteca, compact on the computer and on the phone, with HeroUI's own look */
+.lib {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+/* Grids never grow past the screen because of a long line inside. */
+.lib,
+.lib .card__content.grid,
+.lib-panel__body,
+.lib-form__body,
+.lib-box {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lib .card__header,
+.lib .card__content {
+  padding: 0.75rem;
+}
+.lib .card__header + .card__content {
+  padding-top: 0;
+}
+.lib .lib-card__head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: left;
+}
+.lib-label {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.lib-big {
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+.lib-subtitle {
+  margin: 0.25rem 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.lib-link {
+  color: var(--accent);
+  font-weight: 600;
+  text-align: left;
+}
+.lib-link:hover {
+  text-decoration: underline;
+}
+
+/* Search and camera, always on top. */
+.lib-bar {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.lib-search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.lib .search-field {
+  width: 100%;
+  min-width: 0;
+}
+.lib-bar > .button {
+  flex-shrink: 0;
+}
+.lib-search__results {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 30;
+  max-height: min(70vh, 28rem);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--overlay, var(--background));
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.14);
+  padding: 0.25rem;
+}
+.lib-search__group {
+  padding: 0.35rem 0.5rem 0.15rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.lib-search__item {
+  display: grid;
+  width: 100%;
+  gap: 0.05rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.5rem;
+  text-align: left;
+  font-size: 0.875rem;
+}
+.lib-search__item:hover,
+.lib-search__item:focus-visible {
+  background: var(--surface-secondary);
+}
+
+/* Toolbars and selection bars wrap on the phone. */
+.lib-toolbar,
+.lib-selection,
+.lib-form__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.lib-toolbar__search {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.lib-toolbar__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+.lib-selection {
+  align-items: center;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.75rem;
+  background: var(--accent-soft);
+  font-size: 0.875rem;
+}
+.lib-toolbar .select,
+.lib-selection .select {
+  min-width: 9rem;
+}
+
+/* Start page. */
+.lib-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+.lib-grid__wide {
+  grid-column: 1 / -1;
+}
+.lib .lib-stats {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.lib-stat {
+  display: grid;
+  min-width: 5.5rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.75rem;
+  background: var(--surface-secondary);
+}
+.lib-stat__value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.lib-stat[data-tone='success'] .lib-stat__value {
+  color: var(--success);
+}
+.lib-stat[data-tone='danger'] .lib-stat__value {
+  color: var(--danger);
+}
+.lib-stat__label {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.lib-attention {
+  display: grid;
+  gap: 0.25rem;
+}
+.lib-attention__item summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.lib-attention__item ul {
+  margin: 0.25rem 0 0.35rem 2.5rem;
+  font-size: 0.85rem;
+}
+
+/* Lists of rows (search results, readers, settings). */
+.lib-rows {
+  display: grid;
+  gap: 0.1rem;
+}
+.lib-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.5rem;
+  text-align: left;
+  font-size: 0.875rem;
+}
+button.lib-row:hover {
+  background: var(--surface-secondary);
+}
+.lib-row__end {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+/* Books as cards. */
+.lib-books {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, calc(50% - 0.25rem)), 1fr));
+}
+.lib-book {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+.lib-book[data-selected] {
+  outline: 2px solid var(--accent);
+}
+.lib-book__pick {
+  position: absolute;
+  top: 0.35rem;
+  left: 0.35rem;
+  z-index: 1;
+  border-radius: 0.4rem;
+  background: var(--background);
+}
+.lib-book__open {
+  display: grid;
+  gap: 0.2rem;
+  width: 100%;
+  padding-bottom: 0.4rem;
+  text-align: left;
+}
+.lib-book__open > :not(.lib-book__cover) {
+  margin-inline: 0.5rem;
+}
+.lib-book__cover {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  background: var(--surface-secondary);
+}
+.lib-book__cover--empty {
+  aspect-ratio: 3 / 2;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.lib-book__name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.lib-book__meta {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.lib-book .chip {
+  justify-self: start;
+}
+
+/* Tables: dense rows. */
+.lib-table td,
+.lib-table th {
+  padding-block: 0.35rem;
+  font-size: 0.85rem;
+}
+.lib-table__pick {
+  width: 2.25rem;
+}
+
+/* Side panels and their boxes. */
+.lib-panel {
+  width: 100%;
+  max-width: 100%;
+}
+@media (min-width: 640px) {
+  .lib-panel {
+    width: min(46rem, 94vw);
+  }
+}
+.lib-panel__body {
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+}
+.lib-panel__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.lib-box {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+.lib-box[data-tone='danger'] {
+  border-color: var(--danger);
+}
+.lib-box > .button {
+  justify-self: start;
+}
+.lib-title {
+  display: grid;
+  gap: 0.4rem;
+}
+.lib-title__photos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.lib-title__facts {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.lib-photo {
+  position: relative;
+  width: 6.5rem;
+}
+.lib-photo img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 0.5rem;
+}
+.lib-photo[data-cover] img {
+  outline: 2px solid var(--accent);
+}
+.lib-photo figcaption {
+  display: flex;
+  justify-content: flex-end;
+}
+.lib-cover--small {
+  width: 4rem;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 0.4rem;
+}
+.lib-history {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+}
+.lib-warning .alert__title {
+  font-size: 1.05rem;
+}
+
+/* Forms. */
+.lib-form {
+  width: min(44rem, calc(100vw - 1rem));
+  max-width: 100%;
+}
+.lib-form__body {
+  display: grid;
+  gap: 0.5rem;
+}
+.lib-form__row > .textfield,
+.lib-form__row > .select {
+  min-width: 0;
+}
+.lib-form__isbn {
+  flex: 1 1 10rem;
+}
+.lib-form__year,
+.lib-form__qty {
+  width: 5.5rem;
+}
+.lib-form__date {
+  width: 10rem;
+}
+.lib-form__hint {
+  padding-bottom: 0.55rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* Camera. */
+.lib-scanner {
+  width: min(32rem, calc(100vw - 1rem));
+}
+.lib-scanner__video {
+  width: 100%;
+  max-height: 55vh;
+  border-radius: 0.75rem;
+  background: #000;
+  object-fit: cover;
+}
+.lib-scanner__status {
+  font-weight: 600;
+  font-size: 1rem;
+}
+.lib-serving {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+/* A class: roll call with one column per kit book. */
+.lib-class {
+  display: grid;
+  overflow-x: auto;
+}
+.lib-class__row {
+  display: grid;
+  grid-template-columns: 2rem minmax(10rem, 1fr) repeat(var(--kit), minmax(6rem, auto));
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.4rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+.lib-class__head {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.lib-class__row[data-current] {
+  background: var(--accent-soft);
+}
+.lib-class__row[data-left] {
+  opacity: 0.6;
+}
+
+/* Shelf check: found box, book, state buttons in front of it. */
+.lib-check {
+  display: grid;
+}
+.lib-check__row {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.4rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+.lib-check__row[data-found] {
+  background: color-mix(in oklab, var(--success) 8%, transparent);
+}
+.lib-check__head {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.lib-check__all {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+@media (max-width: 639px) {
+  .lib-check__row {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+  }
+  .lib-check__row > :last-child {
+    grid-column: 1 / -1;
+  }
+  .lib-bar .button {
+    padding-inline: 0.75rem;
+  }
+}
+
+.lib-class__all {
+  grid-column: 3 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}

@@ -1,0 +1,345 @@
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { codeFromScan, codeSearchPairs, LABEL_URL } from '../../shared/library/library';
+import { seal } from '../../server/auth/sealed';
+import { SESSION_COOKIE } from '../../server/auth/session';
+import { createGradebookPostgresDatabaseFromSqlV1 } from '../../server/gradebook/persistence/postgres/postgres-database-v1';
+import { onRequest as onLabelPage } from '../../functions/l/[[path]]';
+import { guardAdminOperationV1 } from '../../server/http/admin-rate-limit-v1';
+import { serveLibrary } from '../../server/library/http';
+import { REPORT_NAMES } from '../../server/library/reports';
+import type { RuntimeEnv } from '../../server/env';
+import { testEnv } from '../fixtures';
+import { pgliteGradebookSqlV1 } from '../student-portal/year-reset/schema-fixture';
+
+// Invented school: two classes of 2026, four students. No real data.
+const UID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+const GRADEBOOK = `
+  CREATE SCHEMA gradebook;
+  CREATE TABLE gradebook.student_identity (id uuid PRIMARY KEY);
+  CREATE TABLE gradebook.turma (id int PRIMARY KEY, ano smallint, codigo text, nome text, etapa smallint, turno text);
+  CREATE TABLE gradebook.aluno (id int PRIMARY KEY, ano smallint, nome text, student_uid uuid);
+  CREATE TABLE gradebook.vinculo (ano smallint, turma_id int, numero smallint, aluno_id int, situacao smallint);
+  INSERT INTO gradebook.turma VALUES (1, 2026, '6A', '6º ANO A', 6, 'M'), (2, 2026, '7A', '7º ANO A', 7, 'M'),
+    (3, 2025, '9A', '9º ANO A', 9, 'M');
+  INSERT INTO gradebook.student_identity VALUES ('${UID(1)}'), ('${UID(2)}'), ('${UID(3)}'), ('${UID(4)}'), ('${UID(5)}');
+  INSERT INTO gradebook.aluno VALUES (1, 2026, 'ANA LIMA', '${UID(1)}'), (2, 2026, 'BRUNO COSTA', '${UID(2)}'),
+    (3, 2026, 'CAIO DIAS', '${UID(3)}'), (4, 2025, 'DORA REIS', '${UID(4)}');
+  -- Caio moved from 6A to 7A (6 = "foi para", 7 = "estava no"); Bruno was transferred; Dora finished in 2025.
+  INSERT INTO gradebook.vinculo VALUES (2026, 2, 1, 1, NULL), (2026, 2, 2, 2, 4), (2026, 1, 1, 3, 6),
+    (2026, 2, 3, 3, 7), (2025, 3, 1, 4, NULL);
+`;
+
+let pg: PGlite;
+let call: (
+  path: string,
+  init?: { method?: string; body?: unknown },
+  roles?: string[],
+) => Promise<Response>;
+
+beforeAll(async () => {
+  pg = new PGlite();
+  await pg.exec('CREATE ROLE gradebook_app; CREATE ROLE student_portal_app;');
+  await pg.exec(GRADEBOOK);
+  for (const file of ['0001_library_v1.sql', '0002_code_all_digits_v1.sql'])
+    await pg.exec(readFileSync(`migrations/library/${file}`, 'utf8'));
+  const database = createGradebookPostgresDatabaseFromSqlV1(pgliteGradebookSqlV1(pg));
+  // No Entra in tests: the PROFESSORES group is empty.
+  const env = {
+    ...testEnv,
+    GROUP_PROFESSOR_ID: '',
+    GRADEBOOK_DATABASE: database,
+  } as unknown as RuntimeEnv;
+  call = async (path, init = {}, roles = ['ADMINISTRADOR']) => {
+    const cookie = await seal(
+      {
+        oid: UID(9),
+        name: 'Bibliotecária Teste',
+        username: 'b@escola.example',
+        roles,
+        exp: Math.floor(Date.now() / 1000) + 600,
+      },
+      testEnv.SESSION_SECRET,
+      'admin-session',
+    );
+    return serveLibrary(
+      new Request(`${testEnv.OFFICIAL_ORIGIN}/api/library/${path}`, {
+        method: init.method ?? (init.body ? 'POST' : 'GET'),
+        headers: {
+          Origin: testEnv.OFFICIAL_ORIGIN,
+          Cookie: `${SESSION_COOKIE}=${cookie}`,
+          'Content-Type': 'application/json',
+        },
+        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      }),
+      env,
+    );
+  };
+});
+afterAll(() => pg.close());
+
+const json = async <T = Record<string, unknown>>(
+  response: Promise<Response>,
+  status = 200,
+): Promise<T> => {
+  const answer = await response;
+  const value = (await answer.json()) as T;
+  expect(answer.status, JSON.stringify(value)).toBe(status);
+  return value;
+};
+const copyId = async (code: string) => (await json<{ id: number }>(call('copies/' + code))).id;
+const tomorrow = () => {
+  const day = new Date(Date.now() + 2 * 86_400_000);
+  return day.toISOString().slice(0, 10);
+};
+
+describe('códigos', () => {
+  it('lê o código do QR da etiqueta e entende "mat42"', () => {
+    expect(codeFromScan(LABEL_URL + 'MAT7-0042')).toBe('MAT7-0042');
+    expect(codeFromScan('lit-00042')).toBe('LIT-00042');
+    expect(codeFromScan('https://example.com/qualquer')).toBeNull();
+    expect(codeSearchPairs('mat742')).toEqual([
+      ['MAT%', 742],
+      ['MAT7', 42],
+    ]);
+    expect(codeSearchPairs('42')).toEqual([['%', 42]]);
+  });
+});
+
+describe('Biblioteca', () => {
+  it('recusa quem não tem a área', async () => {
+    expect((await call('overview', {}, ['PROFESSOR'])).status).toBe(403);
+  });
+
+  it('cadastra, empresta, devolve e entrega pela turma', async () => {
+    await json(call('lists/subjects', { body: { name: 'Matemática', code: 'mat' } }));
+    await json(call('lists/subjects', { body: { name: 'Literatura', code: 'LIT' } }), 400);
+    const { subjects } = await json<{ subjects: { id: number }[] }>(call('lists'));
+    const lit = await json<{ id: number }>(
+      call('titles', {
+        body: {
+          kind: 'lit',
+          name: 'o pequeno príncipe',
+          authors: ['saint-exupéry'],
+          quantity: 3,
+          conditions: { ruim: 1 },
+        },
+      }),
+    );
+    await json(
+      call('titles', {
+        body: {
+          kind: 'did',
+          name: 'Matemática 7º ano',
+          subjectId: subjects[0]!.id,
+          grade: 7,
+          cycleStart: 2026,
+          cycleEnd: 2029,
+          quantity: 2,
+        },
+      }),
+    );
+    const title = await json<{ name: string; copyList: { code: string; condition: string }[] }>(
+      call(`titles/${lit.id}`),
+    );
+    expect(title.name).toBe('O PEQUENO PRÍNCIPE');
+    expect(title.copyList.map((copy) => [copy.code, copy.condition])).toEqual([
+      ['LIT-00001', 'ruim'],
+      ['LIT-00002', 'bom'],
+      ['LIT-00003', 'bom'],
+    ]);
+    const found = await json<{ titles: { name: string }[] }>(call('search?q=mat1'));
+    expect(found.titles.map((item) => item.name)).toEqual(['MATEMÁTICA 7º ANO']);
+
+    const book = await copyId('LIT-00002');
+    const ana = { type: 'student', id: UID(1) };
+    await json(call('lend', { body: { person: ana, copyIds: [book] } }), 400);
+    await json(call('lend', { body: { person: ana, copyIds: [book], dueOn: tomorrow() } }));
+    const busy = await json<{ holders: { name: string }[] }>(
+      call('lend', {
+        body: { person: { type: 'student', id: UID(2) }, copyIds: [book], dueOn: tomorrow() },
+      }),
+      409,
+    );
+    expect(busy.holders[0]!.name).toBe('ANA LIMA (7º ANO A)');
+    await json(
+      call('lend', {
+        body: {
+          person: { type: 'student', id: UID(2) },
+          copyIds: [book],
+          dueOn: tomorrow(),
+          replace: true,
+        },
+      }),
+    );
+
+    // Bruno (transferred) returns it worse: a sentence is required.
+    await json(call('return', { body: { copyIds: [book], condition: 'ruim' } }), 400);
+    await json(
+      call('return', { body: { copyIds: [book], condition: 'ruim', note: 'capa rasgada' } }),
+    );
+    const back = await json<{
+      status: string;
+      condition: string;
+      history: { name: string; note: string }[];
+    }>(call('copies/LIT-00002'));
+    expect([back.status, back.condition, back.history[0]!.name, back.history[0]!.note]).toEqual([
+      'disponivel',
+      'ruim',
+      'BRUNO COSTA',
+      'capa rasgada',
+    ]);
+
+    const classes = await json<{ id: number; name: string }[]>(call('classes'));
+    const seventh = classes.find((item) => item.name === '7º ANO A')!;
+    const before = await json<{
+      kit: { subject: string }[];
+      students: { name: string; left: boolean }[];
+    }>(call(`classes/${seventh.id}`));
+    expect(before.kit.map((item) => item.subject)).toEqual(['MAT']);
+    expect(before.students.map((item) => [item.name, item.left])).toEqual([
+      ['ANA LIMA', false],
+      ['BRUNO COSTA', true],
+      ['CAIO DIAS', false],
+    ]);
+    const textbook = await copyId('MAT7-0001');
+    await json(
+      call('lend', { body: { person: { type: 'student', id: UID(2) }, copyIds: [textbook] } }),
+    );
+    const after = await json<{ students: { books: { code: string }[] }[] }>(
+      call(`classes/${seventh.id}`),
+    );
+    expect(after.students[1]!.books.map((item) => item.code)).toEqual(['MAT7-0001']);
+
+    const overview = await json<{ left: { name: string; books: string[] }[] }>(call('overview'));
+    expect(overview.left).toEqual([
+      expect.objectContaining({ name: 'BRUNO COSTA', books: ['MAT7-0001 · MATEMÁTICA 7º ANO'] }),
+    ]);
+  });
+
+  it('não apaga o que está com alguém; perdido e encontrado', async () => {
+    const textbook = await copyId('MAT7-0001');
+    const titles = await json<{ id: number }[]>(call('titles?kind=did'));
+    await json(call('titles/delete', { body: { titleIds: [titles[0]!.id] } }), 409);
+    await json(call('copies/status', { body: { copyIds: [textbook], status: 'perdido' } }));
+    const reader = await json<{ open: { status: string }[] }>(call(`people/student/${UID(2)}`));
+    expect(reader.open.map((row) => row.status)).toEqual(['perdido']);
+    await json(call('copies/status', { body: { copyIds: [textbook], status: 'found' } }));
+    expect(
+      (await json<{ status: string; holder: unknown }>(call('copies/MAT7-0001'))).holder,
+    ).toBeNull();
+  });
+
+  it('exclui empréstimo lançado por engano sem deixar registro', async () => {
+    const book = await copyId('LIT-00003');
+    await json(
+      call('lend', {
+        body: { person: { type: 'student', id: UID(1) }, copyIds: [book], dueOn: tomorrow() },
+      }),
+    );
+    const loan = (await json<{ holder: { loanId: number } }>(call('copies/LIT-00003'))).holder
+      .loanId;
+    await json(call(`loans/${loan}`, { method: 'DELETE' }));
+    const copy = await json<{ status: string; history: unknown[] }>(call('copies/LIT-00003'));
+    expect([copy.status, copy.history]).toEqual(['disponivel', []]);
+  });
+
+  it('inventário marca como SUMIU só o que está livre e foi escolhido', async () => {
+    const [first, second] = [await copyId('LIT-00001'), await copyId('LIT-00002')];
+    await json(
+      call('inventory', {
+        body: { found: [{ id: second, condition: 'regular' }], missing: [first] },
+      }),
+    );
+    expect((await json<{ status: string }>(call('copies/LIT-00001'))).status).toBe('sumiu');
+    expect((await json<{ condition: string }>(call('copies/LIT-00002'))).condition).toBe('regular');
+  });
+
+  it('professor fora do grupo não recebe livro', async () => {
+    const book = await copyId('LIT-00002');
+    await json(
+      call('lend', {
+        body: { person: { type: 'teacher', id: UID(8) }, copyIds: [book], dueOn: tomorrow() },
+      }),
+      404,
+    );
+  });
+
+  it('passa pela cota do Centro, menos as fotos', async () => {
+    const asked: string[] = [];
+    const env = {
+      ...testEnv,
+      PORTAL_SERVICE: {
+        limitOperation: async (_: unknown, operation: string) => (asked.push(operation), null),
+      },
+    };
+    const cookie = await seal(
+      {
+        oid: UID(9),
+        name: 'Teste',
+        username: 't@escola.example',
+        roles: ['ADMINISTRADOR'],
+        exp: Math.floor(Date.now() / 1000) + 600,
+      },
+      testEnv.SESSION_SECRET,
+      'admin-session',
+    );
+    const guard = (path: string, method = 'GET') =>
+      guardAdminOperationV1(
+        new Request(`${testEnv.OFFICIAL_ORIGIN}/api/library/${path}`, {
+          method,
+          headers: { Origin: testEnv.OFFICIAL_ORIGIN, Cookie: `${SESSION_COOKIE}=${cookie}` },
+        }),
+        env,
+      );
+    expect(await guard('copies/MAT7-0042')).toBeNull();
+    expect(await guard('loans/3', 'DELETE')).toBeNull();
+    expect(await guard('photos/3')).toBeNull();
+    expect(asked).toEqual(['read', 'write']);
+  });
+
+  it('avisa livro repetido e cadastra se confirmar', async () => {
+    const book = { kind: 'lit', name: 'O Pequeno Principe' };
+    const warned = await json<{ similar: string[] }>(call('titles', { body: book }), 409);
+    expect(warned.similar).toEqual(['O PEQUENO PRÍNCIPE']);
+    await json(call('titles', { body: { ...book, confirmed: true } }));
+  });
+
+  it('só empresta a aluno que está na Relação', async () => {
+    const book = await copyId('LIT-00003');
+    const ghost = { type: 'student', id: UID(5) };
+    await json(call('lend', { body: { person: ghost, copyIds: [book], dueOn: tomorrow() } }), 404);
+  });
+
+  it('devolução sem estado guarda o estado que o livro tinha', async () => {
+    const book = await copyId('LIT-00003');
+    await json(
+      call('lend', {
+        body: { person: { type: 'student', id: UID(1) }, copyIds: [book], dueOn: tomorrow() },
+      }),
+    );
+    await json(call('return', { body: { copyIds: [book] } }));
+    const copy = await json<{ history: { condition: string }[] }>(call('copies/LIT-00003'));
+    expect(copy.history[0]!.condition).toBe('bom');
+  });
+
+  it('o código guarda todos os números depois do nº 9999', async () => {
+    await pg.exec("UPDATE library.counter SET last = 9999 WHERE prefix = 'MAT7'");
+    const titles = await json<{ id: number }[]>(call('titles?kind=did'));
+    await json(call(`titles/${titles[0]!.id}/copies`, { body: { quantity: 1 } }));
+    expect((await json<{ code: string }>(call('copies/MAT7-10000'))).code).toBe('MAT7-10000');
+  });
+
+  it('a página do QR é pública e igual para todos os livros', async () => {
+    const page = await onLabelPage({} as Parameters<typeof onLabelPage>[0]);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('Este livro pertence à Escola Iêda');
+    expect(codeFromScan('https://admin.escolaieda.com/l/MAT7-0042')).toBe('MAT7-0042');
+  });
+
+  it('todos os relatórios respondem', async () => {
+    for (const name of REPORT_NAMES)
+      await json(call(`reports/${name}?from=2026-01-01&to=2026-12-31`));
+  });
+});
