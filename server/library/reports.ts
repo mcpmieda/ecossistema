@@ -78,11 +78,11 @@ export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
     ),
     teachers(env),
   ]);
-  const inGroup = new Set(staff.map((teacher) => teacher.id));
+  const inGroup = new Set((staff ?? []).map((teacher) => teacher.id));
   const left = new Map<string, Overview['left'][number]>();
   for (const row of open) {
-    // Without the group (Entra away) nobody is called gone: only students are judged then.
-    const gone = row.oid ? staff.length > 0 && !inGroup.has(text(row.oid)) : row.left_school === 1;
+    // A group that could not be read calls no teacher gone; an empty group that was read does.
+    const gone = row.oid ? staff !== null && !inGroup.has(text(row.oid)) : row.left_school === 1;
     if (!gone) continue;
     const key = text(row.uid ?? row.oid);
     const entry = left.get(key) ?? {
@@ -201,9 +201,15 @@ const REPORTS: Record<string, (from: string, to: string) => [string, Param[]]> =
      )
      SELECT k.class_name AS "Turma", count(DISTINCT k.uid)::int AS "Alunos",
        count(*)::int AS "Livros previstos",
-       count(l.id)::int AS "Entregues", (count(*) - count(l.id))::int AS "Faltam"
-     FROM kit k LEFT JOIN library.loan l ON l.student_uid = k.uid AND l.returned_on IS NULL
-       AND EXISTS (SELECT 1 FROM library.copy c WHERE c.id = l.copy_id AND c.title_id = k.title_id)
+       count(*) FILTER (WHERE k.delivered)::int AS "Entregues",
+       count(*) FILTER (WHERE NOT k.delivered)::int AS "Faltam"
+     FROM (
+       -- One row per student and kit book, however many copies of it the student has.
+       SELECT kit.*, EXISTS (
+         SELECT 1 FROM library.loan l JOIN library.copy c ON c.id = l.copy_id
+         WHERE l.student_uid = kit.uid AND l.returned_on IS NULL AND c.title_id = kit.title_id
+       ) AS delivered FROM kit
+     ) k
      GROUP BY k.class_name ORDER BY 1`,
     [],
   ],

@@ -187,7 +187,7 @@ export function CopyDrawer({ code, onClose }: Readonly<{ code: string; onClose: 
           <h3 className="lib-subtitle">Quem já usou</h3>
           <ul className="lib-history">
             {data.history.map((row) => (
-              <li key={row.outOn + row.name + row.returnedOn}>
+              <li key={row.loanId}>
                 <strong>{row.name}</strong> · {formatDate(row.outOn)} a {formatDate(row.returnedOn)}
                 {row.condition && ` · voltou ${CONDITION_LABELS[row.condition]}`}
                 {row.note && <em> · {row.note}</em>}

@@ -9,10 +9,10 @@ import {
   type TitleDetail,
   type TitleInput,
 } from '../../../shared/library/library';
-import { api, errorText } from './api';
+import { api, errorText, LibraryError } from './api';
 import { dataUrlBlob, uploadPhoto } from './files';
 import { readsBarcodes, Scanner } from './scanner';
-import { Choice, Field, Problem, useLibrary } from './ui';
+import { Choice, Field, Problem, useConfirm, useLibrary } from './ui';
 
 export const GRADES = Array.from({ length: 9 }, (_, index) => ({
   id: index + 1,
@@ -88,8 +88,39 @@ const draftOf = (title?: TitleDetail): Draft => ({
 
 const number = (value: string) => (value.trim() ? Number(value) : null);
 
-/** Registering or editing a book. Only the title is required (spec §5.1). */
-export function TitleForm({
+/**
+ * Registers a book. One that looks repeated (same title or ISBN) is warned about with the books
+ * found, and registered only if the librarian goes on (spec §5.4).
+ */
+function useCreateTitle() {
+  const [dialog, confirm] = useConfirm();
+  const create = async (input: TitleInput): Promise<number | null> => {
+    try {
+      return (await api<{ id: number }>('titles', { body: input })).id;
+    } catch (error) {
+      const similar =
+        error instanceof LibraryError ? (error.extra.similar as string[] | undefined) : undefined;
+      if (!similar) throw error;
+      const yes = await confirm(
+        'Parece repetido',
+        <div className="grid gap-1">
+          {similar.map((name) => (
+            <p key={name} className="lib-big">
+              <strong>{name}</strong>
+            </p>
+          ))}
+          <p>Cadastrar mesmo assim?</p>
+        </div>,
+        'Cadastrar',
+      );
+      if (!yes) return null;
+      return (await api<{ id: number }>('titles', { body: { ...input, confirmed: true } })).id;
+    }
+  };
+  return { create, dialog };
+}
+
+/** Registering or editing a book. Only the title is required (spec §5.1). */ export function TitleForm({
   kind,
   title,
   onClose,
@@ -111,6 +142,7 @@ export function TitleForm({
   const [newGenre, setNewGenre] = useState<string | null>(null);
   const [genres, setGenres] = useState<Named[]>(lists.genres);
   const set = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
+  const creator = useCreateTitle();
 
   useEffect(() => setGenres(lists.genres), [lists.genres]);
   useEffect(() => {
@@ -147,7 +179,7 @@ export function TitleForm({
         ...(found.publisher ? { publisher: found.publisher } : {}),
         ...(found.year ? { year: String(found.year) } : {}),
       });
-      if (found.cover) setCover(await dataUrlBlob(found.cover));
+      if (found.cover) setCover(dataUrlBlob(found.cover));
     } catch (error) {
       setProblem(errorText(error));
     } finally {
@@ -203,12 +235,13 @@ export function TitleForm({
       return setProblem('A quantidade vai de 1 a 500.');
     setBusy(true);
     try {
-      let id = title?.id;
+      let id = title?.id ?? null;
       if (title) await api(`titles/${title.id}`, { method: 'PUT', body: input });
-      else id = (await api<{ id: number }>('titles', { body: input })).id;
+      else id = await creator.create(input);
+      if (id === null) return;
       if (cover && id) await uploadPhoto(cover, id, { cover: true }).catch(() => undefined);
       changed();
-      onSaved(id!);
+      onSaved(id);
     } catch (error) {
       setProblem(errorText(error));
     } finally {
@@ -483,6 +516,7 @@ export function TitleForm({
         onClose={() => setBarcode(false)}
         onCode={(isbn) => void lookup(isbn)}
       />
+      {creator.dialog}
     </Modal.Backdrop>
   );
 }
@@ -490,6 +524,7 @@ export function TitleForm({
 /** Many literary books in a row: title, author and quantity; the rest can come later (spec §5.4). */
 export function QuickRegister({ onClose }: Readonly<{ onClose: () => void }>) {
   const { changed } = useLibrary();
+  const creator = useCreateTitle();
   const blank = { name: '', author: '', quantity: '1' };
   const [lines, setLines] = useState([blank, blank, blank]);
   const [problem, setProblem] = useState<string | null>(null);
@@ -506,15 +541,13 @@ export function QuickRegister({ onClose }: Readonly<{ onClose: () => void }>) {
     for (const line of lines) {
       if (!line.name.trim()) continue;
       try {
-        await api('titles', {
-          body: {
-            kind: 'lit',
-            name: line.name,
-            authors: line.author.trim() ? [line.author] : [],
-            quantity: Math.max(1, Number(line.quantity) || 1),
-          } satisfies TitleInput,
+        const id = await creator.create({
+          kind: 'lit',
+          name: line.name,
+          authors: line.author.trim() ? [line.author] : [],
+          quantity: Math.max(1, Number(line.quantity) || 1),
         });
-        count += 1;
+        if (id !== null) count += 1;
       } catch (error) {
         left.push(line);
         setProblem(`${line.name}: ${errorText(error)}`);
@@ -579,6 +612,7 @@ export function QuickRegister({ onClose }: Readonly<{ onClose: () => void }>) {
           </Modal.Footer>
         </Modal.Dialog>
       </Modal.Container>
+      {creator.dialog}
     </Modal.Backdrop>
   );
 }

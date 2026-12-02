@@ -1,4 +1,10 @@
-<!doctype html>
+import { SECURITY_HEADERS } from '../../server/http/security';
+
+/**
+ * /l/<código>: the address in every Biblioteca label's QR (spec §3.3). Anyone who finds the book
+ * reads the same public page; nothing about the copy or a student is looked up or shown.
+ */
+const PAGE = `<!doctype html>
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
@@ -18,3 +24,13 @@
     </main>
   </body>
 </html>
+`;
+
+export const onRequest: PagesFunction = () =>
+  new Response(PAGE, {
+    headers: {
+      ...SECURITY_HEADERS,
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'public, max-age=86400',
+    },
+  });

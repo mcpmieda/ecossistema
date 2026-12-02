@@ -57,22 +57,37 @@ export const errorText = (error: unknown) =>
 
 /** Reads a path (null: nothing yet) and reads it again when `version` changes. */
 export function useLoad<T>(path: string | null, version = 0) {
-  const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({
-    loading: path !== null,
-  });
+  const [state, setState] = useState<{
+    path: string | null;
+    data?: T;
+    error?: string;
+    loading: boolean;
+  }>({ path, loading: path !== null });
   const [again, setAgain] = useState(0);
   useEffect(() => {
-    if (path === null) return setState({ loading: false });
+    if (path === null) return setState({ path, loading: false });
     let live = true;
-    setState((current) => ({ data: current.data, loading: true }));
+    // A refresh of the same address keeps what is shown; another address starts empty.
+    setState((current) => ({
+      path,
+      data: current.path === path ? current.data : undefined,
+      loading: true,
+    }));
     api<T>(path).then(
-      (data) => live && setState({ data, loading: false }),
-      (error: unknown) => live && setState({ error: errorText(error), loading: false }),
+      (data) => live && setState({ path, data, loading: false }),
+      (error: unknown) => live && setState({ path, error: errorText(error), loading: false }),
     );
     return () => {
       live = false;
     };
   }, [path, version, again]);
   const reload = useCallback(() => setAgain((value) => value + 1), []);
-  return { ...state, reload };
+  // Never the data of another address while the new one loads.
+  const data = state.path === path ? state.data : undefined;
+  return {
+    data,
+    error: state.path === path ? state.error : undefined,
+    loading: state.loading || state.path !== path,
+    reload,
+  };
 }

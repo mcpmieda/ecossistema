@@ -45,24 +45,30 @@ type Picked = { id: number; code: string; title: string; literary: boolean };
 function GatherBooks({
   onChange,
   books,
-}: Readonly<{ books: Picked[]; onChange: (books: Picked[]) => void }>) {
+}: Readonly<{
+  books: Picked[];
+  /** Functional: two quick scans must not overwrite each other. */
+  onChange: (change: (books: Picked[]) => Picked[]) => void;
+}>) {
   const [scanning, setScanning] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
   const add = async (code: string) => {
     try {
       const copy = await api<CopyDetail>('copies/' + encodeURIComponent(code.toUpperCase()));
-      if (books.some((book) => book.id === copy.id))
-        return setStatus(`${copy.code} já está na lista`);
-      onChange([
-        ...books,
-        {
-          id: copy.id,
-          code: copy.code,
-          title: copy.title.name,
-          literary: copy.title.kind === 'lit',
-        },
-      ]);
+      onChange((current) =>
+        current.some((book) => book.id === copy.id)
+          ? current
+          : [
+              ...current,
+              {
+                id: copy.id,
+                code: copy.code,
+                title: copy.title.name,
+                literary: copy.title.kind === 'lit',
+              },
+            ],
+      );
       setStatus(`${copy.code} · ${copy.title.name}`);
     } catch (error) {
       setStatus(errorText(error));
@@ -104,7 +110,7 @@ function GatherBooks({
             size="sm"
             variant="ghost"
             aria-label="Tirar"
-            onPress={() => onChange(books.filter((item) => item.id !== book.id))}
+            onPress={() => onChange((current) => current.filter((item) => item.id !== book.id))}
           >
             <X className="size-4" />
           </Button>
@@ -339,7 +345,7 @@ export function ReaderDrawer({
           <DataTable
             label="Histórico"
             rows={data.history}
-            rowKey={(row) => row.code + row.outOn + row.returnedOn}
+            rowKey={(row) => row.loanId}
             columns={historyColumns}
           />
         </section>

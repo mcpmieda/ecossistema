@@ -66,11 +66,12 @@ export function InventorySection() {
       [id]: { found: true, condition: all[id]?.condition ?? null, ...patch },
     }));
   const column = (condition: Condition) =>
-    update((all) =>
+    update(() =>
       Object.fromEntries(
         items
           .filter((item) => !item.out)
-          .map((item) => [item.id, { found: all[item.id]?.found ?? false, condition }]),
+          // Choosing a state for the whole column says these books are here.
+          .map((item) => [item.id, { found: true, condition }]),
       ),
     );
   const notFound = items.filter((item) => !item.out && !marks[item.id]?.found);
@@ -103,7 +104,12 @@ export function InventorySection() {
             items={lists.places}
             value={place}
             empty="Todo o acervo"
-            onChange={setPlace}
+            onChange={(value) => {
+              // Another place: the end of the previous check no longer applies.
+              setEnding(false);
+              setMissing(new Set());
+              setPlace(value);
+            }}
           />
           <span className="lib-toolbar__end">
             <span className="text-sm text-muted">

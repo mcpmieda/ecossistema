@@ -27,13 +27,13 @@ export const isWorse = (before: Condition | null, after: Condition | null): bool
   before !== null && after !== null && CONDITIONS.indexOf(after) > CONDITIONS.indexOf(before);
 
 /** The address printed in every label's QR; the page there is public and the same for all books. */
-export const LABEL_URL = 'https://admin.escolaieda.com/l/?';
+export const LABEL_URL = 'https://admin.escolaieda.com/l/';
 const CODE = /^[A-Z]{2,5}\d{0,2}-\d{4,}$/u;
 
-/** The copy code in a scanned QR (the label's link) or typed text; null when there is none. */
+/** The copy code in a scanned QR (the label's link, /l/MAT7-0042) or typed text; null when none. */
 export function codeFromScan(value: string): string | null {
   const text = value.trim().toUpperCase();
-  const code = text.includes('?') ? text.slice(text.lastIndexOf('?') + 1) : text;
+  const code = text.slice(text.lastIndexOf('/') + 1);
   return CODE.test(code) ? code : null;
 }
 
@@ -89,6 +89,8 @@ export const titleInput = z
     /** Only when creating: how many copies, and the ones not in the default state. */
     quantity: z.number().int().min(1).max(500).optional(),
     conditions: z.partialRecord(condition, z.number().int().min(0).max(500)).optional(),
+    /** Registers even when it looks repeated (the librarian saw the warning). */
+    confirmed: z.boolean().optional(),
   })
   .strict();
 export type TitleInput = z.input<typeof titleInput>;
@@ -111,7 +113,8 @@ export const lendInput = z
   .strict();
 export const returnInput = z
   .object({
-    copyIds: z.array(id).min(1).max(200),
+    // A whole class at the end of the year: 40 students with a dozen books each.
+    copyIds: z.array(id).min(1).max(1000),
     condition: condition.nullable().optional(),
     note: z.string().trim().max(300).optional(),
   })
@@ -175,6 +178,7 @@ export type TitleDetail = TitleRow & {
   photos: { id: number; cover: boolean; fromReturn: boolean }[];
 };
 export type HistoryRow = {
+  loanId: number;
   code: string;
   title: string;
   kind: Kind;

@@ -41,6 +41,8 @@ const BY_STUDENT_UID_V1: readonly (readonly [string, string])[] = [
   ['attendance.occurrence_v2', 'student_uid'],
   ['attendance.incident_v2', 'student_uid'],
   ['attendance.source_row_v2', 'student_uid'],
+  // A Biblioteca loan or delivery, open or returned: its reader's name and class come from here.
+  ['library.loan', 'student_uid'],
 ];
 /** A saved photo, or one being saved, keeps the student (every photo operation and delivery hangs
  * from its family); the empty family that opening the photo editor creates does not. */

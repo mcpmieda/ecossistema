@@ -200,17 +200,29 @@ export function ReturnBox({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState(false);
+  /** The return is saved but its photo is not: only the photo is sent again. */
+  const [photoLoan, setPhotoLoan] = useState<number | null>(null);
   const worse = isWorse(before, condition) || asked;
+  const sendPhoto = async (loanId: number) => {
+    try {
+      await uploadPhoto(photo!, titleId!, { loanId });
+      onDone();
+    } catch (error) {
+      setPhotoLoan(loanId);
+      setProblem('Devolução feita. A foto não foi enviada: ' + errorText(error));
+    }
+  };
   const send = async () => {
     setProblem(null);
     setBusy(true);
     try {
+      if (photoLoan !== null) return await sendPhoto(photoLoan);
       const { loanIds } = await api<{ loanIds: number[] }>('return', {
         body: { copyIds, condition, note: note || undefined },
       });
-      if (photo && titleId && loanIds[0]) await uploadPhoto(photo, titleId, { loanId: loanIds[0] });
       changed();
-      onDone();
+      if (photo && titleId && loanIds[0]) await sendPhoto(loanIds[0]);
+      else onDone();
     } catch (error) {
       // The server knows each copy's state; it asks for the sentence when one came back worse.
       if (error instanceof LibraryError && error.extra.needsNote) setAsked(true);
@@ -240,8 +252,13 @@ export function ReturnBox({
         isPending={busy}
         onPress={() => void send()}
       >
-        Devolver
+        {photoLoan === null ? 'Devolver' : 'Enviar a foto de novo'}
       </Button>
+      {photoLoan !== null && (
+        <Button variant="ghost" onPress={onDone}>
+          Seguir sem a foto
+        </Button>
+      )}
     </div>
   );
 }

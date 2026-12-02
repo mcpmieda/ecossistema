@@ -64,10 +64,11 @@ export async function setCover(db: Db, id: number): Promise<void> {
       [id],
     );
     if (!photo) throw new Refusal(404, 'Esta foto não existe mais.');
-    await tx.executeNative('UPDATE library.photo SET cover = (id = $2) WHERE title_id = $1', [
+    // Two steps: the unique cover index is checked row by row, so the old cover goes first.
+    await tx.executeNative('UPDATE library.photo SET cover = false WHERE title_id = $1 AND cover', [
       photo.title_id,
-      id,
     ]);
+    await tx.executeNative('UPDATE library.photo SET cover = true WHERE id = $1', [id]);
   });
 }
 

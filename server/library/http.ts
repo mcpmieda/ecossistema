@@ -54,10 +54,14 @@ const listName = (context: Context) => {
   return name;
 };
 
-/** Who borrows: a student of the Relação or a member of the PROFESSORES group. */
+/** Who borrows: a student in the Relação or a member of the PROFESSORES group. */
 async function borrower(context: Context, ref: z.output<typeof person>) {
-  if (ref.type === 'student') return { studentUid: ref.id, teacherOid: null, teacherName: null };
-  const teacher = (await people.teachers(context.env)).find((item) => item.id === ref.id);
+  if (ref.type === 'student') {
+    // A lasting identity alone is not enough: without the Relação there is no reader page.
+    await people.readerDetail(context.db, context.env, ref);
+    return { studentUid: ref.id, teacherOid: null, teacherName: null };
+  }
+  const teacher = (await people.teachers(context.env))?.find((item) => item.id === ref.id);
   return { studentUid: null, teacherOid: ref.id, teacherName: teacher?.name ?? null };
 }
 

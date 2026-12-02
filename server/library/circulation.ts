@@ -121,7 +121,8 @@ export async function giveBack(
       await tx.executeNative(
         `UPDATE library.loan SET returned_on = $2, return_condition = $3, in_by = $4,
            note = coalesce($5, note) WHERE id = $1`,
-        [copy.loan_id, today(), condition, actor, input.note || null],
+        // No state given: the copy came back as it was, and the history says so.
+        [copy.loan_id, today(), condition ?? copy.condition, actor, input.note || null],
       );
       await tx.executeNative(
         "UPDATE library.copy SET status = 'disponivel', condition = coalesce($2, condition) WHERE id = $1",

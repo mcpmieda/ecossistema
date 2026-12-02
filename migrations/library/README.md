@@ -6,4 +6,6 @@ Especificação: `docs/biblioteca/ESPECIFICACAO.md` (aprovada em 02/12/2026).
 
 `admin-access/0007_area_biblioteca_v1.sql` acrescenta `biblioteca` às áreas que o administrador pode abrir a uma pessoa. Aplicar antes da publicação.
 
-Aplicadas em produção em 02/12/2026, antes da publicação, com autorização do responsável: `20261202200652 library_0001_library_v1` e `20261202200653 admin_access_0007_area_biblioteca_v1` (MD5 do ledger igual ao dos arquivos). Conferido depois: 9 tabelas com RLS, acesso só de `gradebook_app` (e do dono `postgres`), bucket `library-photos` privado (só `image/webp`, até 1 MB) e a regra de áreas com as cinco áreas.
+`0002_code_all_digits_v1.sql` (revisão do PR #1573): o código guarda todos os dígitos depois do nº 9999 (o `lpad` cortava: o didático nº 10000 viraria `MAT7-1000`). A largura passa a ser só um mínimo; os códigos até 9999/99999 não mudam. Aplicada em produção em 02/12/2026 como `20261202204719 library_0002_code_all_digits_v1` (MD5 do ledger igual ao do arquivo), com a tabela ainda vazia.
+
+As duas primeiras foram aplicadas em produção em 02/12/2026, antes da publicação, com autorização do responsável: `20261202200652 library_0001_library_v1` e `20261202200653 admin_access_0007_area_biblioteca_v1` (MD5 do ledger igual ao dos arquivos). Conferido depois: 9 tabelas com RLS, acesso só de `gradebook_app` (e do dono `postgres`), bucket `library-photos` privado (só `image/webp`, até 1 MB) e a regra de áreas com as cinco áreas.

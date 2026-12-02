@@ -32,7 +32,12 @@ export async function uploadPhoto(
   await api('photos?' + query.toString(), { bytes: await toWebp(source) });
 }
 
-export const dataUrlBlob = (dataUrl: string) => fetch(dataUrl).then((response) => response.blob());
+/** A data URL as a Blob, decoded here: the CSP (connect-src 'self') refuses fetch(data:…). */
+export function dataUrlBlob(dataUrl: string): Blob {
+  const [head = '', base64 = ''] = dataUrl.split(',');
+  const type = /^data:([^;,]+)/u.exec(head)?.[1] ?? 'application/octet-stream';
+  return new Blob([Uint8Array.from(atob(base64), (char) => char.codePointAt(0) ?? 0)], { type });
+}
 
 function download(bytes: Uint8Array | ArrayBuffer, type: string, name: string) {
   const part = bytes instanceof ArrayBuffer ? bytes : new Uint8Array(bytes);

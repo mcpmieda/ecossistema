@@ -288,6 +288,19 @@ async function addCopies(
 
 export async function createTitle(db: Db, input: TitleData): Promise<number> {
   checkKind(input);
+  // A book that looks repeated (same title or ISBN) is warned about; confirmed, it is registered.
+  if (!input.confirmed) {
+    const similar = await rows<{ name: string }>(
+      db,
+      `SELECT name FROM library.title WHERE kind = $1 AND (${fold('name')} = $2 OR isbn = $3)
+       ORDER BY name LIMIT 3`,
+      [input.kind, foldText(input.name), input.isbn ?? ''],
+    );
+    if (similar.length)
+      throw new Refusal(409, 'Parece que este livro já está cadastrado.', {
+        similar: similar.map((row) => row.name),
+      });
+  }
   return db.transaction(async (tx) => {
     const lit = input.kind === 'lit';
     const created = await one<{ id: number }>(
@@ -369,6 +382,12 @@ export async function addTitleCopies(db: Db, id: number, quantity: number): Prom
 
 /** Nothing out, lost or delivered may vanish: its reader would lose the pending item. */
 async function refuseOpenLoans(db: Tx, where: string, ids: number[]) {
+  // The copies are locked in the order lending locks them: no loan starts between this check and
+  // the delete, which would take it (and the reader's pending item) along.
+  await db.executeNative(
+    `SELECT c.id FROM library.copy c WHERE ${where} = ANY($1::int[]) ORDER BY c.id FOR UPDATE`,
+    [intArray(ids)],
+  );
   const open = await rows<{ code: string }>(
     db,
     `SELECT c.code FROM library.copy c JOIN library.loan l ON l.copy_id = c.id AND l.returned_on IS NULL

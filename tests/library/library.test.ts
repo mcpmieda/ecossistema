@@ -5,6 +5,7 @@ import { codeFromScan, codeSearchPairs, LABEL_URL } from '../../shared/library/l
 import { seal } from '../../server/auth/sealed';
 import { SESSION_COOKIE } from '../../server/auth/session';
 import { createGradebookPostgresDatabaseFromSqlV1 } from '../../server/gradebook/persistence/postgres/postgres-database-v1';
+import { onRequest as onLabelPage } from '../../functions/l/[[path]]';
 import { guardAdminOperationV1 } from '../../server/http/admin-rate-limit-v1';
 import { serveLibrary } from '../../server/library/http';
 import { REPORT_NAMES } from '../../server/library/reports';
@@ -22,7 +23,7 @@ const GRADEBOOK = `
   CREATE TABLE gradebook.vinculo (ano smallint, turma_id int, numero smallint, aluno_id int, situacao smallint);
   INSERT INTO gradebook.turma VALUES (1, 2026, '6A', '6º ANO A', 6, 'M'), (2, 2026, '7A', '7º ANO A', 7, 'M'),
     (3, 2025, '9A', '9º ANO A', 9, 'M');
-  INSERT INTO gradebook.student_identity VALUES ('${UID(1)}'), ('${UID(2)}'), ('${UID(3)}'), ('${UID(4)}');
+  INSERT INTO gradebook.student_identity VALUES ('${UID(1)}'), ('${UID(2)}'), ('${UID(3)}'), ('${UID(4)}'), ('${UID(5)}');
   INSERT INTO gradebook.aluno VALUES (1, 2026, 'ANA LIMA', '${UID(1)}'), (2, 2026, 'BRUNO COSTA', '${UID(2)}'),
     (3, 2026, 'CAIO DIAS', '${UID(3)}'), (4, 2025, 'DORA REIS', '${UID(4)}');
   -- Caio moved from 6A to 7A (6 = "foi para", 7 = "estava no"); Bruno was transferred; Dora finished in 2025.
@@ -41,7 +42,8 @@ beforeAll(async () => {
   pg = new PGlite();
   await pg.exec('CREATE ROLE gradebook_app; CREATE ROLE student_portal_app;');
   await pg.exec(GRADEBOOK);
-  await pg.exec(readFileSync('migrations/library/0001_library_v1.sql', 'utf8'));
+  for (const file of ['0001_library_v1.sql', '0002_code_all_digits_v1.sql'])
+    await pg.exec(readFileSync(`migrations/library/${file}`, 'utf8'));
   const database = createGradebookPostgresDatabaseFromSqlV1(pgliteGradebookSqlV1(pg));
   // No Entra in tests: the PROFESSORES group is empty.
   const env = {
@@ -295,6 +297,45 @@ describe('Biblioteca', () => {
     expect(await guard('loans/3', 'DELETE')).toBeNull();
     expect(await guard('photos/3')).toBeNull();
     expect(asked).toEqual(['read', 'write']);
+  });
+
+  it('avisa livro repetido e cadastra se confirmar', async () => {
+    const book = { kind: 'lit', name: 'O Pequeno Principe' };
+    const warned = await json<{ similar: string[] }>(call('titles', { body: book }), 409);
+    expect(warned.similar).toEqual(['O PEQUENO PRÍNCIPE']);
+    await json(call('titles', { body: { ...book, confirmed: true } }));
+  });
+
+  it('só empresta a aluno que está na Relação', async () => {
+    const book = await copyId('LIT-00003');
+    const ghost = { type: 'student', id: UID(5) };
+    await json(call('lend', { body: { person: ghost, copyIds: [book], dueOn: tomorrow() } }), 404);
+  });
+
+  it('devolução sem estado guarda o estado que o livro tinha', async () => {
+    const book = await copyId('LIT-00003');
+    await json(
+      call('lend', {
+        body: { person: { type: 'student', id: UID(1) }, copyIds: [book], dueOn: tomorrow() },
+      }),
+    );
+    await json(call('return', { body: { copyIds: [book] } }));
+    const copy = await json<{ history: { condition: string }[] }>(call('copies/LIT-00003'));
+    expect(copy.history[0]!.condition).toBe('bom');
+  });
+
+  it('o código guarda todos os números depois do nº 9999', async () => {
+    await pg.exec("UPDATE library.counter SET last = 9999 WHERE prefix = 'MAT7'");
+    const titles = await json<{ id: number }[]>(call('titles?kind=did'));
+    await json(call(`titles/${titles[0]!.id}/copies`, { body: { quantity: 1 } }));
+    expect((await json<{ code: string }>(call('copies/MAT7-10000'))).code).toBe('MAT7-10000');
+  });
+
+  it('a página do QR é pública e igual para todos os livros', async () => {
+    const page = await onLabelPage({} as Parameters<typeof onLabelPage>[0]);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('Este livro pertence à Escola Iêda');
+    expect(codeFromScan('https://admin.escolaieda.com/l/MAT7-0042')).toBe('MAT7-0042');
   });
 
   it('todos os relatórios respondem', async () => {

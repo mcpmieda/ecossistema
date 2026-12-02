@@ -14,9 +14,12 @@ import { fold, foldText, one, Refusal, rows, STUDENTS, YEAR, text, type Db, type
 
 export type Teacher = { id: string; name: string };
 
-/** The PROFESSORES group of Microsoft 365, read once per request; empty when Entra is away. */
-export async function teachers(env: RuntimeEnv): Promise<Teacher[]> {
-  if (!env.GROUP_PROFESSOR_ID) return [];
+/**
+ * The PROFESSORES group of Microsoft 365, read once per request. Null when it cannot be read (no
+ * group configured, Entra away): unknown, never taken for an empty group.
+ */
+export async function teachers(env: RuntimeEnv): Promise<Teacher[] | null> {
+  if (!env.GROUP_PROFESSOR_ID) return null;
   try {
     const members = await graphGroupsPortV1(env).members(env.GROUP_PROFESSOR_ID);
     return members
@@ -27,7 +30,7 @@ export async function teachers(env: RuntimeEnv): Promise<Teacher[]> {
     console.warn(
       JSON.stringify({ event: 'library_teachers_unavailable', error: (error as Error).name }),
     );
-    return [];
+    return null;
   }
 }
 
@@ -52,7 +55,7 @@ export async function searchPeople(db: Db, env: RuntimeEnv, query: string): Prom
   ]);
   return [
     ...found.map(student),
-    ...staff
+    ...(staff ?? [])
       .filter((teacher) => foldText(teacher.name).includes(text))
       .slice(0, 10)
       .map((teacher) => ({
@@ -65,6 +68,7 @@ export async function searchPeople(db: Db, env: RuntimeEnv, query: string): Prom
 }
 
 export const historyRow = (row: Row): HistoryRow => ({
+  loanId: Number(row.loan_id),
   code: text(row.code),
   title: text(row.title),
   kind: row.kind as Kind,
@@ -78,7 +82,7 @@ export const historyRow = (row: Row): HistoryRow => ({
   inBy: (row.in_by as string | null) ?? null,
 });
 
-export const HISTORY_COLUMNS = `c.code, t.name AS title, t.kind, l.out_on::text AS out_on,
+export const HISTORY_COLUMNS = `l.id AS loan_id, c.code, t.name AS title, t.kind, l.out_on::text AS out_on,
   l.due_on::text AS due_on, l.returned_on::text AS returned_on, l.return_condition, l.note,
   l.out_by, l.in_by`;
 
@@ -98,19 +102,26 @@ export async function readerDetail(
     if (!row) throw new Refusal(404, 'Aluno não encontrado na Relação.');
     reader = student(row);
   } else {
-    const teacher = (await teachers(env)).find((item) => item.id === person.id);
+    const staff = await teachers(env);
+    const teacher = staff?.find((item) => item.id === person.id);
     const last = await one<{ name: string }>(
       db,
       'SELECT teacher_name AS name FROM library.loan WHERE teacher_oid = $1::uuid ORDER BY id DESC LIMIT 1',
       [person.id],
     );
     if (!teacher && !last) throw new Refusal(404, 'Professor não encontrado.');
-    reader = { person, name: teacher?.name ?? last!.name, group: 'PROFESSOR', left: !teacher };
+    // Gone only when the group was read and does not have the teacher.
+    reader = {
+      person,
+      name: teacher?.name ?? last!.name,
+      group: 'PROFESSOR',
+      left: staff !== null && !teacher,
+    };
   }
   const column = person.type === 'student' ? 'student_uid' : 'teacher_oid';
   const loans = await rows(
     db,
-    `SELECT l.id AS loan_id, c.id AS copy_id, c.status, ${HISTORY_COLUMNS}
+    `SELECT c.id AS copy_id, c.status, ${HISTORY_COLUMNS}
      FROM library.loan l JOIN library.copy c ON c.id = l.copy_id JOIN library.title t ON t.id = c.title_id
      WHERE l.${column} = $1::uuid ORDER BY l.returned_on IS NULL DESC, l.out_on DESC, l.id DESC LIMIT 300`,
     [person.id],
