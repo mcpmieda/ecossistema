@@ -8,10 +8,8 @@ import {
 } from '../gradebook/persistence/postgres/postgres-database-v1';
 import { HttpError } from '../http/security';
 import { schoolIsoDateV1 } from '../../shared/locale-format-v1';
-import { scalarTextV1 } from '../../shared/scalar-text-v1';
-
 /** A database value as text (Sonar S6551: never "[object Object]"). */
-export const text = scalarTextV1;
+export { scalarTextV1 as text } from '../../shared/scalar-text-v1';
 
 /** Reads and writes; a transaction's port cannot open another transaction. */
 export type Tx = GradebookPostgresWritePortV1;
