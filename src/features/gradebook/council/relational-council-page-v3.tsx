@@ -696,7 +696,7 @@ export function RelationalCouncilPageV3() {
   }, [workspace?.classGroup.id]);
 
   return (
-    <section aria-labelledby="council-heading" className="grid min-w-0 gap-4">
+    <section aria-labelledby="council-heading" className="council-page grid min-w-0 gap-4">
       <h2 id="council-heading" className="sr-only">
         Conselho de Classe
       </h2>

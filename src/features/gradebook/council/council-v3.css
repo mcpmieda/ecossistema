@@ -164,6 +164,12 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
   letter-spacing: -0.03em;
 }
 
+/* The page measures its own width, which the side menu changes, for the queue to go beside
+   the student or above it. */
+.council-page {
+  container-type: inline-size;
+}
+
 .council-layout {
   display: grid;
   grid-template-columns: minmax(17rem, 0.7fr) minmax(0, 1.6fr);
@@ -674,9 +680,9 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
   font-weight: 750;
 }
 
-/* Wide screen: the student takes the room and the queue is a compact list at the right, one
-   line for each student. */
-@media (min-width: 1101px) {
+/* With room enough (the Conselho's own width, with the side menu open or not): the student takes
+   the room and the queue is a compact list at the right, one line for each student. */
+@container (width >= 52rem) {
   .council-layout {
     grid-template-columns: minmax(0, 1fr) 16rem;
   }
@@ -763,14 +769,14 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
 }
 
 /* With room to spare, the queue is wider, for longer names. */
-@media (min-width: 1500px) {
+@container (width >= 80rem) {
   .council-layout {
     grid-template-columns: minmax(0, 1fr) 18rem;
   }
 }
 
 /* One column: each group of the queue becomes a row to slide, so the student stays close. */
-@media (max-width: 1100px) {
+@container (width < 52rem) {
   .council-layout {
     grid-template-columns: minmax(0, 1fr);
   }
