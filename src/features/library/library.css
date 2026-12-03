@@ -145,11 +145,25 @@
   background: var(--accent-soft);
   font-size: 0.875rem;
 }
-/* Actions over the marked rows stay at the bottom, without pushing the rows down. */
-.lib-selection--float {
+/* Results and the actions over the marked rows stay at the bottom, without pushing the rows. */
+.lib-float {
   position: sticky;
   bottom: 0.5rem;
   z-index: 5;
+  display: grid;
+  gap: 0.35rem;
+}
+.lib-float:empty {
+  display: none;
+}
+.lib-float > [role='status'] {
+  justify-self: start;
+  padding: 0.25rem 0.6rem;
+  border-radius: 0.5rem;
+  background: var(--overlay, var(--background));
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+}
+.lib-selection--float {
   background: color-mix(in oklab, var(--accent-soft) 35%, var(--overlay, var(--background)));
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
 }
@@ -208,6 +222,9 @@
   gap: 0.5rem;
   cursor: pointer;
   font-size: 0.9rem;
+}
+.lib-attention__item .lib-link {
+  font-weight: 400;
 }
 .lib-attention__item ul {
   margin: 0.25rem 0 0.35rem 2.5rem;
@@ -468,7 +485,7 @@ button.lib-row:hover {
 }
 .lib-check__row {
   display: grid;
-  grid-template-columns: minmax(2rem, auto) minmax(0, 1fr) auto;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.5rem;
   padding: 0.25rem 0.4rem;
@@ -490,7 +507,7 @@ button.lib-row:hover {
 }
 @media (max-width: 639px) {
   .lib-check__row {
-    grid-template-columns: minmax(2rem, auto) minmax(0, 1fr);
+    grid-template-columns: 2rem minmax(0, 1fr);
   }
   .lib-check__row > :last-child {
     grid-column: 1 / -1;

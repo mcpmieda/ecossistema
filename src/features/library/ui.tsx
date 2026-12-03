@@ -160,7 +160,7 @@ export function Choice({
   onChange: (value: string | null) => void;
   /** The label of "none"; without it a choice is required. */
   empty?: string;
-  /** Runs on each choice: nothing stays chosen. */
+  /** A menu that runs on each choice: its label is the button's text and nothing stays chosen. */
   action?: boolean;
   className?: string;
 }>) {
@@ -171,14 +171,14 @@ export function Choice({
   return (
     <Select
       className={className}
-      placeholder="Escolha"
+      placeholder={action ? label : 'Escolha'}
       selectedKey={selected}
       onSelectionChange={(key) => {
-        // An action menu also runs for "none" (its key is ''); a filter only when something changes.
+        // A cleared choice is no action.
         if (key !== null || !action) onChange(key === null || key === '' ? null : String(key));
       }}
     >
-      <Label className="lib-label">{label}</Label>
+      <Label className={action ? 'sr-only' : 'lib-label'}>{label}</Label>
       <Select.Trigger>
         <Select.Value />
         <Select.Indicator />

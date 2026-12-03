@@ -94,26 +94,33 @@ export function LibraryPage({ section }: Readonly<{ section: string }>) {
 function QuickSearch() {
   const [text, setText] = useState('');
   const [found, setFound] = useState<Found | null>(null);
+  const [open, setOpen] = useState(true);
   const box = useRef<HTMLDivElement>(null);
   const { openCopy, openTitle, openReader } = useLibrary();
 
   useEffect(() => {
     if (text.trim().length < 2) return setFound(null);
     const timer = window.setTimeout(() => {
-      api<Found>('search?q=' + encodeURIComponent(text)).then(setFound, () => setFound(null));
+      api<Found>('search?q=' + encodeURIComponent(text)).then(
+        (value) => {
+          setFound(value);
+          setOpen(true);
+        },
+        () => setFound(null),
+      );
     }, 300);
     return () => window.clearTimeout(timer);
   }, [text]);
 
-  // A click anywhere else closes the results.
+  // A click anywhere else hides the results; back in the box they show again.
   useEffect(() => {
-    if (!found) return;
+    if (!found || !open) return;
     const outside = (event: PointerEvent) => {
-      if (!box.current?.contains(event.target as Node)) setFound(null);
+      if (!box.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
-  }, [found]);
+  }, [found, open]);
 
   const pick = (open: () => void) => {
     open();
@@ -128,6 +135,7 @@ function QuickSearch() {
     <div className="lib-search" ref={box}>
       <SearchField
         aria-label="Buscar livro, código ou leitor"
+        onFocus={() => setOpen(true)}
         value={text}
         onChange={setText}
         onSubmit={() => {
@@ -143,7 +151,7 @@ function QuickSearch() {
           <SearchField.ClearButton />
         </SearchField.Group>
       </SearchField>
-      {found && (found.copy || found.titles.length > 0 || found.people.length > 0) && (
+      {open && found && (found.copy || found.titles.length > 0 || found.people.length > 0) && (
         <div className="lib-search__results" role="listbox" aria-label="Resultados">
           {found.copy && (
             <button

@@ -198,7 +198,7 @@ export function InventorySection() {
                 data-found={marks[item.id]?.found || undefined}
               >
                 {item.out ? (
-                  <StatusChip status={item.status} kind="lit" />
+                  <span />
                 ) : (
                   <Checkbox
                     aria-label={`Achei ${item.code}`}
@@ -213,7 +213,8 @@ export function InventorySection() {
                   </Checkbox>
                 )}
                 <span>
-                  <span className="lib-code text-xs text-muted">{item.code}</span> {item.title}
+                  <span className="lib-code text-xs text-muted">{item.code}</span> {item.title}{' '}
+                  {item.out && <StatusChip status={item.status} kind="lit" />}
                 </span>
                 {!item.out && (
                   <ConditionPicker
