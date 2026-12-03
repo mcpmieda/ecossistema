@@ -47,11 +47,10 @@ O que não estiver aqui não será construído.
 - As etiquetas são impressas em lote, a partir dos exemplares selecionados. Também dá para reimprimir uma etiqueta sozinha.
 - **Didático: cada etiqueta sai em dobro** (o mesmo código duas vezes), para colar em dois lugares do livro. Literário: uma só.
 - **Controle das etiquetas impressas** (decisão do responsável de 03/12/2026):
-  - Cada exemplar guarda se a etiqueta dele já foi impressa.
-  - Depois de gerar as etiquetas, o sistema pergunta **"As etiquetas saíram certas?"**. "Sim" marca os exemplares daquela impressão; "Ainda não" não marca nada.
+  - Cada exemplar guarda se a etiqueta dele já foi impressa e colada.
+  - Na tabela de exemplares do livro, um **chip** ao lado de cada exemplar mostra "SEM ETIQUETA" ou "ETIQUETA". O operador toca no chip quando cola a etiqueta no livro; tocar de novo desmarca. Imprimir não marca nada nem faz pergunta.
   - O botão do livro imprime **só as que faltam** ("Imprimir 3 etiquetas novas"). Reimprimir continua pelos exemplares marcados e pelo próprio exemplar.
-  - Na tabela de exemplares, um **chip** mostra "SEM ETIQUETA" ou "ETIQUETA". Tocar no chip marca ou desmarca à mão.
-  - Os exemplares cadastrados antes desta decisão começam como **sem etiqueta**: o responsável confirma aos poucos, pelo chip ou imprimindo.
+  - Os exemplares cadastrados antes desta decisão começam como **sem etiqueta**: o responsável confirma aos poucos, pelo chip.
 
 ### 3.3 QR e página pública
 

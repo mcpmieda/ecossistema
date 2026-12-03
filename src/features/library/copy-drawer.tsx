@@ -4,7 +4,7 @@ import { Trash2 } from 'lucide-react';
 import { CONDITION_LABELS, type CopyDetail } from '../../../shared/library/library';
 import { api, useLoad } from './api';
 import { LendBox, ReturnBox } from './circulation';
-import { photoUrl, uploadPhoto } from './files';
+import { photoUrl, printLabels, uploadPhoto } from './files';
 import { PhotoPick } from './title-form';
 import {
   Done,
@@ -12,7 +12,6 @@ import {
   formatDate,
   Loading,
   Panel,
-  printLabelsAndAsk,
   Problem,
   StatusChip,
   todayIso,
@@ -51,11 +50,7 @@ export function CopyDrawer({ code, onClose }: Readonly<{ code: string; onClose: 
       }
       onClose={onClose}
       footer={
-        <Button
-          size="sm"
-          variant="ghost"
-          onPress={() => void printLabelsAndAsk([data], confirm, action)}
-        >
+        <Button size="sm" variant="ghost" onPress={() => void printLabels([data.code])}>
           Reimprimir etiqueta
         </Button>
       }

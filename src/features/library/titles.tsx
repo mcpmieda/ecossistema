@@ -20,7 +20,7 @@ import {
   type TitleRow,
 } from '../../../shared/library/library';
 import { api, useLoad } from './api';
-import { photoUrl } from './files';
+import { photoUrl, printLabels } from './files';
 import { DataTable } from './table';
 import { gradeItems, TitleForm } from './title-form';
 import {
@@ -32,7 +32,6 @@ import {
   Loading,
   Panel,
   plural,
-  printLabelsAndAsk,
   Problem,
   StatusChip,
   useAction,
@@ -283,13 +282,15 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
                   isPending={action.busy}
                   onPress={async () => {
                     // Only the copies still without a label; a reprint is done in the book.
-                    let copies: { id: number; code: string }[] = [];
-                    const loaded = await action.run(async () => {
-                      ({ copies } = await api<{ copies: typeof copies }>('labels', {
+                    let codes: string[] = [];
+                    const printed = await action.run(async () => {
+                      const { copies } = await api<{ copies: { code: string }[] }>('labels', {
                         body: { titleIds: ids },
-                      }));
+                      });
+                      codes = copies.map((copy) => copy.code);
+                      if (codes.length) await printLabels(codes);
                     });
-                    if (loaded) await printLabelsAndAsk(copies, confirm, action);
+                    if (printed && !codes.length) action.report('Nenhuma etiqueta nova.');
                   }}
                 >
                   <Printer className="size-4" /> Etiquetas
@@ -509,7 +510,9 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
                 size="sm"
                 variant="secondary"
                 onPress={() =>
-                  void printLabelsAndAsk(copyIds.length ? marked : unlabelled, confirm, action)
+                  void action.run(() =>
+                    printLabels((copyIds.length ? marked : unlabelled).map((copy) => copy.code)),
+                  )
                 }
               >
                 <Printer className="size-4" />{' '}
@@ -602,6 +605,31 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
                     )
                   }
                 />
+              </span>
+              <span className="lib-selection__group">
+                <span className="text-muted">Etiqueta:</span>
+                <ToggleButtonGroup
+                  aria-label="Etiqueta"
+                  size="sm"
+                  selectionMode="single"
+                  // As the state above: what they all share stays marked.
+                  selectedKeys={
+                    marked.every((copy) => copy.labelPrinted === marked[0]!.labelPrinted)
+                      ? [marked[0]!.labelPrinted ? 'yes' : 'no']
+                      : []
+                  }
+                  onSelectionChange={(keys) => {
+                    const key = [...keys][0];
+                    if (key)
+                      void action.run(
+                        () => api('copies/labels', { body: { copyIds, printed: key === 'yes' } }),
+                        `Etiqueta ${key === 'yes' ? 'marcada' : 'desmarcada'}: ${copies}.`,
+                      );
+                  }}
+                >
+                  <ToggleButton id="yes">ETIQUETA</ToggleButton>
+                  <ToggleButton id="no">SEM ETIQUETA</ToggleButton>
+                </ToggleButtonGroup>
               </span>
             </div>
             {data.kind === 'lit' && (
