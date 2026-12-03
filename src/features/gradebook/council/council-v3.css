@@ -283,8 +283,7 @@
   position: relative;
   display: grid;
   width: 100%;
-  max-width: 50rem;
-  padding: 0 2.5rem;
+  padding: 0 1.25rem;
 }
 
 .council-card {
@@ -426,57 +425,6 @@
   box-shadow:
     0 0 0 3px var(--surface),
     0 0 0 5px color-mix(in oklab, var(--council-tone) 55%, transparent);
-}
-
-/* An arrow on each side, over the cards that wait there. */
-.council-deck__arrow {
-  position: absolute;
-  top: 50%;
-  z-index: 4;
-  display: grid;
-  width: 2.4rem;
-  height: 2.4rem;
-  place-items: center;
-  border: 1px solid var(--separator);
-  border-radius: 999px;
-  background: var(--surface);
-  box-shadow: 0 10px 24px -14px var(--foreground);
-  color: inherit;
-  cursor: pointer;
-  transform: translateY(-50%);
-  transition:
-    transform 160ms var(--platform-ease),
-    border-color 160ms var(--platform-ease),
-    opacity 160ms var(--platform-ease);
-}
-
-.council-deck__arrow[data-side='previous'] {
-  left: 0;
-}
-
-.council-deck__arrow[data-side='next'] {
-  right: 0;
-}
-
-.council-deck__arrow:hover:not([aria-disabled='true']) {
-  border-color: color-mix(in oklab, var(--accent) 45%, var(--separator));
-  transform: translateY(-50%) scale(1.06);
-}
-
-/* At an end of the queue the arrow is gone for the eye, but keeps its place and the focus. */
-.council-deck__arrow[aria-disabled='true'] {
-  cursor: default;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.council-deck__arrow[aria-disabled='true']:focus-visible {
-  opacity: 0.45;
-}
-
-.council-deck__arrow:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 
 /* A dot for each student of the queue, in the colour of where it stands; the one on top is
@@ -790,20 +738,6 @@
     transform: translateX(8%) scale(0.9);
   }
 
-  .council-deck__arrow {
-    top: 2.6rem;
-    width: 2rem;
-    height: 2rem;
-  }
-
-  .council-deck__arrow[data-side='previous'] {
-    left: -0.3rem;
-  }
-
-  .council-deck__arrow[data-side='next'] {
-    right: -0.3rem;
-  }
-
   .council-card__header,
   .council-report__scroll {
     padding-inline: 1rem;
@@ -843,7 +777,6 @@
 
   .council-card,
   .council-card > *,
-  .council-deck__arrow,
   .council-pager > button {
     transition: none !important; /* NOSONAR reduced motion wins over every motion rule */
     animation: none;

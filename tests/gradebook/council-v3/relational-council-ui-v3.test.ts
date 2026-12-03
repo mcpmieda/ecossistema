@@ -352,8 +352,6 @@ const pile = () =>
     inert: item.hasAttribute('inert'),
     filled: item.querySelector('.council-card__header') !== null,
   }));
-const arrow = (label: string) =>
-  host.querySelector<HTMLButtonElement>(`button.council-deck__arrow[aria-label="${label}"]`);
 const dots = () => all<HTMLButtonElement>('.council-pager button');
 /** Where the dot of the student on top is, among the dots. */
 const currentDot = () =>
@@ -661,7 +659,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     await openJourney();
     expect(kpis()).toEqual(['1aluno', '1elegível', '0a deliberar', '1decidido']);
     expect(pile()).toEqual([{ name: 'ALUNO SINTETICO', offset: '0', inert: false, filled: true }]);
-    expect(all('.council-deck__arrow')).toHaveLength(0);
+    expect(all('.council-deck button')).toHaveLength(0);
     expect(host.querySelector('.council-pager')).toBeNull();
     // Decided before the meeting was opened: it is still to be opened, not concluded.
     expect(meeting()?.textContent).toContain('Ainda não iniciada');
@@ -789,7 +787,6 @@ describe('relational Council V3 client and HeroUI journey', () => {
       filled,
     });
     const top = (name: string) => ({ name, offset: '0', inert: false, filled: true });
-    const ended = (label: string) => arrow(label)?.getAttribute('aria-disabled');
     // The two students after the one on top wait behind it; the farther one is an empty card.
     expect(pile()).toEqual([
       top(names[0]!),
@@ -800,11 +797,8 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(host.querySelector('.council-card[data-offset="1"]')?.getAttribute('aria-hidden')).toBe(
       'true',
     );
-    // At an end the arrow says so and stays where it is, focus included; pressing it does nothing.
-    expect([ended('Aluno anterior'), ended('Próximo aluno')]).toEqual(['true', 'false']);
-    expect(arrow('Aluno anterior')?.disabled).toBe(false);
-    await press(arrow('Aluno anterior'));
-    expect(card()?.getAttribute('aria-label')).toBe(names[0]);
+    // No arrows: the students are chosen in the queue at the right.
+    expect(all('.council-deck button')).toHaveLength(0);
     // The dots are a shortcut for the mouse: out of the reading and of the keyboard's way.
     const pager = host.querySelector('.council-pager');
     expect(pager?.getAttribute('aria-hidden')).toBe('true');
@@ -824,14 +818,13 @@ describe('relational Council V3 client and HeroUI journey', () => {
     ]);
     expect(currentDot()).toEqual([0]);
 
-    await press(arrow('Próximo aluno'));
+    await press(queueCard(names[1]!));
     expect(pile()).toEqual([
       behind(names[0]!, '-1', true),
       top(names[1]!),
       behind(names[2]!, '1', true),
       behind(names[3]!, '2', false),
     ]);
-    expect([ended('Aluno anterior'), ended('Próximo aluno')]).toEqual(['false', 'false']);
     expect(currentDot()).toEqual([1]);
     // The queue marks the same student.
     expect(queueCard(names[1]!)?.getAttribute('aria-pressed')).toBe('true');
@@ -844,13 +837,9 @@ describe('relational Council V3 client and HeroUI journey', () => {
       behind(names[4]!, '-1', true),
       top(names[5]!),
     ]);
-    expect([ended('Aluno anterior'), ended('Próximo aluno')]).toEqual(['false', 'true']);
     expect(currentDot()).toEqual([5]);
     expect(situation()).toEqual(['strong:Reprovado', 'span:Pelo regimento']);
-    await press(arrow('Próximo aluno'));
-    expect(card()?.getAttribute('aria-label')).toBe(names[5]);
-
-    await press(arrow('Aluno anterior'));
+    await press(queueCard(names[4]!));
     expect(card()?.getAttribute('aria-label')).toBe(names[4]);
     expect(currentDot()).toEqual([4]);
     // Choosing in the queue moves the pile too.

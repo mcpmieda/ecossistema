@@ -299,9 +299,10 @@ Pedidos do responsável no mesmo dia (#1558), em várias iterações no preview:
 
 - o aluno em pauta é o cartão da frente de uma pilha, num palco ao centro; os
   anteriores da fila ficam atrás, à esquerda, e os próximos, à direita (até dois
-  de cada lado). Uma seta de cada lado ("Aluno anterior", "Próximo aluno") e, sob
-  a pilha, um ponto por aluno da fila, na cor do grupo dele, levam de um aluno a
-  outro. Só o cartão da frente é lido e alcançável;
+  de cada lado). O aluno é escolhido na fila à direita (as setas dos lados saíram
+  em 03/12/2026, e o cartão ficou mais largo); sob a pilha, um ponto por aluno da
+  fila, na cor do grupo dele, também leva a ele. Só o cartão da frente é lido e
+  alcançável;
 - a ordem da pilha é a da fila: a deliberar, decididos, para conhecimento;
 - o cartão traz a foto, o nome, o número e a situação de fim de ano num selo:
   "Reprovado" até o Conselho decidir, depois a decisão ("Aprovado pelo Conselho",

@@ -4,8 +4,6 @@ import { Alert, Button, Chip, Spinner } from '@heroui/react';
 import {
   Check,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Circle,
   CircleAlert,
   CircleDot,
@@ -409,10 +407,6 @@ function StudentDeckV3({
   year: number;
   onSelect: (studentId: number) => void;
 }>) {
-  const step = (by: -1 | 1) => {
-    const next = queue[position + by];
-    if (next) onSelect(next.id);
-  };
   return (
     <div className="council-stage">
       <div className="council-deck">
@@ -434,33 +428,9 @@ function StudentDeckV3({
             </article>
           );
         })}
-        {queue.length > 1 ? (
-          <>
-            <button
-              type="button"
-              className="council-deck__arrow"
-              data-side="previous"
-              aria-label="Aluno anterior"
-              aria-disabled={position === 0}
-              onClick={() => step(-1)}
-            >
-              <ChevronLeft size={18} />
-            </button>
-            <button
-              type="button"
-              className="council-deck__arrow"
-              data-side="next"
-              aria-label="Próximo aluno"
-              aria-disabled={position === queue.length - 1}
-              onClick={() => step(1)}
-            >
-              <ChevronRight size={18} />
-            </button>
-          </>
-        ) : null}
       </div>
       {queue.length > 1 ? (
-        // A shortcut for the mouse; by keyboard and by voice the queue and the arrows do it.
+        // A shortcut for the mouse; by keyboard and by voice the queue does it.
         <div className="council-pager" aria-hidden="true">
           {queue.map((student, index) => (
             <button
