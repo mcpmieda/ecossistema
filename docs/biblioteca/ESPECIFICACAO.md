@@ -46,6 +46,12 @@ O que não estiver aqui não será construído.
   - cabem cerca de 20 etiquetas por folha.
 - As etiquetas são impressas em lote, a partir dos exemplares selecionados. Também dá para reimprimir uma etiqueta sozinha.
 - **Didático: cada etiqueta sai em dobro** (o mesmo código duas vezes), para colar em dois lugares do livro. Literário: uma só.
+- **Controle das etiquetas impressas** (decisão do responsável de 03/12/2026):
+  - Cada exemplar guarda se a etiqueta dele já foi impressa.
+  - Depois de gerar as etiquetas, o sistema pergunta **"As etiquetas saíram certas?"**. "Sim" marca os exemplares daquela impressão; "Ainda não" não marca nada.
+  - O botão do livro imprime **só as que faltam** ("Imprimir 3 etiquetas novas"). Reimprimir continua pelos exemplares marcados e pelo próprio exemplar.
+  - Na tabela de exemplares, um **chip** mostra "SEM ETIQUETA" ou "ETIQUETA". Tocar no chip marca ou desmarca à mão.
+  - Os exemplares cadastrados antes desta decisão começam como **sem etiqueta**: o responsável confirma aos poucos, pelo chip ou imprimindo.
 
 ### 3.3 QR e página pública
 
@@ -182,7 +188,8 @@ O que não estiver aqui não será construído.
   - livros que sumiram;
   - ciclos vencidos;
   - livros sem foto;
-  - livros sem local.
+  - livros sem local;
+  - exemplares sem etiqueta.
 - **Saíram da escola com livro:** uma seção própria com transferidos, desistentes, concluintes que não voltaram e professores que saíram do grupo PROFESSORES. Se o aluno voltar à escola, a pendência continua.
 
 ### 9.2 Relatórios
@@ -215,6 +222,7 @@ A exportação é em **Excel e PDF**.
 | Anotações, só o texto | Quem editou cada anotação e quando |
 | Fotos | Registro de fotos excluídas |
 | Matérias, séries, kits e locais | Inventários feitos |
+| O dia em que a etiqueta do exemplar foi impressa | Quantas vezes a etiqueta foi reimpressa |
 | | Data em que o livro virou SUMIU ou PERDIDO |
 | | Turma copiada no empréstimo, porque a Relação já tem |
 | | Sinopse |
