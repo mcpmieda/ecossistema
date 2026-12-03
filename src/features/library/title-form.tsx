@@ -158,6 +158,7 @@ function useCreateTitle() {
   // A cover just taken or picked, being cut before it is used.
   const [cropping, setCropping] = useState<Blob | null>(null);
   const [bigCover, setBigCover] = useState(false);
+  const cycleEnd = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [looking, setLooking] = useState(false);
@@ -191,9 +192,15 @@ function useCreateTitle() {
   }, [kind, title, draft.subjectId, draft.grade, lists.subjects]);
 
   const isbnDigits = (value: string) => value.toUpperCase().replaceAll(/[^\dX]/gu, '');
+  // Each search has a number: one stopped (or replaced) by a newer one fills nothing when it ends.
+  const search = useRef(0);
+  const stopLookup = () => {
+    search.current += 1;
+    setLooking(false);
+  };
   const lookup = async (isbn = draft.isbn) => {
+    const run = ++search.current;
     setProblem(null);
-    setBusy(true);
     setLooking(true);
     try {
       const found = await api<{
@@ -203,6 +210,7 @@ function useCreateTitle() {
         year: number | null;
         cover: string | null;
       }>('isbn/' + isbnDigits(isbn));
+      if (run !== search.current) return;
       set({
         isbn: isbnDigits(isbn),
         ...(found.name ? { name: found.name } : {}),
@@ -212,10 +220,9 @@ function useCreateTitle() {
       });
       if (found.cover) setCover(dataUrlBlob(found.cover));
     } catch (error) {
-      setProblem(errorText(error));
+      if (run === search.current) setProblem(errorText(error));
     } finally {
-      setBusy(false);
-      setLooking(false);
+      if (run === search.current) setLooking(false);
     }
   };
 
@@ -320,15 +327,20 @@ function useCreateTitle() {
                 onChange={(isbn) => set({ isbn })}
                 className="lib-form__isbn"
               />
-              <Button
-                size="sm"
-                variant="secondary"
-                isDisabled={!draft.isbn.trim()}
-                isPending={busy}
-                onPress={() => void lookup()}
-              >
-                <Search className="size-4" /> Buscar
-              </Button>
+              {looking ? (
+                <Button size="sm" variant="secondary" onPress={stopLookup}>
+                  <X className="size-4" /> Parar
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  isDisabled={!draft.isbn.trim() || busy}
+                  onPress={() => void lookup()}
+                >
+                  <Search className="size-4" /> Buscar
+                </Button>
+              )}
               {canScan && (
                 <Button size="sm" variant="ghost" onPress={() => setBarcode(true)}>
                   <ScanBarcode className="size-4" /> Código de barras
@@ -365,14 +377,22 @@ function useCreateTitle() {
                   label="Ciclo: início"
                   type="number"
                   value={draft.cycleStart}
-                  onChange={(cycleStart) => set({ cycleStart })}
+                  onChange={(cycleStart) => {
+                    set({ cycleStart });
+                    // A whole year typed: on to the end.
+                    if (/^\d{4}$/u.test(cycleStart)) {
+                      cycleEnd.current?.focus();
+                      cycleEnd.current?.select();
+                    }
+                  }}
                   className="lib-form__year"
                 />
                 <Field
                   label="fim"
                   type="number"
                   value={draft.cycleEnd}
-                  onChange={(cycleEnd) => set({ cycleEnd })}
+                  onChange={(value) => set({ cycleEnd: value })}
+                  inputRef={cycleEnd}
                   className="lib-form__year"
                 />
               </div>

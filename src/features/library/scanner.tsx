@@ -9,6 +9,27 @@ type DetectorClass = (new (options: { formats: string[] }) => Detector) & {
 };
 const NativeDetector = () => (globalThis as { BarcodeDetector?: DetectorClass }).BarcodeDetector;
 
+/**
+ * A book's barcode is small: brought close enough to fill the frame, the phone no longer focuses.
+ * A 2.5 zoom (or the most the lens has) frames it from about a palm away, where it does.
+ */
+async function zoomForBarcode(stream: MediaStream) {
+  const track = stream.getVideoTracks()[0];
+  const can = track?.getCapabilities?.() as
+    { zoom?: { min: number; max: number }; focusMode?: string[] } | undefined;
+  if (!track || !can?.zoom || !Number.isFinite(can.zoom.max)) return;
+  await track
+    .applyConstraints({
+      advanced: [
+        {
+          zoom: Math.max(can.zoom.min, Math.min(2.5, can.zoom.max)),
+          ...(can.focusMode?.includes('continuous') ? { focusMode: 'continuous' } : {}),
+        } as MediaTrackConstraintSet,
+      ],
+    })
+    .catch(() => undefined);
+}
+
 /** Whether this device reads book barcodes (Chrome on Android does). */
 export async function readsBarcodes(): Promise<boolean> {
   const formats = await NativeDetector()
@@ -79,7 +100,7 @@ export function Scanner({
       setLive(true);
       // Close up, the phone may open its wide (0.6) lens, which does not focus: as in the Portal's
       // reader, a 1.5 zoom moves to the main lens and the label is read from where it focuses.
-      void camera.zoomForDistance();
+      void (barcode ? zoomForBarcode(stream) : camera.zoomForDistance());
       const Native = NativeDetector();
       const native = Native ? new Native({ formats: [barcode ? 'ean_13' : 'qr_code'] }) : null;
       if (barcode && !native) {

@@ -391,6 +391,30 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
       </figcaption>
     </figure>
   );
+  // Against a slip: the same total changes nothing, fewer is refused by the server, and the copies
+  // to create are said back before they exist (a 100 typed for 10 makes 90 labels).
+  const saveTotal = async (total: number) => {
+    const more = total - data.copies;
+    if (more === 0) return setAdding(null);
+    if (
+      more > 0 &&
+      !(await confirm(
+        `Criar ${plural(more, 'exemplar novo', 'exemplares novos')}?`,
+        `O livro passa de ${data.copies} para ${total} exemplares.`,
+        'Criar',
+      ))
+    )
+      return;
+    let created = 0;
+    const ok = await action.run(async () => {
+      ({ created } = await api<{ created: number }>(`titles/${data.id}/copies`, {
+        body: { total },
+      }));
+    });
+    if (!ok) return;
+    action.report(created ? `Criado: ${plural(created, 'exemplar', 'exemplares')}.` : null);
+    setAdding(null);
+  };
   const facts = [
     data.kind === 'did'
       ? `${data.subject}${data.grade} · ciclo ${data.cycleStart}–${data.cycleEnd}`
@@ -443,7 +467,7 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
           </p>
           <div className="lib-title__actions">
             {adding === null ? (
-              <Button size="sm" variant="secondary" onPress={() => setAdding(String(data.copies))}>
+              <Button size="sm" variant="secondary" onPress={() => setAdding('')}>
                 <Pencil className="size-4" /> Editar quantidade
               </Button>
             ) : (
@@ -451,31 +475,23 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
                 className="flex flex-wrap items-end gap-1"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  let created = 0;
-                  void action
-                    .run(async () => {
-                      ({ created } = await api<{ created: number }>(`titles/${data.id}/copies`, {
-                        body: { total: Number(adding) },
-                      }));
-                    })
-                    .then((ok) => {
-                      if (!ok) return;
-                      action.report(
-                        created ? `Criado: ${plural(created, 'exemplar', 'exemplares')}.` : null,
-                      );
-                      setAdding(null);
-                    });
+                  void saveTotal(Number(adding));
                 }}
               >
                 <Field
-                  label="Total"
+                  label="Novo total"
                   type="number"
                   value={adding}
                   onChange={setAdding}
                   className="lib-form__qty"
                   autoFocus
                 />
-                <Button size="sm" type="submit" isPending={action.busy}>
+                <Button
+                  size="sm"
+                  type="submit"
+                  isPending={action.busy}
+                  isDisabled={!/^\d{1,4}$/u.test(adding) || Number(adding) < 1}
+                >
                   Salvar
                 </Button>
                 <Button size="sm" variant="ghost" onPress={() => setAdding(null)}>
