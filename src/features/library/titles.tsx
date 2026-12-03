@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Button,
   Card,
@@ -349,6 +349,24 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
   const [adding, setAdding] = useState<string | null>(null);
   const [dialog, confirm] = useConfirm();
   const action = useAction();
+  const box = useRef<HTMLDivElement>(null);
+  const hasMarked = selected.size > 0;
+  useEffect(() => {
+    // A tap elsewhere in the book closes the box of the marked copies. The rows, the box and the
+    // book's buttons keep it, and so do the lists and questions that open over the book.
+    const panel = box.current?.closest('[role="dialog"]');
+    if (!panel) return;
+    const close = (event: Event) => {
+      const target = event.target as Element;
+      if (
+        target.closest('[role="dialog"]') === panel &&
+        !target.closest('.lib-selection, [role="grid"], .lib-title__actions')
+      )
+        setSelected(new Set());
+    };
+    panel.addEventListener('click', close);
+    return () => panel.removeEventListener('click', close);
+  }, [hasMarked]);
   if (!data)
     return (
       <Panel title="Livro" onClose={onClose}>
@@ -556,7 +574,7 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
                   )
                 }
               >
-                <Chip size="sm" variant="soft" color={copy.labelPrinted ? 'default' : 'warning'}>
+                <Chip size="sm" variant="soft" color={copy.labelPrinted ? 'success' : 'danger'}>
                   {copy.labelPrinted ? 'ETIQUETA' : 'SEM ETIQUETA'}
                 </Chip>
               </Button>
@@ -585,7 +603,7 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
         <Problem message={action.problem} />
         <Done message={action.done} />
         {copyIds.length > 0 && (
-          <div className="lib-selection lib-selection--float">
+          <div ref={box} className="lib-selection lib-selection--float">
             <div className="lib-selection__head">
               <strong>{plural(copyIds.length, 'marcado', 'marcados')}</strong>
               <span className="lib-selection__group">
@@ -688,8 +706,8 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
               >
                 <Trash2 className="size-4" /> Excluir
               </Button>
-              <Button size="sm" variant="ghost" onPress={() => setSelected(new Set())}>
-                Limpar
+              <Button size="sm" variant="primary" onPress={() => setSelected(new Set())}>
+                OK
               </Button>
             </div>
           </div>
