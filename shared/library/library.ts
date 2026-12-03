@@ -217,6 +217,16 @@ export type HistoryRow = {
   outBy: string;
   inBy: string | null;
 };
+/** Where a 3×4 cover sits in a photo: x and y from 0 to 1 along the free travel; zoom from 1. */
+export type CoverView = { x: number; y: number; zoom: number };
+
+/** The part of a photo kept as a 3×4 cover; zoom 1 keeps the most that fits. */
+export function coverCrop(size: { width: number; height: number }, view: CoverView) {
+  const width = Math.min(size.width, (size.height * 3) / 4) / view.zoom;
+  const height = (width * 4) / 3;
+  return { x: (size.width - width) * view.x, y: (size.height - height) * view.y, width, height };
+}
+
 /** A series by its number: "6º ANO". */
 export const gradeName = (grade: number) => `${grade}º ANO`;
 
