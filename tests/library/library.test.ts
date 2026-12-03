@@ -147,21 +147,51 @@ describe('códigos', () => {
 });
 
 describe('Biblioteca', () => {
-  it('o corte da capa é 3×4 e fica dentro da foto', () => {
+  it('o corte da capa é 3×4 e fica dentro da foto, também girada', () => {
     // A photo lying down: the most that fits, in the middle.
-    expect(coverCrop({ width: 4000, height: 3000 }, { x: 0.5, y: 0.5, zoom: 1 })).toEqual({
-      x: 875,
-      y: 0,
-      width: 2250,
-      height: 3000,
-    });
+    expect(coverCrop({ width: 4000, height: 3000 }, { x: 0.5, y: 0.5, zoom: 1, angle: 0 })).toEqual(
+      { x: 0, y: 0, width: 2250, height: 3000, travelX: 1750, travelY: 0 },
+    );
     // Standing, zoomed twice, at the bottom right corner.
-    expect(coverCrop({ width: 3000, height: 4000 }, { x: 1, y: 1, zoom: 2 })).toEqual({
-      x: 1500,
-      y: 2000,
+    expect(coverCrop({ width: 3000, height: 4000 }, { x: 1, y: 1, zoom: 2, angle: 0 })).toEqual({
+      x: 750,
+      y: 1000,
       width: 1500,
       height: 2000,
+      travelX: 1500,
+      travelY: 2000,
     });
+    // The photo lying down, turned to stand: all of it.
+    const standing = coverCrop({ width: 4000, height: 3000 }, { x: 0, y: 1, zoom: 1, angle: -90 });
+    expect(standing.width).toBeCloseTo(3000);
+    expect(standing.height).toBeCloseTo(4000);
+    expect(standing.x).toBeCloseTo(0);
+    expect(standing.y).toBeCloseTo(0);
+    // Any turn, zoom and place: the cover's corners stay in the photo.
+    const size = { width: 4000, height: 3000 };
+    for (const angle of [-170, -33, 12, 45, 101])
+      for (const zoom of [1, 2.5])
+        for (const [x, y] of [
+          [0, 0],
+          [1, 0],
+          [0.3, 1],
+        ] as const) {
+          const crop = coverCrop(size, { x, y, zoom, angle });
+          const turn = (angle * Math.PI) / 180;
+          for (const [u, v] of [
+            [-1, -1],
+            [1, -1],
+            [1, 1],
+            [-1, 1],
+          ] as const) {
+            // A corner on the screen, back along the photo's sides.
+            const [dx, dy] = [(u * crop.width) / 2, (v * crop.height) / 2];
+            const px = crop.x + dx * Math.cos(turn) + dy * Math.sin(turn);
+            const py = crop.y - dx * Math.sin(turn) + dy * Math.cos(turn);
+            expect(Math.abs(px)).toBeLessThanOrEqual(size.width / 2 + 1e-6);
+            expect(Math.abs(py)).toBeLessThanOrEqual(size.height / 2 + 1e-6);
+          }
+        }
   });
 
   it('recusa quem não tem a área', async () => {

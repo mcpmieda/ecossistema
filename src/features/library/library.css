@@ -483,14 +483,16 @@ button.lib-row:hover {
 }
 .lib-crop img {
   position: absolute;
+  top: 50%;
+  left: 50%;
   max-width: none;
   user-select: none;
   pointer-events: none;
 }
-/* The crop's zoom: a thin bar between "afastar" and "aproximar", as wide as the photo. */
+/* The crop's zoom: a thin bar between "afastar" and "aproximar", then "girar"; as wide as the photo. */
 .lib-zoom {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 0.25rem;
   width: min(100%, 16rem);
