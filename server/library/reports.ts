@@ -25,6 +25,8 @@ export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
       `SELECT (SELECT count(*)::int FROM library.title WHERE kind = 'lit') AS titles,
          count(*)::int AS copies, count(*) FILTER (WHERE c.status = 'disponivel')::int AS available,
          count(*) FILTER (WHERE c.status = 'emprestado')::int AS out,
+         count(*) FILTER (WHERE c.status = 'sumiu')::int AS missing,
+         count(*) FILTER (WHERE c.status = 'perdido')::int AS lost,
          (SELECT count(*)::int FROM library.loan l JOIN library.copy x ON x.id = l.copy_id
           WHERE l.returned_on IS NULL AND l.due_on < $1 AND x.status = 'emprestado') AS overdue
        FROM library.copy c JOIN library.title t ON t.id = c.title_id WHERE t.kind = 'lit'`,
@@ -39,7 +41,7 @@ export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
     ),
     rows(
       db,
-      `WITH ${STUDENTS} SELECT c.code || ' · ' || t.name || ' · ' || coalesce(s.name, l.teacher_name) AS item
+      `WITH ${STUDENTS} SELECT c.code, c.code || ' · ' || t.name || ' · ' || coalesce(s.name, l.teacher_name) AS item
        FROM library.loan l JOIN library.copy c ON c.id = l.copy_id JOIN library.title t ON t.id = c.title_id
        LEFT JOIN students s ON s.uid = l.student_uid
        WHERE l.returned_on IS NULL AND l.due_on < $1 AND c.status = 'emprestado' ORDER BY l.due_on`,
@@ -47,23 +49,23 @@ export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
     ),
     rows(
       db,
-      `SELECT c.code || ' · ' || t.name AS item FROM library.copy c JOIN library.title t ON t.id = c.title_id
+      `SELECT c.code, c.code || ' · ' || t.name AS item FROM library.copy c JOIN library.title t ON t.id = c.title_id
        WHERE c.status = 'sumiu' ORDER BY c.prefix, c.seq`,
     ),
     rows(
       db,
-      `SELECT t.name || ' (até ' || t.cycle_end || ')' AS item FROM library.title t
+      `SELECT t.id AS title_id, t.name || ' (até ' || t.cycle_end || ')' AS item FROM library.title t
        WHERE t.kind = 'did' AND t.cycle_end < $1 ORDER BY t.name`,
       [Number(day.slice(0, 4))],
     ),
     rows(
       db,
-      `SELECT t.name AS item FROM library.title t WHERE t.kind = 'lit'
+      `SELECT t.id AS title_id, t.name AS item FROM library.title t WHERE t.kind = 'lit'
        AND NOT EXISTS (SELECT 1 FROM library.photo p WHERE p.title_id = t.id) ORDER BY t.name`,
     ),
     rows(
       db,
-      "SELECT name AS item FROM library.title WHERE kind = 'lit' AND place_id IS NULL ORDER BY name",
+      "SELECT id AS title_id, name AS item FROM library.title WHERE kind = 'lit' AND place_id IS NULL ORDER BY name",
     ),
     rows(
       db,
@@ -101,7 +103,10 @@ export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
     key,
     label,
     count: list.length,
-    items: list.slice(0, ITEMS).map((row) => text(row.item)),
+    items: list.slice(0, ITEMS).map((row) => ({
+      label: text(row.item),
+      ...(row.code ? { code: text(row.code) } : { titleId: Number(row.title_id) }),
+    })),
   });
   const number = (value: unknown) => Number(value ?? 0);
   return {
@@ -111,6 +116,8 @@ export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
       available: number(lit?.available),
       out: number(lit?.out),
       overdue: number(lit?.overdue),
+      missing: number(lit?.missing),
+      lost: number(lit?.lost),
     },
     did: {
       titles: number(did?.titles),
@@ -129,15 +136,18 @@ export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
   };
 }
 
-const LOAN_ROWS = `WITH ${STUDENTS} SELECT c.code AS "Código", t.name AS "Livro",
+/** Loans as rows; the return date only where a loan can have one (the period report). */
+const loanRows = (
+  returned = false,
+) => `WITH ${STUDENTS} SELECT c.code AS "Código", t.name AS "Livro",
   coalesce(s.name, l.teacher_name) AS "Leitor",
   CASE WHEN l.teacher_oid IS NULL THEN s.class_name ELSE 'PROFESSOR' END AS "Turma",
-  to_char(l.out_on, 'DD/MM/YYYY') AS "Saída", to_char(l.due_on, 'DD/MM/YYYY') AS "Prazo",
-  to_char(l.returned_on, 'DD/MM/YYYY') AS "Devolução"
+  to_char(l.out_on, 'DD/MM/YYYY') AS "Saída", to_char(l.due_on, 'DD/MM/YYYY') AS "Prazo"
+  ${returned ? `, to_char(l.returned_on, 'DD/MM/YYYY') AS "Devolução"` : ''}
   FROM library.loan l JOIN library.copy c ON c.id = l.copy_id JOIN library.title t ON t.id = c.title_id
   LEFT JOIN students s ON s.uid = l.student_uid`;
 
-const STOCK = (group: string, join: string) => `SELECT ${group} AS "Grupo",
+const STOCK = (label: string, group: string, join: string) => `SELECT ${group} AS "${label}",
   count(DISTINCT t.id)::int AS "Livros", count(c.id)::int AS "Exemplares",
   count(c.id) FILTER (WHERE c.status = 'disponivel')::int AS "Disponíveis",
   count(c.id) FILTER (WHERE c.status = 'emprestado')::int AS "Emprestados"
@@ -148,6 +158,7 @@ const STOCK = (group: string, join: string) => `SELECT ${group} AS "Grupo",
 const REPORTS: Record<string, (from: string, to: string) => [string, Param[]]> = {
   genero: () => [
     STOCK(
+      'Gênero',
       "coalesce(g.name, 'SEM GÊNERO')",
       'LEFT JOIN library.title_genre tg ON tg.title_id = t.id LEFT JOIN library.genre g ON g.id = tg.genre_id',
     ),
@@ -155,7 +166,12 @@ const REPORTS: Record<string, (from: string, to: string) => [string, Param[]]> =
   ],
   local: () => [
     `WITH ${PLACES} ` +
-      STOCK("coalesce(p.path, 'SEM LOCAL')", 'LEFT JOIN places p ON p.id = t.place_id'),
+      STOCK(
+        'Local',
+        "coalesce(p.path, 'SEM LOCAL')",
+        // A copy kept in a place of its own counts there.
+        'LEFT JOIN places p ON p.id = coalesce(c.place_id, t.place_id)',
+      ),
     [],
   ],
   situacao: () => [
@@ -166,15 +182,15 @@ const REPORTS: Record<string, (from: string, to: string) => [string, Param[]]> =
     [],
   ],
   ativos: () => [
-    `${LOAN_ROWS} WHERE l.returned_on IS NULL AND t.kind = 'lit' ORDER BY l.due_on`,
+    `${loanRows()} WHERE l.returned_on IS NULL AND t.kind = 'lit' ORDER BY l.due_on`,
     [],
   ],
   atrasados: () => [
-    `${LOAN_ROWS} WHERE l.returned_on IS NULL AND t.kind = 'lit' AND l.due_on < $1 AND c.status = 'emprestado' ORDER BY l.due_on`,
+    `${loanRows()} WHERE l.returned_on IS NULL AND t.kind = 'lit' AND l.due_on < $1 AND c.status = 'emprestado' ORDER BY l.due_on`,
     [today()],
   ],
   periodo: (from, to) => [
-    `${LOAN_ROWS} WHERE t.kind = 'lit' AND l.out_on BETWEEN $1 AND $2 ORDER BY l.out_on`,
+    `${loanRows(true)} WHERE t.kind = 'lit' AND l.out_on BETWEEN $1 AND $2 ORDER BY l.out_on`,
     [from, to],
   ],
   'mais-emprestados': (from, to) => [
@@ -224,7 +240,7 @@ const REPORTS: Record<string, (from: string, to: string) => [string, Param[]]> =
     [],
   ],
   perdidos: () => [
-    `${LOAN_ROWS} WHERE l.returned_on IS NULL AND c.status = 'perdido' ORDER BY t.name`,
+    `${loanRows()} WHERE l.returned_on IS NULL AND c.status = 'perdido' ORDER BY t.name`,
     [],
   ],
 };

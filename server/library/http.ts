@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import {
+  codeFromScan,
   copiesInput,
   inventoryInput,
   lendInput,
   nameInput,
   person,
   returnInput,
+  STATUSES,
   titleInput,
 } from '../../shared/library/library';
 import { capabilitiesForSession, requireCapability } from '../auth/capabilities';
@@ -23,7 +25,7 @@ import {
 } from '../http/security';
 import * as catalog from './catalog';
 import * as circulation from './circulation';
-import { Refusal, withDb, type Db } from './db';
+import { one, Refusal, STUDENTS, withDb, type Db } from './db';
 import * as people from './people';
 import * as photos from './photos';
 import { overview, report } from './reports';
@@ -43,22 +45,27 @@ type Handler = (context: Context) => Promise<unknown>;
 const ids = z.object({ titleIds: z.array(z.number().int().positive()).min(1).max(1000) }).strict();
 const idParam = (context: Context, index = 0) => {
   const value = Number(context.params[index]);
-  if (!Number.isSafeInteger(value) || value <= 0) throw new HttpError(404, 'Not found');
+  if (!Number.isSafeInteger(value) || value <= 0) throw new Refusal(404, 'Não encontrado.');
   return value;
 };
 const query = (context: Context, name: string) => context.url.searchParams.get(name) ?? '';
 const numberQuery = (context: Context, name: string) => Number(query(context, name)) || undefined;
 const listName = (context: Context) => {
   const name = context.params[0] as catalog.ListName;
-  if (!['genres', 'places', 'subjects'].includes(name)) throw new HttpError(404, 'Not found');
+  if (!['genres', 'places', 'subjects'].includes(name)) throw new Refusal(404, 'Não encontrado.');
   return name;
 };
 
 /** Who borrows: a student in the Relação or a member of the PROFESSORES group. */
 async function borrower(context: Context, ref: z.output<typeof person>) {
   if (ref.type === 'student') {
-    // A lasting identity alone is not enough: without the Relação there is no reader page.
-    await people.readerDetail(context.db, context.env, ref);
+    // A lasting identity alone is not enough: the student must be in the Relação.
+    const known = await one(
+      context.db,
+      `WITH ${STUDENTS} SELECT 1 FROM students WHERE uid = $1::uuid`,
+      [ref.id],
+    );
+    if (!known) throw new Refusal(404, 'Aluno não encontrado na Relação.');
     return { studentUid: ref.id, teacherOid: null, teacherName: null };
   }
   const teacher = (await people.teachers(context.env))?.find((item) => item.id === ref.id);
@@ -70,12 +77,16 @@ const ROUTES: [string, RegExp, Handler][] = [
   [
     'GET',
     /^search$/u,
-    async (c) => ({
-      titles: query(c, 'q').trim()
-        ? (await catalog.listTitles(c.db, { q: query(c, 'q') })).slice(0, 20)
-        : [],
-      people: await people.searchPeople(c.db, c.env, query(c, 'q')),
-    }),
+    async (c) => {
+      const code = codeFromScan(query(c, 'q'));
+      return {
+        titles: query(c, 'q').trim()
+          ? (await catalog.listTitles(c.db, { q: query(c, 'q') })).slice(0, 20)
+          : [],
+        people: await people.searchPeople(c.db, c.env, query(c, 'q')),
+        copy: code ? ((await catalog.copyRows(c.db, 'c.code = $1', [code]))[0] ?? null) : null,
+      };
+    },
   ],
   [
     'GET',
@@ -86,7 +97,7 @@ const ROUTES: [string, RegExp, Handler][] = [
         q: query(c, 'q').trim() || undefined,
         genre: numberQuery(c, 'genre'),
         place: numberQuery(c, 'place'),
-        status: ['disponivel', 'emprestado', 'sumiu', 'perdido'].includes(query(c, 'status'))
+        status: (STATUSES as readonly string[]).includes(query(c, 'status'))
           ? query(c, 'status')
           : undefined,
       }),
@@ -149,19 +160,22 @@ const ROUTES: [string, RegExp, Handler][] = [
       ),
     }),
   ],
-  ['GET', /^copies\/([A-Z0-9-]{6,16})$/u, (c) => catalog.copyDetail(c.db, c.params[0]!)],
+  ['GET', /^copies\/([A-Za-z0-9-]{1,20})$/u, (c) => catalog.copyDetail(c.db, c.params[0]!)],
   ['PATCH', /^copies$/u, async (c) => catalog.updateCopies(c.db, await c.body(copiesInput))],
   [
     'POST',
     /^copies\/delete$/u,
     async (c) =>
-      catalog.deleteCopies(
-        c.db,
-        (
-          await c.body(
-            z.object({ copyIds: z.array(z.number().int().positive()).min(1).max(1000) }).strict(),
-          )
-        ).copyIds,
+      photos.removeFiles(
+        c.env,
+        await catalog.deleteCopies(
+          c.db,
+          (
+            await c.body(
+              z.object({ copyIds: z.array(z.number().int().positive()).min(1).max(1000) }).strict(),
+            )
+          ).copyIds,
+        ),
       ),
   ],
   [
@@ -286,7 +300,7 @@ export async function serveLibrary(request: Request, env: RuntimeEnv): Promise<R
     const route = ROUTES.find(
       ([method, pattern]) => method === request.method && pattern.test(path),
     );
-    if (!route) throw new HttpError(404, 'Not found');
+    if (!route) throw new Refusal(404, 'Não encontrado.');
     const session = await requireAuth(request, env);
     requireCapability(capabilitiesForSession(session), 'area.biblioteca');
     if (request.method !== 'GET') enforceWriteOrigin(request, env);

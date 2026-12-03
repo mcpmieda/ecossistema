@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Button, Chip } from '@heroui/react';
 import { CONDITION_LABELS, type CopyDetail } from '../../../shared/library/library';
-import { api, errorText, useLoad } from './api';
+import { api, useLoad } from './api';
 import { LendBox, ReturnBox } from './circulation';
 import { printLabels } from './files';
 import {
+  Done,
   Field,
   formatDate,
   Loading,
@@ -12,27 +13,21 @@ import {
   Problem,
   StatusChip,
   todayIso,
+  useAction,
   useConfirm,
   useLibrary,
 } from './ui';
 
 /** A scanned or typed copy: who has it and the one action that fits now. */
 export function CopyDrawer({ code, onClose }: Readonly<{ code: string; onClose: () => void }>) {
-  const { version, changed, openTitle, openReader } = useLibrary();
+  const { version, openTitle, openReader } = useLibrary();
   const { data, error } = useLoad<CopyDetail>('copies/' + encodeURIComponent(code), version);
   const [mode, setMode] = useState<'return' | 'renew' | null>(null);
   const [dueOn, setDueOn] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
+  const action = useAction();
   const [dialog, confirm] = useConfirm();
-  const run = async (work: () => Promise<unknown>) => {
-    setProblem(null);
-    try {
-      await work();
-      changed();
-      setMode(null);
-    } catch (error_) {
-      setProblem(errorText(error_));
-    }
+  const run = async (work: () => Promise<unknown>, result?: string) => {
+    if (await action.run(work, result)) setMode(null);
   };
   if (!data)
     return (
@@ -47,7 +42,7 @@ export function CopyDrawer({ code, onClose }: Readonly<{ code: string; onClose: 
     <Panel
       title={
         <span className="flex flex-wrap items-center gap-2">
-          <span className="font-mono">{data.code}</span>
+          <span className="lib-code">{data.code}</span>
           <StatusChip status={data.status} kind={data.title.kind} />
         </span>
       }
@@ -96,44 +91,49 @@ export function CopyDrawer({ code, onClose }: Readonly<{ code: string; onClose: 
               Encontrado / reposto
             </Button>
           ) : (
-            <div className="flex flex-wrap gap-1">
-              <Button variant="primary" onPress={() => setMode('return')}>
-                Devolver
-              </Button>
-              {lit && (
-                <Button variant="secondary" onPress={() => setMode('renew')}>
-                  Renovar
+            mode === null && (
+              <div className="flex flex-wrap gap-1">
+                <Button variant="primary" onPress={() => setMode('return')}>
+                  Devolver
                 </Button>
-              )}
-              <Button
-                variant="secondary"
-                onPress={async () => {
-                  if (
-                    await confirm('Marcar como PERDIDO?', `Fica como pendência de ${holder.name}.`)
-                  )
-                    await run(() =>
-                      api('copies/status', { body: { copyIds: [data.id], status: 'perdido' } }),
-                    );
-                }}
-              >
-                Perdido
-              </Button>
-              <Button
-                variant="ghost"
-                onPress={async () => {
-                  if (
-                    await confirm(
-                      'Excluir este empréstimo?',
-                      'Use só se foi lançado por engano. Nada fica registrado.',
-                      'Excluir',
+                {lit && (
+                  <Button variant="secondary" onPress={() => setMode('renew')}>
+                    Renovar
+                  </Button>
+                )}
+                <Button
+                  variant="secondary"
+                  onPress={async () => {
+                    if (
+                      await confirm(
+                        'Marcar como PERDIDO?',
+                        `Fica como pendência de ${holder.name}.`,
+                      )
                     )
-                  )
-                    await run(() => api(`loans/${holder.loanId}`, { method: 'DELETE' }));
-                }}
-              >
-                Lançado por engano
-              </Button>
-            </div>
+                      await run(() =>
+                        api('copies/status', { body: { copyIds: [data.id], status: 'perdido' } }),
+                      );
+                  }}
+                >
+                  Perdido
+                </Button>
+                <Button
+                  variant="ghost"
+                  onPress={async () => {
+                    if (
+                      await confirm(
+                        'Excluir este empréstimo?',
+                        'Use só se foi lançado por engano. Nada fica registrado.',
+                        'Excluir',
+                      )
+                    )
+                      await run(() => api(`loans/${holder.loanId}`, { method: 'DELETE' }));
+                  }}
+                >
+                  Lançado por engano
+                </Button>
+              </div>
+            )
           )}
           {mode === 'return' && (
             <ReturnBox
@@ -141,6 +141,7 @@ export function CopyDrawer({ code, onClose }: Readonly<{ code: string; onClose: 
               before={data.condition}
               titleId={data.title.id}
               onDone={() => setMode(null)}
+              onCancel={() => setMode(null)}
             />
           )}
           {mode === 'renew' && (
@@ -148,7 +149,10 @@ export function CopyDrawer({ code, onClose }: Readonly<{ code: string; onClose: 
               className="flex items-end gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
-                void run(() => api(`loans/${holder.loanId}/renew`, { body: { dueOn } }));
+                void run(
+                  () => api(`loans/${holder.loanId}/renew`, { body: { dueOn } }),
+                  `Renovado até ${formatDate(dueOn)}.`,
+                );
               }}
             >
               <Field
@@ -160,7 +164,10 @@ export function CopyDrawer({ code, onClose }: Readonly<{ code: string; onClose: 
                 autoFocus
               />
               <Button type="submit" variant="primary" isDisabled={!dueOn}>
-                Renovar
+                Salvar
+              </Button>
+              <Button variant="ghost" onPress={() => setMode(null)}>
+                Cancelar
               </Button>
             </form>
           )}
@@ -177,10 +184,17 @@ export function CopyDrawer({ code, onClose }: Readonly<{ code: string; onClose: 
           Encontrado
         </Button>
       )}
-      {!holder && (
-        <LendBox key={version} copyIds={[data.id]} literary={lit} onDone={() => undefined} />
+      {!holder && data.status !== 'sumiu' && (
+        <LendBox
+          key={version}
+          copyIds={[data.id]}
+          literary={lit}
+          stateless={data.condition === null}
+          onDone={() => undefined}
+        />
       )}
-      <Problem message={problem} />
+      <Problem message={action.problem} />
+      <Done message={action.done} />
 
       {data.history.length > 0 && (
         <section>

@@ -9,7 +9,7 @@ import {
 } from '../../../shared/library/library';
 import { api, errorText, useLoad } from './api';
 import { Scanner } from './scanner';
-import { Choice, ConditionPicker, Loading, Problem, StatusChip, useLibrary } from './ui';
+import { Choice, ConditionPicker, Loading, plural, Problem, StatusChip, useLibrary } from './ui';
 
 type Item = {
   id: number;
@@ -65,15 +65,17 @@ export function InventorySection() {
       ...all,
       [id]: { found: true, condition: all[id]?.condition ?? null, ...patch },
     }));
+  // The whole column is found in that state, except a state chosen on a row or a book unticked.
   const column = (condition: Condition) =>
-    update(() =>
-      Object.fromEntries(
-        items
-          .filter((item) => !item.out)
-          // Choosing a state for the whole column says these books are here.
-          .map((item) => [item.id, { found: true, condition }]),
-      ),
-    );
+    update((all) => {
+      const next = { ...all };
+      for (const item of items) {
+        const entry = all[item.id];
+        if (!item.out && entry?.found !== false && !entry?.condition)
+          next[item.id] = { found: true, condition };
+      }
+      return next;
+    });
   const notFound = items.filter((item) => !item.out && !marks[item.id]?.found);
 
   const finish = async () => {
@@ -81,8 +83,12 @@ export function InventorySection() {
     try {
       await api('inventory', {
         body: {
+          // Only what changes: a state chosen, or a book that had "sumiu" and is here.
           found: items
-            .filter((item) => marks[item.id]?.found)
+            .filter(
+              (item) =>
+                marks[item.id]?.found && (marks[item.id]!.condition || item.status === 'sumiu'),
+            )
             .map((item) => ({ id: item.id, condition: marks[item.id]!.condition })),
           missing: [...missing],
         },
@@ -138,7 +144,7 @@ export function InventorySection() {
           <div className="lib-box">
             <p className="lib-big">
               {notFound.length
-                ? `${notFound.length} livro(s) não foram achados`
+                ? `Não achados: ${plural(notFound.length, 'livro', 'livros')}`
                 : 'Todos os livros foram achados.'}
             </p>
             {notFound.map((item) => (
@@ -159,7 +165,7 @@ export function InventorySection() {
                     <Checkbox.Indicator />
                   </Checkbox.Control>
                   <span>
-                    <span className="font-mono">{item.code}</span> · {item.title}
+                    <span className="lib-code">{item.code}</span> · {item.title}
                   </span>
                 </Checkbox.Content>
               </Checkbox>
@@ -199,7 +205,7 @@ export function InventorySection() {
                 data-found={marks[item.id]?.found || undefined}
               >
                 {item.out ? (
-                  <StatusChip status={item.status} kind="lit" />
+                  <span />
                 ) : (
                   <Checkbox
                     aria-label={`Achei ${item.code}`}
@@ -214,7 +220,8 @@ export function InventorySection() {
                   </Checkbox>
                 )}
                 <span>
-                  <span className="font-mono text-xs text-muted">{item.code}</span> {item.title}
+                  <span className="lib-code text-xs text-muted">{item.code}</span> {item.title}{' '}
+                  {item.out && <StatusChip status={item.status} kind="lit" />}
                 </span>
                 {!item.out && (
                   <ConditionPicker

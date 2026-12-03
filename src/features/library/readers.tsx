@@ -13,13 +13,16 @@ import { LendBox, PersonSearch, ReturnBox } from './circulation';
 import { Scanner } from './scanner';
 import { DataTable } from './table';
 import {
+  Done,
   Field,
   formatDate,
   Loading,
   Panel,
+  plural,
   Problem,
   StatusChip,
   todayIso,
+  useAction,
   useConfirm,
   useLibrary,
 } from './ui';
@@ -39,7 +42,7 @@ export function ReadersSection() {
   );
 }
 
-type Picked = { id: number; code: string; title: string; literary: boolean };
+type Picked = { id: number; code: string; title: string; literary: boolean; stateless: boolean };
 
 /** Books gathered by camera or typed code before lending them. */
 function GatherBooks({
@@ -66,6 +69,7 @@ function GatherBooks({
                 code: copy.code,
                 title: copy.title.name,
                 literary: copy.title.kind === 'lit',
+                stateless: copy.condition === null,
               },
             ],
       );
@@ -89,11 +93,11 @@ function GatherBooks({
             label="Código do livro"
             value={typed}
             onChange={setTyped}
-            placeholder="LIT-00042"
+            placeholder="lit42"
             className="flex-1"
           />
           <Button type="submit" variant="secondary">
-            Pôr
+            Adicionar
           </Button>
         </form>
         <Button variant="primary" onPress={() => setScanning(true)}>
@@ -103,7 +107,7 @@ function GatherBooks({
       {status && <p className="text-sm text-muted">{status}</p>}
       {books.map((book) => (
         <p key={book.id} className="lib-row">
-          <span className="font-mono">{book.code}</span>
+          <span className="lib-code">{book.code}</span>
           <span className="flex-1">{book.title}</span>
           <Button
             isIconOnly
@@ -131,7 +135,7 @@ const historyColumns = [
   {
     id: 'code',
     label: 'Código',
-    render: (row: HistoryRow) => <span className="font-mono">{row.code}</span>,
+    render: (row: HistoryRow) => <span className="lib-code">{row.code}</span>,
   },
   { id: 'title', label: 'Livro', render: (row: HistoryRow) => row.title },
   { id: 'out', label: 'Saída', render: (row: HistoryRow) => formatDate(row.outOn) },
@@ -149,13 +153,13 @@ export function ReaderDrawer({
   person,
   onClose,
 }: Readonly<{ person: PersonRef; onClose: () => void }>) {
-  const { version, changed, openCopy } = useLibrary();
+  const { version, openCopy } = useLibrary();
   const { data, error } = useLoad<ReaderDetail>(`people/${person.type}/${person.id}`, version);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [mode, setMode] = useState<'return' | 'renew' | 'lend' | null>(null);
   const [books, setBooks] = useState<Picked[]>([]);
   const [dueOn, setDueOn] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
+  const action = useAction();
   const [dialog, confirm] = useConfirm();
   if (!data)
     return (
@@ -165,16 +169,10 @@ export function ReaderDrawer({
     );
   const open = data.open.filter((row) => selected.has(String(row.copyId)));
   const copyIds = open.map((row) => row.copyId);
-  const run = async (work: () => Promise<unknown>) => {
-    setProblem(null);
-    try {
-      await work();
-      changed();
-      setSelected(new Set());
-      setMode(null);
-    } catch (error_) {
-      setProblem(errorText(error_));
-    }
+  const run = async (work: () => Promise<unknown>, result?: string) => {
+    if (!(await action.run(work, result))) return;
+    setSelected(new Set());
+    setMode(null);
   };
   const section = (literary: boolean) => {
     const rows = data.open.filter((row) => (row.kind === 'lit') === literary);
@@ -195,7 +193,7 @@ export function ReaderDrawer({
             {
               id: 'code',
               label: 'Código',
-              render: (row) => <span className="font-mono">{row.code}</span>,
+              render: (row) => <span className="lib-code">{row.code}</span>,
             },
             { id: 'title', label: 'Livro', render: (row) => row.title },
             { id: 'out', label: 'Saída', render: (row) => formatDate(row.outOn) },
@@ -225,7 +223,8 @@ export function ReaderDrawer({
       </section>
     );
   };
-  const someLost = open.some((row) => row.status === 'perdido');
+  const lost = open.filter((row) => row.status === 'perdido').length;
+  const count = plural(copyIds.length, 'livro', 'livros');
   return (
     <Panel
       title={
@@ -246,18 +245,22 @@ export function ReaderDrawer({
       {section(false)}
       {copyIds.length > 0 && (
         <div className="lib-selection">
-          <strong>{copyIds.length} marcado(s)</strong>
-          {someLost ? (
+          <strong>{plural(copyIds.length, 'marcado', 'marcados')}</strong>
+          {mode === null && lost > 0 && (
             <Button
               size="sm"
               variant="primary"
               onPress={() =>
-                void run(() => api('copies/status', { body: { copyIds, status: 'found' } }))
+                void run(
+                  () => api('copies/status', { body: { copyIds, status: 'found' } }),
+                  'De volta à estante.',
+                )
               }
             >
               Encontrado / reposto
             </Button>
-          ) : (
+          )}
+          {mode === null && lost < copyIds.length && (
             <>
               <Button size="sm" variant="primary" onPress={() => setMode('return')}>
                 Devolver
@@ -272,7 +275,10 @@ export function ReaderDrawer({
                 variant="secondary"
                 onPress={async () => {
                   if (await confirm('Marcar como PERDIDO?', 'Fica como pendência deste leitor.'))
-                    await run(() => api('copies/status', { body: { copyIds, status: 'perdido' } }));
+                    await run(
+                      () => api('copies/status', { body: { copyIds, status: 'perdido' } }),
+                      `Marcado como PERDIDO: ${count}.`,
+                    );
                 }}
               >
                 Perdido
@@ -289,7 +295,9 @@ export function ReaderDrawer({
           onDone={() => {
             setSelected(new Set());
             setMode(null);
+            action.report(`Devolvido: ${count}.`);
           }}
+          onCancel={() => setMode(null)}
         />
       )}
       {mode === 'renew' && (
@@ -297,8 +305,12 @@ export function ReaderDrawer({
           className="flex items-end gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            void run(() =>
-              Promise.all(open.map((row) => api(`loans/${row.loanId}/renew`, { body: { dueOn } }))),
+            void run(
+              () =>
+                Promise.all(
+                  open.map((row) => api(`loans/${row.loanId}/renew`, { body: { dueOn } })),
+                ),
+              `Renovado até ${formatDate(dueOn)}.`,
             );
           }}
         >
@@ -311,22 +323,40 @@ export function ReaderDrawer({
             autoFocus
           />
           <Button type="submit" variant="primary" isDisabled={!dueOn}>
-            Renovar
+            Salvar
+          </Button>
+          <Button variant="ghost" onPress={() => setMode(null)}>
+            Cancelar
           </Button>
         </form>
       )}
-      <Problem message={problem} />
+      <Problem message={action.problem} />
+      <Done message={action.done} />
 
       {mode === 'lend' ? (
         <div className="lib-box">
-          <h3 className="lib-subtitle">Emprestar livros</h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="lib-subtitle">Emprestar livros</h3>
+            <Button
+              size="sm"
+              variant="ghost"
+              onPress={() => {
+                setBooks([]);
+                setMode(null);
+              }}
+            >
+              Cancelar
+            </Button>
+          </div>
           <GatherBooks books={books} onChange={setBooks} />
           {books.length > 0 && (
             <LendBox
               copyIds={books.map((book) => book.id)}
               literary={books.some((book) => book.literary)}
+              stateless={books.some((book) => book.stateless)}
               person={data}
               onDone={() => {
+                action.report(`Emprestado: ${plural(books.length, 'livro', 'livros')}.`);
                 setBooks([]);
                 setMode(null);
               }}

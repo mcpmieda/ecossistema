@@ -1,9 +1,11 @@
 import { scalarTextV1 } from '../../../shared/scalar-text-v1';
-import { api } from './api';
+import { api, LibraryError } from './api';
 
 /** A photo or picture reduced to WebP (longest side 1000 px), which keeps the storage small. */
 export async function toWebp(source: Blob): Promise<Blob> {
-  const bitmap = await createImageBitmap(source);
+  const bitmap = await createImageBitmap(source).catch(() => {
+    throw new LibraryError('Não foi possível ler esta foto. Tente outra.', 0);
+  });
   try {
     const scale = Math.min(1, 1000 / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
@@ -14,7 +16,8 @@ export async function toWebp(source: Blob): Promise<Blob> {
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, 'image/webp', 0.8),
     );
-    if (blob?.type !== 'image/webp') throw new Error('Este aparelho não converte a foto.');
+    if (blob?.type !== 'image/webp')
+      throw new LibraryError('Este aparelho não converte a foto.', 0);
     return blob;
   } finally {
     bitmap.close();
@@ -90,18 +93,22 @@ export async function printLabels(codes: string[]): Promise<void> {
       });
       const qr = QR.create(LABEL_URL + code, { errorCorrectionLevel: 'M' });
       const size = qr.modules.size;
-      const module = qrSide / size;
-      const top = y + cellHeight - pad;
-      for (let row = 0; row < size; row += 1)
-        for (let column = 0; column < size; column += 1)
-          if (qr.modules.get(row, column))
-            page.drawRectangle({
-              x: x + pad + column * module,
-              y: top - (row + 1) * module,
-              width: module,
-              height: module,
-              color: rgb(0, 0, 0),
-            });
+      let path = '';
+      for (let row = 0; row < size; row += 1) {
+        let column = 0;
+        while (column < size) {
+          let end = column;
+          while (end < size && qr.modules.get(row, end)) end += 1;
+          if (end > column) path += `M${column} ${row}h${end - column}v1h${column - end}z`;
+          column = end + 1;
+        }
+      }
+      page.drawSvgPath(path, {
+        x: x + pad,
+        y: y + cellHeight - pad,
+        scale: qrSide / size,
+        color: rgb(0, 0, 0),
+      });
       const fontSize = 11;
       const width = font.widthOfTextAtSize(code, fontSize);
       page.drawText(code, {

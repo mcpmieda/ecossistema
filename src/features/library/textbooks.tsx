@@ -6,7 +6,7 @@ import { api, errorText, useLoad } from './api';
 import { useLend } from './circulation';
 import { Scanner } from './scanner';
 import { TitleList } from './titles';
-import { Choice, Loading, Problem, useConfirm, useLibrary, Warning } from './ui';
+import { Choice, Done, Loading, plural, Problem, useConfirm, useLibrary, Warning } from './ui';
 
 /** Didáticos: delivery and return by class, and the textbooks themselves. */
 export function TextbooksSection() {
@@ -50,6 +50,7 @@ function ClassWork() {
   const [returning, setReturning] = useState(false);
   const [marked, setMarked] = useState<Set<number>>(new Set());
   const [problem, setProblem] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
   const { lend, dialog: lendDialog } = useLend();
   const [dialog, confirm] = useConfirm();
 
@@ -97,8 +98,10 @@ function ClassWork() {
 
   const giveBack = async () => {
     setProblem(null);
+    setDone(null);
     try {
       await api('return', { body: { copyIds: [...marked] } });
+      setDone(`Devolvido: ${plural(marked.size, 'livro', 'livros')}.`);
       setMarked(new Set());
       setReturning(false);
       changed();
@@ -106,7 +109,9 @@ function ClassWork() {
       setProblem(errorText(error_));
     }
   };
-  const allBooks = students.flatMap((item) => item.books);
+  const allBooks = students
+    .flatMap((item) => item.books)
+    .filter((book) => book.status !== 'perdido');
   const tick = (copyId: number, on: boolean) =>
     setMarked((all) => {
       const next = new Set(all);
@@ -127,6 +132,7 @@ function ClassWork() {
               setClassId(value);
               setCurrent(null);
               setMarked(new Set());
+              setDone(null);
             }}
           />
           {data && (
@@ -155,6 +161,7 @@ function ClassWork() {
           )}
         </div>
         <Problem message={classes.error ?? error ?? problem} />
+        <Done message={done} />
         {loading && <Loading />}
         {data && !data.kit.length && (
           <Warning>
@@ -164,7 +171,7 @@ function ClassWork() {
         )}
         {data && returning && (
           <div className="lib-selection">
-            <strong>{marked.size} marcado(s)</strong>
+            <strong>{plural(marked.size, 'marcado', 'marcados')}</strong>
             <Button
               size="sm"
               variant="secondary"
@@ -187,11 +194,15 @@ function ClassWork() {
             <div className="lib-class__row lib-class__head">
               <span>Nº</span>
               <span>Aluno</span>
-              {data.kit.map((title) => (
-                <span key={title.id} title={title.name}>
-                  {title.subject}
-                </span>
-              ))}
+              {returning ? (
+                <span className="lib-class__all">Livros com o aluno</span>
+              ) : (
+                data.kit.map((title) => (
+                  <span key={title.id} title={title.name}>
+                    {title.subject}
+                  </span>
+                ))
+              )}
             </div>
             {students.map((item) => (
               <div
@@ -213,21 +224,27 @@ function ClassWork() {
                   // Returning: every copy the student has, kit or not, can be ticked.
                   <span className="lib-class__all">
                     {item.books.length === 0 && <span className="text-muted">—</span>}
-                    {item.books.map((book) => (
-                      <Checkbox
-                        key={book.copyId}
-                        aria-label={`Devolver ${book.code}`}
-                        isSelected={marked.has(book.copyId)}
-                        onChange={(on) => tick(book.copyId, on)}
-                      >
-                        <Checkbox.Content>
-                          <Checkbox.Control>
-                            <Checkbox.Indicator />
-                          </Checkbox.Control>
-                          <span className="font-mono text-xs">{book.code}</span>
-                        </Checkbox.Content>
-                      </Checkbox>
-                    ))}
+                    {item.books.map((book) =>
+                      book.status === 'perdido' ? (
+                        <Chip key={book.copyId} size="sm" variant="soft" color="danger">
+                          {book.code} PERDIDO
+                        </Chip>
+                      ) : (
+                        <Checkbox
+                          key={book.copyId}
+                          aria-label={`Devolver ${book.code}`}
+                          isSelected={marked.has(book.copyId)}
+                          onChange={(on) => tick(book.copyId, on)}
+                        >
+                          <Checkbox.Content>
+                            <Checkbox.Control>
+                              <Checkbox.Indicator />
+                            </Checkbox.Control>
+                            <span className="lib-code text-xs">{book.code}</span>
+                          </Checkbox.Content>
+                        </Checkbox>
+                      ),
+                    )}
                   </span>
                 ) : (
                   data.kit.map((title) => {
@@ -263,30 +280,32 @@ function ClassWork() {
         status={status}
         title="Entregar didáticos"
       >
-        {student ? (
-          <div className="lib-serving">
-            <p className="lib-big">
-              {student.number}. <strong>{student.name}</strong>
-            </p>
-            <p className="text-sm text-muted">
-              Falta:{' '}
-              {missing(student)
-                .map((title) => title.subject)
-                .join(', ') || 'nada'}
-            </p>
-            <Button size="sm" variant="secondary" onPress={next}>
-              Próximo aluno <ChevronRight className="size-4" />
-            </Button>
-          </div>
-        ) : (
+        <div className="lib-serving">
           <Choice
             label="Aluno"
+            className="flex-1"
             items={students
               .filter((item) => !item.left)
               .map((item) => ({ id: item.uid, name: `${item.number}. ${item.name}` }))}
-            value={null}
-            onChange={setCurrent}
+            value={current}
+            onChange={(value) => {
+              setCurrent(value);
+              setStatus(null);
+            }}
           />
+          {student && (
+            <Button size="sm" variant="secondary" onPress={next}>
+              Próximo aluno <ChevronRight className="size-4" />
+            </Button>
+          )}
+        </div>
+        {student && (
+          <p className="text-sm text-muted">
+            Falta:{' '}
+            {missing(student)
+              .map((title) => title.subject)
+              .join(', ') || 'nada'}
+          </p>
         )}
       </Scanner>
       {dialog}

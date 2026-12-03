@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Card, Chip } from '@heroui/react';
 import { AlertTriangle, BookMarked, BookOpen, UserMinus } from 'lucide-react';
 import type { Overview } from '../../../shared/library/library';
@@ -15,8 +16,13 @@ function Stat({ label, value, tone }: Readonly<{ label: string; value: number; t
 
 /** Início: the two collections at a glance, what needs attention and who left with a book. */
 export function HomeSection() {
-  const { version, openReader } = useLibrary();
-  const { data, error, loading } = useLoad<Overview>('overview', version);
+  const { version, openReader, openCopy, openTitle } = useLibrary();
+  const { data, error, loading, reload } = useLoad<Overview>('overview', version);
+  // Back to this tab or window: the numbers of the day, with what others did meanwhile.
+  useEffect(() => {
+    window.addEventListener('focus', reload);
+    return () => window.removeEventListener('focus', reload);
+  }, [reload]);
   if (!data) return loading ? <Loading /> : <Problem message={error} />;
   return (
     <div className="lib-grid">
@@ -34,6 +40,12 @@ export function HomeSection() {
             label="atrasados"
             value={data.lit.overdue}
             tone={data.lit.overdue ? 'danger' : undefined}
+          />
+          <Stat label="sumiram" value={data.lit.missing} />
+          <Stat
+            label="perdidos"
+            value={data.lit.lost}
+            tone={data.lit.lost ? 'danger' : undefined}
           />
         </Card.Content>
       </Card>
@@ -78,7 +90,17 @@ export function HomeSection() {
                   </summary>
                   <ul>
                     {item.items.map((line) => (
-                      <li key={line}>{line}</li>
+                      <li key={line.code ?? `${line.titleId}${line.label}`}>
+                        <button
+                          type="button"
+                          className="lib-link font-normal"
+                          onClick={() =>
+                            line.code ? openCopy(line.code) : openTitle(line.titleId!)
+                          }
+                        >
+                          {line.label}
+                        </button>
+                      </li>
                     ))}
                     {item.count > item.items.length && (
                       <li className="text-muted">e mais {item.count - item.items.length}…</li>

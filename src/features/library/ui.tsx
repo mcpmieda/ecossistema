@@ -25,6 +25,7 @@ import {
   type Status,
 } from '../../../shared/library/library';
 import { schoolIsoDateV1 } from '../../../shared/locale-format-v1';
+import { errorText } from './api';
 
 /** What every part of the Biblioteca reaches: the detail panels, the lists and the refresh. */
 export type LibraryContextValue = {
@@ -45,6 +46,45 @@ export function useLibrary(): LibraryContextValue {
 export const formatDate = (iso: string | null) =>
   iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—';
 export const todayIso = () => schoolIsoDateV1();
+/** "1 livro", "3 livros". */
+export const plural = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
+
+/** Runs an action: refreshes what shows books, and reports the refusal or, for a moment, the result. */
+export function useAction() {
+  const { changed } = useLibrary();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const report = (result: string | null) => {
+    setDone(result);
+    // The result is read and goes, so it never describes an older choice.
+    if (result) window.setTimeout(() => setDone((now) => (now === result ? null : now)), 4000);
+  };
+  const run = async (work: () => Promise<unknown>, result?: string) => {
+    setProblem(null);
+    setDone(null);
+    setBusy(true);
+    try {
+      await work();
+      changed();
+      report(result ?? null);
+      return true;
+    } catch (error) {
+      setProblem(errorText(error));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { problem, done, busy, run, report };
+}
+
+/** The result of an action over several books. */
+export function Done({ message }: Readonly<{ message?: string | null }>) {
+  if (!message) return null;
+  return <output className="block text-sm font-medium text-success">{message}</output>;
+}
 
 export function Problem({ message }: Readonly<{ message?: string | null }>) {
   if (!message) return null;
@@ -138,6 +178,8 @@ export function Choice({
   value,
   onChange,
   empty,
+  action = false,
+  isDisabled,
   className,
 }: Readonly<{
   label: string;
@@ -146,20 +188,27 @@ export function Choice({
   onChange: (value: string | null) => void;
   /** The label of "none"; without it a choice is required. */
   empty?: string;
+  /** A menu that runs on each choice: its label is the button's text and nothing stays chosen. */
+  action?: boolean;
+  isDisabled?: boolean;
   className?: string;
 }>) {
   const all = empty ? [{ id: '', name: empty }, ...items] : items;
   // "None" is the empty key when allowed; otherwise nothing is chosen yet.
-  let selected: string | null = empty ? '' : null;
+  let selected: string | null = empty && !action ? '' : null;
   if (value !== null) selected = String(value);
   return (
     <Select
       className={className}
-      placeholder="Escolha"
+      isDisabled={isDisabled}
+      placeholder={action ? label : 'Escolha'}
       selectedKey={selected}
-      onSelectionChange={(key) => onChange(key === null || key === '' ? null : String(key))}
+      onSelectionChange={(key) => {
+        // A cleared choice is no action.
+        if (key !== null || !action) onChange(key === null || key === '' ? null : String(key));
+      }}
     >
-      <Label className="lib-label">{label}</Label>
+      <Label className={action ? 'sr-only' : 'lib-label'}>{label}</Label>
       <Select.Trigger>
         <Select.Value />
         <Select.Indicator />

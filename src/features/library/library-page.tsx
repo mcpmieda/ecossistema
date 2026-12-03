@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, SearchField } from '@heroui/react';
 import { ScanLine } from 'lucide-react';
-import type { PersonRef, Reader, TitleRow } from '../../../shared/library/library';
+import type { CopyRow, PersonRef, Reader, TitleRow } from '../../../shared/library/library';
 import { codeFromScan } from '../../../shared/library/library';
-import { api } from './api';
+import { api, useSearch } from './api';
 import { CopyDrawer } from './copy-drawer';
 import { HomeSection } from './home';
 import { InventorySection } from './inventory';
@@ -17,14 +17,23 @@ import { TitleDrawer, TitleList } from './titles';
 import { LibraryContext, useLibrary, type LibraryContextValue } from './ui';
 import './library.css';
 
-type Panel = { copy: string } | { title: number } | { reader: PersonRef } | null;
+type Panel = { copy: string } | { title: number } | { reader: PersonRef };
+type Found = { titles: TitleRow[]; people: Reader[]; copy: CopyRow | null };
+const copyWhere = (copy: CopyRow) => {
+  if (copy.holder) return `com ${copy.holder.name}`;
+  return copy.status === 'sumiu' ? 'SUMIU' : (copy.place ?? '');
+};
 type Lists = LibraryContextValue['lists'];
 
 /** The Biblioteca: one search and one camera button over every section (spec §1, §10). */
 export function LibraryPage({ section }: Readonly<{ section: string }>) {
   const current: LibrarySection = librarySectionFromHash('?area=' + section);
   const [version, setVersion] = useState(0);
-  const [panel, setPanel] = useState<Panel>(null);
+  // Panels open over each other: closing one shows the one it was opened from.
+  const [panels, setPanels] = useState<Panel[]>([]);
+  const open = useCallback((next: Panel) => setPanels((all) => [...all, next]), []);
+  const back = () => setPanels((all) => all.slice(0, -1));
+  const panel = panels.at(-1);
   const [scanning, setScanning] = useState(false);
   const [lists, setLists] = useState<Lists>({ genres: [], places: [], subjects: [] });
   const changed = useCallback(() => setVersion((value) => value + 1), []);
@@ -38,11 +47,11 @@ export function LibraryPage({ section }: Readonly<{ section: string }>) {
       version,
       changed,
       lists,
-      openCopy: (code) => setPanel({ copy: code }),
-      openTitle: (id) => setPanel({ title: id }),
-      openReader: (person) => setPanel({ reader: person }),
+      openCopy: (code) => open({ copy: code }),
+      openTitle: (id) => open({ title: id }),
+      openReader: (person) => open({ reader: person }),
     }),
-    [version, changed, lists],
+    [version, changed, lists, open],
   );
 
   return (
@@ -66,58 +75,90 @@ export function LibraryPage({ section }: Readonly<{ section: string }>) {
         open={scanning}
         single
         onClose={() => setScanning(false)}
-        onCode={(code) => setPanel({ copy: code })}
+        onCode={(code) => open({ copy: code })}
       />
-      {panel && 'copy' in panel && <CopyDrawer code={panel.copy} onClose={() => setPanel(null)} />}
-      {panel && 'title' in panel && <TitleDrawer id={panel.title} onClose={() => setPanel(null)} />}
+      {panel && 'copy' in panel && (
+        <CopyDrawer key={panels.length} code={panel.copy} onClose={back} />
+      )}
+      {panel && 'title' in panel && (
+        <TitleDrawer key={panels.length} id={panel.title} onClose={back} />
+      )}
       {panel && 'reader' in panel && (
-        <ReaderDrawer person={panel.reader} onClose={() => setPanel(null)} />
+        <ReaderDrawer key={panels.length} person={panel.reader} onClose={back} />
       )}
     </LibraryContext.Provider>
   );
 }
 
-/** Books, codes and readers in one box; a full code opens the copy at once. */
+/** Books, codes and readers in one box; a code ("lit42", "mat742") opens the copy with Enter. */
 function QuickSearch() {
   const [text, setText] = useState('');
-  const [found, setFound] = useState<{ titles: TitleRow[]; people: Reader[] } | null>(null);
+  const [open, setOpen] = useState(true);
+  const box = useRef<HTMLDivElement>(null);
   const { openCopy, openTitle, openReader } = useLibrary();
+  const search = useSearch<Found>(
+    text.trim().length < 2 ? null : 'search?q=' + encodeURIComponent(text.trim()),
+  );
+  const found = search.data;
 
+  // A click anywhere else hides the results; back in the box they show again.
   useEffect(() => {
-    if (text.trim().length < 2) return setFound(null);
-    const timer = window.setTimeout(() => {
-      api<{ titles: TitleRow[]; people: Reader[] }>('search?q=' + encodeURIComponent(text)).then(
-        setFound,
-        () => setFound(null),
-      );
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [text]);
+    if (!found || !open) return;
+    const outside = (event: PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [found, open]);
 
-  const pick = (open: () => void) => {
-    open();
+  const pick = (show: () => void) => {
+    show();
     setText('');
-    setFound(null);
   };
+  // Enter opens only what the answer for this text holds; before it arrives, a typed code.
+  const ready = search.current ? found : null;
+  const only =
+    ready && ready.titles.length + ready.people.length === 1
+      ? (ready.titles[0] ?? ready.people[0])
+      : null;
   return (
-    <div className="lib-search">
+    <div className="lib-search" ref={box}>
       <SearchField
         aria-label="Buscar livro, código ou leitor"
+        onFocus={() => setOpen(true)}
         value={text}
-        onChange={setText}
+        onChange={(value) => {
+          setText(value);
+          setOpen(true);
+        }}
         onSubmit={() => {
           const code = codeFromScan(text);
-          if (code) pick(() => openCopy(code));
+          if (ready?.copy) pick(() => openCopy(ready.copy!.code));
+          else if (only && 'person' in only) pick(() => openReader(only.person));
+          else if (only) pick(() => openTitle(only.id));
+          else if (code && !ready) pick(() => openCopy(code));
         }}
       >
         <SearchField.Group>
           <SearchField.SearchIcon />
-          <SearchField.Input placeholder="Buscar livro, código (mat42) ou leitor" />
+          <SearchField.Input placeholder="Buscar livro, código (lit42) ou leitor" />
           <SearchField.ClearButton />
         </SearchField.Group>
       </SearchField>
-      {found && (found.titles.length > 0 || found.people.length > 0) && (
+      {open && found && (found.copy || found.titles.length > 0 || found.people.length > 0) && (
         <div className="lib-search__results" role="listbox" aria-label="Resultados">
+          {found.copy && (
+            <button
+              type="button"
+              role="option"
+              aria-selected={false}
+              className="lib-search__item"
+              onClick={() => pick(() => openCopy(found.copy!.code))}
+            >
+              <span className="lib-code font-medium">{found.copy.code}</span>
+              <span className="text-muted">{copyWhere(found.copy)}</span>
+            </button>
+          )}
           {found.titles.length > 0 && <p className="lib-search__group">Livros</p>}
           {found.titles.map((title) => (
             <button

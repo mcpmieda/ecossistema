@@ -8,7 +8,7 @@ import { Choice, Field, Problem, useConfirm, useLibrary } from './ui';
 type ListName = 'subjects' | 'places' | 'genres';
 const LISTS: { id: ListName; title: string; hint: string }[] = [
   { id: 'subjects', title: 'Matérias', hint: 'A sigla vai na etiqueta do didático: MAT7-0042.' },
-  { id: 'places', title: 'Locais', hint: 'Ex.: BIBLIOTECA > ESTANTE 3 > PRATELEIRA 2.' },
+  { id: 'places', title: 'Locais', hint: '' },
   { id: 'genres', title: 'Gêneros', hint: '' },
 ];
 
@@ -80,7 +80,12 @@ function ListCard({
             {list === 'places' && (
               <Choice
                 label="Dentro de"
-                items={items.filter((item) => editing === 'new' || item.id !== editing.id)}
+                // Not the place itself nor a place inside it (their paths start with its own).
+                items={items.filter(
+                  (item) =>
+                    editing === 'new' ||
+                    (item.name !== editing.name && !item.name.startsWith(editing.name + ' > ')),
+                )}
                 value={parent}
                 empty="Nenhum"
                 onChange={setParent}
@@ -100,7 +105,7 @@ function ListCard({
           {items.map((item) => (
             <li key={item.id} className="lib-row">
               <span className="flex-1">{item.name}</span>
-              {item.code && <span className="font-mono text-sm text-muted">{item.code}</span>}
+              {item.code && <span className="lib-code text-sm text-muted">{item.code}</span>}
               <Button
                 isIconOnly
                 size="sm"
