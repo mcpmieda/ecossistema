@@ -79,61 +79,61 @@
   color: var(--muted);
 }
 
-/* The meeting of the class: its state and, until it opens, the button that opens it. */
-.council-session {
+/* One thin strip: the class's counts at the left; the meeting and, until it opens, the button
+   that opens it at the right. */
+.council-summary {
   display: flex;
   min-height: 3.25rem;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.5rem 0.6rem 0.5rem 0.75rem;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0.6rem 0.5rem 0.9rem;
   border: 1px solid var(--separator);
   border-radius: var(--radius-3xl);
   background: var(--surface);
   font-size: 0.875rem;
 }
 
+.council-session {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-left: auto;
+}
+
 .council-kpi-group {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  overflow: hidden;
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-3xl);
-  background: var(--surface);
-  box-shadow: 0 20px 55px -48px var(--foreground);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1.25rem;
 }
 
 .council-kpi {
   display: flex;
-  min-width: 0;
   align-items: center;
-  gap: 0.75rem;
-  padding: 1rem;
-  border-right: 1px solid var(--separator);
+  gap: 0.45rem;
 }
 
-.council-kpi:last-child {
-  border-right: 0;
+.council-kpi > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
 }
 
 .council-kpi__icon {
   display: grid;
-  width: 2.4rem;
+  width: 1.75rem;
   aspect-ratio: 1;
   flex: 0 0 auto;
   place-items: center;
-  border-radius: var(--radius-2xl);
+  border-radius: var(--radius-xl);
   background: color-mix(in oklab, var(--accent) 11%, transparent);
   color: var(--accent);
 }
 
 .council-kpi span:last-child {
-  display: block;
-  margin-top: 0.25rem;
-  overflow: hidden;
   color: var(--muted);
-  font-size: 0.72rem;
-  text-overflow: ellipsis;
+  font-size: 0.78rem;
   white-space: nowrap;
 }
 
@@ -148,10 +148,9 @@
 }
 
 .council-kpi strong {
-  display: block;
-  font-size: 1.45rem;
+  font-size: 1.1rem;
   line-height: 1;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.03em;
 }
 
 .council-layout {
@@ -709,8 +708,8 @@
   }
 }
 
-/* Phone: the pile hugs the screen, the year's end goes under the name and the four counts stay
-   in one row, without their icons. */
+/* Phone: the pile hugs the screen, the year's end goes under the name and the four counts stand
+   in four columns, the number over its label, without their icons. */
 @media (max-width: 640px) {
   .council-stage {
     padding: 0.9rem 0 0.8rem;
@@ -753,19 +752,21 @@
     font-size: 0.78rem;
   }
 
-  .council-kpi {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-    padding: 0.7rem 0.6rem;
-  }
-
   .council-kpi__icon {
     display: none;
   }
 
-  .council-kpi strong {
-    font-size: 1.2rem;
+  .council-kpi-group {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+
+  .council-kpi > div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
   }
 }
 

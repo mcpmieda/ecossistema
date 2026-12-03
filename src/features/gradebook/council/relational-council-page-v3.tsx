@@ -582,38 +582,41 @@ export function RelationalCouncilPageV3() {
       ) : null}
       {workspace ? (
         <>
-          <div className="council-kpi-group" role="group" aria-label="Resumo do Conselho">
-            <Metric
-              icon={<Users size={19} />}
-              label={workspace.summary.total === 1 ? 'aluno' : 'alunos'}
-              value={workspace.summary.total}
-            />
-            <Metric
-              icon={<Scale size={19} />}
-              // Who is deliberated on, so that it is always the sum of the two counts beside it.
-              label={votable.length === 1 ? 'elegível' : 'elegíveis'}
-              value={votable.length}
-            />
-            <Metric
-              icon={<Clock3 size={19} />}
-              label="a deliberar"
-              value={workspace.summary.pending}
-              tone="warning"
-            />
-            <Metric
-              icon={<CheckCircle2 size={19} />}
-              label={workspace.summary.decided === 1 ? 'decidido' : 'decididos'}
-              value={workspace.summary.decided}
-              tone="success"
-            />
+          {/* The counts and the meeting share one thin strip. */}
+          <div className="council-summary">
+            <div className="council-kpi-group" role="group" aria-label="Resumo do Conselho">
+              <Metric
+                icon={<Users size={15} />}
+                label={workspace.summary.total === 1 ? 'aluno' : 'alunos'}
+                value={workspace.summary.total}
+              />
+              <Metric
+                icon={<Scale size={15} />}
+                // Who is deliberated on, so that it is always the sum of the two counts beside it.
+                label={votable.length === 1 ? 'elegível' : 'elegíveis'}
+                value={votable.length}
+              />
+              <Metric
+                icon={<Clock3 size={15} />}
+                label="a deliberar"
+                value={workspace.summary.pending}
+                tone="warning"
+              />
+              <Metric
+                icon={<CheckCircle2 size={15} />}
+                label={workspace.summary.decided === 1 ? 'decidido' : 'decididos'}
+                value={workspace.summary.decided}
+                tone="success"
+              />
+            </div>
+            {votable.length ? (
+              <CouncilSessionV3
+                workspace={workspace}
+                busy={state.busy.command}
+                onOpen={() => void state.openSession()}
+              />
+            ) : null}
           </div>
-          {votable.length ? (
-            <CouncilSessionV3
-              workspace={workspace}
-              busy={state.busy.command}
-              onOpen={() => void state.openSession()}
-            />
-          ) : null}
           <div className="council-layout">
             <aside className="min-w-0">
               <div className="council-board" role="group" aria-label="Fila do Conselho">
