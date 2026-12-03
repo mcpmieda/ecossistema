@@ -42,10 +42,14 @@ export function codeFromScan(value: string): string | null {
   const [, letters = '', head = '', tail] = match;
   const lit = letters === 'LIT';
   if (lit && head && tail !== undefined) return null;
-  let grade = head;
-  if (lit) grade = '';
-  else if (tail === undefined) grade = head.slice(0, 1);
-  const seq = Number(lit ? (tail ?? head) : (tail ?? head.slice(1)));
+  // LIT has no grade; a textbook's grade is before the dash, or else its first digit.
+  let grade = '';
+  let digits = tail ?? head;
+  if (!lit && tail === undefined) {
+    grade = head.slice(0, 1);
+    digits = head.slice(1);
+  } else if (!lit) grade = head;
+  const seq = Number(digits);
   if ((!lit && !/^\d{1,2}$/u.test(grade)) || !Number.isSafeInteger(seq) || seq < 1) return null;
   return `${letters}${grade}-${String(seq).padStart(lit ? 5 : 4, '0')}`;
 }
