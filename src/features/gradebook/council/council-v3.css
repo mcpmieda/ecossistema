@@ -294,7 +294,8 @@
   display: grid;
   justify-items: center;
   gap: 1rem;
-  padding: 1.6rem 0.75rem 1.1rem;
+  /* No room above: the card starts level with the column at the right. */
+  padding: 0 0.75rem 1.1rem;
 }
 
 /* The student under discussion on top; behind it, drawn, the cards of the students before it at
