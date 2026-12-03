@@ -529,6 +529,15 @@ button.lib-row:hover {
   display: inline-flex;
   margin: 0.6rem 0.6rem 0 0;
 }
+/* A choice list's last item registers a new one. */
+.lib-choice__create:not(:first-child) {
+  border-top: 1px solid var(--border);
+}
+.lib-choice__create {
+  color: var(--accent);
+  font-weight: 500;
+}
+
 /* The small cover opens big, to see it is the same book. */
 .lib-cover-pick__open {
   position: relative;
@@ -602,6 +611,12 @@ button.lib-row:hover {
 }
 .lib-form__grade {
   flex: 0 0 8.5rem;
+}
+/* A long choice stays on one line, so the boxes side by side keep the same height. */
+.lib-form__row .select__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* New copies: the quantity, then how many in each state, in four equal columns. */
 .lib-form__copies {

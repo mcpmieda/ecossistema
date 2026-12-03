@@ -14,6 +14,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from '@heroui/react';
+import { Plus } from 'lucide-react';
 import {
   CONDITION_LABELS,
   CONDITIONS,
@@ -185,6 +186,8 @@ export function Field({
   );
 }
 
+const CREATE = '__create__';
+
 export function Choice({
   label,
   items,
@@ -194,6 +197,8 @@ export function Choice({
   action = false,
   isDisabled,
   className,
+  create,
+  onCreate,
 }: Readonly<{
   label: string;
   items: { id: number | string; name: string }[];
@@ -205,6 +210,9 @@ export function Choice({
   action?: boolean;
   isDisabled?: boolean;
   className?: string;
+  /** The last item's label, which registers a new one (onCreate) instead of choosing. */
+  create?: string;
+  onCreate?: () => void;
 }>) {
   const all = empty ? [{ id: '', name: empty }, ...items] : items;
   // "None" is the empty key when allowed; otherwise nothing is chosen yet.
@@ -217,6 +225,7 @@ export function Choice({
       placeholder={action ? label : 'Escolha'}
       selectedKey={selected}
       onSelectionChange={(key) => {
+        if (key === CREATE) return onCreate?.();
         // A cleared choice is no action.
         if (key !== null || !action) onChange(key === null || key === '' ? null : String(key));
       }}
@@ -234,6 +243,11 @@ export function Choice({
               <ListBox.ItemIndicator />
             </ListBox.Item>
           ))}
+          {create && (
+            <ListBox.Item id={CREATE} textValue={create} className="lib-choice__create">
+              <Plus className="size-4" /> {create}
+            </ListBox.Item>
+          )}
         </ListBox>
       </Select.Popover>
     </Select>

@@ -165,7 +165,10 @@ export async function isbnLookup(isbn: string) {
   });
   if (response.status === 404) {
     await response.body?.cancel();
-    throw new Refusal(404, 'Livro não encontrado pelo ISBN. Preencha à mão.');
+    throw new Refusal(
+      404,
+      'Este ISBN não está nas bases de livros. Preencha à mão e tire a foto da capa.',
+    );
   }
   if (!response.ok) {
     await response.body?.cancel();

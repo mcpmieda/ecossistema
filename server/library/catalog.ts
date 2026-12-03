@@ -544,16 +544,17 @@ export type ListName = keyof typeof LIST_TABLES;
 type ListInput = { name: string; code?: string; parentId?: number | null };
 
 /** A subject's code goes on the labels: fixed once a book uses it. */
-async function saveSubject(db: Db, id: number | null, input: ListInput) {
+async function saveSubject(db: Db, id: number | null, input: ListInput): Promise<number> {
   const code = (input.code ?? '').trim().toUpperCase();
   if (!/^[A-Z]{2,5}$/u.test(code) || code === 'LIT')
     throw new Refusal(400, 'A sigla tem de 2 a 5 letras e não pode ser LIT.');
   if (!id) {
-    await db.executeNative('INSERT INTO library.subject (name, code) VALUES ($1, $2)', [
-      input.name,
-      code,
-    ]);
-    return;
+    const row = await one<{ id: number }>(
+      db,
+      'INSERT INTO library.subject (name, code) VALUES ($1, $2) RETURNING id',
+      [input.name, code],
+    );
+    return Number(row!.id);
   }
   const used = await one(
     db,
@@ -567,9 +568,10 @@ async function saveSubject(db: Db, id: number | null, input: ListInput) {
     input.name,
     code,
   ]);
+  return id;
 }
 
-async function savePlace(db: Db, id: number | null, input: ListInput) {
+async function savePlace(db: Db, id: number | null, input: ListInput): Promise<number> {
   if (input.name.includes('>'))
     throw new Refusal(400, 'Para pôr um local dentro de outro, use "Dentro de".');
   // From the new parent up: meeting the place itself there would close a circle.
@@ -586,30 +588,33 @@ async function savePlace(db: Db, id: number | null, input: ListInput) {
     ));
   if (circle)
     throw new Refusal(400, 'Um local não fica dentro dele mesmo nem de um local dentro dele.');
-  if (id)
+  if (id) {
     await db.executeNative('UPDATE library.place SET name = $2, parent_id = $3 WHERE id = $1', [
       id,
       input.name,
       input.parentId ?? null,
     ]);
-  else
-    await db.executeNative('INSERT INTO library.place (name, parent_id) VALUES ($1, $2)', [
-      input.name,
-      input.parentId ?? null,
-    ]);
+    return id;
+  }
+  const row = await one<{ id: number }>(
+    db,
+    'INSERT INTO library.place (name, parent_id) VALUES ($1, $2) RETURNING id',
+    [input.name, input.parentId ?? null],
+  );
+  return Number(row!.id);
 }
 
 const SAVE_LIST = { subjects: saveSubject, places: savePlace };
 
-/** Adds or renames a place or subject. */
+/** Adds or renames a place or subject; a new one comes back with its id, to be chosen at once. */
 export async function saveListItem(
   db: Db,
   list: ListName,
   id: number | null,
   input: ListInput,
-): Promise<void> {
+): Promise<{ id: number }> {
   try {
-    await SAVE_LIST[list](db, id, input);
+    return { id: await SAVE_LIST[list](db, id, input) };
   } catch (error) {
     if ((error as { code?: string }).code === '23505')
       throw new Refusal(409, 'Já existe um cadastro com esse nome ou sigla.');
