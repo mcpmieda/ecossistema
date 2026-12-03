@@ -621,4 +621,16 @@ describe('Biblioteca', () => {
     expect(title.authors).toEqual(['MONTEIRO LOBATO']);
     await json(call('titles/delete', { body: { titleIds: [book.id] } }));
   });
+
+  it('a turma diz o ano e a linha de cada aluno, para a foto', async () => {
+    const turma = await json<{ year: number; students: { number: number; studentId: number }[] }>(
+      call('classes/2'),
+    );
+    expect(turma.year).toBe(2026);
+    expect(turma.students.map((student) => [student.number, student.studentId])).toEqual([
+      [1, 1],
+      [2, 2],
+      [3, 3],
+    ]);
+  });
 });

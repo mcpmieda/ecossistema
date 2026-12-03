@@ -178,7 +178,7 @@ export async function classDetail(db: Db, classId: number): Promise<ClassDetail>
     ),
     rows(
       db,
-      `SELECT a.student_uid::text AS uid, v.numero AS number, a.nome AS name,
+      `SELECT a.student_uid::text AS uid, a.id AS aluno_id, v.numero AS number, a.nome AS name,
          (coalesce(v.situacao, 0) IN (3, 4, 5))::int AS left_school
        FROM gradebook.vinculo v JOIN gradebook.aluno a ON a.id = v.aluno_id
        WHERE v.turma_id = $1 AND v.ano = $2 AND coalesce(v.situacao, 0) <> 6 ORDER BY v.numero`,
@@ -197,6 +197,7 @@ export async function classDetail(db: Db, classId: number): Promise<ClassDetail>
   return {
     name: info.name,
     grade: Number(info.grade),
+    year: Number(info.year),
     kit: kit.map((row) => ({
       id: Number(row.id),
       name: text(row.name),
@@ -204,6 +205,7 @@ export async function classDetail(db: Db, classId: number): Promise<ClassDetail>
     })),
     students: students.map((row) => ({
       uid: text(row.uid),
+      studentId: Number(row.aluno_id),
       number: Number(row.number),
       name: text(row.name),
       left: row.left_school === 1,

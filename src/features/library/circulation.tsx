@@ -2,15 +2,19 @@ import { useState, type ReactNode } from 'react';
 import { Button, SearchField } from '@heroui/react';
 import {
   isWorse,
+  type ClassDetail,
+  type ClassRow,
   type Condition,
   type PersonRef,
   type Reader,
 } from '../../../shared/library/library';
-import { api, errorText, LibraryError, useSearch } from './api';
+import { LinkedStudentPhotoAvatarV1 } from '../student-photos/linked-student-photo-avatar-v1';
+import { api, errorText, LibraryError, useLoad, useSearch } from './api';
 import { uploadPhoto } from './files';
 import { PhotoPick } from './title-form';
 import {
   canAutoFocus,
+  Choice,
   ConditionPicker,
   Field,
   Problem,
@@ -20,7 +24,68 @@ import {
   Warning,
 } from './ui';
 
-/** Finds a student of the Relação or a teacher by name. */
+/** A student of a class list: number, photo and name. */
+export function ClassStudent({
+  year,
+  student,
+}: Readonly<{ year: number; student: ClassDetail['students'][number] }>) {
+  return (
+    <span className="lib-person">
+      <span className="lib-person__number">{student.number}</span>
+      <LinkedStudentPhotoAvatarV1
+        decorative
+        size="sm"
+        loading="lazy"
+        studentUid={student.uid}
+        subject={{ source: 'gradebook', academicYear: year, studentIds: [student.studentId] }}
+      />
+      <span className="lib-person__name">{student.name}</span>
+    </span>
+  );
+}
+
+/** A student picked from a class list, as quick as a tap. */
+function ClassPicker({ onPick }: Readonly<{ onPick: (reader: Reader) => void }>) {
+  const { version } = useLibrary();
+  const [classId, setClassId] = useState<string | null>(null);
+  const classes = useLoad<ClassRow[]>('classes', version);
+  const { data } = useLoad<ClassDetail>(classId ? 'classes/' + classId : null, version);
+  return (
+    <div className="grid gap-1">
+      <Choice
+        label="Ou escolha pela turma"
+        items={classes.data ?? []}
+        value={classId}
+        onChange={setClassId}
+      />
+      {data && (
+        <ul className="lib-rows lib-rows--scroll">
+          {data.students.map((student) => (
+            <li key={student.uid}>
+              <button
+                type="button"
+                className="lib-row"
+                onClick={() =>
+                  onPick({
+                    person: { type: 'student', id: student.uid },
+                    name: student.name,
+                    group: data.name,
+                    left: student.left,
+                  })
+                }
+              >
+                <ClassStudent year={data.year} student={student} />
+                {student.left && <span className="lib-row__end text-danger">saiu da escola</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Finds a student of the Relação or a teacher by name, or a student by class. */
 export function PersonSearch({
   onPick,
   teachers = true,
@@ -61,6 +126,7 @@ export function PersonSearch({
           ))}
         </ul>
       )}
+      {!text.trim() && <ClassPicker onPick={onPick} />}
     </div>
   );
 }

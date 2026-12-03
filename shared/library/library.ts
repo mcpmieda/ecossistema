@@ -272,9 +272,12 @@ export type ClassRow = { id: number; name: string; grade: number };
 export type ClassDetail = {
   name: string;
   grade: number;
+  /** The Relação year: with studentId it finds the student's photo. */
+  year: number;
   kit: { id: number; name: string; subject: string }[];
   students: {
     uid: string;
+    studentId: number;
     number: number;
     name: string;
     left: boolean;

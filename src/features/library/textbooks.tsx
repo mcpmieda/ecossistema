@@ -3,7 +3,7 @@ import { Button, Card, Checkbox, Chip, Tabs } from '@heroui/react';
 import { ChevronRight, ScanLine, Undo2 } from 'lucide-react';
 import type { ClassDetail, ClassRow, CopyDetail } from '../../../shared/library/library';
 import { api, errorText, useLoad } from './api';
-import { useLend } from './circulation';
+import { ClassStudent, useLend } from './circulation';
 import { Scanner } from './scanner';
 import { TitleList } from './titles';
 import { Choice, Done, Loading, plural, Problem, useConfirm, useLibrary, Warning } from './ui';
@@ -192,7 +192,6 @@ function ClassWork() {
         {data && (
           <div className="lib-class" style={{ '--kit': data.kit.length } as React.CSSProperties}>
             <div className="lib-class__row lib-class__head">
-              <span>Nº</span>
               <span>Aluno</span>
               {returning ? (
                 <span className="lib-class__all">Livros com o aluno</span>
@@ -211,14 +210,13 @@ function ClassWork() {
                 data-current={item.uid === current || undefined}
                 data-left={item.left || undefined}
               >
-                <span className="text-muted">{item.number}</span>
                 <button
                   type="button"
-                  className="lib-link text-left"
+                  className="lib-class__student"
                   onClick={() => openReader({ type: 'student', id: item.uid })}
                 >
-                  {item.name}
-                  {item.left && <span className="text-danger"> · saiu</span>}
+                  <ClassStudent year={data.year} student={item} />
+                  {item.left && <span className="text-danger text-xs">saiu</span>}
                 </button>
                 {returning ? (
                   // Returning: every copy the student has, kit or not, can be ticked.
