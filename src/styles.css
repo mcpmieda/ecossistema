@@ -1254,11 +1254,9 @@ body {
     grid-area: menu;
     align-self: center;
   }
-  .shell-tools .profile-menu-trigger {
-    padding-inline: 0.25rem;
-  }
   /* The account sits on the top band: a white pill, no blur of its own. */
   .shell-tools .profile-menu-trigger {
+    padding-inline: 0.25rem;
     background: #fff;
     backdrop-filter: none;
   }
