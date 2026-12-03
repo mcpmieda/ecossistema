@@ -223,11 +223,7 @@ function useCreateTitle() {
     setProblem(null);
     setFindingCover(true);
     try {
-      const search = new URLSearchParams({
-        isbn: isbnDigits(draft.isbn),
-        title: draft.name,
-        author: draft.authors.find((author) => author.trim()) ?? '',
-      });
+      const search = new URLSearchParams({ isbn: isbnDigits(draft.isbn) });
       setCover(dataUrlBlob((await api<{ cover: string }>('cover?' + search.toString())).cover));
     } catch (error) {
       setProblem(errorText(error));
@@ -536,7 +532,7 @@ function useCreateTitle() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  isDisabled={findingCover || !(isbnDigits(draft.isbn) || draft.name.trim())}
+                  isDisabled={findingCover || !isbnDigits(draft.isbn)}
                   onPress={() => void findCover()}
                 >
                   <Search className="size-4" /> Buscar capa

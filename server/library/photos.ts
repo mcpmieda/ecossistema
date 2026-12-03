@@ -185,57 +185,16 @@ export async function isbnLookup(isbn: string) {
     authors: author ? [author] : [],
     publisher: book.publisher?.toUpperCase() ?? null,
     year: typeof book.year === 'number' ? book.year : null,
-    cover:
-      (book.cover_url ? await coverDataUrl(book.cover_url) : null) ??
-      (await findCover(isbn, book.title, author)),
+    cover: (book.cover_url ? await coverDataUrl(book.cover_url) : null) ?? (await findCover(isbn)),
   };
 }
 
-/** A cover for a book: by its ISBN, else the same work by title and author. */
-export async function findCover(
-  isbn: string | null,
-  title?: string,
-  author?: string,
-): Promise<string | null> {
-  return (
-    (isbn
-      ? await coverDataUrl(`https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`)
-      : null) ?? (await coverByTitle(title, author))
-  );
-}
-
 /**
- * The cover of the same work found by title and author when the ISBN has none (older Brazilian
- * editions are only in the publishers' register): maybe another edition, which a photo replaces.
+ * The cover of this very edition, by its ISBN. A search by title and author brought other editions'
+ * covers (owner, 03/12/2026: "as fotos das capas estão todas erradas"): without one, a photo.
  */
-async function coverByTitle(title?: string, author?: string): Promise<string | null> {
-  // A title alone matches other books.
-  if (!title || !author) return null;
-  try {
-    const url = new URL('https://openlibrary.org/search.json');
-    // A name typed as "LOBATO, MONTEIRO" is searched by the surname.
-    url.search = new URLSearchParams({
-      // A subtitle written after ":" is rarely the same in another edition.
-      title: title.split(':')[0]!.trim(),
-      author: author.split(',')[0]!.trim(),
-      fields: 'cover_i',
-      limit: '5',
-    }).toString();
-    const response = await fetch(url, { signal: AbortSignal.timeout(6000) });
-    if (!response.ok) {
-      await response.body?.cancel();
-      return null;
-    }
-    const found = (await response.json()) as { docs?: { cover_i?: unknown }[] };
-    const id = found.docs
-      ?.map((doc) => doc.cover_i)
-      .find((value): value is number => Number.isSafeInteger(value));
-    return id === undefined
-      ? null
-      : await coverDataUrl(`https://covers.openlibrary.org/b/id/${id}-L.jpg?default=false`);
-  } catch {
-    return null;
-  }
+export async function findCover(isbn: string): Promise<string | null> {
+  return coverDataUrl(`https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`);
 }
 
 async function coverDataUrl(address: string): Promise<string | null> {
