@@ -27,7 +27,13 @@ import {
 import { ACCOUNT_EMAIL_PATTERN_V1 } from '../../shared/platform-access-v1';
 import { failureTextV1, requestGroupsV1 } from './groups-client-v1';
 import { formatDate } from './presentation';
-import { normalizeSearch } from './search-model';
+
+/** A name compared without accents and without case. */
+const normalizeNameV1 = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleLowerCase('pt-BR');
 
 const ROLE_LABELS_V1: Record<GroupRoleV1, string> = {
   ADMINISTRADOR: 'Secretaria',
@@ -339,10 +345,10 @@ function GroupDetailV1({
 
   const memberIds = useMemo(() => new Set(members?.map((member) => member.id)), [members]);
   const shown = useMemo(() => {
-    const text = normalizeSearch(filter.trim());
+    const text = normalizeNameV1(filter.trim());
     if (!members || !text) return members ?? [];
     return members.filter((member) =>
-      normalizeSearch(
+      normalizeNameV1(
         `${member.name ?? ''} ${member.email ?? ''} ${member.jobTitle ?? ''}`,
       ).includes(text),
     );
