@@ -26,7 +26,6 @@ import {
 import { PageContent } from './platform/pages';
 import { BrandMark, initials } from './platform/presentation';
 import { SCHOOL_NAME_V1 } from './shared/brand/school-mark-v1';
-import { PlatformSearch } from './platform/search';
 import { useDrawerSwipeV1 } from './platform/drawer-swipe-v1';
 import { useBackClosesOverlayV1 } from './platform/back-closes-overlay-v1';
 import { defaultNotesSectionId } from './platform/notes-module';
@@ -437,7 +436,6 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
           <ShellAreaNameV1 route={route} section={section} modules={modules} />
         </div>
         <div className="shell-tools">
-          <PlatformSearch modules={modules} />
           <form ref={logoutFormRef} method="post" action="/auth/logout" className="hidden" />
           {profileMenu}
         </div>

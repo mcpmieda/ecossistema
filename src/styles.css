@@ -154,44 +154,6 @@ body {
   animation-delay: 120ms;
 }
 
-.platform-search-results {
-  max-height: 21rem;
-  margin: 0;
-  gap: 0.25rem;
-  overflow-y: auto;
-  border: 0;
-  background: transparent;
-  list-style: none;
-  padding: 0;
-  box-shadow: none;
-}
-
-.platform-search-popover {
-  min-width: min(28rem, calc(100vw - 2rem));
-}
-
-.platform-search-mobile-panel {
-  width: 100%;
-  padding-block: 0.25rem 0.5rem;
-}
-
-.platform-search-results__item {
-  gap: 0.7rem;
-  border-radius: var(--radius-3xl);
-  padding: 0.65rem;
-  transition: background-color 90ms ease;
-}
-
-.platform-search-results__item:hover {
-  background: var(--surface-secondary);
-}
-
-.platform-search-results__item:focus-visible,
-.platform-search-results__item[data-focus-visible='true'] {
-  outline: 2px solid color-mix(in oklab, var(--accent) 72%, transparent);
-  outline-offset: -2px;
-}
-
 .profile-menu-identity[data-disabled='true'] {
   opacity: 1;
 }
@@ -467,11 +429,6 @@ body {
   .route-stage,
   .stagger-item {
     animation: none !important; /* NOSONAR reduced motion wins over every motion rule */
-  }
-
-  .platform-search-results .list-box-item,
-  .platform-search-results__item {
-    transition: none !important; /* NOSONAR reduced motion wins over every motion rule */
   }
 }
 
@@ -888,58 +845,8 @@ body {
   gap: 0.5rem;
   min-width: 0;
 }
-.shell-tools .platform-search-desktop {
-  max-width: none;
-}
-.shell-tools .platform-search-popover {
-  width: 22rem;
-  max-width: calc(100vw - 2rem);
-}
-.shell-tools .search-field__group {
-  border: 1px solid var(--border);
-  border-radius: 0.85rem;
-  box-shadow: none;
-  /* The search stands out while it is in use. */
-  transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease,
-    background-color 140ms ease;
-}
-.shell-tools .platform-search-desktop:focus-within .search-field__group {
-  border-color: var(--accent);
-  background: #fff;
-  box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 18%, transparent);
-}
-.shell-tools .platform-search-desktop:focus-within .search-field__group svg {
-  color: var(--accent);
-}
 .shell-tools .profile-menu-trigger {
   min-height: 2.5rem;
-}
-/* On phones the open search is its own row under the top bar, never over the menu. */
-.shell-topbar .platform-search-mobile-panel {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  width: auto;
-  padding: 0.5rem 0.75rem 0.6rem;
-  border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
-  background: var(--surface);
-  box-shadow: 0 14px 28px -22px color-mix(in oklab, var(--foreground) 45%, transparent);
-}
-.shell-topbar .platform-search-mobile-panel > .flex > :first-child {
-  flex: 1 1 0;
-  min-width: 0;
-}
-.shell-topbar .platform-search-mobile-panel > .flex > .button {
-  flex: none;
-}
-/* Up to this width the clear button of the search shows only while the search is in use. */
-@media (max-width: 1500px) {
-  .shell-tools .platform-search-desktop:not(:focus-within) .search-field__clear-button {
-    display: none;
-  }
 }
 
 /* The top of the open area: its sections as HeroUI secondary tabs, on a line that crosses the
@@ -1220,26 +1127,6 @@ body {
   .shell-tools {
     gap: 0.6rem;
   }
-  .shell-tools .platform-search-desktop {
-    width: 17rem;
-  }
-  .shell-tools .search-field__group {
-    height: 2.1rem;
-    min-height: 0;
-    padding-inline: 0.9rem 0.6rem;
-    border-color: rgb(255 255 255 / 0.9);
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.85);
-  }
-  .shell-tools .search-field__group svg {
-    width: 0.9rem;
-    height: 0.9rem;
-  }
-  .shell-tools .search-field__input {
-    min-width: 0;
-    flex: 1 1 0;
-    font-size: 0.8rem;
-  }
   .shell-tools .profile-menu-trigger {
     width: 2.1rem;
     min-width: 0;
@@ -1382,14 +1269,7 @@ body {
 }
 
 @supports (backdrop-filter: blur(1px)) {
-  /* Top of the site: the search and the account are glass pills on the page; on phones they stay
-     white (below). */
-  .shell-tools .search-field__group {
-    border-color: var(--glass-edge);
-    background: var(--glass);
-    box-shadow: var(--glass-lift);
-    backdrop-filter: var(--glass-blur);
-  }
+  /* Top of the site: the account is a glass pill on the page; on phones it stays white (below). */
   .shell-tools .profile-menu-trigger {
     background: var(--glass);
     box-shadow: var(--glass-lift);
@@ -1438,33 +1318,10 @@ body {
     grid-area: menu;
     align-self: center;
   }
-  /* The search is a round button that widens while in use. */
-  .shell-tools .platform-search-desktop {
-    width: 2.5rem;
-    height: 2.5rem;
-  }
-  .shell-tools .platform-search-desktop > .search-field {
-    position: absolute;
-    top: 0;
-    right: 0;
-    z-index: 2;
-    width: 2.5rem;
-    transition: width 140ms ease;
-  }
-  .shell-tools .platform-search-desktop > .search-field .search-field__input {
-    cursor: pointer;
-  }
-  .shell-tools .platform-search-desktop:focus-within > .search-field {
-    width: min(20rem, calc(100vw - 2rem));
-  }
-  .shell-tools .platform-search-desktop:not(:focus-within) .search-field__input {
-    opacity: 0;
-  }
   .shell-tools .profile-menu-trigger {
     padding-inline: 0.25rem;
   }
-  /* The search and the account sit on the top band: white pills, no blur of their own. */
-  .shell-tools .search-field__group,
+  /* The account sits on the top band: a white pill, no blur of its own. */
   .shell-tools .profile-menu-trigger {
     background: #fff;
     backdrop-filter: none;
@@ -1561,12 +1418,6 @@ body {
     .shell-aside {
       transition: none;
     }
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .shell-tools .search-field__group {
-    transition: none;
   }
 }
 

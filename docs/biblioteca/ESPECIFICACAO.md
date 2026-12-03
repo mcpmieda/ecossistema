@@ -14,7 +14,7 @@ O que não estiver aqui não será construído.
 - Os dados ficam no **PostgreSQL**, como o resto do sistema.
 - As fotos ficam no armazenamento privado que as fotos dos alunos já usam, **reduzidas em WebP**.
 - O acesso é controlado por **uma área só, "Biblioteca"**. Quem tem a área faz tudo, inclusive os cadastros de apoio: matérias, siglas, séries, kits e locais. (Gêneros foram retirados em 03/12/2026, a pedido do responsável.)
-- A **busca** fica dentro da Biblioteca e não se liga à busca geral do Centro. Ela encontra título, autor, código ("mat42", "42"), aluno e professor.
+- A **busca** fica dentro da Biblioteca. Ela encontra título, autor, código ("mat42", "42"), aluno e professor.
 
 ## 2. Pessoas
 
