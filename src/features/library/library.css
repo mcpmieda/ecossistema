@@ -284,6 +284,7 @@ button.lib-row:hover {
   width: 100%;
   padding-bottom: 0.4rem;
   text-align: left;
+  cursor: pointer;
 }
 .lib-book__open > :not(.lib-book__cover) {
   margin-inline: 0.5rem;
