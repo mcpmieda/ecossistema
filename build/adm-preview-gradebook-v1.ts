@@ -26,9 +26,11 @@ const ACTOR = '11111111-1111-4111-8111-111111111111';
 const SPREAD = "(abs(hashtext(i.id::text || ':' || v.aluno_id::text)) % 1000)";
 const SEED = `
   INSERT INTO gradebook.ano_letivo VALUES (2026,60000,2);
-  INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno) VALUES
-    (1,2026,'6A','6º ANO A',6,'M'),(2,2026,'7A','7º ANO A',7,'M'),(3,2026,'7B','7º ANO B',7,'T'),
-    (4,2026,'8A','8º ANO A',8,'T'),(5,2026,'9A','9º ANO A',9,'M');
+  INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno)
+    SELECT row_number() OVER (ORDER BY g, l),2026,g || l,g || 'º ANO ' || l,g,
+      CASE WHEN l IN ('A','C','E') THEN 'M' ELSE 'T' END
+    FROM (VALUES (6,'A'),(6,'B'),(6,'C'),(6,'D'),(6,'E'),(7,'A'),(7,'B'),(7,'C'),(7,'D'),
+                 (8,'A'),(8,'B'),(8,'C'),(8,'D'),(9,'A'),(9,'B'),(9,'C'),(9,'D')) classes(g, l);
   INSERT INTO gradebook.professor (id,ano,nome) VALUES
     (1,2026,'HELENA DUARTE'),(2,2026,'MARCOS TAVARES'),(3,2026,'LÍVIA NOGUEIRA'),
     (4,2026,'RAFAEL PIMENTEL'),(5,2026,'CECÍLIA BARROS'),(6,2026,'OTÁVIO LACERDA');
@@ -44,13 +46,13 @@ const SEED = `
       (ARRAY['ALICE','BERNARDO','CLARA','DAVI','ELISA','FELIPE','GABRIELA','HEITOR','ISABELA','JOÃO',
              'LARA','MIGUEL','NINA','OTTO','PIETRA','RAUL','SOFIA','THEO','VALENTINA','YURI','ZOÉ','CAIO'])[n]
       || ' ' ||
-      (ARRAY['ANDRADE','BRAGA','CORDEIRO','DANTAS','ESTEVES'])[t]
+      (ARRAY['ANDRADE','BRAGA','CORDEIRO','DANTAS','ESTEVES'])[((t-1) % 5)+1]
       || ' ' ||
       (ARRAY['MONTE','PRADO','QUEIROZ','ROCHA','SALES','TELES','UCHOA','VIDAL','XAVIER','ZANETTI','LEAL'])[((n*7+t) % 11)+1]
-    FROM generate_series(1,5) t CROSS JOIN generate_series(1,22) n;
+    FROM generate_series(1,17) t CROSS JOIN generate_series(1,22) n;
   INSERT INTO gradebook.vinculo (ano,turma_id,numero,aluno_id,situacao,turma_relacionada_id)
     SELECT 2026,t,n,t*100+n,CASE WHEN n=21 THEN 2 ELSE NULL END,NULL
-    FROM generate_series(1,5) t CROSS JOIN generate_series(1,22) n;
+    FROM generate_series(1,17) t CROSS JOIN generate_series(1,22) n;
   INSERT INTO gradebook.instrumento (id,oferta_id,trimestre,slot,maximo,descricao)
     SELECT o.id*100+tri*20+s,o.id,tri,s,
       CASE WHEN s=11 THEN CASE WHEN tri=3 THEN 22000 ELSE 16500 END ELSE CASE WHEN tri=3 THEN 9000 ELSE 6750 END END,
