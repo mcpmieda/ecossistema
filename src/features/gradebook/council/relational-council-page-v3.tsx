@@ -674,12 +674,7 @@ function CouncilBoardV3({
         <QueueColumnV3 title="Decididos" dot="bg-success" students={decided} {...column} />
       ) : null}
       {informed.length ? (
-        <QueueColumnV3
-          title="Para conhecimento"
-          dot="bg-muted"
-          students={informed}
-          {...column}
-        />
+        <QueueColumnV3 title="Para conhecimento" dot="bg-muted" students={informed} {...column} />
       ) : null}
     </fieldset>
   );
@@ -730,44 +725,20 @@ export function RelationalCouncilPageV3() {
   }, [workspace?.classGroup.id]);
 
   return (
-    <section aria-labelledby="council-heading" className="council-page grid min-w-0 gap-4">
+    <section aria-labelledby="council-heading" className="council-page min-w-0">
       <h2 id="council-heading" className="sr-only">
         Conselho de Classe
       </h2>
-      {state.classes.length ? (
-        <CouncilClassesV3
-          classes={state.classes}
-          selectedId={state.classId}
-          disabled={state.busy.command}
-          onSelect={(id) => void state.selectClass(id)}
-        />
-      ) : null}
-      {state.failure ? (
-        <Button
-          variant="secondary"
-          className="justify-self-start"
-          isDisabled={state.busy.classes || state.busy.workspace || state.busy.command}
-          onPress={() => void state.retry()}
-        >
-          <RefreshCw size={16} />
-          Tentar novamente
-        </Button>
-      ) : null}
-      <CouncilStatusV3 busy={state.busy} failure={state.failure} stale={state.stale} />
-      {!workspace && !state.busy.workspace && !state.busy.classes && !state.failure ? (
-        <div className="grid min-h-64 place-items-center rounded-2xl border border-dashed border-separator bg-surface-secondary/40 p-8 text-center">
-          <div>
-            <Scale className="mx-auto mb-3 text-muted" />
-            <strong className="text-sm">
-              {state.classes.length
-                ? 'Escolha uma turma para abrir a pauta'
-                : 'Nenhuma turma com alunos para o Conselho'}
-            </strong>
-          </div>
-        </div>
-      ) : null}
-      {workspace ? (
-        <div className="council-layout">
+      <div className="council-layout">
+        {state.classes.length ? (
+          <CouncilClassesV3
+            classes={state.classes}
+            selectedId={state.classId}
+            disabled={state.busy.command}
+            onSelect={(id) => void state.selectClass(id)}
+          />
+        ) : null}
+        {workspace ? (
           <aside className="council-side min-w-0">
             <CouncilSummaryV3
               workspace={workspace}
@@ -784,8 +755,34 @@ export function RelationalCouncilPageV3() {
               onSelect={choose}
             />
           </aside>
-          <div className="council-layout__student min-w-0">
-            {selected ? (
+        ) : null}
+        <div className="council-main">
+          {state.failure ? (
+            <Button
+              variant="secondary"
+              className="justify-self-start"
+              isDisabled={state.busy.classes || state.busy.workspace || state.busy.command}
+              onPress={() => void state.retry()}
+            >
+              <RefreshCw size={16} />
+              Tentar novamente
+            </Button>
+          ) : null}
+          <CouncilStatusV3 busy={state.busy} failure={state.failure} stale={state.stale} />
+          {!workspace && !state.busy.workspace && !state.busy.classes && !state.failure ? (
+            <div className="grid min-h-64 place-items-center rounded-2xl border border-dashed border-separator bg-surface-secondary/40 p-8 text-center">
+              <div>
+                <Scale className="mx-auto mb-3 text-muted" />
+                <strong className="text-sm">
+                  {state.classes.length
+                    ? 'Escolha uma turma para abrir a pauta'
+                    : 'Nenhuma turma com alunos para o Conselho'}
+                </strong>
+              </div>
+            </div>
+          ) : null}
+          {workspace && selected ? (
+            <div className="council-layout__student min-w-0">
               <StudentDeckV3
                 queue={queue}
                 position={position}
@@ -793,10 +790,10 @@ export function RelationalCouncilPageV3() {
                 className={workspace.classGroup.name}
                 onSelect={choose}
               />
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </div>
-      ) : null}
+      </div>
     </section>
   );
 }

@@ -170,10 +170,17 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
   container-type: inline-size;
 }
 
+/* The classes, the counts with the queue, and the student, in this order on a narrow page. */
 .council-layout {
   display: grid;
-  grid-template-columns: minmax(17rem, 0.7fr) minmax(0, 1.6fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
+  gap: 1rem;
+}
+
+.council-main {
+  display: grid;
+  min-width: 0;
   gap: 1rem;
 }
 
@@ -304,7 +311,7 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
   display: grid;
   justify-items: center;
   gap: 1rem;
-  /* No room above: the card starts level with the column at the right. */
+  /* No room above: the card starts level with the queue at the right. */
   padding: 0 0.75rem 1.1rem;
 }
 
@@ -700,42 +707,53 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
 /* With room enough (the Conselho's own width, with the side menu open or not): the student takes
    the room and the queue is a compact list at the right, one line for each student. */
 @container (width >= 52rem) {
-  .council-layout {
-    grid-template-columns: minmax(0, 1fr) 16rem;
+  /* The counts and the queue take the right column from the top, beside the classes; the
+     student goes under the classes. */
+  .council-layout:has(> .council-side) {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    grid-template-rows: auto 1fr;
+  }
+
+  .council-layout > .council-side {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    /* Its two parts follow the rows at the left: the counts beside the classes, the queue beside
+       the student. */
+    grid-template-rows: subgrid;
   }
 
   /* Over the queue the strip stands up: the counts two by two, each number over its label beside
-     its icon, and the meeting under them. */
+     its icon, and the meeting under them. It reaches down, over the gap between the rows, to the
+     top of the student's card. */
   .council-side .council-summary {
     flex-direction: column;
     align-items: stretch;
-    gap: 0.6rem;
-    padding: 0.65rem;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: -1rem;
+    padding: 0.5rem 0.65rem;
   }
 
   .council-side .council-kpi-group {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem 0.75rem;
+    gap: 0.4rem 0.75rem;
   }
 
   .council-side .council-kpi > div {
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.15rem;
+    gap: 0.1rem;
+    line-height: 1.1;
   }
 
+  /* The meeting in one line: where it stands and, until it opens, the button beside it. */
   .council-side .council-session {
-    flex-wrap: wrap;
     margin-left: 0;
   }
 
   .council-side .council-session > .button {
-    flex: 1 1 100%;
-  }
-
-  .council-layout > aside {
-    order: 2;
+    flex: 1 1 auto;
   }
 
   .council-layout .council-board {
@@ -787,17 +805,13 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
 
 /* With room to spare, the queue is wider, for longer names. */
 @container (width >= 80rem) {
-  .council-layout {
+  .council-layout:has(> .council-side) {
     grid-template-columns: minmax(0, 1fr) 18rem;
   }
 }
 
 /* One column: each group of the queue becomes a row to slide, so the student stays close. */
 @container (width < 52rem) {
-  .council-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .council-board__cards {
     grid-auto-columns: minmax(13rem, 16rem);
     grid-auto-flow: column;
