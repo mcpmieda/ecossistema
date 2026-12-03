@@ -198,11 +198,7 @@ async function removeYear(database: GradebookPostgresTransactionV1, year: number
     [year],
   );
 
-  for (const table of [
-    'conselho_idempotencia',
-    'conselho_votacao',
-    'conselho_sessao',
-  ] as const) {
+  for (const table of ['conselho_idempotencia', 'conselho_votacao', 'conselho_sessao'] as const) {
     await run(`DELETE FROM gradebook.${table} WHERE ano=$1`);
   }
   await run(`DELETE FROM gradebook.nota n USING gradebook.instrumento i,gradebook.oferta o
