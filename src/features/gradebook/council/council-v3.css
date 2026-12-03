@@ -850,32 +850,27 @@
   }
 }
 
-/* "Abrir reunião": a ring is born at the icon's centre, grows past it and fades out. */
-.council-session__pulse {
-  position: relative;
-  display: inline-flex;
+/* "Abrir reunião": the icon's ring is born at its centre, grows to its place and fades out. */
+.council-session__pulse circle:first-child {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: council-session-ring 2s ease-out infinite;
 }
-.council-session__pulse::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 1.5px solid currentColor;
-  border-radius: 9999px;
-  opacity: 0;
-  animation: council-session-ripple 2s ease-out infinite;
-}
-@keyframes council-session-ripple {
+@keyframes council-session-ring {
   0% {
-    transform: scale(0.2);
-    opacity: 0.9;
+    transform: scale(0.15);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
   }
   100% {
-    transform: scale(2);
+    transform: scale(1.15);
     opacity: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .council-session__pulse::after {
+  .council-session__pulse circle:first-child {
     animation: none;
   }
 }
