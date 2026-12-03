@@ -32,6 +32,8 @@ import {
 import { setSessionRevocationPortForTestsV1 } from '../server/auth/session-revocation-v1';
 import { authorizeGradebookRuntimeV1 } from '../server/gradebook/authorization-v1';
 import { verifiedPagesContextV1 } from '../server/student-portal/admin-client/pages-context-v1';
+import { servePhotoRuntimeV1 } from '../server/student-photos/http/runtime-v1';
+import type { StudentWebpCodecV1 } from '../server/student-photos/webp-codec-v1';
 import { filesByRecentArrivalV1 } from '../server/gradebook/onedrive-sync/sync-rules-v1';
 import { testEnv } from './fixtures';
 
@@ -199,6 +201,30 @@ describe('#1513: areas of the Centro opened to people outside the admin group', 
     } finally {
       vi.mocked(capabilitiesForSession).mockReset();
     }
+  });
+
+  it('#1576: the Biblioteca reads the photo and never changes it', async () => {
+    setAccessGrantsPortForTestsV1(memoryGrants({ [oid]: ['biblioteca'] }).port);
+    const person = await cookieFor(createApplicationSession({ oid, name: 'P', roles: ['APOIO'] }));
+    const photos = (path: string, init: RequestInit = {}) =>
+      servePhotoRuntimeV1(
+        call('/api/student-photos/admin/' + path, person, init),
+        testEnv,
+        {} as StudentWebpCodecV1,
+      );
+    const post = {
+      method: 'POST',
+      body: '{}',
+      headers: { origin: testEnv.OFFICIAL_ORIGIN, 'x-student-photo-request': '1' },
+    };
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // Past the sign-in check the test has no photo database: 503, not 403.
+    expect(
+      (await photos('image?source=gradebook&year=2026&reference=1&variant=avatar')).status,
+    ).toBe(503);
+    expect((await photos('avatars', post)).status).toBe(503);
+    for (const path of ['state', 'open', 'recover', 'preview', 'save'])
+      expect((await photos(path, post)).status, path).toBe(403);
   });
 
   it('never seals the areas into the cookie', () => {

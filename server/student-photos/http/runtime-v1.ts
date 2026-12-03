@@ -1,9 +1,10 @@
 import { photoFallbackHueV1 } from '../../../shared/student-photos/crop-v1';
 import { z } from 'zod';
 import type { RuntimeEnv } from '../../env';
+import type { AccessArea } from '../../../shared/platform-contract';
 import { centroFetchAllowedV1 } from '../../http/security';
 import { verifiedPagesContextV1 } from '../../student-portal/admin-client/pages-context-v1';
-import { PHOTO_AREAS_V1 } from '../photo-areas-v1';
+import { PHOTO_AREAS_V1, PHOTO_VIEW_AREAS_V1 } from '../photo-areas-v1';
 import { studentUidV1 } from '../../../shared/student-identity/student-identity-v1';
 import {
   photoWriteContextV1,
@@ -116,14 +117,16 @@ async function mayWriteV1(
   );
 }
 
-/** The signed-in reader of the Pages session; a missing or refused one is denied (401 or 403). */
+/** The signed-in reader of the Pages session; a missing or refused one is denied (401 or 403).
+ * Only the image and the avatars are read with the view areas. */
 async function requirePagesContextV1(
   request: Request,
   env: RuntimeEnv,
   write: boolean,
   traceId: string,
+  areas: readonly AccessArea[] = PHOTO_AREAS_V1,
 ) {
-  const context = await verifiedPagesContextV1(request, env, write, traceId, PHOTO_AREAS_V1);
+  const context = await verifiedPagesContextV1(request, env, write, traceId, areas);
   if (typeof context === 'string')
     throw new AccessDenied(context === 'unauthenticated' ? 401 : 403);
   return context;
@@ -152,7 +155,13 @@ async function serveAvatarBatchV1(
       read: (asset, signal) => storage.read(asset, signal),
       authorize: async () => {
         request.signal.throwIfAborted();
-        const current = await requirePagesContextV1(request, env, false, traceId);
+        const current = await requirePagesContextV1(
+          request,
+          env,
+          false,
+          traceId,
+          PHOTO_VIEW_AREAS_V1,
+        );
         if (
           current.actorId.toLowerCase() !== initial.actorId.toLowerCase() ||
           current.tenantId !== initial.tenantId
@@ -257,10 +266,11 @@ export async function servePhotoRuntimeV1(
     return json({ state: 'not-found', traceId }, 404);
   if (!requestAllowed(request, env, image)) return json({ state: 'forbidden', traceId }, 403);
   const write = editPath || path === paths.open || path === paths.recover;
+  const areas = image || path === paths.avatars ? PHOTO_VIEW_AREAS_V1 : PHOTO_AREAS_V1;
   let connection: Awaited<ReturnType<typeof openPhotoDatabaseV1>> | undefined;
   try {
     // Authenticate before opening a database connection or receiving any image bytes.
-    const initial = await requirePagesContextV1(request, env, write, traceId);
+    const initial = await requirePagesContextV1(request, env, write, traceId, areas);
     request.signal.throwIfAborted();
     connection = await openPhotoDatabaseV1(env);
     const repository = new PhotoCatalogRepositoryV1(connection.database);
@@ -286,7 +296,7 @@ export async function servePhotoRuntimeV1(
     });
     const authorize = async (candidate: PhotoWriteContextV1) => {
       request.signal.throwIfAborted();
-      const current = await requirePagesContextV1(request, env, write, traceId);
+      const current = await requirePagesContextV1(request, env, write, traceId, areas);
       if (
         current.actorId.toLowerCase() !== context.actorId ||
         current.tenantId !== initial.tenantId ||
