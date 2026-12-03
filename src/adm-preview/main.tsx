@@ -14,8 +14,7 @@ import {
   previewReconciliationV1,
 } from '../student-portal-admin-preview/preview-fetch-v1';
 import { previewAuditV1 } from './audit-preview-v1';
-import { auditPendingSnapshotV1 } from '../platform/audit-pending-v1';
-import { resumeGradebookYearV1 } from '../platform/gradebook-year-provider';
+import { chosenGradebookYearV1, resumeGradebookYearV1 } from '../platform/gradebook-year-provider';
 import { previewOneDriveSyncV1 } from './onedrive-sync-preview-v1';
 import { previewGroupsV1 } from './groups-preview-v1';
 
@@ -112,7 +111,7 @@ try {
   /* opens on the newest year */
 }
 function rememberYearV1(): void {
-  const year = auditPendingSnapshotV1().year;
+  const year = chosenGradebookYearV1();
   // Before the first catalogue is answered the year on screen is not the person's choice yet.
   if (!yearRestoredV1 || year === null) return;
   try {
