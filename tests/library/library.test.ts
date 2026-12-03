@@ -425,9 +425,14 @@ describe('Biblioteca', () => {
       "UPDATE library.counter SET last = 9999 WHERE prefix = 'MAT7'",
       [],
     );
-    const titles = await json<{ id: number }[]>(call('titles?kind=did'));
-    await json(call(`titles/${titles[0]!.id}/copies`, { body: { quantity: 1 } }));
+    const [book] = await json<{ id: number; copies: number }[]>(call('titles?kind=did'));
+    const total = book!.copies + 1;
+    // The number typed is the total: saved twice, it still creates one copy.
+    for (let time = 0; time < 2; time += 1)
+      await json(call(`titles/${book!.id}/copies`, { body: { total } }));
     expect((await json<{ code: string }>(call('copies/MAT7-10000'))).code).toBe('MAT7-10000');
+    await json(call('copies/MAT7-10001'), 404);
+    await json(call(`titles/${book!.id}/copies`, { body: { total: total - 1 } }), 409);
   });
 
   it('a página do QR é pública e igual para todos os livros', async () => {
