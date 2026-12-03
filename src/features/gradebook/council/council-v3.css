@@ -163,9 +163,34 @@
 }
 
 /* The right column: the class's counts and its meeting, then the queue. */
+/* One card: the counts and the meeting at the top, a thin line, then the queue. */
 .council-side {
   display: grid;
-  gap: 0.75rem;
+  overflow: hidden;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-3xl);
+  background: var(--surface);
+}
+
+.council-side > .council-summary {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.council-side > .council-board {
+  gap: 0;
+  border-top: 1px solid var(--separator);
+}
+
+.council-side .council-board__column {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.council-side .council-board__column + .council-board__column {
+  border-top: 1px solid var(--separator);
 }
 
 /* The queue, one group under the other: who is still to be discussed, who already has a
