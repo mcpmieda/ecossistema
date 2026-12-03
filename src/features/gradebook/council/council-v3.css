@@ -849,3 +849,26 @@
     animation: none;
   }
 }
+
+/* "Abrir reunião": the dot inside the ring breathes, softly. */
+.council-session__pulse circle:last-child {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: council-session-pulse 1.8s ease-in-out infinite;
+}
+@keyframes council-session-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.9);
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .council-session__pulse circle:last-child {
+    animation: none;
+  }
+}
