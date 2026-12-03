@@ -7,31 +7,48 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
   border: 0;
 }
 
-/* The classes of the Conselho: a grid of buttons of one width, filling each row; the class at
-   the left of its button, its counts at the right. */
+/* The classes of the Conselho, at the top of the card at the right: small buttons of one width,
+   in rows; the class at the left of its button, where it stands at the right. A long code takes
+   two places. */
 .council-classes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
-  gap: 0.4rem;
+  grid-template-columns: repeat(auto-fill, minmax(3.6rem, 1fr));
+  gap: 0.3rem;
+}
+
+.council-side > .council-classes {
+  padding: 0.55rem;
 }
 
 .council-class {
   display: flex;
-  min-height: 2.25rem;
+  min-width: 0;
+  min-height: 1.85rem;
   align-items: center;
   justify-content: space-between;
-  padding: 0 0.7rem;
+  gap: 0.2rem;
+  padding: 0 0.4rem;
   border: 1px solid var(--separator);
-  border-radius: var(--radius-2xl);
+  border-radius: var(--radius-xl);
   background: var(--surface);
   color: inherit;
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: 0.8rem;
   font-weight: 600;
   transition:
     border-color 160ms var(--platform-ease),
     background-color 160ms var(--platform-ease),
     box-shadow 160ms var(--platform-ease);
+}
+
+.council-class[data-long] {
+  grid-column: span 2;
+}
+
+.council-class__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .council-class:hover {
@@ -54,36 +71,22 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
   opacity: 0.6;
 }
 
-/* Where each class stands, inside its button: a mark and a count for approved, rejected and
-   pending. The marks differ in shape, so the colour is never the only difference. */
+/* Where each class stands, inside its button: how many are still to decide, or a check once
+   none is. */
 .council-tally {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 0.3rem;
-  margin-left: 0.45rem;
-  font-size: 0.72rem;
+  gap: 0.15rem;
+  color: var(--warning);
+  font-size: 0.68rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
-.council-tally > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.1rem;
-}
-
-.council-tally > [data-kind='approved'] {
+.council-tally[data-done] {
   color: var(--success);
-}
-
-.council-tally > [data-kind='rejected'] {
-  color: var(--danger);
-}
-
-.council-tally > [data-kind='pending'] {
-  gap: 0.2rem;
-  color: var(--warning);
 }
 
 .council-tally[data-unavailable] {
@@ -311,7 +314,7 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
   display: grid;
   justify-items: center;
   gap: 1rem;
-  /* No room above: the card starts level with the queue at the right. */
+  /* No room above: the card starts level with the column at the right. */
   padding: 0 0.75rem 1.1rem;
 }
 
@@ -707,30 +710,23 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
 /* With room enough (the Conselho's own width, with the side menu open or not): the student takes
    the room and the queue is a compact list at the right, one line for each student. */
 @container (width >= 52rem) {
-  /* The counts and the queue take the right column from the top, beside the classes; the
-     student goes under the classes. */
+  /* The classes, the counts and the queue in the column at the right; the student from the top
+     at the left. */
   .council-layout:has(> .council-side) {
     grid-template-columns: minmax(0, 1fr) 17rem;
-    grid-template-rows: auto 1fr;
   }
 
   .council-layout > .council-side {
     grid-column: 2;
-    grid-row: 1 / span 2;
-    /* Its two parts follow the rows at the left: the counts beside the classes, the queue beside
-       the student. */
-    grid-template-rows: subgrid;
+    grid-row: 1;
   }
 
   /* Over the queue the strip stands up: the counts two by two, each number over its label beside
-     its icon, and the meeting under them. It reaches down, over the gap between the rows, to the
-     top of the student's card. */
+     its icon, and the meeting under them. */
   .council-side .council-summary {
     flex-direction: column;
     align-items: stretch;
-    justify-content: space-between;
     gap: 0.5rem;
-    margin-bottom: -1rem;
     padding: 0.5rem 0.65rem;
   }
 
@@ -828,19 +824,6 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
 /* Phone: the pile hugs the screen, the year's end goes under the name and the four counts stand
    in four columns, the number over its label, without their icons. */
 @media (max-width: 640px) {
-  .council-classes {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.3rem;
-  }
-
-  .council-class {
-    padding: 0 0.5rem;
-  }
-
-  .council-tally {
-    gap: 0.2rem;
-  }
-
   .council-stage {
     padding: 0.9rem 0 0.8rem;
   }

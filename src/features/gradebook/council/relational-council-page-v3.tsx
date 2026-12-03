@@ -87,13 +87,14 @@ const countedV3 = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
 
 const TALLY_KINDS = [
-  ['approved', 'aprovado', 'aprovados', <Check key="approved" size={11} strokeWidth={3.5} />],
-  ['rejected', 'reprovado', 'reprovados', <X key="rejected" size={11} strokeWidth={3.5} />],
-  ['pending', 'pendente', 'pendentes', <Circle key="pending" size={7} fill="currentColor" />],
+  ['approved', 'aprovado', 'aprovados'],
+  ['rejected', 'reprovado', 'reprovados'],
+  ['pending', 'pendente', 'pendentes'],
 ] as const;
 
-/** Where the class stands, inside its button: a mark and a count for each outcome, no words.
- * Each outcome has its own shape, so the colour is never the only difference. */
+/** Where the class stands, inside its button, with no words: how many are still to decide, or a
+ * check once none is. Read aloud, every count. The mark differs in shape, so the colour is never
+ * the only difference. */
 function ClassTallyV3({ tally }: Readonly<{ tally: RelationalCouncilTallyV3 | null }>) {
   if (tally === null)
     return (
@@ -112,20 +113,28 @@ function ClassTallyV3({ tally }: Readonly<{ tally: RelationalCouncilTallyV3 | nu
   return (
     <span
       className="council-tally"
+      data-done={tally.pending === 0 || undefined}
       role="img"
       aria-label={shown.map(([kind, one, many]) => countedV3(tally[kind], one, many)).join(', ')}
     >
-      {shown.map(([kind, , , mark]) => (
-        <span key={kind} data-kind={kind} aria-hidden="true">
-          {mark}
-          {tally[kind]}
-        </span>
-      ))}
+      {tally.pending ? (
+        <>
+          <Circle size={6} fill="currentColor" aria-hidden="true" />
+          {tally.pending}
+        </>
+      ) : (
+        <Check size={12} strokeWidth={3.5} aria-hidden="true" />
+      )}
     </span>
   );
 }
 
-/** The classes of the Conselho, each one its own button. */
+/** shortcut: the length of a class's code stands for its width (up to two characters fit one
+ * place); measure the text if codes of very different widths come. */
+const LONG_CLASS_V3 = 2;
+
+/** The classes of the Conselho, each one its own button. A long code takes two places and, past
+ * them, ends in an ellipsis, whole on hovering it and read aloud. */
 function CouncilClassesV3({
   classes,
   selectedId,
@@ -146,12 +155,14 @@ function CouncilClassesV3({
           className="council-class"
           data-selected={item.id === selectedId || undefined}
           aria-pressed={item.id === selectedId}
+          data-long={item.label.length > LONG_CLASS_V3 || undefined}
+          title={item.label.length > LONG_CLASS_V3 ? item.label : undefined}
           disabled={disabled}
           onClick={() => {
             if (item.id !== selectedId) onSelect(item.id);
           }}
         >
-          {item.label}
+          <span className="council-class__label">{item.label}</span>
           <ClassTallyV3 tally={item.tally} />
         </button>
       ))}
@@ -730,30 +741,34 @@ export function RelationalCouncilPageV3() {
         Conselho de Classe
       </h2>
       <div className="council-layout">
-        {state.classes.length ? (
-          <CouncilClassesV3
-            classes={state.classes}
-            selectedId={state.classId}
-            disabled={state.busy.command}
-            onSelect={(id) => void state.selectClass(id)}
-          />
-        ) : null}
-        {workspace ? (
+        {state.classes.length || workspace ? (
           <aside className="council-side min-w-0">
-            <CouncilSummaryV3
-              workspace={workspace}
-              votable={votable.length}
-              busy={state.busy.command}
-              onOpen={() => void state.openSession()}
-            />
-            <CouncilBoardV3
-              pending={pending}
-              decided={decided}
-              informed={informed}
-              year={workspace.context.year}
-              selectedId={selected?.id}
-              onSelect={choose}
-            />
+            {state.classes.length ? (
+              <CouncilClassesV3
+                classes={state.classes}
+                selectedId={state.classId}
+                disabled={state.busy.command}
+                onSelect={(id) => void state.selectClass(id)}
+              />
+            ) : null}
+            {workspace ? (
+              <>
+                <CouncilSummaryV3
+                  workspace={workspace}
+                  votable={votable.length}
+                  busy={state.busy.command}
+                  onOpen={() => void state.openSession()}
+                />
+                <CouncilBoardV3
+                  pending={pending}
+                  decided={decided}
+                  informed={informed}
+                  year={workspace.context.year}
+                  selectedId={selected?.id}
+                  onSelect={choose}
+                />
+              </>
+            ) : null}
           </aside>
         ) : null}
         <div className="council-main">
