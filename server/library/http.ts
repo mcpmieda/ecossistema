@@ -238,6 +238,16 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^lists$/u, (c) => catalog.lists(c.db)],
   [
     'POST',
+    /^lists\/grades$/u,
+    async (c) =>
+      catalog.addGrade(
+        c.db,
+        (await c.body(z.object({ number: z.number().int().min(1).max(12) }).strict())).number,
+      ),
+  ],
+  ['DELETE', /^lists\/grades\/(\d+)$/u, (c) => catalog.deleteGrade(c.db, idParam(c))],
+  [
+    'POST',
     /^lists\/(genres|places|subjects)$/u,
     async (c) => catalog.saveListItem(c.db, listName(c), null, await c.body(nameInput)),
   ],

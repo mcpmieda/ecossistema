@@ -35,7 +35,7 @@ export function LibraryPage({ section }: Readonly<{ section: string }>) {
   const back = () => setPanels((all) => all.slice(0, -1));
   const panel = panels.at(-1);
   const [scanning, setScanning] = useState(false);
-  const [lists, setLists] = useState<Lists>({ genres: [], places: [], subjects: [] });
+  const [lists, setLists] = useState<Lists>({ genres: [], places: [], subjects: [], grades: [] });
   const changed = useCallback(() => setVersion((value) => value + 1), []);
 
   useEffect(() => {

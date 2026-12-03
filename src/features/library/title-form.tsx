@@ -3,6 +3,7 @@ import { Button, Chip, Modal, Skeleton } from '@heroui/react';
 import { Camera, ImagePlus, Plus, ScanBarcode, Search, Trash2, X } from 'lucide-react';
 import {
   CONDITION_LABELS,
+  gradeName,
   type Condition,
   type Kind,
   type Named,
@@ -14,10 +15,9 @@ import { dataUrlBlob, photoUrl, uploadPhoto } from './files';
 import { readsBarcodes, Scanner } from './scanner';
 import { Choice, Field, plural, Problem, useConfirm, useLibrary } from './ui';
 
-export const GRADES = Array.from({ length: 9 }, (_, index) => ({
-  id: index + 1,
-  name: `${index + 1}º ANO`,
-}));
+/** The registered series, as choices. */
+export const gradeItems = (grades: readonly number[]) =>
+  grades.map((grade) => ({ id: grade, name: gradeName(grade) }));
 
 /** "Tirar foto" opens the phone's camera; "Galeria" picks a picture already there. */
 export function PhotoPick({
@@ -175,7 +175,7 @@ function useCreateTitle() {
     if (kind !== 'did' || title) return;
     const subject = lists.subjects.find((item) => item.id === draft.subjectId);
     if (!subject || !draft.grade) return;
-    const name = `${subject.name} ${draft.grade}º ANO`;
+    const name = `${subject.name} ${gradeName(draft.grade)}`;
     const previous = autoName.current;
     autoName.current = name;
     setDraft((current) =>
@@ -364,7 +364,7 @@ function useCreateTitle() {
                 />
                 <Choice
                   label="Série"
-                  items={GRADES}
+                  items={gradeItems(lists.grades)}
                   isDisabled={Boolean(title)}
                   value={draft.grade}
                   onChange={(value) => set({ grade: value ? Number(value) : null })}

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Card } from '@heroui/react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import type { Named } from '../../../shared/library/library';
+import { gradeName, type Named } from '../../../shared/library/library';
 import { api, errorText } from './api';
 import { Choice, Field, Problem, useConfirm, useLibrary } from './ui';
 
@@ -141,13 +141,93 @@ function ListCard({
   );
 }
 
-/** Cadastros: subjects with their codes, places and genres (spec §1). */
+/** The series textbooks can be registered for: a number from 1 to 12. */
+function GradesCard() {
+  const { lists, changed } = useLibrary();
+  const [adding, setAdding] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [dialog, confirm] = useConfirm();
+  const run = async (work: () => Promise<unknown>) => {
+    setProblem(null);
+    try {
+      await work();
+      changed();
+      return true;
+    } catch (error_) {
+      setProblem(errorText(error_));
+      return false;
+    }
+  };
+  return (
+    <Card className="lib-card">
+      <Card.Header className="lib-card__head">
+        <Card.Title>Séries</Card.Title>
+        <Button size="sm" variant="secondary" className="ml-auto" onPress={() => setAdding('')}>
+          <Plus className="size-4" /> Nova
+        </Button>
+      </Card.Header>
+      <Card.Content className="grid gap-1">
+        {adding !== null && (
+          <form
+            className="lib-form__row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void run(() => api('lists/grades', { body: { number: Number(adding) } })).then(
+                (ok) => ok && setAdding(null),
+              );
+            }}
+          >
+            <Field
+              label="Ano"
+              type="number"
+              value={adding}
+              onChange={setAdding}
+              className="lib-form__qty"
+              autoFocus
+            />
+            <Button type="submit" size="sm" variant="primary">
+              Salvar
+            </Button>
+            <Button size="sm" variant="ghost" onPress={() => setAdding(null)}>
+              Cancelar
+            </Button>
+          </form>
+        )}
+        <Problem message={problem} />
+        {lists.grades.length === 0 && <p className="text-sm text-muted">Nenhuma cadastrada.</p>}
+        <ul className="lib-rows">
+          {lists.grades.map((grade) => (
+            <li key={grade} className="lib-row">
+              <span className="flex-1">{gradeName(grade)}</span>
+              <Button
+                isIconOnly
+                size="sm"
+                variant="ghost"
+                aria-label={`Apagar ${gradeName(grade)}`}
+                onPress={async () => {
+                  if (await confirm(`Apagar ${gradeName(grade)}?`, undefined, 'Excluir'))
+                    await run(() => api(`lists/grades/${grade}`, { method: 'DELETE' }));
+                }}
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </Card.Content>
+      {dialog}
+    </Card>
+  );
+}
+
+/** Cadastros: subjects with their codes, series, places and genres (spec §1). */
 export function SettingsSection() {
   return (
     <div className="lib-grid">
       {LISTS.map((item) => (
         <ListCard key={item.id} list={item.id} title={item.title} hint={item.hint} />
       ))}
+      <GradesCard />
     </div>
   );
 }
