@@ -226,14 +226,35 @@ export type HistoryRow = {
   outBy: string;
   inBy: string | null;
 };
-/** Where a 3×4 cover sits in a photo: x and y from 0 to 1 along the free travel; zoom from 1. */
-export type CoverView = { x: number; y: number; zoom: number };
+/**
+ * Where a 3×4 cover sits in a photo turned by angle degrees, clockwise: x and y from 0 to 1 along
+ * the free travel; zoom from 1.
+ */
+export type CoverView = { x: number; y: number; zoom: number; angle: number };
 
-/** The part of a photo kept as a 3×4 cover; zoom 1 keeps the most that fits. */
+/**
+ * The 3×4 cover kept from a turned photo, in the photo's pixels: its middle from the photo's
+ * middle (x along the photo's width, y along its height) and its size. Zoom 1 keeps the most the
+ * turned photo still fills; travel is how far the middle goes along each side.
+ */
 export function coverCrop(size: { width: number; height: number }, view: CoverView) {
-  const width = Math.min(size.width, (size.height * 3) / 4) / view.zoom;
+  const turn = (view.angle * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(turn));
+  const sin = Math.abs(Math.sin(turn));
+  const width =
+    Math.min(size.width / (cos + (4 / 3) * sin), size.height / (sin + (4 / 3) * cos)) / view.zoom;
   const height = (width * 4) / 3;
-  return { x: (size.width - width) * view.x, y: (size.height - height) * view.y, width, height };
+  // The box around the turned cover, along the photo's sides, stays in the photo.
+  const travelX = Math.max(0, size.width - width * cos - height * sin);
+  const travelY = Math.max(0, size.height - width * sin - height * cos);
+  return {
+    x: travelX * (view.x - 0.5),
+    y: travelY * (view.y - 0.5),
+    width,
+    height,
+    travelX,
+    travelY,
+  };
 }
 
 /** A series by its number: "6º ANO". */
