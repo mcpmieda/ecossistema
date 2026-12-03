@@ -467,15 +467,13 @@ function useCreateTitle() {
               </div>
             </div>
             {lit && (
-              <>
-                <Choice
-                  label="Local"
-                  items={lists.places}
-                  value={draft.placeId}
-                  empty="Sem local"
-                  onChange={(value) => set({ placeId: value ? Number(value) : null })}
-                />
-              </>
+              <Choice
+                label="Local"
+                items={lists.places}
+                value={draft.placeId}
+                empty="Sem local"
+                onChange={(value) => set({ placeId: value ? Number(value) : null })}
+              />
             )}
             {!title && (
               <Field

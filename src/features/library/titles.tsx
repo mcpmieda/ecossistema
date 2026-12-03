@@ -253,25 +253,23 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
             <div className="lib-selection lib-selection--float">
               <strong>{plural(ids.length, 'selecionado', 'selecionados')}</strong>
               {kind === 'lit' && (
-                <>
-                  <Choice
-                    label="Mudar local"
-                    items={lists.places}
-                    value={null}
-                    empty="Sem local"
-                    action
-                    onChange={(value) =>
-                      void action.run(
-                        () =>
-                          api('titles', {
-                            method: 'PATCH',
-                            body: { titleIds: ids, placeId: value ? Number(value) : null },
-                          }),
-                        `Local mudado: ${plural(ids.length, 'livro', 'livros')}.`,
-                      )
-                    }
-                  />
-                </>
+                <Choice
+                  label="Mudar local"
+                  items={lists.places}
+                  value={null}
+                  empty="Sem local"
+                  action
+                  onChange={(value) =>
+                    void action.run(
+                      () =>
+                        api('titles', {
+                          method: 'PATCH',
+                          body: { titleIds: ids, placeId: value ? Number(value) : null },
+                        }),
+                      `Local mudado: ${plural(ids.length, 'livro', 'livros')}.`,
+                    )
+                  }
+                />
               )}
               <Button
                 size="sm"
