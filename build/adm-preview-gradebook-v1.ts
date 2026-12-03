@@ -117,7 +117,12 @@ async function createBackend(server: ViteDevServer) {
     UPDATE gradebook.aluno SET student_uid = gen_random_uuid() WHERE student_uid IS NULL;
     INSERT INTO gradebook.student_identity SELECT student_uid FROM gradebook.aluno ON CONFLICT DO NOTHING;
   `);
-  await pg.exec(readFileSync(path.join(ROOT, 'migrations/library/0001_library_v1.sql'), 'utf8'));
+  for (const file of [
+    '0001_library_v1.sql',
+    '0002_code_all_digits_v1.sql',
+    '0003_photo_copy_v1.sql',
+  ])
+    await pg.exec(readFileSync(path.join(ROOT, 'migrations/library', file), 'utf8'));
   const library = (await load('/server/library/http.ts')).serveLibrary as (
     request: Request,
     env: unknown,

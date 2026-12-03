@@ -1,6 +1,6 @@
 import type { RuntimeEnv } from '../env';
 import { HttpError } from '../http/security';
-import { one, Refusal, rows, type Db } from './db';
+import { one, Refusal, rows, today, type Db } from './db';
 
 /** Book photos: WebP files in the private bucket library-photos, with the photos' own key. */
 const STORAGE = 'https://knzzyqgafdkwzjmdrfea.supabase.co/storage/v1/object/library-photos';
@@ -17,15 +17,32 @@ const isWebp = (bytes: Uint8Array) =>
   new TextDecoder().decode(bytes.subarray(0, 4)) === 'RIFF' &&
   new TextDecoder().decode(bytes.subarray(8, 12)) === 'WEBP';
 
-/** Stores a photo of a title: the cover, another photo, or one taken at a return (loanId). */
+/**
+ * Stores a photo of a title: the cover, a copy's state (copyId) or one taken at a return (loanId,
+ * whose copy it shows).
+ */
 export async function addPhoto(
   db: Db,
   env: RuntimeEnv,
-  input: { titleId: number; loanId: number | null; cover: boolean; bytes: Uint8Array },
+  input: {
+    titleId: number;
+    copyId: number | null;
+    loanId: number | null;
+    cover: boolean;
+    bytes: Uint8Array;
+  },
 ): Promise<number> {
   if (!isWebp(input.bytes)) throw new Refusal(400, 'A foto não pôde ser lida. Tente outra.');
   const title = await one(db, 'SELECT 1 FROM library.title WHERE id = $1', [input.titleId]);
   if (!title) throw new Refusal(404, 'Este livro não existe mais.');
+  if (
+    input.copyId !== null &&
+    !(await one(db, 'SELECT 1 FROM library.copy WHERE id = $1 AND title_id = $2', [
+      input.copyId,
+      input.titleId,
+    ]))
+  )
+    throw new Refusal(404, 'Este exemplar não existe mais.');
   const path = `t${input.titleId}/${crypto.randomUUID()}.webp`;
   const upload = await fetch(`${STORAGE}/${path}`, {
     method: 'POST',
@@ -44,10 +61,12 @@ export async function addPhoto(
         );
       const created = await one<{ id: number }>(
         tx,
-        `INSERT INTO library.photo (title_id, loan_id, cover, path)
-         VALUES ($1, (SELECT id FROM library.loan WHERE id = $2), $3::int = 1, $4) RETURNING id`,
+        `INSERT INTO library.photo (title_id, loan_id, copy_id, cover, path, taken_on)
+         VALUES ($1, (SELECT id FROM library.loan WHERE id = $2),
+           coalesce($5::int, (SELECT copy_id FROM library.loan WHERE id = $2)), $3::int = 1, $4, $6)
+         RETURNING id`,
         // A number: the production driver sends any boolean parameter that is not true as false.
-        [input.titleId, input.loanId, input.cover ? 1 : 0, path],
+        [input.titleId, input.loanId, input.cover ? 1 : 0, path, input.copyId, today()],
       );
       return Number(created!.id);
     });

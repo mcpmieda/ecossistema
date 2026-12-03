@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Button, Chip } from '@heroui/react';
+import { Trash2 } from 'lucide-react';
 import { CONDITION_LABELS, type CopyDetail } from '../../../shared/library/library';
 import { api, useLoad } from './api';
 import { LendBox, ReturnBox } from './circulation';
-import { printLabels } from './files';
+import { photoUrl, printLabels, uploadPhoto } from './files';
+import { PhotoPick } from './title-form';
 import {
   Done,
   Field,
@@ -60,6 +62,40 @@ export function CopyDrawer({ code, onClose }: Readonly<{ code: string; onClose: 
         Estado: {data.condition ? CONDITION_LABELS[data.condition] : 'sem estado'}
         {data.place ? ` · ${data.place}` : ''}
       </p>
+      <div className="lib-title__photos">
+        {data.photos.map((photo) => {
+          const label = `${formatDate(photo.takenOn)}${photo.fromReturn ? ' · devolução' : ''}`;
+          return (
+            <figure key={photo.id} className="lib-photo">
+              <img src={photoUrl(photo.id)} alt={`Estado em ${label}`} />
+              <figcaption>
+                <span>{label}</span>
+                <Button
+                  isIconOnly
+                  size="sm"
+                  variant="ghost"
+                  aria-label="Apagar foto"
+                  onPress={async () => {
+                    if (await confirm('Apagar esta foto?', undefined, 'Excluir'))
+                      await action.run(() => api(`photos/${photo.id}`, { method: 'DELETE' }));
+                  }}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </figcaption>
+            </figure>
+          );
+        })}
+        <PhotoPick
+          label="foto do estado"
+          onPick={(file) =>
+            void action.run(
+              () => uploadPhoto(file, data.title.id, { copyId: data.id }),
+              'Foto guardada.',
+            )
+          }
+        />
+      </div>
 
       {holder && (
         <div className="lib-box" data-tone={late ? 'danger' : undefined}>
