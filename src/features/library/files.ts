@@ -24,6 +24,8 @@ export async function toWebp(source: Blob): Promise<Blob> {
   }
 }
 
+export const photoUrl = (id: number) => `/api/library/photos/${id}`;
+
 export async function uploadPhoto(
   source: Blob,
   titleId: number,

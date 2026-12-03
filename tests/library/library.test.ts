@@ -447,6 +447,67 @@ describe('Biblioteca', () => {
       await json(call(`reports/${name}?from=2026-01-01&to=2026-12-31`));
   });
 
+  it('sem capa pelo ISBN, busca a da mesma obra pelo título e pelo autor', async () => {
+    const asked: string[] = [];
+    const web = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input instanceof Request ? input.url : input);
+      asked.push(url);
+      if (url.startsWith('https://brasilapi.com.br/'))
+        return Response.json({
+          title: 'GEOGRAFIA DE DONA BENTA',
+          authors: ['LOBATO, MONTEIRO', 'TRADUTOR'],
+          publisher: 'Editora Brasiliense',
+          cover_url: null,
+        });
+      if (url.startsWith('https://openlibrary.org/search.json'))
+        return Response.json({ docs: [{}, { cover_i: 42 }] });
+      if (url.startsWith('https://covers.openlibrary.org/b/id/42-'))
+        return new Response(new Uint8Array([1, 2, 3]), {
+          headers: { 'Content-Type': 'image/jpeg' },
+        });
+      return new Response(null, { status: 404 });
+    });
+    try {
+      const book = await json<{ authors: string[]; cover: string | null }>(
+        call('isbn/9788511190083'),
+      );
+      expect(book.authors).toEqual(['MONTEIRO LOBATO']);
+      expect(book.cover).toBe('data:image/jpeg;base64,AQID');
+      const search = new URL(asked.find((url) => url.includes('search.json'))!);
+      expect(search.searchParams.get('author')).toBe('MONTEIRO LOBATO');
+    } finally {
+      web.mockRestore();
+    }
+  });
+
+  it('"Buscar capa" acha pelo ISBN ou pelo título e pelo autor', async () => {
+    const web = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = new URL(String(input instanceof Request ? input.url : input));
+      const image = () =>
+        new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'image/png' } });
+      if (url.pathname === '/b/isbn/9788535914849-L.jpg') return image();
+      if (url.pathname === '/search.json')
+        return Response.json({
+          docs: url.searchParams.get('title') === 'REINAÇÕES DE NARIZINHO' ? [{ cover_i: 7 }] : [],
+        });
+      if (url.pathname === '/b/id/7-L.jpg') return image();
+      return new Response(null, { status: 404 });
+    });
+    try {
+      const cover = (search: string) => json<{ cover: string }>(call('cover?' + search));
+      expect((await cover('isbn=9788535914849')).cover).toBe('data:image/png;base64,AQID');
+      const byTitle = new URLSearchParams({
+        title: 'REINAÇÕES DE NARIZINHO: EDIÇÃO ESPECIAL',
+        author: 'LOBATO, MONTEIRO',
+      });
+      expect((await cover(byTitle.toString())).cover).toBe('data:image/png;base64,AQID');
+      // A title alone could be another book.
+      await json(call('cover?title=REINA%C3%87%C3%95ES%20DE%20NARIZINHO'), 404);
+    } finally {
+      web.mockRestore();
+    }
+  });
+
   it('a foto enviada como capa fica como capa', async () => {
     const storage = vi
       .spyOn(globalThis, 'fetch')

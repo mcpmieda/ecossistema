@@ -157,17 +157,72 @@ export async function isbnLookup(isbn: string) {
     year?: number | null;
     cover_url?: string | null;
   };
+  // shortcut: the publishers' register lists the translators after the author with no mark, so
+  // only the first name is taken; a co-author is added by hand in the form.
+  const author = naturalName(book.authors?.[0]);
   return {
     name: [book.title, book.subtitle].filter(Boolean).join(': ').toUpperCase(),
-    // shortcut: the publishers' register lists the translators after the author with no mark, so
-    // only the first name is taken; a co-author is added by hand in the form.
-    authors: (book.authors ?? []).slice(0, 1).map((author) => author.toUpperCase()),
+    authors: author ? [author] : [],
     publisher: book.publisher?.toUpperCase() ?? null,
     year: typeof book.year === 'number' ? book.year : null,
     cover:
       (book.cover_url ? await coverDataUrl(book.cover_url) : null) ??
-      (await coverDataUrl(`https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`)),
+      (await findCover(isbn, book.title, author)),
   };
+}
+
+/** "LOBATO, MONTEIRO" in the register becomes "MONTEIRO LOBATO", as people write it. */
+function naturalName(name?: string): string | undefined {
+  const parts = name?.split(',').map((part) => part.trim()) ?? [];
+  const natural = parts.length === 2 && parts[0] && parts[1] ? `${parts[1]} ${parts[0]}` : name;
+  return natural?.trim().toUpperCase() || undefined;
+}
+
+/** A cover for a book: by its ISBN, else the same work by title and author. */
+export async function findCover(
+  isbn: string | null,
+  title?: string,
+  author?: string,
+): Promise<string | null> {
+  return (
+    (isbn
+      ? await coverDataUrl(`https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`)
+      : null) ?? (await coverByTitle(title, author))
+  );
+}
+
+/**
+ * The cover of the same work found by title and author when the ISBN has none (older Brazilian
+ * editions are only in the publishers' register): maybe another edition, which a photo replaces.
+ */
+async function coverByTitle(title?: string, author?: string): Promise<string | null> {
+  // A title alone matches other books.
+  if (!title || !author) return null;
+  try {
+    const url = new URL('https://openlibrary.org/search.json');
+    // A name typed as "LOBATO, MONTEIRO" is searched by the surname.
+    url.search = new URLSearchParams({
+      // A subtitle written after ":" is rarely the same in another edition.
+      title: title.split(':')[0]!.trim(),
+      author: author.split(',')[0]!.trim(),
+      fields: 'cover_i',
+      limit: '5',
+    }).toString();
+    const response = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (!response.ok) {
+      await response.body?.cancel();
+      return null;
+    }
+    const found = (await response.json()) as { docs?: { cover_i?: unknown }[] };
+    const id = found.docs
+      ?.map((doc) => doc.cover_i)
+      .find((value): value is number => Number.isSafeInteger(value));
+    return id === undefined
+      ? null
+      : await coverDataUrl(`https://covers.openlibrary.org/b/id/${id}-L.jpg?default=false`);
+  } catch {
+    return null;
+  }
 }
 
 async function coverDataUrl(address: string): Promise<string | null> {
