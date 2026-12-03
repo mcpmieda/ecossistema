@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { codeFromScan, codeSearchPairs, LABEL_URL } from '../../shared/library/library';
+import { codeFromScan, codeSearch, LABEL_URL } from '../../shared/library/library';
 import { seal } from '../../server/auth/sealed';
 import { SESSION_COOKIE } from '../../server/auth/session';
 import { createGradebookPostgresDatabaseFromSqlV1 } from '../../server/gradebook/persistence/postgres/postgres-database-v1';
@@ -95,15 +95,18 @@ const tomorrow = () => {
 };
 
 describe('códigos', () => {
-  it('lê o código do QR da etiqueta e entende "mat42"', () => {
+  it('lê o código do QR da etiqueta e o código digitado curto', () => {
     expect(codeFromScan(LABEL_URL + 'MAT7-0042')).toBe('MAT7-0042');
     expect(codeFromScan('lit-00042')).toBe('LIT-00042');
+    expect(codeFromScan('lit6')).toBe('LIT-00006');
+    expect(codeFromScan(' mat742 ')).toBe('MAT7-0042');
+    expect(codeFromScan('mat7-42')).toBe('MAT7-0042');
+    expect(codeFromScan('MAT7-10000')).toBe('MAT7-10000');
+    expect(codeFromScan('mat7')).toBeNull();
     expect(codeFromScan('https://example.com/qualquer')).toBeNull();
-    expect(codeSearchPairs('mat742')).toEqual([
-      ['MAT%', 742],
-      ['MAT7', 42],
-    ]);
-    expect(codeSearchPairs('42')).toEqual([['%', 42]]);
+    expect(codeSearch('mat7')).toEqual({ column: 'prefix', value: 'MAT7' });
+    expect(codeSearch('42')).toEqual({ column: 'seq', value: 42 });
+    expect(codeSearch('pequeno')).toBeNull();
   });
 });
 
@@ -149,8 +152,12 @@ describe('Biblioteca', () => {
       ['LIT-00002', 'bom'],
       ['LIT-00003', 'bom'],
     ]);
-    const found = await json<{ titles: { name: string }[] }>(call('search?q=mat1'));
-    expect(found.titles.map((item) => item.name)).toEqual(['MATEMÁTICA 7º ANO']);
+    for (const q of ['mat7', 'mat71']) {
+      const found = await json<{ titles: { name: string }[] }>(call('search?q=' + q));
+      expect(found.titles.map((item) => item.name)).toEqual(['MATEMÁTICA 7º ANO']);
+    }
+    expect((await json<{ code: string }>(call('copies/lit2'))).code).toBe('LIT-00002');
+    expect((await json<{ message: string }>(call('copies/xyz'), 404)).message).toContain('XYZ');
 
     const book = await copyId('LIT-00002');
     const ana = { type: 'student', id: UID(1) };
@@ -216,6 +223,33 @@ describe('Biblioteca', () => {
     expect(overview.left).toEqual([
       expect.objectContaining({ name: 'BRUNO COSTA', books: ['MAT7-0001 · MATEMÁTICA 7º ANO'] }),
     ]);
+  });
+
+  it('"encontrado" não encerra um empréstimo comum', async () => {
+    const book = await copyId('LIT-00001');
+    const ana = { type: 'student', id: UID(1) };
+    await json(call('lend', { body: { person: ana, copyIds: [book], dueOn: tomorrow() } }));
+    const found = await json<{ changed: number }>(
+      call('copies/status', { body: { copyIds: [book], status: 'found' } }),
+    );
+    expect(found.changed).toBe(0);
+    expect((await json<{ status: string }>(call('copies/LIT-00001'))).status).toBe('emprestado');
+    await json(call('return', { body: { copyIds: [book] } }));
+  });
+
+  it('um local não fica dentro de outro que está dentro dele', async () => {
+    const places = async () =>
+      (await json<{ places: { id: number; name: string }[] }>(call('lists'))).places;
+    await json(call('lists/places', { body: { name: 'Sala' } }));
+    const room = (await places()).find((place) => place.name === 'SALA')!;
+    await json(call('lists/places', { body: { name: 'Estante', parentId: room.id } }));
+    const shelf = (await places()).find((place) => place.name === 'SALA > ESTANTE')!;
+    const moved = { method: 'PUT', body: { name: 'Sala', parentId: shelf.id } };
+    await json(call(`lists/places/${room.id}`, moved), 400);
+    await json(
+      call(`lists/places/${room.id}`, { ...moved, body: { name: 'Sala', parentId: room.id } }),
+      400,
+    );
   });
 
   it('não apaga o que está com alguém; perdido e encontrado', async () => {

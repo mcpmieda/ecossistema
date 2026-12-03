@@ -177,7 +177,7 @@ export async function setStatus(
         ]);
       } else if (input.status === 'sumiu' && !open) {
         await tx.executeNative("UPDATE library.copy SET status = 'sumiu' WHERE id = $1", [copy.id]);
-      } else if (input.status === 'found' && (open || copy.status === 'sumiu')) {
+      } else if (input.status === 'found' && ['perdido', 'sumiu'].includes(copy.status)) {
         if (open) await closeLoan(tx, Number(copy.loan_id), actor);
         await tx.executeNative("UPDATE library.copy SET status = 'disponivel' WHERE id = $1", [
           copy.id,

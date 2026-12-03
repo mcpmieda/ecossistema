@@ -1,5 +1,6 @@
 import {
-  codeSearchPairs,
+  codeFromScan,
+  codeSearch,
   titleInput,
   type CopyDetail,
   type CopyRow,
@@ -49,20 +50,20 @@ const titleRow = (row: Row): TitleRow => ({
   coverId: row.cover_id === null ? null : Number(row.cover_id),
 });
 
-/** Title, author, ISBN or a copy code ("mat42"): the condition and its parameters from `next`. */
+/** Title, author, ISBN or a copy code: the condition and its parameters from `next`. */
 function searchCondition(query: string, next: number): [string, Param[]] {
-  const text = foldText(query);
   const clauses = [
     `${fold('t.name')} LIKE $${next}`,
     `${fold("array_to_string(t.authors, ' ')")} LIKE $${next}`,
     `t.isbn = $${next + 1}`,
   ];
-  const params: Param[] = [`%${text}%`, query.replaceAll(/\D/gu, '')];
-  for (const [prefix, seq] of codeSearchPairs(query)) {
+  const params: Param[] = [`%${foldText(query)}%`, query.replaceAll(/\D/gu, '')];
+  const code = codeSearch(query);
+  if (code) {
     clauses.push(
-      `EXISTS (SELECT 1 FROM library.copy c WHERE c.title_id = t.id AND c.prefix LIKE $${next + params.length} AND c.seq = $${next + params.length + 1})`,
+      `EXISTS (SELECT 1 FROM library.copy c WHERE c.title_id = t.id AND c.${code.column} = $${next + 2})`,
     );
-    params.push(prefix, seq);
+    params.push(code.value);
   }
   return [`(${clauses.join(' OR ')})`, params];
 }
@@ -144,9 +145,10 @@ export const holderOf = (row: Row): Holder | null =>
       };
 
 /** A scanned or typed copy: its title, who has it and who had it. */
-export async function copyDetail(db: Db, code: string): Promise<CopyDetail> {
-  const [copy] = await copyRows(db, 'c.code = $1', [code]);
-  if (!copy) throw new Refusal(404, `Nenhum livro com o código ${code}.`);
+export async function copyDetail(db: Db, typed: string): Promise<CopyDetail> {
+  const code = codeFromScan(typed);
+  const [copy] = code ? await copyRows(db, 'c.code = $1', [code]) : [];
+  if (!copy) throw new Refusal(404, `Nenhum livro com o código ${code ?? typed.toUpperCase()}.`);
   const [title, history] = await Promise.all([
     one(
       db,
@@ -175,7 +177,7 @@ export async function inventoryCopies(db: Db, placeId: number | null) {
     db,
     `WITH RECURSIVE inside AS (
        SELECT id FROM library.place WHERE id = $1
-       UNION ALL SELECT p.id FROM library.place p JOIN inside ON p.parent_id = inside.id
+       UNION SELECT p.id FROM library.place p JOIN inside ON p.parent_id = inside.id
      )
      SELECT c.id, c.code, t.name AS title, c.status, c.condition,
        EXISTS (SELECT 1 FROM library.loan l WHERE l.copy_id = c.id AND l.returned_on IS NULL)::int AS out
@@ -522,7 +524,20 @@ async function saveSubject(db: Db, id: number | null, input: ListInput) {
 }
 
 async function savePlace(db: Db, id: number | null, input: ListInput) {
-  if (id && input.parentId === id) throw new Refusal(400, 'Um local não fica dentro dele mesmo.');
+  // From the new parent up: meeting the place itself there would close a circle.
+  const circle =
+    id &&
+    input.parentId &&
+    (await one(
+      db,
+      `WITH RECURSIVE up AS (
+         SELECT $2::int AS id UNION SELECT p.parent_id FROM library.place p JOIN up ON p.id = up.id
+         WHERE p.parent_id IS NOT NULL
+       ) SELECT 1 FROM up WHERE id = $1`,
+      [id, input.parentId],
+    ));
+  if (circle)
+    throw new Refusal(400, 'Um local não fica dentro dele mesmo nem de um local dentro dele.');
   if (id)
     await db.executeNative('UPDATE library.place SET name = $2, parent_id = $3 WHERE id = $1', [
       id,

@@ -43,14 +43,14 @@ type Handler = (context: Context) => Promise<unknown>;
 const ids = z.object({ titleIds: z.array(z.number().int().positive()).min(1).max(1000) }).strict();
 const idParam = (context: Context, index = 0) => {
   const value = Number(context.params[index]);
-  if (!Number.isSafeInteger(value) || value <= 0) throw new HttpError(404, 'Not found');
+  if (!Number.isSafeInteger(value) || value <= 0) throw new Refusal(404, 'Não encontrado.');
   return value;
 };
 const query = (context: Context, name: string) => context.url.searchParams.get(name) ?? '';
 const numberQuery = (context: Context, name: string) => Number(query(context, name)) || undefined;
 const listName = (context: Context) => {
   const name = context.params[0] as catalog.ListName;
-  if (!['genres', 'places', 'subjects'].includes(name)) throw new HttpError(404, 'Not found');
+  if (!['genres', 'places', 'subjects'].includes(name)) throw new Refusal(404, 'Não encontrado.');
   return name;
 };
 
@@ -149,7 +149,7 @@ const ROUTES: [string, RegExp, Handler][] = [
       ),
     }),
   ],
-  ['GET', /^copies\/([A-Z0-9-]{6,16})$/u, (c) => catalog.copyDetail(c.db, c.params[0]!)],
+  ['GET', /^copies\/([A-Za-z0-9-]{1,20})$/u, (c) => catalog.copyDetail(c.db, c.params[0]!)],
   ['PATCH', /^copies$/u, async (c) => catalog.updateCopies(c.db, await c.body(copiesInput))],
   [
     'POST',
@@ -286,7 +286,7 @@ export async function serveLibrary(request: Request, env: RuntimeEnv): Promise<R
     const route = ROUTES.find(
       ([method, pattern]) => method === request.method && pattern.test(path),
     );
-    if (!route) throw new HttpError(404, 'Not found');
+    if (!route) throw new Refusal(404, 'Não encontrado.');
     const session = await requireAuth(request, env);
     requireCapability(capabilitiesForSession(session), 'area.biblioteca');
     if (request.method !== 'GET') enforceWriteOrigin(request, env);

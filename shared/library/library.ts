@@ -28,26 +28,37 @@ export const isWorse = (before: Condition | null, after: Condition | null): bool
 
 /** The address printed in every label's QR; the page there is public and the same for all books. */
 export const LABEL_URL = 'https://admin.escolaieda.com/l/';
-const CODE = /^[A-Z]{2,5}\d{0,2}-\d{4,}$/u;
-
-/** The copy code in a scanned QR (the label's link, /l/MAT7-0042) or typed text; null when none. */
-export function codeFromScan(value: string): string | null {
-  const text = value.trim().toUpperCase();
-  const code = text.slice(text.lastIndexOf('/') + 1);
-  return CODE.test(code) ? code : null;
-}
+const plain = (value: string) => value.toUpperCase().replaceAll(/\s/gu, '');
 
 /**
- * Ways a typed code may be meant: "mat42", "MAT7-0042", "42". Each pair is a prefix pattern (SQL
- * LIKE) and a number. "mat742" may be MAT7 nº 42 or a MAT prefix nº 742.
+ * The copy code in a scanned QR (the label's link, /l/MAT7-0042) or typed in any short way:
+ * "lit42" is LIT-00042; "mat742" and "mat7-42" are MAT7-0042 (the first digit is the grade).
+ * Null when it is not a code.
  */
-export function codeSearchPairs(query: string): [string, number][] {
-  const match = /^([A-Z]*)(\d{1,6})$/u.exec(query.toUpperCase().replaceAll(/[^A-Z0-9]/gu, ''));
-  if (!match) return [];
-  const [, letters = '', digits = ''] = match;
-  const pairs: [string, number][] = [[letters ? letters + '%' : '%', Number(digits)]];
-  if (letters && digits.length > 1) pairs.push([letters + digits[0], Number(digits.slice(1))]);
-  return pairs;
+export function codeFromScan(value: string): string | null {
+  const text = plain(value);
+  const match = /^([A-Z]{2,5})(\d*)(?:-(\d+))?$/u.exec(text.slice(text.lastIndexOf('/') + 1));
+  if (!match) return null;
+  const [, letters = '', head = '', tail] = match;
+  const lit = letters === 'LIT';
+  if (lit && head && tail !== undefined) return null;
+  const grade = lit ? '' : tail === undefined ? head.slice(0, 1) : head;
+  const seq = Number(lit ? (tail ?? head) : (tail ?? head.slice(1)));
+  if ((!lit && !/^\d{1,2}$/u.test(grade)) || !Number.isSafeInteger(seq) || seq < 1) return null;
+  return `${letters}${grade}-${String(seq).padStart(lit ? 5 : 4, '0')}`;
+}
+
+/** A typed code in a search: one copy ("mat742"), a subject's grade ("mat7") or a number ("42"). */
+export function codeSearch(
+  query: string,
+): { column: 'code' | 'prefix'; value: string } | { column: 'seq'; value: number } | null {
+  const code = codeFromScan(query);
+  if (code) return { column: 'code', value: code };
+  const text = plain(query);
+  if (/^[A-Z]{2,5}\d{1,2}$/u.test(text) && !text.startsWith('LIT'))
+    return { column: 'prefix', value: text };
+  if (/^\d{1,6}$/u.test(text)) return { column: 'seq', value: Number(text) };
+  return null;
 }
 
 /** Short typed fields are kept in capitals (title, author, publisher, place, genre). */
