@@ -158,6 +158,8 @@ export async function photoResponse(db: Db, env: RuntimeEnv, id: number): Promis
  */
 export async function isbnLookup(isbn: string) {
   if (!/^(\d{9}[\dX]|\d{13})$/u.test(isbn)) throw new Refusal(400, 'ISBN inválido.');
+  // Asked at once, not one after the other: the wait is the slower of the two. It never throws.
+  const openLibrary = findCover(isbn);
   const response = await fetch(`https://brasilapi.com.br/api/isbn/v1/${isbn}`, {
     signal: AbortSignal.timeout(8000),
   });
@@ -185,7 +187,7 @@ export async function isbnLookup(isbn: string) {
     authors: author ? [author] : [],
     publisher: book.publisher?.toUpperCase() ?? null,
     year: typeof book.year === 'number' ? book.year : null,
-    cover: (book.cover_url ? await coverDataUrl(book.cover_url) : null) ?? (await findCover(isbn)),
+    cover: (book.cover_url ? await coverDataUrl(book.cover_url) : null) ?? (await openLibrary),
   };
 }
 

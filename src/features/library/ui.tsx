@@ -166,6 +166,7 @@ export function Field({
   placeholder,
   className,
   autoFocus,
+  inputRef,
 }: Readonly<{
   label: string;
   value: string;
@@ -174,11 +175,12 @@ export function Field({
   placeholder?: string;
   className?: string;
   autoFocus?: boolean;
+  inputRef?: React.Ref<HTMLInputElement>;
 }>) {
   return (
     <TextField className={className} value={value} onChange={onChange} type={type}>
       <Label className="lib-label">{label}</Label>
-      <Input placeholder={placeholder} autoFocus={autoFocus && canAutoFocus()} />
+      <Input ref={inputRef} placeholder={placeholder} autoFocus={autoFocus && canAutoFocus()} />
     </TextField>
   );
 }
