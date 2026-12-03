@@ -80,8 +80,8 @@ const draftOf = (title?: TitleDetail): Draft => ({
   placeId: title?.placeId ?? null,
   subjectId: title?.subjectId ?? null,
   grade: title?.grade ?? null,
-  cycleStart: title?.cycleStart ? String(title.cycleStart) : String(new Date().getFullYear()),
-  cycleEnd: title?.cycleEnd ? String(title.cycleEnd) : String(new Date().getFullYear() + 3),
+  cycleStart: title?.cycleStart ? String(title.cycleStart) : '',
+  cycleEnd: title?.cycleEnd ? String(title.cycleEnd) : '',
   quantity: '1',
   conditions: {},
 });
