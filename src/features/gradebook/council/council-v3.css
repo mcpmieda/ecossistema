@@ -163,7 +163,7 @@
 }
 
 /* The right column: the class's counts and its meeting, then the queue. */
-/* One card: the counts and the meeting at the top, a thin line, then the queue. */
+/* One card: the counts and the meeting at the top, on a light tint, then the queue. */
 .council-side {
   display: grid;
   overflow: hidden;
@@ -180,7 +180,6 @@
 
 .council-side > .council-board {
   gap: 0;
-  border-top: 1px solid var(--separator);
 }
 
 .council-side .council-board__column {
