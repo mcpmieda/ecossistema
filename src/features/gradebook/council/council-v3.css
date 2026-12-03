@@ -203,7 +203,7 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
   background: color-mix(in oklab, var(--accent) 6%, var(--surface));
 }
 
-.council-side > .council-board {
+.council-side .council-board {
   gap: 0;
 }
 
@@ -791,9 +791,17 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
     grid-template-columns: minmax(0, 1fr) 17rem;
   }
 
+  /* The column at the right stays in sight, as tall as the screen: the classes and the counts
+     at the top and, under them, the queue going down inside it, so the page never has to.
+     shortcut: 4.5rem stands for the section tabs above it and a gap under it; measure them if
+     the tabs change. */
   .council-layout > .council-side {
+    position: sticky;
+    top: 0.75rem;
+    max-height: calc(100dvh - 4.5rem);
     grid-column: 2;
     grid-row: 1;
+    grid-template-rows: auto auto minmax(0, 1fr);
   }
 
   /* Over the queue the strip stands up: the counts two by two, each number over its label beside
@@ -827,6 +835,16 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
     flex: 1 1 auto;
   }
 
+  /* The queue goes down inside the column, and its scroll stays in it: at its end the page does
+     not go on. A plain box scrolls, not the fieldset, whose scroll the browser keeps in a box of
+     its own. */
+  .council-layout .council-queue {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
   .council-layout .council-board {
     gap: 0.5rem;
   }
@@ -836,14 +854,20 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
     border-radius: var(--radius-2xl);
   }
 
+  /* Each group's title stays at the top of the queue while its students go by. */
   .council-layout .council-board__column > header {
+    position: sticky;
+    z-index: 1;
+    top: 0;
     min-height: 1.7rem;
+    background: var(--surface);
     font-size: 0.72rem;
   }
 
   .council-layout .council-board__cards {
-    max-height: 30rem;
+    max-height: none;
     gap: 0.25rem;
+    overflow: visible;
     padding: 0.1rem;
   }
 

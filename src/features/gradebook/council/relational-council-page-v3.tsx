@@ -759,14 +759,16 @@ export function RelationalCouncilPageV3() {
                   busy={state.busy.command}
                   onOpen={() => void state.openSession()}
                 />
-                <CouncilBoardV3
-                  pending={pending}
-                  decided={decided}
-                  informed={informed}
-                  year={workspace.context.year}
-                  selectedId={selected?.id}
-                  onSelect={choose}
-                />
+                <div className="council-queue">
+                  <CouncilBoardV3
+                    pending={pending}
+                    decided={decided}
+                    informed={informed}
+                    year={workspace.context.year}
+                    selectedId={selected?.id}
+                    onSelect={choose}
+                  />
+                </div>
               </>
             ) : null}
           </aside>

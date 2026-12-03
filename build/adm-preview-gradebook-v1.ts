@@ -65,6 +65,12 @@ const SEED = `
     JOIN gradebook.oferta o ON o.id=i.oferta_id
     JOIN gradebook.vinculo v ON v.turma_id=o.turma_id AND v.situacao IS NULL
     WHERE (i.trimestre < 3 OR i.slot = 1) AND ${SPREAD} % 37 <> 0;
+  -- In every class two students the Conselho only takes notice of: N/C (19) and R/R (20) recorded
+  -- in the sheet's recovery of every term.
+  INSERT INTO gradebook.fechamento (oferta_id,aluno_id,rec_nc_mask,rec_rr_mask)
+    SELECT o.id,v.aluno_id,CASE WHEN v.numero=19 THEN 7 ELSE 0 END,CASE WHEN v.numero=20 THEN 7 ELSE 0 END
+    FROM gradebook.oferta o JOIN gradebook.vinculo v ON v.turma_id=o.turma_id
+    WHERE v.numero IN (19,20);
 `;
 
 type Row = Record<string, unknown>;
