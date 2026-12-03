@@ -439,10 +439,24 @@ button.lib-row:hover {
 .lib-form__date {
   width: 10rem;
 }
-.lib-form__hint {
+.lib-form__subject {
+  flex: 1 1 10rem;
+}
+.lib-form__grade {
+  flex: 0 0 8.5rem;
+}
+.lib-form__states {
+  flex-wrap: nowrap;
+}
+.lib-form__state {
+  flex: 0 0 4.5rem;
+  width: 4.5rem;
+}
+.lib-form__good {
   padding-bottom: 0.55rem;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   color: var(--muted);
+  white-space: nowrap;
 }
 
 /* Camera. */
