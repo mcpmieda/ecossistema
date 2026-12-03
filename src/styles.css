@@ -154,44 +154,6 @@ body {
   animation-delay: 120ms;
 }
 
-.platform-search-results {
-  max-height: 21rem;
-  margin: 0;
-  gap: 0.25rem;
-  overflow-y: auto;
-  border: 0;
-  background: transparent;
-  list-style: none;
-  padding: 0;
-  box-shadow: none;
-}
-
-.platform-search-popover {
-  min-width: min(28rem, calc(100vw - 2rem));
-}
-
-.platform-search-mobile-panel {
-  width: 100%;
-  padding-block: 0.25rem 0.5rem;
-}
-
-.platform-search-results__item {
-  gap: 0.7rem;
-  border-radius: var(--radius-3xl);
-  padding: 0.65rem;
-  transition: background-color 90ms ease;
-}
-
-.platform-search-results__item:hover {
-  background: var(--surface-secondary);
-}
-
-.platform-search-results__item:focus-visible,
-.platform-search-results__item[data-focus-visible='true'] {
-  outline: 2px solid color-mix(in oklab, var(--accent) 72%, transparent);
-  outline-offset: -2px;
-}
-
 .profile-menu-identity[data-disabled='true'] {
   opacity: 1;
 }
@@ -412,11 +374,6 @@ body {
   .route-stage,
   .stagger-item {
     animation: none !important; /* NOSONAR reduced motion wins over every motion rule */
-  }
-
-  .platform-search-results .list-box-item,
-  .platform-search-results__item {
-    transition: none !important; /* NOSONAR reduced motion wins over every motion rule */
   }
 }
 
@@ -756,9 +713,9 @@ body {
 }
 
 /* Shell of the Centro. The side column sits straight on a soft page, with no frame of its own, and
-   everything else is one sheet. The head of the sheet is the top of the site (where one is, and
-   the search) and, under it, the top of the open area (its sections as tabs); the page scrolls
-   inside the sheet. Order: the base (as on phones), the block for computers, the glass (only
+   everything else is one sheet. The head of the sheet is the top of the open area (its sections
+   as tabs), with the button of the side column at its left and the account at its right; the
+   page scrolls inside the sheet. Order: the base (as on phones), the block for computers, the glass (only
    where the browser blurs) and last the block for phones, the only one that takes the glass
    away. */
 .platform-shell--v2 {
@@ -817,15 +774,6 @@ body {
   align-items: center;
   gap: 0.5rem;
 }
-.shell-path__area {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 0.45rem;
-  font-size: 0.85rem;
-  font-weight: 650;
-  white-space: nowrap;
-}
 .shell-tools {
   display: flex;
   grid-area: tools;
@@ -833,58 +781,8 @@ body {
   gap: 0.5rem;
   min-width: 0;
 }
-.shell-tools .platform-search-desktop {
-  max-width: none;
-}
-.shell-tools .platform-search-popover {
-  width: 22rem;
-  max-width: calc(100vw - 2rem);
-}
-.shell-tools .search-field__group {
-  border: 1px solid var(--border);
-  border-radius: 0.85rem;
-  box-shadow: none;
-  /* The search stands out while it is in use. */
-  transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease,
-    background-color 140ms ease;
-}
-.shell-tools .platform-search-desktop:focus-within .search-field__group {
-  border-color: var(--accent);
-  background: #fff;
-  box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 18%, transparent);
-}
-.shell-tools .platform-search-desktop:focus-within .search-field__group svg {
-  color: var(--accent);
-}
 .shell-tools .profile-menu-trigger {
   min-height: 2.5rem;
-}
-/* On phones the open search is its own row under the top bar, never over the menu. */
-.shell-topbar .platform-search-mobile-panel {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  width: auto;
-  padding: 0.5rem 0.75rem 0.6rem;
-  border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
-  background: var(--surface);
-  box-shadow: 0 14px 28px -22px color-mix(in oklab, var(--foreground) 45%, transparent);
-}
-.shell-topbar .platform-search-mobile-panel > .flex > :first-child {
-  flex: 1 1 0;
-  min-width: 0;
-}
-.shell-topbar .platform-search-mobile-panel > .flex > .button {
-  flex: none;
-}
-/* Up to this width the clear button of the search shows only while the search is in use. */
-@media (max-width: 1500px) {
-  .shell-tools .platform-search-desktop:not(:focus-within) .search-field__clear-button {
-    display: none;
-  }
 }
 
 /* The top of the open area: its sections as HeroUI secondary tabs, on a line that crosses the
@@ -1106,10 +1004,10 @@ body {
   display: none;
 }
 
-/* Computer: the window does not scroll. The top of the site is not part of the sheet: it sits on
-   the page, above it, with where one is on the left and the search and the account (a round
-   picture) on the right. The column is on the left; the sheet takes the rest and starts with the
-   top of the open area, and only the page inside it scrolls, so its head never moves. */
+/* Computer: the window does not scroll. The column is on the left; the sheet takes the rest and
+   starts at the top of the window with the top of the open area: the button of the side column
+   at its left, the tabs, and the account (a round picture) at its right, in one line. Only the
+   page inside the sheet scrolls, so its head never moves. */
 @media (min-width: 901px) {
   .platform-shell--v2 {
     display: grid;
@@ -1131,17 +1029,23 @@ body {
       0 24px 48px -32px rgb(30 41 59 / 0.35);
     content: '';
   }
-  /* The top of the site is as tall as the collapsed side column is wide, with small type. */
+  /* The button of the side column and the account lie on the line of the tabs, at its ends:
+     nothing is left above the sheet. Between them the tabs take the clicks. */
   .shell-topbar {
     position: relative;
-    grid-row: 1;
+    z-index: 6;
+    grid-row: 2;
     grid-column: 2;
     grid-template-areas: 'collapse path tools';
     gap: 0 0.5rem;
-    min-height: 3.5rem;
-    padding: 0 0.6rem 0 0.25rem;
+    min-height: 2.75rem;
+    padding: 0 0.6rem 0 0.35rem;
     border-bottom: 0;
     background: transparent;
+    pointer-events: none;
+  }
+  .shell-topbar > * {
+    pointer-events: auto;
   }
   .shell-collapse-button {
     display: inline-flex;
@@ -1156,34 +1060,10 @@ body {
     height: 1rem;
   }
   .shell-path {
-    gap: 0.45rem;
-    font-size: 0.8rem;
-  }
-  .shell-path > .shell-brand {
     display: none;
   }
   .shell-tools {
     gap: 0.6rem;
-  }
-  .shell-tools .platform-search-desktop {
-    width: 17rem;
-  }
-  .shell-tools .search-field__group {
-    height: 2.1rem;
-    min-height: 0;
-    padding-inline: 0.9rem 0.6rem;
-    border-color: rgb(255 255 255 / 0.9);
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.85);
-  }
-  .shell-tools .search-field__group svg {
-    width: 0.9rem;
-    height: 0.9rem;
-  }
-  .shell-tools .search-field__input {
-    min-width: 0;
-    flex: 1 1 0;
-    font-size: 0.8rem;
   }
   .shell-tools .profile-menu-trigger {
     width: 2.1rem;
@@ -1201,6 +1081,7 @@ body {
     position: relative;
     grid-row: 2;
     grid-column: 2;
+    padding: 0 3.1rem 0 2.6rem;
     border-radius: var(--sheet-radius) 0 0;
   }
   .shell-areabar:empty {
@@ -1327,14 +1208,7 @@ body {
 }
 
 @supports (backdrop-filter: blur(1px)) {
-  /* Top of the site: the search and the account are glass pills on the page; on phones they stay
-     white (below). */
-  .shell-tools .search-field__group {
-    border-color: var(--glass-edge);
-    background: var(--glass);
-    box-shadow: var(--glass-lift);
-    backdrop-filter: var(--glass-blur);
-  }
+  /* Top of the site: the account is a glass pill on the page; on phones it stays white (below). */
   .shell-tools .profile-menu-trigger {
     background: var(--glass);
     box-shadow: var(--glass-lift);
@@ -1375,41 +1249,15 @@ body {
     left: 50%;
     transform: translate(-50%, -50%);
   }
-  .shell-path__area {
-    display: none;
-  }
   .shell-menu-button {
     display: inline-flex;
     grid-area: menu;
     align-self: center;
   }
-  /* The search is a round button that widens while in use. */
-  .shell-tools .platform-search-desktop {
-    width: 2.5rem;
-    height: 2.5rem;
-  }
-  .shell-tools .platform-search-desktop > .search-field {
-    position: absolute;
-    top: 0;
-    right: 0;
-    z-index: 2;
-    width: 2.5rem;
-    transition: width 140ms ease;
-  }
-  .shell-tools .platform-search-desktop > .search-field .search-field__input {
-    cursor: pointer;
-  }
-  .shell-tools .platform-search-desktop:focus-within > .search-field {
-    width: min(20rem, calc(100vw - 2rem));
-  }
-  .shell-tools .platform-search-desktop:not(:focus-within) .search-field__input {
-    opacity: 0;
-  }
   .shell-tools .profile-menu-trigger {
     padding-inline: 0.25rem;
   }
-  /* The search and the account sit on the top band: white pills, no blur of their own. */
-  .shell-tools .search-field__group,
+  /* The account sits on the top band: a white pill, no blur of its own. */
   .shell-tools .profile-menu-trigger {
     background: #fff;
     backdrop-filter: none;
@@ -1506,12 +1354,6 @@ body {
     .shell-aside {
       transition: none;
     }
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .shell-tools .search-field__group {
-    transition: none;
   }
 }
 

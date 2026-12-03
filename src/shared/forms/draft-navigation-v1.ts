@@ -55,7 +55,7 @@ const hashOf = (url: string) => {
 };
 const allowLeaving = () => allowDraftNavigationV1() || window.confirm(DISCARD_DRAFT_PROMPT_V1);
 /**
- * A move the Centro makes by itself to another address (a search result) asks the open edits once,
+ * A move the Centro makes by itself to another address (a section link) asks the open edits once,
  * before the address changes: refusing leaves the address and the history as they are.
  */
 export function allowLeavingToV1(href: string): boolean {

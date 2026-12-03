@@ -286,20 +286,6 @@ export function ShellSidebarV3({
   );
 }
 
-/** The name of the open area, for the bar of the site. */
-export function ShellAreaNameV1({
-  route,
-  section,
-  modules,
-}: Readonly<{
-  route: PlatformRoute;
-  section: string;
-  modules: CoreModuleContract[];
-}>) {
-  const area = mainNavigationAreasV1(modules, route, section).find((module) => module.open);
-  return area ? <span className="shell-path__area">{area.name}</span> : null;
-}
-
 /** Route navigation retains the tab appearance without dangling tab-panel relationships. */
 export function ShellSectionTabsV1({
   route,
