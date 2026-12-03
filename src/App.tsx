@@ -18,7 +18,6 @@ import {
 } from '../shared/platform-contract';
 import {
   mainNavigationAreasV1,
-  ShellAreaNameV1,
   ShellSectionTabsV1,
   ShellSidebarV3,
   serviceSectionFromHashV2,
@@ -433,7 +432,6 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
           >
             <BrandMark compact />
           </a>
-          <ShellAreaNameV1 route={route} section={section} modules={modules} />
         </div>
         <div className="shell-tools">
           <form ref={logoutFormRef} method="post" action="/auth/logout" className="hidden" />
