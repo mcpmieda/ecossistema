@@ -117,8 +117,11 @@ async function mayWriteV1(
   );
 }
 
-/** The signed-in reader of the Pages session; a missing or refused one is denied (401 or 403).
- * Only the image and the avatars are read with the view areas. */
+/** The image and the avatars are read with the view areas; the rest keep the photo areas. */
+const areasForV1 = (path: string) =>
+  path === paths.image || path === paths.avatars ? PHOTO_VIEW_AREAS_V1 : PHOTO_AREAS_V1;
+
+/** The signed-in reader of the Pages session; a missing or refused one is denied (401 or 403). */
 async function requirePagesContextV1(
   request: Request,
   env: RuntimeEnv,
@@ -266,7 +269,7 @@ export async function servePhotoRuntimeV1(
     return json({ state: 'not-found', traceId }, 404);
   if (!requestAllowed(request, env, image)) return json({ state: 'forbidden', traceId }, 403);
   const write = editPath || path === paths.open || path === paths.recover;
-  const areas = image || path === paths.avatars ? PHOTO_VIEW_AREAS_V1 : PHOTO_AREAS_V1;
+  const areas = areasForV1(path);
   let connection: Awaited<ReturnType<typeof openPhotoDatabaseV1>> | undefined;
   try {
     // Authenticate before opening a database connection or receiving any image bytes.
