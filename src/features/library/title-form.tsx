@@ -16,6 +16,72 @@ import { dataUrlBlob, photoUrl, uploadPhoto } from './files';
 import { readsBarcodes, Scanner } from './scanner';
 import { Choice, Field, Problem, useConfirm, useLibrary } from './ui';
 
+/** A subject registered without leaving the book: its name and the code its labels carry. */
+function NewSubject({ onDone }: Readonly<{ onDone: (id: number | null) => void }>) {
+  const { changed } = useLibrary();
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setProblem(null);
+    setBusy(true);
+    try {
+      const { id } = await api<{ id: number }>('lists/subjects', { body: { name, code } });
+      changed();
+      onDone(id);
+    } catch (error) {
+      setProblem(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal.Backdrop isOpen onOpenChange={(open) => !open && !busy && onDone(null)}>
+      <Modal.Container size="sm" placement="center">
+        <Modal.Dialog aria-label="Nova matéria">
+          <Modal.CloseTrigger aria-label="Fechar" />
+          <Modal.Header>
+            <Modal.Heading>Nova matéria</Modal.Heading>
+          </Modal.Header>
+          <Modal.Body className="grid gap-2">
+            <form
+              className="lib-form__row"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void save();
+              }}
+            >
+              <Field label="Nome" value={name} onChange={setName} className="flex-1" autoFocus />
+              <Field
+                label="Sigla"
+                value={code}
+                onChange={(value) => setCode(value.toUpperCase())}
+                className="lib-form__qty"
+              />
+            </form>
+            <p className="text-xs text-muted">A sigla vai na etiqueta do didático: MAT7-0042.</p>
+            <Problem message={problem} />
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="secondary" isDisabled={busy} onPress={() => onDone(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              isPending={busy}
+              isDisabled={!name.trim() || !code.trim()}
+              onPress={() => void save()}
+            >
+              Salvar
+            </Button>
+          </Modal.Footer>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
+  );
+}
+
 /** The registered series, as choices. */
 export const gradeItems = (grades: readonly number[]) =>
   grades.map((grade) => ({ id: grade, name: gradeName(grade) }));
@@ -158,6 +224,7 @@ function useCreateTitle() {
   // A cover just taken or picked, being cut before it is used.
   const [cropping, setCropping] = useState<Blob | null>(null);
   const [bigCover, setBigCover] = useState(false);
+  const [newSubject, setNewSubject] = useState(false);
   const cycleEnd = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -357,6 +424,8 @@ function useCreateTitle() {
                   }))}
                   value={draft.subjectId}
                   onChange={(value) => set({ subjectId: value ? Number(value) : null })}
+                  create="Cadastrar matéria"
+                  onCreate={() => setNewSubject(true)}
                   className="lib-form__subject"
                   // The labels already carry them.
                   isDisabled={Boolean(title)}
@@ -584,6 +653,14 @@ function useCreateTitle() {
         onClose={() => setBarcode(false)}
         onCode={(isbn) => void lookup(isbn)}
       />
+      {newSubject && (
+        <NewSubject
+          onDone={(id) => {
+            setNewSubject(false);
+            if (id) set({ subjectId: id });
+          }}
+        />
+      )}
       {bigCover && shownCover && (
         <Modal.Backdrop isOpen onOpenChange={(open) => !open && setBigCover(false)}>
           <Modal.Container size="sm" placement="center">

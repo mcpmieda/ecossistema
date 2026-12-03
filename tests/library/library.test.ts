@@ -618,4 +618,12 @@ describe('Biblioteca', () => {
       [3, 3],
     ]);
   });
+
+  it('a matéria cadastrada na hora volta com o número, para já ficar escolhida', async () => {
+    const { id } = await json<{ id: number }>(
+      call('lists/subjects', { body: { name: 'ROBÓTICA', code: 'rob' } }),
+    );
+    const { subjects } = await json<{ subjects: { id: number; code?: string }[] }>(call('lists'));
+    expect(subjects.find((item) => item.id === id)?.code).toBe('ROB');
+  });
 });
