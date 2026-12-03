@@ -82,6 +82,7 @@ export const YEAR = '(SELECT max(ano) FROM gradebook.turma)';
  */
 export const STUDENTS = `students AS (
   SELECT DISTINCT ON (a.student_uid) a.student_uid AS uid, a.nome AS name, t.nome AS class_name,
+    a.id AS aluno_id, a.ano AS year,
     t.id AS class_id, t.etapa AS grade, v.numero AS number,
     (a.ano < ${YEAR} OR coalesce(v.situacao, 0) IN (3, 4, 5)) AS left_school
   FROM gradebook.aluno a

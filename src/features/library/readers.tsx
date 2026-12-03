@@ -8,6 +8,7 @@ import {
   type PersonRef,
   type ReaderDetail,
 } from '../../../shared/library/library';
+import { LinkedStudentPhotoAvatarV1 } from '../student-photos/linked-student-photo-avatar-v1';
 import { api, errorText, useLoad } from './api';
 import { LendBox, PersonSearch, ReturnBox } from './circulation';
 import { Scanner } from './scanner';
@@ -229,6 +230,19 @@ export function ReaderDrawer({
     <Panel
       title={
         <span className="flex flex-wrap items-center gap-2">
+          {data.photo && (
+            <LinkedStudentPhotoAvatarV1
+              decorative
+              size="lg"
+              loading="eager"
+              studentUid={person.id}
+              subject={{
+                source: 'gradebook',
+                academicYear: data.photo.year,
+                studentIds: [data.photo.studentId],
+              }}
+            />
+          )}
           {data.name}
           <span className="text-sm font-normal text-muted">{data.group}</span>
           {data.left && (

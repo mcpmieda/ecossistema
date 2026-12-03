@@ -91,16 +91,20 @@ export async function readerDetail(
   env: RuntimeEnv,
   person: PersonRef,
 ): Promise<ReaderDetail> {
-  let reader: Reader;
+  let reader: Reader & Pick<ReaderDetail, 'photo'>;
   if (person.type === 'student') {
     const row = await one(
       db,
-      `WITH ${STUDENTS} SELECT uid::text AS uid, name, class_name, left_school::int AS left_school
-       FROM students WHERE uid = $1::uuid`,
+      `WITH ${STUDENTS} SELECT uid::text AS uid, name, class_name, left_school::int AS left_school,
+         aluno_id, year FROM students WHERE uid = $1::uuid`,
       [person.id],
     );
     if (!row) throw new Refusal(404, 'Aluno não encontrado na Relação.');
-    reader = student(row);
+    // The photo is the one the Painel do Aluno shows, read by the student's row in the Relação.
+    reader = {
+      ...student(row),
+      photo: { year: Number(row.year), studentId: Number(row.aluno_id) },
+    };
   } else {
     const staff = await teachers(env);
     const teacher = staff?.find((item) => item.id === person.id);
