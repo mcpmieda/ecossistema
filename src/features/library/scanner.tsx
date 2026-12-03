@@ -77,6 +77,9 @@ export function Scanner({
       video.current.srcObject = stream;
       await video.current.play();
       setLive(true);
+      // Close up, the phone may open its wide (0.6) lens, which does not focus: as in the Portal's
+      // reader, a 1.5 zoom moves to the main lens and the label is read from where it focuses.
+      void camera.zoomForDistance();
       const Native = NativeDetector();
       const native = Native ? new Native({ formats: [barcode ? 'ean_13' : 'qr_code'] }) : null;
       if (barcode && !native) {
