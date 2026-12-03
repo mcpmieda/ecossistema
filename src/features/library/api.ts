@@ -52,8 +52,33 @@ export async function api<T = unknown>(
   return value as T;
 }
 
+/** Only the Biblioteca's own messages are shown; a browser's (in English) is not. */
 export const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : 'Algo deu errado. Tente de novo.';
+  error instanceof LibraryError ? error.message : 'Algo deu errado. Tente de novo.';
+
+/** What a search box finds, asked a moment after the typing stops; an older answer never wins. */
+export function useSearch<T>(path: string | null) {
+  const [state, setState] = useState<{ path: string; data: T | null } | null>(null);
+  useEffect(() => {
+    if (path === null) return;
+    let live = true;
+    const timer = window.setTimeout(() => {
+      api<T>(path).then(
+        (data) => live && setState({ path, data }),
+        () => live && setState({ path, data: null }),
+      );
+    }, 250);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [path]);
+  return {
+    data: path === null ? null : (state?.data ?? null),
+    /** The answer is for what is typed now. */
+    current: path !== null && state?.path === path,
+  };
+}
 
 /** Reads a path (null: nothing yet) and reads it again when `version` changes. */
 export function useLoad<T>(path: string | null, version = 0) {

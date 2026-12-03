@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, SearchField } from '@heroui/react';
 import {
   isWorse,
@@ -6,7 +6,7 @@ import {
   type PersonRef,
   type Reader,
 } from '../../../shared/library/library';
-import { api, errorText, LibraryError } from './api';
+import { api, errorText, LibraryError, useSearch } from './api';
 import { uploadPhoto } from './files';
 import { PhotoPick } from './title-form';
 import { ConditionPicker, Field, Problem, todayIso, useConfirm, useLibrary, Warning } from './ui';
@@ -17,18 +17,12 @@ export function PersonSearch({
   teachers = true,
 }: Readonly<{ onPick: (reader: Reader) => void; teachers?: boolean }>) {
   const [text, setText] = useState('');
-  const [found, setFound] = useState<Reader[]>([]);
-  useEffect(() => {
-    if (text.trim().length < 2) return setFound([]);
-    const timer = window.setTimeout(() => {
-      api<Reader[]>('people?q=' + encodeURIComponent(text)).then(
-        (list) =>
-          setFound(teachers ? list : list.filter((reader) => reader.person.type === 'student')),
-        () => setFound([]),
-      );
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [text, teachers]);
+  const search = useSearch<Reader[]>(
+    text.trim().length < 2 ? null : 'people?q=' + encodeURIComponent(text.trim()),
+  );
+  const found = (search.data ?? []).filter(
+    (reader) => teachers || reader.person.type === 'student',
+  );
   return (
     <div className="grid gap-1">
       <SearchField aria-label="Nome do leitor" value={text} onChange={setText} autoFocus>
@@ -69,6 +63,7 @@ export function useLend() {
     copyIds: number[];
     dueOn?: string | null;
     note?: string;
+    condition?: Condition | null;
   }): Promise<boolean> => {
     try {
       await api('lend', { body: input });
@@ -102,11 +97,14 @@ export function useLend() {
 export function LendBox({
   copyIds,
   literary,
+  stateless = false,
   onDone,
   person,
 }: Readonly<{
   copyIds: number[];
   literary: boolean;
+  /** A copy has no state yet: it is asked now (optional). */
+  stateless?: boolean;
   onDone: () => void;
   /** Already chosen (the reader's own page). */
   person?: Reader;
@@ -114,6 +112,7 @@ export function LendBox({
   const [reader, setReader] = useState<Reader | null>(person ?? null);
   const [dueOn, setDueOn] = useState('');
   const [note, setNote] = useState('');
+  const [condition, setCondition] = useState<Condition | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { lend, dialog } = useLend();
@@ -128,6 +127,7 @@ export function LendBox({
           copyIds,
           dueOn: literary ? dueOn : null,
           note: note || undefined,
+          condition,
         })
       )
         onDone();
@@ -152,6 +152,12 @@ export function LendBox({
         <PersonSearch onPick={setReader} teachers={literary} />
       )}
       {reader?.left && <Warning>Este leitor saiu da escola.</Warning>}
+      {stateless && (
+        <>
+          <span className="lib-label">Estado do livro</span>
+          <ConditionPicker value={condition} onChange={setCondition} label="Estado do livro" />
+        </>
+      )}
       {literary && (
         <div className="lib-form__row">
           <Field
@@ -205,10 +211,14 @@ export function ReturnBox({
   /** The return is saved but its photo is not: only the photo is sent again. */
   const [photoLoan, setPhotoLoan] = useState<number | null>(null);
   const worse = isWorse(before, condition) || asked;
+  const finish = () => {
+    changed();
+    onDone();
+  };
   const sendPhoto = async (loanId: number) => {
     try {
       await uploadPhoto(photo!, titleId!, { loanId });
-      onDone();
+      finish();
     } catch (error) {
       setPhotoLoan(loanId);
       setProblem('Devolução feita. A foto não foi enviada: ' + errorText(error));
@@ -222,9 +232,8 @@ export function ReturnBox({
       const { loanIds } = await api<{ loanIds: number[] }>('return', {
         body: { copyIds, condition, note: note || undefined },
       });
-      changed();
       if (photo && titleId && loanIds[0]) await sendPhoto(loanIds[0]);
-      else onDone();
+      else finish();
     } catch (error) {
       // The server knows each copy's state; it asks for the sentence when one came back worse.
       if (error instanceof LibraryError && error.extra.needsNote) setAsked(true);
@@ -236,11 +245,12 @@ export function ReturnBox({
   return (
     <div className="lib-box">
       {children}
+      <span className="lib-label">Estado em que voltou</span>
       <ConditionPicker value={condition} onChange={setCondition} label="Estado em que voltou" />
       {(worse || note) && (
         <Field label="O que aconteceu? (curto)" value={note} onChange={setNote} autoFocus={worse} />
       )}
-      {condition === 'ruim' && <Warning>Livro RUIM: tire uma foto.</Warning>}
+      {condition === 'ruim' && titleId && <Warning>Livro RUIM: tire uma foto.</Warning>}
       {titleId && (
         <div className="flex items-center gap-2">
           <PhotoPick onPick={setPhoto} />
@@ -263,7 +273,7 @@ export function ReturnBox({
           </Button>
         )}
         {photoLoan !== null && (
-          <Button variant="ghost" onPress={onDone}>
+          <Button variant="ghost" onPress={finish}>
             Seguir sem a foto
           </Button>
         )}

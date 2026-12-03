@@ -166,7 +166,12 @@ const REPORTS: Record<string, (from: string, to: string) => [string, Param[]]> =
   ],
   local: () => [
     `WITH ${PLACES} ` +
-      STOCK('Local', "coalesce(p.path, 'SEM LOCAL')", 'LEFT JOIN places p ON p.id = t.place_id'),
+      STOCK(
+        'Local',
+        "coalesce(p.path, 'SEM LOCAL')",
+        // A copy kept in a place of its own counts there.
+        'LEFT JOIN places p ON p.id = coalesce(c.place_id, t.place_id)',
+      ),
     [],
   ],
   situacao: () => [

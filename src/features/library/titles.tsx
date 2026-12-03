@@ -11,13 +11,14 @@ import {
 import { BookOpen, Pencil, Plus, Printer, Star, Trash2, Zap } from 'lucide-react';
 import {
   CONDITION_LABELS,
+  STATUSES,
   statusLabel,
   type CopyRow,
   type Kind,
   type TitleDetail,
   type TitleRow,
 } from '../../../shared/library/library';
-import { api, errorText, useLoad } from './api';
+import { api, useLoad } from './api';
 import { printLabels, uploadPhoto } from './files';
 import { DataTable } from './table';
 import { GRADES, PhotoPick, QuickRegister, TitleForm } from './title-form';
@@ -32,6 +33,7 @@ import {
   plural,
   Problem,
   StatusChip,
+  useAction,
   useConfirm,
   useLibrary,
 } from './ui';
@@ -49,33 +51,6 @@ function whereIs(copy: CopyRow): string {
   return copy.holder.name + group + due;
 }
 const codeOf = (title: TitleRow) => (title.kind === 'did' ? `${title.subject}${title.grade}` : '');
-
-/** Runs an action, reports its result or refusal and refreshes everything that shows books. */
-function useAction() {
-  const { changed } = useLibrary();
-  const [problem, setProblem] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const run = async (work: () => Promise<unknown>, result?: string) => {
-    setProblem(null);
-    setDone(null);
-    setBusy(true);
-    try {
-      await work();
-      changed();
-      setDone(result ?? null);
-      // The result is read and goes, so it never describes an older choice.
-      if (result) window.setTimeout(() => setDone((now) => (now === result ? null : now)), 4000);
-      return true;
-    } catch (error) {
-      setProblem(errorText(error));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { problem, done, busy, run };
-}
 
 /** Cards or table, as last chosen in this browser. */
 function useView(kind: Kind) {
@@ -165,7 +140,7 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
               />
               <Choice
                 label="Situação"
-                items={(['disponivel', 'emprestado', 'sumiu', 'perdido'] as const).map((id) => ({
+                items={STATUSES.map((id) => ({
                   id,
                   name: statusLabel(id, kind),
                 }))}

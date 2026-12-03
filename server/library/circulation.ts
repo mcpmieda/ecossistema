@@ -45,7 +45,14 @@ const closeLoan = (db: Tx, loanId: number, actor: string) =>
  * someone else is refused with that person's name, unless the librarian confirmed: then it is
  * returned first. A copy that had "sumiu" is evidently back.
  */
-type LendInput = { copyIds: number[]; dueOn?: string | null; note?: string; replace?: boolean };
+type LendInput = {
+  copyIds: number[];
+  dueOn?: string | null;
+  note?: string;
+  replace?: boolean;
+  /** The state of a copy that has none yet, seen when it goes out. */
+  condition?: Condition | null;
+};
 
 /** The refusals before a loan: missing books, textbooks to a teacher, the date, someone else's book. */
 function checkLend(copies: Locked[], input: LendInput, borrower: Borrower) {
@@ -76,7 +83,23 @@ export async function lend(
     const copies = await lockCopies(tx, input.copyIds, borrower);
     checkLend(copies, input, borrower);
     for (const copy of copies) {
-      if (copy.same === 1 && copy.loan_id !== null) continue;
+      if (input.condition)
+        await tx.executeNative(
+          'UPDATE library.copy SET condition = $2 WHERE id = $1 AND condition IS NULL',
+          [copy.id, input.condition],
+        );
+      if (copy.same === 1 && copy.loan_id !== null) {
+        // Already with this reader: the new date holds, and a lost copy is with the reader again.
+        await tx.executeNative(
+          'UPDATE library.loan SET due_on = coalesce($2, due_on) WHERE id = $1',
+          [copy.loan_id, copy.kind === 'lit' ? input.dueOn! : null],
+        );
+        await tx.executeNative(
+          "UPDATE library.copy SET status = 'emprestado' WHERE id = $1 AND status = 'perdido'",
+          [copy.id],
+        );
+        continue;
+      }
       if (copy.loan_id !== null) await closeLoan(tx, Number(copy.loan_id), actor);
       await tx.executeNative(
         `INSERT INTO library.loan (copy_id, student_uid, teacher_oid, teacher_name, out_on, due_on, note, out_by)
@@ -101,7 +124,8 @@ export async function lend(
 
 /**
  * Returns copies. A worse state than the copy had asks for a short sentence, kept in the loan with
- * who returned it. Returns the closed loans, for a return photo.
+ * who returned it. A lost copy stays lost: it leaves only as found or replaced. Returns the closed
+ * loans, for a return photo.
  */
 export async function giveBack(
   db: Db,
@@ -109,7 +133,9 @@ export async function giveBack(
   actor: string,
 ): Promise<{ loanIds: number[] }> {
   return db.transaction(async (tx) => {
-    const copies = (await lockCopies(tx, input.copyIds)).filter((copy) => copy.loan_id !== null);
+    const copies = (await lockCopies(tx, input.copyIds)).filter(
+      (copy) => copy.loan_id !== null && copy.status !== 'perdido',
+    );
     const condition = input.condition ?? null;
     if (!input.note && copies.some((copy) => isWorse(copy.condition, condition)))
       throw new Refusal(
@@ -119,8 +145,10 @@ export async function giveBack(
       );
     for (const copy of copies) {
       await tx.executeNative(
+        // The sentence goes after the note written when the book went out.
         `UPDATE library.loan SET returned_on = $2, return_condition = $3, in_by = $4,
-           note = coalesce($5, note) WHERE id = $1`,
+           note = CASE WHEN $5::text IS NULL THEN note WHEN note IS NULL THEN $5
+             ELSE left(note || ' · ' || $5, 300) END WHERE id = $1`,
         // No state given: the copy came back as it was, and the history says so.
         [copy.loan_id, today(), condition ?? copy.condition, actor, input.note || null],
       );
@@ -198,11 +226,12 @@ export async function applyInventory(
   input: { found: { id: number; condition: Condition | null }[]; missing: number[] },
 ): Promise<void> {
   await db.transaction(async (tx) => {
-    for (const copy of input.found)
+    if (input.found.length)
       await tx.executeNative(
-        `UPDATE library.copy SET condition = coalesce($2, condition),
-           status = CASE WHEN status = 'sumiu' THEN 'disponivel' ELSE status END WHERE id = $1`,
-        [copy.id, copy.condition],
+        `UPDATE library.copy c SET condition = coalesce(f.condition, c.condition),
+           status = CASE WHEN c.status = 'sumiu' THEN 'disponivel' ELSE c.status END
+         FROM jsonb_to_recordset($1::jsonb) AS f(id int, condition text) WHERE c.id = f.id`,
+        [JSON.stringify(input.found)],
       );
     if (input.missing.length)
       await tx.executeNative(

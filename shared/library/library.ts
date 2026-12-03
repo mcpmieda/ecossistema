@@ -48,17 +48,26 @@ export function codeFromScan(value: string): string | null {
   return `${letters}${grade}-${String(seq).padStart(lit ? 5 : 4, '0')}`;
 }
 
-/** A typed code in a search: one copy ("mat742"), a subject's grade ("mat7") or a number ("42"). */
+/**
+ * A typed code in a search: the copy it names ("mat742" is MAT7-0042), a subject's grade ("mat7")
+ * and the number in any grade ("mat42" is nº 42 of any MAT; "42" of any book). Null for words.
+ */
 export function codeSearch(
   query: string,
-): { column: 'code' | 'prefix'; value: string } | { column: 'seq'; value: number } | null {
-  const code = codeFromScan(query);
-  if (code) return { column: 'code', value: code };
+): { code: string | null; prefix: string | null; letters: string; seq: number | null } | null {
   const text = plain(query);
-  if (/^[A-Z]{2,5}\d{1,2}$/u.test(text) && !text.startsWith('LIT'))
-    return { column: 'prefix', value: text };
-  if (/^\d{1,6}$/u.test(text)) return { column: 'seq', value: Number(text) };
-  return null;
+  const code = codeFromScan(text);
+  const match = /^([A-Z]{2,5})?(\d{1,6})$/u.exec(text);
+  if (!match) return code ? { code, prefix: null, letters: '', seq: null } : null;
+  const [, letters = '', digits = ''] = match;
+  const number = Number(digits);
+  return {
+    code,
+    prefix: letters && letters !== 'LIT' && number >= 1 && number <= 12 ? letters + digits : null,
+    letters,
+    // One digit after a subject is its grade, not a number.
+    seq: !letters || letters === 'LIT' || digits.length > 1 ? number || null : null,
+  };
 }
 
 /** Short typed fields are kept in capitals (title, author, publisher, place, genre). */
@@ -120,6 +129,8 @@ export const lendInput = z
     note: z.string().trim().max(300).optional(),
     /** Confirmed: a copy still with someone is returned first and handed over. */
     replace: z.boolean().optional(),
+    /** The state of a copy that has none yet. */
+    condition: condition.nullable().optional(),
   })
   .strict();
 export const returnInput = z

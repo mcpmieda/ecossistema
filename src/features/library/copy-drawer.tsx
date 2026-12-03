@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Chip } from '@heroui/react';
 import { CONDITION_LABELS, type CopyDetail } from '../../../shared/library/library';
-import { api, errorText, useLoad } from './api';
+import { api, useLoad } from './api';
 import { LendBox, ReturnBox } from './circulation';
 import { printLabels } from './files';
 import {
@@ -13,30 +13,21 @@ import {
   Problem,
   StatusChip,
   todayIso,
+  useAction,
   useConfirm,
   useLibrary,
 } from './ui';
 
 /** A scanned or typed copy: who has it and the one action that fits now. */
 export function CopyDrawer({ code, onClose }: Readonly<{ code: string; onClose: () => void }>) {
-  const { version, changed, openTitle, openReader } = useLibrary();
+  const { version, openTitle, openReader } = useLibrary();
   const { data, error } = useLoad<CopyDetail>('copies/' + encodeURIComponent(code), version);
   const [mode, setMode] = useState<'return' | 'renew' | null>(null);
   const [dueOn, setDueOn] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const action = useAction();
   const [dialog, confirm] = useConfirm();
   const run = async (work: () => Promise<unknown>, result?: string) => {
-    setProblem(null);
-    setDone(null);
-    try {
-      await work();
-      changed();
-      setMode(null);
-      setDone(result ?? null);
-    } catch (error_) {
-      setProblem(errorText(error_));
-    }
+    if (await action.run(work, result)) setMode(null);
   };
   if (!data)
     return (
@@ -194,10 +185,16 @@ export function CopyDrawer({ code, onClose }: Readonly<{ code: string; onClose: 
         </Button>
       )}
       {!holder && data.status !== 'sumiu' && (
-        <LendBox key={version} copyIds={[data.id]} literary={lit} onDone={() => undefined} />
+        <LendBox
+          key={version}
+          copyIds={[data.id]}
+          literary={lit}
+          stateless={data.condition === null}
+          onDone={() => undefined}
+        />
       )}
-      <Problem message={problem} />
-      <Done message={done} />
+      <Problem message={action.problem} />
+      <Done message={action.done} />
 
       {data.history.length > 0 && (
         <section>

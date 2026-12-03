@@ -47,9 +47,12 @@ export function DataTable<T>({
           aria-label={label}
           selectionMode={onSelect ? 'multiple' : 'none'}
           selectedKeys={selected}
-          onSelectionChange={(keys) =>
-            onSelect?.(keys === 'all' ? new Set(keyed.keys()) : new Set([...keys].map(String)))
-          }
+          onSelectionChange={(keys) => {
+            // Rows marked in another table of the same panel stay marked.
+            const mine = keys === 'all' ? [...keyed.keys()] : [...keys].map(String);
+            const others = [...(selected ?? [])].filter((key) => !keyed.has(key));
+            onSelect?.(new Set([...others, ...mine]));
+          }}
           onRowAction={onOpen ? (key) => onOpen(keyed.get(String(key))!) : undefined}
         >
           <Table.Header>

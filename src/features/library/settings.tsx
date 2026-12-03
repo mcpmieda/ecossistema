@@ -8,7 +8,7 @@ import { Choice, Field, Problem, useConfirm, useLibrary } from './ui';
 type ListName = 'subjects' | 'places' | 'genres';
 const LISTS: { id: ListName; title: string; hint: string }[] = [
   { id: 'subjects', title: 'Matérias', hint: 'A sigla vai na etiqueta do didático: MAT7-0042.' },
-  { id: 'places', title: 'Locais', hint: 'Ex.: BIBLIOTECA > ESTANTE 3 > PRATELEIRA 2.' },
+  { id: 'places', title: 'Locais', hint: '' },
   { id: 'genres', title: 'Gêneros', hint: '' },
 ];
 

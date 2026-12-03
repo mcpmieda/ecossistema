@@ -65,12 +65,15 @@ export function InventorySection() {
       ...all,
       [id]: { found: true, condition: all[id]?.condition ?? null, ...patch },
     }));
-  // The state for every book found that has none chosen yet; a state chosen on a row stays.
+  // The whole column is found in that state, except a state chosen on a row or a book unticked.
   const column = (condition: Condition) =>
     update((all) => {
       const next = { ...all };
-      for (const [id, entry] of Object.entries(all))
-        if (entry.found && !entry.condition) next[Number(id)] = { found: true, condition };
+      for (const item of items) {
+        const entry = all[item.id];
+        if (!item.out && entry?.found !== false && !entry?.condition)
+          next[item.id] = { found: true, condition };
+      }
       return next;
     });
   const notFound = items.filter((item) => !item.out && !marks[item.id]?.found);
@@ -80,8 +83,12 @@ export function InventorySection() {
     try {
       await api('inventory', {
         body: {
+          // Only what changes: a state chosen, or a book that had "sumiu" and is here.
           found: items
-            .filter((item) => marks[item.id]?.found)
+            .filter(
+              (item) =>
+                marks[item.id]?.found && (marks[item.id]!.condition || item.status === 'sumiu'),
+            )
             .map((item) => ({ id: item.id, condition: marks[item.id]!.condition })),
           missing: [...missing],
         },
@@ -178,7 +185,7 @@ export function InventorySection() {
               <span>Achei</span>
               <span>Livro</span>
               <span className="lib-check__all">
-                Achados:
+                Todos:
                 {CONDITIONS.map((condition) => (
                   <Button
                     key={condition}

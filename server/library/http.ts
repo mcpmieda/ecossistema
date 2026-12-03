@@ -7,6 +7,7 @@ import {
   nameInput,
   person,
   returnInput,
+  STATUSES,
   titleInput,
 } from '../../shared/library/library';
 import { capabilitiesForSession, requireCapability } from '../auth/capabilities';
@@ -24,7 +25,7 @@ import {
 } from '../http/security';
 import * as catalog from './catalog';
 import * as circulation from './circulation';
-import { Refusal, withDb, type Db } from './db';
+import { one, Refusal, STUDENTS, withDb, type Db } from './db';
 import * as people from './people';
 import * as photos from './photos';
 import { overview, report } from './reports';
@@ -58,8 +59,13 @@ const listName = (context: Context) => {
 /** Who borrows: a student in the Relação or a member of the PROFESSORES group. */
 async function borrower(context: Context, ref: z.output<typeof person>) {
   if (ref.type === 'student') {
-    // A lasting identity alone is not enough: without the Relação there is no reader page.
-    await people.readerDetail(context.db, context.env, ref);
+    // A lasting identity alone is not enough: the student must be in the Relação.
+    const known = await one(
+      context.db,
+      `WITH ${STUDENTS} SELECT 1 FROM students WHERE uid = $1::uuid`,
+      [ref.id],
+    );
+    if (!known) throw new Refusal(404, 'Aluno não encontrado na Relação.');
     return { studentUid: ref.id, teacherOid: null, teacherName: null };
   }
   const teacher = (await people.teachers(context.env))?.find((item) => item.id === ref.id);
@@ -91,7 +97,7 @@ const ROUTES: [string, RegExp, Handler][] = [
         q: query(c, 'q').trim() || undefined,
         genre: numberQuery(c, 'genre'),
         place: numberQuery(c, 'place'),
-        status: ['disponivel', 'emprestado', 'sumiu', 'perdido'].includes(query(c, 'status'))
+        status: (STATUSES as readonly string[]).includes(query(c, 'status'))
           ? query(c, 'status')
           : undefined,
       }),
@@ -160,13 +166,16 @@ const ROUTES: [string, RegExp, Handler][] = [
     'POST',
     /^copies\/delete$/u,
     async (c) =>
-      catalog.deleteCopies(
-        c.db,
-        (
-          await c.body(
-            z.object({ copyIds: z.array(z.number().int().positive()).min(1).max(1000) }).strict(),
-          )
-        ).copyIds,
+      photos.removeFiles(
+        c.env,
+        await catalog.deleteCopies(
+          c.db,
+          (
+            await c.body(
+              z.object({ copyIds: z.array(z.number().int().positive()).min(1).max(1000) }).strict(),
+            )
+          ).copyIds,
+        ),
       ),
   ],
   [

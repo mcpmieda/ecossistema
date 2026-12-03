@@ -109,7 +109,9 @@ function ClassWork() {
       setProblem(errorText(error_));
     }
   };
-  const allBooks = students.flatMap((item) => item.books);
+  const allBooks = students
+    .flatMap((item) => item.books)
+    .filter((book) => book.status !== 'perdido');
   const tick = (copyId: number, on: boolean) =>
     setMarked((all) => {
       const next = new Set(all);
@@ -222,21 +224,27 @@ function ClassWork() {
                   // Returning: every copy the student has, kit or not, can be ticked.
                   <span className="lib-class__all">
                     {item.books.length === 0 && <span className="text-muted">—</span>}
-                    {item.books.map((book) => (
-                      <Checkbox
-                        key={book.copyId}
-                        aria-label={`Devolver ${book.code}`}
-                        isSelected={marked.has(book.copyId)}
-                        onChange={(on) => tick(book.copyId, on)}
-                      >
-                        <Checkbox.Content>
-                          <Checkbox.Control>
-                            <Checkbox.Indicator />
-                          </Checkbox.Control>
-                          <span className="lib-code text-xs">{book.code}</span>
-                        </Checkbox.Content>
-                      </Checkbox>
-                    ))}
+                    {item.books.map((book) =>
+                      book.status === 'perdido' ? (
+                        <Chip key={book.copyId} size="sm" variant="soft" color="danger">
+                          {book.code} PERDIDO
+                        </Chip>
+                      ) : (
+                        <Checkbox
+                          key={book.copyId}
+                          aria-label={`Devolver ${book.code}`}
+                          isSelected={marked.has(book.copyId)}
+                          onChange={(on) => tick(book.copyId, on)}
+                        >
+                          <Checkbox.Content>
+                            <Checkbox.Control>
+                              <Checkbox.Indicator />
+                            </Checkbox.Control>
+                            <span className="lib-code text-xs">{book.code}</span>
+                          </Checkbox.Content>
+                        </Checkbox>
+                      ),
+                    )}
                   </span>
                 ) : (
                   data.kit.map((title) => {

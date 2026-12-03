@@ -3,7 +3,7 @@ import { Button, SearchField } from '@heroui/react';
 import { ScanLine } from 'lucide-react';
 import type { CopyRow, PersonRef, Reader, TitleRow } from '../../../shared/library/library';
 import { codeFromScan } from '../../../shared/library/library';
-import { api } from './api';
+import { api, useSearch } from './api';
 import { CopyDrawer } from './copy-drawer';
 import { HomeSection } from './home';
 import { InventorySection } from './inventory';
@@ -93,24 +93,13 @@ export function LibraryPage({ section }: Readonly<{ section: string }>) {
 /** Books, codes and readers in one box; a code ("lit42", "mat742") opens the copy with Enter. */
 function QuickSearch() {
   const [text, setText] = useState('');
-  const [found, setFound] = useState<Found | null>(null);
   const [open, setOpen] = useState(true);
   const box = useRef<HTMLDivElement>(null);
   const { openCopy, openTitle, openReader } = useLibrary();
-
-  useEffect(() => {
-    if (text.trim().length < 2) return setFound(null);
-    const timer = window.setTimeout(() => {
-      api<Found>('search?q=' + encodeURIComponent(text)).then(
-        (value) => {
-          setFound(value);
-          setOpen(true);
-        },
-        () => setFound(null),
-      );
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [text]);
+  const search = useSearch<Found>(
+    text.trim().length < 2 ? null : 'search?q=' + encodeURIComponent(text.trim()),
+  );
+  const found = search.data;
 
   // A click anywhere else hides the results; back in the box they show again.
   useEffect(() => {
@@ -122,14 +111,15 @@ function QuickSearch() {
     return () => document.removeEventListener('pointerdown', outside);
   }, [found, open]);
 
-  const pick = (open: () => void) => {
-    open();
+  const pick = (show: () => void) => {
+    show();
     setText('');
-    setFound(null);
   };
+  // Enter opens only what the answer for this text holds; before it arrives, a typed code.
+  const ready = search.current ? found : null;
   const only =
-    found && !found.copy && found.titles.length + found.people.length === 1
-      ? (found.titles[0] ?? found.people[0])
+    ready && ready.titles.length + ready.people.length === 1
+      ? (ready.titles[0] ?? ready.people[0])
       : null;
   return (
     <div className="lib-search" ref={box}>
@@ -137,12 +127,16 @@ function QuickSearch() {
         aria-label="Buscar livro, código ou leitor"
         onFocus={() => setOpen(true)}
         value={text}
-        onChange={setText}
+        onChange={(value) => {
+          setText(value);
+          setOpen(true);
+        }}
         onSubmit={() => {
           const code = codeFromScan(text);
-          if (code) pick(() => openCopy(code));
+          if (ready?.copy) pick(() => openCopy(ready.copy!.code));
           else if (only && 'person' in only) pick(() => openReader(only.person));
           else if (only) pick(() => openTitle(only.id));
+          else if (code && !ready) pick(() => openCopy(code));
         }}
       >
         <SearchField.Group>

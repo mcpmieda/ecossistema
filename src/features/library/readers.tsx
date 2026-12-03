@@ -22,6 +22,7 @@ import {
   Problem,
   StatusChip,
   todayIso,
+  useAction,
   useConfirm,
   useLibrary,
 } from './ui';
@@ -41,7 +42,7 @@ export function ReadersSection() {
   );
 }
 
-type Picked = { id: number; code: string; title: string; literary: boolean };
+type Picked = { id: number; code: string; title: string; literary: boolean; stateless: boolean };
 
 /** Books gathered by camera or typed code before lending them. */
 function GatherBooks({
@@ -68,6 +69,7 @@ function GatherBooks({
                 code: copy.code,
                 title: copy.title.name,
                 literary: copy.title.kind === 'lit',
+                stateless: copy.condition === null,
               },
             ],
       );
@@ -151,14 +153,13 @@ export function ReaderDrawer({
   person,
   onClose,
 }: Readonly<{ person: PersonRef; onClose: () => void }>) {
-  const { version, changed, openCopy } = useLibrary();
+  const { version, openCopy } = useLibrary();
   const { data, error } = useLoad<ReaderDetail>(`people/${person.type}/${person.id}`, version);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [mode, setMode] = useState<'return' | 'renew' | 'lend' | null>(null);
   const [books, setBooks] = useState<Picked[]>([]);
   const [dueOn, setDueOn] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const action = useAction();
   const [dialog, confirm] = useConfirm();
   if (!data)
     return (
@@ -169,17 +170,9 @@ export function ReaderDrawer({
   const open = data.open.filter((row) => selected.has(String(row.copyId)));
   const copyIds = open.map((row) => row.copyId);
   const run = async (work: () => Promise<unknown>, result?: string) => {
-    setProblem(null);
-    setDone(null);
-    try {
-      await work();
-      changed();
-      setSelected(new Set());
-      setMode(null);
-      setDone(result ?? null);
-    } catch (error_) {
-      setProblem(errorText(error_));
-    }
+    if (!(await action.run(work, result))) return;
+    setSelected(new Set());
+    setMode(null);
   };
   const section = (literary: boolean) => {
     const rows = data.open.filter((row) => (row.kind === 'lit') === literary);
@@ -302,7 +295,7 @@ export function ReaderDrawer({
           onDone={() => {
             setSelected(new Set());
             setMode(null);
-            setDone(`Devolvido: ${count}.`);
+            action.report(`Devolvido: ${count}.`);
           }}
           onCancel={() => setMode(null)}
         />
@@ -337,8 +330,8 @@ export function ReaderDrawer({
           </Button>
         </form>
       )}
-      <Problem message={problem} />
-      <Done message={done} />
+      <Problem message={action.problem} />
+      <Done message={action.done} />
 
       {mode === 'lend' ? (
         <div className="lib-box">
@@ -360,9 +353,10 @@ export function ReaderDrawer({
             <LendBox
               copyIds={books.map((book) => book.id)}
               literary={books.some((book) => book.literary)}
+              stateless={books.some((book) => book.stateless)}
               person={data}
               onDone={() => {
-                setDone(`Emprestado: ${plural(books.length, 'livro', 'livros')}.`);
+                action.report(`Emprestado: ${plural(books.length, 'livro', 'livros')}.`);
                 setBooks([]);
                 setMode(null);
               }}

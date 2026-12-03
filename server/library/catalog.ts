@@ -58,13 +58,22 @@ function searchCondition(query: string, next: number): [string, Param[]] {
     `t.isbn = $${next + 1}`,
   ];
   const params: Param[] = [`%${foldText(query)}%`, query.replaceAll(/\D/gu, '')];
-  const code = codeSearch(query);
-  if (code) {
-    clauses.push(
-      `EXISTS (SELECT 1 FROM library.copy c WHERE c.title_id = t.id AND c.${code.column} = $${next + 2})`,
+  const copy: string[] = [];
+  const add = (sql: string, ...values: Param[]) =>
+    copy.push(
+      sql.replaceAll('?', () => {
+        params.push(values.shift()!);
+        return `$${next + params.length - 1}`;
+      }),
     );
-    params.push(code.value);
-  }
+  const code = codeSearch(query);
+  if (code?.code) add('c.code = ?', code.code);
+  if (code?.prefix) add('c.prefix = ?', code.prefix);
+  if (code?.seq) add('c.prefix LIKE ? AND c.seq = ?', code.letters + '%', code.seq);
+  if (copy.length)
+    clauses.push(
+      `EXISTS (SELECT 1 FROM library.copy c WHERE c.title_id = t.id AND ((${copy.join(') OR (')})))`,
+    );
   return [`(${clauses.join(' OR ')})`, params];
 }
 
@@ -98,7 +107,7 @@ export async function listTitles(
   const found = await rows(
     db,
     `WITH ${PLACES} SELECT ${TITLE_COLUMNS} FROM ${TITLE_FROM}
-     WHERE ${where.join(' AND ')} ORDER BY t.grade NULLS FIRST, s.code NULLS FIRST, t.name LIMIT 400`,
+     WHERE ${where.join(' AND ')} ORDER BY t.grade NULLS FIRST, s.code NULLS FIRST, t.name`,
     params,
   );
   return found.map(titleRow);
@@ -130,7 +139,7 @@ export async function copyRows(db: Db, where: string, params: Param[]): Promise<
   }));
 }
 
-export const holderOf = (row: Row): Holder | null =>
+const holderOf = (row: Row): Holder | null =>
   row.loan_id === null || row.loan_id === undefined
     ? null
     : {
@@ -417,10 +426,18 @@ export async function deleteTitles(db: Db, ids: number[]): Promise<string[]> {
   });
 }
 
-export async function deleteCopies(db: Db, ids: number[]): Promise<void> {
-  await db.transaction(async (tx) => {
+/** Deletes copies with their history and return photos; returns the photo files to remove. */
+export async function deleteCopies(db: Db, ids: number[]): Promise<string[]> {
+  return db.transaction(async (tx) => {
     await refuseOpenLoans(tx, 'c.id', ids);
+    const photos = await rows<{ path: string }>(
+      tx,
+      `DELETE FROM library.photo WHERE loan_id IN
+         (SELECT id FROM library.loan WHERE copy_id = ANY($1::int[])) RETURNING path`,
+      [intArray(ids)],
+    );
     await tx.executeNative('DELETE FROM library.copy WHERE id = ANY($1::int[])', [intArray(ids)]);
+    return photos.map((photo) => photo.path);
   });
 }
 
@@ -524,6 +541,8 @@ async function saveSubject(db: Db, id: number | null, input: ListInput) {
 }
 
 async function savePlace(db: Db, id: number | null, input: ListInput) {
+  if (input.name.includes('>'))
+    throw new Refusal(400, 'Para pôr um local dentro de outro, use "Dentro de".');
   // From the new parent up: meeting the place itself there would close a circle.
   const circle =
     id &&

@@ -25,6 +25,7 @@ import {
   type Status,
 } from '../../../shared/library/library';
 import { schoolIsoDateV1 } from '../../../shared/locale-format-v1';
+import { errorText } from './api';
 
 /** What every part of the Biblioteca reaches: the detail panels, the lists and the refresh. */
 export type LibraryContextValue = {
@@ -48,6 +49,36 @@ export const todayIso = () => schoolIsoDateV1();
 /** "1 livro", "3 livros". */
 export const plural = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
+
+/** Runs an action: refreshes what shows books, and reports the refusal or, for a moment, the result. */
+export function useAction() {
+  const { changed } = useLibrary();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const report = (result: string | null) => {
+    setDone(result);
+    // The result is read and goes, so it never describes an older choice.
+    if (result) window.setTimeout(() => setDone((now) => (now === result ? null : now)), 4000);
+  };
+  const run = async (work: () => Promise<unknown>, result?: string) => {
+    setProblem(null);
+    setDone(null);
+    setBusy(true);
+    try {
+      await work();
+      changed();
+      report(result ?? null);
+      return true;
+    } catch (error) {
+      setProblem(errorText(error));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { problem, done, busy, run, report };
+}
 
 /** The result of an action over several books. */
 export function Done({ message }: Readonly<{ message?: string | null }>) {
@@ -152,6 +183,7 @@ export function Choice({
   onChange,
   empty,
   action = false,
+  isDisabled,
   className,
 }: Readonly<{
   label: string;
@@ -162,6 +194,7 @@ export function Choice({
   empty?: string;
   /** A menu that runs on each choice: its label is the button's text and nothing stays chosen. */
   action?: boolean;
+  isDisabled?: boolean;
   className?: string;
 }>) {
   const all = empty ? [{ id: '', name: empty }, ...items] : items;
@@ -171,6 +204,7 @@ export function Choice({
   return (
     <Select
       className={className}
+      isDisabled={isDisabled}
       placeholder={action ? label : 'Escolha'}
       selectedKey={selected}
       onSelectionChange={(key) => {

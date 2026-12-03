@@ -104,8 +104,14 @@ describe('códigos', () => {
     expect(codeFromScan('MAT7-10000')).toBe('MAT7-10000');
     expect(codeFromScan('mat7')).toBeNull();
     expect(codeFromScan('https://example.com/qualquer')).toBeNull();
-    expect(codeSearch('mat7')).toEqual({ column: 'prefix', value: 'MAT7' });
-    expect(codeSearch('42')).toEqual({ column: 'seq', value: 42 });
+    expect(codeSearch('mat7')).toEqual({ code: null, prefix: 'MAT7', letters: 'MAT', seq: null });
+    expect(codeSearch('mat42')).toEqual({
+      code: 'MAT4-0002',
+      prefix: null,
+      letters: 'MAT',
+      seq: 42,
+    });
+    expect(codeSearch('42')).toEqual({ code: null, prefix: null, letters: '', seq: 42 });
     expect(codeSearch('pequeno')).toBeNull();
   });
 });
@@ -250,6 +256,29 @@ describe('Biblioteca', () => {
       call(`lists/places/${room.id}`, { ...moved, body: { name: 'Sala', parentId: room.id } }),
       400,
     );
+    await json(call('lists/places', { body: { name: 'Sala > Estante 2' } }), 400);
+  });
+
+  it('pergunta o estado ao emprestar, guarda as duas anotações e renova pelo mesmo leitor', async () => {
+    const textbook = await copyId('MAT7-0002');
+    const ana = { type: 'student', id: UID(1) };
+    await json(call('lend', { body: { person: ana, copyIds: [textbook], condition: 'bom' } }));
+    expect((await json<{ condition: string }>(call('copies/MAT7-0002'))).condition).toBe('bom');
+    await json(call('return', { body: { copyIds: [textbook] } }));
+
+    const book = await copyId('LIT-00001');
+    const later = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10);
+    await json(
+      call('lend', {
+        body: { person: ana, copyIds: [book], dueOn: tomorrow(), note: 'capa solta' },
+      }),
+    );
+    await json(call('lend', { body: { person: ana, copyIds: [book], dueOn: later } }));
+    const lent = await json<{ holder: { dueOn: string } }>(call('copies/LIT-00001'));
+    expect(lent.holder.dueOn).toBe(later);
+    await json(call('return', { body: { copyIds: [book], condition: 'ruim', note: 'molhou' } }));
+    const back = await json<{ history: { note: string }[] }>(call('copies/LIT-00001'));
+    expect(back.history[0]!.note).toBe('capa solta · molhou');
   });
 
   it('não apaga o que está com alguém; perdido e encontrado', async () => {
@@ -259,6 +288,9 @@ describe('Biblioteca', () => {
     await json(call('copies/status', { body: { copyIds: [textbook], status: 'perdido' } }));
     const reader = await json<{ open: { status: string }[] }>(call(`people/student/${UID(2)}`));
     expect(reader.open.map((row) => row.status)).toEqual(['perdido']);
+    // The class return does not free a lost book: it leaves only as found or replaced.
+    await json(call('return', { body: { copyIds: [textbook] } }));
+    expect((await json<{ status: string }>(call('copies/MAT7-0001'))).status).toBe('perdido');
     await json(call('copies/status', { body: { copyIds: [textbook], status: 'found' } }));
     expect(
       (await json<{ status: string; holder: unknown }>(call('copies/MAT7-0001'))).holder,

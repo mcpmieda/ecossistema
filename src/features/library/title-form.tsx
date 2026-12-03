@@ -12,7 +12,7 @@ import {
 import { api, errorText, LibraryError } from './api';
 import { dataUrlBlob, uploadPhoto } from './files';
 import { readsBarcodes, Scanner } from './scanner';
-import { Choice, Field, Problem, useConfirm, useLibrary } from './ui';
+import { Choice, Field, plural, Problem, useConfirm, useLibrary } from './ui';
 
 export const GRADES = Array.from({ length: 9 }, (_, index) => ({
   id: index + 1,
@@ -155,13 +155,21 @@ function useCreateTitle() {
     setCoverUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [cover]);
+  const autoName = useRef('');
   useEffect(() => {
     // A textbook is named after its subject and grade unless the librarian wrote another name.
     if (kind !== 'did' || title) return;
     const subject = lists.subjects.find((item) => item.id === draft.subjectId);
-    if (subject && draft.grade) set({ name: `${subject.name} ${draft.grade}º ANO` });
+    if (!subject || !draft.grade) return;
+    const name = `${subject.name} ${draft.grade}º ANO`;
+    const previous = autoName.current;
+    autoName.current = name;
+    setDraft((current) =>
+      current.name && current.name !== previous ? current : { ...current, name },
+    );
   }, [kind, title, draft.subjectId, draft.grade, lists.subjects]);
 
+  const isbnDigits = (value: string) => value.toUpperCase().replaceAll(/[^\dX]/gu, '');
   const lookup = async (isbn = draft.isbn) => {
     setProblem(null);
     setBusy(true);
@@ -172,9 +180,9 @@ function useCreateTitle() {
         publisher: string | null;
         year: number | null;
         cover: string | null;
-      }>('isbn/' + isbn.replaceAll(/[^\dX]/gu, ''));
+      }>('isbn/' + isbnDigits(isbn));
       set({
-        isbn: isbn.replaceAll(/[^\dX]/gu, ''),
+        isbn: isbnDigits(isbn),
         ...(found.name ? { name: found.name } : {}),
         ...(found.authors.length ? { authors: found.authors } : {}),
         ...(found.publisher ? { publisher: found.publisher } : {}),
@@ -218,7 +226,7 @@ function useCreateTitle() {
       publisher: draft.publisher,
       year: number(draft.year),
       volume: draft.volume,
-      isbn: draft.isbn.replaceAll(/[^\dX]/gu, '') || null,
+      isbn: isbnDigits(draft.isbn) || null,
       genres: draft.genres,
       placeId: draft.placeId,
       ...(kind === 'did'
@@ -306,10 +314,13 @@ function useCreateTitle() {
                   value={draft.subjectId}
                   onChange={(value) => set({ subjectId: value ? Number(value) : null })}
                   className="flex-1"
+                  // The labels already carry them.
+                  isDisabled={Boolean(title)}
                 />
                 <Choice
                   label="Série"
                   items={GRADES}
+                  isDisabled={Boolean(title)}
                   value={draft.grade}
                   onChange={(value) => set({ grade: value ? Number(value) : null })}
                 />
@@ -616,7 +627,11 @@ export function QuickRegister({ onClose }: Readonly<{ onClose: () => void }>) {
             >
               <Plus className="size-4" /> Mais uma linha
             </Button>
-            {saved > 0 && <p className="text-sm text-success">{saved} livro(s) cadastrado(s).</p>}
+            {saved > 0 && (
+              <p className="text-sm text-success">
+                Cadastrado: {plural(saved, 'livro', 'livros')}.
+              </p>
+            )}
             <Problem message={problem} />
           </Modal.Body>
           <Modal.Footer>
