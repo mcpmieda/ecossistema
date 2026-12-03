@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Chip, Modal } from '@heroui/react';
+import { Button, Chip, Modal, Skeleton } from '@heroui/react';
 import { Camera, ImagePlus, Plus, ScanBarcode, Search, Trash2 } from 'lucide-react';
 import {
   CONDITION_LABELS,
@@ -88,6 +88,16 @@ const draftOf = (title?: TitleDetail): Draft => ({
 
 const number = (value: string) => (value.trim() ? Number(value) : null);
 
+/** A field while the ISBN is searched: its label and its box. */
+function FieldSkeleton({ className = '' }: Readonly<{ className?: string }>) {
+  return (
+    <div className={`grid gap-1 ${className}`}>
+      <Skeleton className="h-3 w-16 rounded" />
+      <Skeleton className="h-10 rounded-xl" />
+    </div>
+  );
+}
+
 /**
  * Registers a book. One that looks repeated (same title or ISBN) is warned about with the books
  * found, and registered only if the librarian goes on (spec §5.4).
@@ -137,6 +147,7 @@ function useCreateTitle() {
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [looking, setLooking] = useState(false);
   const [barcode, setBarcode] = useState(false);
   const [canScan, setCanScan] = useState(false);
   const [newGenre, setNewGenre] = useState<string | null>(null);
@@ -173,6 +184,7 @@ function useCreateTitle() {
   const lookup = async (isbn = draft.isbn) => {
     setProblem(null);
     setBusy(true);
+    setLooking(true);
     try {
       const found = await api<{
         name: string;
@@ -193,6 +205,7 @@ function useCreateTitle() {
       setProblem(errorText(error));
     } finally {
       setBusy(false);
+      setLooking(false);
     }
   };
 
@@ -340,78 +353,91 @@ function useCreateTitle() {
                 />
               </div>
             )}
-            <Field
-              label="Título"
-              value={draft.name}
-              onChange={(name) => set({ name })}
-              autoFocus={!title}
-            />
-            {lit && (
-              <div className="grid gap-1">
-                {draft.authors.map((author, index) => (
-                  <div
-                    key={index /* NOSONAR the list only grows or shrinks at the end */}
-                    className="lib-form__row"
-                  >
-                    <Field
-                      label={index === 0 ? 'Autor' : `Autor ${index + 1}`}
-                      value={author}
-                      onChange={(value) =>
-                        set({
-                          authors: draft.authors.map((item, at) => (at === index ? value : item)),
-                        })
-                      }
-                      className="flex-1"
-                    />
-                    {index > 0 && (
-                      <Button
-                        isIconOnly
-                        size="sm"
-                        variant="ghost"
-                        aria-label="Tirar autor"
-                        onPress={() =>
-                          set({ authors: draft.authors.filter((_, at) => at !== index) })
-                        }
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    )}
-                  </div>
-                ))}
-                {draft.authors.length < 10 && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="justify-self-start"
-                    onPress={() => set({ authors: [...draft.authors, ''] })}
-                  >
-                    <Plus className="size-4" /> Outro autor
-                  </Button>
-                )}
-              </div>
+            {looking && (
+              <output className="grid gap-2" aria-label="Buscando pelo ISBN">
+                <FieldSkeleton />
+                {lit && <FieldSkeleton />}
+                <div className="lib-form__row">
+                  <FieldSkeleton className="flex-1" />
+                  <FieldSkeleton className="lib-form__year" />
+                </div>
+              </output>
             )}
-            <div className="lib-form__row">
+            {/* Kept mounted while hidden: what was typed stays, and the focus does not jump. */}
+            <div className={looking ? 'hidden' : 'contents'}>
               <Field
-                label="Editora"
-                value={draft.publisher}
-                onChange={(publisher) => set({ publisher })}
-                className="flex-1"
-              />
-              <Field
-                label="Ano"
-                type="number"
-                value={draft.year}
-                onChange={(year) => set({ year })}
-                className="lib-form__year"
+                label="Título"
+                value={draft.name}
+                onChange={(name) => set({ name })}
+                autoFocus={!title}
               />
               {lit && (
+                <div className="grid gap-1">
+                  {draft.authors.map((author, index) => (
+                    <div
+                      key={index /* NOSONAR the list only grows or shrinks at the end */}
+                      className="lib-form__row"
+                    >
+                      <Field
+                        label={index === 0 ? 'Autor' : `Autor ${index + 1}`}
+                        value={author}
+                        onChange={(value) =>
+                          set({
+                            authors: draft.authors.map((item, at) => (at === index ? value : item)),
+                          })
+                        }
+                        className="flex-1"
+                      />
+                      {index > 0 && (
+                        <Button
+                          isIconOnly
+                          size="sm"
+                          variant="ghost"
+                          aria-label="Tirar autor"
+                          onPress={() =>
+                            set({ authors: draft.authors.filter((_, at) => at !== index) })
+                          }
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                  {draft.authors.length < 10 && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="justify-self-start"
+                      onPress={() => set({ authors: [...draft.authors, ''] })}
+                    >
+                      <Plus className="size-4" /> Outro autor
+                    </Button>
+                  )}
+                </div>
+              )}
+              <div className="lib-form__row">
                 <Field
-                  label="Volume"
-                  value={draft.volume}
-                  onChange={(volume) => set({ volume })}
+                  label="Editora"
+                  value={draft.publisher}
+                  onChange={(publisher) => set({ publisher })}
+                  className="flex-1"
+                />
+                <Field
+                  label="Ano"
+                  type="number"
+                  value={draft.year}
+                  onChange={(year) => set({ year })}
                   className="lib-form__year"
                 />
-              )}
+                {lit && (
+                  <Field
+                    label="Volume"
+                    value={draft.volume}
+                    onChange={(volume) => set({ volume })}
+                    className="lib-form__year"
+                  />
+                )}
+              </div>
             </div>
             {lit && (
               <>

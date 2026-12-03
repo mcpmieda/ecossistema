@@ -1,5 +1,5 @@
 import { CONDITION_LABELS, isWorse, type Condition } from '../../shared/library/library';
-import { intArray, one, Refusal, rows, STUDENTS, today, type Db, type Tx } from './db';
+import { intArray, jsonParam, one, Refusal, rows, STUDENTS, today, type Db, type Tx } from './db';
 
 type Borrower = {
   studentUid: string | null;
@@ -231,7 +231,7 @@ export async function applyInventory(
         `UPDATE library.copy c SET condition = coalesce(f.condition, c.condition),
            status = CASE WHEN c.status = 'sumiu' THEN 'disponivel' ELSE c.status END
          FROM jsonb_to_recordset($1::jsonb) AS f(id int, condition text) WHERE c.id = f.id`,
-        [JSON.stringify(input.found)],
+        [jsonParam(input.found)],
       );
     if (input.missing.length)
       await tx.executeNative(

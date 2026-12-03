@@ -4,8 +4,11 @@ import {
   prodDbConnectionStringV1,
   type GradebookPostgresDatabaseV1,
   type GradebookPostgresWritePortV1,
-  type GradebookPostgresScalarV1,
 } from '../gradebook/persistence/postgres/postgres-database-v1';
+import {
+  postgresJsonTextV1,
+  type GradebookPostgresValueV1,
+} from '../gradebook/persistence/postgres/postgres-values-v1';
 import { HttpError } from '../http/security';
 import { schoolIsoDateV1 } from '../../shared/locale-format-v1';
 /** A database value as text (Sonar S6551: never "[object Object]"). */
@@ -14,7 +17,7 @@ export { scalarTextV1 as text } from '../../shared/scalar-text-v1';
 /** Reads and writes; a transaction's port cannot open another transaction. */
 export type Tx = GradebookPostgresWritePortV1;
 export type Db = Tx & Pick<GradebookPostgresDatabaseV1, 'transaction'>;
-export type Param = GradebookPostgresScalarV1;
+export type Param = GradebookPostgresValueV1;
 export type Row = Record<string, unknown>;
 
 /** A refusal the librarian reads as is: the page shows `message`. */
@@ -47,15 +50,24 @@ export async function withDb<T>(env: RuntimeEnv, run: (db: Db) => Promise<T>): P
   }
 }
 
-export const rows = <T extends Row>(db: Pick<Db, 'query'>, sql: string, params: Param[] = []) =>
-  db.query<T>(sql, params) as Promise<T[]>;
+export const rows = async <T extends Row>(
+  db: Pick<Db, 'executeNative'>,
+  sql: string,
+  params: Param[] = [],
+) => (await db.executeNative(sql, params)).rows as T[];
 export async function one<T extends Row>(
-  db: Pick<Db, 'query'>,
+  db: Pick<Db, 'executeNative'>,
   sql: string,
   params: Param[] = [],
 ): Promise<T | undefined> {
   return (await rows<T>(db, sql, params))[0];
 }
+
+/**
+ * A value for `$n::jsonb`. The production driver encodes a plain string parameter it sees as jsonb
+ * a second time (a JSON string, not the list); this one goes as text, as the Notas send it.
+ */
+export const jsonParam = (value: unknown) => postgresJsonTextV1(JSON.stringify(value));
 
 /** An int[] parameter: `= ANY($1::int[])`. */
 export const intArray = (values: readonly number[]) => `{${values.map(Math.trunc).join(',')}}`;

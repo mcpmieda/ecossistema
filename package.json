@@ -50,6 +50,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261102.1",
     "@electric-sql/pglite": "^0.5.8",
+    "@electric-sql/pglite-socket": "^0.2.20",
     "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/react": "16.3.3",

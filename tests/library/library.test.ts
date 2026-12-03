@@ -1,17 +1,18 @@
 import { readFileSync } from 'node:fs';
+import { createServer, type AddressInfo } from 'node:net';
 import { PGlite } from '@electric-sql/pglite';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { codeFromScan, codeSearch, LABEL_URL } from '../../shared/library/library';
 import { seal } from '../../server/auth/sealed';
 import { SESSION_COOKIE } from '../../server/auth/session';
-import { createGradebookPostgresDatabaseFromSqlV1 } from '../../server/gradebook/persistence/postgres/postgres-database-v1';
+import { createGradebookPostgresDatabaseV1 } from '../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { onRequest as onLabelPage } from '../../functions/l/[[path]]';
 import { guardAdminOperationV1 } from '../../server/http/admin-rate-limit-v1';
 import { serveLibrary } from '../../server/library/http';
 import { REPORT_NAMES } from '../../server/library/reports';
 import type { RuntimeEnv } from '../../server/env';
 import { testEnv } from '../fixtures';
-import { pgliteGradebookSqlV1 } from '../student-portal/year-reset/schema-fixture';
 
 // Invented school: two classes of 2026, four students. No real data.
 const UID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
@@ -32,9 +33,11 @@ const GRADEBOOK = `
 `;
 
 let pg: PGlite;
+let server: PGLiteSocketServer;
+let database: Awaited<ReturnType<typeof createGradebookPostgresDatabaseV1>>;
 let call: (
   path: string,
-  init?: { method?: string; body?: unknown },
+  init?: { method?: string; body?: unknown; bytes?: Uint8Array },
   roles?: string[],
 ) => Promise<Response>;
 
@@ -44,12 +47,26 @@ beforeAll(async () => {
   await pg.exec(GRADEBOOK);
   for (const file of ['0001_library_v1.sql', '0002_code_all_digits_v1.sql'])
     await pg.exec(readFileSync(`migrations/library/${file}`, 'utf8'));
-  const database = createGradebookPostgresDatabaseFromSqlV1(pgliteGradebookSqlV1(pg));
+  // The site's own driver (postgres.js) over the wire: it encodes parameters and reads results
+  // unlike PGlite's, and a book once failed to save only on the site because of that.
+  const port = await new Promise<number>((resolve) => {
+    const probe = createServer().listen(0, '127.0.0.1', () => {
+      const { port: free } = probe.address() as AddressInfo;
+      probe.close(() => resolve(free));
+    });
+  });
+  server = new PGLiteSocketServer({ db: pg, port, host: '127.0.0.1' });
+  await server.start();
+  database = await createGradebookPostgresDatabaseV1(
+    `postgres://postgres@127.0.0.1:${port}/postgres`,
+    { maximumConnections: 1 },
+  );
   // No Entra in tests: the PROFESSORES group is empty.
   const env = {
     ...testEnv,
     GROUP_PROFESSOR_ID: '',
     GRADEBOOK_DATABASE: database,
+    PHOTO_STORAGE_SERVICE_KEY: 'test-storage-key',
   } as unknown as RuntimeEnv;
   call = async (path, init = {}, roles = ['ADMINISTRADOR']) => {
     const cookie = await seal(
@@ -65,19 +82,24 @@ beforeAll(async () => {
     );
     return serveLibrary(
       new Request(`${testEnv.OFFICIAL_ORIGIN}/api/library/${path}`, {
-        method: init.method ?? (init.body ? 'POST' : 'GET'),
+        method: init.method ?? (init.body || init.bytes ? 'POST' : 'GET'),
         headers: {
           Origin: testEnv.OFFICIAL_ORIGIN,
           Cookie: `${SESSION_COOKIE}=${cookie}`,
-          'Content-Type': 'application/json',
+          'Content-Type': init.bytes ? 'image/webp' : 'application/json',
         },
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        body:
+          init.bytes?.slice() ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
       }),
       env,
     );
   };
 });
-afterAll(() => pg.close());
+afterAll(async () => {
+  await database.close();
+  await server.stop();
+  await pg.close();
+});
 
 const json = async <T = Record<string, unknown>>(
   response: Promise<Response>,
@@ -149,10 +171,13 @@ describe('Biblioteca', () => {
         },
       }),
     );
-    const title = await json<{ name: string; copyList: { code: string; condition: string }[] }>(
-      call(`titles/${lit.id}`),
-    );
+    const title = await json<{
+      name: string;
+      authors: string[];
+      copyList: { code: string; condition: string }[];
+    }>(call(`titles/${lit.id}`));
     expect(title.name).toBe('O PEQUENO PRÍNCIPE');
+    expect(title.authors).toEqual(['SAINT-EXUPÉRY']);
     expect(title.copyList.map((copy) => [copy.code, copy.condition])).toEqual([
       ['LIT-00001', 'ruim'],
       ['LIT-00002', 'bom'],
@@ -396,7 +421,10 @@ describe('Biblioteca', () => {
   });
 
   it('o código guarda todos os números depois do nº 9999', async () => {
-    await pg.exec("UPDATE library.counter SET last = 9999 WHERE prefix = 'MAT7'");
+    await database.executeNative(
+      "UPDATE library.counter SET last = 9999 WHERE prefix = 'MAT7'",
+      [],
+    );
     const titles = await json<{ id: number }[]>(call('titles?kind=did'));
     await json(call(`titles/${titles[0]!.id}/copies`, { body: { quantity: 1 } }));
     expect((await json<{ code: string }>(call('copies/MAT7-10000'))).code).toBe('MAT7-10000');
@@ -412,5 +440,25 @@ describe('Biblioteca', () => {
   it('todos os relatórios respondem', async () => {
     for (const name of REPORT_NAMES)
       await json(call(`reports/${name}?from=2026-01-01&to=2026-12-31`));
+  });
+
+  it('a foto enviada como capa fica como capa', async () => {
+    const storage = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    try {
+      const book = await json<{ id: number }>(
+        call('titles', { body: { kind: 'lit', name: 'Capa de teste', authors: [], quantity: 1 } }),
+      );
+      const webp = new TextEncoder().encode('RIFF0000WEBPVP8 ');
+      const photo = await json<{ id: number }>(
+        call(`photos?title=${book.id}&cover=1`, { bytes: webp }),
+      );
+      const title = await json<{ photos: unknown[] }>(call(`titles/${book.id}`));
+      expect(title.photos).toEqual([{ id: photo.id, cover: true, fromReturn: false }]);
+      await json(call(`titles/delete`, { body: { titleIds: [book.id] } }));
+    } finally {
+      storage.mockRestore();
+    }
   });
 });
