@@ -81,7 +81,7 @@ function searchCondition(query: string, next: number): [string, Param[]] {
 
 export async function listTitles(
   db: Db,
-  filter: { kind?: Kind; q?: string; genre?: number; place?: number; status?: string },
+  filter: { kind?: Kind; q?: string; place?: number; status?: string },
 ): Promise<TitleRow[]> {
   const where = ["($1 = '' OR t.kind = $1)"];
   const params: Param[] = [filter.kind ?? ''];
@@ -89,12 +89,6 @@ export async function listTitles(
     const [clause, values] = searchCondition(filter.q, params.length + 1);
     where.push(clause);
     params.push(...values);
-  }
-  if (filter.genre) {
-    params.push(filter.genre);
-    where.push(
-      `EXISTS (SELECT 1 FROM library.title_genre g WHERE g.title_id = t.id AND g.genre_id = $${params.length})`,
-    );
   }
   if (filter.place) {
     params.push(filter.place);
@@ -227,13 +221,7 @@ export async function getTitle(db: Db, id: number): Promise<TitleDetail> {
     [id],
   );
   if (!row) throw new Refusal(404, 'Este livro não existe mais.');
-  const [genres, copyList, photos] = await Promise.all([
-    rows(
-      db,
-      `SELECT g.id, g.name FROM library.title_genre tg JOIN library.genre g ON g.id = tg.genre_id
-       WHERE tg.title_id = $1 ORDER BY g.name`,
-      [id],
-    ),
+  const [copyList, photos] = await Promise.all([
     copyRows(db, 'c.title_id = $1', [id]),
     rows(
       db,
@@ -250,7 +238,6 @@ export async function getTitle(db: Db, id: number): Promise<TitleDetail> {
     year: number(row.year),
     volume: (row.volume as string | null) ?? null,
     isbn: (row.isbn as string | null) ?? null,
-    genres: genres.map((genre) => ({ id: Number(genre.id), name: text(genre.name) })),
     placeId: number(row.place_id),
     subjectId: number(row.subject_id),
     cycleStart: number(row.cycle_start),
@@ -351,19 +338,9 @@ export async function createTitle(db: Db, input: TitleData): Promise<number> {
       ],
     );
     const id = Number(created!.id);
-    await setGenres(tx, id, input.genres);
     await addCopies(tx, id, input.quantity ?? 1, input.conditions);
     return id;
   });
-}
-
-async function setGenres(db: Tx, id: number, genres: number[]) {
-  await db.executeNative('DELETE FROM library.title_genre WHERE title_id = $1', [id]);
-  if (genres.length)
-    await db.executeNative(
-      'INSERT INTO library.title_genre (title_id, genre_id) SELECT $1, unnest($2::int[])',
-      [id, intArray(genres)],
-    );
 }
 
 export async function updateTitle(db: Db, id: number, input: TitleData): Promise<void> {
@@ -398,7 +375,6 @@ export async function updateTitle(db: Db, id: number, input: TitleData): Promise
         input.kind === 'did' ? input.cycleEnd! : null,
       ],
     );
-    await setGenres(tx, id, input.genres);
   });
 }
 
@@ -492,22 +468,15 @@ export async function updateCopies(
     ]);
 }
 
-/** Several titles at once: a place, or one more genre. */
+/** Several titles at once: their place (null: none). */
 export async function updateTitles(
   db: Db,
-  input: { titleIds: number[]; placeId?: number | null; genreId?: number },
+  input: { titleIds: number[]; placeId: number | null },
 ): Promise<void> {
-  if (input.placeId !== undefined)
-    await db.executeNative('UPDATE library.title SET place_id = $2 WHERE id = ANY($1::int[])', [
-      intArray(input.titleIds),
-      input.placeId,
-    ]);
-  if (input.genreId)
-    await db.executeNative(
-      `INSERT INTO library.title_genre (title_id, genre_id) SELECT unnest($1::int[]), $2
-       ON CONFLICT DO NOTHING`,
-      [intArray(input.titleIds), input.genreId],
-    );
+  await db.executeNative('UPDATE library.title SET place_id = $2 WHERE id = ANY($1::int[])', [
+    intArray(input.titleIds),
+    input.placeId,
+  ]);
 }
 
 /** The copies of the titles, for printing their labels. */
@@ -524,11 +493,10 @@ export async function labelCodes(
   return found.map((row) => row.code);
 }
 
-export type Lists = { genres: Named[]; places: Named[]; subjects: Named[]; grades: number[] };
+export type Lists = { places: Named[]; subjects: Named[]; grades: number[] };
 
 export async function lists(db: Db): Promise<Lists> {
-  const [genres, places, subjects, grades] = await Promise.all([
-    rows(db, 'SELECT id, name FROM library.genre ORDER BY name'),
+  const [places, subjects, grades] = await Promise.all([
     rows(db, `WITH ${PLACES} SELECT id, parent_id, path AS name FROM places ORDER BY path`),
     rows(db, 'SELECT id, name, code FROM library.subject ORDER BY name'),
     rows(db, 'SELECT number FROM library.grade ORDER BY number'),
@@ -542,7 +510,6 @@ export async function lists(db: Db): Promise<Lists> {
       : { parentId: row.parent_id === null ? null : Number(row.parent_id) }),
   });
   return {
-    genres: genres.map(named),
     places: places.map(named),
     subjects: subjects.map(named),
     grades: grades.map((row) => Number(row.number)),
@@ -571,7 +538,7 @@ export async function deleteGrade(db: Db, grade: number): Promise<void> {
 const inUse = (error: unknown) =>
   ['23001', '23503'].includes((error as { code?: string }).code ?? '');
 
-const LIST_TABLES = { genres: 'genre', places: 'place', subjects: 'subject' } as const;
+const LIST_TABLES = { places: 'place', subjects: 'subject' } as const;
 export type ListName = keyof typeof LIST_TABLES;
 
 type ListInput = { name: string; code?: string; parentId?: number | null };
@@ -632,15 +599,9 @@ async function savePlace(db: Db, id: number | null, input: ListInput) {
     ]);
 }
 
-async function saveGenre(db: Db, id: number | null, input: ListInput) {
-  if (id)
-    await db.executeNative('UPDATE library.genre SET name = $2 WHERE id = $1', [id, input.name]);
-  else await db.executeNative('INSERT INTO library.genre (name) VALUES ($1)', [input.name]);
-}
+const SAVE_LIST = { subjects: saveSubject, places: savePlace };
 
-const SAVE_LIST = { subjects: saveSubject, places: savePlace, genres: saveGenre };
-
-/** Adds or renames a genre, place or subject. */
+/** Adds or renames a place or subject. */
 export async function saveListItem(
   db: Db,
   list: ListName,

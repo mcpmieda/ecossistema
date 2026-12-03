@@ -5,11 +5,10 @@ import { gradeName, type Named } from '../../../shared/library/library';
 import { api, errorText } from './api';
 import { Choice, Field, Problem, useConfirm, useLibrary } from './ui';
 
-type ListName = 'subjects' | 'places' | 'genres';
+type ListName = 'subjects' | 'places';
 const LISTS: { id: ListName; title: string; hint: string }[] = [
   { id: 'subjects', title: 'Matérias', hint: 'A sigla vai na etiqueta do didático: MAT7-0042.' },
   { id: 'places', title: 'Locais', hint: '' },
-  { id: 'genres', title: 'Gêneros', hint: '' },
 ];
 
 function ListCard({
@@ -220,7 +219,7 @@ function GradesCard() {
   );
 }
 
-/** Cadastros: subjects with their codes, series, places and genres (spec §1). */
+/** Cadastros: subjects with their codes, series and places (spec §1). */
 export function SettingsSection() {
   return (
     <div className="lib-grid">
