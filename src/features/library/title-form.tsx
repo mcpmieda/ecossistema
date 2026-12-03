@@ -88,6 +88,14 @@ const draftOf = (title?: TitleDetail): Draft => ({
 
 const number = (value: string) => (value.trim() ? Number(value) : null);
 
+/** How many new copies start as BOM: the quantity less the ones given another state. */
+const goodCount = (draft: Pick<Draft, 'quantity' | 'conditions'>) =>
+  Math.max(
+    0,
+    (Number(draft.quantity) || 0) -
+      Object.values(draft.conditions).reduce((sum, value) => sum + (Number(value) || 0), 0),
+  );
+
 /** A field while the ISBN is searched: its label and its box. */
 function FieldSkeleton({ className = '' }: Readonly<{ className?: string }>) {
   return (
@@ -358,7 +366,7 @@ function useCreateTitle() {
                   }))}
                   value={draft.subjectId}
                   onChange={(value) => set({ subjectId: value ? Number(value) : null })}
-                  className="flex-1"
+                  className="lib-form__subject"
                   // The labels already carry them.
                   isDisabled={Boolean(title)}
                 />
@@ -368,7 +376,12 @@ function useCreateTitle() {
                   isDisabled={Boolean(title)}
                   value={draft.grade}
                   onChange={(value) => set({ grade: value ? Number(value) : null })}
+                  className="lib-form__grade"
                 />
+              </div>
+            )}
+            {!lit && (
+              <div className="lib-form__row">
                 <Field
                   label="Ciclo: início"
                   type="number"
@@ -542,31 +555,32 @@ function useCreateTitle() {
               </>
             )}
             {!title && (
-              <div className="lib-form__row">
-                <Field
-                  label="Quantidade"
-                  type="number"
-                  value={draft.quantity}
-                  onChange={(quantity) => set({ quantity })}
-                  className="lib-form__year"
-                />
-                {lit && (
-                  <>
-                    <span className="lib-form__hint">todos BOM, menos:</span>
-                    {(['otimo', 'regular', 'ruim'] as const).map((condition) => (
-                      <Field
-                        key={condition}
-                        label={CONDITION_LABELS[condition]}
-                        type="number"
-                        value={draft.conditions[condition] ?? ''}
-                        onChange={(value) =>
-                          set({ conditions: { ...draft.conditions, [condition]: value } })
-                        }
-                        className="lib-form__year"
-                      />
-                    ))}
-                  </>
-                )}
+              <Field
+                label="Quantidade"
+                type="number"
+                value={draft.quantity}
+                onChange={(quantity) => set({ quantity })}
+                className="lib-form__year"
+              />
+            )}
+            {!title && lit && (
+              <div className="lib-form__row lib-form__states">
+                {(['otimo', 'regular', 'ruim'] as const).map((condition) => (
+                  <Field
+                    key={condition}
+                    label={CONDITION_LABELS[condition]}
+                    type="number"
+                    value={draft.conditions[condition] ?? ''}
+                    onChange={(value) =>
+                      set({ conditions: { ...draft.conditions, [condition]: value } })
+                    }
+                    className="lib-form__state"
+                  />
+                ))}
+                {/* The copies not counted in the other states. */}
+                <span className="lib-form__good">
+                  {CONDITION_LABELS.bom}: {goodCount(draft)}
+                </span>
               </div>
             )}
             <div className="lib-form__row items-center">
