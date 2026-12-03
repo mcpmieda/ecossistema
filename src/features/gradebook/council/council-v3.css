@@ -289,22 +289,12 @@
   font-weight: 700;
 }
 
-/* The stage: a soft light over the place where the pile lies, with the dots of the queue under
-   it. */
+/* The stage: the card of the student, with the dots of the queue under it, straight on the page. */
 .council-stage {
   display: grid;
   justify-items: center;
   gap: 1rem;
   padding: 1.6rem 0.75rem 1.1rem;
-  border: 1px solid color-mix(in oklab, var(--separator) 70%, transparent);
-  border-radius: var(--radius-3xl);
-  background:
-    radial-gradient(
-      90% 70% at 50% 0%,
-      color-mix(in oklab, var(--accent) 10%, transparent),
-      transparent 72%
-    ),
-    color-mix(in oklab, var(--surface-secondary) 45%, transparent);
 }
 
 /* The student under discussion on top; behind it, drawn, the cards of the students before it at
@@ -808,8 +798,6 @@
 
   .council-stage {
     padding: 0.9rem 0 0.8rem;
-    border: 0;
-    background: none;
   }
 
   .council-deck {
