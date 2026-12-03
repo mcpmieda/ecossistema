@@ -375,13 +375,17 @@ function situationV3(student: RelationalCouncilStudentV3): {
   return noticeV3(student) ?? { situation: 'Reprovado', tone: 'danger', reason: null, queue: null };
 }
 
+/** The mark beside the year's end, so that the colour is never the only difference. */
+const SEAL_MARK_V3 = { success: Check, danger: X, warning: Clock3 } as const;
+
 /** What a student's card shows: the photo, the year's end and the report card. */
 function StudentCardV3({
   student,
   year,
   className,
 }: Readonly<{ student: RelationalCouncilStudentV3; year: number; className: string }>) {
-  const { situation, reason } = situationV3(student);
+  const { situation, tone, reason } = situationV3(student);
+  const Mark = SEAL_MARK_V3[tone];
   return (
     <>
       <header className="council-card__header">
@@ -401,7 +405,10 @@ function StudentCardV3({
         </div>
         {/* The year's end as a seal and, under it, why. */}
         <p className="council-card__status">
-          <strong>{situation}</strong>
+          <strong>
+            <Mark size={15} strokeWidth={2.5} aria-hidden="true" />
+            {situation}
+          </strong>
           {reason ? <span>{reason}</span> : null}
         </p>
       </header>

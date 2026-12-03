@@ -415,14 +415,20 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
 /* The colour of the year's end, for the seal and the ring of the photo. */
 .council-card[data-tone='danger'] {
   --council-tone: var(--danger);
+  --council-tone-soft: var(--danger-soft);
+  --council-tone-soft-foreground: var(--danger-soft-foreground);
 }
 
 .council-card[data-tone='warning'] {
   --council-tone: var(--warning);
+  --council-tone-soft: var(--warning-soft);
+  --council-tone-soft-foreground: var(--warning-soft-foreground);
 }
 
 .council-card[data-tone='success'] {
   --council-tone: var(--success);
+  --council-tone-soft: var(--success-soft);
+  --council-tone-soft-foreground: var(--success-soft-foreground);
 }
 
 .council-card__header {
@@ -440,8 +446,8 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
   flex: 1 1 11rem;
 }
 
-/* The year's end, the first thing the Conselho reads on the card: a solid seal in the colour of
-   the situation and, under it, why, in plain small words. */
+/* The year's end, the first thing the Conselho reads on the card: a soft label in the colour of
+   the situation, with its mark, and, under it, why, in plain small words. */
 .council-card__status {
   display: grid;
   justify-items: center;
@@ -452,25 +458,21 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
 }
 
 .council-card__status > strong {
-  padding: 0.5rem 1.05rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.8rem;
   border-radius: 999px;
-  background: var(--council-tone);
-  color: var(--surface);
+  background: var(--council-tone-soft);
+  color: var(--council-tone-soft-foreground);
   font-size: 0.84rem;
-  font-weight: 800;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-
-/* White letters do not read on the amber of a pending recovery. */
-.council-card[data-tone='warning'] .council-card__status > strong {
-  color: color-mix(in oklab, var(--foreground) 82%, var(--warning));
+  font-weight: 600;
 }
 
 .council-card__status > span {
-  color: color-mix(in oklab, var(--council-tone) 70%, var(--foreground));
+  color: var(--muted);
   font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* The photo wears the colour of the year's end. */
