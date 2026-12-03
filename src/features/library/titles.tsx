@@ -8,7 +8,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from '@heroui/react';
-import { BookOpen, Pencil, Plus, Printer, Star, Trash2 } from 'lucide-react';
+import { BookOpen, Pencil, Plus, Printer, Star, Trash2, X } from 'lucide-react';
 import {
   CONDITION_LABELS,
   needsLabel,
@@ -606,6 +606,16 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
         <Done message={action.done} />
         {copyIds.length > 0 && (
           <div ref={box} className="lib-selection lib-selection--float">
+            <Button
+              isIconOnly
+              size="sm"
+              variant="ghost"
+              aria-label="Fechar seleção"
+              className="lib-selection__close"
+              onPress={() => setSelected(new Set())}
+            >
+              <X className="size-4" />
+            </Button>
             <div className="lib-selection__head">
               <strong>{plural(copyIds.length, 'marcado', 'marcados')}</strong>
               <span className="lib-selection__group">

@@ -206,6 +206,16 @@
   background: var(--overlay, var(--background));
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
 }
+/* The X in the corner of the marked copies' box: closes it at once. */
+.lib-selection:has(.lib-selection__close) {
+  position: relative;
+  padding-right: 2.5rem;
+}
+.lib-selection__close.button {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+}
 .lib-toolbar .select,
 .lib-selection .select {
   min-width: 9rem;
