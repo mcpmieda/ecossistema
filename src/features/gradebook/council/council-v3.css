@@ -342,7 +342,6 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
     0 1px 0 color-mix(in oklab, var(--surface) 80%, transparent) inset,
     0 30px 60px -38px var(--foreground);
   grid-area: 1 / 1;
-  view-transition-name: council-card;
 }
 
 /* Each card behind is white, with the student's photo half out of its outer edge, ringed in the
@@ -385,54 +384,50 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
   right: -1.05rem;
 }
 
-/* Another student: only the card moves (the rest of the page changes at once). Going down the
-   queue it leaves at the left and the next comes from the right; going up, the other way. */
+/* Another student: the pile moves as a real one would (the rest of the page changes at once).
+   Going down the queue, the card behind at the right comes forward to the top and the one on top
+   goes behind at the left; a card with no place left leaves, and a new one comes, the way the
+   queue goes. Going up, the other way. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
 }
 
-::view-transition-old(council-card) {
-  animation: council-card-out 220ms cubic-bezier(0.4, 0, 1, 1) both;
+.council-card,
+.council-deck__behind {
+  view-transition-class: council-student;
 }
 
-::view-transition-new(council-card) {
-  animation: council-card-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+:root[data-council-step='previous'] {
+  --council-step: -1;
 }
 
-:root[data-council-step='previous']::view-transition-old(council-card) {
-  animation-name: council-card-out-back;
+::view-transition-group(*.council-student),
+::view-transition-old(*.council-student),
+::view-transition-new(*.council-student) {
+  animation-duration: 480ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-:root[data-council-step='previous']::view-transition-new(council-card) {
-  animation-name: council-card-in-back;
+::view-transition-old(*.council-student):only-child {
+  animation: council-card-leave 320ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
-@keyframes council-card-out {
+::view-transition-new(*.council-student):only-child {
+  animation: council-card-come 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes council-card-leave {
   to {
     opacity: 0;
-    transform: translateX(-9%) scale(0.95);
+    transform: translateX(calc(var(--council-step, 1) * -8%)) scale(0.94);
   }
 }
 
-@keyframes council-card-in {
+@keyframes council-card-come {
   from {
     opacity: 0;
-    transform: translateX(9%) scale(0.95);
-  }
-}
-
-@keyframes council-card-out-back {
-  to {
-    opacity: 0;
-    transform: translateX(9%) scale(0.95);
-  }
-}
-
-@keyframes council-card-in-back {
-  from {
-    opacity: 0;
-    transform: translateX(-9%) scale(0.95);
+    transform: translateX(calc(var(--council-step, 1) * 8%)) scale(0.94);
   }
 }
 
