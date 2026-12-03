@@ -8,7 +8,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from '@heroui/react';
-import { BookOpen, Pencil, Plus, Printer, Star, Trash2 } from 'lucide-react';
+import { BookOpen, Pencil, Plus, Printer, Star, Trash2, X } from 'lucide-react';
 import {
   CONDITION_LABELS,
   needsLabel,
@@ -304,6 +304,7 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
                         `Excluir ${plural(ids.length, 'livro', 'livros')}?`,
                         'Os exemplares, as fotos e o histórico somem de vez.',
                         'Excluir',
+                        kind === 'did' ? 'EXCLUIR' : undefined,
                       )
                     )
                       if (
@@ -465,6 +466,7 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
                   'Excluir este livro?',
                   'Os exemplares, as fotos e o histórico somem de vez.',
                   'Excluir',
+                  data.kind === 'did' ? 'EXCLUIR' : undefined,
                 )
               )
                 if (await action.run(() => api('titles/delete', { body: { titleIds: [data.id] } })))
@@ -604,6 +606,16 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
         <Done message={action.done} />
         {copyIds.length > 0 && (
           <div ref={box} className="lib-selection lib-selection--float">
+            <Button
+              isIconOnly
+              size="sm"
+              variant="ghost"
+              aria-label="Fechar seleção"
+              className="lib-selection__close"
+              onPress={() => setSelected(new Set())}
+            >
+              <X className="size-4" />
+            </Button>
             <div className="lib-selection__head">
               <strong>{plural(copyIds.length, 'marcado', 'marcados')}</strong>
               <span className="lib-selection__group">

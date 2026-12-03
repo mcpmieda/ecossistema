@@ -14,7 +14,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from '@heroui/react';
-import { Plus } from 'lucide-react';
+import { ArrowLeft, Plus } from 'lucide-react';
 import {
   CONDITION_LABELS,
   CONDITIONS,
@@ -35,6 +35,8 @@ export type LibraryContextValue = {
   openCopy: (code: string) => void;
   openTitle: (id: number) => void;
   openReader: (person: PersonRef) => void;
+  /** Back to the panel this one was opened from; null in the first one. */
+  back: (() => void) | null;
   lists: { places: Named[]; subjects: Named[]; grades: number[] };
 };
 export const LibraryContext = createContext<LibraryContextValue | null>(null);
@@ -257,18 +259,22 @@ export function Choice({
 /** A yes/no question before something that cannot be undone. */
 export function useConfirm(): [
   ReactNode,
-  (title: string, detail?: ReactNode, action?: string) => Promise<boolean>,
+  (title: string, detail?: ReactNode, action?: string, typed?: string) => Promise<boolean>,
 ] {
   const [asked, setAsked] = useState<{
     title: string;
     detail?: ReactNode;
     action: string;
+    /** A word the person types before the action is allowed. */
+    typed?: string;
     answer: (yes: boolean) => void;
   } | null>(null);
+  const [text, setText] = useState('');
   const close = (yes: boolean) => {
     asked?.answer(yes);
     setAsked(null);
   };
+  const typedOk = !asked?.typed || text.trim().toUpperCase() === asked.typed;
   const dialog = (
     <AlertDialog.Backdrop isOpen={asked !== null} onOpenChange={(open) => !open && close(false)}>
       <AlertDialog.Container size="sm" placement="center">
@@ -276,13 +282,26 @@ export function useConfirm(): [
           <AlertDialog.Header>
             <AlertDialog.Heading>{asked?.title}</AlertDialog.Heading>
           </AlertDialog.Header>
-          {asked?.detail && <AlertDialog.Body>{asked.detail}</AlertDialog.Body>}
+          {(asked?.detail || asked?.typed) && (
+            <AlertDialog.Body className="grid gap-3">
+              {asked.detail}
+              {asked.typed && (
+                <Field
+                  label={`Digite ${asked.typed} para confirmar`}
+                  value={text}
+                  onChange={setText}
+                  autoFocus
+                />
+              )}
+            </AlertDialog.Body>
+          )}
           <AlertDialog.Footer>
             <Button variant="secondary" onPress={() => close(false)}>
               Cancelar
             </Button>
             <Button
               variant={asked?.action === 'Excluir' ? 'danger' : 'primary'}
+              isDisabled={!typedOk}
               onPress={() => close(true)}
             >
               {asked?.action}
@@ -292,8 +311,11 @@ export function useConfirm(): [
       </AlertDialog.Container>
     </AlertDialog.Backdrop>
   );
-  const ask = (title: string, detail?: ReactNode, action = 'Confirmar') =>
-    new Promise<boolean>((answer) => setAsked({ title, detail, action, answer }));
+  const ask = (title: string, detail?: ReactNode, action = 'Confirmar', typed?: string) =>
+    new Promise<boolean>((answer) => {
+      setText('');
+      setAsked({ title, detail, action, typed, answer });
+    });
   return [dialog, ask];
 }
 
@@ -304,6 +326,7 @@ export function Panel({
   children,
   footer,
 }: Readonly<{ title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode }>) {
+  const { back } = useLibrary();
   return (
     <Drawer.Backdrop
       isOpen
@@ -314,6 +337,11 @@ export function Panel({
         <Drawer.Dialog className="lib-panel">
           <Drawer.CloseTrigger aria-label="Fechar" />
           <Drawer.Header className="lib-panel__head">
+            {back && (
+              <Button isIconOnly size="sm" variant="ghost" aria-label="Voltar" onPress={back}>
+                <ArrowLeft className="size-5" />
+              </Button>
+            )}
             <Drawer.Heading className="lib-panel__title">{title}</Drawer.Heading>
           </Drawer.Header>
           <Drawer.Body className="lib-panel__body">{children}</Drawer.Body>

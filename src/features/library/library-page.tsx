@@ -29,10 +29,12 @@ type Lists = LibraryContextValue['lists'];
 export function LibraryPage({ section }: Readonly<{ section: string }>) {
   const current: LibrarySection = librarySectionFromHash('?area=' + section);
   const [version, setVersion] = useState(0);
-  // Panels open over each other: closing one shows the one it was opened from.
+  // Panels open over each other: the arrow shows the one below; the X closes them all.
   const [panels, setPanels] = useState<Panel[]>([]);
   const open = useCallback((next: Panel) => setPanels((all) => [...all, next]), []);
-  const back = () => setPanels((all) => all.slice(0, -1));
+  const back = useCallback(() => setPanels((all) => all.slice(0, -1)), []);
+  const close = () => setPanels([]);
+  const stacked = panels.length > 1;
   const panel = panels.at(-1);
   const [scanning, setScanning] = useState(false);
   const [lists, setLists] = useState<Lists>({ places: [], subjects: [], grades: [] });
@@ -50,8 +52,9 @@ export function LibraryPage({ section }: Readonly<{ section: string }>) {
       openCopy: (code) => open({ copy: code }),
       openTitle: (id) => open({ title: id }),
       openReader: (person) => open({ reader: person }),
+      back: stacked ? back : null,
     }),
-    [version, changed, lists, open],
+    [version, changed, lists, open, stacked, back],
   );
 
   return (
@@ -78,13 +81,13 @@ export function LibraryPage({ section }: Readonly<{ section: string }>) {
         onCode={(code) => open({ copy: code })}
       />
       {panel && 'copy' in panel && (
-        <CopyDrawer key={panels.length} code={panel.copy} onClose={back} />
+        <CopyDrawer key={panels.length} code={panel.copy} onClose={close} />
       )}
       {panel && 'title' in panel && (
-        <TitleDrawer key={panels.length} id={panel.title} onClose={back} />
+        <TitleDrawer key={panels.length} id={panel.title} onClose={close} />
       )}
       {panel && 'reader' in panel && (
-        <ReaderDrawer key={panels.length} person={panel.reader} onClose={back} />
+        <ReaderDrawer key={panels.length} person={panel.reader} onClose={close} />
       )}
     </LibraryContext.Provider>
   );
