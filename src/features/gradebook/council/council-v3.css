@@ -1,15 +1,17 @@
-/* The classes of the Conselho: one button each, side by side. */
+/* The classes of the Conselho: a grid of buttons of one width, filling each row; the class at
+   the left of its button, its counts at the right. */
 .council-classes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: 0.4rem;
 }
 
 .council-class {
-  display: inline-flex;
-  min-height: 2.5rem;
+  display: flex;
+  min-height: 2.25rem;
   align-items: center;
-  padding: 0 0.9rem;
+  justify-content: space-between;
+  padding: 0 0.7rem;
   border: 1px solid var(--separator);
   border-radius: var(--radius-2xl);
   background: var(--surface);
@@ -747,6 +749,19 @@
 /* Phone: the pile hugs the screen, the year's end goes under the name and the four counts stand
    in four columns, the number over its label, without their icons. */
 @media (max-width: 640px) {
+  .council-classes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+
+  .council-class {
+    padding: 0 0.5rem;
+  }
+
+  .council-tally {
+    gap: 0.2rem;
+  }
+
   .council-stage {
     padding: 0.9rem 0 0.8rem;
     border: 0;
