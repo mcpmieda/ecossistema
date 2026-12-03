@@ -356,9 +356,20 @@ button.lib-row:hover {
 .lib-box > .button {
   justify-self: start;
 }
+/* The cover on the left; the facts and the copies' buttons beside it; the list below. */
 .lib-title {
   display: grid;
-  gap: 0.4rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+}
+.lib-title > :only-child {
+  grid-column: 1 / -1;
+}
+.lib-title__info {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
 }
 .lib-title__photos {
   display: flex;

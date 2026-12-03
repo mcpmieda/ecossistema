@@ -381,6 +381,42 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
   const copies = plural(copyIds.length, 'exemplar', 'exemplares');
   const setStatus = (status: 'sumiu' | 'found', result: string) =>
     void action.run(() => api('copies/status', { body: { copyIds, status } }), result);
+  // The cover sits beside the book's facts; the copies' state and return photos follow below.
+  const cover = data.photos.find((photo) => photo.cover);
+  const others = data.photos.filter((photo) => !photo.cover);
+  const photoFigure = (photo: TitleDetail['photos'][number]) => (
+    <figure key={photo.id} className="lib-photo" data-cover={photo.cover || undefined}>
+      <img src={photoUrl(photo.id)} alt={photoLabel(photo)} />
+      <figcaption>
+        <span>{photoLabel(photo)}</span>
+        {!photo.cover && (
+          <Button
+            isIconOnly
+            size="sm"
+            variant="ghost"
+            aria-label="Usar como capa"
+            onPress={() =>
+              void action.run(() => api(`photos/${photo.id}/cover`, { method: 'PUT' }))
+            }
+          >
+            <Star className="size-4" />
+          </Button>
+        )}
+        <Button
+          isIconOnly
+          size="sm"
+          variant="ghost"
+          aria-label="Apagar foto"
+          onPress={async () => {
+            if (await confirm('Apagar esta foto?', undefined, 'Excluir'))
+              await action.run(() => api(`photos/${photo.id}`, { method: 'DELETE' }));
+          }}
+        >
+          <Trash2 className="size-4" />
+        </Button>
+      </figcaption>
+    </figure>
+  );
   const facts = [
     data.kind === 'did'
       ? `${data.subject}${data.grade} · ciclo ${data.cycleStart}–${data.cycleEnd}`
@@ -423,102 +459,71 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
       }
     >
       <div className="lib-title">
-        <div className="lib-title__photos">
-          {data.photos.map((photo) => (
-            <figure key={photo.id} className="lib-photo" data-cover={photo.cover || undefined}>
-              <img src={photoUrl(photo.id)} alt={photoLabel(photo)} />
-              <figcaption>
-                <span>{photoLabel(photo)}</span>
-                {!photo.cover && (
-                  <Button
-                    isIconOnly
-                    size="sm"
-                    variant="ghost"
-                    aria-label="Usar como capa"
-                    onPress={() =>
-                      void action.run(() => api(`photos/${photo.id}/cover`, { method: 'PUT' }))
-                    }
-                  >
-                    <Star className="size-4" />
-                  </Button>
-                )}
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="ghost"
-                  aria-label="Apagar foto"
-                  onPress={async () => {
-                    if (await confirm('Apagar esta foto?', undefined, 'Excluir'))
-                      await action.run(() => api(`photos/${photo.id}`, { method: 'DELETE' }));
-                  }}
-                >
-                  <Trash2 className="size-4" />
+        {cover && photoFigure(cover)}
+        <div className="lib-title__info">
+          <p className="lib-title__facts">{facts.join(' · ')}</p>
+          <div className="lib-selection">
+            <strong>
+              {data.available}/{data.copies} {data.kind === 'lit' ? 'na estante' : 'na escola'}
+            </strong>
+            {adding === null ? (
+              <Button size="sm" variant="secondary" onPress={() => setAdding(String(data.copies))}>
+                <Plus className="size-4" /> Exemplares
+              </Button>
+            ) : (
+              <form
+                className="flex flex-wrap items-end gap-1"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  let created = 0;
+                  void action
+                    .run(async () => {
+                      ({ created } = await api<{ created: number }>(`titles/${data.id}/copies`, {
+                        body: { total: Number(adding) },
+                      }));
+                    })
+                    .then((ok) => {
+                      if (!ok) return;
+                      action.report(
+                        created ? `Criado: ${plural(created, 'exemplar', 'exemplares')}.` : null,
+                      );
+                      setAdding(null);
+                    });
+                }}
+              >
+                <Field
+                  label="Total"
+                  type="number"
+                  value={adding}
+                  onChange={setAdding}
+                  className="lib-form__qty"
+                  autoFocus
+                />
+                <Button size="sm" type="submit" isPending={action.busy}>
+                  Salvar
                 </Button>
-              </figcaption>
-            </figure>
-          ))}
+                <Button size="sm" variant="ghost" onPress={() => setAdding(null)}>
+                  Cancelar
+                </Button>
+              </form>
+            )}
+            <Button
+              size="sm"
+              variant="secondary"
+              onPress={() =>
+                void action.run(() =>
+                  printLabels((copyIds.length ? marked : data.copyList).map((copy) => copy.code)),
+                )
+              }
+            >
+              <Printer className="size-4" />{' '}
+              {copyIds.length ? 'Etiquetas dos marcados' : 'Todas as etiquetas'}
+            </Button>
+          </div>
         </div>
-        <p className="lib-title__facts">{facts.join(' · ')}</p>
       </div>
+      {others.length > 0 && <div className="lib-title__photos">{others.map(photoFigure)}</div>}
 
-      <div className="lib-selection">
-        <strong>
-          {data.available}/{data.copies} {data.kind === 'lit' ? 'na estante' : 'na escola'}
-        </strong>
-        {adding === null ? (
-          <Button size="sm" variant="secondary" onPress={() => setAdding(String(data.copies))}>
-            <Plus className="size-4" /> Exemplares
-          </Button>
-        ) : (
-          <form
-            className="flex items-end gap-1"
-            onSubmit={(event) => {
-              event.preventDefault();
-              let created = 0;
-              void action
-                .run(async () => {
-                  ({ created } = await api<{ created: number }>(`titles/${data.id}/copies`, {
-                    body: { total: Number(adding) },
-                  }));
-                })
-                .then((ok) => {
-                  if (!ok) return;
-                  action.report(
-                    created ? `Criado: ${plural(created, 'exemplar', 'exemplares')}.` : null,
-                  );
-                  setAdding(null);
-                });
-            }}
-          >
-            <Field
-              label="Total"
-              type="number"
-              value={adding}
-              onChange={setAdding}
-              className="lib-form__qty"
-              autoFocus
-            />
-            <Button size="sm" type="submit" isPending={action.busy}>
-              Salvar
-            </Button>
-            <Button size="sm" variant="ghost" onPress={() => setAdding(null)}>
-              Cancelar
-            </Button>
-          </form>
-        )}
-        <Button
-          size="sm"
-          variant="secondary"
-          onPress={() =>
-            void action.run(() =>
-              printLabels((copyIds.length ? marked : data.copyList).map((copy) => copy.code)),
-            )
-          }
-        >
-          <Printer className="size-4" />{' '}
-          {copyIds.length ? 'Etiquetas dos marcados' : 'Todas as etiquetas'}
-        </Button>
-      </div>
       <DataTable<CopyRow>
         label="Exemplares"
         rows={data.copyList}
