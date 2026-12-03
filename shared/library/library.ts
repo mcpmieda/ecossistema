@@ -217,6 +217,9 @@ export type HistoryRow = {
   outBy: string;
   inBy: string | null;
 };
+/** A series by its number: "6º ANO". */
+export const gradeName = (grade: number) => `${grade}º ANO`;
+
 export type CopyDetail = CopyRow & {
   title: { id: number; kind: Kind; name: string };
   history: HistoryRow[];

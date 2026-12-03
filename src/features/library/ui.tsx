@@ -34,7 +34,7 @@ export type LibraryContextValue = {
   openCopy: (code: string) => void;
   openTitle: (id: number) => void;
   openReader: (person: PersonRef) => void;
-  lists: { genres: Named[]; places: Named[]; subjects: Named[] };
+  lists: { genres: Named[]; places: Named[]; subjects: Named[]; grades: number[] };
 };
 export const LibraryContext = createContext<LibraryContextValue | null>(null);
 export function useLibrary(): LibraryContextValue {

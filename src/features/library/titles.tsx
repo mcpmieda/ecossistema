@@ -21,7 +21,7 @@ import {
 import { api, useLoad } from './api';
 import { photoUrl, printLabels } from './files';
 import { DataTable } from './table';
-import { GRADES, QuickRegister, TitleForm } from './title-form';
+import { gradeItems, QuickRegister, TitleForm } from './title-form';
 import {
   Choice,
   Done,
@@ -161,7 +161,13 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
               </ToggleButtonGroup>
             </>
           ) : (
-            <Choice label="Série" items={GRADES} value={grade} empty="Todas" onChange={setGrade} />
+            <Choice
+              label="Série"
+              items={gradeItems(lists.grades)}
+              value={grade}
+              empty="Todas"
+              onChange={setGrade}
+            />
           )}
           <span className="lib-toolbar__end">
             {kind === 'lit' && (

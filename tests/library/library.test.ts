@@ -49,6 +49,7 @@ beforeAll(async () => {
     '0001_library_v1.sql',
     '0002_code_all_digits_v1.sql',
     '0003_photo_copy_v1.sql',
+    '0004_grade_v1.sql',
   ])
     await pg.exec(readFileSync(`migrations/library/${file}`, 'utf8'));
   // The site's own driver (postgres.js) over the wire: it encodes parameters and reads results
@@ -510,6 +511,21 @@ describe('Biblioteca', () => {
     } finally {
       web.mockRestore();
     }
+  });
+
+  it('séries de 6º a 9º ano, com cadastro; a que tem livro não sai', async () => {
+    const grades = async () => (await json<{ grades: number[] }>(call('lists'))).grades;
+    expect(await grades()).toEqual([6, 7, 8, 9]);
+    await json(call('lists/grades', { body: { number: 5 } }));
+    await json(call('lists/grades', { body: { number: 13 } }), 400);
+    expect(await grades()).toEqual([5, 6, 7, 8, 9]);
+    await json(call('lists/grades/5', { method: 'DELETE' }));
+    // A textbook of the 7º ano exists.
+    await json(call('lists/grades/7', { method: 'DELETE' }), 409);
+    expect(await grades()).toEqual([6, 7, 8, 9]);
+    // The same for a subject a textbook uses.
+    const { subjects } = await json<{ subjects: { id: number }[] }>(call('lists'));
+    await json(call(`lists/subjects/${subjects[0]!.id}`, { method: 'DELETE' }), 409);
   });
 
   it('a foto do estado fica no exemplar, com o dia, e sai com ele', async () => {

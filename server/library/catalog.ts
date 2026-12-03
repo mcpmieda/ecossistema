@@ -524,13 +524,14 @@ export async function labelCodes(
   return found.map((row) => row.code);
 }
 
-export type Lists = { genres: Named[]; places: Named[]; subjects: Named[] };
+export type Lists = { genres: Named[]; places: Named[]; subjects: Named[]; grades: number[] };
 
 export async function lists(db: Db): Promise<Lists> {
-  const [genres, places, subjects] = await Promise.all([
+  const [genres, places, subjects, grades] = await Promise.all([
     rows(db, 'SELECT id, name FROM library.genre ORDER BY name'),
     rows(db, `WITH ${PLACES} SELECT id, parent_id, path AS name FROM places ORDER BY path`),
     rows(db, 'SELECT id, name, code FROM library.subject ORDER BY name'),
+    rows(db, 'SELECT number FROM library.grade ORDER BY number'),
   ]);
   const named = (row: Row): Named => ({
     id: Number(row.id),
@@ -540,8 +541,35 @@ export async function lists(db: Db): Promise<Lists> {
       ? {}
       : { parentId: row.parent_id === null ? null : Number(row.parent_id) }),
   });
-  return { genres: genres.map(named), places: places.map(named), subjects: subjects.map(named) };
+  return {
+    genres: genres.map(named),
+    places: places.map(named),
+    subjects: subjects.map(named),
+    grades: grades.map((row) => Number(row.number)),
+  };
 }
+
+/** A series textbooks can be registered for. */
+export async function addGrade(db: Db, grade: number): Promise<void> {
+  await db.executeNative('INSERT INTO library.grade (number) VALUES ($1) ON CONFLICT DO NOTHING', [
+    grade,
+  ]);
+}
+
+/** A series goes only while no textbook uses it. */
+export async function deleteGrade(db: Db, grade: number): Promise<void> {
+  try {
+    await db.executeNative('DELETE FROM library.grade WHERE number = $1', [grade]);
+  } catch (error) {
+    if (inUse(error))
+      throw new Refusal(409, 'Há livros desta série. Mude os livros antes de apagar.');
+    throw error;
+  }
+}
+
+/** Deleting what a book still uses: the foreign keys are RESTRICT (23001), or NO ACTION (23503). */
+const inUse = (error: unknown) =>
+  ['23001', '23503'].includes((error as { code?: string }).code ?? '');
 
 const LIST_TABLES = { genres: 'genre', places: 'place', subjects: 'subject' } as const;
 export type ListName = keyof typeof LIST_TABLES;
@@ -632,7 +660,7 @@ export async function deleteListItem(db: Db, list: ListName, id: number): Promis
   try {
     await db.executeNative(`DELETE FROM library.${LIST_TABLES[list]} WHERE id = $1`, [id]);
   } catch (error) {
-    if ((error as { code?: string }).code === '23503')
+    if (inUse(error))
       throw new Refusal(
         409,
         'Está em uso. Mude os livros (ou os locais dentro dele) antes de apagar.',

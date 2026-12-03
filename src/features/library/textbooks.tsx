@@ -11,24 +11,24 @@ import { Choice, Done, Loading, plural, Problem, useConfirm, useLibrary, Warning
 /** Didáticos: delivery and return by class, and the textbooks themselves. */
 export function TextbooksSection() {
   return (
-    <Tabs className="lib-tabs" defaultSelectedKey="turmas">
+    <Tabs className="lib-tabs" defaultSelectedKey="livros">
       <Tabs.ListContainer>
         <Tabs.List aria-label="Didáticos">
-          <Tabs.Tab id="turmas">
-            Entrega e devolução
-            <Tabs.Indicator />
-          </Tabs.Tab>
           <Tabs.Tab id="livros">
             Livros e etiquetas
             <Tabs.Indicator />
           </Tabs.Tab>
+          <Tabs.Tab id="turmas">
+            Entrega e devolução
+            <Tabs.Indicator />
+          </Tabs.Tab>
         </Tabs.List>
       </Tabs.ListContainer>
-      <Tabs.Panel id="turmas">
-        <ClassWork />
-      </Tabs.Panel>
       <Tabs.Panel id="livros">
         <TitleList kind="did" />
+      </Tabs.Panel>
+      <Tabs.Panel id="turmas">
+        <ClassWork />
       </Tabs.Panel>
     </Tabs>
   );
