@@ -42,7 +42,9 @@ export function codeFromScan(value: string): string | null {
   const [, letters = '', head = '', tail] = match;
   const lit = letters === 'LIT';
   if (lit && head && tail !== undefined) return null;
-  const grade = lit ? '' : tail === undefined ? head.slice(0, 1) : head;
+  let grade = head;
+  if (lit) grade = '';
+  else if (tail === undefined) grade = head.slice(0, 1);
   const seq = Number(lit ? (tail ?? head) : (tail ?? head.slice(1)));
   if ((!lit && !/^\d{1,2}$/u.test(grade)) || !Number.isSafeInteger(seq) || seq < 1) return null;
   return `${letters}${grade}-${String(seq).padStart(lit ? 5 : 4, '0')}`;

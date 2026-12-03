@@ -83,11 +83,7 @@ export function useAction() {
 /** The result of an action over several books. */
 export function Done({ message }: Readonly<{ message?: string | null }>) {
   if (!message) return null;
-  return (
-    <p role="status" className="text-sm font-medium text-success">
-      {message}
-    </p>
-  );
+  return <output className="block text-sm font-medium text-success">{message}</output>;
 }
 
 export function Problem({ message }: Readonly<{ message?: string | null }>) {

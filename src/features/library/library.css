@@ -156,7 +156,7 @@
 .lib-float:empty {
   display: none;
 }
-.lib-float > [role='status'] {
+.lib-float > output {
   justify-self: start;
   padding: 0.25rem 0.6rem;
   border-radius: 0.5rem;

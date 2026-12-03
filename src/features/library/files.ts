@@ -94,14 +94,15 @@ export async function printLabels(codes: string[]): Promise<void> {
       const qr = QR.create(LABEL_URL + code, { errorCorrectionLevel: 'M' });
       const size = qr.modules.size;
       let path = '';
-      for (let row = 0; row < size; row += 1)
-        for (let column = 0; column < size; column += 1) {
-          if (!qr.modules.get(row, column)) continue;
+      for (let row = 0; row < size; row += 1) {
+        let column = 0;
+        while (column < size) {
           let end = column;
-          while (end + 1 < size && qr.modules.get(row, end + 1)) end += 1;
-          path += `M${column} ${row}h${end - column + 1}v1h${column - end - 1}z`;
-          column = end;
+          while (end < size && qr.modules.get(row, end)) end += 1;
+          if (end > column) path += `M${column} ${row}h${end - column}v1h${column - end}z`;
+          column = end + 1;
         }
+      }
       page.drawSvgPath(path, {
         x: x + pad,
         y: y + cellHeight - pad,
