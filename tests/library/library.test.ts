@@ -45,7 +45,11 @@ beforeAll(async () => {
   pg = new PGlite();
   await pg.exec('CREATE ROLE gradebook_app; CREATE ROLE student_portal_app;');
   await pg.exec(GRADEBOOK);
-  for (const file of ['0001_library_v1.sql', '0002_code_all_digits_v1.sql'])
+  for (const file of [
+    '0001_library_v1.sql',
+    '0002_code_all_digits_v1.sql',
+    '0003_photo_copy_v1.sql',
+  ])
     await pg.exec(readFileSync(`migrations/library/${file}`, 'utf8'));
   // The site's own driver (postgres.js) over the wire: it encodes parameters and reads results
   // unlike PGlite's, and a book once failed to save only on the site because of that.
@@ -508,6 +512,50 @@ describe('Biblioteca', () => {
     }
   });
 
+  it('a foto do estado fica no exemplar, com o dia, e sai com ele', async () => {
+    const storage = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    try {
+      const book = await json<{ id: number }>(
+        call('titles', {
+          body: { kind: 'lit', name: 'Estado de teste', authors: [], quantity: 2 },
+        }),
+      );
+      const { copyList } = await json<{ copyList: { id: number; code: string }[] }>(
+        call(`titles/${book.id}`),
+      );
+      const [first, second] = copyList;
+      const webp = new TextEncoder().encode('RIFF0000WEBPVP8 ');
+      const photo = await json<{ id: number }>(
+        call(`photos?title=${book.id}&copy=${second!.id}`, { bytes: webp }),
+      );
+      // A copy of another book is refused.
+      await json(call(`photos?title=${book.id}&copy=999999`, { bytes: webp }), 404);
+      const copy = await json<{ photos: { id: number; fromReturn: boolean; takenOn: string }[] }>(
+        call(`copies/${second!.code}`),
+      );
+      expect(copy.photos).toEqual([
+        { id: photo.id, fromReturn: false, takenOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u) },
+      ]);
+      expect((await json<{ photos: unknown[] }>(call(`copies/${first!.code}`))).photos).toEqual([]);
+      const title = await json<{ photos: unknown[] }>(call(`titles/${book.id}`));
+      expect(title.photos).toEqual([
+        { id: photo.id, cover: false, fromReturn: false, code: second!.code },
+      ]);
+      storage.mockClear();
+      await json(call('copies/delete', { body: { copyIds: [second!.id] } }));
+      // The file goes too.
+      expect(storage).toHaveBeenCalledWith(
+        expect.stringContaining('/library-photos'),
+        expect.objectContaining({ method: 'DELETE' }),
+      );
+      await json(call(`titles/delete`, { body: { titleIds: [book.id] } }));
+    } finally {
+      storage.mockRestore();
+    }
+  });
+
   it('a foto enviada como capa fica como capa', async () => {
     const storage = vi
       .spyOn(globalThis, 'fetch')
@@ -521,7 +569,7 @@ describe('Biblioteca', () => {
         call(`photos?title=${book.id}&cover=1`, { bytes: webp }),
       );
       const title = await json<{ photos: unknown[] }>(call(`titles/${book.id}`));
-      expect(title.photos).toEqual([{ id: photo.id, cover: true, fromReturn: false }]);
+      expect(title.photos).toEqual([{ id: photo.id, cover: true, fromReturn: false, code: null }]);
       await json(call(`titles/delete`, { body: { titleIds: [book.id] } }));
     } finally {
       storage.mockRestore();

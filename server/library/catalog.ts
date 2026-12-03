@@ -160,7 +160,7 @@ export async function copyDetail(db: Db, typed: string): Promise<CopyDetail> {
   const code = codeFromScan(typed);
   const [copy] = code ? await copyRows(db, 'c.code = $1', [code]) : [];
   if (!copy) throw new Refusal(404, `Nenhum livro com o código ${code ?? typed.toUpperCase()}.`);
-  const [title, history] = await Promise.all([
+  const [title, history, photos] = await Promise.all([
     one(
       db,
       'SELECT t.id, t.kind, t.name FROM library.title t JOIN library.copy c ON c.title_id = t.id WHERE c.id = $1',
@@ -174,11 +174,22 @@ export async function copyDetail(db: Db, typed: string): Promise<CopyDetail> {
        WHERE c.id = $1 AND l.returned_on IS NOT NULL ORDER BY l.returned_on DESC, l.id DESC LIMIT 50`,
       [copy.id],
     ),
+    rows(
+      db,
+      `SELECT id, (loan_id IS NOT NULL)::int AS from_return, taken_on::text AS taken_on
+       FROM library.photo WHERE copy_id = $1 ORDER BY taken_on DESC, id DESC`,
+      [copy.id],
+    ),
   ]);
   return {
     ...copy,
     title: { id: Number(title!.id), kind: title!.kind as Kind, name: String(title!.name) },
     history: history.map(historyRow),
+    photos: photos.map((photo) => ({
+      id: Number(photo.id),
+      fromReturn: photo.from_return === 1,
+      takenOn: text(photo.taken_on),
+    })),
   };
 }
 
@@ -226,8 +237,9 @@ export async function getTitle(db: Db, id: number): Promise<TitleDetail> {
     copyRows(db, 'c.title_id = $1', [id]),
     rows(
       db,
-      `SELECT id, cover::int AS cover, (loan_id IS NOT NULL)::int AS from_return
-       FROM library.photo WHERE title_id = $1 ORDER BY cover DESC, id`,
+      `SELECT p.id, p.cover::int AS cover, (p.loan_id IS NOT NULL)::int AS from_return, c.code
+       FROM library.photo p LEFT JOIN library.copy c ON c.id = p.copy_id
+       WHERE p.title_id = $1 ORDER BY p.cover DESC, c.seq NULLS FIRST, p.id`,
       [id],
     ),
   ]);
@@ -248,6 +260,7 @@ export async function getTitle(db: Db, id: number): Promise<TitleDetail> {
       id: Number(photo.id),
       cover: photo.cover === 1,
       fromReturn: photo.from_return === 1,
+      code: (photo.code as string | null) ?? null,
     })),
   };
 }
@@ -447,13 +460,13 @@ export async function deleteTitles(db: Db, ids: number[]): Promise<string[]> {
   });
 }
 
-/** Deletes copies with their history and return photos; returns the photo files to remove. */
+/** Deletes copies with their history and photos; returns the photo files to remove. */
 export async function deleteCopies(db: Db, ids: number[]): Promise<string[]> {
   return db.transaction(async (tx) => {
     await refuseOpenLoans(tx, 'c.id', ids);
     const photos = await rows<{ path: string }>(
       tx,
-      `DELETE FROM library.photo WHERE loan_id IN
+      `DELETE FROM library.photo WHERE copy_id = ANY($1::int[]) OR loan_id IN
          (SELECT id FROM library.loan WHERE copy_id = ANY($1::int[])) RETURNING path`,
       [intArray(ids)],
     );

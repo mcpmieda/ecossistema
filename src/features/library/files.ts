@@ -29,10 +29,11 @@ export const photoUrl = (id: number) => `/api/library/photos/${id}`;
 export async function uploadPhoto(
   source: Blob,
   titleId: number,
-  options: { cover?: boolean; loanId?: number } = {},
+  options: { cover?: boolean; copyId?: number; loanId?: number } = {},
 ): Promise<void> {
   const query = new URLSearchParams({ title: String(titleId) });
   if (options.cover) query.set('cover', '1');
+  if (options.copyId) query.set('copy', String(options.copyId));
   if (options.loanId) query.set('loan', String(options.loanId));
   await api('photos?' + query.toString(), { bytes: await toWebp(source) });
 }

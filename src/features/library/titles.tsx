@@ -19,9 +19,9 @@ import {
   type TitleRow,
 } from '../../../shared/library/library';
 import { api, useLoad } from './api';
-import { photoUrl, printLabels, uploadPhoto } from './files';
+import { photoUrl, printLabels } from './files';
 import { DataTable } from './table';
-import { GRADES, PhotoPick, QuickRegister, TitleForm } from './title-form';
+import { GRADES, QuickRegister, TitleForm } from './title-form';
 import {
   Choice,
   Done,
@@ -38,9 +38,10 @@ import {
   useLibrary,
 } from './ui';
 
-const photoLabel = (photo: { cover: boolean; fromReturn: boolean }) => {
+const photoLabel = (photo: TitleDetail['photos'][number]) => {
   if (photo.cover) return 'Capa';
-  return photo.fromReturn ? 'Foto de devolução' : 'Foto';
+  const kind = photo.fromReturn ? 'devolução' : 'estado';
+  return photo.code ? `${photo.code} · ${kind}` : 'Foto';
 };
 /** Who has a copy, or where it is. */
 function whereIs(copy: CopyRow): string {
@@ -421,6 +422,7 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
             <figure key={photo.id} className="lib-photo" data-cover={photo.cover || undefined}>
               <img src={photoUrl(photo.id)} alt={photoLabel(photo)} />
               <figcaption>
+                <span>{photoLabel(photo)}</span>
                 {!photo.cover && (
                   <Button
                     isIconOnly
@@ -449,11 +451,6 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
               </figcaption>
             </figure>
           ))}
-          <PhotoPick
-            onPick={(file) =>
-              void action.run(() => uploadPhoto(file, data.id, { cover: data.photos.length === 0 }))
-            }
-          />
         </div>
         <p className="lib-title__facts">{facts.join(' · ')}</p>
       </div>

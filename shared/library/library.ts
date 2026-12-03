@@ -200,7 +200,8 @@ export type TitleDetail = TitleRow & {
   cycleStart: number | null;
   cycleEnd: number | null;
   copyList: CopyRow[];
-  photos: { id: number; cover: boolean; fromReturn: boolean }[];
+  /** code: the copy whose state or return the photo shows. */
+  photos: { id: number; cover: boolean; fromReturn: boolean; code: string | null }[];
 };
 export type HistoryRow = {
   loanId: number;
@@ -219,6 +220,8 @@ export type HistoryRow = {
 export type CopyDetail = CopyRow & {
   title: { id: number; kind: Kind; name: string };
   history: HistoryRow[];
+  /** The copy's state photos and the ones taken at its returns, newest first. */
+  photos: { id: number; fromReturn: boolean; takenOn: string }[];
 };
 export type Reader = { person: PersonRef; name: string; group: string | null; left: boolean };
 export type ReaderDetail = Reader & {

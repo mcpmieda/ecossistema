@@ -385,7 +385,11 @@ button.lib-row:hover {
 }
 .lib-photo figcaption {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 .lib-cover-pick {
   position: relative;

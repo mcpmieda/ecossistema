@@ -257,6 +257,7 @@ const ROUTES: [string, RegExp, Handler][] = [
     async (c) => ({
       id: await photos.addPhoto(c.db, c.env, {
         titleId: numberQuery(c, 'title') ?? 0,
+        copyId: numberQuery(c, 'copy') ?? null,
         loanId: numberQuery(c, 'loan') ?? null,
         cover: query(c, 'cover') === '1',
         bytes: await readBoundedBytes(c.request, {
