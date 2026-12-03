@@ -138,12 +138,55 @@
   gap: 0.5rem;
   margin-left: auto;
 }
+/* The count on the left; the buttons on the right, where the thumb reaches; a plain surface. */
 .lib-selection {
   align-items: center;
-  padding: 0.4rem 0.6rem;
+  justify-content: flex-end;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border);
   border-radius: 0.75rem;
-  background: var(--accent-soft);
+  background: var(--surface);
   font-size: 0.875rem;
+}
+.lib-selection > strong {
+  margin-right: auto;
+}
+/* A bar in rows on the phone: what is marked, its settings, then the actions together. */
+.lib-selection__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin-right: auto;
+}
+.lib-selection__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+.lib-selection__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+/* Results show over the page and move nothing. */
+.lib-toast {
+  position: fixed;
+  top: 0.75rem;
+  left: 50%;
+  z-index: 70;
+  translate: -50% 0;
+  max-width: calc(100vw - 2rem);
+  padding: 0.45rem 0.9rem;
+  border-radius: 0.75rem;
+  background: var(--overlay, var(--background));
+  color: var(--success);
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
 }
 /* Results and the actions over the marked rows stay at the bottom, without pushing the rows. */
 .lib-float {
@@ -156,15 +199,8 @@
 .lib-float:empty {
   display: none;
 }
-.lib-float > output {
-  justify-self: start;
-  padding: 0.25rem 0.6rem;
-  border-radius: 0.5rem;
-  background: var(--overlay, var(--background));
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
-}
 .lib-selection--float {
-  background: color-mix(in oklab, var(--accent-soft) 35%, var(--overlay, var(--background)));
+  background: var(--overlay, var(--background));
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
 }
 .lib-toolbar .select,
@@ -315,6 +351,10 @@ button.lib-row:hover {
 }
 
 /* Tables: dense rows. */
+/* Column titles stay on one line: a longer value below must not fold them. */
+.lib-table th {
+  white-space: nowrap;
+}
 .lib-table td,
 .lib-table th {
   padding: 0.35rem 0.5rem;
@@ -324,7 +364,15 @@ button.lib-row:hover {
   width: 2.25rem;
 }
 
-/* Side panels and their boxes. */
+/* Side panels and their boxes. They appear at once: sliding in read as flicker on the phone. */
+.drawer__content .lib-panel,
+.lib-panel-backdrop {
+  transition: none;
+}
+.drawer__content[data-entering='true'] .lib-panel,
+.drawer__content[data-exiting='true'] .lib-panel {
+  translate: 0 0;
+}
 .lib-panel {
   width: 100%;
   max-width: 100%;
@@ -371,6 +419,24 @@ button.lib-row:hover {
   display: grid;
   align-content: start;
   gap: 0.5rem;
+}
+.lib-title__count {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.lib-title__count strong {
+  font-size: 1.5rem;
+  color: var(--foreground);
+}
+/* The book's two buttons, one under the other, the same width. */
+.lib-title__actions {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 17rem;
+}
+.lib-title__actions > .button {
+  width: 100%;
+  justify-content: flex-start;
 }
 .lib-title__photos {
   display: flex;
@@ -596,7 +662,15 @@ button.lib-row:hover {
   .lib-toolbar__search {
     flex-basis: 100%;
   }
+  /* The main button of a list takes the whole width, where the thumb finds it. */
   .lib-toolbar__end {
+    flex-basis: 100%;
     margin-left: 0;
+  }
+  .lib-toolbar__end > .button {
+    flex: 1 1 auto;
+  }
+  .lib-toolbar__view {
+    margin-left: auto;
   }
 }

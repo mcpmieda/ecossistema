@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
   Alert,
   AlertDialog,
@@ -81,9 +81,13 @@ export function useAction() {
 }
 
 /** The result of an action over several books. */
+/** A field takes the focus by itself only with a mouse: on a phone that opens the keyboard. */
+export const canAutoFocus = () => globalThis.matchMedia?.('(pointer: fine)').matches ?? false;
+
+/** The result of an action: a note over the page that moves nothing while it shows. */
 export function Done({ message }: Readonly<{ message?: string | null }>) {
   if (!message) return null;
-  return <output className="block text-sm font-medium text-success">{message}</output>;
+  return <output className="lib-toast">{message}</output>;
 }
 
 export function Problem({ message }: Readonly<{ message?: string | null }>) {
@@ -98,7 +102,14 @@ export function Problem({ message }: Readonly<{ message?: string | null }>) {
   );
 }
 
+/** Shown only when the wait is long enough to notice: a quick answer does not flash it. */
 export function Loading({ label = 'Carregando…' }: Readonly<{ label?: string }>) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLate(true), 300);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!late) return null;
   return (
     <output className="flex items-center gap-2 py-3 text-sm text-muted">
       <Spinner size="sm" color="accent" /> {label}
@@ -167,7 +178,7 @@ export function Field({
   return (
     <TextField className={className} value={value} onChange={onChange} type={type}>
       <Label className="lib-label">{label}</Label>
-      <Input placeholder={placeholder} autoFocus={autoFocus} />
+      <Input placeholder={placeholder} autoFocus={autoFocus && canAutoFocus()} />
     </TextField>
   );
 }
@@ -278,7 +289,11 @@ export function Panel({
   footer,
 }: Readonly<{ title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode }>) {
   return (
-    <Drawer.Backdrop isOpen onOpenChange={(open) => !open && onClose()}>
+    <Drawer.Backdrop
+      isOpen
+      className="lib-panel-backdrop"
+      onOpenChange={(open) => !open && onClose()}
+    >
       <Drawer.Content placement="right">
         <Drawer.Dialog className="lib-panel">
           <Drawer.CloseTrigger aria-label="Fechar" />

@@ -9,7 +9,16 @@ import {
 import { api, errorText, LibraryError, useSearch } from './api';
 import { uploadPhoto } from './files';
 import { PhotoPick } from './title-form';
-import { ConditionPicker, Field, Problem, todayIso, useConfirm, useLibrary, Warning } from './ui';
+import {
+  canAutoFocus,
+  ConditionPicker,
+  Field,
+  Problem,
+  todayIso,
+  useConfirm,
+  useLibrary,
+  Warning,
+} from './ui';
 
 /** Finds a student of the Relação or a teacher by name. */
 export function PersonSearch({
@@ -25,7 +34,12 @@ export function PersonSearch({
   );
   return (
     <div className="grid gap-1">
-      <SearchField aria-label="Nome do leitor" value={text} onChange={setText} autoFocus>
+      <SearchField
+        aria-label="Nome do leitor"
+        value={text}
+        onChange={setText}
+        autoFocus={canAutoFocus()}
+      >
         <SearchField.Group>
           <SearchField.SearchIcon />
           <SearchField.Input

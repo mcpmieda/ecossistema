@@ -150,6 +150,7 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
             />
           )}
           <ToggleButtonGroup
+            className="lib-toolbar__view"
             aria-label="Ver como"
             size="sm"
             selectionMode="single"
@@ -251,65 +252,70 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
           <Done message={action.done} />
           {ids.length > 0 && (
             <div className="lib-selection lib-selection--float">
-              <strong>{plural(ids.length, 'selecionado', 'selecionados')}</strong>
-              {kind === 'lit' && (
-                <Choice
-                  label="Mudar local"
-                  items={lists.places}
-                  value={null}
-                  empty="Sem local"
-                  action
-                  onChange={(value) =>
-                    void action.run(
-                      () =>
-                        api('titles', {
-                          method: 'PATCH',
-                          body: { titleIds: ids, placeId: value ? Number(value) : null },
-                        }),
-                      `Local mudado: ${plural(ids.length, 'livro', 'livros')}.`,
+              <div className="lib-selection__head">
+                <strong>{plural(ids.length, 'selecionado', 'selecionados')}</strong>
+                {kind === 'lit' && (
+                  <Choice
+                    label="Mudar local"
+                    items={lists.places}
+                    value={null}
+                    empty="Sem local"
+                    action
+                    onChange={(value) =>
+                      void action.run(
+                        () =>
+                          api('titles', {
+                            method: 'PATCH',
+                            body: { titleIds: ids, placeId: value ? Number(value) : null },
+                          }),
+                        `Local mudado: ${plural(ids.length, 'livro', 'livros')}.`,
+                      )
+                    }
+                  />
+                )}
+              </div>
+              <div className="lib-selection__actions">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  isPending={action.busy}
+                  onPress={() =>
+                    void action.run(async () =>
+                      printLabels(
+                        (await api<{ codes: string[] }>('labels', { body: { titleIds: ids } }))
+                          .codes,
+                      ),
                     )
                   }
-                />
-              )}
-              <Button
-                size="sm"
-                variant="secondary"
-                isPending={action.busy}
-                onPress={() =>
-                  void action.run(async () =>
-                    printLabels(
-                      (await api<{ codes: string[] }>('labels', { body: { titleIds: ids } })).codes,
-                    ),
-                  )
-                }
-              >
-                <Printer className="size-4" /> Etiquetas
-              </Button>
-              <Button
-                size="sm"
-                variant="danger-soft"
-                onPress={async () => {
-                  if (
-                    await confirm(
-                      `Excluir ${plural(ids.length, 'livro', 'livros')}?`,
-                      'Os exemplares, as fotos e o histórico somem de vez.',
-                      'Excluir',
-                    )
-                  )
+                >
+                  <Printer className="size-4" /> Etiquetas
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger-soft"
+                  onPress={async () => {
                     if (
-                      await action.run(
-                        () => api('titles/delete', { body: { titleIds: ids } }),
-                        `Excluído: ${plural(ids.length, 'livro', 'livros')}.`,
+                      await confirm(
+                        `Excluir ${plural(ids.length, 'livro', 'livros')}?`,
+                        'Os exemplares, as fotos e o histórico somem de vez.',
+                        'Excluir',
                       )
                     )
-                      setSelected(new Set());
-                }}
-              >
-                <Trash2 className="size-4" /> Excluir
-              </Button>
-              <Button size="sm" variant="ghost" onPress={() => setSelected(new Set())}>
-                Limpar
-              </Button>
+                      if (
+                        await action.run(
+                          () => api('titles/delete', { body: { titleIds: ids } }),
+                          `Excluído: ${plural(ids.length, 'livro', 'livros')}.`,
+                        )
+                      )
+                        setSelected(new Set());
+                  }}
+                >
+                  <Trash2 className="size-4" /> Excluir
+                </Button>
+                <Button size="sm" variant="ghost" onPress={() => setSelected(new Set())}>
+                  Limpar
+                </Button>
+              </div>
             </div>
           )}
         </div>
@@ -429,13 +435,16 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
         {cover && photoFigure(cover)}
         <div className="lib-title__info">
           <p className="lib-title__facts">{facts.join(' · ')}</p>
-          <div className="lib-selection">
+          <p className="lib-title__count">
             <strong>
-              {data.available}/{data.copies} {data.kind === 'lit' ? 'na estante' : 'na escola'}
-            </strong>
+              {data.available}/{data.copies}
+            </strong>{' '}
+            {data.kind === 'lit' ? 'na estante' : 'na escola'}
+          </p>
+          <div className="lib-title__actions">
             {adding === null ? (
               <Button size="sm" variant="secondary" onPress={() => setAdding(String(data.copies))}>
-                <Plus className="size-4" /> Exemplares
+                <Pencil className="size-4" /> Editar quantidade
               </Button>
             ) : (
               <form
@@ -484,7 +493,7 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
               }
             >
               <Printer className="size-4" />{' '}
-              {copyIds.length ? 'Etiquetas dos marcados' : 'Todas as etiquetas'}
+              {copyIds.length ? 'Etiquetas dos marcados' : 'Imprimir etiquetas'}
             </Button>
           </div>
         </div>
@@ -528,18 +537,27 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
         <Done message={action.done} />
         {copyIds.length > 0 && (
           <div className="lib-selection lib-selection--float">
-            <strong>{plural(copyIds.length, 'marcado', 'marcados')}</strong>
-            <span className="text-muted">Estado:</span>
-            <ConditionPicker
-              value={null}
-              onChange={(value) =>
-                value &&
-                void action.run(
-                  () => api('copies', { method: 'PATCH', body: { copyIds, condition: value } }),
-                  `Estado mudado: ${copies}.`,
-                )
-              }
-            />
+            <div className="lib-selection__head">
+              <strong>{plural(copyIds.length, 'marcado', 'marcados')}</strong>
+              <span className="lib-selection__group">
+                <span className="text-muted">Estado:</span>
+                <ConditionPicker
+                  // The state they all share stays marked, also right after changing it.
+                  value={
+                    marked.every((copy) => copy.condition === marked[0]!.condition)
+                      ? marked[0]!.condition
+                      : null
+                  }
+                  onChange={(value) =>
+                    value &&
+                    void action.run(
+                      () => api('copies', { method: 'PATCH', body: { copyIds, condition: value } }),
+                      `Estado mudado: ${copies}.`,
+                    )
+                  }
+                />
+              </span>
+            </div>
             {data.kind === 'lit' && (
               <Choice
                 label="Local próprio"
@@ -559,45 +577,47 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
                 }
               />
             )}
-            {marked.some((copy) => copy.status === 'disponivel') && (
+            <div className="lib-selection__actions">
+              {marked.some((copy) => copy.status === 'disponivel') && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onPress={() => setStatus('sumiu', 'Marcado como SUMIU.')}
+                >
+                  Sumiu
+                </Button>
+              )}
+              {marked.some((copy) => copy.status === 'perdido' || copy.status === 'sumiu') && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onPress={() => setStatus('found', 'De volta à estante.')}
+                >
+                  Encontrado / reposto
+                </Button>
+              )}
               <Button
                 size="sm"
-                variant="secondary"
-                onPress={() => setStatus('sumiu', 'Marcado como SUMIU.')}
-              >
-                Sumiu
-              </Button>
-            )}
-            {marked.some((copy) => copy.status === 'perdido' || copy.status === 'sumiu') && (
-              <Button
-                size="sm"
-                variant="secondary"
-                onPress={() => setStatus('found', 'De volta à estante.')}
-              >
-                Encontrado / reposto
-              </Button>
-            )}
-            <Button
-              size="sm"
-              variant="danger-soft"
-              onPress={async () => {
-                if (
-                  await confirm(`Excluir ${copies}?`, 'O histórico deles some de vez.', 'Excluir')
-                )
+                variant="danger-soft"
+                onPress={async () => {
                   if (
-                    await action.run(
-                      () => api('copies/delete', { body: { copyIds } }),
-                      `Excluído: ${copies}.`,
-                    )
+                    await confirm(`Excluir ${copies}?`, 'O histórico deles some de vez.', 'Excluir')
                   )
-                    setSelected(new Set());
-              }}
-            >
-              <Trash2 className="size-4" /> Excluir
-            </Button>
-            <Button size="sm" variant="ghost" onPress={() => setSelected(new Set())}>
-              Limpar
-            </Button>
+                    if (
+                      await action.run(
+                        () => api('copies/delete', { body: { copyIds } }),
+                        `Excluído: ${copies}.`,
+                      )
+                    )
+                      setSelected(new Set());
+                }}
+              >
+                <Trash2 className="size-4" /> Excluir
+              </Button>
+              <Button size="sm" variant="ghost" onPress={() => setSelected(new Set())}>
+                Limpar
+              </Button>
+            </div>
           </div>
         )}
       </div>
