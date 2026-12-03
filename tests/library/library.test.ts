@@ -442,6 +442,39 @@ describe('Biblioteca', () => {
       await json(call(`reports/${name}?from=2026-01-01&to=2026-12-31`));
   });
 
+  it('sem capa pelo ISBN, busca a da mesma obra pelo título e pelo autor', async () => {
+    const asked: string[] = [];
+    const web = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input instanceof Request ? input.url : input);
+      asked.push(url);
+      if (url.startsWith('https://brasilapi.com.br/'))
+        return Response.json({
+          title: 'GEOGRAFIA DE DONA BENTA',
+          authors: ['LOBATO, MONTEIRO', 'TRADUTOR'],
+          publisher: 'Editora Brasiliense',
+          cover_url: null,
+        });
+      if (url.startsWith('https://openlibrary.org/search.json'))
+        return Response.json({ docs: [{}, { cover_i: 42 }] });
+      if (url.startsWith('https://covers.openlibrary.org/b/id/42-'))
+        return new Response(new Uint8Array([1, 2, 3]), {
+          headers: { 'Content-Type': 'image/jpeg' },
+        });
+      return new Response(null, { status: 404 });
+    });
+    try {
+      const book = await json<{ authors: string[]; cover: string | null }>(
+        call('isbn/9788511190083'),
+      );
+      expect(book.authors).toEqual(['LOBATO, MONTEIRO']);
+      expect(book.cover).toBe('data:image/jpeg;base64,AQID');
+      const search = new URL(asked.find((url) => url.includes('search.json'))!);
+      expect(search.searchParams.get('author')).toBe('LOBATO');
+    } finally {
+      web.mockRestore();
+    }
+  });
+
   it('a foto enviada como capa fica como capa', async () => {
     const storage = vi
       .spyOn(globalThis, 'fetch')
