@@ -148,17 +148,6 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
                 empty="Todas"
                 onChange={setStatus}
               />
-              <ToggleButtonGroup
-                aria-label="Ver como"
-                size="sm"
-                selectionMode="single"
-                disallowEmptySelection
-                selectedKeys={[view]}
-                onSelectionChange={(keys) => setView([...keys][0] === 'table' ? 'table' : 'cards')}
-              >
-                <ToggleButton id="cards">Cartões</ToggleButton>
-                <ToggleButton id="table">Tabela</ToggleButton>
-              </ToggleButtonGroup>
             </>
           ) : (
             <Choice
@@ -169,6 +158,17 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
               onChange={setGrade}
             />
           )}
+          <ToggleButtonGroup
+            aria-label="Ver como"
+            size="sm"
+            selectionMode="single"
+            disallowEmptySelection
+            selectedKeys={[view]}
+            onSelectionChange={(keys) => setView([...keys][0] === 'table' ? 'table' : 'cards')}
+          >
+            <ToggleButton id="cards">Cartões</ToggleButton>
+            <ToggleButton id="table">Tabela</ToggleButton>
+          </ToggleButtonGroup>
           <span className="lib-toolbar__end">
             {kind === 'lit' && (
               <Button variant="secondary" onPress={() => setForm('quick')}>
@@ -221,9 +221,11 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
                     </span>
                   )}
                   <span className="lib-book__name">{title.name}</span>
-                  <span className="lib-book__meta">{title.authors.join(', ')}</span>
+                  <span className="lib-book__meta">
+                    {kind === 'lit' ? title.authors.join(', ') : codeOf(title)}
+                  </span>
                   <Chip size="sm" variant="soft" color={title.available ? 'success' : 'default'}>
-                    {title.available}/{title.copies} na estante
+                    {title.available}/{title.copies} {kind === 'lit' ? 'na estante' : 'na escola'}
                   </Chip>
                 </button>
               </div>
