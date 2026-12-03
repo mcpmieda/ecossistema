@@ -50,6 +50,8 @@ beforeAll(async () => {
     '0002_code_all_digits_v1.sql',
     '0003_photo_copy_v1.sql',
     '0004_grade_v1.sql',
+    '0005_drop_genre_v1.sql',
+    '0006_author_natural_order_v1.sql',
   ])
     await pg.exec(readFileSync(`migrations/library/${file}`, 'utf8'));
   // The site's own driver (postgres.js) over the wire: it encodes parameters and reads results
@@ -607,5 +609,16 @@ describe('Biblioteca', () => {
     } finally {
       storage.mockRestore();
     }
+  });
+
+  it('o autor fica na ordem normal (MONTEIRO LOBATO)', async () => {
+    const book = await json<{ id: number }>(
+      call('titles', {
+        body: { kind: 'lit', name: 'Ordem do autor', authors: ['lobato, monteiro'], quantity: 1 },
+      }),
+    );
+    const title = await json<{ authors: string[] }>(call(`titles/${book.id}`));
+    expect(title.authors).toEqual(['MONTEIRO LOBATO']);
+    await json(call('titles/delete', { body: { titleIds: [book.id] } }));
   });
 });

@@ -13,7 +13,7 @@ O que não estiver aqui não será construído.
 - É um módulo do Centro de Administração, dentro do repositório do ecossistema. Usa o mesmo menu, o mesmo login e o mesmo visual.
 - Os dados ficam no **PostgreSQL**, como o resto do sistema.
 - As fotos ficam no armazenamento privado que as fotos dos alunos já usam, **reduzidas em WebP**.
-- O acesso é controlado por **uma área só, "Biblioteca"**. Quem tem a área faz tudo, inclusive os cadastros de apoio: matérias, siglas, kits, locais e gêneros.
+- O acesso é controlado por **uma área só, "Biblioteca"**. Quem tem a área faz tudo, inclusive os cadastros de apoio: matérias, siglas, séries, kits e locais. (Gêneros foram retirados em 03/12/2026, a pedido do responsável.)
 - A **busca** fica dentro da Biblioteca e não se liga à busca geral do Centro. Ela encontra título, autor, código ("mat42", "42"), aluno e professor.
 
 ## 2. Pessoas
@@ -80,18 +80,17 @@ O que não estiver aqui não será construído.
   - ano;
   - volume;
   - ISBN;
-  - gênero (pode ter mais de um, com botão "+" para criar gênero novo);
   - local;
   - fotos.
 - **Não há sinopse.**
-- **MAIÚSCULAS** automáticas só nos campos curtos: título, autor, editora, local e gênero.
+- **MAIÚSCULAS** automáticas só nos campos curtos: título, autor, editora e local. O autor fica na ordem normal ("MONTEIRO LOBATO").
 - **Conservação no cadastro:** todos os exemplares entram como BOM, e você ajusta só os que forem diferentes.
 
 ### 5.2 Local
 
 - O local pode ter vários níveis, por exemplo "BIBLIOTECA > ESTANTE 3 > PRATELEIRA 2".
 - O local do título vale para todos os exemplares. Um exemplar pode ter local próprio, como exceção, ajustado no detalhe dele.
-- Um local ou gênero em uso não pode ser apagado.
+- Um local em uso não pode ser apagado.
 
 ### 5.3 Fotos
 
@@ -101,7 +100,6 @@ O que não estiver aqui não será construído.
 
 ### 5.4 Cadastro mais rápido
 
-- **Cadastro rápido:** vários livros em sequência, só com título, autor e quantidade. O resto é completado depois.
 - **Código de barras (ISBN):** no Android, você aponta a câmera para o código de barras e o sistema busca título, autor, editora, ano e capa num serviço gratuito.
   - Para o serviço vai só o ISBN.
   - Onde não houver leitor, você digita o ISBN e a busca preenche do mesmo jeito.
@@ -110,7 +108,7 @@ O que não estiver aqui não será construído.
 ### 5.5 Lista do acervo
 
 - A lista alterna entre **cartões** com a capa e **tabela**.
-- **Ações em massa:** mudar local, mudar gênero, imprimir etiquetas e excluir. A exclusão segue o bloqueio da seção 4.
+- **Ações em massa:** mudar local, imprimir etiquetas e excluir. A exclusão segue o bloqueio da seção 4.
 
 ## 6. Empréstimos (literário)
 
@@ -191,7 +189,7 @@ O que não estiver aqui não será construído.
 
 Os relatórios são **compactos, em linhas**:
 
-- acervo por gênero, local e situação;
+- acervo por local e situação;
 - empréstimos ativos, atrasados e por período;
 - livros mais emprestados e leitores que mais leem;
 - didáticos por turma e por título, com entregues e pendentes;
@@ -216,7 +214,7 @@ A exportação é em **Excel e PDF**.
 | A frase de quando o livro voltou pior | Anotação ou motivo na perda |
 | Anotações, só o texto | Quem editou cada anotação e quando |
 | Fotos | Registro de fotos excluídas |
-| Matérias, kits, locais e gêneros | Inventários feitos |
+| Matérias, séries, kits e locais | Inventários feitos |
 | | Data em que o livro virou SUMIU ou PERDIDO |
 | | Turma copiada no empréstimo, porque a Relação já tem |
 | | Sinopse |

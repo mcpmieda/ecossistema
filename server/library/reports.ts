@@ -156,14 +156,6 @@ const STOCK = (label: string, group: string, join: string) => `SELECT ${group} A
 
 /** Each report as compact rows; `from`/`to` bound the period reports. */
 const REPORTS: Record<string, (from: string, to: string) => [string, Param[]]> = {
-  genero: () => [
-    STOCK(
-      'Gênero',
-      "coalesce(g.name, 'SEM GÊNERO')",
-      'LEFT JOIN library.title_genre tg ON tg.title_id = t.id LEFT JOIN library.genre g ON g.id = tg.genre_id',
-    ),
-    [],
-  ],
   local: () => [
     `WITH ${PLACES} ` +
       STOCK(

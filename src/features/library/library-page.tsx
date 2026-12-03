@@ -35,7 +35,7 @@ export function LibraryPage({ section }: Readonly<{ section: string }>) {
   const back = () => setPanels((all) => all.slice(0, -1));
   const panel = panels.at(-1);
   const [scanning, setScanning] = useState(false);
-  const [lists, setLists] = useState<Lists>({ genres: [], places: [], subjects: [], grades: [] });
+  const [lists, setLists] = useState<Lists>({ places: [], subjects: [], grades: [] });
   const changed = useCallback(() => setVersion((value) => value + 1), []);
 
   useEffect(() => {
@@ -124,7 +124,7 @@ function QuickSearch() {
   return (
     <div className="lib-search" ref={box}>
       <SearchField
-        aria-label="Buscar livro, código ou leitor"
+        aria-label="Buscar livro na biblioteca"
         onFocus={() => setOpen(true)}
         value={text}
         onChange={(value) => {
@@ -141,7 +141,7 @@ function QuickSearch() {
       >
         <SearchField.Group>
           <SearchField.SearchIcon />
-          <SearchField.Input placeholder="Buscar livro, código (lit42) ou leitor" />
+          <SearchField.Input placeholder="Buscar livro na biblioteca" />
           <SearchField.ClearButton />
         </SearchField.Group>
       </SearchField>

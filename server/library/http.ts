@@ -52,7 +52,7 @@ const query = (context: Context, name: string) => context.url.searchParams.get(n
 const numberQuery = (context: Context, name: string) => Number(query(context, name)) || undefined;
 const listName = (context: Context) => {
   const name = context.params[0] as catalog.ListName;
-  if (!['genres', 'places', 'subjects'].includes(name)) throw new Refusal(404, 'Não encontrado.');
+  if (!['places', 'subjects'].includes(name)) throw new Refusal(404, 'Não encontrado.');
   return name;
 };
 
@@ -95,7 +95,6 @@ const ROUTES: [string, RegExp, Handler][] = [
       catalog.listTitles(c.db, {
         kind: query(c, 'kind') === 'did' ? 'did' : 'lit',
         q: query(c, 'q').trim() || undefined,
-        genre: numberQuery(c, 'genre'),
         place: numberQuery(c, 'place'),
         status: (STATUSES as readonly string[]).includes(query(c, 'status'))
           ? query(c, 'status')
@@ -135,12 +134,7 @@ const ROUTES: [string, RegExp, Handler][] = [
     async (c) =>
       catalog.updateTitles(
         c.db,
-        await c.body(
-          ids.extend({
-            placeId: z.number().int().positive().nullable().optional(),
-            genreId: z.number().int().positive().optional(),
-          }),
-        ),
+        await c.body(ids.extend({ placeId: z.number().int().positive().nullable() })),
       ),
   ],
   [
@@ -248,17 +242,17 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['DELETE', /^lists\/grades\/(\d+)$/u, (c) => catalog.deleteGrade(c.db, idParam(c))],
   [
     'POST',
-    /^lists\/(genres|places|subjects)$/u,
+    /^lists\/(places|subjects)$/u,
     async (c) => catalog.saveListItem(c.db, listName(c), null, await c.body(nameInput)),
   ],
   [
     'PUT',
-    /^lists\/(genres|places|subjects)\/(\d+)$/u,
+    /^lists\/(places|subjects)\/(\d+)$/u,
     async (c) => catalog.saveListItem(c.db, listName(c), idParam(c, 1), await c.body(nameInput)),
   ],
   [
     'DELETE',
-    /^lists\/(genres|places|subjects)\/(\d+)$/u,
+    /^lists\/(places|subjects)\/(\d+)$/u,
     (c) => catalog.deleteListItem(c.db, listName(c), idParam(c, 1)),
   ],
   [

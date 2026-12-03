@@ -1,5 +1,6 @@
 import type { RuntimeEnv } from '../env';
 import { HttpError } from '../http/security';
+import { naturalName, upper } from '../../shared/library/library';
 import { one, Refusal, rows, today, type Db } from './db';
 
 /** Book photos: WebP files in the private bucket library-photos, with the photos' own key. */
@@ -178,7 +179,7 @@ export async function isbnLookup(isbn: string) {
   };
   // shortcut: the publishers' register lists the translators after the author with no mark, so
   // only the first name is taken; a co-author is added by hand in the form.
-  const author = naturalName(book.authors?.[0]);
+  const author = book.authors?.[0] ? naturalName(upper(book.authors[0])) || undefined : undefined;
   return {
     name: [book.title, book.subtitle].filter(Boolean).join(': ').toUpperCase(),
     authors: author ? [author] : [],
@@ -188,13 +189,6 @@ export async function isbnLookup(isbn: string) {
       (book.cover_url ? await coverDataUrl(book.cover_url) : null) ??
       (await findCover(isbn, book.title, author)),
   };
-}
-
-/** "LOBATO, MONTEIRO" in the register becomes "MONTEIRO LOBATO", as people write it. */
-function naturalName(name?: string): string | undefined {
-  const parts = name?.split(',').map((part) => part.trim()) ?? [];
-  const natural = parts.length === 2 && parts[0] && parts[1] ? `${parts[1]} ${parts[0]}` : name;
-  return natural?.trim().toUpperCase() || undefined;
 }
 
 /** A cover for a book: by its ISBN, else the same work by title and author. */

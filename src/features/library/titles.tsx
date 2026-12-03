@@ -8,7 +8,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from '@heroui/react';
-import { BookOpen, Pencil, Plus, Printer, Star, Trash2, Zap } from 'lucide-react';
+import { BookOpen, Pencil, Plus, Printer, Star, Trash2 } from 'lucide-react';
 import {
   CONDITION_LABELS,
   STATUSES,
@@ -21,7 +21,7 @@ import {
 import { api, useLoad } from './api';
 import { photoUrl, printLabels } from './files';
 import { DataTable } from './table';
-import { gradeItems, QuickRegister, TitleForm } from './title-form';
+import { gradeItems, TitleForm } from './title-form';
 import {
   Choice,
   Done,
@@ -79,18 +79,16 @@ function useView(kind: Kind) {
 export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
   const { version, lists, openTitle } = useLibrary();
   const [q, setQ] = useState('');
-  const [genre, setGenre] = useState<string | null>(null);
   const [place, setPlace] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [grade, setGrade] = useState<string | null>(null);
   const [view, setView] = useView(kind);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [form, setForm] = useState<'new' | 'quick' | null>(null);
+  const [form, setForm] = useState<'new' | null>(null);
   const [dialog, confirm] = useConfirm();
   const action = useAction();
   const query = new URLSearchParams({ kind });
   if (q.trim()) query.set('q', q.trim());
-  if (genre) query.set('genre', genre);
   if (place) query.set('place', place);
   if (status) query.set('status', status);
   const { data, error, loading } = useLoad<TitleRow[]>('titles?' + query.toString(), version);
@@ -117,20 +115,13 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
             <SearchField.Group>
               <SearchField.SearchIcon />
               <SearchField.Input
-                placeholder={kind === 'lit' ? 'Título, autor, ISBN ou código' : 'Livro ou código'}
+                placeholder={kind === 'lit' ? 'Buscar livro literário' : 'Buscar livro didático'}
               />
               <SearchField.ClearButton />
             </SearchField.Group>
           </SearchField>
           {kind === 'lit' ? (
             <>
-              <Choice
-                label="Gênero"
-                items={lists.genres}
-                value={genre}
-                empty="Todos"
-                onChange={setGenre}
-              />
               <Choice
                 label="Local"
                 items={lists.places}
@@ -170,11 +161,6 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
             <ToggleButton id="table">Tabela</ToggleButton>
           </ToggleButtonGroup>
           <span className="lib-toolbar__end">
-            {kind === 'lit' && (
-              <Button variant="secondary" onPress={() => setForm('quick')}>
-                <Zap className="size-4" /> Cadastro rápido
-              </Button>
-            )}
             <Button variant="primary" onPress={() => setForm('new')}>
               <Plus className="size-4" /> Novo livro
             </Button>
@@ -267,42 +253,23 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
             <div className="lib-selection lib-selection--float">
               <strong>{plural(ids.length, 'selecionado', 'selecionados')}</strong>
               {kind === 'lit' && (
-                <>
-                  <Choice
-                    label="Mudar local"
-                    items={lists.places}
-                    value={null}
-                    empty="Sem local"
-                    action
-                    onChange={(value) =>
-                      void action.run(
-                        () =>
-                          api('titles', {
-                            method: 'PATCH',
-                            body: { titleIds: ids, placeId: value ? Number(value) : null },
-                          }),
-                        `Local mudado: ${plural(ids.length, 'livro', 'livros')}.`,
-                      )
-                    }
-                  />
-                  <Choice
-                    label="Acrescentar gênero"
-                    items={lists.genres}
-                    value={null}
-                    action
-                    onChange={(value) =>
-                      value &&
-                      void action.run(
-                        () =>
-                          api('titles', {
-                            method: 'PATCH',
-                            body: { titleIds: ids, genreId: Number(value) },
-                          }),
-                        `Gênero acrescentado: ${plural(ids.length, 'livro', 'livros')}.`,
-                      )
-                    }
-                  />
-                </>
+                <Choice
+                  label="Mudar local"
+                  items={lists.places}
+                  value={null}
+                  empty="Sem local"
+                  action
+                  onChange={(value) =>
+                    void action.run(
+                      () =>
+                        api('titles', {
+                          method: 'PATCH',
+                          body: { titleIds: ids, placeId: value ? Number(value) : null },
+                        }),
+                      `Local mudado: ${plural(ids.length, 'livro', 'livros')}.`,
+                    )
+                  }
+                />
               )}
               <Button
                 size="sm"
@@ -357,7 +324,6 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
           }}
         />
       )}
-      {form === 'quick' && <QuickRegister onClose={() => setForm(null)} />}
       {dialog}
     </Card>
   );
@@ -428,7 +394,6 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
     data.volume && `vol. ${data.volume}`,
     data.isbn && `ISBN ${data.isbn}`,
     data.place,
-    data.genres.map((genre) => genre.name).join(', '),
   ].filter(Boolean);
 
   return (

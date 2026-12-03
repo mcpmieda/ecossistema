@@ -8,7 +8,6 @@ import { DataTable } from './table';
 import { Choice, Field, Loading, Problem, todayIso } from './ui';
 
 const REPORTS = [
-  { id: 'genero', name: 'Acervo por gênero' },
   { id: 'local', name: 'Acervo por local' },
   { id: 'situacao', name: 'Acervo por situação' },
   { id: 'ativos', name: 'Empréstimos em aberto' },

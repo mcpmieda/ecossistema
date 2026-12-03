@@ -73,9 +73,15 @@ export function codeSearch(
   };
 }
 
-/** Short typed fields are kept in capitals (title, author, publisher, place, genre). */
+/** Short typed fields are kept in capitals (title, author, publisher, place). */
 export const upper = (value: string): string =>
   value.trim().replaceAll(/\s+/gu, ' ').toLocaleUpperCase('pt-BR');
+
+/** "LOBATO, MONTEIRO" (the publishers' register) becomes "MONTEIRO LOBATO", as people write it. */
+export function naturalName(name: string): string {
+  const parts = name.split(',').map((part) => part.trim());
+  return parts.length === 2 && parts[0] && parts[1] ? `${parts[1]} ${parts[0]}` : name;
+}
 
 const shortText = (max: number) => z.string().trim().min(1).max(max).transform(upper);
 const optionalShort = (max: number) =>
@@ -94,7 +100,7 @@ export const titleInput = z
   .object({
     kind: z.enum(['lit', 'did']),
     name: shortText(200),
-    authors: z.array(shortText(120)).max(10).default([]),
+    authors: z.array(shortText(120).transform(naturalName)).max(10).default([]),
     publisher: optionalShort(120),
     year: z.number().int().min(1500).max(2100).nullable().optional(),
     volume: optionalShort(20),
@@ -103,7 +109,6 @@ export const titleInput = z
       .regex(/^(\d{9}[\dX]|\d{13})$/u)
       .nullable()
       .optional(),
-    genres: z.array(id).max(10).default([]),
     placeId: id.nullable().optional(),
     subjectId: id.nullable().optional(),
     grade: z.number().int().min(1).max(12).nullable().optional(),
@@ -194,7 +199,6 @@ export type TitleDetail = TitleRow & {
   year: number | null;
   volume: string | null;
   isbn: string | null;
-  genres: { id: number; name: string }[];
   placeId: number | null;
   subjectId: number | null;
   cycleStart: number | null;
