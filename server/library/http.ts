@@ -272,6 +272,20 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^isbn\/([0-9X]{10,13})$/u, (c) => photos.isbnLookup(c.params[0]!)],
   [
     'GET',
+    /^cover$/u,
+    async (c) => {
+      const isbn = query(c, 'isbn').toUpperCase();
+      const cover = await photos.findCover(
+        /^(\d{9}[\dX]|\d{13})$/u.test(isbn) ? isbn : null,
+        query(c, 'title').slice(0, 200),
+        query(c, 'author').slice(0, 200),
+      );
+      if (!cover) throw new Refusal(404, 'Capa não encontrada.');
+      return { cover };
+    },
+  ],
+  [
+    'GET',
     /^reports\/([a-z-]+)$/u,
     (c) =>
       report(c.db, c.params[0]!, query(c, 'from') || '1900-01-01', query(c, 'to') || '2999-12-31'),

@@ -480,6 +480,34 @@ describe('Biblioteca', () => {
     }
   });
 
+  it('"Buscar capa" acha pelo ISBN ou pelo título e pelo autor', async () => {
+    const web = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = new URL(String(input instanceof Request ? input.url : input));
+      const image = () =>
+        new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'image/png' } });
+      if (url.pathname === '/b/isbn/9788535914849-L.jpg') return image();
+      if (url.pathname === '/search.json')
+        return Response.json({
+          docs: url.searchParams.get('title') === 'REINAÇÕES DE NARIZINHO' ? [{ cover_i: 7 }] : [],
+        });
+      if (url.pathname === '/b/id/7-L.jpg') return image();
+      return new Response(null, { status: 404 });
+    });
+    try {
+      const cover = (search: string) => json<{ cover: string }>(call('cover?' + search));
+      expect((await cover('isbn=9788535914849')).cover).toBe('data:image/png;base64,AQID');
+      const byTitle = new URLSearchParams({
+        title: 'REINAÇÕES DE NARIZINHO: EDIÇÃO ESPECIAL',
+        author: 'LOBATO, MONTEIRO',
+      });
+      expect((await cover(byTitle.toString())).cover).toBe('data:image/png;base64,AQID');
+      // A title alone could be another book.
+      await json(call('cover?title=REINA%C3%87%C3%95ES%20DE%20NARIZINHO'), 404);
+    } finally {
+      web.mockRestore();
+    }
+  });
+
   it('a foto enviada como capa fica como capa', async () => {
     const storage = vi
       .spyOn(globalThis, 'fetch')

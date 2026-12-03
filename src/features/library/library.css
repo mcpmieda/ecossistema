@@ -387,6 +387,16 @@ button.lib-row:hover {
   display: flex;
   justify-content: flex-end;
 }
+.lib-cover-pick {
+  position: relative;
+  display: inline-flex;
+}
+.lib-cover-pick__drop {
+  position: absolute;
+  top: -0.5rem;
+  right: -0.5rem;
+  border-radius: 9999px;
+}
 .lib-cover--small {
   width: 4rem;
   aspect-ratio: 3 / 4;

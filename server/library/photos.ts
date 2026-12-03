@@ -167,9 +167,21 @@ export async function isbnLookup(isbn: string) {
     year: typeof book.year === 'number' ? book.year : null,
     cover:
       (book.cover_url ? await coverDataUrl(book.cover_url) : null) ??
-      (await coverDataUrl(`https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`)) ??
-      (await coverByTitle(book.title, author)),
+      (await findCover(isbn, book.title, author)),
   };
+}
+
+/** A cover for a book: by its ISBN, else the same work by title and author. */
+export async function findCover(
+  isbn: string | null,
+  title?: string,
+  author?: string,
+): Promise<string | null> {
+  return (
+    (isbn
+      ? await coverDataUrl(`https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`)
+      : null) ?? (await coverByTitle(title, author))
+  );
 }
 
 /**
@@ -183,7 +195,8 @@ async function coverByTitle(title?: string, author?: string): Promise<string | n
     const url = new URL('https://openlibrary.org/search.json');
     // "LOBATO, MONTEIRO" in the register: the surname finds it in any order.
     url.search = new URLSearchParams({
-      title,
+      // A subtitle written after ":" is rarely the same in another edition.
+      title: title.split(':')[0]!.trim(),
       author: author.split(',')[0]!.trim(),
       fields: 'cover_i',
       limit: '5',

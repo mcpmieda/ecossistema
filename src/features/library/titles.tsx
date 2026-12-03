@@ -19,7 +19,7 @@ import {
   type TitleRow,
 } from '../../../shared/library/library';
 import { api, useLoad } from './api';
-import { printLabels, uploadPhoto } from './files';
+import { photoUrl, printLabels, uploadPhoto } from './files';
 import { DataTable } from './table';
 import { GRADES, PhotoPick, QuickRegister, TitleForm } from './title-form';
 import {
@@ -38,7 +38,6 @@ import {
   useLibrary,
 } from './ui';
 
-export const photoUrl = (id: number) => `/api/library/photos/${id}`;
 const photoLabel = (photo: { cover: boolean; fromReturn: boolean }) => {
   if (photo.cover) return 'Capa';
   return photo.fromReturn ? 'Foto de devolução' : 'Foto';

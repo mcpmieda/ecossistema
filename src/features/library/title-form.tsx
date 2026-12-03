@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Chip, Modal, Skeleton } from '@heroui/react';
-import { Camera, ImagePlus, Plus, ScanBarcode, Search, Trash2 } from 'lucide-react';
+import { Camera, ImagePlus, Plus, ScanBarcode, Search, Trash2, X } from 'lucide-react';
 import {
   CONDITION_LABELS,
   type Condition,
@@ -10,7 +10,7 @@ import {
   type TitleInput,
 } from '../../../shared/library/library';
 import { api, errorText, LibraryError } from './api';
-import { dataUrlBlob, uploadPhoto } from './files';
+import { dataUrlBlob, photoUrl, uploadPhoto } from './files';
 import { readsBarcodes, Scanner } from './scanner';
 import { Choice, Field, plural, Problem, useConfirm, useLibrary } from './ui';
 
@@ -145,6 +145,9 @@ function useCreateTitle() {
   const [draft, setDraft] = useState(() => draftOf(title));
   const [cover, setCover] = useState<Blob | null>(null);
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
+  // The saved cover taken out with the X; it goes only when the book is saved.
+  const [dropCover, setDropCover] = useState(false);
+  const [findingCover, setFindingCover] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [looking, setLooking] = useState(false);
@@ -208,6 +211,25 @@ function useCreateTitle() {
       setLooking(false);
     }
   };
+
+  const findCover = async () => {
+    setProblem(null);
+    setFindingCover(true);
+    try {
+      const search = new URLSearchParams({
+        isbn: isbnDigits(draft.isbn),
+        title: draft.name,
+        author: draft.authors.find((author) => author.trim()) ?? '',
+      });
+      setCover(dataUrlBlob((await api<{ cover: string }>('cover?' + search.toString())).cover));
+    } catch (error) {
+      setProblem(errorText(error));
+    } finally {
+      setFindingCover(false);
+    }
+  };
+  const savedCover = title?.coverId && !dropCover ? title.coverId : null;
+  const shownCover = coverUrl ?? (savedCover ? photoUrl(savedCover) : null);
 
   const addGenre = async () => {
     if (!newGenre?.trim()) return setNewGenre(null);
@@ -273,6 +295,9 @@ function useCreateTitle() {
           return setProblem('Livro salvo. A capa não foi enviada: ' + errorText(error));
         }
       }
+      // The cover replaced or taken out here goes for good; other photos stay.
+      if (title?.coverId && (cover || dropCover))
+        await api(`photos/${title.coverId}`, { method: 'DELETE' });
       changed();
       onSaved(id);
     } catch (error) {
@@ -537,14 +562,33 @@ function useCreateTitle() {
                 )}
               </div>
             )}
-            {!title && (
-              <div className="lib-form__row items-center">
-                {coverUrl && (
-                  <img src={coverUrl} alt="Capa" className="lib-cover lib-cover--small" />
-                )}
-                <PhotoPick label="foto da capa" onPick={setCover} />
-              </div>
-            )}
+            <div className="lib-form__row items-center">
+              {findingCover && <Skeleton className="lib-cover lib-cover--small" />}
+              {!findingCover && shownCover && (
+                <span className="lib-cover-pick">
+                  <img src={shownCover} alt="Capa" className="lib-cover lib-cover--small" />
+                  <Button
+                    isIconOnly
+                    size="sm"
+                    variant="secondary"
+                    aria-label="Tirar a capa"
+                    className="lib-cover-pick__drop"
+                    onPress={() => (cover ? setCover(null) : setDropCover(true))}
+                  >
+                    <X className="size-4" />
+                  </Button>
+                </span>
+              )}
+              <PhotoPick label="foto da capa" onPick={setCover} />
+              <Button
+                size="sm"
+                variant="ghost"
+                isDisabled={findingCover || !(isbnDigits(draft.isbn) || draft.name.trim())}
+                onPress={() => void findCover()}
+              >
+                <Search className="size-4" /> Buscar capa
+              </Button>
+            </div>
             <Problem message={problem} />
           </Modal.Body>
           <Modal.Footer>
