@@ -173,7 +173,12 @@ export type CopyRow = {
   condition: Condition | null;
   place: string | null;
   holder: Holder | null;
+  /** The copy's label was printed (and the owner said it came out right) or marked by hand. */
+  labelPrinted: boolean;
 };
+/** A copy whose label is still to print: none yet, and the book is not lost with a reader. */
+export const needsLabel = (copy: Pick<CopyRow, 'labelPrinted' | 'status'>): boolean =>
+  !copy.labelPrinted && copy.status !== 'perdido';
 export type Holder = {
   loanId: number;
   person: PersonRef;
@@ -264,6 +269,8 @@ export type Overview = {
     count: number;
     /** A copy opens by its code; a book by its id. */
     items: { label: string; code?: string; titleId?: number }[];
+    /** Lines not shown (a line can stand for several copies of one book). */
+    more: number;
   }[];
   left: (Reader & { books: string[] })[];
 };

@@ -26,7 +26,8 @@ import {
   type Status,
 } from '../../../shared/library/library';
 import { schoolIsoDateV1 } from '../../../shared/locale-format-v1';
-import { errorText } from './api';
+import { api, errorText } from './api';
+import { printLabels } from './files';
 
 /** What every part of the Biblioteca reaches: the detail panels, the lists and the refresh. */
 export type LibraryContextValue = {
@@ -254,15 +255,20 @@ export function Choice({
   );
 }
 
+export type Confirm = (
+  title: string,
+  detail?: ReactNode,
+  action?: string,
+  cancel?: string,
+) => Promise<boolean>;
+
 /** A yes/no question before something that cannot be undone. */
-export function useConfirm(): [
-  ReactNode,
-  (title: string, detail?: ReactNode, action?: string) => Promise<boolean>,
-] {
+export function useConfirm(): [ReactNode, Confirm] {
   const [asked, setAsked] = useState<{
     title: string;
     detail?: ReactNode;
     action: string;
+    cancel: string;
     answer: (yes: boolean) => void;
   } | null>(null);
   const close = (yes: boolean) => {
@@ -279,7 +285,7 @@ export function useConfirm(): [
           {asked?.detail && <AlertDialog.Body>{asked.detail}</AlertDialog.Body>}
           <AlertDialog.Footer>
             <Button variant="secondary" onPress={() => close(false)}>
-              Cancelar
+              {asked?.cancel}
             </Button>
             <Button
               variant={asked?.action === 'Excluir' ? 'danger' : 'primary'}
@@ -292,9 +298,28 @@ export function useConfirm(): [
       </AlertDialog.Container>
     </AlertDialog.Backdrop>
   );
-  const ask = (title: string, detail?: ReactNode, action = 'Confirmar') =>
-    new Promise<boolean>((answer) => setAsked({ title, detail, action, answer }));
+  const ask: Confirm = (title, detail, action = 'Confirmar', cancel = 'Cancelar') =>
+    new Promise<boolean>((answer) => setAsked({ title, detail, action, cancel, answer }));
   return [dialog, ask];
+}
+
+/**
+ * Prints the copies' labels, then asks whether they came out right (the PDF opens outside the
+ * page): "Sim, saíram" marks those copies as labelled; "Ainda não" marks nothing.
+ */
+export async function printLabelsAndAsk(
+  copies: readonly { id: number; code: string }[],
+  confirm: Confirm,
+  action: ReturnType<typeof useAction>,
+): Promise<void> {
+  if (copies.length === 0) return action.report('Nenhuma etiqueta nova.');
+  if (!(await action.run(() => printLabels(copies.map((copy) => copy.code))))) return;
+  if (await confirm('As etiquetas saíram certas?', undefined, 'Sim, saíram', 'Ainda não'))
+    await action.run(
+      () =>
+        api('copies/labels', { body: { copyIds: copies.map((copy) => copy.id), printed: true } }),
+      `Etiquetas marcadas: ${plural(copies.length, 'exemplar', 'exemplares')}.`,
+    );
 }
 
 /** The side panel of a book, a copy or a reader: full width on the phone. */

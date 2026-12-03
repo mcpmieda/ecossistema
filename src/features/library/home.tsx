@@ -102,9 +102,7 @@ export function HomeSection() {
                         </button>
                       </li>
                     ))}
-                    {item.count > item.items.length && (
-                      <li className="text-muted">e mais {item.count - item.items.length}…</li>
-                    )}
+                    {item.more > 0 && <li className="text-muted">e mais {item.more}…</li>}
                   </ul>
                 </details>
               ))}

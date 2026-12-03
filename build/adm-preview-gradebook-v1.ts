@@ -124,6 +124,7 @@ async function createBackend(server: ViteDevServer) {
     '0004_grade_v1.sql',
     '0005_drop_genre_v1.sql',
     '0006_author_natural_order_v1.sql',
+    '0007_label_printed_v1.sql',
   ])
     await pg.exec(readFileSync(path.join(ROOT, 'migrations/library', file), 'utf8'));
   const library = (await load('/server/library/http.ts')).serveLibrary as (

@@ -22,6 +22,7 @@ import {
   rows,
   STUDENTS,
   text,
+  today,
   type Db,
   type Tx,
   type Param,
@@ -115,6 +116,7 @@ export async function copyRows(db: Db, where: string, params: Param[]): Promise<
     db,
     `WITH ${STUDENTS}, ${PLACES}
      SELECT c.id, c.code, c.status, c.condition, coalesce(cp.path, tp.path) AS place,
+       (c.label_printed_on IS NOT NULL)::int AS label_printed,
        l.id AS loan_id, l.student_uid::text AS student_uid, l.teacher_oid::text AS teacher_oid,
        coalesce(s.name, l.teacher_name) AS holder, CASE WHEN l.teacher_oid IS NULL THEN s.class_name ELSE 'PROFESSOR' END AS holder_group,
        l.out_on::text AS out_on, l.due_on::text AS due_on
@@ -132,6 +134,7 @@ export async function copyRows(db: Db, where: string, params: Param[]): Promise<
     condition: (row.condition as CopyRow['condition']) ?? null,
     place: (row.place as string | null) ?? null,
     holder: holderOf(row),
+    labelPrinted: row.label_printed === 1,
   }));
 }
 
@@ -479,18 +482,36 @@ export async function updateTitles(
   ]);
 }
 
-/** The copies of the titles, for printing their labels. */
-export async function labelCodes(
+/** A copy whose label is still to print (as `needsLabel` in shared/library). */
+export const NEEDS_LABEL = "c.label_printed_on IS NULL AND c.status <> 'perdido'";
+
+/**
+ * The copies to print: of the titles, only the ones still without a label; the copies given, all
+ * (a reprint). With the ids, the labels that came out right are marked afterwards.
+ */
+export async function labelCopies(
   db: Db,
   input: { titleIds?: number[]; copyIds?: number[] },
-): Promise<string[]> {
-  const found = await rows<{ code: string }>(
+): Promise<{ id: number; code: string }[]> {
+  const found = await rows<{ id: number; code: string }>(
     db,
-    `SELECT code FROM library.copy WHERE title_id = ANY($1::int[]) OR id = ANY($2::int[])
-     ORDER BY prefix, seq`,
+    `SELECT c.id, c.code FROM library.copy c
+     WHERE (c.title_id = ANY($1::int[]) AND ${NEEDS_LABEL}) OR c.id = ANY($2::int[])
+     ORDER BY c.prefix, c.seq`,
     [intArray(input.titleIds ?? []), intArray(input.copyIds ?? [])],
   );
-  return found.map((row) => row.code);
+  return found.map((row) => ({ id: Number(row.id), code: text(row.code) }));
+}
+
+/** The labels came out right (or were marked by hand): printed today; or back to none. */
+export async function setLabelPrinted(
+  db: Db,
+  input: { copyIds: number[]; printed: boolean },
+): Promise<void> {
+  await db.executeNative(
+    'UPDATE library.copy SET label_printed_on = $2::date WHERE id = ANY($1::int[])',
+    [intArray(input.copyIds), input.printed ? today() : null],
+  );
 }
 
 export type Lists = { places: Named[]; subjects: Named[]; grades: number[] };

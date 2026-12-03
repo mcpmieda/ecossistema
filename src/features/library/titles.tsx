@@ -11,6 +11,7 @@ import {
 import { BookOpen, Pencil, Plus, Printer, Star, Trash2 } from 'lucide-react';
 import {
   CONDITION_LABELS,
+  needsLabel,
   STATUSES,
   statusLabel,
   type CopyRow,
@@ -19,7 +20,7 @@ import {
   type TitleRow,
 } from '../../../shared/library/library';
 import { api, useLoad } from './api';
-import { photoUrl, printLabels } from './files';
+import { photoUrl } from './files';
 import { DataTable } from './table';
 import { gradeItems, TitleForm } from './title-form';
 import {
@@ -31,6 +32,7 @@ import {
   Loading,
   Panel,
   plural,
+  printLabelsAndAsk,
   Problem,
   StatusChip,
   useAction,
@@ -279,14 +281,16 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
                   size="sm"
                   variant="secondary"
                   isPending={action.busy}
-                  onPress={() =>
-                    void action.run(async () =>
-                      printLabels(
-                        (await api<{ codes: string[] }>('labels', { body: { titleIds: ids } }))
-                          .codes,
-                      ),
-                    )
-                  }
+                  onPress={async () => {
+                    // Only the copies still without a label; a reprint is done in the book.
+                    let copies: { id: number; code: string }[] = [];
+                    const loaded = await action.run(async () => {
+                      ({ copies } = await api<{ copies: typeof copies }>('labels', {
+                        body: { titleIds: ids },
+                      }));
+                    });
+                    if (loaded) await printLabelsAndAsk(copies, confirm, action);
+                  }}
                 >
                   <Printer className="size-4" /> Etiquetas
                 </Button>
@@ -351,6 +355,7 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
       </Panel>
     );
   const marked = data.copyList.filter((copy) => selected.has(String(copy.id)));
+  const unlabelled = data.copyList.filter(needsLabel);
   const copyIds = marked.map((copy) => copy.id);
   const copies = plural(copyIds.length, 'exemplar', 'exemplares');
   const setStatus = (status: 'sumiu' | 'found', result: string) =>
@@ -499,18 +504,20 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
                 </Button>
               </form>
             )}
-            <Button
-              size="sm"
-              variant="secondary"
-              onPress={() =>
-                void action.run(() =>
-                  printLabels((copyIds.length ? marked : data.copyList).map((copy) => copy.code)),
-                )
-              }
-            >
-              <Printer className="size-4" />{' '}
-              {copyIds.length ? 'Etiquetas dos marcados' : 'Imprimir etiquetas'}
-            </Button>
+            {(copyIds.length > 0 || unlabelled.length > 0) && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onPress={() =>
+                  void printLabelsAndAsk(copyIds.length ? marked : unlabelled, confirm, action)
+                }
+              >
+                <Printer className="size-4" />{' '}
+                {copyIds.length
+                  ? 'Etiquetas dos marcados'
+                  : `Imprimir ${plural(unlabelled.length, 'etiqueta nova', 'etiquetas novas')}`}
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -528,6 +535,29 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
             id: 'code',
             label: 'Código',
             render: (copy) => <span className="lib-code">{copy.code}</span>,
+          },
+          {
+            id: 'label',
+            label: 'Etiqueta',
+            render: (copy) => (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="lib-label-chip"
+                aria-label={`Marcar etiqueta de ${copy.code} como ${copy.labelPrinted ? 'não impressa' : 'impressa'}`}
+                onPress={() =>
+                  void action.run(() =>
+                    api('copies/labels', {
+                      body: { copyIds: [copy.id], printed: !copy.labelPrinted },
+                    }),
+                  )
+                }
+              >
+                <Chip size="sm" variant="soft" color={copy.labelPrinted ? 'default' : 'warning'}>
+                  {copy.labelPrinted ? 'ETIQUETA' : 'SEM ETIQUETA'}
+                </Chip>
+              </Button>
+            ),
           },
           {
             id: 'status',
