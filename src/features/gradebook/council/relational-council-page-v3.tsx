@@ -1,5 +1,6 @@
 import './council-v3.css';
 import { useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Alert, Button, Chip, Spinner } from '@heroui/react';
 import {
   Check,
@@ -392,10 +393,9 @@ function StudentCardV3({
   );
 }
 
-/** The queue as a pile of cards on a stage: the student under discussion on top, the two before
- * it behind at the left and the two after it behind at the right. Each student keeps its own
- * card, so moving through the queue slides the cards from one place of the pile to the next.
- * Under the pile, a dot for each student of the queue shows where the Conselho is. */
+/** The student under discussion as a card on a stage, with the cards of the students before it
+ * drawn behind at the left and of those after it at the right. Under it, a dot for each student
+ * of the queue shows where the Conselho is. */
 function StudentDeckV3({
   queue,
   position,
@@ -407,27 +407,23 @@ function StudentDeckV3({
   year: number;
   onSelect: (studentId: number) => void;
 }>) {
+  const student = queue[position];
+  if (!student) return null;
   return (
     <div className="council-stage">
-      <div className="council-deck">
-        {queue.map((student, index) => {
-          const offset = index - position;
-          if (Math.abs(offset) > 2) return null;
-          return (
-            <article
-              key={student.id}
-              className="council-card"
-              data-offset={offset}
-              data-tone={situationV3(student).tone}
-              aria-label={student.name}
-              // Only the card on top is read and reached; its neighbours are drawn for the slide.
-              inert={offset !== 0}
-              aria-hidden={offset !== 0 || undefined}
-            >
-              {Math.abs(offset) <= 1 ? <StudentCardV3 student={student} year={year} /> : null}
-            </article>
-          );
-        })}
+      <div
+        className="council-deck"
+        data-before={position > 0 || undefined}
+        data-after={position < queue.length - 1 || undefined}
+      >
+        <article
+          key={student.id}
+          className="council-card"
+          data-tone={situationV3(student).tone}
+          aria-label={student.name}
+        >
+          <StudentCardV3 student={student} year={year} />
+        </article>
       </div>
       {queue.length > 1 ? (
         // A shortcut for the mouse; by keyboard and by voice the queue does it.
@@ -533,6 +529,17 @@ export function RelationalCouncilPageV3() {
     queue.findIndex((student) => student.id === selected?.id),
     0,
   );
+  // Another student: the card on top slides out to one side and the new one comes in from the
+  // other, the way the queue goes (the browser's view transition; at once without it).
+  const choose = (studentId: number) => {
+    const to = queue.findIndex((student) => student.id === studentId);
+    if (to < 0 || to === position) return;
+    const apply = () => setSelectedStudentId(studentId);
+    document.documentElement.dataset.councilStep = to > position ? 'next' : 'previous';
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches)
+      apply();
+    else document.startViewTransition(() => flushSync(apply));
+  };
   useEffect(() => {
     if (!workspace) {
       setSelectedStudentId(null);
@@ -633,7 +640,7 @@ export function RelationalCouncilPageV3() {
                           key={student.id}
                           student={student}
                           selected={selected?.id === student.id}
-                          onSelect={() => setSelectedStudentId(student.id)}
+                          onSelect={() => choose(student.id)}
                         />
                       ))}
                       {!pending.length ? (
@@ -658,7 +665,7 @@ export function RelationalCouncilPageV3() {
                           key={student.id}
                           student={student}
                           selected={selected?.id === student.id}
-                          onSelect={() => setSelectedStudentId(student.id)}
+                          onSelect={() => choose(student.id)}
                         />
                       ))}
                     </div>
@@ -677,7 +684,7 @@ export function RelationalCouncilPageV3() {
                           key={student.id}
                           student={student}
                           selected={selected?.id === student.id}
-                          onSelect={() => setSelectedStudentId(student.id)}
+                          onSelect={() => choose(student.id)}
                         />
                       ))}
                     </div>
@@ -691,7 +698,7 @@ export function RelationalCouncilPageV3() {
                   queue={queue}
                   position={position}
                   year={workspace.context.year}
-                  onSelect={setSelectedStudentId}
+                  onSelect={choose}
                 />
               ) : null}
             </div>
