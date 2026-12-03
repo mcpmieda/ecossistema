@@ -214,10 +214,12 @@ async function coverByTitle(title?: string, author?: string): Promise<string | n
       return null;
     }
     const found = (await response.json()) as { docs?: { cover_i?: unknown }[] };
-    const id = found.docs?.find((doc) => Number.isSafeInteger(doc.cover_i))?.cover_i;
+    const id = found.docs
+      ?.map((doc) => doc.cover_i)
+      .find((value): value is number => Number.isSafeInteger(value));
     return id === undefined
       ? null
-      : await coverDataUrl(`https://covers.openlibrary.org/b/id/${String(id)}-L.jpg?default=false`);
+      : await coverDataUrl(`https://covers.openlibrary.org/b/id/${id}-L.jpg?default=false`);
   } catch {
     return null;
   }

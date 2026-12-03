@@ -246,6 +246,18 @@ function useCreateTitle() {
     }
   };
 
+  /** The new cover goes up; the one replaced or taken out here goes for good (other photos stay). */
+  const saveCover = async (id: number) => {
+    if (cover) {
+      await uploadPhoto(cover, id, { cover: true });
+      // Sent: if the old cover fails to go, sending again does not send this one twice.
+      setCover(null);
+      setDropCover(true);
+    }
+    if (title?.coverId && (cover || dropCover))
+      await api(`photos/${title.coverId}`, { method: 'DELETE' });
+  };
+
   const save = async () => {
     setProblem(null);
     const quantity = Number(draft.quantity);
@@ -286,18 +298,13 @@ function useCreateTitle() {
         else id = await creator.create(input);
       }
       if (id === null) return;
-      if (cover) {
-        try {
-          await uploadPhoto(cover, id, { cover: true });
-        } catch (error) {
-          setSavedId(id);
-          changed();
-          return setProblem('Livro salvo. A capa não foi enviada: ' + errorText(error));
-        }
+      try {
+        await saveCover(id);
+      } catch (error) {
+        setSavedId(id);
+        changed();
+        return setProblem('Livro salvo. A capa não foi enviada: ' + errorText(error));
       }
-      // The cover replaced or taken out here goes for good; other photos stay.
-      if (title?.coverId && (cover || dropCover))
-        await api(`photos/${title.coverId}`, { method: 'DELETE' });
       changed();
       onSaved(id);
     } catch (error) {
