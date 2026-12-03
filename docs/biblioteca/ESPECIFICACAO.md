@@ -48,7 +48,7 @@ O que não estiver aqui não será construído.
 - **Didático: cada etiqueta sai em dobro** (o mesmo código duas vezes), para colar em dois lugares do livro. Literário: uma só.
 - **Controle das etiquetas impressas** (decisão do responsável de 03/12/2026):
   - Cada exemplar guarda se a etiqueta dele já foi impressa e colada.
-  - Na tabela de exemplares do livro, um **chip** ao lado de cada exemplar mostra "SEM ETIQUETA" ou "ETIQUETA". O operador toca no chip quando cola a etiqueta no livro; tocar de novo desmarca. Imprimir não marca nada nem faz pergunta.
+  - Na tabela de exemplares do livro, um **chip** ao lado de cada exemplar mostra "SEM ETIQUETA" (vermelho) ou "ETIQUETA" (verde). O operador toca no chip quando cola a etiqueta no livro; tocar de novo desmarca. Imprimir não marca nada nem faz pergunta.
   - O botão do livro imprime **só as que faltam** ("Imprimir 3 etiquetas novas"). Reimprimir continua pelos exemplares marcados e pelo próprio exemplar.
   - Os exemplares cadastrados antes desta decisão começam como **sem etiqueta**: o responsável confirma aos poucos, pelo chip.
 
