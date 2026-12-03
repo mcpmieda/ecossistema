@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Modal, Skeleton } from '@heroui/react';
-import { Camera, ImagePlus, Plus, ScanBarcode, Search, Trash2, X } from 'lucide-react';
+import { Camera, ImagePlus, Plus, ScanBarcode, Search, Trash2, X, ZoomIn } from 'lucide-react';
 import {
   CONDITION_LABELS,
+  CONDITIONS,
   gradeName,
   type Condition,
   type Kind,
@@ -156,6 +157,7 @@ function useCreateTitle() {
   const [findingCover, setFindingCover] = useState(false);
   // A cover just taken or picked, being cut before it is used.
   const [cropping, setCropping] = useState<Blob | null>(null);
+  const [bigCover, setBigCover] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [looking, setLooking] = useState(false);
@@ -475,39 +477,48 @@ function useCreateTitle() {
               />
             )}
             {!title && (
-              <Field
-                label="Quantidade"
-                type="number"
-                value={draft.quantity}
-                onChange={(quantity) => set({ quantity })}
-                className="lib-form__year"
-              />
-            )}
-            {!title && lit && (
-              <div className="lib-form__row lib-form__states">
-                {(['otimo', 'regular', 'ruim'] as const).map((condition) => (
-                  <Field
-                    key={condition}
-                    label={CONDITION_LABELS[condition]}
-                    type="number"
-                    value={draft.conditions[condition] ?? ''}
-                    onChange={(value) =>
-                      set({ conditions: { ...draft.conditions, [condition]: value } })
-                    }
-                    className="lib-form__state"
-                  />
-                ))}
-                {/* The copies not counted in the other states. */}
-                <span className="lib-form__good">
-                  {CONDITION_LABELS.bom}: {goodCount(draft)}
-                </span>
+              <div className="lib-form__copies">
+                <Field
+                  label="Quantidade"
+                  type="number"
+                  value={draft.quantity}
+                  onChange={(quantity) => set({ quantity })}
+                />
+                {lit &&
+                  CONDITIONS.map((condition) =>
+                    condition === 'bom' ? (
+                      // The copies not counted in the other states.
+                      <div key={condition} className="lib-form__good">
+                        <span className="lib-label">{CONDITION_LABELS.bom}</span>
+                        <output>{goodCount(draft)}</output>
+                      </div>
+                    ) : (
+                      <Field
+                        key={condition}
+                        label={CONDITION_LABELS[condition]}
+                        type="number"
+                        value={draft.conditions[condition] ?? ''}
+                        onChange={(value) =>
+                          set({ conditions: { ...draft.conditions, [condition]: value } })
+                        }
+                      />
+                    ),
+                  )}
               </div>
             )}
-            <div className="lib-form__row items-center">
+            <div className="lib-form__cover">
               {findingCover && <Skeleton className="lib-cover lib-cover--small" />}
               {!findingCover && shownCover && (
                 <span className="lib-cover-pick">
-                  <img src={shownCover} alt="Capa" className="lib-cover lib-cover--small" />
+                  <button
+                    type="button"
+                    aria-label="Ampliar a capa"
+                    className="lib-cover-pick__open"
+                    onClick={() => setBigCover(true)}
+                  >
+                    <img src={shownCover} alt="Capa" className="lib-cover lib-cover--small" />
+                    <ZoomIn aria-hidden />
+                  </button>
                   <Button
                     isIconOnly
                     size="sm"
@@ -520,15 +531,17 @@ function useCreateTitle() {
                   </Button>
                 </span>
               )}
-              <PhotoPick label="foto da capa" onPick={setCropping} />
-              <Button
-                size="sm"
-                variant="ghost"
-                isDisabled={findingCover || !(isbnDigits(draft.isbn) || draft.name.trim())}
-                onPress={() => void findCover()}
-              >
-                <Search className="size-4" /> Buscar capa
-              </Button>
+              <div className="lib-form__cover-actions">
+                <PhotoPick label="foto da capa" onPick={setCropping} />
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  isDisabled={findingCover || !(isbnDigits(draft.isbn) || draft.name.trim())}
+                  onPress={() => void findCover()}
+                >
+                  <Search className="size-4" /> Buscar capa
+                </Button>
+              </div>
             </div>
             <Problem message={problem} />
           </Modal.Body>
@@ -555,6 +568,21 @@ function useCreateTitle() {
         onClose={() => setBarcode(false)}
         onCode={(isbn) => void lookup(isbn)}
       />
+      {bigCover && shownCover && (
+        <Modal.Backdrop isOpen onOpenChange={(open) => !open && setBigCover(false)}>
+          <Modal.Container size="sm" placement="center">
+            <Modal.Dialog aria-label="Capa">
+              <Modal.CloseTrigger aria-label="Fechar" />
+              <Modal.Header>
+                <Modal.Heading>Capa</Modal.Heading>
+              </Modal.Header>
+              <Modal.Body>
+                <img src={shownCover} alt="Capa" className="lib-cover-big" />
+              </Modal.Body>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      )}
       {cropping && (
         <CoverCrop
           file={cropping}

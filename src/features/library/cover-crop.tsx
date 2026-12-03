@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { Button, Label, Modal, Slider } from '@heroui/react';
+import { Button, Modal, Slider } from '@heroui/react';
+import { ZoomIn, ZoomOut } from 'lucide-react';
 import { coverCrop, type CoverView } from '../../../shared/library/library';
 import { Problem } from './ui';
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
+const MAX_ZOOM = 4;
 
-/** A cover photo cut to 3×4 on the screen: the finger moves it, "Aproximar" zooms. */
+/** A cover photo cut to 3×4 on the screen: the finger moves it, the bar under it zooms. */
 export function CoverCrop({
   file,
   onDone,
@@ -78,6 +80,9 @@ export function CoverCrop({
     else setProblem('Este aparelho não converte a foto.');
   };
 
+  const zoom = (value: number) =>
+    setView((current) => ({ ...current, zoom: Math.min(MAX_ZOOM, Math.max(1, value)) }));
+
   const crop = image ? coverCrop(image.bitmap, view) : null;
   return (
     <Modal.Backdrop isOpen onOpenChange={(open) => !open && onCancel()}>
@@ -114,22 +119,42 @@ export function CoverCrop({
               )}
             </div>
             <p className="text-center text-xs text-muted">Arraste a foto para ajustar.</p>
-            <Slider
-              value={view.zoom}
-              minValue={1}
-              maxValue={4}
-              step={0.05}
-              isDisabled={!image}
-              onChange={(zoom) => {
-                if (typeof zoom === 'number') setView((current) => ({ ...current, zoom }));
-              }}
-            >
-              <Label>Aproximar</Label>
-              <Slider.Track>
-                <Slider.Fill />
-                <Slider.Thumb />
-              </Slider.Track>
-            </Slider>
+            <div className="lib-zoom">
+              <Button
+                isIconOnly
+                size="sm"
+                variant="ghost"
+                aria-label="Afastar"
+                isDisabled={!image || view.zoom <= 1}
+                onPress={() => zoom(view.zoom - 0.5)}
+              >
+                <ZoomOut className="size-5" />
+              </Button>
+              <Slider
+                aria-label="Aproximar"
+                value={view.zoom}
+                minValue={1}
+                maxValue={MAX_ZOOM}
+                step={0.05}
+                isDisabled={!image}
+                onChange={(value) => typeof value === 'number' && zoom(value)}
+              >
+                <Slider.Track>
+                  <Slider.Fill />
+                  <Slider.Thumb />
+                </Slider.Track>
+              </Slider>
+              <Button
+                isIconOnly
+                size="sm"
+                variant="ghost"
+                aria-label="Aproximar"
+                isDisabled={!image || view.zoom >= MAX_ZOOM}
+                onPress={() => zoom(view.zoom + 0.5)}
+              >
+                <ZoomIn className="size-5" />
+              </Button>
+            </div>
             <Problem message={problem} />
           </Modal.Body>
           <Modal.Footer>

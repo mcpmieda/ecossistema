@@ -487,9 +487,71 @@ button.lib-row:hover {
   user-select: none;
   pointer-events: none;
 }
+/* The crop's zoom: a thin bar between "afastar" and "aproximar", as wide as the photo. */
+.lib-zoom {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem;
+  width: min(100%, 16rem);
+  margin-inline: auto;
+}
+.lib-zoom .slider__track {
+  height: 0.375rem;
+  border-inline-width: 0.625rem;
+}
+.lib-zoom .slider__thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 9999px;
+}
+.lib-zoom .slider__thumb::after {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+}
+/* The cover on the left, its buttons beside it. */
+.lib-form__cover {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.lib-form__cover-actions {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  min-width: 0;
+}
+/* Room around the cover for its X, so it never covers the fields above. */
 .lib-cover-pick {
   position: relative;
   display: inline-flex;
+  margin: 0.6rem 0.6rem 0 0;
+}
+/* The small cover opens big, to see it is the same book. */
+.lib-cover-pick__open {
+  position: relative;
+  display: block;
+  border-radius: 0.4rem;
+  cursor: zoom-in;
+}
+.lib-cover-pick__open > svg {
+  position: absolute;
+  right: 0.25rem;
+  bottom: 0.25rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0.2rem;
+  border-radius: 9999px;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+}
+.lib-cover-big {
+  width: 100%;
+  max-height: 75vh;
+  object-fit: contain;
+  border-radius: 0.5rem;
 }
 .lib-cover-pick__drop {
   position: absolute;
@@ -541,18 +603,29 @@ button.lib-row:hover {
 .lib-form__grade {
   flex: 0 0 8.5rem;
 }
-.lib-form__states {
-  flex-wrap: nowrap;
+/* New copies: the quantity, then how many in each state, in four equal columns. */
+.lib-form__copies {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-width: 24rem;
 }
-.lib-form__state {
-  flex: 0 0 4.5rem;
-  width: 4.5rem;
+.lib-form__copies > :not(:first-child) {
+  grid-row: 2;
 }
 .lib-form__good {
-  padding-bottom: 0.55rem;
-  font-size: 0.85rem;
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+}
+.lib-form__good output {
+  display: flex;
+  align-items: center;
+  height: 2.5rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.75rem;
+  background: var(--surface-secondary);
   color: var(--muted);
-  white-space: nowrap;
 }
 
 /* Camera. */
