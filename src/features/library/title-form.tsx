@@ -11,6 +11,7 @@ import {
   type TitleInput,
 } from '../../../shared/library/library';
 import { api, errorText, LibraryError } from './api';
+import { CoverCrop } from './cover-crop';
 import { dataUrlBlob, photoUrl, uploadPhoto } from './files';
 import { readsBarcodes, Scanner } from './scanner';
 import { Choice, Field, plural, Problem, useConfirm, useLibrary } from './ui';
@@ -156,6 +157,8 @@ function useCreateTitle() {
   // The saved cover taken out with the X; it goes only when the book is saved.
   const [dropCover, setDropCover] = useState(false);
   const [findingCover, setFindingCover] = useState(false);
+  // A cover just taken or picked, being cut before it is used.
+  const [cropping, setCropping] = useState<Blob | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [looking, setLooking] = useState(false);
@@ -600,7 +603,7 @@ function useCreateTitle() {
                   </Button>
                 </span>
               )}
-              <PhotoPick label="foto da capa" onPick={setCover} />
+              <PhotoPick label="foto da capa" onPick={setCropping} />
               <Button
                 size="sm"
                 variant="ghost"
@@ -635,6 +638,16 @@ function useCreateTitle() {
         onClose={() => setBarcode(false)}
         onCode={(isbn) => void lookup(isbn)}
       />
+      {cropping && (
+        <CoverCrop
+          file={cropping}
+          onDone={(cut) => {
+            setCover(cut);
+            setCropping(null);
+          }}
+          onCancel={() => setCropping(null)}
+        />
+      )}
       {creator.dialog}
     </Modal.Backdrop>
   );

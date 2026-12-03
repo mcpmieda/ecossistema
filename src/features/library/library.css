@@ -391,6 +391,23 @@ button.lib-row:hover {
   font-size: 0.75rem;
   color: var(--muted);
 }
+.lib-crop {
+  position: relative;
+  overflow: hidden;
+  width: min(100%, 16rem);
+  aspect-ratio: 3 / 4;
+  margin-inline: auto;
+  border-radius: 0.5rem;
+  background: var(--surface-secondary, #000);
+  cursor: grab;
+  touch-action: none;
+}
+.lib-crop img {
+  position: absolute;
+  max-width: none;
+  user-select: none;
+  pointer-events: none;
+}
 .lib-cover-pick {
   position: relative;
   display: inline-flex;

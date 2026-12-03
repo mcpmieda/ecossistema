@@ -3,7 +3,7 @@ import { createServer, type AddressInfo } from 'node:net';
 import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { codeFromScan, codeSearch, LABEL_URL } from '../../shared/library/library';
+import { codeFromScan, codeSearch, coverCrop, LABEL_URL } from '../../shared/library/library';
 import { seal } from '../../server/auth/sealed';
 import { SESSION_COOKIE } from '../../server/auth/session';
 import { createGradebookPostgresDatabaseV1 } from '../../server/gradebook/persistence/postgres/postgres-database-v1';
@@ -144,6 +144,23 @@ describe('códigos', () => {
 });
 
 describe('Biblioteca', () => {
+  it('o corte da capa é 3×4 e fica dentro da foto', () => {
+    // A photo lying down: the most that fits, in the middle.
+    expect(coverCrop({ width: 4000, height: 3000 }, { x: 0.5, y: 0.5, zoom: 1 })).toEqual({
+      x: 875,
+      y: 0,
+      width: 2250,
+      height: 3000,
+    });
+    // Standing, zoomed twice, at the bottom right corner.
+    expect(coverCrop({ width: 3000, height: 4000 }, { x: 1, y: 1, zoom: 2 })).toEqual({
+      x: 1500,
+      y: 2000,
+      width: 1500,
+      height: 2000,
+    });
+  });
+
   it('recusa quem não tem a área', async () => {
     expect((await call('overview', {}, ['PROFESSOR'])).status).toBe(403);
   });
