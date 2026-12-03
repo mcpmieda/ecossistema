@@ -417,9 +417,36 @@ function StudentCardV3({
   );
 }
 
-/** The student under discussion as a card on a stage, with the cards of the students before it
- * drawn behind at the left and of those after it at the right. Under it, a dot for each student
- * of the queue shows where the Conselho is. */
+/** A card behind the one on top, fanned out to its side: the student just before it at the left,
+ * or just after it at the right, in the colour of where that student is in the queue and with its
+ * photo on the outer edge. */
+function BehindCardV3({
+  side,
+  student,
+  year,
+}: Readonly<{ side: 'before' | 'after'; student: RelationalCouncilStudentV3; year: number }>) {
+  return (
+    <div
+      className="council-deck__behind"
+      data-side={side}
+      data-kind={queueKindV3(student)}
+      aria-hidden="true"
+    >
+      <LinkedStudentPhotoAvatarV1
+        decorative
+        size="sm"
+        loading="eager"
+        className="pa-student-avatar council-deck__photo"
+        fallbackTone={student.id % 6}
+        subject={{ source: 'gradebook', academicYear: year, studentIds: [student.id] }}
+      />
+    </div>
+  );
+}
+
+/** The student under discussion as a card on a stage, with the student before it behind at the
+ * left and the one after it at the right. Under it, a dot for each student of the queue shows
+ * where the Conselho is. */
 function StudentDeckV3({
   queue,
   position,
@@ -435,13 +462,13 @@ function StudentDeckV3({
 }>) {
   const student = queue[position];
   if (!student) return null;
+  const before = queue[position - 1];
+  const after = queue[position + 1];
   return (
     <div className="council-stage">
-      <div
-        className="council-deck"
-        data-before={position > 0 || undefined}
-        data-after={position < queue.length - 1 || undefined}
-      >
+      <div className="council-deck">
+        {before ? <BehindCardV3 side="before" student={before} year={year} /> : null}
+        {after ? <BehindCardV3 side="after" student={after} year={year} /> : null}
         <article
           key={student.id}
           className="council-card"

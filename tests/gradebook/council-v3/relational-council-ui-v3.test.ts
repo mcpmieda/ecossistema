@@ -350,8 +350,8 @@ const deck = () => {
     cards: all('.council-deck > article.council-card').map((item) =>
       item.getAttribute('aria-label'),
     ),
-    before: node?.hasAttribute('data-before') ?? false,
-    after: node?.hasAttribute('data-after') ?? false,
+    before: node?.querySelector('[data-side="before"]') != null,
+    after: node?.querySelector('[data-side="after"]') != null,
   };
 };
 const dots = () => all<HTMLButtonElement>('.council-pager button');
