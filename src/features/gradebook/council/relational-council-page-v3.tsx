@@ -1,5 +1,5 @@
 import './council-v3.css';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Alert, Button, Chip, Spinner } from '@heroui/react';
 import {
@@ -69,12 +69,12 @@ const noticeV3 = (student: RelationalCouncilStudentV3) =>
     ? NOTICE_V3[student.eligibility.code as keyof typeof NOTICE_V3]
     : null;
 /** The components whose column is tinted: not passed, or with the recovery still to come. */
-const FAILED_RESULTS_V3: readonly CouncilComponentV3['result'][] = [
+const FAILED_RESULTS_V3: ReadonlySet<CouncilComponentV3['result']> = new Set([
   'not-approved',
   'failed-no-show',
   'failed-repeat',
   'recovery-pending',
-];
+]);
 /** The report card always shows the decimal, as the school's does: 18,0. */
 const REPORT_MARK_V3 = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 1,
@@ -138,7 +138,7 @@ function CouncilClassesV3({
   onSelect: (id: number) => void;
 }>) {
   return (
-    <div className="council-classes" role="group" aria-label="Turmas do Conselho">
+    <fieldset className="council-classes" aria-label="Turmas do Conselho">
       {classes.map((item) => (
         <button
           key={item.id}
@@ -155,7 +155,7 @@ function CouncilClassesV3({
           <ClassTallyV3 tally={item.tally} />
         </button>
       ))}
-    </div>
+    </fieldset>
   );
 }
 
@@ -165,7 +165,7 @@ function Metric({
   value,
   tone = 'accent',
 }: {
-  readonly icon: React.ReactNode;
+  readonly icon: ReactNode;
   readonly label: string;
   readonly value: number;
   readonly tone?: 'accent' | 'success' | 'warning';
@@ -280,7 +280,7 @@ function ReportCellV3({
  * did not pass, or whose recovery is still to come, is tinted. */
 function StudentReportV3({ student }: { readonly student: RelationalCouncilStudentV3 }) {
   const failed = (component: CouncilComponentV3) =>
-    FAILED_RESULTS_V3.includes(component.result) || undefined;
+    FAILED_RESULTS_V3.has(component.result) || undefined;
   return (
     <div className="council-report__scroll">
       <table className="council-report" aria-label={`Notas do ano de ${student.name}`}>
@@ -510,11 +510,17 @@ function CouncilSessionV3({
   const opened = workspace.session.state === 'open';
   const concluded = opened && workspace.summary.pending === 0;
   let state = 'Ainda não iniciada';
-  if (concluded) state = 'Concluída';
-  else if (opened) state = 'Aberta';
+  let color: 'default' | 'accent' | 'success' = 'default';
+  if (concluded) {
+    state = 'Concluída';
+    color = 'success';
+  } else if (opened) {
+    state = 'Aberta';
+    color = 'accent';
+  }
   return (
-    <div className="council-session" role="group" aria-label="Reunião da turma">
-      <Chip color={concluded ? 'success' : opened ? 'accent' : 'default'} variant="soft">
+    <fieldset className="council-session" aria-label="Reunião da turma">
+      <Chip color={color} variant="soft">
         <Chip.Label>{state}</Chip.Label>
       </Chip>
       {opened ? null : (
@@ -522,8 +528,136 @@ function CouncilSessionV3({
           Abrir reunião
         </Button>
       )}
+    </fieldset>
+  );
+}
+
+/** The counts of the class and its meeting, over the queue. */
+function CouncilSummaryV3({
+  workspace,
+  votable,
+  busy,
+  onOpen,
+}: Readonly<{
+  workspace: RelationalCouncilWorkspaceV3;
+  votable: number;
+  busy: boolean;
+  onOpen: () => void;
+}>) {
+  const { total, pending, decided } = workspace.summary;
+  return (
+    <div className="council-summary">
+      <fieldset className="council-kpi-group" aria-label="Resumo do Conselho">
+        <Metric icon={<Users size={15} />} label={total === 1 ? 'aluno' : 'alunos'} value={total} />
+        <Metric
+          icon={<Scale size={15} />}
+          // Who is deliberated on, so that it is always the sum of the two counts beside it.
+          label={votable === 1 ? 'elegível' : 'elegíveis'}
+          value={votable}
+        />
+        <Metric icon={<Clock3 size={15} />} label="a deliberar" value={pending} tone="warning" />
+        <Metric
+          icon={<CheckCircle2 size={15} />}
+          label={decided === 1 ? 'decidido' : 'decididos'}
+          value={decided}
+          tone="success"
+        />
+      </fieldset>
+      {votable ? <CouncilSessionV3 workspace={workspace} busy={busy} onOpen={onOpen} /> : null}
     </div>
   );
+}
+
+/** One group of the queue: its title, how many it has and a card for each student. */
+function QueueColumnV3({
+  title,
+  dot,
+  students,
+  year,
+  selectedId,
+  onSelect,
+  children,
+}: Readonly<{
+  title: string;
+  dot: string;
+  students: readonly RelationalCouncilStudentV3[];
+  year: number;
+  selectedId: number | undefined;
+  onSelect: (studentId: number) => void;
+  children?: ReactNode;
+}>) {
+  return (
+    <section className="council-board__column">
+      <header>
+        <span className={`size-2 rounded-full ${dot}`} />
+        <strong>{title}</strong>
+        <span>{students.length}</span>
+      </header>
+      <div className="council-board__cards">
+        {students.map((student) => (
+          <QueueCard
+            key={student.id}
+            student={student}
+            year={year}
+            selected={selectedId === student.id}
+            onSelect={() => onSelect(student.id)}
+          />
+        ))}
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** The queue, one group under the other: who is still to be discussed, who already has a
+ * decision and who is there only for the Conselho to take notice of. */
+function CouncilBoardV3({
+  pending,
+  decided,
+  informed,
+  ...column
+}: Readonly<{
+  pending: readonly RelationalCouncilStudentV3[];
+  decided: readonly RelationalCouncilStudentV3[];
+  informed: readonly RelationalCouncilStudentV3[];
+  year: number;
+  selectedId: number | undefined;
+  onSelect: (studentId: number) => void;
+}>) {
+  return (
+    <fieldset className="council-board" aria-label="Fila do Conselho">
+      {pending.length + decided.length ? (
+        <QueueColumnV3 title="A deliberar" dot="bg-warning" students={pending} {...column}>
+          {pending.length ? null : (
+            <p className="council-board__empty">
+              <Check size={16} />
+              Fila concluída
+            </p>
+          )}
+        </QueueColumnV3>
+      ) : null}
+      {decided.length ? (
+        <QueueColumnV3 title="Decididos" dot="bg-success" students={decided} {...column} />
+      ) : null}
+      {informed.length ? (
+        <QueueColumnV3
+          title="Para conhecimento"
+          dot="bg-muted"
+          students={informed}
+          {...column}
+        />
+      ) : null}
+    </fieldset>
+  );
+}
+
+/** Another student: the card on top slides out to one side and the new one comes in from the
+ * other, the way the queue goes (the browser's view transition; at once without it). */
+function slideV3(forward: boolean, apply: () => void) {
+  document.documentElement.dataset.councilStep = forward ? 'next' : 'previous';
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches)
+    apply();
+  else document.startViewTransition(() => flushSync(apply));
 }
 
 export function RelationalCouncilPageV3() {
@@ -547,16 +681,9 @@ export function RelationalCouncilPageV3() {
     queue.findIndex((student) => student.id === selected?.id),
     0,
   );
-  // Another student: the card on top slides out to one side and the new one comes in from the
-  // other, the way the queue goes (the browser's view transition; at once without it).
   const choose = (studentId: number) => {
     const to = queue.findIndex((student) => student.id === studentId);
-    if (to < 0 || to === position) return;
-    const apply = () => setSelectedStudentId(studentId);
-    document.documentElement.dataset.councilStep = to > position ? 'next' : 'previous';
-    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches)
-      apply();
-    else document.startViewTransition(() => flushSync(apply));
+    if (to >= 0 && to !== position) slideV3(to > position, () => setSelectedStudentId(studentId));
   };
   useEffect(() => {
     if (!workspace) {
@@ -606,126 +733,35 @@ export function RelationalCouncilPageV3() {
         </div>
       ) : null}
       {workspace ? (
-        <>
-          <div className="council-layout">
-            <aside className="council-side min-w-0">
-              {/* The counts and the meeting, over the queue. */}
-              <div className="council-summary">
-                <div className="council-kpi-group" role="group" aria-label="Resumo do Conselho">
-                  <Metric
-                    icon={<Users size={15} />}
-                    label={workspace.summary.total === 1 ? 'aluno' : 'alunos'}
-                    value={workspace.summary.total}
-                  />
-                  <Metric
-                    icon={<Scale size={15} />}
-                    // Who is deliberated on, so that it is always the sum of the two counts beside it.
-                    label={votable.length === 1 ? 'elegível' : 'elegíveis'}
-                    value={votable.length}
-                  />
-                  <Metric
-                    icon={<Clock3 size={15} />}
-                    label="a deliberar"
-                    value={workspace.summary.pending}
-                    tone="warning"
-                  />
-                  <Metric
-                    icon={<CheckCircle2 size={15} />}
-                    label={workspace.summary.decided === 1 ? 'decidido' : 'decididos'}
-                    value={workspace.summary.decided}
-                    tone="success"
-                  />
-                </div>
-                {votable.length ? (
-                  <CouncilSessionV3
-                    workspace={workspace}
-                    busy={state.busy.command}
-                    onOpen={() => void state.openSession()}
-                  />
-                ) : null}
-              </div>
-              <div className="council-board" role="group" aria-label="Fila do Conselho">
-                {votable.length ? (
-                  <section className="council-board__column">
-                    <header>
-                      <span className="size-2 rounded-full bg-warning" />
-                      <strong>A deliberar</strong>
-                      <span>{pending.length}</span>
-                    </header>
-                    <div className="council-board__cards">
-                      {pending.map((student) => (
-                        <QueueCard
-                          key={student.id}
-                          student={student}
-                          year={workspace.context.year}
-                          selected={selected?.id === student.id}
-                          onSelect={() => choose(student.id)}
-                        />
-                      ))}
-                      {!pending.length ? (
-                        <p className="council-board__empty">
-                          <Check size={16} />
-                          Fila concluída
-                        </p>
-                      ) : null}
-                    </div>
-                  </section>
-                ) : null}
-                {decided.length ? (
-                  <section className="council-board__column">
-                    <header>
-                      <span className="size-2 rounded-full bg-success" />
-                      <strong>Decididos</strong>
-                      <span>{decided.length}</span>
-                    </header>
-                    <div className="council-board__cards">
-                      {decided.map((student) => (
-                        <QueueCard
-                          key={student.id}
-                          student={student}
-                          year={workspace.context.year}
-                          selected={selected?.id === student.id}
-                          onSelect={() => choose(student.id)}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                ) : null}
-                {informed.length ? (
-                  <section className="council-board__column">
-                    <header>
-                      <span className="size-2 rounded-full bg-muted" />
-                      <strong>Para conhecimento</strong>
-                      <span>{informed.length}</span>
-                    </header>
-                    <div className="council-board__cards">
-                      {informed.map((student) => (
-                        <QueueCard
-                          key={student.id}
-                          student={student}
-                          year={workspace.context.year}
-                          selected={selected?.id === student.id}
-                          onSelect={() => choose(student.id)}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                ) : null}
-              </div>
-            </aside>
-            <div className="council-layout__student min-w-0">
-              {selected ? (
-                <StudentDeckV3
-                  queue={queue}
-                  position={position}
-                  year={workspace.context.year}
-                  className={workspace.classGroup.name}
-                  onSelect={choose}
-                />
-              ) : null}
-            </div>
+        <div className="council-layout">
+          <aside className="council-side min-w-0">
+            <CouncilSummaryV3
+              workspace={workspace}
+              votable={votable.length}
+              busy={state.busy.command}
+              onOpen={() => void state.openSession()}
+            />
+            <CouncilBoardV3
+              pending={pending}
+              decided={decided}
+              informed={informed}
+              year={workspace.context.year}
+              selectedId={selected?.id}
+              onSelect={choose}
+            />
+          </aside>
+          <div className="council-layout__student min-w-0">
+            {selected ? (
+              <StudentDeckV3
+                queue={queue}
+                position={position}
+                year={workspace.context.year}
+                className={workspace.classGroup.name}
+                onSelect={choose}
+              />
+            ) : null}
           </div>
-        </>
+        </div>
       ) : null}
     </section>
   );

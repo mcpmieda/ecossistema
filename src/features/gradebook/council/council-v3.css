@@ -1,3 +1,12 @@
+/* The named groups of the page are fieldsets, without the browser's frame; `:where` keeps this
+   below each group's own rules. */
+fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-board) {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 /* The classes of the Conselho: a grid of buttons of one width, filling each row; the class at
    the left of its button, its counts at the right. */
 .council-classes {

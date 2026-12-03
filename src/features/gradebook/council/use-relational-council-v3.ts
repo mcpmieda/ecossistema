@@ -137,6 +137,27 @@ export function useRelationalCouncilV3() {
       void loadWorkspace(open);
   }
 
+  /** The classes just read go on screen; the open class keeps the count of its own, newer,
+   * reading, and leaves the screen if it is no longer listed. */
+  function acceptClasses(currentYear: number, read: readonly CouncilClass[]) {
+    const open = (KNOWN_CLASSES_V3.get(currentYear) ?? []).find(
+      (item) => item.id === loadedClass.current,
+    );
+    const list = councilClassesV3(read).map((item) => (item.id === open?.id ? open : item));
+    showClasses(currentYear, list);
+    if (selectedClass.current !== null && !list.some((item) => item.id === selectedClass.current))
+      closeClass();
+    setClassesStale(false);
+    // The classes are on screen: an earlier failure of their reading is no longer true.
+    if (classesFailed.current) {
+      classesFailed.current = false;
+      setFailure(null);
+    }
+    classesReadAt.current = Date.now();
+    restoreStoredClass(list, currentYear);
+    resumeOpenClass(list);
+  }
+
   /** What the open class just read is the newest count of that class. A class left with nobody
    * for the Conselho (a corrected grade) is no longer one of its classes. */
   function showWorkspace(currentYear: number, read: RelationalCouncilWorkspaceV3) {
@@ -204,28 +225,7 @@ export function useRelationalCouncilV3() {
         }
         if (response.state !== 'ready') return failed(response.state);
         if (response.operation !== 'classes') return failed('unavailable');
-        const open = (KNOWN_CLASSES_V3.get(year) ?? []).find(
-          (item) => item.id === loadedClass.current,
-        );
-        // The open class already has the count of its own, newer, reading.
-        const list = councilClassesV3(response.classes).map((item) =>
-          item.id === open?.id ? open : item,
-        );
-        showClasses(year, list);
-        if (
-          selectedClass.current !== null &&
-          !list.some((item) => item.id === selectedClass.current)
-        )
-          closeClass();
-        setClassesStale(false);
-        // The classes are on screen: an earlier failure of their reading is no longer true.
-        if (classesFailed.current) {
-          classesFailed.current = false;
-          setFailure(null);
-        }
-        classesReadAt.current = Date.now();
-        restoreStoredClass(list, year);
-        resumeOpenClass(list);
+        acceptClasses(year, response.classes);
         return true;
       } catch (error) {
         if (!abortedV3(error)) return failed('unavailable');

@@ -297,7 +297,7 @@ async function mount(beside: ReactNode = null) {
 const all = <T extends Element = HTMLElement>(selector: string) => [
   ...host.querySelectorAll<T>(selector),
 ];
-const group = () => host.querySelector('[role="group"][aria-label="Turmas do Conselho"]');
+const group = () => host.querySelector('fieldset[aria-label="Turmas do Conselho"]');
 const classButtons = () => all<HTMLButtonElement>('button.council-class');
 // The label is the first thing in the button; the tally comes after it.
 const labelOf = (item: HTMLButtonElement) => item.firstChild?.textContent;
@@ -571,7 +571,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
         .filter((item) => !item.hasAttribute('role'))
         .map((item) => item.getAttribute('aria-label')),
     ).toEqual([]);
-    expect(all('[role="group"]').map((item) => item.getAttribute('aria-label'))).toEqual([
+    expect(all('fieldset').map((item) => item.getAttribute('aria-label'))).toEqual([
       'Turmas do Conselho',
       'Resumo do Conselho',
       'Reunião da turma',
