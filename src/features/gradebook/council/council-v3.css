@@ -175,7 +175,7 @@
 .council-side > .council-summary {
   border: 0;
   border-radius: 0;
-  background: none;
+  background: color-mix(in oklab, var(--accent) 6%, var(--surface));
 }
 
 .council-side > .council-board {
