@@ -342,14 +342,14 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
   view-transition-name: council-card;
 }
 
-/* Each card behind wears, lightly, the colour of where its student is in the queue, and the
-   student's photo, ringed in that colour, half out of its outer edge. */
+/* Each card behind is white, with the student's photo half out of its outer edge, ringed in the
+   colour of where that student is in the queue. */
 .council-deck__behind {
   position: relative;
   z-index: 1;
-  border: 1px solid color-mix(in oklab, var(--council-kind) 40%, var(--separator));
+  border: 1px solid var(--separator);
   border-radius: var(--radius-3xl);
-  background: color-mix(in oklab, var(--council-kind) 13%, var(--surface));
+  background: var(--surface);
   box-shadow: 0 16px 32px -28px var(--foreground);
   grid-area: 1 / 1;
   transform-origin: 50% 100%;
