@@ -304,6 +304,9 @@
   position: relative;
   display: grid;
   width: 100%;
+  /* On a wide screen the card stops growing and stays in the middle: the columns keep the width
+     of a notebook's. */
+  max-width: 48rem;
   padding: 0 1.25rem;
 }
 
