@@ -357,12 +357,21 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
   transform-origin: 50% 100%;
 }
 
+/* Where a card behind sits, from the one on top; the motion between students reads it too. */
+:root {
+  --council-behind-x: 3%;
+  --council-behind-turn: 3deg;
+  --council-behind-scale: 0.95;
+}
+
 .council-deck__behind[data-side='before'] {
-  transform: translateX(-3%) rotate(-3deg) scale(0.95);
+  transform: translateX(calc(-1 * var(--council-behind-x)))
+    rotate(calc(-1 * var(--council-behind-turn))) scale(var(--council-behind-scale));
 }
 
 .council-deck__behind[data-side='after'] {
-  transform: translateX(3%) rotate(3deg) scale(0.95);
+  transform: translateX(var(--council-behind-x)) rotate(var(--council-behind-turn))
+    scale(var(--council-behind-scale));
 }
 
 .council-deck__photo {
@@ -385,49 +394,120 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
 }
 
 /* Another student: the pile moves as a real one would (the rest of the page changes at once).
-   Going down the queue, the card behind at the right comes forward to the top and the one on top
-   goes behind at the left; a card with no place left leaves, and a new one comes, the way the
-   queue goes. Going up, the other way. */
+   Going down the queue, the next card rises from the pile at the right to the top, over the one
+   that was there, and that pile shows at once the card under it; the card that was on top goes
+   onto the pile at the left, and lands there face down. Going up, the other way. Each place of
+   the pile has its own name, so no more cards are ever seen than the pile has. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
 }
 
-.council-card,
-.council-deck__behind {
-  view-transition-class: council-student;
+.council-card {
+  view-transition-name: council-top;
+}
+
+.council-deck__behind[data-side='before'] {
+  view-transition-name: council-before;
+}
+
+.council-deck__behind[data-side='after'] {
+  view-transition-name: council-after;
 }
 
 :root[data-council-step='previous'] {
   --council-step: -1;
 }
 
-::view-transition-group(*.council-student),
-::view-transition-old(*.council-student),
-::view-transition-new(*.council-student) {
-  animation-duration: 480ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+::view-transition-group(council-top),
+::view-transition-group(council-before),
+::view-transition-group(council-after) {
+  animation-duration: 520ms;
 }
 
-::view-transition-old(*.council-student):only-child {
-  animation: council-card-leave 320ms cubic-bezier(0.4, 0, 1, 1) both;
+::view-transition-old(council-top),
+::view-transition-new(council-top) {
+  transform-origin: 50% 100%;
 }
 
-::view-transition-new(*.council-student):only-child {
-  animation: council-card-come 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+::view-transition-old(council-top) {
+  animation: council-to-pile 520ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
-@keyframes council-card-leave {
+::view-transition-new(council-top) {
+  animation: council-from-pile 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* The two piles: the one the next card rises from shows the card under it at once; the one the
+   card on top goes to shows it once it lands. */
+::view-transition-old(council-before),
+::view-transition-old(council-after) {
+  animation: none;
+}
+
+::view-transition-new(council-after),
+:root[data-council-step='previous']::view-transition-new(council-before) {
+  animation: council-pile-shows 130ms ease-out both;
+}
+
+::view-transition-new(council-before),
+:root[data-council-step='previous']::view-transition-new(council-after) {
+  animation: council-pile-lands 520ms linear both;
+}
+
+/* A pile with no card left: the last one leaves it. */
+::view-transition-old(council-before):only-child,
+::view-transition-old(council-after):only-child {
+  animation: council-pile-empties 130ms ease-out both;
+}
+
+@keyframes council-to-pile {
+  75% {
+    opacity: 1;
+  }
+
   to {
     opacity: 0;
-    transform: translateX(calc(var(--council-step, 1) * -8%)) scale(0.94);
+    transform: translateX(calc(var(--council-step, 1) * -1 * var(--council-behind-x)))
+      rotate(calc(var(--council-step, 1) * -1 * var(--council-behind-turn)))
+      scale(var(--council-behind-scale));
   }
 }
 
-@keyframes council-card-come {
+@keyframes council-from-pile {
   from {
     opacity: 0;
-    transform: translateX(calc(var(--council-step, 1) * 8%)) scale(0.94);
+    transform: translateX(calc(var(--council-step, 1) * var(--council-behind-x)))
+      rotate(calc(var(--council-step, 1) * var(--council-behind-turn)))
+      scale(var(--council-behind-scale));
+  }
+
+  10% {
+    opacity: 1;
+  }
+}
+
+@keyframes council-pile-shows {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes council-pile-lands {
+  0%,
+  60% {
+    opacity: 0;
+  }
+
+  90%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes council-pile-empties {
+  to {
+    opacity: 0;
   }
 }
 
@@ -827,12 +907,10 @@ fieldset:where(.council-classes, .council-session, .council-kpi-group, .council-
     padding: 0 0.9rem;
   }
 
-  .council-deck__behind[data-side='before'] {
-    transform: translateX(-2%) rotate(-2deg) scale(0.96);
-  }
-
-  .council-deck__behind[data-side='after'] {
-    transform: translateX(2%) rotate(2deg) scale(0.96);
+  :root {
+    --council-behind-x: 2%;
+    --council-behind-turn: 2deg;
+    --council-behind-scale: 0.96;
   }
 
   .council-card__header,

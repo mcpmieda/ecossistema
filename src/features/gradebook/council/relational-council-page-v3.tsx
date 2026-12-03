@@ -428,13 +428,6 @@ function StudentCardV3({
   );
 }
 
-/** Each student's card has the student's own name for the browser's view transition, so that
- * the same card moves when another student comes on top: from behind to the top, or from the top
- * to behind. */
-const cardMotionV3 = (student: RelationalCouncilStudentV3) => ({
-  viewTransitionName: `council-student-${student.id}`,
-});
-
 /** A card behind the one on top, fanned out to its side: the student just before it at the left,
  * or just after it at the right, in the colour of where that student is in the queue and with its
  * photo on the outer edge. */
@@ -448,7 +441,6 @@ function BehindCardV3({
       className="council-deck__behind"
       data-side={side}
       data-kind={queueKindV3(student)}
-      style={cardMotionV3(student)}
       aria-hidden="true"
     >
       <LinkedStudentPhotoAvatarV1
@@ -492,7 +484,6 @@ function StudentDeckV3({
           key={student.id}
           className="council-card"
           data-tone={situationV3(student).tone}
-          style={cardMotionV3(student)}
           aria-label={student.name}
         >
           <StudentCardV3 student={student} year={year} className={className} />
