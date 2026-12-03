@@ -637,7 +637,8 @@
     grid-template-columns: minmax(0, 1fr) 16rem;
   }
 
-  /* Over the queue the strip stands up: the counts two by two, the meeting under them. */
+  /* Over the queue the strip stands up: the counts two by two, each number over its label beside
+     its icon, and the meeting under them. */
   .council-side .council-summary {
     flex-direction: column;
     align-items: stretch;
@@ -651,8 +652,10 @@
     gap: 0.5rem 0.75rem;
   }
 
-  .council-side .council-kpi__icon {
-    display: none;
+  .council-side .council-kpi > div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
   }
 
   .council-side .council-session {
