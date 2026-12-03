@@ -117,10 +117,10 @@ const ROUTES: [string, RegExp, Handler][] = [
     'POST',
     /^titles\/(\d+)\/copies$/u,
     async (c) =>
-      catalog.addTitleCopies(
+      catalog.setCopyTotal(
         c.db,
         idParam(c),
-        (await c.body(z.object({ quantity: z.number().int().min(1).max(500) }).strict())).quantity,
+        (await c.body(z.object({ total: z.number().int().min(1).max(1000) }).strict())).total,
       ),
   ],
   [
