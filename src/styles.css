@@ -720,7 +720,6 @@ body {
    away. */
 .platform-shell--v2 {
   --sheet: #f6f7f9;
-  --sheet-radius: 1.5rem;
   --shell-top: 3.25rem;
   --shell-aside: 15rem;
   --glass: rgb(255 255 255 / 0.62);
@@ -1022,11 +1021,7 @@ body {
   .platform-shell--v2::before {
     grid-row: 2 / span 2;
     grid-column: 2;
-    border-radius: var(--sheet-radius) 0 0;
     background: var(--sheet);
-    box-shadow:
-      0 0 0 1px rgb(255 255 255 / 0.7),
-      0 24px 48px -32px rgb(30 41 59 / 0.35);
     content: '';
   }
   /* The button of the side column and the account lie on the line of the tabs, at its ends:
@@ -1082,7 +1077,6 @@ body {
     grid-row: 2;
     grid-column: 2;
     padding: 0 3.1rem 0 2.6rem;
-    border-radius: var(--sheet-radius) 0 0;
   }
   .shell-areabar:empty {
     min-height: 0.9rem;
@@ -1126,7 +1120,6 @@ body {
     padding-top: calc(2.75rem + 0.75rem);
     scroll-padding-top: calc(2.75rem + 0.75rem);
     scroll-timeline: --sheet-scroll block;
-    border-radius: var(--sheet-radius) 0 0;
   }
   /* The crest sits in the same band as the top of the site; less room between the side column
      and the sheet. */
@@ -1224,6 +1217,44 @@ body {
       var(--glass-lift),
       0 0 0 1px rgb(255 255 255 / 0.7);
     backdrop-filter: var(--glass-blur);
+  }
+}
+
+/* Computer: the open area of the side column is a tab of the sheet, in its colour, running into
+   it, with the two inner corners curved the other way, above and under it. */
+@media (min-width: 901px) {
+  .shell-side__area[data-open='true'] {
+    --tab-curve: 0.85rem;
+    margin-right: -0.35rem;
+    border-radius: var(--tab-curve) 0 0 var(--tab-curve);
+    background: var(--sheet);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .shell-side__area[data-open='true']::before,
+  .shell-side__area[data-open='true']::after {
+    position: absolute;
+    right: 0;
+    width: var(--tab-curve);
+    height: var(--tab-curve);
+    pointer-events: none;
+    content: '';
+  }
+  .shell-side__area[data-open='true']::before {
+    bottom: 100%;
+    background: radial-gradient(
+      circle at 0 0,
+      transparent calc(var(--tab-curve) - 0.5px),
+      var(--sheet) var(--tab-curve)
+    );
+  }
+  .shell-side__area[data-open='true']::after {
+    top: 100%;
+    background: radial-gradient(
+      circle at 0 100%,
+      transparent calc(var(--tab-curve) - 0.5px),
+      var(--sheet) var(--tab-curve)
+    );
   }
 }
 
