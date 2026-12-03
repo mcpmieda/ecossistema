@@ -1,7 +1,7 @@
 /* Biblioteca, compact on the computer and on the phone, with HeroUI's own look */
 .lib {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.5rem;
   min-width: 0;
 }
 /* Grids never grow past the screen because of a long line inside. */
@@ -12,12 +12,28 @@
 .lib-box {
   grid-template-columns: minmax(0, 1fr);
 }
-.lib .card__header,
-.lib .card__content {
+/* HeroUI's card has 1rem of its own around a 0.75rem gap: one 0.75rem edge is enough here. */
+.lib .card {
+  gap: 0.5rem;
   padding: 0.75rem;
 }
-.lib .card__header + .card__content {
-  padding-top: 0;
+/* The side panels and dialogs: 1.5rem edges by default. */
+.lib-panel.drawer__dialog,
+.lib-form.modal__dialog,
+.lib-scanner.modal__dialog {
+  padding: 1rem;
+}
+.lib-panel .drawer__header {
+  padding-right: 2rem;
+}
+.lib .button:not(.button--icon-only, .button--sm),
+.lib-panel .button:not(.button--icon-only, .button--sm),
+.lib-form .button:not(.button--icon-only, .button--sm) {
+  padding-inline: 0.875rem;
+}
+.lib-code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  white-space: nowrap;
 }
 .lib .lib-card__head {
   display: flex;
@@ -129,6 +145,14 @@
   background: var(--accent-soft);
   font-size: 0.875rem;
 }
+/* Actions over the marked rows stay at the bottom, without pushing the rows down. */
+.lib-selection--float {
+  position: sticky;
+  bottom: 0.5rem;
+  z-index: 5;
+  background: color-mix(in oklab, var(--accent-soft) 35%, var(--overlay, var(--background)));
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
+}
 .lib-toolbar .select,
 .lib-selection .select {
   min-width: 9rem;
@@ -137,7 +161,8 @@
 /* Start page. */
 .lib-grid {
   display: grid;
-  gap: 0.75rem;
+  align-items: start;
+  gap: 0.5rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
 }
 .lib-grid__wide {
@@ -169,6 +194,7 @@
   color: var(--danger);
 }
 .lib-stat__label {
+  white-space: nowrap;
   font-size: 0.75rem;
   color: var(--muted);
 }
@@ -273,7 +299,7 @@ button.lib-row:hover {
 /* Tables: dense rows. */
 .lib-table td,
 .lib-table th {
-  padding-block: 0.35rem;
+  padding: 0.35rem 0.5rem;
   font-size: 0.85rem;
 }
 .lib-table__pick {
@@ -406,7 +432,7 @@ button.lib-row:hover {
 .lib-serving {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: 0.25rem 0.75rem;
 }
 
@@ -442,7 +468,7 @@ button.lib-row:hover {
 }
 .lib-check__row {
   display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  grid-template-columns: minmax(2rem, auto) minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.5rem;
   padding: 0.25rem 0.4rem;
@@ -464,7 +490,7 @@ button.lib-row:hover {
 }
 @media (max-width: 639px) {
   .lib-check__row {
-    grid-template-columns: 2.5rem minmax(0, 1fr);
+    grid-template-columns: minmax(2rem, auto) minmax(0, 1fr);
   }
   .lib-check__row > :last-child {
     grid-column: 1 / -1;
@@ -479,4 +505,24 @@ button.lib-row:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 0.75rem;
+}
+
+.lib-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+/* On the phone the filters share rows instead of one per line. */
+@media (max-width: 639px) {
+  .lib-toolbar .select {
+    flex: 1 1 calc(50% - 0.25rem);
+    min-width: 0;
+  }
+  .lib-toolbar__search {
+    flex-basis: 100%;
+  }
+  .lib-toolbar__end {
+    margin-left: 0;
+  }
 }

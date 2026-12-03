@@ -44,6 +44,7 @@ export function Scanner({
 }>) {
   const video = useRef<HTMLVideoElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [live, setLive] = useState(false);
   const [typed, setTyped] = useState('');
   const handler = useRef(onCode);
   handler.current = onCode;
@@ -71,9 +72,11 @@ export function Scanner({
     const start = async () => {
       setProblem(null);
       const stream = await camera.open('environment');
-      if (!stream || !video.current) return;
+      if (abort.signal.aborted) return;
+      if (!stream || !video.current) throw new Error('camera-unavailable');
       video.current.srcObject = stream;
       await video.current.play();
+      setLive(true);
       const Native = NativeDetector();
       const native = Native ? new Native({ formats: [barcode ? 'ean_13' : 'qr_code'] }) : null;
       if (barcode && !native) {
@@ -112,11 +115,13 @@ export function Scanner({
       };
       void tick();
     };
-    start().catch(() =>
-      setProblem('Não foi possível abrir a câmera. Permita a câmera ou digite o código.'),
-    );
+    start().catch(() => {
+      if (!abort.signal.aborted)
+        setProblem('Não foi possível abrir a câmera. Permita a câmera ou digite o código.');
+    });
     return () => {
       abort.abort();
+      setLive(false);
       window.clearTimeout(timer);
       camera.stop();
       decode.dispose();
@@ -126,7 +131,9 @@ export function Scanner({
   const sendTyped = () => {
     const value = barcode ? typed.replaceAll(/\D/gu, '') : codeFromScan(typed);
     if (!value)
-      return setProblem(barcode ? 'Digite os números do ISBN.' : 'Código inválido. Ex.: LIT-00042');
+      return setProblem(
+        barcode ? 'Digite os números do ISBN.' : 'Código inválido. Ex.: lit42 ou mat742',
+      );
     setTyped('');
     onCode(value);
     if (single) onClose();
@@ -141,7 +148,7 @@ export function Scanner({
             <Modal.Heading>{title}</Modal.Heading>
           </Modal.Header>
           <Modal.Body className="grid gap-2">
-            <video ref={video} className="lib-scanner__video" muted playsInline />
+            <video ref={video} className="lib-scanner__video" muted playsInline hidden={!live} />
             {children}
             {status && <p className="lib-scanner__status">{status}</p>}
             {problem && <p className="text-sm text-danger">{problem}</p>}
@@ -158,7 +165,7 @@ export function Scanner({
                 onChange={setTyped}
                 aria-label="Digitar código"
               >
-                <Input placeholder={barcode ? 'ISBN' : 'Digite o código, ex.: MAT7-0042'} />
+                <Input placeholder={barcode ? 'ISBN' : 'Digite o código, ex.: lit42 ou mat742'} />
               </TextField>
               <Button type="submit" variant="secondary">
                 OK

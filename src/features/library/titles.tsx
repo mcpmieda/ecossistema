@@ -12,7 +12,6 @@ import { BookOpen, Pencil, Plus, Printer, Star, Trash2, Zap } from 'lucide-react
 import {
   CONDITION_LABELS,
   statusLabel,
-  type Condition,
   type CopyRow,
   type Kind,
   type TitleDetail,
@@ -24,11 +23,13 @@ import { DataTable } from './table';
 import { GRADES, PhotoPick, QuickRegister, TitleForm } from './title-form';
 import {
   Choice,
+  Done,
   ConditionPicker,
   Field,
   formatDate,
   Loading,
   Panel,
+  plural,
   Problem,
   StatusChip,
   useConfirm,
@@ -49,17 +50,20 @@ function whereIs(copy: CopyRow): string {
 }
 const codeOf = (title: TitleRow) => (title.kind === 'did' ? `${title.subject}${title.grade}` : '');
 
-/** Runs an action, reports its refusal and refreshes everything that shows books. */
+/** Runs an action, reports its result or refusal and refreshes everything that shows books. */
 function useAction() {
   const { changed } = useLibrary();
   const [problem, setProblem] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const run = async (work: () => Promise<unknown>) => {
+  const run = async (work: () => Promise<unknown>, result?: string) => {
     setProblem(null);
+    setDone(null);
     setBusy(true);
     try {
       await work();
       changed();
+      setDone(result ?? null);
       return true;
     } catch (error) {
       setProblem(errorText(error));
@@ -68,7 +72,30 @@ function useAction() {
       setBusy(false);
     }
   };
-  return { problem, busy, run };
+  return { problem, done, busy, run };
+}
+
+/** Cards or table, as last chosen in this browser. */
+function useView(kind: Kind) {
+  const key = `library-view:${kind}`;
+  const [view, setView] = useState<'cards' | 'table'>(() => {
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved === 'cards' || saved === 'table') return saved;
+    } catch {
+      // Without storage the default view is used.
+    }
+    return kind === 'lit' ? 'cards' : 'table';
+  });
+  const choose = (next: 'cards' | 'table') => {
+    setView(next);
+    try {
+      localStorage.setItem(key, next);
+    } catch {
+      // Not remembered, still shown.
+    }
+  };
+  return [view, choose] as const;
 }
 
 /** The books of one collection: filters, cards or table, and actions over the ones selected. */
@@ -79,7 +106,7 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
   const [place, setPlace] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [grade, setGrade] = useState<string | null>(null);
-  const [view, setView] = useState<'cards' | 'table'>(kind === 'lit' ? 'cards' : 'table');
+  const [view, setView] = useView(kind);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [form, setForm] = useState<'new' | 'quick' | null>(null);
   const [dialog, confirm] = useConfirm();
@@ -171,78 +198,8 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
           </span>
         </div>
 
-        {ids.length > 0 && (
-          <div className="lib-selection">
-            <strong>{ids.length} selecionado(s)</strong>
-            {kind === 'lit' && (
-              <>
-                <Choice
-                  label="Mudar local"
-                  items={lists.places}
-                  value={null}
-                  empty="Sem local"
-                  onChange={(value) =>
-                    void action.run(() =>
-                      api('titles', {
-                        method: 'PATCH',
-                        body: { titleIds: ids, placeId: value ? Number(value) : null },
-                      }),
-                    )
-                  }
-                />
-                <Choice
-                  label="Pôr gênero"
-                  items={lists.genres}
-                  value={null}
-                  onChange={(value) =>
-                    value &&
-                    void action.run(() =>
-                      api('titles', {
-                        method: 'PATCH',
-                        body: { titleIds: ids, genreId: Number(value) },
-                      }),
-                    )
-                  }
-                />
-              </>
-            )}
-            <Button
-              size="sm"
-              variant="secondary"
-              isPending={action.busy}
-              onPress={() =>
-                void action.run(async () =>
-                  printLabels(
-                    (await api<{ codes: string[] }>('labels', { body: { titleIds: ids } })).codes,
-                  ),
-                )
-              }
-            >
-              <Printer className="size-4" /> Etiquetas
-            </Button>
-            <Button
-              size="sm"
-              variant="danger-soft"
-              onPress={async () => {
-                if (
-                  await confirm(
-                    `Excluir ${ids.length} livro(s)?`,
-                    'Os exemplares, as fotos e o histórico somem de vez.',
-                    'Excluir',
-                  )
-                )
-                  if (await action.run(() => api('titles/delete', { body: { titleIds: ids } })))
-                    setSelected(new Set());
-              }}
-            >
-              <Trash2 className="size-4" /> Excluir
-            </Button>
-            <Button size="sm" variant="ghost" onPress={() => setSelected(new Set())}>
-              Limpar
-            </Button>
-          </div>
-        )}
         <Problem message={action.problem ?? error} />
+        <Done message={action.done} />
         {loading && !data && <Loading />}
         {data && view === 'cards' && (
           <div className="lib-books">
@@ -320,6 +277,88 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
             ]}
           />
         )}
+        {ids.length > 0 && (
+          <div className="lib-selection lib-selection--float">
+            <strong>{plural(ids.length, 'selecionado', 'selecionados')}</strong>
+            {kind === 'lit' && (
+              <>
+                <Choice
+                  label="Mudar local"
+                  items={lists.places}
+                  value={null}
+                  empty="Sem local"
+                  action
+                  onChange={(value) =>
+                    void action.run(
+                      () =>
+                        api('titles', {
+                          method: 'PATCH',
+                          body: { titleIds: ids, placeId: value ? Number(value) : null },
+                        }),
+                      `Local mudado: ${plural(ids.length, 'livro', 'livros')}.`,
+                    )
+                  }
+                />
+                <Choice
+                  label="Acrescentar gênero"
+                  items={lists.genres}
+                  value={null}
+                  action
+                  onChange={(value) =>
+                    value &&
+                    void action.run(
+                      () =>
+                        api('titles', {
+                          method: 'PATCH',
+                          body: { titleIds: ids, genreId: Number(value) },
+                        }),
+                      `Gênero acrescentado: ${plural(ids.length, 'livro', 'livros')}.`,
+                    )
+                  }
+                />
+              </>
+            )}
+            <Button
+              size="sm"
+              variant="secondary"
+              isPending={action.busy}
+              onPress={() =>
+                void action.run(async () =>
+                  printLabels(
+                    (await api<{ codes: string[] }>('labels', { body: { titleIds: ids } })).codes,
+                  ),
+                )
+              }
+            >
+              <Printer className="size-4" /> Etiquetas
+            </Button>
+            <Button
+              size="sm"
+              variant="danger-soft"
+              onPress={async () => {
+                if (
+                  await confirm(
+                    `Excluir ${plural(ids.length, 'livro', 'livros')}?`,
+                    'Os exemplares, as fotos e o histórico somem de vez.',
+                    'Excluir',
+                  )
+                )
+                  if (
+                    await action.run(
+                      () => api('titles/delete', { body: { titleIds: ids } }),
+                      `Excluído: ${plural(ids.length, 'livro', 'livros')}.`,
+                    )
+                  )
+                    setSelected(new Set());
+              }}
+            >
+              <Trash2 className="size-4" /> Excluir
+            </Button>
+            <Button size="sm" variant="ghost" onPress={() => setSelected(new Set())}>
+              Limpar
+            </Button>
+          </div>
+        )}
       </Card.Content>
       {form === 'new' && (
         <TitleForm
@@ -344,7 +383,6 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState<string | null>(null);
-  const [condition, setCondition] = useState<Condition | null>(null);
   const [dialog, confirm] = useConfirm();
   const action = useAction();
   if (!data)
@@ -353,9 +391,11 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
         {error ? <Problem message={error} /> : <Loading />}
       </Panel>
     );
-  const copyIds = [...selected]
-    .map(Number)
-    .filter((copy) => data.copyList.some((item) => item.id === copy));
+  const marked = data.copyList.filter((copy) => selected.has(String(copy.id)));
+  const copyIds = marked.map((copy) => copy.id);
+  const copies = plural(copyIds.length, 'exemplar', 'exemplares');
+  const setStatus = (status: 'sumiu' | 'found', result: string) =>
+    void action.run(() => api('copies/status', { body: { copyIds, status } }), result);
   const facts = [
     data.kind === 'did'
       ? `${data.subject}${data.grade} · ciclo ${data.cycleStart}–${data.cycleEnd}`
@@ -453,8 +493,12 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
             className="flex items-end gap-1"
             onSubmit={(event) => {
               event.preventDefault();
+              const quantity = Number(adding);
               void action
-                .run(() => api(`titles/${data.id}/copies`, { body: { quantity: Number(adding) } }))
+                .run(
+                  () => api(`titles/${data.id}/copies`, { body: { quantity } }),
+                  `Criado: ${plural(quantity, 'exemplar', 'exemplares')}.`,
+                )
                 .then((ok) => ok && setAdding(null));
             }}
           >
@@ -469,6 +513,9 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
             <Button size="sm" type="submit" isPending={action.busy}>
               Criar
             </Button>
+            <Button size="sm" variant="ghost" onPress={() => setAdding(null)}>
+              Cancelar
+            </Button>
           </form>
         )}
         <Button
@@ -476,12 +523,7 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
           variant="secondary"
           onPress={() =>
             void action.run(() =>
-              printLabels(
-                (copyIds.length
-                  ? data.copyList.filter((copy) => copyIds.includes(copy.id))
-                  : data.copyList
-                ).map((copy) => copy.code),
-              ),
+              printLabels((copyIds.length ? marked : data.copyList).map((copy) => copy.code)),
             )
           }
         >
@@ -489,74 +531,8 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
           {copyIds.length ? 'Etiquetas dos marcados' : 'Todas as etiquetas'}
         </Button>
       </div>
-
-      {copyIds.length > 0 && (
-        <div className="lib-selection">
-          <strong>{copyIds.length} marcado(s)</strong>
-          <ConditionPicker
-            value={condition}
-            onChange={(value) => {
-              setCondition(value);
-              if (value)
-                void action.run(() =>
-                  api('copies', { method: 'PATCH', body: { copyIds, condition: value } }),
-                );
-            }}
-          />
-          {data.kind === 'lit' && (
-            <Choice
-              label="Local próprio"
-              items={lists.places}
-              value={null}
-              empty="Local do livro"
-              onChange={(value) =>
-                void action.run(() =>
-                  api('copies', {
-                    method: 'PATCH',
-                    body: { copyIds, placeId: value ? Number(value) : null },
-                  }),
-                )
-              }
-            />
-          )}
-          <Button
-            size="sm"
-            variant="secondary"
-            onPress={() =>
-              void action.run(() => api('copies/status', { body: { copyIds, status: 'sumiu' } }))
-            }
-          >
-            Sumiu
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            onPress={() =>
-              void action.run(() => api('copies/status', { body: { copyIds, status: 'found' } }))
-            }
-          >
-            Encontrado / reposto
-          </Button>
-          <Button
-            size="sm"
-            variant="danger-soft"
-            onPress={async () => {
-              if (
-                await confirm(
-                  `Excluir ${copyIds.length} exemplar(es)?`,
-                  'O histórico deles some de vez.',
-                  'Excluir',
-                )
-              )
-                if (await action.run(() => api('copies/delete', { body: { copyIds } })))
-                  setSelected(new Set());
-            }}
-          >
-            <Trash2 className="size-4" /> Excluir
-          </Button>
-        </div>
-      )}
       <Problem message={action.problem} />
+      <Done message={action.done} />
       <DataTable<CopyRow>
         label="Exemplares"
         rows={data.copyList}
@@ -568,25 +544,98 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
           {
             id: 'code',
             label: 'Código',
-            render: (copy) => <span className="font-mono">{copy.code}</span>,
+            render: (copy) => <span className="lib-code">{copy.code}</span>,
           },
           {
             id: 'status',
             label: 'Situação',
-            render: (copy) => <StatusChip status={copy.status} kind={data.kind} />,
-          },
-          {
-            id: 'condition',
-            label: 'Estado',
-            render: (copy) => (copy.condition ? CONDITION_LABELS[copy.condition] : '—'),
+            render: (copy) => (
+              <span className="lib-status">
+                <StatusChip status={copy.status} kind={data.kind} />
+                {copy.condition && (
+                  <span className="text-xs text-muted">{CONDITION_LABELS[copy.condition]}</span>
+                )}
+              </span>
+            ),
           },
           {
             id: 'who',
-            label: 'Com quem',
+            label: 'Onde está',
             render: whereIs,
           },
         ]}
       />
+      {copyIds.length > 0 && (
+        <div className="lib-selection lib-selection--float">
+          <strong>{plural(copyIds.length, 'marcado', 'marcados')}</strong>
+          <ConditionPicker
+            value={null}
+            onChange={(value) =>
+              value &&
+              void action.run(
+                () => api('copies', { method: 'PATCH', body: { copyIds, condition: value } }),
+                `Estado mudado: ${copies}.`,
+              )
+            }
+          />
+          {data.kind === 'lit' && (
+            <Choice
+              label="Local próprio"
+              items={lists.places}
+              value={null}
+              empty="Local do livro"
+              action
+              onChange={(value) =>
+                void action.run(
+                  () =>
+                    api('copies', {
+                      method: 'PATCH',
+                      body: { copyIds, placeId: value ? Number(value) : null },
+                    }),
+                  `Local mudado: ${copies}.`,
+                )
+              }
+            />
+          )}
+          {marked.some((copy) => copy.status === 'disponivel') && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onPress={() => setStatus('sumiu', 'Marcado como SUMIU.')}
+            >
+              Sumiu
+            </Button>
+          )}
+          {marked.some((copy) => copy.status === 'perdido' || copy.status === 'sumiu') && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onPress={() => setStatus('found', 'De volta à estante.')}
+            >
+              Encontrado / reposto
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="danger-soft"
+            onPress={async () => {
+              if (await confirm(`Excluir ${copies}?`, 'O histórico deles some de vez.', 'Excluir'))
+                if (
+                  await action.run(
+                    () => api('copies/delete', { body: { copyIds } }),
+                    `Excluído: ${copies}.`,
+                  )
+                )
+                  setSelected(new Set());
+            }}
+          >
+            <Trash2 className="size-4" /> Excluir
+          </Button>
+          <Button size="sm" variant="ghost" onPress={() => setSelected(new Set())}>
+            Limpar
+          </Button>
+        </div>
+      )}
       {editing && (
         <TitleForm
           kind={data.kind}

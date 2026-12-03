@@ -132,8 +132,8 @@ export async function photoResponse(db: Db, env: RuntimeEnv, id: number): Promis
 }
 
 /**
- * A book's data by its ISBN, from BrasilAPI (only the ISBN leaves the school). The cover, when
- * there is one, comes as a data URL so the page can turn it into the book's WebP cover.
+ * A book's data by its ISBN, from BrasilAPI; the cover from there or else from Open Library (only
+ * the ISBN leaves the school). The cover comes as a data URL so the page turns it into WebP.
  */
 export async function isbnLookup(isbn: string) {
   if (!/^(\d{9}[\dX]|\d{13})$/u.test(isbn)) throw new Refusal(400, 'ISBN inválido.');
@@ -158,10 +158,14 @@ export async function isbnLookup(isbn: string) {
   };
   return {
     name: [book.title, book.subtitle].filter(Boolean).join(': ').toUpperCase(),
-    authors: (book.authors ?? []).map((author) => author.toUpperCase()).slice(0, 10),
+    // shortcut: the publishers' register lists the translators after the author with no mark, so
+    // only the first name is taken; a co-author is added by hand in the form.
+    authors: (book.authors ?? []).slice(0, 1).map((author) => author.toUpperCase()),
     publisher: book.publisher?.toUpperCase() ?? null,
     year: typeof book.year === 'number' ? book.year : null,
-    cover: book.cover_url ? await coverDataUrl(book.cover_url) : null,
+    cover:
+      (book.cover_url ? await coverDataUrl(book.cover_url) : null) ??
+      (await coverDataUrl(`https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`)),
   };
 }
 

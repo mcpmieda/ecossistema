@@ -9,7 +9,7 @@ import {
 } from '../../../shared/library/library';
 import { api, errorText, useLoad } from './api';
 import { Scanner } from './scanner';
-import { Choice, ConditionPicker, Loading, Problem, StatusChip, useLibrary } from './ui';
+import { Choice, ConditionPicker, Loading, plural, Problem, StatusChip, useLibrary } from './ui';
 
 type Item = {
   id: number;
@@ -65,15 +65,14 @@ export function InventorySection() {
       ...all,
       [id]: { found: true, condition: all[id]?.condition ?? null, ...patch },
     }));
+  // The state for every book found that has none chosen yet; a state chosen on a row stays.
   const column = (condition: Condition) =>
-    update(() =>
-      Object.fromEntries(
-        items
-          .filter((item) => !item.out)
-          // Choosing a state for the whole column says these books are here.
-          .map((item) => [item.id, { found: true, condition }]),
-      ),
-    );
+    update((all) => {
+      const next = { ...all };
+      for (const [id, entry] of Object.entries(all))
+        if (entry.found && !entry.condition) next[Number(id)] = { found: true, condition };
+      return next;
+    });
   const notFound = items.filter((item) => !item.out && !marks[item.id]?.found);
 
   const finish = async () => {
@@ -138,7 +137,7 @@ export function InventorySection() {
           <div className="lib-box">
             <p className="lib-big">
               {notFound.length
-                ? `${notFound.length} livro(s) não foram achados`
+                ? `Não achados: ${plural(notFound.length, 'livro', 'livros')}`
                 : 'Todos os livros foram achados.'}
             </p>
             {notFound.map((item) => (
@@ -159,7 +158,7 @@ export function InventorySection() {
                     <Checkbox.Indicator />
                   </Checkbox.Control>
                   <span>
-                    <span className="font-mono">{item.code}</span> · {item.title}
+                    <span className="lib-code">{item.code}</span> · {item.title}
                   </span>
                 </Checkbox.Content>
               </Checkbox>
@@ -179,7 +178,7 @@ export function InventorySection() {
               <span>Achei</span>
               <span>Livro</span>
               <span className="lib-check__all">
-                Todos:
+                Achados:
                 {CONDITIONS.map((condition) => (
                   <Button
                     key={condition}
@@ -214,7 +213,7 @@ export function InventorySection() {
                   </Checkbox>
                 )}
                 <span>
-                  <span className="font-mono text-xs text-muted">{item.code}</span> {item.title}
+                  <span className="lib-code text-xs text-muted">{item.code}</span> {item.title}
                 </span>
                 {!item.out && (
                   <ConditionPicker

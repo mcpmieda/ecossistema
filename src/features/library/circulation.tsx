@@ -184,17 +184,19 @@ export function ReturnBox({
   before,
   titleId,
   onDone,
+  onCancel,
   children,
 }: Readonly<{
   copyIds: number[];
-  /** The state the copy had; null for several copies at once. */
+  /** The state the copy had (chosen at first); null for several copies at once. */
   before: Condition | null;
   titleId: number | null;
   onDone: () => void;
+  onCancel?: () => void;
   children?: ReactNode;
 }>) {
   const { changed } = useLibrary();
-  const [condition, setCondition] = useState<Condition | null>(null);
+  const [condition, setCondition] = useState<Condition | null>(before);
   const [note, setNote] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -246,19 +248,26 @@ export function ReturnBox({
         </div>
       )}
       <Problem message={problem} />
-      <Button
-        variant="primary"
-        isDisabled={worse && !note.trim()}
-        isPending={busy}
-        onPress={() => void send()}
-      >
-        {photoLoan === null ? 'Devolver' : 'Enviar a foto de novo'}
-      </Button>
-      {photoLoan !== null && (
-        <Button variant="ghost" onPress={onDone}>
-          Seguir sem a foto
+      <div className="flex flex-wrap gap-1">
+        <Button
+          variant="primary"
+          isDisabled={worse && !note.trim()}
+          isPending={busy}
+          onPress={() => void send()}
+        >
+          {photoLoan === null ? 'Confirmar devolução' : 'Enviar a foto de novo'}
         </Button>
-      )}
+        {photoLoan === null && onCancel && (
+          <Button variant="ghost" onPress={onCancel}>
+            Cancelar
+          </Button>
+        )}
+        {photoLoan !== null && (
+          <Button variant="ghost" onPress={onDone}>
+            Seguir sem a foto
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

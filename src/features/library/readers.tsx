@@ -13,10 +13,12 @@ import { LendBox, PersonSearch, ReturnBox } from './circulation';
 import { Scanner } from './scanner';
 import { DataTable } from './table';
 import {
+  Done,
   Field,
   formatDate,
   Loading,
   Panel,
+  plural,
   Problem,
   StatusChip,
   todayIso,
@@ -89,11 +91,11 @@ function GatherBooks({
             label="Código do livro"
             value={typed}
             onChange={setTyped}
-            placeholder="LIT-00042"
+            placeholder="lit42"
             className="flex-1"
           />
           <Button type="submit" variant="secondary">
-            Pôr
+            Adicionar
           </Button>
         </form>
         <Button variant="primary" onPress={() => setScanning(true)}>
@@ -103,7 +105,7 @@ function GatherBooks({
       {status && <p className="text-sm text-muted">{status}</p>}
       {books.map((book) => (
         <p key={book.id} className="lib-row">
-          <span className="font-mono">{book.code}</span>
+          <span className="lib-code">{book.code}</span>
           <span className="flex-1">{book.title}</span>
           <Button
             isIconOnly
@@ -131,7 +133,7 @@ const historyColumns = [
   {
     id: 'code',
     label: 'Código',
-    render: (row: HistoryRow) => <span className="font-mono">{row.code}</span>,
+    render: (row: HistoryRow) => <span className="lib-code">{row.code}</span>,
   },
   { id: 'title', label: 'Livro', render: (row: HistoryRow) => row.title },
   { id: 'out', label: 'Saída', render: (row: HistoryRow) => formatDate(row.outOn) },
@@ -156,6 +158,7 @@ export function ReaderDrawer({
   const [books, setBooks] = useState<Picked[]>([]);
   const [dueOn, setDueOn] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
   const [dialog, confirm] = useConfirm();
   if (!data)
     return (
@@ -165,13 +168,15 @@ export function ReaderDrawer({
     );
   const open = data.open.filter((row) => selected.has(String(row.copyId)));
   const copyIds = open.map((row) => row.copyId);
-  const run = async (work: () => Promise<unknown>) => {
+  const run = async (work: () => Promise<unknown>, result?: string) => {
     setProblem(null);
+    setDone(null);
     try {
       await work();
       changed();
       setSelected(new Set());
       setMode(null);
+      setDone(result ?? null);
     } catch (error_) {
       setProblem(errorText(error_));
     }
@@ -195,7 +200,7 @@ export function ReaderDrawer({
             {
               id: 'code',
               label: 'Código',
-              render: (row) => <span className="font-mono">{row.code}</span>,
+              render: (row) => <span className="lib-code">{row.code}</span>,
             },
             { id: 'title', label: 'Livro', render: (row) => row.title },
             { id: 'out', label: 'Saída', render: (row) => formatDate(row.outOn) },
@@ -225,7 +230,8 @@ export function ReaderDrawer({
       </section>
     );
   };
-  const someLost = open.some((row) => row.status === 'perdido');
+  const lost = open.filter((row) => row.status === 'perdido').length;
+  const count = plural(copyIds.length, 'livro', 'livros');
   return (
     <Panel
       title={
@@ -246,18 +252,22 @@ export function ReaderDrawer({
       {section(false)}
       {copyIds.length > 0 && (
         <div className="lib-selection">
-          <strong>{copyIds.length} marcado(s)</strong>
-          {someLost ? (
+          <strong>{plural(copyIds.length, 'marcado', 'marcados')}</strong>
+          {mode === null && lost > 0 && (
             <Button
               size="sm"
               variant="primary"
               onPress={() =>
-                void run(() => api('copies/status', { body: { copyIds, status: 'found' } }))
+                void run(
+                  () => api('copies/status', { body: { copyIds, status: 'found' } }),
+                  'De volta à estante.',
+                )
               }
             >
               Encontrado / reposto
             </Button>
-          ) : (
+          )}
+          {mode === null && lost < copyIds.length && (
             <>
               <Button size="sm" variant="primary" onPress={() => setMode('return')}>
                 Devolver
@@ -272,7 +282,10 @@ export function ReaderDrawer({
                 variant="secondary"
                 onPress={async () => {
                   if (await confirm('Marcar como PERDIDO?', 'Fica como pendência deste leitor.'))
-                    await run(() => api('copies/status', { body: { copyIds, status: 'perdido' } }));
+                    await run(
+                      () => api('copies/status', { body: { copyIds, status: 'perdido' } }),
+                      `Marcado como PERDIDO: ${count}.`,
+                    );
                 }}
               >
                 Perdido
@@ -289,7 +302,9 @@ export function ReaderDrawer({
           onDone={() => {
             setSelected(new Set());
             setMode(null);
+            setDone(`Devolvido: ${count}.`);
           }}
+          onCancel={() => setMode(null)}
         />
       )}
       {mode === 'renew' && (
@@ -297,8 +312,12 @@ export function ReaderDrawer({
           className="flex items-end gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            void run(() =>
-              Promise.all(open.map((row) => api(`loans/${row.loanId}/renew`, { body: { dueOn } }))),
+            void run(
+              () =>
+                Promise.all(
+                  open.map((row) => api(`loans/${row.loanId}/renew`, { body: { dueOn } })),
+                ),
+              `Renovado até ${formatDate(dueOn)}.`,
             );
           }}
         >
@@ -311,15 +330,31 @@ export function ReaderDrawer({
             autoFocus
           />
           <Button type="submit" variant="primary" isDisabled={!dueOn}>
-            Renovar
+            Salvar
+          </Button>
+          <Button variant="ghost" onPress={() => setMode(null)}>
+            Cancelar
           </Button>
         </form>
       )}
       <Problem message={problem} />
+      <Done message={done} />
 
       {mode === 'lend' ? (
         <div className="lib-box">
-          <h3 className="lib-subtitle">Emprestar livros</h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="lib-subtitle">Emprestar livros</h3>
+            <Button
+              size="sm"
+              variant="ghost"
+              onPress={() => {
+                setBooks([]);
+                setMode(null);
+              }}
+            >
+              Cancelar
+            </Button>
+          </div>
           <GatherBooks books={books} onChange={setBooks} />
           {books.length > 0 && (
             <LendBox
@@ -327,6 +362,7 @@ export function ReaderDrawer({
               literary={books.some((book) => book.literary)}
               person={data}
               onDone={() => {
+                setDone(`Emprestado: ${plural(books.length, 'livro', 'livros')}.`);
                 setBooks([]);
                 setMode(null);
               }}

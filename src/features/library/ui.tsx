@@ -45,6 +45,19 @@ export function useLibrary(): LibraryContextValue {
 export const formatDate = (iso: string | null) =>
   iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—';
 export const todayIso = () => schoolIsoDateV1();
+/** "1 livro", "3 livros". */
+export const plural = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
+
+/** The result of an action over several books. */
+export function Done({ message }: Readonly<{ message?: string | null }>) {
+  if (!message) return null;
+  return (
+    <p role="status" className="text-sm font-medium text-success">
+      {message}
+    </p>
+  );
+}
 
 export function Problem({ message }: Readonly<{ message?: string | null }>) {
   if (!message) return null;
@@ -138,6 +151,7 @@ export function Choice({
   value,
   onChange,
   empty,
+  action = false,
   className,
 }: Readonly<{
   label: string;
@@ -146,18 +160,23 @@ export function Choice({
   onChange: (value: string | null) => void;
   /** The label of "none"; without it a choice is required. */
   empty?: string;
+  /** Runs on each choice: nothing stays chosen. */
+  action?: boolean;
   className?: string;
 }>) {
   const all = empty ? [{ id: '', name: empty }, ...items] : items;
   // "None" is the empty key when allowed; otherwise nothing is chosen yet.
-  let selected: string | null = empty ? '' : null;
+  let selected: string | null = empty && !action ? '' : null;
   if (value !== null) selected = String(value);
   return (
     <Select
       className={className}
       placeholder="Escolha"
       selectedKey={selected}
-      onSelectionChange={(key) => onChange(key === null || key === '' ? null : String(key))}
+      onSelectionChange={(key) => {
+        // An action menu also runs for "none" (its key is ''); a filter only when something changes.
+        if (key !== null || !action) onChange(key === null || key === '' ? null : String(key));
+      }}
     >
       <Label className="lib-label">{label}</Label>
       <Select.Trigger>

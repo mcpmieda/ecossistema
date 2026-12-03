@@ -212,9 +212,23 @@ export type ReaderDetail = Reader & {
   history: HistoryRow[];
 };
 export type Overview = {
-  lit: { titles: number; copies: number; available: number; out: number; overdue: number };
+  lit: {
+    titles: number;
+    copies: number;
+    available: number;
+    out: number;
+    overdue: number;
+    missing: number;
+    lost: number;
+  };
   did: { titles: number; copies: number; delivered: number; lost: number };
-  attention: { key: string; label: string; count: number; items: string[] }[];
+  attention: {
+    key: string;
+    label: string;
+    count: number;
+    /** A copy opens by its code; a book by its id. */
+    items: { label: string; code?: string; titleId?: number }[];
+  }[];
   left: (Reader & { books: string[] })[];
 };
 export type Named = { id: number; name: string; code?: string; parentId?: number | null };

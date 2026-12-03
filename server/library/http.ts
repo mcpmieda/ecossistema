@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  codeFromScan,
   copiesInput,
   inventoryInput,
   lendInput,
@@ -70,12 +71,16 @@ const ROUTES: [string, RegExp, Handler][] = [
   [
     'GET',
     /^search$/u,
-    async (c) => ({
-      titles: query(c, 'q').trim()
-        ? (await catalog.listTitles(c.db, { q: query(c, 'q') })).slice(0, 20)
-        : [],
-      people: await people.searchPeople(c.db, c.env, query(c, 'q')),
-    }),
+    async (c) => {
+      const code = codeFromScan(query(c, 'q'));
+      return {
+        titles: query(c, 'q').trim()
+          ? (await catalog.listTitles(c.db, { q: query(c, 'q') })).slice(0, 20)
+          : [],
+        people: await people.searchPeople(c.db, c.env, query(c, 'q')),
+        copy: code ? ((await catalog.copyRows(c.db, 'c.code = $1', [code]))[0] ?? null) : null,
+      };
+    },
   ],
   [
     'GET',
