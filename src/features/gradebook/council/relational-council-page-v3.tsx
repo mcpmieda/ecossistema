@@ -69,10 +69,12 @@ const noticeV3 = (student: RelationalCouncilStudentV3) =>
   student.eligibility.code in NOTICE_V3
     ? NOTICE_V3[student.eligibility.code as keyof typeof NOTICE_V3]
     : null;
+/** The components whose column is tinted: not passed, or with the recovery still to come. */
 const FAILED_RESULTS_V3: readonly CouncilComponentV3['result'][] = [
   'not-approved',
   'failed-no-show',
   'failed-repeat',
+  'recovery-pending',
 ];
 /** The report card always shows the decimal, as the school's does: 18,0. */
 const REPORT_MARK_V3 = new Intl.NumberFormat('pt-BR', {
@@ -267,7 +269,7 @@ function ReportCellV3({
 
 /** The student's year as the school's report card lays it out: a column for each component, a
  * row for each term's mark and REC, and the year's total. The column of a component the student
- * did not pass is tinted. */
+ * did not pass, or whose recovery is still to come, is tinted. */
 function StudentReportV3({ student }: { readonly student: RelationalCouncilStudentV3 }) {
   const failed = (component: CouncilComponentV3) =>
     FAILED_RESULTS_V3.includes(component.result) || undefined;
@@ -286,7 +288,13 @@ function StudentReportV3({ student }: { readonly student: RelationalCouncilStude
             {student.components.map((component) => (
               <th key={component.offerId} scope="col" data-failed={failed(component)}>
                 <span>{component.subject}</span>
-                {failed(component) ? <span className="sr-only"> (não aprovado)</span> : null}
+                {failed(component) ? (
+                  <span className="sr-only">
+                    {component.result === 'recovery-pending'
+                      ? ' (recuperação pendente)'
+                      : ' (não aprovado)'}
+                  </span>
+                ) : null}
               </th>
             ))}
           </tr>

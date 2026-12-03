@@ -736,7 +736,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     await press(queueCard(recoveryPending.name));
     expect(situation()).toEqual(['strong:Recuperação pendente']);
     expect(card()?.getAttribute('data-tone')).toBe('warning');
-    // The REC the student owes has a mark of its own and no number; no column is tinted.
+    // The REC the student owes has a mark of its own and no number; its column is tinted too.
     const owed = [...(card()?.querySelectorAll('.council-report [data-level="pending"]') ?? [])];
     expect(
       owed.map((item) => [item.getAttribute('role'), item.getAttribute('aria-label')]),
@@ -746,7 +746,11 @@ describe('relational Council V3 client and HeroUI journey', () => {
     ]);
     expect(report()[2]).toEqual(['REC', '', '']);
     expect(report().at(-1)).toEqual(['Nota final', '34,75', '75,0']);
-    expect(card()?.querySelectorAll('.council-report [data-failed]')).toHaveLength(0);
+    expect(
+      [...(card()?.querySelectorAll('.council-report thead th[data-failed]') ?? [])].map(
+        (cell) => cell.textContent,
+      ),
+    ).toEqual(['MATEMATICA (recuperação pendente)']);
     expect(spoken().filter((cell) => cell?.includes('não aprovado'))).toEqual([]);
   }, 15_000);
 

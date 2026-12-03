@@ -181,9 +181,9 @@ A migration está na árvore e no plano de recuperação
 Ordem: publicar o código primeiro e aplicar a migration depois, porque o código
 publicado antes desta mudança ainda lê essas tabelas.
 
-Catálogo depois dela, medido em banco descartável: 22 tabelas, 167 colunas, 152
-constraints, 47 índices, 38 FKs, 9 sequências, 4 funções e 3 triggers (antes: 28
-tabelas, 233 colunas, 203 constraints, 65 índices, 48 FKs e 13 sequências). Ficam
+Catálogo depois dela e das `0024` e `0026` da main, medido em banco descartável
+(03/12/2026): 21 tabelas, 146 colunas, 137 constraints, 43 índices, 37 FKs, 8
+sequências, 4 funções e 3 triggers. Ficam
 `conselho_sessao`, `conselho_idempotencia` e `conselho_votacao` (da `0003`), além
 de `conselho_decisao` e `conselho_anterior_historico` (baseline, sem alteração).
 
@@ -314,9 +314,10 @@ Pedidos do responsável no mesmo dia (#1558), em várias iterações no preview:
   nota e a REC de cada trimestre; ao pé, a nota final. As notas sempre têm
   decimal (18,0); N/C e R/R aparecem escritos;
 - cada nota tem fundo próprio: azul quando alcança o mínimo, vermelho quando
-  fica abaixo (`level`). A coluna do componente não aprovado fica destacada. A
-  REC que o aluno deve e a planilha ainda não trouxe tem uma marca amarela, sem
-  número;
+  fica abaixo (`level`). A coluna do componente não aprovado, ou com a
+  recuperação ainda por lançar (pedido de 03/12/2026), fica destacada em vermelho
+  do nome até a nota final. A REC que o aluno deve e a planilha ainda não trouxe
+  tem uma marca amarela, sem número;
 - a nota final é o total com a recuperação só quando ela está completa; até lá,
   e quando o aluno não a fez, é o total das notas como estão.
 
@@ -331,10 +332,10 @@ Correções de uma revisão independente, sem mudança de regra:
   ainda não definido não mostra carregamento;
 - serviço: os itens acima sobre a decisão em vigor, a ordem R/R antes de N/C, a
   leitura antes da abertura e o envio só de quem está diante do Conselho;
-- acessibilidade: a tabela do cartão diz "(abaixo do mínimo)" e "(não aprovado)"
-  a quem usa leitor de tela, a marca amarela tem nome ("Recuperação ainda não
-  lançada"), a seta sem destino fica desabilitada e os pontos sob a pilha saem
-  da leitura e do teclado, porque repetem a fila.
+- acessibilidade: a tabela do cartão diz "(abaixo do mínimo)", "(não aprovado)"
+  e "(recuperação pendente)" a quem usa leitor de tela, a marca amarela tem nome
+  ("Recuperação ainda não lançada") e os pontos sob o cartão saem da leitura e do
+  teclado, porque repetem a fila.
 
 Ficou como está, para decidir com o responsável: o aluno com N/C em um
 componente e recuperação em branco em outro é lido como "Recuperação pendente"
