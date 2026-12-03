@@ -389,8 +389,27 @@ export async function updateTitle(db: Db, id: number, input: TitleData): Promise
   });
 }
 
-export async function addTitleCopies(db: Db, id: number, quantity: number): Promise<void> {
-  await db.transaction((tx) => addCopies(tx, id, quantity));
+/** The book ends with `total` copies: the missing ones are created, never fewer than it has. */
+export async function setCopyTotal(
+  db: Db,
+  id: number,
+  total: number,
+): Promise<{ created: number }> {
+  return db.transaction(async (tx) => {
+    // The book is locked: the same total saved twice, or by two people, creates the copies once.
+    const row = await one<{ copies: number }>(
+      tx,
+      `SELECT (SELECT count(*)::int FROM library.copy c WHERE c.title_id = t.id) AS copies
+       FROM library.title t WHERE t.id = $1 FOR UPDATE`,
+      [id],
+    );
+    if (!row) throw new Refusal(404, 'Este livro não existe mais.');
+    const created = total - Number(row.copies);
+    if (created < 0)
+      throw new Refusal(409, 'Para diminuir, marque os exemplares que saem e exclua.');
+    if (created > 0) await addCopies(tx, id, created);
+    return { created };
+  });
 }
 
 /** Nothing out, lost or delivered may vanish: its reader would lose the pending item. */

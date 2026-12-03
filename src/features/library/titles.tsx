@@ -464,7 +464,7 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
           {data.available}/{data.copies} {data.kind === 'lit' ? 'na estante' : 'na escola'}
         </strong>
         {adding === null ? (
-          <Button size="sm" variant="secondary" onPress={() => setAdding('1')}>
+          <Button size="sm" variant="secondary" onPress={() => setAdding(String(data.copies))}>
             <Plus className="size-4" /> Exemplares
           </Button>
         ) : (
@@ -472,17 +472,24 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
             className="flex items-end gap-1"
             onSubmit={(event) => {
               event.preventDefault();
-              const quantity = Number(adding);
+              let created = 0;
               void action
-                .run(
-                  () => api(`titles/${data.id}/copies`, { body: { quantity } }),
-                  `Criado: ${plural(quantity, 'exemplar', 'exemplares')}.`,
-                )
-                .then((ok) => ok && setAdding(null));
+                .run(async () => {
+                  ({ created } = await api<{ created: number }>(`titles/${data.id}/copies`, {
+                    body: { total: Number(adding) },
+                  }));
+                })
+                .then((ok) => {
+                  if (!ok) return;
+                  action.report(
+                    created ? `Criado: ${plural(created, 'exemplar', 'exemplares')}.` : null,
+                  );
+                  setAdding(null);
+                });
             }}
           >
             <Field
-              label="Quantos?"
+              label="Total"
               type="number"
               value={adding}
               onChange={setAdding}
@@ -490,7 +497,7 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
               autoFocus
             />
             <Button size="sm" type="submit" isPending={action.busy}>
-              Criar
+              Salvar
             </Button>
             <Button size="sm" variant="ghost" onPress={() => setAdding(null)}>
               Cancelar
