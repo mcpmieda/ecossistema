@@ -70,6 +70,7 @@ O que não estiver aqui não será construído.
 - **"Encontrado / reposto":** devolve o exemplar a DISPONÍVEL e encerra a pendência. Vale tanto para o livro que apareceu quanto para um livro igual que a família trouxe e recebeu uma nova etiqueta com o mesmo código. Funciona escaneando ou marcando no sistema.
 - **Excluir:** apaga de vez o exemplar ou o livro, junto com as fotos e todo o histórico, sem deixar registro.
   - Fica bloqueado enquanto algum exemplar estiver emprestado, entregue ou perdido com pendência.
+  - O livro didático só é excluído depois de digitar **EXCLUIR** na confirmação (pedido de 03/12/2026).
   - Não existe "retirar" nem "descartar". Livro descartado ou doado é excluído.
 
 ## 5. Acervo literário

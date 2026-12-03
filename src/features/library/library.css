@@ -24,6 +24,9 @@
   padding: 1rem;
 }
 .lib-panel .drawer__header {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.25rem;
   padding-right: 2rem;
 }
 .lib .button:not(.button--icon-only, .button--sm),

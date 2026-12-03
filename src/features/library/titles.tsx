@@ -304,6 +304,7 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
                         `Excluir ${plural(ids.length, 'livro', 'livros')}?`,
                         'Os exemplares, as fotos e o histórico somem de vez.',
                         'Excluir',
+                        kind === 'did' ? 'EXCLUIR' : undefined,
                       )
                     )
                       if (
@@ -465,6 +466,7 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
                   'Excluir este livro?',
                   'Os exemplares, as fotos e o histórico somem de vez.',
                   'Excluir',
+                  data.kind === 'did' ? 'EXCLUIR' : undefined,
                 )
               )
                 if (await action.run(() => api('titles/delete', { body: { titleIds: [data.id] } })))
