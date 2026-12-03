@@ -850,25 +850,32 @@
   }
 }
 
-/* "Abrir reunião": the dot inside the ring breathes, softly. */
-.council-session__pulse circle:last-child {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: council-session-pulse 1.8s ease-in-out infinite;
+/* "Abrir reunião": a ring is born at the icon's centre, grows past it and fades out. */
+.council-session__pulse {
+  position: relative;
+  display: inline-flex;
 }
-@keyframes council-session-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 1;
+.council-session__pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid currentColor;
+  border-radius: 9999px;
+  opacity: 0;
+  animation: council-session-ripple 2s ease-out infinite;
+}
+@keyframes council-session-ripple {
+  0% {
+    transform: scale(0.2);
+    opacity: 0.9;
   }
-  50% {
-    transform: scale(1.9);
-    opacity: 0.55;
+  100% {
+    transform: scale(2);
+    opacity: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .council-session__pulse circle:last-child {
+  .council-session__pulse::after {
     animation: none;
   }
 }

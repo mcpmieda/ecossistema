@@ -534,7 +534,9 @@ function CouncilSessionV3({
       </Chip>
       {opened ? null : (
         <Button variant="primary" className="ml-auto" isDisabled={busy} onPress={onOpen}>
-          <CircleDot size={17} className="council-session__pulse" aria-hidden />
+          <span className="council-session__pulse" aria-hidden>
+            <CircleDot size={17} />
+          </span>
           Abrir reunião
         </Button>
       )}
