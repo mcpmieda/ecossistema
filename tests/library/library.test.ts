@@ -52,6 +52,7 @@ beforeAll(async () => {
     '0004_grade_v1.sql',
     '0005_drop_genre_v1.sql',
     '0006_author_natural_order_v1.sql',
+    '0007_label_printed_v1.sql',
   ])
     await pg.exec(readFileSync(`migrations/library/${file}`, 'utf8'));
   // The site's own driver (postgres.js) over the wire: it encodes parameters and reads results
@@ -625,5 +626,72 @@ describe('Biblioteca', () => {
     );
     const { subjects } = await json<{ subjects: { id: number; code?: string }[] }>(call('lists'));
     expect(subjects.find((item) => item.id === id)?.code).toBe('ROB');
+  });
+
+  type LabelCopy = { id: number; code: string; labelPrinted: boolean };
+  const labelBook = async (name: string) => {
+    const book = await json<{ id: number }>(
+      call('titles', { body: { kind: 'lit', name, authors: [], quantity: 3 } }),
+    );
+    const copies = async () =>
+      (await json<{ copyList: LabelCopy[] }>(call(`titles/${book.id}`))).copyList;
+    return { id: book.id, copies };
+  };
+
+  it('a etiqueta impressa fica no exemplar; o chip marca e desmarca', async () => {
+    const book = await labelBook('Etiqueta marcada');
+    const printed = async () => (await book.copies()).map((copy) => copy.labelPrinted);
+    const [first, second, third] = await book.copies();
+    // A new copy starts without a label.
+    expect(await printed()).toEqual([false, false, false]);
+    await json(
+      call('copies/labels', { body: { copyIds: [first!.id, second!.id], printed: true } }),
+    );
+    expect(await printed()).toEqual([true, true, false]);
+    await json(call('copies/labels', { body: { copyIds: [second!.id], printed: false } }));
+    expect(await printed()).toEqual([true, false, false]);
+    // The copy's own record says it too.
+    const copy = await json<{ labelPrinted: boolean }>(call(`copies/${first!.code}`));
+    expect(copy.labelPrinted).toBe(true);
+    await json(call('copies/labels', { body: { copyIds: [], printed: true } }), 400);
+    await json(call('copies/labels', { body: { copyIds: [third!.id] } }), 400);
+    await json(call('titles/delete', { body: { titleIds: [book.id] } }));
+  });
+
+  it('as etiquetas novas trazem só as que faltam; o Início conta os exemplares sem etiqueta', async () => {
+    const missing = async () =>
+      (
+        await json<{ attention: { key: string; count: number }[] }>(call('overview'))
+      ).attention.find((item) => item.key === 'label')?.count ?? 0;
+    const before = await missing();
+    const book = await labelBook('Etiquetas novas');
+    const [first, second, third] = await book.copies();
+    expect(await missing()).toBe(before + 3);
+    await json(call('copies/labels', { body: { copyIds: [first!.id], printed: true } }));
+    const labels = async (body: unknown) =>
+      (await json<{ copies: { id: number; code: string }[] }>(call('labels', { body }))).copies;
+    expect(await labels({ titleIds: [book.id] })).toEqual([
+      { id: second!.id, code: second!.code },
+      { id: third!.id, code: third!.code },
+    ]);
+    // A reprint of the copies given brings them even with a label.
+    expect(await labels({ copyIds: [first!.id] })).toEqual([{ id: first!.id, code: first!.code }]);
+    expect(await missing()).toBe(before + 2);
+    // A copy lost with a reader is not on the shelf: no label to print.
+    await json(
+      call('lend', {
+        body: {
+          person: { type: 'student', id: UID(1) },
+          copyIds: [third!.id],
+          dueOn: '2099-12-31',
+        },
+      }),
+    );
+    await json(call('copies/status', { body: { copyIds: [third!.id], status: 'perdido' } }));
+    expect(await labels({ titleIds: [book.id] })).toEqual([{ id: second!.id, code: second!.code }]);
+    expect(await missing()).toBe(before + 1);
+    await json(call('copies/status', { body: { copyIds: [third!.id], status: 'found' } }));
+    await json(call('titles/delete', { body: { titleIds: [book.id] } }));
+    expect(await missing()).toBe(before);
   });
 });

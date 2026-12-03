@@ -12,6 +12,7 @@ import {
   type Param,
   type Row,
 } from './db';
+import { NEEDS_LABEL } from './catalog';
 import { teachers } from './people';
 
 const ITEMS = 8;
@@ -19,10 +20,11 @@ const ITEMS = 8;
 /** The start page: totals, what needs attention and who left the school with a book. */
 export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
   const day = today();
-  const [lit, did, overdue, missing, expired, noPhoto, noPlace, open, staff] = await Promise.all([
-    one(
-      db,
-      `SELECT (SELECT count(*)::int FROM library.title WHERE kind = 'lit') AS titles,
+  const [lit, did, overdue, missing, expired, noPhoto, noPlace, noLabel, open, staff] =
+    await Promise.all([
+      one(
+        db,
+        `SELECT (SELECT count(*)::int FROM library.title WHERE kind = 'lit') AS titles,
          count(*)::int AS copies, count(*) FILTER (WHERE c.status = 'disponivel')::int AS available,
          count(*) FILTER (WHERE c.status = 'emprestado')::int AS out,
          count(*) FILTER (WHERE c.status = 'sumiu')::int AS missing,
@@ -30,46 +32,53 @@ export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
          (SELECT count(*)::int FROM library.loan l JOIN library.copy x ON x.id = l.copy_id
           WHERE l.returned_on IS NULL AND l.due_on < $1 AND x.status = 'emprestado') AS overdue
        FROM library.copy c JOIN library.title t ON t.id = c.title_id WHERE t.kind = 'lit'`,
-      [day],
-    ),
-    one(
-      db,
-      `SELECT (SELECT count(*)::int FROM library.title WHERE kind = 'did') AS titles,
+        [day],
+      ),
+      one(
+        db,
+        `SELECT (SELECT count(*)::int FROM library.title WHERE kind = 'did') AS titles,
          count(*)::int AS copies, count(*) FILTER (WHERE c.status = 'emprestado')::int AS delivered,
          count(*) FILTER (WHERE c.status = 'perdido')::int AS lost
        FROM library.copy c JOIN library.title t ON t.id = c.title_id WHERE t.kind = 'did'`,
-    ),
-    rows(
-      db,
-      `WITH ${STUDENTS} SELECT c.code, c.code || ' · ' || t.name || ' · ' || coalesce(s.name, l.teacher_name) AS item
+      ),
+      rows(
+        db,
+        `WITH ${STUDENTS} SELECT c.code, c.code || ' · ' || t.name || ' · ' || coalesce(s.name, l.teacher_name) AS item
        FROM library.loan l JOIN library.copy c ON c.id = l.copy_id JOIN library.title t ON t.id = c.title_id
        LEFT JOIN students s ON s.uid = l.student_uid
        WHERE l.returned_on IS NULL AND l.due_on < $1 AND c.status = 'emprestado' ORDER BY l.due_on`,
-      [day],
-    ),
-    rows(
-      db,
-      `SELECT c.code, c.code || ' · ' || t.name AS item FROM library.copy c JOIN library.title t ON t.id = c.title_id
+        [day],
+      ),
+      rows(
+        db,
+        `SELECT c.code, c.code || ' · ' || t.name AS item FROM library.copy c JOIN library.title t ON t.id = c.title_id
        WHERE c.status = 'sumiu' ORDER BY c.prefix, c.seq`,
-    ),
-    rows(
-      db,
-      `SELECT t.id AS title_id, t.name || ' (até ' || t.cycle_end || ')' AS item FROM library.title t
+      ),
+      rows(
+        db,
+        `SELECT t.id AS title_id, t.name || ' (até ' || t.cycle_end || ')' AS item FROM library.title t
        WHERE t.kind = 'did' AND t.cycle_end < $1 ORDER BY t.name`,
-      [Number(day.slice(0, 4))],
-    ),
-    rows(
-      db,
-      `SELECT t.id AS title_id, t.name AS item FROM library.title t WHERE t.kind = 'lit'
+        [Number(day.slice(0, 4))],
+      ),
+      rows(
+        db,
+        `SELECT t.id AS title_id, t.name AS item FROM library.title t WHERE t.kind = 'lit'
        AND NOT EXISTS (SELECT 1 FROM library.photo p WHERE p.title_id = t.id) ORDER BY t.name`,
-    ),
-    rows(
-      db,
-      "SELECT id AS title_id, name AS item FROM library.title WHERE kind = 'lit' AND place_id IS NULL ORDER BY name",
-    ),
-    rows(
-      db,
-      `WITH ${STUDENTS}
+      ),
+      rows(
+        db,
+        "SELECT id AS title_id, name AS item FROM library.title WHERE kind = 'lit' AND place_id IS NULL ORDER BY name",
+      ),
+      // One line per book, which opens it with its copies still to label.
+      rows(
+        db,
+        `SELECT t.id AS title_id, t.name || ' (' || count(*) || ')' AS item, count(*)::int AS copies
+       FROM library.copy c JOIN library.title t ON t.id = c.title_id
+       WHERE ${NEEDS_LABEL} GROUP BY t.id, t.name ORDER BY t.name`,
+      ),
+      rows(
+        db,
+        `WITH ${STUDENTS}
        SELECT l.student_uid::text AS uid, l.teacher_oid::text AS oid, coalesce(s.name, l.teacher_name, 'SEM CADASTRO NA RELAÇÃO') AS name,
          CASE WHEN l.teacher_oid IS NULL THEN s.class_name ELSE 'PROFESSOR' END AS class_name,
          coalesce(s.left_school, l.student_uid IS NOT NULL)::int AS left_school,
@@ -77,9 +86,9 @@ export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
        FROM library.loan l JOIN library.copy c ON c.id = l.copy_id JOIN library.title t ON t.id = c.title_id
        LEFT JOIN students s ON s.uid = l.student_uid
        WHERE l.returned_on IS NULL ORDER BY 3`,
-    ),
-    teachers(env),
-  ]);
+      ),
+      teachers(env),
+    ]);
   const inGroup = new Set((staff ?? []).map((teacher) => teacher.id));
   const left = new Map<string, Overview['left'][number]>();
   for (const row of open) {
@@ -99,14 +108,15 @@ export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
     entry.books.push(text(row.book));
     left.set(key, entry);
   }
-  const attention = (key: string, label: string, list: Row[]) => ({
+  const attention = (key: string, label: string, list: Row[], count = list.length) => ({
     key,
     label,
-    count: list.length,
+    count,
     items: list.slice(0, ITEMS).map((row) => ({
       label: text(row.item),
       ...(row.code ? { code: text(row.code) } : { titleId: Number(row.title_id) }),
     })),
+    more: Math.max(0, list.length - ITEMS),
   });
   const number = (value: unknown) => Number(value ?? 0);
   return {
@@ -131,6 +141,12 @@ export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
       attention('cycle', 'Ciclos de didáticos vencidos', expired),
       attention('photo', 'Livros sem foto', noPhoto),
       attention('place', 'Livros sem local', noPlace),
+      attention(
+        'label',
+        'Exemplares sem etiqueta',
+        noLabel,
+        noLabel.reduce((sum, row) => sum + Number(row.copies), 0),
+      ),
     ].filter((item) => item.count > 0),
     left: [...left.values()],
   };

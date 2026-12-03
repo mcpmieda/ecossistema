@@ -57,9 +57,10 @@ function download(bytes: Uint8Array | ArrayBuffer, type: string, name: string) {
 
 const MM = 72 / 25.4;
 /**
- * Labels on plain A4, side by side to save paper and ease the cut: a 3.5 cm QR with white space
- * around it and the code below, 0.5 cm from the sheet's edges, thin grey cut lines. A textbook's
- * label comes twice (two places in the book); a literary book's once.
+ * Labels on plain A4, side by side to save paper and ease the cut: each a 4.5 cm square with a
+ * 3.2 cm QR, white space around it and the code below (24 a sheet), 0.5 cm from the sheet's edges,
+ * thin grey cut lines. A textbook's label comes twice (two places in the book); a literary book's
+ * once.
  */
 export async function printLabels(codes: string[]): Promise<void> {
   const [{ PDFDocument, StandardFonts, rgb }, QR] = await Promise.all([
@@ -72,25 +73,24 @@ export async function printLabels(codes: string[]): Promise<void> {
   const font = await pdf.embedFont(StandardFonts.HelveticaBold);
   const [pageWidth, pageHeight] = [210 * MM, 297 * MM];
   const margin = 5 * MM;
-  const qrSide = 35 * MM;
-  const pad = 5 * MM;
-  const cellWidth = qrSide + 2 * pad;
-  // Below the QR: 3 mm of white, the code, 3 mm to the cut line.
-  const cellHeight = qrSide + pad + 10 * MM;
-  const columns = Math.floor((pageWidth - 2 * margin) / cellWidth);
-  const rows = Math.floor((pageHeight - 2 * margin) / cellHeight);
-  const left = (pageWidth - columns * cellWidth) / 2;
+  const side = 45 * MM;
+  const qrSide = 32 * MM;
+  // 4 mm of white above the QR; below it about 3 mm, the code, 3 mm to the cut line.
+  const top = 4 * MM;
+  const columns = Math.floor((pageWidth - 2 * margin) / side);
+  const rows = Math.floor((pageHeight - 2 * margin) / side);
+  const left = (pageWidth - columns * side) / 2;
   const grey = rgb(0.82, 0.82, 0.82);
   for (let start = 0; start < labels.length; start += columns * rows) {
     const page = pdf.addPage([pageWidth, pageHeight]);
     labels.slice(start, start + columns * rows).forEach((code, index) => {
-      const x = left + (index % columns) * cellWidth;
-      const y = pageHeight - margin - (Math.floor(index / columns) + 1) * cellHeight;
+      const x = left + (index % columns) * side;
+      const y = pageHeight - margin - (Math.floor(index / columns) + 1) * side;
       page.drawRectangle({
         x,
         y,
-        width: cellWidth,
-        height: cellHeight,
+        width: side,
+        height: side,
         borderColor: grey,
         borderWidth: 0.4,
       });
@@ -107,16 +107,16 @@ export async function printLabels(codes: string[]): Promise<void> {
         }
       }
       page.drawSvgPath(path, {
-        x: x + pad,
-        y: y + cellHeight - pad,
+        x: x + (side - qrSide) / 2,
+        y: y + side - top,
         scale: qrSide / size,
         color: rgb(0, 0, 0),
       });
       const fontSize = 11;
       const width = font.widthOfTextAtSize(code, fontSize);
       page.drawText(code, {
-        x: x + (cellWidth - width) / 2,
-        y: y + 3.5 * MM,
+        x: x + (side - width) / 2,
+        y: y + 3 * MM,
         size: fontSize,
         font,
       });

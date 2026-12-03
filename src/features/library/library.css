@@ -803,6 +803,13 @@ button.lib-row:hover {
   gap: 0.35rem;
   white-space: nowrap;
 }
+/* The label chip is the button: no frame around it. */
+.lib-label-chip.button {
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+}
 /* On the phone the filters share rows instead of one per line. */
 @media (max-width: 639px) {
   .lib-toolbar .select {

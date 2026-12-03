@@ -38,14 +38,19 @@ O que não estiver aqui não será construído.
 ### 3.2 Etiqueta
 
 - A etiqueta tem só o QR, com o código escrito embaixo.
-- O QR tem **3,5 cm**, com espaço branco ao redor para a leitura não falhar.
+- A etiqueta inteira (QR, espaço branco e código) é um quadrado de **4,5 × 4,5 cm**; o QR fica com 3,2 cm, com espaço branco ao redor para a leitura não falhar (pedido do responsável de 03/12/2026; antes o QR tinha 3,5 cm).
 - É impressa em **folha A4 comum**:
   - as etiquetas ficam juntinhas, para economizar papel e facilitar o corte;
   - a folha tem **0,5 cm de margem** nas bordas;
   - as linhas de corte são finas e cinza-claro;
-  - cabem cerca de 20 etiquetas por folha.
+  - cabem 24 etiquetas por folha (4 colunas × 6 linhas).
 - As etiquetas são impressas em lote, a partir dos exemplares selecionados. Também dá para reimprimir uma etiqueta sozinha.
 - **Didático: cada etiqueta sai em dobro** (o mesmo código duas vezes), para colar em dois lugares do livro. Literário: uma só.
+- **Controle das etiquetas impressas** (decisão do responsável de 03/12/2026):
+  - Cada exemplar guarda se a etiqueta dele já foi impressa e colada.
+  - Na tabela de exemplares do livro, um **chip** ao lado de cada exemplar mostra "SEM ETIQUETA" ou "ETIQUETA". O operador toca no chip quando cola a etiqueta no livro; tocar de novo desmarca. Imprimir não marca nada nem faz pergunta.
+  - O botão do livro imprime **só as que faltam** ("Imprimir 3 etiquetas novas"). Reimprimir continua pelos exemplares marcados e pelo próprio exemplar.
+  - Os exemplares cadastrados antes desta decisão começam como **sem etiqueta**: o responsável confirma aos poucos, pelo chip.
 
 ### 3.3 QR e página pública
 
@@ -182,7 +187,8 @@ O que não estiver aqui não será construído.
   - livros que sumiram;
   - ciclos vencidos;
   - livros sem foto;
-  - livros sem local.
+  - livros sem local;
+  - exemplares sem etiqueta.
 - **Saíram da escola com livro:** uma seção própria com transferidos, desistentes, concluintes que não voltaram e professores que saíram do grupo PROFESSORES. Se o aluno voltar à escola, a pendência continua.
 
 ### 9.2 Relatórios
@@ -215,6 +221,7 @@ A exportação é em **Excel e PDF**.
 | Anotações, só o texto | Quem editou cada anotação e quando |
 | Fotos | Registro de fotos excluídas |
 | Matérias, séries, kits e locais | Inventários feitos |
+| O dia em que a etiqueta do exemplar foi impressa | Quantas vezes a etiqueta foi reimpressa |
 | | Data em que o livro virou SUMIU ou PERDIDO |
 | | Turma copiada no empréstimo, porque a Relação já tem |
 | | Sinopse |

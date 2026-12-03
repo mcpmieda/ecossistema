@@ -141,7 +141,7 @@ const ROUTES: [string, RegExp, Handler][] = [
     'POST',
     /^labels$/u,
     async (c) => ({
-      codes: await catalog.labelCodes(
+      copies: await catalog.labelCopies(
         c.db,
         await c.body(
           z
@@ -153,6 +153,22 @@ const ROUTES: [string, RegExp, Handler][] = [
         ),
       ),
     }),
+  ],
+  [
+    'POST',
+    /^copies\/labels$/u,
+    async (c) =>
+      catalog.setLabelPrinted(
+        c.db,
+        await c.body(
+          z
+            .object({
+              copyIds: z.array(z.number().int().positive()).min(1).max(5000),
+              printed: z.boolean(),
+            })
+            .strict(),
+        ),
+      ),
   ],
   ['GET', /^copies\/([A-Za-z0-9-]{1,20})$/u, (c) => catalog.copyDetail(c.db, c.params[0]!)],
   ['PATCH', /^copies$/u, async (c) => catalog.updateCopies(c.db, await c.body(copiesInput))],
