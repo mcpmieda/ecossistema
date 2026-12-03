@@ -471,10 +471,10 @@ describe('Biblioteca', () => {
       const book = await json<{ authors: string[]; cover: string | null }>(
         call('isbn/9788511190083'),
       );
-      expect(book.authors).toEqual(['LOBATO, MONTEIRO']);
+      expect(book.authors).toEqual(['MONTEIRO LOBATO']);
       expect(book.cover).toBe('data:image/jpeg;base64,AQID');
       const search = new URL(asked.find((url) => url.includes('search.json'))!);
-      expect(search.searchParams.get('author')).toBe('LOBATO');
+      expect(search.searchParams.get('author')).toBe('MONTEIRO LOBATO');
     } finally {
       web.mockRestore();
     }
