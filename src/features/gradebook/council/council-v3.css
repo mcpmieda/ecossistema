@@ -277,16 +277,11 @@
   outline-offset: 2px;
 }
 
-.council-queue-card__number {
-  display: grid;
+/* The student's photo opens the line (a coloured circle while there is none). */
+.council-queue-card__photo {
   width: 1.9rem;
-  aspect-ratio: 1;
-  place-items: center;
-  border-radius: var(--radius-2xl);
-  background: var(--surface-secondary);
-  color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 700;
+  height: 1.9rem;
+  flex: none;
 }
 
 /* The stage: the card of the student, with the dots of the queue under it, straight on the page. */
@@ -747,9 +742,9 @@
     display: none;
   }
 
-  .council-layout .council-queue-card__number {
-    width: 1.45rem;
-    font-size: 0.64rem;
+  .council-layout .council-queue-card__photo {
+    width: 1.6rem;
+    height: 1.6rem;
   }
 
   .council-layout .council-queue-card > svg {
@@ -859,31 +854,6 @@
   .council-deck::after,
   .council-pager > button {
     transition: none !important; /* NOSONAR reduced motion wins over every motion rule */
-    animation: none;
-  }
-}
-
-/* "Abrir reunião": the icon's ring is born at its centre, grows to its place and fades out. */
-.council-session__pulse circle:first-child {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: council-session-ring 2s ease-out infinite;
-}
-@keyframes council-session-ring {
-  0% {
-    transform: scale(0.15);
-    opacity: 0;
-  }
-  25% {
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1.15);
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .council-session__pulse circle:first-child {
     animation: none;
   }
 }

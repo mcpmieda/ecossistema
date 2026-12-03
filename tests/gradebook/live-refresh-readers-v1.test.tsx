@@ -40,7 +40,7 @@ const councilWorkspace = {
   operation: 'workspace',
   workspace: {
     context: { year: 2026 },
-    classGroup: { id: 10, label: '6A' },
+    classGroup: { id: 10, label: '6A', name: '6º ANO A' },
     session: { state: 'not-opened' },
     // The hook reads only the summary: one student to deliberate on, still pending.
     summary: {

@@ -225,7 +225,7 @@ describe('relational Council V3 lifecycle', () => {
       state: 'ready',
       workspace: {
         context: { year: 2026 },
-        classGroup: { id: 10, label: '6A' },
+        classGroup: { id: 10, label: '6A', name: 'TURMA SINTETICA' },
         session: { state: 'not-opened' },
         summary: {
           total: 3,
@@ -302,7 +302,7 @@ describe('relational Council V3 lifecycle', () => {
       'summary',
     ]);
     expect(opened.workspace.context).toEqual({ year: 2026 });
-    expect(opened.workspace.classGroup).toEqual({ id: 10, label: '6A' });
+    expect(opened.workspace.classGroup).toEqual({ id: 10, label: '6A', name: 'TURMA SINTETICA' });
     expect(opened.workspace.session).toEqual({ state: 'open' });
     expect(Object.keys(opened.workspace.students[0]!).sort()).toEqual([
       'components',
@@ -310,7 +310,6 @@ describe('relational Council V3 lifecycle', () => {
       'eligibility',
       'id',
       'name',
-      'number',
     ]);
     expect(await sessionRows()).toEqual([row]);
     for (const table of ['conselho_idempotencia', 'conselho_votacao'])
@@ -325,7 +324,6 @@ describe('relational Council V3 lifecycle', () => {
     expect(students.find((student) => student.id === 1)).toEqual({
       id: 1,
       name: 'ALUNO ELEGIVEL',
-      number: 1,
       eligibility: { eligible: true, code: 'eligible', failedComponentCount: 1 },
       decision: null,
       components: [
@@ -363,7 +361,7 @@ describe('relational Council V3 lifecycle', () => {
 
   it('takes notice of N/C and R/R without counting them, and deliberates on a recovery still to be recorded', async () => {
     const workspace = await readWorkspace(11);
-    expect(workspace.classGroup).toEqual({ id: 11, label: '6B' });
+    expect(workspace.classGroup).toEqual({ id: 11, label: '6B', name: 'TURMA SINTETICA B' });
     expect(workspace.session).toEqual({ state: 'not-opened' });
     expect(workspace.summary).toEqual({
       // The approved classmate is counted in the class and is not one of the students sent.

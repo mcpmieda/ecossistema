@@ -80,7 +80,7 @@ falta), e falta só na turma que não pôde ser lida. Um ano com mais turmas que
 limite (100) responde `scope-too-large` inteiro; a lista nunca é cortada.
 
 Resposta de `workspace` e de `open`:
-`{ context: { year }, classGroup: { id, label }, session: { state }, summary, students }`,
+`{ context: { year }, classGroup: { id, label, name }, session: { state }, summary, students }`,
 com `session.state` `not-opened | open` e
 `summary: { total, decided, pending, approved, rejected, absence, forInformation }`.
 `total` conta a turma inteira; `students` traz só quem está diante do Conselho
@@ -89,7 +89,7 @@ alunos para conhecimento; os demais números contam só os alunos a deliberar. O
 contrato recusa a resposta cujo resumo não bate com a lista de alunos, ou que
 traga um aluno fora desses dois grupos.
 
-Aluno: `{ id, name, number, eligibility: { eligible, code, failedComponentCount }, decision: { code } | null, components }`.
+Aluno: `{ id, name, eligibility: { eligible, code, failedComponentCount }, decision: { code } | null, components }`.
 `eligibility.code` é um de `eligible`, `recovery-pending`, `failed-no-show` e
 `failed-repeat`, os quatro casos que chegam ao Conselho; com R/R e N/C no mesmo
 aluno vale `failed-repeat`, a ordem do próprio cálculo. Componente:
@@ -115,12 +115,13 @@ Saíram do contrato em 23/11/2026:
   `session-already-open`, `session-closed`, `closure-blocked`, `review-conflict`
   e `student-not-eligible`;
 - campos que nenhuma tela lia: `offset`, `limit` e `nextOffset` de `classes`; o
-  nome (`name`) e `sessionState` de cada turma da lista; `classGroup.name`,
-  `readAt`, `authority`, `context.minimumApprovalMilli` e
+  nome (`name`) e `sessionState` de cada turma da lista; `readAt`, `authority`, `context.minimumApprovalMilli` e
   `context.maxCouncilComponents`; `summary.eligible` e `summary.notEligible`; do
   aluno, `statusLabel`, `calculatedResult`, `eligibility.label` e, da decisão,
   `label`, `justification` e `updatedAt`; da nota, `maximumMilli`; do componente,
-  o `id` e a abreviação da disciplina (`subject` passou a ser só o nome).
+  o `id` e a abreviação da disciplina (`subject` passou a ser só o nome); em
+  03/12/2026, o `number` do aluno (a foto ficou no lugar dele na fila e a turma por
+  extenso no cartão).
 
 ## Persistência mínima
 
@@ -216,11 +217,11 @@ Complemento do responsável à BN-DEC-049 (#1558, PR rascunho #1559), no mesmo d
   uma data. **Não implementado**; só registrado como intenção.
 
 Tela: a linha da reunião mostra o estado (Ainda não iniciada, Aberta ou Concluída)
-e o botão "Abrir reunião" só enquanto a reunião não está aberta; ela não aparece
+e o botão "Abrir reunião", sem ícone, só enquanto a reunião não está aberta; ela não aparece
 na turma sem ninguém a deliberar. A fila tem até três grupos: "A deliberar",
 "Decididos" e "Para conhecimento" (os dois últimos só quando têm alguém). Em tela
 larga (a partir de 1101 px) ela é uma lista compacta no canto direito, uma linha
-por aluno; em telas menores, faixas acima do cartão. O resumo de quatro números
+por aluno, com a foto do aluno no lugar do número (03/12/2026); em telas menores, faixas acima do cartão. O resumo de quatro números
 (alunos, elegíveis, a deliberar, decididos) fica em uma linha também no celular;
 "elegíveis" conta quem é deliberado, a soma dos dois números ao lado. Nos botões
 de turma, as contagens têm forma além da cor (✓ aprovados, ✕ reprovados,
@@ -304,7 +305,9 @@ Pedidos do responsável no mesmo dia (#1558), em várias iterações no preview:
   para um lado e o novo entra pelo outro, no sentido da fila (transição do
   navegador; sem ela, a troca é imediata);
 - a ordem dos alunos é a da fila: a deliberar, decididos, para conhecimento;
-- o cartão traz a foto, o nome, o número e a situação de fim de ano num selo:
+- o cartão traz a foto, o nome, a turma por extenso (`classGroup.name`, "6º ANO A",
+  que voltou ao contrato em 03/12/2026 no lugar do número) e a situação de fim de
+  ano num selo:
   "Reprovado" até o Conselho decidir, depois a decisão ("Aprovado pelo Conselho",
   "Reprovado pelo Conselho", "Reprovado por falta"). Sob o selo vai o motivo,
   quando há: "Não compareceu" (N/C) ou "Pelo regimento" (R/R). A recuperação em

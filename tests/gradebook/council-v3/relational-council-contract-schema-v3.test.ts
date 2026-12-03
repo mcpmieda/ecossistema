@@ -48,7 +48,6 @@ const component = {
 const student = (id: number, code: string, decision: { code: number } | null = null) => ({
   id,
   name: `ALUNO SINTETICO ${id}`,
-  number: id,
   eligibility: { eligible: code === 'eligible', code, failedComponentCount: 1 },
   decision,
   components: [component],
@@ -64,7 +63,7 @@ const emptySummary = {
 };
 const workspace = {
   context: { year: 2026 },
-  classGroup: { id: 1, label: 'S1' },
+  classGroup: { id: 1, label: 'S1', name: 'TURMA SINTETICA' },
   session: { state: 'not-opened' },
   summary: emptySummary,
   students: [] as ReturnType<typeof student>[],
@@ -209,7 +208,6 @@ describe('relational Council V3 contract', () => {
       { authority: 'calculated-eligibility-explicit-human-decision' },
       { context: { year: 2026, minimumApprovalMilli: 60_000 } },
       { context: { year: 2026, maxCouncilComponents: 2 } },
-      { classGroup: { id: 1, label: 'S1', name: 'TURMA SINTETICA' } },
       { summary: { ...emptySummary, eligible: 0 } },
       { summary: { ...emptySummary, notEligible: 0 } },
       { summary: earlierSummary },

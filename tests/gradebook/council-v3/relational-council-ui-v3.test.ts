@@ -51,7 +51,6 @@ const portuguese: Component = {
 const student: RelationalCouncilStudentV3 = {
   id: 1,
   name: 'ALUNO SINTETICO',
-  number: 1,
   eligibility: { eligible: true, code: 'eligible', failedComponentCount: 1 },
   decision: null,
   components: [mathematics, portuguese],
@@ -66,7 +65,6 @@ const cased = (
   ...student,
   id,
   name,
-  number: id,
   eligibility: { eligible: code === 'eligible', code, failedComponentCount: 1 },
   ...extra,
 });
@@ -119,7 +117,7 @@ function workspace(
   const decided = votable.filter((item) => item.decision !== null);
   return {
     context: { year },
-    classGroup: { id: 10, label: '6A' },
+    classGroup: { id: 10, label: '6A', name: '6º ANO A' },
     session: { state },
     summary: {
       total: students.length + classmates,
@@ -411,7 +409,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     const request = { contractVersion: 3, operation: 'workspace', year, classId: 10 } as const;
     expect(await requestRelationalCouncilV3(request)).toMatchObject({ state: 'ready' });
     for (const answer of [
-      { ...current, classGroup: { id: 11, label: '6B' } },
+      { ...current, classGroup: { id: 11, label: '6B', name: '6º ANO B' } },
       { ...current, context: { year: year - 1 } },
       { ...current, readAt: '2026-09-11T04:00:00.000Z' },
       { ...current, summary: { ...current.summary, pending: 0 } },
@@ -469,7 +467,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
       {
         title: 'A deliberar',
         count: '2',
-        cards: [`1${student.name}1 componente abaixo`, `3${second.name}2 componentes abaixo`],
+        cards: [`${student.name}1 componente abaixo`, `${second.name}2 componentes abaixo`],
       },
     ]);
     expect(queueCard(student.name)?.getAttribute('aria-pressed')).toBe('true');
@@ -478,7 +476,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(card()?.getAttribute('aria-label')).toBe(student.name);
     expect(card()?.getAttribute('data-tone')).toBe('danger');
     expect(card()?.querySelector('h3')?.textContent).toBe(student.name);
-    expect(card()?.querySelector('.council-card__name p')?.textContent).toBe('Nº 1');
+    expect(card()?.querySelector('.council-card__name p')?.textContent).toBe('6º ANO A');
     expect(situation()).toEqual(['strong:Reprovado']);
     // The report card: a column for each component, the mark and the REC of each term, and the
     // total of the year, with the recovery only where it is complete.
@@ -637,9 +635,9 @@ describe('relational Council V3 client and HeroUI journey', () => {
         title: 'Decididos',
         count: '3',
         cards: [
-          `1${passed.name}Aprovado pelo Conselho`,
-          `3${failed.name}Reprovado pelo Conselho`,
-          `7${absent.name}Reprovado por falta`,
+          `${passed.name}Aprovado pelo Conselho`,
+          `${failed.name}Reprovado pelo Conselho`,
+          `${absent.name}Reprovado por falta`,
         ],
       },
     ]);
@@ -684,16 +682,16 @@ describe('relational Council V3 client and HeroUI journey', () => {
         title: 'A deliberar',
         count: '2',
         cards: [
-          `1${student.name}1 componente abaixo`,
-          `6${recoveryPending.name}Recuperação ainda não lançada`,
+          `${student.name}1 componente abaixo`,
+          `${recoveryPending.name}Recuperação ainda não lançada`,
         ],
       },
       {
         title: 'Para conhecimento',
         count: '2',
         cards: [
-          `4${noShow.name}Não compareceu à recuperação`,
-          `5${repeated.name}Reprovado pelo regimento`,
+          `${noShow.name}Não compareceu à recuperação`,
+          `${repeated.name}Reprovado pelo regimento`,
         ],
       },
     ]);
@@ -767,7 +765,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
       {
         title: 'Para conhecimento',
         count: '1',
-        cards: [`4${noShow.name}Não compareceu à recuperação`],
+        cards: [`${noShow.name}Não compareceu à recuperação`],
       },
     ]);
     expect(host.textContent).not.toContain('Fila concluída');

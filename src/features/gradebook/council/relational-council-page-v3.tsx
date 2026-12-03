@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Circle,
   CircleAlert,
-  CircleDot,
   Clock3,
   RefreshCw,
   Scale,
@@ -184,10 +183,12 @@ function Metric({
 
 function QueueCard({
   student,
+  year,
   selected,
   onSelect,
 }: {
   readonly student: RelationalCouncilStudentV3;
+  readonly year: number;
   readonly selected: boolean;
   readonly onSelect: () => void;
 }) {
@@ -206,7 +207,14 @@ function QueueCard({
       onClick={onSelect}
       aria-pressed={selected}
     >
-      <span className="council-queue-card__number">{student.number}</span>
+      <LinkedStudentPhotoAvatarV1
+        decorative
+        size="sm"
+        loading="lazy"
+        className="pa-student-avatar council-queue-card__photo"
+        fallbackTone={student.id % 6}
+        subject={{ source: 'gradebook', academicYear: year, studentIds: [student.id] }}
+      />
       <span className="min-w-0">
         <strong className="line-clamp-2 break-words text-sm">{student.name}</strong>
         <span className="council-queue-card__detail block truncate text-xs text-muted">
@@ -371,7 +379,8 @@ function situationV3(student: RelationalCouncilStudentV3): {
 function StudentCardV3({
   student,
   year,
-}: Readonly<{ student: RelationalCouncilStudentV3; year: number }>) {
+  className,
+}: Readonly<{ student: RelationalCouncilStudentV3; year: number; className: string }>) {
   const { situation, reason } = situationV3(student);
   return (
     <>
@@ -388,7 +397,7 @@ function StudentCardV3({
           <h3 className="break-words text-base font-bold tracking-tight sm:text-lg">
             {student.name}
           </h3>
-          <p className="text-sm text-muted">Nº {student.number}</p>
+          <p className="text-sm text-muted">{className}</p>
         </div>
         {/* The year's end as a seal and, under it, why. */}
         <p className="council-card__status">
@@ -408,11 +417,13 @@ function StudentDeckV3({
   queue,
   position,
   year,
+  className,
   onSelect,
 }: Readonly<{
   queue: readonly RelationalCouncilStudentV3[];
   position: number;
   year: number;
+  className: string;
   onSelect: (studentId: number) => void;
 }>) {
   const student = queue[position];
@@ -430,7 +441,7 @@ function StudentDeckV3({
           data-tone={situationV3(student).tone}
           aria-label={student.name}
         >
-          <StudentCardV3 student={student} year={year} />
+          <StudentCardV3 student={student} year={year} className={className} />
         </article>
       </div>
       {queue.length > 1 ? (
@@ -508,7 +519,6 @@ function CouncilSessionV3({
       </Chip>
       {opened ? null : (
         <Button variant="primary" className="ml-auto" isDisabled={busy} onPress={onOpen}>
-          <CircleDot size={17} className="council-session__pulse" aria-hidden />
           Abrir reunião
         </Button>
       )}
@@ -647,6 +657,7 @@ export function RelationalCouncilPageV3() {
                         <QueueCard
                           key={student.id}
                           student={student}
+                          year={workspace.context.year}
                           selected={selected?.id === student.id}
                           onSelect={() => choose(student.id)}
                         />
@@ -672,6 +683,7 @@ export function RelationalCouncilPageV3() {
                         <QueueCard
                           key={student.id}
                           student={student}
+                          year={workspace.context.year}
                           selected={selected?.id === student.id}
                           onSelect={() => choose(student.id)}
                         />
@@ -691,6 +703,7 @@ export function RelationalCouncilPageV3() {
                         <QueueCard
                           key={student.id}
                           student={student}
+                          year={workspace.context.year}
                           selected={selected?.id === student.id}
                           onSelect={() => choose(student.id)}
                         />
@@ -706,6 +719,7 @@ export function RelationalCouncilPageV3() {
                   queue={queue}
                   position={position}
                   year={workspace.context.year}
+                  className={workspace.classGroup.name}
                   onSelect={choose}
                 />
               ) : null}

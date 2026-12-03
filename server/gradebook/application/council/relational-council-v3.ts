@@ -130,7 +130,7 @@ async function readWorkspace(
 ): Promise<RelationalCouncilWorkspaceV3 | RelationalCouncilFailureV3> {
   const base = await first(
     db,
-    `SELECT t.id,t.codigo,y.max_componentes_conselho,s.estado
+    `SELECT t.id,t.codigo,t.nome,y.max_componentes_conselho,s.estado
     FROM gradebook.turma t JOIN gradebook.ano_letivo y ON y.ano=t.ano
     LEFT JOIN gradebook.conselho_sessao s ON s.ano=t.ano AND s.turma_id=t.id
     WHERE t.ano=$1 AND t.id=$2`,
@@ -174,7 +174,6 @@ async function readWorkspace(
     return {
       id: row.student.id,
       name: row.student.name,
-      number: row.student.number,
       eligibility: studentCase,
       // The decision in force is the one the calculation itself honours (a decision recorded
       // before a grade changed the student's case no longer counts), so Desempenho and the
@@ -209,7 +208,7 @@ async function readWorkspace(
   const votable = students.filter(relationalCouncilVotableV3);
   return {
     context: { year },
-    classGroup: { id: integer(base.id), label: text(base.codigo) },
+    classGroup: { id: integer(base.id), label: text(base.codigo), name: text(base.nome) },
     session: { state: base.estado === null ? 'not-opened' : 'open' },
     summary: {
       total: performance.rows.length,

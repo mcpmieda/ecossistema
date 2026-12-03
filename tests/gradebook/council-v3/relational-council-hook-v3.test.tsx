@@ -33,7 +33,7 @@ const catalog = (...ids: number[]): Answer => ({
 /** The hook reads only the summary of a class: one student to deliberate on, still pending. */
 const workspaceOf = (id: number, state: 'not-opened' | 'open' = 'not-opened') => ({
   context: { year },
-  classGroup: { id, label: LABELS[id]! },
+  classGroup: { id, label: LABELS[id]!, name: `${LABELS[id]!} SINTETICA` },
   session: { state },
   summary: {
     total: 1,

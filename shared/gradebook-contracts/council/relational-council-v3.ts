@@ -103,7 +103,6 @@ const student = z
   .object({
     id,
     name: label,
-    number: z.number().int().min(1).max(32767),
     eligibility,
     // The decision of the Conselho that is in force for the student, if any.
     decision: z.object({ code: decisionCode }).strict().nullable(),
@@ -126,7 +125,8 @@ const summary = z
 const workspace = z
   .object({
     context: z.object({ year }).strict(),
-    classGroup: reference,
+    // The full name ("6º ANO A") is shown under the student.
+    classGroup: reference.extend({ name: label }),
     session: z.object({ state: z.enum(['not-opened', 'open']) }).strict(),
     summary,
     students: z.array(student).max(RELATIONAL_COUNCIL_LIMITS_V3.students),
