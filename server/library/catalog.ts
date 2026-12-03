@@ -15,6 +15,7 @@ import {
   fold,
   foldText,
   intArray,
+  jsonParam,
   one,
   PLACES,
   Refusal,
@@ -30,7 +31,8 @@ import { HISTORY_COLUMNS, historyRow } from './people';
 
 type TitleData = z.output<typeof titleInput>;
 
-const TITLE_COLUMNS = `t.id, t.kind, t.name, t.authors, s.code AS subject, t.grade, pl.path AS place,
+// The production driver reads a text[] as its text form ("{A,B}"); as jsonb it arrives as a list.
+const TITLE_COLUMNS = `t.id, t.kind, t.name, to_jsonb(t.authors) AS authors, s.code AS subject, t.grade, pl.path AS place,
   (SELECT count(*)::int FROM library.copy c WHERE c.title_id = t.id) AS copies,
   (SELECT count(*)::int FROM library.copy c WHERE c.title_id = t.id AND c.status = 'disponivel') AS available,
   (SELECT ph.id FROM library.photo ph WHERE ph.title_id = t.id AND ph.cover) AS cover_id`;
@@ -293,7 +295,7 @@ async function addCopies(
     `INSERT INTO library.copy (title_id, prefix, seq, condition)
      SELECT $1, $2, $3 + n - 1, (ARRAY(SELECT jsonb_array_elements_text($4::jsonb)))[n]
      FROM generate_series(1, $5::int) n`,
-    [titleId, title.prefix, first, JSON.stringify(list), quantity],
+    [titleId, title.prefix, first, jsonParam(list), quantity],
   );
 }
 
@@ -323,7 +325,7 @@ export async function createTitle(db: Db, input: TitleData): Promise<number> {
       [
         input.kind,
         input.name,
-        JSON.stringify(input.authors),
+        jsonParam(input.authors),
         input.publisher ?? null,
         input.year ?? null,
         input.volume ?? null,
@@ -373,7 +375,7 @@ export async function updateTitle(db: Db, id: number, input: TitleData): Promise
       [
         id,
         input.name,
-        JSON.stringify(input.authors),
+        jsonParam(input.authors),
         input.publisher ?? null,
         input.year ?? null,
         input.volume ?? null,

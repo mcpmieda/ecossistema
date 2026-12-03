@@ -45,8 +45,9 @@ export async function addPhoto(
       const created = await one<{ id: number }>(
         tx,
         `INSERT INTO library.photo (title_id, loan_id, cover, path)
-         VALUES ($1, (SELECT id FROM library.loan WHERE id = $2), $3::boolean, $4) RETURNING id`,
-        [input.titleId, input.loanId, input.cover ? 'true' : 'false', path],
+         VALUES ($1, (SELECT id FROM library.loan WHERE id = $2), $3::int = 1, $4) RETURNING id`,
+        // A number: the production driver sends any boolean parameter that is not true as false.
+        [input.titleId, input.loanId, input.cover ? 1 : 0, path],
       );
       return Number(created!.id);
     });
