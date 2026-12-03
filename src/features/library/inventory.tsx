@@ -31,10 +31,14 @@ const readDraft = (place: string): Marks => {
   }
 };
 
-/** Inventário: a place's books, found by camera or by ticking, with their state (spec §8). */
+/**
+ * Inventário in three steps a first-timer follows (spec §8): choose the place and start (or go on
+ * with a check left halfway), find the books by camera or by ticking, then end and save.
+ */
 export function InventorySection() {
   const { lists, changed, version } = useLibrary();
   const [place, setPlace] = useState<string | null>(null);
+  const [step, setStep] = useState<'choose' | 'check' | 'end'>('choose');
   const key = place ?? 'all';
   const { data, error, loading } = useLoad<Item[]>(
     `inventory${place ? '?place=' + place : ''}`,
@@ -43,7 +47,6 @@ export function InventorySection() {
   const [marks, setMarks] = useState<Marks>({});
   const [scanning, setScanning] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
-  const [ending, setEnding] = useState(false);
   const [missing, setMissing] = useState<Set<number>>(new Set());
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -94,59 +97,147 @@ export function InventorySection() {
         },
       });
       update(() => ({}));
-      setEnding(false);
+      setStep('choose');
       changed();
     } catch (error_) {
       setProblem(errorText(error_));
     }
   };
 
+  const shelf = items.filter((item) => !item.out).length;
+  const found = items.filter((item) => marks[item.id]?.found).length;
+  const begun = Object.keys(marks).length > 0;
+  const placeName = lists.places.find((item) => String(item.id) === place)?.name ?? 'Todo o acervo';
+
   return (
     <Card className="lib-card">
       <Card.Content className="grid gap-2">
-        <div className="lib-toolbar">
-          <Choice
-            label="Local"
-            items={lists.places}
-            value={place}
-            empty="Todo o acervo"
-            onChange={(value) => {
-              // Another place: the end of the previous check no longer applies.
-              setEnding(false);
-              setMissing(new Set());
-              setPlace(value);
-            }}
-          />
-          <span className="lib-toolbar__end">
-            <span className="text-sm text-muted">
-              {items.filter((item) => marks[item.id]?.found).length} de{' '}
-              {items.filter((item) => !item.out).length} achados
-            </span>
-            <Button variant="primary" onPress={() => setScanning(true)}>
-              <ScanLine className="size-4" /> Ler com a câmera
-            </Button>
-            <Button
-              variant="secondary"
-              isDisabled={!items.length}
-              onPress={() => {
-                setMissing(new Set(notFound.map((item) => item.id)));
-                setEnding(true);
-              }}
-            >
-              Terminar
-            </Button>
-          </span>
-        </div>
         <Problem message={error ?? problem} />
         {loading && !data && <Loading />}
 
-        {ending ? (
+        {step === 'choose' && (
+          <div className="lib-box lib-start">
+            <Choice
+              label="Onde conferir"
+              items={lists.places}
+              value={place}
+              empty="Todo o acervo"
+              onChange={(value) => {
+                setMissing(new Set());
+                setPlace(value);
+              }}
+            />
+            <p className="text-sm text-muted">
+              {plural(shelf, 'livro', 'livros')} para conferir
+              {begun && ` · ${found} já ${found === 1 ? 'achado' : 'achados'}`}
+            </p>
+            <div className="lib-start__actions">
+              {begun && (
+                <Button variant="ghost" onPress={() => update(() => ({}))}>
+                  Recomeçar do zero
+                </Button>
+              )}
+              <Button variant="primary" isDisabled={!shelf} onPress={() => setStep('check')}>
+                {begun ? 'Continuar conferência' : 'Começar conferência'}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {step === 'check' && (
+          <>
+            <div className="lib-toolbar">
+              <p className="lib-big">
+                {placeName}{' '}
+                <span className="text-sm text-muted">
+                  · {found} de {shelf} achados
+                </span>
+              </p>
+              <span className="lib-toolbar__end">
+                <Button variant="primary" onPress={() => setScanning(true)}>
+                  <ScanLine className="size-4" /> Ler com a câmera
+                </Button>
+              </span>
+            </div>
+            <div className="lib-check">
+              <div className="lib-check__row lib-check__head">
+                <span>Achei</span>
+                <span>Livro</span>
+                <span className="lib-check__all">
+                  <span className="lib-check__label">Estado de todos:</span>
+                  {CONDITIONS.map((condition) => (
+                    <Button
+                      key={condition}
+                      size="sm"
+                      variant="ghost"
+                      onPress={() => column(condition)}
+                    >
+                      {CONDITION_LABELS[condition]}
+                    </Button>
+                  ))}
+                </span>
+              </div>
+              {items.map((item) => (
+                <div
+                  key={item.id}
+                  className="lib-check__row"
+                  data-found={marks[item.id]?.found || undefined}
+                >
+                  {item.out ? (
+                    <span />
+                  ) : (
+                    <Checkbox
+                      aria-label={`Achei ${item.code}`}
+                      isSelected={marks[item.id]?.found ?? false}
+                      onChange={(found) => mark(item.id, { found })}
+                    >
+                      <Checkbox.Content>
+                        <Checkbox.Control>
+                          <Checkbox.Indicator />
+                        </Checkbox.Control>
+                      </Checkbox.Content>
+                    </Checkbox>
+                  )}
+                  <span>
+                    <span className="lib-code text-xs text-muted">{item.code}</span> {item.title}{' '}
+                    {item.out && <StatusChip status={item.status} kind="lit" />}
+                  </span>
+                  {!item.out && (
+                    <ConditionPicker
+                      value={marks[item.id]?.condition ?? item.condition}
+                      onChange={(condition) => mark(item.id, { condition })}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="lib-step__foot">
+              <Button variant="ghost" onPress={() => setStep('choose')}>
+                Voltar
+              </Button>
+              <Button
+                variant="primary"
+                onPress={() => {
+                  setMissing(new Set(notFound.map((item) => item.id)));
+                  setStep('end');
+                }}
+              >
+                Concluir conferência
+              </Button>
+            </div>
+          </>
+        )}
+
+        {step === 'end' && (
           <div className="lib-box">
             <p className="lib-big">
               {notFound.length
                 ? `Não achados: ${plural(notFound.length, 'livro', 'livros')}`
                 : 'Todos os livros foram achados.'}
             </p>
+            {notFound.length > 0 && (
+              <p className="text-sm text-muted">Os marcados ficam como SUMIU.</p>
+            )}
             {notFound.map((item) => (
               <Checkbox
                 key={item.id}
@@ -170,67 +261,14 @@ export function InventorySection() {
                 </Checkbox.Content>
               </Checkbox>
             ))}
-            <div className="flex gap-1">
-              <Button variant="secondary" onPress={() => setEnding(false)}>
-                Voltar
+            <div className="lib-step__foot">
+              <Button variant="ghost" onPress={() => setStep('check')}>
+                Voltar à conferência
               </Button>
               <Button variant="primary" onPress={() => void finish()}>
-                {missing.size ? `Salvar e marcar ${missing.size} como SUMIU` : 'Salvar'}
+                Salvar
               </Button>
             </div>
-          </div>
-        ) : (
-          <div className="lib-check">
-            <div className="lib-check__row lib-check__head">
-              <span>Achei</span>
-              <span>Livro</span>
-              <span className="lib-check__all">
-                Todos:
-                {CONDITIONS.map((condition) => (
-                  <Button
-                    key={condition}
-                    size="sm"
-                    variant="ghost"
-                    onPress={() => column(condition)}
-                  >
-                    {CONDITION_LABELS[condition]}
-                  </Button>
-                ))}
-              </span>
-            </div>
-            {items.map((item) => (
-              <div
-                key={item.id}
-                className="lib-check__row"
-                data-found={marks[item.id]?.found || undefined}
-              >
-                {item.out ? (
-                  <span />
-                ) : (
-                  <Checkbox
-                    aria-label={`Achei ${item.code}`}
-                    isSelected={marks[item.id]?.found ?? false}
-                    onChange={(found) => mark(item.id, { found })}
-                  >
-                    <Checkbox.Content>
-                      <Checkbox.Control>
-                        <Checkbox.Indicator />
-                      </Checkbox.Control>
-                    </Checkbox.Content>
-                  </Checkbox>
-                )}
-                <span>
-                  <span className="lib-code text-xs text-muted">{item.code}</span> {item.title}{' '}
-                  {item.out && <StatusChip status={item.status} kind="lit" />}
-                </span>
-                {!item.out && (
-                  <ConditionPicker
-                    value={marks[item.id]?.condition ?? item.condition}
-                    onChange={(condition) => mark(item.id, { condition })}
-                  />
-                )}
-              </div>
-            ))}
           </div>
         )}
       </Card.Content>

@@ -402,8 +402,9 @@ button.lib-row:hover {
 .lib-box[data-tone='danger'] {
   border-color: var(--danger);
 }
+/* A box's main button on the right, where the thumb reaches. */
 .lib-box > .button {
-  justify-self: start;
+  justify-self: end;
 }
 /* The cover on the left; the facts and the copies' buttons beside it; the list below. */
 .lib-title {
@@ -583,12 +584,43 @@ button.lib-row:hover {
 }
 .lib-class__row {
   display: grid;
-  grid-template-columns: 2rem minmax(10rem, 1fr) repeat(var(--kit), minmax(6rem, auto));
+  grid-template-columns: minmax(12rem, 1fr) repeat(var(--kit), minmax(6rem, auto));
   align-items: center;
   gap: 0.5rem;
   padding: 0.3rem 0.4rem;
   border-bottom: 1px solid var(--border);
   font-size: 0.85rem;
+}
+/* A student: the number in front, the photo, the name. */
+.lib-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.lib-person__number {
+  min-width: 1.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.lib-person__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lib-class__student {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.lib-rows--scroll {
+  max-height: 18rem;
+  overflow-y: auto;
 }
 .lib-class__head {
   font-size: 0.75rem;
@@ -600,6 +632,29 @@ button.lib-row:hover {
 }
 .lib-class__row[data-left] {
   opacity: 0.6;
+}
+
+/* A step's first screen and its foot: going back on the left, going on on the right. */
+.lib-start {
+  max-width: 28rem;
+}
+.lib-start__actions,
+.lib-step__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.lib-step__foot {
+  justify-content: space-between;
+}
+@media (max-width: 639px) {
+  .lib-start {
+    max-width: none;
+  }
+  .lib-start__actions > .button--primary {
+    flex: 1 1 100%;
+  }
 }
 
 /* Shelf check: found box, book, state buttons in front of it. */
@@ -625,12 +680,19 @@ button.lib-row:hover {
 }
 .lib-check__all {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.1rem;
+}
+.lib-check__label {
+  white-space: nowrap;
 }
 @media (max-width: 639px) {
   .lib-check__row {
     grid-template-columns: 2rem minmax(0, 1fr);
+  }
+  .lib-check__label {
+    flex-basis: 100%;
   }
   .lib-check__row > :last-child {
     grid-column: 1 / -1;
@@ -641,7 +703,7 @@ button.lib-row:hover {
 }
 
 .lib-class__all {
-  grid-column: 3 / -1;
+  grid-column: 2 / -1;
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 0.75rem;
