@@ -395,8 +395,7 @@ function useCreateTitle() {
                 label="Título"
                 value={draft.name}
                 onChange={(name) => set({ name })}
-                // Only with a mouse: on a phone the keyboard would cover the form before the ISBN or the camera.
-                autoFocus={!title && globalThis.matchMedia?.('(pointer: fine)').matches}
+                autoFocus={!title}
               />
               {lit && (
                 <div className="grid gap-1">
