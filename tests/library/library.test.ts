@@ -378,6 +378,11 @@ describe('Biblioteca', () => {
     await json(call('lend', { body: { person: ghost, copyIds: [book], dueOn: tomorrow() } }), 404);
   });
 
+  it('a ficha do aluno traz a foto pela linha da Relação do ano mais recente', async () => {
+    const reader = await json<{ photo: unknown }>(call(`people/student/${UID(4)}`));
+    expect(reader.photo).toEqual({ year: 2025, studentId: 4 });
+  });
+
   it('devolução sem estado guarda o estado que o livro tinha', async () => {
     const book = await copyId('LIT-00003');
     await json(
