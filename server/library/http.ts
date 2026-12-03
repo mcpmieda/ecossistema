@@ -280,12 +280,9 @@ const ROUTES: [string, RegExp, Handler][] = [
     /^cover$/u,
     async (c) => {
       const isbn = query(c, 'isbn').toUpperCase();
-      const cover = await photos.findCover(
-        /^(\d{9}[\dX]|\d{13})$/u.test(isbn) ? isbn : null,
-        query(c, 'title').slice(0, 200),
-        query(c, 'author').slice(0, 200),
-      );
-      if (!cover) throw new Refusal(404, 'Capa não encontrada.');
+      if (!/^(\d{9}[\dX]|\d{13})$/u.test(isbn)) throw new Refusal(400, 'ISBN inválido.');
+      const cover = await photos.findCover(isbn);
+      if (!cover) throw new Refusal(404, 'Capa não encontrada. Tire uma foto da capa.');
       return { cover };
     },
   ],
