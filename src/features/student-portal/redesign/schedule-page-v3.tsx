@@ -1,14 +1,17 @@
-import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
-import { schoolShortDateTimeTextV1 } from '../../../../shared/locale-format-v1';
+import { schoolClockOfV1, schoolShortDateTimeTextV1 } from '../../../../shared/locale-format-v1';
 import {
   Fragment,
+  memo,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
   type ReactNode,
+  type RefObject,
   type TouchEvent,
 } from 'react';
 import { CalendarOff } from 'lucide-react';
@@ -40,6 +43,7 @@ import { PAGE_LOADING_V3 } from './page-loading-v3';
 import { subjectStyleV3 } from './subject-style-v3';
 import { CoffeeIconV3, FlagIconV3, type ScheduleIconV3 } from './schedule-icons-v3';
 import { officialSubjectV1 } from '../../../../shared/student-portal-contracts/official-subjects-v1';
+import './schedule-page-v3.css';
 
 /*
  * Horário in a page of its own: the weekly grid of the student's class as the Smecel has it, read
@@ -77,40 +81,21 @@ type WeekdayV3 = (typeof DAYS)[number]['weekday'];
 /** The way a swipe went: back a day (-1) or ahead (1). */
 type SwipeSideV3 = -1 | 1;
 
-const SCHOOL_TIME = new Intl.DateTimeFormat('en-CA', {
-  timeZone: SCHOOL_TIME_ZONE_V1,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-});
-/** The school's date and the seconds since its midnight, at a moment (server clock). */
-function schoolClockAt(at: number) {
-  const parts = SCHOOL_TIME.formatToParts(new Date(at));
-  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '00';
-  return {
-    date: `${part('year')}-${part('month')}-${part('day')}`,
-    seconds: Number(part('hour')) * 3600 + Number(part('minute')) * 60 + Number(part('second')),
-  };
-}
 /**
  * The school's clock: a tick a second while something on screen counts; otherwise only at the
  * school's midnight and when the page comes back on screen, so "hoje" still moves on a page left
  * open overnight (a class without times marked never ticks).
  */
 function useSchoolClockV3(ticking: boolean) {
-  const [now, setNow] = useState(() => schoolClockAt(portalNowV1()));
+  const [now, setNow] = useState(() => schoolClockOfV1(portalNowV1()));
   useEffect(() => {
-    const check = () => setNow(schoolClockAt(portalNowV1()));
+    const check = () => setNow(schoolClockOfV1(portalNowV1()));
     check();
     if (ticking) {
       const timer = window.setInterval(check, 1000);
       return () => window.clearInterval(timer);
     }
-    const untilMidnight = () => (86_400 - schoolClockAt(portalNowV1()).seconds) * 1000 + 1000;
+    const untilMidnight = () => (86_400 - schoolClockOfV1(portalNowV1()).seconds) * 1000 + 1000;
     let timer = window.setTimeout(function tick() {
       check();
       timer = window.setTimeout(tick, untilMidnight());
@@ -172,6 +157,8 @@ type RowV3 =
     }
   | { kind: 'intervalo'; start: string; end: string }
   | { kind: 'parada'; start: string; end: string };
+/** A class's rows of each weekday, Monday first: worked out once per reading. */
+type WeekRowsV3 = readonly (readonly RowV3[])[];
 /**
  * A day's rows: its positions up to its own last lesson (no 6th on a day without one), each with
  * its time, and the break before the first lesson that starts after it.
@@ -473,7 +460,7 @@ const rowStateClassV3 = (clock: RowClockV3, item: { start: string; end: string }
 /*
  * A row of the day: on the left, the day's timeline, one line from the
  * first row to the last, a dot on what is already over today and the red one, beating, on what goes
- * on now (redesign-v3.css, .pa3-schedule-rail); then the card in the subject's colour (the break's
+ * on now (schedule-page-v3.css, .pa3-schedule-rail); then the card in the subject's colour (the break's
  * amber, the parada's slate): its icon, moving while it goes on, "3ª aula" over the name, the time on
  * the right. A free position is an empty dashed card.
  */
@@ -567,14 +554,17 @@ function lessonRowV3(row: Extract<RowV3, { kind: 'aula' }>, clock: RowClockV3) {
   );
 }
 
-/** One day's lessons as a list: time, subject, the break in its place, the lesson going on now. */
-function DayListV3({
+/**
+ * One day's lessons as a list: time, subject, the break in its place, the lesson going on now. The
+ * bells are in whole minutes, so it is drawn again once a minute, not with every tick.
+ */
+const DayListV3 = memo(function DayListV3({
   rows,
   now,
   label,
 }: Readonly<{
   rows: readonly RowV3[];
-  /** Seconds since the school's midnight when this day is today, else null. */
+  /** Seconds since the school's midnight, to the whole minute, when this day is today, else null. */
   now: number | null;
   label: string;
 }>) {
@@ -605,7 +595,7 @@ function DayListV3({
       {rows.map((row) => (row.kind === 'aula' ? lessonRowV3(row, clock) : pauseRowV3(row, clock)))}
     </ol>
   );
-}
+});
 
 /** Why a date has no school, as the ADM calendar says ("Feriado · Finados"). */
 function DayOffV3({ day, today }: Readonly<{ day: SchoolDayOffV1; today: boolean }>) {
@@ -630,6 +620,7 @@ function DayOffV3({ day, today }: Readonly<{ day: SchoolDayOffV1; today: boolean
  */
 function nextSchoolDayOf(
   item: ScheduleClassV3,
+  week: WeekRowsV3,
   today: string,
   daysOff: readonly SchoolDayOffV1[],
   schoolYear: SchoolYearSpanV1 | null,
@@ -644,7 +635,7 @@ function nextSchoolDayOf(
     if (schoolYear && date > schoolYear.lastDay) return null;
     const weekday = weekdayOf(date);
     const start = isSchoolDateV3(date, weekday, off, schoolYear)
-      ? dayStartOfV3(item, weekday as WeekdayV3)
+      ? dayStartOfV3(item, week, weekday as WeekdayV3)
       : null;
     if (start) return { ahead, date, weekday: weekday as WeekdayV3, start };
   }
@@ -665,8 +656,8 @@ function isSchoolDateV3(
  * When a weekday's lessons start for this class: with the parada when the day has one (the students
  * arrive for it), else with its first lesson; null without a lesson with a time.
  */
-function dayStartOfV3(item: ScheduleClassV3, weekday: WeekdayV3): string | null {
-  const rows = rowsOf(item, weekday);
+function dayStartOfV3(item: ScheduleClassV3, week: WeekRowsV3, weekday: WeekdayV3): string | null {
+  const rows = week[weekday - 1]!;
   const first = rows.find((row) => row.kind === 'aula');
   const bell = first?.kind === 'aula' ? bellLessonV1(item.bells?.[weekday], first.slot) : null;
   if (!bell) return null;
@@ -699,6 +690,7 @@ function bellItemsOfV3(shown: readonly RowV3[]) {
 /** After the day's last lesson, on a weekend or a day off: the clock runs to the next lessons. */
 function NextLessonsCardV3({
   item,
+  week,
   today,
   daysOff,
   schoolYear,
@@ -706,13 +698,14 @@ function NextLessonsCardV3({
   named,
 }: Readonly<{
   item: ScheduleClassV3;
+  week: WeekRowsV3;
   today: string;
   daysOff: readonly SchoolDayOffV1[];
   schoolYear: SchoolYearSpanV1 | null;
   seconds: number;
   named: boolean;
 }>) {
-  const next = nextSchoolDayOf(item, today, daysOff, schoolYear);
+  const next = nextSchoolDayOf(item, week, today, daysOff, schoolYear);
   if (!next) {
     // After the calendar's last lesson, the same words as Frequência's
     // countdown; no clock.
@@ -814,6 +807,7 @@ function nowTextsV3(
  */
 function NowCardV3({
   item,
+  week,
   today,
   schoolToday,
   daysOff,
@@ -822,6 +816,7 @@ function NowCardV3({
   named,
 }: Readonly<{
   item: ScheduleClassV3;
+  week: WeekRowsV3;
   today: string;
   /**
    * Today is a weekday with school: not a weekend, not a day off of the ADM calendar, inside the
@@ -836,7 +831,7 @@ function NowCardV3({
   const weekday = weekdayOf(today) as WeekdayV3;
   const bells = schoolToday ? (item.bells?.[weekday] ?? []) : [];
   // Only the day's own lessons: a position past its last lesson is not "next".
-  const shown = schoolToday ? rowsOf(item, weekday) : [];
+  const shown = schoolToday ? week[weekday - 1]! : [];
   const lastSlot = Math.max(0, ...shown.flatMap((row) => (row.kind === 'aula' ? [row.slot] : [])));
   // The day's own items: its lessons, the break and the paradas around them (rowsOf's order).
   const day = bellItemsOfV3(shown);
@@ -847,6 +842,7 @@ function NowCardV3({
     return (
       <NextLessonsCardV3
         item={item}
+        week={week}
         today={today}
         daysOff={daysOff}
         schoolYear={schoolYear}
@@ -906,10 +902,10 @@ function NowCardV3({
 
 /** One day of the phone's slider: its name, why there is no school if so, and its lessons. */
 function dayPanelV3(
-  item: ScheduleClassV3,
+  week: WeekRowsV3,
   offAt: (weekday: number) => SchoolDayOffV1 | null,
   isToday: (weekday: number) => boolean,
-  /** The clock for today's lesson going on now; null when today has no lessons. */
+  /** The clock (whole minutes) for today's lesson going on now; null when today has no lessons. */
   seconds: number | null,
 ) {
   return (weekday: WeekdayV3, current: boolean) => {
@@ -923,7 +919,7 @@ function dayPanelV3(
         {/* A day without school still shows its timetable, faded. */}
         {dayOff ? <DayOffV3 day={dayOff} today={isToday(weekday)} /> : null}
         <DayListV3
-          rows={rowsOf(item, weekday)}
+          rows={week[weekday - 1]!}
           now={isToday(weekday) && !dayOff ? seconds : null}
           label={`Aulas de ${day.long.toLowerCase()}`}
         />
@@ -932,21 +928,40 @@ function dayPanelV3(
   };
 }
 
+/** A drag's progress (1 a whole day forward, -1 back) and whether the finger is still on it. */
+type DayDragV3 = (progress: number, dragging: boolean) => void;
 /**
- * The phone's weekday chips: today and the days without school say so, and the blue pill sits on
- * the day shown (`pillAt`, 0 for Monday), following a drag.
+ * The chips' blue pill on the day shown (0 for Monday), following a drag from the day shown toward
+ * the one coming in, as far as the card has slid; it glides there on its own otherwise. The drag is
+ * its own state: each move of the finger draws the pill again, never the whole week.
  */
+function WeekPillV3({
+  shown,
+  follow,
+}: Readonly<{ shown: WeekdayV3; follow: RefObject<DayDragV3 | null> }>) {
+  const [drag, setDrag] = useState({ progress: 0, dragging: false });
+  useImperativeHandle(follow, () => (progress, dragging) => setDrag({ progress, dragging }), []);
+  const toward = wrapWeekdayV3(shown + (drag.progress > 0 ? 1 : -1));
+  const pillAt = shown - 1 + (toward - shown) * Math.min(1, Math.abs(drag.progress));
+  return (
+    <span
+      className={'pa3-week-pill' + (drag.dragging ? ' is-dragging' : '')}
+      style={{ '--pa3-week-at': pillAt } as CSSProperties}
+      aria-hidden="true"
+    />
+  );
+}
+
+/** The phone's weekday chips: today and the days without school say so; the pill on the day shown. */
 function WeekChipsV3({
   shown,
-  pillAt,
-  dragging,
+  follow,
   isToday,
   isOff,
   onPick,
 }: Readonly<{
   shown: WeekdayV3;
-  pillAt: number;
-  dragging: boolean;
+  follow: RefObject<DayDragV3 | null>;
   isToday: (weekday: number) => boolean;
   isOff: (weekday: number) => boolean;
   onPick: (weekday: WeekdayV3) => void;
@@ -958,11 +973,7 @@ function WeekChipsV3({
           <span key={day.weekday} />
         ))}
       </span>
-      <span
-        className={'pa3-week-pill' + (dragging ? ' is-dragging' : '')}
-        style={{ '--pa3-week-at': pillAt } as CSSProperties}
-        aria-hidden="true"
-      />
+      <WeekPillV3 shown={shown} follow={follow} />
       {DAYS.map((day) => {
         const today = isToday(day.weekday);
         const off = isOff(day.weekday);
@@ -1025,7 +1036,18 @@ export function ScheduleWeekV3({
   ticking?: boolean;
 }>) {
   const hasBells = !!classes?.some((item) => item.bells);
-  const clock = useSchoolClockV3(ticking && hasBells);
+  // After the calendar's last school day nothing counts down: the clock waits for midnight only.
+  const yearOver = !!schoolYear && schoolClockOfV1(portalNowV1()).date > schoolYear.lastDay;
+  const clock = useSchoolClockV3(ticking && hasBells && !yearOver);
+  const weekRows = useMemo(
+    () =>
+      new Map(
+        (classes ?? []).map(
+          (item) => [item, DAYS.map((day) => rowsOf(item, day.weekday))] as const,
+        ),
+      ),
+    [classes],
+  );
   const today = clock.date;
   const todayWeekday = weekdayOf(today);
   const schoolDay = todayWeekday >= 1 && todayWeekday <= 5;
@@ -1039,17 +1061,14 @@ export function ScheduleWeekV3({
     if (weekday !== shown) setSwipedSide(side);
     setPicked(weekday);
   };
-  // The chips' blue pill follows the day being dragged: from the day shown
-  // toward the one coming in, as far as the card has slid; it glides there on its own otherwise.
-  const [drag, setDrag] = useState({ progress: 0, dragging: false });
-  const toward = wrapWeekdayV3(shown + (drag.progress > 0 ? 1 : -1));
-  const pillAt = shown - 1 + (toward - shown) * Math.min(1, Math.abs(drag.progress));
+  // The chips' blue pill follows the day being dragged (WeekPillV3).
+  const follow = useRef<DayDragV3>(null);
   const offAt = (weekday: number) =>
     daysOff.find((day) => day.date === dateOfWeekday(today, weekday)) ?? null;
   const todayOff = schoolDay ? offAt(todayWeekday) : null;
   const isToday = (weekday: number) => schoolDay && weekday === todayWeekday;
   const lessonsToday = schoolDay && !todayOff && inSchoolYearV3(today, schoolYear);
-  const liveSeconds = lessonsToday ? clock.seconds : null;
+  const liveSeconds = lessonsToday ? Math.floor(clock.seconds / 60) * 60 : null;
   const latest = latestObservedV3(classes);
 
   return (
@@ -1066,13 +1085,13 @@ export function ScheduleWeekV3({
       ) : null}
       {classes && classes.length > 0 ? (
         <>
-          {/* Today without school: why (ADM calendar). Otherwise the lesson going on now. */}
-          {todayOff ? <DayOffV3 day={todayOff} today /> : null}
+          {/* The lesson going on now; a day without school says why in its own panel. */}
           {classes.map((item) =>
             item.bells ? (
               <NowCardV3
                 key={'now' + item.label}
                 item={item}
+                week={weekRows.get(item)!}
                 today={today}
                 schoolToday={lessonsToday}
                 daysOff={daysOff}
@@ -1086,8 +1105,7 @@ export function ScheduleWeekV3({
           {/* Phone: the day's lessons, one day at a time. */}
           <WeekChipsV3
             shown={shown}
-            pillAt={pillAt}
-            dragging={drag.dragging}
+            follow={follow}
             isToday={isToday}
             isOff={(weekday) => offAt(weekday) !== null}
             onPick={pick}
@@ -1103,8 +1121,8 @@ export function ScheduleWeekV3({
                   shown={shown}
                   swipedSide={swipedSide}
                   onChange={pick}
-                  onDrag={(progress, dragging) => setDrag({ progress, dragging })}
-                  panel={dayPanelV3(item, offAt, isToday, liveSeconds)}
+                  onDrag={(progress, dragging) => follow.current?.(progress, dragging)}
+                  panel={dayPanelV3(weekRows.get(item)!, offAt, isToday, liveSeconds)}
                 />
               </div>
 
@@ -1130,7 +1148,7 @@ export function ScheduleWeekV3({
                       </h3>
                       {dayOff ? <DayOffV3 day={dayOff} today={isToday(day.weekday)} /> : null}
                       <DayListV3
-                        rows={rowsOf(item, day.weekday)}
+                        rows={weekRows.get(item)![day.weekday - 1]!}
                         now={isToday(day.weekday) && !dayOff ? liveSeconds : null}
                         label={`Aulas de ${day.long.toLowerCase()}`}
                       />

@@ -2,16 +2,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   isStudentReportWorkbookV1,
+  readStudentReportV1,
   readStudentReportWorkbookV1,
   STUDENT_REPORT_HEADERS_V1,
-  reportClassKeyV1,
 } from '../../src/features/gradebook/import/student-report-reader-v1';
-import { classReferenceV1 } from '../../server/student-identity/reconciliation/prepare-v1';
+import { reportClassReferenceV1 } from '../../shared/student-identity/reconciliation-normalization-v1';
+import { REPORT_MAX_ROWS_V1 } from '../../shared/student-identity/reconciliation-v1';
 import type {
   SheetJs,
   Workbook,
   Worksheet,
 } from '../../src/features/gradebook/import/spreadsheet-recognizer';
+import { loadRealSheetJsV1 } from '../gradebook/fixtures/sheetjs-real-v1';
 
 const reader: SheetJs = {
   version: 'synthetic',
@@ -70,8 +72,10 @@ describe('leitor do Relatório Smecel V1', () => {
       '7A 2026 - MATUTINO',
     ]);
     const item = parsed.classes[0]!;
-    expect(item.key).toBe(classReferenceV1(item.classLabel, item.shift, item.stageLabel));
-    expect(reportClassKeyV1('7A 2026 - MATUTINO', item.stageLabel, 'MATUTINO')).toBe(item.key);
+    expect(item.key).toBe(reportClassReferenceV1(item.classLabel, item.shift, item.stageLabel));
+    expect(reportClassReferenceV1('7A 2026 - MATUTINO', 'MATUTINO', item.stageLabel)).toBe(
+      item.key,
+    );
   });
   it('extrai somente a allowlist, mantém tipos brutos e não deduz data pelo arquivo', () => {
     const parsed = readStudentReportWorkbookV1(workbook(), reader);
@@ -121,6 +125,26 @@ describe('leitor do Relatório Smecel V1', () => {
       'Conteúdo inválido na linha 2',
     );
   });
+  it('lê só uma linha além do limite: um relatório maior é recusado sem criar o resto', async () => {
+    const xlsx = await loadRealSheetJsV1();
+    const reportFile = (dataRows: number) => {
+      const sheet: Worksheet = { '!ref': `A1:A${dataRows + 1}`, A1: { t: 's', v: 'Coluna' } };
+      for (let row = 2; row <= dataRows + 1; row++) sheet[`A${row}`] = { t: 'n', v: row };
+      const book = { SheetNames: ['Relatório'], Sheets: { Relatório: sheet } };
+      return new File([xlsx.write(book, { type: 'array', bookType: 'xlsx' })], 'relatorio.xlsx');
+    };
+    const read = vi.fn(xlsx.read);
+    await expect(
+      readStudentReportV1(reportFile(REPORT_MAX_ROWS_V1 + 5), { ...xlsx, read }),
+    ).rejects.toThrow('Dimensões do relatório fora do limite permitido.');
+    const sheet = (read.mock.results[0]!.value as Workbook).Sheets.Relatório!;
+    expect(sheet[`A${REPORT_MAX_ROWS_V1 + 2}`]).toBeDefined();
+    expect(sheet[`A${REPORT_MAX_ROWS_V1 + 3}`]).toBeUndefined();
+    // No limite, a leitura passa das dimensões e segue para os cabeçalhos.
+    await expect(readStudentReportV1(reportFile(REPORT_MAX_ROWS_V1), xlsx)).rejects.toThrow(
+      'Colunas ausentes',
+    );
+  });
   it('identifica o relatório para impedir despacho como notas', () => {
     expect(isStudentReportWorkbookV1(workbook(), reader)).toBe(true);
     expect(
@@ -129,5 +153,16 @@ describe('leitor do Relatório Smecel V1', () => {
         reader,
       ),
     ).toBe(false);
+  });
+  it('identifica sem lançar quando um cabeçalho aparece duas vezes', () => {
+    const twoClasses: Workbook = {
+      SheetNames: ['Notas'],
+      Sheets: { Notas: { '!ref': 'A1:L2', A1: { v: 'Turma' }, B1: { v: 'Turma' } } },
+    };
+    expect(isStudentReportWorkbookV1(twoClasses, reader)).toBe(false);
+    const report = workbook();
+    report.Sheets.Relatório!.L1 = { v: 'Turma' };
+    expect(isStudentReportWorkbookV1(report, reader)).toBe(true);
+    expect(() => readStudentReportWorkbookV1(report, reader)).toThrow('Coluna repetida: Turma.');
   });
 });

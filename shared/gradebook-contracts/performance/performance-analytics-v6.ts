@@ -1,15 +1,17 @@
 import { z } from 'zod';
+import { INSTRUMENT_DESCRIPTION_MAX_CHARS_V9 } from '../imports/import-persistence-transport-v9';
 import { performanceLearningSchemaV1 } from './performance-learning-v1';
 import {
-  performanceRequestSchemaV2,
-  performanceResponseSchemaV2,
+  PERFORMANCE_LIMITS_V2,
+  performanceCountSchemaV2 as count,
+  performanceFailureSchemaV2,
+  performanceIdSchemaV2 as id,
+  performanceMatrixRequestSchemaV2,
+  performanceMatrixResponseSchemaV2 as matrix,
 } from './relational-performance-v2';
 
-const matrix = performanceResponseSchemaV2.options[2];
-const count = z.number().int().nonnegative().max(100_000);
 const finite = z.number().finite();
 const metric = finite.nullable();
-const id = z.number().int().positive().max(2_147_483_647);
 const term = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 const stats = z
   .object({ n: count, mean: metric, median: metric, deviation: metric, min: metric, max: metric })
@@ -87,7 +89,7 @@ export const performanceAnalyticsSummarySchemaV6 = z
 export type PerformanceAnalyticsSummaryV6 = z.infer<typeof performanceAnalyticsSummarySchemaV6>;
 export type PerformanceAnalyticsStatsV6 = z.infer<typeof stats>;
 
-export const performanceAnalyticsRequestSchemaV6 = performanceRequestSchemaV2.options[1]
+export const performanceAnalyticsRequestSchemaV6 = performanceMatrixRequestSchemaV2
   .pick({ year: true, classId: true, period: true })
   .extend({
     transportVersion: z.literal(6),
@@ -138,7 +140,7 @@ const instrument = z
     key: z.string().regex(/^\d+:[123]:\d+$/u),
     term,
     slot: z.number().int().min(1).max(20),
-    label: z.string().min(1).max(500),
+    label: z.string().min(1).max(INSTRUMENT_DESCRIPTION_MAX_CHARS_V9),
     maximumMilli: metric,
     stats,
     coverage,
@@ -201,7 +203,7 @@ const ready = z
     if (
       new Set(offerIds).size !== offerIds.length ||
       new Set(studentIds).size !== studentIds.length ||
-      offerIds.length * studentIds.length > 1000 ||
+      offerIds.length * studentIds.length > PERFORMANCE_LIMITS_V2.pairs ||
       value.summary.students !== studentIds.length ||
       value.classStudents < studentIds.length ||
       value.summary.readings !== offerIds.length * studentIds.length ||
@@ -284,9 +286,7 @@ const ready = z
         fail();
     }
   });
-const failure = performanceResponseSchemaV2.options[0]
-  .extend({ transportVersion: z.literal(6) })
-  .strict();
+const failure = performanceFailureSchemaV2.extend({ transportVersion: z.literal(6) }).strict();
 export const performanceAnalyticsResponseSchemaV6 = z.union([ready, failure]);
 export type PerformanceAnalyticsV6 = z.infer<typeof ready>;
 export type PerformanceAnalyticsResponseV6 = z.infer<typeof performanceAnalyticsResponseSchemaV6>;

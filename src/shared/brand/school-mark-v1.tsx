@@ -42,3 +42,11 @@ export function SchoolMarkV1({
     </span>
   );
 }
+
+/** The crest in the Centro's header and menus: 44 px, or 36 px when compact. */
+export function BrandMark({
+  compact = false,
+  pulse = false,
+}: Readonly<{ compact?: boolean; pulse?: boolean }>) {
+  return <SchoolMarkV1 size={compact ? 36 : 44} pulse={pulse} />;
+}

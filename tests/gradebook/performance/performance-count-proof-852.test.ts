@@ -113,14 +113,8 @@ function oracleDimension(
   const resolved = factsByTerm.flatMap((facts, index) =>
     facts.map((fact) => outcomes[index]!.coverage.resolvedSlots.includes(fact.slot)),
   );
-  const hasGain =
-    quantitative &&
-    outcomes.some(
-      (outcome) => outcome!.quantitativeConsideredMilli > outcome!.quantitativeOriginalMilli,
-    );
   // BN-DEC-042: a blank instrument was not done, so a dimension always has its value.
   const complete = resolved.every(Boolean);
-  void hasGain;
   const maxima = quantitative
     ? outcomes.map((outcome) => outcome!.quantitativeMaximumMilli)
     : factsByTerm.flat().map((fact) => fact.maximumMilli);

@@ -15,6 +15,7 @@ const failing = (state: string): StudentIncidentsClientV1 => ({
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   window.history.replaceState(null, '');
 });
 
@@ -83,5 +84,4 @@ it('keeps the item while the reader is on Ocorrências, and drops it once they l
   expect(menuItem()?.getAttribute('aria-current')).toBe('page');
   fireEvent.click(screen.getByRole('button', { name: /Notas/u }));
   await waitFor(() => expect(menuItem()).toBeNull());
-  vi.restoreAllMocks();
 });

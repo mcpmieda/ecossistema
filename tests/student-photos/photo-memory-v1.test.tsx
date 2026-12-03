@@ -240,23 +240,9 @@ it('asks ahead for the first rows of a list so they mount with their photos', as
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
 
-it('falls back to one read per student when the server has no joint read, and reads a given revision alone', async () => {
-  const fetcher = vi.fn(async (url: string, init?: RequestInit) =>
-    init?.method === 'POST' ? new Response('{}', { status: 404 }) : image(),
-  );
+it('reads an avatar of a given revision alone, not in the joint read', async () => {
+  const fetcher = vi.fn(async (_url: string) => image());
   vi.stubGlobal('fetch', fetcher);
-  const view = render(
-    <>
-      <LinkedStudentPhotoAvatarV1 subject={subject(8)} />
-      <LinkedStudentPhotoAvatarV1 subject={subject(9)} />
-    </>,
-  );
-  await waitFor(() => expect(images(view)).toHaveLength(2));
-  const urls = fetcher.mock.calls.map(([url]) => String(url));
-  expect(urls.filter((url) => url === PHOTO_AVATAR_BATCH_PATH_V1)).toHaveLength(1);
-  expect(urls.filter((url) => url.startsWith('/api/student-photos/admin/image?'))).toHaveLength(2);
-  view.unmount();
-  fetcher.mockClear();
   const revision = '90000000-0000-4000-8000-000000000001';
   const versioned = render(<LinkedStudentPhotoAvatarV1 subject={subject(8)} revision={revision} />);
   await waitFor(() => expect(images(versioned)).toHaveLength(1));

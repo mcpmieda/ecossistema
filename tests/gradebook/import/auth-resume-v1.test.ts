@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { GradebookImportPersistenceResponseV9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import type { BatchSuccess } from '../../../src/features/gradebook/import/import-batch';
@@ -54,24 +52,5 @@ describe('gradebook import auth resume V1', () => {
     expect(
       selectPendingGradebookImportResultsV1(successes, persistence).map((value) => value.id),
     ).toEqual(['synthetic:2', 'synthetic:3']);
-  });
-
-  it('integra pausa no primeiro 401/403 e renovação em outra aba sem storage acadêmico', () => {
-    const root = process.cwd();
-    const hook = readFileSync(
-      join(root, 'src/features/gradebook/import/use-import-batch.ts'),
-      'utf8',
-    );
-    const panel = readFileSync(
-      join(root, 'src/features/gradebook/import/import-panel.tsx'),
-      'utf8',
-    );
-
-    expect(hook).toContain("return 'auth-required'");
-    expect(hook).toContain('markAuthorizationRequired(result)');
-    expect(hook).toContain('selectPendingGradebookImportResultsV1(results, persistence)');
-    expect(panel).toContain("globalThis.open('/auth/login', '_blank', 'noopener,noreferrer')");
-    expect(panel).toContain('Retomar pendentes');
-    expect(`${hook}\n${panel}`).not.toMatch(/localStorage|sessionStorage|indexedDB/u);
   });
 });

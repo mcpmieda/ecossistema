@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
 import { enforceSchoolAccessV1 } from '../../../server/student-portal/policies/school-access-v1';
-import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
+import { initialPolicyDefaultsV1 } from './policy-defaults-fixture';
 import { sessionExpiryV1 } from '../../../server/student-portal/policies/calendar-v1';
 import { resolvePolicySnapshotRowsV1 } from '../../../server/student-portal/policies/policy-service-v1';
 

@@ -8,6 +8,7 @@ import type {
 import type { GradebookImportDiagnosticsAuditRequestV1 } from '../../../../shared/gradebook-contracts/imports/import-diagnostics-v1';
 import { isGradebookAcademicYearV2 } from '../../../../shared/gradebook-contracts/academic-year-v2';
 import {
+  failureMessage,
   importWorkbookBatch,
   validateBatchSize,
   type BatchFailureDetail,
@@ -31,9 +32,9 @@ import {
 } from './import-diagnostics-v1';
 import { persistGradebookImportDiagnosticsAuditV1 } from './import-diagnostics-client-v1';
 import { createFastTeacherSheetJsV1 } from './workbook-fast-read-v1';
+import { elapsedMs, nowMs } from './workbook-reader';
 import { gradebookSheetStudentNamesV1 } from './sheet-student-names-v1';
 import { persistGradebookCanonicalImportV9 } from './import-persistence-client-v9';
-import type { MasterRelationRecognitionV9 } from './master-relation-v9';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import {
   ImportTimingReportV1,
@@ -56,15 +57,7 @@ export type ImportPersistenceStateV9 =
       readonly kind?: 'validation' | 'runtime';
     };
 
-export type ImportFlowProgressStageV9 =
-  | 'preparing'
-  | 'recognizing'
-  | 'roster'
-  | 'grades'
-  | 'recovery'
-  | 'compacting'
-  | 'saving'
-  | 'completed';
+export type ImportFlowProgressStageV9 = 'preparing' | 'saving' | 'completed';
 
 export interface ImportFlowProgressV9 {
   readonly current: number;
@@ -198,6 +191,8 @@ function prepareLocalPersistenceV9(
         onWarning: (warning) => maximumWarnings.push(warning),
       });
     } catch (cause) {
+      // Measured before the return: base() reads it, and a finally would run only afterwards.
+      canonicalBuildMs = elapsedMs(canonicalStarted);
       if (blocking.length === 0) throw cause;
       return {
         ...base(),
@@ -205,9 +200,8 @@ function prepareLocalPersistenceV9(
         blockingCount: blocking.length,
         message: `${blocking.length} problema(s) impedem lançar qualquer turma desta planilha.`,
       };
-    } finally {
-      canonicalBuildMs = elapsedMs(canonicalStarted);
     }
+    canonicalBuildMs = elapsedMs(canonicalStarted);
     if (
       expectedTeacherYear !== undefined &&
       (expectedTeacherYear === null ||
@@ -232,29 +226,11 @@ function prepareLocalPersistenceV9(
   }
 }
 
-type SummaryWithRelationV9 = BatchSuccess['summary'] & {
-  readonly masterRelationV9?: MasterRelationRecognitionV9;
-};
-
 export const GRADEBOOK_IMPORT_FILE_CONCURRENCY_V1 = 4;
-
-function failureMessage(cause: unknown, fallback: string): string {
-  return cause instanceof Error ? cause.message : fallback;
-}
-
-function nowMs(): number {
-  return typeof globalThis.performance?.now === 'function'
-    ? globalThis.performance.now()
-    : Date.now();
-}
-
-function elapsedMs(startedAt: number): number {
-  return Math.round((nowMs() - startedAt) * 10) / 10;
-}
 
 // A property cannot be a type predicate target; callers read the summary as the relation one.
 export function isMasterRelationResult(result: BatchSuccess): boolean /* NOSONAR */ {
-  return Boolean((result.summary as SummaryWithRelationV9).masterRelationV9);
+  return Boolean(result.summary.masterRelationV9);
 }
 
 function blockTeacherFiles(
@@ -455,8 +431,6 @@ export function useImportBatch() {
       return {
         runOrdinal: runOrdinal.current || null,
         status: timingStatus.current,
-        discardedEvents: 0,
-        omittedResumes: 0,
         diagnosticFailures: collectorFailures.current + 1,
       };
     }
@@ -1302,7 +1276,6 @@ export function useImportBatch() {
           if (isCurrent(observation)) setProgress({ ...value, fileName: value.fileName });
         },
         {
-          captureValues: true,
           onFileTiming: (timing: ImportWorkbookFileTimingV1) => {
             if (isCurrent(observation))
               appendTiming(
@@ -1322,13 +1295,7 @@ export function useImportBatch() {
       observation.recognitionCallMs = elapsedMs(recognitionStartedAt);
       observation.recognitionFinishedAtMs = elapsedMs(observation.startedAt);
       // Recognition returns all positions in selection order, including failures.
-      try {
-        result.batch?.files
-          .slice(0, 50)
-          .forEach((file, index) => sourcePositions.current.set(file.id, index));
-      } catch {
-        collectorFailures.current++;
-      }
+      result.fileIds.slice(0, 50).forEach((id, index) => sourcePositions.current.set(id, index));
       setResults(result.successes);
       setFailures(result.failureDetails);
       setPersistence(

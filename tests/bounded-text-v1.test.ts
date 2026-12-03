@@ -13,6 +13,15 @@ describe('request bodies read with a limit (issue #1450, 102)', () => {
     });
   });
 
+  it('reads a missing body as empty text, and refuses a malformed declared size', async () => {
+    await expect(
+      readBoundedTextV1(new Request('https://admin.escolaieda.com/x', { method: 'POST' }), 100),
+    ).resolves.toEqual({ text: '', bytes: 0 });
+    await expect(
+      readBoundedTextV1(post('x', { 'content-length': '1e3' }), 100),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
   it('refuses a declared size over the limit before reading', async () => {
     await expect(
       readBoundedTextV1(post('x', { 'content-length': '999' }), 100),

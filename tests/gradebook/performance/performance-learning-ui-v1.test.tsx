@@ -2,12 +2,10 @@
 import { readFileSync } from 'node:fs';
 import { act, cleanup, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { PerformanceAnalyticsWorkspaceV6 } from '../../../src/features/gradebook/performance/performance-analytics-workspace-v6';
 import { learningFixtureV1 } from './learning-fixture-v1';
-import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -111,7 +109,9 @@ it('opens and closes quality on demand and exposes a focused information explana
   await user.tab({ shift: true });
   await user.tab();
   expect(document.activeElement).toBe(hint);
-  expect((await screen.findByRole('tooltip')).textContent).toContain('Não mede presença');
+  const tooltip = (await screen.findByRole('tooltip')).textContent;
+  expect(tooltip).toContain('A nota média de participação dada pelos professores.');
+  expect(tooltip).not.toContain('Não mede presença');
 });
 it('preserves DOM, search, focus and filter when the same scope revalidates', async () => {
   const model = props();
@@ -166,7 +166,7 @@ it('reads an empty period as not done: zero performance and the students under a
     }),
   ).toHaveLength(4);
 });
-it('keeps responsive width guards and removes entrance motion when reduced motion is requested', () => {
+it('keeps responsive width guards and reduced motion in the learning CSS', () => {
   const css = readFileSync(
     'src/features/gradebook/performance/performance-learning-v1.css',
     'utf8',
@@ -176,12 +176,6 @@ it('keeps responsive width guards and removes entrance motion when reduced motio
   expect(css).toContain('@container (max-width: 620px)');
   expect(css).toContain('prefers-reduced-motion: reduce');
   expect(css).toContain('animation: none');
-  expect(css).toContain('140ms');
-  const source = readFileSync(
-    'src/features/gradebook/performance/performance-analytics-workspace-v6.tsx',
-    'utf8',
-  );
-  expect(source).not.toMatch(/key=\{[^}]*readAt/);
 });
 it('opens the indicator list in a side panel over the page and closes it before the student detail', async () => {
   const model = props();

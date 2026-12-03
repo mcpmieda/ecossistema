@@ -86,9 +86,6 @@ describe('parallel recovery, corrected by BN-DEC-035', () => {
         const recorded = calculate(term, 2000, null, 8000, value - 2000);
         expect(recorded.parallelApplicable).toBe(true);
         expect(recorded.rawMilli).toBe(value - 2000 + 8000);
-        expect(recorded.warnings.map((warning) => warning.code)).not.toContain(
-          'parallel-present-when-not-applicable',
-        );
       }
     },
   );
@@ -149,9 +146,7 @@ describe('parallel recovery, corrected by BN-DEC-035', () => {
     );
     const result = resolveSimplifiedTermV1({ term: 1, instruments });
     expect(result.parallelApplicable).toBe(true);
-    expect(result.warnings.map((warning) => warning.code)).toContain(
-      'quantitative-maximum-mismatch',
-    );
+    expect(result.quantitativeMaximumMilli).toBe(10_000);
   });
 
   it('still refuses missing structural assessment definitions', () => {

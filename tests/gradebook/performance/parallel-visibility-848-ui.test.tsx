@@ -2,7 +2,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { Drawer } from '@heroui/react';
 import { PerformanceStudentDetailV2 } from '../../../src/features/gradebook/performance/performance-student-detail-v2';
 import { GradeValue } from '../../../src/features/gradebook/performance/performance-display-v2';
@@ -12,9 +12,8 @@ import {
   AcademicStudentReaderPostgresV1,
   academicToSelfV1,
 } from '../../../server/student-portal/academic/academic-reader-v1';
-import { SYNTHETIC_SELF_V1 } from '../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_SELF_V1 } from '../../student-portal/fixtures/contracts-fixtures-v1';
 import { selfResponseV1 } from '../../../shared/student-portal-contracts/self-v1';
-import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 import {
   PARALLEL_ACCOUNT_848,
   PARALLEL_VERSION_848,
@@ -22,7 +21,6 @@ import {
   type ParallelOptions848,
 } from './parallel-visibility-fixture-848';
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -45,11 +43,7 @@ function drawer(options: ParallelOptions848) {
 /** The student's own view: open the subject from the Boletim and read its activities. */
 async function portal(options: ParallelOptions848) {
   const fixture = parallelFixture848(options);
-  const reader = new AcademicStudentReaderPostgresV1({
-    async unsafe() {
-      throw new Error('unexpected-query');
-    },
-  });
+  const reader = new AcademicStudentReaderPostgresV1();
   const source = reader.projectPreparedSourceV2(
     fixture.link,
     PARALLEL_VERSION_848,
@@ -61,7 +55,7 @@ async function portal(options: ParallelOptions848) {
   });
   // The workspace restores Boletim/Disciplina from history; start every case on the Boletim.
   window.history.replaceState(null, '', window.location.href);
-  const view = render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+  const view = render(<StudentPortalWorkspaceV1 data={data} />);
   const user = userEvent.setup();
   await user.click(await screen.findByRole('option', { name: /COMPONENTE SINTETICO/u }));
   // The fixture's PARA belongs to the 2nd trimester.

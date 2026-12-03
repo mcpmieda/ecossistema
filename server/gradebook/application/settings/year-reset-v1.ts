@@ -44,12 +44,9 @@ const RESET_TABLES_V1 = [
   'conselho_idempotencia',
   'conselho_votacao',
   'conselho_sessao',
-  'importacao_diagnostico_tratamento',
-  'nota_historico',
   'nota',
   'fechamento_historico',
   'fechamento',
-  'instrumento_historico',
   'instrumento',
   'vinculo_historico',
   'vinculo',
@@ -107,15 +104,12 @@ async function loadCounts(
        (SELECT count(*)::integer FROM gradebook.fechamento f JOIN gradebook.oferta o ON o.id=f.oferta_id,y WHERE o.ano=y.ano) AS closures,
        (SELECT count(*)::integer FROM gradebook.importacao i,y WHERE i.ano=y.ano) AS imports,
        (SELECT count(*)::integer FROM gradebook.importacao_diagnostico d,y WHERE d.ano=y.ano) AS diagnostics,
-       (SELECT count(*)::integer FROM gradebook.importacao_diagnostico_tratamento t,y WHERE t.ano=y.ano) AS audit_trail,
        ((SELECT count(*) FROM gradebook.conselho_decisao c JOIN gradebook.aluno a ON a.id=c.aluno_id,y WHERE a.ano=y.ano)
         +(SELECT count(*) FROM gradebook.conselho_sessao c,y WHERE c.ano=y.ano)
         +(SELECT count(*) FROM gradebook.conselho_idempotencia c,y WHERE c.ano=y.ano)
         +(SELECT count(*) FROM gradebook.conselho_votacao c,y WHERE c.ano=y.ano))::integer AS council,
        ((SELECT count(*) FROM gradebook.conselho_anterior_historico h JOIN gradebook.aluno a ON a.id=h.aluno_id,y WHERE a.ano=y.ano)
         +(SELECT count(*) FROM gradebook.fechamento_historico h JOIN gradebook.oferta o ON o.id=h.oferta_id,y WHERE o.ano=y.ano)
-        +(SELECT count(*) FROM gradebook.instrumento_historico h JOIN gradebook.instrumento i ON i.id=h.instrumento_id JOIN gradebook.oferta o ON o.id=i.oferta_id,y WHERE o.ano=y.ano)
-        +(SELECT count(*) FROM gradebook.nota_historico h JOIN gradebook.instrumento i ON i.id=h.instrumento_id JOIN gradebook.oferta o ON o.id=i.oferta_id,y WHERE o.ano=y.ano)
         +(SELECT count(*) FROM gradebook.vinculo_historico h JOIN gradebook.turma t ON t.id=h.turma_id,y WHERE t.ano=y.ano))::integer AS histories`,
     [year],
   );
@@ -139,7 +133,6 @@ async function loadCounts(
     closures: integer(row.closures),
     imports: integer(row.imports),
     diagnostics: integer(row.diagnostics),
-    auditTrail: integer(row.audit_trail),
     council: integer(row.council),
     histories: integer(row.histories),
     reconciliation: integer(row.reconciliation),
@@ -209,20 +202,15 @@ async function removeYear(database: GradebookPostgresTransactionV1, year: number
     'conselho_idempotencia',
     'conselho_votacao',
     'conselho_sessao',
-    'importacao_diagnostico_tratamento',
   ] as const) {
     await run(`DELETE FROM gradebook.${table} WHERE ano=$1`);
   }
-  await run(`DELETE FROM gradebook.nota_historico h USING gradebook.instrumento i,gradebook.oferta o
-    WHERE i.id=h.instrumento_id AND o.id=i.oferta_id AND o.ano=$1`);
   await run(`DELETE FROM gradebook.nota n USING gradebook.instrumento i,gradebook.oferta o
     WHERE i.id=n.instrumento_id AND o.id=i.oferta_id AND o.ano=$1`);
   await run(`DELETE FROM gradebook.fechamento_historico h USING gradebook.oferta o
     WHERE o.id=h.oferta_id AND o.ano=$1`);
   await run(`DELETE FROM gradebook.fechamento f USING gradebook.oferta o
     WHERE o.id=f.oferta_id AND o.ano=$1`);
-  await run(`DELETE FROM gradebook.instrumento_historico h USING gradebook.instrumento i,gradebook.oferta o
-    WHERE i.id=h.instrumento_id AND o.id=i.oferta_id AND o.ano=$1`);
   await run(`DELETE FROM gradebook.instrumento i USING gradebook.oferta o
     WHERE o.id=i.oferta_id AND o.ano=$1`);
   await run(`DELETE FROM gradebook.vinculo_historico h USING gradebook.turma t

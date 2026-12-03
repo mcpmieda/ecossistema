@@ -1,8 +1,10 @@
 import { photoFallbackHueV1 } from '../../../shared/student-photos/crop-v1';
 import { z } from 'zod';
 import type { RuntimeEnv } from '../../env';
+import type { AccessArea } from '../../../shared/platform-contract';
+import { centroFetchAllowedV1 } from '../../http/security';
 import { verifiedPagesContextV1 } from '../../student-portal/admin-client/pages-context-v1';
-import { PHOTO_AREAS_V1 } from '../photo-areas-v1';
+import { PHOTO_AREAS_V1, PHOTO_VIEW_AREAS_V1 } from '../photo-areas-v1';
 import { studentUidV1 } from '../../../shared/student-identity/student-identity-v1';
 import {
   photoWriteContextV1,
@@ -24,7 +26,7 @@ import { PhotoCatalogRepositoryV1 } from '../catalog-repository-v1';
 import { createPhotoRuntimeServiceV1 } from '../runtime-service-v1';
 import type { StudentWebpCodecV1 } from '../webp-codec-v1';
 import { servePhotoAdminV1 } from './admin-v1';
-import { PhotoStorageV1 } from '../storage-v1';
+import { readOnlyPhotoStorageV1 } from '../storage-v1';
 import { readAvatarBatchV1 } from '../avatar-batch-service-v1';
 import {
   PHOTO_AVATAR_BATCH_PATH_V1,
@@ -64,19 +66,14 @@ class AccessDenied extends Error {
     super('photo-access-denied');
   }
 }
+/** An image is a plain same-origin GET (its query names the photo); the rest are Centro API POSTs,
+ * here without the environment limit of the other Centro routes. */
 function requestAllowed(request: Request, env: RuntimeEnv, image: boolean) {
-  const url = new URL(request.url);
-  if (url.origin !== env.OFFICIAL_ORIGIN || url.hash || url.username || url.password) return false;
-  const host = request.headers.get('host');
-  if (host && host.toLowerCase() !== url.host.toLowerCase()) return false;
-  if (request.headers.has('x-forwarded-host') || request.headers.has('x-original-url'))
-    return false;
-  const site = request.headers.get('sec-fetch-site');
-  if (site !== null && site !== 'same-origin' && site !== 'none') return false;
+  if (!centroFetchAllowedV1(request, env)) return false;
   if (image) return request.method === 'GET';
   return (
     request.method === 'POST' &&
-    !url.search &&
+    !new URL(request.url).search &&
     request.headers.get('origin') === env.OFFICIAL_ORIGIN &&
     request.headers.get('x-student-photo-request') === '1'
   );
@@ -120,14 +117,19 @@ async function mayWriteV1(
   );
 }
 
+/** The image and the avatars are read with the view areas; the rest keep the photo areas. */
+const areasForV1 = (path: string) =>
+  path === paths.image || path === paths.avatars ? PHOTO_VIEW_AREAS_V1 : PHOTO_AREAS_V1;
+
 /** The signed-in reader of the Pages session; a missing or refused one is denied (401 or 403). */
 async function requirePagesContextV1(
   request: Request,
   env: RuntimeEnv,
   write: boolean,
   traceId: string,
+  areas: readonly AccessArea[] = PHOTO_AREAS_V1,
 ) {
-  const context = await verifiedPagesContextV1(request, env, write, traceId, PHOTO_AREAS_V1);
+  const context = await verifiedPagesContextV1(request, env, write, traceId, areas);
   if (typeof context === 'string')
     throw new AccessDenied(context === 'unauthenticated' ? 401 : 403);
   return context;
@@ -146,14 +148,9 @@ async function serveAvatarBatchV1(
   const batch = photoAvatarBatchRequestV1.parse(await readPhotoJsonV1(request, request.signal));
   // Read-only transport: any upload or removal attempted through it is refused. Bytes are kept in the
   // Worker's own cache by SHA-256, as in the Portal; each read is still authorized.
-  const storage = new PhotoStorageV1(
-    env.PHOTO_STORAGE_SERVICE_KEY,
-    async () => {
-      throw new PhotoWriteErrorV1('invalid');
-    },
-    fetch,
-    (globalThis as { caches?: { default?: Cache } }).caches?.default,
-  );
+  const storage = readOnlyPhotoStorageV1(env.PHOTO_STORAGE_SERVICE_KEY, async () => {
+    throw new PhotoWriteErrorV1('invalid');
+  });
   const images = await readAvatarBatchV1(
     batch.subjects,
     {
@@ -161,7 +158,13 @@ async function serveAvatarBatchV1(
       read: (asset, signal) => storage.read(asset, signal),
       authorize: async () => {
         request.signal.throwIfAborted();
-        const current = await requirePagesContextV1(request, env, false, traceId);
+        const current = await requirePagesContextV1(
+          request,
+          env,
+          false,
+          traceId,
+          PHOTO_VIEW_AREAS_V1,
+        );
         if (
           current.actorId.toLowerCase() !== initial.actorId.toLowerCase() ||
           current.tenantId !== initial.tenantId
@@ -266,16 +269,16 @@ export async function servePhotoRuntimeV1(
     return json({ state: 'not-found', traceId }, 404);
   if (!requestAllowed(request, env, image)) return json({ state: 'forbidden', traceId }, 403);
   const write = editPath || path === paths.open || path === paths.recover;
+  const areas = areasForV1(path);
   let connection: Awaited<ReturnType<typeof openPhotoDatabaseV1>> | undefined;
   try {
     // Authenticate before opening a database connection or receiving any image bytes.
-    const initial = await requirePagesContextV1(request, env, write, traceId);
+    const initial = await requirePagesContextV1(request, env, write, traceId, areas);
     request.signal.throwIfAborted();
     connection = await openPhotoDatabaseV1(env);
     const repository = new PhotoCatalogRepositoryV1(connection.database);
     if (editPath)
       return await servePhotoAdminV1(request, env, {
-        enabled: true,
         resolveSubject: async (_admin, subject, signal) => {
           signal.throwIfAborted();
           return repository.resolve(subject);
@@ -296,7 +299,7 @@ export async function servePhotoRuntimeV1(
     });
     const authorize = async (candidate: PhotoWriteContextV1) => {
       request.signal.throwIfAborted();
-      const current = await requirePagesContextV1(request, env, write, traceId);
+      const current = await requirePagesContextV1(request, env, write, traceId, areas);
       if (
         current.actorId.toLowerCase() !== context.actorId ||
         current.tenantId !== initial.tenantId ||

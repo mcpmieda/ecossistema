@@ -2,11 +2,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SystemHealthHistoryPanelV1 } from '../../src/platform/system-health-history-panel-v1';
-import { setupOperationsDomV1 } from '../student-portal/ui/overview/dom-v1';
 import { historyFixtureV1, historyPointV1, HISTORY_NOW_V1 } from './history-fixtures-v1';
 let fetcher: ReturnType<typeof vi.fn<typeof fetch>>;
 beforeEach(() => {
-  setupOperationsDomV1();
   vi.spyOn(Date, 'now').mockReturnValue(HISTORY_NOW_V1);
   fetcher = vi.fn<typeof fetch>(async () => Response.json(historyFixtureV1()));
   vi.stubGlobal('fetch', fetcher);
@@ -16,15 +14,12 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+/** The panel reads as soon as its tab is shown (ENX-221). */
 function open(onDenied = vi.fn()) {
-  const view = render(<SystemHealthHistoryPanelV1 onDenied={onDenied} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Ver histórico' }));
-  return view;
+  return render(<SystemHealthHistoryPanelV1 onDenied={onDenied} />);
 }
-it('reads only when requested, renders aggregates and aborts when closed', async () => {
-  render(<SystemHealthHistoryPanelV1 onDenied={vi.fn()} />);
-  expect(fetcher).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Ver histórico' }));
+it('reads when shown, renders aggregates and clears when the page hides', async () => {
+  open();
   expect(await screen.findByText('10 ms')).toBeTruthy();
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(fetcher.mock.calls[0]?.[1]).toMatchObject({
@@ -33,7 +28,7 @@ it('reads only when requested, renders aggregates and aborts when closed', async
     cache: 'no-store',
     redirect: 'error',
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Fechar histórico' }));
+  fireEvent(window, new Event('pagehide'));
   expect(screen.queryByText('10 ms')).toBeNull();
 });
 it.each([401, 403])(

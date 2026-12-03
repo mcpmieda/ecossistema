@@ -1,6 +1,8 @@
 import { Alert, Button } from '@heroui/react';
 import { useEffect, useMemo, type ReactNode } from 'react';
-import { PortalClientErrorV1, type PortalFetchV1 } from '../../student-portal/shared/transport-v1';
+import { areaWriteAllowedV1 } from '../../../../shared/platform-contract';
+import type { PortalClientErrorV1, PortalFetchV1 } from '../../student-portal/shared/transport-v1';
+import { requestOperationalWorkspaceV2 } from '../../gradebook/operational-workspace/operational-workspace-client-v2';
 import {
   createPortalAdminReadClientV2,
   createPortalClassCatalogV2,
@@ -86,36 +88,18 @@ export function usePanelClientsV1(
 ) {
   return useMemo(() => {
     const send = authorizationAwareFetchV1(onLost, fetcher);
-    const catalog = createPortalClassCatalogV2();
     return {
       client: createPortalAdminClientV1({ fetch: send, respectRetryAfter: true }),
       reconciliation: createReconciliationClientV1({ fetch: send, respectRetryAfter: true }),
       reader: createPortalAdminReadClientV2({ fetch: send, respectRetryAfter: true }),
-      catalog: (async (...args: Parameters<typeof catalog>) => {
-        try {
-          return await catalog(...args);
-        } catch (error) {
-          if (
-            !args[2]?.aborted &&
-            error instanceof PortalClientErrorV1 &&
-            error.state === 'forbidden'
-          )
-            onLost(error);
-          throw error;
-        }
-      }) as typeof catalog,
+      catalog: createPortalClassCatalogV2((input, signal) =>
+        requestOperationalWorkspaceV2(input, signal, send),
+      ),
     };
   }, [fetcher, onLost]);
 }
 
-/**
- * The administrator writes; so does a person given the area (#1513). A settings reader without
- * write is read-only.
- */
+/** The administrator writes; so does a person given the area (#1513). Same rule as the server. */
 export function panelCanWriteV1(identity: PortalAdminIdentityV1): boolean {
-  return (
-    identity.capabilities.includes('platform.settings.write') ||
-    (identity.capabilities.includes('area.painel-do-aluno') &&
-      !identity.capabilities.includes('platform.settings.read'))
-  );
+  return areaWriteAllowedV1(identity.capabilities, ['painel-do-aluno']);
 }

@@ -13,7 +13,10 @@ export type CollectorConsumptionV1 = {
 };
 
 /** SQL is fixed and parameterized. Credentials/connections remain server-owned.
- * Device/grant rows are locked only for the final state change, never for Graph I/O. */
+ * Device/grant rows are locked only for the final state change, never for Graph I/O.
+ * A challenge is deleted when consumed: without its row the nonce is unusable, and a concurrent
+ * consumer waits for the row lock and then finds nothing. `consumed_at IS NULL` still guards the
+ * rows the previous server marked consumed instead of deleting (until they expire). */
 export class CollectorAuthorizationStoreV1 {
   constructor(private readonly sql: CollectorSqlV1) {}
 
@@ -80,8 +83,8 @@ export class CollectorAuthorizationStoreV1 {
           AND EXISTS(SELECT 1 FROM collector_auth.pairings p WHERE p.device_id=d.id AND p.state='completed' AND p.claimed_at IS NOT NULL)
         FOR UPDATE OF d, g
       ), consumed AS (
-        UPDATE collector_auth.challenges c SET consumed_at = clock_timestamp()
-        FROM active a WHERE c.device_id = a.id AND c.nonce_hash = $6
+        DELETE FROM collector_auth.challenges c
+        USING active a WHERE c.device_id = a.id AND c.nonce_hash = $6
           AND c.generation = $2 AND c.key_thumbprint = $5
           AND c.consumed_at IS NULL AND c.issued_at <= clock_timestamp()
           AND c.expires_at > clock_timestamp()
@@ -128,10 +131,6 @@ export class CollectorAuthorizationStoreV1 {
     );
   }
 
-  async ownedDevice(deviceId: string, tenantId: string, actorId: string): Promise<boolean> {
-    return (await this.ownedKey(deviceId, tenantId, actorId)) !== null;
-  }
-
   async ownedKey(deviceId: string, tenantId: string, actorId: string): Promise<string | null> {
     const rows = await this.sql.query<{ key_thumbprint: string }>(
       `SELECT d.key_thumbprint FROM collector_auth.devices d
@@ -158,7 +157,7 @@ export class CollectorAuthorizationStoreV1 {
       WHERE d.id=$1 AND d.generation=$2 AND d.tenant_id=$3 AND d.actor_id=$4 AND d.key_thumbprint=$5
         AND g.tenant_id=d.tenant_id AND g.actor_id=d.actor_id AND g.client_id=$7 FOR UPDATE OF d,g
       ), consumed AS (
-      UPDATE collector_auth.challenges c SET consumed_at=clock_timestamp() FROM active a
+      DELETE FROM collector_auth.challenges c USING active a
       WHERE c.device_id=a.id AND c.nonce_hash=$6 AND c.generation=$2 AND c.key_thumbprint=$5
         AND c.consumed_at IS NULL AND c.issued_at<=clock_timestamp() AND c.expires_at>clock_timestamp() RETURNING a.id,a.grant_id
       ), revoked AS (

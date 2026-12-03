@@ -1,8 +1,10 @@
+import path from 'node:path';
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import {
   diagnoseCloudflarePortalDeployV1,
   diagnoseCloudflarePortalHyperdriveV1,
+  parseArgsV1,
   probeCloudflareCapabilitiesV1,
 } from '../scripts/cloudflare-operator-v1';
 
@@ -266,6 +268,63 @@ describe('Cloudflare read-only operator', () => {
     expect(JSON.stringify(result)).not.toContain('database.private.example');
     expect(JSON.stringify(result)).not.toContain('student_portal_app');
     expect(JSON.stringify(result)).not.toContain('never-output');
+  });
+
+  it('reports a probe that answered without proving access as inconclusive', async () => {
+    const fetcher = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/workers/scripts')) return new Response('', { status: 404 });
+      if (url.includes('/pages/projects')) return new Response('not-json', { status: 200 });
+      if (url.includes('/hyperdrive/configs')) return new Response('', { status: 400 });
+      if (url.includes('/zones?')) {
+        const response = new Response('denied', { status: 403 });
+        vi.spyOn(response.body!, 'cancel').mockRejectedValue(new Error('cancel failed'));
+        return response;
+      }
+      return json({ data: { viewer: { accounts: [] } } });
+    });
+    const result = await probeCloudflareCapabilitiesV1({
+      accountId: ACCOUNT,
+      token: 'synthetic',
+      tokenKind: 'deploy',
+      fetcher,
+      now: NOW,
+    });
+    expect(result.capabilities.map(({ id, state }) => [id, state])).toEqual([
+      ['workers.scripts.read', 'inconclusive'],
+      ['pages.projects.read', 'inconclusive'],
+      ['hyperdrive.configs.read', 'inconclusive'],
+      ['zones.read', 'permission-required'],
+      ['analytics.workers.read', 'accessible'],
+    ]);
+  });
+
+  it('parses the command line strictly, with capabilities as the default operation', () => {
+    expect(parseArgsV1(['--token-kind', 'deploy', '--output', './cloudflare-deploy.json'])).toEqual(
+      {
+        tokenKind: 'deploy',
+        output: path.resolve(process.env.RUNNER_TEMP ?? process.cwd(), 'cloudflare-deploy.json'),
+        operation: 'capabilities',
+      },
+    );
+    for (const output of [
+      '../cloudflare-deploy.json',
+      '/etc/cloudflare-deploy.json',
+      'sub/cloudflare-deploy.json',
+      './out.json',
+    ])
+      expect(() => parseArgsV1(['--token-kind', 'deploy', '--output', output])).toThrow(
+        '--output must be a known report file in the runner temp folder',
+      );
+    expect(() => parseArgsV1(['--operation', 'capabilities', '--token-kind', 'deploy'])).toThrow(
+      'Expected --token-kind <deploy|hyperdrive> and --output <path>',
+    );
+    expect(() =>
+      parseArgsV1(['--output', '--operation', 'capabilities', '--token-kind', 'deploy']),
+    ).toThrow();
+    expect(() =>
+      parseArgsV1(['--operation', 'portal-deploy', '--token-kind', 'hyperdrive', '--output', 'x']),
+    ).toThrow('portal-deploy requires deploy token');
   });
 
   it('distinguishes a missing fixed Portal resource without treating it as a permission request', async () => {

@@ -9,8 +9,7 @@ import {
 } from '../../shared/health-review-v1';
 import { HealthOnDemandPanelV1 } from './system-health-on-demand-v1';
 const guidance: Record<string, string> = {
-  maintenance:
-    'Houve atenção na manutenção. Consulte os horários no Histórico e confira as publicações aguardando.',
+  maintenance: 'Houve atenção na manutenção. Consulte os horários no Histórico.',
   server:
     'Houve respostas com falha. Confira Entrada e carregamento e compare os horários com o Histórico.',
   limits:
@@ -129,7 +128,6 @@ export function SystemHealthReviewPanelV1({ onDenied }: Readonly<{ onDenied: () 
     <HealthOnDemandPanelV1
       title="Resumo das últimas 24 horas"
       description="Janelas concluídas · histórico e operações · cobertura parcial"
-      openLabel="Ver resumo"
       refreshLabel="Atualizar resumo"
       route={HEALTH_REVIEW_ROUTE_V1}
       bytes={HEALTH_REVIEW_BYTES_V1}

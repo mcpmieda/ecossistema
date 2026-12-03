@@ -15,6 +15,7 @@ import { History, KeyRound, Pencil, Trash2 } from 'lucide-react';
 import { ACCESS_AREAS, type AccessArea } from '../../shared/platform-contract';
 import {
   ACCESS_PATH_V1,
+  ACCOUNT_EMAIL_PATTERN_V1,
   type AccessFailureStateV1,
   type AccessGrantChangeRequestV1,
   type AccessGrantChangeViewV1,
@@ -28,7 +29,6 @@ type StateV1 =
   | { status: 'error' }
   | { status: 'ready'; grants: AccessGrantViewV1[]; history: AccessGrantChangeViewV1[] };
 
-const EMAIL_V1 = /^[^\s@]{1,64}@[^\s@]{1,255}$/u;
 const areaLabel = (area: AccessArea) => ACCESS_AREAS.find((item) => item.id === area)?.label;
 type AccessClientStateV1 = AccessFailureStateV1 | 'session-ended';
 const FAILURE_TEXT_V1: Record<AccessClientStateV1, string> = {
@@ -158,7 +158,7 @@ export function AccessGrantsSettingV1() {
           className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            if (EMAIL_V1.test(normalized) && areas.length > 0)
+            if (ACCOUNT_EMAIL_PATTERN_V1.test(normalized) && areas.length > 0)
               void save(
                 normalized,
                 areas,
@@ -207,7 +207,9 @@ export function AccessGrantsSettingV1() {
               type="submit"
               variant="primary"
               isPending={saving === normalized}
-              isDisabled={!EMAIL_V1.test(normalized) || areas.length === 0 || saving !== null}
+              isDisabled={
+                !ACCOUNT_EMAIL_PATTERN_V1.test(normalized) || areas.length === 0 || saving !== null
+              }
             >
               Salvar acesso
             </Button>

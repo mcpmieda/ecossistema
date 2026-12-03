@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
+  installCurrentGradebookSchemaV1,
   installResetSchemaFixtureV1,
   installReconciliationSchemaFixtureV1,
+  pgliteGradebookSqlV1,
 } from '../../student-portal/year-reset/schema-fixture';
 import {
   createGradebookPostgresDatabaseFromSqlV1,
   type GradebookPostgresDatabaseV1,
-  type GradebookPostgresSqlV1,
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { createGradebookImportService } from '../../../server/gradebook/application/import/import-service';
 import type {
@@ -89,21 +90,7 @@ function notes(t1: 'numeric' | 'blank' | 'deleted'): GradebookNotesImportRequest
 
 beforeAll(async () => {
   pg = new PGlite();
-  await pg.exec(file('gradebook-simplified/0001_current_schema.sql'));
-  await pg.exec(
-    'CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE gradebook_app NOLOGIN NOSUPERUSER NOBYPASSRLS;',
-  );
-  for (const n of [
-    '0003_council_session_v3.sql',
-    '0004_council_v3_least_privilege.sql',
-    '0005_relational_bulletin_snapshot_v2.sql',
-    '0006_import_diagnostic_treatment_v1.sql',
-    '0007_multiyear_rr_v1.sql',
-    '0008_year_reset_acl_v1.sql',
-    '0009_granular_observations_names_v1.sql',
-    '0021_vinculo_fora_da_relacao_v1.sql',
-  ])
-    await pg.exec(file('gradebook-simplified/' + n));
+  await installCurrentGradebookSchemaV1(pg);
   await installResetSchemaFixtureV1(pg);
   await installReconciliationSchemaFixtureV1(pg);
   for (const n of [
@@ -114,20 +101,7 @@ beforeAll(async () => {
     '0012_granular_observations_names_v1.sql',
   ])
     await pg.exec(file('student-portal/' + n));
-  const run = async (
-    client: Pick<PGlite, 'query'>,
-    query: string,
-    values: readonly unknown[] = [],
-  ) => {
-    const value = await client.query<Record<string, unknown>>(query, [...values]);
-    return Object.assign(value.rows, { count: value.affectedRows ?? value.rows.length });
-  };
-  const sql: GradebookPostgresSqlV1 = {
-    unsafe: (q, v) => run(pg, q, v),
-    begin: (cb) => pg.transaction((tx) => cb({ unsafe: (q, v) => run(tx, q, v) })),
-    end: () => pg.close(),
-  };
-  database = createGradebookPostgresDatabaseFromSqlV1(sql);
+  database = createGradebookPostgresDatabaseFromSqlV1(pgliteGradebookSqlV1(pg));
   expect((await createGradebookImportService(database).execute(relation)).state).toBe('applied');
 }, 30000);
 
@@ -210,16 +184,11 @@ it('uses the latest snapshot as current state without note/instrument delta hist
   expect(
     (await pg.query('SELECT count(*)::integer AS n FROM gradebook.instrumento_historico')).rows,
   ).toEqual([{ n: 0 }]);
-});
-
-it('keeps observed blank only for an instrument that remains active', async () => {
-  const rows = (
-    await pg.query(`
-    SELECT i.trimestre,i.slot,n.valor
-    FROM gradebook.instrumento i
-    JOIN gradebook.nota n ON n.instrumento_id=i.id
-    WHERE i.slot=11 ORDER BY i.trimestre
-  `)
-  ).rows;
-  expect(rows).toEqual([{ trimestre: 2, slot: 11, valor: null }]);
+  // Observed blank survives only where the instrument remains active (term 2).
+  expect(
+    (
+      await pg.query(`SELECT i.trimestre,i.slot,n.valor FROM gradebook.instrumento i
+      JOIN gradebook.nota n ON n.instrumento_id=i.id WHERE i.slot=11 ORDER BY i.trimestre`)
+    ).rows,
+  ).toEqual([{ trimestre: 2, slot: 11, valor: null }]);
 });

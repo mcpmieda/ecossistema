@@ -1,5 +1,7 @@
 -- #855: one-time audited cleanup of completed 2026 qualitative definitions.
 -- T3 is intentionally excluded because it is still in progress.
+-- Teacher names replaced by synthetic labels on 29/11/2026 (audit SEG-011, owner decision D04); the
+-- production ledger keeps the statement as applied.
 BEGIN;
 
 CREATE TEMP TABLE qualitative_correction_855_v1 (
@@ -18,19 +20,19 @@ CREATE TEMP TABLE qualitative_correction_855_v1 (
 INSERT INTO qualitative_correction_855_v1
   (professor,turma,disciplina,trimestre,slot,expected_max,expected_description,next_max,next_description,action)
 VALUES
-  ('CLEBER','6A','ÉTICA',2,12,3000,'2ª ATIVIDADE',6000,'2ª ATIVIDADE','maximum'),
-  ('LURMÁRIA','6B','RELIGIÃO',1,16,NULL,'EX',NULL,NULL,'suppress'),
-  ('LURMÁRIA','6D','RELIGIÃO',1,16,1000,'EX',NULL,NULL,'suppress'),
-  ('LURMÁRIA','6D','RELIGIÃO',2,15,500,'EX',NULL,NULL,'suppress'),
-  ('LURMÁRIA','7A','RELIGIÃO',1,16,NULL,'EX.P',NULL,NULL,'suppress'),
-  ('LURMÁRIA','7B','RELIGIÃO',1,16,NULL,'EX',NULL,NULL,'suppress'),
-  ('LURMÁRIA','7C','RELIGIÃO',2,14,4500,'P.D.',NULL,NULL,'suppress'),
-  ('LURMÁRIA','7D','RELIGIÃO',1,15,1000,'EX.',NULL,NULL,'suppress'),
-  ('LURMÁRIA','7D','RELIGIÃO',2,15,NULL,'EX.',NULL,NULL,'suppress'),
-  ('LURMÁRIA','8A','RELIGIÃO',1,15,4500,'P.D.',NULL,NULL,'suppress'),
-  ('LURMÁRIA','8B','RELIGIÃO',1,15,4500,'P.D',NULL,NULL,'suppress'),
-  ('LURMÁRIA','8B','RELIGIÃO',1,16,1000,'EX',NULL,NULL,'suppress'),
-  ('EDILMA','8C','CIÊNCIAS',1,13,3000,'II ATIV',NULL,NULL,'suppress');
+  ('PROFESSOR_A','6A','ÉTICA',2,12,3000,'2ª ATIVIDADE',6000,'2ª ATIVIDADE','maximum'),
+  ('PROFESSOR_B','6B','RELIGIÃO',1,16,NULL,'EX',NULL,NULL,'suppress'),
+  ('PROFESSOR_B','6D','RELIGIÃO',1,16,1000,'EX',NULL,NULL,'suppress'),
+  ('PROFESSOR_B','6D','RELIGIÃO',2,15,500,'EX',NULL,NULL,'suppress'),
+  ('PROFESSOR_B','7A','RELIGIÃO',1,16,NULL,'EX.P',NULL,NULL,'suppress'),
+  ('PROFESSOR_B','7B','RELIGIÃO',1,16,NULL,'EX',NULL,NULL,'suppress'),
+  ('PROFESSOR_B','7C','RELIGIÃO',2,14,4500,'P.D.',NULL,NULL,'suppress'),
+  ('PROFESSOR_B','7D','RELIGIÃO',1,15,1000,'EX.',NULL,NULL,'suppress'),
+  ('PROFESSOR_B','7D','RELIGIÃO',2,15,NULL,'EX.',NULL,NULL,'suppress'),
+  ('PROFESSOR_B','8A','RELIGIÃO',1,15,4500,'P.D.',NULL,NULL,'suppress'),
+  ('PROFESSOR_B','8B','RELIGIÃO',1,15,4500,'P.D',NULL,NULL,'suppress'),
+  ('PROFESSOR_B','8B','RELIGIÃO',1,16,1000,'EX',NULL,NULL,'suppress'),
+  ('PROFESSOR_C','8C','CIÊNCIAS',1,13,3000,'II ATIV',NULL,NULL,'suppress');
 
 CREATE TEMP TABLE qualitative_correction_855_resolved ON COMMIT DROP AS
 SELECT
@@ -152,7 +154,7 @@ BEGIN
   -- transaction has just proved and corrected. Treatment history is separate.
   DELETE FROM gradebook.importacao_diagnostico
   WHERE ano=2026
-    AND arquivo='NOTAS CLEBER 2026.xlsb'
+    AND arquivo='NOTAS PROFESSOR_A 2026.xlsb'
     AND turma_codigo='6A'
     AND disciplina='ÉTICA'
     AND periodo='2º trimestre'

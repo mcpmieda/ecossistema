@@ -1,12 +1,10 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { OverviewClassesV1 } from '../../../../src/features/student-portal-admin/overview/overview-classes-v1';
 import { StudentAccountsV1 } from '../../../../src/features/student-portal-admin/accounts/student-accounts-v1';
-import { setupOperationsDomV1 } from './dom-v1';
 import { accountsMockV1 } from '../accounts/fixtures-v1';
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

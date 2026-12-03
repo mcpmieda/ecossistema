@@ -5,7 +5,6 @@ import { useAccountQrHandoffV1 } from '../../../src/features/student-portal-admi
 import type { AccountQrResultV1 } from '../../../src/features/student-portal-admin/accounts/account-mutation-v1';
 import type { QrArtifactV1 } from '../../../src/features/student-portal-admin/credentials/qr-values-v1';
 import { qrPrintCardsV1, qrPrintIdV1 } from '../qr-print/fixtures-v1';
-import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
 
 const renderer = vi.hoisted(() => ({ render: vi.fn() }));
 vi.mock('../../../src/features/student-portal-admin/credentials/qr-artifacts-v1', () => ({
@@ -30,7 +29,6 @@ function Mounted() {
   return handoff.dialog;
 }
 beforeEach(() => {
-  setupOperationsDomV1();
   renderer.render.mockReset().mockResolvedValue(artifact());
 });
 afterEach(() => {

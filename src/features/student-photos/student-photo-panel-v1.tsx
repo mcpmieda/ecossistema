@@ -33,8 +33,6 @@ interface Confirmation {
   command: PhotoWriteCommandV1;
   approval: PhotoPreviewApprovalV1 | null;
   source: PhotoByteImagesV1;
-  portraitUrl?: string;
-  avatarUrl?: string;
 }
 interface StudentPhotoPanelPropsV1 {
   subject: PhotoAdminSubjectV1;
@@ -42,20 +40,20 @@ interface StudentPhotoPanelPropsV1 {
   showAvatar?: boolean;
 }
 function dispose(value: Confirmation | null) {
-  if (!value) return;
-  clearPhotoBytesV1(value.source);
-  if (value.portraitUrl) URL.revokeObjectURL(value.portraitUrl);
-  if (value.avatarUrl) URL.revokeObjectURL(value.avatarUrl);
+  if (value) clearPhotoBytesV1(value.source);
 }
 /** Opening the record never shows a write failure nobody asked for. */
 const READ_FAILED_V1 = 'Não foi possível carregar a foto agora.';
-function messageFor(error: unknown) {
+function messageFor(error: unknown, kind: 'replace' | 'avatar') {
   if (error instanceof PhotoAdminClientErrorV1) {
     if (error.code === 'forbidden') return 'Sua permissão não permite alterar esta foto.';
     if (error.code === 'unauthenticated')
       return 'Sua sessão precisa ser renovada para alterar a foto.';
+    // Adjusting the avatar has no width choice.
     if (error.code === 'too-large')
-      return 'O WebP final ficou grande demais. Escolha 600 px ou outra qualidade no editor.';
+      return kind === 'avatar'
+        ? 'O WebP final ficou grande demais. Escolha outra qualidade no editor.'
+        : 'O WebP final ficou grande demais. Escolha 600 px ou outra qualidade no editor.';
     if (error.code === 'conflict' || error.code === 'busy')
       return 'A foto mudou ou existe uma operação pendente. Atualize os dados antes de continuar.';
   }
@@ -154,6 +152,17 @@ function PhotoPanelSessionV1({
     setCanWrite(result.canWrite && allowedByParent);
     return result.catalog;
   }
+  /** Once the server answered a write, a failed re-read is a read failure, never "not saved". */
+  async function reread(signal: AbortSignal) {
+    try {
+      return await refresh(signal);
+    } catch (error) {
+      if (signal.aborted) throw error;
+      setReadFailed(true);
+      setMessage(READ_FAILED_V1);
+      return null;
+    }
+  }
   useEffect(() => {
     const controller = new AbortController();
     active.current = controller;
@@ -192,7 +201,7 @@ function PhotoPanelSessionV1({
       await operation(signal);
     } catch (error) {
       if (signal.aborted) return;
-      setMessage(messageFor(error));
+      setMessage(messageFor(error, kind));
       // "Atualize os dados antes de continuar" needs the button that re-reads them.
       if (
         error instanceof PhotoAdminClientErrorV1 &&
@@ -244,12 +253,14 @@ function PhotoPanelSessionV1({
     void run(async (signal) => {
       if (!catalog) return;
       setEditing(false);
-      setInitialPhoto(draft.portrait.blob);
+      if (draft.portrait) setInitialPhoto(draft.portrait.blob);
       const source: PhotoByteImagesV1 = { portrait: null, avatar: null };
       let candidate: Confirmation | null = null;
       try {
         const [portraitBuffer, avatarBuffer] = await Promise.all([
-          kind === 'replace' ? draft.portrait.blob.arrayBuffer() : Promise.resolve(null),
+          kind === 'replace' && draft.portrait
+            ? draft.portrait.blob.arrayBuffer()
+            : Promise.resolve(null),
           draft.avatar.blob.arrayBuffer(),
         ]);
         source.portrait = portraitBuffer ? new Uint8Array(portraitBuffer) : null;
@@ -269,14 +280,6 @@ function PhotoPanelSessionV1({
         try {
           signal.throwIfAborted();
           candidate = { command, approval: result.approval, source };
-          if (result.images.portrait)
-            candidate.portraitUrl = URL.createObjectURL(
-              new Blob([new Uint8Array(result.images.portrait).buffer], { type: 'image/webp' }),
-            );
-          if (result.images.avatar)
-            candidate.avatarUrl = URL.createObjectURL(
-              new Blob([new Uint8Array(result.images.avatar).buffer], { type: 'image/webp' }),
-            );
           // The crop itself is the decision: save without a second dialog.
           discard();
           ownedConfirmation.current = candidate;
@@ -287,7 +290,14 @@ function PhotoPanelSessionV1({
       } catch (error) {
         if (candidate !== ownedConfirmation.current) dispose(candidate);
         clearPhotoBytesV1(source);
-        if (!signal.aborted) setEditing(true);
+        if (!signal.aborted) {
+          // Stale data: the editor closes so the message and "Tentar de novo" are reachable.
+          const stale =
+            error instanceof PhotoAdminClientErrorV1 &&
+            (error.code === 'conflict' || error.code === 'busy');
+          setEditing(!stale);
+          if (stale) setInitialPhoto(undefined);
+        }
         throw error;
       }
     });
@@ -301,17 +311,18 @@ function PhotoPanelSessionV1({
       signal,
     );
     if (result.state === 'pending') {
+      await reread(signal);
       setMessage(
         'O envio ainda não foi confirmado. Use “Concluir operação” para terminar sem duplicar a foto.',
       );
-      await refresh(signal);
       return;
     }
     discard();
     setRemoving(false);
     setEditing(false);
     setInitialPhoto(undefined);
-    const current = await refresh(signal);
+    const current = await reread(signal);
+    if (!current) return;
     announcePhotoChangeV1(subject, current);
     setMessage(
       result.cleanupPending
@@ -432,14 +443,10 @@ function PhotoPanelSessionV1({
               isDisabled={busy}
               onPress={() =>
                 void run(async (signal) => {
-                  try {
-                    await refresh(signal);
-                  } catch {
-                    if (!signal.aborted) {
-                      setReadFailed(true);
-                      setMessage(READ_FAILED_V1);
-                    }
-                  }
+                  const current = await reread(signal);
+                  // A write whose re-read failed was never announced to the other views.
+                  if (current && current.revision !== catalog?.revision)
+                    announcePhotoChangeV1(subject, current);
                 })
               }
             >
@@ -462,11 +469,10 @@ function PhotoPanelSessionV1({
             </p>
           }
         >
-          {kind === 'avatar' ? (
-            <p>Este ajuste altera somente o avatar; a foto principal será preservada.</p>
-          ) : null}
           <Editor
             ownerKey={subjectKey + ':' + kind}
+            mode={kind}
+            failure={message || undefined}
             initialPhoto={initialPhoto}
             onCancel={() => {
               setEditing(false);

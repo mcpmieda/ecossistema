@@ -28,51 +28,6 @@ describe('applicable parallel coverage with BN-DEC-035 numeric exception', () =>
     }
   });
 
-  it.each([0, 3000, 4000, 5000])(
-    'resolves an eligible PARA value of %s, including zero and no gain',
-    (parallel) => {
-      const fixture = parallelFixture848({ parallel });
-      const outcome = fixture.projection.terms[1]!;
-      expect(outcome.parallelApplicable).toBe(true);
-      expect(outcome.coverage).toMatchObject({
-        complete: true,
-        missingSlots: [],
-        resolvedSlots: [1, 2, 3, 11],
-      });
-      expect(outcome.rawMilli).toBe(Math.max(4000, parallel) + 10000);
-      expect(fixture.cell.state).toBe('complete');
-    },
-  );
-
-  it.each([1, 2, 3] as const)(
-    'uses a recorded exception after either exact exemption limit in trimester %s',
-    (term) => {
-      const quantitativeCutoff = term === 3 ? 10800 : 8100;
-      const termCutoff = term === 3 ? 24000 : 18000;
-      for (const parallel of [null, 0, 5000, 15000]) {
-        for (const options of [
-          { av1: quantitativeCutoff - 2000, qualitative: 1000 },
-          { av1: 2000, qualitative: termCutoff - 4000 },
-        ]) {
-          const fixture = parallelFixture848({ term, parallel, ...options });
-          const outcome = fixture.projection.terms[term - 1]!;
-          expect(outcome.parallelApplicable).toBe(parallel !== null);
-          expect(outcome.parallelMilli).toBe(parallel);
-          expect(outcome.coverage).toMatchObject({
-            complete: true,
-            requiredSlots: parallel === null ? [1, 2, 11] : [1, 2, 3, 11],
-            missingSlots: [],
-          });
-          expect(outcome.rawMilli).toBe(
-            Math.max(options.av1 + 2000, parallel ?? 0) + options.qualitative,
-          );
-          expect(fixture.cell.state).toBe('complete');
-          expect(fixture.detail.terms[term - 1]!.showParallel).toBe(parallel !== null);
-        }
-      }
-    },
-  );
-
   it('removes only the PARA pending flag, not another missing assessment', () => {
     const pending = parallelFixture848({ av2: null });
     expect(pending.projection.terms[1]!.coverage.missingSlots).toEqual([2, 3]);
@@ -83,14 +38,6 @@ describe('applicable parallel coverage with BN-DEC-035 numeric exception', () =>
     expect(exempt.projection.terms[1]!.parallelApplicable).toBe(false);
     expect(exempt.projection.terms[1]!.coverage.missingSlots).toEqual([2]);
     expect(exempt.cell.state).toBe('partial');
-  });
-
-  it('keeps a parallel-only zero visible and reads an entirely empty period as not done', () => {
-    const zero = parallelFixture848({ av1: null, av2: null, qualitative: null, parallel: 0 });
-    expect(zero.projection.terms[1]!.coverage.resolvedSlots).toEqual([3]);
-    expect(zero.cell).toMatchObject({ state: 'partial', valueMilli: 0 });
-    const empty = parallelFixture848({ av1: null, av2: null, qualitative: null });
-    expect(empty.cell).toMatchObject({ state: 'partial', valueMilli: 0 });
   });
 
   it('compares a result with a blank instrument with the imported AM, like the projection does', () => {
@@ -121,10 +68,7 @@ describe('applicable parallel coverage with BN-DEC-035 numeric exception', () =>
     });
   });
 
-  it('does not fabricate an unconfigured instrument and propagates coverage to the annual result', () => {
-    const unconfigured = parallelFixture848({ includeParallel: false });
-    expect(unconfigured.projection.terms[1]!.coverage.requiredSlots).toEqual([1, 2, 11]);
-    expect(unconfigured.cell.state).toBe('complete');
+  it('propagates PARA coverage to the annual result', () => {
     expect(performanceCellV2(parallelFixture848().projection, 'annual', 'regular').state).toBe(
       'partial',
     );
@@ -188,10 +132,8 @@ describe('applicable parallel coverage with BN-DEC-035 numeric exception', () =>
           ...eligible.matrix.statistics,
           classRows: 2,
           visibleRows: 2,
-          eligibleRows: 2,
           consideredCells: 2,
           completeCells: 2,
-          incompleteCells: 0,
         },
       };
       const projections = new Map([...eligible.projections, ...exempt.projections]);

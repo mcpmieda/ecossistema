@@ -28,6 +28,7 @@ import {
 } from '../../shared/platform-groups-v1';
 import { failureTextV1, GroupsClientErrorV1, requestGroupsV1 } from './groups-client-v1';
 import { formatDate } from './presentation';
+import { NoticeV1 } from './groups-setting-v1';
 
 const STATUS_LABELS_V1: Record<GroupRuleStatusV1, string> = {
   PENDENTE_CARGO: 'Sem cargo',
@@ -68,18 +69,6 @@ const emptyDraftV1 = (cargo = ''): DraftV1 => ({
   active: true,
   note: '',
 });
-
-function NoticeV1({ notice }: Readonly<{ notice: Notice }>) {
-  if (!notice) return null;
-  return (
-    <Alert status={notice.tone}>
-      <Alert.Indicator />
-      <Alert.Content>
-        <Alert.Title>{notice.text}</Alert.Title>
-      </Alert.Content>
-    </Alert>
-  );
-}
 
 type DataV1 = { rules: GroupRuleV1[]; people: GroupRulePersonV1[]; log: GroupFlowLogV1[] };
 

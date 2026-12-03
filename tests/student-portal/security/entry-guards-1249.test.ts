@@ -45,12 +45,12 @@ describe('bounded cookie input before database entry', () => {
     for (const path of [
       '/api/student/session',
       '/api/student/me',
-      '/api/student/live',
+      '/api/student/live?purpose=security&accountId=50000000-0000-4000-8000-000000000002',
       '/api/student/photo',
       '/api/student/photo/content?v=50000000-0000-4000-8000-000000000001',
     ]) {
       const response = await servePortalSelfV1(
-        request(path, value, path.endsWith('/live') ? { headers: { upgrade: 'websocket' } } : {}),
+        request(path, value, path.includes('/live?') ? { headers: { upgrade: 'websocket' } } : {}),
         env,
       );
       expect(response.status).toBe(401);

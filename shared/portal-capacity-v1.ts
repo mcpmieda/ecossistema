@@ -1,7 +1,7 @@
 import { z } from 'zod';
+import { sampleIsFreshV1 } from './system-health-v1';
 
 export const CAPACITY_CACHE_MS_V1 = 60_000;
-const CAPACITY_FRESH_MS_V1 = 120_000;
 export const CAPACITY_BODY_BYTES_V1 = 2_048;
 export const CAPACITY_ROUTE_V1 = '/api/platform/system-health/capacity';
 const connections = z.number().int().min(0).max(1_000_000);
@@ -49,11 +49,11 @@ export function emptyPortalCapacityV1(
     metrics: null,
   };
 }
+/** The same freshness as every Saúde sample; `maxAge` defaults to theirs. */
 export function capacitySampleFreshV1(
   sample: PortalCapacitySampleV1,
   now: number,
-  maxAge = CAPACITY_FRESH_MS_V1,
+  maxAge?: number,
 ): boolean {
-  const age = now - Date.parse(sample.observedAt);
-  return Number.isFinite(age) && age >= -5_000 && age <= maxAge;
+  return sampleIsFreshV1(sample.observedAt, now, maxAge);
 }

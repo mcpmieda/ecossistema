@@ -1,18 +1,8 @@
-import { memo, Suspense, useEffect, useState } from 'react';
-import {
-  Alert,
-  Button,
-  Card,
-  Chip,
-  Label,
-  ListBox,
-  Select,
-  Skeleton,
-  Spinner,
-  Surface,
-} from '@heroui/react';
+import { memo, Suspense, useEffect, useMemo, useState } from 'react';
+import { Alert, Button, Card, Chip, Label, ListBox, Select, Spinner, Surface } from '@heroui/react';
 import { Clock3 } from 'lucide-react';
 import { normalizePlatformRoute, type PlatformRoute } from '../../shared/platform-contract';
+import { usePlatformCapabilitiesV1 } from './capabilities-context-v1';
 import { preloadedSectionV1, usePreloadedSectionsV1 } from '../shared/ui/preloaded-section-v1';
 import { NotesPage } from './notes-page';
 import { AreaErrorBoundaryV1 } from '../shared/ui/area-error-boundary-v1';
@@ -25,13 +15,21 @@ const StudentPortalAdminPage = preloadedSectionV1(() =>
     (module) => module.StudentPortalAdminPage,
   ),
 );
-const ROUTE_PAGES_V1 = [StudentPortalAdminPage, SystemHealthPage];
+const LibraryPage = preloadedSectionV1(() =>
+  import('../features/library/library-page').then((module) => module.LibraryPage),
+);
+const ROUTE_PAGES_V1 = [
+  [StudentPortalAdminPage, 'area.painel-do-aluno'],
+  [SystemHealthPage, 'area.saude'],
+  [LibraryPage, 'area.biblioteca'],
+] as const;
 // The page in the address is needed as soon as the session is confirmed: ask for it at once,
 // while the session is still being checked.
 if (typeof window !== 'undefined') {
   const opened = normalizePlatformRoute(window.location.hash.replace(/^#\/?/u, ''));
   if (opened === 'painel-do-aluno') StudentPortalAdminPage.preload();
   if (opened === 'operacao') SystemHealthPage.preload();
+  if (opened === 'biblioteca') LibraryPage.preload();
 }
 import { formatDate, PageHeader } from './presentation';
 import { AccessGrantsSettingV1 } from './access-grants-setting-v1';
@@ -244,9 +242,7 @@ function SettingsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Governança"
         title="Configurações"
-        titleInBar
         description="Ano letivo, duração da sessão, acessos e grupos do Centro."
       />
 
@@ -276,11 +272,21 @@ function SettingsPage() {
  */
 export const PageContent = memo(function PageContent({
   route,
+  section = '',
 }: Readonly<{
   route: PlatformRoute;
   section?: string;
 }>) {
-  usePreloadedSectionsV1(ROUTE_PAGES_V1);
+  const capabilities = usePlatformCapabilitiesV1();
+  // Only the pages this person may open come down while the browser is idle.
+  const preloadable = useMemo(
+    () =>
+      ROUTE_PAGES_V1.filter(
+        ([, capability]) => capabilities === null || capabilities.includes(capability),
+      ).map(([page]) => page),
+    [capabilities],
+  );
+  usePreloadedSectionsV1(preloadable);
   switch (route) {
     case 'painel-do-aluno':
       return (
@@ -304,6 +310,14 @@ export const PageContent = memo(function PageContent({
           </Suspense>
         </AreaErrorBoundaryV1>
       );
+    case 'biblioteca':
+      return (
+        <AreaErrorBoundaryV1 key="biblioteca" label="Biblioteca">
+          <Suspense fallback={<output className="block">Carregando Biblioteca…</output>}>
+            <LibraryPage section={section} />
+          </Suspense>
+        </AreaErrorBoundaryV1>
+      );
     case 'configuracoes':
       return (
         <AreaErrorBoundaryV1 key="configuracoes" label="Configurações">
@@ -311,45 +325,7 @@ export const PageContent = memo(function PageContent({
         </AreaErrorBoundaryV1>
       );
     default:
-      return (
-        <AreaErrorBoundaryV1 key="banco-de-notas" label="Banco de notas">
-          <NotesPage />
-        </AreaErrorBoundaryV1>
-      );
+      // The Banco keeps its own boundary (BN-CARGA/BN-TELA), which never reloads by itself.
+      return <NotesPage />;
   }
 });
-
-export function LoadingWorkspace() {
-  return (
-    <Surface
-      variant="default"
-      className="platform-card-surface platform-loading-panel rounded-3xl p-5 sm:p-7"
-      role="status"
-      aria-label="Carregando dados institucionais"
-    >
-      <div className="flex flex-col items-center py-8 text-center">
-        <div className="loading-orbit">
-          <Spinner color="accent" size="lg" />
-        </div>
-        <Chip color="accent" variant="soft" size="sm" className="mt-5">
-          Preparando o Centro
-        </Chip>
-        <h2 className="mt-4 text-2xl font-semibold tracking-[-0.04em]">
-          Carregando dados institucionais
-        </h2>
-        <p className="mt-2 max-w-md text-sm leading-6 text-muted">
-          O shell já está disponível enquanto o snapshot autorizado é preparado.
-        </p>
-      </div>
-      <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(280px,.55fr)]">
-        <Skeleton className="stagger-item min-h-64 rounded-3xl" />
-        <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
-          <Skeleton className="stagger-item h-24 rounded-3xl" />
-          <Skeleton className="stagger-item h-24 rounded-3xl" />
-          <Skeleton className="stagger-item h-24 rounded-3xl" />
-        </div>
-      </div>
-      <Skeleton className="stagger-item mt-4 h-60 rounded-3xl" />
-    </Surface>
-  );
-}

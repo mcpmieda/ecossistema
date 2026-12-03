@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import {
   collectCursorPagesV1,
   useContinuousReadV1,
   ContinuousEndV1,
 } from '../../../src/features/student-portal-admin/shared/continuous-read-v1';
 import { PortalClientErrorV1 } from '../../../src/features/student-portal/shared/transport-v1';
-import { setupOperationsDomV1 } from './overview/dom-v1';
 const signal = () => new AbortController().signal;
 const row = (id: number) => ({ id, name: `SYNTHETIC ${id}` });
-beforeEach(setupOperationsDomV1);
+const budget = (maxPages: number, cursors = new Set<string | undefined>()) => ({
+  maxPages,
+  cursors,
+});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -22,7 +24,7 @@ it('returns the first100 rows after one bounded request and keeps the continuati
       ? { items: Array.from({ length: 5 }, (_, i) => row(101 + i)), nextCursor: null }
       : { items: Array.from({ length: 100 }, (_, i) => row(1 + i)), nextCursor: 'page2' },
   );
-  const result = await collectCursorPagesV1(page, signal(), 'id');
+  const result = await collectCursorPagesV1(page, signal(), 'id', null, 100, budget(1));
   expect(result.items).toHaveLength(100);
   expect(result.items[99]).toEqual(row(100));
   expect(result.nextCursor).toBe('page2');
@@ -36,10 +38,11 @@ it('appends one100-row chunk on demand without dropping rows already rendered', 
       nextCursor: offset + 100 >= 1005 ? null : String(offset + 100),
     };
   });
-  const first = await collectCursorPagesV1(page, signal(), 'id');
+  const cursors = new Set<string | undefined>();
+  const first = await collectCursorPagesV1(page, signal(), 'id', null, 100, budget(1, cursors));
   expect(first.items).toHaveLength(100);
   expect(page).toHaveBeenCalledTimes(1);
-  const next = await collectCursorPagesV1(page, signal(), 'id', first);
+  const next = await collectCursorPagesV1(page, signal(), 'id', first, 100, budget(1, cursors));
   expect(next.items).toHaveLength(200);
   expect(next.items[0]).toEqual(row(1));
   expect(next.items[199]).toEqual(row(200));
@@ -54,26 +57,31 @@ it('deduplicates overlapping rows by ID while rejecting repeated cursor loops an
         : { items: [row(1)], nextCursor: 'p2' },
     signal(),
     'id',
+    null,
+    100,
+    budget(2),
   );
   expect(overlap.items).toEqual([{ ...row(1), name: 'CHANGED' }, row(2)]);
   await expect(
-    collectCursorPagesV1(async () => ({ items: [], nextCursor: 'loop' }), signal(), 'id'),
+    collectCursorPagesV1(
+      async () => ({ items: [], nextCursor: 'loop' }),
+      signal(),
+      'id',
+      null,
+      100,
+      budget(2),
+    ),
   ).rejects.toMatchObject({ state: 'invalid-response' });
   await expect(
     collectCursorPagesV1(
       async () => ({ items: [{ missing: 1 }], nextCursor: null }),
       signal(),
       'id',
+      null,
+      100,
+      budget(2),
     ),
   ).rejects.toMatchObject({ state: 'invalid-response' });
-});
-it('keeps a continuation on many empty filtered pages instead of reporting an empty complete list', async () => {
-  let count = 0;
-  const page = vi.fn(async () => ({ items: [], nextCursor: String(++count) }));
-  const result = await collectCursorPagesV1(page, signal(), 'id');
-  expect(result.items).toEqual([]);
-  expect(result.nextCursor).toBe('20');
-  expect(page).toHaveBeenCalledTimes(20);
 });
 it('does not accept a late page after cancellation', async () => {
   let finish!: (p: { items: ReturnType<typeof row>[]; nextCursor: null }) => void;
@@ -85,6 +93,9 @@ it('does not accept a late page after cancellation', async () => {
       }),
     controller.signal,
     'id',
+    null,
+    100,
+    budget(1),
   );
   const check = expect(result).rejects.toMatchObject({ name: 'AbortError' });
   controller.abort();

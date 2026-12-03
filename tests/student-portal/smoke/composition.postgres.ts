@@ -10,10 +10,17 @@ import postgres from 'postgres';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { beforeAll, afterAll, expect, it } from 'vitest';
 import { adminResponseV1 } from '../../../shared/student-portal-contracts/admin-v1';
+import { adminReadResponseV2 } from '../../../shared/student-portal-contracts/admin-read-v2';
 import {
   challengeResponseV1,
   sessionResponseV1,
 } from '../../../shared/student-portal-contracts/auth-v1';
+
+// The production Worker's date and flags (audit MAN-087).
+const PORTAL_CONFIG_V1 = JSON.parse(readFileSync('wrangler.student-portal.jsonc', 'utf8')) as {
+  compatibility_date: string;
+  compatibility_flags: string[];
+};
 
 const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
 if (
@@ -115,8 +122,8 @@ beforeAll(async () => {
           name: 'portal',
           modules: true,
           script: readFileSync(join(directory, 'index.js'), 'utf8'),
-          compatibilityDate: '2026-09-11',
-          compatibilityFlags: ['nodejs_compat'],
+          compatibilityDate: PORTAL_CONFIG_V1.compatibility_date,
+          compatibilityFlags: PORTAL_CONFIG_V1.compatibility_flags,
           hyperdrives: { PORTAL_DB: restricted.toString() },
           bindings: {
             PORTAL_ENVIRONMENT: 'production',
@@ -154,8 +161,8 @@ beforeAll(async () => {
           name: 'caller',
           modules: true,
           script: readFileSync(join(directory, 'caller-worker.js'), 'utf8'),
-          compatibilityDate: '2026-09-11',
-          compatibilityFlags: ['nodejs_compat'],
+          compatibilityDate: PORTAL_CONFIG_V1.compatibility_date,
+          compatibilityFlags: PORTAL_CONFIG_V1.compatibility_flags,
           serviceBindings: {
             SELF: { name: 'portal', entrypoint: 'PortalSelfEntrypoint' },
             ADMIN: { name: 'portal', entrypoint: 'PortalAdminEntrypoint' },
@@ -242,8 +249,15 @@ it('uses real sealed ADM identity, named RPC and restricted Hyperdrive for the c
       })
     ).state,
   ).toBe('committed');
-  const accounts = await query('accounts');
-  if (accounts.state !== 'accounts') throw new Error('synthetic-accounts-state');
+  const listed = await call('/api/student-portal/admin/query', {
+    contractVersion: 2,
+    operation: 'accounts-read',
+    scope,
+    page: { limit: 100 },
+  });
+  expect(listed.status).toBe(200);
+  const accounts = adminReadResponseV2.parse(await listed.json());
+  if (accounts.state !== 'accounts-read') throw new Error('synthetic-accounts-state');
   const qr = await command({
     operation: 'qr-batch',
     classId: 970001,

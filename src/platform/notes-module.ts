@@ -30,6 +30,8 @@ const notesHref = platformHref('banco-de-notas');
 const notesAreaHref = (area: string): string => `${notesHref}?area=${encodeURIComponent(area)}`;
 /** The Conciliação, a tab of the Importação. */
 export const reconciliationHrefV1 = notesAreaHref('reconciliation');
+/** The Auditoria, linked from each imported file's problems. */
+export const auditHrefV1 = notesAreaHref('audit');
 
 /** In the order of the tabs: Desempenho first and Auditoria beside Configurações. */
 export const notesSections: NotesSection[] = [
@@ -58,7 +60,7 @@ export const notesSections: NotesSection[] = [
     id: 'audit',
     label: 'Auditoria',
     description: 'Revisar ocorrências, reconciliações, histórico e resoluções.',
-    href: notesAreaHref('audit'),
+    href: auditHrefV1,
     searchTerms: 'auditoria ocorrência reconciliação resolução divergência histórico',
   },
   {
@@ -91,21 +93,4 @@ export function notesSectionCapabilityV1(sectionId: string): PlatformCapability 
     return 'area.importacao';
   if (sectionId === 'reconciliation') return 'area.painel-do-aluno';
   return sectionId === 'settings' ? 'gradebook.persistence.admin' : 'area.desempenho';
-}
-
-/**
- * The Banco de notas as this person may open it (#1513): its capabilities say which of its areas
- * (Banco de notas, Importação) and whether its year settings show. Nothing without either area.
- */
-export function withNotesAccessV1(
-  modules: CoreModuleContract[],
-  capabilities: readonly PlatformCapability[],
-): CoreModuleContract[] {
-  const existing = modules.filter((module) => module.route !== notesModule.route);
-  const granted = notesModule.capabilities.filter((capability) =>
-    capabilities.includes(capability),
-  );
-  return granted.some((capability) => capability.startsWith('area.'))
-    ? [...existing, { ...notesModule, capabilities: granted }]
-    : existing;
 }

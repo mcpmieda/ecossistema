@@ -8,6 +8,47 @@ import {
   analyticsPeriodV6 as period,
 } from './analytics-format-v6';
 
+/** Breaks at the last space that fits; a word wider than the column is split where it overflows. */
+export function wrapPdfTextV1(
+  content: string,
+  width: number,
+  measure: (text: string) => number,
+): string[] {
+  const result: string[] = [];
+  let current = '';
+  for (const char of content) {
+    if (current && measure(current + char) > width) {
+      current = breakPdfLineV1(current, char, width, measure, result);
+      if (char === ' ') continue;
+    }
+    current += char;
+  }
+  if (current || !result.length) result.push(current.trim());
+  return result;
+}
+
+/** Pushes the finished line(s) into `result` and returns what stays before `char`. */
+function breakPdfLineV1(
+  current: string,
+  char: string,
+  width: number,
+  measure: (text: string) => number,
+  result: string[],
+): string {
+  const space = char === ' ' ? current.length : current.lastIndexOf(' ');
+  let rest = current;
+  if (space > 0) {
+    result.push(current.slice(0, space).trim());
+    rest = current.slice(space + 1);
+  }
+  // The moved word still does not fit with the next char: it is wider than the column.
+  if (char !== ' ' && rest && measure(rest + char) > width) {
+    result.push(rest.trim());
+    return '';
+  }
+  return rest;
+}
+
 /** Explicit user export of the current authorized snapshot. No new query or academic calculation. */
 export async function buildPerformanceTeacherPdfV6(
   value: PerformanceAnalyticsV6,
@@ -38,24 +79,8 @@ export async function buildPerformanceTeacherPdfV6(
     font = regular,
     color = ink,
   ) => page.drawText(safe(content), { x, y: baseline, size, font, color });
-  const wrap = (
-    content: string,
-    width: number,
-    size: number,
-    font: PDFFont = regular,
-  ): string[] => {
-    const result: string[] = [];
-    let current = '';
-    for (const char of safe(content)) {
-      if (font.widthOfTextAtSize(current + char, size) > width && current) {
-        result.push(current.trim());
-        current = '';
-      }
-      current += char;
-    }
-    if (current || !result.length) result.push(current.trim());
-    return result;
-  };
+  const wrap = (content: string, width: number, size: number, font: PDFFont = regular) =>
+    wrapPdfTextV1(safe(content), width, (part) => font.widthOfTextAtSize(part, size));
   const newPage = () => {
     page = document.addPage([595.28, 841.89]);
     page.drawRectangle({ x: 0, y: 827.89, width: 595.28, height: 14, color: accent });

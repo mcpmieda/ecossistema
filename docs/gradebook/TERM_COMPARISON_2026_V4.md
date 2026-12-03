@@ -18,13 +18,17 @@ O resultado é `higher | equal | lower`, definido por comparação racional exat
 
 Somente duas leituras completas, aplicáveis e com máximo oficial positivo são comparáveis. Situação excluída do recorte analítico, parcial, não registrada, N/C, recuperação pendente, não aplicável, indisponível ou sem máximo positivo resulta em `unavailable`, com motivo explícito. Não há tolerância, ranking, limiar de tendência nem declaração de melhora/piora pedagógica.
 
+> **Atualização — BN-DEC-042 (08/10/2026):** resultado parcial passa a ser comparado (`performanceResultCountsV2` aceita `complete` e `partial`). Continuam fora: não registrado, N/C, recuperação pendente, não aplicável, indisponível e sem máximo positivo; cada célula fora mostra o próprio motivo.
+
 ## Contrato e execução
 
 `shared/gradebook-contracts/performance/performance-term-comparison-v4.ts` define `transportVersion: 4`, operação `term-comparison`, referência anterior explícita, lentes permitidas, alinhamento das linhas/colunas e grupos `higher/equal/lower/unavailable`. A resposta preserva a análise V3 do trimestre atual e acrescenta somente a observação comparativa. Sua autoridade é `descriptive-observation`; a matriz continua `calculated-preview`, não emissão oficial.
 
 O handler autenticado existente chama `createPerformanceTermComparisonV4`. O serviço abre uma transação PostgreSQL `REPEATABLE READ, READ ONLY`, carrega uma vez os fatos limitados da turma e projeta atual e referência em memória pelo mesmo núcleo. Mantém até seis instruções incluindo `SET`, sem consulta por aluno/componente e sem escrita. Limites V2/V3 de 150 alunos, 40 ofertas e 1.000 pares continuam.
 
-O cliente valida o escopo e a resposta, usa `no-store`, cancela respostas antigas e mantém filtros apenas em memória. A interface mostra contagens e matriz de diferenças com os dois percentuais, além do aviso de que os termos são descritivos. Selecionar Avaliações remove a comparação.
+O cliente valida o escopo e a resposta, usa `no-store`, cancela respostas antigas e mantém filtros apenas em memória. A interface mostra contagens e matriz de diferenças com os dois percentuais. Selecionar Avaliações remove a comparação.
+
+**Textos retirados da tela (auditoria de 25/11/2026, MAN-006 e MAN-060; decisão D16 do responsável, 29/11/2026).** O painel mostra só o título, as contagens e a grade. O que estava escrito nele fica registrado aqui: a leitura é descritiva, para a mesma turma, aluno, componente e lente do ano selecionado; a diferença usa pontos percentuais do máximo oficial e não mede evolução pedagógica; “Maior”, “Igual” e “Menor” descrevem só o valor proporcional registrado. O rodapé antigo dizia também que dados parciais não eram comparados, o que deixou de valer com a BN-DEC-042.
 
 ## Ano fixo e importação
 

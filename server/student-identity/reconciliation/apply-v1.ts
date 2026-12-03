@@ -11,6 +11,7 @@ import {
   contextV1,
   digestV1,
   ReconciliationConflictV1,
+  studentIdsV1,
   type TxV1,
 } from './storage-v1';
 import { applyDecisionV1 } from './decisions-v1';
@@ -66,14 +67,17 @@ async function activateReportRowsV1(
     `INSERT INTO gradebook.student_report_class_v1(id,academic_year,label,class_key,shift,shift_key,stage_label,stage,gradebook_class_id)
     SELECT gen_random_uuid(),academic_year,min(class_label),class_key,min(shift),shift_key,min(stage_label),stage,min(gradebook_class_id)
     FROM gradebook.student_report_pending_row_v1 WHERE batch_id=$1::uuid GROUP BY academic_year,class_key,shift_key,stage
-    ON CONFLICT(academic_year,class_key,shift_key,stage) DO UPDATE SET gradebook_class_id=EXCLUDED.gradebook_class_id`,
+    ON CONFLICT(academic_year,class_key,shift_key,stage) DO UPDATE SET gradebook_class_id=EXCLUDED.gradebook_class_id
+    WHERE student_report_class_v1.gradebook_class_id IS DISTINCT FROM EXCLUDED.gradebook_class_id`,
     [batchId],
   );
+  // The observation is inserted below: its foreign key is checked at COMMIT (DEFERRABLE INITIALLY DEFERRED).
   await tx.executeNative(
-    `INSERT INTO gradebook.student_source_record_v1(id,academic_year,last_batch_id,review_required,pending_reason)
-    SELECT target_source_id,academic_year,batch_id,target_uid IS NULL,pending_reason
+    `INSERT INTO gradebook.student_source_record_v1(id,academic_year,current_observation_id,last_batch_id,review_required,pending_reason)
+    SELECT target_source_id,academic_year,target_observation_id,batch_id,target_uid IS NULL,pending_reason
     FROM gradebook.student_report_pending_row_v1 WHERE batch_id=$1::uuid
-    ON CONFLICT(id) DO UPDATE SET last_batch_id=EXCLUDED.last_batch_id,review_required=EXCLUDED.review_required,
+    ON CONFLICT(id) DO UPDATE SET current_observation_id=EXCLUDED.current_observation_id,
+      last_batch_id=EXCLUDED.last_batch_id,review_required=EXCLUDED.review_required,
       pending_reason=EXCLUDED.pending_reason,version=student_source_record_v1.version+1,
       -- "Somente no Smecel" (gradebook-simplified 0018) lasts until the Relação has the student.
       smecel_only=student_source_record_v1.smecel_only AND EXCLUDED.review_required`,
@@ -87,11 +91,6 @@ async function activateReportRowsV1(
     FROM gradebook.student_report_pending_row_v1 p JOIN gradebook.student_report_class_v1 c
       ON c.academic_year=p.academic_year AND c.class_key=p.class_key AND c.shift_key=p.shift_key AND c.stage=p.stage
     WHERE p.batch_id=$1::uuid AND NOT EXISTS(SELECT 1 FROM gradebook.student_source_observation_v1 o WHERE o.id=p.target_observation_id)`,
-    [batchId],
-  );
-  await tx.executeNative(
-    `UPDATE gradebook.student_source_record_v1 r SET current_observation_id=p.target_observation_id
-    FROM gradebook.student_report_pending_row_v1 p WHERE p.batch_id=$1::uuid AND p.target_source_id=r.id`,
     [batchId],
   );
   await tx.executeNative(
@@ -152,8 +151,10 @@ export async function applyReportV1(
     `UPDATE gradebook.student_report_batch_v1 SET state='preparing' WHERE id=$1::uuid`,
     [request.batchId],
   );
-  if (batch.purpose === 'decision') await applyDecisionV1(tx, actorId, batch, context);
-  else {
+  // A decision is about one student; a report may change any student of the year.
+  const decided =
+    batch.purpose === 'decision' ? await applyDecisionV1(tx, actorId, batch, context) : null;
+  if (decided === null) {
     await activateReportRowsV1(tx, actorId, request.batchId, context);
     await reviveSmecelOnlyV1(tx, request.academicYear);
   }
@@ -194,7 +195,11 @@ export async function applyReportV1(
     `DELETE FROM gradebook.student_report_pending_row_v1 WHERE batch_id=$1::uuid`,
     [request.batchId],
   );
-  await advanceV1(tx, request.academicYear, true);
+  await advanceV1(
+    tx,
+    request.academicYear,
+    decided === null ? 'all' : await studentIdsV1(tx, request.academicYear, [decided]),
+  );
   return {
     contractVersion: 1,
     state: 'committed',

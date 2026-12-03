@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import { PolicyLayoutV1 } from '../../../../src/features/student-portal-admin/settings/policy-layout-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 
 /*
  * Owner request 23/10/2026: the Calendário policy opens read-only, so nothing changes by an
@@ -11,7 +10,6 @@ import { setupOperationsDomV1 } from '../overview/dom-v1';
  * then); "Sair da edição" locks them again and discards unsaved drafts. The Horário switch has its
  * own tab since 09/11/2026 and is never locked.
  */
-beforeEach(() => setupOperationsDomV1());
 afterEach(cleanup);
 
 const layout = (editable: boolean) => {
@@ -67,4 +65,32 @@ it('the Horário switch is in its own tab, not under the calendar (owner request
   fireEvent.click(screen.getByRole('tab', { name: 'Horário' }));
   const schedulePanel = screen.getByText('showSchedule:campo').closest('[role="tabpanel"]')!;
   expect(schedulePanel.querySelector('h2')?.textContent).toBe('Horário');
+});
+
+it('mounts the calendar and the bells (and their reads) only on the first visit to the tab', () => {
+  const opened: string[] = [];
+  render(
+    <PolicyLayoutV1
+      disabled={false}
+      field={(name) => <span key={name}>{name}</span>}
+      schoolCalendar={() => {
+        opened.push('calendario');
+        return null;
+      }}
+      schoolBells={() => {
+        opened.push('sinais');
+        return null;
+      }}
+    />,
+  );
+  expect(opened).toEqual([]);
+  fireEvent.click(screen.getByRole('tab', { name: 'Calendário' }));
+  expect(opened).toContain('calendario');
+  expect(opened).toContain('sinais');
+});
+
+it('has no Calendário tab where there is no school calendar (class, shift and student)', () => {
+  render(<PolicyLayoutV1 disabled={false} field={(name) => <span key={name}>{name}</span>} />);
+  expect(screen.queryByRole('tab', { name: 'Calendário' })).toBeNull();
+  expect(screen.getByRole('tab', { name: 'Acesso' })).toBeTruthy();
 });

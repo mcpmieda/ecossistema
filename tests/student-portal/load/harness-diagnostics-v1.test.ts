@@ -32,9 +32,11 @@ import {
 vi.mock('./local-harness-v1', () => ({ createLocalPortalHarnessV1: vi.fn() }));
 
 // Functional regression of reporting only. Scripted responses are not a performance benchmark.
+/** `loginMs` is the time of the logins in `window` (1-4: login-1, the deploy gate; 13-32: login-5). */
 function scriptedHarness(
-  login5Ms: number | ((index: number) => number) = 1601,
+  loginMs: number | ((index: number) => number) = 1601,
   metrics: { selfMs?: number; stageMs?: number; queries?: number; rows?: number } = {},
+  window: readonly [number, number] = [1, 4],
 ) {
   let clock = Date.UTC(2026, 0, 1);
   const measuredEnds: number[] = [];
@@ -81,12 +83,15 @@ function scriptedHarness(
         };
       if (input.operation === 'settings')
         body = { ...base, state: 'settings', settings: settingsFixtureV1() };
-      if (input.operation === 'accounts')
+      if (input.operation === 'accounts-read')
         body = {
           ...base,
-          state: 'accounts',
+          contractVersion: 2,
+          observedAt: '2026-01-01T00:00:00.000Z',
+          state: 'accounts-read',
           scopeVersion: 1,
           nextCursor: null,
+          lastAuthenticationWindowMonths: 12,
           items: cards.map((card) => ({
             accountId: card.accountId,
             link: null,
@@ -96,6 +101,18 @@ function scriptedHarness(
             eligibility: 'eligible',
             blocked: false,
             version: 1,
+            linkClosed: false,
+            classId: null,
+            access: {
+              state: 'resolved',
+              enabled: true,
+              source: null,
+              settingsVersion: null,
+              accessPermitted: true,
+            },
+            lastAuthenticationAt: null,
+            validSessionCount: 0,
+            firstAccess: { state: 'ready', qrIssued: true, recoveryReady: true },
           })),
         };
     } else if (path === '/harness/reconciliation/stage') {
@@ -138,8 +155,8 @@ function scriptedHarness(
         headers.set('x-harness-queries', '1');
       } else {
         loginCount++;
-        if (loginCount > 12 && loginCount <= 32)
-          ms = typeof login5Ms === 'number' ? login5Ms : login5Ms(loginCount - 12);
+        if (loginCount >= window[0] && loginCount <= window[1])
+          ms = typeof loginMs === 'number' ? loginMs : loginMs(loginCount - window[0] + 1);
         status = input.accountId ? 400 : loginCount >= 33 && loginCount <= 36 ? 401 : 200;
         body = authenticated;
         headers.set(
@@ -173,10 +190,10 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-it('exports all samples and the report even when the unchanged login-5 p95 gate rejects', async () => {
+it('exports all samples and the report even when the login-1 p95 gate rejects', async () => {
   const harness = scriptedHarness();
   const output = vi.spyOn(console, 'info').mockImplementation(() => undefined);
-  await expect(runPortalHarnessScenariosV1('synthetic-unused')).rejects.toThrow('login-5 p95');
+  await expect(runPortalHarnessScenariosV1('synthetic-unused')).rejects.toThrow('login-1 p95');
   expect(harness.close).toHaveBeenCalledOnce();
   expect(output).toHaveBeenCalledWith('PORTAL_SYNTHETIC_HARNESS_DIAGNOSTIC', expect.any(String));
   const diagnostic = JSON.parse(output.mock.calls[0]![1] as string) as HarnessDiagnosticV1;
@@ -188,11 +205,11 @@ it('exports all samples and the report even when the unchanged login-5 p95 gate 
     cleanup: 'closed',
     coverage: { started: 94, finished: 94, retained: 94, inFlight: 0, omitted: 0 },
   });
-  expect(diagnostic.report.find((item) => item.kind === 'login-5')).toMatchObject({
-    count: 20,
+  expect(diagnostic.report.find((item) => item.kind === 'login-1')).toMatchObject({
+    count: 4,
     p95: 1601,
   });
-  expect(diagnostic.samples.filter((item) => item.kind === 'login-5')).toHaveLength(20);
+  expect(diagnostic.samples.filter((item) => item.kind === 'login-1')).toHaveLength(4);
   // No reports disappear merely because validation stops at the first rejected group.
   expect(diagnostic.report.at(-1)?.kind).toBe('revoked');
 });
@@ -213,7 +230,7 @@ it('keeps the original workload, nearest-rank percentiles and exact performance 
     ['self-5', 20],
     ['login-5', 20],
   ]);
-  expect(report.find((item) => item.kind === 'login-5')).toMatchObject({
+  expect(report.find((item) => item.kind === 'login-1')).toMatchObject({
     p50: 1500,
     p95: 1500,
     p99: 1500,
@@ -234,14 +251,14 @@ it('keeps the original workload, nearest-rank percentiles and exact performance 
   expect(harness.close).toHaveBeenCalledOnce();
 });
 
+it('measures concurrent logins without gating the deploy on them (D13)', async () => {
+  const harness = scriptedHarness(5000, {}, [13, 32]);
+  const report = await runPortalHarnessScenariosV1('synthetic-unused');
+  expect(report.find((item) => item.kind === 'login-5')).toMatchObject({ count: 20, p95: 5000 });
+  expect(harness.close).toHaveBeenCalledOnce();
+});
+
 it.each([
-  {
-    name: 'login p99',
-    login5: (index: number) => (index === 20 ? 2501 : 1000),
-    metrics: {},
-    actual: 2501,
-    expected: 2500,
-  },
   { name: 'self p95', login5: 10, metrics: { selfMs: 751 }, actual: 751, expected: 750 },
   {
     name: 'reconciliation p95',
@@ -380,7 +397,7 @@ it('keeps a successful scenario unchanged when its diagnostic callback fails', a
     throw new Error('PRIVATE_SINK_ERROR');
   });
   const report = await runPortalHarnessScenariosV1('synthetic-unused', emit);
-  expect(report.find((item) => item.kind === 'login-5')).toMatchObject({ count: 20, p95: 10 });
+  expect(report.find((item) => item.kind === 'login-1')).toMatchObject({ count: 4, p95: 10 });
   expect(emit.mock.calls[0]![0]).toMatchObject({ outcome: 'passed', cleanup: 'closed' });
   expect(harness.close).toHaveBeenCalledOnce();
 });
@@ -400,7 +417,7 @@ it('exports to independent destinations without leaking sensitive data or overri
     });
     const json = readFileSync(destination, 'utf8');
     const diagnostic = JSON.parse(json) as HarnessDiagnosticV1;
-    expect(diagnostic.report.find((item) => item.kind === 'login-5')?.p95).toBe(1601);
+    expect(diagnostic.report.find((item) => item.kind === 'login-1')?.p95).toBe(1601);
     for (const secret of [
       'PRIVATE_',
       'SYNTHETIC000',
@@ -422,7 +439,7 @@ it('exports to independent destinations without leaking sensitive data or overri
     const output = vi.mocked(console.info).mockImplementation(() => undefined);
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     scriptedHarness();
-    await expect(runPortalHarnessScenariosV1('synthetic-unused')).rejects.toThrow('login-5 p95');
+    await expect(runPortalHarnessScenariosV1('synthetic-unused')).rejects.toThrow('login-1 p95');
     expect(output).toHaveBeenCalledWith('PORTAL_SYNTHETIC_HARNESS_DIAGNOSTIC', expect.any(String));
     expect(warning).toHaveBeenCalledWith('PORTAL_SYNTHETIC_HARNESS_DIAGNOSTIC_FILE_UNAVAILABLE');
     expect(JSON.stringify(warning.mock.calls)).not.toContain(directory);

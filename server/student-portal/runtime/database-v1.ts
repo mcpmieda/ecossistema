@@ -1,10 +1,6 @@
 import postgres from 'postgres';
 import { PortalRateLimitErrorV1 } from '../observability/operation-burst-v1';
-import type { PersistencePortV1 } from '../../../shared/student-portal-contracts/ports-v1';
-import {
-  createStudentPortalPostgresPersistenceV1,
-  type StudentPortalPostgresSqlV1,
-} from '../persistence/postgres-persistence-v1';
+import type { StudentPortalPostgresSqlV1 } from '../persistence/postgres-persistence-v1';
 
 type PortalSqlClientV1 = StudentPortalPostgresSqlV1 & {
   end: (options: { timeout: number }) => Promise<void>;
@@ -101,14 +97,4 @@ export async function withPortalSqlV1<T>(
     await closePortalSqlClientV1(sql);
   }
   throw new Error('student-portal-database-unavailable');
-}
-
-/** Existing persistence port delegates to the same connection/role/timeout lifecycle. */
-export function withPortalPersistenceV1<T>(
-  binding: Pick<Hyperdrive, 'connectionString'>,
-  operation: (persistence: PersistencePortV1) => Promise<T>,
-): Promise<T> {
-  return withPortalSqlV1(binding, (sql) =>
-    operation(createStudentPortalPostgresPersistenceV1(sql)),
-  );
 }

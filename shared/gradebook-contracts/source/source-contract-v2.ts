@@ -1,16 +1,6 @@
-import {
-  SOURCE_CELL_CLASSIFICATIONS_V1,
-  SOURCE_CELL_MAP_V1,
-  SOURCE_CONTRACT_V1,
-  SOURCE_FILE_EXTENSIONS_V1,
-  SOURCE_STAGES_V1,
-  type SourceCellProvenanceV1,
-  type SourceCellRawValueV1,
-} from './source-contract-v1';
+import type { SourceCellProvenanceV1, SourceCellRawValueV1 } from './source-contract-v1';
 
 export const SOURCE_CONTRACT_VERSION_V2 = 2 as const;
-
-const SOURCE_TERM_STAGES_V2 = ['1º', '2º', '3º'] as const;
 
 export const SOURCE_QUANTITATIVE_ASSESSMENT_SLOTS_V2 = [
   {
@@ -118,55 +108,6 @@ export type SourceQualitativeActivityDefinitionV2 = {
 
 export type SourceAssessmentDefinitionV2 =
   SourceQuantitativeAssessmentDefinitionV2 | SourceQualitativeActivityDefinitionV2;
-
-const SOURCE_CELL_MAP_V2 = {
-  metadata: SOURCE_CELL_MAP_V1.metadata,
-  studentColumns: SOURCE_CELL_MAP_V1.studentColumns,
-  term: {
-    studentStartRow: 5,
-    quantitativeAssessments: SOURCE_QUANTITATIVE_ASSESSMENT_SLOTS_V2,
-    quantitativeTotal: 'T',
-    parallelAssessment: 'Z',
-    qualitativeActivities: SOURCE_QUALITATIVE_ACTIVITY_SLOTS_V2,
-    qualitativeTotal: 'AK',
-    officialTermGrade: 'AM',
-    annualAccumulatedTotal: 'AN',
-  },
-  recoveryColumns: SOURCE_CELL_MAP_V1.recoveryColumns,
-} as const;
-
-export const SOURCE_CONTRACT_V2 = {
-  version: SOURCE_CONTRACT_VERSION_V2,
-  predecessorVersion: SOURCE_CONTRACT_V1.version,
-  compatibility: {
-    historicalV1Semantics: 'preserve-as-v1',
-    reinterpretHistoricalV1: false,
-  },
-  acceptedExtensions: SOURCE_FILE_EXTENSIONS_V1,
-  stages: SOURCE_STAGES_V1,
-  termStages: SOURCE_TERM_STAGES_V2,
-  cells: SOURCE_CELL_MAP_V2,
-  cellClassifications: SOURCE_CELL_CLASSIFICATIONS_V1,
-  assessmentDefinitionSemantics: {
-    positiveNumericMaximum: 'resolved-when-other-evidence-is-sufficient',
-    ambiguousEmptyMaximum: 'insufficient-data',
-    ambiguousMarkerMaximum: 'insufficient-data',
-    nonPositiveNumericMaximum: 'insufficient-data',
-    notApplicable: 'requires-explicit-evidence',
-    unknownMaximumAsZero: 'forbidden',
-    sourceNameAsIdentity: 'forbidden',
-  },
-  authoritativeImportedAggregates: {
-    quantitativeTotal: 'T',
-    parallelAssessment: 'Z',
-    qualitativeTotal: 'AK',
-    officialTermGrade: 'AM',
-    annualAccumulatedTotal: 'AN',
-    recalculateFromAssessmentDefinitions: false,
-  },
-} as const;
-
-export type SourceContractV2 = typeof SOURCE_CONTRACT_V2;
 
 export function classifySourceAssessmentMaximumConfigurationV2(
   rawValue: SourceCellRawValueV1 | undefined,

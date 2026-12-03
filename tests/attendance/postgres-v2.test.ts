@@ -6,8 +6,10 @@ import {
   createFrequencyServiceV2,
   resetFrequencyYearV2,
   frequencyYearCountsV2,
+  portalFrequencyYearV2,
   StudentReportPendingV2,
   studentReportHashV2,
+  type PortalFrequencyYearReadV2,
 } from '../../server/attendance/service-v2';
 import {
   createGradebookPostgresDatabaseFromSqlV1,
@@ -23,6 +25,7 @@ import type {
 } from '../../shared/attendance-contracts/frequency-v2';
 import {
   frequencySyntheticSetupSqlV2,
+  retentionJobSqlV2,
   FREQUENCY_SYNTHETIC_SEED_SQL_V2,
   STUDENT_REPORT_PROFILE_SYNTHETIC_V2,
 } from './synthetic-fixture-v2';
@@ -82,14 +85,24 @@ function collection(overrides: Partial<FrequencyCollectionV2> = {}): FrequencyCo
 async function execute(operation: string, fields: Record<string, unknown> = {}, who = admin) {
   return service.execute({ operation, academicYear: 2026, requestId: id(), ...fields }, who);
 }
-async function status() {
+async function status(who = admin) {
   return service.execute(
     { operation: 'status', academicYear: 2026 },
-    admin,
+    who,
   ) as Promise<FrequencyStatusV2>;
 }
-async function summary() {
-  return service.summary(2026, uid, '2026-01', async () => true);
+/** January as the Portal shows it: its reader (read_portal_frequency_v4) and its month. */
+async function portalRead(student = uid) {
+  const [row] = (
+    await pg.query<{ read: PortalFrequencyYearReadV2 }>(
+      `SELECT attendance.read_portal_frequency_v4($1::uuid,$1::uuid,'2026-01','2026-01') AS read`,
+      [student],
+    )
+  ).rows;
+  return row!.read;
+}
+async function summary(student = uid): Promise<FrequencySummaryV2> {
+  return portalFrequencyYearV2(await portalRead(student)).months[0]!;
 }
 beforeAll(async () => {
   const connection = process.env.ATTENDANCE_TEST_POSTGRES_URL;
@@ -182,14 +195,16 @@ afterAll(async () => {
   await pg?.close();
 });
 describe('frequency V2 private PostgreSQL service', () => {
-  it('uses the configured school timezone to reject or admit a civil collection date', async () => {
+  it("dates a collection and the Portal's today by the school's day, whatever zone the agenda keeps (BUG-054)", async () => {
     const [clock] = (
-      await pg.query<{ base: string; ahead: string; behind: string }>(
-        `SELECT (clock_timestamp() AT TIME ZONE 'America/Sao_Paulo')::date::text AS base,
+      await pg.query<{ base: string; next: string; ahead: string; behind: string }>(
+        `SELECT (clock_timestamp() AT TIME ZONE 'America/Bahia')::date::text AS base,
+        ((clock_timestamp() AT TIME ZONE 'America/Bahia')::date + 1)::text AS next,
         (clock_timestamp() AT TIME ZONE 'Pacific/Kiritimati')::date::text AS ahead,
         (clock_timestamp() AT TIME ZONE 'Pacific/Pago_Pago')::date::text AS behind`,
       )
     ).rows;
+    // An agenda zone whose day is not the school's now: one day ahead of it, or one behind.
     const ahead = clock!.ahead > clock!.base;
     const zone = ahead ? 'Pacific/Kiritimati' : 'Pacific/Pago_Pago';
     expect(ahead || clock!.behind < clock!.base).toBe(true);
@@ -210,17 +225,23 @@ describe('frequency V2 private PostgreSQL service', () => {
       },
       actor,
     );
-    const testDate = ahead ? clock!.ahead : clock!.base;
-    const input = collection({
-      observedAt: new Date(Date.now() - 5000).toISOString(),
-      rosterComplete: false,
-      coverage: [{ recordKey: 'r1', date: testDate, slots: [1], complete: false }],
-      marks: [],
+    // The school's tomorrow is refused and the school's today accepted, whichever day the agenda's
+    // zone is on.
+    const input = (date: string) =>
+      collection({
+        observedAt: new Date(Date.now() - 5000).toISOString(),
+        rosterComplete: false,
+        coverage: [{ recordKey: 'r1', date, slots: [1], complete: false }],
+        marks: [],
+      });
+    await expect(service.execute(input(clock!.next), actor)).rejects.toMatchObject({
+      code: 'source-invalid',
+      detail: 'coverage-after-capture',
     });
-    if (ahead)
-      await expect(service.execute(input, actor)).resolves.toMatchObject({ state: 'committed' });
-    else
-      await expect(service.execute(input, actor)).rejects.toMatchObject({ code: 'source-invalid' });
+    await expect(service.execute(input(clock!.base), actor)).resolves.toMatchObject({
+      state: 'committed',
+    });
+    expect((await portalRead()).today).toBe(clock!.base);
   });
   it('accepts small client clock skew, rejects larger future timestamps', async () => {
     const [clock] = (await pg.query<{ now: string }>('SELECT clock_timestamp()::text AS now')).rows;
@@ -612,28 +633,25 @@ describe('frequency V2 private PostgreSQL service', () => {
     });
     expect((await status()).failures.some((f) => f.code === 'unavailable')).toBe(false);
   });
-  it('heartbeat expires old failures and operational receipts but keeps batch receipts', async () => {
-    const batch = collection();
+  it('the retention job expires old failures and operational receipts but keeps collection receipts (collector/0022)', async () => {
+    const batch = collection(),
+      operational = id();
     await service.execute(batch, actor);
     await pg.exec(
       `INSERT INTO attendance.failure_v2(origin,operation,code,fingerprint,first_at,last_at) VALUES('admin','status','unavailable','old',clock_timestamp()-interval '9 days',clock_timestamp()-interval '8 days');
       INSERT INTO attendance.receipt_v2(academic_year,generation,request_id,actor_id,payload_hash,result_json,recorded_at)
-      SELECT academic_year,generation,'${id()}'::uuid,actor_id,'old','{}',clock_timestamp()-interval '9 days' FROM attendance.receipt_v2 LIMIT 1;
+      SELECT academic_year,generation,'${operational}'::uuid,actor_id,'old','{}',clock_timestamp()-interval '9 days' FROM attendance.receipt_v2 LIMIT 1;
       UPDATE attendance.receipt_v2 SET recorded_at=clock_timestamp()-interval '9 days' WHERE request_id='${batch.requestId}'`,
     );
-    const before = (
-      await pg.query<{ n: number }>('SELECT count(*)::integer AS n FROM attendance.receipt_v2')
-    ).rows[0]!.n;
-    await execute(
-      'heartbeat',
-      { fencingToken: token, status: 'ready', classId: null, code: null },
-      actor,
-    );
-    const receipts = (
-      await pg.query<{ request_id: string }>('SELECT request_id::text FROM attendance.receipt_v2')
-    ).rows;
-    expect(receipts).toHaveLength(before);
-    expect(receipts.some((r) => r.request_id === batch.requestId)).toBe(true);
+    const receipts = async () =>
+      (await pg.query<{ request_id: string }>('SELECT request_id::text FROM attendance.receipt_v2'))
+        .rows;
+    const before = await receipts();
+    await pg.exec(retentionJobSqlV2('receipt_cleanup', 'failure_cleanup'));
+    const after = await receipts();
+    expect(after).toHaveLength(before.length - 1);
+    expect(after.some((r) => r.request_id === batch.requestId)).toBe(true);
+    expect(after.some((r) => r.request_id === operational)).toBe(false);
     expect((await pg.query('SELECT 1 FROM attendance.failure_v2')).rows).toHaveLength(0);
   });
   it('N source rows to one central UID deduplicate and preserve origins', async () => {
@@ -916,6 +934,25 @@ describe('frequency V2 private PostgreSQL service', () => {
       'Revisar 1 registro(s) no banco.',
       'Revisar 1 registro(s) no banco.',
     ]);
+    // The next night, the same anomaly counts again on the same line instead of adding another.
+    await pg.exec(
+      `INSERT INTO attendance.occurrence_v2(id,academic_year,student_uid,date,shift,slot,mark)
+       VALUES(gen_random_uuid(),2026,'${uid}','2026-01-07','MATUTINO',3,'X')`,
+    );
+    await pg.query('SELECT attendance.prune_superseded_evidence_v2()');
+    const again = (await status()).failures;
+    expect(
+      again
+        .map(({ code, occurrences, detail }) => ({ code, occurrences, detail }))
+        .sort((a, b) => a.code.localeCompare(b.code)),
+    ).toEqual([
+      { code: 'EVIDENCE_UNPROVEN', occurrences: 2, detail: 'Revisar 1 registro(s) no banco.' },
+      {
+        code: 'EVIDENCE_WITHOUT_ORIGIN',
+        occurrences: 2,
+        detail: 'Revisar 2 registro(s) no banco.',
+      },
+    ]);
   });
   it('an unchanged diary only moves freshness; what the server cannot confirm asks for the whole diary', async () => {
     const input = collection();
@@ -989,7 +1026,7 @@ describe('frequency V2 private PostgreSQL service', () => {
         unchanged({ expectedRevision: 2, observedAt: '2026-01-10T11:00:00Z' }),
         actor,
       ),
-    ).rejects.toMatchObject({ code: 'source-invalid' });
+    ).rejects.toMatchObject({ code: 'source-invalid', detail: 'older-than-last-collection' });
     await expect(service.execute(unchanged({ expectedRevision: 1 }), actor)).rejects.toMatchObject({
       code: 'revision-conflict',
     });
@@ -1054,7 +1091,7 @@ describe('frequency V2 private PostgreSQL service', () => {
     // Guards: an older capture, a class not linked in the Centro, a lesson twice, an administrator.
     await expect(
       service.execute(grid(first, { observedAt: '2026-01-10T13:00:00Z' }), actor),
-    ).rejects.toMatchObject({ code: 'source-invalid' });
+    ).rejects.toMatchObject({ code: 'source-invalid', detail: 'older-than-last-collection' });
     await expect(
       service.execute(
         grid(first, {
@@ -1171,6 +1208,21 @@ describe('frequency V2 private PostgreSQL service', () => {
       ),
     ).toMatchObject({ changed: false, changedIncidents: 0 });
     expect(await versions()).toBe(3);
+    // The name written another way in the Smecel (same student) rewrites no record: nothing reads it.
+    const stamps = async () =>
+      (
+        await pg.query<{ xmin: string }>(
+          'SELECT xmin::text FROM attendance.incident_v2 ORDER BY source_incident_id',
+        )
+      ).rows;
+    const before = await stamps();
+    const renamed = capture([suspension, record()], { observedAt: '2026-01-11T13:00:00Z' });
+    renamed.students[0]!.name = 'Aluna  Sintética Um';
+    expect(await service.execute(renamed, actor)).toMatchObject({
+      changed: true,
+      changedIncidents: 0,
+    });
+    expect(await stamps()).toEqual(before);
     // The family confirmed the first text; an edit in the Smecel is a new version without it.
     await pg.exec(`INSERT INTO attendance.incident_ack_v2(academic_year,version_id,account_id)
       SELECT 2026,current_version_id,'${id()}' FROM attendance.incident_v2 WHERE source_incident_id='9001'`);
@@ -1209,7 +1261,7 @@ describe('frequency V2 private PostgreSQL service', () => {
     // Guards: an older capture, a record twice, an administrator, the immutable history.
     await expect(
       service.execute(capture([edited], { observedAt: '2026-01-10T13:00:00Z' }), actor),
-    ).rejects.toMatchObject({ code: 'source-invalid' });
+    ).rejects.toMatchObject({ code: 'source-invalid', detail: 'older-than-last-collection' });
     await expect(
       service.execute(capture([edited, edited], { observedAt: '2026-01-16T12:00:00Z' }), actor),
     ).rejects.toMatchObject({ code: 'invalid-request' });
@@ -1317,20 +1369,21 @@ describe('frequency V2 private PostgreSQL service', () => {
     });
     // The receipt answers a repeat of the same request.
     expect(await service.execute(first, actor)).toEqual(finished);
-    // The administrator sees the rows left out; a device only what happened.
-    expect((await status()).studentReport).toMatchObject({ outcome: 'applied', rows: 2, notes });
-    const seen = (await service.execute(
-      { operation: 'status', academicYear: 2026 },
-      actor,
-    )) as FrequencyStatusV2;
-    expect(seen.studentReport?.notes.invalid).toEqual([]);
+    // A device sees what happened, without the rows left out; the administrator reads them in the
+    // Conciliação, not in the 30 s status.
+    expect((await status(actor)).studentReport).toMatchObject({
+      outcome: 'applied',
+      rows: 2,
+      notes: { ...notes, invalid: [] },
+    });
+    expect((await status()).studentReport).toBeUndefined();
     // The same rows (any order) later: dates only, nothing heavy.
     const again = await service.execute(
       report([row(3), row(2)], { observedAt: '2026-01-11T12:00:00Z' }),
       actor,
     );
     expect(again).toMatchObject({ changed: false, outcome: 'applied', invalid: 1 });
-    expect((await status()).studentReport?.observedAt).toBe('2026-01-11T12:00:00.000Z');
+    expect((await status(actor)).studentReport?.observedAt).toBe('2026-01-11T12:00:00.000Z');
     // The Coletor's local copy: only the hash. The right one is freshness; another asks for the report.
     const short = (contentHash: string, observedAt: string) => ({
       operation: 'student-report-unchanged',
@@ -1371,7 +1424,7 @@ describe('frequency V2 private PostgreSQL service', () => {
     // Guards: older than the last reading, without the lease, from an administrator.
     await expect(
       service.execute(report([row(2)], { observedAt: '2026-01-09T12:00:00Z' }), actor),
-    ).rejects.toMatchObject({ code: 'source-invalid' });
+    ).rejects.toMatchObject({ code: 'source-invalid', detail: 'older-than-last-collection' });
     await expect(
       service.execute(
         report([row(2)], { observedAt: '2026-01-13T12:00:00Z', fencingToken: token + 50 }),
@@ -1415,7 +1468,7 @@ describe('frequency V2 private PostgreSQL service', () => {
       student_report_state_v2: 1,
     });
     await database.transaction((tx) => resetFrequencyYearV2(tx, 2026));
-    expect((await status()).studentReport).toBeNull();
+    expect((await status(actor)).studentReport).toBeNull();
   });
   it("the student report's enrolment form data: kept by enrolment, replaced without the Conciliação when only it changes", async () => {
     const profile = STUDENT_REPORT_PROFILE_SYNTHETIC_V2;
@@ -1625,13 +1678,7 @@ describe('frequency V2 private PostgreSQL service', () => {
       "UPDATE gradebook.student_source_link_v1 SET student_uid='10000000-0000-4000-8000-000000000002' WHERE student_uid='10000000-0000-4000-8000-000000000001'",
     );
     expect((await summary()).marks).toEqual([]);
-    const other = await service.summary(
-      2026,
-      '10000000-0000-4000-8000-000000000002',
-      '2026-01',
-      async () => true,
-    );
-    expect(other.marks).toEqual([]);
+    expect((await summary('10000000-0000-4000-8000-000000000002')).marks).toEqual([]);
   });
   it('a transfer preserves UID history in previous and current classes', async () => {
     await service.execute(collection(), actor);
@@ -1656,22 +1703,40 @@ describe('frequency V2 private PostgreSQL service', () => {
     ]);
   });
   it('rejects future/year/slot/membership/duplicate and proven enrollment violations atomically', async () => {
-    for (const input of [
-      collection({ marks: [{ recordKey: 'r1', date: '2026-01-05', slot: 7 as 1, mark: 'X' }] }),
-      collection({ marks: [{ recordKey: 'wrong', date: '2026-01-05', slot: 1, mark: 'X' }] }),
-      collection({ observedAt: '2099-01-01T00:00:00Z' }),
-      collection({
-        coverage: [{ recordKey: 'r1', date: '2027-01-01', slots: [1], complete: true }],
-        marks: [],
-      }),
-      collection({
-        records: [
-          { recordKey: 'r1', originalName: 'ALUNA SINTETICA UM', originalClass: '6A' },
-          { recordKey: 'r1', originalName: 'ALUNA SINTETICA UM', originalClass: '6A' },
-        ],
-      }),
-    ])
-      await expect(service.execute(input, actor)).rejects.toBeDefined();
+    for (const [input, code, detail] of [
+      [
+        collection({ marks: [{ recordKey: 'r1', date: '2026-01-05', slot: 7 as 1, mark: 'X' }] }),
+        'invalid-request',
+        undefined,
+      ],
+      [
+        collection({ marks: [{ recordKey: 'wrong', date: '2026-01-05', slot: 1, mark: 'X' }] }),
+        'source-invalid',
+        'mark-unknown-record',
+      ],
+      [collection({ observedAt: '2099-01-01T00:00:00Z' }), 'source-invalid', 'observed-in-future'],
+      [
+        collection({
+          coverage: [{ recordKey: 'r1', date: '2027-01-01', slots: [1], complete: true }],
+          marks: [],
+        }),
+        'source-invalid',
+        'coverage-other-year',
+      ],
+      [
+        collection({
+          records: [
+            { recordKey: 'r1', originalName: 'ALUNA SINTETICA UM', originalClass: '6A' },
+            { recordKey: 'r1', originalName: 'ALUNA SINTETICA UM', originalClass: '6A' },
+          ],
+        }),
+        'source-invalid',
+        'duplicate-record',
+      ],
+    ] as const)
+      await expect(service.execute(input, actor)).rejects.toMatchObject(
+        detail ? { code, detail } : { code },
+      );
     await pg.exec("UPDATE gradebook.student_source_observation_v1 SET enrolled_at='2026-01-06'");
     await expect(service.execute(collection(), actor)).rejects.toMatchObject({
       code: 'source-invalid',
@@ -1726,6 +1791,11 @@ describe('frequency V2 private PostgreSQL service', () => {
     expect((await status()).devices.find((d) => d.deviceId === actor.deviceId)?.state).toBe(
       'revoked',
     );
+    // Revoked longer than its failures are kept: it leaves the list.
+    await pg.exec(
+      `UPDATE collector_auth.frequency_test_device SET revoked_at=clock_timestamp()-interval '8 days' WHERE device_id='${actor.deviceId}'`,
+    );
+    expect((await status()).devices.some((d) => d.deviceId === actor.deviceId)).toBe(false);
   });
   it('authorized institutional devices share schedule/pause and rename only themselves', async () => {
     const schedule = {
@@ -1750,12 +1820,6 @@ describe('frequency V2 private PostgreSQL service', () => {
     ).rejects.toMatchObject({ code: 'not-authorized' });
     await expect(
       execute('revoke-device', { deviceId: actor.deviceId }, actor),
-    ).rejects.toMatchObject({ code: 'not-authorized' });
-    await expect(
-      service.execute(
-        { operation: 'monthly-summary', academicYear: 2026, studentUid: uid, month: '2026-01' },
-        actor,
-      ),
     ).rejects.toMatchObject({ code: 'not-authorized' });
   });
   it('persists and returns 48 collections per rule (47 plus recheck), keeping the other pairs', async () => {
@@ -1786,24 +1850,13 @@ describe('frequency V2 private PostgreSQL service', () => {
     expect(after.settings.schedule).toEqual(schedule);
     expect(after.settings.revision).toBe(1);
   });
-  it('summary revalidates authorization before and after read and isolates months', async () => {
-    await service.execute(collection(), actor);
-    let calls = 0;
+  it('the monthly summary is no operation: the Portal reads the month itself (audit ENX-032)', async () => {
     await expect(
-      service.summary(2026, uid, '2026-01', async () => ++calls === 1),
-    ).rejects.toMatchObject({ code: 'not-authorized' });
-    expect(calls).toBe(2);
-    await expect(service.summary(2026, uid, '2026-01', async () => false)).rejects.toMatchObject({
-      code: 'not-authorized',
-    });
-    expect(
-      (
-        (await service.execute(
-          { operation: 'monthly-summary', academicYear: 2026, studentUid: uid, month: '2026-02' },
-          admin,
-        )) as FrequencySummaryV2
-      ).marks,
-    ).toEqual([]);
+      service.execute(
+        { operation: 'monthly-summary', academicYear: 2026, studentUid: uid, month: '2026-01' },
+        admin,
+      ),
+    ).rejects.toMatchObject({ code: 'invalid-request' });
   });
   it('reset explicitly deletes dependents, retains identity and fences old requests', async () => {
     const input = collection();
@@ -1814,6 +1867,11 @@ describe('frequency V2 private PostgreSQL service', () => {
     expect((await summary()).marks).toEqual([]);
     await expect(service.execute(input, actor)).rejects.toMatchObject({
       code: 'revision-conflict',
+      detail: 'request-retired',
+    });
+    await expect(execute('receipt', { requestId: input.requestId }, actor)).rejects.toMatchObject({
+      code: 'revision-conflict',
+      detail: 'request-retired',
     });
     expect((await status()).settings.paused).toBe(true);
     expect(
@@ -2096,10 +2154,10 @@ describe('frequency V2 private PostgreSQL service', () => {
           await tx.query(`SET LOCAL ROLE ${role}`);
           return tx.query('SELECT * FROM attendance.source_mark_v2');
         }),
-      ).rejects.toBeDefined();
+      ).rejects.toMatchObject({ code: '42501' });
     await expect(
       database.executeNative("UPDATE attendance.source_mark_v2 SET mark='J'", []),
-    ).rejects.toBeDefined();
+    ).rejects.toThrow('frequency-evidence-immutable');
   });
 
   it('a known computer status takes only the shared reset lock, never the year lock (issue #1426, 15)', async () => {
@@ -2120,5 +2178,94 @@ describe('frequency V2 private PostgreSQL service', () => {
       recorded.some((sql) => /school_state_v2 WHERE academic_year=\$1 FOR UPDATE/u.test(sql)),
     ).toBe(false);
     recorded = null;
+  });
+  it('lease, heartbeat and release take only the shared reset lock, then the school row before the device; a collection takes the year lock (DES-014)', async () => {
+    const yearLock = () => recorded!.some((sql) => sql.includes('pg_advisory_xact_lock(613,'));
+    const sharedLock = () =>
+      recorded!.some((sql) => sql.includes('pg_advisory_xact_lock_shared(613,0)'));
+    // revoke-device holds the school row and then locks the device: the same order, no deadlock.
+    const schoolFirst = () => {
+      const schoolRow = recorded!.findIndex((sql) =>
+        sql.includes('school_state_v2 WHERE academic_year=$1 FOR UPDATE'),
+      );
+      const deviceRow = recorded!.findIndex((sql) => sql.includes('lock_active_device_v2'));
+      return schoolRow >= 0 && schoolRow < deviceRow;
+    };
+    for (const [operation, fields] of [
+      ['heartbeat', { fencingToken: token, status: 'ready', classId: null, code: null }],
+      ['lease', { durationSeconds: 300 }],
+    ] as const) {
+      recorded = [];
+      const answer = (await execute(operation, fields, actor)) as Record<string, unknown>;
+      expect(answer.state, operation).toBe('committed');
+      if (operation === 'lease') token = Number(answer.fencingToken);
+      expect(sharedLock(), operation).toBe(true);
+      expect(yearLock(), operation).toBe(false);
+      expect(schoolFirst(), operation).toBe(true);
+    }
+    recorded = [];
+    await service.execute(collection(), actor);
+    expect(yearLock()).toBe(true);
+    recorded = [];
+    await execute('release', { fencingToken: token, code: null }, actor);
+    expect(sharedLock()).toBe(true);
+    expect(yearLock()).toBe(false);
+    expect(schoolFirst()).toBe(true);
+    recorded = null;
+  });
+  it('a request id sent again with another payload is refused (DES-013)', async () => {
+    const requestId = id();
+    await execute(
+      'heartbeat',
+      { requestId, fencingToken: token, status: 'ready', classId: null, code: null },
+      actor,
+    );
+    await expect(
+      execute(
+        'heartbeat',
+        { requestId, fencingToken: token, status: 'collecting', classId: null, code: null },
+        actor,
+      ),
+    ).rejects.toMatchObject({ code: 'revision-conflict', detail: 'request-reused' });
+  });
+  it("a reserve keeps its routine 'lease-busy' when recording its wait fails (BUG-055)", async () => {
+    await execute('release', { fencingToken: token, code: null }, actor);
+    await execute('set-preferred-device', { expectedRevision: 0, deviceId: next.deviceId });
+    await service.execute({ operation: 'status', academicYear: 2026 }, next);
+    let calls = 0;
+    const flaky = createFrequencyServiceV2({
+      ...database,
+      transaction: (operation) =>
+        ++calls === 2
+          ? Promise.reject(new Error('synthetic-unavailable'))
+          : database.transaction(operation),
+    });
+    await expect(
+      flaky.execute(
+        { operation: 'lease', academicYear: 2026, requestId: id(), durationSeconds: 300 },
+        actor,
+      ),
+    ).rejects.toMatchObject({ code: 'lease-busy' });
+    expect(calls).toBe(2);
+    // Recorded normally under the reset lock; a reset that removed the row is never undone.
+    recorded = [];
+    await expect(execute('lease', { durationSeconds: 300 }, actor)).rejects.toMatchObject({
+      code: 'lease-busy',
+    });
+    const wait = recorded.findIndex((sql) => sql.includes('lease_waiting_since=CASE'));
+    expect(wait).toBeGreaterThan(0);
+    expect(recorded[wait - 1]).toContain('pg_advisory_xact_lock_shared(613,0)');
+    recorded = null;
+    await pg.exec(`DELETE FROM attendance.device_status_v2 WHERE device_id='${actor.deviceId}'`);
+    await expect(execute('lease', { durationSeconds: 300 }, actor)).rejects.toMatchObject({
+      code: 'lease-busy',
+    });
+    expect(
+      (
+        await pg.query('SELECT 1 FROM attendance.device_status_v2 WHERE device_id=$1', [
+          actor.deviceId,
+        ])
+      ).rows,
+    ).toHaveLength(0);
   });
 });

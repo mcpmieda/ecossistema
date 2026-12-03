@@ -7,15 +7,8 @@ import {
   type StudentPortalPostgresSqlV1,
 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import { withAuditSqlV1 } from '../../../server/student-portal/observability/audit-context-v1';
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Audit tests require disposable local PostgreSQL');
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
+const target = portalTestDatabaseUrlV1('Audit tests require disposable local PostgreSQL');
 const name = 'portal1102_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
 let owner: ReturnType<typeof postgres>;

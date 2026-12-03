@@ -1,17 +1,11 @@
 import { z } from 'zod';
 import { adminCommandV1 } from '../../../../shared/student-portal-contracts/admin-v1';
+import { bytesToHexV1, sha256HexV1 } from '../../../../shared/sha256-hex-v1';
 import {
-  StudentPortalPostgresPersistenceV1,
+  portalStoreV1,
   type StudentPortalPostgresQueryV1,
   type StudentPortalPostgresSqlV1,
 } from '../../persistence/postgres-persistence-v1';
-
-async function digest(value: string): Promise<string> {
-  const bytes = new Uint8Array(
-    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)),
-  );
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
 
 async function snapshot(sql: StudentPortalPostgresQueryV1) {
   await sql.unsafe('SELECT pg_advisory_xact_lock_shared(613,0)');
@@ -32,7 +26,7 @@ async function snapshot(sql: StudentPortalPostgresQueryV1) {
   return {
     version,
     count: accounts.length,
-    digest: await digest(JSON.stringify({ revisions, accounts })),
+    digest: await sha256HexV1(JSON.stringify({ revisions, accounts })),
   };
 }
 
@@ -42,10 +36,8 @@ export class LinkClosureServiceV1 {
 
   async preview(actorId: string) {
     z.uuid().parse(actorId);
-    const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
-      byte.toString(16).padStart(2, '0'),
-    ).join('');
-    const tokenDigest = await digest(token);
+    const token = bytesToHexV1(crypto.getRandomValues(new Uint8Array(32)));
+    const tokenDigest = await sha256HexV1(token);
     return this.sql.begin(async (tx) => {
       const scope = await snapshot(tx);
       const rows = await tx.unsafe(
@@ -64,7 +56,7 @@ export class LinkClosureServiceV1 {
     z.uuid().parse(actorId);
     const command = adminCommandV1.parse(input);
     if (command.operation !== 'links-close') throw new Error('student-portal-link-command-invalid');
-    const tokenDigest = await digest(command.previewToken);
+    const tokenDigest = await sha256HexV1(command.previewToken);
     return this.sql.begin(async (tx) => {
       const scope = await snapshot(tx);
       const proof = await tx.unsafe(
@@ -84,24 +76,19 @@ export class LinkClosureServiceV1 {
       }
       const now = proof[0]!.consumed_at;
       const closedAt = now instanceof Date ? now.toISOString() : z.string().parse(now);
-      const persistence = new StudentPortalPostgresPersistenceV1({
-        unsafe: (query, parameters) => tx.unsafe(query, parameters),
-        begin: (operation) => operation(tx),
-      });
-      await persistence.transaction(async (store) => {
-        await store.closeAcademicLinks(2026, scope.count, closedAt);
-        await store.appendAudit({
-          eventId: crypto.randomUUID(),
-          at: closedAt,
-          actorId,
-          accountId: null,
-          scope: { kind: 'school', academicYear: 2026 },
-          kind: 'links-closed',
-          result: 'success',
-          requestId: command.idempotencyKey,
-          version: scope.version + (scope.count > 0 ? 1 : 0),
-          maskedIp: null,
-        });
+      const store = portalStoreV1(tx);
+      await store.closeAcademicLinks(2026, scope.count, closedAt);
+      await store.appendAudit({
+        eventId: crypto.randomUUID(),
+        at: closedAt,
+        actorId,
+        accountId: null,
+        scope: { kind: 'school', academicYear: 2026 },
+        kind: 'links-closed',
+        result: 'success',
+        requestId: command.idempotencyKey,
+        version: scope.version + (scope.count > 0 ? 1 : 0),
+        maskedIp: null,
       });
       return { closed: scope.count, version: scope.version + (scope.count > 0 ? 1 : 0) };
     });

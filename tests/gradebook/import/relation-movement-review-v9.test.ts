@@ -41,11 +41,11 @@ beforeAll(async () => {
   await installReconciliationSchemaFixtureV1(pg);
   await pg.exec(readFileSync('migrations/student-photos/0001_private_delivery_v1.sql', 'utf8'));
   const migration = readFileSync(
-    'migrations/student-portal/0025_reconciliation_credentials_v1.sql',
+    'migrations/student-portal/0039_reconciliation_revision_without_reset_v1.sql',
     'utf8',
   );
   const revision = migration.match(
-    /CREATE FUNCTION student_portal\.reconciliation_revision_v1[\s\S]+?\$\$;/u,
+    /CREATE OR REPLACE FUNCTION student_portal\.reconciliation_revision_v1[\s\S]+?\$fn\$;/u,
   )?.[0];
   if (!revision) throw new Error('missing-reconciliation-revision-function');
   await pg.exec(revision);
@@ -367,17 +367,28 @@ describe('conferência explícita das transferências V9/V11', () => {
       if (kind === 'year') request = { ...request, ano: 2027 };
       if (kind === 'revision')
         await pg.exec(
-          'UPDATE student_portal.academic_revision SET reset_counter=reset_counter+1 WHERE academic_year=2026',
+          'UPDATE student_portal.academic_revision SET academic_counter=academic_counter+1 WHERE academic_year=2026',
         );
       if (kind === 'reset')
         await pg.exec(
-          `UPDATE student_portal.academic_revision SET reset_generation=replace(gen_random_uuid()::text,'-','') WHERE academic_year=2026`,
+          `UPDATE student_portal.academic_revision SET academic_generation=replace(gen_random_uuid()::text,'-',''),
+          reset_generation=replace(gen_random_uuid()::text,'-','') WHERE academic_year=2026`,
         );
       const before = await snapshot();
       expect((await service.execute(request)).state).toBe('conflict');
       expect(await snapshot()).toEqual(before);
     },
   );
+
+  it('keeps the review valid across a Frequência or diagnostics write, which moves only the reset counter', async () => {
+    const s = await scenario();
+    const review = await preview(s);
+    await pg.exec(
+      'UPDATE student_portal.academic_revision SET reset_counter=reset_counter+1 WHERE academic_year=2026',
+    );
+    const confirmed = { ...s.request, movementReview: { digest: review.digest, pairs: s.pairs } };
+    expect((await s.service.execute(confirmed)).state).toBe('applied');
+  });
 
   it('rolls back selected transfers and unrelated changes when a write fails halfway through', async () => {
     const s = await scenario();

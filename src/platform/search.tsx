@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Chip, Kbd, Label, SearchField, Surface } from '@heroui/react';
-import { Search, Settings2, X } from 'lucide-react';
-import type { PlatformSnapshotContract } from '../../shared/platform-contract';
+import { Button, Chip, Label, SearchField, Surface } from '@heroui/react';
+import { Search, X } from 'lucide-react';
+import type { CoreModuleContract } from '../../shared/platform-contract';
 import { buildSearchItems, filterSearchItems, type PlatformSearchItem } from './search-model';
 import { routeIcons } from './routes';
 import { goToHashV1 } from './back-closes-overlay-v1';
@@ -30,12 +30,7 @@ function SearchResults({
   return (
     <ul aria-label="Resultados da busca" className="platform-search-results">
       {items.map((item) => {
-        let Icon;
-        if (item.iconKind === 'configuration') {
-          Icon = Settings2;
-        } else {
-          Icon = routeIcons[item.route ?? 'banco-de-notas'];
-        }
+        const Icon = routeIcons[item.route];
         return (
           <li key={item.id}>
             <Button
@@ -74,16 +69,12 @@ function InlineSearchField({
   inputRef,
   query,
   setQuery,
-  isDisabled,
   onFocus,
-  showShortcut = false,
 }: Readonly<{
   inputRef: React.RefObject<HTMLInputElement | null>;
   query: string;
   setQuery: (value: string) => void;
-  isDisabled: boolean;
   onFocus: () => void;
-  showShortcut?: boolean;
 }>) {
   return (
     <SearchField
@@ -92,26 +83,18 @@ function InlineSearchField({
       value={query}
       onChange={setQuery}
       onClear={() => setQuery('')}
-      isDisabled={isDisabled}
     >
       <Label className="sr-only">Buscar no Centro</Label>
       <SearchField.Group>
         <SearchField.SearchIcon />
         <SearchField.Input ref={inputRef} placeholder="Buscar no Centro" onFocus={onFocus} />
         <SearchField.ClearButton />
-        {showShortcut && (
-          <Kbd variant="light" className="platform-search-shortcut shrink-0">
-            <Kbd.Content>Ctrl K</Kbd.Content>
-          </Kbd>
-        )}
       </SearchField.Group>
     </SearchField>
   );
 }
 
-export function PlatformSearch({
-  snapshot,
-}: Readonly<{ snapshot: PlatformSnapshotContract | null }>) {
+export function PlatformSearch({ modules }: Readonly<{ modules: readonly CoreModuleContract[] }>) {
   const [query, setQuery] = useState('');
   const [desktopOpen, setDesktopOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -119,7 +102,7 @@ export function PlatformSearch({
   const desktopInputRef = useRef<HTMLInputElement>(null);
   const mobileInputRef = useRef<HTMLInputElement>(null);
 
-  const items = useMemo(() => (snapshot ? buildSearchItems(snapshot) : []), [snapshot]);
+  const items = useMemo(() => buildSearchItems(modules), [modules]);
   const results = useMemo(() => filterSearchItems(items, query), [items, query]);
   const hasQuery = Boolean(query.trim());
 
@@ -165,7 +148,6 @@ export function PlatformSearch({
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        if (!snapshot) return;
         if (window.matchMedia('(min-width: 768px)').matches) {
           setDesktopOpen(true);
           desktopInputRef.current?.focus();
@@ -177,7 +159,7 @@ export function PlatformSearch({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [snapshot]);
+  }, []);
 
   return (
     <div ref={searchRootRef} className="contents">
@@ -191,11 +173,9 @@ export function PlatformSearch({
           inputRef={desktopInputRef}
           query={query}
           setQuery={setQuery}
-          isDisabled={!snapshot}
-          onFocus={() => setDesktopOpen(Boolean(snapshot))}
-          showShortcut
+          onFocus={() => setDesktopOpen(true)}
         />
-        {desktopOpen && snapshot && hasQuery && (
+        {desktopOpen && hasQuery && (
           <Surface
             variant="default"
             className="platform-search-popover absolute right-0 top-[calc(100%+.5rem)] z-50 w-full overflow-hidden rounded-2xl border border-border p-2 shadow-xl"
@@ -211,7 +191,6 @@ export function PlatformSearch({
         isIconOnly
         className="md:hidden"
         aria-label={mobileOpen ? 'Fechar busca' : 'Buscar no Centro'}
-        isDisabled={!snapshot}
         onPress={() => {
           if (mobileOpen) closeSearch();
           else setMobileOpen(true);
@@ -220,7 +199,7 @@ export function PlatformSearch({
         {mobileOpen ? <X /> : <Search />}
       </Button>
 
-      {mobileOpen && snapshot && (
+      {mobileOpen && (
         <div
           className="platform-search-mobile-panel order-last basis-full md:hidden"
           data-back-layer=""
@@ -230,7 +209,6 @@ export function PlatformSearch({
               inputRef={mobileInputRef}
               query={query}
               setQuery={setQuery}
-              isDisabled={false}
               onFocus={() => setMobileOpen(true)}
             />
             <Button variant="ghost" size="sm" onPress={() => closeSearch()}>

@@ -1,18 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { PLATFORM_CAPABILITIES } from '../shared/platform-contract';
-import { buildPlatformSnapshot } from '../server/platform/snapshot';
 
-const snapshot = () =>
-  buildPlatformSnapshot(
-    {
-      correlationId: 'synthetic',
-    },
-    PLATFORM_CAPABILITIES,
-  );
 const years = {
   contractVersion: 2,
   state: 'ready',
@@ -35,26 +27,7 @@ const session = {
 };
 const animations = Object.getOwnPropertyDescriptor(Element.prototype, 'getAnimations');
 beforeEach(() => {
-  Object.defineProperty(Element.prototype, 'getAnimations', {
-    configurable: true,
-    value: () => [],
-  });
   window.history.replaceState(null, '', '/#/configuracoes');
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
 });
 afterEach(() => {
   cleanup();
@@ -63,20 +36,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-function network(
-  bootstrap: () => Promise<Response> = async () => Response.json(snapshot()),
-  academic: () => Promise<Response> = async () => Response.json(years),
-) {
+function network(academic: () => Promise<Response> = async () => Response.json(years)) {
   const fetcher = vi.fn<typeof fetch>(async (path, init) => {
     if (path === '/api/me')
       return Response.json({ authenticated: true, capabilities: PLATFORM_CAPABILITIES });
-    if (path === '/api/platform/bootstrap') return bootstrap();
     if (path === '/api/platform/settings/session') return Response.json(session);
     if (path === '/api/gradebook/operational-workspace') return academic();
     if (path === '/api/gradebook/performance')
       return Response.json({ transportVersion: 2, state: 'unavailable' }, { status: 503 });
-    if (path === '/api/platform/live')
-      return Response.json({ state: 'unavailable' }, { status: 503 });
     throw new Error(
       `Unexpected synthetic request: ${String(path)} ${String(init?.method ?? 'GET')}`,
     );
@@ -120,40 +87,54 @@ it('keeps native settings mounted and carries the selected year to the real Banc
   const second = await yearSelector(view.container);
   await waitFor(() => expect(second.textContent).toContain('2025'));
   expect(bootstrapCalls(fetcher)).toBe(3);
-  expect(within(view.container).queryByText('Nenhuma configuração cadastrada')).toBeNull();
-  expect(within(view.container).queryByText('Nenhuma migração registrada')).toBeNull();
-  expect(within(view.container).queryByText('0 registro(s) encontrado(s).')).toBeNull();
 });
 
-it('opens the settings without asking Microsoft: the SharePoint registers were retired (#1473)', async () => {
+it('opens the settings and reads the session duration', async () => {
   const fetcher = network();
   const view = render(<App />);
   const trigger = await yearSelector(view.container);
   await waitFor(() => expect(trigger.hasAttribute('disabled')).toBe(false));
-  expect(within(view.container).queryByText('Consultando informações Microsoft…')).toBeNull();
-  expect(
-    within(view.container).queryByText('Informações Microsoft temporariamente indisponíveis'),
-  ).toBeNull();
-  expect(within(view.container).queryByText('Registro de configurações')).toBeNull();
-  expect(within(view.container).queryByText('Migrações registradas')).toBeNull();
   expect(fetcher.mock.calls.some(([path]) => path === '/api/platform/settings/session')).toBe(true);
-  expect(fetcher.mock.calls.some(([path]) => path === '/api/platform/snapshot-v2')).toBe(false);
 });
 
-it.each([401, 403])('preserves the authoritative authorization boundary (%i)', async (status) => {
-  network(async () => Response.json({}, { status }));
+it('saves a new session duration through the authenticated route', async () => {
+  const fetcher = network();
+  render(<App />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: /Limite absoluto$/u }));
+  await user.click(await screen.findByRole('option', { name: '12 horas' }));
+  await user.click(screen.getByRole('button', { name: 'Aplicar duração' }));
+  await waitFor(() =>
+    expect(
+      fetcher.mock.calls.some(
+        ([path, init]) =>
+          path === '/api/platform/settings/session' &&
+          init?.method === 'POST' &&
+          init.body === JSON.stringify({ durationHours: 12 }),
+      ),
+    ).toBe(true),
+  );
+});
+
+it.each([
+  [401, 'Entre para continuar'],
+  [403, 'Não foi possível verificar seu acesso.'],
+])('opens no settings when the identity answers %i', async (status, shown) => {
+  const fetcher = network();
+  fetcher.mockImplementation(async (path) =>
+    path === '/api/me' ? new Response(null, { status }) : Response.json({}, { status: 503 }),
+  );
   const view = render(<App />);
-  expect(
-    await within(view.container).findByText(/Sua autorização precisa ser verificada novamente/u),
-  ).toBeTruthy();
+  expect(await within(view.container).findByText(shown)).toBeTruthy();
   expect(within(view.container).queryByRole('button', { name: /Ano letivo global$/u })).toBeNull();
+  const paths = fetcher.mock.calls.map(([path]) => String(path));
+  expect(paths).toContain('/api/me');
+  expect(paths).not.toContain('/api/platform/settings/session');
+  expect(paths).not.toContain('/api/gradebook/operational-workspace');
 });
 
 it('does not manufacture academic years when the PostgreSQL catalogue is unavailable', async () => {
-  network(
-    async () => Response.json(snapshot()),
-    async () => Response.json({ contractVersion: 2, state: 'unavailable' }, { status: 503 }),
-  );
+  network(async () => Response.json({ contractVersion: 2, state: 'unavailable' }, { status: 503 }));
   const view = render(<App />);
   const trigger = await yearSelector(view.container);
   await within(view.container).findByText('Não foi possível carregar os anos letivos disponíveis.');
@@ -173,7 +154,7 @@ it('does not bootstrap an academic catalogue merely to open a nonacademic area',
 
 it('uses semantic section links with current-route state and no dangling tab controls', async () => {
   window.history.replaceState(null, '', '/#/banco-de-notas?area=performance');
-  network(async () => Response.json(snapshot()));
+  network();
   const view = render(<App />);
   const app = within(view.container);
   const nav = await app.findByRole('navigation', { name: 'Seções de Banco de notas' });
@@ -198,7 +179,7 @@ it('uses semantic section links with current-route state and no dangling tab con
 
 it('supports focus-only arrow keys and guarded mouse and native Enter activation', async () => {
   window.history.replaceState(null, '', '/#/banco-de-notas?area=performance');
-  network(async () => Response.json(snapshot()));
+  network();
   const view = render(<App />);
   const app = within(view.container);
   // Let the real lazy screen and its focus-related effects mount before sending keys.
@@ -212,6 +193,8 @@ it('supports focus-only arrow keys and guarded mouse and native Enter activation
     clicks.push(event);
   };
   const block = vi.fn((event: Event) => event.preventDefault());
+  // An open edit asks once before the tab leaves it (MAN-079); here the person keeps editing.
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
   last.addEventListener('click', observeClick);
   window.addEventListener('ecossistema-before-navigation', block);
   try {
@@ -220,19 +203,36 @@ it('supports focus-only arrow keys and guarded mouse and native Enter activation
     expect(document.activeElement).toBe(last);
     expect(window.location.hash).toBe('#/banco-de-notas?area=performance');
     await user.click(last);
-    expect(block).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledTimes(1);
     expect(clicks).toHaveLength(1);
     expect(clicks[0]?.defaultPrevented).toBe(true);
     expect(window.location.hash).toBe('#/banco-de-notas?area=performance');
     expect(first.getAttribute('aria-current')).toBe('page');
     expect(document.activeElement).toBe(last);
     await user.keyboard('{Enter}');
-    expect(block).toHaveBeenCalledTimes(2);
+    expect(confirm).toHaveBeenCalledTimes(2);
     expect(clicks).toHaveLength(2);
     expect(clicks[1]?.defaultPrevented).toBe(true);
     expect(window.location.hash).toBe('#/banco-de-notas?area=performance');
     expect(first.getAttribute('aria-current')).toBe('page');
+    // Ctrl/Cmd+click opens a new tab, which keeps the edit: nothing asks and nothing cancels it
+    // (BUG-105). The current tab is used so the test page itself does not move.
+    const firstClicks: Event[] = [];
+    first.addEventListener('click', (event) => firstClicks.push(event), { once: true });
+    const asked = block.mock.calls.length;
+    fireEvent.click(first, { ctrlKey: true });
+    expect(firstClicks[0]?.defaultPrevented).toBe(false);
+    expect(block).toHaveBeenCalledTimes(asked);
+    expect(confirm).toHaveBeenCalledTimes(2);
+    // Discarding the edit follows the tab.
+    confirm.mockReturnValue(true);
+    await user.click(last);
+    expect(confirm).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(window.location.hash).toBe('#/banco-de-notas?area=settings'));
     window.removeEventListener('ecossistema-before-navigation', block);
+    window.history.replaceState(null, '', '/#/banco-de-notas?area=performance');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await waitFor(() => expect(first.getAttribute('aria-current')).toBe('page'));
     await user.keyboard('{Home}');
     expect(document.activeElement).toBe(first);
     await user.keyboard('{ArrowRight}');
@@ -240,10 +240,12 @@ it('supports focus-only arrow keys and guarded mouse and native Enter activation
     await user.keyboard('{End}');
     expect(document.activeElement).toBe(last);
     expect(last.getAttribute('href')).toBe('#/banco-de-notas?area=settings');
+    const before = block.mock.calls.length;
     await user.keyboard('{Enter}');
-    expect(clicks).toHaveLength(3);
-    expect(clicks[2]?.defaultPrevented).toBe(false);
-    expect(block).toHaveBeenCalledTimes(2);
+    expect(clicks).toHaveLength(4);
+    expect(clicks[3]?.defaultPrevented).toBe(false);
+    expect(block).toHaveBeenCalledTimes(before);
+    expect(confirm).toHaveBeenCalledTimes(3);
     await waitFor(() => {
       expect(window.location.hash).toBe('#/banco-de-notas?area=settings');
       expect(last.getAttribute('aria-current')).toBe('page');

@@ -12,12 +12,12 @@ export interface CurrentGradebookRecoveryQueryV1 {
 }
 
 export const GRADEBOOK_CURRENT_CATALOG_V1 = {
-  tables: 22,
-  columns: 167,
-  constraints: 152,
-  indexes: 47,
-  foreignKeys: 38,
-  sequences: 9,
+  tables: 21,
+  columns: 146,
+  constraints: 137,
+  indexes: 43,
+  foreignKeys: 37,
+  sequences: 8,
   functions: 4,
   triggers: 3,
 } as const;
@@ -35,7 +35,6 @@ export const GRADEBOOK_CURRENT_TABLES_V1 = [
   'fechamento_historico',
   'importacao',
   'importacao_diagnostico',
-  'importacao_diagnostico_tratamento',
   'instrumento',
   'instrumento_historico',
   'nota',
@@ -51,7 +50,6 @@ export const GRADEBOOK_CURRENT_SEQUENCE_NAMES_V1 = [
   'aluno_id_seq',
   'disciplina_id_seq',
   'importacao_diagnostico_id_seq',
-  'importacao_diagnostico_tratamento_id_seq',
   'importacao_id_seq',
   'instrumento_id_seq',
   'oferta_id_seq',
@@ -80,16 +78,22 @@ export const GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 = [
   '0021_vinculo_fora_da_relacao_v1.sql',
   '0022_drop_boletim_snapshot_v1.sql',
   '0023_council_current_state_only_v1.sql',
+  '0024_import_diagnostics_current_only_v1.sql',
+  '0026_drop_import_diagnostic_treatment_v1.sql',
   'current_cross_schema_indexes_v1.sql',
 ] as const;
 
-/** Candidate package requires the full applied Portal lineage through 0024, including shared identity. */
+/**
+ * Candidate package requires the full applied Portal lineage through 0024, including shared identity.
+ * 0025 comes last: Portal 0010 still indexes the granular history it drops.
+ */
 export const GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 = [
   'gradebook-simplified/0015_student_reconciliation_v1.sql',
   'student-portal/0025_reconciliation_credentials_v1.sql',
   'gradebook-simplified/0016_reconciliation_year_reset_v1.sql',
   'gradebook-simplified/0018_smecel_only_source_v1.sql',
   'gradebook-simplified/0020_reconciliation_remove_student_v1.sql',
+  'gradebook-simplified/0025_drop_granular_history_and_unused_indexes_v1.sql',
 ] as const;
 
 export const GRADEBOOK_RECONCILIATION_TABLES_V1 = [
@@ -103,6 +107,15 @@ export const GRADEBOOK_RECONCILIATION_TABLES_V1 = [
   'student_source_observation_v1',
   'student_source_link_v1',
 ] as const;
+
+/** Every table after the candidate package; 0025 drops the retired granular history (BN-DEC-039). */
+export const GRADEBOOK_CANDIDATE_TABLES_V1 = [
+  ...GRADEBOOK_CURRENT_TABLES_V1.filter(
+    (table) => table !== 'nota_historico' && table !== 'instrumento_historico',
+  ),
+  'student_identity',
+  ...GRADEBOOK_RECONCILIATION_TABLES_V1,
+];
 
 function integer(value: unknown, code: string): number {
   let normalized: unknown = value;
@@ -318,11 +331,7 @@ export async function assertCurrentGradebookSchemaV1(
 export async function assertReconciliationCandidateSchemaV1(
   sql: CurrentGradebookRecoveryQueryV1,
 ): Promise<void> {
-  const expected = [
-    ...GRADEBOOK_CURRENT_TABLES_V1,
-    'student_identity',
-    ...GRADEBOOK_RECONCILIATION_TABLES_V1,
-  ].sort(compareCanonicalStringsV1);
+  const expected = [...GRADEBOOK_CANDIDATE_TABLES_V1].sort(compareCanonicalStringsV1);
   const tables = await exactNames(
     sql,
     "SELECT tablename FROM pg_tables WHERE schemaname='gradebook'",

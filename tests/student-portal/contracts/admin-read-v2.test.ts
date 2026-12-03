@@ -25,6 +25,16 @@ const response = {
   lastAuthenticationWindowMonths: 12,
 };
 describe('opt-in administrative read contract', () => {
+  it('refuses a name search with NUL in every read that searches by name', () => {
+    for (const operation of ['accounts-read', 'overview', 'customizations-read']) {
+      expect(adminReadQueryV2.safeParse({ ...query, operation, nameSearch: 'ana' }).success).toBe(
+        true,
+      );
+      expect(adminReadQueryV2.safeParse({ ...query, operation, nameSearch: 'a\0b' }).success).toBe(
+        false,
+      );
+    }
+  });
   it('requires authoritative session time/status and forbids filters that hide revocation members', () => {
     const sessions = { ...query, operation: 'sessions-read' };
     expect(adminReadQueryV2.safeParse(sessions).success).toBe(true);
@@ -81,7 +91,7 @@ describe('opt-in administrative read contract', () => {
   });
   it('keeps V1 envelopes strict and accepts either version only at the read boundary', () => {
     expect(adminReadQueryV2.parse(query).page.limit).toBe(50);
-    const legacy = { ...query, contractVersion: 1, operation: 'accounts' };
+    const legacy = { ...query, contractVersion: 1, operation: 'birth-years' };
     expect(adminQueryRequestV2.safeParse(legacy).success).toBe(true);
     expect(adminQueryRequestV2.safeParse(query).success).toBe(true);
     expect(adminQueryV1.safeParse(query).success).toBe(false);

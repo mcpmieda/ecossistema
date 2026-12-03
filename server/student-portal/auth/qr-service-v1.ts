@@ -18,9 +18,11 @@ import type {
   CryptoPortV1,
   PortalTransactionV1,
 } from '../../../shared/student-portal-contracts/ports-v1';
-import type {
-  StudentPortalPostgresQueryV1,
-  StudentPortalPostgresSqlV1,
+import {
+  receiptExpiresAtV1,
+  replayReceiptV1,
+  type StudentPortalPostgresQueryV1,
+  type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
 import {
   accountScopeV1,
@@ -140,7 +142,7 @@ type ReplayRequestV1 = {
   receiptOnly?: boolean;
 };
 
-async function replayReceiptV1(
+async function replayQrReceiptV1(
   tx: StudentPortalPostgresQueryV1,
   store: PortalTransactionV1,
   {
@@ -154,18 +156,16 @@ async function replayReceiptV1(
     receiptOnly = false,
   }: ReplayRequestV1,
 ): Promise<QrResultV1 | null> {
-  const receipt = await store.readIdempotency(command.idempotencyKey, receiptActor);
-  if (!receipt) return null;
-  if (Date.parse(receipt.expiresAt) <= now.getTime()) {
-    await tx.unsafe(
-      'DELETE FROM student_portal.operation_receipt WHERE idempotency_key=$1 AND actor_id=$2',
-      [command.idempotencyKey, receiptActor],
-    );
-    return null;
-  }
-  if (receipt.requestDigest !== digest) throw new Error('student-portal-qr-idempotency-conflict');
-  if (receiptOnly || !operation.startsWith('qr-'))
-    return { operationId: receipt.operationId, version: receipt.version };
+  const receipt = await replayReceiptV1(
+    tx,
+    store,
+    command.idempotencyKey,
+    receiptActor,
+    digest,
+    now,
+    'student-portal-qr-idempotency-conflict',
+  );
+  if (!receipt || receiptOnly || !operation.startsWith('qr-')) return receipt;
 
   // Never replay a card after a later rotation/reset/closure changed its account.
   if (account.version !== receipt.version) throw new Error('student-portal-qr-version-conflict');
@@ -223,6 +223,8 @@ async function clearPasswordV1(
     'UPDATE student_portal.password_credential SET password_verifier=NULL,updated_at=statement_timestamp() WHERE account_id=$1::uuid',
     [accountId],
   );
+  // The reset ends the account's count of wrong attempts; the next PIN starts it again (D07).
+  await tx.unsafe('DELETE FROM student_portal.auth_attempt WHERE account_id=$1::uuid', [accountId]);
 }
 
 function nextAccountStateV1(operation: Operation, account: AccountRecordV1) {
@@ -282,7 +284,7 @@ async function saveReceiptV1(
     requestDigest: digest,
     operationId,
     version,
-    expiresAt: new Date(now.getTime() + 86_400_000).toISOString(),
+    expiresAt: receiptExpiresAtV1(now),
   });
   return operationId;
 }
@@ -347,7 +349,7 @@ export class QrServiceV1 {
       if (!account || (!guard && (!account.link || account.closedAt !== null)))
         throw new Error('student-portal-qr-forbidden');
 
-      const replay = await replayReceiptV1(tx, store, {
+      const replay = await replayQrReceiptV1(tx, store, {
         command,
         operation,
         account,

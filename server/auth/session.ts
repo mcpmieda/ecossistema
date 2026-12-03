@@ -134,11 +134,8 @@ export async function readSession(request: Request, env: RuntimeEnv): Promise<Se
   if (scope) scope.verification = cached;
   const session = await cached.session;
   if (!session) return null;
-  // Cookies sealed before the cap (12 h with write power) end at the cap too.
-  const exp =
-    session.authenticatedAt !== undefined && capabilitiesForRoles(session.roles).length > 0
-      ? Math.min(session.exp, session.authenticatedAt + WRITE_SESSION_MAX_HOURS * 60 * 60)
-      : session.exp;
+  // A role with write power is capped when the session is created (createApplicationSession).
+  const exp = session.exp;
   if (exp <= Math.floor(Date.now() / 1000)) return null;
   if (session.sid !== undefined && (await isSessionRevokedV1(env, session.sid, exp))) return null;
   // The administrator has every area; anyone else gets what was opened to them.
@@ -151,7 +148,7 @@ export async function readSession(request: Request, env: RuntimeEnv): Promise<Se
   if (areas.length > 0 && session.authenticatedAt !== undefined) {
     const capped = Math.min(exp, session.authenticatedAt + WRITE_SESSION_MAX_HOURS * 60 * 60);
     if (capped <= Math.floor(Date.now() / 1000)) return null;
-    if (capped !== session.exp)
+    if (capped !== exp)
       return {
         ...session,
         exp: capped,
@@ -160,14 +157,6 @@ export async function readSession(request: Request, env: RuntimeEnv): Promise<Se
         ...granted,
       };
   }
-  if (exp !== session.exp)
-    return {
-      ...session,
-      exp,
-      durationHours: WRITE_SESSION_MAX_HOURS,
-      roles: [...session.roles],
-      ...granted,
-    };
   // Do not expose the memoized roles object to a handler that could mutate it.
   return { ...session, roles: [...session.roles], ...granted };
 }

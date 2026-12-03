@@ -13,6 +13,8 @@ import {
 import type { PhotoWriteRepositoryV1 } from '../../server/student-photos/write-repository-v1';
 import { probePhotoSourceV1 } from '../../shared/student-photos/source-probe-v1';
 import type { PhotoStorageActionV1 } from '../../server/student-photos/storage-v1';
+import { syntheticWebpHeaderV1 } from '../student-portal/photos/fixture-v1';
+import { ZodError } from 'zod';
 
 const context = {
   actorId: '10000000-0000-4000-8000-000000000001',
@@ -25,21 +27,9 @@ const command = {
 };
 const qualities = { portrait: 92 as const, avatar: 86 as const };
 const signal = () => new AbortController().signal;
-// These headers isolate orchestration only. The Workerd proof uses the real pixel codec.
-function source(width: number, height: number) {
-  const b = new Uint8Array(30),
-    v = new DataView(b.buffer);
-  b.set(new TextEncoder().encode('RIFF'));
-  v.setUint32(4, 22, true);
-  b.set(new TextEncoder().encode('WEBPVP8 '), 8);
-  v.setUint32(16, 10, true);
-  b.set([0x9d, 1, 0x2a], 23);
-  v.setUint16(26, width, true);
-  v.setUint16(28, height, true);
-  return b;
-}
+// The Workerd proof uses the real pixel codec; these headers isolate orchestration only.
 function harness() {
-  const inputs = { portrait: source(24, 32), avatar: source(16, 16) };
+  const inputs = { portrait: syntheticWebpHeaderV1(24, 32), avatar: syntheticWebpHeaderV1(16, 16) };
   const receipts = new Map<string, PhotoWriteReceiptV1>();
   const originalInputs: Uint8Array[] = [],
     outputs: Uint8Array[] = [],
@@ -118,7 +108,6 @@ function harness() {
       },
       remove: async (asset) => {
         await callback({ kind: 'remove', asset });
-        return 'deleted';
       },
     };
   });
@@ -137,7 +126,14 @@ function harness() {
       if (!transfer) throw new Error('synthetic-unbound');
       return transfer;
     },
-    service: new PhotoEditServiceV1({ codec, repository, guard, authorize, storage }),
+    service: new PhotoEditServiceV1({
+      codec,
+      repository,
+      guard,
+      authorize,
+      storage,
+      publish: async () => undefined,
+    }),
   };
 }
 
@@ -321,15 +317,15 @@ describe('final preview and confirmed photo save', () => {
       f.service.save(context, command, preview.approval, f.inputs, signal()),
     ).rejects.toMatchObject({ code: 'conflict' });
     expect(f.outputs.every((b) => b.every((v) => v === 0))).toBe(true);
-    expect(f.inputs.portrait).toEqual(source(24, 32));
-    expect(f.inputs.avatar).toEqual(source(16, 16));
+    expect(f.inputs.portrait).toEqual(syntheticWebpHeaderV1(24, 32));
+    expect(f.inputs.avatar).toEqual(syntheticWebpHeaderV1(16, 16));
   });
 
   it('rejects bad quality, extra variants and cancelled calls before codec work', async () => {
     const f = harness();
     await expect(
       f.service.preview(context, command, { ...qualities, portrait: 91 }, f.inputs, signal()),
-    ).rejects.toThrow();
+    ).rejects.toBeInstanceOf(ZodError);
     await expect(
       f.service.preview(
         context,
@@ -338,12 +334,12 @@ describe('final preview and confirmed photo save', () => {
         f.inputs,
         signal(),
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: 'invalid' });
     const controller = new AbortController();
     controller.abort();
     await expect(
       f.service.preview(context, command, qualities, f.inputs, controller.signal),
-    ).rejects.toBeDefined();
+    ).rejects.toMatchObject({ name: 'AbortError' });
     expect(f.codec.normalize).not.toHaveBeenCalled();
     expect(f.repository.claim).not.toHaveBeenCalled();
   });

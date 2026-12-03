@@ -65,9 +65,14 @@ https://fetch.spec.whatwg.org/#http-network-fetch (tratamento de content codings
 ## Autorização e confirmação
 
 O handler usa `verifiedPagesContextV1`: sessão selada válida, cookie único,
-capacidade `platform.settings.write`, identidade do operador no servidor.
-Verifica origem oficial, ambiente, Host, cabeçalhos de encaminhamento, Fetch
-Metadata e cabeçalho da aplicação antes de consumir o corpo. Não altera a
+área da rota (#1513) e, para escrita, a regra `areaWriteAllowedV1` (a mesma do
+ADM), identidade do operador no servidor.
+A rota de fotos (`servePhotoRuntimeV1`) verifica uma única vez origem oficial,
+Host, cabeçalhos de encaminhamento, Fetch Metadata e cabeçalho da aplicação antes
+de autenticar ou consumir o corpo; o handler de prévia/gravação, alcançado só por
+ela, confere o ambiente. A opção `enabled` e o estado `disabled` da resposta
+foram retirados do contrato em 30/11/2026 (auditoria ENX-070, decisão D19): a
+rota sempre esteve ligada em produção e nenhum consumidor tratava o estado. Não altera a
 política de cookies ou cria um segredo/CSRF token novo. Origem exata e requisição
 JSON com cabeçalho não simples formam a barreira CSRF; não habilitar CORS nela.
 

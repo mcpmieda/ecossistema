@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { onRequest } from '../../../functions/api/gradebook/import-persistence';
+import {
+  createImportObservationV1,
+  handleGradebookImportPersistenceV9,
+  importPersistenceErrorResponseV9,
+  onRequest,
+} from '../../../functions/api/gradebook/import-persistence';
+import { AuthenticationError } from '../../../server/auth/session';
 import * as contract from '../../../shared/gradebook-contracts/imports/import-commit-diagnostics-v1';
 import * as observations from '../../../server/gradebook/persistence/postgres/import-performance-observer-v1';
 import type { RuntimeEnv } from '../../../server/env';
@@ -54,29 +60,7 @@ const body = {
     },
   ],
 };
-const summary = {
-  assessmentDefinitions: { total: 0, resolved: 0, blocked: 0 },
-  assessmentComponents: { unchanged: 0, new: 0, changed: 0, blocked: 0 },
-  academicRecords: { unchanged: 0, new: 0, changed: 0, missingFromNewSource: 0, blocked: 0 },
-  plannedWrites: {
-    logicalSources: 0,
-    sourceFileVersions: 0,
-    importBatchVersions: 0,
-    assessmentComponentVersions: 0,
-    academicRecordVersions: 1,
-    logicalSourceRecordAssociationVersions: 0,
-    total: 1,
-  },
-  committedWrites: {
-    logicalSources: 0,
-    sourceFileVersions: 0,
-    importBatchVersions: 0,
-    assessmentComponentVersions: 0,
-    academicRecordVersions: 1,
-    logicalSourceRecordAssociationVersions: 0,
-    total: 1,
-  },
-};
+const summary = { committedWrites: { academicRecordVersions: 1, total: 1 } };
 const applied = { transportVersion: 9, state: 'applied', summary };
 let physical: ReturnType<typeof vi.fn>;
 let database: GradebookPostgresDatabaseV1;
@@ -198,6 +182,9 @@ describe('optional diagnostics after the official wrapper close boundary', () =>
     });
     expect(mocks.close).toHaveBeenCalledOnce();
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('PRIVATE');
+    expect(
+      vi.mocked(console.error).mock.calls.map(([raw]) => JSON.parse(String(raw)) as unknown),
+    ).toContainEqual({ message: 'gradebook_relational_import_failed', error: 'Error' });
   });
   it('keeps rollback attempts visible but never confirmed, without changing a refusal or its HTTP status', async () => {
     const refused = { transportVersion: 9, state: 'blocked', reason: 'synthetic' };
@@ -225,10 +212,7 @@ describe('optional diagnostics after the official wrapper close boundary', () =>
     const source = {
       transportVersion: 9,
       state: 'no-changes',
-      summary: {
-        ...summary,
-        committedWrites: { ...summary.committedWrites, academicRecordVersions: 0, total: 0 },
-      },
+      summary: { committedWrites: { academicRecordVersions: 0, total: 0 } },
     };
     mocks.execute.mockImplementation(async (wrapped: GradebookPostgresDatabaseV1) => {
       await wrapped.transaction((tx) => tx.query('SELECT id FROM gradebook.professor', []));
@@ -249,6 +233,29 @@ describe('optional diagnostics after the official wrapper close boundary', () =>
     expect(result.headers.get(contract.IMPORT_COMMIT_DIAGNOSTICS_HEADER_V1)).toBeNull();
     expect(mocks.execute).toHaveBeenCalledOnce();
     expect(mocks.close).toHaveBeenCalledOnce();
+  });
+  it('answers errors the bare route throws with the V9 status and body, as the local preview calls it', async () => {
+    const call = (request: Request) =>
+      handleGradebookImportPersistenceV9(
+        request,
+        testEnv as RuntimeEnv,
+        () => undefined,
+        createImportObservationV1(),
+      ).catch(importPersistenceErrorResponseV9);
+    const get = await call(
+      new Request(testEnv.OFFICIAL_ORIGIN + '/api/gradebook/import-persistence'),
+    );
+    expect(get.status).toBe(405);
+    expect(await get.json()).toEqual({
+      transportVersion: 9,
+      state: 'invalid-request',
+      reason: 'Method not allowed',
+    });
+    mocks.auth.mockRejectedValueOnce(new AuthenticationError());
+    const anonymous = await call(context().request);
+    expect(anonymous.status).toBe(401);
+    expect(await anonymous.json()).toEqual({ transportVersion: 9, state: 'not-authorized' });
+    expect(mocks.execute).not.toHaveBeenCalled();
   });
   it('keeps the existing origin rejection and does not emit a diagnostic or execute persistence', async () => {
     const result = await onRequest(context('https://untrusted.example'));

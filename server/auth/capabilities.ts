@@ -9,8 +9,6 @@ import { AuthorizationError, type Role } from './roles';
 export const capabilityGrantsByRole: Record<Role, readonly PlatformCapability[]> = {
   ADMINISTRADOR: [
     'platform.snapshot.read',
-    'platform.health.read',
-    'platform.audit.read',
     'platform.settings.read',
     'platform.settings.write',
     'platform.groups.manage',
@@ -29,7 +27,7 @@ export function capabilitiesForRoles(roles: readonly Role[]): PlatformCapability
 
 /**
  * The role's capabilities plus the areas an administrator opened to this person (#1513). An area
- * also lets the person open the Centro itself (the module catalog).
+ * also lets the person open the Centro itself.
  */
 export function capabilitiesForSession(session: {
   readonly roles: readonly Role[];

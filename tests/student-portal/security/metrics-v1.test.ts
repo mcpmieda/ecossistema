@@ -5,14 +5,12 @@ import {
   portalOperationBurstMetricV1,
   emitPortalAuthBurstMetricV1,
   emitPortalAuthResultMetricV1,
-  emitPortalDbLifecycleMetricV1,
   emitPortalEdgeResultMetricV1,
   emitPortalLiveCloseMetricV1,
   emitPortalMetricV1,
   measurePortalSqlV1,
   portalAuthBurstMetricV1,
   portalAuthResultMetricV1,
-  portalDbLifecycleMetricV1,
   portalEdgeResultMetricV1,
   portalLiveCloseMetricV1,
   portalMetricV1,
@@ -33,6 +31,10 @@ it('exports only numeric aggregates and never serializes driver data or paramete
   const metric = measured.snapshot('admin-command', 'unavailable');
   expect(metric).toMatchObject({ queries: 1, rows: 0, lockTimeouts: 1, statementTimeouts: 0 });
   expect(JSON.stringify(metric)).not.toContain('SYNTHETIC');
+  expect(
+    portalMetricV1.safeParse({ ...metric, openRoleMs: 1, applicationMs: 2, attempts: 2 }).success,
+  ).toBe(true);
+  expect(portalMetricV1.safeParse({ ...metric, operation: 'publication' }).success).toBe(false);
   for (const extra of ['url', 'query', 'accountId', 'token', 'birthYear', 'ip', 'name']) {
     expect(portalMetricV1.safeParse({ ...metric, [extra]: 'SYNTHETIC_SECRET' }).success).toBe(
       false,
@@ -48,30 +50,19 @@ it('exports only numeric aggregates and never serializes driver data or paramete
   expect(emitted).toEqual([metric]);
 });
 
-it('accepts only bounded auth-burst and DB lifecycle aggregates', () => {
+it('accepts only bounded auth-burst aggregates', () => {
   const burst = { event: 'student-portal-auth-burst-v1', outcome: 'global-limited' } as const;
   expect(portalAuthBurstMetricV1.parse(burst)).toEqual(burst);
   expect(portalAuthBurstMetricV1.safeParse({ ...burst, subject: 'SYNTHETIC_SECRET' }).success).toBe(
     false,
   );
 
-  const lifecycle = {
-    event: 'student-portal-db-lifecycle-v1',
-    operation: 'auth',
-    outcome: 'ok',
-    openRoleMs: 12,
-    applicationMs: 34,
-    attempts: 1,
-  } as const;
-  expect(portalDbLifecycleMetricV1.parse(lifecycle)).toEqual(lifecycle);
-  expect(
-    portalDbLifecycleMetricV1.safeParse({ ...lifecycle, role: 'student_portal_app' }).success,
-  ).toBe(false);
-
   const emitted: unknown[] = [];
   emitPortalAuthBurstMetricV1(burst, (value) => emitted.push(value));
-  emitPortalDbLifecycleMetricV1(lifecycle, (value) => emitted.push(value));
-  expect(emitted).toEqual([burst, lifecycle]);
+  emitPortalAuthBurstMetricV1({ ...burst, subject: 'SYNTHETIC_SECRET' } as never, (value) =>
+    emitted.push(value),
+  );
+  expect(emitted).toEqual([burst]);
 });
 
 it('accepts only the fixed live close classification (#1207)', () => {
@@ -113,8 +104,8 @@ it('accepts only the fixed live close classification (#1207)', () => {
 it('accepts only the fixed edge result classification (#1207)', () => {
   const metric = {
     event: 'student-portal-edge-result-v1',
-    family: 'asset',
-    result: 'asset-miss',
+    family: 'document',
+    result: 'document-miss',
     status: 404,
   } as const;
   expect(portalEdgeResultMetricV1.parse(metric)).toEqual(metric);

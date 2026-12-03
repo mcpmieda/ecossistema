@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { parallelFixture848, PARALLEL_VERSION_848 } from './parallel-visibility-fixture-848';
 import { buildPerformanceAnalysisV3 } from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
 import { buildPerformanceAnalyticsV6 } from '../../../server/gradebook/application/read-models/performance/performance-analytics-v6';
@@ -76,9 +76,6 @@ describe('BN-DEC-035: PARA improves Q; it is never an extra assessment', () => {
           expect(outcome.rawMilli).toBe(Math.max(q, parallel) + qualitative!);
           expect(outcome.coverage.complete).toBe(true);
           expect(outcome.coverage.resolvedSlots).toContain(3);
-          expect(outcome.warnings.map((warning) => warning.code)).not.toContain(
-            'parallel-present-when-not-applicable',
-          );
           expect(f.detail.terms[term - 1]!.showParallel).toBe(true);
           const assessments = analysis(f, 'assessments');
           const index = assessments.columns.findIndex((column) => column.slot === 3);
@@ -161,10 +158,7 @@ describe('BN-DEC-035: PARA improves Q; it is never an extra assessment', () => {
     (parallel) => {
       const f = parallelFixture848({ qualitative: 14000, parallel });
       const original = structuredClone(f.portalSource);
-      const unsafe = vi.fn(async () => {
-        throw new Error('unexpected-current-notes-query');
-      });
-      const reader = new AcademicStudentReaderPostgresV1({ unsafe });
+      const reader = new AcademicStudentReaderPostgresV1();
       const result = reader.projectPreparedSourceV2(f.link, PARALLEL_VERSION_848, f.portalSource);
       expect(result).not.toBeNull();
       const period = result!.student.subjects[0]!.periods.find((item) => item.period === 'T2')!;
@@ -174,7 +168,6 @@ describe('BN-DEC-035: PARA improves Q; it is never an extra assessment', () => {
       else expect(item).toMatchObject({ mark: { kind: 'score', valueMilli: parallel } });
       expect(result!.student.subjects[0]!.officialAnnual).toMatchObject({ valueMilli: 86000 });
       expect(f.portalSource).toEqual(original);
-      expect(unsafe).not.toHaveBeenCalled();
     },
   );
 

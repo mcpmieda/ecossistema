@@ -108,12 +108,6 @@
   white-space: normal;
   text-align: center;
 }
-@media (max-width: 640px) {
-  .pa-publication-periods {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .pa-publication-policy .pa-publication-details {
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
 }
@@ -184,9 +178,6 @@
   padding: 1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-}
-.pa-publication--embedded .pa-publication-card.pa-grade-period + .pa-publication-card {
-  border-top: 1px solid var(--border);
 }
 .pa-publication--embedded .pa-grade-period .pa-publication-heading {
   flex-direction: row;

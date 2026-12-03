@@ -149,6 +149,29 @@ describe('bounded Cloudflare rate limit metadata inventory', () => {
     expect(calls.filter((call) => call.url.includes(`/versions/${SECOND}`))).toHaveLength(2);
   });
 
+  it('checks every namespace the Portal binds outside the #1249 range', async () => {
+    const { fetcher } = fixture({
+      settings: {
+        [PORTAL]: [rate('PORTAL_AUTH_GLOBAL', '100715'), rate('PORTAL_UNKNOWN_PEER', '3101260')],
+        'other-worker': [rate('OTHER_LIMITER', '3101260')],
+      },
+    });
+    const result = await inspect(fetcher);
+    expect(result.complete).toBe(true);
+    expect(result.namespaces).toHaveLength(13);
+    expect(result.namespaces[0]).toEqual({
+      namespaceId: '100715',
+      state: 'portal-only',
+      foreignWorkers: 0,
+      portalBindingNames: ['PORTAL_AUTH_GLOBAL'],
+    });
+    expect(result.namespaces[1]?.namespaceId).toBe('3101249');
+    expect(result.namespaces.find((entry) => entry.namespaceId === '3101260')).toMatchObject({
+      state: 'collision',
+      foreignWorkers: 1,
+    });
+  });
+
   it('finds accidental reuse by different Portal binding names', async () => {
     const { fetcher } = fixture({ settings: { [PORTAL]: [rate('A'), rate('B')] } });
     expect((await inspect(fetcher)).namespaces[0]).toMatchObject({
@@ -331,6 +354,8 @@ describe('bounded Cloudflare rate limit metadata inventory', () => {
     const execute = workflow.split('\n  execute:')[1]!;
     expect(execute).toContain('github.actor_id == github.repository_owner_id');
     expect(execute).toContain('ref: refs/heads/main');
+    expect(execute).not.toContain('repository:');
+    expect(execute).toContain('node-version: 22');
     expect(execute).toContain("steps.request.outputs.operation == 'portal'");
     expect(execute).toContain('scripts/cloudflare-rate-limit-inventory-v1.ts');
     expect(execute).toContain('secrets.CLOUDFLARE_DEPLOY_TOKEN');

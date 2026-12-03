@@ -1,11 +1,14 @@
 import type { RuntimeEnv } from '../env';
-import { createGradebookPostgresDatabaseV1 } from '../gradebook/persistence/postgres/postgres-database-v1';
-import { joinFlightV1 } from '../http/shared-flight-v1';
+import {
+  prodDbConnectionStringV1,
+  withShortDatabaseV1,
+} from '../gradebook/persistence/postgres/postgres-database-v1';
+import { createSharedReadCacheV1 } from '../http/shared-flight-v1';
 
 /**
  * "Sair" ends the ADM session on the server too: the sealed cookie
- * carries a session id (`sid`), and "Sair" records it in admin_session.revoked_v1 until the cookie
- * would expire. A copy of the cookie kept on a shared computer stops working within
+ * carries a session id (`sid`), and "Sair" records it in admin_session.revoked_v1 until any copy of
+ * the cookie would expire. A copy of the cookie kept on a shared computer stops working within
  * NOT_REVOKED_CACHE_MS on every server instance.
  */
 export const SESSION_ID_PATTERN_V1 = /^[A-Za-z0-9_-]{22}$/u;
@@ -28,34 +31,19 @@ export function newSessionIdV1(): string {
     .replaceAll('=', '');
 }
 
-type HyperdriveBindingV1 = { readonly connectionString: string };
-
 function postgresRevocationV1(connectionString: string): SessionRevocationPortV1 {
-  const withDatabase = async <T>(
-    run: (db: Awaited<ReturnType<typeof createGradebookPostgresDatabaseV1>>) => Promise<T>,
-  ) => {
-    const db = await createGradebookPostgresDatabaseV1(connectionString, {
-      maximumConnections: 1,
-      connectTimeoutSeconds: 3,
-      statementTimeoutMilliseconds: 3000,
-    });
-    try {
-      return await run(db);
-    } finally {
-      await db.close().catch(() => undefined);
-    }
-  };
   return {
     isRevoked: (sid) =>
-      withDatabase(async (db) => {
-        const rows = await db.query<{ revoked: unknown }>(
-          'SELECT EXISTS (SELECT 1 FROM admin_session.revoked_v1 WHERE sid=$1) AS revoked',
+      withShortDatabaseV1(connectionString, async (db) => {
+        // The facade turns booleans into 1/0: the answer is whether the row exists.
+        const rows = await db.query(
+          'SELECT 1 AS revoked FROM admin_session.revoked_v1 WHERE sid=$1 LIMIT 1',
           [sid],
         );
-        return rows[0]?.revoked === true;
+        return rows.length > 0;
       }),
     revoke: (sid, expiresAtSeconds) =>
-      withDatabase(async (db) => {
+      withShortDatabaseV1(connectionString, async (db) => {
         await db.executeNative(
           `INSERT INTO admin_session.revoked_v1 (sid, expires_at) VALUES ($1, to_timestamp($2))
            ON CONFLICT (sid) DO NOTHING`,
@@ -81,34 +69,21 @@ export function setSessionRevocationPortForTestsV1(
 
 function portV1(env: RuntimeEnv): SessionRevocationPortV1 | null {
   if (overridePortV1 !== undefined) return overridePortV1;
-  const binding = env.PROD_DB as Partial<HyperdriveBindingV1> | undefined;
-  if (!binding || typeof binding.connectionString !== 'string' || binding.connectionString === '')
-    return null;
-  return postgresRevocationV1(binding.connectionString);
+  const connectionString = prodDbConnectionStringV1(env);
+  return connectionString ? postgresRevocationV1(connectionString) : null;
 }
 
 /** After a failed read, the session is let through without asking again for this long. */
 export const FAILURE_CACHE_MS_V1 = 15_000;
 
-/**
- * Per instance: revoked ids stay revoked; "not revoked" is trusted for a short while. The entry
- * holds the read itself while it runs, so the ADM's simultaneous requests of one session share a
- * single database question, and a failed read is remembered briefly, so a
- * database outage does not slow every request by the connection timeout.
- */
-type CacheEntryV1 = {
-  readonly revoked: Promise<boolean>;
-  readonly until: number;
-  readonly settled: boolean;
-  readonly startedAt?: number;
-};
 /** A read in flight is shared only this long (a little over the connection timeout). */
 export const PENDING_SHARE_MS_V1 = 4_000;
-const cacheV1 = new Map<string, CacheEntryV1>();
-function remember(sid: string, entry: CacheEntryV1) {
-  if (cacheV1.size >= CACHE_LIMIT_V1 && !cacheV1.has(sid)) cacheV1.clear();
-  cacheV1.set(sid, entry);
-}
+/**
+ * Per instance: revoked ids stay revoked; "not revoked" is trusted for a short while. The ADM's
+ * simultaneous requests of one session share a single database question, and a failed read is
+ * remembered briefly, so a database outage does not slow every request by the connection timeout.
+ */
+const cacheV1 = createSharedReadCacheV1<boolean>(PENDING_SHARE_MS_V1, CACHE_LIMIT_V1);
 
 /**
  * Whether "Sair" ended this session. Without a database (tests, local) nothing is revoked. A
@@ -120,51 +95,29 @@ export async function isSessionRevokedV1(
   expiresAtSeconds: number,
   now = Date.now(),
 ): Promise<boolean> {
-  const cached = cacheV1.get(sid);
-  if (cached?.settled && cached.until > now) return cached.revoked;
+  const kept = cacheV1.kept(sid, now);
+  if (kept) return kept;
   const port = portV1(env);
   if (!port) return false;
-  // Another request of this instance is asking already: wait for it, but only briefly. Its I/O
-  // belongs to that request, and if that one is cancelled the answer never comes.
-  const startedAt = cached?.startedAt ?? 0;
-  if (cached && !cached.settled && now - startedAt < PENDING_SHARE_MS_V1)
-    return joinFlightV1(cached.revoked, PENDING_SHARE_MS_V1 - (now - startedAt), () =>
-      port.isRevoked(sid).catch(() => false),
-    );
-  const read = port.isRevoked(sid).then(
-    (revoked) => {
-      // "Sair" during the read already stored the revocation: it is never overwritten.
-      if (cacheV1.get(sid)?.revoked === read)
-        remember(sid, {
-          revoked: Promise.resolve(revoked),
-          settled: true,
-          until: revoked ? expiresAtSeconds * 1000 : Date.now() + NOT_REVOKED_CACHE_MS_V1,
-        });
-      return revoked;
-    },
-    (cause: unknown) => {
+  return cacheV1.read(
+    sid,
+    now,
+    () => port.isRevoked(sid),
+    (outcome) => {
+      if ('value' in outcome)
+        return {
+          value: outcome.value,
+          until: outcome.value ? expiresAtSeconds * 1000 : Date.now() + NOT_REVOKED_CACHE_MS_V1,
+        };
       console.warn(
         JSON.stringify({
           event: 'admin-session-revocation-read-failure-v1',
-          error: cause instanceof Error ? cause.message.slice(0, 200) : 'unknown',
+          error: outcome.error instanceof Error ? outcome.error.message.slice(0, 200) : 'unknown',
         }),
       );
-      if (cacheV1.get(sid)?.revoked === read)
-        remember(sid, {
-          revoked: Promise.resolve(false),
-          settled: true,
-          until: Date.now() + FAILURE_CACHE_MS_V1,
-        });
-      return false;
+      return { value: false, until: Date.now() + FAILURE_CACHE_MS_V1 };
     },
   );
-  remember(sid, {
-    revoked: read,
-    settled: false,
-    until: now + PENDING_SHARE_MS_V1,
-    startedAt: now,
-  });
-  return read;
 }
 
 /** Records the session as ended. Never throws: "Sair" always clears the cookie. */
@@ -173,7 +126,7 @@ export async function revokeSessionV1(
   sid: string,
   expiresAtSeconds: number,
 ): Promise<boolean> {
-  remember(sid, { revoked: Promise.resolve(true), settled: true, until: expiresAtSeconds * 1000 });
+  cacheV1.set(sid, true, expiresAtSeconds * 1000);
   const port = portV1(env);
   if (!port) return false;
   try {

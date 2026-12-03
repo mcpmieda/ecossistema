@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { instantV1, opaqueV1, portalIdV1, PORTAL_ORIGIN_V1 } from './core-v1';
 
+/** Turnstile action the Portal widget sends and the server requires on the verified token. */
+export const TURNSTILE_ACTION_V1 = 'student_portal_auth';
+/** Longest password-creation challenge an administrator can set (riskPolicyV1), in seconds. */
+export const CHALLENGE_TTL_MAX_SECONDS_V1 = 600;
 export const pinV1 = z.string().regex(/^\d{4}$/u);
 export const passwordV1 = z.string().regex(/^\d{6}$/u);
 /**

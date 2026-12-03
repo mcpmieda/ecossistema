@@ -15,16 +15,9 @@ import {
   syntheticPhotoHashV1,
   syntheticWebpV1,
 } from '../photos/fixture-v1';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Photo tests require disposable local PostgreSQL');
+const target = portalTestDatabaseUrlV1('Photo tests require disposable local PostgreSQL');
 const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
 const name = 'portal1119_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 let created = false;
@@ -58,19 +51,24 @@ beforeAll(async () => {
   END $$;
   CREATE SCHEMA gradebook; CREATE SCHEMA student_portal;
   CREATE TABLE gradebook.student_identity(id uuid PRIMARY KEY);
-  CREATE TABLE student_portal.account(id uuid PRIMARY KEY,student_uid uuid NOT NULL REFERENCES gradebook.student_identity(id));
+  CREATE TABLE gradebook.aluno(id integer PRIMARY KEY,ano integer,student_uid uuid REFERENCES gradebook.student_identity(id));
+  CREATE TABLE student_portal.account(id uuid PRIMARY KEY,academic_year integer,student_uid uuid NOT NULL REFERENCES gradebook.student_identity(id));
   GRANT USAGE ON SCHEMA student_portal TO student_portal_app;
   GRANT SELECT ON student_portal.account TO student_portal_app;
   INSERT INTO gradebook.student_identity VALUES ('${photoUidV1}'),('${otherPhotoUidV1}');
-  INSERT INTO student_portal.account VALUES ('${photoAccountV1}','${photoUidV1}'),('${otherPhotoAccountV1}','${otherPhotoUidV1}');`);
+  INSERT INTO student_portal.account VALUES ('${photoAccountV1}',2026,'${photoUidV1}'),('${otherPhotoAccountV1}',2026,'${otherPhotoUidV1}');`);
   const before = await native().unsafe('SELECT * FROM student_portal.account ORDER BY id');
-  await exec(readFileSync('migrations/student-photos/0001_private_delivery_v1.sql', 'utf8'));
-  await exec(`ALTER TABLE student_photos.portal_delivery_v1 ADD COLUMN storage_path text;
-    ALTER TABLE student_photos.portal_delivery_v1 ADD COLUMN byte_size integer;
-    ALTER TABLE student_photos.portal_delivery_v1 ADD CONSTRAINT photo_revoked_storage_test CHECK(revoked_at IS NULL OR storage_path IS NULL);
-    DROP POLICY portal_delivery_runtime_read_v1 ON student_photos.portal_delivery_v1;
-    CREATE POLICY portal_delivery_runtime_read_v1 ON student_photos.portal_delivery_v1 FOR SELECT TO student_portal_app
-      USING(image_use_authorized AND approved_at IS NOT NULL AND revoked_at IS NULL AND storage_path IS NOT NULL);`);
+  // The real migrations, policy and constraints that production runs (0005 needs an empty table).
+  for (const file of [
+    '0001_private_delivery_v1.sql',
+    '0002_write_journal_v1.sql',
+    '0003_runtime_catalog_v1.sql',
+    '0004_resumable_payload_v1.sql',
+    '0005_supabase_storage_v1.sql',
+    '0006_drop_legacy_profile_photo_v1.sql',
+    '0007_drop_write_audit_inline_image_v1.sql',
+  ])
+    await exec(readFileSync('migrations/student-photos/' + file, 'utf8'));
   expect(await native().unsafe('SELECT * FROM student_portal.account ORDER BY id')).toEqual(before);
   for (const [uid, revision, authorized] of [
     [photoUidV1, photoRevisionFixtureV1, true],
@@ -109,12 +107,13 @@ it('maps account to permanent UID even when those UUIDs are different', async ()
   expect(photoAccountV1).not.toBe(photoUidV1);
   const result = await native().begin(async (tx) => {
     await tx.unsafe('SET LOCAL ROLE student_portal_app');
-    return readPublishedPortraitV1(adapter(tx), photoAccountV1, photoRevisionFixtureV1, async () =>
-      syntheticWebpV1(),
-    );
+    return readPublishedPortraitV1(adapter(tx), photoAccountV1, photoRevisionFixtureV1);
   });
-  expect(result.state).toBe('content');
-  if (result.state === 'content') expect(result.bytes).toEqual(syntheticWebpV1());
+  expect(result).toMatchObject({
+    state: 'located',
+    metadata: { accountId: photoAccountV1 },
+    object: { sha256: syntheticPhotoHashV1, byteSize: syntheticWebpV1().length },
+  });
 });
 
 it('denies an unauthorized photo and another account revision through the actual SQL reader', async () => {
@@ -158,23 +157,11 @@ it('rejects missing approval source, unproven authorization, invalid dimensions 
     'authorization_reference=NULL',
     'width=5',
     'revoked_at=statement_timestamp()',
+    'byte_size=131073',
   ])
     await expect(
       exec(
         `UPDATE student_photos.portal_delivery_v1 SET ${change} WHERE student_uid='${photoUidV1}'`,
       ),
     ).rejects.toMatchObject({ code: '23514' });
-});
-
-it('rejects oversized or foreign content at the database boundary', async () => {
-  await expect(
-    native().unsafe(
-      'UPDATE student_photos.portal_delivery_v1 SET image_webp=$1 WHERE student_uid=$2::uuid',
-      [Buffer.alloc(131073), photoUidV1],
-    ),
-  ).rejects.toMatchObject({ code: '23514' });
-  await expect(
-    exec(`UPDATE student_photos.portal_delivery_v1 SET image_webp=convert_to('<svg>synthetic</svg>','UTF8')
-    WHERE student_uid='${photoUidV1}'`),
-  ).rejects.toMatchObject({ code: '23514' });
 });

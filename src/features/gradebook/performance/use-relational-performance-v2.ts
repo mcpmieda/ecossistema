@@ -57,11 +57,11 @@ const storedFiltersV2 = z
 /** The reading always brings every situation; which ones are listed is chosen on screen. */
 const EVERY_STATUS_V2: PerformanceStatusV2[] = [null, 1, 2, 3, 4, 5, 7];
 const filtersKeyV2 = (year: number) => `gradebook-performance-filters:${year}`;
-const readStoredFiltersV2 = (year: number) =>
-  readSessionViewV1(filtersKeyV2(year), (value) => {
-    const parsed = storedFiltersV2.safeParse(value);
-    return parsed.success ? (parsed.data as Filters) : null;
-  });
+const parseFiltersV2 = (value: unknown) => {
+  const parsed = storedFiltersV2.safeParse(value);
+  return parsed.success ? (parsed.data as Filters) : null;
+};
+const readStoredFiltersV2 = (year: number) => readSessionViewV1(filtersKeyV2(year), parseFiltersV2);
 export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = true) {
   const shared = useGradebookYear();
   const year = shared?.year ?? null;
@@ -109,35 +109,10 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
   const [busy, setBusy] = useState({ classes: year !== null, matrix: false, detail: false });
   useEffect(() => () => Object.values(gates).forEach((gate) => gate.invalidate()), [gates]);
   useEffect(() => {
-    if (year === null) return;
-    const request = {
-      transportVersion: 2,
-      operation: 'classes',
-      year,
-      offset: 0,
-      limit: 100,
-    } as const;
-    const ticket = gates.classes.begin(JSON.stringify(request));
-    if (!ticket) return;
-    void requestRelationalPerformanceV2(request, ticket.signal)
-      .then((response) => {
-        if (!ticket.isCurrent()) return;
-        if (response.state === 'not-authorized') {
-          clearAuthorization?.();
-          setFailure(response.state);
-        } else if (response.state === 'ready' && response.operation === 'classes')
-          setClasses(response);
-        else if (response.state !== 'ready') setFailure(response.state);
-      })
-      .catch(() => {
-        if (ticket.isCurrent()) setFailure('unavailable');
-      })
-      .finally(() => {
-        if (ticket.isCurrent()) setBusy((value) => ({ ...value, classes: false }));
-        ticket.complete();
-      });
+    if (year !== null) void loadClasses();
     return () => gates.classes.invalidate();
-  }, [year, gates, clearAuthorization]);
+    // Once per mounted year: the page is remounted when the year changes.
+  }, [year, gates]);
   function closeDetail() {
     detailTarget.current = null;
     gates.detail.invalidate();
@@ -334,10 +309,7 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
     `gradebook-performance-filters:${year ?? 0}`,
     filters,
     (restored) => void select(restored),
-    (value) => {
-      const parsed = storedFiltersV2.safeParse(value);
-      return parsed.success ? (parsed.data as Filters) : null;
-    },
+    parseFiltersV2,
   );
   useEffect(() => {
     if (!restoring.current || year === null || !classes || classes.nextOffset != null) return;

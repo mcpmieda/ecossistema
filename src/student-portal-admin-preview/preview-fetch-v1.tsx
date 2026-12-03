@@ -87,7 +87,7 @@ import {
 } from '../../shared/student-photos/avatar-batch-v1';
 import { photoImageUrlV1 } from '../../shared/student-photos/catalog-v1';
 import type { PhotoAdminSubjectV1 } from '../../shared/student-photos/admin-http-v1';
-import { SYNTHETIC_QR_V1 } from '../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_QR_V1 } from '../../tests/student-portal/fixtures/contracts-fixtures-v1';
 import syntheticPortraitWebp from './assets/synthetic-student-portrait.webp';
 import '../styles.css';
 import { scalarTextV1 } from '../../shared/scalar-text-v1';
@@ -111,7 +111,7 @@ let previewBells: { version: number; bells: unknown } = {
   version: 1,
   bells: officialBells2026V1(),
 };
-export const localStudents = syntheticView
+const localStudents = syntheticView
   ? undefined
   : Object.values(
       import.meta.glob<LocalStudent[]>('./local-data.json', { eager: true, import: 'default' }),
@@ -257,15 +257,8 @@ async function previewPhotoFetchV1(path: string, init: RequestInit): Promise<Res
   return undefined;
 }
 
-/** The signed-in reader and the class search of the shell. */
+/** The class search of the shell. */
 function previewPlatformFetchV1(path: string, init: RequestInit): Response | undefined {
-  if (path === '/api/me')
-    return opJsonV1({
-      authenticated: true,
-      identityKey: 'preview-sintetico-admin',
-      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
-      capabilities: ['platform.settings.read', 'platform.settings.write', 'area.painel-do-aluno'],
-    });
   if (path === '/api/gradebook/operational-workspace') {
     const input = JSON.parse(scalarTextV1(init.body)) as {
       offset: number;
@@ -433,15 +426,8 @@ function previewOriginV1(scope: PreviewScopeV1) {
   });
 }
 
-/** The admin commands: accepted, refused or simulated as the panel would see them. */
 async function previewCommandV1(init: RequestInit): Promise<Response> {
-  const command = JSON.parse(scalarTextV1(init.body)) as {
-    operation: string;
-    accountId?: string;
-    accountIds?: string[];
-    mode?: 'qr-only' | 'qr-name' | 'qr-name-class';
-    expectedVersion?: number;
-  };
+  const command = JSON.parse(scalarTextV1(init.body)) as PreviewCommandV1;
   if (command.operation === 'qr-batch') {
     const batch = await previewQrBatchV1(command, init);
     if (batch) return batch;
@@ -512,16 +498,6 @@ async function previewSettingsQueryV1(
         query.page.cursor,
         query.page.limit,
       ),
-    });
-  if (query.operation === 'settings-overrides')
-    return opJsonV1({
-      ...meta,
-      contractVersion: 2,
-      state: 'settings-overrides',
-      observedAt,
-      scope,
-      items: [],
-      nextCursor: null,
     });
   return undefined;
 }
@@ -736,28 +712,6 @@ async function previewAccountsQueryV1(
       nextCursor: null,
     });
   }
-  if (query.operation === 'accounts')
-    return opJsonV1({
-      ...meta,
-      state: 'accounts',
-      scopeVersion: 7,
-      ...pageOf(
-        inScope(scope).map(
-          ({ accountId, link, name, classLabel, state, eligibility, blocked, version }) => ({
-            accountId,
-            link,
-            name,
-            classLabel,
-            state,
-            eligibility,
-            blocked,
-            version,
-          }),
-        ),
-        query.page.cursor,
-        query.page.limit,
-      ),
-    });
   return undefined;
 }
 
@@ -786,9 +740,11 @@ async function previewSchoolQueryV1(
     return opJsonV1({
       ...meta,
       state: 'school-calendar',
-      calendar: previewCalendar.version
-        ? { academicYear: 2026, version: previewCalendar.version, days: previewCalendar.days }
-        : null,
+      calendar: {
+        academicYear: 2026,
+        version: previewCalendar.version,
+        days: previewCalendar.days,
+      },
     });
   if (query.operation === 'school-bells')
     return opJsonV1({
@@ -824,16 +780,12 @@ async function previewSchoolQueryV1(
         ...response,
         observedAt,
         counts: previewOverviewCountsV1(accounts),
-        ...(query.byClass
-          ? {
-              classes: classIds.map((classId) => ({
-                classId,
-                counts: previewOverviewCountsV1(
-                  accounts.filter((account) => account.classId === classId),
-                ),
-              })),
-            }
-          : {}),
+        classes: classIds.map((classId) => ({
+          classId,
+          counts: previewOverviewCountsV1(
+            accounts.filter((account) => account.classId === classId),
+          ),
+        })),
       });
     }
   }

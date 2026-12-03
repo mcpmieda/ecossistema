@@ -8,7 +8,7 @@ import {
 import { publicationContextV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
 import { scopedSelfV2 } from '../../../server/student-portal/publication/scoped-self-v2';
 import { brilliantSealCountV1 } from '../../../shared/student-portal-contracts/brilliant-seal-v1';
-import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
+import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
 import { PERIODS_V1 } from '../../../server/student-portal/publication/state-v1';
 import {
   parallelFixture848,
@@ -136,7 +136,19 @@ function database(fixtures: Fixture[]) {
         // Production disables dynamic array type discovery; IDs must cross as JSON text.
         expect(sql).toContain('jsonb_array_elements_text($1::text::jsonb)');
         expect(values).toEqual([JSON.stringify(fixtures.map((item) => item.row.id))]);
-        rows = fixtures.map((item) => item.row);
+        // The statement's WHERE is the only filter for open, unblocked, eligible and linked accounts.
+        expect(sql).toMatch(
+          /a\.closed_at IS NULL AND NOT a\.blocked\s+AND a\.eligibility='eligible' AND a\.gradebook_student_id IS NOT NULL/,
+        );
+        rows = fixtures
+          .map((item) => item.row)
+          .filter(
+            (row) =>
+              row.closed_at === null &&
+              !row.blocked &&
+              row.eligibility === 'eligible' &&
+              row.gradebook_student_id !== null,
+          );
       } else if (sql.includes('SELECT a.id ') && sql.includes('LIMIT 201'))
         rows = fixtures.map(({ row }) => ({ id: row.id }));
       else if (sql.includes('selected.*'))
@@ -159,6 +171,9 @@ function database(fixtures: Fixture[]) {
           .map(({ row }) => row);
       else if (sql.includes('FROM student_portal.account WHERE id='))
         rows = selected ? [selected.row] : [];
+      else if (sql.includes("to_regclass('student_portal.seal_count_cache_v1')"))
+        // The seal cache's metadata read: no cache table yet, so every count is computed.
+        rows = [{ cache_table: null }];
       else throw new Error('unexpected-test-query');
       return rows as R[];
     },
@@ -190,7 +205,7 @@ describe('bounded seal source batches', () => {
     async (size) => {
       const fixtures = Array.from({ length: size }, (_, index) => fixture(index));
       const { tx, calls } = database(fixtures);
-      const result = await readSealsV1(tx, query, requestId, now);
+      const result = await readSealsV1(tx, query, requestId, now, []);
       expect(result.state).toBe('seals-read');
       expect('items' in result && result.items).toHaveLength(size);
       expect(calls).toHaveLength(4);
@@ -213,7 +228,7 @@ describe('bounded seal source batches', () => {
       fixtures[2]!.row.blocked = true;
       const expected = await Promise.all(fixtures.map((item) => canonical(item)));
       const { tx, calls } = database(fixtures);
-      const result = await readSealsV1(tx, query, requestId, now);
+      const result = await readSealsV1(tx, query, requestId, now, []);
       expect(result).toMatchObject({
         state: 'seals-read',
         items: fixtures.map(({ row }, index) => ({ accountId: row.id, seals: expected[index] })),
@@ -238,7 +253,7 @@ describe('bounded seal source batches', () => {
     });
     const expected = await Promise.all(fixtures.map((item) => canonical(item)));
     const { tx } = database(fixtures);
-    expect(await readSealsV1(tx, query, requestId, now)).toMatchObject({
+    expect(await readSealsV1(tx, query, requestId, now, [])).toMatchObject({
       items: fixtures.map(({ row }, index) => ({ accountId: row.id, seals: expected[index] })),
     });
     expect(expected).toEqual([null, null, null, null]);
@@ -267,7 +282,7 @@ describe('bounded seal source batches', () => {
     });
     const expected = await Promise.all(fixtures.map((item) => canonical(item)));
     const { tx, calls } = database(fixtures);
-    expect(await readSealsV1(tx, query, requestId, now)).toMatchObject({
+    expect(await readSealsV1(tx, query, requestId, now, [])).toMatchObject({
       items: fixtures.map(({ row }, index) => ({ accountId: row.id, seals: expected[index] })),
     });
     expect(expected[0]).toBeGreaterThan(0);

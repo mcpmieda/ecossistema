@@ -8,7 +8,11 @@ import {
   type CollectorPairingAuthorizationV1,
 } from '../../server/collector/pairing-store-v1';
 import type { CollectorSqlV1 } from '../../server/collector/authorization-store-v1';
-import type { CollectorPublicKeyV1 } from '../../server/collector/device-proof-v1';
+import {
+  collectorKeyThumbprintV1,
+  type CollectorPublicKeyV1,
+} from '../../server/collector/device-proof-v1';
+import { retentionJobSqlV2 } from '../attendance/synthetic-fixture-v2';
 let db: PGlite, publicKey: CollectorPublicKeyV1;
 beforeAll(async () => {
   db = new PGlite();
@@ -19,6 +23,8 @@ beforeAll(async () => {
     '0009_atomic_pairing_admission_v2.sql',
     '0015_session_authorization_v1.sql',
     '0018_drop_delegated_sign_in_columns_v1.sql',
+    '0019_pairing_network_scope_v1.sql',
+    '0021_pairing_states_v1.sql',
   ])
     await db.exec(
       await readFile(new URL('../../migrations/collector/' + name, import.meta.url), 'utf8'),
@@ -33,6 +39,30 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.close();
 });
+/** Pending pairing without network admission, as written before collector/0009. */
+async function insertPairing(
+  sql: CollectorSqlV1,
+  input: {
+    id: string;
+    publicKey: CollectorPublicKeyV1;
+    pollHash: string;
+    displayCode: string;
+    createdAt: number;
+  },
+) {
+  await sql.query(
+    `INSERT INTO collector_auth.pairings(id,public_key,key_thumbprint,poll_hash,display_code,created_at,expires_at)
+    VALUES($1,$2::text::jsonb,$3,$4,$5,$6,$6::timestamptz+interval '10 minutes')`,
+    [
+      input.id,
+      JSON.stringify(input.publicKey),
+      await collectorKeyThumbprintV1(input.publicKey),
+      input.pollHash,
+      input.displayCode,
+      new Date(input.createdAt).toISOString(),
+    ],
+  );
+}
 const id = '11111111-1111-4111-8111-111111111111',
   tenant = '22222222-2222-4222-8222-222222222222';
 const actor = '33333333-3333-4333-8333-333333333333',
@@ -48,7 +78,13 @@ async function fixture(age = 0) {
   const store = new CollectorPairingStoreV1(sql),
     now = Date.now(),
     pollHash = await collectorOpaqueHashV1('synthetic-private-poll-secret');
-  await store.create({ id, publicKey, pollHash, displayCode: '123456', createdAt: now - age });
+  await insertPairing(sql, {
+    id,
+    publicKey,
+    pollHash,
+    displayCode: '123456',
+    createdAt: now - age,
+  });
   const grantId = crypto.randomUUID(),
     binding = {
       tenantId: tenant,
@@ -195,6 +231,14 @@ describe('owner-only pending pairing and atomic initial registration', () => {
       ),
     ).toBe(80);
   });
+  it('accepts only the states the one-click authorization writes (collector/0021)', async () => {
+    await fixture();
+    for (const state of ['confirmed', 'exchanging'])
+      await expect(
+        db.query('UPDATE collector_auth.pairings SET state=$1 WHERE id=$2', [state, id]),
+      ).rejects.toMatchObject({ code: '23514' });
+    await db.query("UPDATE collector_auth.pairings SET state='cancelled' WHERE id=$1", [id]);
+  });
   it('rolls back both budgets if the pending INSERT fails', async () => {
     const f = await fixture();
     await db.exec('TRUNCATE collector_auth.pairing_rate_v1');
@@ -219,6 +263,54 @@ describe('owner-only pending pairing and atomic initial registration', () => {
     expect(view).not.toHaveProperty('public_key');
     expect(await f.store.poll(id, 'f'.repeat(64))).toBeNull();
     expect(await f.store.poll(id, f.pollHash)).toEqual({ state: 'pending', device_id: null });
+  });
+  it('keeps the network each pairing was admitted from, also readable before collector/0019', async () => {
+    const f = await fixture(),
+      scope = 'client:' + 'a'.repeat(64),
+      admitted = crypto.randomUUID();
+    await db.exec('TRUNCATE collector_auth.pairing_rate_v1');
+    expect((await f.store.browserView(id))?.client_scope).toBeNull();
+    expect(
+      await f.store.createAdmitted(scope, {
+        id: admitted,
+        publicKey,
+        pollHash: 'e'.repeat(64),
+        displayCode: '654321',
+        createdAt: Date.now(),
+      }),
+    ).toBe(true);
+    expect((await f.store.browserView(admitted))?.client_scope).toBe(scope);
+    // D25: the server is published before the migration is applied.
+    const before = new PGlite();
+    try {
+      for (const name of [
+        '0001_device_authorization.sql',
+        '0002_pending_pairings.sql',
+        '0015_session_authorization_v1.sql',
+        '0018_drop_delegated_sign_in_columns_v1.sql',
+      ])
+        await before.exec(
+          await readFile(new URL('../../migrations/collector/' + name, import.meta.url), 'utf8'),
+        );
+      const beforeSql: CollectorSqlV1 = {
+        query: async <T extends Record<string, unknown>>(statement: string, values: unknown[]) =>
+          (await before.query<T>(statement, values)).rows,
+      };
+      const store = new CollectorPairingStoreV1(beforeSql);
+      await insertPairing(beforeSql, {
+        id,
+        publicKey,
+        pollHash: f.pollHash,
+        displayCode: '123456',
+        createdAt: Date.now(),
+      });
+      expect(await store.browserView(id)).toMatchObject({
+        display_code: '123456',
+        client_scope: null,
+      });
+    } finally {
+      await before.close();
+    }
   });
   it('authorizes a pending pairing once: one new grant and device with its key and origin', async () => {
     const f = await fixture();
@@ -305,11 +397,18 @@ describe('owner-only pending pairing and atomic initial registration', () => {
     ).rows;
     expect(rows).toEqual([{ state: 'revoked', revoked: true }]);
   });
-  it('purges only finished rows: old cancelled pairings and expired challenges', async () => {
+  it('the retention job retires an expired unclaimed pairing and purges only finished rows (collector/0022)', async () => {
     const f = await fixture();
     expect(await f.store.authorize(f.authorization)).toBe(true);
     const device = (await db.query<{ id: string }>('SELECT id FROM collector_auth.devices'))
       .rows[0]!.id;
+    // Authorized, never claimed by its computer, and now expired.
+    await db.query(
+      `WITH stamp AS MATERIALIZED (SELECT clock_timestamp() AS now)
+      UPDATE collector_auth.pairings SET created_at=stamp.now-interval '11 minutes',
+      expires_at=stamp.now-interval '1 minute' FROM stamp WHERE id=$1`,
+      [id],
+    );
     const pairing = (
       age: string,
       state: string,
@@ -318,11 +417,7 @@ describe('owner-only pending pairing and atomic initial registration', () => {
       SELECT gen_random_uuid(),public_key,key_thumbprint,poll_hash,'${code}',t.ts,t.ts+interval '10 minutes','${state}'
       FROM collector_auth.pairings,(SELECT clock_timestamp()-interval '${age}' AS ts) t WHERE id='${id}'`;
     await db.exec(
-      pairing('2 days', 'cancelled', '000001') +
-        ';' +
-        pairing('1 hour', 'cancelled', '000002') +
-        ';' +
-        pairing('2 days', 'pending', '000003'),
+      pairing('2 days', 'cancelled', '000001') + ';' + pairing('1 hour', 'cancelled', '000002'),
     );
     const challenge = (
       nonce: string,
@@ -331,18 +426,37 @@ describe('owner-only pending pairing and atomic initial registration', () => {
       SELECT '${nonce.repeat(64)}',id,1,key_thumbprint,t.ts,t.ts+interval '60 seconds'
       FROM collector_auth.devices,(SELECT clock_timestamp()-interval '${age}' AS ts) t WHERE id='${device}'`;
     await db.exec(challenge('a', '2 hours') + ';' + challenge('b', '0 seconds'));
-    await f.store.purgeFinished();
-    const codes = (
-      await db.query<{ display_code: string; state: string }>(
-        'SELECT display_code,state FROM collector_auth.pairings ORDER BY display_code',
-      )
-    ).rows;
-    expect(codes.map((r) => r.display_code)).toEqual(['000002', '000003', '123456']);
-    expect(codes.at(-1)!.state).toBe('completed');
-    const nonces = (
-      await db.query<{ nonce_hash: string }>('SELECT nonce_hash FROM collector_auth.challenges')
-    ).rows;
-    expect(nonces.map((r) => r.nonce_hash)).toEqual(['b'.repeat(64)]);
+    await db.exec(
+      retentionJobSqlV2(
+        'expired',
+        'revoked',
+        'retired',
+        'cancelled',
+        'challenge_cleanup',
+        'pairing_cleanup',
+      ),
+    );
+    expect(
+      (
+        await db.query(
+          `SELECT g.state,d.revoked_at IS NOT NULL AS revoked FROM collector_auth.oauth_grants g
+          JOIN collector_auth.devices d ON d.grant_id=g.id`,
+        )
+      ).rows,
+    ).toEqual([{ state: 'revoked', revoked: true }]);
+    expect(
+      (
+        await db.query(
+          'SELECT display_code,state,device_id FROM collector_auth.pairings ORDER BY display_code',
+        )
+      ).rows,
+    ).toEqual([
+      { display_code: '000002', state: 'cancelled', device_id: null },
+      { display_code: '123456', state: 'cancelled', device_id: null },
+    ]);
+    expect((await db.query('SELECT nonce_hash FROM collector_auth.challenges')).rows).toEqual([
+      { nonce_hash: 'b'.repeat(64) },
+    ]);
   });
   it('rolls back the new grant when device registration fails inside the same statement', async () => {
     const f = await fixture();

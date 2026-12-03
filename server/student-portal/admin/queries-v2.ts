@@ -1,7 +1,6 @@
 import { readCustomizationsV1 } from './customizations-read-v1';
 import { readClosingPreviewV2 } from './closing-preview-v2';
 import { readAccountOriginV1 } from './account-closure-v1';
-import { readSettingsOverridesV1 } from './settings-overrides-v1';
 import { readShiftsV1 } from './shifts-read-v1';
 import { readSealsV1 } from './seals-read-v1';
 import type { SealCacheWriteV1 } from './seal-cache-v1';
@@ -40,14 +39,12 @@ export async function readAdminV2(
   requestId: string,
   now: Date,
   cursor: AdminCursorV1,
-  pendingSealWrites?: SealCacheWriteV1[],
+  pendingSealWrites: SealCacheWriteV1[],
 ) {
   if (query.operation === 'closing-preview') return readClosingPreviewV2(tx, query, requestId, now);
   if (query.operation === 'account-origin') return readAccountOriginV1(tx, query, requestId, now);
   if (query.operation === 'customizations-read')
     return readCustomizationsV1(tx, query, actor, requestId, now, cursor);
-  if (query.operation === 'settings-overrides')
-    return readSettingsOverridesV1(tx, query, actor, requestId, now, cursor);
   if (query.operation === 'shifts-read') return readShiftsV1(tx, query, requestId, now);
   if (query.operation === 'seals-read')
     return readSealsV1(tx, query, requestId, now, pendingSealWrites);
@@ -96,9 +93,7 @@ async function readAccountsV2(
       values,
     ),
     accountsScopeVersionV1(tx),
-    query.operation === 'overview'
-      ? readAdminHealthV1(tx, { ...query, contractVersion: 1, operation: 'health' })
-      : Promise.resolve(null),
+    query.operation === 'overview' ? readAdminHealthV1(tx) : Promise.resolve(null),
   ] as const);
   const [rows, scopeVersion, health] = await pending;
   if (query.operation === 'overview' && rows.length > limit)
@@ -130,7 +125,7 @@ async function readAccountsV2(
           : null,
       lastAuthenticationWindowMonths: 12,
     });
-  return overviewResponseV2(base, items, health!.status, query.byClass === true);
+  return overviewResponseV2(base, items, health!.status);
 }
 
 type SessionPolicyV2 = {
@@ -194,7 +189,8 @@ async function accountItemsV2(selected: readonly Readonly<Record<string, unknown
   return { items, sessionPolicies };
 }
 
-/** The still valid sessions of each account, in one aggregate. */
+/** The still valid sessions of each account, in one aggregate: the SQL form of
+ * sessionTokenEndV1 and accessEndV1, the rule SessionServiceV1 applies when a session is used. */
 async function countValidSessionsV2(
   tx: StudentPortalPostgresQueryV1,
   items: AdminAccountItemV2[],
@@ -205,7 +201,7 @@ async function countValidSessionsV2(
     `SELECT s.account_id,count(*)::integer AS count
     FROM jsonb_to_recordset($1::text::jsonb) AS p(id uuid,security bigint,"end" timestamptz,persistent integer,short integer)
     JOIN student_portal.session s ON s.account_id=p.id
-    WHERE s.revoked_at IS NULL AND s.security_version=p.security AND s.created_at<=$2::timestamptz
+    WHERE s.revoked_at IS NULL AND s.security_version=p.security
       AND LEAST(s.expires_at,p."end",s.created_at+make_interval(secs=>CASE WHEN s.persistent THEN p.persistent ELSE p.short END))>$2::timestamptz
     GROUP BY s.account_id`,
     [JSON.stringify(sessionPolicies), now.toISOString()],
@@ -252,13 +248,12 @@ function overviewResponseV2(
   base: { contractVersion: number; requestId: string; observedAt: string; scopeVersion: unknown },
   items: readonly AdminAccountItemV2[],
   health: unknown,
-  byClass: boolean,
 ) {
   return adminReadResponseV2.parse({
     ...base,
     state: 'overview',
     counts: overviewCountsV2(items),
     health,
-    ...(byClass ? { classes: overviewClassesV2(items) } : {}),
+    classes: overviewClassesV2(items),
   });
 }

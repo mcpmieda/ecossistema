@@ -23,15 +23,11 @@ export function enableStudentDiagnosticsV1(fetcher: typeof fetch = fetch): () =>
           cache: 'no-store',
           redirect: 'error',
           referrerPolicy: 'no-referrer',
+          // Survives the reload that follows a missing module.
+          keepalive: true,
           signal: controller.signal,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            version: 1,
-            area: 'student-portal',
-            category,
-            release: 'portal-signals-v1',
-            correlationId: crypto.randomUUID(),
-          }),
+          body: JSON.stringify({ version: 1, category }),
         }),
       )
       .catch(() => undefined)

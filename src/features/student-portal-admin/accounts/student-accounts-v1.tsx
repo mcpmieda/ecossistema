@@ -69,10 +69,7 @@ import {
 import './student-accounts-v1.css';
 import '../credentials/student-credentials-v1.css';
 
-interface StudentAccountsPropsV1 extends Pick<
-  AccountDetailPropsV1,
-  'slots' | 'onQr' | 'describeScope'
-> {
+interface StudentAccountsPropsV1 extends Pick<AccountDetailPropsV1, 'slots' | 'onQr'> {
   reader: PortalAdminReadClientV2;
   client: PortalAdminClientV1;
   scope: ScopeV1;
@@ -404,14 +401,23 @@ function liveReadFailedV1(
 }
 
 /** A selection that belongs to one view: another view shows none, and the old keys are
- * discarded so returning to that view cannot restore a previous selection. */
-function useOwnedSelectionV1(owner: string) {
-  const [selection, setSelection] = useState({ owner: '', keys: NO_SELECTION_V1 });
-  if (selection.owner !== owner && selection.keys.size > 0)
-    setSelection({ owner, keys: NO_SELECTION_V1 });
-  const selected = selection.owner === owner ? selection.keys : NO_SELECTION_V1;
-  const setSelected = (keys: Set<string>) => setSelection({ owner, keys });
-  return [selected, setSelected] as const;
+ * discarded so returning to that view cannot restore a previous selection. A tick that loses
+ * eligibility leaves it; when none is left, `lapsed` asks for a new selection, never the whole
+ * list. */
+function useOwnedSelectionV1(owner: string, eligible: ReadonlySet<string>) {
+  const [selection, setSelection] = useState({ owner: '', keys: NO_SELECTION_V1, lapsed: false });
+  const mine = selection.owner === owner;
+  if (!mine && (selection.keys.size > 0 || selection.lapsed))
+    setSelection({ owner, keys: NO_SELECTION_V1, lapsed: false });
+  else if (mine && [...selection.keys].some((id) => !eligible.has(id))) {
+    const keys = new Set([...selection.keys].filter((id) => eligible.has(id)));
+    setSelection({ owner, keys, lapsed: keys.size === 0 });
+  }
+  return {
+    selected: mine ? selection.keys : NO_SELECTION_V1,
+    lapsed: mine && selection.lapsed,
+    setSelected: (keys: Set<string>) => setSelection({ owner, keys, lapsed: false }),
+  };
 }
 
 /** Seals are counted only to order by them, once the accounts are listed. */
@@ -481,8 +487,10 @@ function AccountsQrSectionV1({
   qrClass,
   current,
   client,
+  reader,
   accounts,
   selected,
+  selectionLapsed,
   label,
   canWrite,
   pendingBirth,
@@ -492,14 +500,38 @@ function AccountsQrSectionV1({
   qrClass: Extract<ScopeV1, { kind: 'class' }> | null;
   current: { scopeVersion: number; nextCursor: string | null } | null;
   client: PortalAdminClientV1;
+  reader: PortalAdminReadClientV2;
   accounts: Parameters<typeof QrBatchToolsV1>[0]['accounts'];
   selected: Set<string>;
+  selectionLapsed: boolean;
   label: string;
   canWrite: boolean;
   pendingBirth: boolean;
   onCommitted: () => void;
   onAuthorizationLost: (error: PortalClientErrorV1) => void;
 }>) {
+  const academicYear = qrClass?.academicYear;
+  const classId = qrClass?.classId;
+  // The version counts every account of the school: a later chunk that meets a change elsewhere
+  // reads it again. Primitive dependencies: a new function would restart the batch in progress.
+  const readScopeVersion = useCallback(
+    async (signal: AbortSignal) => {
+      if (academicYear === undefined || classId === undefined)
+        throw new PortalClientErrorV1('invalid-request');
+      const result = await reader.query(
+        {
+          contractVersion: 2,
+          operation: 'accounts-read',
+          scope: { kind: 'class', academicYear, classId },
+          page: { limit: 1 },
+        },
+        signal,
+      );
+      if (result.state !== 'accounts-read') throw new PortalClientErrorV1('invalid-response');
+      return result.scopeVersion;
+    },
+    [reader, academicYear, classId],
+  );
   return (
     <section className="pa-account-qr-panel" aria-label="QR code">
       <h2>QR code</h2>
@@ -515,9 +547,11 @@ function AccountsQrSectionV1({
           label={label}
           canWrite={canWrite}
           pendingBirth={pendingBirth}
-          hasMore={Boolean(current.nextCursor)}
+          // Ticks that all lost eligibility ask for a new selection, as a partial list does.
+          hasMore={Boolean(current.nextCursor) || selectionLapsed}
           onCommitted={onCommitted}
           onAuthorizationLost={onAuthorizationLost}
+          readScopeVersion={readScopeVersion}
         />
       ) : (
         <p className="text-sm text-muted">
@@ -664,6 +698,63 @@ const ACCOUNT_TABLE_CLASS_V1 = {
   all: 'pa-account-table',
 } as const;
 
+/** Asks for the avatars before the rows mount, so both appear together. */
+function primeAvatarPhotosV1(accountIds: readonly string[]) {
+  try {
+    primePhotoMemoryV1(accountIds.map((accountId) => studentAvatarPhotoV1(accountId)));
+  } catch {
+    /* Photos are optional; the rows ask when they mount. */
+  }
+}
+
+/** The thumbnail maintenance opens only for a writer looking at the whole school. */
+function photoMaintenanceActiveV1(requested: boolean, canWrite: boolean, scope: ScopeV1): boolean {
+  return requested && canWrite && scope.kind === 'school';
+}
+
+/** Whether more rows can be shown and whether the next ones are still on their way. */
+function rowWindowStateV1(
+  ordered: number,
+  limit: number,
+  read: { readonly more: boolean; readonly refreshing: boolean },
+  rankingActive: boolean,
+) {
+  return {
+    moreRows: rankingActive && (ordered > limit || read.more),
+    loadingRows: ordered <= limit && read.refreshing,
+  };
+}
+
+/** The class a class view is about, for its QR tools. */
+function classScopeOfV1(scope: ScopeV1): Extract<ScopeV1, { kind: 'class' }> | null {
+  return scope.kind === 'class' ? scope : null;
+}
+
+/** One page of accounts; the first page also asks for the photos of the rows about to show. */
+async function readAccountsPageV1(
+  reader: AccountsBodyPropsV1['reader'],
+  query: AdminReadQueryV2,
+  cursor: string | undefined,
+  signal: AbortSignal,
+  onFirstPage: (items: readonly AdminAccountReadV2[]) => void,
+) {
+  const result = await reader.query(
+    { ...query, page: { limit: ADMIN_ACCOUNTS_PAGE_SIZE_V2, ...(cursor ? { cursor } : {}) } },
+    signal,
+  );
+  if (result.state !== 'accounts-read') throw new PortalClientErrorV1('invalid-response');
+  const page = accountPageMatchesV1(result, query.scope);
+  if (!cursor && !signal.aborted) onFirstPage(page.items);
+  return page;
+}
+
+/** The class chosen in the school list is a view of the same collection, with its own tools. */
+function resultsScopeV1(scope: ScopeV1, classId: number | null): ScopeV1 {
+  return scope.kind === 'school' && classId !== null
+    ? { kind: 'class', academicYear: 2026, classId }
+    : scope;
+}
+
 const AccountsResultsV1 = memo(function AccountsResultsV1(
   props: AccountsBodyPropsV1 & {
     query: AdminReadQueryV2;
@@ -680,12 +771,8 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   },
 ) {
   const [rowWindow] = useState(rowWindowV1);
-  // The class chosen in the school list is a view of the same collection, with its own tools.
-  const scope = useMemo<ScopeV1>(
-    () =>
-      props.query.scope.kind === 'school' && props.classId !== null
-        ? { kind: 'class', academicYear: 2026, classId: props.classId }
-        : props.query.scope,
+  const scope = useMemo(
+    () => resultsScopeV1(props.query.scope, props.classId),
     [props.query.scope, props.classId],
   );
   const narrowed = narrowedKeyV1(props);
@@ -714,7 +801,7 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   // Leaving the list (another area) forgets the record, so a reload does not reopen it elsewhere.
   useEffect(() => () => writePanelHashParamsV1({ aluno: null }), []);
   const [photoMaintenance] = useState(() => readPanelHashParamV1('manutencao') === 'miniaturas');
-  const maintenance = photoMaintenance && props.canWrite && props.query.scope.kind === 'school';
+  const maintenance = photoMaintenanceActiveV1(photoMaintenance, props.canWrite, props.query.scope);
   const selectedTrigger = useRef<HTMLElement | null>(null);
   const listControl = useRef<HTMLDivElement>(null);
   const [authorizationError, setAuthorizationError] = useState<PortalClientErrorV1 | null>(null);
@@ -724,16 +811,7 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   const restorable = restorableViewV1(props);
   const rowsView = props.identityKey + '|' + settingsScopeKeyV1(props.scope);
   useEffect(() => {
-    if (!restorable) return;
-    try {
-      primePhotoMemoryV1(
-        readPanelFirstRowsV1(rowsView, ROW_WINDOW_V1).map((accountId) =>
-          studentAvatarPhotoV1(accountId),
-        ),
-      );
-    } catch {
-      /* Photos are optional; the rows ask when they mount. */
-    }
+    if (restorable) primeAvatarPhotosV1(readPanelFirstRowsV1(rowsView, ROW_WINDOW_V1));
     // Only when the list mounts: any later view is shown from what was already read.
   }, []);
   // The photos of the first rows are asked for when the accounts arrive, before the rows mount,
@@ -746,26 +824,13 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
       props.order,
       null,
     ).slice(0, rowWindow);
-    try {
-      primePhotoMemoryV1(first.map((account) => studentAvatarPhotoV1(account.accountId)));
-    } catch {
-      /* Photos are optional; the rows ask again when they mount. */
-    }
+    primeAvatarPhotosV1(first.map((account) => account.accountId));
   };
   const load = useCallback(
-    async (cursor: string | undefined, signal: AbortSignal) => {
-      const result = await props.reader.query(
-        {
-          ...props.query,
-          page: { limit: ADMIN_ACCOUNTS_PAGE_SIZE_V2, ...(cursor ? { cursor } : {}) },
-        },
-        signal,
-      );
-      if (result.state !== 'accounts-read') throw new PortalClientErrorV1('invalid-response');
-      const page = accountPageMatchesV1(result, props.query.scope);
-      if (!cursor && !signal.aborted) askPhotosAhead.current(page.items);
-      return page;
-    },
+    (cursor: string | undefined, signal: AbortSignal) =>
+      readAccountsPageV1(props.reader, props.query, cursor, signal, (items) =>
+        askPhotosAhead.current(items),
+      ),
     [props.reader, props.query],
   );
   const read = useContinuousReadV1(
@@ -779,9 +844,9 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   reloadList.current = read.reloadNow;
   // A session that lost access shows no rows, even ones already read.
   const current = authorizationError ? null : readyDataV1(read.state);
-  // A row hidden by a filter never stays selected for a QR or bulk operation.
-  const selectionOwner = (current?.scopeVersion ?? '') + '|' + narrowed;
-  const [selectedQr, setSelectedQr] = useOwnedSelectionV1(selectionOwner);
+  // A row hidden by a filter never stays selected for a QR or bulk operation. A live re-read (the
+  // version counts every account of the school) keeps the ticks; a lost list drops them.
+  const selectionOwner = (current ? 'list|' : 'none|') + narrowed;
   const classItems = useMemo(
     () => inClassV1(current?.items ?? [], props.classId, props.withoutClass),
     [current?.items, props.classId, props.withoutClass],
@@ -846,7 +911,12 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
     if (restorable && listed)
       writePanelFirstRowsV1(rowsView, firstRows ? firstRows.split(',') : []);
   }, [restorable, listed, rowsView, firstRows]);
-  const moreRows = rankingActive && (orderedItems.length > visibleLimit || read.more);
+  const { moreRows, loadingRows } = rowWindowStateV1(
+    orderedItems.length,
+    visibleLimit,
+    read,
+    rankingActive,
+  );
   const loadRows = () => {
     if (orderedItems.length > visibleLimit) showMoreRows();
     else if (read.more && read.canReload) {
@@ -854,8 +924,7 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
       read.loadMore();
     }
   };
-  const loadingRows = orderedItems.length <= visibleLimit && read.refreshing;
-  const qrClass = scope.kind === 'class' ? scope : null;
+  const qrClass = classScopeOfV1(scope);
   const tableKind = qrClass ? 'class' : 'all';
   const row: AccountRowContextV1 = {
     selectedId,
@@ -872,6 +941,12 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
       ),
     [orderedItems],
   );
+  // The table, the QR and the bulk operations share these ticks.
+  const {
+    selected: selectedQr,
+    lapsed: selectionLapsed,
+    setSelected: setSelectedQr,
+  } = useOwnedSelectionV1(selectionOwner, eligibleQr);
   const disabledRows = useMemo(
     () =>
       visibleItems
@@ -939,8 +1014,10 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
             qrClass={qrClass}
             current={current}
             client={props.client}
+            reader={props.reader}
             accounts={orderedItems}
             selected={selectedQr}
+            selectionLapsed={selectionLapsed}
             label={props.bulkScopeLabel}
             canWrite={props.canWrite && !authorizationError && !protectedFailure}
             pendingBirth={Boolean(read.refreshing || read.refreshError)}
@@ -961,6 +1038,7 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
             scopeLabel={props.bulkScopeLabel}
             canWrite={props.canWrite}
             selected={selectedQr}
+            selectionLapsed={selectionLapsed}
             onAuthorizationLost={onBulkAuthorizationLost}
             onCommitted={onChanged}
           />,
@@ -1081,7 +1159,6 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
           onAuthorizationLost={onAuthorizationLost}
           slots={props.slots}
           onQr={props.onQr}
-          describeScope={props.describeScope}
         />
       )}
     </>

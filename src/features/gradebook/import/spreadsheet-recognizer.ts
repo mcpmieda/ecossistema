@@ -1,4 +1,3 @@
-import { comparePtBrNumericLabelsV1 } from '../../../../shared/gradebook-contracts/string-order-v1';
 import {
   SOURCE_CONTRACT_VERSION_V2,
   SOURCE_QUALITATIVE_ACTIVITY_SLOTS_V2,
@@ -17,6 +16,7 @@ import type {
   GradebookImportTermResultObservationsV4,
 } from '../../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import { scalarTextV1 } from '../../../../shared/scalar-text-v1';
+import { normalizeStudentNameV1 } from '../../../../shared/student-identity/reconciliation-normalization-v1';
 import { classCodeV1 } from './class-code-v1';
 
 /** The error text a cell carries: its value, else its formatted text, when not blank. */
@@ -24,8 +24,6 @@ function errorTextOf(cell: { v?: unknown; w?: unknown }) {
   if (typeof cell.v === 'string' && cell.v.trim()) return cell.v;
   return typeof cell.w === 'string' && cell.w.trim() ? cell.w : null;
 }
-
-export const ACCEPTED_EXTENSIONS = ['xlsx', 'xlsb', 'xls'] as const;
 
 type Cell = {
   v?: unknown;
@@ -70,15 +68,6 @@ export type SheetJs = {
   };
 };
 
-export type NoteValue = {
-  source: number;
-  value: number;
-  // official-zero remains readable for historical evidence, never emitted for new 0.1 grades.
-  kind: 'manual' | 'formula' | 'official-zero' | 'legacy-zero' | 'negative';
-  formula?: string;
-  snapshotState?: 'value' | 'unavailable';
-};
-
 type RecoveryResultObservationsV4 = {
   readonly trimester1: GradebookImportResultCellObservationV4;
   readonly trimester2: GradebookImportResultCellObservationV4;
@@ -91,22 +80,10 @@ type RecoveryResultObservationsV4 = {
 };
 
 export type RecoveryRecognition = {
-  trimester1: NoteValue | null;
-  trimester2: NoteValue | null;
-  trimester3: NoteValue | null;
-  totalAfterRecovery: NoteValue | null;
-  originalTrimester1: NoteValue | null;
-  originalTrimester2: NoteValue | null;
-  originalTrimester3: NoteValue | null;
-  originalAnnual: NoteValue | null;
   resultObservations: RecoveryResultObservationsV4;
   applicabilityTrimester1: GradebookImportRecoveryApplicabilityObservationV3;
   applicabilityTrimester2: GradebookImportRecoveryApplicabilityObservationV3;
   applicabilityTrimester3: GradebookImportRecoveryApplicabilityObservationV3;
-  /** Historical convenience projection. V3/V4 transports must use the raw observations above. */
-  eligibleTrimester1: boolean;
-  eligibleTrimester2: boolean;
-  eligibleTrimester3: boolean;
 };
 
 export type StudentRecognition = {
@@ -114,21 +91,13 @@ export type StudentRecognition = {
   number: string;
   name: string;
   status: string;
-  quantitativeAssessments: readonly [NoteValue | null, NoteValue | null];
-  quantitativeTotal: NoteValue | null;
-  parallel: NoteValue | null;
-  qualitative: Array<NoteValue | null>;
-  qualitativeTotal: NoteValue | null;
-  official: NoteValue | null;
-  annual: NoteValue | null;
-  /** Rich source observations for T/Z/AK/AM/AN. Historical note fields remain unchanged. */
+  /** Source observations for T/Z/AK/AM/AN of a trimester row; null on other stages. */
   termResultObservations: GradebookImportTermResultObservationsV4 | null;
   recovery: RecoveryRecognition | null;
 };
 
 export interface WorkbookRecognitionSourceV2 {
   readonly fileSha256: string;
-  readonly captureValues?: boolean;
 }
 
 export type GradeStage = 'overview' | 'trimester-1' | 'trimester-2' | 'trimester-3' | 'recovery';
@@ -142,9 +111,6 @@ export type GradeSheetRecognition = {
     >
   >;
   name: string;
-  range: string;
-  rows: number;
-  columns: number;
   className: string;
   discipline: string;
   disciplineIndex: string;
@@ -153,8 +119,6 @@ export type GradeSheetRecognition = {
   declaredStudents: number | null;
   assessmentDefinitions: readonly SourceAssessmentDefinitionV2[];
   students: StudentRecognition[];
-  formulas: number;
-  officialZeros: number;
   /** Header and row facts the audit rules (BN-DEC-046) read; nothing else uses them. */
   auditV1?: SheetAuditFactsV1;
 };
@@ -174,23 +138,6 @@ export type SheetAuditFactsV1 = {
   readonly orphanRows: readonly number[];
 };
 
-export type ClassRecognition = {
-  name: string;
-  students: number;
-  declaredStudents: number | null;
-  disciplines: string[];
-  trimesters: string[];
-  recovery: boolean;
-  sheets: GradeSheetRecognition[];
-};
-
-export type SheetSummary = {
-  name: string;
-  range: string;
-  rows: number;
-  columns: number;
-};
-
 export type WorkbookSummary = {
   fileName: string;
   format: string;
@@ -198,9 +145,7 @@ export type WorkbookSummary = {
   parserVersion: string;
   academicYear?: number | null;
   teacherName?: string | null;
-  sheets: SheetSummary[];
   gradeSheets: GradeSheetRecognition[];
-  classes: ClassRecognition[];
   auxiliarySheets: string[];
   unrecognizedSheets: string[];
 };
@@ -234,14 +179,6 @@ export function teacherNameFromFileName(name: string): string | null {
   );
   const candidate = withoutTrailingYearV1(withoutPrefix).replaceAll(/\s+/gu, ' ').trim();
   return candidate.length > 0 ? candidate : null;
-}
-
-function normalizeText(value: string): string {
-  return value
-    .normalize('NFD')
-    .replaceAll(/[\u0300-\u036f]/gu, '')
-    .trim()
-    .toUpperCase();
 }
 
 function cellAt(sheet: Worksheet, address: string): Cell | undefined {
@@ -323,22 +260,6 @@ function numberAt(sheet: Worksheet, address: string): number | null {
     return Number.isFinite(parsed) ? parsed : null;
   }
   return null;
-}
-
-function readNote(sheet: Worksheet, address: string): NoteValue | null {
-  const cell = cellAt(sheet, address);
-  if (!cell) return null;
-  const source = numberAt(sheet, address);
-  if (source === null) return null;
-
-  if (cell.f) {
-    if (source === 0) return null;
-    return { source, value: source, kind: 'formula', formula: cell.f };
-  }
-
-  if (source === 0) return { source, value: 0, kind: 'legacy-zero' };
-  if (source < 0) return { source, value: source, kind: 'negative' };
-  return { source, value: source, kind: 'manual' };
 }
 
 /** An absent cell inside the sheet's range is empty; outside it the field is missing. */
@@ -454,35 +375,10 @@ function stageFromToken(token: string): GradeStage {
   return 'recovery';
 }
 
-export function stageLabel(stage: GradeStage): string {
-  switch (stage) {
-    case 'overview':
-      return 'Visão geral';
-    case 'trimester-1':
-      return '1º trimestre';
-    case 'trimester-2':
-      return '2º trimestre';
-    case 'trimester-3':
-      return '3º trimestre';
-    case 'recovery':
-      return 'Recuperação final';
-  }
-}
-
-function stageShortLabel(stage: GradeStage): string {
-  switch (stage) {
-    case 'trimester-1':
-      return '1º';
-    case 'trimester-2':
-      return '2º';
-    case 'trimester-3':
-      return '3º';
-    case 'recovery':
-      return 'REC';
-    default:
-      return 'VG';
-  }
-}
+const isTrimesterStageV1 = (
+  stage: GradeStage,
+): stage is 'trimester-1' | 'trimester-2' | 'trimester-3' =>
+  stage === 'trimester-1' || stage === 'trimester-2' || stage === 'trimester-3';
 
 function parseGradeSheetName(name: string): {
   className: string;
@@ -501,30 +397,8 @@ function parseGradeSheetName(name: string): {
   };
 }
 
-function worksheetDimensions(sheet: Worksheet, xlsx: SheetJs): Omit<SheetSummary, 'name'> {
-  const range = sheet['!ref'];
-  if (!range) return { range: 'Vazia', rows: 0, columns: 0 };
-  const decoded = xlsx.utils.decode_range(range);
-  return {
-    range,
-    rows: decoded.e.r - decoded.s.r + 1,
-    columns: decoded.e.c - decoded.s.c + 1,
-  };
-}
-
 function recognizeRecovery(sheet: Worksheet, row: number): RecoveryRecognition {
-  const applicabilityTrimester1 = readRecoveryApplicability(sheet, `AC${row}`);
-  const applicabilityTrimester2 = readRecoveryApplicability(sheet, `AD${row}`);
-  const applicabilityTrimester3 = readRecoveryApplicability(sheet, `AE${row}`);
   return {
-    trimester1: readNote(sheet, `R${row}`),
-    trimester2: readNote(sheet, `S${row}`),
-    trimester3: readNote(sheet, `T${row}`),
-    totalAfterRecovery: readNote(sheet, `U${row}`),
-    originalTrimester1: readNote(sheet, `X${row}`),
-    originalTrimester2: readNote(sheet, `Y${row}`),
-    originalTrimester3: readNote(sheet, `AA${row}`),
-    originalAnnual: readNote(sheet, `AB${row}`),
     resultObservations: {
       trimester1: readResultCellObservationV4(sheet, `R${row}`),
       trimester2: readResultCellObservationV4(sheet, `S${row}`),
@@ -535,18 +409,9 @@ function recognizeRecovery(sheet: Worksheet, row: number): RecoveryRecognition {
       originalTrimester3: readResultCellObservationV4(sheet, `AA${row}`),
       originalAnnual: readResultCellObservationV4(sheet, `AB${row}`),
     },
-    applicabilityTrimester1,
-    applicabilityTrimester2,
-    applicabilityTrimester3,
-    eligibleTrimester1:
-      applicabilityTrimester1.classification === 'numeric' &&
-      applicabilityTrimester1.rawValue === 1,
-    eligibleTrimester2:
-      applicabilityTrimester2.classification === 'numeric' &&
-      applicabilityTrimester2.rawValue === 1,
-    eligibleTrimester3:
-      applicabilityTrimester3.classification === 'numeric' &&
-      applicabilityTrimester3.rawValue === 1,
+    applicabilityTrimester1: readRecoveryApplicability(sheet, `AC${row}`),
+    applicabilityTrimester2: readRecoveryApplicability(sheet, `AD${row}`),
+    applicabilityTrimester3: readRecoveryApplicability(sheet, `AE${row}`),
   };
 }
 
@@ -557,7 +422,7 @@ function recognizeAssessmentDefinitions(
   sheet: Worksheet,
   stage: GradeStage,
 ): readonly SourceAssessmentDefinitionV2[] {
-  if (stage !== 'trimester-1' && stage !== 'trimester-2' && stage !== 'trimester-3') return [];
+  if (!isTrimesterStageV1(stage)) return [];
 
   const quantitative = SOURCE_QUANTITATIVE_ASSESSMENT_SLOTS_V2.map((slot) => ({
     contractVersion: SOURCE_CONTRACT_VERSION_V2,
@@ -589,36 +454,17 @@ function recognizeAssessmentDefinitions(
   return [...quantitative, ...qualitative];
 }
 
-/** A trimester row's grades and result cells, in the order the recognition lists them; other
- * stages read none. */
-function termGradesV1(
+/** A trimester row's result cells (T, Z, AK, AM, AN). */
+function termResultObservationsV1(
   sheet: Worksheet,
   row: number,
-  readGrades: boolean,
-): Omit<StudentRecognition, 'row' | 'number' | 'name' | 'status' | 'recovery'> {
+): GradebookImportTermResultObservationsV4 {
   return {
-    quantitativeAssessments: readGrades
-      ? [readNote(sheet, `R${row}`), readNote(sheet, `S${row}`)]
-      : [null, null],
-    quantitativeTotal: readGrades ? readNote(sheet, `T${row}`) : null,
-    parallel: readGrades ? readNote(sheet, `Z${row}`) : null,
-    qualitative: readGrades
-      ? SOURCE_QUALITATIVE_ACTIVITY_SLOTS_V2.map((slot) =>
-          readNote(sheet, `${slot.studentValueColumn}${row}`),
-        )
-      : [],
-    qualitativeTotal: readGrades ? readNote(sheet, `AK${row}`) : null,
-    official: readGrades ? readNote(sheet, `AM${row}`) : null,
-    annual: readGrades ? readNote(sheet, `AN${row}`) : null,
-    termResultObservations: readGrades
-      ? {
-          quantitativeTotal: readResultCellObservationV4(sheet, `T${row}`),
-          parallelAssessment: readResultCellObservationV4(sheet, `Z${row}`),
-          qualitativeTotal: readResultCellObservationV4(sheet, `AK${row}`),
-          officialTermGrade: readResultCellObservationV4(sheet, `AM${row}`),
-          annualAccumulatedTotal: readResultCellObservationV4(sheet, `AN${row}`),
-        }
-      : null,
+    quantitativeTotal: readResultCellObservationV4(sheet, `T${row}`),
+    parallelAssessment: readResultCellObservationV4(sheet, `Z${row}`),
+    qualitativeTotal: readResultCellObservationV4(sheet, `AK${row}`),
+    officialTermGrade: readResultCellObservationV4(sheet, `AM${row}`),
+    annualAccumulatedTotal: readResultCellObservationV4(sheet, `AN${row}`),
   };
 }
 
@@ -632,7 +478,7 @@ function recognizeStudents(
   const decoded = xlsx.utils.decode_range(range);
   const startRow = Math.max(5, decoded.s.r + 1);
   const endRow = decoded.e.r + 1;
-  const readGrades = stage === 'trimester-1' || stage === 'trimester-2' || stage === 'trimester-3';
+  const readGrades = isTrimesterStageV1(stage);
   const readRecovery = stage === 'recovery';
   const students: StudentRecognition[] = [];
 
@@ -646,39 +492,12 @@ function recognizeStudents(
       number,
       name,
       status: textAt(sheet, `G${row}`),
-      ...termGradesV1(sheet, row, readGrades),
+      termResultObservations: readGrades ? termResultObservationsV1(sheet, row) : null,
       recovery: readRecovery ? recognizeRecovery(sheet, row) : null,
     });
   }
 
   return students;
-}
-
-function recognitionValues(student: StudentRecognition): Array<NoteValue | null> {
-  const values: Array<NoteValue | null> = [
-    ...student.quantitativeAssessments,
-    student.quantitativeTotal,
-    student.parallel,
-    ...student.qualitative,
-    student.qualitativeTotal,
-    student.official,
-    student.annual,
-  ];
-
-  if (student.recovery) {
-    values.push(
-      student.recovery.trimester1,
-      student.recovery.trimester2,
-      student.recovery.trimester3,
-      student.recovery.totalAfterRecovery,
-      student.recovery.originalTrimester1,
-      student.recovery.originalTrimester2,
-      student.recovery.originalTrimester3,
-      student.recovery.originalAnnual,
-    );
-  }
-
-  return values;
 }
 
 const WORK_COLUMNS_V1 = ['U', 'V', 'W', 'X'] as const;
@@ -707,14 +526,15 @@ function sheetAuditFactsV1(
   const studentRows = new Set(students.map((student) => student.row));
   const gradeColumns = stage === 'recovery' ? RECOVERY_GRADE_COLUMNS_V1 : TERM_GRADE_COLUMNS_V1;
   const orphanRows: number[] = [];
-  for (let row = 5; row <= 50; row += 1) {
+  // The overview (VG) has no term layout: its cells are never grades for rule 10.
+  for (let row = 5; stage !== 'overview' && row <= 50; row += 1) {
     if (
       !studentRows.has(row) &&
       gradeColumns.some((column) => typedNumberAt(sheet, `${column}${row}`))
     )
       orphanRows.push(row);
   }
-  const isTerm = stage !== 'recovery' && stage !== 'overview';
+  const isTerm = isTrimesterStageV1(stage);
   return {
     sheetClass,
     assessmentMode: textAt(sheet, 'L1'),
@@ -744,7 +564,6 @@ function recognizeGradeSheet(
   const pattern = parseGradeSheetName(name);
   if (!pattern) return null;
 
-  const dimensions = worksheetDimensions(sheet, xlsx);
   // K3 is the class the grades are written to: "6ª SÉRIE A" or "6º ANO A" are the class 6A.
   const declaredClass = textAt(sheet, 'K3');
   const className =
@@ -760,21 +579,9 @@ function recognizeGradeSheet(
     pattern.stage,
   );
   const students = recognizeStudents(sheet, pattern.stage, xlsx);
-  let formulas = 0;
-  let officialZeros = 0;
-
-  for (const student of students) {
-    for (const value of recognitionValues(student)) {
-      if (value?.kind === 'formula') formulas += 1;
-      if (value?.kind === 'official-zero') officialZeros += 1;
-    }
-  }
 
   return {
     name,
-    range: dimensions.range,
-    rows: dimensions.rows,
-    columns: dimensions.columns,
     className,
     discipline,
     disciplineIndex: pattern.disciplineIndex,
@@ -786,16 +593,9 @@ function recognizeGradeSheet(
         : null,
     assessmentDefinitions,
     students,
-    formulas,
-    officialZeros,
     auditV1: sheetAuditFactsV1(sheet, pattern.stage, pattern.className, students),
   };
 }
-
-const isTrimesterStageV1 = (
-  stage: GradeStage,
-): stage is 'trimester-1' | 'trimester-2' | 'trimester-3' =>
-  stage === 'trimester-1' || stage === 'trimester-2' || stage === 'trimester-3';
 
 /** The raw source cells of every recognized student row, for the values snapshot. */
 function snapshotCellsOfV8(recognized: GradeSheetRecognition, sheet: Worksheet) {
@@ -846,92 +646,29 @@ function snapshotCellsOfV8(recognized: GradeSheetRecognition, sheet: Worksheet) 
   return cells;
 }
 
-type ClassGroupV1 = {
-  displayName: string;
-  students: Set<string>;
-  declared: number[];
-  disciplines: Set<string>;
-  trimesters: Set<string>;
-  recovery: boolean;
-  sheets: GradeSheetRecognition[];
-};
-
-function addSheetToClassV1(current: ClassGroupV1, sheet: GradeSheetRecognition) {
-  // Only trimester sheets count the class's students and name its trimesters.
-  if (isTrimesterStageV1(sheet.stage)) {
-    for (const student of sheet.students) {
-      current.students.add(`${student.number}|${normalizeText(student.name)}`);
-    }
-    current.trimesters.add(stageShortLabel(sheet.stage));
-  }
-  if (sheet.declaredStudents !== null) current.declared.push(sheet.declaredStudents);
-  if (sheet.discipline) current.disciplines.add(sheet.discipline);
-  if (sheet.stage === 'recovery') current.recovery = true;
-  current.sheets.push(sheet);
-}
-
-function buildClasses(gradeSheets: GradeSheetRecognition[]): ClassRecognition[] {
-  const grouped = new Map<string, ClassGroupV1>();
-
-  for (const sheet of gradeSheets) {
-    if (sheet.stage === 'overview') continue;
-    const key = normalizeText(sheet.className);
-    if (!key) continue;
-    const current = grouped.get(key) ?? {
-      displayName: sheet.className,
-      students: new Set<string>(),
-      declared: [],
-      disciplines: new Set<string>(),
-      trimesters: new Set<string>(),
-      recovery: false,
-      sheets: [],
-    };
-
-    addSheetToClassV1(current, sheet);
-    grouped.set(key, current);
-  }
-
-  return [...grouped.values()]
-    .map((group) => {
-      group.sheets.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-      return {
-        name: group.displayName,
-        students: group.students.size,
-        declaredStudents: group.declared.length > 0 ? Math.max(...group.declared) : null,
-        disciplines: [...group.disciplines].sort((a, b) => a.localeCompare(b, 'pt-BR')),
-        trimesters: [...group.trimesters].sort(comparePtBrNumericLabelsV1),
-        recovery: group.recovery,
-        sheets: group.sheets,
-      };
-    })
-    .sort((a, b) => comparePtBrNumericLabelsV1(a.name, b.name));
-}
-
 export function recognizeWorkbook(
   file: File,
   workbook: Workbook,
   xlsx: SheetJs,
   source: WorkbookRecognitionSourceV2,
 ): WorkbookSummary {
-  const sheets = workbook.SheetNames.map((name) => {
-    const dimensions = worksheetDimensions(workbook.Sheets[name] ?? {}, xlsx);
-    return { ...dimensions, name };
-  });
-
   const gradeSheets = workbook.SheetNames.flatMap((name) => {
     const sheet = workbook.Sheets[name];
     if (!sheet) return [];
     const recognized = recognizeGradeSheet(file.name, source.fileSha256, name, sheet, xlsx);
-    if (recognized && source.captureValues)
+    // The overview (VG) is read by no rule: only its name and metadata are kept.
+    if (recognized && recognized.stage !== 'overview')
       recognized.snapshotCellsV8 = snapshotCellsOfV8(recognized, sheet);
     return recognized ? [recognized] : [];
   });
   const recognizedNames = new Set(gradeSheets.map((sheet) => sheet.name));
   const auxiliarySheets = workbook.SheetNames.filter((name) =>
-    ['RELACAO', 'CONFIGURACAO', 'INICIO'].includes(normalizeText(name)),
+    ['RELACAO', 'CONFIGURACAO', 'INICIO'].includes(normalizeStudentNameV1(name)),
   );
   const auxiliaryNames = new Set(auxiliarySheets);
-  const configurationName = auxiliarySheets.find((name) => normalizeText(name) === 'CONFIGURACAO');
+  const configurationName = auxiliarySheets.find(
+    (name) => normalizeStudentNameV1(name) === 'CONFIGURACAO',
+  );
   const configuredYear = configurationName
     ? numberAt(workbook.Sheets[configurationName] ?? {}, 'C2')
     : null;
@@ -954,35 +691,10 @@ export function recognizeWorkbook(
     academicYear,
     teacherName:
       configuredTeacherName.length > 0 ? configuredTeacherName : teacherNameFromFileName(file.name),
-    sheets,
     gradeSheets,
-    classes: buildClasses(gradeSheets),
     auxiliarySheets,
     unrecognizedSheets: workbook.SheetNames.filter(
       (name) => !recognizedNames.has(name) && !auxiliaryNames.has(name),
     ),
   };
-}
-
-export function formatNote(note: NoteValue | null): string {
-  if (!note) return '—';
-  const formatted = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(note.value);
-  return note.kind === 'official-zero' ? `${formatted} (0,1)` : formatted;
-}
-
-export function noteCount(values: Array<NoteValue | null>): number {
-  return values.filter(Boolean).length;
-}
-
-export function trimesterSheets(sheets: GradeSheetRecognition[]): GradeSheetRecognition[] {
-  return sheets.filter(
-    (sheet) =>
-      sheet.stage === 'trimester-1' ||
-      sheet.stage === 'trimester-2' ||
-      sheet.stage === 'trimester-3',
-  );
-}
-
-export function recoverySheets(sheets: GradeSheetRecognition[]): GradeSheetRecognition[] {
-  return sheets.filter((sheet) => sheet.stage === 'recovery');
 }

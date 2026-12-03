@@ -4,7 +4,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mockSecureJitterV1 } from './secure-jitter-fixture';
 import { App, ADMIN_AUTOMATIC_READS_V1 } from '../../src/App';
 import { PLATFORM_CAPABILITIES } from '../../shared/platform-contract';
-import { buildPlatformSnapshot } from '../../server/platform/snapshot';
 import { notifyLiveChangeV1 } from '../../src/shared/live-data/live-refresh-v1';
 
 const { reads } = vi.hoisted(() => ({ reads: vi.fn(async () => true) }));
@@ -13,7 +12,6 @@ vi.mock('../../src/platform/pages', async () => {
   const { useLiveRefreshV1 } = await import('../../src/shared/live-data/use-live-refresh-v1');
   const { useDraftNavigationGuardV1 } = await import('../../src/shared/forms/draft-navigation-v1');
   return {
-    LoadingWorkspace: () => <p>Carregando área sintética</p>,
     PageContent: function Workspace({ route }: { route: string }) {
       const [value, setValue] = React.useState('');
       useDraftNavigationGuardV1(value !== '');
@@ -40,7 +38,6 @@ class Socket extends EventTarget {
     this.closed = true;
   }
 }
-const snapshot = () => buildPlatformSnapshot({ correlationId: 'synthetic' }, PLATFORM_CAPABILITIES);
 let key: string;
 let status: number;
 let fetcher: ReturnType<typeof vi.fn<typeof fetch>>;
@@ -67,21 +64,6 @@ beforeEach(() => {
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
   window.history.replaceState(null, '', '/#/banco-de-notas');
   vi.stubGlobal('WebSocket', Socket);
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
   const expiresAt = new Date(Date.now() + 3_600_000).toISOString();
   fetcher = vi.fn<typeof fetch>(async (path) => {
     if (path === '/api/me')
@@ -93,7 +75,6 @@ beforeEach(() => {
             capabilities: PLATFORM_CAPABILITIES,
           })
         : new Response(null, { status });
-    if (path === '/api/platform/bootstrap') return Response.json(snapshot());
     if (path === '/api/gradebook/view-preferences')
       return Response.json({ contractVersion: 1, state: 'ready', views: {} });
     throw new Error('Unexpected synthetic request');

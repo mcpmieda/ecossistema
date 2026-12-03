@@ -1,0 +1,491 @@
+/* Frequência: arrives with its page (frequency-page-v3), after the shared redesign-v3.css. */
+/* The legend: the same colours in small squares, in two columns ("Sem falta" under "Faltou
+   algumas aulas"). */
+.pa3-legend {
+  display: grid;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  color: var(--pa3-muted);
+  font-size: 0.7rem;
+  list-style: none;
+  grid-template-columns: repeat(2, max-content);
+  column-gap: 1.1rem;
+  row-gap: 0.3rem;
+}
+.pa3-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.pa3-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+}
+
+.pa3-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  /* Wider than the selection ring (3px), so it never touches the next day. */
+  gap: 0.45rem;
+}
+/* The rows a shorter month does not use stay empty: every month is as tall. */
+.pa3-calendar-blank {
+  aspect-ratio: 1;
+}
+.pa3-weekday {
+  padding-bottom: 0.15rem;
+  color: var(--pa3-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-align: center;
+}
+.pa3-day {
+  position: relative;
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 0;
+  border-radius: 0.7rem;
+  background: transparent;
+  color: var(--pa3-ink);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: box-shadow 120ms ease-out;
+}
+.pa3-day--off,
+.pa3-day--unknown,
+.pa3-day--future {
+  color: #b6c0cf;
+  cursor: default;
+}
+.pa3-day.is-selected {
+  box-shadow:
+    0 0 0 1.5px #fff,
+    0 0 0 3px var(--pa3-blue);
+}
+
+.pa3-day-detail h3 {
+  margin-bottom: 0.15rem;
+}
+.pa3-day-detail-sub {
+  margin: 0 0 0.75rem;
+  color: var(--pa3-muted);
+  font-size: 0.8rem;
+}
+/* One tile per lesson of the day: which ones were missed is visible at once. */
+.pa3-lessons {
+  display: grid;
+  /* One column per lesson of the day: five or six, as the diary says. */
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* One tile per lesson; every tile has its lines in the same places: icon, lesson, time, subject
+   (room for two lines), and the state always at the bottom. */
+.pa3-lesson {
+  display: flex;
+  gap: 0.2rem;
+  padding: 0.55rem 0.2rem;
+  border-radius: 0.8rem;
+  background: var(--pa3-green-soft);
+  color: var(--pa3-green);
+  text-align: center;
+  flex-direction: column;
+  align-items: center;
+}
+.pa3-lesson--absent {
+  background: var(--pa3-red-soft);
+  color: var(--pa3-red);
+  box-shadow: inset 0 0 0 1.5px var(--pa3-red);
+}
+.pa3-lesson--justified {
+  background: var(--pa3-amber-soft);
+  color: var(--pa3-amber);
+  box-shadow: inset 0 0 0 1.5px #f59e0b;
+}
+.pa3-lesson-icon {
+  display: grid;
+  width: 1.7rem;
+  height: 1.7rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+}
+.pa3-lesson-name {
+  color: var(--pa3-ink);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+/* The lesson's state in a filled pill of its own colour. */
+.pa3-lesson-state {
+  max-width: 100%;
+  font-size: 0.64rem;
+  font-weight: 650;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  margin-top: auto;
+  padding: 0.1rem 0.5rem;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pa3-day {
+    transition: none;
+  }
+}
+
+/* Today's day: shown, but not counted until it ends (the roll call may still be under way); the
+   same pill says when a past day is not read in full yet. */
+.pa3-today-note {
+  margin-bottom: 0.2rem;
+}
+
+/* A lesson without a mark yet (today, or a reading not complete): neither "sem falta" nor an absence. */
+.pa3-lesson--pending {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+/* A past day not read in full yet: outlined, neither an absence nor "sem falta". */
+.pa3-day--pending {
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px #cbd5e1;
+  color: var(--pa3-muted);
+}
+/* The lessons of the day per shift (a day can have two). */
+.pa3-shift + .pa3-shift {
+  margin-top: 0.75rem;
+}
+.pa3-shift-title {
+  margin: 0 0 0.4rem;
+  color: var(--pa3-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.pa3-shift-foot {
+  margin: 0.45rem 0 0;
+  color: var(--pa3-muted);
+  font-size: 0.72rem;
+}
+
+/* ---------- The calendar's days ----------
+   Only a day with an absence is coloured; a day without one stays neutral, the same grey as a day
+   without lessons. Red: an absence in every lesson ("Faltou o dia todo"); light red: in some lessons only
+   ("Faltou algumas aulas"); yellow: every absence of the day justified, all lessons or some. Each a soft
+   top-to-bottom gradient; the blue selection ring shows around any of them. Shared by the calendar
+   and the legend. */
+/* A day without absence in the calendar: still not coloured, but it opens (its number a little
+   darker than a day without lessons, a soft hover). */
+.pa3-day.pa3-kind--clear {
+  color: #64748b;
+  cursor: pointer;
+}
+.pa3-day.pa3-kind--clear:hover {
+  background: #eef2f8;
+}
+/* Its small check, centred under the number where "HOJE" sits on today. */
+.pa3-day-check {
+  position: absolute;
+  bottom: 0.15rem;
+  left: 50%;
+  color: var(--pa3-green);
+  transform: translateX(-50%);
+}
+.pa3-kind--missed {
+  background: linear-gradient(180deg, #fde8e5, #f7c4bc);
+  color: #9b1c13;
+}
+.pa3-kind--missed[data-tone='3'] {
+  background: linear-gradient(180deg, #d0392d, #ab1f15);
+  color: #fff;
+}
+/* Yellow with dark brown text (white on orange was hard to read). */
+.pa3-kind--missed.is-justified {
+  background: linear-gradient(180deg, #fdd44b, #f6b31b);
+  color: #5f3305;
+}
+/* Today: its number in the same size and place as every other date, a small "HOJE" on its own near
+   the bottom of the tile. Without an absence it has no fill at all (a strong fill next to a red
+   day read as one more kind of absence) — on a school day still open as
+   on a weekend or holiday, so "HOJE" never fades into the grey of a day without lessons. */
+/* "HOJE" as a small blue tag under the number, the same on any day; the tile itself still gets
+   no fill. */
+.pa3-day-today {
+  position: absolute;
+  bottom: 0.08rem;
+  left: 50%;
+  border-radius: 999px;
+  padding: 0.1rem 0.3rem 0.08rem;
+  background: var(--pa3-blue);
+  box-shadow: 0 2px 6px -2px rgb(29 78 216 / 0.55);
+  color: #fff;
+  font-size: 0.5rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.pa3-day.is-today:not(.pa3-kind--missed) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--pa3-blue);
+  font-weight: 800;
+}
+.pa3-day.is-today.is-selected {
+  box-shadow:
+    0 0 0 1.5px #fff,
+    0 0 0 3px var(--pa3-blue);
+}
+
+.pa3-legend .pa3-dot {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 0.2rem;
+  box-shadow: inset 0 0 0 1px rgb(15 42 95 / 0.12);
+}
+.pa3-legend .pa3-dot[data-tone='1']:not(.is-justified) {
+  box-shadow: inset 0 0 0 1px rgb(155 28 19 / 0.35);
+}
+.pa3-legend .pa3-dot--clear {
+  display: inline-grid;
+  place-items: center;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #cbd5e1;
+  color: var(--pa3-green);
+}
+
+/* The month's name, legend and days, spaced as a card's parts: what slides under the finger. */
+.pa3-month-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+}
+.pa3-month-arrows {
+  display: flex;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+/* ---------- The year at a glance ----------
+   One card with the ring of the year's counted days, in the same card as the rest of the page
+   (white, hairline border, same corners and padding). No ruler and no limit. */
+.pa3-summary {
+  display: grid;
+  align-content: start;
+  align-items: center;
+}
+
+/* The ring with its guide lines. It follows the card's width, up to a size that still sits well
+   beside the rest of the card on a tablet or a phone held sideways. */
+.pa3-guide-ring {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  height: auto;
+  margin-inline: auto;
+  overflow: visible;
+}
+.pa3-guide-track {
+  fill: none;
+  stroke: #eef2f7;
+}
+.pa3-guide-arc {
+  fill: none;
+  stroke-dasharray: 100 100;
+  animation: pa3-guide-grow 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes pa3-guide-grow {
+  from {
+    stroke-dasharray: 0 100;
+  }
+  to {
+    stroke-dasharray: 100 100;
+  }
+}
+.pa3-guide-label {
+  animation: pa3-guide-show 420ms ease-out both;
+}
+@keyframes pa3-guide-show {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.pa3-guide-count {
+  font-size: 19px;
+  font-weight: 800;
+}
+.pa3-guide-name {
+  fill: #334155;
+  font-size: 11px;
+  font-weight: 600;
+}
+/* The number of counted days in the centre, and "dias" under it. */
+.pa3-guide-percent {
+  fill: var(--pa3-ink);
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.pa3-guide-caption {
+  fill: var(--pa3-muted);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+/* ---------- The day's detail ---------- */
+/* Its heading block centred: title, the note and the sentence. The title never breaks into two
+   lines: the type shrinks with the card's width, sized with some room for the longest title of the
+   year, "Ontem, segunda-feira, 30 de novembro" (5,2cqi left it 0,1 px of room). */
+.pa3-day-detail {
+  container-type: inline-size;
+}
+.pa3-day-detail .pa3-day-detail-title {
+  overflow: hidden;
+  color: var(--pa3-ink);
+  font-weight: 750;
+  font-size: min(1rem, 5cqi);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pa3-day-detail .pa3-day-detail-sub {
+  text-align: center;
+}
+.pa3-day-detail .pa3-today-note {
+  display: block;
+  width: fit-content;
+  margin-inline: auto;
+}
+/* Five or six lesson tiles in a narrow card leave no room for "Justificada": three per row. The
+   card's own width decides (a container query), not the window's: on a computer the card is half
+   the page. */
+@container (max-width: 28rem) {
+  .pa3-lessons {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* The school year's countdown: the portal's opening clock, made
+   short so parents scroll less: the title beside a small clock, the school days left under it. */
+.pa3-countdown {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.55rem 0.7rem;
+}
+.pa3-countdown .pa-countdown {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: start;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.8rem;
+  text-align: left;
+}
+.pa3-countdown .pa-countdown__title {
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+/* No calendar icon beside the year's end. */
+.pa3-countdown .pa-countdown__title svg {
+  display: none;
+}
+.pa3-countdown .pa-countdown__clock {
+  grid-template-columns: repeat(4, 2.7rem);
+  gap: 0.3rem;
+}
+.pa3-countdown-days {
+  margin: 0;
+  color: var(--pa3-muted);
+  font-size: 0.74rem;
+  font-weight: 650;
+  text-align: center;
+}
+
+/* The sentence about the absences, first on the page. */
+.pa3-comment {
+  font-size: 0.95rem;
+}
+
+/* Days without school and the time of each lesson. A holiday or recess
+   is a soft slate tile with a dashed edge (never a colour of absence); tapping it says why. */
+.pa3-day.pa3-day--holiday {
+  background: #eef2f7;
+  color: #606f85;
+  box-shadow: inset 0 0 0 1.5px #c3cddb;
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 5px,
+    rgb(100 116 139 / 0.12) 5px 6px
+  );
+  cursor: pointer;
+}
+.pa3-legend .pa3-dot--holiday {
+  background: #eef2f7;
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 2px,
+    rgb(100 116 139 / 0.35) 2px 3px
+  );
+  box-shadow: inset 0 0 0 1px #c3cddb;
+}
+/* A lesson's time and subject inside its tile. */
+.pa3-lesson-time {
+  color: var(--pa3-muted);
+  font-size: 0.62rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.pa3-lesson-subject {
+  max-width: 100%;
+  color: var(--pa3-ink);
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  min-height: calc(2 * 1.15em);
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Filled: the pill in the state's colour, the word in white. */
+.pa3-lesson .pa3-lesson-state {
+  border-color: transparent;
+  color: #fff;
+  font-weight: 700;
+}
+.pa3-lesson--absent .pa3-lesson-state {
+  background: var(--pa3-red);
+}
+.pa3-lesson--justified .pa3-lesson-state {
+  background: var(--pa3-amber);
+}
+.pa3-lesson--clear .pa3-lesson-state {
+  background: var(--pa3-green);
+}
+.pa3-lesson--pending .pa3-lesson-state {
+  background: #475569;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pa3-guide-arc,
+  .pa3-guide-label {
+    animation: none;
+  }
+}

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudentBulkV1 } from '../../../../src/features/student-portal-admin/accounts/student-bulk-v1';
 import {
   BULK_CONCURRENCY_V1,
@@ -9,7 +9,6 @@ import {
 } from '../../../../src/features/student-portal-admin/accounts/student-bulk-controller-v1';
 import { createPortalAdminClientV1 } from '../../../../src/features/student-portal-admin/shared/admin-client-v1';
 import { opIdV1, OP_CLASS_V1, OP_META_V1, opJsonV1 } from '../overview/fixtures-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 const query = {
   contractVersion: 1,
   operation: 'bulk-preview',
@@ -40,12 +39,24 @@ const preview = (ids: number[], total = ids.length, extra = {}) => ({
 });
 const committed = () =>
   opJsonV1({ ...OP_META_V1, state: 'committed', operationId: opIdV1(9000), version: 4 });
-beforeEach(setupOperationsDomV1);
+/** The validity the server gives a preview it issues now (five minutes, bulk-v1.ts), shifted by
+ * how far the server's clock is from this one. */
+const issuedNow = (serverOffset = 0) => {
+  const at = Date.now() + serverOffset;
+  return {
+    createdAt: new Date(at).toISOString(),
+    expiresAt: new Date(at + 300_000).toISOString(),
+  };
+};
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+/** The component builds its own controller; the UI tests need only the client. */
+function uiSetup(fetch: NonNullable<Parameters<typeof createPortalAdminClientV1>[0]>['fetch']) {
+  return { client: createPortalAdminClientV1({ fetch }), unauthorized: vi.fn() };
+}
 function setup(fetch: NonNullable<Parameters<typeof createPortalAdminClientV1>[0]>['fetch']) {
   const client = createPortalAdminClientV1({ fetch });
   let state!: BulkStateV1;
@@ -256,10 +267,13 @@ describe('bulk preview and execution', () => {
   });
   it('sends nothing once the preview expired, unless a write still needs confirming', async () => {
     let writes = 0;
-    let expiresAt = new Date(Date.now() + 300_000).toISOString();
+    let expiresAt = '';
     const s = setup(async (_path, init) => {
-      if (JSON.parse(init.body as string).operation === 'bulk-preview')
-        return opJsonV1(preview([1, 2], 2, { expiresAt }));
+      if (JSON.parse(init.body as string).operation === 'bulk-preview') {
+        const issued = issuedNow();
+        expiresAt = issued.expiresAt;
+        return opJsonV1(preview([1, 2], 2, issued));
+      }
       writes++;
       return committed();
     });
@@ -271,10 +285,12 @@ describe('bulk preview and execution', () => {
     vi.restoreAllMocks();
     // An unconfirmed write is repeated with the same command; the server answers from its receipt.
     let lost = true;
-    expiresAt = new Date(Date.now() + 300_000).toISOString();
     const t = setup(async (_path, init) => {
-      if (JSON.parse(init.body as string).operation === 'bulk-preview')
-        return opJsonV1(preview([1], 1, { expiresAt }));
+      if (JSON.parse(init.body as string).operation === 'bulk-preview') {
+        const issued = issuedNow();
+        expiresAt = issued.expiresAt;
+        return opJsonV1(preview([1], 1, issued));
+      }
       writes++;
       if (lost) throw new Error('synthetic network loss');
       return committed();
@@ -293,13 +309,16 @@ describe('bulk preview and execution', () => {
   });
   it('past the expiry repeats only the unconfirmed write and leaves the pending ones unsent', async () => {
     const sent: string[] = [];
-    const expiresAt = new Date(Date.now() + 300_000).toISOString();
+    let expiresAt = '';
     let lost = true;
     const ids = Array.from({ length: BULK_CONCURRENCY_V1 + 1 }, (_, i) => i + 1);
     const s = setup(async (_path, init) => {
       const body = JSON.parse(init.body as string);
-      if (body.operation === 'bulk-preview')
-        return opJsonV1(preview(ids, ids.length, { expiresAt }));
+      if (body.operation === 'bulk-preview') {
+        const issued = issuedNow();
+        expiresAt = issued.expiresAt;
+        return opJsonV1(preview(ids, ids.length, issued));
+      }
       sent.push(body.accountId);
       if (body.accountId === opIdV1(1) && lost) throw new Error('synthetic network loss');
       await new Promise((done) => setTimeout(done, 5));
@@ -320,6 +339,42 @@ describe('bulk preview and execution', () => {
     expect(s.state()).toMatchObject({ phase: 'done', error: 'expired' });
     s.controller.dispose();
   });
+  it('counts the validity on this computer: a clock ahead of the server still sends', async () => {
+    let writes = 0;
+    const s = setup(async (_path, init) => {
+      // The server's clock is ten minutes behind: its validity already ended on this clock.
+      if (JSON.parse(init.body as string).operation === 'bulk-preview')
+        return opJsonV1(preview([1, 2], 2, issuedNow(-600_000)));
+      writes++;
+      return committed();
+    });
+    await s.controller.preview(query);
+    expect(s.state().phase).toBe('review');
+    await s.controller.run();
+    expect(writes).toBe(2);
+    expect(s.state().phase).toBe('done');
+    s.controller.dispose();
+  });
+  it('counts the validity on this computer: a clock behind the server stops at the real deadline', async () => {
+    let writes = 0;
+    let askedAt = 0;
+    const s = setup(async (_path, init) => {
+      // The server's clock is ten minutes ahead: its expiry is still far away on this clock.
+      if (JSON.parse(init.body as string).operation === 'bulk-preview') {
+        askedAt = Date.now();
+        return opJsonV1(preview([1, 2], 2, issuedNow(600_000)));
+      }
+      writes++;
+      return committed();
+    });
+    await s.controller.preview(query);
+    expect(s.state().phase).toBe('review');
+    vi.spyOn(Date, 'now').mockReturnValue(askedAt + 300_001);
+    await s.controller.run();
+    expect(writes).toBe(0);
+    expect(s.state()).toMatchObject({ phase: 'error', error: 'expired' });
+    s.controller.dispose();
+  });
   it('tells how many accounts were already written when access ends mid-run, without names', async () => {
     let writes = 0;
     const s = setup(async (_path, init) => {
@@ -334,7 +389,7 @@ describe('bulk preview and execution', () => {
     s.controller.dispose();
   });
   it('accepts the phrase typed in lower case, as the field shows it', async () => {
-    const s = setup(async (_path, init) =>
+    const s = uiSetup(async (_path, init) =>
       JSON.parse(init.body as string).operation === 'bulk-preview'
         ? opJsonV1(preview([1], 1, { action: 'block' }))
         : committed(),
@@ -357,10 +412,9 @@ describe('bulk preview and execution', () => {
       name: 'Confirmar bloquear acesso',
     }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(false);
-    s.controller.dispose();
   });
   it('keeps naming the previewed target when the table selection is cleared under the dialog', async () => {
-    const s = setup(async (_path, init) =>
+    const s = uiSetup(async (_path, init) =>
       JSON.parse(init.body as string).operation === 'bulk-preview'
         ? opJsonV1(preview([1, 2], 2, { action: 'block' }))
         : committed(),
@@ -379,11 +433,10 @@ describe('bulk preview and execution', () => {
     view.rerender(<StudentBulkV1 {...props} selected={new Set()} />);
     expect(screen.getByText('Somente selecionados')).toBeTruthy();
     expect(screen.queryByText('Turma inteira')).toBeNull();
-    s.controller.dispose();
   });
   it('requires the explicit destructive phrase before account reset and displays per-account outcomes', async () => {
     let writes = 0;
-    const s = setup(async (_path, init) => {
+    const s = uiSetup(async (_path, init) => {
       if (JSON.parse(init.body as string).operation === 'bulk-preview')
         return opJsonV1(preview([1]));
       writes++;
@@ -419,10 +472,9 @@ describe('bulk preview and execution', () => {
     expect(await screen.findByText(/1 concluídos/)).toBeTruthy();
     expect(screen.getByRole('progressbar', { name: /Progresso da operação/ })).toBeTruthy();
     expect(screen.queryByText('SYNTHETIC BULK 1 · SYNTHETIC CLASS')).toBeNull();
-    s.controller.dispose();
   });
   it('asks the list to read again once when a run with writes stops, never per item', async () => {
-    const s = setup(async (_path, init) =>
+    const s = uiSetup(async (_path, init) =>
       JSON.parse(init.body as string).operation === 'bulk-preview'
         ? opJsonV1(preview([1, 2, 3], 3, { action: 'block' }))
         : committed(),
@@ -452,11 +504,10 @@ describe('bulk preview and execution', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(await screen.findByRole('button', { name: 'Bloquear acesso' })).toBeTruthy();
     expect(onCommitted).toHaveBeenCalledOnce();
-    s.controller.dispose();
   });
   it('prepares each clicked action directly and requires its own command before writing', async () => {
     const writes: string[] = [];
-    const s = setup(async (_path, init) => {
+    const s = uiSetup(async (_path, init) => {
       const body = JSON.parse(init.body as string);
       if (body.operation === 'bulk-preview')
         return opJsonV1(preview([1], 1, { action: body.action }));
@@ -492,6 +543,5 @@ describe('bulk preview and execution', () => {
     fireEvent.change(input, { target: { value: 'BLOQUEAR ACESSO' } });
     await act(async () => fireEvent.click(confirm));
     expect(writes).toEqual(['block']);
-    s.controller.dispose();
   });
 });

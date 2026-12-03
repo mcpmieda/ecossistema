@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -16,16 +17,9 @@ import {
   type PhotoWriteCommandV1,
 } from '../../../shared/student-photos/write-v1';
 import { syntheticWebpV1, syntheticPhotoHashV1 } from '../photos/fixture-v1';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Photo write tests require disposable local PostgreSQL');
+const target = portalTestDatabaseUrlV1('Photo write tests require disposable local PostgreSQL');
 const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
 const name = 'photo_write_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 let db: ReturnType<typeof postgres>;
@@ -34,10 +28,17 @@ let repository: PhotoWriteRepositoryV1;
 const actor = '10000000-0000-4000-8000-000000000001';
 const noAssets: PhotoAssetsV1 = { portrait: null, avatar: null };
 const noPlan: PhotoWritePlanV1 = { portrait: null, avatar: null };
+// Synthetic recovery bytes, staged with every prepared claim; the plan describes exactly these.
+const staged = { portrait: new Uint8Array(64).fill(1), avatar: new Uint8Array(64).fill(2) };
+const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 const plan: PhotoWritePlanV1 = {
-  portrait: { sha256: 'a'.repeat(64), byteSize: 64, width: 3, height: 4 },
-  avatar: { sha256: 'b'.repeat(64), byteSize: 64, width: 1, height: 1 },
+  portrait: { sha256: sha256(staged.portrait), byteSize: 64, width: 3, height: 4 },
+  avatar: { sha256: sha256(staged.avatar), byteSize: 64, width: 1, height: 1 },
 };
+const payload = (value: PhotoWritePlanV1) => ({
+  portrait: value.portrait ? staged.portrait : null,
+  avatar: value.avatar ? staged.avatar : null,
+});
 function command(
   kind: PhotoWriteCommandV1['kind'],
   expectedRevision: string | null = null,
@@ -91,7 +92,7 @@ async function current(ctx: PhotoWriteContextV1) {
 async function seedFamily(ctx: PhotoWriteContextV1) {
   const request = command('replace');
   const uploaded = assets(request.requestId);
-  await repository.claim(ctx, request, plan);
+  await repository.claim(ctx, request, plan, payload(plan));
   await repository.commit(ctx, request.requestId, uploaded);
   await repository.complete(ctx, request.requestId);
   return { request, uploaded };
@@ -99,16 +100,23 @@ async function seedFamily(ctx: PhotoWriteContextV1) {
 async function seedApprovedDelivery(ctx: PhotoWriteContextV1, revision: string) {
   await db.unsafe(
     `INSERT INTO student_photos.portal_delivery_v1
-    (student_uid,revision,source_revision,approved_source_revision,source_sha256,portrait_sha256,width,height,image_webp,
-      image_use_authorized,authorized_by,authorized_at,authorization_reference,approved_by,approved_at)
-    VALUES ($1::uuid,$2::uuid,$2::uuid,$2::uuid,$3,$3,3,4,$4,true,$5::uuid,
-      statement_timestamp(),'synthetic-private-reference',$5::uuid,statement_timestamp())`,
-    [ctx.studentUid, revision, syntheticPhotoHashV1, syntheticWebpV1(), actor],
+    (student_uid,revision,source_revision,approved_source_revision,source_sha256,portrait_sha256,width,height,storage_path,
+      byte_size,image_use_authorized,authorized_by,authorized_at,authorization_reference,approved_by,approved_at)
+    VALUES ($1::uuid,$2::uuid,$2::uuid,$2::uuid,$3,$3,3,4,$4,$5,true,$6::uuid,
+      statement_timestamp(),'synthetic-private-reference',$6::uuid,statement_timestamp())`,
+    [
+      ctx.studentUid,
+      revision,
+      syntheticPhotoHashV1,
+      `legacy/${ctx.studentUid}/${syntheticPhotoHashV1}.webp`,
+      syntheticWebpV1().length,
+      actor,
+    ],
   );
 }
 async function deliveryBytes(ctx: PhotoWriteContextV1) {
   const rows = await db.unsafe(
-    'SELECT image_webp IS NOT NULL AS available FROM student_photos.portal_delivery_v1 WHERE student_uid=$1::uuid',
+    'SELECT storage_path IS NOT NULL AS available FROM student_photos.portal_delivery_v1 WHERE student_uid=$1::uuid',
     [ctx.studentUid],
   );
   return rows[0]!.available;
@@ -129,7 +137,9 @@ beforeAll(async () => {
     END LOOP;
   END $$;
   CREATE SCHEMA gradebook;
-  CREATE TABLE gradebook.student_identity(id uuid PRIMARY KEY);`,
+  CREATE TABLE gradebook.student_identity(id uuid PRIMARY KEY);
+  CREATE SCHEMA student_portal;
+  CREATE TABLE student_portal.account(id uuid PRIMARY KEY);`,
     [],
     { prepare: false },
   );
@@ -138,7 +148,15 @@ beforeAll(async () => {
   // for the concurrency tests; the driver's unsafe-transaction guard stays on.
   const migrationConnection = await db.reserve();
   try {
-    for (const migration of ['0001_private_delivery_v1.sql', '0002_write_journal_v1.sql'])
+    for (const migration of [
+      '0001_private_delivery_v1.sql',
+      '0002_write_journal_v1.sql',
+      '0003_runtime_catalog_v1.sql',
+      '0004_resumable_payload_v1.sql',
+      '0005_supabase_storage_v1.sql',
+      '0006_drop_legacy_profile_photo_v1.sql',
+      '0007_drop_write_audit_inline_image_v1.sql',
+    ])
       await migrationConnection.unsafe(
         readFileSync('migrations/student-photos/' + migration, 'utf8'),
         [],
@@ -163,22 +181,24 @@ it('preserves the old photo until commit and binds a receipt to the exact actor/
     initial = await seedFamily(ctx);
   await seedApprovedDelivery(ctx, initial.request.requestId);
   const replacement = command('replace', initial.request.requestId);
-  const claimed = await repository.claim(ctx, replacement, plan);
+  const claimed = await repository.claim(ctx, replacement, plan, payload(plan));
   expect(claimed.phase).toBe('prepared');
   expect((await current(ctx)).assets).toEqual(initial.uploaded);
   expect(await deliveryBytes(ctx)).toBe(true);
-  expect(await repository.claim(ctx, replacement, plan)).toEqual(claimed);
+  expect(await repository.claim(ctx, replacement, plan, payload(plan))).toEqual(claimed);
   await expect(
-    repository.claim(ctx, replacement, {
-      ...plan,
-      portrait: { ...plan.portrait!, sha256: 'c'.repeat(64) },
-    }),
+    repository.claim(
+      ctx,
+      replacement,
+      { ...plan, portrait: { ...plan.portrait!, sha256: 'c'.repeat(64) } },
+      payload(plan),
+    ),
   ).rejects.toMatchObject({ code: 'receipt-conflict' });
   await expect(
-    repository.claim({ ...ctx, actorId: crypto.randomUUID() }, replacement, plan),
+    repository.claim({ ...ctx, actorId: crypto.randomUUID() }, replacement, plan, payload(plan)),
   ).rejects.toMatchObject({ code: 'receipt-conflict' });
   const other = await context();
-  await expect(repository.claim(other, replacement, plan)).rejects.toMatchObject({
+  await expect(repository.claim(other, replacement, plan, payload(plan))).rejects.toMatchObject({
     code: 'receipt-conflict',
   });
   const newAssets = assets(replacement.requestId);
@@ -194,8 +214,8 @@ it('serializes two real concurrent editors and does not silently release a pendi
     a = command('replace'),
     b = command('replace');
   const outcomes = await Promise.allSettled([
-    repository.claim(ctx, a, plan),
-    repository.claim(ctx, b, plan),
+    repository.claim(ctx, a, plan, payload(plan)),
+    repository.claim(ctx, b, plan, payload(plan)),
   ]);
   expect(outcomes.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
   const failed = outcomes.find((result) => result.status === 'rejected');
@@ -208,19 +228,19 @@ it('serializes two real concurrent editors and does not silently release a pendi
   ).toHaveLength(1);
 });
 
-it('coalesces concurrent identical requests into one receipt and one prepared event', async () => {
+it('coalesces concurrent identical requests into one prepared receipt', async () => {
   const ctx = await context(),
     request = command('replace');
   const [first, second] = await Promise.all([
-    repository.claim(ctx, request, plan),
-    repository.claim(ctx, request, plan),
+    repository.claim(ctx, request, plan, payload(plan)),
+    repository.claim(ctx, request, plan, payload(plan)),
   ]);
   expect(second).toEqual(first);
-  const audit = await db.unsafe(
-    'SELECT event FROM student_photos.write_audit_v1 WHERE request_id=$1::uuid',
-    [request.requestId],
+  const receipts = await db.unsafe(
+    "SELECT receipt->>'phase' AS phase FROM student_photos.write_operation_v1 WHERE student_uid=$1::uuid",
+    [ctx.studentUid],
   );
-  expect(audit.map((row) => row.event)).toEqual(['prepared']);
+  expect(receipts.map((row) => row.phase)).toEqual(['prepared']);
 });
 
 it('changes only the avatar without touching the principal or its approved Portal copy', async () => {
@@ -229,7 +249,7 @@ it('changes only the avatar without touching the principal or its approved Porta
   await seedApprovedDelivery(ctx, initial.request.requestId);
   const request = command('avatar', initial.request.requestId),
     avatarPlan = { portrait: null, avatar: plan.avatar };
-  await repository.claim(ctx, request, avatarPlan);
+  await repository.claim(ctx, request, avatarPlan, payload(avatarPlan));
   const committed = await repository.commit(ctx, request.requestId, {
     portrait: null,
     avatar: assets(request.requestId).avatar,
@@ -244,57 +264,41 @@ it('revokes immediately on remove, retains a tombstone, and completes only after
     initial = await seedFamily(ctx);
   await seedApprovedDelivery(ctx, initial.request.requestId);
   const request = command('remove', initial.request.requestId);
-  const receipt = await repository.claim(ctx, request, noPlan);
+  const receipt = await repository.claim(ctx, request, noPlan, payload(noPlan));
   expect(receipt.phase).toBe('committed');
   expect((await current(ctx)).assets).toEqual(noAssets);
   expect(await deliveryBytes(ctx)).toBe(false);
   await expect(repository.complete(ctx, request.requestId)).rejects.toMatchObject({
     code: 'invalid',
   });
-  await repository.acknowledgeCleanup(
-    ctx,
-    request.requestId,
-    initial.uploaded.portrait!,
-    'deleted',
-  );
-  await repository.acknowledgeCleanup(
-    ctx,
-    request.requestId,
-    initial.uploaded.portrait!,
-    'deleted',
-  );
-  await repository.acknowledgeCleanup(
-    ctx,
-    request.requestId,
-    initial.uploaded.avatar!,
-    'already-absent',
-  );
+  await repository.acknowledgeCleanup(ctx, request.requestId, initial.uploaded.portrait!);
+  await repository.acknowledgeCleanup(ctx, request.requestId, initial.uploaded.portrait!);
+  await repository.acknowledgeCleanup(ctx, request.requestId, initial.uploaded.avatar!);
   await repository.complete(ctx, request.requestId);
   expect((await current(ctx)).revision).toBe(request.requestId);
   expect((await current(ctx)).pending_request).toBeNull();
-  await expect(repository.claim(ctx, command('replace'), plan)).rejects.toMatchObject({
+  await expect(
+    repository.claim(ctx, command('replace'), plan, payload(plan)),
+  ).rejects.toMatchObject({
     code: 'conflict',
   });
   await expect(
-    repository.claim(ctx, command('replace', initial.request.requestId), plan),
+    repository.claim(ctx, command('replace', initial.request.requestId), plan, payload(plan)),
   ).rejects.toMatchObject({ code: 'conflict' });
-  const audit = await db.unsafe(
-    'SELECT event FROM student_photos.write_audit_v1 WHERE request_id=$1::uuid ORDER BY id',
+  // Who removed the photo stays with the operation, which ends complete with no cleanup left.
+  const [operation] = await db.unsafe(
+    `SELECT actor_id::text,receipt->>'phase' AS phase,jsonb_array_length(receipt->'cleanup') AS cleanup
+      FROM student_photos.write_operation_v1 WHERE request_id=$1::uuid`,
     [request.requestId],
   );
-  expect(audit.map((row) => row.event)).toEqual([
-    'committed',
-    'cleanup-deleted',
-    'cleanup-already-absent',
-    'complete',
-  ]);
+  expect(operation).toEqual({ actor_id: actor, phase: 'complete', cleanup: 0 });
 });
 
 it('rejects reusing old files or committing the wrong validated content', async () => {
   const ctx = await context(),
     initial = await seedFamily(ctx),
     request = command('replace', initial.request.requestId);
-  await repository.claim(ctx, request, plan);
+  await repository.claim(ctx, request, plan, payload(plan));
   await expect(repository.commit(ctx, request.requestId, initial.uploaded)).rejects.toMatchObject({
     code: 'invalid',
   });
@@ -304,9 +308,9 @@ it('rejects reusing old files or committing the wrong validated content', async 
   expect((await current(ctx)).assets).toEqual(initial.uploaded);
 });
 
-it('keeps private tables and audit immutable to readers, and does not grant direct publishing to the writer', async () => {
+it('keeps private tables closed to readers and the operation trail undeletable, and does not grant direct publishing to the writer', async () => {
   for (const role of ['student_portal_app', 'anon', 'authenticated', 'service_role']) {
-    for (const table of ['photo_family_v1', 'write_operation_v1', 'write_audit_v1']) {
+    for (const table of ['photo_family_v1', 'write_operation_v1']) {
       const rows = await db.unsafe("SELECT has_table_privilege($1,$2,'SELECT') AS allowed", [
         role,
         'student_photos.' + table,
@@ -314,12 +318,15 @@ it('keeps private tables and audit immutable to readers, and does not grant dire
       expect(rows[0]!.allowed).toBe(false);
     }
   }
-  for (const privilege of ['UPDATE', 'DELETE', 'TRUNCATE']) {
-    const rows = await db.unsafe(
-      "SELECT has_table_privilege('gradebook_app','student_photos.write_audit_v1',$1) AS allowed",
-      [privilege],
-    );
-    expect(rows[0]!.allowed).toBe(false);
+  // Who changed a photo and when lives only in write_operation_v1 (D06): the writer cannot erase it.
+  for (const table of ['photo_family_v1', 'write_operation_v1']) {
+    for (const privilege of ['DELETE', 'TRUNCATE']) {
+      const rows = await db.unsafe("SELECT has_table_privilege('gradebook_app',$1,$2) AS allowed", [
+        'student_photos.' + table,
+        privilege,
+      ]);
+      expect(rows[0]!.allowed).toBe(false);
+    }
   }
   const rows =
     await db.unsafe(`SELECT has_table_privilege('gradebook_app','student_photos.portal_delivery_v1','UPDATE') AS publish,
@@ -330,7 +337,7 @@ it('keeps private tables and audit immutable to readers, and does not grant dire
 it('rejects null identity fields in a persisted receipt instead of accepting SQL unknown', async () => {
   const ctx = await context(),
     request = command('replace');
-  const before = await repository.claim(ctx, request, plan);
+  const before = await repository.claim(ctx, request, plan, payload(plan));
   for (const key of ['requestId', 'studentUid', 'actorId', 'inputHash', 'phase']) {
     await expect(
       db.begin(async (tx) => {
@@ -343,7 +350,7 @@ it('rejects null identity fields in a persisted receipt instead of accepting SQL
       }),
     ).rejects.toMatchObject({ code: '23514' });
   }
-  expect(await repository.claim(ctx, request, plan)).toEqual(before);
+  expect(await repository.claim(ctx, request, plan, payload(plan))).toEqual(before);
 });
 
 it('recovers a lost commit response without uploading again and keeps remote deletion failures pending', async () => {
@@ -373,8 +380,8 @@ it('recovers a lost commit response without uploading again and keeps remote del
     },
     remove: async () => {
       if (failDelete) throw new Error('synthetic-remote-outage');
-      return 'deleted';
     },
+    publish: async () => undefined,
   };
   const coordinator = new PhotoWriteCoordinatorV1(
     {

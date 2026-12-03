@@ -7,13 +7,7 @@ import {
   type CollectorPublicKeyV1,
 } from './device-proof-v1';
 
-export async function collectorOpaqueHashV1(value: string): Promise<string> {
-  return Array.from(
-    new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))),
-  )
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
-}
+export { sha256HexV1 as collectorOpaqueHashV1 } from '../../shared/sha256-hex-v1';
 const uuid = z.string().uuid(),
   hash = z.string().regex(/^[a-f0-9]{64}$/u);
 
@@ -28,32 +22,6 @@ export type CollectorPairingAuthorizationV1 = Readonly<{
  * signed-in person authorized. */
 export class CollectorPairingStoreV1 {
   constructor(private readonly sql: CollectorSqlV1) {}
-
-  async create(input: {
-    id: string;
-    publicKey: CollectorPublicKeyV1;
-    pollHash: string;
-    displayCode: string;
-    createdAt: number;
-  }): Promise<void> {
-    const publicKey = collectorPublicKeyV1.parse(input.publicKey),
-      fingerprint = await collectorKeyThumbprintV1(publicKey);
-    await this.sql.query(
-      `INSERT INTO collector_auth.pairings(id,public_key,key_thumbprint,poll_hash,display_code,created_at,expires_at)
-      VALUES($1,$2::text::jsonb,$3,$4,$5,$6,$6::timestamptz+interval '10 minutes')`,
-      [
-        uuid.parse(input.id),
-        JSON.stringify(publicKey),
-        fingerprint,
-        hash.parse(input.pollHash),
-        z
-          .string()
-          .regex(/^\d{6}$/u)
-          .parse(input.displayCode),
-        new Date(input.createdAt).toISOString(),
-      ],
-    );
-  }
 
   /** One statement, one PostgreSQL transaction: quota checks, reservations
    * and pending INSERT are guarded by the same database advisory xact lock.
@@ -90,10 +58,14 @@ export class CollectorPairingStoreV1 {
     return result?.allowed === true;
   }
 
+  /** client_scope: the network the pairing was admitted from (migration collector/0019); null
+   * when the pairing has none. */
   async browserView(id: string): Promise<Record<string, unknown> | null> {
+    // shortcut: to_jsonb reads client_scope even before collector/0019 adds the column (D25: the
+    // migration is applied after the deploy); select the column directly once 0019 is applied.
     const rows = await this.sql.query(
-      `SELECT id,key_thumbprint,display_code,state,expires_at
-      FROM collector_auth.pairings WHERE id=$1 AND expires_at>clock_timestamp() AND state='pending'`,
+      `SELECT id,key_thumbprint,display_code,state,expires_at,to_jsonb(p)->>'client_scope' AS client_scope
+      FROM collector_auth.pairings p WHERE id=$1 AND expires_at>clock_timestamp() AND state='pending'`,
       [uuid.parse(id)],
     );
     return rows.length === 1 ? rows[0]! : null;
@@ -184,57 +156,5 @@ export class CollectorPairingStoreV1 {
       [uuid.parse(id), hash.parse(pollHash)],
     );
     return rows.length === 1;
-  }
-
-  async retireExpiredUnclaimed(): Promise<void> {
-    await this.sql.query(
-      `WITH expired AS MATERIALIZED (
-      SELECT id,device_id FROM collector_auth.pairings WHERE expires_at<=statement_timestamp()
-        AND claimed_at IS NULL AND state IN ('pending','completed') LIMIT 50 FOR UPDATE SKIP LOCKED
-      ), revoked AS (
-      UPDATE collector_auth.devices d SET revoked_at=clock_timestamp(),generation=generation+1 FROM expired p
-      WHERE d.id=p.device_id AND d.revoked_at IS NULL RETURNING d.id,d.grant_id
-      ), retired AS (
-      UPDATE collector_auth.oauth_grants g SET state='revoked',revoked_at=clock_timestamp(),generation=generation+1,
-        directory_authorized=false,directory_checked_at=NULL,directory_valid_until=NULL,
-        refresh_owner=NULL,refresh_until=NULL FROM revoked r WHERE g.id=r.grant_id
-        AND NOT EXISTS(SELECT 1 FROM collector_auth.devices other WHERE other.grant_id=g.id AND other.id<>r.id AND other.revoked_at IS NULL)
-      RETURNING g.id
-      ) UPDATE collector_auth.pairings p SET state='cancelled',device_id=NULL,claimed_at=NULL
-        FROM expired e WHERE p.id=e.id`,
-      [],
-    );
-  }
-
-  /** Bounded retention (migration collector/0005). Only finished rows go: expired
-   * challenges (anti-replay needs them only until expiry) and cancelled pairings
-   * without a device. Completed pairings stay: authorization requires them.
-   * Skipped until the DELETE grant exists, so deploy order cannot break access. The time ranges
-   * compare with statement_timestamp(): a volatile clock_timestamp() kept the expiry indexes
-   * unused (7.9 billion rows read in challenges in 67 days). */
-  async purgeFinished(): Promise<void> {
-    const [grant] = await this.sql.query<{ ready: boolean }>(
-      `SELECT has_table_privilege(current_user,'collector_auth.challenges','DELETE')
-      AND has_table_privilege(current_user,'collector_auth.pairings','DELETE') AS ready`,
-      [],
-    );
-    if (grant?.ready !== true) return;
-    // Only the collector runtime sees these pseudonymous rate-limit scopes.
-    await this.sql
-      .query(
-        `DELETE FROM collector_auth.pairing_rate_v1 WHERE ctid IN (
-      SELECT ctid FROM collector_auth.pairing_rate_v1 WHERE scope<>'global'
-      AND window_started_at<statement_timestamp()-interval '2 days' LIMIT 500)`,
-        [],
-      )
-      .catch(() => undefined);
-    await this.sql.query(
-      `WITH challenges AS (DELETE FROM collector_auth.challenges WHERE ctid IN (SELECT ctid FROM collector_auth.challenges
-      WHERE expires_at<statement_timestamp()-interval '1 hour' LIMIT 500) RETURNING 1
-      ), pairings AS (DELETE FROM collector_auth.pairings WHERE ctid IN (SELECT ctid FROM collector_auth.pairings
-      WHERE state='cancelled' AND device_id IS NULL AND expires_at<statement_timestamp()-interval '1 day' LIMIT 500) RETURNING 1
-      ) SELECT (SELECT count(*) FROM challenges)+(SELECT count(*) FROM pairings) AS removed`,
-      [],
-    );
   }
 }

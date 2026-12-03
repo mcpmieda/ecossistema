@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudentReportImportV1 } from '../../src/features/gradebook/import/student-report-import-v1';
 import { loadSheetJs } from '../../src/features/gradebook/import/sheetjs-loader';
 import { STUDENT_REPORT_HEADERS_V1 } from '../../src/features/gradebook/import/student-report-reader-v1';
+import { PortalClientErrorV1 } from '../../src/features/student-portal/shared/transport-v1';
 import type {
   SheetJs,
   Workbook,
@@ -153,24 +154,6 @@ const savedClass: CatalogV1['reportClasses'][number] = {
   classId: 7,
   reviewRequired: false,
 };
-
-beforeEach(() => {
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-});
 
 afterEach(() => {
   cleanup();
@@ -475,5 +458,19 @@ describe('ligações de turma ao importar Relatório', () => {
     });
     expect(stageCalls).toBe(1);
     expect(applyCalls).toBe(0);
+  });
+
+  it.each([
+    [new PortalClientErrorV1('forbidden', 403), 'Sem permissão para esta consulta.'],
+    [
+      new PortalClientErrorV1('unauthenticated', 401),
+      'Sessão administrativa expirada. Entre novamente.',
+    ],
+    [new PortalClientErrorV1('network-error'), 'Consulta indisponível. Tente novamente.'],
+  ])('mostra em palavras a falha do catálogo %#', async (failure, message) => {
+    const client = { request: vi.fn(async () => Promise.reject(failure)) };
+    render(<StudentReportImportV1 file={loadReport(false)} client={client} onClose={vi.fn()} />);
+    expect((await screen.findByRole('alert')).textContent).toContain(message);
+    expect(screen.getByRole('alert').textContent).not.toContain(failure.state);
   });
 });

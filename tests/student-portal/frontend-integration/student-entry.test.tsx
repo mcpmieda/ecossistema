@@ -2,14 +2,17 @@ import { StrictMode } from 'react';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { StudentPortalApp, type StudentEntryV1 } from '../../../src/student-portal/app';
+import {
+  PortalNotFoundV1,
+  StudentPortalApp,
+  type StudentEntryV1,
+} from '../../../src/student-portal/app';
 import { createPortalSelfClientV1 } from '../../../src/features/student-portal/shared/self-client-v1';
 import {
   SYNTHETIC_ID_V1,
   SYNTHETIC_QR_V1,
   SYNTHETIC_SELF_V1,
-} from '../../../shared/student-portal-contracts/fixtures-v1';
-import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
+} from '../fixtures/contracts-fixtures-v1';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -60,7 +63,6 @@ function transport(initiallyAuthenticated = false) {
   };
 }
 beforeEach(() => {
-  setupOperationsDomV1();
   window.history.replaceState(null, '', '/');
 });
 afterEach(() => {
@@ -96,8 +98,8 @@ it('composes QR, password, session, profile and real grades under StrictMode wit
   expect(document.body.innerHTML).not.toContain('012345');
   const login = api.calls.find((call) => call.path.endsWith('/login'))!;
   expect(JSON.parse(String(login.init.body))).toMatchObject({
-    // "Manter conectado" starts off (owner decision).
-    keepConnected: false,
+    // "Manter conectado" starts on (owner decision, 30/11/2026).
+    keepConnected: true,
     password: '012345',
     qr: SYNTHETIC_QR_V1,
   });
@@ -171,4 +173,12 @@ it('keeps an invalid QR local and does not submit it to the authentication servi
   expect(await screen.findByText('Este QR não é um acesso válido ao Portal.')).toBeTruthy();
   await waitFor(() => expect(api.calls.length).toBeGreaterThan(0));
   expect(api.calls.every((call) => call.path === '/api/student/session')).toBe(true);
+});
+it('answers a wrong address without reading the session, the marks or the notices', async () => {
+  const fetcher = vi.fn();
+  vi.stubGlobal('fetch', fetcher);
+  render(<PortalNotFoundV1 />);
+  expect(screen.getByText('Página não encontrada')).toBeTruthy();
+  await act(async () => undefined);
+  expect(fetcher).not.toHaveBeenCalled();
 });

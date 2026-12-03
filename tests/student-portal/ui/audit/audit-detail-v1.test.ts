@@ -118,10 +118,16 @@ describe('audit detail permission, clock and retention', () => {
     expect(states.at(-1)).toEqual({ state: 'expired' });
   });
   it('fails closed without the server clock and never requests raw detail with read-only permission', async () => {
+    const source = operationsMockV1();
     const mock = operationsMockV1({
       query: (q) =>
-        q.operation === 'accounts-read'
-          ? Promise.resolve(opJsonV1({ ...OP_META_V1, state: 'unavailable' }, 503))
+        q.operation === 'audit-detail'
+          ? source.client.query(q).then((response) => {
+              const { observedAt: _omitted, ...withoutClock } = response as typeof response & {
+                observedAt?: string;
+              };
+              return opJsonV1(withoutClock);
+            })
           : undefined,
     });
     const states: AuditDetailStateV1[] = [];
@@ -129,6 +135,7 @@ describe('audit detail permission, clock and retention', () => {
     await detail.open(OP_ACCOUNT_V1, opIdV1(300));
     expect(states.at(-1)?.state).toBe('error');
     expect(JSON.stringify(states)).not.toContain('192.0.2.42');
+    expect(mock.queries.map((query) => query.operation)).toEqual(['audit-detail']);
     const count = mock.queries.length;
     await createAuditDetailV1({ ...mock.props, canWrite: false }, () => {}).open(
       OP_ACCOUNT_V1,

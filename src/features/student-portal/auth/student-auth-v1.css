@@ -414,15 +414,6 @@
   height: 15.56%;
   background: var(--card-pattern), var(--card-navy);
 }
-.pa-qr-controls[aria-busy] .pa-access-card-qr {
-  box-shadow:
-    0 0 0 3px #fff,
-    0 0 0 7px rgb(34 197 94 / 0.9);
-  transition: box-shadow 0.3s;
-}
-.pa-qr-controls[aria-busy] .pa-access-card-qr::after {
-  display: none;
-}
 .pa-qr-accepted {
   display: grid;
   justify-items: center;
@@ -631,15 +622,6 @@
 .pa-risk-widget > div {
   max-width: 100%;
 }
-.pa-auth-card .pa-risk-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-}
-.pa-risk-note svg {
-  flex: none;
-  margin-top: 0.15rem;
-}
 
 @keyframes pa-auth-in {
   from {
@@ -715,7 +697,6 @@
   font-weight: 500;
 }
 .pa-auth-card .pa-keep-connected p,
-.pa-auth-card .pa-risk-note,
 .pa-auth-notice span {
   font-size: var(--text-xs);
 }

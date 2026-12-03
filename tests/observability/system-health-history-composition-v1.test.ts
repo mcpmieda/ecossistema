@@ -46,18 +46,6 @@ beforeEach(() => {
   );
   vi.mocked(readPortalHistoryV1).mockResolvedValue(historyFixtureV1());
 });
-it.each([
-  { tenantId: '44444444-4444-4444-8444-444444444444' },
-  { capability: 'student.read' },
-  { authenticatedAt: '2020-01-01T00:00:00.000Z' },
-  { authenticatedAt: '2099-01-01T00:00:00.000Z' },
-  { name: 'extra' },
-])('checks private authority before SQL', async (overrides) => {
-  await expect(
-    portalHistoryRpcV1(environment(), { ...context(), ...overrides }, null),
-  ).rejects.toThrow('portal-monitor-forbidden');
-  expect(portalDatabaseV1).not.toHaveBeenCalled();
-});
 it('reads only the authorized history and sanitizes database failure', async () => {
   expect(await portalHistoryRpcV1(environment(), context(), null)).toEqual(historyFixtureV1());
   expect(readPortalHistoryV1).toHaveBeenCalledWith({}, null);

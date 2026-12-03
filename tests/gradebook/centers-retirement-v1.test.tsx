@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { existsSync, readFileSync } from 'node:fs';
 import type { ReactNode } from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   GradebookWorkspaceShell,
@@ -21,8 +21,12 @@ vi.mock('../../src/features/gradebook/import/import-panel', () => ({
     <input aria-label="Importação sintética" defaultValue="lote em andamento" />
   ),
 }));
+const auditFailure = vi.hoisted(() => ({ fail: false }));
 vi.mock('../../src/features/gradebook/audit-workspace/gradebook-audit-surface', () => ({
-  GradebookAuditSurface: () => <span>Auditoria sintética</span>,
+  GradebookAuditSurface: () => {
+    if (auditFailure.fail) throw new Error('synthetic-audit-failure');
+    return <span>Auditoria sintética</span>;
+  },
 }));
 vi.mock('../../src/features/gradebook/performance/relational-performance-page-v2', () => ({
   RelationalPerformancePageV2: () => <span>Desempenho sintético</span>,
@@ -90,10 +94,8 @@ describe('retirada da superfície Centrais', () => {
           window.dispatchEvent(new HashChangeEvent('hashchange'));
         });
         expect(
-          screen
-            .getByRole('tab', { name: area === 'performance' ? 'Desempenho' : 'Auditoria' })
-            .getAttribute('aria-selected'),
-        ).toBe('true');
+          screen.getByRole('region', { name: area === 'performance' ? 'Desempenho' : 'Auditoria' }),
+        ).toBeTruthy();
         await act(async () => {
           window.history.replaceState(null, '', `#/banco-de-notas?area=${retired}`);
           window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -120,22 +122,18 @@ describe('retirada da superfície Centrais', () => {
       expect(window.location.hash).toBe(`#/painel-do-aluno?area=${retired}`);
     },
   );
+});
 
-  it('preserva o teclado entre as áreas restantes sem foco órfão', async () => {
-    // Order of 13/10/2026: Desempenho first, Auditoria beside Configurações.
-    window.history.replaceState(null, '', '#/banco-de-notas?area=performance');
+it('keeps a failing area isolated with a way back to the Importação', async () => {
+  auditFailure.fail = true;
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  try {
+    window.history.replaceState(null, '', '#/banco-de-notas?area=audit');
     render(<GradebookWorkspaceShell />);
-    const first = screen.getByRole('tab', { name: 'Desempenho' });
-    first.focus();
-    fireEvent.keyDown(first, { key: 'ArrowRight' });
-    const next = screen.getByRole('tab', { name: 'Conselho' });
-    await waitFor(() => expect(document.activeElement).toBe(next));
-    expect(next.getAttribute('aria-selected')).toBe('true');
-    fireEvent.keyDown(next, { key: 'End' });
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Configurações' })),
-    );
-    fireEvent.keyDown(document.activeElement!, { key: 'Home' });
-    await waitFor(() => expect(document.activeElement).toBe(first));
-  });
+    expect(await screen.findByRole('button', { name: 'Voltar à Importação' })).toBeTruthy();
+    expect(screen.getByRole('alert')).toBeTruthy();
+  } finally {
+    auditFailure.fail = false;
+    quiet.mockRestore();
+  }
 });

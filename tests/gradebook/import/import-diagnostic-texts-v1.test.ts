@@ -27,6 +27,7 @@ describe('Auditoria texts for stored codes (issue #1426, finding 24)', () => {
 
   it('an unknown code gets a plain text, not a false one', () => {
     expect(gradebookImportDiagnosticTextV1('future-code').message).toBe('Problema na planilha.');
+    expect(gradebookImportDiagnosticTextV1('constructor').message).toBe('Problema na planilha.');
   });
 });
 
@@ -54,12 +55,5 @@ describe('student left out by the database, in the browser import (issue #1426, 
         diagnostics: [{ ...stored, key: item.key }],
       }),
     ).toBe(true);
-  });
-
-  it('the import records it in the Auditoria after the write answers', async () => {
-    const { readFileSync } = await import('node:fs');
-    const hook = readFileSync('src/features/gradebook/import/use-import-batch.ts', 'utf8');
-    expect(hook).toContain("warning.code === 'student-not-in-relation'");
-    expect(hook).toContain('studentNotInRelationDiagnosticV1(warning.classCode, warning.number)');
   });
 });

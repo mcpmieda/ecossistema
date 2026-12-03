@@ -41,21 +41,6 @@ let read: ReturnType<typeof vi.fn<typeof fetch>>;
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(now);
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
   read = vi.fn<typeof fetch>(async () => Response.json(fixture()));
   vi.stubGlobal('fetch', read);
 });
@@ -66,10 +51,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
-it('loads only on explicit opening and keeps refusal distinct from untrusted browser reports', async () => {
+it('loads when its tab is shown and keeps refusal distinct from untrusted browser reports', async () => {
   render(<SystemHealthSignalsPanelV1 onDenied={vi.fn()} />);
-  expect(read).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Ver ocorrências' }));
   await flush();
   expect(screen.getByRole('grid', { name: 'Ocorrências de entrada e carregamento' })).toBeTruthy();
   expect(screen.getByText('Recusado / sem sessão')).toBeTruthy();
@@ -85,7 +68,6 @@ it.each([401, 403])('clears everything on %i without automatic retry', async (st
   const denied = vi.fn();
   read.mockResolvedValue(new Response(null, { status }));
   render(<SystemHealthSignalsPanelV1 onDenied={denied} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Ver ocorrências' }));
   await flush();
   expect(denied).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('grid')).toBeNull();
@@ -95,7 +77,7 @@ it.each([401, 403])('clears everything on %i without automatic retry', async (st
   await act(async () => vi.advanceTimersByTimeAsync(300_000));
   expect(read).toHaveBeenCalledTimes(1);
 });
-it('cancels a pending read on closing and discards a late response', async () => {
+it('cancels a pending read when its tab closes and discards a late response', async () => {
   let finish!: (response: Response) => void;
   read.mockImplementation(
     () =>
@@ -103,10 +85,9 @@ it('cancels a pending read on closing and discards a late response', async () =>
         finish = resolve;
       }),
   );
-  render(<SystemHealthSignalsPanelV1 onDenied={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Ver ocorrências' }));
+  const view = render(<SystemHealthSignalsPanelV1 onDenied={vi.fn()} />);
   await flush();
-  fireEvent.click(screen.getByRole('button', { name: 'Fechar ocorrências' }));
+  view.unmount();
   expect(read.mock.calls[0]![1]?.signal?.aborted).toBe(true);
   await act(async () => finish(Response.json(fixture())));
   await flush();
@@ -115,7 +96,6 @@ it('cancels a pending read on closing and discards a late response', async () =>
 it('does not classify an empty sample as a healthy service', async () => {
   read.mockResolvedValue(Response.json({ ...fixture(), points: [] }));
   render(<SystemHealthSignalsPanelV1 onDenied={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Ver ocorrências' }));
   await flush();
   expect(
     screen.getByText('Nenhuma observação disponível. Isso não confirma ausência de falhas.'),

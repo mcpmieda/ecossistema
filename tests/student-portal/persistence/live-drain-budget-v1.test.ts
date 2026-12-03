@@ -43,7 +43,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-10-01T12:00:00Z'));
   pending = [];
   statements = [];
-  mocks.publish.mockReset().mockResolvedValue('delivered');
+  mocks.publish.mockReset().mockResolvedValue(undefined);
   const sql = {
     begin: async (run: (tx: unknown) => unknown): Promise<unknown> => run(sql),
     unsafe: async (query: string, values: unknown[] = []) => {

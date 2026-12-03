@@ -5,12 +5,11 @@ import {
   type HealthReviewV1,
 } from '../../../shared/health-review-v1';
 import type { StudentPortalPostgresSqlV1 } from '../persistence/postgres-persistence-v1';
+import { boundedHealthTransactionV1 } from './signal-store-v1';
 /** Two bounded reads of operational aggregates only; no academic, account or audit tables. */
 export async function readHealthReviewV1(sql: StudentPortalPostgresSqlV1): Promise<HealthReviewV1> {
   return sql.begin(async (tx) => {
-    await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
-    await tx.unsafe("SET LOCAL statement_timeout = '1500ms'");
-    await tx.unsafe("SET LOCAL lock_timeout = '250ms'");
+    await boundedHealthTransactionV1(tx, true);
     const clock =
       await tx.unsafe(`SELECT to_char(transaction_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS now,
       to_regclass('system_health.portal_sample_v1') IS NOT NULL AND to_regclass('system_health.portal_signal_v1') IS NOT NULL AS available`);
@@ -25,7 +24,7 @@ export async function readHealthReviewV1(sql: StudentPortalPostgresSqlV1): Promi
       'bucketAt',to_char(bucket_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
       'observedAt',to_char(observed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
       'servingEnabled',serving_enabled,'credentialsConfigured',credentials_configured,
-      'maintenanceState',maintenance_state,'publicationDue',publication_due,'livePending',live_pending,
+      'maintenanceState',maintenance_state,'livePending',live_pending,
       'waitingConnections',waiting_connections,'readDurationMs',read_duration_ms) AS point
       FROM system_health.portal_sample_v1 WHERE bucket_at >= $1::timestamptz AND bucket_at < $2::timestamptz
       ORDER BY bucket_at LIMIT 289`,

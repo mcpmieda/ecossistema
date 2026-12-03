@@ -24,7 +24,7 @@ A entrega anterior #757 foi integrada em `dda837fddeb32d9eefd2b523975fd36fbd71e6
 
 #758 acrescenta isolamento HTTP composto, persistência de revogação após reinício e regressões de artefatos/contraste. Os dois defeitos visuais têm ownership nominal registrado na issue: anúncio de preparação do QR e tokens de ação/risco restritos ao Portal. O trabalho herdado na branch foi preservado; resultado final exige verify, PostgreSQL, revisão, CI no head e deploy oficial, com SHA e métricas no handoff da [#758](https://github.com/mcpmieda/ecossistema-escola/issues/758).
 
-Carga exclusivamente em PostgreSQL descartável loopback, sem aumentar CPU/plano nem enfraquecer scrypt. As medições remotas da #714 continuam datadas em `tests/student-portal/load/MEASUREMENTS_V1.md`; não são nova medição faturada da P2. Reinício compatível não equivale a restore gerenciado; rollback conserva schema, chaves, dados e revogações, pelo publicador oficial.
+Carga exclusivamente em PostgreSQL descartável loopback, sem aumentar CPU/plano nem enfraquecer scrypt. As medições remotas da #714 ficam no histórico do Git; não são nova medição faturada da P2. Reinício compatível não equivale a restore gerenciado; rollback conserva schema, chaves, dados e revogações, pelo publicador oficial.
 
 **G-B PARCIAL e G-P pendente.** Não há alteração de nascimento/calendário legítimos, população, acesso escolar ou autoridade imported-source. Zoom nativo, leitor de tela, câmera/impressão física e aceite produtivo não são deduzidos de viewport, DOM, mocks ou CI. Provas reais da #759 e abertura deliberada da #760 continuam obrigatórias. Nenhuma entrega é declarada publicada pela simples presença deste registro na branch.
 
@@ -70,7 +70,7 @@ Preflight remoto:0 contas,0 nascimentos,0 acessos habilitados,0 jobs. Inicializa
 
 ## Provas e lacunas
 
-G-C PASS. H:1691 testes+3 skips históricos,18workerd,55PostgreSQL; concorrência/ACL/locks/KDF/recovery/retention exercitados. [Medições](../../tests/student-portal/load/MEASUREMENTS_V1.md) distinguem CPU real do Worker, memória V8 e limites da amostra.2KDF falhou margem;1KDF p99281,857ms em20 amostras. Limite criptográfico não reduzido. Worker/token temporários removidos.
+G-C PASS. H:1691 testes+3 skips históricos,18workerd,55PostgreSQL; concorrência/ACL/locks/KDF/recovery/retention exercitados. As medições da #714 (histórico do Git) distinguiram CPU real do Worker, memória V8 e limites da amostra.2KDF falhou margem;1KDF p99281,857ms em20 amostras. Limite criptográfico não reduzido. Worker/token temporários removidos.
 
 I publicado: HTTP self/admin, RPC e cron usam serviços reais; limiter antes da conexão, sem double count; IP no mesmo commit; métricas estritas sem PII/URL/SQL. Teste integrado local comprova sessão ADM assinada→adapter→RPC→Hyperdrive local→papel restrito→nascimento/QR/ativação/cookie/self/logout. Identidade sintética assinada não é login Entra real.
 
@@ -104,7 +104,7 @@ G-B continua PARCIAL: API Portal com sessão Entra real, widget produtivo positi
 
 ## Operação e rollback
 
-PORTAL_SERVING_ENABLED é manutenção externa; não equivale a acesso escolar ou população. Ausente/diferente de true fecha negócio/mutações/materialização; health e diagnóstico ADM autorizado permanecem. Fechar antes de qualquer restore. Preservar chaves/revogações/schema/guarda reset; nunca reativar D1. [Recovery](../../tests/student-portal/recovery/RECOVERY_V1.md) delimita quarentena/reconciliação antes de reabrir.
+PORTAL_SERVING_ENABLED é manutenção externa; não equivale a acesso escolar ou população. Ausente/diferente de true fecha negócio/mutações/materialização; health e diagnóstico ADM autorizado permanecem. Fechar antes de qualquer restore. Preservar chaves/revogações/schema/guarda reset; nunca reativar D1. [Recovery](RECOVERY_V1.md) delimita quarentena/reconciliação antes de reabrir.
 
 Cron publicado1/min, até5 reconciliações,1 job e100 expurgos por família; não popula contas. Volume inicial de prova limitado a5 contas por rodada. Backlog>5min/lease falho/expurgo atrasado aparece no health; aumentar capacidade exige medição. Não é promessa de vazão escolar irrestrita. Rate limits regionais600/min e30/sujeito/min, namespaces100715/200715 verificados livres na conta; contador PG por conta continua autoritativo e NAT não é identidade.
 

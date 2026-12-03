@@ -22,7 +22,6 @@ type RemoveRequestV1 = Extract<ReconciliationRequestV1, { operation: 'remove-stu
  */
 const BY_STUDENT_ID_V1 = [
   'gradebook.nota',
-  'gradebook.nota_historico',
   'gradebook.fechamento',
   'gradebook.fechamento_historico',
   'gradebook.conselho_decisao',
@@ -38,13 +37,12 @@ const BY_STUDENT_UID_V1: readonly (readonly [string, string])[] = [
   ['attendance.occurrence_v2', 'student_uid'],
   ['attendance.incident_v2', 'student_uid'],
   ['attendance.source_row_v2', 'student_uid'],
-  ['attendance.pruned_origin_v2', 'student_uid'],
-  ['student_photos.photo_family_v1', 'student_uid'],
-  ['student_photos.asset_delivery_v1', 'student_uid'],
-  ['student_photos.write_operation_v1', 'student_uid'],
-  ['student_photos.write_audit_v1', 'student_uid'],
-  ['student_photos.recovery_audit_v1', 'student_uid'],
+  // A Biblioteca loan or delivery, open or returned: its reader's name and class come from here.
+  ['library.loan', 'student_uid'],
 ];
+/** A saved photo, or one being saved, keeps the student (every photo operation and delivery hangs
+ * from its family); the empty family that opening the photo editor creates does not. */
+const PHOTO_FAMILY_V1 = 'student_photos.photo_family_v1';
 
 export type RemovableStudentV1 = {
   readonly id: number;
@@ -72,7 +70,11 @@ export async function removableStudentV1(
   );
   // No student, or a previous year's council decision (a real student).
   if (student?.conselho_anterior !== null) return null;
-  const relations = [...BY_STUDENT_ID_V1, ...BY_STUDENT_UID_V1.map(([relation]) => relation)];
+  const relations = [
+    ...BY_STUDENT_ID_V1,
+    ...BY_STUDENT_UID_V1.map(([relation]) => relation),
+    PHOTO_FAMILY_V1,
+  ];
   const found = await tx.query(
     `SELECT r AS relation,to_regclass(r) IS NOT NULL AS present,
        to_regclass(r) IS NULL OR has_table_privilege(r,'SELECT') AS readable
@@ -91,6 +93,11 @@ export async function removableStudentV1(
     ...BY_STUDENT_UID_V1.filter(([relation]) => present.has(relation)).map(
       ([relation, column]) => `EXISTS(SELECT 1 FROM ${relation} WHERE ${column}=$2::uuid)`,
     ),
+    ...(present.has(PHOTO_FAMILY_V1)
+      ? [
+          `EXISTS(SELECT 1 FROM ${PHOTO_FAMILY_V1} WHERE student_uid=$2::uuid AND (revision IS NOT NULL OR pending_request IS NOT NULL))`,
+        ]
+      : []),
   ];
   const [kept] = await tx.query(`SELECT ${checks.join(' OR ')} AS kept`, [
     Number(student.id),
@@ -189,7 +196,7 @@ export async function removeStudentV1(
       digest,
     ],
   );
-  await advanceV1(tx, request.academicYear, true);
+  await advanceV1(tx, request.academicYear, [student.id]);
   return {
     contractVersion: 1,
     state: 'committed',
@@ -227,6 +234,6 @@ async function removeStudentRecordV1(
   )
     throw new ReconciliationConflictV1();
   await tx.executeNative(`DELETE FROM gradebook.aluno WHERE id=$1`, [Number(locked.id)]);
-  await advanceV1(tx, request.academicYear, true);
+  await advanceV1(tx, request.academicYear, [Number(locked.id)]);
   return done();
 }

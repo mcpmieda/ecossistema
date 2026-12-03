@@ -19,8 +19,6 @@ export function createStudentSessionV1(
     disposed = false;
   let logoutRequest: AbortController | undefined;
   let lastLoad: PortalLoadStateV1<SelfResponseV1> = { state: 'idle' };
-  let preserve = false;
-  let pending: Promise<boolean | undefined> | undefined;
   let securityGeneration = 0;
   let securityVerifiedAt = 0;
   const checkExpiry = () => {
@@ -34,8 +32,6 @@ export function createStudentSessionV1(
   };
   const latest = createLatestPortalRequestV1<SelfResponseV1>((load) => {
     if (disposed) return;
-    if (preserve && (load.state === 'loading' || (load.state === 'ready' && load.refreshing)))
-      return;
     lastLoad = load;
     clearTimeout(timer);
     publish(load);
@@ -44,7 +40,6 @@ export function createStudentSessionV1(
   });
   const clear = () => {
     securityGeneration += 1;
-    pending = undefined;
     clearTimeout(timer);
     latest.clear();
   };
@@ -106,36 +101,25 @@ export function createStudentSessionV1(
       throw error;
     }
   };
-  const refresh = async (background = false) => {
+  const refresh = async () => {
     if (blocked || disposed) return;
-    if (background && pending) return pending;
-    preserve = background && lastLoad.state === 'ready' && expiresAt > now();
     const previousAccount = lastLoad.state === 'ready' ? lastLoad.data.profile.accountId : null;
-    if (!preserve) clearTimeout(timer);
-    const request = latest.run(
-      async (signal) => {
-        const startedAt = now();
-        const session = await client.session(signal);
-        signal.throwIfAborted();
-        const data = await client.me(signal);
-        signal.throwIfAborted();
-        if (previousAccount !== null && previousAccount !== data.profile.accountId)
-          throw new PortalClientErrorV1('unauthenticated', 401);
-        if (startedAt >= securityVerifiedAt) {
-          expiresAt = Date.parse(session.expiresAt);
-          securityVerifiedAt = startedAt;
-        }
-        if (expiresAt <= now()) throw new PortalClientErrorV1('unauthenticated', 401);
-        return data;
-      },
-      { background: preserve },
-    );
-    pending = request;
-    try {
-      return await request;
-    } finally {
-      if (pending === request) pending = undefined;
-    }
+    clearTimeout(timer);
+    return latest.run(async (signal) => {
+      const startedAt = now();
+      const session = await client.session(signal);
+      signal.throwIfAborted();
+      const data = await client.me(signal);
+      signal.throwIfAborted();
+      if (previousAccount !== null && previousAccount !== data.profile.accountId)
+        throw new PortalClientErrorV1('unauthenticated', 401);
+      if (startedAt >= securityVerifiedAt) {
+        expiresAt = Date.parse(session.expiresAt);
+        securityVerifiedAt = startedAt;
+      }
+      if (expiresAt <= now()) throw new PortalClientErrorV1('unauthenticated', 401);
+      return data;
+    });
   };
   return {
     clear,
@@ -145,7 +129,6 @@ export function createStudentSessionV1(
       blocked = true;
       clear();
       expiresAt = 0;
-      preserve = false;
       lastLoad = { state: 'error', error: new PortalClientErrorV1('unauthenticated', 401) };
       publish(lastLoad);
     },
@@ -236,7 +219,7 @@ export function useStudentSessionV1(client: PortalSelfClientV1) {
         url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
         url.searchParams.set('purpose', 'security');
         url.searchParams.set('accountId', securityAccountId);
-        if (connectionId) url.searchParams.set('connectionId', connectionId);
+        url.searchParams.set('connectionId', connectionId);
         return new window.WebSocket(url);
       },
       authorize: current.authorizeSecurity,

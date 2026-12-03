@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 import {
   cappedHealthCountV1,
-  sampleIsFreshV1,
+  healthSnapshotFreshV1,
+  PORTAL_LOCK_WAIT_ATTENTION_MS_V1,
   systemHealthStateV1,
   type HealthStateV1,
   type PortalMaintenanceSampleV1,
@@ -22,7 +23,7 @@ import {
 } from '../../shared/system-health-v1';
 import { createHealthMonitorV1 } from './system-health-controller-v1';
 import { SystemHealthAnalysisV1 } from './system-health-analysis-v1';
-import { usePlatformIdentityV1 } from './platform-identity-v1';
+import { usePlatformCapabilitiesV1 } from './capabilities-context-v1';
 import { PageHeader } from './presentation';
 const labels: Record<HealthStateV1, string> = {
   normal: 'Normal',
@@ -126,51 +127,8 @@ function useMonitor(onDenied: () => void) {
   return { ...state, now, refresh: monitor.refresh };
 }
 function usable(snapshot: SystemHealthSnapshotV1 | null, now: number): boolean {
-  return (
-    snapshot !== null &&
-    sampleIsFreshV1(snapshot.generatedAt, now) &&
-    (!snapshot.portal || sampleIsFreshV1(snapshot.portal.observedAt, now)) &&
-    (!snapshot.publicEntry.observedAt || sampleIsFreshV1(snapshot.publicEntry.observedAt, now))
-  );
+  return snapshot !== null && healthSnapshotFreshV1(snapshot, now);
 }
-const COVERAGE = [
-  {
-    id: 'public-entry',
-    name: 'Entrada pública',
-    source: 'Verificação HTTP da página inicial',
-    limit: 'Não confirma login ou execução das telas.',
-  },
-  {
-    id: 'database',
-    name: 'Banco e filas do Portal',
-    source: 'Leitura privada e histórico de 30 dias',
-    limit: 'Resumo de 24 horas e medições de banco sob demanda.',
-  },
-  {
-    id: 'providers',
-    name: 'Cloudflare e Supabase',
-    source: 'Estado global público e banco nativo',
-    limit: 'CPU, memória, tráfego e cotas da conta ainda não integrados.',
-  },
-  {
-    id: 'functional',
-    name: 'Login e telas do aluno',
-    source: 'Teste funcional: não configurado',
-    limit: 'Verificação autenticada protegida ainda pendente.',
-  },
-  {
-    id: 'browser',
-    name: 'Erros no navegador',
-    source: 'Recepção e agregação implementadas',
-    limit: 'Observações parciais; não representam todos os erros.',
-  },
-  {
-    id: 'alerting',
-    name: 'Avisos e histórico',
-    source: 'Consulta no histórico operacional',
-    limit: 'Coleta de configuração e filas a cada 5 minutos; sem aviso externo.',
-  },
-] as const;
 function HealthSummary({
   monitor,
   current,
@@ -190,14 +148,8 @@ function HealthSummary({
             <div className="flex flex-wrap items-center gap-3">
               <HeartPulse className="size-5" aria-hidden="true" />
               <Status state={overall} />
-              <Chip size="sm" variant="soft">
-                Cobertura parcial
-              </Chip>
             </div>
             <h2 className="mt-3 text-2xl font-semibold tracking-tight">{title}</h2>
-            <p className="mt-2 text-sm text-muted">
-              Login completo e telas no navegador ainda não verificados.
-            </p>
             <p className="mt-3 text-xs text-muted">
               {monitor.snapshot
                 ? `Última coleta: ${date(monitor.snapshot.generatedAt)} (Bahia)`
@@ -291,27 +243,7 @@ function DatabaseMetric({ portal }: Readonly<{ portal: PortalMonitorSampleV1 | n
       title="Leitura técnica do banco"
       value={value}
       state={state}
-      detail="Caminho Portal → Hyperdrive → PostgreSQL. Uma falha aqui não identifica sozinha o fornecedor responsável."
-    />
-  );
-}
-function PublicationMetric({
-  maintenance,
-}: Readonly<{ maintenance: PortalMaintenanceSampleV1 | null }>) {
-  let state: HealthStateV1 = 'unknown';
-  if (maintenance) state = maintenance.backlog ? 'attention' : 'normal';
-  if (maintenance?.exhausted) state = 'critical';
-  return (
-    <Metric
-      icon={Activity}
-      title="Publicações aguardando"
-      value={maintenance ? cappedHealthCountV1(maintenance.publicationDue) : '—'}
-      state={state}
-      detail={
-        maintenance?.exhausted
-          ? 'Há publicação que esgotou as tentativas e exige verificação.'
-          : 'Itens disponíveis para processamento, sem contar tarefas futuras ou ocupadas.'
-      }
+      detail="Leitura do Portal ao banco. Uma falha aqui não identifica sozinha o fornecedor responsável."
     />
   );
 }
@@ -324,13 +256,15 @@ function LiveMetric({ maintenance }: Readonly<{ maintenance: PortalMaintenanceSa
       title="Avisos de atualização"
       value={maintenance?.liveOutboxAvailable ? cappedHealthCountV1(maintenance.livePending) : '—'}
       state={state}
-      detail="Avisos de atualização usados pelas telas administrativas. Ausência da estrutura não é tratada como zero."
+      detail="Avisos de atualização usados pelas telas administrativas."
     />
   );
 }
 function LockMetric({ maintenance }: Readonly<{ maintenance: PortalMaintenanceSampleV1 | null }>) {
   let state: HealthStateV1 = 'unknown';
-  if (maintenance) state = maintenance.oldestWaitingQueryMs >= 1000 ? 'attention' : 'normal';
+  if (maintenance)
+    state =
+      maintenance.oldestWaitingQueryMs >= PORTAL_LOCK_WAIT_ATTENTION_MS_V1 ? 'attention' : 'normal';
   return (
     <Metric
       icon={TriangleAlert}
@@ -343,13 +277,6 @@ function LockMetric({ maintenance }: Readonly<{ maintenance: PortalMaintenanceSa
 }
 function QueueTable({ maintenance }: Readonly<{ maintenance: PortalMaintenanceSampleV1 | null }>) {
   const queueRows = [
-    {
-      id: 'publication',
-      name: 'Publicações prontas para processamento',
-      value: maintenance ? cappedHealthCountV1(maintenance.publicationDue) : '—',
-      age: maintenance ? wait(maintenance.oldestPublicationDueMs) : '—',
-      detail: 'Itens já vencidos e sem execução protegida por outra operação.',
-    },
     {
       id: 'live',
       name: 'Avisos de atualização pendentes',
@@ -419,11 +346,17 @@ function QueueTable({ maintenance }: Readonly<{ maintenance: PortalMaintenanceSa
 function CleanupNotice({
   maintenance,
 }: Readonly<{ maintenance: PortalMaintenanceSampleV1 | null }>) {
-  if (!maintenance || (maintenance.expiredIp === 0 && maintenance.expiredAudit === 0)) return null;
+  // Only an IP kept past its deadline makes the maintenance ask for intervention (BUG-106).
+  const overdue = maintenance?.status === 'intervention';
+  if (!maintenance || (!overdue && maintenance.expiredIp === 0 && maintenance.expiredAudit === 0))
+    return null;
   return (
     <Card variant="default" className="mt-5">
       <Card.Header>
-        <Card.Title>Limpeza de registros técnicos</Card.Title>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Card.Title>Limpeza de registros técnicos</Card.Title>
+          <Status state={overdue ? 'critical' : 'attention'} />
+        </div>
       </Card.Header>
       <Card.Content className="text-sm">
         Há registros técnicos vencidos aguardando limpeza. Verifique a manutenção agendada; esta
@@ -442,64 +375,36 @@ function Workspace({ onDenied }: Readonly<{ onDenied: () => void }>) {
     maintenance = portal?.maintenance ?? null;
   return (
     <section className="min-w-0" aria-label="Monitoramento do Portal do Aluno">
-      <PageHeader eyebrow="Operação" title="Saúde" description="Portal do Aluno" titleInBar />
+      <PageHeader title="Saúde" description="Portal do Aluno" />
       <HealthSummary monitor={monitor} current={current} />
       <div className="mt-4 grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
         <PublicEntryMetric entry={current?.publicEntry ?? null} />
         <PortalAccessMetric portal={portal} />
         <DatabaseMetric portal={portal} />
-        <PublicationMetric maintenance={maintenance} />
         <LiveMetric maintenance={maintenance} />
         <LockMetric maintenance={maintenance} />
       </div>
       <QueueTable maintenance={maintenance} />
       <CleanupNotice maintenance={maintenance} />
       {monitor.error !== 'denied' ? <SystemHealthAnalysisV1 onDenied={onDenied} /> : null}
-      <details className="mt-4 rounded-2xl border border-default p-4">
-        <summary className="cursor-pointer font-medium">
-          Cobertura e preparação para a abertura
-        </summary>
-        <dl className="mt-4 grid gap-4 md:grid-cols-2">
-          {COVERAGE.map((item) => (
-            <div key={item.id} className="min-w-0">
-              <dt className="font-medium">{item.name}</dt>
-              <dd className="mt-1 text-sm text-muted">
-                {item.source}
-                <br />
-                {item.limit}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </details>
     </section>
   );
 }
+/** A denial shows its message and removes the data, as in the other areas of the Centro. */
+const NO_RECHECK_V1 = () => undefined;
+/** The capabilities are the Centro's own: the shell is mounted again when they change. */
 export function SystemHealthPageV1() {
-  const { identity, accessError, retry, recheck } = usePlatformIdentityV1();
-  if (
-    !identity?.authenticated ||
-    !identity.identityKey ||
-    !identity.capabilities?.includes('area.saude')
-  )
+  const capabilities = usePlatformCapabilitiesV1();
+  if (!capabilities?.includes('area.saude'))
     return (
       <section>
-        <PageHeader eyebrow="Operação" title="Saúde" description="Portal do Aluno" titleInBar />
+        <PageHeader title="Saúde" description="Portal do Aluno" />
         <Card>
           <Card.Content>
-            <output className="block">
-              {accessError || identity
-                ? 'Acesso ao monitoramento não autorizado.'
-                : 'Verificando acesso…'}
-            </output>
-            {accessError ? (
-              <Button className="mt-3" variant="secondary" onPress={retry}>
-                Verificar acesso
-              </Button>
-            ) : null}
+            <output className="block">Acesso ao monitoramento não autorizado.</output>
           </Card.Content>
         </Card>
       </section>
     );
-  return <Workspace key={identity.identityKey} onDenied={recheck} />;
+  return <Workspace onDenied={NO_RECHECK_V1} />;
 }

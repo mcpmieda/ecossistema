@@ -4,7 +4,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PolicyLayoutV1 } from '../../../../src/features/student-portal-admin/settings/policy-layout-v1';
 import { useLiveRefreshV1 } from '../../../../src/shared/live-data/use-live-refresh-v1';
 import { notifyLiveChangeV1 } from '../../../../src/shared/live-data/live-refresh-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 import { StudentSettingsV1 } from '../../../../src/features/student-portal-admin/settings/student-settings-v1';
 import { AccountDetailV1 } from '../../../../src/features/student-portal-admin/accounts/account-detail-v1';
 import { StudentAccountsV1 } from '../../../../src/features/student-portal-admin/accounts/student-accounts-v1';
@@ -21,7 +20,6 @@ vi.mock('../../../../src/features/student-photos/student-photo-panel-v1', () => 
 }));
 
 beforeEach(() => {
-  setupOperationsDomV1();
   customizationRead.mockClear();
   vi.useFakeTimers();
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
@@ -39,7 +37,6 @@ it('loads customizations only on the first visit to their tab and pauses them on
       reader={mock.props.reader}
       scope={settings.scope}
       canWrite
-      area="policies"
       onOpenCustomization={vi.fn()}
     />,
   );

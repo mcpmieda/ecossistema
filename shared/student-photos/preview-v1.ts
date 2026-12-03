@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import {
+  assertPhotoVariantsV1,
   assertPhotoWritePlanV1,
   photoWriteCommandV1,
   photoWriteContextV1,
   photoWritePlanV1,
-  type PhotoVariantMetadataV1,
+  samePhotoCommandV1,
   type PhotoWriteCommandV1,
   type PhotoWriteContextV1,
   PhotoWriteErrorV1,
@@ -54,20 +55,7 @@ export function assertPhotoQualitiesV1(
   command: PhotoWriteCommandV1,
   qualities: PhotoQualitiesV1,
 ): void {
-  if (
-    (command.kind === 'replace') !== (qualities.portrait !== null) ||
-    (command.kind !== 'remove') !== (qualities.avatar !== null)
-  )
-    throw new PhotoWriteErrorV1('invalid');
-}
-
-export function samePhotoMetadataV1(a: PhotoVariantMetadataV1, b: PhotoVariantMetadataV1): boolean {
-  return (
-    a.sha256 === b.sha256 &&
-    a.byteSize === b.byteSize &&
-    a.width === b.width &&
-    a.height === b.height
-  );
+  assertPhotoVariantsV1(command.kind, qualities);
 }
 
 /** Explicit comparison ignores property order but never ignores actor, person or base revision. */
@@ -79,9 +67,7 @@ export function assertPhotoPreviewContextV1(
   if (
     approval.context.actorId !== context.actorId ||
     approval.context.studentUid !== context.studentUid ||
-    approval.command.requestId !== command.requestId ||
-    approval.command.expectedRevision !== command.expectedRevision ||
-    approval.command.kind !== command.kind
+    !samePhotoCommandV1(approval.command, command)
   )
     throw new PhotoWriteErrorV1('conflict');
 }

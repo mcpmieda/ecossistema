@@ -1,4 +1,4 @@
-import { EMPTY_CALENDAR_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { EMPTY_CALENDAR_V1 } from '../../fixtures/contracts-fixtures-v1';
 import {
   DEFAULT_RISK_V1,
   effectiveSettingsV1,

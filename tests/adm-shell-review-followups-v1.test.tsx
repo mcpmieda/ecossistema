@@ -1,34 +1,17 @@
-import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
+import { cleanup, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createPlatformDataV2, usePlatformCheckedAtV2 } from '../src/platform/platform-data-v2';
 import { AreaErrorBoundaryV1 } from '../src/shared/ui/area-error-boundary-v1';
 import { PageContent } from '../src/platform/pages';
 import {
   allowLeavingToV1,
   useDraftNavigationGuardV1,
 } from '../src/shared/forms/draft-navigation-v1';
-import { buildPlatformSnapshot } from '../server/platform/snapshot';
 
-vi.mock('../src/platform/notes-page', () => ({
-  NotesPage: () => {
+vi.mock('../src/platform/gradebook-workspace-page', () => ({
+  GradebookWorkspacePage: () => {
     throw new Error('Banco sintético falhou');
   },
 }));
-
-let reads = 0;
-const template = () =>
-  buildPlatformSnapshot(
-    {
-      correlationId: `synthetic-${++reads}`,
-      generatedAt: new Date(1_800_000_000_000 + reads * 1000).toISOString(),
-    },
-    ['platform.snapshot.read', 'platform.settings.read'],
-  );
-const json = (body: unknown) =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -36,33 +19,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-});
-
-it('the footer time follows every reading, even one with the same content', async () => {
-  let clock = 0;
-  const states: unknown[] = [];
-  const controller = createPlatformDataV2(
-    (state) => states.push(state),
-    vi.fn<typeof fetch>(async () => json(template())),
-    () => clock,
-  );
-  const { result } = renderHook(() => usePlatformCheckedAtV2());
-  try {
-    await controller.start();
-    await vi.waitFor(() => expect(result.current).not.toBe(''));
-    const first = result.current;
-    const published = states.length;
-    clock = 120_000;
-    await act(async () => {
-      await controller.refresh();
-    });
-    // The screens get nothing new, but the footer moves on.
-    expect(states).toHaveLength(published);
-    expect(result.current).not.toBe(first);
-    expect(Date.parse(result.current)).toBeGreaterThan(Date.parse(first));
-  } finally {
-    controller.dispose();
-  }
 });
 
 it('the whole Centro has a limit too: no white screen, a way to reload', () => {
@@ -80,9 +36,11 @@ it('the whole Centro has a limit too: no white screen, a way to reload', () => {
   expect(screen.getByRole('button', { name: 'Recarregar' })).toBeTruthy();
 });
 
-it('a failure in the Banco de notas page stays in its area', () => {
+it('a failure in the Banco de notas page stays in its area', async () => {
   render(<PageContent route="banco-de-notas" />);
-  expect(screen.getByText('Banco de notas indisponível')).toBeTruthy();
+  expect(await screen.findByText('Banco de notas indisponível')).toBeTruthy();
+  // The Banco's own boundary, the only one of its route.
+  expect(screen.getByText(/BN-TELA/)).toBeTruthy();
 });
 
 it('a search result with an open edit asks once; refusing leaves address and history alone', () => {

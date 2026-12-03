@@ -9,6 +9,7 @@ import {
   eligibilitySchemaV1,
 } from '../../../shared/gradebook-contracts/student-portal/eligibility-v1';
 import {
+  academicLabelV1,
   academicMarkSchemaV1,
   academicStudentSchemaV1,
 } from '../../../shared/gradebook-contracts/student-portal/academic-student-reader-v1';
@@ -121,6 +122,11 @@ describe('official academic values and PA compatibility', () => {
     expect(academicMarkSchemaV1.safeParse({ ...score, maximumMilli: 0 }).success).toBe(false);
     expect(academicMarkSchemaV1.safeParse({ ...score, valueMilli: 0.1 }).success).toBe(false);
   });
+  it('shortens a long label to the Portal limit without splitting a character', () => {
+    expect(academicLabelV1('A'.repeat(120))).toBe('A'.repeat(120));
+    expect(academicLabelV1('A'.repeat(200))).toBe(`${'A'.repeat(119)}…`);
+    expect(academicLabelV1(`${'A'.repeat(118)}😀B`)).toBe(`${'A'.repeat(118)}…`);
+  });
   it.each(['nc', 'rr', 'recovery-pending'])('accepts %s only in REC periods', (kind) => {
     const subject = { ...student.subjects[0], periods: [{ period: 'REC1', final: { kind } }] };
     expect(academicStudentSchemaV1.safeParse({ ...student, subjects: [subject] }).success).toBe(
@@ -232,7 +238,6 @@ describe('official academic values and PA compatibility', () => {
   ] as const)('keeps the official annual authority for %s', (classification, result, council) => {
     const component: SimplifiedComponentRecoveryOutcomeV1 = {
       originalTotalMilli: 0,
-      originalComplete: true,
       recoveryRequired: true,
       recoveryTerms: {
         1: { term: 1, applicable: true, source: null, replacementMilli: null },
@@ -241,7 +246,6 @@ describe('official academic values and PA compatibility', () => {
       },
       postRecoveryTotalMilli: null,
       classification,
-      warnings: [],
     };
     expect(
       resolveSimplifiedAnnualOutcomeV1({

@@ -29,7 +29,7 @@ async function claimLiveEventsV1(sql: StudentPortalPostgresSqlV1, token: string,
     tx.unsafe(
       `WITH pending AS (
       SELECT id FROM student_portal.live_event_outbox_v1
-      WHERE delivered_at IS NULL AND next_attempt_at<=statement_timestamp()
+      WHERE delivered_at IS NULL AND next_attempt_at<=statement_timestamp() AND attempts<20
         AND (lease_until IS NULL OR lease_until<statement_timestamp())
       ORDER BY security_relevant DESC,id LIMIT $1 FOR UPDATE SKIP LOCKED
     )
@@ -58,13 +58,17 @@ function eventFromRowV1(input: unknown): LivePublishEventV1 {
   });
 }
 
-/** Runs from scheduled maintenance even when there are no new notifications. */
+/** Runs from scheduled maintenance even when there are no new notifications. A notice is only a
+ * reread hint (every new connection reauthorizes), so one still undelivered after 20 attempts or a
+ * day is dropped instead of retried forever. */
 export async function cleanupPortalLiveEventsV1(sql: StudentPortalPostgresSqlV1): Promise<number> {
   return (
     await sql.unsafe(`WITH expired AS (
     SELECT id FROM student_portal.live_event_outbox_v1
     WHERE delivered_at<statement_timestamp()-interval '7 days'
-    ORDER BY delivered_at,id LIMIT 100 FOR UPDATE SKIP LOCKED)
+      OR (delivered_at IS NULL AND (lease_until IS NULL OR lease_until<statement_timestamp())
+        AND (attempts>=20 OR occurred_at<statement_timestamp()-interval '1 day'))
+    ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED)
     DELETE FROM student_portal.live_event_outbox_v1 event USING expired
     WHERE event.id=expired.id RETURNING event.id`)
   ).length;
@@ -161,7 +165,7 @@ async function deliverLiveEventsV1(
 
 /** At most four batches and 20 seconds of delivery work, below each 30-second lease.
  * Database settlement can exceed that budget; token guards prevent acknowledging a new owner.
- * A timed-out RPC may finish remotely: the existing cursor deduplication handles its retry.
+ * A timed-out RPC may finish remotely: its retry only asks the same sockets to reauthorize again.
  * JSON boundaries preserve production fetch_types:false compatibility.
  */
 export async function dispatchPortalLiveEventsV1(

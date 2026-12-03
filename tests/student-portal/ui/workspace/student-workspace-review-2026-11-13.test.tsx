@@ -4,14 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { StudentPortalWorkspaceV1 } from '../../../../src/features/student-portal/workspace/student-workspace-v1';
 import { gradesFixtureV1 } from '../grades/fixtures-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 
 /*
  * Review 13/11/2026: A8 (N/C and R/R on a recovery), A10 (scroll on Boletim ⇄ Disciplina), A16
  * (meter percent in integers) and A17 (a drop of exactly 10 points).
  */
 beforeEach(() => {
-  setupOperationsDomV1();
   window.history.replaceState(null, '', window.location.href);
 });
 afterEach(() => {
@@ -30,7 +28,7 @@ async function openFirstOn(periods: PeriodsV1, tab: number) {
   const data = gradesFixtureV1(false);
   const first = data.subjects.find((subject) => subject.order === 1)!;
   first.periods = periods;
-  render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+  render(<StudentPortalWorkspaceV1 data={data} />);
   const user = userEvent.setup();
   await user.click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
   const bar = screen.getByRole('tablist', { name: 'Períodos de ' + first.label });
@@ -92,7 +90,7 @@ it('A17: a drop of less than 10 points stays plain', async () => {
 it('A10: opening a discipline from far down the Boletim brings the top into view and focuses its title', async () => {
   const data = gradesFixtureV1(false);
   const first = [...data.subjects].sort((a, b) => a.order - b.order)[0]!;
-  render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+  render(<StudentPortalWorkspaceV1 data={data} />);
   const scrollTo = vi.fn();
   vi.stubGlobal('scrollTo', scrollTo);
   Object.defineProperty(window, 'scrollY', { configurable: true, value: 900 });
@@ -112,7 +110,7 @@ it('A10: opening a discipline from far down the Boletim brings the top into view
 it('A10: a window already above the sheet is left where it is', async () => {
   const data = gradesFixtureV1(false);
   const first = [...data.subjects].sort((a, b) => a.order - b.order)[0]!;
-  render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+  render(<StudentPortalWorkspaceV1 data={data} />);
   const scrollTo = vi.fn();
   vi.stubGlobal('scrollTo', scrollTo);
   await userEvent.setup().click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));

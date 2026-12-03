@@ -1,12 +1,12 @@
 import { createElement } from 'react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import type {
   AdminCommandV1,
   AdminQueryV1,
 } from '../../../../shared/student-portal-contracts/admin-v1';
-import { SYNTHETIC_ID_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_ID_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { createPortalAdminClientV1 } from '../../../../src/features/student-portal-admin/shared/admin-client-v1';
 import { StudentPublicationV1 } from '../../../../src/features/student-portal-admin/publication/student-publication-v1';
 import { SETTINGS_SCHOOL_V1 } from '../settings/fixtures-v1';
@@ -18,23 +18,6 @@ const json = (data: unknown) =>
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
 
-beforeEach(() => {
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

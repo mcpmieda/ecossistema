@@ -31,7 +31,7 @@ export const BULK_CONCURRENCY_V1 = 6;
 
 type PreviewEntryV1 = { item: BulkItemV1; proof: string };
 
-/** Each page belongs to the same, still valid preview: its action and scope, version and size. */
+/** Each page belongs to the same preview: its action and scope, version, size and validity. */
 function checkPreviewPageV1(
   response: Preview,
   query: Omit<BulkPreviewQueryV1, 'page'>,
@@ -47,8 +47,7 @@ function checkPreviewPageV1(
     response.scopeVersion !== base.scopeVersion ||
     response.totalCount !== base.totalCount ||
     response.createdAt !== base.createdAt ||
-    response.expiresAt !== base.expiresAt ||
-    Date.parse(response.expiresAt) <= Date.now()
+    response.expiresAt !== base.expiresAt
   )
     throw new PortalClientErrorV1('conflict');
   return base;
@@ -89,6 +88,34 @@ function checkPreviewProgressV1(
     throw new PortalClientErrorV1('invalid-response');
 }
 
+/** Every page of one preview, each checked against the first: its accounts with their proofs. */
+async function readPreviewPagesV1(
+  client: PortalAdminClientV1,
+  query: Omit<BulkPreviewQueryV1, 'page'>,
+  signal: AbortSignal,
+  onTotal: (total: number) => void,
+) {
+  let first: Preview | undefined;
+  let cursor: string | undefined;
+  const ids = new Set<string>(),
+    cursors = new Set<string>();
+  const all: PreviewEntryV1[] = [];
+  do {
+    const response = bulkPreviewResponseV1.parse(
+      await client.query({ ...query, page: { limit: 100, ...(cursor ? { cursor } : {}) } }, signal),
+    );
+    signal.throwIfAborted();
+    first = checkPreviewPageV1(response, query, first);
+    collectPreviewItemsV1(response, query, ids, all);
+    checkPreviewProgressV1(response, first, all.length, cursors);
+    onTotal(first.totalCount);
+    cursor = response.nextCursor ?? undefined;
+    if (cursor) cursors.add(cursor);
+  } while (cursor);
+  if (all.length !== first?.totalCount) throw new PortalClientErrorV1('invalid-response');
+  return { first, all };
+}
+
 /** How far a run got when access was lost: counts only, never the students' names. */
 export type BulkInterruptedV1 = { written: number; targets: number };
 
@@ -100,7 +127,8 @@ export function createStudentBulkControllerV1(
   let state: BulkStateV1 = { phase: 'idle', items: [], total: 0 };
   let disposed = false,
     stop = false;
-  /** The preview's proof expires on the server; past it every write would come back a conflict. */
+  /** The preview's proof expires on the server; past it every write would come back a conflict.
+   * Kept on this device's clock: the server's validity counted from the moment it was asked. */
   let expiresAt = 0;
   let active: AbortController | undefined;
   let prepared: { index: number; command: ReturnType<PortalAdminClientV1['prepareCommand']> }[] =
@@ -126,28 +154,17 @@ export function createStudentBulkControllerV1(
     stop = false;
     emit({ phase: 'loading', items: [], total: 0 });
     try {
-      let first: Preview | undefined;
-      let cursor: string | undefined;
-      const ids = new Set<string>(),
-        cursors = new Set<string>();
-      const all: PreviewEntryV1[] = [];
-      do {
-        const response = bulkPreviewResponseV1.parse(
-          await client.query(
-            { ...query, page: { limit: 100, ...(cursor ? { cursor } : {}) } },
-            controller.signal,
-          ),
-        );
-        controller.signal.throwIfAborted();
-        first = checkPreviewPageV1(response, query, first);
-        collectPreviewItemsV1(response, query, ids, all);
-        checkPreviewProgressV1(response, first, all.length, cursors);
-        emit({ phase: 'loading', items: [], total: first.totalCount });
-        cursor = response.nextCursor ?? undefined;
-        if (cursor) cursors.add(cursor);
-      } while (cursor);
-      if (all.length !== first?.totalCount) throw new PortalClientErrorV1('invalid-response');
-      expiresAt = Date.parse(first.expiresAt);
+      const requestedAt = Date.now();
+      const { first, all } = await readPreviewPagesV1(client, query, controller.signal, (total) =>
+        emit({ phase: 'loading', items: [], total }),
+      );
+      // A computer clock ahead or behind the server's must not shorten or stretch the validity:
+      // only its length is used, and the request precedes the server's createdAt.
+      const validity = Date.parse(first.expiresAt) - Date.parse(first.createdAt);
+      if (Number.isNaN(validity) || validity <= 0)
+        throw new PortalClientErrorV1('invalid-response');
+      expiresAt = requestedAt + validity;
+      if (Date.now() >= expiresAt) throw new PortalClientErrorV1('conflict');
       const chosen = selected?.size ? all.filter(({ item }) => selected.has(item.accountId)) : all;
       prepared = chosen.flatMap(({ item, proof }, index) =>
         item.ineligibility

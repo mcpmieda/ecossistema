@@ -20,6 +20,7 @@ import type {
   GradebookPostgresDatabaseV1,
   GradebookPostgresReadPortV1,
 } from '../persistence/postgres/postgres-database-v1';
+import { boundAuditItemV1 } from '../../../src/features/gradebook/import/import-diagnostics-v1';
 import type { ReadResultV1, SyncMemoryV1 } from './sync-rules-v1';
 import {
   holdNameMismatchesV1,
@@ -213,8 +214,10 @@ async function writeAuditV1(
   context: WriteContextV1,
   base: GradebookImportDiagnosticsAuditRequestV1,
 ): Promise<string> {
+  // The items added here (server audit) are cut to the Auditoria's limits like the reader's.
+  const bounded = { ...base, diagnostics: base.diagnostics.map(boundAuditItemV1) };
   const audit =
-    context.input.origin === undefined ? base : { ...base, origin: context.input.origin };
+    context.input.origin === undefined ? bounded : { ...bounded, origin: context.input.origin };
   const print = await fingerprintV1([
     audit.academicYear,
     audit.origin ?? null,

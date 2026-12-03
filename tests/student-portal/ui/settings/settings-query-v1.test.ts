@@ -2,7 +2,7 @@
 import { expect, it, vi } from 'vitest';
 import { createSettingsQueryV1 } from '../../../../src/features/student-portal-admin/shared/settings-query-v1';
 import type { AdminResponseV1 } from '../../../../shared/student-portal-contracts/admin-v1';
-import { SYNTHETIC_ID_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_ID_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { settingsFixtureV1 } from './fixtures-v1';
 import { createPortalAdminClientV1 } from '../../../../src/features/student-portal-admin/shared/admin-client-v1';
 

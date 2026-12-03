@@ -1,10 +1,10 @@
 import { createElement } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LinkClosureV1 } from '../../../../src/features/student-portal-admin/settings/link-closure-v1';
 import { createPortalAdminClientV1 } from '../../../../src/features/student-portal-admin/shared/admin-client-v1';
-import { SYNTHETIC_ID_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_ID_V1 } from '../../fixtures/contracts-fixtures-v1';
 import type {
   AdminCommandV1,
   AdminQueryV1,
@@ -16,23 +16,6 @@ const json = (data: unknown, status = 200) =>
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
 const base = { contractVersion: 1, requestId: SYNTHETIC_ID_V1 } as const;
-beforeEach(() => {
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -42,8 +25,6 @@ function fixture(count = 2, lifetime = 300_000, failFirst = false) {
   const queries: AdminQueryV1[] = [],
     writes: AdminCommandV1[] = [],
     bodies: string[] = [];
-  const onClosed = vi.fn(),
-    onBusyChange = vi.fn();
   const client = createPortalAdminClientV1({
     fetch: async (path, init) => {
       if (path.endsWith('/query')) {
@@ -63,8 +44,8 @@ function fixture(count = 2, lifetime = 300_000, failFirst = false) {
       return json({ ...base, state: 'committed', version: 10, operationId: SYNTHETIC_ID_V1 });
     },
   });
-  render(createElement(LinkClosureV1, { client, disabled: false, onClosed, onBusyChange }));
-  return { queries, writes, bodies, onClosed, onBusyChange };
+  render(createElement(LinkClosureV1, { client }));
+  return { queries, writes, bodies };
 }
 async function confirm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(
@@ -91,7 +72,8 @@ describe('separate link closure risk area', () => {
         .disabled,
     ).toBe(true);
     await confirm(user);
-    await vi.waitFor(() => expect(mock.onClosed).toHaveBeenCalledOnce());
+    await screen.findByText('Vínculos de 2026 encerrados. O histórico foi preservado.');
+    expect(mock.writes).toHaveLength(1);
     expect(mock.writes[0]).toMatchObject({
       operation: 'links-close',
       academicYear: 2026,
@@ -131,7 +113,7 @@ describe('separate link closure risk area', () => {
       'O resultado do encerramento ainda não foi confirmado. Repetir mantém exatamente a mesma operação.',
     );
     await user.click(screen.getByRole('button', { name: 'Repetir o mesmo encerramento' }));
-    await vi.waitFor(() => expect(mock.onClosed).toHaveBeenCalledOnce());
+    await screen.findByText('Vínculos de 2026 encerrados. O histórico foi preservado.');
     expect(new Set(mock.bodies).size).toBe(1);
     expect(mock.writes).toHaveLength(3);
   });

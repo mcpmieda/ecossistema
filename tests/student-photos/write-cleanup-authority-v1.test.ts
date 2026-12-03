@@ -55,7 +55,8 @@ function harness() {
     authorize: vi.fn(async () => undefined),
     validate: vi.fn(),
     upload: vi.fn(),
-    remove: vi.fn<PhotoWritePortsV1['remove']>(async () => 'deleted'),
+    remove: vi.fn<PhotoWritePortsV1['remove']>(async () => undefined),
+    publish: vi.fn(async () => undefined),
   };
   return {
     repository,
@@ -71,10 +72,12 @@ const pending = {
   cleanupPending: true,
 };
 
+// Authorizations in order: start, claim, publication, then one before each deletion.
 describe('authority loss after a committed photo operation', () => {
   it('preserves the committed outcome when cleanup authorization fails before the first deletion', async () => {
     const test = harness();
     vi.mocked(test.ports.authorize)
+      .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error('synthetic-permission-revoked'));
@@ -93,6 +96,7 @@ describe('authority loss after a committed photo operation', () => {
       .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error('synthetic-permission-revoked'));
     expect(
       await test.coordinator.execute(context, command, empty, new AbortController().signal),
@@ -105,7 +109,6 @@ describe('authority loss after a committed photo operation', () => {
       context,
       command.requestId,
       test.receipt.cleanup[0],
-      'deleted',
     );
     expect(test.repository.complete).not.toHaveBeenCalled();
   });
@@ -114,6 +117,7 @@ describe('authority loss after a committed photo operation', () => {
     const test = harness(),
       abort = new AbortController();
     vi.mocked(test.ports.authorize)
+      .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(undefined)
       .mockImplementationOnce(async () => {

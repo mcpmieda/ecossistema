@@ -20,7 +20,7 @@ Retenção exata de 720 horas. A consulta exclui `observed_at <= transaction_tim
 
 ## Leitura e avisos
 
-Rota separada: POST `/api/platform/system-health/history`, JSON exato `{ "before": null }` ou cursor de janela UTC. Usa a mesma autenticação, origem, cookie e duas capabilities da Saúde do Sistema. RPC nomeado `PortalAdminEntrypoint.monitoringHistory`; ausente no self/default. Resposta fechada, no-store, 48 pontos por página e cursor exclusivo; limite de resposta 32 KiB no cliente e prazos de leitura. Banco usa transação read-only, statement_timeout 1.500 ms e lock_timeout 250 ms.
+Rota separada: POST `/api/platform/system-health/history`, JSON exato `{ "before": null }` ou cursor de janela UTC. Usa a mesma autenticação, origem, cookie e a área Saúde (`area.saude`). RPC nomeado `PortalAdminEntrypoint.monitoringHistory`; ausente no self/default. Resposta fechada, no-store, 48 pontos por página e cursor exclusivo; limite de resposta 32 KiB no cliente e prazos de leitura. Banco usa transação read-only, statement_timeout 1.500 ms e lock_timeout 250 ms.
 
 O snapshot V1 existente permanece exatamente compatível durante a implantação backend-first. Backend anterior/migration ausente retorna estado não configurado; erro de leitura não vira zero/Normal. A UI só consulta histórico ao abrir ou por ação explícita, sem nova consulta periódica. Troca de identidade/desmontagem/ocultação por navegação cancela leituras; 401/403 limpa e bloqueia retentativas. O relógio local só expira a confirmação; não faz rede. Confirmação da leitura expira em dois minutos e a última coleta em dez minutos. Estados históricos continuam datados, nunca usados como prova atual depois disso.
 

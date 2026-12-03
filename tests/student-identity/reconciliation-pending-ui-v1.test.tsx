@@ -1,15 +1,13 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import type {
   ReconciliationListItemV1,
   ReconciliationResponseV1,
 } from '../../shared/student-identity/reconciliation-v1';
 import { StudentReconciliationV1 } from '../../src/features/student-portal-admin/accounts/student-reconciliation-v1';
 import type { ReconciliationClientV1 } from '../../src/features/student-portal-admin/shared/reconciliation-client-v1';
-import { setupOperationsDomV1 } from '../student-portal/ui/overview/dom-v1';
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -58,33 +56,33 @@ const catalog = (): ReconciliationResponseV1 => ({
 const mount = (request: ReconciliationClientV1['request']) =>
   render(<StudentReconciliationV1 client={{ request }} scope={scope} canWrite={false} />);
 
-it('joins the pendencies of mixed and filtered-empty pages into one list, with no load-more left', async () => {
+const listCursors = (request: ReturnType<typeof vi.fn<ReconciliationClientV1['request']>>) =>
+  request.mock.calls
+    .map(([input]) => input)
+    .flatMap((input) => (input.operation === 'list' ? [input.cursor] : []));
+
+it('lists the pending rows of one request, and the next page only on "Carregar mais"', async () => {
   const request = vi.fn<ReconciliationClientV1['request']>(async (input) => {
     if (input.operation === 'catalog') return catalog();
     if (input.operation !== 'list') throw new Error('Synthetic reads only');
-    if (!input.cursor) return page([person(1, 'pending'), person(2, 'reconciled')], 'a');
-    if (input.cursor === 'a') return page([person(3, 'reconciled')], 'b');
-    return page([person(4, 'review-required'), person(5, 'reconciled')], null);
+    return input.cursor
+      ? page([person(2, 'review-required')], null)
+      : page([person(1, 'pending')], 'a');
   });
   mount(request);
-  // Every pending row the side column counts is on screen at once (owner report of 16/10/2026).
-  expect(await screen.findByText('2 pendências carregadas')).toBeTruthy();
+  // The server lists only what the side column counts (the pending-count rule): one request.
+  expect(await screen.findByText('1 pendência carregada')).toBeTruthy();
   // The count can render a tick before the table rows (React Aria collection).
   expect(await screen.findByText('SYNTHETIC PERSON 1')).toBeTruthy();
-  expect(await screen.findByText('SYNTHETIC PERSON 4')).toBeTruthy();
-  expect(screen.queryByText('SYNTHETIC PERSON 2')).toBeNull();
-  expect(screen.queryByText('SYNTHETIC PERSON 3')).toBeNull();
-  expect(screen.queryByText('SYNTHETIC PERSON 5')).toBeNull();
+  expect(listCursors(request)).toEqual([null]);
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Carregar mais' }));
+  expect(await screen.findByText('SYNTHETIC PERSON 2')).toBeTruthy();
+  expect(screen.getByText('2 pendências carregadas')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Carregar mais' })).toBeNull();
-  expect(
-    request.mock.calls
-      .map(([input]) => input)
-      .filter((input) => input.operation === 'list')
-      .map((input) => input.cursor),
-  ).toEqual([null, 'a', 'b']);
+  expect(listCursors(request)).toEqual([null, 'a']);
 });
 
-it('does not declare an empty list or zero count while a later page is unresolved, or after a failure', async () => {
+it('does not declare an empty list or zero count while the list is unresolved, or after a failure', async () => {
   let fail!: (error: Error) => void;
   const waiting = new Promise<ReconciliationResponseV1>((_, reject) => {
     fail = reject;
@@ -92,14 +90,10 @@ it('does not declare an empty list or zero count while a later page is unresolve
   const request = vi.fn<ReconciliationClientV1['request']>(async (input) => {
     if (input.operation === 'catalog') return catalog();
     if (input.operation !== 'list') throw new Error('Synthetic reads only');
-    return input.cursor ? waiting : page([person(1, 'reconciled')], 'later');
+    return waiting;
   });
   mount(request);
-  await waitFor(() =>
-    expect(
-      request.mock.calls.some(([input]) => input.operation === 'list' && input.cursor === 'later'),
-    ).toBe(true),
-  );
+  await waitFor(() => expect(listCursors(request)).toEqual([null]));
   expect(screen.getByText('Carregando…')).toBeTruthy();
   expect(screen.queryByText('Nenhuma pendência encontrada.')).toBeNull();
   expect(screen.queryByText('0 pendências carregadas')).toBeNull();
@@ -111,21 +105,20 @@ it('does not declare an empty list or zero count while a later page is unresolve
   expect(screen.queryByText('0 pendências carregadas')).toBeNull();
 });
 
-it('shows a verified empty pending result after every reconciled page has been consumed', async () => {
+it('shows a verified empty pending result', async () => {
   const request = vi.fn<ReconciliationClientV1['request']>(async (input) => {
     if (input.operation === 'catalog') return catalog();
     if (input.operation !== 'list') throw new Error('Synthetic reads only');
-    return page([person(input.cursor ? 2 : 1, 'reconciled')], input.cursor ? null : 'last');
+    return page([], null);
   });
   mount(request);
   expect(await screen.findByText('Nenhuma pendência encontrada.')).toBeTruthy();
   expect(screen.getByText('0 pendências carregadas')).toBeTruthy();
-  expect(screen.queryByText('SYNTHETIC PERSON 1')).toBeNull();
-  expect(screen.queryByText('SYNTHETIC PERSON 2')).toBeNull();
   expect(screen.queryByRole('grid', { name: 'Pendências de conciliação' })).toBeNull();
+  expect(listCursors(request)).toEqual([null]);
 });
 
-it('resets pending rows and opaque cursor for search and class changes, retaining both filters on skipped pages', async () => {
+it('resets pending rows and opaque cursor for search and class changes, keeping both filters', async () => {
   const request = vi.fn<ReconciliationClientV1['request']>(async (input) => {
     if (input.operation === 'catalog') return catalog();
     if (input.operation !== 'list') throw new Error('Synthetic reads only');
@@ -133,19 +126,20 @@ it('resets pending rows and opaque cursor for search and class changes, retainin
       return page([person(4, 'missing-current-report', 'SYNTHETIC CLASS PENDING')], null);
     if (input.search === 'match')
       return input.cursor
-        ? page([person(3, 'pending', 'SYNTHETIC MATCH')], null)
-        : page([person(2, 'reconciled')], 'search-page');
-    return input.cursor ? page([], null) : page([person(1, 'pending')], 'old-page');
+        ? page([person(3, 'pending', 'SYNTHETIC MATCH NEXT')], null)
+        : page([person(2, 'pending', 'SYNTHETIC MATCH')], 'search-page');
+    return page([person(1, 'pending')], 'old-page');
   });
   const client = { request };
   const view = render(<StudentReconciliationV1 client={client} scope={scope} canWrite={false} />);
   await screen.findByText('SYNTHETIC PERSON 1');
-  await userEvent
-    .setup()
-    .type(screen.getByRole('searchbox', { name: 'Buscar aluno ou pendência' }), 'match');
+  const user = userEvent.setup();
+  await user.type(screen.getByRole('searchbox', { name: 'Buscar aluno ou pendência' }), 'match');
   expect(await screen.findByText('SYNTHETIC MATCH')).toBeTruthy();
   expect(screen.queryByText('SYNTHETIC PERSON 1')).toBeNull();
   expect(screen.getByText('1 pendência carregada')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Carregar mais' }));
+  expect(await screen.findByText('SYNTHETIC MATCH NEXT')).toBeTruthy();
   const filtered = request.mock.calls
     .map(([input]) => input)
     .filter((input) => input.operation === 'list' && input.search === 'match');
@@ -162,7 +156,7 @@ it('resets pending rows and opaque cursor for search and class changes, retainin
   );
   expect(await screen.findByText('SYNTHETIC CLASS PENDING')).toBeTruthy();
   expect(screen.queryByText('SYNTHETIC MATCH')).toBeNull();
-  expect(request.mock.calls.map(([input]) => input).at(-2)).toMatchObject({
+  expect(request.mock.calls.map(([input]) => input).at(-1)).toMatchObject({
     operation: 'list',
     cursor: null,
     classId: 7,

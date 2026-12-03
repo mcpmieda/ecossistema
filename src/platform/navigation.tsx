@@ -1,8 +1,10 @@
-import { Skeleton } from '@heroui/react';
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
+  BookMarked,
+  BookOpen,
   ChartColumn,
   Circle,
+  ClipboardCheck,
   CloudCog,
   Gavel,
   HeartPulse,
@@ -16,7 +18,6 @@ import {
   Users,
 } from 'lucide-react';
 import type { CoreModuleContract, PlatformRoute } from '../../shared/platform-contract';
-import { allowDraftNavigationV1 } from '../shared/forms/draft-navigation-v1';
 import { defaultNotesSectionId, notesSectionCapabilityV1, notesSections } from './notes-module';
 import { useSidebarHealthV1 } from './sidebar-health-v1';
 import {
@@ -36,7 +37,12 @@ import {
   studentPortalSections,
 } from './student-portal-module';
 import { platformHref, routeIcons } from './routes';
-import { SectionLinksV1 } from './section-links-v1';
+import {
+  LIBRARY_SECTIONS,
+  libraryHref,
+  librarySectionFromHash,
+} from '../features/library/sections';
+import { guardDraftLinkV1, SectionLinksV1 } from './section-links-v1';
 
 /*
  * The sections of each service. The side column lists the areas of the Centro and the sections of
@@ -79,10 +85,7 @@ export function importAreaSectionsV1(): ServiceSectionV2[] {
   });
 }
 /** The Importação's count in the side column: the Auditoria's and the Conciliação's together. */
-export function importPendingLabelV1(
-  audit: number | null,
-  reconciliation: number | null,
-): string | null {
+function importPendingLabelV1(audit: number | null, reconciliation: number | null): string | null {
   const capped = (audit ?? 0) > 999 || (reconciliation ?? 0) > RECONCILIATION_PENDING_CAP_V1;
   const total =
     Math.min(audit ?? 0, 999) + Math.min(reconciliation ?? 0, RECONCILIATION_PENDING_CAP_V1);
@@ -110,12 +113,29 @@ export function serviceSectionsV2(route: PlatformRoute): ServiceSectionV2[] {
       }));
   if (route === 'operacao')
     return [{ id: 'health', label: 'Saúde', href: '#/operacao', icon: HeartPulse }];
+  if (route === 'biblioteca')
+    return LIBRARY_SECTIONS.map((section) => ({
+      id: section.id,
+      label: section.label,
+      href: libraryHref(section.id),
+      icon: LIBRARY_SECTION_ICONS[section.id] ?? Circle,
+    }));
   return [];
 }
+const LIBRARY_SECTION_ICONS: Record<string, LucideIcon> = {
+  inicio: LayoutDashboard,
+  literario: BookOpen,
+  didaticos: BookMarked,
+  leitores: Users,
+  inventario: ClipboardCheck,
+  relatorios: ChartColumn,
+  cadastros: Settings2,
+};
 /** The section in the address; each service falls back to its own first section. */
 export function serviceSectionFromHashV2(route: PlatformRoute, hash: string): string {
   // The platform's SharePoint Auditoria was retired: Saúde is the only section.
   if (route === 'operacao') return 'health';
+  if (route === 'biblioteca') return librarySectionFromHash(hash);
   if (route === 'painel-do-aluno') {
     const section = portalSectionFromHash(hash);
     return section === 'credentials' ? 'accounts' : section;
@@ -129,6 +149,7 @@ export function serviceSectionFromHashV2(route: PlatformRoute, hash: string): st
 const TOP_ORDER_V2: readonly PlatformRoute[] = [
   'banco-de-notas',
   'painel-do-aluno',
+  'biblioteca',
   'operacao',
   'configuracoes',
 ];
@@ -138,9 +159,6 @@ const topOrderV2 = (modules: CoreModuleContract[]) =>
   );
 /** Areas about the Centro itself; the others are the work of the school. */
 const SYSTEM_ROUTES_V1: ReadonlySet<PlatformRoute> = new Set(['operacao', 'configuracoes']);
-const guardDraft = (event: MouseEvent<HTMLAnchorElement>) => {
-  if (!allowDraftNavigationV1()) event.preventDefault();
-};
 
 /** Navigation areas reuse the authorized services and their existing addresses. */
 export function mainNavigationAreasV1(
@@ -198,13 +216,11 @@ export function ShellSidebarV3({
   route,
   section,
   modules,
-  loading,
   brand,
 }: Readonly<{
   route: PlatformRoute;
   section: string;
   modules: CoreModuleContract[];
-  loading: boolean;
   brand: ReactNode;
 }>) {
   const areas = mainNavigationAreasV1(modules, route, section);
@@ -212,10 +228,10 @@ export function ShellSidebarV3({
     { label: 'Menu principal', areas: areas.filter((area) => !SYSTEM_ROUTES_V1.has(area.route)) },
     { label: 'Sistema', areas: areas.filter((area) => SYSTEM_ROUTES_V1.has(area.route)) },
   ].filter((group) => group.areas.length > 0);
-  const health = useSidebarHealthV1(!loading && areas.some((area) => area.route === 'operacao'));
+  const health = useSidebarHealthV1(areas.some((area) => area.route === 'operacao'));
   const importTabs = areas.find((area) => area.id === 'navigation.import')?.sections ?? [];
-  const readsAudit = !loading && importTabs.some((item) => item.id === 'audit');
-  const readsReconciliation = !loading && importTabs.some((item) => item.id === 'reconciliation');
+  const readsAudit = importTabs.some((item) => item.id === 'audit');
+  const readsReconciliation = importTabs.some((item) => item.id === 'reconciliation');
   const visit = `${route}:${section}`;
   useAuditPendingReaderV1(readsAudit, visit);
   useReconciliationPendingReaderV1(readsReconciliation, visit);
@@ -228,48 +244,44 @@ export function ShellSidebarV3({
   return (
     <nav aria-label="Navegação principal" className="shell-side">
       <div className="shell-side__brand">{brand}</div>
-      {loading ? (
-        <Skeleton className="h-40 w-full rounded-lg" />
-      ) : (
-        <div className="shell-side__groups">
-          {groups.map((group) => (
-            <div key={group.label}>
-              <p className="shell-side__group-label">{group.label}</p>
-              <ul className="shell-side__areas">
-                {group.areas.map((module) => {
-                  const Icon = module.icon;
-                  return (
-                    <li key={module.id}>
-                      <a
-                        href={module.href}
-                        aria-current={module.open ? 'page' : undefined}
-                        data-open={module.open ? 'true' : undefined}
-                        title={module.name}
-                        className="shell-side__area no-underline"
-                        onClick={guardDraft}
-                      >
-                        <Icon className="size-4 shrink-0" aria-hidden />
-                        <span className="truncate">{module.name}</span>
-                        {module.id === 'navigation.import' && pending && (
-                          <span className="shell-side__count">
-                            {pending}
-                            <span className="sr-only"> pendências</span>
-                          </span>
-                        )}
-                        {module.route === 'operacao' && health && health !== 'unknown' && (
-                          <span className="shell-side__status" data-state={health}>
-                            <span className="sr-only">{HEALTH_LABELS_V1[health]}</span>
-                          </span>
-                        )}
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </div>
-      )}
+      <div className="shell-side__groups">
+        {groups.map((group) => (
+          <div key={group.label}>
+            <p className="shell-side__group-label">{group.label}</p>
+            <ul className="shell-side__areas">
+              {group.areas.map((module) => {
+                const Icon = module.icon;
+                return (
+                  <li key={module.id}>
+                    <a
+                      href={module.href}
+                      aria-current={module.open ? 'page' : undefined}
+                      data-open={module.open ? 'true' : undefined}
+                      title={module.name}
+                      className="shell-side__area no-underline"
+                      onClick={guardDraftLinkV1}
+                    >
+                      <Icon className="size-4 shrink-0" aria-hidden />
+                      <span className="truncate">{module.name}</span>
+                      {module.id === 'navigation.import' && pending && (
+                        <span className="shell-side__count">
+                          {pending}
+                          <span className="sr-only"> pendências</span>
+                        </span>
+                      )}
+                      {module.route === 'operacao' && health && health !== 'unknown' && (
+                        <span className="shell-side__status" data-state={health}>
+                          <span className="sr-only">{HEALTH_LABELS_V1[health]}</span>
+                        </span>
+                      )}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
     </nav>
   );
 }

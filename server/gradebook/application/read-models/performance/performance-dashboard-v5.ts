@@ -1,9 +1,9 @@
 import {
   dashboardAnalysisRequestV3,
+  dashboardRankingV5,
   performanceDashboardMatchesV5,
   performanceDashboardRequestSchemaV5,
   performanceDashboardResponseSchemaV5,
-  rankingCutV5,
   type PerformanceDashboardResponseV5,
   type PerformanceDashboardV5,
 } from '../../../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
@@ -12,7 +12,7 @@ import type { PerformanceAnalysisV3 } from '../../../../../shared/gradebook-cont
 import type { PerformanceProjectionV2 } from '../../results/relational-performance-facts-v2';
 import {
   type GradebookPostgresWritePortV1,
-  type GradebookPostgresTransactionV1,
+  transactionalDatabaseV1,
 } from '../../../persistence/postgres/postgres-database-v1';
 
 import { buildPerformanceAnalysisV3 } from './performance-analysis-v3';
@@ -37,42 +37,13 @@ export function buildPerformanceDashboardOverviewV5(
   for (const studentId of eligibleIds) {
     const row = rows.get(studentId);
     const buckets = row?.values.map((value) => value.bucket) ?? [];
-    // A UI test reads this exact comparison in the source.
-    if (buckets.some((bucket) => bucket === 'below'))
-      groups.withBelow.push(studentId); // NOSONAR
-    else if (buckets.length > 0 && buckets.every((bucket) => bucket === 'above')) {
+    if (buckets.includes('below')) groups.withBelow.push(studentId);
+    else if (buckets.length > 0 && buckets.every((bucket) => bucket === 'above'))
       groups.allAtOrAbove.push(studentId);
-    } else groups.pending.push(studentId);
+    else groups.pending.push(studentId);
   }
-  const sorted = analysis.matrix.rows
-    .filter(
-      (row) =>
-        row.student.indicatorEligible &&
-        row.cells.length > 0 &&
-        row.cells.every((cell) => cell.valueMilli !== null),
-    )
-    .map((row) => {
-      const total = row.cells.reduce((sum, cell) => sum + BigInt(cell.valueMilli!), 0n);
-      if (total > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('performance-ranking-overflow');
-      return {
-        studentId: row.student.id,
-        totalMilli: Number(total),
-        partial: row.cells.some((cell) => cell.state === 'partial'),
-        number: row.student.number,
-      };
-    })
-    .sort(
-      (left, right) =>
-        right.totalMilli - left.totalMilli ||
-        left.number - right.number ||
-        left.studentId - right.studentId,
-    );
-  // The first ten places; equal totals share a place, so a tie at the tenth keeps all of them.
-  const ranking = rankingCutV5(sorted, (entry) => entry.totalMilli).map((entry) => ({
-    studentId: entry.studentId,
-    totalMilli: entry.totalMilli,
-    partial: entry.partial,
-  }));
+  const ranking = dashboardRankingV5(analysis.matrix.rows);
+  if (ranking === null) throw new Error('performance-ranking-overflow');
   return {
     denominator: 'eligible-students-in-current-scope',
     students: {
@@ -103,13 +74,9 @@ export function createPerformanceDashboardV5(database: GradebookPostgresWritePor
     async execute(input: unknown): Promise<PerformanceDashboardResponseV5> {
       const parsed = performanceDashboardRequestSchemaV5.safeParse(input);
       if (!parsed.success) return { transportVersion: 5, state: 'invalid-request' };
-      if (!('transaction' in database) || typeof database.transaction !== 'function') {
-        return { transportVersion: 5, state: 'unavailable' };
-      }
+      const db = transactionalDatabaseV1(database);
+      if (!db) return { transportVersion: 5, state: 'unavailable' };
       const request = parsed.data;
-      const db = database as GradebookPostgresWritePortV1 & {
-        transaction<T>(operation: (tx: GradebookPostgresTransactionV1) => Promise<T>): Promise<T>;
-      };
       return db.transaction(async (tx) => {
         await tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
         let projections: ReadonlyMap<number, readonly PerformanceProjectionV2[]> = new Map();

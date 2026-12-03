@@ -2,15 +2,8 @@ import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Security outbox tests require disposable local PostgreSQL');
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
+const target = portalTestDatabaseUrlV1('Security outbox tests require disposable local PostgreSQL');
 const databaseName = 'portal1102_security_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
 let owner: ReturnType<typeof postgres>;
@@ -166,4 +159,42 @@ it('classifies relation changes as security but academic marks only as academic 
       ).rows,
     ).toEqual([{ security_relevant: expected }, { security_relevant: expected }]);
   }
+});
+it('0044 keeps only the student security notice, drops pending rows nobody receives and keeps the ACL', async () => {
+  await audit('published');
+  const before = await acl();
+  await pg.exec(
+    readFileSync('migrations/student-portal/0044_live_outbox_security_only_v1.sql', 'utf8'),
+  );
+  expect(await acl()).toEqual(before);
+  expect(
+    (
+      await pg.query(
+        "SELECT count(*)::integer AS count FROM student_portal.live_event_outbox_v1 WHERE delivered_at IS NULL AND (audience='admin' OR NOT security_relevant)",
+      )
+    ).rows,
+  ).toEqual([{ count: 0 }]);
+  const rows = async (id: string) =>
+    (
+      await pg.query(
+        'SELECT audience,security_relevant FROM student_portal.live_event_outbox_v1 WHERE source_event_id=$1',
+        [id],
+      )
+    ).rows;
+  for (const [cause, expected] of [
+    ['relation', [{ audience: 'student', security_relevant: true }]],
+    ['academic-policy', [{ audience: 'student', security_relevant: true }]],
+    ['marks', []],
+    ['council', []],
+  ] as const) {
+    const id = crypto.randomUUID();
+    await pg.query(
+      'SELECT student_portal.record_gradebook_change_v1($1,2026::smallint,$2,true,ARRAY[910001],statement_timestamp())',
+      [id, cause],
+    );
+    expect(await rows(id)).toEqual(expected);
+  }
+  expect(await audit('session-revoked')).toEqual([{ security_relevant: true }]);
+  expect(await audit('session-revoked', 'denied')).toEqual([]);
+  expect(await audit('published')).toEqual([]);
 });

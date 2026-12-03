@@ -47,8 +47,7 @@ Descreva o resultado funcional e o que muda para o usuário.
 
 - Resultado visível no site:
 - Rota/fluxo de teste:
-- Feature flag ou condição de disponibilidade:
-- Verificação de produção será feita pelo integrador após o merge.
+- Verificação no site após o deploy oficial (SHA/resultado):
 
 ## Handoff
 

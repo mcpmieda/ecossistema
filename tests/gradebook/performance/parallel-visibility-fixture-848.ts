@@ -107,13 +107,8 @@ export function parallelFixture848(options: ParallelOptions848 = {}) {
     statistics: {
       classRows: 1,
       visibleRows: 1,
-      eligibleRows: 1,
-      recoveryUnknownRows: cell.recoveryApplicable === null ? 1 : 0,
       consideredCells: 1,
       completeCells: cell.state === 'complete' ? 1 : 0,
-      noShowCells: 0,
-      incompleteCells: cell.state === 'complete' ? 0 : 1,
-      attentionRows: cell.level === 'below' ? 1 : 0,
     },
   };
   type Detail = Extract<PerformanceReadyV2, { operation: 'cell-detail' }>;

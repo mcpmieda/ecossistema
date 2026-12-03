@@ -8,11 +8,11 @@ import {
   applyReconciliationCandidateSchemaV1,
   assertCurrentGradebookSchemaV1,
   assertReconciliationCandidateSchemaV1,
+  GRADEBOOK_CANDIDATE_TABLES_V1,
   GRADEBOOK_CURRENT_CATALOG_V1,
   GRADEBOOK_CURRENT_SEQUENCE_NAMES_V1,
   GRADEBOOK_CURRENT_TABLES_V1,
   GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1,
-  GRADEBOOK_RECONCILIATION_TABLES_V1,
 } from '../../server/gradebook/recovery/current-gradebook-schema-v1.ts';
 
 const connectionString = process.env.GRADEBOOK_RECOVERY_DATABASE_URL ?? '';
@@ -61,11 +61,11 @@ type GradebookAclV1 = {
   readonly delete: boolean;
 };
 
+/** Retired granular history (BN-DEC-039) until the candidate 0025 drops it. */
 const READ_DELETE_ONLY_TABLES_V1 = new Set<string>(['instrumento_historico', 'nota_historico']);
 
 const APPEND_DELETE_ONLY_TABLES_V1 = new Set<string>([
   'conselho_idempotencia',
-  'importacao_diagnostico_tratamento',
   'student_source_observation_v1',
   'student_reconciliation_decision_v1',
 ]);
@@ -122,9 +122,7 @@ async function assertGradebookSchemaAclV1(): Promise<void> {
 }
 
 async function assertGradebookTableAclV1(candidate = false): Promise<number> {
-  const expectedTables = candidate
-    ? [...GRADEBOOK_CURRENT_TABLES_V1, 'student_identity', ...GRADEBOOK_RECONCILIATION_TABLES_V1]
-    : GRADEBOOK_CURRENT_TABLES_V1;
+  const expectedTables = candidate ? GRADEBOOK_CANDIDATE_TABLES_V1 : GRADEBOOK_CURRENT_TABLES_V1;
   const tableRows = Array.from(
     await sql.unsafe(`
     SELECT
@@ -681,8 +679,7 @@ async function run(): Promise<void> {
         portalCoordinationMigrations: 6,
         acl,
         candidateMigrations: GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1,
-        candidateTables:
-          GRADEBOOK_CURRENT_TABLES_V1.length + 1 + GRADEBOOK_RECONCILIATION_TABLES_V1.length,
+        candidateTables: GRADEBOOK_CANDIDATE_TABLES_V1.length,
         candidatePortalBaselineMigrations: 24,
         candidateAcl,
         candidateForeignKeysVerified: true,

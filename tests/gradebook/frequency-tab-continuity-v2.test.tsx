@@ -1,9 +1,8 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { NotesImportPanel } from '../../src/features/gradebook/import/import-panel';
-import { setupOperationsDomV1 } from '../student-portal/ui/overview/dom-v1';
 
 const mocks = vi.hoisted(() => ({ upload: vi.fn(async () => {}), reports: vi.fn() }));
 vi.mock('../../src/features/gradebook/import/use-import-batch', () => {
@@ -39,7 +38,6 @@ vi.mock('../../src/features/gradebook/import/student-report-import-v1', () => ({
     );
   },
 }));
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

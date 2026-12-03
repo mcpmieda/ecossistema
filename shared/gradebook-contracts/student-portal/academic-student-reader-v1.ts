@@ -1,11 +1,7 @@
 import { z } from 'zod';
 import { STUDENT_NAME_MAX_LENGTH_V1 } from '../../student-identity/student-identity-v1';
 import { academicMeetsMinimumSchemaV1 } from './academic-presentation-v1';
-import {
-  academicVersionSchemaV1,
-  portalAcademicLinkSchemaV1,
-  type PortalAcademicLinkV1,
-} from './academic-revision-v1';
+import { academicVersionSchemaV1, portalAcademicLinkSchemaV1 } from './academic-revision-v1';
 
 const milli = z.number().int().nonnegative().safe();
 export const academicMarkSchemaV1 = z.discriminatedUnion('kind', [
@@ -24,7 +20,16 @@ export const academicMarkSchemaV1 = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('recovery-pending') }).strict(),
 ]);
 const id = z.number().int().positive().safe();
-const label = z.string().min(1).max(120);
+const ACADEMIC_LABEL_MAX_V1 = 120;
+const label = z.string().min(1).max(ACADEMIC_LABEL_MAX_V1);
+/** Display only: a longer BN description is shortened; identity and calculation never use it. */
+export function academicLabelV1(value: string): string {
+  if (value.length <= ACADEMIC_LABEL_MAX_V1) return value;
+  let end = ACADEMIC_LABEL_MAX_V1 - 1;
+  const last = value.charAt(end - 1);
+  if (last >= '\ud800' && last <= '\udbff') end -= 1;
+  return `${value.slice(0, end)}…`;
+}
 export const academicSubjectSchemaV1 = z
   .object({
     subjectId: id,
@@ -171,11 +176,3 @@ export const academicStudentSchemaV1 = z
       });
   });
 export type AcademicStudentV1 = z.infer<typeof academicStudentSchemaV1>;
-/** Trusted server-only reader. Failure/stale/exit/ambiguous binding returns null, never another student's data. */
-export interface AcademicStudentReaderV1<TTransaction> {
-  readOfficialInTransaction(
-    tx: TTransaction,
-    link: PortalAcademicLinkV1,
-    expectedDataVersion: string,
-  ): Promise<AcademicStudentV1 | null>;
-}

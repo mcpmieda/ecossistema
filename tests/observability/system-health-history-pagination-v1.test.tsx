@@ -2,7 +2,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SystemHealthHistoryPanelV1 } from '../../src/platform/system-health-history-panel-v1';
-import { setupOperationsDomV1 } from '../student-portal/ui/overview/dom-v1';
 import { historyFixtureV1, historyPointV1, HISTORY_NOW_V1 } from './history-fixtures-v1';
 let fetcher: ReturnType<typeof vi.fn<typeof fetch>>;
 const fullPage = () => ({
@@ -11,7 +10,6 @@ const fullPage = () => ({
   nextBefore: historyPointV1(47).bucketAt,
 });
 beforeEach(() => {
-  setupOperationsDomV1();
   vi.spyOn(Date, 'now').mockReturnValue(HISTORY_NOW_V1);
   fetcher = vi.fn<typeof fetch>();
   vi.stubGlobal('fetch', fetcher);
@@ -23,7 +21,6 @@ afterEach(() => {
 });
 async function openFirstPage() {
   render(<SystemHealthHistoryPanelV1 onDenied={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Ver histórico' }));
   const older = await screen.findByRole('button', { name: 'Mais antigos' }, { timeout: 10_000 });
   await waitFor(() => expect(screen.getAllByRole('rowheader')).toHaveLength(6), {
     timeout: 10_000,

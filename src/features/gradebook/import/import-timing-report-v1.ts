@@ -27,7 +27,6 @@ const numericKeys = [
   'xlsxReadMs',
   'masterRelationRecognitionMs',
   'recognizeWorkbookMs',
-  'canonicalRostersMs',
   'totalMs',
   'sheetJsWaitMs',
   'recognitionCallMs',
@@ -175,8 +174,6 @@ interface TimingRun {
 export interface ImportTimingSummaryV1 {
   runOrdinal: number | null;
   status: ImportTimingStatusV1 | null;
-  discardedEvents: number;
-  omittedResumes: number;
   diagnosticFailures: number;
 }
 
@@ -343,8 +340,6 @@ export class ImportTimingReportV1 {
     return {
       runOrdinal: current?.runOrdinal ?? null,
       status: current?.status ?? null,
-      omittedResumes: this.omittedResumes,
-      discardedEvents: runs.reduce((sum, run) => sum + run.discardedEvents, 0),
       diagnosticFailures: runs.reduce((sum, run) => sum + run.diagnosticFailures, 0),
     };
   }

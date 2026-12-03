@@ -32,12 +32,17 @@ const failureV2 = z
   })
   .strict();
 
-/** Private same-origin transport. Provider bodies never become UI error messages. */
-export async function frequencyJsonV2(
+/**
+ * Private same-origin read of a JSON body of at most `maxBytes`, counted while it downloads: 401 and
+ * 403 are their states, anything not JSON is 'unavailable'; the body is the caller's to check.
+ * Provider bodies never become UI error messages. Frequência, Horário and Ocorrências share it.
+ */
+export async function portalJsonBodyV2(
   fetcher: typeof fetch,
   path: string,
   init: RequestInit,
-): Promise<unknown> {
+  maxBytes = 2_000_000,
+): Promise<{ response: Response; body: unknown }> {
   const response = await fetcher(path, {
     ...init,
     credentials: 'same-origin',
@@ -58,7 +63,7 @@ export async function frequencyJsonV2(
       const item = await reader.read();
       if (item.done) break;
       size += item.value.byteLength;
-      if (size > 2_000_000) throw new FrequencyClientErrorV2('unavailable');
+      if (size > maxBytes) throw new FrequencyClientErrorV2('unavailable');
       chunks.push(item.value);
     }
   } finally {
@@ -76,14 +81,33 @@ export async function frequencyJsonV2(
   } catch {
     throw new FrequencyClientErrorV2('unavailable');
   }
+  return { response, body };
+}
+
+/** The frequency's own read: a failure answer's state is the error. */
+export async function frequencyJsonV2(
+  fetcher: typeof fetch,
+  path: string,
+  init: RequestInit,
+): Promise<unknown> {
+  const { response, body } = await portalJsonBodyV2(fetcher, path, init);
   const failure = failureV2.safeParse(body);
   if (failure.success) throw new FrequencyClientErrorV2(failure.data.state);
   if (!response.ok) throw new FrequencyClientErrorV2('unavailable');
   return body;
 }
 
-const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable();
+const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable().optional();
 const timestamp = z.iso.datetime({ offset: true }).nullable();
+const yearCounts = z
+  .object({
+    lessons: z.number().int().positive().max(100_000),
+    absences: z.number().int().nonnegative().max(100_000),
+  })
+  .strict()
+  .refine((value) => value.absences <= value.lessons);
+// The page reads each month's marks, conflicts and lesson days only: the totals, the reading times
+// and the marks' class labels are optional so the server can stop sending them (ENX-185).
 const summary = z
   .object({
     contractVersion: z.literal(2),
@@ -92,10 +116,10 @@ const summary = z
     absences: count,
     justified: count,
     denominator: count,
-    percentage: z.number().finite().min(0).max(100).nullable(),
-    coverage: z.enum(['reliable', 'incomplete', 'unavailable']),
-    observedAt: timestamp,
-    receivedAt: timestamp,
+    percentage: z.number().finite().min(0).max(100).nullable().optional(),
+    coverage: z.enum(['reliable', 'incomplete', 'unavailable']).optional(),
+    observedAt: timestamp.optional(),
+    receivedAt: timestamp.optional(),
     marks: z
       .array(
         z
@@ -104,13 +128,13 @@ const summary = z
             slot: z.number().int().min(1).max(6),
             shift: z.string().max(80),
             mark: z.enum(['X', 'J']),
-            classLabels: z.array(z.string().min(1).max(300)).max(32),
+            classLabels: z.array(z.string().min(1).max(300)).max(32).optional(),
           })
           .strict(),
       )
       .max(1000),
     conflicts: z.number().int().nonnegative(),
-    // Smecel lesson days (attendance 0008); accepted before any screen uses them.
+    // Smecel lesson days (attendance 0008): the calendar, the ring and the day's lessons.
     days: z
       .array(
         z
@@ -119,7 +143,7 @@ const summary = z
             shift: z.string().max(80),
             slots: z.array(z.number().int().min(1).max(6)).min(1).max(6),
             complete: z.boolean(),
-            // Positions still FP in the Smecel ("a confirmar"), only when there is one.
+            // FP positions an older server sent (19 to 30/11/2026): accepted and ignored.
             pending: z.array(z.number().int().min(1).max(6)).min(1).max(6).optional(),
           })
           .strict(),
@@ -128,33 +152,19 @@ const summary = z
       .optional(),
     // The school's today, the year so far and the class's last reading (attendance 0012).
     today: z.iso.date().optional(),
-    year: z
-      .object({
-        lessons: z.number().int().positive().max(100_000),
-        absences: z.number().int().nonnegative().max(100_000),
-      })
-      .strict()
-      .refine((value) => value.absences <= value.lessons)
-      .nullable()
-      .optional(),
+    year: yearCounts.nullable().optional(),
     lastReadAt: timestamp.optional(),
   })
   .strict();
 
-const yearCounts = z
-  .object({
-    lessons: z.number().int().positive().max(100_000),
-    absences: z.number().int().nonnegative().max(100_000),
-  })
-  .strict()
-  .refine((value) => value.absences <= value.lessons);
 const wholeYear = z
   .object({
     contractVersion: z.literal(2),
     state: z.literal('ready'),
     academicYear: z.literal(2026),
     today: z.iso.date(),
-    year: yearCounts.nullable(),
+    // Not read by the page either (ENX-185): optional until the server stops sending it.
+    year: yearCounts.nullable().optional(),
     lastReadAt: timestamp,
     months: z.array(summary).max(12),
     serverNow: z.iso.datetime({ offset: true }).optional(),

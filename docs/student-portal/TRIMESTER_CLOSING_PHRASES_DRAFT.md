@@ -101,10 +101,7 @@ O fechamento só aparece quando o trimestre já terminou e as notas estão fecha
 2. Agora: dedique um tempo extra às próximas avaliações.
 3. Agora: foque nas próximas avaliações desta disciplina.
 
-**`action.keep`**: está bem e só precisa manter.
-1. Agora: continue nesse ritmo.
-2. Agora: mantenha o que está dando certo.
-3. Agora: siga do mesmo jeito no próximo trimestre.
+`action.keep` ("está bem e só precisa manter") saiu do catálogo em 30/11/2026 (auditoria de 25/11, BUG-045, decisão D19): o motor nunca emitiu esse código; só a demonstração o usava.
 
 **`action.recovery`** (3º trimestre).
 1. Agora: prepare-se para a recuperação desta disciplina.

@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { webcrypto } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
-import { readFile, mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { beforeAll, beforeEach, afterAll, describe, it, expect, vi } from 'vitest';
 import type { RuntimeEnv } from '../../server/env';
 import {
+  COLLECTOR_OTHER_NETWORK_REFUSED_FROM_V1,
   collectorSignInReturnV1,
   handleCollectorRequestV1,
 } from '../../server/collector/routes-v1';
@@ -60,6 +60,8 @@ beforeAll(async () => {
     '0009_atomic_pairing_admission_v2.sql',
     '0015_session_authorization_v1.sql',
     '0018_drop_delegated_sign_in_columns_v1.sql',
+    '0019_pairing_network_scope_v1.sql',
+    '0021_pairing_states_v1.sql',
   ])
     await db.exec(
       await readFile(new URL('../../migrations/collector/' + name, import.meta.url), 'utf8'),
@@ -106,6 +108,8 @@ async function fixture() {
     throw new Error('unexpected-synthetic-provider');
   });
   const closed = vi.fn(async () => undefined);
+  /** The server's clock; the database keeps its own. */
+  const clock: { at?: number } = {};
   const dependencies: CollectorRuntimeDependenciesV1 = {
     database: async () => ({
       query: async <T extends Record<string, unknown>>(sql: string, parameters: unknown[]) =>
@@ -113,6 +117,7 @@ async function fixture() {
       close: closed,
     }),
     graph,
+    now: () => clock.at ?? Date.now(),
   };
   async function sessionCookie(oid = actor, roles: Role[] = ['ADMINISTRADOR']) {
     return (
@@ -152,7 +157,7 @@ async function fixture() {
       ),
     );
   }
-  async function begin() {
+  async function begin(headers: Record<string, string> = {}) {
     const id = crypto.randomUUID(),
       thumb = await collectorKeyThumbprintV1(publicKey),
       nonce = 'n'.repeat(43),
@@ -171,14 +176,11 @@ async function fixture() {
         expiresAt,
       ]),
     );
-    const response = await request(prefix + 'pairings', {
-      id,
-      publicKey,
-      nonce,
-      issuedAt,
-      expiresAt,
-      signature: await sign(bytes),
-    });
+    const response = await request(
+      prefix + 'pairings',
+      { id, publicKey, nonce, issuedAt, expiresAt, signature: await sign(bytes) },
+      headers,
+    );
     expect(response.status).toBe(200);
     return (await response.json()) as {
       id: string;
@@ -188,9 +190,14 @@ async function fixture() {
     };
   }
   /** The authorization page as the signed-in person sees it: its form fields and its cookie. */
-  async function open(pair: Awaited<ReturnType<typeof begin>>, session?: string) {
+  async function open(
+    pair: Awaited<ReturnType<typeof begin>>,
+    session?: string,
+    headers: Record<string, string> = {},
+  ) {
     const page = await request('/frequency-collector/connect?pairing=' + pair.id, undefined, {
         Cookie: session ?? (await sessionCookie()),
+        ...headers,
       }),
       html = await page.text();
     expect(page.status).toBe(200);
@@ -200,16 +207,6 @@ async function fixture() {
     expect(html).not.toContain(pair.pollToken);
     // Nothing to type and nothing to tick: one button.
     expect(html).not.toMatch(/type="(text|checkbox)"/u);
-    if (process.env.COLLECTOR_RENDER_QA) {
-      const directory = process.env.COLLECTOR_RENDER_QA;
-      await mkdir(directory, { recursive: true });
-      await writeFile(join(directory, 'confirmation.html'), html, 'utf8');
-      await writeFile(
-        join(directory, 'style.css'),
-        await (await request('/frequency-collector/style.css')).text(),
-        'utf8',
-      );
-    }
     const setCookie = page.headers.get('Set-Cookie')!;
     expect(setCookie).toMatch(
       /^__Host-collector_confirm=[A-Za-z0-9_-]+;.*HttpOnly; Secure; SameSite=Strict; Max-Age=600/u,
@@ -288,6 +285,7 @@ async function fixture() {
     directory,
     closed,
     publicKey,
+    clock,
   };
 }
 
@@ -604,10 +602,13 @@ describe('Pages collector orchestration, no real network/credentials', () => {
     ).rows[0]!;
     expect(grant).toMatchObject({ state: 'revoked' });
   });
-  it('expired unclaimed registrations retire credentials on the next configured request', async () => {
+  it('an expired unclaimed registration never authorizes and cannot be claimed; no request cleans it up', async () => {
     const f = await fixture(),
       pair = await f.begin();
     await f.complete(pair);
+    const poll = (await (
+      await f.request(prefix + 'pairings/poll', { id: pair.id, pollToken: pair.pollToken })
+    ).json()) as { deviceId: string };
     await db.query(
       `WITH stamp AS MATERIALIZED (SELECT clock_timestamp() AS now)
       UPDATE collector_auth.pairings SET created_at=stamp.now-interval '11 minutes',
@@ -615,10 +616,84 @@ describe('Pages collector orchestration, no real network/credentials', () => {
       [pair.id],
     );
     expect((await f.request(prefix + 'config')).status).toBe(200);
+    // Retiring it is the database job's (pg_cron collector-frequency-retention-v2, collector/0022).
     expect(
       (await db.query<{ state: string }>('SELECT state FROM collector_auth.oauth_grants')).rows[0]!
         .state,
-    ).toBe('revoked');
+    ).toBe('active');
+    expect((await f.request(prefix + 'challenge', { deviceId: poll.deviceId })).status).toBe(403);
+    expect(
+      (await f.request(prefix + 'pairings/claim', { id: pair.id, pollToken: pair.pollToken }))
+        .status,
+    ).toBe(403);
+  });
+  it('answers a database failure as unavailable, never as a refusal, and logs it without the statement (BUG-003)', async () => {
+    const f = await fixture(),
+      pair = await f.begin();
+    await f.complete(pair);
+    const poll = (await (
+      await f.request(prefix + 'pairings/poll', { id: pair.id, pollToken: pair.pollToken })
+    ).json()) as { deviceId: string };
+    let failing = '';
+    const dependencies: CollectorRuntimeDependenciesV1 = {
+      ...f.dependencies,
+      database: async (connection) => {
+        const real = await f.dependencies.database!(connection);
+        return {
+          close: real.close,
+          query: async <T extends Record<string, unknown>>(text: string, values: unknown[]) => {
+            if (failing && text.includes(failing))
+              throw Object.assign(new Error('synthetic-lock-timeout'), { code: '55P03' });
+            return real.query<T>(text, values);
+          },
+        };
+      },
+    };
+    const send = (path: string, value?: unknown) =>
+      handleCollectorRequestV1(
+        new Request(origin + path, {
+          method: value === undefined ? 'GET' : 'POST',
+          headers: value === undefined ? {} : { 'Content-Type': 'application/json' },
+          body: value === undefined ? undefined : JSON.stringify(value),
+        }),
+        env,
+        dependencies,
+      );
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      failing = 'SELECT state,device_id FROM collector_auth.pairings';
+      const polled = await send(prefix + 'pairings/poll', {
+        id: pair.id,
+        pollToken: pair.pollToken,
+      });
+      expect(polled?.status).toBe(503);
+      expect(await polled?.json()).toHaveProperty('code', 'ACCESS_UNAVAILABLE');
+      failing = 'AS device_generation';
+      const challenged = await send(prefix + 'challenge', { deviceId: poll.deviceId });
+      expect(challenged?.status).toBe(503);
+      expect(await challenged?.json()).toHaveProperty('code', 'ACCESS_UNAVAILABLE');
+      failing = "to_jsonb(p)->>'client_scope'";
+      const page = await send('/frequency-collector/connect?pairing=' + crypto.randomUUID());
+      expect(page?.status).toBe(503);
+      expect(await page?.text()).toContain('Não foi possível conferir a sua conta agora');
+      failing = 'AS revoked';
+      const thumb = await collectorKeyThumbprintV1(f.publicKey);
+      expect(
+        (await send(prefix + 'device-status', { deviceId: poll.deviceId, keyThumbprint: thumb }))
+          ?.status,
+      ).toBe(503);
+      const lines = logged.mock.calls.map(([line]) => String(line));
+      expect(lines.map((line) => JSON.parse(line) as unknown)).toEqual(
+        Array.from({ length: 4 }, () => ({
+          message: 'collector_storage_failed',
+          errorType: 'Error',
+          sqlState: '55P03',
+        })),
+      );
+      expect(lines.join('\n')).not.toMatch(/collector_auth|synthetic-lock-timeout/u);
+    } finally {
+      logged.mockRestore();
+    }
   });
   it('authorizes only from this origin, with the page token, by the same signed-in Secretaria session', async () => {
     const f = await fixture(),
@@ -766,6 +841,58 @@ describe('Pages collector orchestration, no real network/credentials', () => {
     }
     expect(f.graph).not.toHaveBeenCalled();
   });
+  it('authorizes with one click only from the network of the collector that asked (D03)', async () => {
+    const f = await fixture(),
+      collector = { 'CF-Connecting-IP': '198.51.100.7' },
+      warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const logged = () =>
+      warn.mock.calls
+        .map(([line]) => JSON.parse(String(line)) as Record<string, unknown>)
+        .filter((line) => line.message === 'collector_pairing_other_network');
+    try {
+      const pair = await f.begin(collector);
+      f.clock.at = COLLECTOR_OTHER_NETWORK_REFUSED_FROM_V1;
+      const visit = async (ip: string) =>
+        f.request('/frequency-collector/connect?pairing=' + pair.id, undefined, {
+          Cookie: await f.sessionCookie(),
+          'CF-Connecting-IP': ip,
+        });
+      const elsewhere = await visit('203.0.113.9'),
+        body = await elsewhere.text();
+      expect(elsewhere.status).toBe(403);
+      expect(body).toContain('Abra o pedido no computador do Coletor');
+      expect(body).not.toContain('<form');
+      expect(body).not.toContain(pair.displayCode);
+      expect(elsewhere.headers.get('Set-Cookie')).toBeNull();
+      // The same network keeps the single click.
+      await f.open(pair, undefined, collector);
+      // A pairing without a network (asked before collector/0019) cannot prove it either.
+      await db.query('UPDATE collector_auth.pairings SET client_scope=NULL WHERE id=$1', [pair.id]);
+      expect((await visit('198.51.100.7')).status).toBe(403);
+      expect(logged()).toEqual([
+        { message: 'collector_pairing_other_network', scoped: true, refused: true },
+        { message: 'collector_pairing_other_network', scoped: false, refused: true },
+      ]);
+      expect(JSON.stringify(warn.mock.calls)).not.toMatch(/198\.51|203\.0|client:/u);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(pair.id);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+  it('only logs another network until the refusal starts', async () => {
+    const f = await fixture(),
+      warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const pair = await f.begin({ 'CF-Connecting-IP': '2001:db8::7' });
+      f.clock.at = COLLECTOR_OTHER_NETWORK_REFUSED_FROM_V1 - 1;
+      await f.open(pair, undefined, { 'CF-Connecting-IP': '198.51.100.7' });
+      expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
+        { message: 'collector_pairing_other_network', scoped: true, refused: false },
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
   it('tells a signed-in person outside the Secretaria why the collector cannot be authorized', async () => {
     const f = await fixture(),
       pair = await f.begin();
@@ -783,7 +910,7 @@ describe('Pages collector orchestration, no real network/credentials', () => {
 });
 
 describe('collector request without maintenance on every call (issue #1426, 13)', () => {
-  it('checks the grants once per isolate and runs the retention cleanup only on pairing routes (issue #1450, 7)', async () => {
+  it('checks the grants once per isolate and runs no cleanup on any route (audit DES-002)', async () => {
     const { resetCollectorRuntimeMemoryV1 } = await import('../../server/collector/runtime-v1');
     resetCollectorRuntimeMemoryV1();
     const seen: string[] = [];
@@ -801,14 +928,16 @@ describe('collector request without maintenance on every call (issue #1426, 13)'
     const count = (part: string) => seen.filter((text) => text.includes(part)).length;
     for (let index = 0; index < 3; index += 1) await createCollectorRuntimeV1(env, dependencies);
     expect(count('has_schema_privilege')).toBe(1);
-    // The database job (pg_cron) does the retention; frequency requests never repeat it.
-    expect(count('DELETE FROM collector_auth.challenges')).toBe(0);
-    expect(count('WITH expired AS MATERIALIZED')).toBe(3);
     clock += 60_000;
-    await createCollectorRuntimeV1(env, dependencies);
-    expect(count('DELETE FROM collector_auth.challenges')).toBe(0);
-    await createCollectorRuntimeV1(env, dependencies, { pairingRoute: true });
-    expect(count('DELETE FROM collector_auth.challenges')).toBe(1);
+    // The database job (pg_cron) retires expired pairings and does the retention: a request,
+    // a pairing one included, opens the connection only for what it reads.
+    for (const path of [
+      prefix + 'config',
+      prefix + 'pairings/poll',
+      '/frequency-collector/connect',
+    ])
+      await handleCollectorRequestV1(new Request(origin + path), env, dependencies);
+    expect(seen).toHaveLength(1);
     resetCollectorRuntimeMemoryV1();
   });
 });

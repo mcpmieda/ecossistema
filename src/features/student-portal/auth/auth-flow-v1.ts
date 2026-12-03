@@ -1,5 +1,6 @@
 import {
   activateRequestV1,
+  CHALLENGE_TTL_MAX_SECONDS_V1,
   passwordV1,
   pinV1,
 } from '../../../../shared/student-portal-contracts/auth-v1';
@@ -7,16 +8,25 @@ import type { PortalSelfClientV1 } from '../shared/self-client-v1';
 import { isAmbiguousPortalResponseV1, PortalClientErrorV1 } from '../shared/transport-v1';
 import { validateStudentQrV1 } from './qr-input-v1';
 
-/** The longest password-creation lifetime an admin can set (riskPolicyV1.challengeTtlSeconds). */
-const CHALLENGE_TTL_MAX_MS_V1 = 600_000;
+const CHALLENGE_TTL_MAX_MS_V1 = CHALLENGE_TTL_MAX_SECONDS_V1 * 1000;
 
 export type StudentAuthStepV1 = 'scan' | 'pin' | 'password' | 'risk' | 'create' | 'authenticated';
+/** What went wrong on the last attempt; the screen owns the words for each one. */
+export type StudentAuthNoticeV1 =
+  | 'rate-limited'
+  | 'access-closed'
+  | 'unavailable'
+  | 'network'
+  | 'wrong'
+  | 'create-failed'
+  | 'expired'
+  | 'qr-replaced';
 export interface StudentAuthStateV1 {
   step: StudentAuthStepV1;
   needsRisk: boolean;
   pending?: boolean;
   revision: number;
-  message?: string;
+  notice?: StudentAuthNoticeV1;
   retryAt?: number;
   expiresAt?: string;
 }
@@ -25,17 +35,14 @@ export const INITIAL_AUTH_STATE_V1: StudentAuthStateV1 = {
   needsRisk: false,
   revision: 0,
 };
-function failureMessage(error: unknown, attemptedStep?: StudentAuthStepV1): string {
+function failureNoticeV1(error: unknown, attemptedStep?: StudentAuthStepV1): StudentAuthNoticeV1 {
   if (error instanceof PortalClientErrorV1) {
-    if (error.state === 'rate-limited')
-      return 'Muitas tentativas. Aguarde antes de tentar novamente.';
-    if (error.state === 'access-closed') return 'Acesso ao Portal fechado.';
-    if (error.state === 'unavailable')
-      return 'O serviço de acesso está temporariamente indisponível. Tente novamente.';
-    if (error.state === 'network-error') return 'Não foi possível conectar. Tente novamente.';
+    if (error.state === 'rate-limited') return 'rate-limited';
+    if (error.state === 'access-closed') return 'access-closed';
+    if (error.state === 'unavailable') return 'unavailable';
+    if (error.state === 'network-error') return 'network';
   }
-  if (attemptedStep === 'create') return 'Não foi possível concluir o acesso. Leia o QR novamente.';
-  return 'Não foi possível entrar. Confira os dados e tente novamente.';
+  return attemptedStep === 'create' ? 'create-failed' : 'wrong';
 }
 
 /** Only presentation state is published. QR and one-use proof stay in this short-lived closure. */
@@ -65,10 +72,10 @@ export function createStudentAuthFlowV1(
     proof = undefined;
     proofExpiresAt = 0;
   };
-  const reset = (message?: string) => {
+  const reset = (notice?: StudentAuthNoticeV1) => {
     invalidate();
     qr = undefined;
-    emit({ step: 'scan', needsRisk: false, message });
+    emit({ step: 'scan', needsRisk: false, notice });
   };
   const challengeResult = (
     result: Awaited<ReturnType<PortalSelfClientV1['challenge']>>,
@@ -89,7 +96,7 @@ export function createStudentAuthFlowV1(
           : CHALLENGE_TTL_MAX_MS_V1);
       emit({ step: 'create', needsRisk: false, expiresAt: result.expiresAt });
       expiryTimer = setTimeout(
-        () => reset('O prazo para criar a senha terminou. Leia o QR novamente.'),
+        () => reset('expired'),
         Math.min(2147483647, proofExpiresAt - now()),
       );
     }
@@ -105,7 +112,7 @@ export function createStudentAuthFlowV1(
     active?.abort();
     const controller = new AbortController();
     active = controller;
-    emit({ ...state, pending: true, message: undefined, needsRisk: risk });
+    emit({ ...state, pending: true, notice: undefined, needsRisk: risk });
     try {
       await action(controller.signal);
     } catch (error) {
@@ -114,7 +121,7 @@ export function createStudentAuthFlowV1(
         emit({
           step: fallback,
           needsRisk: risk,
-          message: failureMessage(error, attemptedStep),
+          notice: failureNoticeV1(error, attemptedStep),
           ...(delay ? { retryAt: now() + delay * 1000 } : {}),
         });
       }
@@ -227,14 +234,14 @@ export function createStudentAuthFlowV1(
                 discoveryError instanceof PortalClientErrorV1 &&
                 discoveryError.state === 'unauthenticated'
               ) {
-                reset('Não foi possível usar este QR. Leia o cartão atual para continuar.');
+                reset('qr-replaced');
                 return;
               }
               throw discoveryError;
             }
             ensureCurrent(signal);
             challengeResult(result, risk);
-            if (state.step === 'password') emit({ ...state, message: failureMessage(error) });
+            if (state.step === 'password') emit({ ...state, notice: failureNoticeV1(error) });
           }
         },
         'password',
@@ -244,7 +251,7 @@ export function createStudentAuthFlowV1(
     async activate(password: string, confirmation: string, keepConnected: boolean) {
       if (state.step !== 'create' || !proof) return;
       if (proofExpiresAt <= now()) {
-        reset('O prazo para criar a senha terminou. Leia o QR novamente.');
+        reset('expired');
         return;
       }
       const input = {

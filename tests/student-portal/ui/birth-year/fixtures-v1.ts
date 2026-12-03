@@ -1,7 +1,6 @@
 import type {
   AdminCommandV1,
   AdminQueryV1,
-  AdminResponseV1,
 } from '../../../../shared/student-portal-contracts/admin-v1';
 import type {
   AdminAccountReadV2,
@@ -11,7 +10,6 @@ import { createPortalAdminClientV1 } from '../../../../src/features/student-port
 import { createPortalAdminReadClientV2 } from '../../../../src/features/student-portal-admin/accounts/accounts-client-v2';
 import type { BirthValueV1 } from '../../../../src/features/student-portal-admin/birth-year/birth-read-v1';
 
-const BIRTH_CLASS_V1 = { kind: 'class', academicYear: 2026, classId: 754001 } as const;
 const birthIdV1 = (n: number) => '75400000-0000-4000-8000-' + String(n).padStart(12, '0');
 export const BIRTH_META_V1 = { contractVersion: 1 as const, requestId: birthIdV1(9000) };
 export const birthJsonV1 = (value: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -24,7 +22,6 @@ export function birthMockV1(
   options: {
     count?: number;
     query?: (query: BirthQueryV1, signal?: AbortSignal | null) => Promise<Response> | undefined;
-    write?: (command: AdminCommandV1, signal?: AbortSignal | null) => Promise<Response> | undefined;
   } = {},
 ) {
   const accounts: AdminAccountReadV2[] = Array.from({ length: options.count ?? 3 }, (_, index) => ({
@@ -62,94 +59,8 @@ export function birthMockV1(
     ]),
   );
   const queries: BirthQueryV1[] = [],
-    writes: AdminCommandV1[] = [],
-    bodies: string[] = [];
-  const receipts = new Map<string, { body: string; result: AdminResponseV1 }>();
+    writes: AdminCommandV1[] = [];
   const scopeVersion = 47;
-  function apply(item: Extract<AdminCommandV1, { operation: 'birth-write' }>['item']) {
-    const account = accounts.find((a) => a.accountId === item.accountId),
-      before = births.get(item.accountId);
-    if (!account || account.classId !== BIRTH_CLASS_V1.classId || !before)
-      return { accountId: item.accountId, state: 'forbidden' as const, version: 0 };
-    if (before.version !== item.expectedVersion)
-      return { accountId: item.accountId, state: 'conflict' as const, version: before.version };
-    const year = item.action === 'set' ? item.year : null,
-      confirmation = item.action === 'set' ? item.confirmation : null;
-    if (before.year !== year || before.confirmation !== confirmation) {
-      account.version++;
-      births.set(item.accountId, {
-        ...before,
-        year,
-        confirmation,
-        version: before.version + 1,
-        accountVersion: account.version,
-      });
-    }
-    return {
-      accountId: item.accountId,
-      state: 'committed' as const,
-      version: births.get(item.accountId)!.version,
-    };
-  }
-  function defaultWrite(command: AdminCommandV1): Response {
-    const body = JSON.stringify(command),
-      previous = receipts.get(command.idempotencyKey);
-    if (previous && previous.body !== body)
-      return birthJsonV1({ ...BIRTH_META_V1, state: 'conflict' }, 409);
-    if (command.operation === 'birth-write') {
-      if (previous) return birthJsonV1(previous.result);
-      const account = accounts.find((a) => a.accountId === command.item.accountId);
-      if (!account || account.version !== command.expectedVersion)
-        return birthJsonV1({ ...BIRTH_META_V1, state: 'conflict' }, 409);
-      const outcome = apply(command.item);
-      if (outcome.state !== 'committed')
-        return birthJsonV1(
-          { ...BIRTH_META_V1, state: outcome.state },
-          outcome.state === 'conflict' ? 409 : 403,
-        );
-      const result = {
-        ...BIRTH_META_V1,
-        state: 'committed' as const,
-        operationId: command.idempotencyKey,
-        version: account.version,
-      };
-      receipts.set(command.idempotencyKey, { body, result });
-      return birthJsonV1(result);
-    }
-    if (command.operation === 'birth-batch') {
-      if (!previous && command.expectedVersion !== scopeVersion)
-        return birthJsonV1({ ...BIRTH_META_V1, state: 'conflict' }, 409);
-      const completed = new Map(
-        previous?.result.state === 'batch'
-          ? previous.result.items.map((x) => [x.accountId, x])
-          : [],
-      );
-      let newItems = 0,
-        kdf = 0;
-      const items = command.items.map((item) => {
-        const prior = completed.get(item.accountId);
-        if (prior && prior.state !== 'unavailable') return prior;
-        if (kdf >= 1 || newItems >= 2)
-          return {
-            accountId: item.accountId,
-            state: 'unavailable' as const,
-            version: item.expectedVersion,
-          };
-        newItems++;
-        if (item.action === 'set') kdf++;
-        return apply(item);
-      });
-      const result = {
-        ...BIRTH_META_V1,
-        state: 'batch' as const,
-        operationId: command.idempotencyKey,
-        items,
-      };
-      receipts.set(command.idempotencyKey, { body, result });
-      return birthJsonV1(result);
-    }
-    return birthJsonV1({ ...BIRTH_META_V1, state: 'invalid-request' }, 400);
-  }
   function defaultQuery(query: BirthQueryV1): Response {
     const scope = query.scope;
     if (scope.kind === 'shift')
@@ -195,10 +106,9 @@ export function birthMockV1(
     const body = String(init.body),
       data = JSON.parse(body);
     if (_path.endsWith('/command')) {
-      const command = data as AdminCommandV1;
-      writes.push(command);
-      bodies.push(body);
-      return options.write?.(command, init.signal) ?? defaultWrite(command);
+      writes.push(data as AdminCommandV1);
+      // The retired manual birth commands are refused; record-birth only reads.
+      return birthJsonV1({ ...BIRTH_META_V1, state: 'invalid-request' }, 400);
     }
     const query = data as BirthQueryV1;
     queries.push(query);
@@ -211,19 +121,9 @@ export function birthMockV1(
     births,
     queries,
     writes,
-    bodies,
     client,
     reader,
-    defaultWrite,
     defaultQuery,
     scopeVersion,
-    props: {
-      client,
-      reader,
-      scope: BIRTH_CLASS_V1,
-      identityKey: 'synthetic-operator-754',
-      canWrite: true,
-      scopeLabel: 'SYNTHETIC BIRTH CLASS',
-    },
   };
 }

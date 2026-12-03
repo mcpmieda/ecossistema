@@ -55,7 +55,7 @@ describe('simplified academic engine v1', () => {
     expect(outcome.coverage.complete).toBe(true);
   });
 
-  it('keeps above-maximum facts in the calculation and reports a warning', () => {
+  it('keeps above-maximum facts in the calculation', () => {
     const outcome = term1([
       { slot: 1, maximumMilli: 6_750, valueMilli: 6_750 },
       { slot: 2, maximumMilli: 6_750, valueMilli: 6_750 },
@@ -66,11 +66,6 @@ describe('simplified academic engine v1', () => {
     expect(outcome.qualitativeOperationalMilli).toBe(13_750);
     expect(outcome.rawMilli).toBe(27_250);
     expect(outcome.roundedMilli).toBe(27_000);
-    expect(outcome.warnings).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ code: 'value-above-maximum', slot: 11, valueMilli: 3_750 }),
-      ]),
-    );
   });
 
   it('counts a blank configured grade as not done and keeps it listed as missing', () => {

@@ -44,6 +44,7 @@ describe('coordinator digest buffer lifetime', () => {
         validate: async (bytes) => ({ bytes: new Uint8Array(bytes), width: 4, height: 4 }),
         upload: stop,
         remove: stop,
+        publish: stop,
       };
       const source = new Uint8Array(64).fill(77);
       await expect(

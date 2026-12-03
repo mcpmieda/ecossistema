@@ -2,6 +2,7 @@ import {
   assessmentLabelV1,
   assessmentNamesSchemaV1,
 } from '../../../../../shared/gradebook-contracts/settings/assessment-names-v1';
+import { INSTRUMENT_DESCRIPTION_MAX_CHARS_V9 } from '../../../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import { ACTIVE_INSTRUMENT_PREDICATE_V1 } from '../../../persistence/postgres/active-instrument-predicate-v1';
 import { createGradebookPostgresParametersV1 as parameters } from '../../../persistence/postgres/postgres-parameters-v1';
 import {
@@ -14,6 +15,7 @@ import {
   performanceResponseSchemaV2,
   performanceResponseMatchesV2,
   PERFORMANCE_LIMITS_V2,
+  type PerformanceMatrixV2,
   type PerformanceRequestV2,
   type PerformanceResponseV2,
   type PerformanceRowV2,
@@ -33,7 +35,7 @@ import {
   type GradebookPostgresWritePortV1,
   type GradebookPostgresScalarV1,
   type GradebookPostgresReadPortV1,
-  type GradebookPostgresTransactionV1,
+  transactionalDatabaseV1,
 } from '../../../persistence/postgres/postgres-database-v1';
 
 import {
@@ -47,9 +49,6 @@ import {
 } from '../../results/relational-performance-facts-v2';
 
 type Row = Record<string, unknown>;
-type TransactionDatabase = GradebookPostgresWritePortV1 & {
-  transaction<T>(operation: (db: GradebookPostgresTransactionV1) => Promise<T>): Promise<T>;
-};
 const fail = (state: PerformanceFailureV2): PerformanceResponseV2 => ({
   transportVersion: 2,
   state,
@@ -271,8 +270,8 @@ async function readOffersV2(db: GradebookPostgresReadPortV1, request: Performanc
     .sort(orderOffers);
 }
 
-/** The instrument description column: the detail's own, one chosen offer's, labels up to 500
- * characters, or none. */
+/** The instrument description column: the detail's own, one chosen offer's, labels within the
+ * import limit, or none. */
 function factsDescriptionV2(
   factsQuery: ReturnType<typeof parameters>,
   specificOffer: boolean,
@@ -284,7 +283,7 @@ function factsDescriptionV2(
   } else if (options.descriptionOfferId !== undefined) {
     return `CASE WHEN o.id=${factsQuery.param(options.descriptionOfferId)} THEN i.descricao ELSE NULL::text END`;
   } else if (options.includeInstrumentDescriptions === true) {
-    return 'CASE WHEN char_length(i.descricao) <= 500 THEN i.descricao ELSE NULL::text END';
+    return `CASE WHEN char_length(i.descricao) <= ${INSTRUMENT_DESCRIPTION_MAX_CHARS_V9} THEN i.descricao ELSE NULL::text END`;
   } else {
     return 'NULL::text';
   }
@@ -300,7 +299,7 @@ async function readGroupedFactsV2(
   const specificStudent = request.operation !== 'matrix';
   const specificOffer = request.operation === 'cell-detail';
   const grouped = new Map<string, { facts: PerformanceFactV2[]; closing: PerformanceClosingV2 }>();
-  // The V6 label budget is 500 characters. Do not truncate a compound description into a
+  // The V6 label budget is the import limit. Do not truncate a compound description into a
   // participation alias: oversized labels keep their original source and use a generic label.
   const factsQuery = parameters();
   const description = factsDescriptionV2(factsQuery, specificOffer, options);
@@ -316,7 +315,7 @@ async function readGroupedFactsV2(
     `SELECT v.aluno_id,o.id AS oferta_id,i.trimestre,i.slot,i.maximo,n.valor,n.instrumento_id IS NOT NULL AS observed,
     ${description} AS descricao,
     f.am1_fonte,f.am2_fonte,f.am3_fonte,f.rec1,f.rec2,f.rec3,f.rec_nc_mask,
-    COALESCE(f.rec_rr_mask, 0) AS rec_rr_mask,f.u_fonte
+    f.rec_rr_mask,f.u_fonte
     FROM gradebook.vinculo v JOIN gradebook.oferta o ON o.ano=v.ano AND o.turma_id=v.turma_id
     LEFT JOIN gradebook.instrumento i ON i.oferta_id=o.id AND ${ACTIVE_INSTRUMENT_PREDICATE_V1}
     LEFT JOIN gradebook.nota n ON n.instrumento_id=i.id AND n.aluno_id=v.aluno_id
@@ -516,10 +515,6 @@ export async function readRelationalPerformanceV2(
             value.student.indicatorEligible &&
             value.cells.some(performanceRecoveryCellIsRelevantV2),
         );
-  const eligible = rows.filter((value) => value.student.indicatorEligible);
-  const consideredCells = eligible
-    .flatMap((value) => value.cells)
-    .filter((value) => request.mode === 'regular' || performanceRecoveryCellIsRelevantV2(value));
   return {
     ...common,
     ...selected,
@@ -527,27 +522,25 @@ export async function readRelationalPerformanceV2(
     offers,
     rows,
     comparison: { available: false, reason: 'comparability-not-contracted' },
-    statistics: {
-      classRows: allRows.length,
-      visibleRows: rows.length,
-      eligibleRows: eligible.length,
-      recoveryUnknownRows: statusRows.filter(
-        (value) =>
-          value.student.indicatorEligible &&
-          value.cells.some((cell) => cell.recoveryApplicable === null),
-      ).length,
-      consideredCells: consideredCells.length,
-      completeCells: consideredCells.filter((value) => value.state === 'complete').length,
-      noShowCells: consideredCells.filter((value) => value.state === 'no-show').length,
-      incompleteCells: consideredCells.filter(
-        (value) =>
-          value.state !== 'complete' &&
-          value.state !== 'no-show' &&
-          value.state !== 'repeat-failure',
-      ).length,
-      attentionRows: eligible.filter((value) => value.cells.some((cell) => cell.level === 'below'))
-        .length,
-    },
+    statistics: performanceMatrixStatisticsV2(rows, allRows.length, request.mode),
+  };
+}
+
+/** The matrix counts the screens read, for the matrix and for its projection to another term. */
+export function performanceMatrixStatisticsV2(
+  rows: readonly PerformanceRowV2[],
+  classRows: number,
+  mode: PerformanceMatrixV2['mode'],
+): PerformanceMatrixV2['statistics'] {
+  const consideredCells = rows
+    .filter((value) => value.student.indicatorEligible)
+    .flatMap((value) => value.cells)
+    .filter((value) => mode === 'regular' || performanceRecoveryCellIsRelevantV2(value));
+  return {
+    classRows,
+    visibleRows: rows.length,
+    consideredCells: consideredCells.length,
+    completeCells: consideredCells.filter((value) => value.state === 'complete').length,
   };
 }
 
@@ -557,9 +550,9 @@ export function createRelationalPerformanceV2(database: GradebookPostgresWritePo
     async execute(input: unknown): Promise<PerformanceResponseV2> {
       const parsed = performanceRequestSchemaV2.safeParse(input);
       if (!parsed.success) return fail('invalid-request');
-      if (!('transaction' in database) || typeof database.transaction !== 'function')
-        return fail('unavailable');
-      return (database as TransactionDatabase).transaction(async (db) => {
+      const transactional = transactionalDatabaseV1(database);
+      if (!transactional) return fail('unavailable');
+      return transactional.transaction(async (db) => {
         await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
         const response = performanceResponseSchemaV2.parse(
           await readRelationalPerformanceV2(db, parsed.data),

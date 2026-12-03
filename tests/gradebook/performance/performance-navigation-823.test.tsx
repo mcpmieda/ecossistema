@@ -7,7 +7,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GradebookYearProvider } from '../../../src/platform/gradebook-year-provider';
 import { RelationalPerformancePageV2 } from '../../../src/features/gradebook/performance/relational-performance-page-v2';
 import { performanceAnalyticsFixtureV6 } from './performance-analytics-fixture-v6';
-import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 
 const context = { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 };
 const labels = ['Visão geral', 'Notas', 'Turmas', 'Alunos', 'Componentes', 'Professores'];
@@ -17,7 +16,6 @@ let stylesheet: HTMLStyleElement;
 let requests: Record<string, unknown>[];
 
 beforeEach(() => {
-  setupOperationsDomV1();
   Object.defineProperty(Element.prototype, 'scrollIntoView', {
     configurable: true,
     value: vi.fn(),
@@ -179,4 +177,33 @@ it('keeps the real perspective bar compact through keyboard navigation and a sel
     period: 1,
   });
   expectCompact(perspectives);
+});
+
+it('keeps the saved view and its selection while the year is still loading', async () => {
+  const key = 'ecossistema-view-v1:gradebook-performance-view';
+  const saved = {
+    perspective: 'students',
+    selection: { studentId: 5, offerId: null, teacherId: null },
+    year: 2026,
+  };
+  const stored = () => JSON.parse(window.sessionStorage.getItem(key) ?? 'null') as unknown;
+  window.sessionStorage.setItem(key, JSON.stringify(saved));
+  try {
+    // The year provider starts without a year; the shell remounts the page once it arrives.
+    const first = mountPage();
+    expect(stored()).toEqual(saved);
+    await screen.findByRole('tab', { name: 'TURMA SINTETICA A' });
+    first.unmount();
+    mountPage();
+    const perspectives = await screen.findByRole('tablist', {
+      name: 'Perspectivas de Desempenho',
+    });
+    expect(
+      within(perspectives).getByRole('tab', { name: 'Alunos' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    await screen.findByRole('tab', { name: 'TURMA SINTETICA A' });
+    expect(stored()).toEqual(saved);
+  } finally {
+    window.sessionStorage.removeItem(key);
+  }
 });

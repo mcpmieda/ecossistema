@@ -18,6 +18,7 @@ import {
   readCollectorDirectoryV1,
   type CollectorGrantBindingV1,
 } from './directory-v1';
+import { CollectorAccessErrorV1 } from './access-service-v1';
 import { verifyCollectorPairingV1 } from './pairing-proof-v1';
 import { collectorOpaqueHashV1 } from './pairing-store-v1';
 
@@ -58,25 +59,18 @@ const escaped = (text: string) =>
     /[&<>"']/gu,
     (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!,
   );
-function page(
-  title: string,
-  body: string,
-  status = 200,
-  headers: HeadersInit = {},
-  refreshUrl?: string,
-): Response {
+function page(title: string, body: string, status = 200, headers: HeadersInit = {}): Response {
   const responseHeaders = new Headers(headers);
   responseHeaders.set('Content-Type', 'text/html; charset=utf-8');
   responseHeaders.set('Cache-Control', 'no-store');
   return new Response(
     `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    ${refreshUrl ? `<meta http-equiv="refresh" content="0;url=${escaped(refreshUrl)}">` : ''}
     <title>${escaped(title)} — Ecossistema</title><link rel="stylesheet" href="/frequency-collector/style.css">
     <main><p class="brand">ECOSSISTEMA · COLETOR DE FREQUÊNCIA</p><h1>${escaped(title)}</h1>${body}</main></html>`,
     { status, headers: responseHeaders },
   );
 }
-const style = `:root{font-family:Segoe UI,system-ui,sans-serif;color:#291e23;background:#faf7f8}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box}main{background:white;border:1px solid #e8dce1;border-radius:16px;padding:36px;max-width:480px}h1{font-size:26px}p{line-height:1.6}.brand{color:#8e2841;font-size:11px;font-weight:700;letter-spacing:.1em}form{display:grid;gap:18px}label{display:block;line-height:1.5}button{font:inherit;font-weight:600;border:0;border-radius:24px;padding:14px 18px;background:#a32743;color:white;cursor:pointer}small{display:block;overflow-wrap:anywhere;color:#64545c}a{color:#a32743}.note{padding:14px;background:#faf4f6;border-radius:8px}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #a32743;outline-offset:3px}`;
+const style = `:root{font-family:Segoe UI,system-ui,sans-serif;color:#291e23;background:#faf7f8}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box}main{background:white;border:1px solid #e8dce1;border-radius:16px;padding:36px;max-width:480px}h1{font-size:26px}p{line-height:1.6}.brand{color:#8e2841;font-size:11px;font-weight:700;letter-spacing:.1em}form{display:grid;gap:18px}label{display:block;line-height:1.5}button{font:inherit;font-weight:600;border:0;border-radius:24px;padding:14px 18px;background:#a32743;color:white;cursor:pointer}a{color:#a32743}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #a32743;outline-offset:3px}`;
 
 type CollectorRuntimeReadyV1 = NonNullable<Awaited<ReturnType<typeof createCollectorRuntimeV1>>>;
 type WithdrawalStoreV1 = NonNullable<
@@ -85,6 +79,9 @@ type WithdrawalStoreV1 = NonNullable<
 type SessionV1 = Awaited<ReturnType<typeof requireAuth>>;
 const WITHDRAW_COOKIE = '__Host-collector_withdraw';
 const denied = () => json({ error: 'Collector access denied' }, 403);
+/** A database failure (runtime-v1 guardedV1) asks for a retry; anything else is a refusal. */
+const storageFailed = (error: unknown) =>
+  error instanceof CollectorAccessErrorV1 && error.reason === 'unavailable';
 const notAllowed = () => json({ error: 'Method not allowed' }, 405);
 const foreignOrigin = (request: Request, env: RuntimeEnv) =>
   request.headers.has('Origin') && request.headers.get('Origin') !== env.OFFICIAL_ORIGIN;
@@ -131,8 +128,7 @@ async function withdrawalPage(
     };
   return page(
     'Concluir a saída do coletor',
-    `<p>A chave local já pode ter sido apagada. Esta confirmação retira o acesso deste dispositivo no servidor, sem encerrar sessões de outros módulos.</p>
-    <form method="post" action="/frequency-collector/revoke"><input type="hidden" name="device" value="${device}"><input type="hidden" name="csrf" value="${csrf}">
+    `<form method="post" action="/frequency-collector/revoke"><input type="hidden" name="device" value="${device}"><input type="hidden" name="csrf" value="${csrf}">
     <label><input type="checkbox" name="confirm" value="yes" required> Quero retirar o vínculo deste dispositivo.</label><button type="submit">Retirar vínculo</button></form>`,
     200,
     {
@@ -203,7 +199,8 @@ async function handleWithdrawalV1(
     if (request.method === 'GET') return await withdrawalPage(url, env, withdrawal.store, session);
     if (request.method !== 'POST') return notAllowed();
     return await confirmWithdrawal(request, env, withdrawal.store, session);
-  } catch {
+  } catch (error) {
+    if (storageFailed(error)) return json({ error: 'Collector withdrawal unavailable' }, 503);
     return json({ error: 'Collector withdrawal denied' }, 403);
   } finally {
     await withdrawal.close().catch(() => undefined);
@@ -226,15 +223,40 @@ export async function collectorSignInReturnV1(
   const cookie = readCookie(request, RETURN_COOKIE);
   if (!cookie) return null;
   const value = returnSchema.safeParse(
-    cookie.length < 4096
-      ? await unseal(cookie, env.SESSION_SECRET, 'collector-return').catch(() => null)
-      : null,
+    cookie.length < 4096 ? await unseal(cookie, env.SESSION_SECRET, 'collector-return') : null,
   );
   return {
     location:
       value.success && value.data.exp > now ? connectUrl(env, value.data.id) : env.OFFICIAL_ORIGIN,
     cookie: clearCookie(RETURN_COOKIE),
   };
+}
+
+/** Owner decision D03 (29/11/2026, audit SEG-004): the click authorizes only from the network
+ * (public IP) of the collector that asked for the pairing, so a link sent from elsewhere cannot tie
+ * another computer to the school. Until this instant another network is only logged; from it on,
+ * the page refuses it. Pages keeps no Functions logs (live tail only), so this date holds only after
+ * the real pairing check in docs/infra/COLLECTOR_AUTH_PREPARATION.md. */
+export const COLLECTOR_OTHER_NETWORK_REFUSED_FROM_V1 = Date.parse('2026-12-14T03:00:00Z');
+
+/** The authorization form is only issued here, so this one check also guards the click. */
+async function sameNetworkV1(
+  request: Request,
+  env: RuntimeEnv,
+  view: Record<string, unknown>,
+  now: number,
+): Promise<boolean> {
+  if (view.client_scope === (await pairingScopeV1(request, env))) return true;
+  const refused = now >= COLLECTOR_OTHER_NETWORK_REFUSED_FROM_V1;
+  // No address, scope, pairing or person: only whether the pairing had a network at all.
+  console.warn(
+    JSON.stringify({
+      message: 'collector_pairing_other_network',
+      scoped: typeof view.client_scope === 'string',
+      refused,
+    }),
+  );
+  return !refused;
 }
 
 /** One click (owner decision of 17/11/2026): the person signed in to the Ecossistema confirms the
@@ -278,6 +300,12 @@ async function connectPage(
       <p>Saia do Ecossistema, entre com uma conta da Secretaria e abra o pedido de novo pelo Coletor.</p>`,
       403,
     );
+  if (!(await sameNetworkV1(request, env, view, runtime.directory.now())))
+    return page(
+      'Abra o pedido no computador do Coletor',
+      '<p>Este pedido só pode ser autorizado na mesma rede do Coletor que o abriu. Abra o pedido de novo pelo Coletor, no computador que vai ser autorizado.</p>',
+      403,
+    );
   const csrf = random(),
     cookie = await seal(
       { purpose: 'collector-confirm', id, actor: session.oid, csrf, exp },
@@ -289,20 +317,21 @@ async function connectPage(
     `<p>Você entrou como <strong>${escaped(session.name)}</strong>.</p>
     <p>O Coletor deste computador deve estar mostrando o código <strong>${escaped(String(view.display_code))}</strong>. Autorize somente se foi você quem abriu este pedido no Coletor.</p>
     <form method="post" action="/frequency-collector/connect"><input type="hidden" name="pairing" value="${id}"><input type="hidden" name="csrf" value="${csrf}">
-    <button type="submit">Autorizar este computador</button></form>
-    <p class="note">O acesso vale enquanto a sua conta fizer parte do grupo da Secretaria; isso é conferido a cada cinco minutos. Nenhuma senha é guardada.</p>
-    <small>Chave pública do pedido: ${escaped(String(view.key_thumbprint))}</small>`,
+    <button type="submit">Autorizar este computador</button></form>`,
     200,
     { 'Set-Cookie': secureCookie(CONFIRM_COOKIE, cookie, { maxAge: 600, sameSite: 'Strict' }) },
   );
 }
 
 function connectRefusal(error: unknown): Response {
-  const reason = error instanceof CollectorDirectoryErrorV1 ? error.reason : 'denied';
+  const reason =
+    error instanceof CollectorDirectoryErrorV1 || error instanceof CollectorAccessErrorV1
+      ? error.reason
+      : 'denied';
   if (reason === 'unavailable')
     return page(
       'Não foi possível conferir a sua conta agora',
-      '<p>A consulta à Microsoft falhou. Espere um minuto e abra o pedido de novo pelo Coletor.</p>',
+      '<p>Espere um minuto e abra o pedido de novo pelo Coletor.</p>',
       503,
     );
   if (reason === 'access-denied')
@@ -373,7 +402,7 @@ async function confirmConnect(
       throw new Error('confirmation-denied');
     return page(
       'Computador autorizado',
-      '<p>Volte ao Coletor: ele continua sozinho em alguns segundos. Se não continuar, clique em <strong>Verificar acesso</strong>.</p><p>Nenhuma senha ficou guardada no programa nem no servidor.</p>',
+      '<p>Volte ao Coletor: ele continua sozinho em alguns segundos. Se não continuar, clique em <strong>Verificar acesso</strong>.</p>',
       200,
       { 'Set-Cookie': clearCookie(CONFIRM_COOKIE) },
     );
@@ -390,9 +419,10 @@ async function confirmConnect(
     return connectRefusal(error);
   }
 }
-/** Cloudflare supplies CF-Connecting-IP at the edge; avoid storing raw IP.
- * Do not trust forwarded client headers for authority: the independent
- * global database budget enforces a ceiling even if this one is spoofed. */
+/** Cloudflare's edge writes CF-Connecting-IP (a client cannot set it on Pages); only this keyed
+ * hash is kept, never the address. It limits each network's pairing budget and, by decision D03,
+ * names the network a pairing may be authorized from. The global database budget does not depend
+ * on it. */
 async function pairingScopeV1(request: Request, env: RuntimeEnv): Promise<string> {
   const edgeAddress = request.headers.get('CF-Connecting-IP') ?? '';
   const source = /^[0-9a-fA-F:.]{3,48}$/u.test(edgeAddress) ? edgeAddress.toLowerCase() : 'unknown';
@@ -514,16 +544,16 @@ export async function handleCollectorRequestV1(
     url.pathname === prefixPath('device-status')
   )
     return handleWithdrawalV1(request, url, env, dependencies);
-  // Pairing pages keep the abandoned-pairing cleanup on every request.
-  const pairingRoute =
-    url.pathname.startsWith('/api/frequency-collector/pairings') ||
-    url.pathname === '/frequency-collector/connect';
-  const runtime = await createCollectorRuntimeV1(env, dependencies, { pairingRoute });
+  const runtime = await createCollectorRuntimeV1(env, dependencies);
   if (!runtime)
     return json({ error: 'Collector access unavailable', code: 'ACCESS_NOT_CONFIGURED' }, 503);
   try {
     return await runtimeRoute(request, url, env, runtime);
-  } catch {
+  } catch (error) {
+    if (storageFailed(error))
+      return url.pathname === '/frequency-collector/connect'
+        ? connectRefusal(error)
+        : json({ error: 'Collector access unavailable', code: 'ACCESS_UNAVAILABLE' }, 503);
     return json({ error: 'Collector access denied', code: 'ACCESS_REQUIRED' }, 403);
   } finally {
     await runtime.close().catch(() => undefined);

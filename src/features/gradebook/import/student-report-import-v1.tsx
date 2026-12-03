@@ -13,6 +13,7 @@ import {
 import {
   createReconciliationActivationV1,
   createReconciliationClientV1,
+  reconciliationFailureMessageV1,
   reconciliationMessageV1,
   reconciliationMutationV1,
   type PreparedReconciliationV1,
@@ -221,7 +222,7 @@ export function StudentReportImportV1({
         );
       } catch (cause) {
         if (!current.signal.aborted)
-          setError(cause instanceof Error ? cause.message : 'Não foi possível ler o relatório.');
+          setError(reconciliationFailureMessageV1(cause, 'Não foi possível ler o relatório.'));
       } finally {
         if (!current.signal.aborted) setBusy(false);
       }

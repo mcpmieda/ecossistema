@@ -16,14 +16,15 @@ import { SelfProjectionReaderV1 } from '../../../server/student-portal/publicati
 import { AuthServiceV1 } from '../../../server/student-portal/auth/auth-service-v1';
 import { QrServiceV1 } from '../../../server/student-portal/auth/qr-service-v1';
 import { SessionServiceV1 } from '../../../server/student-portal/auth/session-service-v1';
+import { accountsScopeVersionV1 } from '../../../server/student-portal/admin/common-v1';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
 import {
-  AcademicStudentReaderPostgresV1,
   ACADEMIC_STUDENT_QUERY_V1,
-} from '../../../server/student-portal/academic/academic-reader-v1';
+  readOfficialInTransactionV1,
+  readOfficialV1,
+} from '../academic/live-academic-source-fixture-v1';
 import { ACADEMIC_FIXTURE_SQL_V1 } from '../academic/academic-fixture-v1';
-import { BirthYearServiceV1 } from '../birth-year/legacy-birth-fixture-v1';
-import type { CryptoPortV1 } from '../../../shared/student-portal-contracts/ports-v1';
+import { writeBirthFixtureV1 } from '../smoke/legacy-seed-fixture-v1';
 import { createGradebookImportService } from '../../../server/gradebook/application/import/import-service';
 import { replaceGradebookImportDiagnosticsSnapshotV1 } from '../../../server/gradebook/application/import/import-diagnostics-snapshot-v1';
 import { createYearResetServiceV1 } from '../../../server/gradebook/application/settings/year-reset-v1';
@@ -41,11 +42,12 @@ import {
 } from '../../../server/student-portal/integration/year-reset/proof-v1';
 import { provePortalHyperdriveV1 } from '../../../server/student-portal/runtime/hyperdrive-proof-v1';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { withPortalPersistenceV1 } from '../../../server/student-portal/runtime/database-v1';
+import { withPortalSqlV1 } from '../../../server/student-portal/runtime/database-v1';
 import {
-  createStudentPortalPostgresPersistenceV1,
+  StudentPortalPostgresPersistenceV1,
   type StudentPortalPostgresSqlV1,
 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
+import { initializePolicyDefaultsFixtureV1 } from '../policies/policy-defaults-fixture';
 
 // This suite intentionally requires a fresh, disposable local database.
 const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://missing.invalid');
@@ -70,7 +72,7 @@ const gradebook = asRole('gradebook_app');
 const anonymous = asRole('anon');
 const authenticated = asRole('authenticated');
 const migrator = asRole('portal_migration_admin');
-const persistence = createStudentPortalPostgresPersistenceV1(
+const persistence = new StudentPortalPostgresPersistenceV1(
   portal as unknown as StudentPortalPostgresSqlV1,
 );
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
@@ -252,6 +254,18 @@ beforeAll(async () => {
   );
   await admin.unsafe(
     readFileSync('migrations/student-portal/0035_year_coordination_exists_first_v1.sql', 'utf8'),
+  );
+  await migrator.unsafe(
+    readFileSync('migrations/student-portal/0038_drop_inspect_year_reset_guard_v1.sql', 'utf8'),
+  );
+  await admin.unsafe(
+    readFileSync(
+      'migrations/student-portal/0039_reconciliation_revision_without_reset_v1.sql',
+      'utf8',
+    ),
+  );
+  await migrator.unsafe(
+    readFileSync('migrations/student-portal/0040_drop_unused_indexes_v1.sql', 'utf8'),
   );
   await admin.unsafe(
     readFileSync('migrations/gradebook-simplified/0016_reconciliation_year_reset_v1.sql', 'utf8'),
@@ -449,24 +463,18 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
   });
   it('connects as the dedicated role and commits through the actual postgres.js adapter', async () => {
     expect((await portal`SELECT current_user AS role`)[0]?.role).toBe('student_portal_app');
-    expect(
-      await persistence.transaction((tx) =>
-        tx.insertAccount({
-          id: ACCOUNT,
-          link: { academicYear: 2026, studentId: 1 },
-          state: 'pending-activation',
-          eligibility: 'eligible',
-          blocked: false,
-          version: 0,
-          securityVersion: 0,
-          pinVersion: 0,
-          closedAt: null,
-        }),
-      ),
-    ).toBe('created');
-    expect(
-      await persistence.transaction((tx) => tx.findByLink({ academicYear: 2026, studentId: 1 })),
-    ).toMatchObject({ id: ACCOUNT, version: 0 });
+    await portal.begin(
+      (
+        tx,
+      ) => tx`INSERT INTO student_portal.account(id,academic_year,gradebook_student_id,auth_state,
+        eligibility,blocked,version,security_version,pin_version)
+        VALUES(${ACCOUNT},2026,1,'pending-activation','eligible',false,0,0,0)`,
+    );
+    expect(await persistence.transaction((tx) => tx.findAccount(ACCOUNT))).toMatchObject({
+      id: ACCOUNT,
+      version: 0,
+      link: { academicYear: 2026, studentId: 1 },
+    });
   });
 
   it('rolls back failed work on the real connection', async () => {
@@ -531,17 +539,17 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
         code: '42501',
       });
       await expect(
-        sql`SELECT * FROM student_portal.inspect_year_reset_guard_v1(2026::smallint)`,
+        sql`SELECT student_portal.ensure_year_coordination_v1(2026::smallint)`,
       ).rejects.toMatchObject({ code: '42501' });
     }
   });
 
-  it('grants ADM only the narrow guard and denies Portal table access', async () => {
+  it('drops the unused reset guard and denies ADM the Portal tables', async () => {
     expect(
       (
-        await gradebook`SELECT * FROM student_portal.inspect_year_reset_guard_v1(2026::smallint)`
+        await admin`SELECT to_regprocedure('student_portal.inspect_year_reset_guard_v1(smallint)') AS guard`
       )[0],
-    ).toMatchObject({ linked_count: '1', state: 'portal-linked-accounts' });
+    ).toEqual({ guard: null });
     await expect(gradebook`SELECT * FROM student_portal.account LIMIT 0`).rejects.toMatchObject({
       code: '42501',
     });
@@ -561,8 +569,8 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
     const connection = new URL(target);
     connection.username = 'student_portal_app';
     expect(
-      await withPortalPersistenceV1({ connectionString: connection.toString() }, (port) =>
-        port.transaction((tx) => tx.findAccount(ACCOUNT)),
+      await withPortalSqlV1({ connectionString: connection.toString() }, (sql) =>
+        new StudentPortalPostgresPersistenceV1(sql).transaction((tx) => tx.findAccount(ACCOUNT)),
       ),
     ).toMatchObject({ id: ACCOUNT, blocked: false });
     expect(
@@ -576,7 +584,7 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
   it('refuses a privileged connection before calling the application', async () => {
     let called = false;
     await expect(
-      withPortalPersistenceV1({ connectionString: target.toString() }, async () => {
+      withPortalSqlV1({ connectionString: target.toString() }, async () => {
         called = true;
       }),
     ).rejects.toThrow('student-portal-database-unavailable');
@@ -590,8 +598,10 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
       await held`SELECT id FROM student_portal.account WHERE id=${ACCOUNT} FOR UPDATE`;
       const started = Date.now();
       await expect(
-        withPortalPersistenceV1({ connectionString: connection.toString() }, (port) =>
-          port.transaction((tx) => tx.lockAccounts([ACCOUNT])),
+        withPortalSqlV1({ connectionString: connection.toString() }, (sql) =>
+          new StudentPortalPostgresPersistenceV1(sql).transaction((tx) =>
+            tx.lockAccounts([ACCOUNT]),
+          ),
         ),
       ).rejects.toThrow('student-portal-database-unavailable');
       expect(Date.now() - started).toBeLessThan(5000);
@@ -1367,12 +1377,12 @@ describe('native lifecycle transactions and least privilege', () => {
         await portal`SELECT revoked_at IS NOT NULL AS revoked FROM student_portal.session WHERE token_hash='synthetic-native-707-session'`
       )[0]?.revoked,
     ).toBe(true);
-    const eligibility = new AcademicEligibilityReaderPostgresV1(
-      portal as unknown as StudentPortalPostgresSqlV1,
-    );
-    expect(await eligibility.readCurrent({ academicYear: 2026, studentId: 900020 })).toMatchObject({
-      state: 'exit',
-    });
+    expect(
+      await new AcademicEligibilityReaderPostgresV1().readInTransaction(
+        portal as unknown as StudentPortalPostgresSqlV1,
+        { academicYear: 2026, studentId: 900020 },
+      ),
+    ).toMatchObject({ state: 'exit' });
   });
 
   it('rejects stale closure then commits a tombstone and cannot repopulate the closed identity', async () => {
@@ -1418,7 +1428,9 @@ describe('native policy persistence and concurrency', () => {
   const policy = new PolicyServiceV1(portal as unknown as StudentPortalPostgresSqlV1);
 
   it('persists complete defaults as JSON and serializes competing CAS commands on real connections', async () => {
-    const initialized = await policy.initializeDefaults();
+    const initialized = await initializePolicyDefaultsFixtureV1(
+      portal as unknown as StudentPortalPostgresSqlV1,
+    );
     expect(initialized.settings.version).toBe(1);
     expect(
       (
@@ -1518,132 +1530,8 @@ describe('native policy persistence and concurrency', () => {
   });
 });
 
-describe('historical owner fixture birth CAS and PIN invalidation', () => {
-  const actor = '77777777-7777-4777-8777-777777777777';
-  const unused = () => {
-    throw new Error('synthetic-unused');
-  };
-  const cryptoPort: CryptoPortV1 = {
-    randomToken: unused,
-    hashOpaqueToken: unused,
-    verifySecret: unused,
-    signQr: unused,
-    verifyQr: unused,
-    async deriveVerifier(_secret, pepperVersion) {
-      return {
-        algorithm: 'synthetic-only',
-        parameters: {},
-        salt: crypto.randomUUID(),
-        digest: crypto.randomUUID(),
-        pepperVersion,
-      };
-    },
-  };
-  const birth = new BirthYearServiceV1(
-    admin as unknown as StudentPortalPostgresSqlV1,
-    cryptoPort,
-    1,
-  );
-  let id: string;
-
-  it('serializes competing account/field CAS on two synthetic owner fixture connections', async () => {
-    await admin`INSERT INTO gradebook.aluno(id,ano,nome) VALUES (900022,2026,'SYNTHETIC NATIVE BIRTH STUDENT')`;
-    await admin`INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,900011,3,900022)`;
-    await gradebook`SELECT * FROM student_portal.synchronize_gradebook_profiles_v1()`;
-    id = String(
-      (await portal`SELECT id FROM student_portal.account WHERE gradebook_student_id=900022`)[0]!
-        .id,
-    );
-    const initial = (await birth.readClass(900011)).items.find((item) => item.accountId === id)!;
-    const make = (year: string) => ({
-      contractVersion: 1,
-      operation: 'birth-write',
-      expectedVersion: initial.accountVersion,
-      idempotencyKey: crypto.randomUUID(),
-      item: {
-        action: 'set',
-        accountId: id,
-        expectedVersion: 0,
-        year,
-        confirmation: 'unconfirmed-test',
-      },
-    });
-    const inputs = [make('2001'), make('2002')];
-    const other = new BirthYearServiceV1(
-      asRole(target.username) as unknown as StudentPortalPostgresSqlV1,
-      cryptoPort,
-      1,
-    );
-    const results = await Promise.allSettled([
-      birth.write(actor, inputs[0]),
-      other.write(actor, inputs[1]),
-    ]);
-    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
-    const rejected = results.find((result) => result.status === 'rejected');
-    expect(rejected?.status === 'rejected' && rejected.reason.message).toBe(
-      'student-portal-birth-version-conflict',
-    );
-    const winner = results.findIndex((result) => result.status === 'fulfilled');
-    const won = results[winner]!;
-    expect(await birth.write(actor, inputs[winner])).toEqual(
-      won.status === 'fulfilled' ? won.value : null,
-    );
-    expect(
-      (
-        await portal`SELECT jsonb_typeof(pin_verifier) AS kind,pin_version::integer FROM student_portal.password_credential WHERE account_id=${id}`
-      )[0],
-    ).toMatchObject({ kind: 'object', pin_version: 1 });
-  });
-
-  it('clears the PIN and consumes challenges while preserving active password and sessions', async () => {
-    const verifier = {
-      algorithm: 'synthetic-only',
-      parameters: {},
-      salt: 'synthetic-salt',
-      digest: 'synthetic-password-digest',
-      pepperVersion: 1,
-    };
-    await portal`UPDATE student_portal.account SET auth_state='active' WHERE id=${id}`;
-    await portal`UPDATE student_portal.password_credential SET password_verifier=${portal.json(verifier)} WHERE account_id=${id}`;
-    await portal`INSERT INTO student_portal.auth_challenge(token_hash,account_id,security_version,pin_version,expires_at)
-      VALUES (repeat('b',32),${id},0,1,now()+interval '5 minutes')`;
-    await portal`INSERT INTO student_portal.session(id,account_id,token_hash,security_version,expires_at,persistent)
-      VALUES (gen_random_uuid(),${id},repeat('n',32),0,now()+interval '1 day',true)`;
-    const current = (await birth.readClass(900011)).items.find((item) => item.accountId === id)!;
-    await birth.write(actor, {
-      contractVersion: 1,
-      operation: 'birth-write',
-      expectedVersion: current.accountVersion,
-      idempotencyKey: crypto.randomUUID(),
-      item: { action: 'clear', accountId: id, expectedVersion: current.version },
-    });
-    expect(
-      (
-        await portal`SELECT pin_verifier,password_verifier,pin_version::integer FROM student_portal.password_credential WHERE account_id=${id}`
-      )[0],
-    ).toMatchObject({ pin_verifier: null, password_verifier: verifier, pin_version: 2 });
-    expect(
-      (
-        await portal`SELECT count(*)::integer AS n FROM student_portal.auth_challenge WHERE account_id=${id} AND consumed_at IS NULL`
-      )[0]?.n,
-    ).toBe(0);
-    expect(
-      (
-        await portal`SELECT count(*)::integer AS n FROM student_portal.session WHERE account_id=${id} AND revoked_at IS NULL`
-      )[0]?.n,
-    ).toBe(1);
-    expect(
-      (
-        await portal`SELECT auth_state,security_version::integer FROM student_portal.account WHERE id=${id}`
-      )[0],
-    ).toMatchObject({ auth_state: 'active', security_version: 0 });
-  });
-});
-
 describe('native official academic reader and query plan', () => {
-  const reader = new AcademicStudentReaderPostgresV1(
-    portal as unknown as StudentPortalPostgresSqlV1,
-  );
+  const portalSql = portal as unknown as StudentPortalPostgresSqlV1;
   let revision: string;
   it('reads through only approved views with the production Portal role and preserves source facts', async () => {
     await admin.unsafe(ACADEMIC_FIXTURE_SQL_V1);
@@ -1652,7 +1540,11 @@ describe('native official academic reader and query plan', () => {
         await portal`SELECT academic_generation||':'||academic_counter::text AS revision FROM student_portal.academic_revision WHERE academic_year=2026`
       )[0]!.revision,
     );
-    const result = await reader.readOfficial({ academicYear: 2026, studentId: 910001 }, revision);
+    const result = await readOfficialV1(
+      portalSql,
+      { academicYear: 2026, studentId: 910001 },
+      revision,
+    );
     expect(result!.subjects.map((subject) => subject.label)).toEqual(['PORTUGUES', 'MATEMATICA']);
     expect(result!.subjects[1]!.periods[0]!.final).toMatchObject({
       kind: 'score',
@@ -1666,8 +1558,8 @@ describe('native official academic reader and query plan', () => {
       value: 0,
       meetsMinimum: false,
     });
-    const official = await reader.readOfficialInTransaction(
-      portal as unknown as StudentPortalPostgresSqlV1,
+    const official = await readOfficialInTransactionV1(
+      portalSql,
       { academicYear: 2026, studentId: 910001 },
       revision,
     );
@@ -1681,7 +1573,11 @@ describe('native official academic reader and query plan', () => {
       /PRIVATE TEACHER|ACADEMIC OTHER|officialAnnual|sourceAm|offerId/,
     );
     expect(
-      await reader.readOfficial({ academicYear: 2026, studentId: 910001 }, `${'b'.repeat(32)}:999`),
+      await readOfficialV1(
+        portalSql,
+        { academicYear: 2026, studentId: 910001 },
+        `${'b'.repeat(32)}:999`,
+      ),
     ).toBeNull();
   });
   it('executes a bounded statement plan and rejects a fresh exit even before lifecycle jobs run', async () => {
@@ -1694,7 +1590,7 @@ describe('native official academic reader and query plan', () => {
     expect(report['Execution Time']).toBeLessThan(5000);
     await admin`UPDATE gradebook.vinculo SET situacao=3 WHERE aluno_id=910001`;
     expect(
-      await reader.readOfficial({ academicYear: 2026, studentId: 910001 }, revision),
+      await readOfficialV1(portalSql, { academicYear: 2026, studentId: 910001 }, revision),
     ).toBeNull();
   });
 });
@@ -1713,11 +1609,7 @@ describe('native authentication locks with real scrypt and separate connections'
   const qrService = new QrServiceV1(secondary, cryptography, 1);
   const sessions = new SessionServiceV1(primary, cryptography);
   // Existing credentials are seeded only by the synthetic owner, never a retired runtime writer.
-  const births = new BirthYearServiceV1(
-    admin as unknown as StudentPortalPostgresSqlV1,
-    cryptography,
-    1,
-  );
+  const owner = admin as unknown as StudentPortalPostgresSqlV1;
   let number = 0;
   async function fixture() {
     await openSyntheticSchoolV1(primary);
@@ -1763,19 +1655,7 @@ describe('native authentication locks with real scrypt and separate connections'
       idempotencyKey: crypto.randomUUID(),
       ...extra,
     });
-    await births.write(actor, {
-      contractVersion: 1,
-      operation: 'birth-write',
-      expectedVersion: await version(),
-      idempotencyKey: crypto.randomUUID(),
-      item: {
-        action: 'set',
-        accountId,
-        expectedVersion: 0,
-        year: '2001',
-        confirmation: 'confirmed',
-      },
-    });
+    await writeBirthFixtureV1(owner, cryptography, accountId, '2001');
     const qr = (await qrService.command(actor, await command('qr-issue'))).qr!;
     const challenge = await auth.challenge(
       { contractVersion: 1, qr, pin: '2001' },
@@ -1799,10 +1679,9 @@ describe('native authentication locks with real scrypt and separate connections'
     await auth.activate(first.activate, crypto.randomUUID());
     const initial = await auth.activate(second.activate, crypto.randomUUID());
     if (!('token' in initial)) throw new Error('Synthetic activation failed');
-    const pause = pausedPortalQueryV1(
-      primary,
-      (query) =>
-        query.includes('SELECT id FROM student_portal.account') && query.includes('FOR UPDATE'),
+    // The account lock of the persistence port (lockAccounts), one statement for every account.
+    const pause = pausedPortalQueryV1(primary, (query) =>
+      query.includes('ORDER BY a.id FOR UPDATE OF a'),
     );
     const delayed = new AuthServiceV1(pause.sql, cryptography, 1, { verify: async () => true });
     const pending = delayed.login(
@@ -1883,20 +1762,7 @@ describe('native authentication locks with real scrypt and separate connections'
 
   it('birth correction wins over an outstanding proof while preserving login sessions on a different active account', async () => {
     const pending = await fixture();
-    const birthCommand = {
-      contractVersion: 1,
-      operation: 'birth-write',
-      expectedVersion: await pending.version(),
-      idempotencyKey: crypto.randomUUID(),
-      item: {
-        action: 'set',
-        accountId: pending.accountId,
-        expectedVersion: 1,
-        year: '2002',
-        confirmation: 'confirmed',
-      },
-    };
-    await births.write(actor, birthCommand);
+    await writeBirthFixtureV1(owner, cryptography, pending.accountId, '2002');
     expect(await auth.activate(pending.activate, crypto.randomUUID())).toMatchObject({
       state: 'unauthenticated',
     });
@@ -1908,13 +1774,7 @@ describe('native authentication locks with real scrypt and separate connections'
         { contractVersion: 1, qr: active.qr, password: '482913', keepConnected: false },
         crypto.randomUUID(),
       ),
-      births.write(actor, {
-        contractVersion: 1,
-        operation: 'birth-write',
-        expectedVersion: await active.version(),
-        idempotencyKey: crypto.randomUUID(),
-        item: { action: 'clear', accountId: active.accountId, expectedVersion: 1 },
-      }),
+      writeBirthFixtureV1(owner, cryptography, active.accountId, null),
     ]);
     expect(login).toHaveProperty('token');
     expect(await sessions.read(signed.token, crypto.randomUUID())).toMatchObject({
@@ -1951,7 +1811,7 @@ describe('native authentication locks with real scrypt and separate connections'
       operation: 'sessions-revoke',
       scope: data.scope,
       sessionId,
-      expectedVersion: (await sessions.readRevocationScope(data.scope)).version,
+      expectedVersion: await data.version(),
       confirmed: true,
       idempotencyKey: crypto.randomUUID(),
     });
@@ -1961,12 +1821,11 @@ describe('native authentication locks with real scrypt and separate connections'
       state: 'authenticated',
     });
     const classScope = { kind: 'class', academicYear: 2026, classId: 900011 } as const;
-    const scopeSnapshot = await sessions.readRevocationScope(classScope);
     await sessions.revoke(actor, {
       contractVersion: 1,
       operation: 'sessions-revoke',
       scope: classScope,
-      expectedVersion: scopeSnapshot.version,
+      expectedVersion: await accountsScopeVersionV1(primary),
       confirmed: true,
       idempotencyKey: crypto.randomUUID(),
     });
@@ -2011,12 +1870,12 @@ describe('native administrative facade and atomic batch receipts', () => {
 
   it('executes the accounts SQL under the restricted role and commits one QR batch across competing connections', async () => {
     const accounts = await api.query(context(), {
-      contractVersion: 1,
-      operation: 'accounts',
+      contractVersion: 2,
+      operation: 'accounts-read',
       scope,
       page: { limit: 100 },
     });
-    if (accounts.state !== 'accounts')
+    if (accounts.state !== 'accounts-read')
       throw new Error(`synthetic-native-accounts-${accounts.state}`);
     expect(accounts.items).toHaveLength(2);
     accountIds = accounts.items.map((item) => item.accountId);
@@ -2065,12 +1924,12 @@ describe('native administrative facade and atomic batch receipts', () => {
     });
     expect(births.state).toBe('birth-years');
     const sessions = await api.query(context(), {
-      contractVersion: 1,
-      operation: 'sessions',
+      contractVersion: 2,
+      operation: 'sessions-read',
       scope,
       page: {},
     });
-    expect(sessions.state).toBe('sessions');
+    expect(sessions.state).toBe('sessions-read');
   });
 
   it('keeps timestamp microseconds in scoped audit cursors and exposes raw IP only within retention', async () => {
@@ -2138,7 +1997,7 @@ describe('native administrative facade and atomic batch receipts', () => {
           }),
           api.query(context(), {
             contractVersion: 1,
-            operation: 'accounts',
+            operation: 'birth-years',
             scope,
             page: { limit: 100 },
           }),
@@ -2149,7 +2008,11 @@ describe('native administrative facade and atomic batch receipts', () => {
             page: {},
           }),
         ]);
-        expect(reads.map((read) => read.state)).toEqual(['audit', 'accounts', 'school-calendar']);
+        expect(reads.map((read) => read.state)).toEqual([
+          'audit',
+          'birth-years',
+          'school-calendar',
+        ]);
       } finally {
         await portal.unsafe('RESET lock_timeout');
       }
@@ -2214,7 +2077,7 @@ describe('H audit retention through native restricted PostgreSQL connections', (
       }) as const;
     await Promise.all(
       [portal, other].map((connection, i) =>
-        createStudentPortalPostgresPersistenceV1(
+        new StudentPortalPostgresPersistenceV1(
           withAuditSqlV1(
             connection as unknown as StudentPortalPostgresSqlV1,
             i ? '2001:db8:abcd:1234::1' : '192.0.2.55',
@@ -2240,7 +2103,7 @@ describe('H audit retention through native restricted PostgreSQL connections', (
     ).toBeNull();
     const failed = crypto.randomUUID();
     await expect(
-      createStudentPortalPostgresPersistenceV1(
+      new StudentPortalPostgresPersistenceV1(
         withAuditSqlV1(portal as unknown as StudentPortalPostgresSqlV1, '192.0.2.99'),
       ).transaction(async (tx) => {
         await tx.appendAudit(make(failed));

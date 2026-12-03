@@ -32,9 +32,6 @@ export async function quarantineSyntheticRestoreV1(
     await tx.unsafe(`UPDATE student_portal.account_access_data SET birth_year=NULL,confirmation=NULL,version=version+1,
       updated_at=statement_timestamp() WHERE birth_year IS NOT NULL`);
     await tx.unsafe(
-      "UPDATE student_portal.publication_job SET state='failed',attempts=0,lease_until=NULL,updated_at=statement_timestamp() WHERE state IN ('queued','running')",
-    );
-    await tx.unsafe(
       "UPDATE student_portal.publication SET state='no-data',available_revision=NULL,published_revision=NULL,version=version+1,updated_at=statement_timestamp()",
     );
     await tx.unsafe('DELETE FROM student_portal.operation_receipt');

@@ -155,7 +155,7 @@ it('clears all transaction context, rejects actor mismatch and rolls back the au
 });
 it('binds includeEntities to the cursor and refuses it on non-audit queries', async () => {
   expect(
-    adminQueryV1.safeParse({ ...query(), operation: 'accounts', includeEntities: true }).success,
+    adminQueryV1.safeParse({ ...query(), operation: 'birth-years', includeEntities: true }).success,
   ).toBe(false);
   const now = new Date();
   const token = await cursor.next(query(), actor, now, crypto.randomUUID(), now.toISOString());

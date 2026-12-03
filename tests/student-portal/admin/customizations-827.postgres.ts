@@ -12,17 +12,12 @@ import {
   resetCustomizationFixtureV1,
 } from './customizations-fixture-827';
 import { READ_ACTOR_V2, READ_CLASS_V2, READ_SCHOOL_V2, readContextV2 } from './read-fixture-v2';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
 // No production fallback. Only a disposable, uniquely named database on the test cluster.
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Customization tests require the disposable local portal705_test cluster.');
+const target = portalTestDatabaseUrlV1(
+  'Customization tests require the disposable local portal705_test cluster.',
+);
 const name = 'portal827_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 if (!/^portal827_[a-f0-9]{12}$/u.test(name)) throw new Error('Invalid disposable database name.');
 const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });

@@ -12,14 +12,6 @@ vi.mock('../../../src/features/gradebook/onedrive-sync/onedrive-sync-client-v1')
 
 beforeEach(() => {
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
   vi.mocked(requestOneDriveSyncV1).mockImplementation(async (request) =>
     previewOneDriveSyncV1(JSON.stringify(request)),
   );
@@ -78,14 +70,9 @@ it('shows the links like the reading: header with the last update, then the work
   });
 });
 
-it('recalculation of the cells: off by default, switched on and off, with the audit of each workbook (#1541)', async () => {
+it('recalculation of the cells: always on, with the audit of each workbook (BN-DEC-048)', async () => {
   render(<OneDriveSyncPageV1 />);
-  await screen.findByText('Recalcular células');
-  const section = screen
-    .getByRole('heading', { name: 'Recalcular células' })
-    .closest('section') as HTMLElement;
-  expect(within(section).getByText('Desligado')).toBeTruthy();
-
+  await screen.findByText('Vínculos entre planilhas');
   const list = card('Planilhas com vínculos');
   expect(within(list).getByText(/1204 célula\(s\) recalculada\(s\)/u)).toBeTruthy();
   expect(
@@ -93,16 +80,6 @@ it('recalculation of the cells: off by default, switched on and off, with the au
       'Recálculo: 2 fórmula(s) deixadas como estavam; principal motivo: função TEXT não calculada aqui (1, ex.: 6A1º!K1)',
     ),
   ).toBeTruthy();
-
-  await act(async () => {
-    fireEvent.click(within(section).getByRole('button', { name: /Ligar recálculo/u }));
-  });
-  expect(vi.mocked(requestOneDriveSyncV1)).toHaveBeenCalledWith({ action: 'links-recalc-on' });
-  expect(await within(section).findByText('Ligado (teste)')).toBeTruthy();
-
-  await act(async () => {
-    fireEvent.click(within(section).getByRole('button', { name: /Desligar recálculo/u }));
-  });
-  expect(vi.mocked(requestOneDriveSyncV1)).toHaveBeenCalledWith({ action: 'links-recalc-off' });
-  expect(await within(section).findByText('Desligado')).toBeTruthy();
+  expect(screen.queryByText('Recalcular células')).toBeNull();
+  expect(screen.queryByRole('button', { name: /recálculo/u })).toBeNull();
 });

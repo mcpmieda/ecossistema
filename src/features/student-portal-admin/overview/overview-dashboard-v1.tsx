@@ -13,7 +13,7 @@ import type { AdminReadResponseV2 } from '../../../../shared/student-portal-cont
 import { InfoV1 } from '../shared/info-v1';
 type Counts = Extract<AdminReadResponseV2, { state: 'overview' }>['counts'];
 const stats = [
-  ['accounts', 'Alunos cadastrados', 'accent', Users, 'Total de contas no recorte selecionado.'],
+  ['accounts', 'Alunos cadastrados', 'accent', Users, null],
   [
     'active',
     'Contas ativas',
@@ -21,13 +21,7 @@ const stats = [
     UserCheck,
     'Contas que concluíram o primeiro acesso. Um bloqueio ou calendário fechado ainda pode impedir a entrada.',
   ],
-  [
-    'pendingActivation',
-    'Primeiro acesso pendente',
-    'warning',
-    Clock3,
-    'Contas que ainda precisam concluir o primeiro acesso.',
-  ],
+  ['pendingActivation', 'Primeiro acesso pendente', 'warning', Clock3, null],
   [
     'validSessions',
     'Sessões ativas',
@@ -42,13 +36,7 @@ const stats = [
     ShieldAlert,
     'Contas com bloqueio administrativo. Não inclui bloqueio temporário por tentativas incorretas.',
   ],
-  [
-    'resetRequired',
-    'Senha a redefinir',
-    'warning',
-    KeyRound,
-    'Contas que precisam cadastrar uma nova senha.',
-  ],
+  ['resetRequired', 'Senha a redefinir', 'warning', KeyRound, null],
 ] as const;
 /** Only existing server counts. No synthetic trends, prediction or overlapping pie slices. */
 export function OverviewDashboardV1({ counts }: Readonly<{ counts: Counts }>) {
@@ -62,7 +50,7 @@ export function OverviewDashboardV1({ counts }: Readonly<{ counts: Counts }>) {
               <Card.Content>
                 <div className="pa-stat-top">
                   <span className="pa-stat-label">{label}</span>
-                  <InfoV1 label={`Sobre ${label}`}>{help}</InfoV1>
+                  {help ? <InfoV1 label={`Sobre ${label}`}>{help}</InfoV1> : null}
                 </div>
                 <div className="pa-stat-value">
                   <strong className="pa-stat-number">{counts[key].toLocaleString('pt-BR')}</strong>
@@ -122,10 +110,6 @@ export function OverviewDashboardV1({ counts }: Readonly<{ counts: Counts }>) {
         <Card className="pa-rise">
           <Card.Header className="flex-row justify-between items-center">
             <h3>Cadastro e vínculo</h3>
-            <InfoV1 label="Sobre cadastro e vínculo">
-              Mostra contas que precisam de conferência do vínculo com o cadastro acadêmico. Valores
-              indisponíveis não são tratados como zero.
-            </InfoV1>
           </Card.Header>
           <Card.Content>
             <div className="pa-dashboard-bar-row">

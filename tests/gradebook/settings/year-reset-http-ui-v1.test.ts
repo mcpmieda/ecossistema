@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { createYearResetRequestHandlerV1 } from '../../../server/gradebook/http/year-reset-routes-v1';
 import { requestYearResetV1 } from '../../../src/features/gradebook/settings/year-reset-client-v1';
@@ -10,7 +8,6 @@ import { testEnv } from '../../fixtures';
 import type { RuntimeEnv } from '../../../server/env';
 
 const ACTOR = '11111111-1111-4111-8111-111111111111';
-const source = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
 
 const unavailableDatabase = {
   transaction: async () => {
@@ -87,21 +84,13 @@ describe('year reset V1 HTTP and UI boundary', () => {
     }
   });
 
-  it('is admin-only, no-store and fail-closed behind the PostgreSQL production gate', async () => {
+  it('is admin-only, no-store and fail-closed without the PostgreSQL database', async () => {
     expect((await http(null)).status).toBe(401);
     expect((await http('PROFESSOR')).status).toBe(403);
     const allowed = await http('ADMINISTRADOR');
     expect(allowed.status).toBe(503);
     expect(allowed.headers.get('Cache-Control')).toContain('no-store');
     expect(await allowed.json()).toEqual({ contractVersion: 1, state: 'unavailable' });
-    expect(
-      (
-        await http('ADMINISTRADOR', {
-          RUNTIME_ENVIRONMENT: 'production',
-          GRADEBOOK_PRODUCTION_ENABLED: 'false',
-        })
-      ).status,
-    ).toBe(503);
   });
 
   it('validates requests and responses without trusting malformed network payloads', async () => {
@@ -123,25 +112,5 @@ describe('year reset V1 HTTP and UI boundary', () => {
       requestYearResetV1({ contractVersion: 1, operation: 'preview', year: 2025 }),
     ).resolves.toEqual({ contractVersion: 1, state: 'unavailable' });
     vi.unstubAllGlobals();
-  });
-
-  it('mounts one current settings surface with guarded confirmation and Em curso wording', () => {
-    const shell = source('src/platform/gradebook-workspace-shell.tsx');
-    const notes = source('src/platform/notes-module.ts');
-    const page = source('src/features/gradebook/settings/gradebook-settings-page-v1.tsx');
-    const grid = source('src/features/gradebook/performance/performance-grid-v2.tsx');
-    const functions = source('functions/[[path]].ts');
-    expect(shell).toContain("id: 'settings'");
-    expect(shell).toContain('GradebookSettingsPageV1');
-    expect(notes).toContain("label: 'Configurações'");
-    expect(page).toContain('preview.previewRevision');
-    expect(page).toContain('understandsIrreversible: true');
-    expect(page).toContain('confirmation !== preview.confirmationPhrase');
-    expect(page).toContain('<Checkbox');
-    expect(page).not.toContain('<input');
-    // A student without a Smecel status reads as "Em curso" (statusShort in the grid).
-    expect(grid).toMatch(/student\.status === null\) return 'Em curso'/u);
-    expect(grid).not.toContain('Sem situação');
-    expect(functions).toContain('handleYearResetRequestV1');
   });
 });

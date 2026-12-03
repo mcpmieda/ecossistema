@@ -38,7 +38,7 @@ describe('Visão geral por turma (10/11/2026)', () => {
       expect(classes.reduce((sum, row) => sum + row.counts[key], 0)).toBe(total[key]);
   });
 
-  it('o contrato aceita o resumo com e sem turmas', () => {
+  it('o contrato exige as turmas no resumo', () => {
     const base = {
       contractVersion: 2,
       requestId: '00000000-0000-4000-8000-000000000001',
@@ -48,7 +48,7 @@ describe('Visão geral por turma (10/11/2026)', () => {
       counts: overviewCountsV2(items),
       health: 'normal',
     };
-    expect(adminReadResponseV2.safeParse(base).success).toBe(true);
+    expect(adminReadResponseV2.safeParse(base).success).toBe(false);
     expect(
       adminReadResponseV2.safeParse({ ...base, classes: overviewClassesV2(items) }).success,
     ).toBe(true);

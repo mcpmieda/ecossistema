@@ -7,6 +7,7 @@ import {
 } from '../../../server/gradebook/persistence/postgres/json-record-chunks-v1';
 import { describe, expect, it } from 'vitest';
 import {
+  BUFFERED_IMPORT_SQL_V11,
   createBufferedRelationalImportDatabaseV11,
   type BufferedRelationalImportDatabaseV11,
 } from '../../../server/gradebook/persistence/postgres/relational-import-write-buffer-v11';
@@ -68,25 +69,16 @@ function fakeDatabase(options: { readonly groupedCountDelta?: number } = {}): {
   return { database, executions };
 }
 
-const NOTE_HISTORY = `INSERT INTO gradebook.nota_historico
-  (importacao_id, instrumento_id, aluno_id, valor_anterior, valor_novo)
-  VALUES ($1, $2, $3, $4, $5)`;
-const INSTRUMENT_HISTORY = `INSERT INTO gradebook.instrumento_historico
-  (importacao_id, instrumento_id, maximo_anterior, maximo_novo, descricao_anterior, descricao_nova)
-  VALUES ($1, $2, $3, $4, $5, $6)`;
-const NOTE_INSERT = `INSERT INTO gradebook.nota (instrumento_id, aluno_id, valor) VALUES ($1, $2, $3)`;
-const NOTE_UPDATE = `UPDATE gradebook.nota SET valor = $1 WHERE instrumento_id = $2 AND aluno_id = $3`;
-const NOTE_DELETE = `DELETE FROM gradebook.nota WHERE instrumento_id = $1 AND aluno_id = $2`;
-const CLOSING_HISTORY = `INSERT INTO gradebook.fechamento_historico
-  (importacao_id, oferta_id, aluno_id, campo, valor_anterior, valor_novo, estado_anterior, estado_novo)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`;
-const CLOSING_INSERT = `INSERT INTO gradebook.fechamento
-  (oferta_id, aluno_id, am1_fonte, am2_fonte, am3_fonte, rec1, rec2, rec3, rec_nc_mask, rec_rr_mask, u_fonte)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`;
-const CLOSING_UPDATE = `UPDATE gradebook.fechamento
-  SET am1_fonte = $1, am2_fonte = $2, am3_fonte = $3, rec1 = $4, rec2 = $5, rec3 = $6, rec_nc_mask = $7, rec_rr_mask = $8, u_fonte = $9
-  WHERE oferta_id = $10 AND aluno_id = $11`;
-const CLOSING_DELETE = `DELETE FROM gradebook.fechamento WHERE oferta_id = $1 AND aluno_id = $2`;
+// The writer's own texts: the buffer groups exactly these (audit MAN-034).
+const {
+  noteInsert: NOTE_INSERT,
+  noteUpdate: NOTE_UPDATE,
+  noteDelete: NOTE_DELETE,
+  closingHistory: CLOSING_HISTORY,
+  closingInsert: CLOSING_INSERT,
+  closingUpdate: CLOSING_UPDATE,
+  closingDelete: CLOSING_DELETE,
+} = BUFFERED_IMPORT_SQL_V11;
 
 function groupedExecutions(executions: readonly Execution[]): readonly Execution[] {
   return executions.filter(
@@ -168,20 +160,6 @@ describe('relational import write buffer v11', () => {
     expect(parsedRows(updated)).toEqual([{ instrumento_id: 11, aluno_id: 20, valor: 4_500 }]);
     expect(parsedRows(deleted)).toEqual([{ instrumento_id: 12, aluno_id: 20 }]);
     expect(executions.at(-1)?.kind).toBe('query');
-  });
-
-  it.each([
-    [NOTE_HISTORY, [1, 10, 20, null, 5_000]],
-    [INSTRUMENT_HISTORY, [1, 10, 5_000, 6_000, 'ANTERIOR', 'ATUAL']],
-  ] as const)('rejects retired granular history writes before SQL: %s', async (query, values) => {
-    const { database, executions } = fakeDatabase();
-    const buffered = createBufferedRelationalImportDatabaseV11(database);
-    await expect(
-      buffered.transaction(async (transaction) => {
-        await transaction.executeNative(query, [...values]);
-      }),
-    ).rejects.toThrow('gradebook-import-granular-history-retired');
-    expect(executions).toHaveLength(0);
   });
 
   it('groups fechamento history and final mutations at transaction completion', async () => {
@@ -292,6 +270,24 @@ describe('relational import write buffer v11', () => {
       'gradebook-relational-import-requires-postgres',
     );
   });
+
+  it.each([
+    'INSERT INTO gradebook.fechamento (oferta_id, aluno_id, rec1, am1_fonte, am2_fonte, am3_fonte, rec2, rec3, rec_nc_mask, rec_rr_mask, u_fonte) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
+    'UPDATE gradebook.fechamento SET am1_fonte = $1, rec1 = $2, am2_fonte = $3, am3_fonte = $4, rec2 = $5, rec3 = $6, rec_nc_mask = $7, rec_rr_mask = $8, u_fonte = $9 WHERE oferta_id = $10 AND aluno_id = $11',
+    'INSERT INTO gradebook.fechamento_historico (oferta_id, importacao_id, aluno_id, campo, valor_anterior, valor_novo, estado_anterior, estado_novo) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+  ])(
+    'runs a reordered closing write as written instead of grouping it by position',
+    async (query) => {
+      const { database, executions } = fakeDatabase();
+      const values = query.includes('historico')
+        ? [1, 2, 3, 1, null, 5000, 0, 1]
+        : [1, 2, 3, 4, 5, 6, 7, 8, 0, 0, null];
+      await createBufferedRelationalImportDatabaseV11(database).transaction((tx) =>
+        tx.executeNative(query, values),
+      );
+      expect(executions).toEqual([{ kind: 'execute', query, values }]);
+    },
+  );
 
   it('flushes before an unbuffered whole-instrument deletion and before any native query', async () => {
     const { database, executions } = fakeDatabase();

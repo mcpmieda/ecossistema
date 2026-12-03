@@ -59,7 +59,11 @@ export const reconciliationRequestV1 = z.discriminatedUnion('operation', [
       operation: z.literal('list'),
       cursor: z.string().max(2000).nullable().default(null),
       classId: z.number().int().positive().nullable().default(null),
-      search: z.string().max(200).default(''),
+      search: z
+        .string()
+        .max(200)
+        .refine((value) => !value.includes('\0'), 'Invalid search')
+        .default(''),
       limit: z.number().int().min(1).max(100).default(50),
     })
     .strict(),
@@ -237,109 +241,6 @@ const automaticReportV1 = z
   })
   .strict();
 export type AutomaticReportV1 = z.infer<typeof automaticReportV1>;
-export type ReconciliationContextV1 = {
-  generation: string;
-  revision: number;
-  nameSource: 'relation' | 'report';
-  relationAvailable: boolean;
-};
-export type ReconciliationValidationErrorV1 = {
-  sourceRow: number;
-  name: string;
-  classLabel: string;
-  field: 'birthDate' | 'inep' | 'enrolledAt' | 'transferredAt' | 'class';
-  reason: string;
-};
-export type ReconciliationResponseV1 =
-  | {
-      contractVersion: 1;
-      state: 'ready';
-      operation: 'catalog';
-      context: ReconciliationContextV1;
-      classes: { id: number; label: string; stage: number }[];
-      reportClasses: {
-        id: string;
-        label: string;
-        shift: string;
-        stageLabel: string;
-        classId: number | null;
-        reviewRequired: boolean;
-      }[];
-    }
-  | {
-      contractVersion: 1;
-      state: 'ready';
-      operation: 'pending-count';
-      /** Rows of the pending view (an external row, or a student not reconciled), capped at 51. */
-      pending: number;
-    }
-  | {
-      contractVersion: 1;
-      state: 'ready';
-      operation: 'automatic-report';
-      /** The Coletor's last automatic report and what it left to confer (attendance 0015). */
-      report: AutomaticReportV1 | null;
-    }
-  | {
-      contractVersion: 1;
-      state: 'ready';
-      operation: 'list';
-      context: ReconciliationContextV1;
-      items: ReconciliationListItemV1[];
-      nextCursor: string | null;
-    }
-  | {
-      contractVersion: 1;
-      state: 'ready';
-      operation: 'prepare' | 'activate-pending';
-      context: ReconciliationContextV1;
-      batchId: string;
-      batchState: 'awaiting_relation' | 'review_required' | 'preparing';
-      expiresAt: string;
-      differences: string[];
-      counts: { rows: number; linked: number; pending: number };
-      credentialsReady: boolean;
-    }
-  | { contractVersion: 1; state: 'ready'; operation: 'stage'; ready: boolean; remaining: number }
-  | {
-      contractVersion: 1;
-      state: 'ready';
-      operation: 'detail';
-      context: ReconciliationContextV1;
-      selectedObservationId: string | null;
-      sources: {
-        id: string;
-        name: string;
-        birthDate: string;
-        filiation1: string | null;
-        inep: string | null;
-        classLabel: string;
-        studentUid: string | null;
-        version: number;
-        observationId: string;
-        decisionId: string | null;
-        reviewRequired: boolean;
-      }[];
-      candidates: { studentUid: string; name: string; classLabel: string }[];
-      history: { id: string; action: string; at: string; reason: string; version: number }[];
-      /** A student (asked by studentUid) with no data anywhere: "Excluir aluno lançado por engano". */
-      removable?: boolean;
-    }
-  | {
-      contractVersion: 1;
-      state: 'committed';
-      context: ReconciliationContextV1;
-      operationId: string;
-      /** After "remove-student": whether the Portal closed the student's account. */
-      accountClosed?: boolean;
-    }
-  | { contractVersion: 1; state: 'validation-failed'; errors: ReconciliationValidationErrorV1[] }
-  | {
-      contractVersion: 1;
-      state: 'conflict' | 'invalid-request' | 'not-authorized' | 'unavailable' | 'expired';
-      reason?: string;
-    };
-
 const reconciliationContextV1 = z
   .object({
     generation: z.uuid(),
@@ -348,7 +249,18 @@ const reconciliationContextV1 = z
     relationAvailable: z.boolean(),
   })
   .strict();
-export const reconciliationResponseV1: z.ZodType<ReconciliationResponseV1> = z.union([
+export type ReconciliationContextV1 = z.infer<typeof reconciliationContextV1>;
+const reconciliationValidationErrorV1 = z
+  .object({
+    sourceRow: z.number().int(),
+    name: z.string(),
+    classLabel: z.string(),
+    field: z.enum(['birthDate', 'inep', 'enrolledAt', 'transferredAt', 'class']),
+    reason: z.string(),
+  })
+  .strict();
+export type ReconciliationValidationErrorV1 = z.infer<typeof reconciliationValidationErrorV1>;
+export const reconciliationResponseV1 = z.union([
   z
     .object({
       contractVersion: z.literal(1),
@@ -383,6 +295,7 @@ export const reconciliationResponseV1: z.ZodType<ReconciliationResponseV1> = z.u
       contractVersion: z.literal(1),
       state: z.literal('ready'),
       operation: z.literal('pending-count'),
+      /** Rows of the pending view (an external row, or a student not reconciled), capped at 51. */
       pending: z
         .number()
         .int()
@@ -395,6 +308,7 @@ export const reconciliationResponseV1: z.ZodType<ReconciliationResponseV1> = z.u
       contractVersion: z.literal(1),
       state: z.literal('ready'),
       operation: z.literal('automatic-report'),
+      /** The Coletor's last automatic report and what it left to confer (attendance 0015). */
       report: automaticReportV1.nullable(),
     })
     .strict(),
@@ -469,6 +383,7 @@ export const reconciliationResponseV1: z.ZodType<ReconciliationResponseV1> = z.u
           })
           .strict(),
       ),
+      /** A student (asked by studentUid) with no data anywhere: "Excluir aluno lançado por engano". */
       removable: z.boolean().optional(),
     })
     .strict(),
@@ -478,6 +393,7 @@ export const reconciliationResponseV1: z.ZodType<ReconciliationResponseV1> = z.u
       state: z.literal('committed'),
       context: reconciliationContextV1,
       operationId: z.string(),
+      /** After "remove-student": whether the Portal closed the student's account. */
       accountClosed: z.boolean().optional(),
     })
     .strict(),
@@ -485,17 +401,7 @@ export const reconciliationResponseV1: z.ZodType<ReconciliationResponseV1> = z.u
     .object({
       contractVersion: z.literal(1),
       state: z.literal('validation-failed'),
-      errors: z.array(
-        z
-          .object({
-            sourceRow: z.number().int(),
-            name: z.string(),
-            classLabel: z.string(),
-            field: z.enum(['birthDate', 'inep', 'enrolledAt', 'transferredAt', 'class']),
-            reason: z.string(),
-          })
-          .strict(),
-      ),
+      errors: z.array(reconciliationValidationErrorV1),
     })
     .strict(),
   z
@@ -506,6 +412,7 @@ export const reconciliationResponseV1: z.ZodType<ReconciliationResponseV1> = z.u
     })
     .strict(),
 ]);
+export type ReconciliationResponseV1 = z.infer<typeof reconciliationResponseV1>;
 
 /** Internal consumer: a UID is returned only for an unambiguous central decision. */
 export type ReconciliationSourceEvidenceV1 = {

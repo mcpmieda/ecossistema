@@ -55,13 +55,11 @@ describe('A21: a wrong address opens the app page "Página não encontrada"', ()
     expect(response.headers.get('Location')).toBe('/access?from=whatsapp');
   });
 
-  it('keeps API, assets and non-navigation misses as before', async () => {
+  it('keeps API and non-navigation misses as before', async () => {
     expect((await open('/robots.txt')).response.headers.get('Content-Type')).toContain(
       'application/json',
     );
     expect((await open('/api/student/nada', navigation())).response.status).not.toBe(200);
-    const asset = await open('/assets/nada-Ab12.js', navigation());
-    expect(asset.response.headers.get('Content-Type')).toContain('application/json');
     const post = await open('/acesso', {
       method: 'POST',
       headers: { 'Sec-Fetch-Dest': 'document' },

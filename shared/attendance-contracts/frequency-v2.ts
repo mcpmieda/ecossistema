@@ -336,10 +336,9 @@ export const frequencyRequestV2 = z.discriminatedUnion('operation', [
       rosterComplete: z.boolean(),
       records,
       /**
-       * `pending`: the day's positions the Smecel shows as FP ("frequência pendente", since
-       * 18/11/2026: the teacher has not marked presence or absence yet), a part of `slots`. Sent
-       * only when there is one. On the day itself they are "a confirmar"; once it is over, a
-       * lesson without absence (pendingTodayV2).
+       * `pending`: the day's positions the Smecel showed as FP ("frequência pendente", 18/11 to
+       * 29/11/2026), a part of `slots`, sent only when there is one. Kept as read; the Portal
+       * counts them as any lesson of a day already over (frequencyCountV2).
        */
       coverage: z
         .array(
@@ -484,14 +483,6 @@ export const frequencyRequestV2 = z.discriminatedUnion('operation', [
       reason: z.string().trim().min(1).max(500),
     })
     .strict(),
-  z
-    .object({
-      operation: z.literal('monthly-summary'),
-      ...read,
-      studentUid: uid,
-      month: z.string().regex(/^2026-(0[1-9]|1[0-2])$/u),
-    })
-    .strict(),
 ]);
 export type FrequencyRequestV2 = z.infer<typeof frequencyRequestV2>;
 export type FrequencyCollectionV2 = Extract<FrequencyRequestV2, { operation: 'collect' }>;
@@ -572,7 +563,8 @@ export type FrequencyStatusV2 = {
     /** The computer chosen in the ADM to send the frequency; null = whichever asks first. */
     preferredDeviceId?: string | null;
   };
-  /** The last automatic student report (attendance 0015), or null before the first one. */
+  /** The last automatic student report (attendance 0015), or null before the first one; sent only
+   * to the Coletor (the ADM reads the left-out rows in the Conciliação). */
   studentReport?: FrequencyStudentReportStateV2 | null;
   lease: { deviceId: string; expiresAt: string; fencingToken: number } | null;
   classes: FrequencyClassV2[];
@@ -628,28 +620,27 @@ export type FrequencyFailureEntryV2 = {
  * One school day of the student in the Smecel diary: the lesson positions that existed that day
  * (a point, an X or a justified mark), so 5- or 6-lesson days, weekends,
  * holidays and days outside the enrolment need no configuration. `complete`: the collector read
- * every position of the day. `pending`: positions still FP in the Smecel (the teacher has not marked
- * them yet), "a confirmar" on the day itself (pendingTodayV2); absent when there is none.
+ * every position of the day. One item per date and shift in an answer, positions in order
+ * (withLessonDaysV2 merges the records).
  */
-export type FrequencyDayV2 = {
-  date: string;
-  shift: string;
-  slots: number[];
-  complete: boolean;
-  pending?: number[];
-};
+export type FrequencyDayV2 = { date: string; shift: string; slots: number[]; complete: boolean };
+/**
+ * The month's totals, `observedAt`/`receivedAt` and each mark's `classLabels` have no reader in the
+ * Portal: optional so a client that does not need them is published before the server stops sending
+ * them (auditoria 2026-11-25, ENX-185).
+ */
 export type FrequencySummaryV2 = {
   contractVersion: 2;
   state: 'ready';
   month: string;
-  absences: number | null;
-  justified: number | null;
-  denominator: number | null;
-  percentage: number | null;
-  coverage: 'reliable' | 'incomplete' | 'unavailable';
-  observedAt: string | null;
-  receivedAt: string | null;
-  marks: { date: string; slot: number; shift: string; mark: 'X' | 'J'; classLabels: string[] }[];
+  absences?: number | null;
+  justified?: number | null;
+  denominator?: number | null;
+  percentage?: number | null;
+  coverage?: 'reliable' | 'incomplete' | 'unavailable';
+  observedAt?: string | null;
+  receivedAt?: string | null;
+  marks: { date: string; slot: number; shift: string; mark: 'X' | 'J'; classLabels?: string[] }[];
   conflicts: number;
   /** Lesson days of the month; absent from a server before the Smecel lesson days. */
   days?: FrequencyDayV2[];
@@ -671,7 +662,8 @@ export type FrequencyYearSummaryV2 = {
   state: 'ready';
   academicYear: 2026;
   today: string;
-  year: { lessons: number; absences: number } | null;
+  /** No reader in the Portal: optional before the server stops sending it (ENX-185). */
+  year?: { lessons: number; absences: number } | null;
   lastReadAt: string | null;
   months: FrequencySummaryV2[];
   /** The school's calendar marked in the ADM (null before it is): the countdown to the year's end. */
@@ -715,54 +707,39 @@ export type FrequencyYearSummaryV2 = {
  */
 type FrequencyCountV2 = { lessons: number; absences: number; justified: number; reliable: boolean };
 /**
- * Whether a lesson day counts: a day already over, or today once it was read in full. Since the
- * Smecel's FP (18/11/2026) the teacher marks presence as well as absence during the lesson, and a
- * lesson not marked yet is FP (`pending`), so today's marked lessons are final at once.
- */
-export const countedDayV2 = (day: Pick<FrequencyDayV2, 'date' | 'complete'>, today: string) =>
-  day.date < today || (day.date === today && day.complete);
-/**
- * The day's FP positions that are still "a confirmar": only today's (owner decision 19/11/2026).
- * During the day an FP may be a lesson still to come or one the teacher is about to mark. Once the
- * day is over it is a lesson without absence, as the Smecel showed it before its FP: the students
- * were dismissed, the whole day had no roll call, or the teacher did not mark it (an X marked later
- * still arrives with the next reading).
- */
-export const pendingTodayV2 = (day: Pick<FrequencyDayV2, 'date' | 'pending'>, today: string) =>
-  day.date >= today ? (day.pending ?? []) : [];
-/**
- * A month's counts: lessons are the positions of the days that count (countedDayV2) except the
- * ones still "a confirmar" (pendingTodayV2: today's FP, neither a presence nor an absence until
- * the teacher marks them), absences their X marks, a J is not taken off. Reliable when every day
- * already over was read in full, no conflict is open and every mark counted has its lesson. A
- * pending lesson never makes the month unknown. The server's totals and the Portal agree on it.
+ * A month's counts: lessons are the positions of the days already over (TODAY never counts: the
+ * Smecel shows every lesson present until the teacher marks an absence, so its roll call may still
+ * be under way), absences their X marks, a J is not taken off. Reliable when every one of those
+ * days was read in full, no conflict is open and every mark of them has its lesson day. The
+ * server's totals and the Portal agree on it.
  */
 export function frequencyCountV2(
   summary: Pick<FrequencySummaryV2, 'marks' | 'conflicts' | 'days'>,
   today: string,
 ): FrequencyCountV2 {
-  const days = summary.days ?? [];
-  const counted = days.filter((day) => countedDayV2(day, today));
-  const countedShifts = new Set(counted.map((day) => `${day.date}|${day.shift}`));
+  const days = (summary.days ?? []).filter((day) => day.date < today);
   const lessons = new Set(
-    counted.flatMap((day) =>
-      day.slots
-        .filter((slot) => !pendingTodayV2(day, today).includes(slot))
-        .map((slot) => `${day.date}|${day.shift}:${slot}`),
-    ),
+    days.flatMap((day) => day.slots.map((slot) => `${day.date}|${day.shift}:${slot}`)),
   );
-  const marks = summary.marks.filter(
-    (mark) => mark.date < today || countedShifts.has(`${mark.date}|${mark.shift}`),
-  );
+  const marks = summary.marks.filter((mark) => mark.date < today);
   return {
     lessons: lessons.size,
     absences: marks.filter((mark) => mark.mark === 'X').length,
     justified: marks.filter((mark) => mark.mark === 'J').length,
     reliable:
       summary.conflicts === 0 &&
-      days.every((day) => day.date >= today || day.complete) &&
+      days.every((day) => day.complete) &&
       marks.every((mark) => lessons.has(`${mark.date}|${mark.shift}:${mark.slot}`)),
   };
+}
+
+/** Presence of a month's counts in percent with one decimal; null while unknown or without lessons. */
+export function frequencyPercentageV2(
+  count: Pick<FrequencyCountV2, 'lessons' | 'absences' | 'reliable'>,
+): number | null {
+  return count.reliable && count.lessons
+    ? Math.round(((count.lessons - count.absences) / count.lessons) * 1000) / 10
+    : null;
 }
 
 /** Same UTF-8 bytes in Python and JS; no locale-sensitive key ordering. */

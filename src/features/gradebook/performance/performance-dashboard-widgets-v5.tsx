@@ -17,17 +17,17 @@ import {
 import type { PerformanceDashboardV5 } from '../../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
 import {
   dashboardAnalysisV5,
+  PERFORMANCE_RANKING_PLACES_V5,
   rankingPlacesV5,
 } from '../../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
 import { gradeText, subjectText } from './performance-display-v2';
+import { analyticsPercentV6 as percent } from './analytics-format-v6';
 import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
 
 export type PerformanceDashboardSelectionV5 =
   | { readonly kind: 'column'; readonly key: string; readonly bucket: 'above' | 'below' }
   | { readonly kind: 'group'; readonly group: 'allAtOrAbove' | 'withBelow' | 'pending' }
   | null;
-
-const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
 function KpiCard({
   icon,
@@ -129,7 +129,7 @@ function PerformanceKpisV5({
       />
       <KpiCard
         icon={<CheckCircle2 size={20} />}
-        value={`${number.format(completePercent)}%`}
+        value={percent(completePercent)}
         label="completos"
         detail={`${analysis.matrix.statistics.completeCells} de ${analysis.matrix.statistics.consideredCells} leituras`}
         tone="success"
@@ -177,16 +177,14 @@ function shortSubjectsV5(texts: readonly string[]): string[] {
   });
 }
 
-/** The change of one bar since the trimester before, over its number, in the colour of the bar. */
+/** The change of one bar since the trimester before, over its number: blue up, red down. */
 function DeltaV5({
   now,
   before,
-  bucket,
   period,
 }: {
   readonly now: number;
   readonly before: number | undefined;
-  readonly bucket: 'above' | 'below';
   readonly period: number;
 }) {
   if (before === undefined) return null;
@@ -196,7 +194,7 @@ function DeltaV5({
   else if (change < 0) direction = 'down';
   return (
     <span
-      className={`performance-delta performance-delta--${bucket}`}
+      className="performance-delta"
       data-change={direction}
       title={`${change > 0 ? '+' : ''}${change} em relação ao ${period}º trimestre`}
     >
@@ -317,7 +315,7 @@ function ComponentBarsV5({
           </header>
           <div className="performance-bars__student-groups">
             <section
-              className={`performance-bars__student-group performance-bars__student-group--${selectedBucket}`}
+              className="performance-bars__student-group"
               aria-label={`${selectedStudents.length} estudante(s) ${bucketText}`}
             >
               {selectedStudents.length > 0 ? (
@@ -400,12 +398,7 @@ function ComponentBarsV5({
                       >
                         <span>
                           {previousPeriod !== null ? (
-                            <DeltaV5
-                              now={count}
-                              before={priorCount}
-                              bucket={bucket}
-                              period={previousPeriod}
-                            />
+                            <DeltaV5 now={count} before={priorCount} period={previousPeriod} />
                           ) : null}
                           {count}
                         </span>
@@ -517,7 +510,7 @@ function ClassPanoramaV5({
             </Button>
             <span className="performance-bars__detail-title" data-bucket="above">
               <Chip size="sm" variant="soft" color="accent">
-                Top 10
+                {`Top ${PERFORMANCE_RANKING_PLACES_V5}`}
               </Chip>
             </span>
           </header>
@@ -603,7 +596,7 @@ function ClassPanoramaV5({
         <button
           type="button"
           className="performance-ranking__open"
-          aria-label="Classificação da turma: 10 maiores somatórios"
+          aria-label={`Classificação da turma: ${PERFORMANCE_RANKING_PLACES_V5} maiores somatórios`}
           onClick={() => {
             setBack(false);
             setRankingOpen(true);
@@ -611,7 +604,7 @@ function ClassPanoramaV5({
         >
           <span className="flex items-center gap-1.5">
             <Chip size="sm" variant="soft" color="accent">
-              Top 10
+              {`Top ${PERFORMANCE_RANKING_PLACES_V5}`}
             </Chip>
             <ChevronRight className="text-muted" size={15} />
           </span>
@@ -627,7 +620,7 @@ function ClassPanoramaV5({
           }}
         >
           <div className="performance-donut__center">
-            <strong>{number.format(good)}%</strong>
+            <strong>{percent(good)}</strong>
             <span>
               {stats.allAtOrAbove} de {stats.eligible}
             </span>
@@ -667,12 +660,7 @@ function ClassPanoramaV5({
                 <i className={`performance-legend performance-legend--${tone}`} />
                 <strong>{String(stats[group]).padStart(2, '0')}</strong>
                 {before && previousPeriod !== null ? (
-                  <DeltaV5
-                    now={stats[group]}
-                    before={before[group]}
-                    bucket={tone === 'below' ? 'below' : 'above'}
-                    period={previousPeriod}
-                  />
+                  <DeltaV5 now={stats[group]} before={before[group]} period={previousPeriod} />
                 ) : null}
               </button>
             ))}

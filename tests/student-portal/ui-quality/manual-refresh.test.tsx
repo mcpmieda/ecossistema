@@ -4,8 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { StudentPortalApp } from '../../../src/student-portal/app';
 import { clientFixtureV1, SESSION } from '../ui/auth/fixtures-v1';
-import { SYNTHETIC_SELF_V1 } from '../../../shared/student-portal-contracts/fixtures-v1';
-import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
+import { SYNTHETIC_SELF_V1 } from '../fixtures/contracts-fixtures-v1';
 
 function resourceUrl(input: Parameters<typeof fetch>[0]): URL {
   return new URL(
@@ -15,7 +14,6 @@ function resourceUrl(input: Parameters<typeof fetch>[0]): URL {
 }
 
 beforeEach(() => {
-  setupOperationsDomV1();
   // The page on screen is kept in history.state (a reload stays on it): start every case on Notas.
   window.history.replaceState(null, '');
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');

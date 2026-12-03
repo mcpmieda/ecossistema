@@ -21,27 +21,20 @@ const bootstrap = () => ({
   operation: 'bootstrap',
   years: [year, { year: 2025, minimumApprovalMilli: 60000, maxCouncilComponents: 2 }],
 });
-const entity: WorkspaceLinkV2 = { kind: 'student', id: 1, label: 'ALUNO SINTETICO' };
-const search = (label = 'ALUNO SINTETICO', nextOffset: number | null = null) => ({
+const entity: WorkspaceLinkV2 = { kind: 'class-group', id: 1, label: 'A1' };
+const search = (label = 'A1', nextOffset: number | null = null) => ({
   contractVersion: 2,
   state: 'ready',
   operation: 'search',
   context: year,
-  items: [{ entity: { ...entity, label }, description: 'A1 · Nº 1' }],
+  items: [{ entity: { ...entity, label }, description: 'TURMA SINTETICA' }],
   nextOffset,
 });
-const detail = {
-  contractVersion: 2,
-  state: 'ready',
-  operation: 'center',
-  context: year,
-  center: { entity, classInfo: null, bindings: [], offers: [], nextOffset: null },
-};
 const searchRequest: Extract<OperationalWorkspaceRequestV2, { operation: 'search' }> = {
   contractVersion: 2,
   operation: 'search',
   year: 2026,
-  kind: 'student',
+  kind: 'class-group',
   query: '',
   offset: 0,
   limit: 100,
@@ -150,28 +143,16 @@ describe('V2 transport rejects invalid, stale-context and false-success response
       state: 'unavailable',
     });
   });
-  it('keeps center reads compatible without the retired UI', async () => {
-    fetchMock.mockResolvedValueOnce(reply(detail));
-    expect(
-      await requestOperationalWorkspaceV2({
-        contractVersion: 2,
-        operation: 'center',
-        year: 2026,
-        kind: 'student',
-        id: 1,
-        offset: 0,
-        limit: 100,
-      }),
-    ).toMatchObject({ state: 'ready', operation: 'center', center: { entity } });
-  });
   it('keeps class catalog search available for the student administration panel', async () => {
     const classEntity = { kind: 'class-group', id: 10, label: 'TURMA SINTETICA' };
     fetchMock.mockResolvedValueOnce(
       reply({ ...search(), items: [{ entity: classEntity, description: null }] }),
     );
-    expect(
-      await requestOperationalWorkspaceV2({ ...searchRequest, kind: 'class-group' }),
-    ).toMatchObject({ state: 'ready', operation: 'search', items: [{ entity: classEntity }] });
+    expect(await requestOperationalWorkspaceV2(searchRequest)).toMatchObject({
+      state: 'ready',
+      operation: 'search',
+      items: [{ entity: classEntity }],
+    });
   });
   it('rejects a failing HTTP status even when the response claims success', async () => {
     fetchMock.mockResolvedValueOnce(reply(search(), 500));

@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { onRequest } from '../functions/_middleware';
 import {
+  ADMIN_OPERATION_ROUTES_V1,
   classifyAdminOperationV1,
   guardAdminOperationV1,
 } from '../server/http/admin-rate-limit-v1';
@@ -107,13 +108,6 @@ describe('Pages ADM quota boundary', () => {
     const req = await request('/api/gradebook/year-reset', 'POST', { synthetic: 'x'.repeat(3000) });
     expect((await guardAdminOperationV1(req, environment()))?.status).toBe(413);
   });
-  it('preserves the existing 96000-byte audit payload limit', async () => {
-    const req = await request('/api/gradebook/audit-treatment', 'POST', {
-      operation: 'record',
-      synthetic: 'x'.repeat(20000),
-    });
-    expect(await guardAdminOperationV1(req, environment())).toBeNull();
-  });
   it.each([
     '',
     `${SESSION_COOKIE}=x; ${SESSION_COOKIE}=y`,
@@ -135,6 +129,26 @@ describe('Pages ADM quota boundary', () => {
         ?.status,
     ).toBe(405);
     expect(limitOperation).not.toHaveBeenCalled();
+  });
+  it('serves each path only as written: the other spellings Pages routes to it are refused', async () => {
+    for (const [path, { methods }] of Object.entries(ADMIN_OPERATION_ROUTES_V1)) {
+      const method = methods.at(-1)!;
+      const body = method === 'GET' ? undefined : {};
+      const limitOperation = vi.fn(async () => null);
+      expect(
+        await guardAdminOperationV1(await request(path, method, body), environment(limitOperation)),
+      ).toBeNull();
+      for (const variant of [`${path}/`, path.toUpperCase()])
+        expect(
+          (
+            await guardAdminOperationV1(
+              await request(variant, method, body),
+              environment(limitOperation),
+            )
+          )?.status,
+        ).toBe(404);
+      expect(limitOperation).toHaveBeenCalledTimes(1);
+    }
   });
   it('does not duplicate Worker quotas or prevent independent cookie-only ADM logout', async () => {
     const limitOperation = vi.fn(async () => limited);
@@ -231,6 +245,12 @@ describe('Pages ADM quota boundary', () => {
     expect(classifyAdminOperationV1('/api/gradebook/import-diagnostics', 'POST', {})).toBe(
       'import',
     );
+    expect(
+      classifyAdminOperationV1('/api/gradebook/frequency/v2', 'POST', { operation: 'status' }),
+    ).toBe('read');
+    expect(
+      classifyAdminOperationV1('/api/gradebook/frequency/v2', 'POST', { operation: 'set-paused' }),
+    ).toBe('write');
   });
 });
 

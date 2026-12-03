@@ -24,8 +24,6 @@ export const QR_ACCESS_CARD_PDF_LAYOUT_V1 = {
   pageHeight: QR_LAYOUT_V1.pageHeight,
   cardWidth: ((59 * QR_ACCESS_CARD_ART_V1.width) / QR_ACCESS_CARD_ART_V1.height) * ptPerMm,
   cardHeight: 59 * ptPerMm,
-  columnGap: 0,
-  rowGap: 0,
   columns: 2,
   rows: 4,
   rulerLength: 50 * ptPerMm,
@@ -64,15 +62,15 @@ const defaultDependencies: CardPdfDependenciesV1 = {
 /** Grid origin (PDF coordinates, bottom-left) centred on the page, away from printer margins. */
 export function qrAccessCardSlotV1(slot: number) {
   const layout = QR_ACCESS_CARD_PDF_LAYOUT_V1;
-  const gridWidth = layout.columns * layout.cardWidth + (layout.columns - 1) * layout.columnGap;
-  const gridHeight = layout.rows * layout.cardHeight + (layout.rows - 1) * layout.rowGap;
+  const gridWidth = layout.columns * layout.cardWidth;
+  const gridHeight = layout.rows * layout.cardHeight;
   const left = (layout.pageWidth - gridWidth) / 2;
   const top = layout.pageHeight - (layout.pageHeight - gridHeight) / 2;
   const column = slot % layout.columns;
   const row = Math.floor(slot / layout.columns);
   return {
-    x: left + column * (layout.cardWidth + layout.columnGap),
-    y: top - layout.cardHeight - row * (layout.cardHeight + layout.rowGap),
+    x: left + column * layout.cardWidth,
+    y: top - (row + 1) * layout.cardHeight,
   };
 }
 

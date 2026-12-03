@@ -3,12 +3,15 @@ import {
   adminCommandV1,
   type AdminCommandV1,
 } from '../../../shared/student-portal-contracts/admin-v1';
-import type {
-  StudentPortalPostgresQueryV1,
-  StudentPortalPostgresSqlV1,
+import {
+  receiptExpiresAtV1,
+  replayReceiptV1,
+  type StudentPortalPostgresQueryV1,
+  type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
 import { authNowV1, authTransactionV1 } from '../auth/transaction-v1';
 import { accountsScopeVersionV1, adminDigestV1 } from './common-v1';
+import { schoolFieldCountValidV1 } from '../policies/policy-service-v1';
 
 const count = z.coerce.number().int().nonnegative().safe();
 
@@ -66,17 +69,16 @@ export async function startPopulationV1(
     const now = await authNowV1(tx);
     const digest = adminDigestV1(command);
     const receiptActor = `population:${actor}`;
-    const receipt = await store.readIdempotency(command.idempotencyKey, receiptActor);
-    if (receipt && Date.parse(receipt.expiresAt) > now.getTime()) {
-      if (receipt.requestDigest !== digest)
-        throw new Error('student-portal-population-idempotency-conflict');
-      return { operationId: receipt.operationId, version: receipt.version };
-    }
-    if (receipt)
-      await tx.unsafe(
-        'DELETE FROM student_portal.operation_receipt WHERE idempotency_key=$1 AND actor_id=$2',
-        [command.idempotencyKey, receiptActor],
-      );
+    const replay = await replayReceiptV1(
+      tx,
+      store,
+      command.idempotencyKey,
+      receiptActor,
+      digest,
+      now,
+      'student-portal-population-idempotency-conflict',
+    );
+    if (replay) return replay;
     const before = await readPopulationV1(tx);
     if (before.version !== command.expectedVersion)
       throw new Error('student-portal-population-version-conflict');
@@ -91,12 +93,8 @@ export async function startPopulationV1(
       const advanced =
         await tx.unsafe(`UPDATE student_portal.setting SET version=version+1,updated_at=statement_timestamp()
         WHERE scope_key='school:2026' RETURNING field_key`);
-      // 7 school fields before migration 0020, 9 after it.
-      if (advanced.length < 7 || advanced.length > 9)
+      if (!schoolFieldCountValidV1(advanced.length))
         throw new Error('student-portal-policy-defaults-unavailable');
-      await tx.unsafe(
-        "UPDATE student_portal.publication_job SET state='failed',lease_until=NULL,updated_at=statement_timestamp() WHERE state IN ('queued','running')",
-      );
     }
     const synchronized = await tx.unsafe(
       'SELECT * FROM student_portal.synchronize_profiles_v1(true)',
@@ -122,7 +120,7 @@ export async function startPopulationV1(
       requestDigest: digest,
       operationId,
       version: after.version,
-      expiresAt: new Date(now.getTime() + 86_400_000).toISOString(),
+      expiresAt: receiptExpiresAtV1(now),
     });
     return { operationId, version: after.version };
   });

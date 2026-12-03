@@ -4,8 +4,8 @@ import {
   assessmentNamesSchemaV1,
 } from '../../../shared/gradebook-contracts/settings/assessment-names-v1';
 import {
+  academicLabelV1,
   academicStudentSchemaV1,
-  type AcademicStudentReaderV1,
   type AcademicStudentV1,
   type academicMarkSchemaV1,
 } from '../../../shared/gradebook-contracts/student-portal/academic-student-reader-v1';
@@ -16,7 +16,6 @@ import {
 } from '../../../shared/gradebook-contracts/student-portal/academic-revision-v1';
 import { resolveEligibilityV1 } from '../../../shared/gradebook-contracts/student-portal/eligibility-v1';
 import { compareSourceSubjectPresentationV1 } from '../../../shared/gradebook-contracts/source/subject-abbreviations-v1';
-import type { AcademicStudentReaderPortV1 } from '../../../shared/student-portal-contracts/ports-v1';
 import {
   selfResponseV1,
   type SelfResponseV1,
@@ -33,47 +32,11 @@ import {
   resolveSimplifiedAnnualOutcomeV1,
 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1';
 import { resolveStudentMarkPresentationV1 } from '../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
-import { ACTIVE_INSTRUMENT_PREDICATE_V1 } from '../../gradebook/persistence/postgres/active-instrument-predicate-v1';
-import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
 import {
   evaluateTermClosingV1,
   evaluateTermProgressV1,
   type TermClosingEvaluationV1,
 } from './term-closing-v1';
-
-// Preserve the official predicate verbatim apart from its relation adapter. Evidence is
-// instrument-wide, but only this student's value is ever selected into the snapshot.
-const activeInstrument = ACTIVE_INSTRUMENT_PREDICATE_V1.replace(
-  'gradebook.nota evidence',
-  '(SELECT assessment_id AS instrumento_id FROM student_portal.academic_mark_v1) evidence',
-);
-
-export const ACADEMIC_STUDENT_QUERY_V1 = `WITH context AS (
-  SELECT a.id AS account_id,s.name,r.academic_generation||':'||r.academic_counter::text AS data_version,
-    y.minimum_approval,y.max_council_components,COALESCE(to_jsonb(y)->'assessment_names','{}'::jsonb) AS assessment_names,
-    COALESCE((SELECT jsonb_agg(jsonb_build_object('academicYear',b.academic_year,'studentId',b.student_id,
-      'classId',b.class_id,'status',b.status,'classLabel',b.class_name)) FROM student_portal.academic_binding_v1 b
-      WHERE b.academic_year=$1 AND b.student_id=$2 AND b.status IS DISTINCT FROM 6),'[]'::jsonb) AS bindings,
-    (SELECT decision FROM student_portal.academic_council_decision_v1 WHERE academic_year=$1 AND student_id=$2) AS decision
-  FROM student_portal.account a JOIN student_portal.academic_student_v1 s
-    ON s.student_id=a.gradebook_student_id AND s.academic_year=a.academic_year
-  JOIN student_portal.academic_revision r ON r.academic_year=a.academic_year
-  JOIN student_portal.academic_year_policy_v1 y ON y.academic_year=a.academic_year
-  WHERE a.academic_year=$1 AND a.gradebook_student_id=$2 AND a.closed_at IS NULL
-), target AS (SELECT *,CASE WHEN jsonb_array_length(bindings)=1 THEN (bindings->0->>'classId')::integer ELSE NULL END AS class_id FROM context)
-SELECT target.*,COALESCE((SELECT jsonb_agg(jsonb_build_object(
-  'offerId',o.offer_id,'subjectId',o.subject_id,'label',o.subject_label,
-  'instruments',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',i.id,'term',i.trimestre,'slot',i.slot,
-      'maximum',i.maximo,'label',i.descricao,'value',n.value,'observed',n.assessment_id IS NOT NULL) ORDER BY i.trimestre,i.slot)
-    FROM (SELECT assessment_id AS id,offer_id AS oferta_id,term AS trimestre,slot,maximum AS maximo,label AS descricao
-      FROM student_portal.academic_instrument_v1) i
-    LEFT JOIN student_portal.academic_mark_v1 n ON n.assessment_id=i.id AND n.student_id=$2
-    WHERE i.oferta_id=o.offer_id AND ${activeInstrument}),'[]'::jsonb),
-  'closure',(SELECT jsonb_build_object('am1',f.am1_fonte,'am2',f.am2_fonte,'am3',f.am3_fonte,
-    'rec1',f.rec1,'rec2',f.rec2,'rec3',f.rec3,'nc',f.rec_nc_mask,'rr',f.rec_rr_mask,'annual',f.u_fonte)
-    FROM student_portal.academic_closure_v1 f WHERE f.offer_id=o.offer_id AND f.student_id=$2)))
-  FROM (SELECT * FROM student_portal.academic_offer_v1 WHERE academic_year=$1 AND class_id=target.class_id
-    ORDER BY offer_id LIMIT 101) o),'[]'::jsonb) AS offers FROM target`;
 
 const milli = z.number().int().safe().nonnegative();
 const id = z.number().int().safe().positive();
@@ -127,24 +90,6 @@ const councilDecisionSchema = z.union([z.null(), z.literal(1), z.literal(2), z.l
 const offersSchema = z.array(offerSchema).max(100);
 const accountIdSchema = z.uuid();
 type Mark = z.infer<typeof academicMarkSchemaV1>;
-
-/** Preserve the regular-instrument coverage used by earlier official Portal editions.
- * Only recovery/authority consume this adapter; current descriptive coverage and all numbers remain unchanged.
- */
-function officialEditionTermV1(term: ReturnType<typeof resolveSimplifiedTermV1>) {
-  const missingSlots = term.coverage.missingSlots.filter((slot) => slot !== 3);
-  return {
-    ...term,
-    coverage: {
-      ...term.coverage,
-      requiredSlots: term.coverage.requiredSlots.filter((slot) => slot !== 3),
-      resolvedSlots: term.coverage.resolvedSlots.filter((slot) => slot !== 3),
-      missingSlots,
-      complete: term.coverage.complete,
-      reasons: term.coverage.reasons.filter((reason) => reason !== 'missing-slot:3'),
-    },
-  };
-}
 
 /** Smecel's status: 2 is assisted (AEE), 1 special, anything else regular. */
 function academicStateV1(status: unknown) {
@@ -300,53 +245,8 @@ export function academicToSelfV1(
   return { profile, subjects };
 }
 
-export class AcademicStudentReaderPostgresV1
-  implements AcademicStudentReaderV1<StudentPortalPostgresQueryV1>, AcademicStudentReaderPortV1
-{
-  constructor(private readonly sql: StudentPortalPostgresQueryV1) {}
-
-  async readOfficial(link: PortalAcademicLinkV1, expectedDataVersion: string) {
-    const result = await this.snapshot(this.sql, link, expectedDataVersion);
-    return result === null
-      ? null
-      : {
-          dataVersion: result.student.dataVersion,
-          ...academicToSelfV1(result.student, result.accountId),
-        };
-  }
-
-  async readOfficialInTransaction(
-    tx: StudentPortalPostgresQueryV1,
-    link: PortalAcademicLinkV1,
-    expectedDataVersion: string,
-  ): Promise<AcademicStudentV1 | null> {
-    return (await this.snapshot(tx, link, expectedDataVersion))?.student ?? null;
-  }
-
-  /** Internal disclosure evidence; never part of the student DTO or a second academic calculation. */
-  async readPublicationSourceInTransaction(
-    tx: StudentPortalPostgresQueryV1,
-    link: PortalAcademicLinkV1,
-    expectedDataVersion: string,
-  ) {
-    const result = await this.snapshot(tx, link, expectedDataVersion);
-    return result === null
-      ? null
-      : { student: result.student, finalAuthority: result.finalAuthority };
-  }
-
-  private async snapshot(
-    tx: StudentPortalPostgresQueryV1,
-    input: PortalAcademicLinkV1,
-    expectedDataVersion: string,
-  ) {
-    const link = portalAcademicLinkSchemaV1.parse(input);
-    academicVersionSchemaV1.parse(expectedDataVersion);
-    const rows = await tx.unsafe(ACADEMIC_STUDENT_QUERY_V1, [link.academicYear, link.studentId]);
-    if (rows.length !== 1 || rows[0]!.data_version !== expectedDataVersion) return null;
-    return this.projectPreparedSourceV2(link, expectedDataVersion, rows[0]!);
-  }
-
+/** Projects a stored (prepared) edition; it holds no connection, so it never reads current marks. */
+export class AcademicStudentReaderPostgresV1 {
   /** The same validated engine consumes a stored edition, without querying current marks or another account. */
   projectPreparedSourceV2(
     input: PortalAcademicLinkV1,
@@ -389,7 +289,6 @@ export class AcademicStudentReaderPostgresV1
             })),
         }),
       ) as unknown as Parameters<typeof resolveSimplifiedComponentRecoveryV1>[0]['terms'];
-      const officialTerms = terms.map(officialEditionTermV1) as unknown as typeof terms;
       const recoveryValue = (term: SimplifiedAcademicTermV1) => {
         const closure = offer.closure;
         if (closure === null) return null;
@@ -403,7 +302,7 @@ export class AcademicStudentReaderPostgresV1
         return closure[`rec${term}`];
       };
       const recovery = resolveSimplifiedComponentRecoveryV1({
-        terms: officialTerms,
+        terms,
         minimumApprovalMilli: minimum,
         recovery: { 1: recoveryValue(1), 2: recoveryValue(2), 3: recoveryValue(3) },
       });
@@ -423,14 +322,12 @@ export class AcademicStudentReaderPostgresV1
             )
             .map((item) => ({
               assessmentId: item.id,
-              label: assessmentLabelV1(item.slot, term, names, item.label),
+              label: academicLabelV1(assessmentLabelV1(item.slot, term, names, item.label)),
               // The parallel exam has no maximum of its own: it stands in for AV1+AV2, so the
               // engine grades it against their combined maximum and the student sees that one.
               mark: mark(
                 item.value,
-                item.slot === 3
-                  ? (item.maximum ?? terms[term - 1]!.quantitativeMaximumMilli)
-                  : item.maximum,
+                item.slot === 3 ? terms[term - 1]!.quantitativeMaximumMilli : item.maximum,
                 minimum,
               ),
               ...(item.observed && item.value === null ? { notDone: true as const } : {}),
@@ -485,7 +382,7 @@ export class AcademicStudentReaderPostgresV1
         );
       const sourceAgrees =
         sourceComplete &&
-        officialTerms.every(
+        terms.every(
           (term) =>
             term.coverage.complete && offer.closure?.[`am${term.term}`] === term.roundedMilli,
         ) &&

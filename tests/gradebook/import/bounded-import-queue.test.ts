@@ -1,6 +1,5 @@
 import { emptyImportCommitAffectedRowsV1 } from '../../../shared/gradebook-contracts/imports/import-commit-diagnostics-v1';
 import { act, createElement } from 'react';
-import { appendFileSync } from 'node:fs';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -33,7 +32,8 @@ vi.mock('../../../src/features/gradebook/import/sheetjs-loader', () => ({
 }));
 vi.mock('../../../src/features/gradebook/import/import-batch', () => ({
   importWorkbookBatch: mocks.read,
-  countWorkbookOperationalClassesV1: () => 1,
+  failureMessage: (cause: unknown, fallback: string) =>
+    cause instanceof Error ? cause.message : fallback,
   validateBatchSize: (files: readonly File[]) =>
     files.length > 50 ? 'Limite de 50 arquivos.' : null,
 }));
@@ -41,7 +41,10 @@ vi.mock('../../../src/features/gradebook/import/canonical-import-v9', () => ({
   createGradebookCanonicalImportRequestV9: mocks.compact,
   unavailableCellsV9: () => 0,
 }));
-vi.mock('../../../src/features/gradebook/import/import-diagnostics-v1', () => ({
+vi.mock('../../../src/features/gradebook/import/import-diagnostics-v1', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../../src/features/gradebook/import/import-diagnostics-v1')
+  >()),
   collectGradebookImportDiagnosticsV1: mocks.diagnostics,
   blockingGradebookImportDiagnosticsV1: mocks.blocking,
   sourceUnavailableGradebookImportDiagnosticsV1: () => [],
@@ -66,15 +69,6 @@ vi.mock('../../../src/features/gradebook/import/import-persistence-client-v9', (
   persistGradebookCanonicalImportV9: mocks.persist,
 }));
 
-const emptyWrites = {
-  logicalSources: 0,
-  sourceFileVersions: 0,
-  importBatchVersions: 0,
-  assessmentComponentVersions: 0,
-  academicRecordVersions: 0,
-  logicalSourceRecordAssociationVersions: 0,
-  total: 0,
-};
 function confirmed(): {
   readonly response: GradebookImportPersistenceResponseV9;
   readonly serverMs: null;
@@ -83,19 +77,7 @@ function confirmed(): {
     response: {
       transportVersion: 9,
       state: 'no-changes',
-      summary: {
-        assessmentDefinitions: { total: 0, resolved: 0, blocked: 0 },
-        assessmentComponents: { unchanged: 0, new: 0, changed: 0, blocked: 0 },
-        academicRecords: {
-          unchanged: 0,
-          new: 0,
-          changed: 0,
-          missingFromNewSource: 0,
-          blocked: 0,
-        },
-        plannedWrites: emptyWrites,
-        committedWrites: emptyWrites,
-      },
+      summary: { committedWrites: { academicRecordVersions: 0, total: 0 } },
     },
     serverMs: null,
   };
@@ -154,7 +136,7 @@ function recognized(values: BatchSuccess[]) {
   return {
     successes: values,
     failureDetails: [],
-    batch: { files: values.map((value) => ({ id: value.id })) },
+    fileIds: values.map((value) => value.id),
   };
 }
 function report() {
@@ -284,9 +266,7 @@ let root: Root;
 let host: HTMLDivElement;
 let flow: ReturnType<typeof useImportBatch>;
 let sequence: string[];
-let probeRenders = 0;
 function Probe({ showTiming = false }: { showTiming?: boolean }) {
-  probeRenders++;
   flow = useImportBatch();
   return showTiming
     ? createElement(TimingDiagnostics, {
@@ -302,7 +282,6 @@ beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.spyOn(console, 'info').mockImplementation(() => undefined);
   sequence = [];
-  probeRenders = 0;
   mocks.diagnostics.mockReturnValue([]);
   mocks.blocking.mockReturnValue([]);
   mocks.refreshYears.mockResolvedValue(undefined);
@@ -521,7 +500,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
       return {
         successes: [result(2)],
         failureDetails: [{ id: 'failure-0' }, { id: 'failure-1' }],
-        batch: { files: [{ id: 'failure-0' }, { id: 'failure-1' }, { id: result(2).id }] },
+        fileIds: ['failure-0', 'failure-1', result(2).id],
       };
     });
     await act(async () => flow.handleFiles(files(3)));
@@ -539,21 +518,12 @@ describe('Bounded per-file canonical queue (V9)', () => {
       await act(async () => flow.handleFiles(files(count)));
       const fullCount = () =>
         stringify.mock.calls.filter(([value]) => value?.reportVersion === 1).length;
-      const eventSerializations = stringify.mock.calls.filter(
-        ([value]) => value?.version === 2,
-      ).length;
       expect(fullCount()).toBe(0);
-      const startedAt = performance.now();
-      const legacyTail = (flow as unknown as { timingDiagnostics?: string[] }).timingDiagnostics;
-      const text = legacyTail ? legacyTail.join('\n') : flow.getTimingReport();
-      const exportMs = performance.now() - startedAt;
-      const copied = legacyTail
-        ? null
-        : (JSON.parse(text) as ReturnType<ImportTimingReportV1['snapshot']>);
-      if (copied) {
-        expect(fullCount()).toBe(1);
-        expect(copied.runs[0]!.files).toHaveLength(count);
-      }
+      const copied = JSON.parse(flow.getTimingReport()) as ReturnType<
+        ImportTimingReportV1['snapshot']
+      >;
+      expect(fullCount()).toBe(1);
+      expect(copied.runs[0]!.files).toHaveLength(count);
       expect(mocks.persist).toHaveBeenCalledTimes(count);
       expect(mocks.audit).toHaveBeenCalledTimes(count);
       expect(mocks.persist.mock.calls.map(([value]) => value)).toEqual(
@@ -564,26 +534,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
           (value) => value.state === 'completed' && value.response.state === 'no-changes',
         ),
       ).toBe(true);
-      const measurement = JSON.stringify({
-        scenario: 'G6-observability',
-        files: count,
-        n: 1,
-        implementation: legacyTail ? 'baseline' : 'candidate',
-        reports: copied?.runs.length ?? 0,
-        essentialPositions: copied?.runs[0]!.files.length ?? 0,
-        recentEvents: copied?.runs[0]!.recentEvents.length ?? legacyTail!.length,
-        exportBytes: new TextEncoder().encode(text).byteLength,
-        eventSerializations,
-        fullSerializationsBeforeCopy: 0,
-        fullSerializationsAfterCopy: fullCount(),
-        exportMs: Math.round(exportMs * 1000) / 1000,
-        probeRenders,
-        auditCalls: mocks.audit.mock.calls.length,
-        persistenceCalls: mocks.persist.mock.calls.length,
-      });
-      console.log(measurement);
-      if (process.env.IMPORT_TIMING_MEASUREMENT_PATH_V1)
-        appendFileSync(process.env.IMPORT_TIMING_MEASUREMENT_PATH_V1, measurement + '\n');
     },
   );
 
@@ -706,7 +656,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
         mocks.read.mockResolvedValueOnce({
           successes: [],
           failureDetails: [],
-          batch: { files: [] },
+          fileIds: [],
         });
       await act(async () => flow.handleFiles(files(2)));
       const run = report().runs[0]!;
@@ -793,22 +743,11 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(mocks.persist.mock.calls.map(([value]) => value.manifest.fileName)).toEqual(
       Array.from({ length: 18 }, (_, index) => `sintetico-${index}.xlsb`),
     );
-    // This controlled clock proves scheduling under equal injected costs, not real network latency.
-    console.log(
-      JSON.stringify({
-        scenario: 'M07-browser-controlled-clock',
-        executions: 1,
-        localCostMs: 3,
-        auditCostMs: 80,
-        persistenceCostMs: 5,
-        ...measured,
-      }),
-    );
   });
 
   it('recognizes the entire selection before dispatch and overlaps only one local next item with the first write', async () => {
     vi.useFakeTimers();
-    const recognition = deferred<{ successes: BatchSuccess[]; failureDetails: [] }>();
+    const recognition = deferred<ReturnType<typeof recognized>>();
     const firstWrite = deferred<ReturnType<typeof confirmed>>();
     mocks.read.mockReturnValue(recognition.promise);
     mocks.audit.mockImplementation(async (value) => {
@@ -825,7 +764,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(mocks.audit).not.toHaveBeenCalled();
     expect(mocks.compact).not.toHaveBeenCalled();
     await act(async () => {
-      recognition.resolve({ successes: [result(0), result(1), result(2)], failureDetails: [] });
+      recognition.resolve(recognized([result(0), result(1), result(2)]));
     });
     expect(mocks.persist).toHaveBeenCalledTimes(1);
     expect(mocks.audit).toHaveBeenCalledTimes(1);
@@ -964,10 +903,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
   it.each(['blocked', 'conflict', 'invalid-request', 'review-required'] as const)(
     'never releases teachers after a relation response %s without academic confirmation',
     async (state) => {
-      mocks.read.mockResolvedValue({
-        successes: [relationResult(0), result(1)],
-        failureDetails: [],
-      });
+      mocks.read.mockResolvedValue(recognized([relationResult(0), result(1)]));
       mocks.compact.mockImplementation((value) =>
         value.id === 'file:0' ? relationRequest(value) : request(value),
       );
@@ -1045,10 +981,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
       ...result(0),
       summary: { ...result(0).summary, academicYear: null },
     } as unknown as BatchSuccess;
-    mocks.read.mockResolvedValue({
-      successes: [result(1), unknown, result(2), result(3)],
-      failureDetails: [],
-    });
+    mocks.read.mockResolvedValue(recognized([result(1), unknown, result(2), result(3)]));
     const diagnostic = { severity: 'blocking-error', code: 'invalid-text', message: 'synthetic' };
     mocks.diagnostics.mockImplementation((value) => (value.id === 'file:2' ? [diagnostic] : []));
     mocks.blocking.mockImplementation((diagnostics) =>
@@ -1081,6 +1014,29 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(flow.persistence['file:2']?.state).toBe('failed');
     expect(flow.persistence['file:3']?.state).toBe('failed');
     expect(Object.keys(flow.diagnosticAuditFailures)).toEqual(['file:1']);
+  });
+
+  it('measures the canonical build of a blocked workbook too', async () => {
+    let clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    const diagnostic = { severity: 'blocking-error', code: 'invalid-text', message: 'synthetic' };
+    mocks.diagnostics.mockReturnValue([diagnostic]);
+    mocks.blocking.mockImplementation((diagnostics) => diagnostics);
+    mocks.compact.mockImplementation(() => {
+      clock += 3;
+      throw new Error('synthetic: no class can be written');
+    });
+    await act(async () => flow.handleFiles(files(1)));
+    const timings = vi
+      .mocked(console.info)
+      .mock.calls.map((call) => JSON.parse(String(call[1])) as Record<string, unknown>);
+    expect(timings.find((value) => value.stage === 'canonical-local')).toMatchObject({
+      kind: 'blocked',
+      canonicalBuildMs: 3,
+    });
+    expect(timings.find((value) => value.stage === 'canonical-file-blocked')).toMatchObject({
+      canonicalBuildMs: 3,
+    });
   });
 
   it('stops on authorization from audit without a false receipt or academic POST', async () => {
@@ -1311,11 +1267,42 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(flow.pendingPersistenceCount).toBe(0);
   });
 
+  it('records students the database left out in the Auditoria after the write answers', async () => {
+    mocks.persist.mockResolvedValueOnce({
+      response: {
+        transportVersion: 9,
+        state: 'applied',
+        summary: { committedWrites: { academicRecordVersions: 0, total: 0 } },
+        warnings: [
+          { code: 'student-not-in-relation', classCode: '6A', number: 7 },
+          { code: 'student-name-mismatch', classCode: '6A', number: 8 },
+        ],
+      },
+      serverMs: null,
+    });
+    await act(async () => flow.handleFiles(files(1)));
+    expect(mocks.audit).toHaveBeenCalledTimes(2);
+    expect(mocks.audit.mock.calls[0]![0].diagnostics).toEqual([]);
+    expect(
+      mocks.audit.mock.calls[1]![0].diagnostics.map(
+        (value: { code: string; classCode: string; studentNumber: number }) => [
+          value.code,
+          value.classCode,
+          value.studentNumber,
+        ],
+      ),
+    ).toEqual([
+      ['student-not-in-relation', '6A', 7],
+      ['student-name-mismatch', '6A', 8],
+    ]);
+    expect(flow.persistence['file:0']?.state).toBe('completed');
+  });
+
   it('audits a Relação only after its first materialization is confirmed', async () => {
     const base = result(0);
     const relation = {
       ...base,
-      summary: { ...base.summary, masterRelationV9: { turmas: [] } },
+      summary: { ...base.summary, masterRelationV9: { ano: 2026, turmas: [] } },
     } as BatchSuccess;
     mocks.read.mockResolvedValue(recognized([relation]));
     mocks.compact.mockImplementationOnce((input: BatchSuccess) => ({
@@ -1417,10 +1404,9 @@ describe('Bounded per-file canonical queue (V9)', () => {
   );
 
   it('allows different academic years to use separate bounded lanes', async () => {
-    mocks.read.mockResolvedValue({
-      successes: [result(0, 2026), result(1, 2027), result(2, 2026), result(3, 2027)],
-      failureDetails: [],
-    });
+    mocks.read.mockResolvedValue(
+      recognized([result(0, 2026), result(1, 2027), result(2, 2026), result(3, 2027)]),
+    );
     const activeByYear = new Map<number, number>();
     let totalActive = 0;
     let maximumTotal = 0;

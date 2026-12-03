@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from '@heroui/react';
 import { ClassTabsV1 } from '../shared/ui/class-tabs-v1';
 import { SystemHealthHistoryPanelV1 } from './system-health-history-panel-v1';
 import { SystemHealthSignalsPanelV1 } from './system-health-signals-panel-v1';
@@ -12,8 +13,10 @@ const tabs = [
   { id: 4, label: 'Banco e conexões' },
   { id: 5, label: 'Fornecedores' },
 ];
-/** The selected area alone is mounted; changing tabs cancels any pending read. */
+/** Nothing is read until the analyses are opened; then the selected one alone is mounted and
+ * reads, and changing tabs cancels any pending read. */
 export function SystemHealthAnalysisV1({ onDenied }: Readonly<{ onDenied: () => void }>) {
+  const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(1);
   const panels = [
     SystemHealthReviewPanelV1,
@@ -23,6 +26,14 @@ export function SystemHealthAnalysisV1({ onDenied }: Readonly<{ onDenied: () => 
     SystemHealthProvidersPanelV1,
   ];
   const Panel = panels[selected - 1]!;
+  if (!open)
+    return (
+      <section className="mt-5 min-w-0" aria-label="Análises do monitoramento">
+        <Button size="sm" variant="secondary" onPress={() => setOpen(true)}>
+          Ver análises
+        </Button>
+      </section>
+    );
   return (
     <section className="mt-5 min-w-0" aria-label="Análises do monitoramento">
       <ClassTabsV1

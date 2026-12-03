@@ -2,9 +2,7 @@ import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
-
-type Target = 'web' | 'graph';
-type Slot = 'A' | 'B';
+import { ENTRA_UUID_V1 as UUID } from './graph-read-url-v1.ts';
 
 type SerializedCredential = {
   privateKeyPkcs8: string;
@@ -12,8 +10,6 @@ type SerializedCredential = {
   keyId: string;
   createdAt: string;
 };
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
 export class ExactRuntimeCredentialError extends Error {
   readonly httpStatus: number;
@@ -37,14 +33,13 @@ export class ExactRuntimeLocalError extends Error {
   }
 }
 
-function target(value: string): Target {
-  if (value !== 'web' && value !== 'graph') throw new ExactRuntimeLocalError('credential');
-  return value;
-}
-
-function slot(value: string): Slot {
-  if (value !== 'A' && value !== 'B') throw new ExactRuntimeLocalError('credential');
-  return value;
+/** The runtime's z.string().datetime(): a real UTC date-time with seconds and a final Z. */
+function isoUtcDateTime(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u.test(value)) return false;
+  const time = Date.parse(value);
+  // Rejects dates the runtime rejects but Date.parse rolls over (02-30, 24:00).
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 19) === value.slice(0, 19);
 }
 
 function parseCredential(serialized: string): SerializedCredential {
@@ -69,8 +64,7 @@ function parseCredential(serialized: string): SerializedCredential {
     certificateThumbprint.length < 20 ||
     typeof keyId !== 'string' ||
     !UUID.test(keyId) ||
-    typeof createdAt !== 'string' ||
-    !Number.isFinite(Date.parse(createdAt))
+    !isoUtcDateTime(createdAt)
   ) {
     throw new ExactRuntimeLocalError('credential');
   }
@@ -85,7 +79,7 @@ function encodeJson(value: unknown): string {
   return encodeBase64Url(new TextEncoder().encode(JSON.stringify(value)));
 }
 
-function pemToBytes(pem: string): Uint8Array {
+function pemToBytes(pem: string): Uint8Array<ArrayBuffer> {
   const base64 = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/gu, '');
   const decoded = Buffer.from(base64, 'base64');
   if (decoded.length === 0) throw new ExactRuntimeLocalError('assertion');
@@ -115,12 +109,9 @@ async function createClientAssertion(input: {
   const unsigned = `${header}.${payload}`;
 
   try {
-    const privateKeyBytes = pemToBytes(input.credential.privateKeyPkcs8);
-    const stablePrivateKeyBytes = new Uint8Array(privateKeyBytes.byteLength);
-    stablePrivateKeyBytes.set(privateKeyBytes);
     const key = await crypto.subtle.importKey(
       'pkcs8',
-      stablePrivateKeyBytes,
+      pemToBytes(input.credential.privateKeyPkcs8),
       { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
       false,
       ['sign'],
@@ -152,14 +143,13 @@ function aadstsCode(payload: unknown): number | null {
   return value ?? null;
 }
 
+/** The proof is the token Entra issues for the credential's certificate; nothing is echoed. */
 export async function validateExactRuntimeCredential(input: {
-  target: Target;
-  slot: Slot;
   tenantId: string;
   clientId: string;
   serializedCredential: string;
   fetcher?: typeof fetch;
-}): Promise<{ status: 'ok'; target: Target; slot: Slot; credentialKeyId: string }> {
+}): Promise<{ status: 'ok' }> {
   const credential = parseCredential(input.serializedCredential);
   const assertion = await createClientAssertion({
     clientId: input.clientId,
@@ -214,20 +204,13 @@ export async function validateExactRuntimeCredential(input: {
     throw new ExactRuntimeLocalError('response-contract');
   }
 
-  return {
-    status: 'ok',
-    target: input.target,
-    slot: input.slot,
-    credentialKeyId: credential.keyId,
-  };
+  return { status: 'ok' };
 }
 
 async function main(): Promise<void> {
   const credentialPath = process.env.CREDENTIAL_FILE ?? '';
   if (!credentialPath) throw new ExactRuntimeLocalError('credential');
   const result = await validateExactRuntimeCredential({
-    target: target(process.env.ROTATION_TARGET ?? ''),
-    slot: slot(process.env.ROTATION_SLOT ?? ''),
     tenantId: process.env.ENTRA_TENANT_ID ?? '',
     clientId: process.env.TARGET_CLIENT_ID ?? '',
     serializedCredential: readFileSync(credentialPath, 'utf8'),

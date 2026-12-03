@@ -112,7 +112,7 @@ Invariantes do apply:
 4. todo certificado atual precisa ter material público legível antes do PATCH;
 5. o PATCH envia os certificados atuais junto com o novo para não substituir a coleção por engano;
 6. a private key nova existe apenas no runner e no secret Pages do slot selecionado;
-7. antes de gravar o secret, o workflow usa o parser/runtime de produção e prova o novo slot contra o Entra sem fallback;
+7. antes de gravar o secret, o workflow confere a credencial com a mesma regra do parser de produção (um teste compara os dois) e prova o novo slot contra o Entra sem fallback; a prova é o token emitido para o certificado novo. O `keyId` gravado na credencial vale só no momento da criação: cada PATCH que preserva certificados faz o Graph atribuir `keyId` novos, e o runtime só confere o formato;
 8. se a prova exata ou a gravação do secret falhar, o certificado recém-adicionado é removido automaticamente;
 9. depois que o secret foi gravado, falhas posteriores não removem o novo certificado automaticamente, preservando recovery;
 10. publicação usa somente o workflow oficial de produção, preservando os gates/proveniência da `main`;
@@ -135,9 +135,12 @@ O reparo falha fechado e só remove o certificado mais novo do slot selecionado 
 - o alvo possui exatamente 3 certificados;
 - existem exatamente 2 certificados no slot selecionado e 1 no slot oposto;
 - o candidato mais novo tem menos de 24 horas;
+- não existe marcador `entra-pages-secret-written-<alvo>-<slot>` (artefato que a rotação publica logo depois de gravar o secret Pages) criado após esse candidato;
 - não existe deploy manual de produção concluído com sucesso após a criação desse candidato;
 - a identidade Maintenance continua restrita aos dois Application Objects oficiais e a `Application.ReadWrite.OwnedBy`.
 
 Depois da remoção, o workflow relê o Entra e exige retorno a exatamente 2 certificados sem password credentials. O reparo não altera secret Pages e não executa deploy.
+
+Se o secret Pages já foi gravado (a rotação falhou no Worker notas, no deploy ou foi interrompida depois da gravação), não use `repair-orphan`: rode o deploy oficial e depois `finalize`.
 
 O rollback automático da operação `rotate` tenta a remoção do certificado novo até 3 vezes. Se ainda assim falhar, o job emite somente um aviso sanitizado e exige `repair-orphan` antes da próxima rotação.

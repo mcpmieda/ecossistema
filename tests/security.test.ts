@@ -2,6 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  centroApiRequestAllowedV1,
+  centroFetchAllowedV1,
   enforceOfficialOrigin,
   enforceWriteOrigin,
   HttpError,
@@ -91,11 +93,6 @@ describe('HTTP security', () => {
     expect(withSecurityHeaders(new Response('ok'), true).headers.get('Cache-Control')).toContain(
       'no-store',
     ));
-  it('preserves a runtime-owned WebSocket upgrade instead of reconstructing status 101', () => {
-    const upgrade = new Response(null);
-    Object.defineProperty(upgrade, 'status', { value: 101 });
-    expect(withSecurityHeaders(upgrade, true)).toBe(upgrade);
-  });
   it('requires application/json', async () =>
     await expect(
       readBoundedJson(
@@ -167,5 +164,34 @@ describe('HTTP security', () => {
   it('defines HSTS and a restrictive permissions policy', () => {
     expect(SECURITY_HEADERS['Strict-Transport-Security']).toContain('max-age=31536000');
     expect(SECURITY_HEADERS['Permissions-Policy']).toContain('camera=()');
+  });
+  it('keeps one Centro request guard for every admin route', () => {
+    const origin = testEnv.OFFICIAL_ORIGIN;
+    const call = (path = '/api/x', headers: Record<string, string> = {}) =>
+      new Request(`${origin}${path}`, { method: 'POST', headers: { origin, ...headers } });
+    expect(centroApiRequestAllowedV1(call(), testEnv)).toBe(true);
+    for (const refused of [
+      call('/api/x?a=1'),
+      call('/api/x#a'),
+      call('/api/x', { origin: 'https://evil.test' }),
+      call('/api/x', { host: 'evil.test' }),
+      call('/api/x', { 'x-forwarded-host': 'evil.test' }),
+      call('/api/x', { 'x-original-url': '/other' }),
+      call('/api/x', { 'sec-fetch-site': 'cross-site' }),
+      new Request(`https://evil.test/api/x`, { method: 'POST', headers: { origin } }),
+    ])
+      expect(centroApiRequestAllowedV1(refused, testEnv)).toBe(false);
+    expect(centroApiRequestAllowedV1(call(), { ...testEnv, RUNTIME_ENVIRONMENT: 'preview' })).toBe(
+      false,
+    );
+    expect(centroApiRequestAllowedV1(call(), testEnv, 'x-route')).toBe(false);
+    expect(centroApiRequestAllowedV1(call('/api/x', { 'x-route': '1' }), testEnv, 'x-route')).toBe(
+      true,
+    );
+    // A plain image GET keeps its query and needs no Origin; the rest of the guard still applies.
+    const image = (headers: Record<string, string> = {}) =>
+      new Request(`${origin}/api/image?v=1`, { headers });
+    expect(centroFetchAllowedV1(image(), testEnv)).toBe(true);
+    expect(centroFetchAllowedV1(image({ 'sec-fetch-site': 'cross-site' }), testEnv)).toBe(false);
   });
 });

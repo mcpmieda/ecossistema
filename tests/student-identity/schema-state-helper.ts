@@ -3,12 +3,12 @@ import { GRADEBOOK_CURRENT_TABLES_V1 } from '../../server/gradebook/recovery/cur
 
 /** Exact Gradebook catalog after the existing foundation and the cross-module identity migration. */
 const STUDENT_IDENTITY_GRADEBOOK_CATALOG_V1 = {
-  tables: 23,
-  columns: 170,
-  constraints: 156,
-  indexes: 50,
-  foreignKeys: 39,
-  sequences: 9,
+  tables: 22,
+  columns: 149,
+  constraints: 141,
+  indexes: 46,
+  foreignKeys: 38,
+  sequences: 8,
   functions: 6,
   triggers: 5,
 } as const;

@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
 import { SessionServiceV1 } from '../../../server/student-portal/auth/session-service-v1';
-import { SelfProjectionReaderV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
+import { readSelfForAccessContextV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
 import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publication/scoped-publication-service-v2';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
-import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
+import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
 import type {
   StudentPortalPostgresSqlV1,
   StudentPortalPostgresQueryV1,
@@ -16,17 +16,13 @@ import {
   readAccountIdV2,
   READ_ACTOR_V2,
   READ_SCHOOL_V2,
+  readSelfV2,
 } from './read-fixture-v2';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Concurrency regressions require disposable local PostgreSQL.');
+const target = portalTestDatabaseUrlV1(
+  'Concurrency regressions require disposable local PostgreSQL.',
+);
 const name = 'portal806_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
 const clients: ReturnType<typeof postgres>[] = [];
@@ -105,12 +101,7 @@ async function release(operation: 'publish' | 'unpublish' = 'publish') {
 }
 const self = () =>
   new SessionServiceV1(sql, cryptoPort, null, true).withAuthorized(token, (context, tx) =>
-    new SelfProjectionReaderV1(sql).readInTransaction(
-      tx,
-      context.account.id,
-      crypto.randomUUID(),
-      true,
-    ),
+    readSelfForAccessContextV1(tx, context, crypto.randomUUID()),
   );
 const score = async () => (await self())?.subjects[0]?.periods[0]?.final;
 const metrics = async () =>
@@ -199,10 +190,7 @@ it('prepares only the affected class, retains unrelated editions and publishes u
     written_sources: 1,
   });
   expect(await score()).toMatchObject({ value: 9 });
-  expect(
-    (await new SelfProjectionReaderV1(sql).read(readAccountIdV2(1), crypto.randomUUID()))?.profile
-      .accountId,
-  ).toBe(own);
+  expect((await readSelfV2(sql, readAccountIdV2(1)))?.profile.accountId).toBe(own);
 });
 it('expands instrument metadata changes to classmates, not the school', async () => {
   await ownerSql().begin(async (tx) => {

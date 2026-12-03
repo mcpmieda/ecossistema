@@ -16,9 +16,6 @@ const finding = {
   academicYear: 2026,
   fileName: 'SINTETICO.xlsb',
   studentName: null,
-  firstObservedAt: '2026-10-01T12:00:00.000Z',
-  lastObservedAt: '2026-10-02T12:00:00.000Z',
-  observations: 1,
   key: 'synthetic-key',
   severity: 'blocking-error',
   code: 'invalid-text',
@@ -35,21 +32,6 @@ beforeEach(() => {
   mockSecureJitterV1(0);
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
 });
 afterEach(() => {
   cleanup();

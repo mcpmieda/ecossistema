@@ -1,17 +1,12 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 import { NotesImportPanel } from '../../../src/features/gradebook/import/import-panel';
-import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 
 /** Issue #1450, 109: after a manual import, one line per workbook saying whether grades went in. */
-const { writes, result } = vi.hoisted(() => ({
+const { writes, result, flow } = vi.hoisted(() => ({
+  flow: { progress: null as unknown, authorizationRequired: false, pending: 0 },
   writes: (academicRecordVersions: number) => ({
-    logicalSources: 0,
-    sourceFileVersions: 0,
-    importBatchVersions: 1,
-    assessmentComponentVersions: 0,
     academicRecordVersions,
-    logicalSourceRecordAssociationVersions: 0,
     total: academicRecordVersions + 1,
   }),
   result: (id: string) => ({
@@ -24,7 +19,9 @@ const { writes, result } = vi.hoisted(() => ({
 vi.mock('../../../src/features/gradebook/import/use-import-batch', () => {
   // One object for every render, like the real hook's stable state.
   const state = {
-    authorizationRequired: false,
+    get authorizationRequired() {
+      return flow.authorizationRequired;
+    },
     cancelMovementReview: vi.fn(),
     confirmMovementReview: vi.fn(),
     diagnosticAuditFailures: {},
@@ -40,8 +37,12 @@ vi.mock('../../../src/features/gradebook/import/use-import-batch', () => {
     ],
     handleFiles: vi.fn(),
     loading: false,
-    pendingPersistenceCount: 0,
-    progress: null,
+    get pendingPersistenceCount() {
+      return flow.pending;
+    },
+    get progress() {
+      return flow.progress;
+    },
     persistence: {
       novas: {
         state: 'completed',
@@ -83,8 +84,11 @@ vi.mock('../../../src/features/gradebook/import/use-import-batch', () => {
   return { isMasterRelationResult: () => false, useImportBatch: () => state };
 });
 
-beforeEach(setupOperationsDomV1);
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  Object.assign(flow, { progress: null, authorizationRequired: false, pending: 0 });
+});
 
 it('shows one line per workbook and only a link to the Auditoria for its problems', () => {
   render(<NotesImportPanel frequencyClient={{ status: vi.fn(), mutate: vi.fn() } as never} />);
@@ -105,4 +109,24 @@ it('shows one line per workbook and only a link to the Auditoria for its problem
   expect(rows[3]?.textContent).toContain('Erro');
   expect(screen.queryByText(/SHA-256 /u)).toBeNull();
   expect(screen.queryByText(/lote atômico/u)).toBeNull();
+});
+
+it.each([
+  ['preparing', 1, 2, 'Preparando e calculando SHA-256', '25%'],
+  ['preparing', 2, 2, 'Preparando e calculando SHA-256', '50%'],
+  ['saving', 1, 2, 'Salvando no Banco', '75%'],
+  ['completed', 2, 2, 'Concluído', '100%'],
+])('the bar spends half its length saving (%s %i/%i)', (stage, current, total, label, value) => {
+  flow.progress = { stage, current, total, fileName: 'sintetica.xlsb' };
+  render(<NotesImportPanel frequencyClient={{ status: vi.fn(), mutate: vi.fn() } as never} />);
+  expect(screen.getByText(label)).toBeTruthy();
+  expect(screen.getByText(value)).toBeTruthy();
+});
+
+it('opens the login in a new tab without opener when the session expires mid-batch', () => {
+  Object.assign(flow, { authorizationRequired: true, pending: 2 });
+  const open = vi.spyOn(globalThis, 'open').mockReturnValue(null);
+  render(<NotesImportPanel frequencyClient={{ status: vi.fn(), mutate: vi.fn() } as never} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Renovar sessão' }));
+  expect(open).toHaveBeenCalledWith('/auth/login', '_blank', 'noopener,noreferrer');
 });

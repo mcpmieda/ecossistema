@@ -15,8 +15,6 @@ interface Subscription {
   /** False pauses event and cadence reads; focus/return and failure retries still apply. */
   automatic: () => boolean;
   interval: number;
-  settledAt: number;
-  requested: boolean;
   nextAt: number;
   lastAt: number;
   retryAt: number;
@@ -26,7 +24,7 @@ interface Subscription {
 }
 export type LiveRefreshSubscriptionV1 = (() => void) & { resume(): void };
 const subscriptions = new Set<Subscription>();
-const changeListeners = new Set<(domain: LiveDomainV1) => void>();
+const changeListeners = new Set<(domain: LiveDomainV1, local: boolean) => void>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let channel: BroadcastChannel | undefined;
 let listening = false;
@@ -37,8 +35,11 @@ function nextCadenceAt(entry: Subscription, from: number) {
   return entry.automatic() ? from + entry.interval + jitter() : Number.POSITIVE_INFINITY;
 }
 
-/** In-memory invalidation metadata only; no independent clock, socket, payload or storage. */
-export function subscribeLiveChangesV1(listener: (domain: LiveDomainV1) => void): () => void {
+/** In-memory invalidation metadata only; no independent clock, socket, payload or storage.
+ * `local` tells a commit of this tab from a notice that came from another one. */
+export function subscribeLiveChangesV1(
+  listener: (domain: LiveDomainV1, local: boolean) => void,
+): () => void {
   changeListeners.add(listener);
   return () => {
     changeListeners.delete(listener);
@@ -62,7 +63,6 @@ function request(entry: Subscription, changed = true) {
     if (changed) entry.dirty = true;
     return;
   }
-  entry.requested = true;
   const requestedAt = Math.max(
     Date.now() + 250 + jitter(),
     entry.lastAt + (changed ? MIN_GAP : FOCUS_GAP),
@@ -70,10 +70,10 @@ function request(entry: Subscription, changed = true) {
   );
   entry.nextAt = Math.max(entry.retryAt, Math.min(entry.nextAt, requestedAt));
 }
-function invalidate(domain: LiveDomainV1) {
+function invalidate(domain: LiveDomainV1, local: boolean) {
   for (const listener of changeListeners) {
     try {
-      listener(domain);
+      listener(domain, local);
     } catch {
       /* An observer must not prevent authorized revalidation. */
     }
@@ -97,7 +97,6 @@ function tick() {
       continue;
     }
     entry.pending = true;
-    entry.requested = false;
     entry.dirty = false;
     entry.lastAt = now;
     void Promise.resolve()
@@ -115,7 +114,6 @@ function tick() {
       .finally(() => {
         entry.pending = false;
         if (!subscriptions.has(entry)) return;
-        entry.settledAt = Date.now();
         entry.nextAt =
           entry.failures === 0
             ? nextCadenceAt(entry, Date.now())
@@ -144,7 +142,8 @@ function start() {
         if (data === null || typeof data !== 'object' || Array.isArray(data)) return;
         const value = data as Record<string, unknown>;
         if (Object.keys(value).length !== 2 || value.type !== 'invalidate') return;
-        if (value.domain === 'gradebook' || value.domain === 'portal') invalidate(value.domain);
+        if (value.domain === 'gradebook' || value.domain === 'portal')
+          invalidate(value.domain, false);
       };
     }
   } catch {
@@ -169,7 +168,7 @@ function stop() {
  */
 export function notifyLiveChangeV1(domain: LiveDomainV1, options: { broadcast?: boolean } = {}) {
   if (typeof window === 'undefined') return;
-  invalidate(domain);
+  invalidate(domain, options.broadcast !== false);
   if (options.broadcast === false) return;
   try {
     if (channel) channel.postMessage({ type: 'invalidate', domain });
@@ -204,8 +203,6 @@ export function subscribeLiveRefreshV1(options: {
     isActive: options.isActive ?? (() => true),
     automatic: options.automatic ?? (() => true),
     interval,
-    settledAt: Date.now(),
-    requested: false,
     nextAt: 0,
     lastAt: 0,
     retryAt: 0,
@@ -213,7 +210,7 @@ export function subscribeLiveRefreshV1(options: {
     pending: false,
     dirty: false,
   };
-  entry.nextAt = nextCadenceAt(entry, entry.settledAt);
+  entry.nextAt = nextCadenceAt(entry, Date.now());
   subscriptions.add(entry);
   start();
   wake();

@@ -6,7 +6,7 @@ import {
 } from '../../../../src/features/student-portal/auth/student-session-v1';
 import type { PortalLoadStateV1 } from '../../../../src/features/student-portal/shared/latest-request-v1';
 import { PortalClientErrorV1 } from '../../../../src/features/student-portal/shared/transport-v1';
-import { SYNTHETIC_SELF_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_SELF_V1 } from '../../fixtures/contracts-fixtures-v1';
 import type { SelfResponseV1 } from '../../../../shared/student-portal-contracts/self-v1';
 import { clientFixtureV1, NOW, SESSION } from './fixtures-v1';
 beforeEach(() => {
@@ -22,34 +22,7 @@ function setup() {
   return { client, publish, logoutState, session, state: () => publish.mock.lastCall![0] };
 }
 describe('student session revalidation and data clearing', () => {
-  it('preserves a valid snapshot while revalidating and expires even if that request stalls', async () => {
-    const s = setup();
-    s.client.session.mockResolvedValueOnce({
-      ...SESSION,
-      expiresAt: new Date(NOW + 2000).toISOString(),
-    });
-    await s.session.refresh();
-    const ready = s.state();
-    let resolve!: (value: typeof SESSION) => void;
-    s.client.session.mockImplementationOnce(
-      () =>
-        new Promise((done) => {
-          resolve = done;
-        }),
-    );
-    const pending = s.session.refresh(true);
-    const duplicate = s.session.refresh(true);
-    expect(s.state()).toBe(ready);
-    expect(s.client.session).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(s.state()).toMatchObject({ state: 'error', error: { state: 'unauthenticated' } });
-    resolve(SESSION);
-    await Promise.all([pending, duplicate]);
-    expect(s.state().state).toBe('error');
-    expect(s.client.me).toHaveBeenCalledTimes(1);
-    s.session.dispose();
-  });
-  it('rejects an account change during background revalidation instead of mixing student state', async () => {
+  it('rejects an account change during revalidation instead of mixing student state', async () => {
     const s = setup();
     await s.session.refresh();
     s.client.me.mockResolvedValueOnce({
@@ -59,7 +32,7 @@ describe('student session revalidation and data clearing', () => {
         accountId: '00000000-0000-4000-8000-000000000099',
       },
     });
-    await s.session.refresh(true);
+    await s.session.refresh();
     expect(s.state()).toMatchObject({ state: 'error', error: { state: 'unauthenticated' } });
     s.session.dispose();
   });

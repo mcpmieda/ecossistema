@@ -1,3 +1,4 @@
+import { normalizeStudentNameV1 } from '../../../../shared/student-identity/reconciliation-normalization-v1';
 import type { SheetJs, Workbook, Worksheet } from './spreadsheet-recognizer';
 
 /**
@@ -30,16 +31,12 @@ const BRT_SHR_FMLA = 0x01ab;
 const BRT_CELL_RSTRING = 0x003e;
 const COLUMNS_PER_ROW = 16_384;
 
-function normalizedSheetNameV1(name: string): string {
-  return name.normalize('NFD').replace(/[̀-ͯ]/gu, '').toUpperCase().trim();
-}
-
 const SKIPPED_AUXILIARY_SHEETS_V1 = new Set(['RELACAO', 'INICIO']);
 
 /** Sheets the teacher import never reads: overview tabs and two auxiliary tabs. */
 export function isSheetSkippedByFastReadV1(name: string): boolean {
   if (/VG\s*(D\d+)?$/iu.test(name.trim())) return true;
-  return SKIPPED_AUXILIARY_SHEETS_V1.has(normalizedSheetNameV1(name));
+  return SKIPPED_AUXILIARY_SHEETS_V1.has(normalizeStudentNameV1(name));
 }
 
 function isCellRecordV1(type: number): boolean {
@@ -229,14 +226,30 @@ function markFormulaCellsV1(workbook: FastWorkbookV1, keep: readonly string[]): 
   return true;
 }
 
+const XLSB_WORKBOOK_PART_V1 = new TextEncoder().encode('xl/workbook.bin');
+
+/** Whether the file names the `.xlsb` workbook part: ZIP entry names are stored uncompressed. */
+function namesXlsbWorkbookPartV1(data: ArrayBuffer): boolean {
+  const bytes = new Uint8Array(data);
+  const part = XLSB_WORKBOOK_PART_V1;
+  for (let at = bytes.indexOf(part[0]!); at !== -1; at = bytes.indexOf(part[0]!, at + 1)) {
+    let index = 1;
+    while (index < part.length && bytes[at + index] === part[index]) index += 1;
+    if (index === part.length) return true;
+  }
+  return false;
+}
+
 function fastReadV1(
   xlsx: SheetJs,
   data: ArrayBuffer,
   options: Record<string, unknown>,
 ): Workbook | null {
+  // Other formats go straight to the full read, without opening the file twice first.
+  if (!namesXlsbWorkbookPartV1(data)) return null;
   const names = xlsx.read(data, { type: 'array', bookSheets: true }).SheetNames;
   // The master Relação workbook needs INICIO and its agenda tab: never take the shortcut.
-  if (names.some((name) => normalizedSheetNameV1(name).includes('VINCULO AGENDA'))) return null;
+  if (names.some((name) => normalizeStudentNameV1(name).includes('VINCULO AGENDA'))) return null;
   const keep = names.filter((name) => !isSheetSkippedByFastReadV1(name));
   if (keep.length === 0) return null;
   const workbook = xlsx.read(data, {

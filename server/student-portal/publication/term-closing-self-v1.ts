@@ -1,4 +1,3 @@
-import { compareSourceSubjectPresentationV1 } from '../../../shared/gradebook-contracts/source/subject-abbreviations-v1';
 import { settingsValueV1 } from '../../../shared/student-portal-contracts/policy-v1';
 import { accessGateV1, periodDisclosureV1 } from '../policies/calendar-v1';
 import {
@@ -97,8 +96,8 @@ export function buildTermClosingsV1(input: {
     if (kept.length) inScope.set(subjectId, kept);
   }
   const closings = assignTermClosingVariantsV1(input.studentKey, inScope);
-  // One summary per trimester that has closings, oldest first; `summary` stays the most recent
-  // for pages that only know the single field.
+  // One summary per trimester that has closings, oldest first; `summary` is the most recent, for
+  // the admin preview.
   const summaries = periods
     .map((period) => termClosingSummaryV1(input.studentKey, period, closings, mode))
     .filter((summary): summary is NonNullable<typeof summary> => summary !== undefined);
@@ -106,43 +105,36 @@ export function buildTermClosingsV1(input: {
 }
 
 /**
- * Adds closings after the published-visibility filter. A closed trimester that is not released
- * yet still gets its closing, shown without marks (R2): its subject is added with no periods.
+ * Adds closings after the published-visibility filter, only for subject/trimester pairs whose
+ * marks the student sees (R2: the report only comes with its marks). Subjects are never added.
  */
 export function attachTermClosingsV1(input: {
   projection: SelfResponseV1;
   targets: TermClosingTargetsV1;
   evaluations: ReadonlyMap<number, readonly TermClosingEvaluationV1[]>;
-  sourceSubjects: readonly { subjectId: number; label: string }[];
   studentKey: string;
 }): SelfResponseV1 {
   const { projection } = input;
   if (input.targets.periods.length === 0) return projection;
-  const { closings, summary, summaries } = buildTermClosingsV1(input);
+  const shown = new Map(
+    projection.subjects.map((subject) => [
+      subject.subjectId,
+      new Set<string>(subject.periods.map((period) => period.period)),
+    ]),
+  );
+  const evaluations = new Map<number, TermClosingEvaluationV1[]>();
+  for (const [subjectId, list] of input.evaluations) {
+    const kept = list.filter((item) => shown.get(subjectId)?.has(item.period));
+    if (kept.length) evaluations.set(subjectId, kept);
+  }
+  const { closings, summaries } = buildTermClosingsV1({ ...input, evaluations });
   if (closings.size === 0) return projection;
-
-  const bySubject = new Map(projection.subjects.map((subject) => [subject.subjectId, subject]));
-  for (const source of input.sourceSubjects)
-    if (!bySubject.has(source.subjectId) && closings.has(source.subjectId))
-      bySubject.set(source.subjectId, {
-        subjectId: source.subjectId,
-        label: source.label,
-        order: 0,
-        periods: [],
-      });
-  const subjects = [...bySubject.values()]
-    .sort(
-      (a, b) => compareSourceSubjectPresentationV1(a.label, b.label) || a.subjectId - b.subjectId,
-    )
-    .map((subject, order) => {
-      const list = closings.get(subject.subjectId);
-      return { ...subject, order, ...(list ? { closings: list } : {}) };
-    });
   return selfResponseV1.parse({
     ...projection,
-    state: subjects.length ? 'ready' : 'no-publication',
-    subjects,
-    ...(summary ? { closingSummary: summary } : {}),
+    subjects: projection.subjects.map((subject) => {
+      const list = closings.get(subject.subjectId);
+      return list ? { ...subject, closings: list } : subject;
+    }),
     ...(summaries.length ? { closingSummaries: summaries } : {}),
   });
 }

@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onRequest } from '../functions/[[path]]';
 import { ACCESS_AREA_IDS } from '../shared/platform-contract';
@@ -117,6 +119,7 @@ function memoryStore() {
       changes.push(change);
     },
     serializeRuleSaves: (run) => run(),
+    close: async () => undefined,
     history: async (groupId, limit) =>
       changes
         .filter((change) => groupId === null || change.groupId === groupId)
@@ -448,6 +451,19 @@ describe('#1513 Grupos: only the Secretaria manages, and only the reachable grou
       }),
     ).toMatchObject({ status: 503, body: { state: 'unavailable' } });
     expect(store.changes.at(-1)).toMatchObject({ action: 'add-member', outcome: 'failed' });
+    // The log tells a Graph answer apart from any other failure, by its status and request id.
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(entra.port.addMember).mockRejectedValueOnce(new GraphError(503, 'request-id'));
+    await groups({ operation: 'add-member', groupId: testEnv.GROUP_APOIO_ID, email: person.email });
+    expect(log.mock.calls.map(([line]) => JSON.parse(String(line)) as unknown)).toContainEqual(
+      expect.objectContaining({
+        event: 'groups_failed',
+        message: 'GraphError',
+        graphStatus: 503,
+        graphRequestId: 'request-id',
+      }),
+    );
+    log.mockRestore();
   });
 
   it('shows the history, newest first, and refuses malformed requests', async () => {
@@ -610,5 +626,29 @@ describe('#1513 Grupos: what is sent to Entra', () => {
       jobTitle: null,
       enabled: false,
     });
+  });
+});
+
+describe('Grupos: the history keeps five months (D06)', () => {
+  it('the daily job deletes only the lines older than five months', async () => {
+    const pg = new PGlite();
+    try {
+      await pg.exec('CREATE ROLE gradebook_app; CREATE ROLE student_portal_app;');
+      for (const file of ['0001_area_grant_v1.sql', '0002_groups_v1.sql'])
+        await pg.exec(readFileSync(`migrations/admin-access/${file}`, 'utf8'));
+      const job = /\$task\$([\s\S]+)\$task\$/u.exec(
+        readFileSync('migrations/admin-access/0006_group_change_retention_v1.sql', 'utf8'),
+      )![1]!;
+      await pg.exec(`INSERT INTO admin_access.group_change_v1(at,actor_oid,actor_name,action,target,outcome)
+        SELECT now()-age::interval,gen_random_uuid(),'Synthetic actor','add-member',age,'done'
+        FROM unnest(ARRAY['5 months 1 day','4 months 27 days','1 hour']) age`);
+      await pg.exec(job);
+      const kept = await pg.query<{ target: string }>(
+        'SELECT target FROM admin_access.group_change_v1 ORDER BY at',
+      );
+      expect(kept.rows.map((row) => row.target)).toEqual(['4 months 27 days', '1 hour']);
+    } finally {
+      await pg.close();
+    }
   });
 });

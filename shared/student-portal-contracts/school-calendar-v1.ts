@@ -50,7 +50,7 @@ export const schoolCalendarDaysV1 = z
       seen.add(day.date);
     }
     // Never more than the rule.
-    if (days.filter((day) => SCHOOL_DAY_COUNTS_V1[day.kind]).length > SCHOOL_DAYS_REQUIRED_V1)
+    if (days.filter(isSchoolDayV1).length > SCHOOL_DAYS_REQUIRED_V1)
       ctx.addIssue({ code: 'custom', message: 'More school days than the rule' });
   });
 
@@ -65,6 +65,14 @@ export function schoolDayFitsWeekdayV1(day: Pick<SchoolCalendarDayV1, 'date' | '
   if (day.kind === 'sabado-letivo') return weekday === 6;
   if (day.kind === 'evento-letivo') return weekday !== 0;
   return true;
+}
+
+/**
+ * A school day for the Portal, the limits and the OneDrive reading alike. A day saved on the wrong
+ * weekday before the rule (a "dia letivo" on a Sunday) is not one: the Portal never counts it.
+ */
+export function isSchoolDayV1(day: Pick<SchoolCalendarDayV1, 'date' | 'kind'>): boolean {
+  return SCHOOL_DAY_COUNTS_V1[day.kind] && schoolDayFitsWeekdayV1(day);
 }
 
 /**
@@ -86,13 +94,10 @@ export const schoolCalendarV1 = z
   .strict();
 export type SchoolCalendarV1 = z.infer<typeof schoolCalendarV1>;
 
-/**
- * The school days marked, in date order. A day saved on the wrong weekday before the rule (a
- * "dia letivo" on a Sunday) is not a school day: the Portal never counts it.
- */
+/** The school days marked (isSchoolDayV1), in date order. */
 export const schoolDaysOfV1 = (days: readonly SchoolCalendarDayV1[]) =>
   days
-    .filter((day) => SCHOOL_DAY_COUNTS_V1[day.kind] && schoolDayFitsWeekdayV1(day))
+    .filter(isSchoolDayV1)
     .map((day) => day.date)
     // ISO dates: code-unit order is the calendar order.
     .sort((a, b) => Number(a > b) - Number(a < b));

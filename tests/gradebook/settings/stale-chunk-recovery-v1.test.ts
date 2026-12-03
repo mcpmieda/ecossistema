@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
-import { shouldReloadFailedModuleV1 } from '../../../src/platform/gradebook-workspace-shell';
+import { shouldReloadFailedModuleV1 } from '../../../src/shared/live-data/route-load-failure-v1';
 
 it('reloads a missing deployed module once and retains the fallback for repeated failure', () => {
   let state: unknown = { existing: 'preserved' };
@@ -55,4 +55,19 @@ it('recovers an equivalent module load error after navigating to another area', 
   expect(shouldReloadFailedModuleV1(missing, navigation, 1_000_001)).toBe(false);
   state = null;
   expect(shouldReloadFailedModuleV1(missing, navigation, 1_000_002)).toBe(true);
+});
+
+it('reloads when the CSS of a lazy area is missing after a deploy', () => {
+  let state: unknown = null;
+  const navigation = {
+    get state() {
+      return state;
+    },
+    replaceState: (next: unknown) => {
+      state = next;
+    },
+  };
+  expect(
+    shouldReloadFailedModuleV1(new Error('Unable to preload CSS for /assets/a.css'), navigation, 1),
+  ).toBe(true);
 });

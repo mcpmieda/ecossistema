@@ -1,0 +1,848 @@
+/* Biblioteca, compact on the computer and on the phone, with HeroUI's own look */
+.lib {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+/* Grids never grow past the screen because of a long line inside. */
+.lib,
+.lib .card__content.grid,
+.lib-panel__body,
+.lib-form__body,
+.lib-box {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* HeroUI's card has 1rem of its own around a 0.75rem gap: one 0.75rem edge is enough here. */
+.lib .card {
+  gap: 0.5rem;
+  padding: 0.75rem;
+}
+/* The side panels and dialogs: 1.5rem edges by default. */
+.lib-panel.drawer__dialog,
+.lib-form.modal__dialog,
+.lib-scanner.modal__dialog {
+  padding: 1rem;
+}
+.lib-panel .drawer__header {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.25rem;
+  padding-right: 2rem;
+}
+.lib .button:not(.button--icon-only, .button--sm),
+.lib-panel .button:not(.button--icon-only, .button--sm),
+.lib-form .button:not(.button--icon-only, .button--sm) {
+  padding-inline: 0.875rem;
+}
+.lib-code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  white-space: nowrap;
+}
+.lib .lib-card__head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: left;
+}
+.lib-label {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.lib-big {
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+.lib-subtitle {
+  margin: 0.25rem 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.lib-link {
+  color: var(--accent);
+  font-weight: 600;
+  text-align: left;
+}
+.lib-link:hover {
+  text-decoration: underline;
+}
+
+/* Search and camera, always on top. */
+.lib-bar {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.lib-search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.lib .search-field {
+  width: 100%;
+  min-width: 0;
+}
+.lib-bar > .button {
+  flex-shrink: 0;
+}
+.lib-search__results {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 30;
+  max-height: min(70vh, 28rem);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--overlay, var(--background));
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.14);
+  padding: 0.25rem;
+}
+.lib-search__group {
+  padding: 0.35rem 0.5rem 0.15rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.lib-search__item {
+  display: grid;
+  width: 100%;
+  gap: 0.05rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.5rem;
+  text-align: left;
+  font-size: 0.875rem;
+}
+.lib-search__item:hover,
+.lib-search__item:focus-visible {
+  background: var(--surface-secondary);
+}
+
+/* Toolbars and selection bars wrap on the phone. */
+.lib-toolbar,
+.lib-selection,
+.lib-form__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.lib-toolbar__search {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.lib-toolbar__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+/* The count on the left; the buttons on the right, where the thumb reaches; a plain surface. */
+.lib-selection {
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  font-size: 0.875rem;
+}
+.lib-selection > strong {
+  margin-right: auto;
+}
+/* A bar in rows on the phone: what is marked, its settings, then the actions together. */
+.lib-selection__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin-right: auto;
+}
+.lib-selection__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+.lib-selection__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+/* Results show over the page and move nothing. */
+.lib-toast {
+  position: fixed;
+  top: 0.75rem;
+  left: 50%;
+  z-index: 70;
+  translate: -50% 0;
+  max-width: calc(100vw - 2rem);
+  padding: 0.45rem 0.9rem;
+  border-radius: 0.75rem;
+  background: var(--overlay, var(--background));
+  color: var(--success);
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+}
+/* Results and the actions over the marked rows stay at the bottom, without pushing the rows. */
+.lib-float {
+  position: sticky;
+  bottom: 0.5rem;
+  z-index: 5;
+  display: grid;
+  gap: 0.35rem;
+}
+.lib-float:empty {
+  display: none;
+}
+.lib-selection--float {
+  background: var(--overlay, var(--background));
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
+}
+/* The X in the corner of the marked copies' box: closes it at once. */
+.lib-selection:has(.lib-selection__close) {
+  position: relative;
+  padding-right: 2.5rem;
+}
+.lib-selection__close.button {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+}
+.lib-toolbar .select,
+.lib-selection .select {
+  min-width: 9rem;
+}
+
+/* Start page. */
+.lib-grid {
+  display: grid;
+  align-items: start;
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+.lib-grid__wide {
+  grid-column: 1 / -1;
+}
+.lib .lib-stats {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.lib-stat {
+  display: grid;
+  min-width: 5.5rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.75rem;
+  background: var(--surface-secondary);
+}
+.lib-stat__value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.lib-stat[data-tone='success'] .lib-stat__value {
+  color: var(--success);
+}
+.lib-stat[data-tone='danger'] .lib-stat__value {
+  color: var(--danger);
+}
+.lib-stat__label {
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.lib-attention {
+  display: grid;
+  gap: 0.25rem;
+}
+.lib-attention__item summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.lib-attention__item .lib-link {
+  font-weight: 400;
+}
+.lib-attention__item ul {
+  margin: 0.25rem 0 0.35rem 2.5rem;
+  font-size: 0.85rem;
+}
+
+/* Lists of rows (search results, readers, settings). */
+.lib-rows {
+  display: grid;
+  gap: 0.1rem;
+}
+.lib-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.5rem;
+  text-align: left;
+  font-size: 0.875rem;
+}
+button.lib-row:hover {
+  background: var(--surface-secondary);
+}
+.lib-row__end {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+/* Books as cards. */
+.lib-books {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, calc(50% - 0.25rem)), 1fr));
+}
+.lib-book {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+.lib-book[data-selected] {
+  outline: 2px solid var(--accent);
+}
+.lib-book__pick {
+  position: absolute;
+  top: 0.35rem;
+  left: 0.35rem;
+  z-index: 1;
+  border-radius: 0.4rem;
+  background: var(--background);
+}
+.lib-book__open {
+  display: grid;
+  gap: 0.2rem;
+  width: 100%;
+  padding-bottom: 0.4rem;
+  text-align: left;
+  cursor: pointer;
+}
+.lib-book__open > :not(.lib-book__cover) {
+  margin-inline: 0.5rem;
+}
+.lib-book__cover {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  background: var(--surface-secondary);
+}
+.lib-book__cover--empty {
+  aspect-ratio: 3 / 2;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.lib-book__name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.lib-book__meta {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.lib-book .chip {
+  justify-self: start;
+}
+
+/* Tables: dense rows. */
+/* Column titles stay on one line: a longer value below must not fold them. */
+.lib-table th {
+  white-space: nowrap;
+}
+.lib-table td,
+.lib-table th {
+  padding: 0.35rem 0.5rem;
+  font-size: 0.85rem;
+}
+.lib-table__pick {
+  width: 2.25rem;
+}
+
+/* Side panels and their boxes. They appear at once: sliding in read as flicker on the phone. */
+.drawer__content .lib-panel,
+.lib-panel-backdrop {
+  transition: none;
+}
+.drawer__content[data-entering='true'] .lib-panel,
+.drawer__content[data-exiting='true'] .lib-panel {
+  translate: 0 0;
+}
+.lib-panel {
+  width: 100%;
+  max-width: 100%;
+}
+@media (min-width: 640px) {
+  .lib-panel {
+    width: min(46rem, 94vw);
+  }
+}
+.lib-panel__body {
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+}
+.lib-panel__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.lib-box {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+.lib-box[data-tone='danger'] {
+  border-color: var(--danger);
+}
+/* A box's main button on the right, where the thumb reaches. */
+.lib-box > .button {
+  justify-self: end;
+}
+/* The cover on the left; the facts and the copies' buttons beside it; the list below. */
+.lib-title {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+}
+.lib-title > :only-child {
+  grid-column: 1 / -1;
+}
+.lib-title__info {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+}
+.lib-title__count {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.lib-title__count strong {
+  font-size: 1.5rem;
+  color: var(--foreground);
+}
+/* The book's two buttons, one under the other, the same width. */
+.lib-title__actions {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 17rem;
+}
+.lib-title__actions > .button {
+  width: 100%;
+  justify-content: flex-start;
+}
+.lib-title__photos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.lib-title__facts {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.lib-photo {
+  position: relative;
+  width: 6.5rem;
+}
+.lib-photo img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 0.5rem;
+}
+.lib-photo[data-cover] img {
+  outline: 2px solid var(--accent);
+}
+.lib-photo figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.lib-crop {
+  position: relative;
+  overflow: hidden;
+  width: min(100%, 16rem);
+  aspect-ratio: 3 / 4;
+  margin-inline: auto;
+  border-radius: 0.5rem;
+  background: var(--surface-secondary, #000);
+  cursor: grab;
+  touch-action: none;
+}
+.lib-crop img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  user-select: none;
+  pointer-events: none;
+}
+/* The crop's zoom: a thin bar between "afastar" and "aproximar", then "girar"; as wide as the photo. */
+.lib-zoom {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.25rem;
+  width: min(100%, 16rem);
+  margin-inline: auto;
+}
+.lib-zoom .slider__track {
+  height: 0.375rem;
+  border-inline-width: 0.625rem;
+}
+.lib-zoom .slider__thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 9999px;
+}
+.lib-zoom .slider__thumb::after {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+}
+/* The cover on the left, its buttons beside it. */
+.lib-form__cover {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.lib-form__cover-actions {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  min-width: 0;
+}
+/* Room around the cover for its X, so it never covers the fields above. */
+.lib-cover-pick {
+  position: relative;
+  display: inline-flex;
+  margin: 0.6rem 0.6rem 0 0;
+}
+/* A choice list's last item registers a new one. */
+.lib-choice__create:not(:first-child) {
+  border-top: 1px solid var(--border);
+}
+.lib-choice__create {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+/* The small cover opens big, to see it is the same book. */
+.lib-cover-pick__open {
+  position: relative;
+  display: block;
+  border-radius: 0.4rem;
+  cursor: zoom-in;
+}
+.lib-cover-pick__open > svg {
+  position: absolute;
+  right: 0.25rem;
+  bottom: 0.25rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0.2rem;
+  border-radius: 9999px;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+}
+.lib-cover-big {
+  width: 100%;
+  max-height: 75vh;
+  object-fit: contain;
+  border-radius: 0.5rem;
+}
+.lib-cover-pick__drop {
+  position: absolute;
+  top: -0.5rem;
+  right: -0.5rem;
+  border-radius: 9999px;
+}
+.lib-cover--small {
+  width: 4rem;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 0.4rem;
+}
+.lib-history {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+}
+.lib-warning .alert__title {
+  font-size: 1.05rem;
+}
+
+/* Forms. */
+.lib-form {
+  width: min(44rem, calc(100vw - 1rem));
+  max-width: 100%;
+}
+.lib-form__body {
+  display: grid;
+  gap: 0.5rem;
+}
+.lib-form__row > .textfield,
+.lib-form__row > .select {
+  min-width: 0;
+}
+.lib-form__isbn {
+  flex: 1 1 10rem;
+}
+.lib-form__year,
+.lib-form__qty {
+  width: 5.5rem;
+}
+.lib-form__date {
+  width: 10rem;
+}
+.lib-form__subject {
+  flex: 1 1 10rem;
+}
+.lib-form__grade {
+  flex: 0 0 8.5rem;
+}
+/* A long choice stays on one line, so the boxes side by side keep the same height. */
+.lib-form__row .select__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* New copies: the quantity, then how many in each state, in four equal columns. */
+.lib-form__copies {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-width: 24rem;
+}
+.lib-form__copies > :not(:first-child) {
+  grid-row: 2;
+}
+.lib-form__good {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+}
+.lib-form__good output {
+  display: flex;
+  align-items: center;
+  height: 2.5rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.75rem;
+  background: var(--surface-secondary);
+  color: var(--muted);
+}
+
+/* Camera. */
+.lib-scanner {
+  width: min(32rem, calc(100vw - 1rem));
+}
+.lib-scanner__video {
+  width: 100%;
+  max-height: 55vh;
+  border-radius: 0.75rem;
+  background: #000;
+  object-fit: cover;
+}
+.lib-scanner__status {
+  font-weight: 600;
+  font-size: 1rem;
+}
+.lib-serving {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.25rem 0.75rem;
+}
+
+/* A class: roll call with one column per kit book. */
+.lib-class {
+  display: grid;
+  overflow-x: auto;
+}
+.lib-class__row {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) repeat(var(--kit), minmax(6rem, auto));
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.4rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+/* A student: the number in front, the photo, the name. */
+.lib-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.lib-person__number {
+  min-width: 1.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.lib-person__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lib-class__student {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.lib-rows--scroll {
+  max-height: 18rem;
+  overflow-y: auto;
+}
+.lib-class__head {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.lib-class__row[data-current] {
+  background: var(--accent-soft);
+}
+.lib-class__row[data-left] {
+  opacity: 0.6;
+}
+
+/* A step's first screen and its foot: going back on the left, going on on the right. */
+.lib-start {
+  max-width: 28rem;
+}
+.lib-start__actions,
+.lib-step__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.lib-step__foot {
+  justify-content: space-between;
+}
+@media (max-width: 639px) {
+  .lib-start {
+    max-width: none;
+  }
+  .lib-start__actions > .button--primary {
+    flex: 1 1 100%;
+  }
+}
+
+/* Shelf check: found box, book, state buttons in front of it. */
+.lib-check {
+  display: grid;
+}
+.lib-check__row {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.4rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+.lib-check__row[data-found] {
+  background: color-mix(in oklab, var(--success) 8%, transparent);
+}
+.lib-check__head {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.lib-check__all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem;
+}
+.lib-check__label {
+  white-space: nowrap;
+}
+@media (max-width: 639px) {
+  .lib-check__row {
+    grid-template-columns: 2rem minmax(0, 1fr);
+  }
+  .lib-check__label {
+    flex-basis: 100%;
+  }
+  .lib-check__row > :last-child {
+    grid-column: 1 / -1;
+  }
+  .lib-bar .button {
+    padding-inline: 0.75rem;
+  }
+}
+
+.lib-class__all {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.lib-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+/* The label chip is the button: no frame around it. */
+.lib-label-chip.button {
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+}
+/* On the phone the filters share rows instead of one per line. */
+@media (max-width: 639px) {
+  .lib-toolbar .select {
+    flex: 1 1 calc(50% - 0.25rem);
+    min-width: 0;
+  }
+  .lib-toolbar__search {
+    flex-basis: 100%;
+  }
+  /* The main button of a list takes the whole width, where the thumb finds it. */
+  .lib-toolbar__end {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  .lib-toolbar__end > .button {
+    flex: 1 1 auto;
+  }
+  .lib-toolbar__view {
+    margin-left: auto;
+  }
+}

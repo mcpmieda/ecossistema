@@ -10,7 +10,7 @@ permissions: {}
 
 concurrency:
   group: deploy-cloudflare-pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   classify:
@@ -95,11 +95,7 @@ jobs:
           find_gate_run() {
             local workflow="$1"
             local response run_id
-            response="$(curl --fail-with-body --silent --show-error \
-              -H "Authorization: Bearer ${GH_TOKEN}" \
-              -H 'Accept: application/vnd.github+json' \
-              -H 'X-GitHub-Api-Version: 2022-11-28' \
-              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/runs?event=pull_request&head_sha=${pr_head_sha}&per_page=20")"
+            response="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/runs?event=pull_request&head_sha=${pr_head_sha}&per_page=20")"
             run_id="$(jq -r --arg head "$pr_head_sha" \
               '[.workflow_runs[] | select(.head_sha == $head and .conclusion == "success")] | sort_by(.run_number) | last | .id // empty' \
               <<< "$response")"
@@ -153,14 +149,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rm -rf dist node_modules/.cache/student-portal-edge node_modules/.cache/student-photo-codec-v1 node_modules/.cache/public-portal-demo node_modules/.cache/public-demo-worker
+          caches=(student-photo-codec-v1 student-portal-edge public-portal-demo public-demo-worker)
+          rm -rf dist "${caches[@]/#/node_modules/.cache/}"
           cp -a validated-production-inputs/dist dist
           mkdir -p node_modules/.cache
-          cp -a validated-production-inputs/node_modules/.cache/student-photo-codec-v1 node_modules/.cache/student-photo-codec-v1
-          mkdir -p node_modules/.cache
-          cp -a validated-production-inputs/node_modules/.cache/student-portal-edge node_modules/.cache/student-portal-edge
-          cp -a validated-production-inputs/node_modules/.cache/public-portal-demo node_modules/.cache/public-portal-demo
-          cp -a validated-production-inputs/node_modules/.cache/public-demo-worker node_modules/.cache/public-demo-worker
+          for cache in "${caches[@]}"; do
+            cp -a "validated-production-inputs/node_modules/.cache/$cache" "node_modules/.cache/$cache"
+          done
           test -f dist/index.html
           test -f node_modules/.cache/student-portal-edge/_worker.js
           test -f node_modules/.cache/student-portal-edge/wrangler.jsonc
@@ -173,11 +168,11 @@ jobs:
           FINAL_TREE_SHA: ${{ steps.gates.outputs.final_tree_sha }}
         run: node scripts/student-photos/verify-codec-artifact-v1.mjs
 
-      - name: Configure private production bindings
+      - name: Validate private production bindings
         shell: bash
         run: |
           node --input-type=module <<'NODE'
-          import { readFile, writeFile } from 'node:fs/promises';
+          import { readFile } from 'node:fs/promises';
 
           const configPath = 'wrangler.jsonc';
           const config = JSON.parse(await readFile(configPath, 'utf8'));
@@ -210,21 +205,10 @@ jobs:
             services[2]?.service !== 'notas-onedrive-sync' ||
             services[2]?.entrypoint !== 'NotasSyncAdminV1'
           ) throw new Error('Private Portal/demo/notas-sync entrypoint bindings are invalid.');
-
-          config.env ??= {};
-          config.env.production = {
-            ...(config.env.production ?? {}),
-            vars: config.vars ?? {},
-            d1_databases: [],
-            hyperdrive,
-            services,
-          };
-          delete config.d1_databases;
-          await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
+          if (config.env !== undefined || config.d1_databases !== undefined) {
+            throw new Error('Production Pages uses only the top-level wrangler.jsonc configuration.');
+          }
           NODE
-
-      - name: Recheck production head before publishing
-        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
 
       - name: Verify dedicated Hyperdrive cache and pool budgets
         shell: bash

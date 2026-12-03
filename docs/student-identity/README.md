@@ -82,20 +82,19 @@ nome e tentativas de reassociação. Não reparar duplicatas trocando UUIDs.
 
 ## Leitura compartilhada
 
-- Contrato: `shared/student-identity/student-identity-v1.ts`.
-- Leitor: `server/student-identity/resolve-student-identity-v1.ts`.
+- Contrato: `shared/student-identity/student-identity-v1.ts` (`studentUidV1` e
+  `studentIdentityRequestV1`).
+- Resolução: `student_photos.resolve_student_v1`, chamada por
+  `PhotoCatalogRepositoryV1.resolve` (`server/student-photos/catalog-repository-v1.ts`).
 - Até 500 referências por chamada, um ano explícito, um SELECT parametrizado.
 - Origem Banco: `{source:'gradebook', academicYear, studentIds:[inteiros]}`.
 - Origem Portal: `{source:'portal', academicYear, accountIds:[UUIDs de conta]}`.
-- Ambos devolvem o mesmo `studentUid`; a resposta mantém a referência de origem.
-- Referências inexistentes são omitidas. Duplicidade, inconsistência, erro de
-  schema e indisponibilidade não são mascarados como aluno sem identidade/foto.
-- Parâmetros JSON são enviados como texto e convertidos no SQL, evitando dupla
-  serialização pela inferência do driver PostgreSQL.
+- Ambas devolvem o mesmo `studentUid`.
 - O chamador autoriza previamente operação, ano e cada aluno, usando seu papel,
-  conexão e transação existentes. O leitor **não concede autorização**.
-- Um chamador autorizado pode resolver a identidade de uma conta encerrada;
-  isso não reabre conta, sessão, publicação nem acesso do aluno.
+  conexão e transação existentes. A resolução **não concede autorização**.
+- O antigo leitor em lote (`resolveStudentIdentitiesV1`) e o schema
+  `studentIdentityResolutionV1` foram retirados na auditoria de 25/11/2026
+  (ENX-112): não tinham consumidor em produção.
 
 Nenhum consumidor deve converter um número acadêmico em UUID, procurar pessoa
 pelo nome ou usar conhecimento de um UUID como prova de autorização. Na entrega

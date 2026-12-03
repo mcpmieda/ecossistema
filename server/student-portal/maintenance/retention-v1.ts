@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { StudentPortalPostgresSqlV1 } from '../persistence/postgres-persistence-v1';
 
 /** Independent, bounded single-statement transactions sent together; repeat until drained.
- * No account, revocation or revision-ledger deletion. */
+ * No account or revision-ledger deletion. Portal entries (sessions) leave 5 months after the
+ * login once they are revoked or expired (owner decision D06 of 29/11/2026); a valid session stays. */
 export async function cleanupPortalV1(sql: StudentPortalPostgresSqlV1, limit = 100) {
   z.number().int().min(1).max(100).parse(limit);
   const statements = {
@@ -19,16 +20,17 @@ export async function cleanupPortalV1(sql: StudentPortalPostgresSqlV1, limit = 1
     challenges: `WITH expired AS (SELECT token_hash FROM student_portal.auth_challenge
       WHERE expires_at<=statement_timestamp() ORDER BY expires_at,token_hash LIMIT $1 FOR UPDATE SKIP LOCKED)
       DELETE FROM student_portal.auth_challenge a USING expired e WHERE a.token_hash=e.token_hash RETURNING 1`,
+    sessions: `WITH expired AS (SELECT id FROM student_portal.session
+      WHERE created_at<=statement_timestamp()-interval '5 months'
+        AND (revoked_at IS NOT NULL OR expires_at<=statement_timestamp())
+      ORDER BY created_at,id LIMIT $1 FOR UPDATE SKIP LOCKED)
+      DELETE FROM student_portal.session a USING expired e WHERE a.id=e.id RETURNING 1`,
     linkPreviews: `WITH expired AS (SELECT token_digest FROM student_portal.link_close_preview
       WHERE expires_at<=statement_timestamp() ORDER BY expires_at,token_digest LIMIT $1 FOR UPDATE SKIP LOCKED)
       DELETE FROM student_portal.link_close_preview a USING expired e WHERE a.token_digest=e.token_digest RETURNING 1`,
     resetPreviews: `WITH expired AS (SELECT token_digest FROM student_portal.year_reset_preview_proof
       WHERE expires_at<=statement_timestamp() ORDER BY expires_at,token_digest LIMIT $1 FOR UPDATE SKIP LOCKED)
       DELETE FROM student_portal.year_reset_preview_proof a USING expired e WHERE a.token_digest=e.token_digest RETURNING 1`,
-    jobs: `WITH expired AS (SELECT id FROM student_portal.publication_job
-      WHERE state IN ('done','failed') AND updated_at<=statement_timestamp()-interval '12 months'
-      ORDER BY updated_at,id LIMIT $1 FOR UPDATE SKIP LOCKED)
-      DELETE FROM student_portal.publication_job a USING expired e WHERE a.id=e.id RETURNING 1`,
   } as const;
   const families = Object.keys(statements) as (keyof typeof statements)[];
   const results = await Promise.allSettled(

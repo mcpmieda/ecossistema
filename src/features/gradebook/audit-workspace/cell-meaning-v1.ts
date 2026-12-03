@@ -1,25 +1,17 @@
+import { SOURCE_QUALITATIVE_ACTIVITY_SLOTS_V2 } from '../../../../shared/gradebook-contracts/source/source-contract-v2';
+
 /**
  * What a cell of the teachers' spreadsheet means, read from its address in the fixed layout of the
  * "Agenda do Professor" (row 3 maxima, row 4 descriptions, students from row 5). The Auditoria shows
  * this instead of the bare address, so the teacher knows which cell to fix.
  */
-const QUALITATIVE_COLUMNS_V1 = [
-  'AA',
-  'AB',
-  'AC',
-  'AD',
-  'AE',
-  'AF',
-  'AG',
-  'AH',
-  'AI',
-  'AJ',
-] as const;
 const TERM_RECOVERY_V1: Readonly<Record<string, string>> = { R: '1º', S: '2º', T: '3º' };
 
 function activityV1(column: string): number | null {
-  const index = QUALITATIVE_COLUMNS_V1.indexOf(column as (typeof QUALITATIVE_COLUMNS_V1)[number]);
-  return index < 0 ? null : index + 1;
+  return (
+    SOURCE_QUALITATIVE_ACTIVITY_SLOTS_V2.find((slot) => slot.studentValueColumn === column)
+      ?.order ?? null
+  );
 }
 
 function headerCellV1(column: string, row: number): string | null {

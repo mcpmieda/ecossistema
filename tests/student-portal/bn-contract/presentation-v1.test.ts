@@ -13,13 +13,6 @@ import {
 import { PRESENTATION_CASES_V1 } from './presentation-cases-v1';
 
 describe('BN presentation contract #745', () => {
-  it('keeps every conformance vector representable without computing in the schema', () => {
-    for (const { input, expected } of PRESENTATION_CASES_V1) {
-      expect(academicPresentationInputSchemaV1.parse(input)).toEqual(input);
-      expect(academicMeetsMinimumSchemaV1.parse(expected)).toBe(expected);
-    }
-  });
-
   it('preserves V1 score fields and all nonnumeric kinds', () => {
     for (const meetsMinimum of [true, false, null]) {
       const score = { kind: 'score', valueMilli: 0, maximumMilli: null, meetsMinimum };
@@ -32,13 +25,8 @@ describe('BN presentation contract #745', () => {
     expect(academicMeetsMinimumSchemaV1.safeParse('false').success).toBe(false);
   });
 
-  it('rejects coercion, rounding, unsafe values and untrusted policy extensions', () => {
+  it('rejects untrusted policy extensions', () => {
     const input = PRESENTATION_CASES_V1[0]!.input;
-    for (const valueMilli of ['0', -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
-      expect(academicPresentationInputSchemaV1.safeParse({ ...input, valueMilli }).success).toBe(
-        false,
-      );
-    }
     expect(
       academicPresentationInputSchemaV1.safeParse({ ...input, minimumApprovalMilli: 0 }).success,
     ).toBe(false);

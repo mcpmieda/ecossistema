@@ -32,27 +32,30 @@ function configure(config: typeof approved) {
   }
 }
 describe('official production binding configuration', () => {
-  it('preserves existing services and vars while deploying the two dedicated pools', () => {
+  it('accepts the versioned configuration and deploys it unchanged', () => {
     expect(source).toBeTruthy();
     const result = configure(approved);
     expect(result.status).toBe(0);
-    expect(result.config.env.production.hyperdrive).toEqual(approved.hyperdrive);
-    expect(result.config.env.production.services).toEqual(approved.services);
-    expect(result.config.env.production.vars).toEqual(approved.vars);
-    expect(result.config.env.production.d1_databases).toEqual([]);
+    expect(result.config).toEqual(approved);
   });
-  it.each(['shared-pool', 'extra-binding', 'disabled', 'wrong-origin'])(
-    'rejects %s before writing production configuration',
-    (kind) => {
-      const config = structuredClone(approved);
-      if (kind === 'shared-pool') config.hyperdrive[1].id = config.hyperdrive[0].id;
-      if (kind === 'extra-binding')
-        config.hyperdrive.push({ binding: 'UNAPPROVED_DB', id: 'a'.repeat(32) });
-      if (kind === 'disabled') config.vars.COLLECTOR_ENABLED = 'false';
-      if (kind === 'wrong-origin') config.vars.OFFICIAL_ORIGIN = 'https://example.invalid';
-      const result = configure(config);
-      expect(result.status).not.toBe(0);
-      expect(result.config).toEqual(config);
-    },
-  );
+  it.each([
+    'shared-pool',
+    'extra-binding',
+    'disabled',
+    'wrong-origin',
+    'production-override',
+    'non-postgres',
+  ])('rejects %s before deploying', (kind) => {
+    const config = structuredClone(approved);
+    if (kind === 'shared-pool') config.hyperdrive[1].id = config.hyperdrive[0].id;
+    if (kind === 'extra-binding')
+      config.hyperdrive.push({ binding: 'UNAPPROVED_DB', id: 'a'.repeat(32) });
+    if (kind === 'disabled') config.vars.COLLECTOR_ENABLED = 'false';
+    if (kind === 'wrong-origin') config.vars.OFFICIAL_ORIGIN = 'https://example.invalid';
+    if (kind === 'production-override') config.env = { production: { hyperdrive: [] } };
+    if (kind === 'non-postgres') config.vars.GRADEBOOK_STORAGE_PROVIDER = 'd1';
+    const result = configure(config);
+    expect(result.status).not.toBe(0);
+    expect(result.config).toEqual(config);
+  });
 });

@@ -7,20 +7,21 @@ import {
   authorizationAwareFetchV1,
   usePortalAdminIdentityV1,
 } from '../../../src/features/student-portal-admin/shared/admin-identity-v1';
-import {
-  withStudentPortalModule,
-  portalSectionFromHash,
-} from '../../../src/platform/student-portal-module';
+import { portalSectionFromHash } from '../../../src/platform/student-portal-module';
+import { modulesForCapabilitiesV1 } from '../../../src/platform/modules-for-capabilities-v1';
 import { buildSearchItems } from '../../../src/platform/search-model';
 import {
   PortalClientErrorV1,
   type PortalFetchV1,
 } from '../../../src/features/student-portal/shared/transport-v1';
-import type { PlatformSnapshotContract } from '../../../shared/platform-contract';
 import type { AdminReadQueryV2 } from '../../../shared/student-portal-contracts/admin-read-v2';
 import type { AdminQueryV1 } from '../../../shared/student-portal-contracts/admin-v1';
-import { operationsMockV1, opJsonV1 } from '../ui/overview/fixtures-v1';
-import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
+import {
+  CLASS_CATALOG_PATH_V1,
+  classCatalogV1,
+  operationsMockV1,
+  opJsonV1,
+} from '../ui/overview/fixtures-v1';
 import { emptyReconciliationReadV1 } from '../ui/accounts/fixtures-v1';
 
 const identity = (write = true, key = 'synthetic-757-session') => ({
@@ -35,11 +36,6 @@ const identity = (write = true, key = 'synthetic-757-session') => ({
 });
 const originalAnimations = Object.getOwnPropertyDescriptor(Element.prototype, 'getAnimations');
 beforeEach(() => {
-  Object.defineProperty(Element.prototype, 'getAnimations', {
-    configurable: true,
-    value: () => [],
-  });
-  setupOperationsDomV1();
   window.history.replaceState(null, '', '/#/painel-do-aluno');
 });
 afterEach(() => {
@@ -188,6 +184,16 @@ it.each([401, 403, 503, 'network', 'expired'] as const)(
     }
   },
 );
+it('opens the institutional login when the class catalog finds the session gone', async () => {
+  const onLogin = vi.fn();
+  const fetcher: PortalFetchV1 = async (path) => {
+    if (path === '/api/me') return opJsonV1(identity());
+    if (path === CLASS_CATALOG_PATH_V1) return opJsonV1({}, 401);
+    return opJsonV1({ contractVersion: 1, state: 'unavailable' }, 503);
+  };
+  render(<StudentPortalAdminPage fetcher={fetcher} onLogin={onLogin} />);
+  await waitFor(() => expect(onLogin).toHaveBeenCalledTimes(1));
+});
 it('rejects missing capability, expired identity and cached identity without exposing a workspace', async () => {
   const cases = [
     opJsonV1({ ...identity(), capabilities: [] }),
@@ -248,6 +254,7 @@ it('mounts actual operational modules, keeps 2026 independent of the BN hash and
     calls.push(path);
     if (path === '/api/me') return opJsonV1(identity(false));
     if (denied) return opJsonV1({ contractVersion: 1, state: 'forbidden' }, 403);
+    if (path === CLASS_CATALOG_PATH_V1) return opJsonV1(classCatalogV1());
     const input = JSON.parse(String(init.body));
     if (path === '/api/student-reconciliation/v1')
       return opJsonV1(emptyReconciliationReadV1(input.operation));
@@ -276,27 +283,55 @@ it('mounts actual operational modules, keeps 2026 independent of the BN hash and
   expect(screen.queryByRole('navigation', { name: 'Áreas do Painel do Aluno' })).toBeNull();
   expect(
     calls.every((path) =>
-      ['/api/me', '/api/student-portal/admin/query', '/api/student-reconciliation/v1'].includes(
-        path,
-      ),
+      [
+        '/api/me',
+        '/api/student-portal/admin/query',
+        '/api/student-reconciliation/v1',
+        CLASS_CATALOG_PATH_V1,
+      ].includes(path),
     ),
   ).toBe(true);
 });
+it.each([false, true])(
+  'shows the closing of the year links in Configurações only to a writer (write: %s)',
+  async (write) => {
+    const operations: string[] = [];
+    // The public demo control reads its own endpoint.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => opJsonV1({}, 503)),
+    );
+    const fetcher: PortalFetchV1 = async (path, init) => {
+      if (path === '/api/me') return opJsonV1(identity(write));
+      if (path === CLASS_CATALOG_PATH_V1) return opJsonV1(classCatalogV1());
+      operations.push(JSON.parse(String(init.body)).operation);
+      return opJsonV1({ contractVersion: 1, state: 'unavailable' }, 503);
+    };
+    window.history.replaceState(null, '', '/#/painel-do-aluno?area=settings');
+    render(<StudentPortalAdminPage fetcher={fetcher} />);
+    // Same suspense boundary as the closing: once the demo control shows, the area is drawn.
+    await screen.findByRole('heading', { name: 'Demonstração pública' });
+    expect(Boolean(screen.queryByRole('heading', { name: 'Encerrar vínculos de 2026' }))).toBe(
+      write,
+    );
+    expect(Boolean(screen.queryByRole('button', { name: 'Preparar prévia de encerramento' }))).toBe(
+      write,
+    );
+    expect(operations).not.toContain('links-preview');
+  },
+);
 it('registers one permission-filtered module and searches its sections without changing existing navigation', () => {
-  const modules = withStudentPortalModule([], ['area.painel-do-aluno']);
-  expect(withStudentPortalModule(modules, ['area.painel-do-aluno'])).toHaveLength(1);
-  expect(withStudentPortalModule(modules, [])).toHaveLength(0);
-  const snapshot = {
-    coreModules: modules,
-  } as unknown as PlatformSnapshotContract;
+  const modules = modulesForCapabilitiesV1(['area.painel-do-aluno']);
+  expect(modules.filter((module) => module.route === 'painel-do-aluno')).toHaveLength(1);
   expect(
-    buildSearchItems(snapshot).filter((item) => item.id.startsWith('student-portal:')),
-  ).toHaveLength(7);
-  expect(
-    buildSearchItems({ ...snapshot, coreModules: [] }).some((item) =>
-      item.id.startsWith('student-portal:'),
+    modulesForCapabilitiesV1(['area.importacao']).some(
+      (module) => module.route === 'painel-do-aluno',
     ),
   ).toBe(false);
+  expect(
+    buildSearchItems(modules).filter((item) => item.id.startsWith('student-portal:')),
+  ).toHaveLength(7);
+  expect(buildSearchItems([]).some((item) => item.id.startsWith('student-portal:'))).toBe(false);
   expect(portalSectionFromHash('#/painel-do-aluno?area=audit&year=2025')).toBe('audit');
   expect(portalSectionFromHash('#/painel-do-aluno?area=invalid')).toBe('overview');
 });
@@ -306,6 +341,8 @@ it('shares the last class tab across panel areas and resets it for another ident
   let key = 'synthetic-class-819';
   const fetcher: PortalFetchV1 = async (path, init) => {
     if (path === '/api/me') return opJsonV1(identity(false, key));
+    // The class catalog is the Gradebook's own HTTP boundary, read through the same fetcher.
+    if (path === CLASS_CATALOG_PATH_V1) return opJsonV1(classCatalogV1());
     const input = JSON.parse(String(init.body));
     if (path === '/api/student-reconciliation/v1')
       return opJsonV1(emptyReconciliationReadV1(input.operation));
@@ -313,24 +350,6 @@ it('shares the last class tab across panel areas and resets it for another ident
       input.contractVersion === 2 ? await mock.reader.query(input) : await mock.client.query(input),
     );
   };
-  const catalogResponse = {
-    contractVersion: 2,
-    state: 'ready',
-    operation: 'search',
-    context: { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 },
-    items: [
-      {
-        entity: { kind: 'class-group', id: 756001, label: 'SYNTHETIC OP CLASS' },
-        description: null,
-      },
-    ],
-    nextOffset: null,
-  };
-  // The class catalog is the existing Gradebook HTTP boundary, separate from the Portal client.
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => opJsonV1(catalogResponse)),
-  );
   window.history.replaceState(null, '', '/#/painel-do-aluno?area=accounts');
   render(<StudentPortalAdminPage fetcher={fetcher} />);
   const user = userEvent.setup();

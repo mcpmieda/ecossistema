@@ -1,70 +1,30 @@
-import { Chip, Surface } from '@heroui/react';
-import { Boxes, type LucideIcon } from 'lucide-react';
-import { PT_BR_LOCAL_SHORT_DATE_TIME_V1 } from '../../shared/locale-format-v1';
+import { Surface } from '@heroui/react';
+import { schoolShortDateTimeTextV1 } from '../../shared/locale-format-v1';
 
-export { BrandMark } from '../lib/brand-mark';
+export { BrandMark } from '../shared/brand/school-mark-v1';
 
-export function EmptyState({
-  icon: Icon = Boxes,
-  title,
-  description,
-}: Readonly<{
-  icon?: LucideIcon;
-  title: string;
-  description: string;
-}>) {
-  return (
-    <Surface
-      variant="transparent"
-      className="platform-empty-state flex flex-col items-center justify-center px-5 py-12 text-center"
-    >
-      <div className="platform-icon">
-        <Icon className="size-4 text-accent" />
-      </div>
-      <Chip color="accent" variant="soft" size="sm" className="mt-5">
-        Estado disponível
-      </Chip>
-      <h3 className="mt-4 text-base font-semibold tracking-[-0.02em]">{title}</h3>
-      <p className="mt-2 max-w-md text-sm leading-6 text-muted">{description}</p>
-    </Surface>
-  );
-}
-
+/** The top bar already shows the title: it stays for assistive technology only. */
 export function PageHeader({
-  eyebrow,
   title,
   description,
-  titleInBar = false,
 }: Readonly<{
-  eyebrow: string;
   title: string;
   description: string;
-  /** The top bar already shows this title: it stays for assistive technology only. */
-  titleInBar?: boolean;
 }>) {
   return (
     <Surface variant="default" className="platform-page-header">
       <div className="platform-page-header__content">
-        <Chip color="accent" variant="soft" size="sm">
-          {eyebrow}
-        </Chip>
-        <h2
-          className={
-            titleInBar ? 'sr-only' : 'mt-4 text-2xl font-semibold tracking-[-0.045em] sm:text-3xl'
-          }
-        >
-          {title}
-        </h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">{description}</p>
+        <h2 className="sr-only">{title}</h2>
+        <p className="max-w-2xl text-sm leading-6 text-muted">{description}</p>
       </div>
     </Surface>
   );
 }
 
+/** In the school's time zone, like the Saúde: the same instant reads the same on any device. */
 export function formatDate(value: string): string {
-  if (!value) return '—';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : PT_BR_LOCAL_SHORT_DATE_TIME_V1.format(date);
+  if (!value || Number.isNaN(Date.parse(value))) return '—';
+  return schoolShortDateTimeTextV1(value);
 }
 
 export function initials(value?: string): string {

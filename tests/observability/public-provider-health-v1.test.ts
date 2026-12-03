@@ -27,7 +27,7 @@ it('uses only the two fixed public URLs, no identity or credentials, and project
   for (const [, options] of read.mock.calls) {
     expect(options).toMatchObject({
       method: 'GET',
-      redirect: 'error',
+      redirect: 'manual',
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
       cache: 'no-store',

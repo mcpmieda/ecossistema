@@ -7,17 +7,10 @@ import {
   type PortalMonitorSampleV1,
 } from '../../../shared/system-health-v1';
 import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
 // This suite owns its disposable database; no existing schema or production fallback is used.
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Monitoring #969 requires disposable local PostgreSQL.');
+const target = portalTestDatabaseUrlV1('Monitoring #969 requires disposable local PostgreSQL.');
 const databaseName = 'portal969_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
 const clients: ReturnType<typeof postgres>[] = [];
@@ -67,7 +60,7 @@ async function sample(binding = 'ADMIN'): Promise<PortalMonitorSampleV1> {
 }
 async function persistedState() {
   const state: Record<string, unknown> = {};
-  for (const table of ['audit_event', 'publication_job', 'live_event_outbox_v1', 'account']) {
+  for (const table of ['audit_event', 'live_event_outbox_v1', 'account']) {
     state[table] = await owner.unsafe(
       `SELECT to_jsonb(t) AS row FROM student_portal.${table} t ORDER BY to_jsonb(t)::text`,
     );
@@ -128,10 +121,6 @@ beforeAll(async () => {
       VALUES(gen_random_uuid(),statement_timestamp()-interval '1 day','${account}','{}','login','success',gen_random_uuid(),0,
         '192.0.2.69',statement_timestamp()-interval '1 minute'),
       (gen_random_uuid(),statement_timestamp()-interval '13 months','${account}','{}','login','success',gen_random_uuid(),0,NULL,NULL);
-    INSERT INTO student_portal.publication_job(id,account_id,data_version,policy_version,publication_version,state,attempts,next_attempt_at)
-      VALUES(gen_random_uuid(),'${account}','synthetic:1','policy:1','publication:1','queued',0,statement_timestamp()-interval '6 minutes'),
-      (gen_random_uuid(),'${account}','synthetic:2','policy:1','publication:1','queued',0,statement_timestamp()+interval '1 hour'),
-      (gen_random_uuid(),'${account}','synthetic:3','policy:1','publication:1','failed',5,statement_timestamp()-interval '1 hour');
     INSERT INTO student_portal.live_event_outbox_v1(source_event_id,audience,domain,version,account_id,occurred_at,next_attempt_at,attempts,delivered_at)
       VALUES(gen_random_uuid(),'admin','portal','synthetic:live:1','${account}',statement_timestamp(),statement_timestamp()-interval '6 minutes',2,NULL),
       (gen_random_uuid(),'student','portal','synthetic:live:2','${account}',statement_timestamp(),statement_timestamp(),0,NULL),
@@ -220,19 +209,19 @@ it('reads bounded aggregates through private Workerd RPC, restricted role and a 
     credentialsConfigured: true,
     database: 'ok',
     maintenance: {
-      status: 'intervention',
+      status: 'attention',
       liveOutboxAvailable: true,
       expiredIp: 1,
       expiredAudit: 1,
-      publicationDue: 1,
-      backlog: true,
-      exhausted: true,
       livePending: 2,
       liveRetrying: 1,
       liveBacklog: true,
+      backlog: false,
+      exhausted: false,
+      publicationDue: 0,
+      oldestPublicationDueMs: 0,
     },
   });
-  expect(result.maintenance!.oldestPublicationDueMs).toBeGreaterThanOrEqual(360_000);
   expect(result.maintenance!.oldestLiveDueMs).toBeGreaterThanOrEqual(360_000);
   expect(await persistedState()).toEqual(before);
   const json = JSON.stringify(result);

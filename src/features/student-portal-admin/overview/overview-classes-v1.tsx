@@ -2,7 +2,7 @@ import { Chip, Table } from '@heroui/react';
 import type { AdminReadResponseV2 } from '../../../../shared/student-portal-contracts/admin-read-v2';
 
 type OverviewV2 = Extract<AdminReadResponseV2, { state: 'overview' }>;
-type ClassRowV1 = NonNullable<OverviewV2['classes']>[number];
+type ClassRowV1 = OverviewV2['classes'][number];
 export type ClassLabelV1 = Readonly<{ id: number; label: string }>;
 
 const ZERO_COUNTS_V1: ClassRowV1['counts'] = {

@@ -50,20 +50,14 @@ const WEEKDAY_PLURAL = [
 const days = (count: number) => (count === 1 ? '1 dia' : `${count} dias`);
 const dateLabel = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}`;
 
-/** Each day already over: its lessons (every shift's positions) and its absences without
- * justification, most recent first; days without lessons are left out. `open`: some shift of the day
- * was not read in full (or had a mark in conflict) in the last 30 days, as the ring and the
- * calendar show it. Only days already over: an FP there is a lesson without absence
- * (pendingTodayV2), as the Portal shows it. */
-function pastSchoolDaysV2(
-  months: readonly Pick<FrequencySummaryV2, 'marks' | 'days'>[],
+/** The lesson positions of each calendar day already over, and the recent ones not read in full. */
+function calendarLessonsV2(
+  months: readonly Pick<FrequencySummaryV2, 'days'>[],
   today: string,
+  openSince: string,
 ) {
   const lessons = new Map<string, Set<string>>();
   const open = new Set<string>();
-  const openSince = new Date(Date.parse(`${today}T12:00:00Z`) - OPEN_DAY_WINDOW_DAYS * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
   for (const day of months.flatMap((month) => month.days ?? []) as FrequencyDayV2[]) {
     if (day.date >= today) continue;
     if (day.complete === false && day.date >= openSince) open.add(day.date);
@@ -71,10 +65,34 @@ function pastSchoolDaysV2(
     for (const slot of day.slots) set.add(`${day.shift}:${slot}`);
     lessons.set(day.date, set);
   }
+  return { lessons, open };
+}
+
+/** Each day already over: its lessons (every shift's positions) and its absences without
+ * justification, most recent first; days without lessons are left out. `open`: some shift of the day
+ * was not read in full (or had a mark in conflict) in the last 30 days, as the ring and the
+ * calendar show it. A mark on a position the day's lessons do not hold (kept from an older reading)
+ * adds that position and leaves the day open, as frequencyCountV2 and the calendar read it: never
+ * "sem falta". Only days already over (today never counts, as the Portal shows it). */
+function pastSchoolDaysV2(
+  months: readonly Pick<FrequencySummaryV2, 'marks' | 'days'>[],
+  today: string,
+) {
+  const openSince = new Date(Date.parse(`${today}T12:00:00Z`) - OPEN_DAY_WINDOW_DAYS * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const { lessons, open } = calendarLessonsV2(months, today, openSince);
   const absent = new Map<string, number>();
   const marked = new Set<string>();
   for (const mark of months.flatMap((month) => month.marks)) {
-    if (!lessons.get(mark.date)?.has(`${mark.shift}:${mark.slot}`)) continue;
+    if (mark.date >= today) continue;
+    const set = lessons.get(mark.date) ?? new Set<string>();
+    const position = `${mark.shift}:${mark.slot}`;
+    if (!set.has(position)) {
+      set.add(position);
+      lessons.set(mark.date, set);
+      if (mark.date >= openSince) open.add(mark.date);
+    }
     marked.add(mark.date);
     if (mark.mark === 'X') absent.set(mark.date, (absent.get(mark.date) ?? 0) + 1);
   }
@@ -99,6 +117,50 @@ function missedInARowV2(weekdays: readonly { absences: number; lessons: number }
     streak += 1;
   }
   return streak;
+}
+
+type PastDayV2 = ReturnType<typeof pastSchoolDaysV2>[number];
+const alert = (kind: FrequencyCommentKindV2, text: string): FrequencyCommentV2 => ({
+  kind,
+  tone: 'alert',
+  text,
+});
+const good = (kind: FrequencyCommentKindV2, text: string): FrequencyCommentV2 => ({
+  kind,
+  tone: 'good',
+  text,
+});
+/** Absences per lesson in the days given (0 without lessons). */
+function absenceRateV2(list: readonly PastDayV2[]) {
+  const total = list.reduce((sum, day) => sum + day.lessons, 0);
+  return total ? list.reduce((sum, day) => sum + day.absences, 0) / total : 0;
+}
+/** No absence of either kind and nothing that may hide one. */
+const withoutAbsenceV2 = (day: PastDayV2) => !day.marked && !day.open;
+
+/** The green sentences, once no warning applies. */
+function goodCommentV2({
+  all,
+  recent,
+  before,
+  recentRate,
+  beforeRate,
+}: {
+  all: readonly PastDayV2[];
+  recent: readonly PastDayV2[];
+  before: readonly PastDayV2[];
+  recentRate: number;
+  beforeRate: number;
+}): FrequencyCommentV2 | null {
+  if (before.length && beforeRate >= 0.1 && recentRate < 0.5 * beforeRate)
+    return good('improving', 'Está faltando menos dias. Continue assim!');
+  // "Nenhuma falta" is for who never missed: a justified absence is still an absence.
+  // A recent day not read in full (or with a mark in conflict) may hide one: it never counts as "sem falta".
+  if (all.every(withoutAbsenceV2))
+    return good('none-this-year', 'Nenhuma falta este ano. Parabéns!');
+  if (recent.length && recent.every(withoutAbsenceV2))
+    return good('none-recently', 'Nenhuma falta nas últimas 4 semanas. Muito bem!');
+  return null;
 }
 
 export function frequencyCommentV2({
@@ -128,12 +190,8 @@ export function frequencyCommentV2({
   const weekdays = all.filter((day) => day.weekday >= 1 && day.weekday <= 5);
   const recent = weekdays.slice(0, RECENT_WEEKDAYS);
   const before = weekdays.slice(RECENT_WEEKDAYS);
-  const rate = (list: typeof weekdays) => {
-    const total = list.reduce((sum, day) => sum + day.lessons, 0);
-    return total ? list.reduce((sum, day) => sum + day.absences, 0) / total : 0;
-  };
-  const recentRate = rate(recent);
-  const beforeRate = rate(before);
+  const recentRate = absenceRateV2(recent);
+  const beforeRate = absenceRateV2(before);
   const recentAbsenceDays = recent.reduce((sum, day) => sum + day.absences, 0) / perDay;
   const fullDays = weekdays.filter((day) => day.absences >= day.lessons);
   const streak = missedInARowV2(weekdays);
@@ -141,19 +199,13 @@ export function frequencyCommentV2({
   for (const day of fullDays) byWeekday[day.weekday]! += 1;
   const topWeekday = byWeekday.indexOf(Math.max(...byWeekday));
 
-  const alert = (kind: FrequencyCommentKindV2, text: string): FrequencyCommentV2 => ({
-    kind,
-    tone: 'alert',
-    text,
-  });
-  const good = (kind: FrequencyCommentKindV2, text: string): FrequencyCommentV2 => ({
-    kind,
-    tone: 'good',
-    text,
-  });
   if (absenceDays > limit)
     return alert('over-limit', `Já faltou cerca de ${days(shown)}. Pode reprovar por falta.`);
-  if (absenceDays + recentRate * remainingSchoolDays > limit)
+  // The pace needs about two days missed at least: "cerca de 0 dias" contradicts the warning, and
+  // one day missed is no pace (owner decision 29/11/2026, D15). It holds all year: with a short
+  // history (a student transferred in, or whose reading starts late) a single day may still project
+  // past the limit, and shows no warning either.
+  if (shown >= 2 && absenceDays + recentRate * remainingSchoolDays > limit)
     return alert(
       'will-pass',
       `Já faltou cerca de ${days(shown)}. Faltando assim, pode reprovar por falta.`,
@@ -175,13 +227,5 @@ export function frequencyCommentV2({
     );
   if (fullDays.length >= 8 && byWeekday[topWeekday]! >= 0.4 * fullDays.length)
     return alert('weekday', `Falta muito ${WEEKDAY_PLURAL[topWeekday]}.`);
-  if (before.length && beforeRate >= 0.1 && recentRate < 0.5 * beforeRate)
-    return good('improving', 'Está faltando menos dias. Continue assim!');
-  // "Nenhuma falta" is for who never missed: a justified absence is still an absence.
-  // A recent day not read in full (or with a mark in conflict) may hide one: it never counts as "sem falta".
-  if (all.every((day) => !day.marked && !day.open))
-    return good('none-this-year', 'Nenhuma falta este ano. Parabéns!');
-  if (recent.length && recent.every((day) => !day.marked && !day.open))
-    return good('none-recently', 'Nenhuma falta nas últimas 4 semanas. Muito bem!');
-  return null;
+  return goodCommentV2({ all, recent, before, recentRate, beforeRate });
 }

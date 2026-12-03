@@ -15,7 +15,7 @@ import {
 } from '../../../../shared/student-portal-contracts/core-v1';
 import type { PortalAdminServiceBindingV1 } from '../../../../shared/student-portal-contracts/ports-v1';
 import type { RuntimeEnv } from '../../../env';
-import { HttpError, readBoundedJson } from '../../../http/security';
+import { centroApiRequestAllowedV1, HttpError, readBoundedJson } from '../../../http/security';
 import { portalJsonV1 } from '../../runtime/http-v1';
 import { verifiedPagesContextV1 } from '../../admin-client/pages-context-v1';
 
@@ -25,27 +25,6 @@ type AdminBindingResultV1 = {
   expected: string;
   expectedVersion: number;
 };
-
-function allowed(request: Request, env: RuntimeEnv): boolean {
-  const url = new URL(request.url);
-  const environment = env.RUNTIME_ENVIRONMENT ?? 'production';
-  if (environment === 'production' && env.OFFICIAL_ORIGIN !== 'https://admin.escolaieda.com')
-    return false;
-  if (
-    environment !== 'production' &&
-    (environment !== 'local' || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
-  )
-    return false;
-  if (url.origin !== env.OFFICIAL_ORIGIN || url.search || url.hash || url.username || url.password)
-    return false;
-  const host = request.headers.get('host');
-  if (host && host.toLowerCase() !== url.host.toLowerCase()) return false;
-  if (request.headers.has('x-forwarded-host') || request.headers.has('x-original-url'))
-    return false;
-  if (request.headers.get('origin') !== env.OFFICIAL_ORIGIN) return false;
-  const site = request.headers.get('sec-fetch-site');
-  return site === null || site === 'same-origin' || site === 'none';
-}
 
 function commandState(command: AdminCommandV1): 'qr' | 'committed' {
   if (command.operation.startsWith('qr-')) return 'qr';
@@ -142,7 +121,7 @@ export async function servePortalAdminV1(
   binding: PortalAdminServiceBindingV1,
 ): Promise<Response> {
   const requestId = crypto.randomUUID();
-  if (!allowed(request, env)) return failResponseV1(requestId, 'forbidden');
+  if (!centroApiRequestAllowedV1(request, env)) return failResponseV1(requestId, 'forbidden');
   const path = new URL(request.url).pathname;
   const kind = requestKindV1(path);
   if (!kind) return portalJsonV1({ contractVersion: 1, requestId, state: 'unavailable' }, 404);
@@ -155,6 +134,8 @@ export async function servePortalAdminV1(
     ]);
     if (typeof first === 'string') return failResponseV1(requestId, first);
     const body = await readBoundedJson(request, ADMIN_BODY_BYTES_V1);
+    // Checked again after the body: the session may expire during the read, and the elevated
+    // reads need write permission, which the first check did not ask for.
     const call = await invokeBindingV1(kind, request, env, binding, requestId, body);
     if (typeof call === 'string') return failResponseV1(requestId, call);
     return bindingResponseV1(call, requestId);

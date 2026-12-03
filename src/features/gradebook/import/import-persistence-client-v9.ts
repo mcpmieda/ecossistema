@@ -1,6 +1,6 @@
 import { notifyLiveChangeV1 } from '../../../shared/live-data/live-refresh-v1';
 import {
-  isGradebookImportPersistenceRequestV9,
+  inspectGradebookImportPersistenceRequestV9,
   isGradebookImportPersistenceResponseV9,
   type GradebookImportPersistenceRequestV9,
   type GradebookImportPersistenceResponseV9,
@@ -17,12 +17,6 @@ export interface ImportPersistenceHttpTimingV1 {
   readonly persistRequestMs: number | null;
   readonly outcome: GradebookImportPersistenceResponseV9['state'] | 'confirmation-required';
   readonly commitDiagnostics?: ImportCommitDiagnosticsV1 | null;
-}
-
-function nowMs(): number {
-  return typeof globalThis.performance?.now === 'function'
-    ? globalThis.performance.now()
-    : Date.now();
 }
 
 /** Retry-After in whole seconds, 1 s to one day; 60 s when missing or unreadable. */
@@ -76,21 +70,25 @@ export async function persistGradebookCanonicalImportV9(
   readonly response: GradebookImportPersistenceResponseV9;
   readonly serverMs: number | null;
 }> {
-  if (!isGradebookImportPersistenceRequestV9(request))
+  // Serialized once: the same body is measured, validated and sent.
+  const serializationStartedAt = performance.now();
+  let body: string;
+  try {
+    body = JSON.stringify(request);
+  } catch {
+    throw new Error('Pacote acadêmico canônico inválido.');
+  }
+  const serializationMs = performance.now() - serializationStartedAt;
+  const payloadBytes = new TextEncoder().encode(body).byteLength;
+  if (inspectGradebookImportPersistenceRequestV9(request, payloadBytes) !== 'ready')
     throw new Error('Pacote acadêmico canônico inválido.');
   const controller = new AbortController();
   const timer = globalThis.setTimeout(() => controller.abort(), 120_000);
-  let serializationMs: number | null = null;
-  let payloadBytes: number | null = null;
   let requestStartedAt: number | null = null;
   let outcome: ImportPersistenceHttpTimingV1['outcome'] = 'confirmation-required';
   let commitDiagnostics: ImportCommitDiagnosticsV1 | null = null;
   try {
-    const serializationStartedAt = nowMs();
-    const body = JSON.stringify(request);
-    serializationMs = nowMs() - serializationStartedAt;
-    payloadBytes = new TextEncoder().encode(body).byteLength;
-    requestStartedAt = nowMs();
+    requestStartedAt = performance.now();
     try {
       onDispatch?.();
     } catch {
@@ -139,7 +137,7 @@ export async function persistGradebookCanonicalImportV9(
     reportTimingV9(onTiming, {
       serializationMs,
       payloadBytes,
-      persistRequestMs: requestStartedAt === null ? null : nowMs() - requestStartedAt,
+      persistRequestMs: requestStartedAt === null ? null : performance.now() - requestStartedAt,
       outcome,
       commitDiagnostics,
     });

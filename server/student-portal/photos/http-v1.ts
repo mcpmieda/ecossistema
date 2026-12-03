@@ -12,8 +12,8 @@ import { sessionCookieTokenV1 } from '../http/auth/handler-v1';
 import { portalRequestOriginAllowedV1 } from '../runtime/http-v1';
 import { portalKeysV1, type PortalCompositionEnvV1 } from '../composition/config-v1';
 import { portalDatabaseV1 } from '../composition/database-v1';
-import { readOwnPortraitV1, type PortraitReadV1 } from './read-v1';
-import { PhotoStorageV1, PHOTO_BUCKET_V1 } from '../../student-photos/storage-v1';
+import { readOwnPortraitV1, storedPortraitBytesV1, type PortraitReadV1 } from './read-v1';
+import { PHOTO_BUCKET_V1, readOnlyPhotoStorageV1 } from '../../student-photos/storage-v1';
 
 type PhotoEnvV1 = PortalCompositionEnvV1 & { PORTAL_PHOTOS_ENABLED?: string };
 export type OwnPortraitReaderV1 = (
@@ -58,11 +58,9 @@ function photoReadResponseV1(result: PortraitReadV1 | null, target: PhotoTargetV
   if (result.state === 'absent') return reply(target.kind === 'content' ? 404 : 204);
   if (target.kind === 'metadata' && result.state === 'metadata')
     return reply(200, JSON.stringify(result.metadata), 'application/json; charset=utf-8');
-  if (target.kind === 'content' && result.state === 'content') {
-    const bytes = new Uint8Array(result.bytes.byteLength);
-    bytes.set(result.bytes);
-    return reply(200, bytes.buffer, 'image/webp');
-  }
+  // The bytes come from a fresh ArrayBuffer of the Storage read: served without another copy.
+  if (target.kind === 'content' && result.state === 'content')
+    return reply(200, result.bytes as Uint8Array<ArrayBuffer>, 'image/webp');
   return reply(503);
 }
 
@@ -70,38 +68,25 @@ function photoReadResponseV1(result: PortraitReadV1 | null, target: PhotoTargetV
 export async function servePortalPhotoV1(
   request: Request,
   env: PhotoEnvV1,
-  read: OwnPortraitReaderV1 = (token, revision) =>
-    portalDatabaseV1(env, 'self', (sql) =>
-      readOwnPortraitV1(
-        sql,
-        portalKeysV1(env).cryptoPort,
-        token,
-        revision,
-        async (object) => {
-          const storage = new PhotoStorageV1(
-            env.PHOTO_STORAGE_SERVICE_KEY,
-            async () => {
-              throw new Error('student-photo-storage-write-forbidden');
-            },
-            fetch,
-            (globalThis as { caches?: { default?: Cache } }).caches?.default,
-          );
-          return storage.read(
-            {
-              driveId: PHOTO_BUCKET_V1,
-              itemId: object.path,
-              etag: object.sha256,
-              sha256: object.sha256,
-              byteSize: object.byteSize,
-              width: object.width,
-              height: object.height,
-            },
-            request.signal,
-          );
-        },
-        (accountId) => checkPortalOperationV1(env.PORTAL_PHOTO_ACCOUNT, 'photo', accountId),
+  read: OwnPortraitReaderV1 = async (token, revision) => {
+    // The session and the delivery are decided in the database snapshot; the Storage is read only
+    // after it ends, so a slow Storage never holds the Portal's database connection.
+    const found = await portalDatabaseV1(env, 'self', (sql) =>
+      readOwnPortraitV1(sql, portalKeysV1(env).cryptoPort, token, revision, (accountId) =>
+        checkPortalOperationV1(env.PORTAL_PHOTO_ACCOUNT, 'photo', accountId),
       ),
-    ),
+    );
+    if (found?.state !== 'located') return found;
+    const storage = readOnlyPhotoStorageV1(env.PHOTO_STORAGE_SERVICE_KEY, async () => {
+      throw new Error('student-photo-storage-write-forbidden');
+    });
+    const { path, ...object } = found.object;
+    const bytes = await storage.read(
+      { driveId: PHOTO_BUCKET_V1, itemId: path, etag: object.sha256, ...object },
+      request.signal,
+    );
+    return { state: 'content', metadata: found.metadata, bytes: storedPortraitBytesV1(bytes) };
+  },
 ): Promise<Response> {
   const validation = validatePhotoRequestV1(request, env);
   if ('error' in validation) return validation.error;

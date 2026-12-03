@@ -1,10 +1,10 @@
+import { normalizeStudentNameV1 as normalized } from '../../../../shared/student-identity/reconciliation-normalization-v1';
+
 /**
  * The class code a K3 header or a sheet name writes: "6A", "6º ANO A", "9ANO A", "6ª SÉRIE A",
  * "7º ano C - Matutino", "TURMA 6A" → "6A"…; null when there is no class letter ("9ANO", "6º ANO").
  * Read in linear time (no backtracking expression). Shared by the recognizer and the Auditoria.
  */
-const normalized = (value: string) =>
-  value.normalize('NFD').replace(/[̀-ͯ]/gu, '').toUpperCase().replace(/\s+/gu, ' ').trim();
 const isSpaceV1 = (char: string | undefined) => char !== undefined && /\s/u.test(char);
 const isDigitV1 = (char: string | undefined) => char !== undefined && char >= '0' && char <= '9';
 const isLetterV1 = (char: string | undefined) => char !== undefined && char >= 'A' && char <= 'Z';

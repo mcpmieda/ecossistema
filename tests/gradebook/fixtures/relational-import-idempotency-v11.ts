@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { createGradebookImportService } from '../../../server/gradebook/application/import/import-service';
 import { createImportPerformanceObserverV1 } from '../../../server/gradebook/persistence/postgres/import-performance-observer-v1';
@@ -8,6 +7,7 @@ import {
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import type { GradebookImportPersistenceRequestV9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import {
+  installCurrentGradebookSchemaV1,
   installResetSchemaFixtureV1,
   installReconciliationSchemaFixtureV1,
 } from '../../student-portal/year-reset/schema-fixture';
@@ -47,18 +47,7 @@ function emptyCounts() {
  * only fixed categories/counts, never SQL, parameters or source records. */
 export async function createRelationalImportIdempotencyFixtureV11() {
   const pg = new PGlite();
-  await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
-  await pg.exec('CREATE ROLE gradebook_app NOLOGIN NOSUPERUSER NOBYPASSRLS');
-  for (const migration of [
-    '0003_council_session_v3.sql',
-    '0004_council_v3_least_privilege.sql',
-    '0005_relational_bulletin_snapshot_v2.sql',
-    '0006_import_diagnostic_treatment_v1.sql',
-    '0007_multiyear_rr_v1.sql',
-    '0009_granular_observations_names_v1.sql',
-    '0021_vinculo_fora_da_relacao_v1.sql',
-  ])
-    await pg.exec(readFileSync(`migrations/gradebook-simplified/${migration}`, 'utf8'));
+  await installCurrentGradebookSchemaV1(pg);
   await installResetSchemaFixtureV1(pg);
   await installReconciliationSchemaFixtureV1(pg);
   await pg.exec('UPDATE student_portal.lifecycle_control SET population_enabled=true');

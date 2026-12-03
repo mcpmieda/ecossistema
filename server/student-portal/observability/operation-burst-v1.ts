@@ -115,3 +115,16 @@ export function portalRateLimitResponseV1(
     response.headers.set('Retry-After', String(error.retryAfterSeconds));
   return response;
 }
+
+/** A failure of the Portal's own reading routes: 429 with Retry-After only when the limit was
+ * reached; an unavailable limiter, like any other failure, is 503. The body stays 'unavailable'. */
+export function portalRouteFailureV1(
+  error: unknown,
+  fail: (state: 'unavailable', status: number) => Response,
+): Response {
+  if (!(error instanceof PortalRateLimitErrorV1) || error.state !== 'rate-limited')
+    return fail('unavailable', 503);
+  const limited = fail('unavailable', 429);
+  limited.headers.set('Retry-After', String(error.retryAfterSeconds));
+  return limited;
+}

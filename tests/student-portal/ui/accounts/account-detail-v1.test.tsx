@@ -5,7 +5,6 @@ import { AccountClosingPreviewV1 } from '../../../../src/features/student-portal
 import type { PortalAdminReadClientV2 } from '../../../../src/features/student-portal-admin/accounts/accounts-client-v2';
 import { PortalClientErrorV1 } from '../../../../src/features/student-portal/shared/transport-v1';
 import { LiveRefreshAutomaticV1Provider } from '../../../../src/shared/live-data/live-refresh-scope-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 import { accountJsonV1, accountsMockV1, ACCOUNT_META_V1 } from './fixtures-v1';
 
 vi.mock('../../../../src/features/student-photos/student-photo-panel-v1', () => ({
@@ -15,7 +14,6 @@ vi.mock('../../../../src/features/student-photos/student-photo-panel-v1', () => 
 }));
 
 beforeEach(() => {
-  setupOperationsDomV1();
   vi.useFakeTimers();
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
 });

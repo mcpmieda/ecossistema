@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
 import { Drawer } from '@heroui/react';
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { PerformanceStudentDetailV2 } from '../../../src/features/gradebook/performance/performance-student-detail-v2';
-import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 import { parallelFixture848 } from './parallel-visibility-fixture-848';
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

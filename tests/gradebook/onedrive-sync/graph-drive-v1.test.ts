@@ -5,43 +5,14 @@ import {
   graphCreateDriveSubscriptionV1,
   graphDownloadWorkbookV1,
   graphDriveDeltaV1,
+  graphFolderChildrenV1,
   graphFolderWorkbooksV1,
   graphLatestDeltaLinkV1,
   graphRenewSubscriptionV1,
   DeltaResyncRequiredError,
   WorkbookTooLargeError,
-  type GraphAppEnvV1,
 } from '../../../server/gradebook/onedrive-sync/graph-drive-v1';
-
-async function syntheticCredentialV1(): Promise<string> {
-  const pair = await crypto.subtle.generateKey(
-    {
-      name: 'RSASSA-PKCS1-v1_5',
-      modulusLength: 2048,
-      publicExponent: new Uint8Array([1, 0, 1]),
-      hash: 'SHA-256',
-    },
-    true,
-    ['sign', 'verify'],
-  );
-  const base64 = Buffer.from(
-    new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey)),
-  ).toString('base64');
-  return JSON.stringify({
-    privateKeyPkcs8: `-----BEGIN PRIVATE KEY-----\n${base64}\n-----END PRIVATE KEY-----`,
-    certificateThumbprint: 'synthetic-thumbprint-value',
-    keyId: crypto.randomUUID(),
-    createdAt: '2026-01-01T00:00:00.000Z',
-  });
-}
-
-async function syntheticEnvV1(): Promise<GraphAppEnvV1> {
-  return {
-    TENANT_ID: '00000000-0000-4000-8000-000000000001',
-    GRAPH_CLIENT_ID: '00000000-0000-4000-8000-000000000002',
-    GRAPH_CREDENTIAL_A: await syntheticCredentialV1(),
-  };
-}
+import { syntheticGraphEnvV1 } from './graph-env-fixture-v1';
 
 /** Token endpoint plus a router of Graph URLs to synthetic answers. */
 function graphMockV1(routes: Record<string, () => Response>) {
@@ -96,12 +67,40 @@ describe('Graph drive access for the Notas sync', () => {
         }),
     });
     const files = await graphFolderWorkbooksV1(
-      await syntheticEnvV1(),
+      await syntheticGraphEnvV1(),
       'd',
       'folder-1',
       graph.dependencies,
     );
     expect(files.map((file) => file.id)).toEqual(['a', 'b']);
+  });
+
+  it('the folder picker gets sub-folders and workbooks from one listing (audit DES-047)', async () => {
+    const graph = graphMockV1({
+      '/root/children': () =>
+        Response.json({
+          value: [
+            workbookItem('a', 'a.xlsx'),
+            workbookItem('c', 'nota.docx'),
+            { id: 'z', name: 'Zeta', folder: { childCount: 2 } },
+            { id: 'b', name: 'Beta', folder: {} },
+          ],
+        }),
+    });
+    const children = await graphFolderChildrenV1(
+      await syntheticGraphEnvV1(),
+      'd',
+      null,
+      graph.dependencies,
+    );
+    expect(children.folders).toEqual([
+      { id: 'b', name: 'Beta', childFolders: 0 },
+      { id: 'z', name: 'Zeta', childFolders: 2 },
+    ]);
+    expect(children.workbooks.map((file) => file.id)).toEqual(['a']);
+    expect(graph.calls).toEqual([
+      expect.stringContaining('GET https://graph.microsoft.com/v1.0/drives/d/root/children?'),
+    ]);
   });
 
   it('follows delta pages to the next deltaLink', async () => {
@@ -117,7 +116,11 @@ describe('Graph drive access for the Notas sync', () => {
           '@odata.nextLink': 'https://graph.microsoft.com/v1.0/drives/d/root/delta?token=page2',
         }),
     });
-    const result = await graphDriveDeltaV1(await syntheticEnvV1(), 'd', null, graph.dependencies);
+    const result = await graphDriveDeltaV1(
+      await syntheticGraphEnvV1(),
+      'https://graph.microsoft.com/v1.0/drives/d/root/delta?token=t',
+      graph.dependencies,
+    );
     expect(result.changes.map((item) => [item.id, item.deleted])).toEqual([
       ['a', false],
       ['gone', true],
@@ -131,8 +134,7 @@ describe('Graph drive access for the Notas sync', () => {
     const graph = graphMockV1({ '/root/delta': () => new Response(null, { status: 410 }) });
     await expect(
       graphDriveDeltaV1(
-        await syntheticEnvV1(),
-        'd',
+        await syntheticGraphEnvV1(),
         'https://graph.microsoft.com/v1.0/drives/d/root/delta?token=old',
         graph.dependencies,
       ),
@@ -140,7 +142,7 @@ describe('Graph drive access for the Notas sync', () => {
   });
 
   it('downloads the bytes and refuses files over the limit', async () => {
-    const env = await syntheticEnvV1();
+    const env = await syntheticGraphEnvV1();
     const small = graphMockV1({ '/content': () => new Response(new Uint8Array([1, 2, 3])) });
     expect(
       new Uint8Array(await graphDownloadWorkbookV1(env, 'd', 'a', 10, small.dependencies)),
@@ -158,7 +160,7 @@ describe('Graph drive access for the Notas sync', () => {
       '/subscriptions': () =>
         Response.json({ id: 'sub-1', expirationDateTime: '2026-11-13T11:00:00Z' }, { status: 201 }),
     });
-    const created = await graphCreateDriveSubscriptionV1(await syntheticEnvV1(), {
+    const created = await graphCreateDriveSubscriptionV1(await syntheticGraphEnvV1(), {
       driveId: 'd',
       notificationUrl: 'https://sync.example.test/graph/notificacoes',
       clientState: 'synthetic-state',
@@ -175,7 +177,7 @@ describe('Graph drive access for the Notas sync', () => {
   });
 
   it('starts the cursor at the latest state and renews the subscription in place (issue #1426, 1 and 12d)', async () => {
-    const env = await syntheticEnvV1();
+    const env = await syntheticGraphEnvV1();
     const graph = graphMockV1({
       'token=latest': () =>
         Response.json({

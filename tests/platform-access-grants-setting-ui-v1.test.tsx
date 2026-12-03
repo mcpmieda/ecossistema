@@ -20,10 +20,6 @@ beforeEach(() => {
       updatedBy: 'Administração sintética',
     },
   ];
-  Object.defineProperty(Element.prototype, 'getAnimations', {
-    configurable: true,
-    value: () => [],
-  });
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {

@@ -100,6 +100,30 @@ function compactSql(query: string): string {
   return query.trim().replaceAll(/\s+/gu, ' ').toLowerCase();
 }
 
+/**
+ * The importer's note and closing writes, the only ones this buffer groups. The writer sends
+ * exactly these texts; any other text (a reordered column list, say) runs unbuffered, as written.
+ */
+export const BUFFERED_IMPORT_SQL_V11 = {
+  noteInsert: 'INSERT INTO gradebook.nota (instrumento_id, aluno_id, valor) VALUES ($1, $2, $3)',
+  noteUpdate: 'UPDATE gradebook.nota SET valor = $1 WHERE instrumento_id = $2 AND aluno_id = $3',
+  noteDelete: 'DELETE FROM gradebook.nota WHERE instrumento_id = $1 AND aluno_id = $2',
+  closingHistory:
+    'INSERT INTO gradebook.fechamento_historico (importacao_id, oferta_id, aluno_id, campo, valor_anterior, valor_novo, estado_anterior, estado_novo) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+  closingInsert:
+    'INSERT INTO gradebook.fechamento (oferta_id, aluno_id, am1_fonte, am2_fonte, am3_fonte, rec1, rec2, rec3, rec_nc_mask, rec_rr_mask, u_fonte) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
+  closingUpdate:
+    'UPDATE gradebook.fechamento SET am1_fonte = $1, am2_fonte = $2, am3_fonte = $3, rec1 = $4, rec2 = $5, rec3 = $6, rec_nc_mask = $7, rec_rr_mask = $8, u_fonte = $9 WHERE oferta_id = $10 AND aluno_id = $11',
+  closingDelete: 'DELETE FROM gradebook.fechamento WHERE oferta_id = $1 AND aluno_id = $2',
+} as const satisfies Record<keyof BufferedMutationRowsV11, string>;
+
+const BUFFERED_CATEGORY_BY_SQL_V11 = new Map(
+  (Object.keys(BUFFERED_IMPORT_SQL_V11) as (keyof BufferedMutationRowsV11)[]).map((category) => [
+    compactSql(BUFFERED_IMPORT_SQL_V11[category]),
+    category,
+  ]),
+);
+
 function integer(value: GradebookPostgresValueV1, label: string): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
     throw new TypeError(`gradebook-import-buffer-invalid-${label}`);
@@ -226,98 +250,63 @@ class BufferedDatabaseV11 implements BufferedRelationalImportDatabaseV11 {
     query: string,
     values: readonly GradebookPostgresValueV1[],
   ): BufferedMutationV11 | null {
-    const sql = compactSql(query);
-
-    if (
-      sql.startsWith('insert into gradebook.nota_historico ') ||
-      sql.startsWith('insert into gradebook.instrumento_historico ')
-    ) {
-      throw new Error('gradebook-import-granular-history-retired');
+    const category = BUFFERED_CATEGORY_BY_SQL_V11.get(compactSql(query));
+    switch (category) {
+      case 'noteInsert':
+      case 'noteUpdate': {
+        assertLength(values, 3, category === 'noteInsert' ? 'note-insert' : 'note-update');
+        const insert = category === 'noteInsert';
+        return {
+          category,
+          row: {
+            instrumento_id: integer(values[insert ? 0 : 1]!, 'instrument-id'),
+            aluno_id: integer(values[insert ? 1 : 2]!, 'student-id'),
+            valor: nullableInteger(values[insert ? 2 : 0]!, 'note'),
+          },
+        };
+      }
+      case 'noteDelete':
+        assertLength(values, 2, 'note-delete');
+        return {
+          category,
+          row: {
+            instrumento_id: integer(values[0]!, 'instrument-id'),
+            aluno_id: integer(values[1]!, 'student-id'),
+          },
+        };
+      case 'closingHistory':
+        assertLength(values, 8, 'closing-history');
+        return {
+          category,
+          row: {
+            importacao_id: integer(values[0]!, 'import-id'),
+            oferta_id: integer(values[1]!, 'offer-id'),
+            aluno_id: integer(values[2]!, 'student-id'),
+            campo: integer(values[3]!, 'closing-field'),
+            valor_anterior: nullableInteger(values[4]!, 'previous-closing'),
+            valor_novo: nullableInteger(values[5]!, 'next-closing'),
+            estado_anterior: integer(values[6]!, 'previous-state'),
+            estado_novo: integer(values[7]!, 'next-state'),
+          },
+        };
+      case 'closingInsert':
+        assertLength(values, 11, 'closing-insert');
+        return { category, row: this.closingRow(values, false) };
+      case 'closingUpdate':
+        assertLength(values, 11, 'closing-update');
+        return { category, row: this.closingRow(values, true) };
+      case 'closingDelete':
+        assertLength(values, 2, 'closing-delete');
+        return {
+          category,
+          row: {
+            oferta_id: integer(values[0]!, 'offer-id'),
+            aluno_id: integer(values[1]!, 'student-id'),
+          },
+        };
+      default:
+        return null;
     }
-
-    if (
-      sql.startsWith('insert into gradebook.nota (instrumento_id, aluno_id, valor)') &&
-      /values\s*\(\s*\$1\s*,\s*\$2\s*,\s*\$3\s*\)$/u.test(sql)
-    ) {
-      assertLength(values, 3, 'note-insert');
-      return {
-        category: 'noteInsert',
-        row: {
-          instrumento_id: integer(values[0]!, 'instrument-id'),
-          aluno_id: integer(values[1]!, 'student-id'),
-          valor: nullableInteger(values[2]!, 'note'),
-        },
-      };
-    }
-
-    if (sql.startsWith('update gradebook.nota set valor = $1 ')) {
-      assertLength(values, 3, 'note-update');
-      return {
-        category: 'noteUpdate',
-        row: {
-          instrumento_id: integer(values[1]!, 'instrument-id'),
-          aluno_id: integer(values[2]!, 'student-id'),
-          valor: nullableInteger(values[0]!, 'note'),
-        },
-      };
-    }
-
-    if (sql === 'delete from gradebook.nota where instrumento_id = $1 and aluno_id = $2') {
-      assertLength(values, 2, 'note-delete');
-      return {
-        category: 'noteDelete',
-        row: {
-          instrumento_id: integer(values[0]!, 'instrument-id'),
-          aluno_id: integer(values[1]!, 'student-id'),
-        },
-      };
-    }
-
-    if (
-      sql.startsWith('insert into gradebook.fechamento_historico ') &&
-      /values\s*\([^)]*\)$/u.test(sql)
-    ) {
-      assertLength(values, 8, 'closing-history');
-      return {
-        category: 'closingHistory',
-        row: {
-          importacao_id: integer(values[0]!, 'import-id'),
-          oferta_id: integer(values[1]!, 'offer-id'),
-          aluno_id: integer(values[2]!, 'student-id'),
-          campo: integer(values[3]!, 'closing-field'),
-          valor_anterior: nullableInteger(values[4]!, 'previous-closing'),
-          valor_novo: nullableInteger(values[5]!, 'next-closing'),
-          estado_anterior: integer(values[6]!, 'previous-state'),
-          estado_novo: integer(values[7]!, 'next-state'),
-        },
-      };
-    }
-
-    if (
-      sql.startsWith('insert into gradebook.fechamento (oferta_id, aluno_id,') &&
-      /values\s*\([^)]*\)$/u.test(sql)
-    ) {
-      assertLength(values, 11, 'closing-insert');
-      return { category: 'closingInsert', row: this.closingRow(values, false) };
-    }
-
-    if (sql.startsWith('update gradebook.fechamento set am1_fonte = $1')) {
-      assertLength(values, 11, 'closing-update');
-      return { category: 'closingUpdate', row: this.closingRow(values, true) };
-    }
-
-    if (sql.startsWith('delete from gradebook.fechamento where oferta_id = $1 ')) {
-      assertLength(values, 2, 'closing-delete');
-      return {
-        category: 'closingDelete',
-        row: {
-          oferta_id: integer(values[0]!, 'offer-id'),
-          aluno_id: integer(values[1]!, 'student-id'),
-        },
-      };
-    }
-
-    return null;
   }
 
   private closingRow(values: readonly GradebookPostgresValueV1[], update: boolean): ClosingRowV11 {

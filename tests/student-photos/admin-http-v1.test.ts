@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { servePhotoAdminV1 } from '../../server/student-photos/http/admin-v1';
+import { servePhotoRuntimeV1 } from '../../server/student-photos/http/runtime-v1';
+import type { StudentWebpCodecV1 } from '../../server/student-photos/webp-codec-v1';
 import { PhotoWriteErrorV1 } from '../../shared/student-photos/write-v1';
 import { PHOTO_ADMIN_BODY_BYTES_V1 } from '../../shared/student-photos/admin-http-v1';
 import {
@@ -18,8 +20,30 @@ import {
   harness,
   preview,
 } from './http-fixture-v1';
+import { onRequest as photosRoute } from '../../functions/api/student-photos/[[path]]';
 
-afterEach(() => vi.useRealTimers());
+// The Pages route loads the built WebP codec; its failure path never reaches it.
+vi.mock('../../server/student-photos/runtime-codec-v1', () => ({ runtimePhotoCodecV1: {} }));
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+describe('photo Pages route', () => {
+  it('answers 503 and logs the cause of a failure outside the photo service', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const response = await photosRoute({
+      request: new Request(`${ORIGIN}/api/student-photos/admin/state`, { method: 'POST' }),
+      env: {},
+    } as never);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ state: 'unavailable' });
+    expect(JSON.parse(String(error.mock.calls[0]?.[0]))).toEqual({
+      message: 'student_photos_runtime_failed',
+      error: 'Runtime environment is invalid.',
+    });
+  });
+});
 describe('photo ADM HTTP boundary with real sealed sessions', () => {
   it('derives the actor from the sealed cookie and resolves one student before invoking the service', async () => {
     const h = harness();
@@ -62,11 +86,8 @@ describe('photo ADM HTTP boundary with real sealed sessions', () => {
     expect(h.saveSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('does not consume bodies when disabled or when the cookie/role is invalid', async () => {
+  it('does not consume bodies when the cookie/role is invalid', async () => {
     const h = harness();
-    const off = await request();
-    expect((await servePhotoAdminV1(off, env, { ...h.options, enabled: false })).status).toBe(404);
-    expect(off.bodyUsed).toBe(false);
     const valid = await cookie();
     for (const [value, status] of [
       ['', 401],
@@ -86,6 +107,8 @@ describe('photo ADM HTTP boundary with real sealed sessions', () => {
 
   it('rejects cross-origin/forwarded claims, missing application header, query selectors and preview environments', async () => {
     const h = harness();
+    // The photo runtime checks the request once, before authentication, a connection or the body.
+    const runtime = (input: Request) => servePhotoRuntimeV1(input, env, {} as StudentWebpCodecV1);
     const invalidHeaders: Record<string, string>[] = [
       { origin: 'https://attacker.invalid' },
       { origin: 'null' },
@@ -97,19 +120,12 @@ describe('photo ADM HTTP boundary with real sealed sessions', () => {
       { 'x-student-photo-request': '' },
     ];
     for (const headers of invalidHeaders) {
-      expect(
-        (await servePhotoAdminV1(await request(previewBody(), 'preview', headers), env, h.options))
-          .status,
-      ).toBe(403);
+      const input = await request(previewBody(), 'preview', headers);
+      expect((await runtime(input)).status).toBe(403);
+      expect(input.bodyUsed).toBe(false);
     }
     expect(
-      (
-        await servePhotoAdminV1(
-          await request(previewBody(), 'preview?studentUid=' + STUDENT),
-          env,
-          h.options,
-        )
-      ).status,
+      (await runtime(await request(previewBody(), 'preview?studentUid=' + STUDENT))).status,
     ).toBe(403);
     expect(
       (

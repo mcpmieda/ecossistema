@@ -7,7 +7,9 @@ import {
   type TermClosingV1,
 } from '../../../shared/student-portal-contracts/term-closing-v1';
 import {
+  SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1,
   SIMPLIFIED_TERM_MAXIMUM_MILLI_V1,
+  simplifiedQualitativeRecordedMaximumV1,
   type SimplifiedTermOutcomeV1,
 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 
@@ -19,8 +21,9 @@ import {
  * points above it 18.7%; assessments below the minimum ratio 27%; qualitative below it 5.8%;
  * a blank ("não fez") 11.6%; clean good closings 62.5%. Qualitative work sits near 90% for almost
  * everyone, so its strength needs a contrast within the student (median gap 12 points).
+ * The activities are measured against the points the teacher actually gave (D14), with the same
+ * engine sum as Desempenho's qualitative lens; the 5.8% above was measured against the 55% ceiling.
  */
-const ANNUAL_MAXIMUM_MILLI = 100_000;
 /** "Logo acima do mínimo" (D14, R10): within ten percentage points of the minimum ratio. */
 const POINT_BAND_MARGIN = 0.1;
 /** A recognized qualitative strength is high and clearly above the student's own assessments. */
@@ -31,7 +34,7 @@ interface TermClosingInstrumentV1 {
   readonly slot: number;
   readonly value: number | null;
   readonly observed: boolean;
-  /** Recorded maximum; used only by the in-progress reading (progress mode). */
+  /** Recorded maximum: activities ratio (both modes) and the in-progress sums. */
   readonly maximum?: number | null;
 }
 interface TermClosingInputV1 {
@@ -80,13 +83,18 @@ export function evaluateTermClosingV1(input: TermClosingInputV1): TermClosingEva
     input.officialTotalMilli ?? (outcome.coverage.complete ? outcome.roundedMilli : null);
   if (!assessmentsRecorded || total === null) return null;
 
-  const minimumRatio = input.minimumApprovalMilli / ANNUAL_MAXIMUM_MILLI;
+  const minimumRatio = input.minimumApprovalMilli / SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1;
   const totalRatio = total / SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term];
   const assessmentRatio =
     ratio(outcome.quantitativeOriginalMilli, outcome.quantitativeMaximumMilli) ?? 0;
   const hasQualitative = input.instruments.some((item) => item.slot >= 11);
+  // D14: the points the teacher gave; the 55% ceiling only stands in when a maximum is unknown.
+  const qualitativeMaximum =
+    simplifiedQualitativeRecordedMaximumV1(
+      input.instruments.map((item) => ({ slot: item.slot, maximumMilli: item.maximum ?? null })),
+    ) ?? outcome.expectedQualitativeMaximumMilli;
   const qualitativeRatio = hasQualitative
-    ? ratio(outcome.qualitativeOperationalMilli, outcome.expectedQualitativeMaximumMilli)
+    ? ratio(outcome.qualitativeOperationalMilli, qualitativeMaximum)
     : null;
   // D1: an observed blank is "não fez"; a blank parallel exam never generates a message.
   const notDoneCount = notDoneCountV1(input.instruments);
@@ -176,7 +184,7 @@ export function evaluateTermProgressV1(input: TermClosingInputV1): TermClosingEv
   const assessments = recorded.filter((item) => item.slot === 1 || item.slot === 2);
   const qualitative = recorded.filter((item) => item.slot >= 11);
   if (assessments.length === 0) return null;
-  const minimumRatio = input.minimumApprovalMilli / ANNUAL_MAXIMUM_MILLI;
+  const minimumRatio = input.minimumApprovalMilli / SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1;
   const assessmentRatio = sum(assessments, 'value') / sum(assessments, 'maximum');
   const qualitativeRatio = qualitative.length
     ? sum(qualitative, 'value') / sum(qualitative, 'maximum')
@@ -187,19 +195,11 @@ export function evaluateTermProgressV1(input: TermClosingInputV1): TermClosingEv
   const parallelDone = input.instruments.some((item) => item.slot === 3 && item.value !== null);
   const weakAssessments = assessmentRatio < minimumRatio;
   const weakActivities = qualitativeRatio !== null && qualitativeRatio < minimumRatio;
-  let level: TermClosingV1['level'];
-  if (totalRatio < minimumRatio) {
-    level = 'attention';
-  } else if (
-    totalRatio < minimumRatio + POINT_BAND_MARGIN ||
-    notDone ||
-    weakAssessments ||
-    weakActivities
-  ) {
-    level = 'point';
-  } else {
-    level = 'good';
-  }
+  const level = closingLevelV1(
+    totalRatio,
+    minimumRatio,
+    notDone || weakAssessments || weakActivities,
+  );
   if (level === 'good')
     return { period, mode: 'progress', level, conclusion: 'progress.line.good' };
   const weight = weightV1(

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { customizationsResponseV1 } from '../../../shared/student-portal-contracts/customizations-v1';
 import {
   completeStoredPolicyValueV1,
+  policyScopeKeyV1,
   settingsValueV1,
 } from '../../../shared/student-portal-contracts/policy-v1';
 import { versionV1 } from '../../../shared/student-portal-contracts/core-v1';
@@ -12,7 +13,6 @@ import {
   SCHOOL_RELEASE_KEYS_V1,
   releaseSelectionSqlV1,
 } from '../publication/release-selection-v1';
-import { scopedKeyV2 } from '../publication/scoped-source-v2';
 import type { AdminCursorV1 } from './cursor-v1';
 import { ACCOUNT_JOIN_V1 } from './queries-v1';
 
@@ -89,7 +89,7 @@ export async function readCustomizationsV1(
   // again by the driver, and every option the school has no row for (Frequência, Horário) read
   // as null, failing the whole page.
   const defaults = bind(JSON.stringify(schoolDefaults));
-  const targetKey = query.scope.kind === 'school' ? null : scopedKeyV2(query.scope);
+  const targetKey = query.scope.kind === 'school' ? null : policyScopeKeyV1(query.scope);
   const contextKey = bind(targetKey);
   const contextOwner = contextOwnerSqlV1(query.scope, contextKey, bind);
   const where = [

@@ -4,14 +4,9 @@ import {
   eligibilityStateV1,
   scopeV1,
   type AcademicLinkV1,
-  type PolicyScopeV1,
   type ScopeV1,
 } from '../../../shared/student-portal-contracts/core-v1';
 import { auditEventV1 } from '../../../shared/student-portal-contracts/admin-v1';
-import {
-  effectiveSettingsV1,
-  type EffectiveSettingsV1,
-} from '../../../shared/student-portal-contracts/policy-v1';
 import type {
   AccountRecordV1,
   AttemptRecordV1,
@@ -21,8 +16,6 @@ import type {
   IdempotencyRecordV1,
   PersistencePortV1,
   PortalTransactionV1,
-  PublicationJobV1,
-  RevisionEventV1,
   SessionRecordV1,
   VerifierV1,
 } from '../../../shared/student-portal-contracts/ports-v1';
@@ -126,35 +119,6 @@ function verifier(value: unknown, field: string): VerifierV1 | null {
   };
 }
 
-function scopeKey(scope: PolicyScopeV1): string {
-  switch (scope.kind) {
-    case 'school':
-      return `school:${String(scope.academicYear)}`;
-    case 'class':
-      return `class:${String(scope.academicYear)}:${String(scope.classId)}`;
-    case 'shift':
-      return `shift:${String(scope.academicYear)}:${scope.shift}`;
-    case 'account':
-      return `account:${String(scope.academicYear)}:${scope.accountId}`;
-  }
-}
-
-function scopeColumns(
-  scope: PolicyScopeV1,
-): readonly [string, number, number | null, string | null] {
-  return [
-    scope.kind,
-    scope.academicYear,
-    scope.kind === 'class' ? scope.classId : null,
-    scope.kind === 'account' ? scope.accountId : null,
-  ];
-}
-
-function sameLink(left: AcademicLinkV1 | null, right: AcademicLinkV1 | null): boolean {
-  if (left === null || right === null) return left === right;
-  return left.academicYear === right.academicYear && left.studentId === right.studentId;
-}
-
 export function accountFromRowV1(row: SqlRowV1): AccountRecordV1 {
   const studentId =
     row.gradebook_student_id === null ? null : integer(row.gradebook_student_id, 'student-id');
@@ -170,18 +134,6 @@ export function accountFromRowV1(row: SqlRowV1): AccountRecordV1 {
     securityVersion: integer(row.security_version, 'security-version'),
     pinVersion: integer(row.pin_version, 'pin-version'),
     closedAt: nullableInstant(row.closed_at, 'closed-at'),
-  };
-}
-
-function sessionFromRow(row: SqlRowV1): SessionRecordV1 {
-  return {
-    id: text(row.id, 'session-id'),
-    accountId: text(row.account_id, 'account-id'),
-    tokenHash: text(row.token_hash, 'token-hash'),
-    securityVersion: integer(row.security_version, 'security-version'),
-    expiresAt: instant(row.expires_at, 'expires-at'),
-    revokedAt: nullableInstant(row.revoked_at, 'revoked-at'),
-    persistent: booleanValue(row.persistent, 'persistent'),
   };
 }
 
@@ -223,6 +175,39 @@ async function bumpPortalLinkRevision(
   );
 }
 
+/** Many audit events in one statement, with the request's IP context, as appendAudit writes one. */
+export async function appendAuditEventsV1(
+  sql: StudentPortalPostgresQueryV1,
+  events: readonly Parameters<typeof auditEventV1.parse>[0][],
+): Promise<void> {
+  if (events.length === 0) return;
+  const parsed = events.map((event) => auditEventV1.parse(event));
+  await rows(
+    sql,
+    `INSERT INTO student_portal.audit_event(event_id,occurred_at,actor_id,account_id,scope_json,kind,result,request_id,version,masked_ip,raw_ip,ip_expires_at)
+    SELECT event_id,occurred_at,actor_id,account_id,scope_json,kind,result,request_id,version,
+      COALESCE(${AUDIT_IP_MASK_V1},masked_ip),client_ip,CASE WHEN client_ip IS NOT NULL THEN occurred_at+interval '90 days' END
+      FROM jsonb_to_recordset($1::text::jsonb) AS e(event_id uuid,occurred_at timestamptz,actor_id uuid,account_id uuid,
+        scope_json jsonb,kind text,result text,request_id uuid,version bigint,masked_ip text) CROSS JOIN ${AUDIT_IP_SOURCE_V1}`,
+    [
+      JSON.stringify(
+        parsed.map((event) => ({
+          event_id: event.eventId,
+          occurred_at: event.at,
+          actor_id: event.actorId,
+          account_id: event.accountId,
+          scope_json: event.scope,
+          kind: event.kind,
+          result: event.result,
+          request_id: event.requestId,
+          version: event.version,
+          masked_ip: event.maskedIp,
+        })),
+      ),
+    ],
+  );
+}
+
 class StudentPortalTransaction implements PortalTransactionV1 {
   private yearLock: 'exclusive' | 'shared' | null = null;
   constructor(private readonly sql: StudentPortalPostgresQueryV1) {}
@@ -257,11 +242,16 @@ class StudentPortalTransaction implements PortalTransactionV1 {
     if (sorted.some((value, index) => value !== accountIdsSorted[index])) {
       throw new Error('student-portal-account-lock-order');
     }
-    for (const accountId of sorted) {
-      await rows(this.sql, 'SELECT id FROM student_portal.account WHERE id=$1::uuid FOR UPDATE', [
-        accountId,
-      ]);
-    }
+    if (sorted.length === 0) return;
+    // One round trip; ORDER BY runs below the row locks, so they are taken in uuid order, which is
+    // the same as this sorted lowercase text. JSON, not a JS array (see integerArrayLiteralV1).
+    await rows(
+      this.sql,
+      `SELECT a.id FROM student_portal.account a
+         JOIN jsonb_array_elements_text($1::text::jsonb) x(id) ON a.id=x.id::uuid
+        ORDER BY a.id FOR UPDATE OF a`,
+      [JSON.stringify(sorted)],
+    );
   }
 
   async findAccount(id: string): Promise<AccountRecordV1 | null> {
@@ -275,49 +265,8 @@ class StudentPortalTransaction implements PortalTransactionV1 {
     return result[0] ? accountFromRowV1(result[0]) : null;
   }
 
-  async findByLink(link: AcademicLinkV1): Promise<AccountRecordV1 | null> {
-    const result = await rows(
-      this.sql,
-      `SELECT id,academic_year,gradebook_student_id,auth_state,eligibility,blocked,
-              version,security_version,pin_version,closed_at
-         FROM student_portal.account
-        WHERE academic_year=$1 AND gradebook_student_id=$2 AND closed_at IS NULL`,
-      [link.academicYear, link.studentId],
-    );
-    return result[0] ? accountFromRowV1(result[0]) : null;
-  }
-
-  async insertAccount(record: AccountRecordV1): Promise<'created' | 'existing'> {
-    this.requireYearWriter();
-    const result = await rows(
-      this.sql,
-      `INSERT INTO student_portal.account
-         (id,academic_year,gradebook_student_id,auth_state,eligibility,blocked,
-          version,security_version,pin_version,closed_at)
-       VALUES ($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10::timestamptz)
-       ON CONFLICT (id) DO NOTHING
-       RETURNING id`,
-      [
-        record.id,
-        record.link?.academicYear ?? 2026,
-        record.link?.studentId ?? null,
-        record.state,
-        record.eligibility,
-        record.blocked,
-        record.version,
-        record.securityVersion,
-        record.pinVersion,
-        record.closedAt,
-      ],
-    );
-    if (!result[0]) return 'existing';
-    if (record.link) await bumpPortalLinkRevision(this.sql, [record.link.studentId]);
-    return 'created';
-  }
-
+  /** Version and link are checked by the UPDATE itself (the academic year is fixed by a CHECK). */
   async compareAndSetAccount(record: AccountRecordV1, expectedVersion: number): Promise<boolean> {
-    const current = await this.findAccount(record.id);
-    if (current?.version !== expectedVersion || !sameLink(current.link, record.link)) return false;
     const result = await rows(
       this.sql,
       `UPDATE student_portal.account
@@ -385,7 +334,7 @@ class StudentPortalTransaction implements PortalTransactionV1 {
     const result = await rows(
       this.sql,
       `UPDATE student_portal.session s SET revoked_at=$1::timestamptz
-        WHERE ${predicate} AND s.revoked_at IS NULL
+        WHERE ${predicate} AND s.revoked_at IS NULL AND s.expires_at>$1::timestamptz
         RETURNING s.id`,
       parameters,
     );
@@ -613,71 +562,6 @@ class StudentPortalTransaction implements PortalTransactionV1 {
     );
   }
 
-  async compareAndSetSettings(
-    settings: EffectiveSettingsV1,
-    expectedVersion: number,
-  ): Promise<boolean> {
-    this.requireYearWriter();
-    const parsed = effectiveSettingsV1.parse(settings);
-    const key = scopeKey(parsed.scope);
-    const existing = await rows(
-      this.sql,
-      'SELECT field_key,version FROM student_portal.setting WHERE scope_key=$1 FOR UPDATE',
-      [key],
-    );
-    if (
-      existing.length === 0
-        ? expectedVersion !== 0
-        : existing.some((row) => integer(row.version, 'setting-version') !== expectedVersion)
-    )
-      return false;
-    await rows(this.sql, 'DELETE FROM student_portal.setting WHERE scope_key=$1', [key]);
-    const [kind, year, classId, accountId] = scopeColumns(parsed.scope);
-    const fields = [
-      'accessEnabled',
-      'accessSchedule',
-      'showPartials',
-      'autoUpdate',
-      'showFinalResult',
-      'showTermClosing',
-      'termClosingConclusive',
-      'showFrequency',
-      'showSchedule',
-      'showIncidents',
-      'allowedPeriods',
-      'risk',
-      'calendar',
-    ] as const;
-    for (const field of fields) {
-      // No schedule is stored as no row (migration 0021 may not be applied yet).
-      if (field === 'accessSchedule' && parsed.value.accessSchedule === null) continue;
-      // Hidden frequency is also no row (migration 0027 may not be applied yet).
-      if (field === 'showFrequency' && !parsed.value.showFrequency) continue;
-      // Hidden schedule too (migration 0028 may not be applied yet).
-      if (field === 'showSchedule' && !parsed.value.showSchedule) continue;
-      // And hidden incidents (migration 0032 may not be applied yet).
-      if (field === 'showIncidents' && !parsed.value.showIncidents) continue;
-      await rows(
-        this.sql,
-        `INSERT INTO student_portal.setting
-           (scope_key,field_key,scope_kind,academic_year,class_id,account_id,value_json,source_scope_json,version)
-         VALUES ($1,$2,$3,$4,$5,$6::uuid,$7::text::jsonb,$8::text::jsonb,$9)`,
-        [
-          key,
-          field,
-          kind,
-          year,
-          classId,
-          accountId,
-          JSON.stringify(parsed.value[field]),
-          JSON.stringify(parsed.sources[field]),
-          parsed.version,
-        ],
-      );
-    }
-    return true;
-  }
-
   async closeAcademicLinks(year: 2026, expectedCount: number, closedAt: string): Promise<number> {
     await this.lockAcademicYear(year);
     const linked = await rows(
@@ -770,7 +654,7 @@ class StudentPortalTransaction implements PortalTransactionV1 {
     await rows(
       this.sql,
       `UPDATE student_portal.session SET revoked_at=$1::timestamptz
-        WHERE account_id=$2::uuid AND revoked_at IS NULL`,
+        WHERE account_id=$2::uuid AND revoked_at IS NULL AND expires_at>$1::timestamptz`,
       [closedAt, accountId],
     );
     await rows(
@@ -780,66 +664,17 @@ class StudentPortalTransaction implements PortalTransactionV1 {
       [closedAt, accountId],
     );
   }
-
-  async appendRevision(event: RevisionEventV1): Promise<void> {
-    this.requireYearWriter();
-    const state = await rows(
-      this.sql,
-      `SELECT academic_generation,academic_counter,reset_generation,reset_counter,
-              portal_link_generation,portal_link_counter
-         FROM student_portal.academic_revision WHERE academic_year=$1 FOR UPDATE`,
-      [event.academicYear],
-    );
-    const current = state[0];
-    if (!current) throw new Error('student-portal-revision-state-missing');
-    const dataVersion = `${text(current.academic_generation, 'academic-generation')}:${String(current.academic_counter)}`;
-    if (dataVersion !== event.dataVersion)
-      throw new Error('student-portal-academic-revision-conflict');
-    const resetVersion = `${text(current.reset_generation, 'reset-generation')}:${String(current.reset_counter)}`;
-    const portalLinkVersion = `${text(current.portal_link_generation, 'portal-link-generation')}:${String(current.portal_link_counter)}`;
-    await rows(
-      this.sql,
-      `INSERT INTO student_portal.revision_event
-         (event_id,academic_year,student_ids,cause,affects_academic,affects_reset,
-          data_version,reset_version,portal_link_version,occurred_at)
-       VALUES ($1::uuid,$2,$3::integer[],$4,true,true,$5,$6,$7,$8::timestamptz)
-       ON CONFLICT (event_id) DO NOTHING`,
-      [
-        event.eventId,
-        event.academicYear,
-        integerArrayLiteralV1(event.studentIds),
-        event.cause,
-        event.dataVersion,
-        resetVersion,
-        portalLinkVersion,
-        event.occurredAt,
-      ],
-    );
-  }
-
-  async enqueuePublication(job: PublicationJobV1): Promise<'created' | 'existing'> {
-    const inserted = await rows(
-      this.sql,
-      `INSERT INTO student_portal.publication_job
-         (id,account_id,data_version,policy_version,publication_version,state,attempts,next_attempt_at,lease_until)
-       VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8::timestamptz,$9::timestamptz)
-       ON CONFLICT (account_id,data_version,policy_version,publication_version) DO NOTHING
-       RETURNING id`,
-      [
-        job.id,
-        job.accountId,
-        job.target.dataVersion,
-        job.target.policyVersion,
-        job.target.publicationVersion,
-        job.state,
-        job.attempts,
-        job.nextAttemptAt,
-        job.leaseUntil,
-      ],
-    );
-    return inserted[0] ? 'created' : 'existing';
-  }
 }
+
+/** The store over a transaction the caller already holds (no new transaction or savepoint). */
+export const portalStoreV1 = (tx: StudentPortalPostgresQueryV1): PortalTransactionV1 =>
+  new StudentPortalTransaction(tx);
+
+/** An open transaction seen as a StudentPortalPostgresSqlV1: `begin` runs inline, no savepoint. */
+export const boundSqlV1 = (tx: StudentPortalPostgresQueryV1): StudentPortalPostgresSqlV1 => ({
+  unsafe: (query, parameters) => tx.unsafe(query, parameters),
+  begin: (operation) => operation(tx),
+});
 
 export class StudentPortalPostgresPersistenceV1 implements PersistencePortV1 {
   constructor(private readonly sql: StudentPortalPostgresSqlV1) {}
@@ -849,20 +684,31 @@ export class StudentPortalPostgresPersistenceV1 implements PersistencePortV1 {
       operation(new StudentPortalTransaction(transactionSql)),
     );
   }
-
-  async findSessionByHash(hash: string): Promise<SessionRecordV1 | null> {
-    const result = await rows(
-      this.sql,
-      `SELECT id,account_id,token_hash,security_version,expires_at,revoked_at,persistent
-         FROM student_portal.session WHERE token_hash=$1`,
-      [hash],
-    );
-    return result[0] ? sessionFromRow(result[0]) : null;
-  }
 }
 
-export function createStudentPortalPostgresPersistenceV1(
-  sql: StudentPortalPostgresSqlV1,
-): PersistencePortV1 {
-  return new StudentPortalPostgresPersistenceV1(sql);
+/** Until when an operation receipt answers a retry of the same request: one day. */
+export const receiptExpiresAtV1 = (now: Date) => new Date(now.getTime() + 86_400_000).toISOString();
+
+/** The stored answer to a retried command, or null when the command must run: no receipt, or an
+ * expired one (removed so the key can be used again). Another request under the key is refused. */
+export async function replayReceiptV1(
+  tx: StudentPortalPostgresQueryV1,
+  store: PortalTransactionV1,
+  key: string,
+  actor: string,
+  digest: string,
+  now: Date,
+  conflict: string,
+): Promise<{ operationId: string; version: number } | null> {
+  const receipt = await store.readIdempotency(key, actor);
+  if (!receipt) return null;
+  if (Date.parse(receipt.expiresAt) <= now.getTime()) {
+    await tx.unsafe(
+      'DELETE FROM student_portal.operation_receipt WHERE idempotency_key=$1 AND actor_id=$2',
+      [key, actor],
+    );
+    return null;
+  }
+  if (receipt.requestDigest !== digest) throw new Error(conflict);
+  return { operationId: receipt.operationId, version: receipt.version };
 }

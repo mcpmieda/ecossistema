@@ -2,12 +2,11 @@ import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publication/scoped-publication-service-v2';
-import { SelfProjectionReaderV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
 import { AcademicStudentReaderPostgresV1 } from '../../../server/student-portal/academic/academic-reader-v1';
-import { currentRevisionV1 } from '../../../server/student-portal/publication/state-v1';
+import { currentRevisionV1, readLiveSourceV1 } from '../academic/live-academic-source-fixture-v1';
 import { scopedPublicationEnabledV2 } from '../../../server/student-portal/publication/scoped-source-v2';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
-import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
+import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
 import { withAuditSqlV1 } from '../../../server/student-portal/observability/audit-context-v1';
 import { PortalAdminApiV1 } from '../../../server/student-portal/admin/api-v1';
 import { readSealsV1 } from '../../../server/student-portal/admin/seals-read-v1';
@@ -37,18 +36,14 @@ import {
   READ_TENANT_V2,
   READ_CLASS_V2,
   READ_SCHOOL_V2,
+  readSelfV2,
 } from './read-fixture-v2';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
 // Destructive synthetic fixture: validate the disposable database before opening any connection.
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Atomic publication requires the disposable local portal705_test cluster.');
+const target = portalTestDatabaseUrlV1(
+  'Atomic publication requires the disposable local portal705_test cluster.',
+);
 const databaseName = 'portal803_atomic_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 if (!/^portal803_atomic_[a-f0-9]{12}$/u.test(databaseName))
   throw new Error('Invalid disposable database name.');
@@ -113,13 +108,13 @@ const calendar = {
   recoveriesStartAt: '2026-11-02T00:00:00Z',
   yearEndsAt: '2026-12-31T23:59:59Z',
 };
-async function policy(value: Record<string, unknown>) {
+async function policy(value: Record<string, unknown>, scope: ScopeV1 = READ_SCHOOL_V2) {
   const service = new PolicyServiceV1(portal);
-  const current = await service.read(READ_SCHOOL_V2);
+  const current = await service.read(scope);
   return service.mutate(READ_ACTOR_V2, {
     contractVersion: 1,
     operation: 'settings-set',
-    scope: READ_SCHOOL_V2,
+    scope,
     expectedVersion: current.version,
     idempotencyKey: crypto.randomUUID(),
     acknowledgeImmediateEffect: true,
@@ -166,8 +161,7 @@ async function release(
     await command(scope, operation, period),
   );
 }
-const self = (account = own) =>
-  new SelfProjectionReaderV1(portal).read(account, crypto.randomUUID());
+const self = (account = own) => readSelfV2(portal, account);
 const score = async () =>
   (await self())?.subjects[0]?.periods.find((item) => item.period === 'T1')?.final;
 const editions = async () =>
@@ -221,6 +215,7 @@ beforeAll(async () => {
     '0030_school_bells_v1.sql',
     '0031_school_bells_parada_v1.sql',
     '0032_incident_policy_v1.sql',
+    '0037_publication_prune_class_capture_trigger_v1.sql',
   ])
     await owner.unsafe(readFileSync('migrations/student-portal/' + migration, 'utf8'), [], {
       prepare: false,
@@ -326,7 +321,7 @@ it.each([200, 201, 300])(
     }
   },
 );
-it('reads class seals with real prepared SQL and app ACLs in four queries, preserving private publication', async () => {
+it('reads class seals with real prepared SQL and app ACLs in five queries, cache included, preserving private publication', async () => {
   await release();
   const second = readAccountIdV2(2);
   const canonical = async (accountId: string) => {
@@ -335,7 +330,8 @@ it('reads class seals with real prepared SQL and app ACLs in four queries, prese
       ? brilliantSealCountV1(projection.subjects, projection.endedPeriods)
       : null;
   };
-  const batch = (expectedCalls = 4) =>
+  // Contexts, the seal cache's metadata, sources: the production path always reads the cache.
+  const batch = (expectedCalls = 5) =>
     portal.begin(async (tx) => {
       await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
       queries.length = 0;
@@ -344,6 +340,7 @@ it('reads class seals with real prepared SQL and app ACLs in four queries, prese
         { contractVersion: 2, operation: 'seals-read', scope: READ_CLASS_V2, page: { limit: 100 } },
         crypto.randomUUID(),
         new Date(),
+        [],
       );
       expect(queries).toHaveLength(expectedCalls);
       expect(queries.some((text) => /FOR UPDATE|INSERT|UPDATE student_portal/u.test(text))).toBe(
@@ -360,7 +357,7 @@ it('reads class seals with real prepared SQL and app ACLs in four queries, prese
   expect(visible.find((item) => item.accountId === second)?.seals).toBe(expected[1]);
   await policy({ showTermClosing: true });
   try {
-    const withClosings = await batch(5);
+    const withClosings = await batch(6);
     expect(withClosings.find((item) => item.accountId === own)?.seals).toBe(await canonical(own));
     expect(withClosings.find((item) => item.accountId === second)?.seals).toBe(
       await canonical(second),
@@ -511,7 +508,7 @@ it('adds the Fechamento do trimestre from the newest edition only when the polic
     const closed = await self();
     const closing = closed?.subjects.find((subject) => subject.closings)?.closings?.[0];
     expect(closing).toMatchObject({ period: 'T1', mode: 'conclusion' });
-    expect(closed?.closingSummary).toMatchObject({ period: 'T1', mode: 'conclusion' });
+    expect(closed?.closingSummaries?.at(-1)).toMatchObject({ period: 'T1', mode: 'conclusion' });
     expect(JSON.stringify(closed?.subjects.map((subject) => subject.closings))).not.toMatch(
       /"value"|8\.001/u,
     );
@@ -523,7 +520,7 @@ it('adds the Fechamento do trimestre from the newest edition only when the polic
         .flatMap((subject) => subject.closings ?? [])
         .every((item) => item.mode === 'progress'),
     ).toBe(true);
-    expect(progress?.closingSummary?.mode ?? 'progress').toBe('progress');
+    expect(progress?.closingSummaries?.at(-1)?.mode ?? 'progress').toBe('progress');
   } finally {
     await policy({ showTermClosing: false, termClosingConclusive: true });
   }
@@ -602,6 +599,26 @@ it('keeps the frozen automatic edition after auto-update is turned off when prun
   await release(READ_SCHOOL_V2, 'publish-update');
   expect(await score()).toMatchObject({ value: 12 });
 });
+// BUG-002: a pin only raises a target whose edition belongs to the pin's class. The nightly pruning
+// may run while the student is away; the edition released in the old class must survive it.
+it('keeps the edition released in the old class when the pruning runs during a transfer', async () => {
+  const transfer = (classId: number) =>
+    admin.begin(async (tx) => {
+      await tx.unsafe('UPDATE gradebook.vinculo SET turma_id=$1 WHERE aluno_id=746001', [classId]);
+      await tx.unsafe(
+        'UPDATE student_portal.academic_revision SET academic_counter=academic_counter+1 WHERE academic_year=2026',
+      );
+      await tx.unsafe('SELECT * FROM student_portal.synchronize_profiles_v1(false)');
+    });
+  await preparedChange(8100);
+  await release();
+  await policy({ autoUpdate: true }, { kind: 'class', academicYear: 2026, classId: 746002 });
+  await transfer(746002);
+  expect(await count('publication_auto_approval_v2')).toBe(1);
+  await prune();
+  await transfer(746001);
+  expect(await score()).toMatchObject({ value: 8.1 });
+});
 it('lets only the Portal role run the pruning, never the Banco or client roles', async () => {
   const rows =
     await owner.unsafe(`SELECT r.rolname, has_function_privilege(r.rolname, 'student_portal.prune_publication_source_v1()', 'EXECUTE') AS allowed
@@ -647,11 +664,27 @@ it('preserves database and source atomicity on rollback and captures only the fi
   await preparedChange(13000);
   expect(await count('publication_source_v2')).toBe(oldCount + 1);
 });
+// BD-007: the reset and link counters (Coletor writes, Portal links) do not run the capture.
+it('runs the capture only when the academic revision is set', async () => {
+  const head = async () =>
+    (
+      await owner.unsafe(
+        "SELECT generation||':'||revision::text AS revision FROM student_portal.publication_source_head_v2",
+      )
+    )[0]?.revision;
+  await owner.unsafe('DELETE FROM student_portal.publication_source_head_v2');
+  await owner.unsafe(
+    'UPDATE student_portal.academic_revision SET reset_counter=reset_counter+1,portal_link_counter=portal_link_counter+1 WHERE academic_year=2026',
+  );
+  expect(await head()).toBeUndefined();
+  const next = await preparedChange(13100);
+  expect(await head()).toBe(next);
+});
 it('uses exactly the existing canonical academic engine for the prepared source', async () => {
   const revision = await currentRevisionV1(portal);
-  const reader = new AcademicStudentReaderPostgresV1(portal);
+  const reader = new AcademicStudentReaderPostgresV1();
   const link = { academicYear: 2026 as const, studentId: 746001 };
-  const expected = await reader.readPublicationSourceInTransaction(portal, link, revision);
+  const expected = await readLiveSourceV1(portal, link, revision);
   const raw = await owner.unsafe(
     'SELECT payload_json FROM student_portal.publication_source_v2 WHERE student_id=746001 ORDER BY revision DESC LIMIT 1',
   );

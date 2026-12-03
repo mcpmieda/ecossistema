@@ -1,11 +1,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { AutomaticReportV1 } from '../../../../shared/student-identity/reconciliation-v1';
 import { AutomaticReportPanelV1 } from '../../../../src/features/student-portal-admin/accounts/automatic-report-v1';
 import type { ReconciliationClientV1 } from '../../../../src/features/student-portal-admin/shared/reconciliation-client-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

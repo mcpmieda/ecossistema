@@ -1,19 +1,19 @@
 import { z } from 'zod';
 import {
-  performanceRequestSchemaV2,
-  performanceResponseSchemaV2,
+  performanceFailureSchemaV2,
+  performanceIdSchemaV2 as id,
+  performanceMatrixRequestSchemaV2 as matrixRequest,
 } from './relational-performance-v2';
 import {
+  performanceAnalysisReadySchemaV3 as analysis,
   performanceAnalysisRequestSchemaV3,
-  performanceAnalysisResponseSchemaV3,
   performanceAnalysisMatchesV3,
+  performanceMembersSchemaV3 as members,
 } from './performance-analysis-v3';
 
-const matrixRequest = performanceRequestSchemaV2.options[1];
 const currentPeriod = z.union([z.literal(2), z.literal(3)]);
 const referencePeriod = z.union([z.literal(1), z.literal(2)]);
 const lens = z.enum(['result', 'quantitative', 'qualitative']);
-const id = z.number().int().positive().max(2_147_483_647);
 const percent = z.number().finite().nonnegative();
 
 /** Explicit, same-year, same-population descriptive comparison. It never compares assessment slots. */
@@ -69,10 +69,6 @@ const comparisonValue = z.discriminatedUnion('state', [
     .strict(),
 ]);
 export type PerformanceTermComparisonValueV4 = z.infer<typeof comparisonValue>;
-const members = z
-  .array(id)
-  .max(150)
-  .refine((values) => new Set(values).size === values.length);
 const groups = z
   .object({ higher: members, equal: members, lower: members, unavailable: members })
   .strict();
@@ -91,7 +87,6 @@ const column = z
     summary,
   })
   .strict();
-const analysis = performanceAnalysisResponseSchemaV3.options[0];
 /** Equal means no change, higher never a fall, lower never a rise. */
 function relationContradictsDeltaV4(
   item: Extract<z.infer<typeof comparisonValue>, { state: 'comparable' }>,
@@ -194,10 +189,11 @@ const ready = z
 const failure = z
   .object({
     transportVersion: z.literal(4),
-    state: performanceResponseSchemaV2.options[0].shape.state,
+    state: performanceFailureSchemaV2.shape.state,
   })
   .strict();
 export const performanceTermComparisonResponseSchemaV4 = z.union([ready, failure]);
+export { ready as performanceTermComparisonReadySchemaV4 };
 export type PerformanceTermComparisonV4 = z.infer<typeof ready>;
 export type PerformanceTermComparisonResponseV4 = z.infer<
   typeof performanceTermComparisonResponseSchemaV4

@@ -1,10 +1,15 @@
 import { writeFile } from 'node:fs/promises';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
-import type { CloudflareResourceStateV1 } from './cloudflare-operator-v1.ts';
+import {
+  API_BASE,
+  PORTAL_WORKER,
+  asObjectV1,
+  resourceStateForStatusV1,
+  validateAccountV1,
+  type CloudflareResourceStateV1,
+} from './cloudflare-operator-v1.ts';
 
-const API = 'https://api.cloudflare.com/client/v4';
-const PORTAL = 'student-portal-production';
 const NAME = /^\w[\w-]{0,127}$/u;
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const TARGETS = Array.from({ length: 11 }, (_, index) => String(3101249 + index));
@@ -35,18 +40,6 @@ export type RateLimitInventoryV1 = {
   }>;
 };
 
-function objectV1(value: unknown): ObjectV1 | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as ObjectV1)
-    : null;
-}
-
-function stateForStatusV1(status: number): CloudflareResourceStateV1 {
-  if (status === 401 || status === 403) return 'permission-required';
-  if (status === 404) return 'not-found';
-  return 'unavailable';
-}
-
 async function jsonBodyV1(response: Response): Promise<ObjectV1 | null> {
   const reader = response.body?.getReader();
   if (!reader) return null;
@@ -75,7 +68,7 @@ async function jsonBodyV1(response: Response): Promise<ObjectV1 | null> {
     offset += chunk.byteLength;
   }
   try {
-    return objectV1(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
+    return asObjectV1(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
   } catch {
     // A received but malformed representation is not a transport outage.
     return null;
@@ -94,7 +87,7 @@ async function getV1(url: string, token: string, fetcher: typeof fetch, signal: 
     if (!response.ok) {
       // Cleanup failure must not erase a proven HTTP permission/not-found result.
       await response.body?.cancel().catch(() => undefined);
-      return { state: stateForStatusV1(response.status), body: null };
+      return { state: resourceStateForStatusV1(response.status), body: null };
     }
     const body = await jsonBodyV1(response);
     if (body?.success !== true) return { state: 'inconclusive' as const, body: null };
@@ -109,10 +102,10 @@ function bindingsV1(value: unknown): BindingV1[] | null {
   const bindings: BindingV1[] = [];
   const names = new Set<string>();
   for (const item of value) {
-    const binding = objectV1(item);
+    const binding = asObjectV1(item);
     if (!binding || typeof binding.type !== 'string') return null;
     if (binding.type !== 'ratelimit') continue;
-    const simple = objectV1(binding.simple);
+    const simple = asObjectV1(binding.simple);
     if (
       typeof binding.name !== 'string' ||
       !NAME.test(binding.name) ||
@@ -138,7 +131,7 @@ function bindingsV1(value: unknown): BindingV1[] | null {
 
 function singlePageV1(value: unknown, count: number): boolean {
   if (value === undefined || value === null) return true;
-  const info = objectV1(value);
+  const info = asObjectV1(value);
   if (!info) return false;
   const allowed = new Set(['count', 'total_count', 'page', 'per_page', 'total_pages']);
   if (Object.keys(info).some((key) => !allowed.has(key))) return false;
@@ -188,7 +181,7 @@ function listedScriptsV1(body: ObjectV1): string[] | null {
     return null;
   const names: string[] = [];
   for (const item of scripts) {
-    const name = objectV1(item)?.id;
+    const name = asObjectV1(item)?.id;
     if (typeof name !== 'string' || !NAME.test(name) || names.includes(name)) return null;
     names.push(name);
   }
@@ -197,14 +190,14 @@ function listedScriptsV1(body: ObjectV1): string[] | null {
 }
 
 function activeVersionsV1(body: ObjectV1): ActiveVersionV1[] | null {
-  const items = objectV1(body.result)?.deployments;
+  const items = asObjectV1(body.result)?.deployments;
   if (!Array.isArray(items) || items.length === 0) return null;
   // API and Wrangler define deployments[0] as the currently serving deployment.
-  const active = objectV1(items[0])?.versions;
+  const active = asObjectV1(items[0])?.versions;
   if (!Array.isArray(active) || active.length < 1 || active.length > 2) return null;
   const versions: ActiveVersionV1[] = [];
   for (const item of active) {
-    const version = objectV1(item);
+    const version = asObjectV1(item);
     if (
       typeof version?.version_id !== 'string' ||
       !UUID.test(version.version_id) ||
@@ -229,11 +222,11 @@ async function readBindingsV1(
   const response = await read(url);
   if (response.state !== 'accessible' || !response.body)
     return { state: response.state, bindings: null };
-  const resource = objectV1(response.body.result);
+  const resource = asObjectV1(response.body.result);
   if (versionId !== undefined && resource?.id !== versionId)
     return { state: 'inconclusive', bindings: null };
   const value =
-    versionId === undefined ? resource?.bindings : objectV1(resource?.resources)?.bindings;
+    versionId === undefined ? resource?.bindings : asObjectV1(resource?.resources)?.bindings;
   const bindings = bindingsV1(value);
   return { state: bindings ? 'accessible' : 'inconclusive', bindings };
 }
@@ -263,17 +256,26 @@ async function inspectScriptV1(root: string, read: MetadataReaderV1): Promise<Sc
 }
 
 function namespaceChecksV1(snapshots: SnapshotV1[]): RateLimitInventoryV1['namespaces'] {
-  return TARGETS.map((namespaceId) => {
+  // The #1249 range plus every namespace the Portal binds today, so new bindings are covered.
+  const portalIds = snapshots
+    .filter((snapshot) => snapshot.script === PORTAL_WORKER)
+    .flatMap((snapshot) => snapshot.bindings.map((binding) => binding.namespaceId));
+  const targets = [...new Set([...TARGETS, ...portalIds])].sort(
+    (a, b) => a.length - b.length || a.localeCompare(b),
+  );
+  return targets.map((namespaceId) => {
     const references = snapshots.flatMap((snapshot) =>
       snapshot.bindings
         .filter((binding) => binding.namespaceId === namespaceId)
         .map((binding) => ({ script: snapshot.script, binding })),
     );
     const foreignWorkers = new Set(
-      references.filter((ref) => ref.script !== PORTAL).map((ref) => ref.script),
+      references.filter((ref) => ref.script !== PORTAL_WORKER).map((ref) => ref.script),
     ).size;
     const portalBindingNames = [
-      ...new Set(references.filter((ref) => ref.script === PORTAL).map((ref) => ref.binding.name)),
+      ...new Set(
+        references.filter((ref) => ref.script === PORTAL_WORKER).map((ref) => ref.binding.name),
+      ),
     ];
     portalBindingNames.sort((a, b) => a.localeCompare(b));
     let state: RateLimitInventoryV1['namespaces'][number]['state'] = 'portal-only';
@@ -289,8 +291,7 @@ export async function inspectCloudflareRateLimitsV1(input: {
   fetcher?: typeof fetch;
   now?: Date;
 }): Promise<RateLimitInventoryV1> {
-  if (!/^[a-f0-9]{32}$/u.test(input.accountId))
-    throw new Error('Invalid Cloudflare account selector');
+  validateAccountV1(input.accountId);
   const result: RateLimitInventoryV1 = {
     contractVersion: 1,
     operation: 'portal-rate-limits',
@@ -311,7 +312,7 @@ export async function inspectCloudflareRateLimitsV1(input: {
   const fetcher = input.fetcher ?? fetch;
   const signal = AbortSignal.timeout(120_000);
   const read: MetadataReaderV1 = (url) => getV1(url, input.token, fetcher, signal);
-  const base = `${API}/accounts/${input.accountId}/workers/scripts`;
+  const base = `${API_BASE}/accounts/${input.accountId}/workers/scripts`;
   const listing = await read(base);
   if (listing.state !== 'accessible' || !listing.body) return failV1(result, listing.state);
   const names = listedScriptsV1(listing.body);
@@ -331,7 +332,7 @@ export async function inspectCloudflareRateLimitsV1(input: {
     );
     result.scriptsInspected++;
     result.activeVersionsInspected += inspection.activeVersions.length;
-    if (script === PORTAL)
+    if (script === PORTAL_WORKER)
       result.portal = {
         present: true,
         settings: inspection.settings,

@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { StudentPresenceV1 } from '../../../../src/features/student-portal-admin/sessions/student-presence-v1';
 import {
   operationsMockV1,
@@ -8,9 +8,7 @@ import {
   OP_ACCOUNT_V1,
   OP_META_V1,
 } from '../overview/fixtures-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

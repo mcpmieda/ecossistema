@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { useContinuousReadV1 } from '../../../src/features/student-portal-admin/shared/continuous-read-v1';
-import { setupOperationsDomV1 } from './overview/dom-v1';
 const row = (id: number) => ({ id, name: `SYNTHETIC ${id}` });
 function pages(total = 1005) {
   return vi.fn(async (cursor?: string) => {
@@ -15,7 +14,6 @@ function pages(total = 1005) {
     };
   });
 }
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

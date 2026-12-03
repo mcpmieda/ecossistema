@@ -1,5 +1,15 @@
 # Arquitetura e contratos V1
 
+## Mudanças de contrato — auditoria 2026-11-25 (grupo contratos do Portal)
+
+- ADM V1 (`admin-v1.ts`): saíram `birth-write`, `birth-batch`, a resposta `batch` e `savedBirth` (ENX-115); o parse recusa esses comandos como `invalid-request` antes da cota de escrita. `settings-set` aceita no máximo 40 ações por agenda salva; o plano derivado escola + turma/aluno pode ter até 80 (`accessScheduleV1`, BUG-023).
+- Busca por nome (`nameSearch` em V1/V2 e `search` da conciliação) recusa NUL como pedido inválido (BUG-074).
+- Visão geral V2: a resposta `overview` sempre traz `classes` e o cliente não envia mais `byClass` (ENX-114). O contrato ainda aceita e ignora `byClass` por uma entrega, para uma aba aberta antes do deploy não receber `invalid-request`; o campo sai na entrega seguinte.
+- Self (`self-v1.ts`): saiu `closingSummary`; vale só `closingSummaries`, sem trimestre repetido. `termClosingSummaryV1` exige mensagem do mesmo modo (ENX-116, BUG-118).
+- `term-closing-v1.ts`: `termClosingMessageV1` deixou de ser exportado (sem consumidor externo) e `renderTermClosingMessageV1` não muda mais a caixa da frase; toda frase do catálogo começa maiúscula (ENX-117).
+- Fixtures sintéticas do contrato saíram de `shared/` para `tests/student-portal/fixtures/contracts-fixtures-v1.ts` (ENX-245).
+- Rótulo de atividade acima de 120 caracteres chega encurtado ao Portal (`academicLabelV1`); o Banco aceita a descrição até o limite da importação, 512 (BUG-022).
+
 Na PR #1122, Self passa a ler somente edições preparadas V2 e falha fechado sem V2 ativa. A migração destrutiva `0019_remove_legacy_projection_v1.sql` remove a antiga tabela de cópias por aluno somente após o deploy do Worker; sua aplicação em produção ainda está pendente.
 
 ## Concorrência de contas — #782
@@ -18,13 +28,13 @@ Aluno: entrada própria consome e remove o fragmento de /access antes do React/w
 
 ADM: Painel do Aluno integra manifesto, rota, pesquisa e shell existentes, com platform.settings.read/write herdadas. /api/me fornece identityKey e expiresAt da mesma sessão Entra; esses campos só delimitam a vida da UI, sem conceder autoridade. Os oito módulos recebem clientes estáveis e scope 2026, independente do ano global BN. Troca/perda/expiração de identidade desmonta dados e artefatos privados; 401/403 das APIs invalida a composição. Ficha oferece slots sob demanda; colapsar um slot já aberto não interrompe autosave.
 
-Accounts/overview/sessions usam leitura V2; comandos e demais consultas V1 permanecem. Cursor assinado delimita ator/operação/filtro/contrato/TTL, não substitui CAS. Validade de sessão usa política efetiva; contagem de revogações é observação e não lock. Publicação aceita não equivale a projeção já observada. Cada editor preserva intenção/idempotência e revisão; QR emitido entrega PNG privado, sem reemitir silenciosamente quando falha a renderização. IP de auditoria mantém retenção própria.
+Accounts/overview/sessions usam leitura V2; comandos e demais consultas V1 permanecem. Auditoria de 25/11/2026 (D19): retiradas as consultas V1 `accounts` e `sessions` (com `SessionServiceV1.readRevocationScope`), a consulta V2 `settings-overrides` (substituída por `customizations-read`), a porta `PublishedProjectionPortV1` e `SelfProjectionReaderV1.read`/`readAuthorized`, `PolicyServiceV1.initializeDefaults` (as linhas `school:2026` vêm por SQL; os testes usam fixture própria), `PortalTransactionV1.compareAndSetSettings` (as políticas são gravadas por `PolicyServiceV1`) e `withPortalPersistenceV1`; nenhuma tinha consumidor de produção. O total revogável de Sessões segue o escopo de `sessions-revoke` e só conta sessões ainda não expiradas, que são as únicas que a revogação altera. Cursor assinado delimita ator/operação/filtro/contrato/TTL, não substitui CAS. Validade de sessão usa política efetiva; contagem de revogações é observação e não lock. Publicação aceita não equivale a projeção já observada. Cada editor preserva intenção/idempotência e revisão; QR emitido entrega PNG privado, sem reemitir silenciosamente quando falha a renderização. IP de auditoria mantém retenção própria.
 
-Topologia, origem, cookies, headers, roles SQL e bindings permanecem. O harness de composição usa os handlers Pages, Worker/RPC e PostgreSQL reais com massa exclusivamente inventada; selo Entra sintético e bootstrap SharePoint inventado são limites explícitos, nunca prova de autenticação institucional. Sem DDL, abertura, população, nascimento confirmado ou reset produtivo. #758/#759 recebem a validação integrada e o aceite real.
+Topologia, origem, cookies, headers, roles SQL e bindings permanecem. O harness de composição usa os handlers Pages, Worker/RPC e PostgreSQL reais com massa exclusivamente inventada; o selo Entra sintético é limite explícito, nunca prova de autenticação institucional. Sem DDL, abertura, população, nascimento confirmado ou reset produtivo. #758/#759 recebem a validação integrada e o aceite real.
 
 ## Desenho histórico da preparação #743 (interfaces substituídas pela composição acima)
 
-O backend existente e a topologia Pages aluno → PORTAL_SELF → Worker/PORTAL_DB e ADM Entra → PORTAL_SERVICE privado permanecem. #744 acrescenta build estudantil separado; #757 monta o produto. HTML/assets têm headers próprios, separados do JSON default-src none. A permissão de câmera pertence ao host aluno; ADM conserva camera=(). /access usa fragmento QR local, não o roteamento de hash do ADM. Nada de bundle Entra/SQL/BN no navegador estudantil, API administrativa pública ou binding produtivo em preview.
+O backend existente e a topologia Pages aluno → PORTAL_SELF → Worker/PORTAL_DB e ADM Entra → PORTAL_SERVICE privado permanecem. #744 acrescenta build estudantil separado; #757 monta o produto. HTML/assets têm headers próprios, separados do JSON default-src none. A permissão de câmera pertence ao host aluno; no ADM, só as páginas (`public/_headers`) liberam camera=(self), para o leitor de códigos da Biblioteca; as respostas da API conservam camera=(). /access usa fragmento QR local, não o roteamento de hash do ADM. Nada de bundle Entra/SQL/BN no navegador estudantil, API administrativa pública ou binding produtivo em preview.
 
 Interfaces de UI (somente composição, sem nova autoridade HTTP):
 
@@ -44,7 +54,7 @@ A descrição original abaixo é o registro de desenho da #702, não inventário
 
 A composição usa adapters HTTP já validados e conexões por invocação; métodos auth são lazy para validar bytes/schema e rate limit antes de SQL. Self lê sessão/projeção na mesma transação autorizada. Contexto ADM é criado da sessão Entra selada no Pages, transportado apenas pelo binding nomeado e revalidado no Worker. IP é metadata Cloudflare, nunca identidade; fonte em subrequest pode ser o Worker intermediário. SQL de toda operação ADM recebe contexto IP, inclusive configurações/publicação.
 
-Cron e manutenção estão delimitados na prontidão e em server/student-portal/observability/OPERATIONS_V1.md. O gate externo não habilita população. Naquele checkpoint P1 ainda não havia interface P2; a composição corrente está descrita acima.
+Cron e manutenção estão delimitados na prontidão e em [OPERATIONS_V1.md](OPERATIONS_V1.md). O gate externo não habilita população. Naquele checkpoint P1 ainda não havia interface P2; a composição corrente está descrita acima.
 
 ## Registro de arquitetura na fundação #702
 
@@ -84,7 +94,7 @@ Worker público/default expõe apenas rotas self e health; métodos admin não e
 | POST /api/student-portal/admin/command | adminCommandV1 → adminResponseV1 | Pages Entra platform.settings.write |
 | RPC PortalAdminEntrypoint.query/command | mesmos DTOs + TrustedAdminContextV1 | contexto exclusivo servidor Pages autenticado |
 
-Sem endpoints GET mutantes. Falha usa failureV1 e ERROR_HTTP_V1. Resposta success genérica por operação deve ser verificada contra state permitido: query accounts→accounts, sessions→sessions, birth-years→birth-years, settings→settings, publication→publication, audit→audit, audit-detail→audit-detail, health→health, links-preview→links-preview. Comandos QR→qr; birth-batch→batch; demais→committed. Falha DB não é409, mas503. Credenciais inválidas compartilham401 genérico; só QR válido determina próximo passo sem identidade. Auth max8KiB; ADM64KiB antes parse; query cursor opaco estável escopado+expiração; limite1…100 default50. Unknown keys são rejeitadas, não silently stripped. Todos responses protegidos no-store; corpo/cookie não são logados.
+Sem endpoints GET mutantes. Falha usa failureV1 e ERROR_HTTP_V1. Resposta success genérica por operação deve ser verificada contra state permitido: query accounts→accounts, sessions→sessions, birth-years→birth-years, settings→settings, publication→publication, audit→audit, audit-detail→audit-detail, health→health, links-preview→links-preview. Comandos QR→qr; demais→committed. Falha DB não é409, mas503. Credenciais inválidas compartilham401 genérico; só QR válido determina próximo passo sem identidade. Auth max8KiB; ADM64KiB antes parse; query cursor opaco estável escopado+expiração; limite1…100 default50. Unknown keys são rejeitadas, não silently stripped. Todos responses protegidos no-store; corpo/cookie não são logados.
 
 Mutações CAS verificam expectedVersion agregado e item quando aplicável; idempotencyKey é escopada por ator/operação+digest canônico. Retry mesmo payload retorna referência de resultado comprometido, outro payload409. Retenção de recibos24h (técnica); tokens/senhas não entram no recibo. Perda de resposta de ativação não armazena token para replay: desafio consumido recusa reuso; novo login seguro gera sessão. Birth batch transação por item, item sem autorização recusado, sem lost update; outerVersion identifica revisão do lote/escopo. QR batch limitado100 e escopo/classe rechecados; resposta somente operador autorizado. Efeito imediato e encerramento exigem confirmação do escopo atual, não booleano sem preview/contagem.
 
@@ -116,7 +126,7 @@ Proposta de locks a ratificar exclusivamente #703: ordem ano→tabelas acadêmic
 | setting | scope+field key única, valor validado e versão; índice escopo |
 | publication | scope/período, revisão aprovada/disponível, estado e versão; chave única escopo/período |
 | auth_attempt / auth_challenge | conta/credencial+janela/counter/bloqueio; tokenHash único, expires/consumed e security/pinVersion; índices expiry |
-| publication_job | unique conta/revisões/ação, lease/estado/tentativas/nextAt; índice estado/nextAt |
+| publication_job | unique conta/revisões/ação, lease/estado/tentativas/nextAt; índice estado/nextAt. Sem escritor desde a publicação V2 e sem leitor no código desde a auditoria ENX-004 (25/11/2026); fica congelada até ser removida |
 | academic_revision / revision_event | revisão durável e evento idempotente na mesma transação de produtor BN; não readAt |
 | audit_event | UUID/ator/escopo/tipo/resultado/correlação/versão/timestamp, IP restrito com expiry; índice data/conta/tipo |
 | operation_receipt / link_closure | idempotência+digest sem secrets; tombstone/preview/escopo/versão para encerramento explícito preservando histórico |

@@ -30,6 +30,10 @@ export function PerformanceStudentDetailV2({
           detail.trajectory.some((offering) => offering.terms[index].valueMilli !== null),
         )
       : [];
+  const shownTerms =
+    detail.operation === 'cell-detail'
+      ? detail.terms.filter((term) => term.hasGrades === true)
+      : [];
   const operation = detail.operation;
   const offerId = detail.operation === 'cell-detail' ? detail.offer.id : null;
   useEffect(() => {
@@ -86,9 +90,6 @@ export function PerformanceStudentDetailV2({
                 {detail.offer.subject.label} · {detail.offer.teacher.label}
               </p>
             ) : null}
-            <p className="mt-1 text-xs text-muted">
-              Atualizado em {new Date(detail.readAt).toLocaleDateString('pt-BR')}
-            </p>
           </div>
         </div>
         {/* The photo is only changed on the student's record in Painel do Aluno; the Banco de
@@ -166,85 +167,67 @@ export function PerformanceStudentDetailV2({
           </>
         ) : (
           <>
-            {detail.terms
-              .filter(
-                (term) =>
-                  term.hasGrades ??
-                  (term.instruments.some(
-                    (value) => value.valueMilli !== null || value.notDone === true,
-                  ) ||
-                    term.regular.valueMilli !== null ||
-                    term.recovery.valueMilli !== null ||
-                    term.recovery.state === 'no-show' ||
-                    term.recovery.state === 'repeat-failure'),
-              )
-              .map((term) => {
-                const instruments = term.instruments.filter(
-                  (instrument) => instrument.slot !== 3 || term.showParallel === true,
-                );
-                return (
-                  <section
-                    key={term.term}
-                    aria-label={`${term.term}º trimestre`}
-                    ref={(element) => {
-                      if (term.term === focusPeriod) focusedTerm.current = element;
-                    }}
-                    className="scroll-mt-5 rounded-xl border border-separator p-4"
-                  >
-                    <div className="mb-4 flex items-center justify-between gap-4">
-                      <h3 className="text-lg font-semibold">{term.term}º trimestre</h3>
-                      <div className="flex items-center gap-3">
-                        <span className="text-xs text-muted">Nota do trimestre</span>
-                        <GradeValue cell={term.regular} prominent />
-                      </div>
+            {shownTerms.map((term) => {
+              const instruments = term.instruments.filter(
+                (instrument) => instrument.slot !== 3 || term.showParallel === true,
+              );
+              return (
+                <section
+                  key={term.term}
+                  aria-label={`${term.term}º trimestre`}
+                  ref={(element) => {
+                    if (term.term === focusPeriod) focusedTerm.current = element;
+                  }}
+                  className="scroll-mt-5 rounded-xl border border-separator p-4"
+                >
+                  <div className="mb-4 flex items-center justify-between gap-4">
+                    <h3 className="text-lg font-semibold">{term.term}º trimestre</h3>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs text-muted">Nota do trimestre</span>
+                      <GradeValue cell={term.regular} prominent />
                     </div>
-                    <Table>
-                      <Table.Content aria-label={`Avaliações do ${term.term}º trimestre`}>
-                        <Table.Header>
-                          <Table.Column id="activity" isRowHeader>
-                            Avaliação / atividade
-                          </Table.Column>
-                          <Table.Column id="grade">Nota</Table.Column>
-                          <Table.Column id="maximum">Máximo</Table.Column>
-                        </Table.Header>
-                        <Table.Body>
-                          {instruments.map((instrument) => (
-                            <Table.Row key={instrument.slot} id={instrument.slot}>
-                              <Table.Cell>{instrument.label}</Table.Cell>
-                              <Table.Cell className="font-medium tabular-nums">
-                                {instrument.notDone || instrument.valueMilli === 0 ? (
-                                  <GranularStatusV1
-                                    notDone={instrument.notDone}
-                                    zero={instrument.valueMilli === 0}
-                                  />
-                                ) : (
-                                  gradeText(instrument.valueMilli)
-                                )}
-                              </Table.Cell>
-                              <Table.Cell className="tabular-nums text-muted">
-                                {gradeText(instrument.maximumMilli)}
-                              </Table.Cell>
-                            </Table.Row>
-                          ))}
-                        </Table.Body>
-                      </Table.Content>
-                    </Table>
-                    {term.showRecovery === true ? (
-                      <div className="mt-4 flex items-center justify-between border-t border-separator pt-3">
-                        <span className="text-sm font-medium">Recuperação final</span>
-                        <GradeValue cell={term.recovery} />
-                      </div>
-                    ) : null}
-                  </section>
-                );
-              })}
-            {!detail.terms.some(
-              (term) =>
-                term.hasGrades ??
-                term.instruments.some(
-                  (value) => value.valueMilli !== null || value.notDone === true,
-                ),
-            ) ? (
+                  </div>
+                  <Table>
+                    <Table.Content aria-label={`Avaliações do ${term.term}º trimestre`}>
+                      <Table.Header>
+                        <Table.Column id="activity" isRowHeader>
+                          Avaliação / atividade
+                        </Table.Column>
+                        <Table.Column id="grade">Nota</Table.Column>
+                        <Table.Column id="maximum">Máximo</Table.Column>
+                      </Table.Header>
+                      <Table.Body>
+                        {instruments.map((instrument) => (
+                          <Table.Row key={instrument.slot} id={instrument.slot}>
+                            <Table.Cell>{instrument.label}</Table.Cell>
+                            <Table.Cell className="font-medium tabular-nums">
+                              {instrument.notDone || instrument.valueMilli === 0 ? (
+                                <GranularStatusV1
+                                  notDone={instrument.notDone}
+                                  zero={instrument.valueMilli === 0}
+                                />
+                              ) : (
+                                gradeText(instrument.valueMilli)
+                              )}
+                            </Table.Cell>
+                            <Table.Cell className="tabular-nums text-muted">
+                              {gradeText(instrument.maximumMilli)}
+                            </Table.Cell>
+                          </Table.Row>
+                        ))}
+                      </Table.Body>
+                    </Table.Content>
+                  </Table>
+                  {term.showRecovery === true ? (
+                    <div className="mt-4 flex items-center justify-between border-t border-separator pt-3">
+                      <span className="text-sm font-medium">Recuperação final</span>
+                      <GradeValue cell={term.recovery} />
+                    </div>
+                  ) : null}
+                </section>
+              );
+            })}
+            {shownTerms.length === 0 ? (
               <p className="text-sm text-muted">Nenhuma nota lançada.</p>
             ) : null}
           </>

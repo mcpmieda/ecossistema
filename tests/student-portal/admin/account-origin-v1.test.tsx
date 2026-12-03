@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AccountDetailV1 } from '../../../src/features/student-portal-admin/accounts/account-detail-v1';
 import { originLinesV1 } from '../../../src/features/student-portal-admin/accounts/record-origin-v1';
 import { LiveRefreshAutomaticV1Provider } from '../../../src/shared/live-data/live-refresh-scope-v1';
-import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
 import { accountJsonV1, accountsMockV1, ACCOUNT_META_V1 } from '../ui/accounts/fixtures-v1';
 
 vi.mock('../../../src/features/student-photos/student-photo-panel-v1', () => ({
@@ -11,7 +10,6 @@ vi.mock('../../../src/features/student-photos/student-photo-panel-v1', () => ({
 }));
 
 beforeEach(() => {
-  setupOperationsDomV1();
   vi.useFakeTimers();
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
 });
@@ -53,10 +51,19 @@ it('explica pelos registros, em tópicos curtos e em ordem (10/11/2026)', () => 
   expect(originLinesV1(origin({ closable: false, everAccessed: true })).conclusion).toBe(
     'Só dá para encerrar uma conta sem turma que nunca entrou no Portal.',
   );
+  expect(originLinesV1(origin({ classesThisYear: 1 })).lines[0]).toBe(
+    'Tem 1 matrícula em 2026, que não vale como turma atual. Confira na Conciliação.',
+  );
+  expect(originLinesV1(origin({ classesThisYear: 2 })).lines[0]).toBe(
+    'Tem 2 matrículas em 2026 e nenhuma vale como turma atual. Confira na Conciliação.',
+  );
 });
 
-it('mostra o motivo na ficha sem turma e encerra só depois da confirmação', async () => {
-  const commands: unknown[] = [];
+/** The record of an account without a class, whose origin answers with the given fields. */
+function renderUnclassedRecordV1(
+  originFields: Record<string, unknown> = {},
+  write?: NonNullable<Parameters<typeof accountsMockV1>[0]>['write'],
+) {
   const mock = accountsMockV1({
     query: (input) =>
       input.operation === 'account-origin'
@@ -65,21 +72,12 @@ it('mostra o motivo na ficha sem turma e encerra só depois da confirmação', a
               origin({
                 accountId: mock.accounts[0]!.accountId,
                 version: mock.accounts[0]!.version,
+                ...originFields,
               }),
             ),
           )
         : undefined,
-    write: (input) => {
-      commands.push(input);
-      return Promise.resolve(
-        accountJsonV1({
-          ...ACCOUNT_META_V1,
-          state: 'committed',
-          operationId: crypto.randomUUID(),
-          version: 9,
-        }),
-      );
-    },
+    write,
   });
   mock.accounts[0]!.classId = null;
   mock.accounts[0]!.classLabel = '';
@@ -95,6 +93,31 @@ it('mostra o motivo na ficha sem turma e encerra só depois da confirmação', a
       />
     </LiveRefreshAutomaticV1Provider>,
   );
+  return mock;
+}
+
+it('lista dois homônimos na mesma turma sem repetir a key', async () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const namesake = { classLabel: '7º ANO A', accountActive: false };
+  renderUnclassedRecordV1({ sameName: [namesake, namesake] });
+  await advance();
+  expect(screen.getAllByText('Outro cadastro com o mesmo nome está na 7º ANO A.')).toHaveLength(2);
+  expect(errors.mock.calls.flat().join(' ')).not.toMatch(/same key/u);
+});
+
+it('mostra o motivo na ficha sem turma e encerra só depois da confirmação', async () => {
+  const commands: unknown[] = [];
+  const mock = renderUnclassedRecordV1({}, (input) => {
+    commands.push(input);
+    return Promise.resolve(
+      accountJsonV1({
+        ...ACCOUNT_META_V1,
+        state: 'committed',
+        operationId: crypto.randomUUID(),
+        version: 9,
+      }),
+    );
+  });
   await advance();
   const card = screen.getByRole('heading', { name: 'Por que está sem turma' }).closest('.card')!;
   expect(within(card as HTMLElement).getByText('Nunca entrou no Portal.')).toBeTruthy();

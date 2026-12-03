@@ -2,7 +2,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { SystemHealthSnapshotV1 } from '../../shared/system-health-v1';
+import type { PlatformCapability } from '../../shared/platform-contract';
 import { SystemHealthPageV1 } from '../../src/platform/system-health-page-v1';
+import { PlatformCapabilitiesProviderV1 } from '../../src/platform/capabilities-context-v1';
 
 const now = Date.parse('2026-09-21T18:00:00.000Z');
 const at = new Date(now).toISOString();
@@ -23,10 +25,6 @@ const sample = (): SystemHealthSnapshotV1 => ({
       liveOutboxAvailable: true,
       expiredIp: 0,
       expiredAudit: 0,
-      backlog: false,
-      exhausted: false,
-      publicationDue: 0,
-      oldestPublicationDueMs: 0,
       liveBacklog: false,
       livePending: 0,
       liveRetrying: 0,
@@ -36,12 +34,13 @@ const sample = (): SystemHealthSnapshotV1 => ({
     },
   },
 });
-const identity = (key = 'synthetic-health-admin') => ({
-  authenticated: true,
-  identityKey: key,
-  capabilities: ['platform.health.read', 'platform.settings.read', 'area.saude'],
-});
-let readIdentity: ReturnType<typeof vi.fn<typeof fetch>>;
+const CAPABILITIES: PlatformCapability[] = ['platform.settings.read', 'area.saude'];
+/** The page as the Centro mounts it: the shell's capabilities, one workspace per identity. */
+const page = (capabilities = CAPABILITIES, identityKey = 'synthetic-health-admin') => (
+  <PlatformCapabilitiesProviderV1 value={capabilities}>
+    <SystemHealthPageV1 key={identityKey} />
+  </PlatformCapabilitiesProviderV1>
+);
 let readHealth: ReturnType<typeof vi.fn<typeof fetch>>;
 const flush = () =>
   act(async () => {
@@ -61,29 +60,13 @@ const metric = (title: string) => {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(now);
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
-  readIdentity = vi.fn<typeof fetch>(async () => Response.json(identity()));
   readHealth = vi.fn<typeof fetch>(async () => Response.json(sample()));
   vi.stubGlobal(
     'fetch',
     vi.fn<typeof fetch>((path, init) => {
-      if (path === '/api/me') return readIdentity(path, init);
+      // No identity read of its own (DES-043): the shell already keeps it.
       if (path === '/api/platform/system-health') return readHealth(path, init);
       throw new Error('Unexpected synthetic request');
     }),
@@ -99,7 +82,7 @@ afterEach(async () => {
 
 it('keeps absent data unknown while the first read is pending', async () => {
   readHealth.mockImplementation(() => new Promise<Response>(() => undefined));
-  const view = render(<SystemHealthPageV1 />);
+  const view = render(page());
   await flush();
   expect(screen.getByRole('heading', { name: 'Não há confirmação suficiente' })).toBeTruthy();
   expect(screen.getByText('Nenhuma coleta disponível.')).toBeTruthy();
@@ -112,14 +95,8 @@ it('keeps absent data unknown while the first read is pending', async () => {
   expect(readHealth.mock.calls[0]![1]?.signal?.aborted).toBe(true);
 });
 
-it.each(['area.saude'])('does not read monitoring without %s', async (capability) => {
-  readIdentity.mockResolvedValue(
-    Response.json({
-      ...identity(),
-      capabilities: identity().capabilities.filter((item) => item !== capability),
-    }),
-  );
-  render(<SystemHealthPageV1 />);
+it('does not read monitoring without area.saude', async () => {
+  render(page(CAPABILITIES.filter((item) => item !== 'area.saude')));
   await flush();
   expect(screen.getByRole('status').textContent).toBe('Acesso ao monitoramento não autorizado.');
   expect(readHealth).not.toHaveBeenCalled();
@@ -129,28 +106,53 @@ it('keeps a successful public sample visible when the private source is unavaila
   readHealth.mockResolvedValue(
     Response.json({ ...sample(), portalReadState: 'unavailable', portal: null }),
   );
-  render(<SystemHealthPageV1 />);
+  render(page());
   await flush();
   expect(screen.getByRole('heading', { name: 'Não há confirmação suficiente' })).toBeTruthy();
   expect(metric('Entrada pública').getByText('Respondeu')).toBeTruthy();
   expect(metric('Leitura técnica do banco').getAllByText('Sem dados')).toHaveLength(2);
-  expect(metric('Publicações aguardando').getByText('—')).toBeTruthy();
+  expect(metric('Conexões em espera').getByText('—')).toBeTruthy();
+  expect(screen.queryByText('Publicações aguardando')).toBeNull();
 });
 
-it('distinguishes a missing live structure from a healthy zero and caps counts', async () => {
+it('distinguishes a missing live structure from a healthy zero', async () => {
   const data = sample();
   data.portal!.maintenance!.liveOutboxAvailable = false;
-  data.portal!.maintenance!.publicationDue = 1001;
   readHealth.mockResolvedValue(Response.json(data));
-  render(<SystemHealthPageV1 />);
+  render(page());
   await flush();
   expect(metric('Avisos de atualização').getByText('Sem dados')).toBeTruthy();
   expect(metric('Avisos de atualização').getByText('—')).toBeTruthy();
-  expect(metric('Publicações aguardando').getByText('1.000+')).toBeTruthy();
-  expect(
-    screen.getByRole('rowheader', { name: /Publicações prontas para processamento/u }),
-  ).toBeTruthy();
+  expect(screen.getByRole('rowheader', { name: /Avisos de atualização pendentes/u })).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Não há confirmação suficiente' })).toBeTruthy();
+});
+
+it('points the critical state of an IP kept too long to the cleanup card (BUG-106)', async () => {
+  const data = sample();
+  data.portal!.maintenance = { ...data.portal!.maintenance!, status: 'intervention', expiredIp: 1 };
+  readHealth.mockResolvedValue(Response.json(data));
+  render(page());
+  await flush();
+  expect(screen.getByRole('heading', { name: 'Uma verificação exige intervenção' })).toBeTruthy();
+  const card = screen.getByText('Limpeza de registros técnicos').closest('[data-slot="card"]');
+  expect(card instanceof HTMLElement && within(card).getByText('Crítico')).toBeTruthy();
+  // Expired records only waiting for the cleanup are a point of attention.
+  data.portal!.maintenance = { ...data.portal!.maintenance!, status: 'attention' };
+  readHealth.mockResolvedValue(Response.json(data));
+  await advance(5_000);
+  fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
+  await flush();
+  const again = screen.getByText('Limpeza de registros técnicos').closest('[data-slot="card"]');
+  expect(again instanceof HTMLElement && within(again).getByText('Atenção')).toBeTruthy();
+});
+
+it('caps counts', async () => {
+  const data = sample();
+  data.portal!.maintenance!.livePending = 1001;
+  readHealth.mockResolvedValue(Response.json(data));
+  render(page());
+  await flush();
+  expect(metric('Avisos de atualização').getByText('1.000+')).toBeTruthy();
 });
 
 it.each(['envelope', 'private source', 'public source', 'future envelope'])(
@@ -163,7 +165,7 @@ it.each(['envelope', 'private source', 'public source', 'future envelope'])(
     if (field === 'public source') data.publicEntry.observedAt = stale;
     if (field === 'future envelope') data.generatedAt = new Date(now + 60_000).toISOString();
     readHealth.mockResolvedValue(Response.json(data));
-    render(<SystemHealthPageV1 />);
+    render(page());
     await flush();
     expect(screen.getByRole('heading', { name: 'Não há confirmação suficiente' })).toBeTruthy();
     expect(screen.queryByText('Normal')).toBeNull();
@@ -172,7 +174,7 @@ it.each(['envelope', 'private source', 'public source', 'future envelope'])(
 );
 
 it('reads only when Saúde opens or on Atualizar, never on a clock (owner decision 15/11/2026)', async () => {
-  render(<SystemHealthPageV1 />);
+  render(page());
   await flush();
   expect(screen.getByRole('heading', { name: 'Verificações básicas normais' })).toBeTruthy();
   await advance(600_000);
@@ -182,7 +184,7 @@ it('reads only when Saúde opens or on Atualizar, never on a clock (owner decisi
 });
 
 it('retains the collection time after a transient failure without confirming normality', async () => {
-  render(<SystemHealthPageV1 />);
+  render(page());
   await flush();
   readHealth.mockRejectedValueOnce(new Error('synthetic-provider-failure'));
   await advance(5_000);
@@ -195,7 +197,7 @@ it('retains the collection time after a transient failure without confirming nor
 });
 
 it('refreshes once after the manual cooldown and prevents concurrent reads', async () => {
-  render(<SystemHealthPageV1 />);
+  render(page());
   await flush();
   expect(screen.getByRole('heading', { name: 'Verificações básicas normais' })).toBeTruthy();
   let finish!: (response: Response) => void;
@@ -221,7 +223,7 @@ it('refreshes once after the manual cooldown and prevents concurrent reads', asy
 });
 
 it('confirms a fresh manual response immediately between clock ticks', async () => {
-  render(<SystemHealthPageV1 />);
+  render(page());
   await flush();
   await advance(10_000);
   const latest = sample();
@@ -241,7 +243,7 @@ it('confirms a fresh manual response immediately between clock ticks', async () 
 it.each([401, 403])(
   'clears the sample and stops refresh after monitoring returns %i',
   async (status) => {
-    render(<SystemHealthPageV1 />);
+    render(page());
     await flush();
     readHealth.mockResolvedValue(new Response(null, { status }));
     await advance(5_000);
@@ -257,12 +259,11 @@ it.each([401, 403])(
     );
     await advance(300_000);
     expect(readHealth).toHaveBeenCalledTimes(2);
-    expect(readIdentity).toHaveBeenCalledTimes(2);
   },
 );
 
 it('discards the previous identity sample and rejects its late response', async () => {
-  render(<SystemHealthPageV1 />);
+  const view = render(page());
   await flush();
   await advance(5_000);
   let finishOld!: (response: Response) => void;
@@ -275,9 +276,9 @@ it('discards the previous identity sample and rejects its late response', async 
   fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
   await flush();
   await advance(5_000);
-  readIdentity.mockResolvedValueOnce(Response.json(identity('synthetic-other-admin')));
   readHealth.mockImplementationOnce(() => new Promise<Response>(() => undefined));
-  await act(async () => window.dispatchEvent(new Event('focus')));
+  // Another identity mounts the shell, and so this page, again.
+  view.rerender(page(CAPABILITIES, 'synthetic-other-admin'));
   await flush();
   expect(readHealth.mock.calls[1]![1]?.signal?.aborted).toBe(true);
   expect(screen.getByText('Nenhuma coleta disponível.')).toBeTruthy();
@@ -291,7 +292,7 @@ it('discards the previous identity sample and rejects its late response', async 
 it.each(['hidden', 'offline'])(
   'pauses while %s and does not read again on return',
   async (condition) => {
-    render(<SystemHealthPageV1 />);
+    render(page());
     await flush();
     if (condition === 'hidden')
       Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });

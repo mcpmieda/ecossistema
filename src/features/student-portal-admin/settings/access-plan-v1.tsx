@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button, Card, Chip, Label, Switch } from '@heroui/react';
 import { CalendarClock, DoorClosed, DoorOpen } from 'lucide-react';
 import {
@@ -7,10 +7,9 @@ import {
 } from '../../../../shared/student-portal-contracts/policy-v1';
 import {
   accessOpenAtV1,
+  accessPlanOfV1,
   anticipateAccessV1,
-  legacyAccessPlanV1,
   nextAccessChangeV1,
-  settleAccessPlanV1,
   type AccessEventV1,
   type AccessPlanV1,
 } from '../../../../shared/student-portal-contracts/access-schedule-v1';
@@ -18,10 +17,9 @@ import { ownsSettingV1, scopeSubjectV1, settingsScopeKeyV1 } from './settings-va
 import {
   ScheduleEditorV1,
   parseScheduleRowsV1,
-  scheduleRowsKeyV1,
-  scheduleRowsOfV1,
   scheduleWhenV1,
   useScheduleClockV1,
+  useScheduleRowsV1,
 } from './schedule-editor-v1';
 
 type OverrideV1 = ReturnType<typeof settingsOverrideV1.parse>;
@@ -38,22 +36,11 @@ export function accessPlanOfSettingsV1(settings: EffectiveSettingsV1): {
   fromCalendar: boolean;
 } {
   const { value, sources } = settings;
+  // The switch and its schedules are one unit: schedules from another level never act on it.
   const sameLevel =
     settingsScopeKeyV1(sources.accessSchedule) === settingsScopeKeyV1(sources.accessEnabled);
-  if (value.accessSchedule !== null && sameLevel)
-    return {
-      plan: { enabled: value.accessEnabled, schedule: value.accessSchedule },
-      fromCalendar: false,
-    };
-  const calendar = value.calendar;
-  return {
-    plan: legacyAccessPlanV1(
-      value.accessEnabled,
-      calendar.accessStartsAt ?? calendar.yearStartsAt,
-      calendar.accessEndsAt ?? calendar.yearEndsAt,
-    ),
-    fromCalendar: true,
-  };
+  const own = sameLevel ? value : { ...value, accessSchedule: null };
+  return { plan: accessPlanOfV1(own), fromCalendar: own.accessSchedule === null };
 }
 
 const accessWhenV1 = scheduleWhenV1;
@@ -254,19 +241,9 @@ export function AccessPlanCardV1({
   const school = settings.scope.kind === 'school';
   const owns = ownsSettingV1(settings, 'accessEnabled');
   const { plan, fromCalendar } = useMemo(() => accessPlanOfSettingsV1(settings), [settings]);
-  // Settled when the card loads: the switch is the state now and the rows are what is still ahead.
-  const saved = useMemo(() => settleAccessPlanV1(plan, Date.now()), [plan]);
-  const sourceRows = useMemo(() => scheduleRowsOfV1(saved.schedule), [saved]);
-  const [rows, setRows] = useState(sourceRows);
-  const sourceKey = scheduleRowsKeyV1(sourceRows);
-  const precedingSource = useRef(sourceKey);
-  useEffect(() => {
-    const wasDirty = scheduleRowsKeyV1(rows) !== precedingSource.current;
-    precedingSource.current = sourceKey;
-    if (!wasDirty) setRows(sourceRows);
-  }, [sourceRows, sourceKey]);
+  // The switch is the state now and the rows are what is still ahead.
+  const { saved, rows, setRows, dirty, pending } = useScheduleRowsV1(plan, now);
   const [error, setError] = useState<string | null>(null);
-  const dirty = scheduleRowsKeyV1(rows) !== scheduleRowsKeyV1(sourceRows);
   useEffect(() => {
     onDirtyChange('accessEnabled', dirty);
     return () => onDirtyChange('accessEnabled', false);
@@ -283,9 +260,10 @@ export function AccessPlanCardV1({
     });
   const saveSchedule = () => {
     try {
-      const schedule = parseScheduleRowsV1(rows, Date.now());
+      const current = Date.now();
+      const schedule = parseScheduleRowsV1(pending(current), current);
       setError(null);
-      submit(accessOpenAtV1(plan, Date.now()), schedule);
+      submit(accessOpenAtV1(plan, current), schedule);
     } catch (error_) {
       setError(error_ instanceof Error ? error_.message : 'Confira os agendamentos.');
     }

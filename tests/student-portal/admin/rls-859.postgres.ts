@@ -179,25 +179,35 @@ it('keeps runtime login, self/admin, publication and job data reachable through 
   expect(
     (await portal`SELECT count(*)::integer AS n FROM student_portal.published_projection`)[0]!.n,
   ).toBe(0);
-  expect(
-    (await portal`SELECT count(*)::integer AS n FROM student_portal.publication_source_v2`)[0]!.n,
-  ).toBeGreaterThanOrEqual(0);
-  expect(
-    (await portal`SELECT count(*)::integer AS n FROM student_portal.publication_job`)[0]!.n,
-  ).toBeGreaterThanOrEqual(0);
-  expect(
-    (await portal`SELECT count(*)::integer AS n FROM student_portal.live_event_outbox_v1`)[0]!.n,
-  ).toBeGreaterThanOrEqual(0);
-
   await portal.unsafe(`
     UPDATE student_portal.academic_revision
     SET academic_counter=academic_counter
     WHERE academic_year=2026
   `);
+  // RLS hides rows without an error: the restricted role must see what the owner sees, and at
+  // least one table holds a row so the comparison is not between two empty reads.
+  const notice = crypto.randomUUID();
+  await owner.unsafe(
+    `INSERT INTO student_portal.live_event_outbox_v1(source_event_id,audience,domain,version,occurred_at)
+     VALUES ($1,'student','portal','synthetic:1',now())`,
+    [notice],
+  );
+  const visible: Record<string, number> = {};
+  for (const table of ['publication_source_v2', 'publication_job', 'live_event_outbox_v1']) {
+    const [own] = await owner.unsafe(`SELECT count(*)::integer AS n FROM student_portal.${table}`);
+    const [app] = await portal.unsafe(`SELECT count(*)::integer AS n FROM student_portal.${table}`);
+    expect(app, table).toEqual(own);
+    visible[table] = Number(own!.n);
+  }
+  expect(visible.live_event_outbox_v1).toBe(1);
+  await owner.unsafe('DELETE FROM student_portal.live_event_outbox_v1 WHERE source_event_id=$1', [
+    notice,
+  ]);
   const synchronized = await portal.unsafe(
     'SELECT * FROM student_portal.synchronize_profiles_v1(false)',
   );
-  expect(Array.isArray(synchronized)).toBe(true);
+  expect(synchronized).toHaveLength(1);
+  expect(synchronized[0]).toMatchObject({ created_count: 0 });
 });
 
 it('preserves the SECURITY DEFINER Gradebook integration across Portal RLS', async () => {

@@ -11,6 +11,8 @@ import {
   type PhotoVariantMetadataV1,
   type PhotoWriteReceiptV1,
 } from '../../shared/student-photos/write-v1';
+import { PHOTO_AVATAR_MAX_BYTES_V1 } from '../../shared/student-photos/crop-v1';
+import { STUDENT_PHOTO_MAX_BYTES_V1 } from '../../shared/student-photos/portrait-v1';
 import type { PhotoWriteRepositoryV1 } from './write-repository-v1';
 
 export type PhotoVariantV1 = 'portrait' | 'avatar';
@@ -34,10 +36,10 @@ export interface PhotoWritePortsV1 {
     metadata: PhotoVariantMetadataV1;
     signal: AbortSignal;
   }): Promise<PhotoAssetV1>;
-  remove(asset: PhotoAssetV1, signal: AbortSignal): Promise<'deleted' | 'already-absent'>;
-  /** Production publishes these exact final bytes before acknowledging completion.
+  remove(asset: PhotoAssetV1, signal: AbortSignal): Promise<void>;
+  /** Publishes these exact final bytes before old-file cleanup and completion.
    * Failure is recoverable finalization, never a false failure of the committed write. */
-  publish?(
+  publish(
     context: PhotoWriteContextV1,
     receipt: PhotoWriteReceiptV1,
     images: PhotoWriteInputV1,
@@ -63,6 +65,13 @@ async function metadataOf(value: ValidatedPhotoBytesV1): Promise<PhotoVariantMet
     copy.fill(0);
   }
 }
+/** Sanitized trace of a write left pending: the stage and an internal code, never people or bytes. */
+function notePendingV1(stage: string, error: unknown): void {
+  let reason = 'unknown';
+  if (error instanceof Error)
+    reason = /^student-photo-[a-z-]+(?:-\d{3})?$/u.test(error.message) ? error.message : error.name;
+  console.warn('student-photo-write-pending', stage, reason);
+}
 const resultOf = (requestId: string, cleanupPending: boolean): PhotoWriteResultV1 => ({
   state: 'committed',
   requestId,
@@ -73,7 +82,7 @@ export function assertPhotoByteBudgetV1(bytes: Uint8Array, variant: PhotoVariant
   if (
     !(bytes instanceof Uint8Array) ||
     bytes.length < 20 ||
-    bytes.length > (variant === 'portrait' ? 131072 : 65536)
+    bytes.length > (variant === 'portrait' ? STUDENT_PHOTO_MAX_BYTES_V1 : PHOTO_AVATAR_MAX_BYTES_V1)
   )
     throw new PhotoWriteErrorV1('invalid');
 }
@@ -152,7 +161,8 @@ export class PhotoWriteCoordinatorV1 {
         let uploaded: { portrait: PhotoAssetV1 | null; avatar: PhotoAssetV1 | null };
         try {
           uploaded = await this.uploadAll(context, command, prepared, signal);
-        } catch {
+        } catch (error) {
+          notePendingV1('upload', error);
           return { state: 'pending', requestId: command.requestId, stage: 'upload' };
         }
         if (signal.aborted)
@@ -164,10 +174,11 @@ export class PhotoWriteCoordinatorV1 {
           receipt = await this.repository.commit(context, command.requestId, uploaded);
         } catch (error) {
           if (error instanceof PhotoWriteErrorV1) throw error;
+          notePendingV1('commit', error);
           return { state: 'pending', requestId: command.requestId, stage: 'commit' };
         }
       }
-      if (this.ports.publish && !(await this.published(context, receipt, finalImages, signal)))
+      if (!(await this.published(context, receipt, finalImages, signal)))
         return resultOf(receipt.requestId, true);
       return await this.cleanup(context, receipt, signal);
     } finally {
@@ -211,9 +222,10 @@ export class PhotoWriteCoordinatorV1 {
     try {
       await this.ports.authorize(context);
       signal.throwIfAborted();
-      await this.ports.publish!(context, receipt, images, signal);
+      await this.ports.publish(context, receipt, images, signal);
       return true;
-    } catch {
+    } catch (error) {
+      notePendingV1('publish', error);
       return false;
     }
   }
@@ -228,21 +240,18 @@ export class PhotoWriteCoordinatorV1 {
       try {
         await this.ports.authorize(context);
         if (signal.aborted) return resultOf(receipt.requestId, true);
-        const outcome = await this.ports.remove(asset, signal);
-        receipt = await this.repository.acknowledgeCleanup(
-          context,
-          receipt.requestId,
-          asset,
-          outcome,
-        );
-      } catch {
+        await this.ports.remove(asset, signal);
+        receipt = await this.repository.acknowledgeCleanup(context, receipt.requestId, asset);
+      } catch (error) {
+        notePendingV1('cleanup', error);
         return resultOf(receipt.requestId, true);
       }
     }
     if (signal.aborted) return resultOf(receipt.requestId, true);
     try {
       await this.repository.complete(context, receipt.requestId);
-    } catch {
+    } catch (error) {
+      notePendingV1('complete', error);
       return resultOf(receipt.requestId, true);
     }
     return resultOf(receipt.requestId, false);

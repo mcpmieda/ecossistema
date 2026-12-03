@@ -1,14 +1,14 @@
-import type { PlatformRoute, PlatformSnapshotContract } from '../../shared/platform-contract';
+import type { CoreModuleContract, PlatformRoute } from '../../shared/platform-contract';
 import { notesModule, notesSectionCapabilityV1, notesSections } from './notes-module';
 import { platformHref } from './routes';
+import { LIBRARY_SECTIONS, libraryHref } from '../features/library/sections';
 import {
   studentPortalModule,
   studentPortalSections,
   studentPortalHref,
 } from './student-portal-module';
 
-export type SearchCategory = 'Área' | 'Seção' | 'Configuração';
-export type SearchIconKind = 'route' | 'configuration';
+export type SearchCategory = 'Área' | 'Seção';
 
 export type PlatformSearchItem = {
   id: string;
@@ -17,8 +17,7 @@ export type PlatformSearchItem = {
   category: SearchCategory;
   href: string;
   searchText: string;
-  iconKind: SearchIconKind;
-  route?: PlatformRoute;
+  route: PlatformRoute;
 };
 
 export function normalizeSearch(value: string): string {
@@ -28,8 +27,8 @@ export function normalizeSearch(value: string): string {
     .toLocaleLowerCase('pt-BR');
 }
 
-export function buildSearchItems(snapshot: PlatformSnapshotContract): PlatformSearchItem[] {
-  const core = snapshot.coreModules.map((module) => ({
+export function buildSearchItems(modules: readonly CoreModuleContract[]): PlatformSearchItem[] {
+  const core = modules.map((module) => ({
     id: `core:${module.id}`,
     label: module.name,
     description: module.description,
@@ -41,12 +40,11 @@ export function buildSearchItems(snapshot: PlatformSnapshotContract): PlatformSe
     searchText: normalizeSearch(
       `${module.name} ${module.description} ${module.route} ${module.capabilities.join(' ')}`,
     ),
-    iconKind: 'route' as const,
     route: module.route,
   }));
 
   const notesAccess =
-    snapshot.coreModules.find((module) => module.route === notesModule.route)?.capabilities ?? [];
+    modules.find((module) => module.route === notesModule.route)?.capabilities ?? [];
   const notes = notesSections
     .filter((section) => notesAccess.includes(notesSectionCapabilityV1(section.id)))
     .map((section) => ({
@@ -61,11 +59,10 @@ export function buildSearchItems(snapshot: PlatformSnapshotContract): PlatformSe
       searchText: normalizeSearch(
         `${notesModule.name} ${notesModule.description} ${section.label} ${section.description} ${section.searchTerms}`,
       ),
-      iconKind: 'route' as const,
       route: notesModule.route,
     }));
 
-  const portal = snapshot.coreModules.some((module) => module.route === 'painel-do-aluno')
+  const portal = modules.some((module) => module.route === 'painel-do-aluno')
     ? studentPortalSections.map((section) => ({
         id: 'student-portal:' + section.id,
         label: section.label,
@@ -79,11 +76,21 @@ export function buildSearchItems(snapshot: PlatformSnapshotContract): PlatformSe
             ' ' +
             section.description,
         ),
-        iconKind: 'route' as const,
         route: studentPortalModule.route,
       }))
     : [];
-  return [...core, ...notes, ...portal];
+  const library = modules.some((module) => module.route === 'biblioteca')
+    ? LIBRARY_SECTIONS.map((section) => ({
+        id: 'library:' + section.id,
+        label: section.label,
+        description: 'Biblioteca · ' + section.description,
+        category: 'Seção' as const,
+        href: libraryHref(section.id),
+        searchText: normalizeSearch(`biblioteca livros ${section.label} ${section.description}`),
+        route: 'biblioteca' as const,
+      }))
+    : [];
+  return [...core, ...notes, ...portal, ...library];
 }
 
 export function filterSearchItems(

@@ -6,12 +6,13 @@ import {
   TERM_CLOSING_MODES_V1,
   TERM_CLOSING_PERIODS_V1,
 } from './term-closing-v1';
-import { policyFieldV1, POLICY_FIELDS_V1, settingsOverrideV1 } from './policy-v1';
+import { policyFieldV1, POLICY_FIELDS_V1 } from './policy-v1';
 import { accountSummaryV1, adminQueryV1 } from './admin-v1';
 import { customizationsResponseV1 } from './customizations-v1';
 import {
   accountStateV1,
   instantV1,
+  nameSearchV1,
   pageCursorV1,
   pageRequestV1,
   policyScopeV1,
@@ -54,7 +55,6 @@ export const adminReadQueryV2 = z
       'accounts-read',
       'overview',
       'sessions-read',
-      'settings-overrides',
       'customizations-read',
       'closing-preview',
       'shifts-read',
@@ -67,7 +67,7 @@ export const adminReadQueryV2 = z
     }),
     accountState: accountStateV1.optional(),
     blocked: z.boolean().optional(),
-    nameSearch: z.string().min(1).max(200).optional(),
+    nameSearch: nameSearchV1.optional(),
     sessionView: z.enum(['active', 'history']).optional(),
     accountIds: z
       .array(portalIdV1)
@@ -75,17 +75,11 @@ export const adminReadQueryV2 = z
       .max(ADMIN_ACCOUNTS_PAGE_SIZE_V2)
       .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length)
       .optional(),
-    // Visão geral: only a client that asks gets the per-class totals, so a tab opened
-    // before the deploy keeps reading the summary it knows.
+    // shortcut: accepted and ignored so a tab opened before the deploy that removed it does not
+    // fail the Visão geral; remove in the next delivery (ENX-114).
     byClass: z.literal(true).optional(),
   })
   .strict()
-  .refine(
-    (value) =>
-      value.byClass === undefined ||
-      (value.operation === 'overview' && value.scope.kind === 'school'),
-    'Per-class totals are only read for the school overview',
-  )
   .refine(
     (value) =>
       value.accountIds === undefined ||
@@ -103,16 +97,14 @@ export const adminReadQueryV2 = z
   .refine((value) => value.operation !== 'overview' || !value.page.cursor, 'Overview has no cursor')
   .refine(
     (value) =>
-      !['sessions-read', 'settings-overrides'].includes(value.operation) ||
+      value.operation !== 'sessions-read' ||
       [value.accountState, value.blocked, value.nameSearch].every((field) => field === undefined),
     'Session scope must match the complete revocation scope',
   )
   .refine(
     (value) =>
       value.operation !== 'customizations-read' ||
-      (value.accountState === undefined &&
-        value.blocked === undefined &&
-        !value.nameSearch?.includes('\0')),
+      (value.accountState === undefined && value.blocked === undefined),
     'Customization inventory accepts only scope and name search',
   )
   // Fechamento do trimestre preview (D12): one student's record only.
@@ -121,13 +113,9 @@ export const adminReadQueryV2 = z
     (value) =>
       value.operation !== 'account-origin' ||
       (value.scope.kind === 'account' &&
-        [
-          value.accountState,
-          value.blocked,
-          value.nameSearch,
-          value.sessionView,
-          value.byClass,
-        ].every((field) => field === undefined)),
+        [value.accountState, value.blocked, value.nameSearch, value.sessionView].every(
+          (field) => field === undefined,
+        )),
     'Account origin is read for one account',
   )
   .refine(
@@ -198,20 +186,6 @@ export const adminAccountReadV2 = accountSummaryV1
 const base = { contractVersion: z.literal(2), requestId: portalIdV1, observedAt: instantV1 };
 const count = z.number().int().nonnegative().safe();
 export const ADMIN_OVERVIEW_ACCOUNT_LIMIT_V2 = 5_000;
-const customizedSettingsRowV1 = z
-  .object({
-    id: z
-      .string()
-      .regex(
-        /^(?:class:2026:[1-9]\d*|shift:2026:(?:MATUTINO|VESPERTINO|NOTURNO)|account:2026:[0-9a-f-]{36})$/u,
-      ),
-    scope: policyScopeV1.refine((s) => s.kind !== 'school'),
-    label: z.string().max(STUDENT_NAME_MAX_LENGTH_V1),
-    classLabel: z.string().max(80),
-    value: settingsOverrideV1,
-    updatedAt: instantV1,
-  })
-  .strict();
 /**
  * One shift that has classes this year: the options it sets itself, and each of its classes with
  * the options that class sets itself (those the shift also sets are inactive while it does).
@@ -312,15 +286,6 @@ export const adminReadResponseV2 = z.discriminatedUnion('state', [
   z
     .object({
       ...base,
-      state: z.literal('settings-overrides'),
-      scope: scopeV1,
-      items: z.array(customizedSettingsRowV1).max(100),
-      nextCursor: pageCursorV1.nullable(),
-    })
-    .strict(),
-  z
-    .object({
-      ...base,
       state: z.literal('sessions-read'),
       sessionView: z.enum(['active', 'history']).optional(),
       scope: scopeV1,
@@ -376,8 +341,7 @@ export const adminReadResponseV2 = z.discriminatedUnion('state', [
             })
             .strict(),
         )
-        .max(500)
-        .optional(),
+        .max(500),
     })
     .strict(),
 ]);

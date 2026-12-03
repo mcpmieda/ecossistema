@@ -58,12 +58,20 @@ import {
 } from '../../../server/gradebook/onedrive-sync/links/source-values-v1';
 import {
   crc32V1,
+  MAX_INFLATED_BYTES_V1,
   readZipEntryV1,
   readZipPackageV1,
+  refuseOversizedPartsV1,
   rewriteZipPackageV1,
+  ZipFormatError,
 } from '../../../server/gradebook/onedrive-sync/links/zip-package-v1';
-import { readLinkUseV1 } from '../../../server/gradebook/onedrive-sync/links/formula-references-v1';
+import { WorkbookTooLargeError } from '../../../server/gradebook/onedrive-sync/graph-drive-v1';
+import {
+  readLinkUseV1,
+  xlsbFormulaRefsV1,
+} from '../../../server/gradebook/onedrive-sync/links/formula-references-v1';
 import { loadRealSheetJsV1 } from '../fixtures/sheetjs-real-v1';
+import { syntheticGraphEnvV1 } from './graph-env-fixture-v1';
 
 /* ------------------------------------------------------------------ synthetic packages */
 
@@ -176,6 +184,32 @@ function storedZip(files: Record<string, Uint8Array>): Uint8Array {
   return join(...locals, ...centrals, end);
 }
 
+/** The package with its parts deflated (as Excel saves them) instead of stored. */
+async function deflatedZip(zip: Uint8Array): Promise<Uint8Array> {
+  const pkg = readZipPackageV1(zip);
+  const parts = await Promise.all(
+    pkg.entries.map(
+      async (entry) => [entry.name, (await readZipEntryV1(pkg, entry.name))!] as const,
+    ),
+  );
+  return rewriteZipPackageV1(pkg, new Map(parts));
+}
+
+/** The same package with the size its central directory declares for one part changed. */
+function withDeclaredSize(zip: Uint8Array, name: string, size: number): Uint8Array {
+  const out = zip.slice();
+  const view = new DataView(out.buffer);
+  let at = view.getUint32(out.length - 22 + 16, true);
+  for (;;) {
+    const nameLength = view.getUint16(at + 28, true);
+    if (new TextDecoder().decode(out.subarray(at + 46, at + 46 + nameLength)) === name) {
+      view.setUint32(at + 24, size, true);
+      return out;
+    }
+    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+  }
+}
+
 const RELS = new TextEncoder().encode(
   '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
     '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/externalLinkPath" Target="https://synthetic-my.sharepoint.com/personal/escola/Documents/PASTA%20A/ORIGEM.xlsb" TargetMode="External"/>' +
@@ -203,7 +237,6 @@ function sourceValues(
   sheets = ['Dados', 'Outra'],
 ): SourceValuesV1 {
   return {
-    sheetNames: sheets,
     valueAt: (sheet: string, row: number, col: number) =>
       sheets.includes(sheet)
         ? (values[`${sheet}!${row},${col}`] ?? { kind: 'blank' as const })
@@ -466,6 +499,54 @@ describe('workbook package', () => {
       );
   });
 
+  it('a small part read again is inflated once per package; sheets are not kept', async () => {
+    const zip = await deflatedZip(
+      storedZip({
+        'xl/workbook.bin': new Uint8Array(64).fill(1),
+        'xl/worksheets/sheet1.bin': new Uint8Array(64).fill(2),
+      }),
+    );
+    const pkg = readZipPackageV1(zip);
+    const workbook = await readZipEntryV1(pkg, 'xl/workbook.bin');
+    expect(await readZipEntryV1(pkg, 'xl/workbook.bin')).toBe(workbook);
+    const sheet = await readZipEntryV1(pkg, 'xl/worksheets/sheet1.bin');
+    expect(await readZipEntryV1(pkg, 'xl/worksheets/sheet1.bin')).not.toBe(sheet);
+    expect(sheet).toEqual(new Uint8Array(64).fill(2));
+  });
+
+  it('inflates a part only up to the size it declares, and none declared over the limit', async () => {
+    const name = 'xl/workbook.bin';
+    // 1 MiB of zeros deflates to about a kilobyte.
+    const content = new Uint8Array(1 << 20);
+    const zip = await rewriteZipPackageV1(
+      readZipPackageV1(storedZip({ [name]: new Uint8Array(1) })),
+      new Map([[name, content]]),
+    );
+    expect(await readZipEntryV1(readZipPackageV1(zip), name)).toEqual(content);
+    const understated = readZipPackageV1(withDeclaredSize(zip, name, 10));
+    await expect(readZipEntryV1(understated, name)).rejects.toThrow(ZipFormatError);
+    const oversized = withDeclaredSize(zip, name, MAX_INFLATED_BYTES_V1 + 1);
+    await expect(readZipEntryV1(readZipPackageV1(oversized), name)).rejects.toThrow(
+      WorkbookTooLargeError,
+    );
+    // Before SheetJS: only the central directory is read; a file that is not a ZIP goes on.
+    expect(() => refuseOversizedPartsV1(oversized.slice().buffer)).toThrow(WorkbookTooLargeError);
+    expect(() => refuseOversizedPartsV1(zip.slice().buffer)).not.toThrow();
+    expect(() => refuseOversizedPartsV1(Uint8Array.of(1, 2, 3).buffer)).not.toThrow();
+  });
+
+  it('refuses before SheetJS parts each under the limit that add up over it', () => {
+    // SheetJS inflates every part at once, so the total is what a read has to hold.
+    const each = (MAX_INFLATED_BYTES_V1 / 8) * 3;
+    const names = ['xl/a.bin', 'xl/b.bin', 'xl/c.bin'];
+    const parts = storedZip(Object.fromEntries(names.map((name) => [name, Uint8Array.of(1)])));
+    // Two parts declare 6/8 of the limit (plus one byte), three declare 9/8.
+    const declared = (count: number) =>
+      names.slice(0, count).reduce((zip, name) => withDeclaredSize(zip, name, each), parts);
+    expect(() => refuseOversizedPartsV1(declared(2).slice().buffer)).not.toThrow();
+    expect(() => refuseOversizedPartsV1(declared(3).slice().buffer)).toThrow(WorkbookTooLargeError);
+  });
+
   it('keeps a real SheetJS workbook readable after a rewrite', async () => {
     const xlsx = await loadRealSheetJsV1();
     const workbook = {
@@ -700,6 +781,16 @@ describe('used cells the cache lacks (#1541)', () => {
       loadSource: async () => values,
     });
     expect(result).toMatchObject({ outcome: 'unchanged', bytes: null, changedCells: 0 });
+  });
+
+  it('a formula with a PtgMemErr/PtgMemNoMem hint is still read to the end', () => {
+    // PtgMemNoMem (7 bytes), then PtgRef3d to entry 1, row 4, column 2.
+    const rgce = Uint8Array.from([0x28, 0, 0, 0, 0, 0, 0, 0x3a, 1, 0, 4, 0, 0, 0, 2, 0]);
+    expect(xlsbFormulaRefsV1(rgce)).toEqual({
+      refs: [{ ixti: 1, area: { r1: 4, r2: 4, c1: 2, c2: 2 } }],
+      complete: true,
+    });
+    expect(xlsbFormulaRefsV1(Uint8Array.of(0x27, 0, 0)).complete).toBe(false);
   });
 
   it('fills the holes only when the formulas do not explain every cached cell', () => {
@@ -1060,15 +1151,16 @@ describe('links refresh run', () => {
   it('asks first whether a file left open is still open, without downloading', async () => {
     const probeLock = vi.fn<NonNullable<LinkRefreshPortsV1['probeLock']>>(async () => 'locked');
     const open = ports({ ...withValues(CURRENT), probeLock });
-    expect(await runLinkRefreshV1({ ...INPUT, probeLockFirst: true }, open.ports)).toMatchObject({
-      outcome: 'locked',
-      code: 'FILE-OPEN',
-    });
+    const locked = await runLinkRefreshV1({ ...INPUT, probeLockFirst: true }, open.ports);
+    expect(locked).toMatchObject({ outcome: 'locked', code: 'FILE-OPEN', sources: [] });
+    // Nothing was read: the coordinator keeps the sources it knew.
+    expect(locked.linksRead).toBe(false);
     expect(probeLock).toHaveBeenCalledWith({ driveId: DRIVE_ID, itemId: ITEM.id, eTag: ITEM.eTag });
     expect(open.download).not.toHaveBeenCalled();
     const closed = ports({ ...withValues(CURRENT), probeLock: async () => 'free' });
     const result = await runLinkRefreshV1({ ...INPUT, probeLockFirst: true }, closed.ports);
     expect(result.outcome).toBe('unchanged');
+    expect(result.linksRead).toBe(true);
   });
 
   it('finds a source uploaded again (a new id) by its path', async () => {
@@ -1113,6 +1205,29 @@ describe('links refresh run', () => {
     expect(gone.replace).not.toHaveBeenCalled();
   });
 
+  it('a part declared over the size limit: the file is too large, a source is left alone', async () => {
+    const link = 'xl/externalLinks/externalLink1.bin';
+    const oversized = withDeclaredSize(
+      await deflatedZip(syntheticDestination()),
+      link,
+      MAX_INFLATED_BYTES_V1 + 1,
+    );
+    const destination = ports(withValues({ ...CURRENT, 'Dados!0,1': num(9) }));
+    destination.download.mockImplementation(async () => oversized.slice().buffer);
+    expect(await runLinkRefreshV1(INPUT, destination.ports)).toMatchObject({
+      outcome: 'too-large',
+      code: 'FILE-TOO-LARGE',
+    });
+    const source = ports(withValues({ ...CURRENT, 'Dados!0,1': num(9) }));
+    source.download.mockImplementation(async (_drive, itemId) =>
+      itemId === ITEM.id ? syntheticDestination().slice().buffer : oversized.slice().buffer,
+    );
+    expect(await runLinkRefreshV1(INPUT, source.ports)).toMatchObject({
+      outcome: 'unchanged',
+      unavailableLinks: 1,
+    });
+  });
+
   it('turns an open file and a save in between into a later retry', async () => {
     const changedValues = withValues({ ...CURRENT, 'Dados!0,1': { kind: 'number', value: 9 } });
     const locked = ports({ ...changedValues, replace: async () => ({ outcome: 'locked' }) });
@@ -1128,31 +1243,6 @@ describe('links refresh run', () => {
 /* ------------------------------------------------------------------ Graph upload */
 
 describe('graphReplaceWorkbookV1', () => {
-  async function env() {
-    const pair = await crypto.subtle.generateKey(
-      {
-        name: 'RSASSA-PKCS1-v1_5',
-        modulusLength: 2048,
-        publicExponent: new Uint8Array([1, 0, 1]),
-        hash: 'SHA-256',
-      },
-      true,
-      ['sign', 'verify'],
-    );
-    const base64 = Buffer.from(
-      new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey)),
-    ).toString('base64');
-    return {
-      TENANT_ID: '00000000-0000-4000-8000-000000000001',
-      GRAPH_CLIENT_ID: '00000000-0000-4000-8000-000000000002',
-      GRAPH_CREDENTIAL_A: JSON.stringify({
-        privateKeyPkcs8: `-----BEGIN PRIVATE KEY-----\n${base64}\n-----END PRIVATE KEY-----`,
-        certificateThumbprint: 'synthetic-thumbprint-value',
-        keyId: crypto.randomUUID(),
-        createdAt: '2026-01-01T00:00:00.000Z',
-      }),
-    };
-  }
   const UPLOAD =
     'https://synthetic-my.sharepoint.com/personal/escola/_api/v2.0/uploadSession?guid=1';
 
@@ -1186,7 +1276,9 @@ describe('graphReplaceWorkbookV1', () => {
           file: { hashes: { quickXorHash: 'h8' } },
         }),
     );
-    expect(await graphReplaceWorkbookV1(await env(), input, mock.dependencies)).toEqual({
+    expect(
+      await graphReplaceWorkbookV1(await syntheticGraphEnvV1(), input, mock.dependencies),
+    ).toEqual({
       outcome: 'written',
       eTag: '"{ITEM},8"',
       quickXorHash: 'h8',
@@ -1203,21 +1295,27 @@ describe('graphReplaceWorkbookV1', () => {
       () => new Response(null, { status: 412 }),
       () => new Response(null),
     );
-    expect(await graphReplaceWorkbookV1(await env(), input, changed.dependencies)).toEqual({
+    expect(
+      await graphReplaceWorkbookV1(await syntheticGraphEnvV1(), input, changed.dependencies),
+    ).toEqual({
       outcome: 'changed',
     });
     const openAtSession = graph(
       () => new Response(null, { status: 423 }),
       () => new Response(null),
     );
-    expect(await graphReplaceWorkbookV1(await env(), input, openAtSession.dependencies)).toEqual({
+    expect(
+      await graphReplaceWorkbookV1(await syntheticGraphEnvV1(), input, openAtSession.dependencies),
+    ).toEqual({
       outcome: 'locked',
     });
     const openAtUpload = graph(
       () => Response.json({ uploadUrl: UPLOAD }),
       () => new Response(null, { status: 423 }),
     );
-    expect(await graphReplaceWorkbookV1(await env(), input, openAtUpload.dependencies)).toEqual({
+    expect(
+      await graphReplaceWorkbookV1(await syntheticGraphEnvV1(), input, openAtUpload.dependencies),
+    ).toEqual({
       outcome: 'locked',
     });
     expect(openAtUpload.calls.at(-1)).toMatchObject({ method: 'DELETE', url: UPLOAD });
@@ -1228,7 +1326,9 @@ describe('graphReplaceWorkbookV1', () => {
       () => Response.json({ uploadUrl: 'https://evil.example/upload' }),
       () => new Response(null),
     );
-    await expect(graphReplaceWorkbookV1(await env(), input, mock.dependencies)).rejects.toThrow();
+    await expect(
+      graphReplaceWorkbookV1(await syntheticGraphEnvV1(), input, mock.dependencies),
+    ).rejects.toThrow();
     expect(mock.calls.some((call) => call.method === 'PUT')).toBe(false);
   });
 
@@ -1237,13 +1337,17 @@ describe('graphReplaceWorkbookV1', () => {
       () => Response.json({ uploadUrl: UPLOAD }),
       () => new Response(null),
     );
-    expect(await graphProbeLockV1(await env(), input, free.dependencies)).toBe('free');
+    expect(await graphProbeLockV1(await syntheticGraphEnvV1(), input, free.dependencies)).toBe(
+      'free',
+    );
     expect(free.calls.map((call) => call.method)).toEqual(['POST', 'DELETE']);
     const open = graph(
       () => new Response(null, { status: 423 }),
       () => new Response(null),
     );
-    expect(await graphProbeLockV1(await env(), input, open.dependencies)).toBe('locked');
+    expect(await graphProbeLockV1(await syntheticGraphEnvV1(), input, open.dependencies)).toBe(
+      'locked',
+    );
   });
 });
 
@@ -1273,6 +1377,7 @@ describe('link rules', () => {
     seen: { name: 'DESTINO.xlsb', hash: 'h1', modifiedAt: 't1' },
     written: null,
     ms: 10,
+    linksRead: true,
     ...extra,
   });
 
@@ -1361,8 +1466,53 @@ describe('link rules', () => {
       file({ id: 'c', state: 'pending', dueAt: NOW - 1 }),
       file({ id: 'd', state: 'pending', dueAt: NOW + 50 }),
     ];
-    expect(linkFilesToStartV1(files, NOW, true).map((item) => item.id)).toEqual(['b', 'a']);
-    expect(linkFilesToStartV1(files, NOW, false)).toEqual([]);
+    expect(linkFilesToStartV1(files, NOW).map((item) => item.id)).toEqual(['b', 'a']);
+  });
+
+  it('a file still open (not read) keeps its sources and unavailable links; a read replaces them', () => {
+    const working = startLinkRefreshV1(
+      file({ state: 'pending', changed: ['src-1'], unavailableLinks: 2 }),
+      'L1',
+      NOW,
+    );
+    const open = result({ outcome: 'locked', sources: [], unavailableLinks: 0, linksRead: false });
+    expect(finishLinkRefreshV1(working, 'L1', open, NOW)).toMatchObject({
+      sources: ['src-1', 'src-2'],
+      unavailableLinks: 2,
+    });
+    const read = result({ outcome: 'locked', sources: ['src-3'], unavailableLinks: 1 });
+    expect(finishLinkRefreshV1(working, 'L1', read, NOW)).toMatchObject({
+      sources: ['src-3'],
+      unavailableLinks: 1,
+    });
+  });
+
+  it('waits (open file, saves in a row) do not use up the failures; giving up keeps the sources', () => {
+    for (const wait of ['locked', 'settling'] as const) {
+      let current = startLinkRefreshV1(file({ state: 'pending', changed: ['src-1'] }), 'L1', NOW);
+      for (let i = 0; i < 3; i++) {
+        current = finishLinkRefreshV1(current, 'L1', result({ outcome: wait }), NOW)!;
+        current = startLinkRefreshV1(current, 'L1', NOW);
+      }
+      const failed = result({ outcome: 'failed', code: 'GRAPH-503', linksRead: false });
+      expect(finishLinkRefreshV1(current, 'L1', failed, NOW)).toMatchObject({
+        state: 'pending',
+        dueAt: NOW + 5 * 60_000,
+        attempts: 1,
+      });
+    }
+    let current = startLinkRefreshV1(file({ state: 'pending', changed: ['src-1'] }), 'L1', NOW);
+    for (let i = 0; i < 4; i++) {
+      current = finishLinkRefreshV1(current, 'L1', result({ outcome: 'failed' }), NOW)!;
+      if (i < 3) current = startLinkRefreshV1(current, 'L1', NOW);
+    }
+    expect(current).toMatchObject({ state: 'idle', dueAt: null, changed: ['src-1'], attempts: 4 });
+    // The next save of a source adds to what is still to bring.
+    expect(requestLinkRefreshV1(current, ['src-2'], NOW, LINK_SOURCE_SETTLE_MS_V1)).toMatchObject({
+      state: 'pending',
+      changed: ['src-1', 'src-2'],
+      attempts: 0,
+    });
   });
 
   it('an open file waits 2, 4, 8 and then 15 minutes; a written one records its own hash', () => {

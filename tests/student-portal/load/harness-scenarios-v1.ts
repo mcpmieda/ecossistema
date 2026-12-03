@@ -1,5 +1,6 @@
 import { expect } from 'vitest';
 import { adminResponseV1 } from '../../../shared/student-portal-contracts/admin-v1';
+import { adminReadResponseV2 } from '../../../shared/student-portal-contracts/admin-read-v2';
 import { failureV1 } from '../../../shared/student-portal-contracts/core-v1';
 import {
   challengeResponseV1,
@@ -180,8 +181,17 @@ export async function runPortalHarnessScenariosV1(
         })
       ).state,
     ).toBe('committed');
-    const accounts = await query('accounts');
-    if (accounts.state !== 'accounts') throw new Error('synthetic-harness-accounts-state');
+    const accounts = adminReadResponseV2.parse(
+      (
+        await call('/harness/admin/query', {
+          contractVersion: 2,
+          operation: 'accounts-read',
+          scope,
+          page: { limit: 100 },
+        })
+      ).body,
+    );
+    if (accounts.state !== 'accounts-read') throw new Error('synthetic-harness-accounts-state');
     const cards = await command({
       operation: 'qr-batch',
       classId: 950001,
@@ -368,11 +378,13 @@ export async function runPortalHarnessScenariosV1(
         expect(result.p99).toBeLessThanOrEqual(1500);
         expect(result.maxQueries).toBeLessThanOrEqual(40);
       }
-      if (kind.startsWith('login-')) {
+      // D13 (audit TST-008): only one student logging in at a time gates the deploy. Concurrent
+      // logins share the runner's CPU for scrypt, so their percentiles stay in the report only.
+      if (kind === 'login-1') {
         expect(result.p95, `${kind} p95`).toBeLessThanOrEqual(1500);
         expect(result.p99, `${kind} p99`).toBeLessThanOrEqual(2500);
-        expect(result.maxQueries).toBeLessThanOrEqual(40);
       }
+      if (kind.startsWith('login-')) expect(result.maxQueries).toBeLessThanOrEqual(40);
       if (kind === 'reconciliation-stage') {
         expect(result.p95).toBeLessThanOrEqual(2000);
         expect(result.p99).toBeLessThanOrEqual(3000);

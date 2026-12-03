@@ -103,12 +103,6 @@ describe('Entra operations read-only audit', () => {
               hint: 'abc',
             },
           ],
-          requiredResourceAccess: [
-            {
-              resourceAppId: '00000003-0000-0000-c000-000000000000',
-              resourceAccess: [{ id: '77777777-7777-4777-8777-777777777777', type: 'Role' }],
-            },
-          ],
         });
       }
       if (url.includes(`/applications/${GRAPH_OBJECT}`)) {
@@ -224,7 +218,6 @@ describe('Entra operations read-only audit', () => {
     expect(result.applications.web.redirectUris.web).toEqual([
       'https://admin.escolaieda.com/auth/callback',
     ]);
-    expect(result.applications.web.requiredResourceAccess[0]?.resourceAccess[0]?.type).toBe('Role');
     expect(result.applications.web.servicePrincipal?.appRoleAssignments).toHaveLength(1);
     expect(result.operationsIdentity).toMatchObject({
       appId: OPS_APP_ID,
@@ -679,33 +672,55 @@ describe('Entra operations read-only audit', () => {
       async () => new Response('provider-secret-body-MUST_NOT_LEAK', { status: 403 }),
     );
 
+    const error = await auditEntraOperations({
+      accessToken: TOKEN,
+      webApplicationObjectId: WEB_OBJECT,
+      graphApplicationObjectId: GRAPH_OBJECT,
+      operationsClientId: OPS_APP_ID,
+      fetcher,
+    }).then(
+      () => null,
+      (cause: unknown) => cause,
+    );
+    expect(error).toEqual(
+      expect.objectContaining<Partial<EntraOperationsAuditError>>({
+        name: 'EntraOperationsAuditError',
+        status: 403,
+      }),
+    );
+    expect(String(error)).not.toContain(TOKEN);
+    expect(String(error)).not.toContain('MUST_NOT_LEAK');
+  });
+
+  it('reports the failed stage of a transport error and frees refused response bodies', async () => {
+    const transport = vi.fn<typeof fetch>(async () => {
+      throw new TypeError('fetch failed: provider-detail-MUST_NOT_LEAK');
+    });
+    const failure = auditEntraOperations({
+      accessToken: TOKEN,
+      webApplicationObjectId: WEB_OBJECT,
+      graphApplicationObjectId: GRAPH_OBJECT,
+      operationsClientId: OPS_APP_ID,
+      fetcher: transport,
+    });
+    await expect(failure).rejects.toBeInstanceOf(EntraOperationsAuditError);
+    await expect(failure).rejects.toMatchObject({
+      stage: 'graph-resource-service-principal-transport',
+    });
+    await expect(failure).rejects.not.toThrow('MUST_NOT_LEAK');
+
+    const refused = new Response('denied', { status: 403 });
+    const cancel = vi.spyOn(refused.body!, 'cancel');
     await expect(
       auditEntraOperations({
         accessToken: TOKEN,
         webApplicationObjectId: WEB_OBJECT,
         graphApplicationObjectId: GRAPH_OBJECT,
         operationsClientId: OPS_APP_ID,
-        fetcher,
+        fetcher: vi.fn<typeof fetch>(async () => refused),
       }),
-    ).rejects.toEqual(
-      expect.objectContaining<Partial<EntraOperationsAuditError>>({
-        name: 'EntraOperationsAuditError',
-        status: 403,
-      }),
-    );
-
-    try {
-      await auditEntraOperations({
-        accessToken: TOKEN,
-        webApplicationObjectId: WEB_OBJECT,
-        graphApplicationObjectId: GRAPH_OBJECT,
-        operationsClientId: OPS_APP_ID,
-        fetcher,
-      });
-    } catch (error) {
-      expect(String(error)).not.toContain(TOKEN);
-      expect(String(error)).not.toContain('MUST_NOT_LEAK');
-    }
+    ).rejects.toMatchObject({ stage: 'graph-resource-service-principal', status: 403 });
+    expect(cancel).toHaveBeenCalledOnce();
   });
 
   it('rejects invalid or duplicate object IDs before any network request', async () => {

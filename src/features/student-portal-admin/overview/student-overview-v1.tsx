@@ -11,7 +11,8 @@ import {
   type OperationsPropsV1,
 } from './operations-values-v1';
 import { AccountsErrorV1 } from '../accounts/accounts-presentation-v1';
-import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
+import { PortalClientErrorV1, isPortalRetryableV1 } from '../../student-portal/shared/transport-v1';
+import './student-operations-v1.css';
 const healthLabels = {
   normal: 'Operando normalmente',
   attention: 'Atenção',
@@ -41,8 +42,7 @@ const stopsReadV1 = (reason: unknown) =>
   (authorizationLostV1(reason) || ['rate-limited', 'network-error'].includes(reason.state));
 /** Only an unconfirmed start repeats the same prepared command; a refused one needs a new review. */
 const populationRetryableV1 = (error: PortalClientErrorV1 | null) =>
-  error !== null &&
-  ['network-error', 'invalid-response', 'unavailable', 'rate-limited'].includes(error.state);
+  error !== null && isPortalRetryableV1(error);
 function populationActionLabelV1(error: PortalClientErrorV1 | null) {
   if (!error) return 'Ativar cadastro automático';
   return populationRetryableV1(error) ? 'Tentar sincronização novamente' : 'Consultar novamente';
@@ -81,7 +81,6 @@ function OverviewBodyV1(props: Readonly<OverviewPropsV1>) {
             operation: 'overview',
             scope: SCHOOL_V1,
             page: { limit: 100 },
-            byClass: true,
           },
           signal,
         ),
@@ -185,9 +184,7 @@ function OverviewBodyV1(props: Readonly<OverviewPropsV1>) {
                     cada aluno.
                   </InfoV1>
                 </div>
-                {!data.health && (
-                  <p role="alert">Saúde indisponível para consulta. Nenhum estado foi presumido.</p>
-                )}
+                {!data.health && <p role="alert">Saúde indisponível.</p>}
                 {data.health === 'attention' && (
                   <p>
                     Há trabalho pendente além da janela esperada. Confira novamente após o
@@ -214,7 +211,7 @@ function OverviewBodyV1(props: Readonly<OverviewPropsV1>) {
               <>
                 <OverviewDashboardV1 counts={data.overview.counts} />
                 {data.overview.counts.accounts === 0 ? <p>Nenhuma conta neste recorte.</p> : null}
-                {data.overview.classes && data.overview.classes.length > 0 && props.classLabels ? (
+                {data.overview.classes.length > 0 && props.classLabels ? (
                   <OverviewClassesV1
                     classes={data.overview.classes}
                     labels={props.classLabels}
@@ -279,7 +276,7 @@ function OverviewBodyV1(props: Readonly<OverviewPropsV1>) {
               </>
             ) : (
               <div role="alert" className="pa-account-notice">
-                <p>Resumo indisponível. Os totais não foram substituídos por zero.</p>
+                <p>Resumo indisponível.</p>
                 <Button variant="secondary" isDisabled={!read.canReload} onPress={read.reload}>
                   Consultar novamente
                 </Button>

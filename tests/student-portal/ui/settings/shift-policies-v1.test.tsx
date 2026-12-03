@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { AdminCommandV1 } from '../../../../shared/student-portal-contracts/admin-v1';
 import type { ShiftSummaryV1 } from '../../../../shared/student-portal-contracts/admin-read-v2';
 import type { EffectiveSettingsV1 } from '../../../../shared/student-portal-contracts/policy-v1';
-import { SYNTHETIC_ID_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_ID_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { StudentPoliciesV1 } from '../../../../src/features/student-portal-admin/settings/student-policies-v1';
 import {
   PolicyScopeTabsV1,
@@ -13,12 +13,11 @@ import {
 import { createPortalAdminClientV1 } from '../../../../src/features/student-portal-admin/shared/admin-client-v1';
 import { createPortalAdminReadClientV2 } from '../../../../src/features/student-portal-admin/accounts/accounts-client-v2';
 import type { PortalFetchV1 } from '../../../../src/features/student-portal/shared/transport-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 import { SETTINGS_CLASS_V1, settingsFixtureV1 } from './fixtures-v1';
 import { StudentPortalAdminPage } from '../../../../src/features/student-portal-admin/student-portal-admin-page';
 import { customizationsUiFixture827 } from './customizations-ui-fixture-827';
+import { LiveRefreshAutomaticV1Provider } from '../../../../src/shared/live-data/live-refresh-scope-v1';
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -39,16 +38,21 @@ const shifts: ShiftSummaryV1[] = [
     ],
   },
 ];
+const shiftsRead = (items: ShiftSummaryV1[]) =>
+  json({
+    contractVersion: 2,
+    requestId: SYNTHETIC_ID_V1,
+    observedAt: '2026-09-28T12:00:00Z',
+    state: 'shifts-read',
+    items,
+  });
+/** Both classes now with the rule the shift owns. */
+const bothSuspended: ShiftSummaryV1[] = shifts.map((item) => ({
+  ...item,
+  classes: item.classes.map((entry) => ({ ...entry, ownFields: ['accessEnabled'] })),
+}));
 function readerOf(items = shifts) {
-  const fetch = vi.fn<PortalFetchV1>(async () =>
-    json({
-      contractVersion: 2,
-      requestId: SYNTHETIC_ID_V1,
-      observedAt: '2026-09-28T12:00:00Z',
-      state: 'shifts-read',
-      items,
-    }),
-  );
+  const fetch = vi.fn<PortalFetchV1>(async () => shiftsRead(items));
   return { reader: createPortalAdminReadClientV2({ fetch }), fetch };
 }
 function settingsClient(initial: EffectiveSettingsV1) {
@@ -113,6 +117,8 @@ it('shows only available shifts with class counts and keeps them out of other ar
   );
   await user.click(await screen.findByRole('tab', { name: 'Turno Matutino · 2 turmas' }));
   expect(onShiftChange).toHaveBeenCalledWith('MATUTINO');
+  // Opening a shift reads the shifts again for its notice.
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   expect(screen.queryByRole('tab', { name: /Noturno|Vespertino/ })).toBeNull();
 });
 
@@ -137,21 +143,36 @@ it('edits all six grade agendas at shift scope without publication commands and 
   const user = userEvent.setup();
   const { client, writes } = settingsClient({ ...settingsFixtureV1(), scope: SHIFT });
   const { reader, fetch } = readerOf();
+  // As in the ADM: no automatic reads.
   render(
-    <StudentPoliciesV1
-      client={client}
-      reader={reader}
-      scope={SHIFT}
-      canWrite
-      onOpenCustomization={vi.fn()}
-    />,
+    <LiveRefreshAutomaticV1Provider enabled={false}>
+      <PolicyScopeTabsV1
+        reader={reader}
+        items={[]}
+        selectedId={null}
+        selectedShift="MATUTINO"
+        onShiftChange={vi.fn()}
+        onChange={vi.fn()}
+      >
+        <StudentPoliciesV1
+          client={client}
+          reader={reader}
+          scope={SHIFT}
+          canWrite
+          onOpenCustomization={vi.fn()}
+        />
+      </PolicyScopeTabsV1>
+    </LiveRefreshAutomaticV1Provider>,
   );
   await screen.findByText(/1 turma tem regras suspensas pelo turno/);
+  // The scope tabs and the shift's notice share one read.
+  expect(fetch).toHaveBeenCalledTimes(1);
   expect(screen.getByText('Este turno')).toBeTruthy();
   expect(screen.queryByRole('tab', { name: 'Políticas personalizadas' })).toBeNull();
   await user.click(await screen.findByRole('tab', { name: 'Notas' }));
   expect(screen.getAllByRole('switch', { name: /^Mostrar/ })).toHaveLength(7);
   await user.click(screen.getByRole('switch', { name: 'Mostrar as notas do 1º trimestre agora' }));
+  fetch.mockImplementation(async () => shiftsRead(bothSuspended));
   await user.click(
     within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirmar alteração' }),
   );
@@ -162,12 +183,35 @@ it('edits all six grade agendas at shift scope without publication commands and 
     scope: SHIFT,
     value: { calendar: { disclosure: { mode: 'agenda' } } },
   });
-  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  // The save reads the shifts again: the notice counts the classes as they are now.
+  await screen.findByText(/2 turmas têm regras suspensas pelo turno/);
+  expect(fetch).toHaveBeenCalledTimes(2);
   expect(
     fetch.mock.calls.every(
       ([, init]) => JSON.parse(String(init?.body)).operation === 'shifts-read',
     ),
   ).toBe(true);
+});
+
+it('reads the shift again after a save in the customization drawer, outside the scope tabs', async () => {
+  const user = userEvent.setup();
+  const { client, writes } = settingsClient({ ...settingsFixtureV1(), scope: SHIFT });
+  const { reader, fetch } = readerOf();
+  render(
+    <LiveRefreshAutomaticV1Provider enabled={false}>
+      <StudentPoliciesV1 client={client} reader={reader} scope={SHIFT} canWrite />
+    </LiveRefreshAutomaticV1Provider>,
+  );
+  await screen.findByText(/1 turma tem regras suspensas pelo turno/);
+  fetch.mockImplementation(async () => shiftsRead(bothSuspended));
+  await user.click(screen.getByRole('switch', { name: 'Portal aberto agora' }));
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirmar alteração' }),
+  );
+  await screen.findByText('Salvo.');
+  expect(writes).toHaveLength(1);
+  await screen.findByText(/2 turmas têm regras suspensas pelo turno/);
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 it('disables class fields controlled by its shift while leaving independent fields editable', async () => {
@@ -196,10 +240,6 @@ it('disables class fields controlled by its shift while leaving independent fiel
 it('selects a shift inside the full administrative page without changing the outer section', async () => {
   const mock = customizationsUiFixture827();
   const { fetch: shiftsFetch } = readerOf();
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => json(mock.catalog)),
-  );
   window.history.replaceState(null, '', '/#/painel-do-aluno?area=policies');
   const fetcher: PortalFetchV1 = (path, init) => {
     if (path.endsWith('/query') && JSON.parse(String(init.body)).operation === 'shifts-read')

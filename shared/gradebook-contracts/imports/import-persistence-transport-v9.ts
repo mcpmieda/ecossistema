@@ -23,7 +23,6 @@ export type GradebookImportResultCellObservationV4 =
   | { readonly classification: 'manual-positive-number'; readonly rawValue: number }
   | { readonly classification: 'manual-negative-number'; readonly rawValue: number }
   | { readonly classification: 'manual-legacy-zero'; readonly rawValue: 0 }
-  | { readonly classification: 'manual-official-zero-marker'; readonly rawValue: 0.1 }
   | {
       readonly classification: 'formula-nonzero';
       readonly rawValue: SourceCellRawValueV1;
@@ -53,37 +52,12 @@ export interface GradebookImportTermResultObservationsV4 {
   readonly annualAccumulatedTotal: GradebookImportResultCellObservationV4;
 }
 
-/** Counts of one import, planned and written. */
-interface ImportWriteCountsV9 {
-  readonly logicalSources: number;
-  readonly sourceFileVersions: number;
-  readonly importBatchVersions: number;
-  readonly assessmentComponentVersions: number;
-  readonly academicRecordVersions: number;
-  readonly logicalSourceRecordAssociationVersions: number;
-  readonly total: number;
-}
+/** Rows one import wrote: notes and closings (shown as new grades) and everything in total. */
 interface ImportPersistenceSummaryV9 {
-  readonly assessmentDefinitions: {
+  readonly committedWrites: {
+    readonly academicRecordVersions: number;
     readonly total: number;
-    readonly resolved: number;
-    readonly blocked: number;
   };
-  readonly assessmentComponents: {
-    readonly unchanged: number;
-    readonly new: number;
-    readonly changed: number;
-    readonly blocked: number;
-  };
-  readonly academicRecords: {
-    readonly unchanged: number;
-    readonly new: number;
-    readonly changed: number;
-    readonly missingFromNewSource: number;
-    readonly blocked: number;
-  };
-  readonly plannedWrites: ImportWriteCountsV9;
-  readonly committedWrites: ImportWriteCountsV9;
 }
 export const GRADEBOOK_IMPORT_PERSISTENCE_BODY_BYTES_V9 = 2_000_000;
 
@@ -419,12 +393,16 @@ function validUnavailableSlots(input: unknown): boolean {
   return true;
 }
 
+/** Longest activity description (sheet header) an import accepts; every reader must allow it. */
+export const INSTRUMENT_DESCRIPTION_MAX_CHARS_V9 = 512;
+
 function validInstrument(value: unknown, slots: Set<number>): boolean {
   if (!Array.isArray(value) || (value.length !== 2 && value.length !== 3)) return false;
   const slot = value[0];
   if (!Number.isSafeInteger(slot) || !SLOTS.has(slot) || slots.has(slot)) return false;
   if (value[1] !== null && (!validCanonicalInteger(value[1]) || value[1] <= 0)) return false;
-  if (value[2] !== undefined && !nonEmptyText(value[2], 512)) return false;
+  if (value[2] !== undefined && !nonEmptyText(value[2], INSTRUMENT_DESCRIPTION_MAX_CHARS_V9))
+    return false;
   slots.add(slot);
   return true;
 }
@@ -559,17 +537,16 @@ function validSheetNames(value: unknown): boolean {
   );
 }
 
+/** `knownBytes`: the size of the JSON body when the caller already has it, so it is not encoded again. */
 export function inspectGradebookImportPersistenceRequestV9(
   value: unknown,
+  knownBytes?: number,
 ): 'ready' | 'invalid-request' | 'payload-too-large' {
   try {
     if (!record(value) || value.transportVersion !== 9 || !validManifest(value.manifest))
       return 'invalid-request';
-    if (
-      new TextEncoder().encode(JSON.stringify(value)).byteLength >
-      GRADEBOOK_IMPORT_PERSISTENCE_BODY_BYTES_V9
-    )
-      return 'payload-too-large';
+    const bytes = knownBytes ?? new TextEncoder().encode(JSON.stringify(value)).byteLength;
+    if (bytes > GRADEBOOK_IMPORT_PERSISTENCE_BODY_BYTES_V9) return 'payload-too-large';
     if (value.operation === 'persist-relacao')
       return validRelation(value) ? 'ready' : 'invalid-request';
     if (value.operation === 'persist-notas') return validNotes(value) ? 'ready' : 'invalid-request';
@@ -591,8 +568,11 @@ export function isGradebookImportPersistenceResponseV9(
   if (!record(value) || value.transportVersion !== 9 || typeof value.state !== 'string')
     return false;
   if (value.state === 'applied' || value.state === 'no-changes') {
+    const writes = record(value.summary) ? value.summary.committedWrites : undefined;
     return (
-      record(value.summary) &&
+      record(writes) &&
+      validCanonicalInteger(writes.academicRecordVersions) &&
+      validCanonicalInteger(writes.total) &&
       (value.warnings === undefined ||
         (Array.isArray(value.warnings) &&
           value.warnings.length <= 4096 &&

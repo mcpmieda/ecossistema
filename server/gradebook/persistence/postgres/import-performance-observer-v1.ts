@@ -139,15 +139,7 @@ function directMutation(
   let tableCategory: ImportCommitCategoryV1;
   if (['professor', 'disciplina', 'oferta', 'instrumento', 'nota', 'fechamento'].includes(table)) {
     tableCategory = table as ImportCommitCategoryV1;
-  } else if (
-    [
-      'importacao',
-      'fechamento_historico',
-      'vinculo_historico',
-      'nota_historico',
-      'instrumento_historico',
-    ].includes(table)
-  ) {
+  } else if (['importacao', 'fechamento_historico', 'vinculo_historico'].includes(table)) {
     tableCategory = 'history-import';
   } else {
     tableCategory = 'other';

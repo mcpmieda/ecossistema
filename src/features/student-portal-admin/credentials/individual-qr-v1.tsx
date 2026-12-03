@@ -4,7 +4,6 @@ import { useAccountsReadV1 } from '../accounts/accounts-read-v1';
 import { AccountsErrorV1 } from '../accounts/accounts-presentation-v1';
 import { accountPageMatchesV1 } from '../accounts/accounts-values-v1';
 import type { StudentCredentialsPropsV1 } from './student-credentials-v1';
-import type { ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
 import { createQrOperationV1, type QrOperationStateV1 } from './qr-operation-v1';
 import { createQrPrintV1 } from './qr-print-v1';
@@ -71,9 +70,7 @@ function QrErrorV1({
   );
 }
 
-export function IndividualQrV1(
-  props: StudentCredentialsPropsV1 & { scope: Extract<ScopeV1, { kind: 'account' }> },
-) {
+export function IndividualQrV1(props: Readonly<StudentCredentialsPropsV1>) {
   const { client, reader, canWrite, scope, renderArtifact } = props;
   const [state, setState] = useState<QrOperationStateV1>({ state: 'idle' });
   const [notice, setNotice] = useState('');
@@ -109,7 +106,6 @@ export function IndividualQrV1(
         canWrite,
         publish: setState,
         render: renderArtifact,
-        retainUntilClear: true,
         onAuthorizationLost: (error) => notify.current?.(error),
       }),
     [client, canWrite, renderArtifact],
@@ -306,10 +302,7 @@ export function IndividualQrV1(
         ) : null}
         {canWrite && read.state.state === 'ready' && !read.state.data?.firstAccess.qrIssued ? (
           <p>
-            <output className="contents">
-              Nenhum QR emitido. Use a emissão pela turma; abrir esta ficha não cria nem troca
-              credenciais.
-            </output>
+            <output className="contents">Nenhum QR emitido. Use a emissão pela turma.</output>
           </p>
         ) : null}
         {state.state === 'requesting' ||

@@ -12,10 +12,9 @@ import {
   recordResetWriteV1,
 } from '../../../server/student-portal/integration/year-reset/writer-v1';
 import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publication/scoped-publication-service-v2';
-import { SelfProjectionReaderV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
-import { currentRevisionV1 } from '../../../server/student-portal/publication/state-v1';
+import { currentRevisionV1 } from '../academic/live-academic-source-fixture-v1';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
-import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
+import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import type { GradebookNotesImportRequestV9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import {
@@ -23,18 +22,14 @@ import {
   readAccountIdV2,
   READ_ACTOR_V2,
   READ_SCHOOL_V2,
+  readSelfV2,
 } from './read-fixture-v2';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
 // Never connect this destructive fixture to an external or production database.
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test' ||
-  target.search ||
-  target.hash
-)
-  throw new Error('Import regression requires the disposable local portal705_test cluster.');
+const target = portalTestDatabaseUrlV1(
+  'Import regression requires the disposable local portal705_test cluster.',
+);
 const databaseName = 'portal_import_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 if (!/^portal_import_[a-f0-9]{12}$/u.test(databaseName))
   throw new Error('Invalid disposable database name.');
@@ -97,8 +92,7 @@ function notes(
   };
 }
 const importer = () => createGradebookImportService(gradebook);
-const self = (account = own) =>
-  new SelfProjectionReaderV1(portal).read(account, crypto.randomUUID());
+const self = (account = own) => readSelfV2(portal, account);
 const ownTerm = async () =>
   (await self())?.subjects[0]?.periods.find((item) => item.period === 'T1');
 const preparation = async () =>

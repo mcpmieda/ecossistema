@@ -26,21 +26,6 @@ let read: ReturnType<typeof vi.fn<typeof fetch>>;
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(now);
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
   read = vi.fn<typeof fetch>(async () => Response.json(fixture()));
   vi.stubGlobal('fetch', read);
 });
@@ -51,13 +36,13 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
-async function open() {
-  fireEvent.click(screen.getByRole('button', { name: 'Ver banco e conexões' }));
+/** The panel reads as soon as its tab is shown (ENX-221). */
+async function open(onDenied = vi.fn()) {
+  const view = render(<SystemHealthCapacityPanelV1 onDenied={onDenied} />);
   await flush();
+  return view;
 }
-it('reads only on demand and removes expired numbers without another network call', async () => {
-  render(<SystemHealthCapacityPanelV1 onDenied={vi.fn()} />);
-  expect(read).not.toHaveBeenCalled();
+it('reads when shown and removes expired numbers without another network call', async () => {
   await open();
   expect(screen.getByLabelText('Medição do banco e conexões')).toBeTruthy();
   expect(screen.getByText('123,45 MB')).toBeTruthy();
@@ -77,15 +62,16 @@ it('reads only on demand and removes expired numbers without another network cal
   await act(async () => vi.advanceTimersByTimeAsync(135_000));
   expect(read).toHaveBeenCalledTimes(1);
   expect(screen.queryByText('123,45 MB')).toBeNull();
-  expect(screen.getByText('Medição desatualizada. Atualize os dados.')).toBeTruthy();
+  expect(
+    screen.getByText('Consulta desatualizada. Atualize para consultar os dados.'),
+  ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Atualizar medição' }));
   await flush();
   expect(read).toHaveBeenCalledTimes(2);
 });
 it.each([401, 403])('clears a previous measurement on %i and stops retries', async (status) => {
   const denied = vi.fn();
-  render(<SystemHealthCapacityPanelV1 onDenied={denied} />);
-  await open();
+  await open(denied);
   read.mockResolvedValue(new Response(null, { status }));
   fireEvent.click(screen.getByRole('button', { name: 'Atualizar medição' }));
   await flush();
@@ -96,15 +82,21 @@ it.each([401, 403])('clears a previous measurement on %i and stops retries', asy
   ).toBe(true);
   await act(async () => vi.advanceTimersByTimeAsync(300_000));
   expect(read).toHaveBeenCalledTimes(2);
+  // Hiding the page keeps the denial and its disabled button (MAN-081).
+  fireEvent(window, new Event('pagehide'));
+  await flush();
+  expect(screen.getByText('Acesso não autorizado. Os dados foram removidos.')).toBeTruthy();
+  expect(
+    (screen.getByRole('button', { name: 'Atualizar medição' }) as HTMLButtonElement).disabled,
+  ).toBe(true);
 });
 it.each(['unavailable', 'unconfigured'])('does not estimate zero from %s', async (state) => {
   read.mockResolvedValue(Response.json({ ...fixture(), state, metrics: null }));
-  render(<SystemHealthCapacityPanelV1 onDenied={vi.fn()} />);
   await open();
   expect(screen.queryByLabelText('Medição do banco e conexões')).toBeNull();
   expect(screen.queryByText('Normal')).toBeNull();
 });
-it('cancels on close and does not restore a late response', async () => {
+it('cancels when its tab closes and does not restore a late response', async () => {
   let finish!: (response: Response) => void;
   read.mockImplementation(
     () =>
@@ -112,16 +104,14 @@ it('cancels on close and does not restore a late response', async () => {
         finish = resolve;
       }),
   );
-  render(<SystemHealthCapacityPanelV1 onDenied={vi.fn()} />);
-  await open();
-  fireEvent.click(screen.getByRole('button', { name: 'Fechar medição' }));
+  const view = await open();
+  view.unmount();
   expect(read.mock.calls[0]![1]?.signal?.aborted).toBe(true);
   await act(async () => finish(Response.json(fixture())));
   await flush();
   expect(screen.queryByLabelText('Medição do banco e conexões')).toBeNull();
 });
 it('clears measurements on pagehide without an automatic read on pageshow', async () => {
-  render(<SystemHealthCapacityPanelV1 onDenied={vi.fn()} />);
   await open();
   fireEvent(window, new Event('pagehide'));
   fireEvent(window, new Event('pageshow'));
@@ -131,9 +121,8 @@ it('clears measurements on pagehide without an automatic read on pageshow', asyn
 });
 it('rejects an unexpected field without displaying its contents', async () => {
   read.mockResolvedValue(Response.json({ ...fixture(), private: 'SYNTHETIC-PRIVATE' }));
-  render(<SystemHealthCapacityPanelV1 onDenied={vi.fn()} />);
   await open();
-  expect(screen.getByText('Medição indisponível. Nenhum valor foi estimado.')).toBeTruthy();
+  expect(screen.getByText('Consulta indisponível. Nenhum valor foi estimado.')).toBeTruthy();
   expect(screen.queryByText('SYNTHETIC-PRIVATE')).toBeNull();
 });
 it('distinguishes no role-specific limit from an unlimited server', async () => {
@@ -141,7 +130,6 @@ it('distinguishes no role-specific limit from an unlimited server', async () => 
   read.mockResolvedValue(
     Response.json({ ...value, metrics: { ...value.metrics, portalConnectionLimit: null } }),
   );
-  render(<SystemHealthCapacityPanelV1 onDenied={vi.fn()} />);
   await open();
   expect(screen.getByText('Sem limite próprio')).toBeTruthy();
   expect(screen.getByText('Limite compartilhado do servidor')).toBeTruthy();

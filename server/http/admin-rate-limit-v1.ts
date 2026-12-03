@@ -32,8 +32,11 @@ type RouteV1 = {
  * served by the Centro is missing here (a missing path would pass without quota). */
 export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   '/api/me': { methods: ['GET'], operation: 'read' },
-  '/api/platform/bootstrap': { methods: ['GET'], operation: 'read' },
-  '/api/platform/settings/session': { methods: ['GET', 'POST'], operation: 'write' },
+  '/api/platform/settings/session': {
+    methods: ['GET', 'POST'],
+    operation: 'write',
+    bodyBytes: 256,
+  },
   '/api/platform/access': { methods: ['GET', 'PUT'], operation: 'write', bodyBytes: 2048 },
   [GROUPS_PATH_V1]: { methods: ['POST'], operation: 'write', bodyBytes: 2048 },
   '/api/platform/system-health': { methods: ['POST'], operation: 'read' },
@@ -53,9 +56,14 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   '/api/gradebook/council-workspace': { methods: ['POST'], operation: 'write', bodyBytes: 16384 },
   '/api/gradebook/assessment-names': { methods: ['POST'], operation: 'write', bodyBytes: 8192 },
   '/api/gradebook/year-reset': { methods: ['POST'], operation: 'write', bodyBytes: 2048 },
-  '/api/gradebook/audit-treatment': { methods: ['POST'], operation: 'write', bodyBytes: 96000 },
   '/api/gradebook/onedrive-sync': { methods: ['POST'], operation: 'write' },
-  '/api/gradebook/frequency/v2': { methods: ['POST'], operation: 'write' },
+  // Small bodies are read for the one read operation ('status'); collections stay unread writes.
+  '/api/gradebook/frequency/v2': {
+    methods: ['POST'],
+    operation: 'write',
+    bodyBytes: 4096,
+    upload: true,
+  },
   '/api/gradebook/view-preferences': { methods: ['GET', 'PUT'], operation: 'read' },
   [RECONCILIATION_ROUTE_V1]: {
     methods: ['POST'],
@@ -73,6 +81,21 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   [PUBLIC_DEMO_ADMIN_PATH_V1]: { methods: ['POST'], operation: 'write', bodyBytes: 256 },
 };
 const routes = ADMIN_OPERATION_ROUTES_V1;
+
+/**
+ * The Biblioteca's paths carry ids and copy codes (/api/library/copies/MAT7-0042), so one entry covers
+ * them with their case kept; its own router matches them exactly. A grid of book covers reads many
+ * photos at once: those image reads stay outside the read budget, each still checked by the router.
+ */
+const LIBRARY_ROUTE_V1: RouteV1 = {
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+  operation: 'write',
+};
+const libraryRouteV1 = (raw: string, method: string): RouteV1 | undefined =>
+  raw.startsWith('/api/library/') &&
+  !(method === 'GET' && /^\/api\/library\/photos\/\d+$/u.test(raw))
+    ? LIBRARY_ROUTE_V1
+    : undefined;
 
 // Only small, mixed-operation transports are inspected. Import/image bodies remain untouched.
 async function classificationPayload(request: Request, maximum: number): Promise<PayloadV1> {
@@ -151,11 +174,7 @@ export function classifyAdminOperationV1(
     return 'read';
   if (path === PUBLIC_DEMO_ADMIN_PATH_V1 && Object.keys(payload).length === 0) return 'read';
   if (path === '/api/gradebook/year-reset' && operation === 'preview') return 'read';
-  if (
-    path === '/api/gradebook/audit-treatment' &&
-    ['context', 'history'].includes(String(operation))
-  )
-    return 'read';
+  if (path === '/api/gradebook/frequency/v2' && operation === 'status') return 'read';
   return routes[path]?.operation ?? 'write';
 }
 
@@ -268,6 +287,13 @@ function adminContextV1(
   };
 }
 
+/** The path in lower case without trailing slashes (no regex: `/\/+$/` backtracks on long runs). */
+function canonicalPathV1(raw: string): string {
+  let end = raw.length;
+  while (end > 0 && raw[end - 1] === '/') end -= 1;
+  return raw.slice(0, end).toLowerCase();
+}
+
 /** A Pages-only guard before any handler/provider. Public auth/logout and static assets are untouched.
  * Portal ADM query/command/live enforce their quota at the private Worker boundary instead.
  */
@@ -275,9 +301,13 @@ export async function guardAdminOperationV1(
   request: Request,
   env: RuntimeEnv,
 ): Promise<Response | null> {
-  const path = new URL(request.url).pathname;
-  const route = routes[path];
+  const raw = new URL(request.url).pathname;
+  const path = canonicalPathV1(raw);
+  const library = libraryRouteV1(raw, request.method);
+  const route = routes[path] ?? library;
   if (!route) return null;
+  // Pages routes a trailing slash or other casing to the same Function: only the exact path is served.
+  if (!library && path !== raw) return denied(path, {}, 404);
   let payload: PayloadV1 = {};
   try {
     enforceOfficialOrigin(request, env);
@@ -288,21 +318,36 @@ export async function guardAdminOperationV1(
     if (inspectsBodyV1(route, request))
       payload = await classificationPayload(request, route.bodyBytes!);
     if (retiredTransportV1(path, payload)) return null;
-    const binding = env.PORTAL_SERVICE as PortalAdminServiceBindingV1 | undefined;
-    if (typeof binding?.limitOperation !== 'function') return denied(path, payload, 503);
-    const context = adminContextV1(session, env);
-    const result = await binding.limitOperation(
-      context,
-      classifyAdminOperationV1(path, request.method, payload),
-    );
-    if (result === null) return null;
-    const failure = failureV1.safeParse(result);
-    return denied(
-      path,
-      payload,
-      failure.success && failure.data.state === 'rate-limited' ? 429 : 503,
-    );
+    return await quotaV1(env, session, path, request.method, payload);
   } catch (error) {
-    return denied(path, payload, error instanceof HttpError ? error.status : 503);
+    return guardFailureV1(path, payload, error);
   }
+}
+
+/** The person's budget for this operation, asked of the Portal's private Worker. */
+async function quotaV1(
+  env: RuntimeEnv,
+  session: NonNullable<Awaited<ReturnType<typeof readSession>>>,
+  path: string,
+  method: string,
+  payload: PayloadV1,
+): Promise<Response | null> {
+  const binding = env.PORTAL_SERVICE as PortalAdminServiceBindingV1 | undefined;
+  if (typeof binding?.limitOperation !== 'function') return denied(path, payload, 503);
+  const result = await binding.limitOperation(
+    adminContextV1(session, env),
+    classifyAdminOperationV1(path, method, payload),
+  );
+  if (result === null) return null;
+  const failure = failureV1.safeParse(result);
+  const limited = failure.success && failure.data.state === 'rate-limited';
+  return denied(path, payload, limited ? 429 : 503);
+}
+
+/** An unexpected failure is logged: a 503 here once hid a shared read cancelled with its request. */
+function guardFailureV1(path: string, payload: PayloadV1, error: unknown): Response {
+  if (error instanceof HttpError) return denied(path, payload, error.status);
+  const text = error instanceof Error ? `${error.name}: ${error.message}` : 'unknown';
+  console.error(JSON.stringify({ event: 'admin_guard_failed', path, error: text.slice(0, 200) }));
+  return denied(path, payload, 503);
 }

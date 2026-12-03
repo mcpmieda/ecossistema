@@ -353,6 +353,7 @@ export function StudentQrReaderV1({
     void navigator.permissions
       ?.query({ name: 'camera' as PermissionName })
       .then((status) => {
+        if (!alive) return;
         permission = status;
         follow();
         status.addEventListener?.('change', follow);

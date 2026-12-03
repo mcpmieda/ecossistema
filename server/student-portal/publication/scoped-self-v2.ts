@@ -28,6 +28,8 @@ export type ScopedSelfSourceReaderV2 = {
 type SubjectV2 = SelfResponseV1['subjects'][number];
 type SourceV2 = NonNullable<ReturnType<AcademicStudentReaderPostgresV1['projectPreparedSourceV2']>>;
 type ScopedRowV2 = Awaited<ReturnType<typeof readScopedSourcesV2>>[number];
+/** One decoded edition per revision: its source and its Self subjects, converted once. */
+type DecodedV2 = { source: SourceV2; subjects: readonly SubjectV2[] };
 type PeriodSelectionV2 = {
   available: readonly SubjectV2[];
   acceptedRevision: string | null;
@@ -67,9 +69,9 @@ function preparedSourceV2(
   row: ScopedRowV2,
   revision: string,
   reader: AcademicStudentReaderPostgresV1,
-  decoded: Map<string, SourceV2>,
+  decoded: Map<string, DecodedV2>,
   context: ContextV2,
-) {
+): DecodedV2 {
   const cached = decoded.get(revision);
   if (cached) return cached;
   const accountId = context.account.id;
@@ -80,8 +82,9 @@ function preparedSourceV2(
   });
   if (source?.student.profile.classId !== context.policy.classId)
     throw new Error('student-portal-prepared-source-invalid');
-  decoded.set(revision, source);
-  return source;
+  const entry = { source, subjects: academicToSelfV1(source.student, accountId).subjects };
+  decoded.set(revision, entry);
+  return entry;
 }
 
 /** A released period is served only from its prepared edition; there is no legacy fallback. */
@@ -89,7 +92,7 @@ function selectPeriodV2(
   row: ScopedRowV2,
   context: ContextV2,
   reader: AcademicStudentReaderPostgresV1,
-  decoded: Map<string, SourceV2>,
+  decoded: Map<string, DecodedV2>,
 ): PeriodSelectionV2 {
   const explicitWithdrawal = row.decision_version !== null && row.approved_revision === null;
   const revision = academicVersionSchemaV1.nullable().parse(row.target_revision);
@@ -99,13 +102,8 @@ function selectPeriodV2(
     row.edition_class_id !== context.policy.classId
   )
     return { available: [], acceptedRevision: null, explicitWithdrawal };
-  const source = preparedSourceV2(row, revision, reader, decoded, context);
-  return {
-    available: academicToSelfV1(source.student, context.account.id).subjects,
-    acceptedRevision: revision,
-    source,
-    explicitWithdrawal,
-  };
+  const { source, subjects } = preparedSourceV2(row, revision, reader, decoded, context);
+  return { available: subjects, acceptedRevision: revision, source, explicitWithdrawal };
 }
 
 function mergePeriodSubjectsV2(
@@ -141,13 +139,10 @@ function finalAuthorityV2(
 function orderedSubjectsV2(
   subjects: Map<number, SubjectV2>,
   finalSource: SourceV2 | undefined,
-  accountId: string,
+  finalSubjects: readonly SubjectV2[],
   finalAuthority: boolean,
   t3Published: boolean,
 ) {
-  const finalSubjects = finalSource
-    ? academicToSelfV1(finalSource.student, accountId).subjects
-    : [];
   return [...subjects.values()]
     .sort(
       (a, b) => compareSourceSubjectPresentationV1(a.label, b.label) || a.subjectId - b.subjectId,
@@ -203,12 +198,16 @@ function readPeriodsV2(
   rows: Awaited<ReturnType<typeof readScopedSourcesV2>>,
   context: ContextV2,
   reader: AcademicStudentReaderPostgresV1,
-  decoded: Map<string, SourceV2>,
+  decoded: Map<string, DecodedV2>,
   subjects: Map<number, SubjectV2>,
-): { accepted: (string | null)[]; finalSource: SourceV2 | undefined; explicitWithdrawal: boolean } {
+): {
+  accepted: (string | null)[];
+  final: PeriodSelectionV2 | undefined;
+  explicitWithdrawal: boolean;
+} {
   const accepted: (string | null)[] = PERIODS_V1.map(() => null);
-  let finalSource: SourceV2 | undefined;
-  let shownSource: SourceV2 | undefined;
+  let finalSelection: PeriodSelectionV2 | undefined;
+  let shownSelection: PeriodSelectionV2 | undefined;
   let finalRank = -1;
   let shownRank = -1;
   let explicitWithdrawal = false;
@@ -219,17 +218,17 @@ function readPeriodsV2(
     accepted[index] = selected.acceptedRevision;
     const rank = CALENDAR_RANK_V2[period];
     if (selected.source && rank > finalRank) {
-      finalSource = selected.source;
+      finalSelection = selected;
       finalRank = rank;
     }
     if (selected.source && rank > shownRank && periodShownV2(selected.available, period)) {
-      shownSource = selected.source;
+      shownSelection = selected;
       shownRank = rank;
     }
     explicitWithdrawal ||= selected.explicitWithdrawal;
     mergePeriodSubjectsV2(subjects, selected.available, period);
   }
-  return { accepted, finalSource: shownSource ?? finalSource, explicitWithdrawal };
+  return { accepted, final: shownSelection ?? finalSelection, explicitWithdrawal };
 }
 
 /** Auth/session/current-link validation is owned by the caller. Only this student's prepared rows are loaded. */
@@ -246,19 +245,26 @@ export async function scopedSelfV2(
     : await readScopedSourcesV2(tx, accountId, link.studentId, context.policy.classId!);
   if (rows.length !== PERIODS_V1.length) throw new Error('student-portal-preparation-unavailable');
   const subjects = new Map<number, SubjectV2>();
-  const reader = new AcademicStudentReaderPostgresV1(tx);
-  const decoded = new Map<string, SourceV2>();
-  const { accepted, finalSource, explicitWithdrawal } = readPeriodsV2(
+  const reader = new AcademicStudentReaderPostgresV1();
+  const decoded = new Map<string, DecodedV2>();
+  const { accepted, final, explicitWithdrawal } = readPeriodsV2(
     rows,
     context,
     reader,
     decoded,
     subjects,
   );
+  const finalSource = final?.source;
   const finalAuthority = finalAuthorityV2(context, finalSource, explicitWithdrawal);
   const published = PERIODS_V1.filter((_, index) => accepted[index] !== null);
   const t3Published = published.includes('T3');
-  const ordered = orderedSubjectsV2(subjects, finalSource, accountId, finalAuthority, t3Published);
+  const ordered = orderedSubjectsV2(
+    subjects,
+    finalSource,
+    final?.available ?? [],
+    finalAuthority,
+    t3Published,
+  );
   const annualSituation = profileSituationV2(context, finalSource, finalAuthority, t3Published);
   const projection = selfResponseV1.parse({
     contractVersion: 1,
@@ -313,7 +319,7 @@ async function termClosingsV2(
   projection: SelfResponseV1,
   published: readonly (typeof PERIODS_V1)[number][],
   reader: AcademicStudentReaderPostgresV1,
-  decoded: Map<string, SourceV2>,
+  decoded: Map<string, DecodedV2>,
   sources?: ScopedSelfSourceReaderV2,
 ): Promise<SelfResponseV1> {
   const allowed = termClosingTargetsV1(
@@ -327,7 +333,14 @@ async function termClosingsV2(
   };
   if (targets.periods.length === 0) return projection;
   const source = await closingSourceV2(tx, context, reader, decoded, sources);
-  return source ? attachTermClosingsV1({ projection, targets, ...source }) : projection;
+  return source
+    ? attachTermClosingsV1({
+        projection,
+        targets,
+        evaluations: source.evaluations,
+        studentKey: source.studentKey,
+      })
+    : projection;
 }
 
 /** Newest edition's closing codes; null when unreadable (the closing is supplementary). */
@@ -335,7 +348,7 @@ async function closingSourceV2(
   tx: StudentPortalPostgresQueryV1,
   context: ContextV2,
   reader: AcademicStudentReaderPostgresV1,
-  decoded: Map<string, SourceV2>,
+  decoded: Map<string, DecodedV2>,
   sources?: ScopedSelfSourceReaderV2,
 ) {
   const latest = sources
@@ -345,7 +358,7 @@ async function closingSourceV2(
     return null;
   try {
     const revision = academicVersionSchemaV1.parse(latest.revision);
-    const source = preparedSourceV2(
+    const { source } = preparedSourceV2(
       { payload_json: latest.payload_json } as ScopedRowV2,
       revision,
       reader,
@@ -378,7 +391,7 @@ export async function termClosingPreviewV2(tx: StudentPortalPostgresQueryV1, con
   const visibleToStudent =
     value.showTermClosing && accessGateV1(value, context.now) && targets.periods.length > 0;
   const source = targets.periods.length
-    ? await closingSourceV2(tx, context, new AcademicStudentReaderPostgresV1(tx), new Map())
+    ? await closingSourceV2(tx, context, new AcademicStudentReaderPostgresV1(), new Map())
     : null;
   if (!source)
     return {

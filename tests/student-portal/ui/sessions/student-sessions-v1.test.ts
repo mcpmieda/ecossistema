@@ -1,18 +1,10 @@
 import { createElement, StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudentSessionsV1 } from '../../../../src/features/student-portal-admin/sessions/student-sessions-v1';
-import {
-  operationsMockV1,
-  opJsonV1,
-  OP_META_V1,
-  OP_CLASS_V1,
-  OP_ACCOUNT_V1,
-} from '../overview/fixtures-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
+import { operationsMockV1, opJsonV1, OP_META_V1, OP_ACCOUNT_V1 } from '../overview/fixtures-v1';
 import { controlledContinuousObserverV1 } from '../continuous-observer-v1';
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -84,25 +76,18 @@ describe('administrative sessions interface', () => {
     expect(historyQueries()).toHaveLength(2);
     expect(mock.writes[0]).toMatchObject({ expectedVersion: 11, scope: OP_ACCOUNT_V1 });
   });
-  it.each(['individual', 'account', 'class'] as const)(
+  it.each(['individual', 'account'] as const)(
     'reviews and commits %s with the correct fresh scope CAS',
     async (mode) => {
       const mock = operationsMockV1();
-      render(
-        createElement(StudentSessionsV1, {
-          ...mock.props,
-          scope: mode === 'class' ? OP_CLASS_V1 : OP_ACCOUNT_V1,
-        }),
-      );
+      render(createElement(StudentSessionsV1, { ...mock.props, scope: OP_ACCOUNT_V1 }));
       await screen.findByRole('grid', { name: 'Sessões ativas' });
       for (const label of ['Ativa', 'Expirou', 'Encerrada', 'Sem acesso'])
         expect(await screen.findByText(label)).toBeTruthy();
       const button =
         mode === 'individual'
           ? screen.getAllByRole('button', { name: /Encerrar sessão de/ })[0]!
-          : screen.getByRole('button', {
-              name: mode === 'class' ? 'Encerrar sessões da turma' : 'Encerrar todas do aluno',
-            });
+          : screen.getByRole('button', { name: 'Encerrar todas do aluno' });
       fireEvent.click(button);
       const dialog = await screen.findByRole('alertdialog');
       expect(mock.writes).toHaveLength(0);
@@ -112,8 +97,8 @@ describe('administrative sessions interface', () => {
       await screen.findByRole('region', { name: 'Sessões ativas' });
       expect(mock.writes[0]).toMatchObject({
         operation: 'sessions-revoke',
-        scope: mode === 'class' ? OP_CLASS_V1 : OP_ACCOUNT_V1,
-        expectedVersion: mode === 'class' ? 756 : 11,
+        scope: OP_ACCOUNT_V1,
+        expectedVersion: 11,
         confirmed: true,
       });
       expect(mock.writes[0] && 'sessionId' in mock.writes[0]).toBe(mode === 'individual');
@@ -132,7 +117,7 @@ describe('administrative sessions interface', () => {
     await waitFor(() => expect(document.activeElement).toBe(button));
     expect(mock.writes).toHaveLength(0);
   });
-  it('uses account CAS from a class row and reports a 401 to the panel', async () => {
+  it('uses account CAS from a school row and reports a 401 to the panel', async () => {
     let denied = false;
     const mock = operationsMockV1({
       write: () => Promise.resolve(opJsonV1({ ...OP_META_V1, state: 'unauthenticated' }, 401)),
@@ -145,7 +130,7 @@ describe('administrative sessions interface', () => {
     render(
       createElement(StudentSessionsV1, {
         ...mock.props,
-        scope: OP_CLASS_V1,
+        scope: { kind: 'school', academicYear: 2026 },
         onAuthorizationLost: lost,
       }),
     );
@@ -180,7 +165,7 @@ describe('administrative sessions interface', () => {
       Array.from(
         activeGrid.querySelectorAll<HTMLButtonElement>('button[aria-label^="Encerrar sessão de"]'),
       );
-    expect(screen.queryByText('Encerrar sessões da turma', { selector: 'button' })).toBeNull();
+    expect(screen.queryByText('Encerrar todas do aluno', { selector: 'button' })).toBeNull();
     await waitFor(() => expect(revokeButtons()).toHaveLength(100));
     await waitFor(() => expect(observer.isObserving()).toBe(true));
     await act(async () => observer.intersect());

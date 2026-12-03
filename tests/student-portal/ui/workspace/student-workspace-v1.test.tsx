@@ -3,11 +3,9 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { StudentPortalWorkspaceV1 } from '../../../../src/features/student-portal/workspace/student-workspace-v1';
-import { gradesFixtureV1 } from '../grades/fixtures-v1';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
+import { gradesFixtureV1, score } from '../grades/fixtures-v1';
 
 beforeEach(() => {
-  setupOperationsDomV1();
   window.history.replaceState(null, '', window.location.href);
 });
 
@@ -19,12 +17,7 @@ afterEach(() => {
 
 function renderWorkspace() {
   const data = gradesFixtureV1(false);
-  render(
-    <StudentPortalWorkspaceV1
-      data={data}
-      profile={<div data-testid="synthetic-profile">Perfil sintético</div>}
-    />,
-  );
+  render(<StudentPortalWorkspaceV1 data={data} />);
   return data;
 }
 
@@ -40,6 +33,18 @@ describe('student portal grade workspace', () => {
     ).toEqual(['Boletim', 'Disciplina']);
     expect(within(navigation).queryByRole('tab', { name: 'Resumo' })).toBeNull();
     expect(within(navigation).queryByRole('tab', { name: 'Evolução' })).toBeNull();
+  });
+
+  it('gives each Boletim row its turn in the entrance and the arrows, the 12th on all together', () => {
+    renderWorkspace();
+    const rows = within(
+      screen.getByRole('listbox', { name: 'Disciplinas publicadas' }),
+    ).getAllByRole('option');
+
+    expect(rows.length).toBeGreaterThan(12);
+    expect(rows.map((row) => row.style.getPropertyValue('--row'))).toEqual(
+      rows.map((_, index) => String(Math.min(index, 11))),
+    );
   });
 
   it('opens a discipline from Boletim without repeating the trimester after its title', async () => {
@@ -73,7 +78,7 @@ describe('student portal grade workspace', () => {
       notDone: true,
       mark: { kind: 'absent' },
     };
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={data} />);
     await userEvent
       .setup()
       .click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
@@ -94,6 +99,28 @@ describe('student portal grade workspace', () => {
     ).toHaveLength(1);
     // Missing evidence stays neutral; it is never promoted to Não fez.
     expect(within(partials).getByLabelText('Ainda não lançado')).toBeTruthy();
+  });
+
+  it('reads Brilhante in the trimester head from 90% exactly, the same rule as the seal', async () => {
+    for (const [value, brilliant] of [
+      [27, true],
+      [26.99, false],
+    ] as const) {
+      const data = gradesFixtureV1(false);
+      const first = data.subjects.find((subject) => subject.order === 1)!;
+      first.periods.find((p) => p.period === 'T1')!.final = score(value, 30, true);
+      render(<StudentPortalWorkspaceV1 data={data} />);
+      await userEvent
+        .setup()
+        .click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
+      const head = document.querySelector('.pa-score-head')!;
+      expect(head.classList.contains('pa-score-head--brilliant')).toBe(brilliant);
+      expect(head.querySelector('.pa-score-head-status')?.textContent).toContain(
+        brilliant ? 'Brilhante' : 'Excelente',
+      );
+      cleanup();
+      window.history.replaceState(null, '', window.location.href);
+    }
   });
 
   it('tags each activity in four bands around the server minimum', async () => {
@@ -127,7 +154,7 @@ describe('student portal grade workspace', () => {
       band(900102, 'Faixa 79', 3.95, 5, true), // 79%: Foi bem
       band(900103, 'Faixa 80', 4, 5, true), // exactly 80%: Excelente
     );
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={data} />);
     await userEvent
       .setup()
       .click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
@@ -166,7 +193,7 @@ describe('student portal grade workspace', () => {
         mark: { kind: 'absent' },
       },
     );
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={data} />);
     await userEvent
       .setup()
       .click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
@@ -184,7 +211,7 @@ describe('student portal grade workspace', () => {
     const [first] = [...data.subjects].sort((a, b) => a.order - b.order) as [
       (typeof data.subjects)[number],
     ];
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={data} />);
     await userEvent
       .setup()
       .click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
@@ -233,7 +260,7 @@ describe('student portal grade workspace', () => {
       (typeof data.subjects)[number],
     ];
     const user = userEvent.setup();
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={data} />);
     await user.click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
     const periods = screen.getByRole('tablist', { name: 'Períodos de ' + first.label });
     const slid = () => document.querySelector('.pa-period-tabs [role="tabpanel"].pa-slide-in');
@@ -258,7 +285,7 @@ describe('student portal grade workspace', () => {
         { period: 'T1', final: { kind: 'score', value: 20, maximum: 30, meetsMinimum: true } },
         { period: 'T2', final: { kind: 'score', value: 21, maximum: 30, meetsMinimum: true } },
       ];
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={data} />);
     const selectedPeriod = () =>
       within(screen.getByRole('tablist', { name: 'Período das notas' }))
         .getAllByRole('tab')
@@ -289,7 +316,7 @@ describe('student portal grade workspace', () => {
         { period: 'T1', final: { kind: 'score', value: 20, maximum: 30, meetsMinimum: true } },
         { period: 'T2', final: { kind: 'score', value: 21, maximum: 30, meetsMinimum: true } },
       ];
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={data} />);
     const row = () => screen.getAllByRole('option')[0]!;
     fireEvent.touchStart(row(), { touches: [{ clientX: 260, clientY: 300 }] });
     fireEvent.touchMove(row(), { touches: [{ clientX: 100, clientY: 302 }] });
@@ -310,7 +337,7 @@ describe('student portal grade workspace', () => {
       ];
     }
     const [first, second] = subjects as [(typeof subjects)[number], (typeof subjects)[number]];
-    const view = render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    const view = render(<StudentPortalWorkspaceV1 data={data} />);
     const user = userEvent.setup();
     const selected = (name: string) =>
       within(screen.getByRole('tablist', { name }))
@@ -334,7 +361,7 @@ describe('student portal grade workspace', () => {
     // A reload restores the same place from the history entry.
     await user.click(screen.getByRole('option', { name: new RegExp(second.label, 'u') }));
     view.unmount();
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={data} />);
     await act(async () => {});
     expect(selected('Períodos de ' + second.label)).toContain('2º Trimestre');
   });
@@ -351,7 +378,7 @@ describe('student portal grade workspace', () => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => 40);
     const data = gradesFixtureV1(true);
     const first = data.subjects.find((subject) => subject.order === 1)!;
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={data} />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
 
@@ -382,7 +409,7 @@ describe('student portal grade workspace', () => {
       { period: 'T3', final: scoreOf(26, 40) },
       { period: 'REC1', final: { kind: 'recovery-pending' } },
     ];
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={data} />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
     const periods = screen.getByRole('tablist', { name: 'Períodos de ' + first.label });
@@ -401,7 +428,7 @@ describe('student portal grade workspace', () => {
   it('omits the breakdown when the admin withholds partials, but says so when none exist', async () => {
     const data = gradesFixtureV1(false); // no `partials` key: showPartials off
     const first = data.subjects.find((subject) => subject.order === 1)!;
-    const { unmount } = render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    const { unmount } = render(<StudentPortalWorkspaceV1 data={data} />);
     await userEvent
       .setup()
       .click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
@@ -411,7 +438,7 @@ describe('student portal grade workspace', () => {
     window.history.replaceState(null, '', window.location.href);
 
     first.periods.find((p) => p.period === 'T1')!.partials = [];
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={data} />);
     await userEvent
       .setup()
       .click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
@@ -441,18 +468,18 @@ describe('student portal grade workspace', () => {
     const withoutRecovery = gradesFixtureV1(false);
     for (const subject of withoutRecovery.subjects)
       subject.periods = subject.periods.filter((period) => !period.period.startsWith('REC'));
-    render(<StudentPortalWorkspaceV1 data={withoutRecovery} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={withoutRecovery} />);
     expect(screen.queryByRole('tab', { name: 'Recuperação' })).toBeNull();
   });
 
   it('shows the final result only when the server sends a released outcome', () => {
     const data = gradesFixtureV1(false);
-    const { unmount } = render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    const { unmount } = render(<StudentPortalWorkspaceV1 data={data} />);
     expect(screen.queryByText(/Resultado final/u)).toBeNull();
     unmount();
 
     data.profile.result = 'failed-attendance';
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={data} />);
     expect(screen.getByText('Resultado final 2026')).toBeTruthy();
     expect(screen.getByText('Reprovado por falta')).toBeTruthy();
   });
@@ -463,7 +490,7 @@ describe('student portal grade workspace', () => {
     data.profile.annualSituation = 'in-recovery';
     first!.annualSituation = 'recovery-pending';
     second!.annualSituation = 'recovery-pending';
-    const { unmount } = render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    const { unmount } = render(<StudentPortalWorkspaceV1 data={data} />);
     expect(screen.getByText('Situação 2026')).toBeTruthy();
     expect(screen.getByText(`Recuperação em ${first!.label}, ${second!.label}`)).toBeTruthy();
     expect(screen.getAllByText('Em recuperação').length).toBeGreaterThanOrEqual(3);
@@ -473,7 +500,7 @@ describe('student portal grade workspace', () => {
     data.profile.annualSituation = 'approved-after-recovery';
     first!.annualSituation = 'approved-after-recovery';
     delete second!.annualSituation;
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={data} />);
     expect(screen.getByText('Resultado final 2026')).toBeTruthy();
     expect(screen.getAllByText('Aprovado pela recuperação')).toHaveLength(2);
   });
@@ -489,7 +516,7 @@ describe('student portal grade workspace', () => {
       { period: 'T2', final: scoreOf(17.3, 30) },
       { period: 'T3', final: { kind: 'absent' } },
     ];
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={data} />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
     const periods = screen.getByRole('tablist', { name: 'Períodos de ' + first.label });
@@ -508,7 +535,7 @@ describe('student portal grade workspace', () => {
     const data = gradesFixtureV1(false);
     const first = data.subjects.find((subject) => subject.order === 1)!;
     first.label = 'GEOGRAFIA';
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={data} />);
     const list = screen.getByRole('listbox', { name: 'Disciplinas publicadas' });
     expect(list.querySelector('.pa-subject-icon--animated')).toBeNull();
 
@@ -580,20 +607,16 @@ describe('Relatório do trimestre summary on the Boletim', () => {
   };
 
   it('shows a trimester summary only on its own tab', async () => {
-    const data = { ...withT2(), closingSummary: summary('T2') };
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    const data = { ...withT2(), closingSummaries: [summary('T2')] };
+    render(<StudentPortalWorkspaceV1 data={data} />);
     expect(screen.queryByText(/Relatório do 2º trimestre/u)).toBeNull();
     await userEvent.setup().click(screen.getByRole('tab', { name: /^2º Trimestre/u }));
     expect(await screen.findByText(/Relatório do 2º trimestre/u)).toBeTruthy();
   });
 
   it('uses the per-trimester summaries when the server sends them', async () => {
-    const data = {
-      ...withT2(),
-      closingSummary: summary('T2'),
-      closingSummaries: [summary('T1'), summary('T2')],
-    };
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    const data = { ...withT2(), closingSummaries: [summary('T1'), summary('T2')] };
+    render(<StudentPortalWorkspaceV1 data={data} />);
     expect(screen.getByText(/Relatório do 1º trimestre/u)).toBeTruthy();
     expect(screen.queryByText(/Relatório do 2º trimestre/u)).toBeNull();
   });
@@ -601,15 +624,10 @@ describe('Relatório do trimestre summary on the Boletim', () => {
   it('shows "Novo" on the summary of the trimester tab just opened, not the first one read', async () => {
     globalThis.localStorage.clear();
     // The 1º trimestre summary was already seen on this browser; the 2º one has just come out.
-    render(
-      <StudentPortalWorkspaceV1
-        data={{ ...withT2(), closingSummaries: [summary('T1')] }}
-        profile={null}
-      />,
-    );
+    render(<StudentPortalWorkspaceV1 data={{ ...withT2(), closingSummaries: [summary('T1')] }} />);
     cleanup();
     const data = { ...withT2(), closingSummaries: [summary('T1'), summary('T2')] };
-    render(<StudentPortalWorkspaceV1 data={data} profile={null} />);
+    render(<StudentPortalWorkspaceV1 data={data} />);
     const first = screen.getByRole('region', { name: /Relatório do 1º trimestre/u });
     expect(within(first).queryByText('Novo')).toBeNull();
     await userEvent.setup().click(screen.getByRole('tab', { name: /^2º Trimestre/u }));

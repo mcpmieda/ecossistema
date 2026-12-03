@@ -8,7 +8,7 @@ import {
   customizationsResponseV1,
   type PublicationContextItemV1,
 } from '../../../../shared/student-portal-contracts/customizations-v1';
-import { initialPolicyDefaultsV1 } from '../../../../server/student-portal/policies/defaults-v1';
+import { initialPolicyDefaultsV1 } from '../../policies/policy-defaults-fixture';
 import type { PortalFetchV1 } from '../../../../src/features/student-portal/shared/transport-v1';
 import {
   accountFixtureV1,
@@ -41,7 +41,7 @@ export function customizationsUiFixture827(count = 1) {
     identity: 'synthetic-customizations-827',
     write: true,
     denied: false,
-    reject: null as null | 'network' | 'conflict',
+    reject: null as null | 'conflict',
   };
   const queries: (AdminReadQueryV2 | AdminQueryV1)[] = [];
   const commands: AdminCommandV1[] = [];
@@ -94,7 +94,22 @@ export function customizationsUiFixture827(count = 1) {
       updatedAt: at,
     };
   }
+  const catalog = {
+    contractVersion: 2,
+    state: 'ready',
+    operation: 'search',
+    context: { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 },
+    items: [
+      {
+        entity: { kind: 'class-group', id: 753001, label: 'SYNTHETIC CLASS A' },
+        description: null,
+      },
+    ],
+    nextOffset: null,
+  };
   const fetcher: PortalFetchV1 = async (path, init) => {
+    // The class catalog is the Gradebook's own HTTP boundary, read through the same fetcher.
+    if (path === '/api/gradebook/operational-workspace') return accountJsonV1(catalog);
     if (path === '/api/me')
       return accountJsonV1({
         authenticated: true,
@@ -118,7 +133,6 @@ export function customizationsUiFixture827(count = 1) {
     if ('expectedVersion' in input) {
       commands.push(input);
       bodies.push(String(init.body));
-      if (state.reject === 'network') throw new TypeError('SYNTHETIC response lost');
       if (state.reject === 'conflict') return accountJsonV1({ ...meta, state: 'conflict' }, 409);
       if (input.operation === 'publication-inherit') {
         if (input.scope.kind === 'account') state.individual = false;
@@ -249,18 +263,5 @@ export function customizationsUiFixture827(count = 1) {
       });
     throw new Error('Unexpected synthetic customization query: ' + input.operation);
   };
-  const catalog = {
-    contractVersion: 2,
-    state: 'ready',
-    operation: 'search',
-    context: { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 },
-    items: [
-      {
-        entity: { kind: 'class-group', id: 753001, label: 'SYNTHETIC CLASS A' },
-        description: null,
-      },
-    ],
-    nextOffset: null,
-  };
-  return { state, fetcher, catalog, accounts, queries, commands, bodies, row };
+  return { state, fetcher, accounts, queries, commands, bodies, row };
 }

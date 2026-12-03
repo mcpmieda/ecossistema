@@ -1,3 +1,4 @@
+import { sha256HexV1 } from '../../../shared/sha256-hex-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../../shared/school-time-zone-v1';
 import type { GradebookPostgresTransactionV1 } from '../../gradebook/persistence/postgres/postgres-database-v1';
 import { lockResetWriterV1 } from '../../student-portal/integration/year-reset/writer-v1';
@@ -33,12 +34,7 @@ function stableV1(input: unknown): string {
       .join(',')}}`;
   return JSON.stringify(input);
 }
-export async function digestV1(input: unknown): Promise<string> {
-  const bytes = new Uint8Array(
-    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(stableV1(input))),
-  );
-  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
+export const digestV1 = (input: unknown) => sha256HexV1(stableV1(input));
 /** Text of a database scalar. A driver object never reaches a comparison as "[object Object]". */
 export function scalarTextV1(v: unknown): string {
   if (typeof v === 'string') return v;
@@ -72,7 +68,8 @@ export async function contextV1(
       [year],
     );
     const revision = await academicRevisionV1(tx, year);
-    // A Relação/account/reset write also invalidates list cursors and decisions prepared from an old screen.
+    // A Relação or account write (not a Frequência/diagnostics one) also invalidates list cursors and
+    // decisions prepared from an old screen.
     await tx.executeNative(
       `UPDATE gradebook.student_reconciliation_scope_v1 SET
       revision=revision+CASE WHEN academic_revision IS NOT NULL AND academic_revision<>$2 THEN 1 ELSE 0 END,
@@ -133,7 +130,16 @@ export async function academicRevisionV1(tx: TxV1, year: number): Promise<string
   );
   return r ? String(r.revision) : 'absent';
 }
-export async function advanceV1(tx: TxV1, year: number, publish = false): Promise<void> {
+/** What a write changes in the Portal: nothing, every student of the year, or these students
+ * (academic ids). */
+export type PublishScopeV1 = false | 'all' | readonly number[];
+export async function advanceV1(
+  tx: TxV1,
+  year: number,
+  publish: PublishScopeV1 = false,
+): Promise<void> {
+  // An empty list would read as an unknown scope (every student prepared again): no student changed.
+  const scope = typeof publish === 'object' && !publish.length ? false : publish;
   await tx.executeNative(
     `UPDATE gradebook.student_reconciliation_scope_v1 SET revision=revision+1 WHERE academic_year=$1`,
     [year],
@@ -142,13 +148,33 @@ export async function advanceV1(tx: TxV1, year: number, publish = false): Promis
   // Preparing a batch only invalidates reset previews; it cannot publish proposed personal data.
   await tx.query(
     `SELECT student_portal.record_gradebook_change_v1($1::uuid,$2::smallint,$3,$4::integer::boolean,
-      CASE WHEN $4::integer=1 THEN ARRAY(SELECT id FROM gradebook.aluno WHERE ano=$2) ELSE ARRAY[]::integer[] END,statement_timestamp())`,
-    [crypto.randomUUID(), year, publish ? 'relation' : 'audit-treatment', publish ? 1 : 0],
+      CASE WHEN $4::integer=0 THEN ARRAY[]::integer[] WHEN $5::text IS NULL THEN ARRAY(SELECT id FROM gradebook.aluno WHERE ano=$2)
+        ELSE ARRAY(SELECT DISTINCT value::integer FROM jsonb_array_elements_text($5::text::jsonb)) END,statement_timestamp())`,
+    [
+      crypto.randomUUID(),
+      year,
+      scope ? 'relation' : 'audit-treatment',
+      scope ? 1 : 0,
+      typeof scope === 'object' ? JSON.stringify(scope) : null,
+    ],
   );
   await tx.executeNative(
     `UPDATE gradebook.student_reconciliation_scope_v1 SET academic_revision=$2 WHERE academic_year=$1`,
     [year, await academicRevisionV1(tx, year)],
   );
+}
+/** The academic ids of these students in the year: what a decision about them publishes. */
+export async function studentIdsV1(
+  tx: TxV1,
+  year: number,
+  uids: readonly string[],
+): Promise<number[]> {
+  if (!uids.length) return [];
+  const rows = await tx.query(
+    `SELECT id FROM gradebook.aluno WHERE ano=$1 AND student_uid IN (SELECT value::uuid FROM jsonb_array_elements_text($2::text::jsonb))`,
+    [year, JSON.stringify(uids)],
+  );
+  return rows.map((r) => Number(r.id));
 }
 function normalizedDbRowV1(r: DbRowV1): NormalizedReportRowV1 {
   return {
@@ -195,7 +221,7 @@ export async function loadDomainV1(tx: TxV1, year: number) {
     }));
   const observations = await tx.query(
     `SELECT o.*,o.birth_date::text,o.enrolled_at::text,o.transferred_at::text,
-    c.label AS class_label,c.class_key,c.stage,c.gradebook_class_id,r.current_observation_id::text,r.review_required AS source_review,r.smecel_only,
+    c.label AS class_label,c.class_key,c.stage,c.gradebook_class_id,r.current_observation_id::text,r.last_batch_id::text,r.review_required AS source_review,r.smecel_only,
     l.student_uid::text,l.review_required AS link_review,(p.observation_id=o.id AND NOT p.review_required) AS profile_selected FROM gradebook.student_source_observation_v1 o
     JOIN gradebook.student_report_class_v1 c ON c.id=o.report_class_id
     JOIN gradebook.student_source_record_v1 r ON r.id=o.source_id

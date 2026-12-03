@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import {
   frequencyScheduleV2,
   type FrequencyStatusV2,
@@ -8,7 +8,6 @@ import {
 import { FrequencyPanelV2 } from '../../src/features/gradebook/import/frequency-panel-v2';
 import type { FrequencyAdminClientV2 } from '../../src/features/gradebook/import/frequency-client-v2';
 import { FrequencyClientErrorV2 } from '../../src/features/student-portal/frequency/client-v2';
-import { setupOperationsDomV1 } from '../student-portal/ui/overview/dom-v1';
 
 const deviceId = '11111111-1111-4111-8111-111111111111';
 const conflictId = '22222222-2222-4222-8222-222222222222';
@@ -63,7 +62,6 @@ function fixture(): FrequencyStatusV2 {
     failures: [],
   };
 }
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

@@ -17,7 +17,6 @@ import {
   AUTH_COOKIE,
   SESSION_COOKIE,
   requireAuth,
-  AuthenticationError,
   createApplicationSession,
   readSession,
   reconfigureApplicationSession,
@@ -29,6 +28,7 @@ import {
   DEFAULT_SESSION_DURATION_HOURS,
   isSessionDurationHours,
   readSessionDurationPreference,
+  SESSION_DURATION_OPTIONS_HOURS,
 } from '../server/auth/session-policy';
 import {
   authorizationUrl,
@@ -38,14 +38,16 @@ import {
 } from '../server/auth/oidc';
 import { clearCookie, readCookie, secureCookie } from '../server/auth/cookies';
 import { seal, unseal } from '../server/auth/sealed';
-import { rolesForGroups, AuthorizationError } from '../server/auth/roles';
+import { rolesForGroups } from '../server/auth/roles';
 import { capabilitiesForSession, requireCapability } from '../server/auth/capabilities';
 import {
   enforceOfficialOrigin,
   enforceWriteOrigin,
   HttpError,
+  readBoundedJson,
   withSecurityHeaders,
 } from '../server/http/security';
+import { requestErrorStatusV1 } from '../server/http/request-error-v1';
 import { handleCouncilWorkspaceRequestV1 } from '../server/gradebook/http/council-routes-v1';
 import { handleOperationalWorkspaceRequestV1 } from '../server/gradebook/http/operational-workspace-routes-v1';
 import { handlePerformanceRequestV1 } from '../server/gradebook/http/performance-routes-v1';
@@ -78,6 +80,7 @@ type AuthFailureCategory =
   | 'institutional_role_missing';
 
 const MAX_AUTH_TRANSACTIONS = 4;
+const LONGEST_SESSION_SECONDS_V1 = Math.max(...SESSION_DURATION_OPTIONS_HOURS) * 60 * 60;
 
 function sessionPolicyPayload(
   session: Awaited<ReturnType<typeof requireAuth>>,
@@ -122,11 +125,8 @@ async function readAuthTransactions(
   if (!authCookie) return [];
   const value = await unseal<unknown>(authCookie, secret, 'admin-auth');
   if (!value || typeof value !== 'object') return [];
-  const candidate = value as { transactions?: unknown };
-  if (Array.isArray(candidate.transactions)) {
-    return candidate.transactions.filter(isStoredAuthTransaction);
-  }
-  return isStoredAuthTransaction(value) ? [value] : [];
+  const { transactions } = value as { transactions?: unknown };
+  return Array.isArray(transactions) ? transactions.filter(isStoredAuthTransaction) : [];
 }
 
 async function temporaryAuthCookie(
@@ -217,26 +217,16 @@ async function serveAuthLoginV1(request: Request, env: ValidEnvV1): Promise<Resp
   method(request, ['GET']);
   const transaction = await newAuthTransaction();
   const existing = await readAuthTransactions(request, env.SESSION_SECRET);
-  const cookie = await seal(
-    {
-      transactions: [
-        ...existing.filter((item) => item.exp > Math.floor(Date.now() / 1000)),
-        {
-          state: transaction.state,
-          nonce: transaction.nonce,
-          verifier: transaction.verifier,
-          exp: transaction.exp,
-        },
-      ].slice(-MAX_AUTH_TRANSACTIONS),
-    } satisfies AuthTransactionEnvelope,
-    env.SESSION_SECRET,
-    'admin-auth',
-  );
+  const { state, nonce, verifier, exp } = transaction;
   return new Response(null, {
     status: 302,
     headers: {
       Location: authorizationUrl(env, transaction),
-      'Set-Cookie': secureCookie(AUTH_COOKIE, cookie, { maxAge: 600 }),
+      // The new transaction is live, so this is always the sealed cookie, never a clear one.
+      'Set-Cookie': await temporaryAuthCookie(
+        [...existing, { state, nonce, verifier, exp }],
+        env.SESSION_SECRET,
+      ),
     },
   });
 }
@@ -271,7 +261,7 @@ async function serveAuthCallbackV1(
       authCookie: remainingAuthCookie,
     });
   }
-  if (!code || !state || !transaction || transaction.exp <= now || state !== transaction.state) {
+  if (!code || !transaction || transaction.exp <= now) {
     return authFailureResponse({
       env,
       correlationId,
@@ -359,9 +349,16 @@ async function serveAuthCallbackV1(
 async function serveAuthLogoutV1(request: Request, env: ValidEnvV1): Promise<Response> {
   method(request, ['POST']);
   enforceWriteOrigin(request, env);
-  // The session ends on the server too: a copy of this cookie stops working.
+  // The session ends on the server too: a copy of this cookie stops working. A copy sealed before
+  // the length changed keeps the sid with a later exp, but none outlives the longest length.
   const session = await readSession(request, env).catch(() => null);
-  if (session?.sid) await revokeSessionV1(env, session.sid, session.exp);
+  if (session?.sid) {
+    const lastExp =
+      session.authenticatedAt === undefined
+        ? session.exp
+        : Math.max(session.exp, session.authenticatedAt + LONGEST_SESSION_SECONDS_V1);
+    await revokeSessionV1(env, session.sid, lastExp);
+  }
   const headers = new Headers({ Location: env.OFFICIAL_ORIGIN });
   headers.append('Set-Cookie', clearCookie(SESSION_COOKIE));
   headers.append('Set-Cookie', clearCookie(AUTH_COOKIE));
@@ -398,7 +395,7 @@ async function serveSessionSettingsV1(
 
   enforceWriteOrigin(request, env);
   requireCapability(capabilities, 'platform.settings.write');
-  const input = (await request.json().catch(() => null)) as { durationHours?: unknown } | null;
+  const input = (await readBoundedJson(request, 256)) as { durationHours?: unknown } | null;
   if (
     !isSessionDurationHours(input?.durationHours) ||
     !sessionDurationOptionsFor(currentSession.roles, currentSession.areas).includes(
@@ -541,12 +538,7 @@ export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {
       pathname.startsWith('/frequency-collector/');
     return withSecurityHeaders(await route(context as Context, correlationId), noStore);
   } catch (error) {
-    const status =
-      error instanceof HttpError ||
-      error instanceof AuthenticationError ||
-      error instanceof AuthorizationError
-        ? error.status
-        : 500;
+    const status = requestErrorStatusV1(error, 500);
     if (status >= 500) {
       console.error(
         JSON.stringify({

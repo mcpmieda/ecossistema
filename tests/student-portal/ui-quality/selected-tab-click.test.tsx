@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClassTabsV1 } from '../../../src/shared/ui/class-tabs-v1';
-import { setupOperationsDomV1 } from '../ui/overview/dom-v1';
 
-beforeEach(setupOperationsDomV1);
 afterEach(cleanup);
 
 describe('a click on the tab already chosen', () => {

@@ -2,6 +2,7 @@ import { performanceResultCountsV2 } from '../../../../shared/gradebook-contract
 import {
   resolveSimplifiedTermV1,
   resolveSimplifiedComponentRecoveryV1,
+  SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1,
   SIMPLIFIED_TERM_MAXIMUM_MILLI_V1,
   type SimplifiedAcademicTermV1,
   type SimplifiedInstrumentFactV1,
@@ -53,7 +54,6 @@ export function performanceRecoveryCellIsRelevantV2(cell: PerformanceCellV2): bo
 }
 
 const TERMS = [1, 2, 3] as const;
-const ANNUAL_MAXIMUM = TERMS.reduce((sum, term) => sum + SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term], 0);
 
 /** No academic formula here: incomplete structural definitions remain unavailable. */
 export function projectPerformanceFactsV2(
@@ -86,24 +86,6 @@ export function projectPerformanceFactsV2(
 
 type TermOutcomeV2 = PerformanceProjectionV2['terms'][number];
 type CellResultV2 = { state: PerformanceCellV2['state']; valueMilli: number | null };
-
-/** The warnings shown with a cell: of its term (or all terms), plus the recovery's in that mode. */
-function cellWarningsV2(
-  projection: PerformanceProjectionV2,
-  period: PerformancePeriodV2,
-  mode: PerformanceModeV2,
-  term: TermOutcomeV2 | null,
-) {
-  const recovery = projection.recovery;
-  return [
-    ...(period === 'annual'
-      ? projection.terms.flatMap((value) => value?.warnings ?? [])
-      : (term?.warnings ?? [])),
-    ...(mode === 'recovery'
-      ? (recovery?.warnings.filter((value) => period === 'annual' || value.term === period) ?? [])
-      : []),
-  ];
-}
 
 /** The source's own result to compare with: U for the annual recovery, AM for a regular term. */
 function sourceReferenceV2(
@@ -195,18 +177,18 @@ export function performanceCellV2(
   const term = period === 'annual' ? null : (projection.terms[period - 1] ?? null);
   const recovery = projection.recovery;
   const maximumMilli =
-    period === 'annual' ? ANNUAL_MAXIMUM : SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[period];
+    period === 'annual'
+      ? SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1
+      : SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[period];
   const applicable =
     period === 'annual'
       ? (recovery?.recoveryRequired ?? null)
       : (recovery?.recoveryTerms[period].applicable ?? null);
-  const warnings = cellWarningsV2(projection, period, mode, term);
   const base = {
     offerId: projection.offerId,
     maximumMilli,
     sourceReferenceMilli: sourceReferenceV2(projection, period, mode),
     recoveryApplicable: applicable,
-    warningCodes: [...new Set(warnings.map((value) => value.code))],
   };
   const { state, valueMilli } =
     mode === 'regular'

@@ -6,7 +6,6 @@ import {
   installResetSchemaFixtureV1,
   installReconciliationSchemaFixtureV1,
 } from '../student-portal/year-reset/schema-fixture';
-import { resolveStudentIdentitiesV1 } from './resolve-student-identity-helper';
 import { createGradebookImportService } from '../../server/gradebook/application/import/import-service';
 import {
   createGradebookPostgresDatabaseFromSqlV1,
@@ -26,7 +25,6 @@ async function snapshot() {
   const rows = await pg.query(`SELECT jsonb_build_object(
     'students',(SELECT jsonb_agg(to_jsonb(s)-'student_uid' ORDER BY id) FROM gradebook.aluno s),
     'accounts',(SELECT jsonb_agg(to_jsonb(a)-'student_uid' ORDER BY id) FROM student_portal.account a),
-    'photos',(SELECT jsonb_agg(to_jsonb(p) ORDER BY account_id) FROM student_portal.profile_photo p),
     'sessions',(SELECT jsonb_agg(to_jsonb(s) ORDER BY id) FROM student_portal.session s),
     'qr',(SELECT jsonb_agg(to_jsonb(q) ORDER BY credential_id) FROM student_portal.qr_credential q),
     'birth',(SELECT jsonb_agg(to_jsonb(b) ORDER BY account_id) FROM student_portal.account_access_data b)
@@ -70,11 +68,6 @@ beforeAll(async () => {
     INSERT INTO student_portal.account
       (id,academic_year,auth_state,eligibility,closed_at)
       VALUES ('${closedId}',2026,'active','unlinked',statement_timestamp());
-    CREATE TABLE student_portal.profile_photo (
-      account_id uuid PRIMARY KEY REFERENCES student_portal.account(id) ON DELETE RESTRICT,
-      sharepoint_drive_id text NOT NULL, sharepoint_item_id text NOT NULL
-    );
-    INSERT INTO student_portal.profile_photo VALUES ('${accountId}','synthetic-drive','synthetic-item');
     INSERT INTO student_portal.account_access_data (account_id,birth_year,confirmation)
       VALUES ('${accountId}',2010,'unconfirmed-test');
     INSERT INTO student_portal.qr_credential (credential_id,account_id,key_version,state)
@@ -94,7 +87,7 @@ afterAll(async () => {
 });
 
 describe('shared identity migration on the actual private schema', () => {
-  it('adopts existing UUIDs while preserving academic rows, accounts, credentials, sessions and photo references', async () => {
+  it('adopts existing UUIDs while preserving academic rows, accounts, credentials and sessions', async () => {
     expect(await snapshot()).toEqual(before);
     expect(await uidOf(101)).toBe(accountId);
     const closed = await pg.query<{ student_uid: string }>(
@@ -105,21 +98,12 @@ describe('shared identity migration on the actual private schema', () => {
     expect((await pg.query('SELECT id FROM gradebook.student_identity')).rows).toHaveLength(3);
   });
 
-  it('returns the same UID through both authorized lookup paths', async () => {
-    const query = async (sql: string, parameters: readonly (string | number)[]) =>
-      (await pg.query<Record<string, unknown>>(sql, [...parameters])).rows;
-    const fromGradebook = await resolveStudentIdentitiesV1(query, {
-      source: 'gradebook',
-      academicYear: 2026,
-      studentIds: [101],
-    });
-    const fromPortal = await resolveStudentIdentitiesV1(query, {
-      source: 'portal',
-      academicYear: 2026,
-      accountIds: [accountId],
-    });
-    expect(fromGradebook[0]!.studentUid).toBe(fromPortal[0]!.studentUid);
-    expect(fromGradebook[0]!.studentUid).toBe(accountId);
+  it('returns the same UID through the academic student and its Portal account', async () => {
+    const account = await pg.query<{ student_uid: string }>(
+      'SELECT student_uid::text FROM student_portal.account WHERE academic_year=2026 AND id=$1',
+      [accountId],
+    );
+    expect(account.rows[0]!.student_uid).toBe(await uidOf(101));
   });
 
   it('keeps homonyms separate and preserves identity after a name correction or replay', async () => {
@@ -181,11 +165,7 @@ describe('shared identity migration on the actual private schema', () => {
     expect(await uidOf(202)).toBe(other);
   });
 
-  it('preserves the person/account/photo after closing the link and deleting the academic row; reused numbers do not inherit it', async () => {
-    await pg.query(
-      "INSERT INTO student_portal.profile_photo VALUES ($1,'synthetic-drive','synthetic-new-item')",
-      [newAccountId],
-    );
+  it('preserves the person and account after closing the link and deleting the academic row; reused numbers do not inherit it', async () => {
     await expect(pg.exec('DELETE FROM gradebook.aluno WHERE id=110')).rejects.toThrow();
     await pg.query(
       `UPDATE student_portal.account SET gradebook_student_id=NULL,
@@ -195,13 +175,6 @@ describe('shared identity migration on the actual private schema', () => {
     await pg.exec('DELETE FROM gradebook.aluno WHERE id=110');
     expect(
       (await pg.query('SELECT id FROM gradebook.student_identity WHERE id=$1', [newUid])).rows,
-    ).toHaveLength(1);
-    expect(
-      (
-        await pg.query('SELECT account_id FROM student_portal.profile_photo WHERE account_id=$1', [
-          newAccountId,
-        ])
-      ).rows,
     ).toHaveLength(1);
     await pg.exec("INSERT INTO gradebook.aluno (id,ano,nome) VALUES (110,2026,'SYNTHETIC NEW')");
     expect(await uidOf(110)).not.toBe(newUid);

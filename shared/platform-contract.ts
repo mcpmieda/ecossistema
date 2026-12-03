@@ -2,13 +2,12 @@ export const PLATFORM_ROUTES = [
   'operacao',
   'banco-de-notas',
   'painel-do-aluno',
+  'biblioteca',
   'configuracoes',
 ] as const;
 
 export const PLATFORM_CAPABILITIES = [
   'platform.snapshot.read',
-  'platform.health.read',
-  'platform.audit.read',
   'platform.settings.read',
   'platform.settings.write',
   'platform.groups.manage',
@@ -17,6 +16,7 @@ export const PLATFORM_CAPABILITIES = [
   'area.importacao',
   'area.painel-do-aluno',
   'area.saude',
+  'area.biblioteca',
 ] as const;
 
 export type PlatformRoute = (typeof PLATFORM_ROUTES)[number];
@@ -32,11 +32,23 @@ export const ACCESS_AREAS = [
   { id: 'importacao', label: 'Importação', detail: 'Importação, Auditoria e OneDrive' },
   { id: 'painel-do-aluno', label: 'Painel do Aluno', detail: 'Painel do Aluno e Conciliação' },
   { id: 'saude', label: 'Saúde', detail: 'Saúde do sistema' },
+  { id: 'biblioteca', label: 'Biblioteca', detail: 'Acervo, empréstimos e didáticos' },
 ] as const;
 export type AccessArea = (typeof ACCESS_AREAS)[number]['id'];
 export const ACCESS_AREA_IDS: readonly AccessArea[] = ACCESS_AREAS.map((area) => area.id);
 export const areaCapabilityV1 = (area: AccessArea): PlatformCapability => `area.${area}`;
-export type ModuleState = 'ready' | 'planned';
+/**
+ * Who may change data in one of these areas: the administrator, or a person given the area. A
+ * settings reader without write stays read-only. The ADM and the server use this same rule.
+ */
+export const areaWriteAllowedV1 = (
+  capabilities: readonly string[],
+  areas: readonly AccessArea[],
+): boolean =>
+  capabilities.includes('platform.settings.write') ||
+  (areas.some((area) => capabilities.includes(areaCapabilityV1(area))) &&
+    !capabilities.includes('platform.settings.read'));
+export type ModuleState = 'ready';
 
 export type CoreModuleContract = {
   id: string;
@@ -56,14 +68,6 @@ export const STUDENT_PORTAL_MODULE: CoreModuleContract = {
   state: 'ready',
   requiredRole: 'ADMINISTRADOR',
   capabilities: ['area.painel-do-aluno'],
-};
-
-export type PlatformSnapshotContract = {
-  version: string;
-  releaseState: 'production';
-  generatedAt: string;
-  correlationId: string;
-  coreModules: CoreModuleContract[];
 };
 
 function isPlatformRoute(value: string): value is PlatformRoute {

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
-import { PhotoStorageV1 } from '../../server/student-photos/storage-v1';
+import { PhotoStorageV1, readOnlyPhotoStorageV1 } from '../../server/student-photos/storage-v1';
 import { syntheticWebpV1 } from '../student-portal/photos/fixture-v1';
 
 const uid = '10000000-0000-4000-8000-000000000001';
@@ -73,8 +73,11 @@ it('keeps objects private, immutable, verified and guarded through upload, read 
   objects.set(asset.itemId, new Uint8Array(bytes.length).fill(1));
   await expect(storage.read(asset, signal)).rejects.toThrow('student-photo-storage-integrity');
   objects.set(asset.itemId, new Uint8Array(bytes));
-  expect(await storage.remove(asset, signal)).toBe('deleted');
-  expect(await storage.remove(asset, signal)).toBe('already-absent');
+  await storage.remove(asset, signal);
+  expect(objects.has(asset.itemId)).toBe(false);
+  // An already absent file completes the cleanup without another DELETE.
+  await storage.remove(asset, signal);
+  expect(fetcher.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(1);
   expect(authorize).toHaveBeenCalled();
 });
 
@@ -98,6 +101,37 @@ it('does not reach Storage when the current application permission is revoked', 
     }),
   ).rejects.toThrow('revoked');
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+it('confirms a concurrently uploaded object once after its own POST is refused', async () => {
+  let stored: Uint8Array | undefined;
+  const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      // Another request stored the same immutable object first.
+      stored = new Uint8Array(bytes);
+      return new Response(null, { status: 400 });
+    }
+    return stored
+      ? new Response(new Uint8Array(stored).buffer, { status: 200 })
+      : new Response(null, { status: 404 });
+  });
+  const authorize = vi.fn(async () => undefined);
+  const storage = new PhotoStorageV1('k'.repeat(40), authorize, fetcher as unknown as typeof fetch);
+  const asset = await storage.upload({
+    context: { studentUid: uid, actorId },
+    requestId,
+    variant: 'portrait',
+    bytes,
+    metadata,
+    signal,
+  });
+  expect(asset.itemId).toBe(`write/${uid}/${requestId}/portrait-${sha256}.webp`);
+  expect(fetcher.mock.calls.map(([, init]) => init?.method ?? 'GET')).toEqual([
+    'GET',
+    'POST',
+    'GET',
+  ]);
+  expect(authorize).toHaveBeenCalledTimes(4);
 });
 
 it('calls the platform fetch without an object receiver', async () => {
@@ -182,4 +216,45 @@ it('keeps a verified copy in the Worker cache and drops a copy that fails the ch
   );
   await expect(storage.read(asset, signal)).rejects.toThrow('student-photo-storage-integrity');
   expect(store.size).toBe(0);
+});
+
+it('reads through the Worker cache when built by the read-only factory, and refuses writes', async () => {
+  const store = new Map<string, Response>();
+  vi.stubGlobal('caches', {
+    default: {
+      match: vi.fn(async (key: Request) => store.get(key.url)?.clone()),
+      put: vi.fn(async (key: Request, value: Response) => {
+        store.set(key.url, value);
+      }),
+      delete: vi.fn(async (key: Request) => store.delete(key.url)),
+    },
+  });
+  const fetcher = vi.fn(async () => new Response(bytes.slice(), { status: 200 }));
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    const storage = readOnlyPhotoStorageV1('k'.repeat(40), async () => {
+      throw new Error('synthetic-write-refused');
+    });
+    const asset = {
+      ...metadata,
+      driveId: 'student-photos',
+      itemId: `write/${uid}/${requestId}/portrait-${sha256}.webp`,
+      etag: sha256,
+    };
+    expect(await storage.read(asset, signal)).toEqual(bytes);
+    expect(await storage.read(asset, signal)).toEqual(bytes);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await expect(
+      storage.upload({
+        context: { studentUid: uid, actorId },
+        requestId,
+        variant: 'portrait',
+        bytes,
+        metadata,
+        signal,
+      }),
+    ).rejects.toThrow('synthetic-write-refused');
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

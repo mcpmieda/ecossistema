@@ -27,7 +27,7 @@ beforeAll(async () => {
       const url=new URL(request.url);const stub=env.LIVE.get(env.LIVE.idFromName('student:2026'));
       if(url.pathname==='/renew') return Response.json(await stub.renewSecurity(await request.json()));
       if(url.pathname==='/presence') return Response.json(await stub.presence(await request.json()));
-      if(url.pathname==='/publish') return Response.json(await stub.publish(await request.json()));
+      if(url.pathname==='/publish'){await stub.publish(await request.json());return new Response(null,{status:204});}
       return stub.fetch(new Request('https://internal/connect',{headers:{Upgrade:'websocket','x-live-audience':'student',
         'x-live-purpose':'security','x-live-expires-at':new Date(Date.now()+60000).toISOString(),
         ...(url.pathname==='/legacy-socket'?{}:{'x-live-effective-expires-at':'2099-01-01T00:00:00.000Z'}),

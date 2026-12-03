@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { initialPolicyDefaultsV1 } from '../../../server/student-portal/policies/defaults-v1';
+import { initialPolicyDefaultsV1 } from './policy-defaults-fixture';
 import { portalNoticesForPolicyV1 } from '../../../server/student-portal/policies/calendar-v1';
 import { portalStatusResponseV1 } from '../../../shared/student-portal-contracts/notices-v1';
 

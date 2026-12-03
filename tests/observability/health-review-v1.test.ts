@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import {
   buildHealthReviewV1,
@@ -7,6 +8,7 @@ import {
   reviewGuidanceV1,
   reviewTotalsV1,
   reviewWindowV1,
+  type HealthReviewV1,
 } from '../../shared/health-review-v1';
 import { createHealthReviewCacheV1 } from '../../server/student-portal/composition/health-review-v1';
 const NOW = Date.parse('2026-09-22T03:02:00.000Z'),
@@ -18,7 +20,6 @@ const point = (n: number, maintenanceState = 'normal') => ({
   servingEnabled: true,
   credentialsConfigured: true,
   maintenanceState,
-  publicationDue: 0,
   livePending: 0,
   waitingConnections: 0,
   readDurationMs: 10,
@@ -146,4 +147,11 @@ it('coalesces cache reads without restamping time and retries failures without p
   await failed(unavailable);
   await failed(unavailable);
   expect(unavailable).toHaveBeenCalledTimes(2);
+});
+it('does not wait forever on a review read of a cancelled request', async () => {
+  let now = NOW;
+  const cache = createHealthReviewCacheV1(() => now);
+  void cache(() => new Promise<HealthReviewV1>(() => undefined));
+  now += 3_000;
+  expect((await cache(async () => buildHealthReviewV1(at(now), [], []))).generatedAt).toBe(at(now));
 });

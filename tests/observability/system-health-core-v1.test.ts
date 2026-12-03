@@ -28,10 +28,6 @@ const m = (): PortalMaintenanceSampleV1 => ({
   liveOutboxAvailable: true,
   expiredIp: 0,
   expiredAudit: 0,
-  backlog: false,
-  exhausted: false,
-  publicationDue: 0,
-  oldestPublicationDueMs: 0,
   liveBacklog: false,
   livePending: 0,
   liveRetrying: 0,
@@ -60,6 +56,12 @@ const delay = (ms = 8) => new Promise<void>((resolve) => setTimeout(resolve, ms)
 test('closed aggregate contract accepts valid zeros', () => {
   assert.ok(isSystemHealthSnapshotV1(snapshot()));
   assert.ok(isPortalMaintenanceSampleV1(m()));
+});
+test('accepts a sample with or without the four constant legacy queue keys', () => {
+  const legacy = { backlog: false, exhausted: false, publicationDue: 0, oldestPublicationDueMs: 0 };
+  assert.ok(isPortalMaintenanceSampleV1({ ...m(), ...legacy }));
+  assert.equal(isPortalMaintenanceSampleV1({ ...m(), ...legacy, publicationDue: 1002 }), false);
+  assert.equal(isPortalMaintenanceSampleV1({ ...m(), publicationDue: 0 }), false);
 });
 for (const field of ['studentId', 'name', 'cookie', 'sql', 'token', 'rawError', 'ip'])
   test(`rejects unexpected private field ${field}`, () => {
@@ -267,11 +269,13 @@ test('deadline cancels an unfinished response stream', async () => {
 });
 test('controller does not poll until started and coalesces refresh clicks', async () => {
   let calls = 0;
+  let finish = (_: Response) => {};
   const monitor = createHealthMonitorV1({
-    fetcher: async () => {
+    fetcher: () => {
       calls++;
-      await delay(15);
-      return Response.json(snapshot());
+      return new Promise<Response>((resolve) => {
+        finish = resolve;
+      });
     },
   });
   await delay();
@@ -279,7 +283,10 @@ test('controller does not poll until started and coalesces refresh clicks', asyn
   monitor.start();
   void monitor.refresh();
   void monitor.refresh();
-  await delay(35);
+  await delay();
+  assert.equal(calls, 1);
+  finish(Response.json(snapshot()));
+  await delay();
   assert.equal(calls, 1);
   assert.ok(monitor.getState().snapshot);
   monitor.stop();

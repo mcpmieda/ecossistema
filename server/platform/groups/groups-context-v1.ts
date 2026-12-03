@@ -73,15 +73,14 @@ export async function recordV1(
     groupName: string | null;
     target: string | null;
     outcome: 'done' | 'unchanged' | 'failed';
-    correlationId?: string | null;
   },
 ): Promise<void> {
   try {
     await context.store?.record({
+      ...change,
       actorOid: context.session.oid,
       actorName: context.session.name,
-      correlationId: change.correlationId ?? context.correlationId,
-      ...change,
+      correlationId: context.correlationId,
     });
   } catch (error) {
     console.error(
@@ -92,8 +91,4 @@ export async function recordV1(
       }),
     );
   }
-}
-export async function groupNameV1(context: ContextV1, groupId: string, known: string | null) {
-  if (known) return known;
-  return (await context.graph.group(groupId).catch(() => null))?.name ?? null;
 }

@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { buildMaintenancePlan } from '../../scripts/entra/maintenance-plan';
+import {
+  buildMaintenancePlan,
+  EntraMaintenancePlanError,
+} from '../../scripts/entra/maintenance-plan';
 
 const MAINTENANCE_CLIENT_ID = '33333333-3333-4333-8333-333333333333';
 const MAINTENANCE_SP_ID = '44444444-4444-4444-8444-444444444444';
@@ -261,18 +264,19 @@ describe('Entra Maintenance dry-run', () => {
       async () => new Response('provider-secret-MUST-NOT-LEAK', { status: 403 }),
     );
 
-    try {
-      await buildMaintenancePlan({
-        accessToken: TOKEN,
-        maintenanceClientId: MAINTENANCE_CLIENT_ID,
-        webApplicationObjectId: WEB_OBJECT_ID,
-        graphApplicationObjectId: GRAPH_OBJECT_ID,
-        fetcher,
-      });
-      throw new Error('Expected maintenance plan to fail');
-    } catch (error) {
-      expect(String(error)).not.toContain(TOKEN);
-      expect(String(error)).not.toContain('MUST-NOT-LEAK');
-    }
+    const error = await buildMaintenancePlan({
+      accessToken: TOKEN,
+      maintenanceClientId: MAINTENANCE_CLIENT_ID,
+      webApplicationObjectId: WEB_OBJECT_ID,
+      graphApplicationObjectId: GRAPH_OBJECT_ID,
+      fetcher,
+    }).then(
+      () => null,
+      (cause: unknown) => cause,
+    );
+    expect(error).toBeInstanceOf(EntraMaintenancePlanError);
+    expect(error).toMatchObject({ status: 403 });
+    expect(String(error)).not.toContain(TOKEN);
+    expect(String(error)).not.toContain('MUST-NOT-LEAK');
   });
 });

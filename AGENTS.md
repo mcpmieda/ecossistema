@@ -4,7 +4,7 @@ Este repositório deve permanecer simples, funcional e rastreável. A prioridade
 
 ## Revisão automática
 
-CodeRabbit (`@coderabbitai review` quando a revisão acrescentar valor) e SonarQube Cloud (Quality Gate) revisam os PRs. Uma falha do Quality Gate deve ser resolvida antes do merge. Nenhum dos dois substitui o CI nem concede autoridade de merge, deploy, segurança, dados ou infraestrutura.
+CodeRabbit (`@coderabbitai review` quando a revisão acrescentar valor) e SonarQube Cloud (Quality Gate) revisam os PRs. Uma falha do Quality Gate deve ser resolvida antes do merge. Mesmo com o Quality Gate aprovado, confira no head final os apontamentos novos do Sonar na PR (`https://sonarcloud.io/api/issues/search?componentKeys=mcpmieda_ecossistema-escola&pullRequest=<número>&resolved=false`) e resolva cada um antes do merge, ou registre na PR por que não se aplica. Nenhum dos dois substitui o CI nem concede autoridade de merge, deploy, segurança, dados ou infraestrutura.
 
 ## Operador Cloudflare read-only
 
@@ -20,7 +20,7 @@ Existe um operador Cloudflare via GitHub Actions para diagnóstico sanitizado se
 - Em cada issue `[BN]`, a documentação canônica é a autoridade.
 - Integre e publique entregas concluídas do escopo aprovado sem pedir nova confirmação por PR: autorização contínua de 10/09/2026, #182 comentário `5618750384`, BN-DEC-023. Antes do merge, revise o diff e confirme `npm run verify`/CI no head final; use SHA esperado e o workflow oficial de deploy. Todo PR integrado à `main` deve usar **merge commit**; `squash` e `rebase` são incompatíveis com a proveniência produtiva que exige dois pais. Não contorne checks, conflitos ou bloqueadores e não habilite merge incondicional.
 - Nunca inclua nomes, notas, arquivos ou outros dados reais de estudantes em código, fixtures, issues, commits, logs ou screenshots. O repositório é público.
-- Política de segurança (CSP) nos quatro lugares — `workers/student-portal/edge/[[path]].ts`, `workers/student-portal/build-edge.mjs` (`ASSET_CSP_V1`, assets do Portal), `public/_headers` e `server/http/security.ts` — usa `style-src 'self'` mais a hash sha256 do único `<style>` que o React Aria injeta; nunca `unsafe-inline`. Estilos e scripts embutidos são bloqueados em produção (o preview local não aplica CSP): quando uma biblioteca injeta `<style>` (ex.: `input-otp`), copie as regras para o CSS do próprio módulo. Se atualizar o `react-aria` ou mexer em `style-src`, o teste `tests/frontend-security/react-aria-style-csp.test.ts` indica a hash nova.
+- Política de segurança (CSP) nos cinco lugares — `workers/student-portal/edge/[[path]].ts`, `workers/student-portal/build-edge.mjs` (`ASSET_CSP_V1`, assets do Portal), `public/_headers`, `server/http/security.ts` e `shared/public-demo-control-v1.ts` (`PUBLIC_DEMO_SECURITY_HEADERS_V1`, demo pública) — usa `style-src 'self'` mais a hash sha256 do único `<style>` que o React Aria injeta; nunca `unsafe-inline`. Estilos e scripts embutidos são bloqueados em produção (o preview local não aplica CSP): quando uma biblioteca injeta `<style>` (ex.: `input-otp`), copie as regras para o CSS do próprio módulo. Se atualizar o `react-aria` ou mexer em `style-src`, o teste `tests/frontend-security/react-aria-style-csp.test.ts` indica a hash nova.
 - Antes de integrar, confirme que a `main` não avançou depois do CI do seu PR. Se outro PR entrou (inclusive de outra sessão trabalhando em paralelo), traga a `main` para a sua branch e espere o CI verde de novo: o deploy de produção recusa qualquer árvore que os gates do PR não testaram ("Validated tree does not match production tree") e nada é publicado. Integre um PR por vez.
 - Nos apps do navegador (ADM e Portal), `canvas.toBlob`/`OffscreenCanvas.convertToBlob` em **PNG ou JPEG** entrega o resultado com ~1 s de atraso mesmo com a página ociosa (medido em 26/09/2026; WebP não é afetado). Em laços (lotes de cartões, páginas de PDF) isso vira dezenas de segundos: codifique com `canvas.toDataURL` síncrono, como em `src/features/student-portal-admin/credentials/canvas-encode-v1.ts`.
 - Durante o trabalho bastam testes direcionados ao escopo; `npm run verify`/CI no head final é obrigatório antes de declarar a entrega pronta. Registre o SHA e o ambiente da execução; CI não é teste manual de produção.
@@ -63,7 +63,7 @@ Regras obrigatórias:
 - O Banco usa o mesmo shell, identidade, autorização, pesquisa e publicação do Centro.
 - A Relação do ano é o cadastro mestre; planilhas dos professores são fonte de lançamentos. A reconstrução #613 e seus comentários finais governam o modelo relacional, não o antigo schema streams/versions.
 - Não exigir planilha técnica padronizada. O importador reconhece os arquivos reais existentes.
-- O importador está homologado: transporte externo V9 e serviço interno único `server/gradebook/application/import/import-service.ts` (que uniu as antigas camadas V10/V11 sobre o escritor `relational-import-writer.ts`). Não o substituir pelo legado arquivado.
+- O importador está homologado: transporte externo V9 e serviço interno único `server/gradebook/application/import/import-service.ts` (que uniu as antigas camadas V10/V11 sobre o escritor `relational-import-writer.ts`). Não o substituir pelos importadores retirados.
 - PostgreSQL/Supabase via Hyperdrive `PROD_DB` é a persistência oficial. Um nome `d1-*` não prova uso físico do D1: verificar rota, composição e SQL antes de retirar código.
 - Uma regra acadêmica existe em um único núcleo. Interface, Desempenho, Conselho, Boletins e Relatórios não criam cálculos concorrentes.
 - Persistência homologada, motor implementado e autoridade acadêmica aceita são estados diferentes. A #347 registra o aceite por consumidor/escopo; não há ativação ou reinterpretação histórica silenciosa.
@@ -76,8 +76,29 @@ Regras obrigatórias:
 
 ## Precedência de decisões
 
-As decisões cronológicas indexadas em `docs/gradebook/DECISIONS.md` são a autoridade do projeto. A primeira decisão oficial permanece quando não existir substituição expressa. BN-DEC-022 consolida substituições aprovadas na #613/#629 e o programa final, sem apagar BN-DEC-001–021. BN-DEC-023 substitui somente a confirmação individual de integração/publicação por autorização contínua condicionada aos gates. `Aprendizados/` e `docs/gradebook/history/` são memória, não autorização operacional atual; decisões antigas continuam valendo apenas pelo índice de `DECISIONS.md`.
+As decisões cronológicas indexadas em `docs/gradebook/DECISIONS.md` são a autoridade do projeto. A primeira decisão oficial permanece quando não existir substituição expressa. BN-DEC-022 consolida substituições aprovadas na #613/#629 e o programa final, sem apagar BN-DEC-001–021. BN-DEC-023 substitui somente a confirmação individual de integração/publicação por autorização contínua condicionada aos gates. O histórico do projeto (relatórios de entrega, provas e versões antigas das regras) fica no Git, nas issues e nas PRs, não na árvore; não é autorização operacional atual, e decisões antigas continuam valendo apenas pelo índice de `DECISIONS.md`.
 
 ## Regra de decisão técnica
 
 Quando houver duas soluções válidas, escolha a que preserve os contratos oficiais com menos duplicação, menos serviços, menos automação permanente e menor impacto no repositório. Não recrie tabelas antigas para fazer uma tela passar; registre e resolva a lacuna mínima de contrato/persistência.
+
+## Código mínimo (escada de simplicidade)
+
+Adaptado das regras do Ponytail (`DietrichGebert/ponytail`, licença MIT). Vale para toda mudança, junto com as regras acima; não reduz o escopo aprovado nem a entrega completa.
+
+Antes de escrever código, entenda o problema e leia o código afetado. Depois pare no primeiro degrau que resolve:
+
+1. Isso precisa existir? Sem pedido ou uso real, não escreva.
+2. Já existe neste repositório? Procure e reutilize contratos, componentes, serviços e utilitários antes de criar.
+3. A plataforma já faz? Biblioteca padrão, navegador, PostgreSQL, Cloudflare, HeroUI/React Aria.
+4. Uma dependência já instalada faz? Não adicione dependência nova para o que cabe em poucas linhas.
+5. Cabe numa linha ou numa alteração pequena do código existente?
+6. Só então: o mínimo que resolve a tarefa inteira, com um teste pequeno quando houver lógica nova (ramo, laço, parser, cálculo acadêmico, segurança).
+
+- Apagar vence acrescentar. Ao substituir algo, remova a versão antiga e os chamadores, testes, CSS e documentos que só existiam por ela; não deixe `-v1` e `-v2` convivendo sem motivo registrado.
+- Nada de abstração, camada, opção, flag, configuração ou código "para depois" que ninguém pediu.
+- Nunca corte validação nas fronteiras de confiança, autorização no servidor, tratamento de erro que evita perda de dados, segurança, acessibilidade nem os gates de CI.
+- Em bug, procure todos os chamadores antes de editar e corrija a causa uma vez, no código compartilhado.
+- Atalho com limite conhecido leva comentário no código: `shortcut: <limite>, <quando melhorar>`.
+- Prefira testar comportamento. Não crie teste que só compara texto de código-fonte ou de documento, salvo quando o texto é o próprio contrato (ex.: hash da CSP), nem teste ou documento por issue quando um existente cobre o caso.
+- Ao concluir, diga em uma ou duas linhas o que não foi feito ou verificado e qualquer risco que o responsável precise saber.

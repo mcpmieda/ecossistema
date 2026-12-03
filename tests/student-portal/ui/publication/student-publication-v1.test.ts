@@ -1,12 +1,12 @@
 import { createElement, StrictMode } from 'react';
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import type {
   AdminCommandV1,
   AdminQueryV1,
 } from '../../../../shared/student-portal-contracts/admin-v1';
-import { SYNTHETIC_ID_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_ID_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { createPortalAdminClientV1 } from '../../../../src/features/student-portal-admin/shared/admin-client-v1';
 import { StudentPublicationV1 } from '../../../../src/features/student-portal-admin/publication/student-publication-v1';
 import { SETTINGS_CLASS_V1, SETTINGS_SCHOOL_V1 } from '../settings/fixtures-v1';
@@ -16,31 +16,12 @@ const json = (data: unknown, status = 200) =>
     status,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
-beforeEach(() => {
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-function setup(
-  options: { write?: (command: AdminCommandV1) => Promise<Response>; materialize?: boolean } = {},
-) {
+function setup(options: { write?: (command: AdminCommandV1) => Promise<Response> } = {}) {
   const fixture = publicationFixtureV1(),
     writes: AdminCommandV1[] = [],
     bodies: string[] = [];
@@ -63,9 +44,6 @@ function setup(
         if (command.operation === 'unpublish') {
           item.publishedRevision = null;
           item.state = 'available';
-        } else if (options.materialize && 'targetDataVersion' in command) {
-          item.publishedRevision = command.targetDataVersion;
-          item.state = 'published';
         }
       }
       return json({
@@ -108,8 +86,35 @@ describe('publication interface', () => {
     expect(screen.getByText('Finais e parciais')).toBeTruthy();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Publicar T3' })).toBeNull();
-    expect(screen.getAllByText('Não definida')).toHaveLength(1); // Dates without values are omitted from repeated cards.
+    expect(screen.getByText('Oculto')).toBeTruthy(); // Resultado anual without an agenda or date.
     expect(mock.writes).toHaveLength(0);
+  });
+  it('outside the aba Notas, shows what students see by the agenda the server applies', async () => {
+    const mock = setup();
+    const hidden = { enabled: false, schedule: [] };
+    mock.fixture.settings.value.calendar.disclosure = {
+      mode: 'agenda',
+      periods: {
+        T1: hidden,
+        T2: { enabled: true, schedule: [] },
+        T3: hidden,
+        REC1: hidden,
+        REC2: hidden,
+        REC3: hidden,
+      },
+    };
+    mock.fixture.settings.value.calendar.finalAgenda = { enabled: true, schedule: [] };
+    mock.fixture.settings.value.showFinalResult = false;
+    render(createElement(StudentPublicationV1, { ...mock.props, canWrite: false }));
+    await ready();
+    const card = (name: string) =>
+      within(screen.getByRole('heading', { name }).closest('.pa-publication-card') as HTMLElement);
+    expect(card('2º trimestre').getByText('Os alunos veem agora')).toBeTruthy();
+    expect(card('Recuperação 1').getByText('Oculto para os alunos')).toBeTruthy();
+    expect(card('1º trimestre').getByText('Ainda não publicadas')).toBeTruthy();
+    expect(screen.getByText('Visível agora')).toBeTruthy();
+    expect(screen.queryByText('Sem data definida')).toBeNull();
+    expect(screen.queryByText('Incluído')).toBeNull();
   });
   it('hides manual refresh while auto-update is on and shows it only for a pending manual revision', async () => {
     const automatic = setup();
@@ -147,7 +152,7 @@ describe('publication interface', () => {
       screen.getByRole('button', { name: 'Publicar as notas novas de 1º trimestre' }),
     );
     expect(mock.writes).toHaveLength(0);
-    expect(within(screen.getByRole('dialog')).getByText('synthetic:2026:revision:2')).toBeTruthy();
+    expect(within(screen.getByRole('dialog')).queryByText(/synthetic:2026:revision/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Confirmar publicação' }));
     await screen.findByText('1º trimestre: solicitação aceita.');
     await screen.findByRole('button', { name: 'Parar acompanhamento' });
@@ -211,7 +216,6 @@ describe('publication interface', () => {
     await user.click(
       screen.getByRole('button', { name: 'Publicar as notas novas de 2º trimestre' }),
     );
-    expect(within(screen.getByRole('dialog')).getByText('synthetic:2026:revision:3')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Publicar as notas novas' }));
     await vi.waitFor(() => expect(mock.writes).toHaveLength(2));
     expect(mock.writes[1]).toMatchObject({

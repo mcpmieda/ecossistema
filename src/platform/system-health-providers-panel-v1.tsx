@@ -21,7 +21,6 @@ export function SystemHealthProvidersPanelV1({ onDenied }: Readonly<{ onDenied: 
     <HealthOnDemandPanelV1
       title="Estado público dos fornecedores"
       description="Status global oficial; não são métricas da conta da escola"
-      openLabel="Consultar fornecedores"
       refreshLabel="Atualizar fornecedores"
       route={PROVIDER_HEALTH_ROUTE_V1}
       bytes={PROVIDER_HEALTH_BYTES_V1}
@@ -46,10 +45,7 @@ export function SystemHealthProvidersPanelV1({ onDenied }: Readonly<{ onDenied: 
               </div>
             ))}
           </dl>
-          <p className="text-xs text-muted">
-            Um incidente global não comprova impacto no Portal. CPU, memória, tráfego e cotas da
-            conta ainda não estão integrados.
-          </p>
+          <p className="text-xs text-muted">Um incidente global não comprova impacto no Portal.</p>
         </>
       )}
     </HealthOnDemandPanelV1>

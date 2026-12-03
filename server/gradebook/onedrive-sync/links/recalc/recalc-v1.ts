@@ -1,10 +1,13 @@
+import { biff12HeaderV1 } from '../biff12-records-v1';
 import {
+  a1V1,
+  columnOfLettersV1,
   utf16UnitsV1,
   type ExternalLinkCacheV1,
   type LinkValueV1,
 } from '../external-link-cache-v1';
-import { readZipEntryV1, type ZipPackageV1 } from '../zip-package-v1';
-import { evaluateTokensV1, type AreaV1, type EvalContextV1 } from './evaluate-v1';
+import type { ZipPackageV1 } from '../zip-package-v1';
+import { evaluateTokensV1, relativeAreaOfV1, type AreaV1, type EvalContextV1 } from './evaluate-v1';
 import { decodeFormulaV1, UnsupportedFormulaError, type TokenV1 } from './formula-tokens-v1';
 import {
   ERR_V1,
@@ -29,7 +32,7 @@ import {
 } from './workbook-model-v1';
 
 /**
- * Recalculation of the cells that depend on a workbook's links (#1541, "Recalcular células"):
+ * Recalculation of the cells that depend on a workbook's links (#1541, BN-DEC-048, always on):
  * after the link copies are refreshed, the formulas that read them, and every formula that reads
  * those, are calculated again and their stored results rewritten, so a closed file already holds
  * what Excel would show. Formulas are never changed.
@@ -61,6 +64,12 @@ export type RecalcReportV1 = {
   readonly mismatchSamples: readonly string[];
   /** Why nothing was written at all (null when the cells were handled one by one). */
   readonly blocked: string | null;
+  /**
+   * The formulas left as they are ('SHEET\u0000row\u0000col', upper-case sheet): their saved
+   * results may follow older values, so the next writes leave them, and what reads them, aside.
+   * Without what the next write leaves aside on its own (a formula with a problem and its readers).
+   */
+  readonly leftAside: readonly string[];
 };
 
 export type RecalcResultV1 = {
@@ -100,6 +109,8 @@ type UnitV1 = {
   externalReads: readonly ExternalReadV1[] | null;
   /** Why it cannot be calculated (decoding, INDIRECT with a computed address…); null when it can. */
   problem: string | null;
+  /** It reads a cell decided while calculating (INDIRECT of a computed address, OFFSET). */
+  computedAddress: boolean;
 };
 
 const isArrayUnitV1 = (unit: UnitV1): boolean => unit.group?.kind === 'array';
@@ -278,6 +289,7 @@ function newUnitV1(spec: UnitSpecV1): UnitV1 {
     external: false,
     externalReads: NO_EXTERNAL_READS_V1,
     problem: spec.problem ?? null,
+    computedAddress: false,
   };
 }
 
@@ -290,10 +302,6 @@ function sheetNameV1(text: string): string | null {
 
 /** "$B$7", "A1:B2". */
 const CELL_AREA_V1 = /^\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?$/iu;
-
-/** Zero-based column of "A", "AB"… */
-const columnOfLettersV1 = (letters: string): number =>
-  [...letters.toUpperCase()].reduce((n, ch) => n * 26 + ch.codePointAt(0)! - 64, 0) - 1;
 
 /** "Folha!$B$7", "B7", "'Nota final'!A1:B2" → sheet (or the formula's) and area; null otherwise. */
 function addressV1(
@@ -314,9 +322,9 @@ function addressV1(
       : model.sheetByName.get(sheetName.toLocaleUpperCase('pt-BR'));
   if (!target) return null;
   const r1 = Number(match[2]) - 1;
-  const c1 = columnOfLettersV1(match[1]!);
+  const c1 = columnOfLettersV1(match[1]!.toUpperCase());
   const r2 = match[4] ? Number(match[4]) - 1 : r1;
-  const c2 = match[3] ? columnOfLettersV1(match[3]) : c1;
+  const c2 = match[3] ? columnOfLettersV1(match[3].toUpperCase()) : c1;
   return {
     sheet: target.index,
     area: {
@@ -346,18 +354,6 @@ function addExternalReadV1(unit: UnitV1, read: ExternalReadV1 | null): void {
   else (unit.externalReads as ExternalReadV1[] | null)?.push(read);
 }
 
-const wrapV1 = (value: number, size: number) => ((value % size) + size) % size;
-
-/** The area a relative reference points to from the unit's cell. */
-function relativeAreaV1(unit: UnitV1, token: Extract<TokenV1, { k: 'areaN' }>): AreaV1 {
-  return {
-    r1: token.r1Rel ? wrapV1(unit.row + token.r1, 1_048_576) : token.r1,
-    r2: token.r2Rel ? wrapV1(unit.row + token.r2, 1_048_576) : token.r2,
-    c1: token.c1Rel ? wrapV1(unit.col + token.c1, MAX_COLUMNS_V1) : token.c1,
-    c2: token.c2Rel ? wrapV1(unit.col + token.c2, MAX_COLUMNS_V1) : token.c2,
-  };
-}
-
 /** A reference through a sheet list entry: other sheets of this workbook, or a link. */
 function sheetReferenceV1(
   { unit, model, links, store }: DependencyWalkV1,
@@ -367,7 +363,9 @@ function sheetReferenceV1(
   const book = xti ? model.books[xti.book] : undefined;
   if (!xti || !book || xti.first < 0) return;
   if (book.kind !== 'external') {
-    for (let s = xti.first; s <= xti.last; s++) store.push(s, token);
+    // The sheet range comes from the file: only the workbook's own sheets are recorded.
+    const last = Math.min(xti.last, model.sheets.length - 1);
+    for (let s = xti.first; s <= last; s++) store.push(s, token);
     return;
   }
   unit.external = true;
@@ -411,12 +409,18 @@ function functionReferenceV1(
   token: Extract<TokenV1, { k: 'func' }>,
   previous: TokenV1 | undefined,
 ): void {
-  if (token.tab === OFFSET_TAB_V1) unit.problem ??= 'OFFSET (address decided while calculating)';
+  if (token.tab === OFFSET_TAB_V1) {
+    unit.computedAddress = true;
+    unit.problem ??= 'OFFSET (address decided while calculating)';
+  }
   if (token.tab !== INDIRECT_TAB_V1) return;
   const target =
     previous?.k === 'str' && token.argc === 1 ? addressV1(previous.v, model, unit.sheet) : null;
   if (target) store.push(target.sheet, target.area);
-  else unit.problem ??= 'INDIRECT with a computed address';
+  else {
+    unit.computedAddress = true;
+    unit.problem ??= 'INDIRECT with a computed address';
+  }
 }
 
 function visitTokensV1(walk: DependencyWalkV1, tokens: readonly TokenV1[], inName: boolean) {
@@ -428,7 +432,7 @@ function visitTokensV1(walk: DependencyWalkV1, tokens: readonly TokenV1[], inNam
         break;
       case 'areaN':
         if (inName) unit.problem ??= 'name with a relative reference';
-        else store.push(unit.sheet, relativeAreaV1(unit, token));
+        else store.push(unit.sheet, relativeAreaOfV1(unit.row, unit.col, token));
         break;
       case 'area3d':
         sheetReferenceV1(walk, token);
@@ -664,7 +668,9 @@ function calculateUnitV1(
   try {
     result = evaluateTokensV1(unitTokensV1(model, unit), contextV1(model, links, values, unit));
   } catch (cause) {
-    return cause instanceof UnsupportedFormulaError ? cause.reason : 'calculation failed';
+    if (cause instanceof UnsupportedFormulaError) return cause.reason;
+    // Only the kind of failure: its message could carry a cell's content.
+    return `calculation failed (${cause instanceof Error ? cause.name : 'unknown'})`;
   }
   return spreadV1(unit, result);
 }
@@ -724,34 +730,7 @@ const describeV1 = (value: ScalarV1): string => {
   return `"${value.slice(0, SAMPLE_TEXT_V1)}…"`;
 };
 
-/** "AB12" from a zero-based row and column. */
-function a1V1(row: number, col: number): string {
-  let letters = '';
-  for (let n = col + 1; n > 0; n = Math.floor((n - 1) / 26))
-    letters = String.fromCodePoint(65 + ((n - 1) % 26)) + letters;
-  return `${letters}${row + 1}`;
-}
-
 /* ---------------------------------------------------------------- rewriting cell results */
-
-function headerV1(type: number, size: number): number[] {
-  const header = type < 0x80 ? [type] : [(type & 0x7f) | 0x80, type >> 7];
-  let rest = size;
-  do {
-    const byte = rest & 0x7f;
-    rest >>>= 7;
-    header.push(rest ? byte | 0x80 : byte);
-  } while (rest);
-  return header;
-}
-
-/** Size of the result a formula record holds: number, text (count and units), logical or error. */
-function storedValueSizeV1(recordType: number, data: Uint8Array): number {
-  if (recordType === 0x09) return 8;
-  if (recordType === 0x08)
-    return 4 + 2 * new DataView(data.buffer, data.byteOffset + 8, 4).getUint32(0, true);
-  return 1;
-}
 
 /** A result as a formula record's type (BrtFmlaNum, String, Bool, Error) and value bytes. */
 function resultBytesV1(value: ScalarV1): { type: number; bytes: Uint8Array } {
@@ -774,13 +753,14 @@ function resultBytesV1(value: ScalarV1): { type: number; bytes: Uint8Array } {
 function rewrittenRecordV1(bytes: Uint8Array, cell: CellV1, value: ScalarV1): Uint8Array {
   const formula = cell.formula!;
   const data = bytes.subarray(formula.dataStart, formula.dataEnd);
-  const tail = data.subarray(8 + storedValueSizeV1(formula.recordType, data));
+  // After the value, as the reader found it: flags (2 bytes), cce (4) and the tokens.
+  const tail = bytes.subarray(formula.rgceStart - 6, formula.dataEnd);
   const { type, bytes: valueBytes } = resultBytesV1(value);
   const body = new Uint8Array(8 + valueBytes.length + tail.length);
   body.set(data.subarray(0, 8), 0);
   body.set(valueBytes, 8);
   body.set(tail, 8 + valueBytes.length);
-  const header = headerV1(type, body.length);
+  const header = biff12HeaderV1(type, body.length);
   const out = new Uint8Array(header.length + body.length);
   out.set(header, 0);
   out.set(body, header.length);
@@ -815,6 +795,10 @@ function rewriteSheetV1(
 
 /* ---------------------------------------------------------------- the whole recalculation */
 
+/** A formula's place across writes: sheet name (upper case), row and column. */
+const staleKeyV1 = (model: WorkbookModelV1, unit: UnitV1): string =>
+  `${model.sheets[unit.sheet]!.name.toLocaleUpperCase('pt-BR')}\u0000${unit.row}\u0000${unit.col}`;
+
 const MAX_UNITS_V1 = 200_000;
 
 /** A report of nothing recalculated, and why (null: no formula depends on what changed). */
@@ -828,6 +812,7 @@ export function blockedRecalcReportV1(blocked: string | null, dependent = 0): Re
     mismatches: 0,
     mismatchSamples: [],
     blocked,
+    leftAside: [],
   };
 }
 
@@ -962,15 +947,13 @@ function reasonsV1(
   failed: ReadonlyMap<number, string>,
   units: readonly UnitV1[],
   model: WorkbookModelV1,
-  traceAll: boolean,
 ): Pick<RecalcReportV1, 'reasons' | 'reasonSamples'> {
   const reasons: Record<string, number> = {};
   const reasonSamples: Record<string, string[]> = {};
-  const limit = traceAll ? Number.POSITIVE_INFINITY : 5;
   for (const [id, reason] of failed) {
     reasons[reason] = (reasons[reason] ?? 0) + 1;
     const list = (reasonSamples[reason] ??= []);
-    if (list.length >= limit) continue;
+    if (list.length >= 5) continue;
     const unit = units[id]!;
     list.push(`${model.sheets[unit.sheet]!.name}!${a1V1(unit.row, unit.col)}`);
   }
@@ -999,6 +982,27 @@ function cellChangesV1(
 }
 
 /**
+ * The units left as they are that the next writes must set aside again. A unit with a problem (not
+ * read, computed address) and everything that reads one are left aside again by any write on their
+ * own: their keys would only fill the pending list.
+ */
+function leftAsideV1(
+  model: WorkbookModelV1,
+  units: readonly UnitV1[],
+  order: readonly UnitV1[],
+  dependsOn: Map<number, number[]>,
+  failed: ReadonlyMap<number, string>,
+): string[] {
+  const again = new Set<number>();
+  for (const unit of order)
+    if (unit.problem !== null || (dependsOn.get(unit.id) ?? []).some((id) => again.has(id)))
+      again.add(unit.id);
+  return [...failed.keys()]
+    .filter((id) => !again.has(id))
+    .map((id) => staleKeyV1(model, units[id]!));
+}
+
+/**
  * Recalculates what depends on the links. `before` are the link copies Excel last calculated with
  * (the proof), `after` the refreshed ones. Returns the sheet parts to replace and a report.
  */
@@ -1006,15 +1010,13 @@ export async function recalculateLinkedCellsV1(input: {
   readonly pkg: ZipPackageV1;
   readonly before: LinkCachesV1;
   readonly after: LinkCachesV1;
-  /** Every cell left as it is in the samples (local investigation only). */
-  readonly traceAll?: boolean;
+  /** Formulas an earlier write left as they are (its `leftAside`): aside again, with their readers. */
+  readonly stale?: ReadonlySet<string>;
   /** Recalculate every formula of the workbook, links changed or not (to prove the engine on a file). */
   readonly proveAll?: boolean;
 }): Promise<RecalcResultV1> {
-  if (!(await readZipEntryV1(input.pkg, 'xl/workbook.bin')))
-    return nothingRecalculatedV1('only .xlsb files are recalculated');
   const model = await readWorkbookModelV1(input.pkg);
-  if (!model) return nothingRecalculatedV1('workbook could not be read');
+  if (!model) return nothingRecalculatedV1('only .xlsb files are recalculated');
   const units = unitsV1(model);
   if (units.length > MAX_UNITS_V1) return nothingRecalculatedV1('too many formulas');
   const linksBefore = linkIndexV1(input.before);
@@ -1022,13 +1024,27 @@ export async function recalculateLinkedCellsV1(input: {
   const store = new PrecedentsV1();
   for (const unit of units) dependenciesV1(unit, model, linksAfter, store);
 
-  // The chain starts at the units that read a changed link cell.
+  // The chain starts at the units that read a changed link cell. A formula that could not be read
+  // (what it reads is unknown) and one left as it is by an earlier write start it too: they stay
+  // as they are, and so does everything that reads them.
   const changed = changedLinkCellsV1(linksBefore, linksAfter);
   const readsChange = (unit: UnitV1) =>
     unit.externalReads === null ||
     unit.externalReads.some((read) => changed.touches(read.part, read.sheet, read.area));
+  const unreadable = (unit: UnitV1) => unit.problem !== null && !unit.computedAddress;
+  const staleIds = new Set(
+    units
+      .filter((unit) => unit.problem === null && input.stale?.has(staleKeyV1(model, unit)))
+      .map((unit) => unit.id),
+  );
   const starts = units
-    .filter((unit) => input.proveAll || (unit.external && readsChange(unit)))
+    .filter(
+      (unit) =>
+        input.proveAll ||
+        unreadable(unit) ||
+        staleIds.has(unit.id) ||
+        (unit.external && readsChange(unit)),
+    )
     .map((unit) => unit.id);
   const inChain = chainV1(units, store, starts);
   if (inChain.size === 0) return nothingRecalculatedV1(null);
@@ -1036,18 +1052,19 @@ export async function recalculateLinkedCellsV1(input: {
   const { order, cyclic } = orderV1(units, inChain, dependsOn);
 
   // Formulas outside the chain whose address is computed cannot be proved unaffected.
-  const unknowable = units.filter(
-    (u) =>
-      !inChain.has(u.id) && (u.problem?.startsWith('INDIRECT') || u.problem?.startsWith('OFFSET')),
-  ).length;
+  const unknowable = units.filter((u) => !inChain.has(u.id) && u.computedAddress).length;
   if (unknowable > 0)
     return nothingRecalculatedV1(
       `${unknowable} formula(s) with INDIRECT/OFFSET whose address cannot be checked`,
       inChain.size,
     );
 
-  // Proof: the old link values must give back exactly what Excel saved.
-  const circular = new Map([...cyclic].map((id) => [id, 'circular reference'] as const));
+  // Proof: the old link values must give back exactly what Excel saved. A stale or circular unit
+  // is not proved (its saved result is not what its formula gives) and stays as it is.
+  const circular = new Map<number, string>([
+    ...[...staleIds].map((id) => [id, 'left as it is in an earlier update'] as const),
+    ...[...cyclic].map((id) => [id, 'circular reference'] as const),
+  ]);
   const { mismatched, samples } = proofV1(model, linksBefore, order, dependsOn, circular);
   const excluded = new Map([
     ...circular,
@@ -1068,12 +1085,11 @@ export async function recalculateLinkedCellsV1(input: {
       dependent: inChain.size,
       writtenCells,
       skipped: result.failed.size,
-      ...reasonsV1(result.failed, units, model, input.traceAll ?? false),
+      ...reasonsV1(result.failed, units, model),
       mismatches: mismatched.size,
       mismatchSamples: samples,
       blocked: null,
+      leftAside: leftAsideV1(model, units, order, dependsOn, result.failed),
     },
   };
 }
-
-export { ERR_V1 };

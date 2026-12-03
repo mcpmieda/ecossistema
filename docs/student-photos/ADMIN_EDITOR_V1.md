@@ -4,7 +4,7 @@
 
 ## Escopo entregue por este pacote
 
-Editor reutilizável `StudentPhotoEditorV1`, principal 3×4 COM fundo e avatar 1×1 com prévia circular. Controles oficiais HeroUI para zoom/posição, escolha de largura máxima (900 ou 600 px) e qualidade WebP (92%, 86% ou 80%). O tamanho efetivo aparece sob cada prévia; nunca amplia o enquadramento da fonte. Avatar limitado a 320×320; principal a 900×1200 e 128 KiB, avatar a 64 KiB.
+Editor reutilizável `StudentPhotoEditorV1`, principal 3×4 COM fundo e avatar 1×1 com prévia circular. Controles oficiais HeroUI para zoom/posição, escolha de largura máxima (900 ou 600 px) e qualidade WebP (92%, 86% ou 80%). O tamanho efetivo aparece sob cada prévia; nunca amplia o enquadramento da fonte. Avatar limitado a 320×320; principal a 900×1200 e 128 KiB, avatar a 64 KiB. No modo **Ajustar avatar** o editor recorta e codifica só o avatar, sem escolha de largura, e preserva a principal salva. No iPhone, no iPad e no Safari do Mac o navegador não gera WebP pelo canvas: o editor avisa antes do recorte e não troca de codificador (decisão D18 da auditoria de 25/11/2026).
 
 O botão **Usar enquadramentos** devolve um rascunho local; NÃO significa gravar no SharePoint. Não foi montado nas fichas produtivas antes da implementação do publicador. Nenhuma rota de upload, gravação, exclusão ou aprovação é introduzida por este pacote. As bolinhas existentes ainda não foram substituídas em massa.
 
@@ -20,7 +20,7 @@ Importar o editor sob demanda, somente ao clicar no lápis de uma ficha autoriza
 
 ## Leitura binária administrativa
 
-`server/student-photos/sharepoint-download-v1.ts` é exclusivo do backend administrativo. Recebe localizador de biblioteca resolvido no servidor, nunca URL fornecida pelo navegador. Usa o cliente Graph existente para metadados e token, verifica drive/item, tipo e tamanho, e obtém a URL pré-autenticada. Os bytes são baixados com novos headers sem Authorization, cookies ou referrer, redirects manuais e no máximo dois saltos, sempre HTTPS e host SharePoint exato configurado. Destinos CDN não reconhecidos falham fechados; não ampliar a lista automaticamente.
+O helper de download do SharePoint (já removido; hoje as fotos usam `server/student-photos/storage-v1.ts`) era exclusivo do backend administrativo. Recebe localizador de biblioteca resolvido no servidor, nunca URL fornecida pelo navegador. Usa o cliente Graph existente para metadados e token, verifica drive/item, tipo e tamanho, e obtém a URL pré-autenticada. Os bytes são baixados com novos headers sem Authorization, cookies ou referrer, redirects manuais e no máximo dois saltos, sempre HTTPS e host SharePoint exato configurado. Destinos CDN não reconhecidos falham fechados; não ampliar a lista automaticamente.
 
 Limite de 2 MiB para a leitura do acervo, prazo total de 20 segundos e controle dos bytes realmente recebidos. ETag esperada é conferida antes e depois do download; alteração simultânea produz conflito. Esse helper não confere permissões adicionais ao app, não expõe localizadores no Portal e não altera o cliente Graph compartilhado. NÃO montar rota administrativa sem autorização/escopo e resolução do localizador antes de chamá-lo.
 

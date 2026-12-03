@@ -38,10 +38,6 @@ export interface ReadStudentReportV1 {
   readonly sourceYear: number | null;
 }
 
-export function reportClassKeyV1(classLabel: string, stageLabel: string, shift: string): string {
-  return reportClassReferenceV1(classLabel, shift, stageLabel);
-}
-
 function columnV1(index: number): string {
   let current = index + 1;
   let result = '';
@@ -77,19 +73,28 @@ function textV1(value: string | number | null): string {
   return value.trim();
 }
 
-function headersV1(sheet: Worksheet, columns: number): Map<ReportFieldV1, number> {
-  const supported = new Map(
-    Object.entries(STUDENT_REPORT_HEADERS_V1).map(([field, header]) => [
-      normalizeStudentNameV1(header),
-      field as ReportFieldV1,
-    ]),
-  );
-  const headers = new Map<ReportFieldV1, number>();
+const SUPPORTED_HEADERS_V1 = new Map(
+  Object.entries(STUDENT_REPORT_HEADERS_V1).map(([field, header]) => [
+    normalizeStudentNameV1(header),
+    field as ReportFieldV1,
+  ]),
+);
+
+/** The supported headers of row 1 with their columns, in order; a repeated one appears twice. */
+function headerCellsV1(sheet: Worksheet, columns: number): Array<readonly [ReportFieldV1, number]> {
+  const found: Array<readonly [ReportFieldV1, number]> = [];
   for (let index = 0; index < columns; index++) {
     const cell = sheet[`${columnV1(index)}1`];
     const value = typeof cell === 'object' && typeof cell.v === 'string' ? cell.v : '';
-    const field = supported.get(normalizeStudentNameV1(value));
-    if (!field) continue;
+    const field = SUPPORTED_HEADERS_V1.get(normalizeStudentNameV1(value));
+    if (field) found.push([field, index]);
+  }
+  return found;
+}
+
+function headersV1(sheet: Worksheet, columns: number): Map<ReportFieldV1, number> {
+  const headers = new Map<ReportFieldV1, number>();
+  for (const [field, index] of headerCellsV1(sheet, columns)) {
     if (headers.has(field))
       throw new Error(`Coluna repetida: ${STUDENT_REPORT_HEADERS_V1[field]}.`);
     headers.set(field, index);
@@ -97,12 +102,14 @@ function headersV1(sheet: Worksheet, columns: number): Map<ReportFieldV1, number
   return headers;
 }
 
+/** Whether a workbook looks like the report; it never throws, the strict read comes later. */
 export function isStudentReportWorkbookV1(workbook: Workbook, xlsx: SheetJs): boolean {
   if (workbook.SheetNames.length !== 1) return false;
   const sheet = workbook.Sheets[workbook.SheetNames[0]!];
   if (!sheet?.['!ref']) return false;
-  const headers = headersV1(sheet, xlsx.utils.decode_range(sheet['!ref']).e.c + 1);
-  return headers.has('enrollmentHash') && headers.has('birthDate') && headers.has('name');
+  const columns = xlsx.utils.decode_range(sheet['!ref']).e.c + 1;
+  const fields = new Set(headerCellsV1(sheet, columns).map(([field]) => field));
+  return fields.has('enrollmentHash') && fields.has('birthDate') && fields.has('name');
 }
 
 function reportSheetV1(workbook: Workbook): { sheet: Worksheet; reference: string } {
@@ -148,7 +155,7 @@ function reportLineV1(
   if (!classLabel && !stageLabel && !shift && value('name') === null) return null;
   return {
     entry: {
-      key: reportClassKeyV1(classLabel, stageLabel, shift),
+      key: reportClassReferenceV1(classLabel, shift, stageLabel),
       classLabel,
       stageLabel,
       shift,
@@ -210,6 +217,8 @@ export async function readStudentReportV1(file: File, xlsx: SheetJs): Promise<Re
   }
   const workbook = xlsx.read(await file.arrayBuffer(), {
     type: 'array',
+    // One row past the limit is read, so a longer report is still refused by its dimensions.
+    sheetRows: REPORT_MAX_ROWS_V1 + 2,
     cellDates: false,
     cellFormula: true,
     cellHTML: false,

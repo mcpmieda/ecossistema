@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudentReconciliationV1 } from '../../src/features/student-portal-admin/accounts/student-reconciliation-v1';
 import { ReportValidationErrorsV1 } from '../../src/features/gradebook/import/student-report-import-v1';
 import {
@@ -9,6 +9,7 @@ import {
   type PreparedReconciliationV1,
   type ReconciliationClientV1,
 } from '../../src/features/student-portal-admin/shared/reconciliation-client-v1';
+import { PortalClientErrorV1 } from '../../src/features/student-portal/shared/transport-v1';
 import type {
   ReconciliationRequestV1,
   ReconciliationResponseV1,
@@ -50,23 +51,6 @@ const prepare: PreparedReconciliationV1 = {
   counts: { rows: 1, linked: 1, pending: 0 },
   credentialsReady: false,
 };
-beforeEach(() => {
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -281,109 +265,106 @@ describe('Relatório e aba Alunos', () => {
     expect(screen.getByText('Linha 9')).toBeTruthy();
     expect(document.querySelector('img')).toBeNull();
   });
-  it.each(['review-required'] as const)(
-    'permite escolher dados de uma única matrícula em estado %s sem preparar outro relatório',
-    async (reconciliation) => {
-      const request = vi.fn(
-        async (input: ReconciliationRequestV1): Promise<ReconciliationResponseV1> => {
-          if (input.operation === 'catalog')
-            return {
-              contractVersion: 1,
-              state: 'ready',
-              operation: 'catalog',
-              context,
-              classes: [],
-              reportClasses: [],
-            };
-          if (input.operation === 'list')
-            return {
-              contractVersion: 1,
-              state: 'ready',
-              operation: 'list',
-              context,
-              nextCursor: null,
-              items: [
-                {
-                  kind: 'person',
-                  studentUid: uid,
-                  academicStudentId: 1,
-                  academicYear: 2026,
-                  name: 'Nome Sintético do Relatório',
-                  relationName: 'Nome Sintético da Relação',
-                  classId: 7,
-                  classLabel: '7A',
-                  version: 2,
-                  reconciliation,
-                  portal: 'without-portal',
-                  accountId: null,
-                  possibleSamePerson: false,
-                },
-              ],
-            };
-          if (input.operation === 'detail')
-            return {
-              contractVersion: 1,
-              state: 'ready',
-              operation: 'detail',
-              context,
-              selectedObservationId: reconciliation === 'review-required' ? batchId : uid,
-              sources: [
-                {
-                  id: sourceId,
-                  observationId: batchId,
-                  name: 'Nome Sintético Corrigido',
-                  classLabel: '7A',
-                  birthDate: '2013-03-22',
-                  filiation1: null,
-                  inep: '00123',
-                  studentUid: uid,
-                  version: 2,
-                  decisionId: sourceId,
-                  reviewRequired: false,
-                },
-              ],
-              candidates: [],
-              history: [],
-            };
-          if (input.operation === 'select-observation') return prepare;
-          if (input.operation === 'stage')
-            return {
-              contractVersion: 1,
-              state: 'ready',
-              operation: 'stage',
-              remaining: 0,
-              ready: true,
-            };
-          return { contractVersion: 1, state: 'committed', context, operationId: batchId };
-        },
+  it('permite escolher dados de uma única matrícula em revisão sem preparar outro relatório', async () => {
+    const request = vi.fn(
+      async (input: ReconciliationRequestV1): Promise<ReconciliationResponseV1> => {
+        if (input.operation === 'catalog')
+          return {
+            contractVersion: 1,
+            state: 'ready',
+            operation: 'catalog',
+            context,
+            classes: [],
+            reportClasses: [],
+          };
+        if (input.operation === 'list')
+          return {
+            contractVersion: 1,
+            state: 'ready',
+            operation: 'list',
+            context,
+            nextCursor: null,
+            items: [
+              {
+                kind: 'person',
+                studentUid: uid,
+                academicStudentId: 1,
+                academicYear: 2026,
+                name: 'Nome Sintético do Relatório',
+                relationName: 'Nome Sintético da Relação',
+                classId: 7,
+                classLabel: '7A',
+                version: 2,
+                reconciliation: 'review-required',
+                portal: 'without-portal',
+                accountId: null,
+                possibleSamePerson: false,
+              },
+            ],
+          };
+        if (input.operation === 'detail')
+          return {
+            contractVersion: 1,
+            state: 'ready',
+            operation: 'detail',
+            context,
+            selectedObservationId: batchId,
+            sources: [
+              {
+                id: sourceId,
+                observationId: batchId,
+                name: 'Nome Sintético Corrigido',
+                classLabel: '7A',
+                birthDate: '2013-03-22',
+                filiation1: null,
+                inep: '00123',
+                studentUid: uid,
+                version: 2,
+                decisionId: sourceId,
+                reviewRequired: false,
+              },
+            ],
+            candidates: [],
+            history: [],
+          };
+        if (input.operation === 'select-observation') return prepare;
+        if (input.operation === 'stage')
+          return {
+            contractVersion: 1,
+            state: 'ready',
+            operation: 'stage',
+            remaining: 0,
+            ready: true,
+          };
+        return { contractVersion: 1, state: 'committed', context, operationId: batchId };
+      },
+    );
+    render(
+      <StudentReconciliationV1
+        client={{ request }}
+        scope={{ kind: 'school', academicYear: 2026 }}
+        canWrite
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Nome Sintético do Relatório' }));
+    expect(await screen.findByText('Relação: Nome Sintético da Relação')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar estes dados' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar decisão' }));
+    await waitFor(() =>
+      expect(request.mock.calls.some(([input]) => input.operation === 'apply')).toBe(true),
+    );
+    const mutations = request.mock.calls
+      .map(([input]) => input)
+      .filter(
+        (input) => !['catalog', 'list', 'detail', 'automatic-report'].includes(input.operation),
       );
-      render(
-        <StudentReconciliationV1
-          client={{ request }}
-          scope={{ kind: 'school', academicYear: 2026 }}
-          canWrite
-        />,
-      );
-      fireEvent.click(await screen.findByRole('button', { name: 'Nome Sintético do Relatório' }));
-      expect(await screen.findByText('Relação: Nome Sintético da Relação')).toBeTruthy();
-      fireEvent.click(await screen.findByRole('button', { name: 'Usar estes dados' }));
-      fireEvent.click(await screen.findByRole('button', { name: 'Confirmar decisão' }));
-      await waitFor(() =>
-        expect(request.mock.calls.some(([input]) => input.operation === 'apply')).toBe(true),
-      );
-      const mutations = request.mock.calls
-        .map(([input]) => input)
-        .filter(
-          (input) => !['catalog', 'list', 'detail', 'automatic-report'].includes(input.operation),
-        );
-      expect(mutations.map((input) => input.operation)).toEqual([
-        'select-observation',
-        'stage',
-        'apply',
-      ]);
-      expect(mutations[0]).toMatchObject({ studentUid: uid, observationId: batchId });
-    },
-  );
+    expect(mutations.map((input) => input.operation)).toEqual([
+      'select-observation',
+      'stage',
+      'apply',
+    ]);
+    expect(mutations[0]).toMatchObject({ studentUid: uid, observationId: batchId });
+  });
   it('descarta a resposta atrasada da lista anterior quando a busca muda', async () => {
     const firstList = deferredV1<ReconciliationResponseV1>();
     const request = vi.fn(
@@ -1092,103 +1073,215 @@ describe('Relatório e aba Alunos', () => {
 });
 
 describe('Somente no Smecel', () => {
-  afterEach(cleanup);
-  it.each([
-    {
-      reason: 'source_review',
-      button: 'Somente no Smecel',
-      smecelOnly: true,
-      state: 'Revisão necessária',
-    },
-  ])(
-    'marks a report row without a link ($reason)',
-    async ({ reason, button, smecelOnly, state }) => {
-      const request = vi.fn(
-        async (input: ReconciliationRequestV1): Promise<ReconciliationResponseV1> => {
-          if (input.operation === 'catalog')
-            return {
-              contractVersion: 1,
-              state: 'ready',
-              operation: 'catalog',
-              context,
-              classes: [],
-              reportClasses: [],
-            };
-          if (input.operation === 'detail')
-            return {
-              contractVersion: 1,
-              state: 'ready',
-              operation: 'detail',
-              context,
-              selectedObservationId: null,
-              sources: [
-                {
-                  id: sourceId,
-                  observationId: batchId,
-                  name: 'Aluno só do Smecel',
-                  classLabel: '6D',
-                  birthDate: '2013-03-22',
-                  filiation1: null,
-                  inep: null,
-                  studentUid: null,
-                  version: 1,
-                  decisionId: null,
-                  reviewRequired: true,
-                },
-              ],
-              candidates: [],
-              history: [],
-            };
-          if (input.operation === 'smecel-only')
-            return {
-              contractVersion: 1,
-              state: 'committed',
-              context,
-              operationId: '12690000-0000-4000-8000-000000000031',
-            };
+  it('marks a report row without a link (source_review)', async () => {
+    const reason = 'source_review';
+    const button = 'Somente no Smecel';
+    const smecelOnly = true;
+    const state = 'Revisão necessária';
+    const request = vi.fn(
+      async (input: ReconciliationRequestV1): Promise<ReconciliationResponseV1> => {
+        if (input.operation === 'catalog')
           return {
             contractVersion: 1,
             state: 'ready',
-            operation: 'list',
+            operation: 'catalog',
             context,
-            nextCursor: null,
-            items: [
+            classes: [],
+            reportClasses: [],
+          };
+        if (input.operation === 'detail')
+          return {
+            contractVersion: 1,
+            state: 'ready',
+            operation: 'detail',
+            context,
+            selectedObservationId: null,
+            sources: [
               {
-                kind: 'external',
                 id: sourceId,
-                sourceId,
-                batchId,
+                observationId: batchId,
                 name: 'Aluno só do Smecel',
                 classLabel: '6D',
-                reason,
-                expiresAt: null,
-                warning: false,
-                sourceRow: null,
+                birthDate: '2013-03-22',
+                filiation1: null,
+                inep: null,
+                studentUid: null,
+                version: 1,
+                decisionId: null,
+                reviewRequired: true,
               },
             ],
+            candidates: [],
+            history: [],
           };
-        },
-      );
-      render(
-        <StudentReconciliationV1
-          client={{ request }}
-          scope={{ kind: 'school', academicYear: 2026 }}
-          canWrite
-        />,
-      );
-      expect(await screen.findByText(state)).toBeTruthy();
-      fireEvent.click(await screen.findByRole('button', { name: 'Aluno só do Smecel' }));
-      fireEvent.click(await screen.findByRole('button', { name: button }));
-      await waitFor(() =>
-        expect(
-          request.mock.calls.find(([input]) => input.operation === 'smecel-only')?.[0],
-        ).toMatchObject({
-          sourceId,
-          smecelOnly,
-          generation: context.generation,
-          expectedRevision: context.revision,
-        }),
-      );
-    },
-  );
+        if (input.operation === 'smecel-only')
+          return {
+            contractVersion: 1,
+            state: 'committed',
+            context,
+            operationId: '12690000-0000-4000-8000-000000000031',
+          };
+        return {
+          contractVersion: 1,
+          state: 'ready',
+          operation: 'list',
+          context,
+          nextCursor: null,
+          items: [
+            {
+              kind: 'external',
+              id: sourceId,
+              sourceId,
+              batchId,
+              name: 'Aluno só do Smecel',
+              classLabel: '6D',
+              reason,
+              expiresAt: null,
+              warning: false,
+              sourceRow: null,
+            },
+          ],
+        };
+      },
+    );
+    render(
+      <StudentReconciliationV1
+        client={{ request }}
+        scope={{ kind: 'school', academicYear: 2026 }}
+        canWrite
+      />,
+    );
+    expect(await screen.findByText(state)).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Aluno só do Smecel' }));
+    fireEvent.click(await screen.findByRole('button', { name: button }));
+    await waitFor(() =>
+      expect(
+        request.mock.calls.find(([input]) => input.operation === 'smecel-only')?.[0],
+      ).toMatchObject({
+        sourceId,
+        smecelOnly,
+        generation: context.generation,
+        expectedRevision: context.revision,
+      }),
+    );
+  });
+});
+
+describe('Conciliação: leituras e gravações', () => {
+  const pendingPerson = {
+    kind: 'person' as const,
+    studentUid: uid,
+    academicStudentId: 1,
+    academicYear: 2026 as const,
+    name: 'SYNTHETIC PENDING PERSON',
+    relationName: 'SYNTHETIC PENDING PERSON',
+    classId: null,
+    classLabel: null,
+    version: 1,
+    reconciliation: 'pending' as const,
+    portal: 'without-portal' as const,
+    accountId: null,
+    possibleSamePerson: false,
+  };
+  const ready = { contractVersion: 1 as const, state: 'ready' as const, context };
+  const catalogResponse: ReconciliationResponseV1 = {
+    ...ready,
+    operation: 'catalog',
+    classes: [{ id: 7, label: '7A', stage: 7 }],
+    reportClasses: [
+      {
+        id: 'synthetic-report-class',
+        label: 'SYNTHETIC REPORT CLASS',
+        shift: 'MATUTINO',
+        stageLabel: '7º Ano',
+        classId: 7,
+        reviewRequired: false,
+      },
+    ],
+  };
+  const listResponse: ReconciliationResponseV1 = {
+    ...ready,
+    operation: 'list',
+    nextCursor: null,
+    items: [pendingPerson],
+  };
+  const count = (request: ReturnType<typeof vi.fn>, operation: string) =>
+    request.mock.calls.filter(([input]) => input.operation === operation).length;
+
+  it('keeps a decision in flight when the class changes, and reads the catalog once', async () => {
+    const decision = deferredV1<ReconciliationResponseV1>();
+    let decisionSignal: AbortSignal | undefined;
+    const request = vi.fn(async (input: ReconciliationRequestV1, signal?: AbortSignal) => {
+      if (input.operation === 'catalog') return catalogResponse;
+      if (input.operation === 'list') return listResponse;
+      decisionSignal = signal;
+      return decision.promise;
+    });
+    // One client for the screen, as the page keeps it.
+    const client = { request };
+    const view = (classId: number | null) => (
+      <StudentReconciliationV1
+        client={client}
+        scope={
+          classId === null
+            ? { kind: 'school', academicYear: 2026 }
+            : { kind: 'class', academicYear: 2026, classId }
+        }
+        canWrite
+      />
+    );
+    const { rerender } = render(view(null));
+    fireEvent.change(await screen.findByLabelText('Fonte do nome exibido'), {
+      target: { value: 'relation' },
+    });
+    await waitFor(() => expect(decisionSignal).toBeDefined());
+    rerender(view(7));
+    await waitFor(() => expect(count(request, 'list')).toBe(2));
+    await screen.findByRole('button', { name: 'SYNTHETIC PENDING PERSON' });
+    expect(decisionSignal!.aborted).toBe(false);
+    expect(count(request, 'catalog')).toBe(1);
+    // The new list read ended, the decision did not: no second copy of it can be sent.
+    expect(screen.queryByRole('button', { name: 'Repetir mesma solicitação' })).toBeNull();
+    expect(screen.getByText('Carregando…')).toBeTruthy();
+    expect(count(request, 'name-source')).toBe(1);
+    await act(async () =>
+      decision.resolve({ contractVersion: 1, state: 'committed', context, operationId: batchId }),
+    );
+    await waitFor(() => expect(count(request, 'list')).toBe(3));
+    expect(screen.queryByText('Resposta não confirmada. Tente novamente.')).toBeNull();
+    // "Atualizar" and a committed decision read the catalog again.
+    expect(count(request, 'catalog')).toBe(2);
+  });
+
+  it('says a transport failure in words, and a failed list keeps the class links', async () => {
+    let failList = true;
+    const request = vi.fn(async (input: ReconciliationRequestV1) => {
+      if (input.operation === 'catalog') return catalogResponse;
+      if (input.operation === 'list' && failList) throw new PortalClientErrorV1('network-error');
+      return listResponse;
+    });
+    // One client for the screen, as the page keeps it.
+    const client = { request };
+    const view = (classId: number | null) => (
+      <StudentReconciliationV1
+        client={client}
+        scope={
+          classId === null
+            ? { kind: 'school', academicYear: 2026 }
+            : { kind: 'class', academicYear: 2026, classId }
+        }
+        canWrite
+      />
+    );
+    const { rerender } = render(view(null));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Consulta indisponível. Tente novamente.',
+    );
+    expect(screen.queryByText('network-error')).toBeNull();
+    failList = false;
+    rerender(view(7));
+    expect(await screen.findByRole('button', { name: 'SYNTHETIC PENDING PERSON' })).toBeTruthy();
+    expect(screen.getByText('Ligações de turmas')).toBeTruthy();
+    expect(count(request, 'catalog')).toBe(1);
+  });
 });

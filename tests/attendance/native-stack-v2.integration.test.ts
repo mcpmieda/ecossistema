@@ -10,7 +10,6 @@ import {
 } from '../../server/gradebook/persistence/postgres/postgres-database-v1';
 import {
   createFrequencyServiceV2,
-  portalFrequencySummaryV2,
   portalFrequencyYearV2,
   summarizeFrequencyPublicOriginsV2,
   withLessonDaysV2,
@@ -21,7 +20,6 @@ import { resolveReconciledSourcesV2 } from '../../server/student-identity/reconc
 import type {
   FrequencyActorV2,
   FrequencyCollectionV2,
-  FrequencySummaryV2,
 } from '../../shared/attendance-contracts/frequency-v2';
 
 const resolveOneSource = async (
@@ -141,6 +139,7 @@ native('frequency V2 complete native migration stack', () => {
       'migrations/student-portal/0031_school_bells_parada_v1.sql',
       'migrations/student-portal/0032_incident_policy_v1.sql',
       'migrations/student-portal/0033_reconciliation_cleanup_idle_v1.sql',
+      'migrations/student-portal/0039_reconciliation_revision_without_reset_v1.sql',
       'migrations/gradebook-simplified/0016_reconciliation_year_reset_v1.sql',
       'migrations/gradebook-simplified/0018_smecel_only_source_v1.sql',
       ...readdirSync('migrations/collector')
@@ -153,6 +152,7 @@ native('frequency V2 complete native migration stack', () => {
               '0010_daily_evidence_pruning_v2.sql',
               '0013_scheduled_retention_now_v2.sql',
               '0016_scheduled_retention_session_v2.sql',
+              '0022_scheduled_retention_states_v2.sql',
             ].includes(f),
         )
         .sort()
@@ -217,7 +217,6 @@ native('frequency V2 complete native migration stack', () => {
       state: 'committed',
       resolvedRecords: 1,
     });
-    expect((await service.summary(2026, uid, '2026-01', async () => true)).marks).toHaveLength(1);
     const evidence = {
       academicYear: 2026 as const,
       sourceSnapshotRef: 'synthetic',
@@ -237,14 +236,12 @@ native('frequency V2 complete native migration stack', () => {
     const [acl] =
       await exec(`SELECT has_table_privilege('gradebook_app','collector_auth.oauth_grants','SELECT') AS auth_table,
  has_table_privilege('student_portal_app','attendance.occurrence_v2','SELECT') AS portal_table,
- has_function_privilege('anon','attendance.read_portal_origins_v2(uuid,uuid,text)','EXECUTE') AS public_rpc,
  has_function_privilege('anon','attendance.read_portal_frequency_v4(uuid,uuid,text,text)','EXECUTE') AS public_rpc_v4,
  has_table_privilege('student_portal_app','attendance.coverage_v2','SELECT') AS portal_coverage,
  has_function_privilege('collector_runtime','collector_auth.lock_active_device_v2(uuid,uuid,uuid,bigint,text)','EXECUTE') AS collector_lock`);
     expect(acl).toEqual({
       auth_table: false,
       portal_table: false,
-      public_rpc: false,
       public_rpc_v4: false,
       portal_coverage: false,
       collector_lock: false,
@@ -269,27 +266,7 @@ native('frequency V2 complete native migration stack', () => {
     await exec(`SET ROLE frequency_migrator_v2;
  INSERT INTO student_portal.account(id,academic_year,gradebook_student_id,auth_state,eligibility,student_uid) VALUES('${account}',2026,1,'active','eligible','${uid}');
  INSERT INTO student_portal.session(id,account_id,token_hash,security_version,expires_at,persistent) VALUES('${session}','${account}','synthetic-hash',0,clock_timestamp()+interval '10 minutes',false); RESET ROLE;`);
-    const portalRead = () =>
-      asRole('student_portal_app', (tx) =>
-        tx.unsafe(
-          `SELECT attendance.read_portal_origins_v2($1::uuid,$2::uuid,$3::text) AS origins`,
-          [account, session, '2026-01'],
-        ),
-      );
-    const [read] = await portalRead();
-    expect(
-      summarizeFrequencyPublicOriginsV2(read!.origins as Record<string, unknown>[], '2026-01')
-        .marks,
-    ).toHaveLength(1);
-    const [wrong] = await asRole('student_portal_app', (tx) =>
-      tx.unsafe(`SELECT attendance.read_portal_origins_v2($1::uuid,$2::uuid,$3::text) AS origins`, [
-        crypto.randomUUID(),
-        session,
-        '2026-01',
-      ]),
-    );
-    expect(wrong!.origins).toBeNull();
-    // One month through v4: the same marks plus the student's lesson days, under the same checks.
+    // One month through v4: the student's marks and lesson days, under the session checks.
     const lessonRead = (who = account) =>
       asRole('student_portal_app', (tx) =>
         tx.unsafe(
@@ -302,7 +279,7 @@ native('frequency V2 complete native migration stack', () => {
       origins: Record<string, unknown>[];
       days: Record<string, unknown>[];
     };
-    expect(frequency.origins).toHaveLength(read!.origins ? (read!.origins as unknown[]).length : 0);
+    expect(summarizeFrequencyPublicOriginsV2(frequency.origins, '2026-01').marks).toHaveLength(1);
     expect(frequency.days.length).toBeGreaterThan(0);
     const summary = withLessonDaysV2(
       summarizeFrequencyPublicOriginsV2(frequency.origins, '2026-01'),
@@ -331,13 +308,14 @@ native('frequency V2 complete native migration stack', () => {
     expect(year.origins).toEqual(frequency.origins);
     expect(year.days).toEqual(frequency.days);
     expect(new Date(year.lastReadAt!).toISOString()).toBe('2026-01-10T12:00:00.000Z');
-    const january = portalFrequencySummaryV2(year, '2026-01');
-    expect(january).toMatchObject({
+    const yearly = portalFrequencyYearV2(year);
+    expect(yearly.months[0]).toMatchObject({
+      month: '2026-01',
       absences: 1,
       denominator: 1,
       coverage: 'reliable',
-      year: { lessons: 1, absences: 1 },
     });
+    expect(yearly.year).toEqual({ lessons: 1, absences: 1 });
     expect((await yearRead(crypto.randomUUID()))[0]!.frequency).toBeNull();
     for (const [from, to] of [
       ['2026-03', '2026-02'],
@@ -459,7 +437,6 @@ native('frequency V2 complete native migration stack', () => {
     await exec(
       `UPDATE student_portal.session SET revoked_at=clock_timestamp() WHERE id='${session}'`,
     );
-    expect((await portalRead())[0]!.origins).toBeNull();
     expect((await lessonRead())[0]!.frequency).toBeNull();
     expect((await yearRead())[0]!.frequency).toBeNull();
     expect((await scheduleRead())[0]!.schedule).toBeNull();
@@ -494,6 +471,14 @@ native('frequency V2 complete native migration stack', () => {
     await expect(service.execute(input, deviceActor)).rejects.toMatchObject({
       code: 'not-authorized',
     });
+    // SEG-021: who revoked stays on the device after the 8-day receipt retention.
+    expect(
+      (
+        await exec(
+          `SELECT revoked_by::text AS revoked_by FROM collector_auth.devices WHERE id='${device}'`,
+        )
+      )[0],
+    ).toEqual({ revoked_by: actorId });
     await exec(
       `UPDATE student_portal.account SET gradebook_student_id=NULL,eligibility='unlinked',closed_at=clock_timestamp() WHERE academic_year=2026`,
     );
@@ -523,11 +508,86 @@ native('frequency V2 complete native migration stack', () => {
       }),
     ).toMatchObject({ state: 'ready', operation: 'execute' });
     const [remaining] = await exec(
-      `SELECT (SELECT count(*)::integer FROM attendance.batch_v2) AS batches,(SELECT count(*)::integer FROM attendance.receipt_v2) AS receipts,(SELECT count(*)::integer FROM gradebook.student_identity WHERE id='${uid}') AS identities,(SELECT paused FROM attendance.school_state_v2 WHERE academic_year=2026) AS paused`,
+      `SELECT (SELECT count(*)::integer FROM attendance.batch_v2) AS batches,(SELECT count(*)::integer FROM attendance.occurrence_v2) AS marks,(SELECT count(*)::integer FROM attendance.receipt_v2) AS receipts,(SELECT count(*)::integer FROM gradebook.student_identity WHERE id='${uid}') AS identities,(SELECT paused FROM attendance.school_state_v2 WHERE academic_year=2026) AS paused`,
     );
-    expect(remaining).toEqual({ batches: 0, receipts: 0, identities: 1, paused: true });
-    expect(
-      ((await service.summary(2026, uid, '2026-01', async () => true)) as FrequencySummaryV2).marks,
-    ).toEqual([]);
+    expect(remaining).toEqual({ batches: 0, marks: 0, receipts: 0, identities: 1, paused: true });
   }, 60000);
+  it('a heartbeat and the revocation of the same computer at the same time both finish, without deadlock (DES-014)', async () => {
+    const grant = '31000000-0000-4000-8000-000000000002',
+      computer: FrequencyActorV2 = {
+        ...deviceActor,
+        deviceId: '30000000-0000-4000-8000-000000000002',
+      };
+    await exec(`SET ROLE frequency_migrator_v2;
+ INSERT INTO collector_auth.oauth_grants(id,tenant_id,actor_id,client_id,generation,credential_version,origin_authenticated_at,state,directory_authorized,directory_checked_at,directory_valid_until)
+ VALUES('${grant}','${tenant}','${actorId}','32000000-0000-4000-8000-000000000001',1,0,clock_timestamp(),'active',true,statement_timestamp(),statement_timestamp()+interval '5 minutes');
+ INSERT INTO collector_auth.devices(id,grant_id,tenant_id,actor_id,public_key,key_thumbprint,generation,created_at)
+ VALUES('${computer.deviceId}','${grant}','${tenant}','${actorId}','{"kty":"EC","crv":"P-256","x":"synthetic","y":"synthetic"}','${thumb}',1,clock_timestamp());
+ RESET ROLE; UPDATE attendance.school_state_v2 SET paused=false WHERE academic_year=2026;`);
+    const lease = (await service.execute(
+      request('lease', { durationSeconds: 300 }),
+      computer,
+    )) as Record<string, unknown>;
+    // The heartbeat runs on a second connection and stops for a moment right after locking its
+    // device; the administrator revokes that device meanwhile.
+    const second = postgres(connection, { max: 1, prepare: false, onnotice: () => undefined });
+    let reached!: () => void;
+    const stopped = new Promise<void>((resolve) => (reached = resolve));
+    let stop = true;
+    const heartbeats = createFrequencyServiceV2(
+      createGradebookPostgresDatabaseFromSqlV1({
+        unsafe: () => {
+          throw new Error('frequency-native-query-outside-tx');
+        },
+        begin: <T>(operation: (tx: GradebookPostgresQuerySqlV1) => Promise<T>) =>
+          second.begin(async (tx) => {
+            await tx.unsafe('SET LOCAL ROLE gradebook_app');
+            return operation({
+              async unsafe(query, params = []) {
+                const r = await tx.unsafe(query, params as never[]);
+                if (stop && query.includes('lock_active_device_v2')) {
+                  stop = false;
+                  reached();
+                  await tx.unsafe('SELECT pg_sleep(0.5)');
+                }
+                return r;
+              },
+            });
+          }) as Promise<T>,
+      }),
+    );
+    try {
+      const heartbeat = heartbeats.execute(
+        request('heartbeat', {
+          fencingToken: Number(lease.fencingToken),
+          status: 'ready',
+          classId: null,
+          code: null,
+        }),
+        computer,
+      );
+      await stopped;
+      const revoke = service.execute(
+        request('revoke-device', { deviceId: computer.deviceId }),
+        admin,
+      );
+      expect(await Promise.allSettled([heartbeat, revoke])).toEqual([
+        { status: 'fulfilled', value: expect.objectContaining({ state: 'committed' }) },
+        { status: 'fulfilled', value: expect.objectContaining({ state: 'committed' }) },
+      ]);
+    } finally {
+      await second.end({ timeout: 2 });
+    }
+    await expect(
+      service.execute(
+        request('heartbeat', {
+          fencingToken: Number(lease.fencingToken),
+          status: 'ready',
+          classId: null,
+          code: null,
+        }),
+        computer,
+      ),
+    ).rejects.toMatchObject({ code: 'not-authorized' });
+  }, 30000);
 });

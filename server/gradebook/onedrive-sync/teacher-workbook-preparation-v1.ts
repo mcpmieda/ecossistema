@@ -10,6 +10,7 @@ import {
 import type { SheetJs } from '../../../src/features/gradebook/import/spreadsheet-recognizer';
 import { createFastTeacherSheetJsV1 } from '../../../src/features/gradebook/import/workbook-fast-read-v1';
 import { gradebookSheetStudentNamesV1 } from '../../../src/features/gradebook/import/sheet-student-names-v1';
+import { refuseOversizedPartsV1 } from './links/zip-package-v1';
 import { studentKeyV1 } from './server-audit-v1';
 
 /**
@@ -38,13 +39,10 @@ export type TeacherWorkbookPreparationV1 =
       readonly summary: PreparationSummaryV1;
     };
 
+/** What the panel's preview shows of a test read: its time and how many findings go to the Auditoria. */
 export type PreparationSummaryV1 = {
-  readonly bytes: number;
-  readonly readMs: number;
   readonly prepareMs: number;
   readonly diagnostics: number;
-  readonly blocking: number;
-  readonly requestBytes: number;
 };
 
 export async function prepareTeacherWorkbookV1(input: {
@@ -54,6 +52,8 @@ export async function prepareTeacherWorkbookV1(input: {
   xlsx: SheetJs;
   now?: () => number;
 }): Promise<TeacherWorkbookPreparationV1> {
+  // Throws WorkbookTooLargeError before SheetJS inflates more than a read can hold.
+  refuseOversizedPartsV1(input.bytes);
   const now = input.now ?? (() => performance.now());
   const started = now();
   const file = new File([input.bytes], input.fileName, { lastModified: input.lastModified });
@@ -61,23 +61,12 @@ export async function prepareTeacherWorkbookV1(input: {
     [file],
     createFastTeacherSheetJsV1(input.xlsx),
     () => {},
-    {
-      captureValues: true,
-      yieldBeforeRecognition: async () => {},
-    },
+    { yieldBeforeRecognition: async () => {} },
   );
-  const readMs = now() - started;
-  const base = {
-    bytes: input.bytes.byteLength,
-    readMs,
-    diagnostics: 0,
-    blocking: 0,
-    requestBytes: 0,
-  };
   const success = batch.successes[0];
   if (!success) {
     const code = batch.failureDetails[0]?.diagnostic.code ?? 'WORKBOOK-RECOGNITION-FAILED';
-    return { outcome: 'unreadable', code, summary: { ...base, prepareMs: now() - started } };
+    return { outcome: 'unreadable', code, summary: { prepareMs: now() - started, diagnostics: 0 } };
   }
   const diagnostics = collectGradebookImportDiagnosticsV1(success);
   const blocking = blockingGradebookImportDiagnosticsV1(diagnostics).length;
@@ -88,12 +77,7 @@ export async function prepareTeacherWorkbookV1(input: {
     request = createGradebookCanonicalImportRequestV9(success);
   } catch {
     // Same rule as the browser: nothing that the builder refuses is ever persisted.
-    const summary = {
-      ...base,
-      diagnostics: diagnostics.length,
-      blocking,
-      prepareMs: now() - started,
-    };
+    const summary = { prepareMs: now() - started, diagnostics: audit.diagnostics.length };
     if (blocking > 0) return { outcome: 'blocked', audit, summary };
     return { outcome: 'unreadable', code: 'CANONICAL-REJECTED', summary };
   }
@@ -107,12 +91,6 @@ export async function prepareTeacherWorkbookV1(input: {
     request,
     audit,
     studentNames,
-    summary: {
-      ...base,
-      diagnostics: diagnostics.length,
-      blocking,
-      requestBytes: new TextEncoder().encode(JSON.stringify(request)).byteLength,
-      prepareMs: now() - started,
-    },
+    summary: { prepareMs: now() - started, diagnostics: audit.diagnostics.length },
   };
 }

@@ -2,20 +2,12 @@ import type { SourceFileManifestV1 } from '../../../shared/gradebook-contracts/i
 import type { BatchSuccess } from '../../../src/features/gradebook/import/import-batch';
 import type {
   SheetJs,
-  Workbook as ProductionWorkbook,
+  Workbook,
   WorkbookSummary,
 } from '../../../src/features/gradebook/import/spreadsheet-recognizer';
-import {
-  a1CoordinatesV1,
-  type WorksheetCellV1,
-  type WorksheetV1,
-} from './worksheet-cell-access-v1';
-import { SYNTHETIC_TEACHER_WORKBOOK } from './synthetic-teacher-workbooks';
+import { SYNTHETIC_TEACHER_WORKBOOK, decodeCellAddress } from './synthetic-teacher-workbooks';
 
-export type WorkbookFixtureV1 = {
-  SheetNames: string[];
-  Sheets: Record<string, WorksheetV1>;
-};
+export type WorkbookFixtureV1 = Workbook;
 
 export interface WorkbookReaderEquivalenceCaseV1 {
   readonly id: string;
@@ -255,7 +247,7 @@ export const WORKBOOK_READER_EQUIVALENCE_CASES_V1: readonly WorkbookReaderEquiva
       A1: { t: 'd', v: new Date('2026-01-05T00:00:00.000Z') },
       A2: { t: 'b', v: false },
       B2: { t: 'b', v: true },
-    };
+    } as unknown as (typeof workbook.Sheets)[string];
     workbook.Sheets['6A1º']!.R5 = { t: 'd', v: new Date('2026-01-05T00:00:00.000Z') };
     workbook.Sheets['6AREC']!.AC5 = { t: 'b', v: false };
   }),
@@ -303,30 +295,6 @@ export const WORKBOOK_READER_EQUIVALENCE_CASES_V1: readonly WorkbookReaderEquiva
   },
 ];
 
-/** No sparse address is retained in a dense fixture; absent rows/cells remain holes. */
-export function densifyFixtureV1(input: WorkbookFixtureV1): WorkbookFixtureV1 {
-  const workbook = structuredClone(input);
-  for (const name of workbook.SheetNames) {
-    const source = workbook.Sheets[name];
-    if (!source) continue;
-    const rows: Array<Array<WorksheetCellV1 | undefined> | undefined> = [];
-    const dense: WorksheetV1 = { '!data': rows };
-    for (const [address, value] of Object.entries(source)) {
-      if (address.startsWith('!')) {
-        if (address !== '!data') dense[address] = value;
-        continue;
-      }
-      const coordinate = a1CoordinatesV1(address);
-      if (!coordinate || !value || typeof value !== 'object' || Array.isArray(value)) continue;
-      const row = rows[coordinate.row - 1] ?? [];
-      rows[coordinate.row - 1] = row;
-      row[coordinate.column - 1] = value as WorksheetCellV1;
-    }
-    workbook.Sheets[name] = dense;
-  }
-  return workbook;
-}
-
 export function syntheticResultV1(
   manifest: SourceFileManifestV1,
   summary: WorkbookSummary,
@@ -336,21 +304,14 @@ export function syntheticResultV1(
 
 /** Functional adapter only: it returns independently cloned objects, never benchmarks parsing. */
 export function createFixtureSheetJsV1(workbook: WorkbookFixtureV1): SheetJs {
-  function decodeCell(address: string): { r: number; c: number } {
-    const coordinate = a1CoordinatesV1(address);
-    if (!coordinate) throw new Error(`Endereço sintético inválido: ${address}`);
-    return { r: coordinate.row - 1, c: coordinate.column - 1 };
-  }
   return {
     version: 'functional-fixture-adapter',
-    // SheetJs keeps the unchanged production sparse type. The isolated candidate
-    // deliberately supplies the wider fixture representation at this boundary.
-    read: () => structuredClone(workbook) as unknown as ProductionWorkbook,
+    read: () => structuredClone(workbook),
     utils: {
       decode_range: (range) => {
         const [start, end = start] = range.split(':');
         if (!start) throw new Error(`Faixa sintética inválida: ${range}`);
-        return { s: decodeCell(start), e: decodeCell(end!) };
+        return { s: decodeCellAddress(start), e: decodeCellAddress(end!) };
       },
     },
   };

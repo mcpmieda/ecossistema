@@ -14,6 +14,7 @@ import type { Plugin, ViteDevServer } from 'vite';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const MIGRATIONS = path.join(ROOT, 'migrations/gradebook-simplified');
 const PORTAL_MIGRATIONS = path.join(ROOT, 'migrations/student-portal');
+const LIBRARY_MIGRATIONS = path.join(ROOT, 'migrations/library');
 const LINEAGE = 'tests/student-portal/year-reset/schema-fixture.ts';
 const STORE = path.join(ROOT, 'node_modules/.cache/adm-preview-gradebook');
 /** The database this process has open: a restarted server lets go of it before opening it again. */
@@ -80,24 +81,11 @@ const ROUTES = [
   ['council-routes-v1', 'handleCouncilWorkspaceRequestV1'],
 ] as const;
 
-/** The platform seen with every capability. It does not wait for the database: the shell asks
- * for it first and gives up after a few seconds. */
-async function platformSnapshot(server: ViteDevServer) {
-  const [platform, contract] = await Promise.all([
-    server.ssrLoadModule('/server/platform/snapshot.ts'),
-    server.ssrLoadModule('/shared/platform-contract.ts'),
-  ]);
-  return (platform.buildPlatformSnapshot as (source: unknown, capabilities: unknown) => unknown)(
-    { correlationId: 'preview-local' },
-    contract.PLATFORM_CAPABILITIES,
-  );
-}
-
 /** One folder per schema and seed: a change in a migration, in the Portal lineage or in the seed
  * starts a new database instead of reading one built for another schema. */
 function storeKey(plan: readonly string[]): string {
   const hash = createHash('sha256').update(plan.join('|')).update(SEED);
-  for (const folder of [MIGRATIONS, PORTAL_MIGRATIONS])
+  for (const folder of [MIGRATIONS, PORTAL_MIGRATIONS, LIBRARY_MIGRATIONS])
     for (const file of readdirSync(folder).sort())
       hash.update(file).update(readFileSync(path.join(folder, file)));
   return hash
@@ -155,6 +143,18 @@ async function buildDatabase(
         'gradebook.' || c.table_name, c.column_name, c.column_name, c.table_name);
     END LOOP;
   END $$;`);
+  // The Biblioteca: the students' lasting identity (from the Portal lineage when it installed) and
+  // its schema.
+  await pg.exec(`
+    CREATE TABLE IF NOT EXISTS gradebook.student_identity (id uuid PRIMARY KEY);
+    ALTER TABLE gradebook.aluno ADD COLUMN IF NOT EXISTS student_uid uuid;
+    UPDATE gradebook.aluno SET student_uid = gen_random_uuid() WHERE student_uid IS NULL;
+    INSERT INTO gradebook.student_identity SELECT student_uid FROM gradebook.aluno ON CONFLICT DO NOTHING;
+  `);
+  for (const file of readdirSync(LIBRARY_MIGRATIONS)
+    .filter((name) => name.endsWith('.sql'))
+    .sort())
+    await pg.exec(readFileSync(path.join(LIBRARY_MIGRATIONS, file), 'utf8'));
 }
 
 async function createBackend(server: ViteDevServer) {
@@ -192,6 +192,10 @@ async function createBackend(server: ViteDevServer) {
   const skipped: string[] = [];
   if (fresh) await buildDatabase(pg, plan, load, skipped);
   if (fresh) writeFileSync(ready, '');
+  const library = (await load('/server/library/http.ts')).serveLibrary as (
+    request: Request,
+    env: unknown,
+  ) => Promise<Response>;
   const run = async (query: Query, text: string, values: readonly unknown[]) => {
     const result = await query(text, [...values]);
     return Object.assign(result.rows, { count: result.affectedRows ?? result.rows.length });
@@ -221,58 +225,34 @@ async function createBackend(server: ViteDevServer) {
       async ([file, name]) => (await load(`/server/gradebook/http/${file}.ts`))[name] as Handler,
     ),
   );
+  // The import route itself, without the production database wrapper.
+  const importRoute = await load('/functions/api/gradebook/import-persistence.ts');
+  const importHandler = importRoute.handleGradebookImportPersistenceV9 as (
+    request: Request,
+    env: unknown,
+    afterCommit: () => void,
+    observation: unknown,
+  ) => Promise<Response>;
+  const importObservation = importRoute.createImportObservationV1 as () => unknown;
+  // Errors the route throws get the same V9 status and body as in production (onRequest).
+  const importError = (error: unknown) => {
+    const answer = (importRoute.importPersistenceErrorResponseV9 as (e: unknown) => Response)(
+      error,
+    );
+    if (answer.status >= 500) server.config.logger.error(`[adm-preview] ${describeError(error)}`);
+    return answer;
+  };
   const env = {
     ...testEnv,
     RUNTIME_ENVIRONMENT: 'local',
+    // No Entra here: the Biblioteca lists no teachers instead of calling Graph.
+    GROUP_PROFESSOR_ID: '',
     GRADEBOOK_STORAGE_PROVIDER: 'postgres',
     GRADEBOOK_DATABASE: database,
-  };
-  // The import route opens the production database binding itself, so the preview calls the
-  // same import service directly over the preview's own database.
-  const [importService, importObserver, importTransport] = await Promise.all([
-    load('/server/gradebook/application/import/import-service.ts'),
-    load('/server/gradebook/persistence/postgres/import-performance-observer-v1.ts'),
-    load('/shared/gradebook-contracts/imports/import-persistence-transport-v9.ts'),
-  ]);
-  const persistImport = async (body: Buffer): Promise<Response> => {
-    const reply = (value: unknown, status = 200) =>
-      Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
-    let payload: unknown;
-    try {
-      payload = JSON.parse(new TextDecoder().decode(body));
-    } catch {
-      return reply(
-        { transportVersion: 9, state: 'invalid-request', reason: 'JSON inválido.' },
-        400,
-      );
-    }
-    const inspect = importTransport.inspectGradebookImportPersistenceRequestV9 as (
-      value: unknown,
-    ) => string;
-    if (inspect(payload) !== 'ready')
-      return reply({
-        transportVersion: 9,
-        state: 'invalid-request',
-        reason: 'Pacote acadêmico canônico inválido.',
-      });
-    const observer = (
-      importObserver.createImportPerformanceObserverV1 as () => {
-        wrap: (database: unknown) => unknown;
-      }
-    )();
-    const service = (
-      importService.createGradebookImportService as (
-        database: unknown,
-        observer: unknown,
-      ) => { execute: (request: unknown) => Promise<unknown> }
-    )(observer.wrap(database), observer);
-    return reply(await service.execute(payload));
   };
   return {
     skipped,
     async handle(pathname: string, search: string, method: string, body: Buffer) {
-      if (pathname === '/api/gradebook/import-persistence' && method === 'POST')
-        return persistImport(body);
       const cookie = await seal(
         {
           oid: ACTOR,
@@ -295,6 +275,11 @@ async function createBackend(server: ViteDevServer) {
           },
           body: method === 'GET' || method === 'HEAD' ? undefined : new Uint8Array(body),
         });
+      if (pathname.startsWith('/api/library/')) return library(request(), env);
+      if (pathname === '/api/gradebook/import-persistence')
+        return importHandler(request(), env, () => undefined, importObservation()).catch(
+          importError,
+        );
       for (const route of routes) {
         const response = await route(request(), env, () => undefined);
         if (response) return response;
@@ -303,6 +288,9 @@ async function createBackend(server: ViteDevServer) {
     },
   };
 }
+
+const describeError = (error: unknown) =>
+  error instanceof Error ? (error.stack ?? error.message) : String(error);
 
 const readBody = (request: IncomingMessage) =>
   new Promise<Buffer>((resolve, reject) => {
@@ -320,11 +308,7 @@ export function admPreviewGradebookV1(): Plugin {
       let backend: ReturnType<typeof createBackend> | undefined;
       server.middlewares.use((request, response, next) => {
         const url = new URL(request.url ?? '/', 'http://127.0.0.1');
-        if (
-          !url.pathname.startsWith('/api/gradebook/') &&
-          url.pathname !== '/api/platform/bootstrap'
-        )
-          return next();
+        if (!/^\/api\/(gradebook|library)\//u.test(url.pathname)) return next();
         const fail = (status: number, detail: string) => {
           response.writeHead(status, {
             'Content-Type': 'application/json',
@@ -334,21 +318,20 @@ export function admPreviewGradebookV1(): Plugin {
         };
         void (async () => {
           try {
-            if (!url.pathname.startsWith('/api/gradebook/')) {
-              response.writeHead(200, {
-                'Content-Type': 'application/json',
-                'Cache-Control': 'no-store',
-              });
-              response.end(JSON.stringify(await platformSnapshot(server)));
-              return;
-            }
-            backend ??= createBackend(server).then((ready) => {
-              if (ready.skipped.length)
-                server.config.logger.info(
-                  `[adm-preview] migrações puladas: ${ready.skipped.join(' | ')}`,
-                );
-              return ready;
-            });
+            // Only a failed start is retried: a failed request keeps the data already imported.
+            backend ??= createBackend(server).then(
+              (ready) => {
+                if (ready.skipped.length)
+                  server.config.logger.info(
+                    `[adm-preview] migrações puladas: ${ready.skipped.join(' | ')}`,
+                  );
+                return ready;
+              },
+              (error: unknown) => {
+                backend = undefined;
+                throw error;
+              },
+            );
             const ready = await backend;
             const result = await ready.handle(
               url.pathname,
@@ -360,10 +343,7 @@ export function admPreviewGradebookV1(): Plugin {
             response.writeHead(result.status, Object.fromEntries(result.headers));
             response.end(Buffer.from(await result.arrayBuffer()));
           } catch (error) {
-            backend = undefined;
-            server.config.logger.error(
-              `[adm-preview] ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
-            );
+            server.config.logger.error(`[adm-preview] ${describeError(error)}`);
             fail(500, error instanceof Error ? error.message : 'erro');
           }
         })();

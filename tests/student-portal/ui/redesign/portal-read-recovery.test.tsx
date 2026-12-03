@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FrequencyPageV3 } from '../../../../src/features/student-portal/redesign/frequency-page-v3';
 import { IncidentsPageV3 } from '../../../../src/features/student-portal/redesign/incidents-page-v3';
 import { PortalPagesV3 } from '../../../../src/features/student-portal/redesign/portal-pages-v3';
@@ -12,7 +12,6 @@ import { createStudentScheduleClientV1 } from '../../../../src/features/student-
 import { createStudentIncidentsClientV1 } from '../../../../src/features/student-portal/incidents/client-v1';
 import { requestSignalV1 } from '../../../../src/features/student-portal/shared/request-signal-v1';
 import { portalFrequencyYearV2 } from '../../../../server/attendance/service-v2';
-import { setupOperationsDomV1 } from '../overview/dom-v1';
 
 const setVisibility = (value: 'hidden' | 'visible') =>
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value });
@@ -27,14 +26,12 @@ const incident = (id: string, description = 'Texto') => ({
 const ID = '66666666-6666-4666-8666-666666666666';
 const pages = (client: unknown) => (
   <PortalPagesV3
-    schoolName="Escola"
     hero={<div />}
     grades={<div>notas</div>}
     incidents={<IncidentsPageV3 client={client as never} />}
   />
 );
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.useRealTimers();

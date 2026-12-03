@@ -12,9 +12,7 @@ function component(
 ): SimplifiedComponentRecoveryOutcomeV1 {
   return {
     originalTotalMilli: 0,
-    originalComplete: classification !== 'in-progress',
-    recoveryRequired:
-      classification === 'approved-direct' ? false : classification === 'in-progress' ? null : true,
+    recoveryRequired: classification !== 'approved-direct',
     recoveryTerms: {
       1: { term: 1, applicable: false, source: null, replacementMilli: 0 },
       2: { term: 2, applicable: false, source: null, replacementMilli: 0 },
@@ -27,7 +25,6 @@ function component(
         ? null
         : 0,
     classification,
-    warnings: [],
   };
 }
 
@@ -56,12 +53,7 @@ describe('simplified annual outcome v1', () => {
     expect(resolve({ components: [] })).toMatchObject({
       state: 'in-progress',
       visibleResult: 'EM CURSO',
-    });
-    expect(
-      resolve({ components: [component('approved-direct'), component('in-progress')] }),
-    ).toMatchObject({
-      state: 'in-progress',
-      visibleResult: 'EM CURSO',
+      reasons: ['components:not-yet-available'],
     });
   });
 

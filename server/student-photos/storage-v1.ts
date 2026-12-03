@@ -6,6 +6,7 @@ import {
   type PhotoVariantMetadataV1,
 } from '../../shared/student-photos/write-v1';
 import { probePhotoSourceV1 } from '../../shared/student-photos/source-probe-v1';
+import { STUDENT_PHOTO_MAX_BYTES_V1 } from '../../shared/student-photos/portrait-v1';
 import type { PhotoWritePortsV1, PhotoVariantV1 } from './write-coordinator-v1';
 
 export const PHOTO_BUCKET_V1 = 'student-photos';
@@ -125,7 +126,10 @@ export class PhotoStorageV1 {
       : null;
     const cached = key ? await this.cache!.match(key).catch(() => undefined) : undefined;
     const response = cached ?? (await this.request(url, 'GET', signal));
-    if (!response.ok || Number(response.headers.get('content-length') ?? 0) > 131072) {
+    if (
+      !response.ok ||
+      Number(response.headers.get('content-length') ?? 0) > STUDENT_PHOTO_MAX_BYTES_V1
+    ) {
       if (await missingObject(response))
         throw new PhotoStorageAbsentV1('student-photo-storage-absent');
       throw new Error(`student-photo-storage-read-${response.status}`);
@@ -198,14 +202,14 @@ export class PhotoStorageV1 {
       'x-upsert': 'false',
     });
     await response.body?.cancel();
-    if (!response.ok && !(await checkExisting())) throw new Error('student-photo-storage-upload');
-    if (!(await checkExisting())) throw new Error('student-photo-storage-verify');
+    // One confirmation either way: a refused POST (a concurrent upload) also ends here.
+    if (!(await checkExisting()))
+      throw new Error(
+        response.ok ? 'student-photo-storage-verify' : 'student-photo-storage-upload',
+      );
     return asset;
   }
-  async remove(
-    assetInput: PhotoAssetV1,
-    signal: AbortSignal,
-  ): Promise<'deleted' | 'already-absent'> {
+  async remove(assetInput: PhotoAssetV1, signal: AbortSignal): Promise<void> {
     const asset = photoAssetV1.parse(assetInput);
     const action: PhotoStorageActionV1 = { kind: 'remove', asset };
     await this.authorize(action);
@@ -214,7 +218,7 @@ export class PhotoStorageV1 {
     try {
       bytes = await this.read(asset, signal);
     } catch (error) {
-      if (error instanceof PhotoStorageAbsentV1) return 'already-absent';
+      if (error instanceof PhotoStorageAbsentV1) return;
       throw error;
     }
     bytes.fill(0);
@@ -234,6 +238,18 @@ export class PhotoStorageV1 {
     const removed = (await response.json()) as unknown;
     if (!Array.isArray(removed) || removed.length !== 1)
       throw new Error('student-photo-storage-delete-conflict');
-    return 'deleted';
   }
+}
+
+/** Reads through the Worker's own cache (owner decision #1473); every write is refused by deny. */
+export function readOnlyPhotoStorageV1(
+  serviceKey: string | undefined,
+  deny: () => Promise<never>,
+): PhotoStorageV1 {
+  return new PhotoStorageV1(
+    serviceKey,
+    deny,
+    fetch,
+    (globalThis as { caches?: { default?: Cache } }).caches?.default,
+  );
 }

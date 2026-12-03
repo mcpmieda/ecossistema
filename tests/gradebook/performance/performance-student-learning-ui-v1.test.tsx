@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { PerformanceAnalyticsWorkspaceV6 } from '../../../src/features/gradebook/performance/performance-analytics-workspace-v6';
 import { learningFixtureV1 } from './learning-fixture-v1';
-import { setupOperationsDomV1 } from '../../student-portal/ui/overview/dom-v1';
 
-beforeEach(setupOperationsDomV1);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -211,4 +209,27 @@ it('reads a student with nothing recorded as not done, with results to highlight
   ).toBeNull();
   expect(within(learning).queryByText(/Maior avanço|Maior queda/)).toBeNull();
   expect(within(learning).queryByText('Sem notas suficientes neste recorte.')).toBeNull();
+  // 0% in every component: one highlight, never the same component as best and lowest.
+  expect(within(learning).getByText('Melhor resultado atual')).toBeTruthy();
+  expect(within(learning).queryByText('Menor resultado atual')).toBeNull();
+});
+
+it('names a lowest result only when it is below the best one', () => {
+  const model = props();
+  const value = learningFixtureV1({
+    override: (fact, student, component) =>
+      student === 0 && component === 1 && fact.valueMilli !== null
+        ? { valueMilli: Math.round(fact.valueMilli / 2) }
+        : {},
+  }).value;
+  render(<PerformanceAnalyticsWorkspaceV6 {...model} value={value} />);
+  const learning = screen.getByTestId('performance-student-learning-v1');
+  // The value alone ("Componente · 45%"), without the highlight label.
+  const valueOf = (label: string) =>
+    within(learning).getByText(label).closest('button')?.querySelector('strong')?.textContent ?? '';
+  const percentOf = (text: string) => Number(/([\d,]+)%/.exec(text)?.[1]?.replace(',', '.'));
+  const best = valueOf('Melhor resultado atual');
+  const lowest = valueOf('Menor resultado atual');
+  expect(lowest).not.toBe(best);
+  expect(percentOf(lowest)).toBeLessThan(percentOf(best));
 });

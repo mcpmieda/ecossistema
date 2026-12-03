@@ -83,7 +83,12 @@ it('checks the write capability again for every mutation and rejects unrecognize
   ).toBe(400);
   expect(mocks.execute).not.toHaveBeenCalled();
 });
-it('returns short CAS failures and never echoes or logs database errors', async () => {
+it('refuses a list search with NUL as an invalid request before reaching the database', async () => {
+  const list = { ...base, operation: 'list', search: 'a\0b' };
+  expect((await handleStudentReconciliationRequestV1(request(list), env))?.status).toBe(400);
+  expect(mocks.execute).not.toHaveBeenCalled();
+});
+it('returns short CAS failures and logs only the type of an unexpected error', async () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const conflict = await handleStudentReconciliationRequestV1(
     request({ ...base, operation: 'list' }),
@@ -91,14 +96,24 @@ it('returns short CAS failures and never echoes or logs database errors', async 
   );
   expect(conflict?.status).toBe(409);
   expect(await conflict?.json()).toMatchObject({ reason: 'Dados alterados. Confira novamente.' });
-  mocks.execute.mockRejectedValue(new Error('synthetic-private-cell'));
+  expect(log).not.toHaveBeenCalled();
+  mocks.execute.mockRejectedValue(
+    Object.assign(new TypeError('synthetic-private-cell'), { code: '22P02' }),
+  );
   const response = await handleStudentReconciliationRequestV1(
     request({ ...base, operation: 'list' }),
     env,
   );
   expect(response?.status).toBe(503);
   expect(await response?.text()).not.toContain('synthetic-private-cell');
-  expect(log).not.toHaveBeenCalled();
+  expect(log).toHaveBeenCalledTimes(1);
+  const logged = String(log.mock.calls[0]?.[0]);
+  expect(JSON.parse(logged)).toEqual({
+    event: 'student_reconciliation_failed',
+    errorType: 'TypeError',
+    sqlState: '22P02',
+  });
+  expect(logged).not.toContain('synthetic-private-cell');
   log.mockRestore();
 });
 it('runs private credential preparation only after the core has accepted CAS and returns no verifiers', async () => {
@@ -217,11 +232,50 @@ describe('Excluir aluno lançado por engano (20/11/2026)', () => {
   });
 
   it('stops after the class place when the account could not be closed, and says so', async () => {
-    mocks.execute.mockResolvedValue(committed);
+    mocks.execute
+      .mockResolvedValueOnce(committed)
+      .mockResolvedValueOnce({ contractVersion: 1, state: 'conflict' });
     const { command, env: portalEnv } = portal({}, { closable: false });
     const response = await handleStudentReconciliationRequestV1(request(removal()), portalEnv);
     expect(await response?.json()).toMatchObject({ state: 'committed', accountClosed: false });
     expect(command).not.toHaveBeenCalled();
-    expect(mocks.execute).toHaveBeenCalledTimes(1);
+    expect(mocks.execute.mock.calls.map((call) => call[1])).toEqual([
+      { accountVersion: 7, step: 'class' },
+      { step: 'student' },
+    ]);
+  });
+
+  it('removes the student when the Portal closed the account but its answer was lost', async () => {
+    mocks.execute.mockResolvedValue(committed);
+    const { command, env: portalEnv } = portal({}, { classesThisYear: 0, closable: true });
+    command.mockRejectedValue(new Error('synthetic-lost-answer'));
+    const response = await handleStudentReconciliationRequestV1(request(removal()), portalEnv);
+    expect(await response?.json()).toMatchObject({ state: 'committed', accountClosed: true });
+    expect(mocks.execute).toHaveBeenCalledTimes(2);
+  });
+
+  it('answers the student conflict, not an open account, once the Portal closed it', async () => {
+    const reason = 'Dados alterados';
+    mocks.execute
+      .mockResolvedValueOnce(committed)
+      .mockResolvedValueOnce({ contractVersion: 1, state: 'conflict', reason });
+    const { command, env: portalEnv } = portal({}, { classesThisYear: 0, closable: true });
+    const response = await handleStudentReconciliationRequestV1(request(removal()), portalEnv);
+    const body = await response?.json();
+    expect(body).toMatchObject({ state: 'conflict', reason });
+    expect(body).not.toHaveProperty('accountClosed');
+    expect(command).toHaveBeenCalledTimes(1);
+  });
+
+  it('finishes a removal whose account is already closed when it is asked again', async () => {
+    mocks.execute.mockResolvedValue(committed);
+    const { command, env: portalEnv } = portal({}, { classesThisYear: 0, closable: false });
+    const response = await handleStudentReconciliationRequestV1(request(removal()), portalEnv);
+    expect(await response?.json()).toMatchObject({ state: 'committed', accountClosed: true });
+    expect(command).not.toHaveBeenCalled();
+    expect(mocks.execute.mock.calls.map((call) => call[1])).toEqual([
+      { accountVersion: 7, step: 'class' },
+      { step: 'student' },
+    ]);
   });
 });

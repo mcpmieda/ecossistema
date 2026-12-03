@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button, Card, Chip, Label, Switch } from '@heroui/react';
 import { Award, CalendarClock, Eye, EyeOff, Info } from 'lucide-react';
 import {
@@ -9,7 +9,6 @@ import {
   accessOpenAtV1,
   anticipateAccessV1,
   nextAccessChangeV1,
-  settleAccessPlanV1,
   type AccessEventV1,
   type AccessPlanV1,
 } from '../../../../shared/student-portal-contracts/access-schedule-v1';
@@ -26,10 +25,9 @@ import {
 import {
   ScheduleEditorV1,
   parseScheduleRowsV1,
-  scheduleRowsKeyV1,
-  scheduleRowsOfV1,
   scheduleWhenV1,
   useScheduleClockV1,
+  useScheduleRowsV1,
 } from './schedule-editor-v1';
 
 type OverrideV1 = ReturnType<typeof settingsOverrideV1.parse>;
@@ -50,6 +48,12 @@ const GRADE_WORDS_V1: PlanWordsV1 = {
   becameOpen: 'Os alunos passam a ver assim que você confirmar (se estiver publicado).',
   becameClosed: 'Os alunos deixam de ver agora.',
 };
+
+/** What students see of an agenda now: shown, shown from a later moment, or hidden. */
+export function gradeVisibilityV1(plan: AccessPlanV1, now: number) {
+  if (accessOpenAtV1(plan, now)) return { open: true as const };
+  return { open: false as const, opens: nextAccessChangeV1(plan, now, true) };
+}
 
 /**
  * One sentence of what students see for a period: publication and its agenda together.
@@ -81,7 +85,8 @@ export function GradeStatusChipV1({
         Ainda não publicadas
       </Chip>
     );
-  if (accessOpenAtV1(plan, now))
+  const visibility = gradeVisibilityV1(plan, now);
+  if (visibility.open)
     return partial ? (
       <Chip size="sm" variant="soft" color="warning">
         <Eye size={14} aria-hidden="true" /> Só {partial.published} de {partial.total} alunos veem
@@ -92,10 +97,9 @@ export function GradeStatusChipV1({
         <Eye size={14} aria-hidden="true" /> Os alunos veem agora
       </Chip>
     );
-  const opens = nextAccessChangeV1(plan, now, true);
-  return opens !== null ? (
+  return visibility.opens !== null ? (
     <Chip size="sm" variant="soft" color="warning">
-      <CalendarClock size={14} aria-hidden="true" /> Aparece em {scheduleWhenV1(opens)}
+      <CalendarClock size={14} aria-hidden="true" /> Aparece em {scheduleWhenV1(visibility.opens)}
     </Chip>
   ) : (
     <Chip size="sm" variant="soft">
@@ -141,24 +145,8 @@ export function GradeShowV1({
   const now = useScheduleClockV1();
   const plan = useMemo(() => gradePlanOfV1(settings.value, gradeKey), [settings, gradeKey]);
   const fromCalendar = gradesFromCalendarV1(settings.value, gradeKey);
-  // Settled again once an action happens while the page is open, so it leaves the rows.
-  const happened = plan.schedule.filter((event) => Date.parse(event.at) <= now).length;
-  const saved = useMemo(
-    () =>
-      settleAccessPlanV1(plan, happened ? Date.parse(plan.schedule[happened - 1]!.at) : Date.now()),
-    [plan, happened],
-  );
-  const sourceRows = useMemo(() => scheduleRowsOfV1(saved.schedule), [saved]);
-  const [rows, setRows] = useState(sourceRows);
-  const sourceKey = scheduleRowsKeyV1(sourceRows);
-  const precedingSource = useRef(sourceKey);
-  useEffect(() => {
-    const wasDirty = scheduleRowsKeyV1(rows) !== precedingSource.current;
-    precedingSource.current = sourceKey;
-    if (!wasDirty) setRows(sourceRows);
-  }, [sourceRows, sourceKey]);
+  const { saved, rows, setRows, dirty, pending } = useScheduleRowsV1(plan, now);
   const [error, setError] = useState<string | null>(null);
-  const dirty = scheduleRowsKeyV1(rows) !== scheduleRowsKeyV1(sourceRows);
   const dirtyKey = 'grades:' + gradeKey;
   useEffect(() => {
     onDirtyChange(dirtyKey, dirty);
@@ -197,13 +185,7 @@ export function GradeShowV1({
     try {
       const current = Date.now();
       // Saved actions that already happened are part of the state now, not pending rows.
-      const done = scheduleRowsOfV1(
-        plan.schedule.filter((event) => Date.parse(event.at) <= current),
-      );
-      const pending = rows.filter(
-        (row) => !done.some((item) => item.at === row.at && item.action === row.action),
-      );
-      const schedule: AccessEventV1[] = parseScheduleRowsV1(pending, current);
+      const schedule: AccessEventV1[] = parseScheduleRowsV1(pending(current), current);
       setError(null);
       submit({ enabled: accessOpenAtV1(plan, current), schedule });
     } catch (error_) {

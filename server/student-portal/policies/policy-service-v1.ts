@@ -1,5 +1,6 @@
 import { enforceSchoolAccessV1 } from './school-access-v1';
 import { z } from 'zod';
+import { sha256HexV1 } from '../../../shared/sha256-hex-v1';
 import {
   adminCommandV1,
   type AdminCommandV1,
@@ -15,6 +16,8 @@ import {
   completeStoredPolicyValueV1,
   effectiveSettingsV1,
   OPTIONAL_STORED_POLICY_DEFAULTS_V1,
+  POLICY_FIELDS_V1,
+  policyScopeKeyV1,
   settingsValueV1,
   type EffectiveSettingsV1,
 } from '../../../shared/student-portal-contracts/policy-v1';
@@ -23,44 +26,23 @@ import type {
   PortalTransactionV1,
 } from '../../../shared/student-portal-contracts/ports-v1';
 import {
-  StudentPortalPostgresPersistenceV1,
+  portalStoreV1,
+  receiptExpiresAtV1,
+  replayReceiptV1,
   type StudentPortalPostgresQueryV1,
   type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
-import { initialPolicyDefaultsV1 } from './defaults-v1';
 import { normalizeCalendarV1 } from './calendar-v1';
 
-const FIELDS = [
-  'accessEnabled',
-  'accessSchedule',
-  'showPartials',
-  'autoUpdate',
-  'showFinalResult',
-  'showTermClosing',
-  'termClosingConclusive',
-  'showFrequency',
-  'showSchedule',
-  'showIncidents',
-  'allowedPeriods',
-  'risk',
-  'calendar',
-] as const;
+const FIELDS = POLICY_FIELDS_V1;
 type Field = (typeof FIELDS)[number];
-/** Added by migrations 0020 (fechamento do trimestre), 0021 (schedules), 0027 (frequência), 0028 (horário) and 0032 (ocorrências). Absent school rows read as off / none. */
-const OPTIONAL_SCHOOL_FIELDS: ReadonlySet<Field> = new Set<Field>([
-  'showTermClosing',
-  'termClosingConclusive',
-  'accessSchedule',
-  'showFrequency',
-  'showSchedule',
-  'showIncidents',
-]);
+/** Options added after the first school seed: an absent school row reads as its default. */
+const OPTIONAL_SCHOOL_FIELDS: ReadonlySet<Field> = new Set(
+  Object.keys(OPTIONAL_STORED_POLICY_DEFAULTS_V1) as Field[],
+);
 const REQUIRED_SCHOOL_FIELD_COUNT = FIELDS.length - OPTIONAL_SCHOOL_FIELDS.size;
-const schoolFieldCountValidV1 = (count: number) =>
+export const schoolFieldCountValidV1 = (count: number) =>
   count >= REQUIRED_SCHOOL_FIELD_COUNT && count <= FIELDS.length;
-/** Before migration 0020 the school row may be absent: the feature then reads as off. */
-const OPTIONAL_SCHOOL_DEFAULTS_V1: Partial<Record<Field, unknown>> =
-  OPTIONAL_STORED_POLICY_DEFAULTS_V1;
 const schoolValueV1 = (school: readonly StoredRowV1[]) =>
   completeStoredPolicyValueV1(
     Object.fromEntries(school.map((row) => [row.field_key, row.value_json])),
@@ -84,13 +66,6 @@ function normalizedScope(input: PolicyScopeV1): PolicyScopeV1 {
   return scope.kind === 'account' ? { ...scope, accountId: scope.accountId.toLowerCase() } : scope;
 }
 
-function key(scope: PolicyScopeV1): string {
-  if (scope.kind === 'school') return 'school:2026';
-  if (scope.kind === 'class') return `class:2026:${scope.classId}`;
-  if (scope.kind === 'shift') return `shift:2026:${scope.shift}`;
-  return `account:2026:${scope.accountId}`;
-}
-
 function canonical(input: unknown): string {
   if (Array.isArray(input)) return `[${input.map(canonical).join(',')}]`;
   if (input !== null && typeof input === 'object') {
@@ -103,12 +78,7 @@ function canonical(input: unknown): string {
   return JSON.stringify(input);
 }
 
-async function hash(input: unknown): Promise<string> {
-  const bytes = new Uint8Array(
-    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical(input))),
-  );
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
+const hash = (input: unknown) => sha256HexV1(canonical(input));
 
 async function lockYear(tx: StudentPortalPostgresQueryV1) {
   await tx.unsafe('SELECT pg_advisory_xact_lock_shared(613,0)');
@@ -129,7 +99,7 @@ async function writeField(
     ON CONFLICT (scope_key,field_key) DO UPDATE SET value_json=EXCLUDED.value_json,
       source_scope_json=EXCLUDED.source_scope_json,version=EXCLUDED.version,updated_at=statement_timestamp()`,
     [
-      key(scope),
+      policyScopeKeyV1(scope),
       field,
       scope.kind,
       scope.kind === 'class' ? scope.classId : null,
@@ -193,7 +163,7 @@ function immediateCalendarChange(previous: unknown, next: unknown, now: number):
 }
 
 function schoolDefaultsV1(records: readonly StoredRowV1[]) {
-  const school = records.filter((row) => row.scope_key === key(SCHOOL));
+  const school = records.filter((row) => row.scope_key === policyScopeKeyV1(SCHOOL));
   const present = new Set(school.map((row) => row.field_key));
   const complete =
     schoolFieldCountValidV1(school.length) &&
@@ -201,7 +171,12 @@ function schoolDefaultsV1(records: readonly StoredRowV1[]) {
     FIELDS.every((field) => present.has(field) || OPTIONAL_SCHOOL_FIELDS.has(field)) &&
     new Set(school.map((row) => row.version)).size === 1;
   if (!complete) throw new Error('student-portal-policy-defaults-unavailable');
-  if (school.some((row) => key(normalizedScope(row.source_scope_json)) !== key(SCHOOL)))
+  if (
+    school.some(
+      (row) =>
+        policyScopeKeyV1(normalizedScope(row.source_scope_json)) !== policyScopeKeyV1(SCHOOL),
+    )
+  )
     throw new Error('student-portal-policy-defaults-unavailable');
   try {
     const defaults = settingsValueV1.parse(schoolValueV1(school));
@@ -233,10 +208,10 @@ function resolvedValuesV1(records: readonly StoredRowV1[], chain: readonly Polic
   const value: Record<string, unknown> = {};
   const sources: Record<string, PolicyScopeV1> = {};
   for (const origin of chain) {
-    const originKey = key(origin);
+    const originKey = policyScopeKeyV1(origin);
     for (const row of records.filter((item) => item.scope_key === originKey)) {
       // Foundation snapshots may annotate inherited values. Only the owning scope overrides.
-      if (key(normalizedScope(row.source_scope_json)) !== originKey) continue;
+      if (policyScopeKeyV1(normalizedScope(row.source_scope_json)) !== originKey) continue;
       value[row.field_key] =
         row.field_key === 'calendar' ? normalizeCalendarV1(row.value_json) : row.value_json;
       sources[row.field_key] = origin;
@@ -296,7 +271,7 @@ export function resolvePolicyValuesRowsV1(
       records,
       scopeChainV1(scope, targetClassV1(target), targetShiftV1(scope, target)),
     );
-    for (const [field, fallback] of Object.entries(OPTIONAL_SCHOOL_DEFAULTS_V1))
+    for (const [field, fallback] of Object.entries(OPTIONAL_STORED_POLICY_DEFAULTS_V1))
       if (!(field in value)) {
         value[field] = fallback;
         sources[field] = SCHOOL;
@@ -356,28 +331,6 @@ async function statementNowV1(tx: StudentPortalPostgresQueryV1) {
   return raw instanceof Date ? raw : new Date(z.string().parse(raw));
 }
 
-async function receiptReplayV1(
-  tx: StudentPortalPostgresQueryV1,
-  persistence: PortalTransactionV1,
-  command: SettingsCommandV1,
-  receiptActor: string,
-  requestDigest: string,
-  now: Date,
-) {
-  const existing = await persistence.readIdempotency(command.idempotencyKey, receiptActor);
-  if (!existing) return null;
-  if (Date.parse(existing.expiresAt) <= now.getTime()) {
-    await tx.unsafe(
-      'DELETE FROM student_portal.operation_receipt WHERE idempotency_key=$1 AND actor_id=$2',
-      [command.idempotencyKey, receiptActor],
-    );
-    return null;
-  }
-  if (existing.requestDigest !== requestDigest)
-    throw new Error('student-portal-policy-idempotency-conflict');
-  return { operationId: existing.operationId, version: existing.version };
-}
-
 function storedMatchesV1(
   previous: Record<string, unknown> | undefined,
   value: unknown,
@@ -406,7 +359,7 @@ async function clearScheduleV1(
   if (!command.acknowledgeImmediateEffect)
     throw new Error('student-portal-policy-immediate-confirmation-required');
   await tx.unsafe('DELETE FROM student_portal.setting WHERE scope_key=$1 AND field_key=$2', [
-    key(scope),
+    policyScopeKeyV1(scope),
     'accessSchedule',
   ]);
   return true;
@@ -450,7 +403,7 @@ async function applySettingsInheritV1(
   for (const field of command.keys) {
     const deleted = await tx.unsafe(
       'DELETE FROM student_portal.setting WHERE scope_key=$1 AND field_key=$2 RETURNING field_key',
-      [key(scope), field],
+      [policyScopeKeyV1(scope), field],
     );
     changed ||= deleted.length > 0;
   }
@@ -478,10 +431,6 @@ async function advancePolicyEpochV1(tx: StudentPortalPostgresQueryV1, nextEpoch:
   );
   if (!schoolFieldCountValidV1(advanced.length))
     throw new Error('student-portal-policy-defaults-unavailable');
-  // Preserve the last published payload; the new policyVersion invalidates its authorization.
-  await tx.unsafe(
-    "UPDATE student_portal.publication_job SET state='failed',lease_until=NULL,updated_at=statement_timestamp() WHERE state IN ('queued','running')",
-  );
 }
 
 /** One settings change to record: who, where, the command and its receipt, and the new version. */
@@ -520,7 +469,7 @@ async function savePolicyMutationV1(
     requestDigest,
     operationId,
     version,
-    expiresAt: new Date(now.getTime() + 86_400_000).toISOString(),
+    expiresAt: receiptExpiresAtV1(now),
   });
   return { operationId, version };
 }
@@ -570,34 +519,11 @@ export class PolicyServiceV1 implements EffectivePolicyPortV1 {
     return resolvePolicySnapshotRowsV1(scope, rows);
   }
 
-  async initializeDefaults() {
-    return this.sql.begin(async (tx) => {
-      await lockYear(tx);
-      const rows = await tx.unsafe(
-        "SELECT field_key FROM student_portal.setting WHERE scope_key='school:2026' FOR UPDATE",
-      );
-      if (rows.length === 0) {
-        const defaults = initialPolicyDefaultsV1();
-        // No row already reads as off for showFrequency, showSchedule and showIncidents, so the
-        // bootstrap never needs migrations 0027, 0028 or 0032.
-        for (const field of FIELDS)
-          if (
-            defaults[field] !== null &&
-            field !== 'showFrequency' &&
-            field !== 'showSchedule' &&
-            field !== 'showIncidents'
-          )
-            await writeField(tx, SCHOOL, field, defaults[field], 1);
-      }
-      return this.readSnapshotInTransaction(tx, SCHOOL);
-    });
-  }
-
   async mutate(actorId: string, input: unknown) {
     return this.sql.begin((tx) => this.mutateInTransaction(tx, actorId, input));
   }
 
-  /** Composition can enqueue publication work on this same physical transaction before commit. */
+  /** Runs in the caller's transaction; policy, receipt and audit commit together. */
   async mutateInTransaction(tx: StudentPortalPostgresQueryV1, actorId: string, input: unknown) {
     const actor = z.uuid().parse(actorId).toLowerCase();
     const command = settingsCommandV1(input);
@@ -606,63 +532,59 @@ export class PolicyServiceV1 implements EffectivePolicyPortV1 {
       throw new Error('student-portal-school-cannot-inherit');
 
     await lockYear(tx);
-    const store = new StudentPortalPostgresPersistenceV1({
-      unsafe: (query, parameters) => tx.unsafe(query, parameters),
-      begin: (operation) => operation(tx),
-    });
-    return store.transaction(async (persistence) => {
-      const now = await statementNowV1(tx);
-      const receiptActor = `policy:${actor}`;
-      const requestDigest = await hash({ ...command, scope });
-      const replay = await receiptReplayV1(
-        tx,
-        persistence,
-        command,
-        receiptActor,
-        requestDigest,
-        now,
-      );
-      if (replay) return replay;
+    const persistence = portalStoreV1(tx);
+    const now = await statementNowV1(tx);
+    const receiptActor = `policy:${actor}`;
+    const requestDigest = await hash({ ...command, scope });
+    const replay = await replayReceiptV1(
+      tx,
+      persistence,
+      command.idempotencyKey,
+      receiptActor,
+      requestDigest,
+      now,
+      'student-portal-policy-idempotency-conflict',
+    );
+    if (replay) return replay;
 
-      if (scope.kind === 'shift' && command.operation === 'settings-set') {
-        const existing = await tx.unsafe(
-          'SELECT 1 FROM student_portal.academic_class_v1 WHERE academic_year=2026 AND shift=$1 LIMIT 1',
-          [scope.shift],
-        );
-        if (existing.length === 0) throw new Error('student-portal-shift-invalid-request');
-      }
-      if (scope.kind === 'account') await persistence.lockAccounts([scope.accountId]);
-      const before = await this.readSnapshotInTransaction(tx, scope);
-      if (before.settings.version !== command.expectedVersion)
-        throw new Error('student-portal-policy-version-conflict');
-
-      const stored = await tx.unsafe(
-        'SELECT field_key,value_json,source_scope_json FROM student_portal.setting WHERE scope_key=$1 FOR UPDATE',
-        [key(scope)],
+    if (scope.kind === 'shift' && command.operation === 'settings-set') {
+      const existing = await tx.unsafe(
+        'SELECT 1 FROM student_portal.academic_class_v1 WHERE academic_year=2026 AND shift=$1 LIMIT 1',
+        [scope.shift],
       );
-      const nextEpoch = versionV1.parse(before.epoch + 1);
-      const changed = await applySettingsCommandV1(
-        tx,
-        scope,
-        command,
-        stored,
-        nextEpoch,
-        before.settings.value.calendar,
-        now,
-      );
-      if (changed) await advancePolicyEpochV1(tx, nextEpoch);
+      if (existing.length === 0) throw new Error('student-portal-shift-invalid-request');
+    }
+    if (scope.kind === 'account') await persistence.lockAccounts([scope.accountId]);
+    const before = await this.readSnapshotInTransaction(tx, scope);
+    if (before.settings.version !== command.expectedVersion)
+      throw new Error('student-portal-policy-version-conflict');
 
-      const after = await this.readSnapshotInTransaction(tx, scope);
-      return savePolicyMutationV1(persistence, {
-        actor,
-        scope,
-        command,
-        receiptActor,
-        requestDigest,
-        now,
-        version: after.settings.version,
-        changed,
-      });
+    const stored = await tx.unsafe(
+      'SELECT field_key,value_json,source_scope_json FROM student_portal.setting WHERE scope_key=$1 FOR UPDATE',
+      [policyScopeKeyV1(scope)],
+    );
+    const nextEpoch = versionV1.parse(before.epoch + 1);
+    const changed = await applySettingsCommandV1(
+      tx,
+      scope,
+      command,
+      stored,
+      nextEpoch,
+      before.settings.value.calendar,
+      now,
+    );
+    if (changed) await advancePolicyEpochV1(tx, nextEpoch);
+
+    const after = await this.readSnapshotInTransaction(tx, scope);
+    return savePolicyMutationV1(persistence, {
+      actor,
+      scope,
+      command,
+      receiptActor,
+      requestDigest,
+      now,
+      version: after.settings.version,
+      changed,
     });
   }
 }

@@ -5,13 +5,7 @@ import tsparser from '@typescript-eslint/parser';
 
 export default [
   {
-    ignores: [
-      'dist/**',
-      'node_modules/**',
-      'worker-configuration.d.ts',
-      'Aprendizados/**',
-      '.claude/**',
-    ],
+    ignores: ['dist/**', 'node_modules/**', 'worker-configuration.d.ts', '.claude/**'],
   },
   js.configs.recommended,
   {
@@ -53,12 +47,6 @@ export default [
     languageOptions: { parserOptions: { projectService: true } },
     rules: {
       '@typescript-eslint/no-floating-promises': 'error',
-    },
-  },
-  {
-    files: ['server/gradebook/application/import/relational-import-writer.ts'],
-    rules: {
-      '@typescript-eslint/no-unnecessary-type-parameters': 'off',
     },
   },
 ];

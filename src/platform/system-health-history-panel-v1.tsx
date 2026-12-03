@@ -1,8 +1,7 @@
 import { schoolDateTimeTextV1 } from '../../shared/locale-format-v1';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button, Card, Chip, Table } from '@heroui/react';
-import { healthDeadlineV1, readHealthJsonV1 } from '../../shared/health-io-v1';
-import { cappedHealthCountV1, type HealthStateV1 } from '../../shared/system-health-v1';
+import type { HealthStateV1 } from '../../shared/system-health-v1';
 import {
   HEALTH_HISTORY_BODY_BYTES_V1,
   HEALTH_HISTORY_RETENTION_MS_V1,
@@ -14,20 +13,11 @@ import {
   type PortalHistoryV1,
 } from '../../shared/system-health-history-v1';
 import { HealthCompactRowsV1 } from './system-health-compact-rows-v1';
-type ReadState = {
-  data: PortalHistoryV1 | null;
-  boundary: PortalHistoryPointV1 | null;
-  before: string | null;
-  loading: boolean;
-  error: 'denied' | 'unavailable' | null;
-};
-const initial = (): ReadState => ({
-  data: null,
-  boundary: null,
-  before: null,
-  loading: false,
-  error: null,
-});
+import { postHealthV1 } from './system-health-controller-v1';
+import { useHealthReadV1, type HealthReadStateV1 } from './system-health-on-demand-v1';
+/** A page of the history: before which point, and the last point already shown above it. */
+type Page = { before: string | null; previous: PortalHistoryPointV1 | null };
+const FIRST_PAGE_V1: Page = { before: null, previous: null };
 const labels: Record<HealthStateV1, string> = {
   normal: 'Normal',
   attention: 'Atenção',
@@ -41,38 +31,22 @@ const colors = {
   unknown: 'default',
 } as const;
 const date = (at: string) => schoolDateTimeTextV1(at);
-class HistoryAccessError extends Error {}
-async function fetchHistory(
-  before: string | null,
-  controller: AbortController,
-): Promise<PortalHistoryV1> {
-  return healthDeadlineV1(
-    async (signal) => {
-      const response = await fetch('/api/platform/system-health/history', {
-        method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        redirect: 'error',
-        signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ before }),
-      });
-      if (response.status === 401 || response.status === 403) throw new HistoryAccessError();
-      if (!response.ok) throw new Error('history-unavailable');
-      const data = await readHealthJsonV1(response, signal, HEALTH_HISTORY_BODY_BYTES_V1);
-      if (
-        !isPortalHistoryV1(data) ||
-        (before !== null &&
-          data.points.some((point) => Date.parse(point.bucketAt) >= Date.parse(before)))
-      )
-        throw new Error('history-unavailable');
-      return data;
-    },
-    5_000,
-    controller.signal,
+async function fetchHistory({ before }: Page, signal: AbortSignal): Promise<PortalHistoryV1> {
+  const data = await postHealthV1(
+    '/api/platform/system-health/history',
+    { before },
+    isPortalHistoryV1,
+    signal,
+    HEALTH_HISTORY_BODY_BYTES_V1,
   );
+  if (
+    before !== null &&
+    data.points.some((point) => Date.parse(point.bucketAt) >= Date.parse(before))
+  )
+    throw new Error('history-unavailable');
+  return data;
 }
-function notice(state: ReadState, now: number): string {
+function notice(state: HealthReadStateV1<PortalHistoryV1, Page>, now: number): string {
   if (state.loading) return 'Consultando histórico…';
   if (state.error === 'denied') return 'Acesso ao histórico não autorizado.';
   if (state.error || state.data?.state === 'unavailable')
@@ -80,7 +54,7 @@ function notice(state: ReadState, now: number): string {
   if (!state.data) return 'Consulte o histórico para ver os registros.';
   if (state.data.state === 'unconfigured') return 'Histórico ainda não configurado.';
   if (!state.data.points.length) return 'Sem registros neste intervalo.';
-  if (state.before !== null) return 'Registros anteriores.';
+  if (state.arg.before !== null) return 'Registros anteriores.';
   if (!portalHistoryFreshV1(state.data, now)) return 'Confirmação expirada. Atualize o histórico.';
   const point = state.data.points[0]!,
     status = portalHistoryPointStateV1(point);
@@ -93,66 +67,15 @@ function notice(state: ReadState, now: number): string {
   return 'Última amostra sem ocorrência nos sinais verificados.';
 }
 function HistoryReader({ onDenied }: Readonly<{ onDenied: () => void }>) {
-  const [state, setState] = useState<ReadState>(initial),
-    [now, setNow] = useState(Date.now);
+  const { state, now, read } = useHealthReadV1(fetchHistory, FIRST_PAGE_V1, onDenied);
   const [important, setImportant] = useState(false);
-  const active = useRef<AbortController | null>(null),
-    denied = useRef(false);
-  const read = useCallback(
-    async (before: string | null, previous: PortalHistoryPointV1 | null = null) => {
-      if (active.current || denied.current) return;
-      const controller = new AbortController();
-      active.current = controller;
-      const boundary = before !== null && previous?.bucketAt === before ? previous : null;
-      setState({ data: null, boundary: null, before, loading: true, error: null });
-      try {
-        const data = await fetchHistory(before, controller);
-        controller.signal.throwIfAborted();
-        if (active.current !== controller) return;
-        setNow(Date.now());
-        setState({
-          data,
-          boundary: data.points.length ? boundary : null,
-          before,
-          loading: false,
-          error: null,
-        });
-      } catch (error) {
-        if (controller.signal.aborted || active.current !== controller) return;
-        const accessLost = error instanceof HistoryAccessError;
-        denied.current = accessLost;
-        setState({
-          data: null,
-          boundary: null,
-          before,
-          loading: false,
-          error: accessLost ? 'denied' : 'unavailable',
-        });
-        if (accessLost) onDenied();
-      } finally {
-        if (active.current === controller) active.current = null;
-      }
-    },
-    [onDenied],
-  );
-  useEffect(() => {
-    void read(null);
-    const hide = () => {
-      active.current?.abort();
-      active.current = null;
-      setState({ ...initial(), error: denied.current ? 'denied' : null });
-    };
-    window.addEventListener('pagehide', hide);
-    const clock = setInterval(() => setNow(Date.now()), 15_000);
-    return () => {
-      active.current?.abort();
-      active.current = null;
-      clearInterval(clock);
-      window.removeEventListener('pagehide', hide);
-    };
-  }, [read]);
+  // The last point of the previous page joins this one, so a change across pages is not lost.
+  const boundary =
+    state.arg.before !== null && state.arg.previous?.bucketAt === state.arg.before
+      ? state.arg.previous
+      : null;
   const page = state.data?.points ?? [];
-  const points = (page.length && state.boundary ? [state.boundary, ...page] : page).filter(
+  const points = (page.length && boundary ? [boundary, ...page] : page).filter(
     (point) => Date.parse(point.observedAt) > now - HEALTH_HISTORY_RETENTION_MS_V1,
   );
   // Classify before either filtering or visual pagination; hidden normal rows cannot create a gap.
@@ -173,9 +96,9 @@ function HistoryReader({ onDenied }: Readonly<{ onDenied: () => void }>) {
           <Button
             size="sm"
             variant="secondary"
-            isDisabled={state.loading || denied.current}
+            isDisabled={state.loading || state.error === 'denied'}
             onPress={() => {
-              void read(null);
+              void read(FIRST_PAGE_V1);
             }}
           >
             Atualizar histórico
@@ -186,7 +109,10 @@ function HistoryReader({ onDenied }: Readonly<{ onDenied: () => void }>) {
               variant="secondary"
               isDisabled={state.loading}
               onPress={() => {
-                void read(state.data!.nextBefore, state.data!.points.at(-1) ?? null);
+                void read({
+                  before: state.data!.nextBefore,
+                  previous: state.data!.points.at(-1) ?? null,
+                });
               }}
             >
               Mais antigos
@@ -210,7 +136,7 @@ function HistoryReader({ onDenied }: Readonly<{ onDenied: () => void }>) {
             </p>
           </div>
           <HealthCompactRowsV1
-            key={`${state.data?.generatedAt}|${state.before}|${important}`}
+            key={`${state.data?.generatedAt}|${state.arg.before}|${important}`}
             rows={rows}
             label="Páginas do histórico"
           >
@@ -223,7 +149,6 @@ function HistoryReader({ onDenied }: Readonly<{ onDenied: () => void }>) {
                         Verificação (Bahia)
                       </Table.Column>
                       <Table.Column id="state">Estado na amostra</Table.Column>
-                      <Table.Column id="publication">Publicações aguardando</Table.Column>
                       <Table.Column id="connections">Conexões em espera</Table.Column>
                       <Table.Column id="duration">Leitura de filas</Table.Column>
                     </Table.Header>
@@ -245,9 +170,6 @@ function HistoryReader({ onDenied }: Readonly<{ onDenied: () => void }>) {
                             ) : null}
                           </Table.Cell>
                           <Table.Cell className="py-2">
-                            {cappedHealthCountV1(point.publicationDue)}
-                          </Table.Cell>
-                          <Table.Cell className="py-2">
                             {point.waitingConnections.toLocaleString('pt-BR')}
                           </Table.Cell>
                           <Table.Cell className="whitespace-nowrap py-2">
@@ -267,30 +189,15 @@ function HistoryReader({ onDenied }: Readonly<{ onDenied: () => void }>) {
   );
 }
 export function SystemHealthHistoryPanelV1({ onDenied }: Readonly<{ onDenied: () => void }>) {
-  const [open, setOpen] = useState(false);
   return (
     <Card variant="default" className="mt-3 min-w-0 overflow-hidden">
       <Card.Header>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Card.Title>Histórico operacional</Card.Title>
-          <Button
-            size="sm"
-            variant="secondary"
-            aria-expanded={open}
-            onPress={() => setOpen((value) => !value)}
-          >
-            {open ? 'Fechar histórico' : 'Ver histórico'}
-          </Button>
-        </div>
-        <Card.Description>
-          Últimos 30 dias · configuração e filas · 6 registros por página
-        </Card.Description>
+        <Card.Title>Histórico operacional</Card.Title>
+        <Card.Description>Últimos 30 dias · configuração e filas</Card.Description>
       </Card.Header>
-      {open ? (
-        <Card.Content className="p-0">
-          <HistoryReader onDenied={onDenied} />
-        </Card.Content>
-      ) : null}
+      <Card.Content className="p-0">
+        <HistoryReader onDenied={onDenied} />
+      </Card.Content>
     </Card>
   );
 }

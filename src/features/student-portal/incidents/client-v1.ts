@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { requestSignalV1 } from '../shared/request-signal-v1';
-import { FrequencyClientErrorV2 } from '../frequency/client-v2';
+import { FrequencyClientErrorV2, portalJsonBodyV2 } from '../frequency/client-v2';
 
 /*
  * The student's Smecel records and the family's "Estou ciente", from
@@ -42,12 +41,10 @@ const acknowledged = z
     acknowledgedAt: z.iso.datetime({ offset: true }),
   })
   .strict();
-const failure = z
-  .object({
-    contractVersion: z.literal(1),
-    state: z.enum(['unauthenticated', 'forbidden', 'invalid-request', 'unavailable', 'changed']),
-  })
-  .passthrough();
+const failure = z.looseObject({
+  contractVersion: z.literal(1),
+  state: z.enum(['unauthenticated', 'forbidden', 'invalid-request', 'unavailable', 'changed']),
+});
 export type StudentIncidentV1 = z.infer<typeof incident>;
 export type StudentIncidentsClientV1 = {
   read(signal: AbortSignal): Promise<{ incidents: StudentIncidentV1[] }>;
@@ -61,26 +58,8 @@ async function requestV1<T>(
   init: RequestInit,
   schema: z.ZodType<T>,
 ): Promise<T> {
-  const response = await fetcher(path, {
-    ...init,
-    credentials: 'same-origin',
-    cache: 'no-store',
-    redirect: 'error',
-    signal: requestSignalV1(init.signal),
-  });
-  if (response.status === 401) throw new FrequencyClientErrorV2('unauthenticated');
-  if (response.status === 403) throw new FrequencyClientErrorV2('forbidden');
-  if (!response.headers.get('content-type')?.toLowerCase().startsWith('application/json'))
-    throw new FrequencyClientErrorV2('unavailable');
-  const text = await response.text();
-  // A year of records with whole descriptions is far below this; anything larger is not ours.
-  if (text.length > 2_000_000) throw new FrequencyClientErrorV2('unavailable');
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    throw new FrequencyClientErrorV2('unavailable');
-  }
+  // A year of records with whole descriptions is far below 2 MB; anything larger is not ours.
+  const { response, body } = await portalJsonBodyV2(fetcher, path, init);
   const failed = failure.safeParse(body);
   if (failed.success) throw new FrequencyClientErrorV2(failed.data.state);
   const parsed = schema.safeParse(body);

@@ -31,6 +31,7 @@ function browserFor(width: number, height: number) {
     revoke = vi.fn();
   const bitmap = { width, height, close } as unknown as ImageBitmap;
   const browser: PhotoBrowserV1 = {
+    encodesWebp: () => true,
     decode: async () => bitmap,
     createObjectURL: create,
     revokeObjectURL: revoke,

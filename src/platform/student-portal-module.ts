@@ -1,10 +1,5 @@
-import {
-  STUDENT_PORTAL_MODULE,
-  type CoreModuleContract,
-  type PlatformCapability,
-} from '../../shared/platform-contract';
+export { STUDENT_PORTAL_MODULE as studentPortalModule } from '../../shared/platform-contract';
 
-export const studentPortalModule = STUDENT_PORTAL_MODULE;
 export const studentPortalSections = [
   { id: 'overview', label: 'Visão geral', description: 'Contas, acesso e saúde operacional.' },
   {
@@ -15,7 +10,7 @@ export const studentPortalSections = [
   {
     id: 'credentials',
     label: 'QR code',
-    description: 'Nascimento, QR de acesso e PDF por turma.',
+    description: 'QR de acesso e PDF por turma.',
   },
   {
     id: 'policies',
@@ -34,8 +29,8 @@ export const studentPortalSections = [
     description: 'Operações gerais da escola.',
   },
 ] as const;
-export type StudentPortalSection =
-  (typeof studentPortalSections)[number]['id'] | 'birth' | 'publication';
+export type StudentPortalSection = (typeof studentPortalSections)[number]['id'];
+/** Saved links to the retired birth and publication areas open where they moved. */
 export function portalSectionFromHash(hash: string): StudentPortalSection {
   const params = new URLSearchParams(hash.split('?')[1] ?? '');
   const selected = params.get('area');
@@ -43,19 +38,5 @@ export function portalSectionFromHash(hash: string): StudentPortalSection {
   if (selected === 'publication') return 'audit';
   return studentPortalSections.find((section) => section.id === selected)?.id ?? 'overview';
 }
-/** Birth dates live in the credentials area and the publication history in the audit. */
-export const studentPortalHref = (section: StudentPortalSection) => {
-  let area: string = section;
-  if (section === 'birth') area = 'credentials';
-  else if (section === 'publication') area = 'audit';
-  return '#/painel-do-aluno?area=' + area;
-};
-export function withStudentPortalModule(
-  modules: CoreModuleContract[],
-  capabilities: readonly PlatformCapability[],
-) {
-  const existing = modules.filter((module) => module.route !== 'painel-do-aluno');
-  return capabilities.includes('area.painel-do-aluno')
-    ? [...existing, studentPortalModule]
-    : existing;
-}
+export const studentPortalHref = (section: StudentPortalSection) =>
+  '#/painel-do-aluno?area=' + section;

@@ -97,27 +97,3 @@ export function publicationObservationV1(
   }
   return 'reported';
 }
-export function disclosureAtV1(settings: EffectiveSettingsV1, period: PublicationItemV1['period']) {
-  const disclosure = settings.value.calendar.disclosure;
-  // Aba Notas agendas have no single "Liberar a partir de" date.
-  if (disclosure.mode === 'agenda') return null;
-  if (disclosure.mode === 'single') {
-    if (disclosure.periods.includes(period)) {
-      return disclosure.at;
-    }
-    return null;
-  }
-  return disclosure.at[period];
-}
-/** Describes configured exclusions only; eligibility and access remain server decisions. */
-export function publicationRestrictionV1(
-  settings: EffectiveSettingsV1,
-  period: PublicationItemV1['period'],
-): 'period-disabled' | 'outside-single-schedule' | null {
-  const disclosure = settings.value.calendar.disclosure;
-  if (disclosure.mode === 'agenda') return null;
-  if (!settings.value.allowedPeriods.includes(period)) return 'period-disabled';
-  if (disclosure.mode === 'single' && !disclosure.periods.includes(period))
-    return 'outside-single-schedule';
-  return null;
-}

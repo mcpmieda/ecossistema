@@ -49,14 +49,9 @@ const defaultStatusClient = createPortalStatusClientV1();
 const defaultEntry: StudentEntryV1 = { qr: null, invalidQr: false, route: 'root' };
 
 /** The portrait is read only for a signed-in student on the Portal itself, never while leaving. */
-function portraitSubjectV1(
-  session: ReturnType<typeof useStudentSessionV1>,
-  access: boolean,
-  route: StudentEntryV1['route'],
-) {
+function portraitSubjectV1(session: ReturnType<typeof useStudentSessionV1>, access: boolean) {
   return session.load.state === 'ready' &&
     !access &&
-    route !== 'unknown' &&
     !['pending', 'failed', 'done'].includes(session.logoutState)
     ? session.load.data
     : null;
@@ -189,6 +184,20 @@ function cardWhileSignedInV1(
   return null;
 }
 
+/** A wrong address: decided before the app mounts, so it reads no session, marks or notices. */
+export function PortalNotFoundV1() {
+  return (
+    <StudentPortalShellV1>
+      <Alert status="warning">
+        <Alert.Content>
+          <Alert.Title>Página não encontrada</Alert.Title>
+          <Button onPress={() => window.location.assign('/')}>Abrir Portal do Aluno</Button>
+        </Alert.Content>
+      </Alert>
+    </StudentPortalShellV1>
+  );
+}
+
 /** Entry is a private, disposable holder. It never becomes a URL, DOM attribute or storage item. */
 export function StudentPortalApp({
   entry = defaultEntry,
@@ -205,7 +214,7 @@ export function StudentPortalApp({
   // Right after a sign-in the opening screen says so ("Tudo certo!") while the marks load.
   const [entered, setEntered] = useState(false);
   const session = useStudentSessionV1(client);
-  const portraitSrc = useStudentPortraitV1(portraitSubjectV1(session, access, entry.route));
+  const portraitSrc = useStudentPortraitV1(portraitSubjectV1(session, access));
   useEffect(() => {
     if (
       session.load.state === 'error' &&
@@ -227,17 +236,6 @@ export function StudentPortalApp({
   );
   const { anonymous, accessClosed, signingIn, noticesAudience } = entryStateV1(session, access);
   const notices = usePortalNoticesV1(statusClient, noticesAudience)?.value;
-  if (entry.route === 'unknown')
-    return (
-      <StudentPortalShellV1>
-        <Alert status="warning">
-          <Alert.Content>
-            <Alert.Title>Página não encontrada</Alert.Title>
-            <Button onPress={() => window.location.assign('/')}>Abrir Portal do Aluno</Button>
-          </Alert.Content>
-        </Alert>
-      </StudentPortalShellV1>
-    );
   if (leavingV1(session))
     return (
       <StudentPortalShellV1>

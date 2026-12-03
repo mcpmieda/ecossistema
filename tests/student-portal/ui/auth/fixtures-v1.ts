@@ -1,8 +1,5 @@
 import { vi } from 'vitest';
-import {
-  SYNTHETIC_ID_V1,
-  SYNTHETIC_SELF_V1,
-} from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_ID_V1, SYNTHETIC_SELF_V1 } from '../../fixtures/contracts-fixtures-v1';
 import type { PortalSelfClientV1 } from '../../../../src/features/student-portal/shared/self-client-v1';
 
 export const SESSION = {

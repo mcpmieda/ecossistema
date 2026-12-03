@@ -1,12 +1,15 @@
 // @vitest-environment node
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { isGradebookImportDiagnosticsAuditRequestV1 } from '../../../shared/gradebook-contracts/imports/import-diagnostics-v1';
 import type { GradebookImportPersistenceResponseV9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
+import { InvalidImportDiagnosticsSnapshotV1 } from '../../../server/gradebook/application/import/import-diagnostics-snapshot-v1';
 import type { GradebookPostgresDatabaseV1 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { WorkbookTooLargeError } from '../../../server/gradebook/onedrive-sync/graph-drive-v1';
 import {
   processWorkbookV1,
   type ProcessWorkbookPortsV1,
 } from '../../../server/gradebook/onedrive-sync/process-workbook-v1';
+import { MAX_INFLATED_BYTES_V1 } from '../../../server/gradebook/onedrive-sync/links/zip-package-v1';
 import { prepareTeacherWorkbookV1 } from '../../../server/gradebook/onedrive-sync/teacher-workbook-preparation-v1';
 import {
   loadRealSheetJsV1,
@@ -114,11 +117,9 @@ describe('one sync read', () => {
         },
       },
     });
-    // Before BN-DEC-045 the whole file is blocked; with it, only that grade and its AM are held.
-    if (!calls.includes('persist')) {
-      expect(result.outcome).toBe('blocked');
-      return;
-    }
+    // BN-DEC-045: only that grade and its AM are held; the rest of the file is written.
+    expect(result.outcome).not.toBe('blocked');
+    expect(calls).toContain('persist');
     expect(written[0]).not.toContain('-1000');
     expect(written[0]).toContain('["u"]');
   });
@@ -214,6 +215,40 @@ describe('one sync read', () => {
     );
   });
 
+  it('a class label longer than the Auditoria keeps is cut there: the Auditoria is still written (audit BUG-061)', async () => {
+    const workbook = structuredClone(
+      WORKBOOK_READER_EQUIVALENCE_CASES_V1.find((item) => item.id === 'teacher')!.workbook,
+    );
+    // K3: the class the grades are written to (read directly by the recognizer).
+    const classCell = 'K3';
+    for (const name of workbook.SheetNames) {
+      const sheet = workbook.Sheets[name] as Record<string, { v?: unknown }>;
+      if (sheet[classCell]?.v === '6A') sheet[classCell] = { v: 'TURMA SINTÉTICA SEM CÓDIGO XY' };
+    }
+    const { ports, audits, persisted } = portsV1({
+      bytes: writeRealWorkbookV1(xlsx, workbook, 'xlsb'),
+      relation: new Map([['7B|1', 'PESSOA SINTÉTICA']]),
+    });
+    // Like the real snapshot: an item outside the Auditoria contract refuses the whole snapshot.
+    const strict: ProcessWorkbookPortsV1 = {
+      ...ports,
+      services: {
+        ...ports.services!,
+        recordAudit: async (database, audit) => {
+          if (!isGradebookImportDiagnosticsAuditRequestV1(audit))
+            throw new InvalidImportDiagnosticsSnapshotV1();
+          await ports.services!.recordAudit(database, audit);
+        },
+      },
+    };
+    const result = await processWorkbookV1(input, strict);
+    expect(result.code).not.toBe('AUDIT-INVALID');
+    const missing = audits[0]!.diagnostics.find((item) => item.code === 'student-not-in-relation');
+    expect((missing as { classCode?: string } | undefined)?.classCode).toHaveLength(24);
+    // The class is not in the Relação: the database refuses it, as in the manual import.
+    expect(persisted).toHaveLength(1);
+  });
+
   it('separates a download failure, a file too large and an unreadable file', async () => {
     const failing = portsV1({
       download: async () => {
@@ -230,6 +265,16 @@ describe('one sync read', () => {
       },
     });
     expect((await processWorkbookV1(input, large.ports)).outcome).toBe('too-large');
+    // A part declared larger than a read can hold is refused before SheetJS inflates it.
+    const bomb = new Uint8Array(bytesOf(WORKBOOK_READER_EQUIVALENCE_CASES_V1[0]!.id));
+    const view = new DataView(bomb.buffer);
+    // The first part's size in the central directory (its offset is in the end record).
+    view.setUint32(view.getUint32(bomb.length - 6, true) + 24, MAX_INFLATED_BYTES_V1 + 1, true);
+    const inflating = portsV1({ bytes: bomb.buffer });
+    expect(await processWorkbookV1(input, inflating.ports)).toMatchObject({
+      outcome: 'too-large',
+      code: 'FILE-TOO-LARGE',
+    });
     const junk = portsV1({ bytes: new Uint8Array([1, 2, 3]).buffer });
     expect((await processWorkbookV1(input, junk.ports)).outcome).toBe('unreadable');
     // The connection is opened early (alongside the download), but nothing is written.

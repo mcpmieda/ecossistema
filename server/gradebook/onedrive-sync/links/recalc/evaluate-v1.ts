@@ -2,6 +2,7 @@ import {
   decodeFormulaV1,
   UnsupportedFormulaError,
   type BinaryOpV1,
+  type TokenClassV1,
   type TokenV1,
 } from './formula-tokens-v1';
 import { functionByNameV1, functionNameV1 } from './functions-v1';
@@ -140,10 +141,14 @@ export function arrayOfV1(ctx: EvalContextV1, value: EvalValueV1): ArrayV1 {
   return { kind: 'array', rows: 1, cols: 1, data: [isMissingV1(value) ? null : value] };
 }
 
-/** In an array formula an area is an array; elsewhere one value (implicit intersection). */
+/** An area read whole: in an array formula, or as an array-class operand (PtgAreaA…). */
+export const wholeAreaV1 = (ctx: EvalContextV1, ref: RefV1): boolean =>
+  (ctx.array || ref.forceArray === true) && refSizeV1(ref) > 1;
+
+/** An area read whole is an array; elsewhere one value (implicit intersection). */
 function operandV1(ctx: EvalContextV1, value: EvalValueV1): ScalarV1 | ArrayV1 {
   if (isArrayV1(value)) return value;
-  if (isRefV1(value) && ctx.array && refSizeV1(value) > 1) return arrayOfRefV1(ctx, value);
+  if (isRefV1(value) && wholeAreaV1(ctx, value)) return arrayOfRefV1(ctx, value);
   return scalarOfV1(ctx, value);
 }
 
@@ -216,6 +221,7 @@ function numericV1(op: BinaryOpV1, x: number, y: number): ScalarV1 {
     case '/':
       return y === 0 ? errorV1(ERR_V1.DIV0) : numberResultV1(x / y);
     case '^':
+      if (x === 0 && y < 0) return errorV1(ERR_V1.DIV0);
       if (x === 0 && y === 0) return errorV1(ERR_V1.NUM);
       return numberResultV1(x ** y);
     default:
@@ -232,14 +238,19 @@ function unaryV1(op: 'u+' | 'u-' | '%', a: ScalarV1): ScalarV1 {
 
 /* ---------------------------------------------------------------- evaluation */
 
-function resolveAreaNV1(ctx: EvalContextV1, token: Extract<TokenV1, { k: 'areaN' }>): AreaV1 {
+/** The area a relative reference points to from the cell at `row`, `col` (it wraps around the sheet). */
+export function relativeAreaOfV1(
+  row: number,
+  col: number,
+  token: Extract<TokenV1, { k: 'areaN' }>,
+): AreaV1 {
   const wrapRow = (value: number) => ((value % 1_048_576) + 1_048_576) % 1_048_576;
   const wrapCol = (value: number) => ((value % 16_384) + 16_384) % 16_384;
   return {
-    r1: token.r1Rel ? wrapRow(ctx.row + token.r1) : token.r1,
-    r2: token.r2Rel ? wrapRow(ctx.row + token.r2) : token.r2,
-    c1: token.c1Rel ? wrapCol(ctx.col + token.c1) : token.c1,
-    c2: token.c2Rel ? wrapCol(ctx.col + token.c2) : token.c2,
+    r1: token.r1Rel ? wrapRow(row + token.r1) : token.r1,
+    r2: token.r2Rel ? wrapRow(row + token.r2) : token.r2,
+    c1: token.c1Rel ? wrapCol(col + token.c1) : token.c1,
+    c2: token.c2Rel ? wrapCol(col + token.c2) : token.c2,
   };
 }
 
@@ -267,8 +278,13 @@ function referenceOfTokenV1(ctx: EvalContextV1, token: ReferenceTokenV1): RefV1 
   const area =
     token.k === 'area'
       ? { r1: token.r1, r2: token.r2, c1: token.c1, c2: token.c2 }
-      : resolveAreaNV1(ctx, token);
+      : relativeAreaOfV1(ctx.row, ctx.col, token);
   return { kind: 'ref', book: 'self', sheet: ctx.sheet, ...area };
+}
+
+/** A reference as an array-class operand (PtgAreaA, PtgNameA, PtgNameXA…) is read whole. */
+function arrayClassV1(cls: TokenClassV1, value: StackValueV1): StackValueV1 {
+  return cls === 'A' && isRefV1(value) ? { ...value, forceArray: true } : value;
 }
 
 /** The area a linked workbook's name points to (PtgNameX). */
@@ -334,11 +350,11 @@ function tokenValueV1(
     case 'area':
     case 'areaN':
     case 'area3d':
-      return referenceOfTokenV1(ctx, token);
+      return arrayClassV1(token.cls, referenceOfTokenV1(ctx, token));
     case 'name':
-      return nameValueV1(ctx, token.index);
+      return arrayClassV1(token.cls, nameValueV1(ctx, token.index));
     case 'nameX':
-      return linkedNameV1(ctx, token);
+      return arrayClassV1(token.cls, linkedNameV1(ctx, token));
     case 'unary': {
       const [value] = popArgsV1(stack, 1) as EvalValueV1[];
       return liftV1([operandV1(ctx, value!)], ([a]) => unaryV1(token.op, a!));

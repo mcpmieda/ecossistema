@@ -7,30 +7,14 @@ import {
   StudentRiskWidgetV1,
   type RiskMountV1,
 } from '../../../../src/features/student-portal/auth/turnstile-widget-v1';
-import { useStudentSessionV1 } from '../../../../src/features/student-portal/auth/student-session-v1';
 import { StudentQrReaderV1 } from '../../../../src/features/student-portal/auth/qr-reader-v1';
 import * as qrMediaV1 from '../../../../src/features/student-portal/auth/qr-media-v1';
 import { QrInputErrorV1 } from '../../../../src/features/student-portal/auth/qr-input-v1';
-import { SYNTHETIC_QR_V1 } from '../../../../shared/student-portal-contracts/fixtures-v1';
+import { SYNTHETIC_QR_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { clientFixtureV1, NOW, PROOF, REQUIRED, SESSION } from './fixtures-v1';
 import { PortalClientErrorV1 } from '../../../../src/features/student-portal/shared/transport-v1';
 beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(NOW);
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
 });
 afterEach(() => {
   cleanup();
@@ -172,7 +156,7 @@ describe('student authentication forms', () => {
       else Reflect.deleteProperty(navigator, 'mediaDevices');
     }
   });
-  it('accepts paste/leading zero, leaves keep connected off by default and sends the explicit choice', async () => {
+  it('accepts paste/leading zero, leaves keep connected on by default and sends the explicit choice', async () => {
     const client = clientFixtureV1();
     client.challenge.mockResolvedValueOnce(REQUIRED('password'));
     const s = view(client);
@@ -181,13 +165,13 @@ describe('student authentication forms', () => {
     await s.user.paste('001234');
     expect((password as HTMLInputElement).value).toBe('001234');
     const keep = screen.getByRole('checkbox', { name: 'Manter conectado neste celular' });
-    expect((keep as HTMLInputElement).checked).toBe(false);
+    expect((keep as HTMLInputElement).checked).toBe(true);
     await s.user.click(keep);
     await s.user.click(screen.getByRole('button', { name: 'Entrar' }));
     await waitFor(() => expect(s.success).toHaveBeenCalledOnce());
     expect(client.login.mock.calls[0]?.[0]).toMatchObject({
       password: '001234',
-      keepConnected: true,
+      keepConnected: false,
     });
     expect(screen.queryByLabelText('Senha de 6 números')).toBeNull();
   });
@@ -279,30 +263,19 @@ describe('student authentication forms', () => {
     component.unmount();
     expect(dispose).toHaveBeenCalledTimes(2);
   });
-  it('clears the DOM on pagehide and reloads a verified copy after pageshow', async () => {
-    const client = clientFixtureV1();
-    function SessionView() {
-      const { load } = useStudentSessionV1(client);
-      return createElement(
-        'div',
-        null,
-        load.state === 'ready' ? load.data.profile.name : load.state,
-      );
+  it('stops the 120 s safety timer once the check has already failed', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const token = vi.fn();
+      // Off the Portal hostname the real widget fails at once.
+      render(createElement(StudentRiskWidgetV1, { sitekey: 'synthetic', onToken: token }));
+      expect(screen.getByRole('alert').textContent).toContain('indisponível');
+      const calls = token.mock.calls.length;
+      act(() => vi.advanceTimersByTime(120_000));
+      expect(token).toHaveBeenCalledTimes(calls);
+    } finally {
+      vi.useRealTimers();
     }
-    render(createElement(SessionView));
-    await screen.findByText('Estudante de exemplo');
-    act(() => {
-      window.dispatchEvent(new Event('pagehide'));
-    });
-    expect(screen.queryByText('Estudante de exemplo')).toBeNull();
-    // Never restored from the frozen page: shown again only after a fresh session + read.
-    act(() => {
-      window.dispatchEvent(new Event('pageshow'));
-    });
-    expect(screen.queryByText('Estudante de exemplo')).toBeNull();
-    await screen.findByText('Estudante de exemplo');
-    expect(client.session).toHaveBeenCalledTimes(2);
-    expect(client.me).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -398,6 +371,8 @@ it('continues by itself once the security check passes, with no extra tap', asyn
     }),
   );
   expect(await screen.findByRole('heading', { name: 'Verificação rápida' })).toBeTruthy();
+  // The widget mounts in an effect after the heading paints; a slow runner reaches here first.
+  await waitFor(() => expect(riskMount).toHaveBeenCalled());
   act(() => callbacks.token('synthetic-risk-token'));
   expect(await screen.findByLabelText('Senha de 6 números')).toBeTruthy();
   expect(client.challenge.mock.calls[1]?.[0]).toMatchObject({ riskToken: 'synthetic-risk-token' });
@@ -425,7 +400,7 @@ it('explains how to lift a camera the browser already reports as denied', async 
   }
 });
 
-it('starts the next card with keep connected unchecked on a shared phone', async () => {
+it('starts the next card with keep connected checked again', async () => {
   vi.spyOn(qrMediaV1, 'readQrImageV1').mockResolvedValueOnce(SYNTHETIC_QR_V1);
   const client = clientFixtureV1();
   client.challenge.mockResolvedValue(REQUIRED('password'));
@@ -435,7 +410,7 @@ it('starts the next card with keep connected unchecked on a shared phone', async
   expect(
     (screen.getByRole('checkbox', { name: 'Manter conectado neste celular' }) as HTMLInputElement)
       .checked,
-  ).toBe(true);
+  ).toBe(false);
   await s.user.click(screen.getByRole('button', { name: 'Usar outro cartão' }));
   const file = new File(['synthetic-image'], 'synthetic.png', { type: 'image/png' });
   await s.user.upload(screen.getByLabelText('Imagem do QR'), file);
@@ -443,7 +418,7 @@ it('starts the next card with keep connected unchecked on a shared phone', async
   expect(
     (screen.getByRole('checkbox', { name: 'Manter conectado neste celular' }) as HTMLInputElement)
       .checked,
-  ).toBe(false);
+  ).toBe(true);
 });
 
 it('tells screen readers the wait in minutes, never a second-by-second count', async () => {
@@ -462,6 +437,25 @@ it('tells screen readers the wait in minutes, never a second-by-second count', a
     .map((span) => span.textContent)
     .join(' ');
   expect(visible).toContain('Tente novamente em 30 segundos.');
+});
+
+it('stops ticking on the card step once the wait is over', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  try {
+    const client = clientFixtureV1();
+    client.challenge.mockRejectedValueOnce(new PortalClientErrorV1('rate-limited', 429, 2));
+    view(client);
+    await screen.findByText('Tente novamente em 2 segundos.');
+    // The interval starts in a passive effect, which can flush after the text is committed.
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
+    const ticking = vi.getTimerCount();
+    vi.spyOn(Date, 'now').mockReturnValue(NOW + 3000);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(document.querySelector('output.pa-auth-countdown')).toBeNull();
+    expect(vi.getTimerCount()).toBe(ticking - 1);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 /** A camera that plays a 640x480 frame, with a canvas jsdom cannot draw on stubbed. */
@@ -530,6 +524,25 @@ it('closes the number keyboard after the last digit so the buttons show', async 
   await s.user.type(pin, '2012');
   await waitFor(() => expect(document.activeElement).not.toBe(pin));
   expect(screen.getByRole('button', { name: 'Continuar' })).toBeTruthy();
+});
+
+it('does not follow the camera permission after the reader is gone', async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, 'permissions');
+  const status = Object.assign(new EventTarget(), { state: 'denied' as PermissionState });
+  const follow = vi.spyOn(status, 'addEventListener');
+  let resolve!: (value: PermissionStatus) => void;
+  Object.defineProperty(navigator, 'permissions', {
+    configurable: true,
+    value: { query: () => new Promise<PermissionStatus>((done) => (resolve = done)) },
+  });
+  try {
+    render(createElement(StudentQrReaderV1, { onQr: vi.fn() })).unmount();
+    await act(async () => resolve(status as unknown as PermissionStatus));
+    expect(follow).not.toHaveBeenCalled();
+  } finally {
+    if (descriptor) Object.defineProperty(navigator, 'permissions', descriptor);
+    else Reflect.deleteProperty(navigator, 'permissions');
+  }
 });
 
 it('lifts the blocked-camera help when the camera is allowed in the settings', async () => {

@@ -80,7 +80,7 @@ export function qrMockV1(
       queries.push(query);
       const custom = options.query?.(query, init?.signal);
       if (custom) return custom;
-      if (query.operation !== 'accounts-read' && query.operation !== 'birth-years')
+      if (query.operation !== 'accounts-read')
         return qrJsonV1({ ...QR_META_V1, state: 'invalid-request' }, 400);
       const filtered = accounts.filter((account) =>
         query.scope.kind === 'account'
@@ -90,20 +90,6 @@ export function qrMockV1(
             : true,
       );
       const offset = query.page.cursor ? Number(query.page.cursor.slice(32)) : 0;
-      if (query.operation === 'birth-years')
-        return qrJsonV1({
-          ...QR_META_V1,
-          state: 'birth-years',
-          scopeVersion: 47,
-          items: filtered.slice(offset, offset + 100).map((a) => ({
-            accountId: a.accountId,
-            accountVersion: a.version,
-            version: 1,
-            year: '2005',
-            confirmation: 'confirmed',
-          })),
-          nextCursor: offset + 100 < filtered.length ? 'b'.repeat(32) + (offset + 100) : null,
-        });
       return qrJsonV1({
         ...QR_META_V1,
         contractVersion: 2,
@@ -125,14 +111,12 @@ export function qrMockV1(
       return previous.body === body
         ? qrJsonV1(previous.response)
         : qrJsonV1({ ...QR_META_V1, state: 'conflict' }, 409);
-    if (!['qr-batch', 'qr-issue', 'qr-reprint'].includes(command.operation))
-      return qrJsonV1({ ...QR_META_V1, state: 'invalid-request' }, 400);
     if (
       command.operation !== 'qr-batch' &&
       command.operation !== 'qr-issue' &&
       command.operation !== 'qr-reprint'
     )
-      throw new Error('synthetic-operation');
+      return qrJsonV1({ ...QR_META_V1, state: 'invalid-request' }, 400);
     const ids = command.operation === 'qr-batch' ? command.accountIds : [command.accountId];
     const currentVersion =
       command.operation === 'qr-batch'
@@ -181,18 +165,11 @@ export function qrMockV1(
     props: {
       client,
       reader,
-      scope: QR_CLASS_V1,
+      scope: { kind: 'account', academicYear: 2026, accountId: qrPrintIdV1(1) } as const,
       identityKey: 'synthetic-operator',
       canWrite: true,
       scopeLabel: 'SYNTHETIC CLASS 6A',
       renderArtifact: syntheticQrRendererV1,
-      catalog: async () => ({
-        items: [
-          { id: 755001, label: 'SYNTHETIC CLASS 6A' },
-          { id: 755002, label: 'SYNTHETIC EMPTY CLASS' },
-        ],
-        nextOffset: null,
-      }),
     },
   };
 }

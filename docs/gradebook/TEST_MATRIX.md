@@ -1,6 +1,6 @@
 # Matriz de testes — Banco de Notas
 
-## Conciliação candidata — #1269 / #1276
+## Conciliação — #1269 / #1276
 
 - Domínio/normalização: três regras, vetos, continuidade/hash alterado, N→1, perfis inteiros, homônimos, rejeição, normalização, datas civis/1900/1904/INEP; somente fixtures sintéticas.
 - Serviço PostgreSQL: validação C3 antes de persistência, lote atômico e rollback, receipts, CAS obsoleto, pendências sem UID, pessoas sem conta, separação/liberação, histórico de origem, cursor, allowlist e revisão de turma (`reconciliation-core.postgres.ts`).
@@ -12,7 +12,7 @@
 ## Retirada de Relatórios - #1271 / BN-DEC-043
 
 - Menu/busca/abas não anunciam Relatórios; URL antiga, hashchange, voltar/avançar e recarga normalizam para Importação, preservando lote em andamento.
-- O tombstone exige origem, método, identidade e capacidade; autorizado recebe 410 `{ state: 'retired' }` no-store sem body, banco/bindings ou limiter externo. A regra versionada `unavailable` de BN-DEC-041 não se aplica mais a Reports; demais transportes permanecem.
+- `POST /api/gradebook/reports` não tem rota e responde 404 sem abrir o banco, como `/bulletins` e `/audit-workspace` (`tests/gradebook/http/legacy-retirement-1079.test.ts`).
 - Desempenho/PDF docente, Conselho e Importação/Auditoria continuam exercitados por seus consumidores/testes atuais.
 - No ensaio de recuperação PostgreSQL descartável, o GET vigente de `import-diagnostics` deve responder 200/`ready` e corresponder aos IDs recuperados, aceitando um backup sem diagnósticos. A observação sintética do teste de contenção também deve ser legível pelo GET; o adapter exclusivo retirado não é restaurado.
 - Mapeamento e paginação continuam cobertos em PGlite por `import-diagnostics-snapshot-v1.test.ts`. O gate PostgreSQL executa `relational-recovery-contention-v2.integration.test.ts` sem skip; CI completo e gates não são reduzidos.
@@ -33,10 +33,9 @@
 - Versoes atuais e importacao V9/V10/V11: suites existentes preservadas.
 - PostgreSQL nativo: SQL literal, JSON explicito, contagem/CAS, rollback,
   mesma transacao fisica, diagnostico e configuracao lazy sem fallback D1.
-- Fronteira do arquivo historico: nenhum import ativo de D1/Aprendizados;
-  fachadas sem prepare/exec/batch. Testes mistos leem memoria como texto.
-- Testes exclusivamente D1 sao memoria em `Aprendizados/RUNTIME-D1-RETIRADO-1079`,
-  nao prova de comportamento produtivo. CI/gates e publicacao registrados na #1079.
+- Fronteira do runtime retirado: nenhum import ativo de `server/gradebook/persistence/d1/`;
+  fachadas sem prepare/exec/batch (`retired-d1-boundary-v1.test.ts`).
+- Testes exclusivamente D1 sairam com o runtime; o historico fica no Git.
 
 Todo teste versionado usa dados sintéticos ou anonimizados. Arquivos reais são usados somente em validação controlada fora do repositório e produzem relatórios agregados sem nomes/notas identificáveis.
 
@@ -62,50 +61,15 @@ Todo teste versionado usa dados sintéticos ou anonimizados. Arquivos reais são
 - `SRC2-007`: `SourceContractV1` permanece interpretável e não é reescrito retroativamente por V2.
 - `SRC2-008`: `T`, `Z`, `AK`, `AM` e `AN` permanecem agregados importados; a definição granular não os recalcula.
 
-## SRC3 — Definições qualitativas SourceContractV3
-
-- `SRC3-001`: máximo numérico positivo em `AA3:AJ3` resolve `configured/applicable`.
-- `SRC3-002`: `*`, vazio, missing, unrecognized, booleano, zero, negativo ou não finito sem lançamento resolvem `maximum-not-defined`, nunca `not-applicable`.
-- `SRC3-003`: os mesmos estados com qualquer lançamento permanecem `insufficient-data`/bloqueados.
-- `SRC3-004`: máximo desconhecido ou não positivo nunca vira `maximum: 0` nem componente materializado.
-- `SRC3-005`: `AA4:AJ4` é texto livre de exibição; nome ausente/inválido não muda aplicabilidade e usa fallback estrutural.
-- `SRC3-006`: R/S preservam integralmente a resolução V2.
-- `SRC3-007`: cada trimestre resolve seu próprio slot; configuração diferente entre T1/T2/T3 não é conflito por si só.
-- `SRC3-008`: slot com `maximum-not-defined` não gera `AssessmentComponent` nem `GradeEntry`.
-- `SRC3-009`: slot aplicável continua gerando componente e lançamento somente para seu próprio slot.
-- `SRC3-010`: `T`, `Z`, `AK`, `AM` e `AN` permanecem observações autoritativas, sem recomposição granular.
-- `SRC3-011`: V1/V2 continuam interpretáveis sob suas versões históricas.
-
-### SourceContract V4 / ResultsContract V3
-
-- `SRC4-001`: máximo qualitativo positivo materializa componente com máximo `defined`.
-- `SRC4-002`: máximo qualitativo vazio, marcador, ausente ou não positivo materializa componente com máximo `not-defined` sem bloquear.
-- `SRC4-003`: nota presente sem máximo produz `GradeEntry` autoritativo e mantém o valor bruto disponível.
-- `SRC4-004`: reimportação com máximo definido conserva stable key, component ID e grade-entry IDs, acrescentando versão sem duplicação.
-- `SRC4-005`: nenhum máximo fictício é usado; indicador dependente de denominador permanece indisponível.
-- `RES3-001`: D1 persiste e versiona `AssessmentComponentV3` no payload JSON sem novo DDL.
-- `RES3-002`: a lente de avaliações retorna nota bruta e máximo `not-defined` após reconstrução provider-independent.
-- `RES3-003`: T/Z/AK/AM/AN não são recompostos a partir dos lançamentos qualitativos.
-- `SRC3-012`: Transport V4 conserva o wire shape; V5 vigente delega a política qualitativa ao materializador V3 sem mascarar estrutura, limites, identidade ou trust boundary inválidos.
-
-## RES2 — AssessmentComponent/Results V2
-
-- `RES2-001`: V2 publica `quantitative-assessment | qualitative-activity | parallel-recovery`, sem `written/simulation` para R/S.
-- `RES2-002`: tipos V1 históricos `written | simulation | qualitative-activity | parallel-recovery` continuam interpretáveis sob V1.
-- `RES2-003`: componentes R/S resolvidos usam ID opaco, tipo quantitativo genérico e ordem estrutural 1/2.
-- `RES2-004`: nome e máximo são versionáveis e não alteram a chave estável do mesmo slot/contexto.
-- `RES2-005`: chave estável isola fonte lógica, ano, teaching assignment, trimestre e slot estrutural.
-- `RES2-006`: autoridade e estados acadêmicos existentes permanecem herdados de V1; a evolução não cria regra de resultado.
-
 ## CELL — Semântica de célula
 
 - `CELL-001`: vazio é ausência, não zero.
-- `CELL-002`: `0,1` manual preserva origem e vale zero semanticamente.
+- `CELL-002`: `0,1` manual é nota decimal comum (#837); evidência: `tests/gradebook/source/synthetic-source.test.ts`.
 - `CELL-003`: zero manual legado permanece zero real.
 - `CELL-004`: número positivo manual é lançamento.
 - `CELL-005`: número negativo é preservado e auditado.
 - `CELL-006`: fórmula não zero conserva fórmula/cache e é válida.
-- `CELL-007`: fórmula zero é ausência segundo o contrato vigente.
+- `CELL-007`: fórmula com cache zero é ausência em AM/REC/U e zero real nos instrumentos granulares (BN-DEC-031).
 - `CELL-008`: fórmula sem cache/erro gera ocorrência.
 - `CELL-009`: texto inválido não é convertido em nota.
 - `CELL-010`: não aplicável, não lançada e campo inexistente são distintos.
@@ -227,39 +191,6 @@ Linhas revistas em 23/11/2026 pela BN-DEC-049 (#1558). Descrevem o comportamento
 - `F3-648-012`: `npm run verify`, CI do head, revisão, postflight, deploy e smoke seguem BN-DEC-023; aceite visual conjunto continua explícito e separado.
 - `F3-648-013`: contrato e serviço — `classes` devolve todas as turmas do ano de uma vez, sem paginação, cada uma com `tally: { approved, rejected, pending, forInformation }` igual ao resumo da própria turma (reprovados = Conselho + falta); a turma que não pôde ser lida vem sem `tally`; ano com mais turmas que o limite responde `scope-too-large`, sem truncar; `open` lê a turma antes de gravar, e turma acima do limite ou ilegível não ganha sessão. O resumo da turma conta só quem é deliberado, mais `forInformation`, e o contrato recusa resumo que não bate com a lista de alunos.
 
-## F1-654 — Boletins relacionais V2
-
-A aba Boletins do Banco de Notas foi removida em 20/11/2026 (pedido do responsável), com estes testes; será refeita.
-
-- `F1-654-001`: request/response aceitam somente 2026, rejeitam campos extras, lotes duplicados e mais de 50 alunos.
-- `F1-654-002`: catálogo usa nome completo da turma e materialização ordena disciplinas pela fonte canônica.
-- `F1-654-003`: AM/U importadas permanecem oficiais e cálculo nativo aparece somente como comparação descritiva.
-- `F1-654-004`: boletim anual mostra AM normal, REC e `N/C` juntos; `ASSISTIDO` mantém notas sem resultado geral.
-- `F1-654-005`: ausência de fonte oficial necessária, cobertura incompleta, recuperação ou Conselho pendente bloqueiam emissão com motivos explícitos.
-- `F1-654-006`: materialização de lote usa transação read-only/repeatable-read e contagem limitada de consultas, sem N+1 por aluno/componente.
-- `F1-654-007`: repetição do mesmo conteúdo é idempotente; mudança real avança versão; CAS impede séries conflitantes.
-- `F1-654-008`: reimpressão lê exclusivamente o snapshot histórico e não materializa fatos atuais nem grava nova versão.
-- `F1-654-009`: migration adiciona uma relação/13 colunas/2 índices, FKs/checks de 2026 e ACL `SELECT, INSERT`, sem backfill/DML acadêmico.
-- `F1-654-010`: HTTP exige autenticação, `gradebook.persistence.admin`, origem, provider/gate e `no-store`.
-- `F1-654-011`: HeroUI cobre filtros estáveis, preview, emissão/lote, histórico, estados acessíveis, tabela anual e instrumentos sem drag/select nativo no código.
-- `F1-654-012`: PDF aparece somente para snapshot emitido/reimpresso, é lazy/snapshot-only, limitado a um documento e falha sem apagar a leitura em tela.
-- `F1-654-013`: `npm run verify`, CI do head, backup/preflight, migration/postflight, revisão, merge/deploy e smoke seguem BN-DEC-023; visual conjunto continua separado.
-
-## F1-656 — Relatórios institucionais relacionais V2
-
-- `F1-656-001`: request/response são estritos, aceitam somente 2026, IDs inteiros e operações catalog/performance/council/audit/bulletin-history/bulletin-reprint.
-- `F1-656-002`: catálogo vem do Boletim V2 relacional e preserva nome completo e ordem canônica das disciplinas.
-- `F1-656-003`: desempenho reutiliza V3/V4 e oferece Resultado/Quantitativo/Qualitativo, modos Regular/Recuperação e comparação somente T2→T1 ou T3→T1/T2.
-- `F1-656-004`: não há comparação entre anos, tendência inventada, nova métrica acadêmica nem relatório de avaliações sem oferta explícita; a investigação detalhada permanece em Desempenho.
-- `F1-656-005`: Conselho reutiliza V3, preserva os três rótulos oficiais, registra somente favoráveis/contrários e mantém diretor/desempate fora do sistema.
-- `F1-656-006`: Auditoria lista somente achados atuais de `importacao_diagnostico`; correção remove o achado atual em seu fluxo de origem, mas não autoriza exclusão automática de vestígio humano nem correção automática.
-- `F1-656-007`: histórico e reimpressão de Boletins consultam exclusivamente snapshots imutáveis V2 e não materializam fatos atuais.
-- `F1-656-008`: todas as operações V2 são somente leitura, limitadas e sem N+1; teste PostgreSQL valida schemas, ordem, contagem e ausência de INSERT/UPDATE/DELETE/TRUNCATE.
-- `F1-656-009`: HTTP exige autenticação, `gradebook.persistence.admin`, origem, provider/gate e `no-store`; falhas e respostas obsoletas fecham sem reusar dados anteriores.
-- `F1-656-010`: HeroUI cobre filtros estáveis, estados vazios/erro/loading, KPIs, tabelas e timeline; não há card gigante de título, select HTML visível nem drag de coluna.
-- `F1-656-011`: a interface ativa monta somente V2; V1 permanece compatibilidade isolada e não é fallback.
-- `F1-656-012`: `npm run verify`, CI do head, revisão, merge/deploy e smoke seguem BN-DEC-023; validação visual conjunta continua separada.
-
 ## F1-658 — Auditoria relacional atual V2
 
 - `F1-658-001`: a superfície ativa monta somente `RelationalCurrentAuditPageV2`; Audit Workspace e painel V1 não são montados nem usados como fallback.
@@ -284,51 +215,6 @@ A aba Boletins do Banco de Notas foi removida em 20/11/2026 (pedido do responsá
 - `F14-662-008`: falha intencional após DELETE reverte a transação e preserva o conjunto diagnóstico anterior.
 - `F14-662-009`: corrida SERIALIZABLE do Conselho repete uma vez SQLSTATE 40001; desde o complemento da BN-DEC-049 (23/11/2026) a corrida é de dois `open` na mesma turma, não mais de dois `close` com CAS: não há `version-conflict` e a reunião fica aberta uma única vez.
 - `F14-662-010`: massa sintética é removida; backup/restore gerenciado, RPO/RTO, configurações externas, piloto e visual permanecem explicitamente fora do aceite.
-
-## F14-664 — Retirada seletiva da Auditoria V1
-
-- `F14-664-001`: `GradebookAuditSurface` monta exclusivamente a Auditoria Atual V2 e o cliente ativo consulta somente `/api/gradebook/import-diagnostics` com `no-store`.
-- `F14-664-002`: página, cliente e painel da Auditoria V1 sem chamadores são removidos em vez de permanecerem como fallback oculto.
-- `F14-664-003`: o roteador genérico não importa nem despacha o handler dedicado `/api/gradebook/audit-workspace` aposentado.
-- `F14-664-004`: o núcleo `createAuditWorkspaceV1`, contrato e source D1 continuam preservados porque Relatórios V1 ainda os consome internamente.
-- `F14-664-005`: nenhuma relação, diagnóstico atual, importação, correção automática, regra, autoridade, segredo ou infraestrutura é alterada.
-- `F14-664-006`: testes focados, `npm run verify`, CI do head, revisão, merge/deploy e smoke somente leitura seguem BN-DEC-023; visual conjunto continua separado.
-
-## F14-666 — Retirada dos frontends antigos não montados
-
-- `F14-666-001`: shell e wrappers montam somente as superfícies relacionais atuais de Centrais, Desempenho, Conselho, Boletins e Relatórios.
-- `F14-666-002`: 19 módulos frontend antigos sem import de produção são removidos, incluindo o helper de ano substituído pelo contexto fixo 2026.
-- `F14-666-003`: handlers, endpoints, contratos, serviços, adapters e migrations permanecem; compatibilidade server-side não é inferida como morta pela ausência de frontend.
-- `F14-666-004`: `bulletin-pdf-renderer-v1.ts` permanece e continua sendo importado pelo V2; somente ações V1 sem chamadores são retiradas.
-- `F14-666-005`: regressões de integração apontam para páginas/hooks atuais e não recriam testes das implementações removidas.
-- `F14-666-006`: não há DDL/DML, regra, autoridade, ano adicional, comparação entre anos, segredo, binding ou configuração de produção.
-- `F14-666-007`: testes focados, `npm run verify`, CI do head, revisão, merge/deploy e smoke somente leitura seguem BN-DEC-023; visual conjunto continua separado.
-
-## F2-668 — Medições autenticadas do Desempenho
-
-- `F2-668-001`: cenário fixa 2026/T1/Regular/Resultado e registra apenas contagens sanitizadas, sem nomes, IDs, notas ou payloads.
-- `F2-668-002`: dashboard e detalhe recebem três aquecimentos e 20 amostras sequenciais; todas retornam HTTP 200, `ready` e `no-store`.
-- `F2-668-003`: dashboard observa p95 441,3 ms e 6.569 B Brotli; passa p95 ≤600 ms e payload inicial ≤500 KB compactados.
-- `F2-668-004`: detalhe observa p95 193,5 ms e 1.284 B Brotli; passa p95 ≤400 ms.
-- `F2-668-005`: matriz observa 675,7 ms do clique até três widgets utilizáveis, sem alerta; passa ≤2 s no cenário.
-- `F2-668-006`: evidência é pontual, não SLA universal, e não substitui visual/acessibilidade manual ou piloto integral.
-- `F2-668-007`: documentação não altera runtime, DDL/DML, dados, schema, regras, autoridade, ano, binding, segredo ou infraestrutura.
-
-## F1-674 — Trilha humana durável da Auditoria
-
-- `F1-674-001`: contrato aceita somente 2026 e as ações `RECONHECIDO` sem texto ou `ANOTAÇÃO` com 3–2.000 caracteres.
-- `F1-674-002`: migration acrescenta uma relação vazia, sem backfill/UPDATE/DELETE/TRUNCATE e sem FK destrutiva para o snapshot corrente.
-- `F1-674-003`: apagar um diagnóstico atual não apaga sua trilha; a leitura passa a classificá-lo como fora das pendências.
-- `F1-674-004`: ator vem do OID autenticado, horário vem do banco e retry com a mesma chave é idempotente; reutilização divergente conflita.
-- `F1-674-005`: contexto consulta até 200 identidades em lote; histórico pagina até 100 por cursor estável `(registrado_em, id)`, sem salto/duplicação por nova ação; nenhum caminho faz consulta por achado.
-- `F1-674-006`: somente a role backend tem `SELECT, INSERT`; sem `UPDATE/DELETE`, acesso público/cliente, cache ou confiança em ator do payload.
-- `F1-674-007`: UI HeroUI reconhece/anota, mostra timeline contextual e histórico sob demanda; falha da trilha não esconde a lista atual.
-- `F1-674-008`: não há botão de resolver/ignorar/descartar, correção automática, alteração acadêmica ou mudança de autoridade.
-- `F1-674-009`: BN-DEC-027 autorizou o DDL em 11/09/2026 e `0006` foi aplicada/postvalidada em produção; o código dependente continua condicionado à integração/publicação da PR #675, aberta e fora de draft.
-- `F1-674-010`: após autorização, dump privado novo abre em `pg_restore`, restaura as 29 relações e mantém contagens produtivas em PostgreSQL local descartável.
-- `F1-674-011`: preflight remoto exige baseline `29/227/203/62/51`, 12 sequências, somente 2026, zero FK inválida e relação-alvo ausente.
-- `F1-674-012`: postflight de `0006` exige catálogo `30/246/218/66/52`, 13 sequências, relação vazia `19/15/4/1`, ACL backend `SELECT/INSERT`, zero acesso cliente/público e contagens acadêmicas inalteradas.
-- `F1-674-013`: Advisor de segurança não introduz alerta; índices da relação vazia podem aparecer apenas como informativos ainda não usados.
 
 ## CAT — Cadastro acadêmico pela importação
 

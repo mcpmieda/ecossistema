@@ -1,15 +1,12 @@
 import { z } from 'zod';
 import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
+import { PORTAL_LOCK_WAIT_ATTENTION_MS_V1 } from '../../../shared/system-health-v1';
 
 const liveOutboxPresenceV1 = z.object({ live_outbox: z.boolean() });
 const healthRowV1 = z.object({
   expired_ip: z.number().int().min(0).max(101),
   expired_audit: z.number().int().min(0).max(101),
   overdue_ip: z.boolean(),
-  exhausted: z.boolean(),
-  backlog: z.boolean(),
-  publication_due: z.number().int().min(0).max(1001),
-  oldest_publication_due_ms: z.number().finite().nonnegative(),
   live_backlog: z.boolean(),
   live_pending: z.number().int().min(0).max(1001),
   live_retrying: z.number().int().min(0).max(1001),
@@ -21,13 +18,12 @@ const healthRowV1 = z.object({
 type HealthRowV1 = z.infer<typeof healthRowV1>;
 
 function maintenanceStatusV1(row: HealthRowV1) {
-  if (row.overdue_ip || row.exhausted) return 'intervention' as const;
+  if (row.overdue_ip) return 'intervention' as const;
   if (
     row.expired_ip ||
     row.expired_audit ||
-    row.backlog ||
     row.live_backlog ||
-    row.oldest_waiting_query_ms >= 1000
+    row.oldest_waiting_query_ms >= PORTAL_LOCK_WAIT_ATTENTION_MS_V1
   ) {
     return 'attention' as const;
   }
@@ -48,7 +44,7 @@ export async function portalMaintenanceHealthV1(tx: StudentPortalPostgresQueryV1
   const liveOutbox = await hasLiveOutboxV1(tx);
   const liveColumns = liveOutbox
     ? `EXISTS(SELECT 1 FROM student_portal.live_event_outbox_v1
-        WHERE delivered_at IS NULL AND next_attempt_at<statement_timestamp()-interval '5 minutes'
+        WHERE delivered_at IS NULL AND next_attempt_at<statement_timestamp()-interval '5 minutes' AND attempts<20
           AND (lease_until IS NULL OR lease_until<statement_timestamp())) AS live_backlog,
       (SELECT count(*)::integer FROM (SELECT 1 FROM student_portal.live_event_outbox_v1
         WHERE delivered_at IS NULL LIMIT 1001) q) AS live_pending,
@@ -56,7 +52,7 @@ export async function portalMaintenanceHealthV1(tx: StudentPortalPostgresQueryV1
         WHERE delivered_at IS NULL AND attempts>0 LIMIT 1001) q) AS live_retrying,
       COALESCE((SELECT GREATEST(0,extract(epoch FROM statement_timestamp()-q.next_attempt_at)*1000)
         FROM (SELECT next_attempt_at FROM student_portal.live_event_outbox_v1
-          WHERE delivered_at IS NULL AND next_attempt_at<=statement_timestamp()
+          WHERE delivered_at IS NULL AND next_attempt_at<=statement_timestamp() AND attempts<20
             AND (lease_until IS NULL OR lease_until<statement_timestamp())
           ORDER BY next_attempt_at,id LIMIT 1) q),0)::double precision AS oldest_live_due_ms,`
     : `false AS live_backlog,
@@ -71,17 +67,6 @@ export async function portalMaintenanceHealthV1(tx: StudentPortalPostgresQueryV1
       WHERE occurred_at<=statement_timestamp()-interval '12 months' LIMIT 101) q) AS expired_audit,
     EXISTS(SELECT 1 FROM student_portal.audit_event WHERE raw_ip IS NOT NULL
       AND (ip_expires_at<=statement_timestamp()-interval '5 minutes' OR occurred_at<=statement_timestamp()-interval '90 days 5 minutes')) AS overdue_ip,
-    EXISTS(SELECT 1 FROM student_portal.publication_job WHERE state='failed' AND attempts>=5) AS exhausted,
-    EXISTS(SELECT 1 FROM student_portal.publication_job WHERE state IN ('queued','running')
-      AND next_attempt_at<statement_timestamp()-interval '5 minutes' AND (lease_until IS NULL OR lease_until<statement_timestamp())) AS backlog,
-    (SELECT count(*)::integer FROM (SELECT 1 FROM student_portal.publication_job
-      WHERE state IN ('queued','running') AND next_attempt_at<=statement_timestamp()
-        AND (lease_until IS NULL OR lease_until<statement_timestamp()) LIMIT 1001) q) AS publication_due,
-    COALESCE((SELECT GREATEST(0,extract(epoch FROM statement_timestamp()-q.next_attempt_at)*1000)
-      FROM (SELECT next_attempt_at FROM student_portal.publication_job
-        WHERE state IN ('queued','running') AND next_attempt_at<=statement_timestamp()
-          AND (lease_until IS NULL OR lease_until<statement_timestamp())
-        ORDER BY next_attempt_at LIMIT 1) q),0)::double precision AS oldest_publication_due_ms,
     ${liveColumns}
     (SELECT count(*)::integer FROM pg_stat_activity WHERE usename=current_user AND application_name='student-portal-v1'
       AND wait_event_type='Lock') AS waiting_connections,
@@ -94,15 +79,18 @@ export async function portalMaintenanceHealthV1(tx: StudentPortalPostgresQueryV1
     liveOutboxAvailable: liveOutbox,
     expiredIp: row.expired_ip,
     expiredAudit: row.expired_audit,
-    backlog: row.backlog,
-    exhausted: row.exhausted,
-    publicationDue: row.publication_due,
-    oldestPublicationDueMs: row.oldest_publication_due_ms,
     liveBacklog: row.live_backlog,
     livePending: row.live_pending,
     liveRetrying: row.live_retrying,
     oldestLiveDueMs: row.oldest_live_due_ms,
     waitingConnections: row.waiting_connections,
     oldestWaitingQueryMs: row.oldest_waiting_query_ms,
+    // shortcut: the legacy publication_job keys stay as constants because the official deploy
+    // publishes this Worker before the Centro, whose previous validators require them; remove
+    // them in a later release, after the Centro with tolerant validators is published.
+    backlog: false,
+    exhausted: false,
+    publicationDue: 0,
+    oldestPublicationDueMs: 0,
   };
 }

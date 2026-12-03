@@ -44,7 +44,6 @@ const cell = {
   sourceReferenceMilli: 24000,
   sourceComparison: 'match',
   recoveryApplicable: false,
-  warningCodes: [],
 };
 const student = {
   id: 1,
@@ -92,13 +91,8 @@ const matrix = {
   statistics: {
     classRows: 2,
     visibleRows: 2,
-    eligibleRows: 2,
-    recoveryUnknownRows: 0,
     consideredCells: 2,
     completeCells: 1,
-    noShowCells: 0,
-    incompleteCells: 1,
-    attentionRows: 1,
   },
 };
 const request: PerformanceRequestV2 = {
@@ -133,10 +127,6 @@ const scrollIntoViewDescriptor = Object.getOwnPropertyDescriptor(
 );
 let scrollIntoView: ReturnType<typeof vi.fn>;
 beforeEach(() => {
-  Object.defineProperty(Element.prototype, 'getAnimations', {
-    configurable: true,
-    value: () => [],
-  });
   scrollIntoView = vi.fn();
   Object.defineProperty(Element.prototype, 'scrollIntoView', {
     configurable: true,
@@ -785,7 +775,6 @@ describe('four lenses and analytical investigation V3', () => {
     });
     expect(host.textContent).toContain('T2 comparado ao T1');
     expect(host.textContent).toContain('+10 p.p.');
-    expect(host.textContent).toContain('não mede evolução pedagógica');
     expect(
       host.querySelector(
         '[aria-label="Comparação entre trimestres"] button[aria-label^="Ver avaliações"]',
