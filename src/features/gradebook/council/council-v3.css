@@ -337,8 +337,15 @@ fieldset:where(
   padding: 0 1.25rem;
 }
 
-/* The card's colour, which the row labels kept in place read too; registered, so it can move. */
+/* The card's colour runs from its left, where the row labels kept in place read it too, to its
+   right; both ends are registered, so they can move. */
 @property --council-card-bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --council-card-bg-end {
   syntax: '<color>';
   inherits: true;
   initial-value: transparent;
@@ -346,13 +353,16 @@ fieldset:where(
 
 .council-card {
   --council-card-bg: var(--surface);
+  --council-card-bg-end: var(--surface);
   position: relative;
   z-index: 3;
   overflow: hidden;
   min-width: 0;
   border: 1px solid var(--separator);
   border-radius: var(--radius-3xl);
-  background: var(--council-card-bg);
+  /* Even under the row labels, so that they always match it, as a narrow screen slides the
+     components under them. */
+  background: linear-gradient(90deg, var(--council-card-bg) 6.5rem, var(--council-card-bg-end));
   box-shadow:
     0 1px 0 color-mix(in oklab, var(--surface) 80%, transparent) inset,
     0 30px 60px -38px var(--foreground);
@@ -582,23 +592,33 @@ fieldset:where(
    when rejected. On the card the colour breathes, slowly, while it stays; when a vote brings it,
    it comes in strong, with a ring that opens and fades. A card shown already decided does not
    play the coming in, so going from one student to another stays calm. */
-/* Green is stronger than red: the red of the failed components already tints the card. */
+/* Strong at the left, lighter at the right. Green is stronger than red: the red of the failed
+   components already tints the card. */
 .council-card[data-outcome='approved'] {
   --council-outcome: var(--success);
-  --council-outcome-rest: 16%;
-  --council-outcome-peak: 22%;
+  --council-outcome-rest: 22%;
+  --council-outcome-rest-end: 9%;
+  --council-outcome-peak: 29%;
+  --council-outcome-peak-end: 13%;
 }
 
 .council-card[data-outcome='rejected'] {
   --council-outcome: var(--danger);
-  --council-outcome-rest: 9%;
-  --council-outcome-peak: 14%;
+  --council-outcome-rest: 14%;
+  --council-outcome-rest-end: 5%;
+  --council-outcome-peak: 19%;
+  --council-outcome-peak-end: 8%;
 }
 
 .council-card[data-outcome] {
   --council-card-bg: color-mix(
     in oklab,
     var(--council-outcome) var(--council-outcome-rest),
+    var(--surface)
+  );
+  --council-card-bg-end: color-mix(
+    in oklab,
+    var(--council-outcome) var(--council-outcome-rest-end),
     var(--surface)
   );
   animation: council-outcome-breathes 4.5s ease-in-out infinite alternate;
@@ -617,12 +637,18 @@ fieldset:where(
       var(--council-outcome) var(--council-outcome-peak),
       var(--surface)
     );
+    --council-card-bg-end: color-mix(
+      in oklab,
+      var(--council-outcome) var(--council-outcome-peak-end),
+      var(--surface)
+    );
   }
 }
 
 @keyframes council-outcome-comes {
   from {
-    --council-card-bg: color-mix(in oklab, var(--council-outcome) 34%, var(--surface));
+    --council-card-bg: color-mix(in oklab, var(--council-outcome) 40%, var(--surface));
+    --council-card-bg-end: color-mix(in oklab, var(--council-outcome) 24%, var(--surface));
     outline: 3px solid color-mix(in oklab, var(--council-outcome) 65%, transparent);
     outline-offset: 0;
   }
