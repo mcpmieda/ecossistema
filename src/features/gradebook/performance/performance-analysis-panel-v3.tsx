@@ -79,6 +79,13 @@ export function PerformanceAnalysisPanelV3({
   readonly statuses: readonly PerformanceStatusV2[];
 }) {
   const [selection, setSelection] = useState<PerformanceDashboardSelectionV5>(null);
+  // A component's detail is of its class: another class closes it; a group filter stays.
+  const classId = value.matrix.classGroup.id;
+  const [selectionClass, setSelectionClass] = useState(classId);
+  if (selectionClass !== classId) {
+    setSelectionClass(classId);
+    if (selection?.kind === 'column') setSelection(null);
+  }
   // The phone's back button returns from a bar's students (or a group filter) to the chart.
   useHistoryStepV1(
     'performance-dashboard-selection',

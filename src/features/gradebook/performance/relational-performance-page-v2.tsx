@@ -687,9 +687,6 @@ export function RelationalPerformancePageV2({
     // a lost session. When it cannot be read, the year selector says why and offers to retry.
     return <YearPendingV2 loading={!!sharedYear?.loading} />;
   const detail = state.detail;
-  // Everything but the situations shown: changing those keeps the panels, and what was typed
-  // or picked inside them, in place while the same reading is refreshed.
-  const scopeKey = JSON.stringify({ ...state.filters, statuses: null });
   const openingName = openingNameV2(openingId, state.matrix, analytics.data);
   const comparisonDisabled =
     state.filters.lens === 'assessments' ||
@@ -711,7 +708,7 @@ export function RelationalPerformancePageV2({
           {selectedClass ? (
             <p>
               {selectedClass.label}
-              {studentCountTextV2(state.matrix)}
+              {studentCountTextV2(state.held ? null : state.matrix)}
             </p>
           ) : null}
         </div>
@@ -837,6 +834,7 @@ export function RelationalPerformancePageV2({
                         key={lens}
                         id={lens}
                         className="performance-lens-panel grid min-w-0 gap-4"
+                        data-held={state.held || undefined}
                       >
                         {state.filters.lens === lens ? (
                           <>
@@ -869,14 +867,12 @@ export function RelationalPerformancePageV2({
                             ) : null}
                             {state.comparison ? (
                               <PerformanceTermComparisonPanelV4
-                                key={`comparison:${scopeKey}`}
                                 value={state.comparison}
                                 open={open}
                               />
                             ) : null}
                             {state.analysis && state.dashboard ? (
                               <PerformanceAnalysisPanelV3
-                                key={scopeKey}
                                 value={state.analysis}
                                 dashboard={state.dashboard}
                                 previous={state.previousDashboard}
@@ -910,7 +906,12 @@ export function RelationalPerformancePageV2({
             )}
           </Tabs.Panel>
           {PERFORMANCE_PERSPECTIVES_V6.filter((item) => item.id !== 'notes').map((item) => (
-            <Tabs.Panel key={item.id} id={item.id} className="min-w-0">
+            <Tabs.Panel
+              key={item.id}
+              id={item.id}
+              className="min-w-0"
+              data-held={analytics.held || undefined}
+            >
               {perspective === item.id && perspective !== 'notes' ? (
                 <AnalyticsPanelV2
                   analytics={analytics}
