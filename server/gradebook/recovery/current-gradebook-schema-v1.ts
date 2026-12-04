@@ -12,11 +12,11 @@ export interface CurrentGradebookRecoveryQueryV1 {
 }
 
 export const GRADEBOOK_CURRENT_CATALOG_V1 = {
-  tables: 21,
-  columns: 146,
-  constraints: 137,
-  indexes: 43,
-  foreignKeys: 37,
+  tables: 20,
+  columns: 129,
+  constraints: 123,
+  indexes: 42,
+  foreignKeys: 35,
   sequences: 8,
   functions: 4,
   triggers: 3,
@@ -27,7 +27,6 @@ export const GRADEBOOK_CURRENT_TABLES_V1 = [
   'ano_letivo',
   'conselho_anterior_historico',
   'conselho_decisao',
-  'conselho_idempotencia',
   'conselho_sessao',
   'conselho_votacao',
   'disciplina',
@@ -81,6 +80,7 @@ export const GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 = [
   '0024_import_diagnostics_current_only_v1.sql',
   '0026_drop_import_diagnostic_treatment_v1.sql',
   '0027_council_recovery_records_v1.sql',
+  '0028_council_unused_v1.sql',
   'current_cross_schema_indexes_v1.sql',
 ] as const;
 

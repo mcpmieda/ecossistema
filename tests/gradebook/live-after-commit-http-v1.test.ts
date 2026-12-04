@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { onRequest } from '../../functions/api/gradebook/import-persistence';
+import { createCouncilWorkspaceRequestHandlerV1 } from '../../server/gradebook/http/council-routes-v1';
 import { createYearResetRequestHandlerV1 } from '../../server/gradebook/http/year-reset-routes-v1';
 import { testEnv } from '../fixtures';
 import type { RuntimeEnv } from '../../server/env';
@@ -25,6 +26,9 @@ vi.mock(
     inspectGradebookImportPersistenceRequestV9: () => 'ready',
   }),
 );
+vi.mock('../../server/gradebook/application/council/relational-council-v3', () => ({
+  createRelationalCouncilV3: () => ({ execute: mocks.execute }),
+}));
 vi.mock('../../server/gradebook/application/settings/year-reset-v1', () => ({
   createYearResetServiceV1: () => ({ execute: mocks.execute }),
 }));
@@ -83,6 +87,44 @@ describe('post-commit notifications at HTTP boundaries', () => {
       expect(drainLive).not.toHaveBeenCalled();
     },
   );
+  const councilEnv = {
+    ...testEnv,
+    GRADEBOOK_STORAGE_PROVIDER: 'postgres',
+    GRADEBOOK_PRODUCTION_ENABLED: 'true',
+    GRADEBOOK_DATABASE: {},
+  } as RuntimeEnv;
+  const councilBody = (operation: string) => ({
+    contractVersion: 3,
+    operation,
+    year: 2026,
+    classId: 1,
+    ...(operation === 'vote' ? { studentId: 1, approve: 1, reject: 0 } : {}),
+    ...(operation === 'reason' ? { studentId: 1, reason: null } : {}),
+  });
+  it.each(['workspace', 'open', 'vote', 'reason'])(
+    'notifies the Council %s only when it changes a result',
+    async (operation) => {
+      mocks.execute.mockResolvedValue({ contractVersion: 3, state: 'ready', operation });
+      const afterCommit = vi.fn();
+      const response = await createCouncilWorkspaceRequestHandlerV1()(
+        request('/api/gradebook/council-workspace', councilBody(operation)),
+        councilEnv,
+        afterCommit,
+      );
+      expect(response?.status).toBe(200);
+      expect(afterCommit).toHaveBeenCalledTimes(['vote', 'reason'].includes(operation) ? 1 : 0);
+    },
+  );
+  it('does not notify a refused Council vote', async () => {
+    mocks.execute.mockResolvedValue({ contractVersion: 3, state: 'invalid-request' });
+    const afterCommit = vi.fn();
+    await createCouncilWorkspaceRequestHandlerV1()(
+      request('/api/gradebook/council-workspace', councilBody('vote')),
+      councilEnv,
+      afterCommit,
+    );
+    expect(afterCommit).not.toHaveBeenCalled();
+  });
   it.each(['preview', 'execute'])('notifies reset %s only after execution', async (operation) => {
     mocks.execute.mockResolvedValue({
       contractVersion: 1,

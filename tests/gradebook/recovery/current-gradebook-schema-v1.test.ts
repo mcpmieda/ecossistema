@@ -19,17 +19,17 @@ const root = process.cwd();
 describe('current Gradebook recovery catalog V1', () => {
   it('pins the current physical catalog measured by the native PostgreSQL gate', () => {
     expect(GRADEBOOK_CURRENT_CATALOG_V1).toEqual({
-      tables: 21,
-      columns: 146,
-      constraints: 137,
-      indexes: 43,
-      foreignKeys: 37,
+      tables: 20,
+      columns: 129,
+      constraints: 123,
+      indexes: 42,
+      foreignKeys: 35,
       sequences: 8,
       functions: 4,
       triggers: 3,
     });
-    expect(GRADEBOOK_CURRENT_TABLES_V1).toHaveLength(21);
-    expect(new Set(GRADEBOOK_CURRENT_TABLES_V1).size).toBe(21);
+    expect(GRADEBOOK_CURRENT_TABLES_V1).toHaveLength(20);
+    expect(new Set(GRADEBOOK_CURRENT_TABLES_V1).size).toBe(20);
     expect(GRADEBOOK_CURRENT_SEQUENCE_NAMES_V1).toHaveLength(8);
     expect(new Set(GRADEBOOK_CURRENT_SEQUENCE_NAMES_V1).size).toBe(8);
   });
@@ -86,7 +86,7 @@ describe('current Gradebook recovery catalog V1', () => {
     expect(GRADEBOOK_RECONCILIATION_TABLES_V1).toHaveLength(9);
     expect(new Set(GRADEBOOK_RECONCILIATION_TABLES_V1).size).toBe(9);
     // 0025 drops the retired granular history after the Portal lineage that indexes it.
-    expect(GRADEBOOK_CANDIDATE_TABLES_V1).toHaveLength(21 - 2 + 1 + 9);
+    expect(GRADEBOOK_CANDIDATE_TABLES_V1).toHaveLength(20 - 2 + 1 + 9);
     expect(GRADEBOOK_CANDIDATE_TABLES_V1).not.toContain('nota_historico');
     expect(GRADEBOOK_CANDIDATE_TABLES_V1).not.toContain('instrumento_historico');
     for (const file of GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1) {

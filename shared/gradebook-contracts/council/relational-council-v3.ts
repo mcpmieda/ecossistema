@@ -72,7 +72,6 @@ export const relationalCouncilRequestSchemaV3 = z.discriminatedUnion('operation'
     .strict(),
 ]);
 export type RelationalCouncilRequestV3 = z.infer<typeof relationalCouncilRequestSchemaV3>;
-export type RelationalCouncilDecisionV3 = z.infer<typeof decisionCode>;
 
 const reference = z.object({ id, label }).strict();
 const grade = z

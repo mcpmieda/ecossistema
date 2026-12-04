@@ -1,3 +1,4 @@
+import type { GradebookAfterCommitV1 } from './live-after-commit-v1';
 import { AuthenticationError, requireAuth } from '../../auth/session';
 import { AuthorizationError } from '../../auth/roles';
 import type { RuntimeEnv } from '../../env';
@@ -59,6 +60,7 @@ async function serveRelationalCouncilV3(
   payload: unknown,
   env: RuntimeEnv,
   session: CouncilSessionV1,
+  afterCommit: GradebookAfterCommitV1 | undefined,
 ): Promise<Response> {
   const parsed = relationalCouncilRequestSchemaV3.safeParse(payload);
   if (!parsed.success) return noStoreJsonV1({ contractVersion: 3, state: 'invalid-request' }, 400);
@@ -76,6 +78,9 @@ async function serveRelationalCouncilV3(
       env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
       session.oid,
     ).execute(parsed.data);
+    // Votes and reasons change what the Portal and the other screens show; opening does not.
+    if (response.state === 'ready' && ['vote', 'reason'].includes(response.operation))
+      afterCommit?.(session);
     return noStoreJsonV1(response, councilStatusV3(response.state));
   } catch {
     return noStoreJsonV1({ contractVersion: 3, state: 'unavailable' }, 503);
@@ -85,8 +90,9 @@ async function serveRelationalCouncilV3(
 export function createCouncilWorkspaceRequestHandlerV1(): (
   request: Request,
   env: RuntimeEnv,
+  afterCommit?: GradebookAfterCommitV1,
 ) => Promise<Response | null> {
-  return async (request, env) => {
+  return async (request, env, afterCommit) => {
     if (new URL(request.url).pathname !== GRADEBOOK_COUNCIL_WORKSPACE_ROUTE_V1) return null;
 
     enforceOfficialOrigin(request, env);
@@ -109,7 +115,7 @@ export function createCouncilWorkspaceRequestHandlerV1(): (
       'contractVersion' in payload &&
       payload.contractVersion === 3
     )
-      return serveRelationalCouncilV3(payload, env, session);
+      return serveRelationalCouncilV3(payload, env, session, afterCommit);
     return retiredGradebookRequestV1(payload);
   };
 }

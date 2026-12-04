@@ -34,8 +34,6 @@ type Database = GradebookPostgresWritePortV1 & {
 type OpenRequestV3 = Extract<RelationalCouncilRequestV3, { operation: 'open' }>;
 type StudentRequestV3 = Extract<RelationalCouncilRequestV3, { operation: 'vote' | 'reason' }>;
 const REASON_CODE_V3 = { absence: 3, 'no-show': 4, repeat: 5 } as const;
-// The columns ask for a text; the Conselho no longer writes one (BN-DEC-049).
-const RECORDED_BY_COUNCIL_V3 = 'Conselho de Classe';
 // The column also accepts 2, the closed meeting of the earlier version: closing no longer exists.
 const SESSION_OPEN_V3 = 1;
 const ALL_STATUSES = [null, 1, 2, 3, 4, 5, 7] as const;
@@ -112,7 +110,8 @@ function eligibility(
     code = 'definitions-unavailable';
   else if (annual.councilEligibility === 'eligible') code = 'eligible';
   else if (annual.state === 'in-progress') code = 'in-progress';
-  else if (annual.state === 'recovery') code = 'recovery-pending';
+  else if (annual.state === 'recovery' && annual.councilEligibility !== 'not-eligible')
+    code = 'recovery-pending';
   else if (projections.some((item) => classified(item, 'failed-repeat'))) code = 'failed-repeat';
   else if (projections.some((item) => classified(item, 'failed-no-show'))) code = 'failed-no-show';
   else if (failedComponentCount > maxCouncilComponents) code = 'above-limit';
@@ -287,7 +286,7 @@ async function openSessionV3(
   const workspace = await readWorkspace(db, request.year, request.classId);
   if (typeof workspace === 'string') return fail(workspace);
   const opened = await db.executeNative(
-    `INSERT INTO gradebook.conselho_sessao (ano,turma_id,estado,versao,atualizado_por) VALUES ($1, $2, $3, 1, $4)
+    `INSERT INTO gradebook.conselho_sessao (ano,turma_id,estado,atualizado_por) VALUES ($1, $2, $3, $4)
     ON CONFLICT (ano,turma_id) DO NOTHING RETURNING turma_id`,
     [request.year, request.classId, SESSION_OPEN_V3, actorId],
   );
@@ -359,19 +358,11 @@ async function recordStudentV3(
   const code = requestedCodeV3(request);
   if (request.operation === 'vote' && request.approve + request.reject > 0)
     await db.executeNative(
-      `INSERT INTO gradebook.conselho_votacao (ano,turma_id,aluno_id,favoraveis,contrarios,versao,justificativa,registrado_por,registrado_em)
-      VALUES ($1, $2, $3, $4, $5, 1, $6, $7, transaction_timestamp())
+      `INSERT INTO gradebook.conselho_votacao (ano,turma_id,aluno_id,favoraveis,contrarios,registrado_por,registrado_em)
+      VALUES ($1, $2, $3, $4, $5, $6, transaction_timestamp())
       ON CONFLICT (ano,turma_id,aluno_id) DO UPDATE SET favoraveis=EXCLUDED.favoraveis,
       contrarios=EXCLUDED.contrarios,registrado_por=EXCLUDED.registrado_por,registrado_em=EXCLUDED.registrado_em`,
-      [
-        request.year,
-        request.classId,
-        request.studentId,
-        request.approve,
-        request.reject,
-        RECORDED_BY_COUNCIL_V3,
-        actorId,
-      ],
+      [request.year, request.classId, request.studentId, request.approve, request.reject, actorId],
     );
   else
     await db.executeNative(
@@ -384,11 +375,11 @@ async function recordStudentV3(
     ]);
   else
     await db.executeNative(
-      `INSERT INTO gradebook.conselho_decisao (aluno_id,decisao,justificativa,registrado_por,registrado_em)
-      VALUES ($1, $2, $3, $4, transaction_timestamp())
-      ON CONFLICT (aluno_id) DO UPDATE SET decisao=EXCLUDED.decisao,justificativa=EXCLUDED.justificativa,
+      `INSERT INTO gradebook.conselho_decisao (aluno_id,decisao,registrado_por,registrado_em)
+      VALUES ($1, $2, $3, transaction_timestamp())
+      ON CONFLICT (aluno_id) DO UPDATE SET decisao=EXCLUDED.decisao,
       registrado_por=EXCLUDED.registrado_por,registrado_em=EXCLUDED.registrado_em`,
-      [request.studentId, code, RECORDED_BY_COUNCIL_V3, actorId],
+      [request.studentId, code, actorId],
     );
   // The Portal publishes the student again when what counts for the year changed.
   const changed = (before === null ? null : integer(before.decisao)) !== code;

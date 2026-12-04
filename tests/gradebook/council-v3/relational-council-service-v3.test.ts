@@ -35,9 +35,12 @@ beforeAll(async () => {
   await pg.exec(
     readFileSync('migrations/gradebook-simplified/0004_council_v3_least_privilege.sql', 'utf8'),
   );
-  await pg.exec(
-    readFileSync('migrations/gradebook-simplified/0023_council_current_state_only_v1.sql', 'utf8'),
-  );
+  for (const file of [
+    '0023_council_current_state_only_v1.sql',
+    '0027_council_recovery_records_v1.sql',
+    '0028_council_unused_v1.sql',
+  ])
+    await pg.exec(readFileSync(`migrations/gradebook-simplified/${file}`, 'utf8'));
   // It also brings the R/R marker of the recoveries, which the seed below uses.
   await installResetSchemaFixtureV1(pg);
   await pg.exec(`
@@ -127,7 +130,7 @@ const ZERO = mark(0, 'complete', 'below');
 async function sessionRows() {
   return (
     await pg.query<Record<string, unknown>>(`SELECT ano::integer AS ano,turma_id,
-      estado::integer AS estado,versao::integer AS versao,atualizado_por
+      estado::integer AS estado,atualizado_por
       FROM gradebook.conselho_sessao ORDER BY ano DESC,turma_id`)
   ).rows;
 }
@@ -165,7 +168,8 @@ function failingClassDatabase(classId: number) {
   };
 }
 const SEEDED_DECISION =
-  'INSERT INTO gradebook.conselho_decisao (aluno_id,decisao,justificativa,registrado_por) VALUES ($1,$2,$3,$4)';
+  'INSERT INTO gradebook.conselho_decisao (aluno_id,decisao,registrado_por) VALUES ($1,$2,$3)';
+const INVALID = { contractVersion: 3, state: 'invalid-request' };
 /** The workspace of a class, or the failure of the test when it could not be read. */
 async function readWorkspace(classId: number) {
   const response = await createRelationalCouncilV3(database, ACTOR).execute(
@@ -256,7 +260,7 @@ describe('relational Council V3 lifecycle', () => {
       operation: 'open',
       workspace: { session: { state: 'open' }, summary: { total: 3, pending: 1 } },
     });
-    const row = { ano: 2026, turma_id: 10, estado: 1, versao: 1, atualizado_por: ACTOR };
+    const row = { ano: 2026, turma_id: 10, estado: 1, atualizado_por: ACTOR };
     expect(await sessionRows()).toEqual([row]);
     expect(await resetCounter()).toBe(resetBefore + 1);
 
@@ -276,7 +280,8 @@ describe('relational Council V3 lifecycle', () => {
       workspace: { session: { state: 'open' } },
     });
 
-    // Closing, reopening, the fields of the earlier version, a decision and a count: no command.
+    // Closing, reopening, the fields of the earlier version, a decision and the count of the earlier
+    // version: no command.
     for (const refused of [
       request('close'),
       request('reopen'),
@@ -310,12 +315,12 @@ describe('relational Council V3 lifecycle', () => {
       'eligibility',
       'id',
       'name',
+      'votes',
     ]);
     expect(await sessionRows()).toEqual([row]);
-    for (const table of ['conselho_idempotencia', 'conselho_votacao'])
-      expect(
-        (await pg.query(`SELECT count(*)::integer AS count FROM gradebook.${table}`)).rows,
-      ).toEqual([{ count: 0 }]);
+    expect(
+      (await pg.query('SELECT count(*)::integer AS count FROM gradebook.conselho_votacao')).rows,
+    ).toEqual([{ count: 0 }]);
   }, 30_000);
 
   it('brings each component as the report card lays it out, with the level of every mark', async () => {
@@ -326,6 +331,7 @@ describe('relational Council V3 lifecycle', () => {
       name: 'ALUNO ELEGIVEL',
       eligibility: { eligible: true, code: 'eligible', failedComponentCount: 1 },
       decision: null,
+      votes: null,
       components: [
         {
           offerId: 10,
@@ -433,6 +439,23 @@ describe('relational Council V3 lifecycle', () => {
     expect(results).toEqual({ 12: 'failed-repeat', 13: 'failed-no-show', 14: 'approved-direct' });
   });
 
+  it('takes notice of a student an N/C already fails, even with a recovery still to be recorded', async () => {
+    await pg.exec('UPDATE gradebook.fechamento SET rec_rr_mask=0 WHERE oferta_id=12 AND aluno_id=8');
+    await pg.query(SEEDED_DECISION, [8, 1, ACTOR]);
+    try {
+      const workspace = await readWorkspace(12);
+      expect(workspace.summary).toMatchObject({ pending: 0, approved: 0, forInformation: 1 });
+      expect(workspace.students[0]).toMatchObject({
+        id: 8,
+        eligibility: { eligible: false, code: 'failed-no-show' },
+        decision: null,
+      });
+    } finally {
+      await pg.exec(`DELETE FROM gradebook.conselho_decisao WHERE aluno_id=8;
+        UPDATE gradebook.fechamento SET rec_rr_mask=1 WHERE oferta_id=12 AND aluno_id=8`);
+    }
+  });
+
   it('answers not-found for a class of another year or an unknown one, and opens nothing', async () => {
     const service = createRelationalCouncilV3(database, ACTOR);
     const before = await sessionRows();
@@ -449,7 +472,7 @@ describe('relational Council V3 lifecycle', () => {
 
   it('reads a meeting closed by the earlier version as open', async () => {
     await pg.query(
-      'INSERT INTO gradebook.conselho_sessao (ano,turma_id,estado,versao,atualizado_por) VALUES (2025,20,2,2,$1)',
+      'INSERT INTO gradebook.conselho_sessao (ano,turma_id,estado,atualizado_por) VALUES (2025,20,2,$1)',
       [OTHER_ACTOR],
     );
     const service = createRelationalCouncilV3(database, ACTOR);
@@ -468,7 +491,6 @@ describe('relational Council V3 lifecycle', () => {
       ano: 2025,
       turma_id: 20,
       estado: 2,
-      versao: 2,
       atualizado_por: OTHER_ACTOR,
     });
   });
@@ -566,8 +588,8 @@ describe('relational Council V3 lifecycle', () => {
   });
 
   it('reads a decision already in the table, in the workspace and in the tally', async () => {
-    // Nothing records a decision for now: it is seeded.
-    await pg.query(SEEDED_DECISION, [1, 1, 'Deliberação semeada.', ACTOR]);
+    // Seeded as an earlier reading would find it.
+    await pg.query(SEEDED_DECISION, [1, 1, ACTOR]);
     const workspace = await readWorkspace(10);
     expect(workspace.session).toEqual({ state: 'open' });
     expect(workspace.summary).toEqual({
@@ -593,19 +615,36 @@ describe('relational Council V3 lifecycle', () => {
     });
   });
 
-  it('stops counting a decision while the grades take the student out of the eligible, without erasing it', async () => {
+  it('stops counting a decision while the grades take the student out of the Conselho, without erasing it', async () => {
     const service = createRelationalCouncilV3(database, ACTOR);
-    // A recovery of the decided student goes blank: the year is in recovery again.
+    // A recovery of the decided student goes blank: the Conselho votes on that student too, so the
+    // decision still counts.
     await pg.exec('UPDATE gradebook.fechamento SET rec1=NULL WHERE oferta_id=10 AND aluno_id=1');
     try {
       const workspace = await readWorkspace(10);
       expect(workspace.students).toMatchObject([
-        { id: 1, eligibility: { eligible: false, code: 'recovery-pending' }, decision: null },
+        {
+          id: 1,
+          eligibility: { eligible: false, code: 'recovery-pending' },
+          decision: { code: 1 },
+        },
       ]);
+      expect(workspace.summary).toMatchObject({ decided: 1, approved: 1, pending: 0 });
+    } finally {
+      await pg.exec('UPDATE gradebook.fechamento SET rec1=10000 WHERE oferta_id=10 AND aluno_id=1');
+    }
+    // Recoveries that approve the student: the year is approved by the grades and the student is no
+    // longer before the Conselho.
+    await pg.exec(
+      'UPDATE gradebook.fechamento SET rec1=30000,rec2=30000,rec3=30000 WHERE oferta_id=10 AND aluno_id=1',
+    );
+    try {
+      const workspace = await readWorkspace(10);
+      expect(workspace.students).toEqual([]);
       expect(workspace.summary).toEqual({
         total: 3,
         decided: 0,
-        pending: 1,
+        pending: 0,
         approved: 0,
         rejected: 0,
         absence: 0,
@@ -613,14 +652,17 @@ describe('relational Council V3 lifecycle', () => {
       });
       expect(await service.execute(CLASSES)).toMatchObject({
         state: 'ready',
+        // The class is still listed, with nobody left to count.
         classes: [
-          { id: 10, tally: { approved: 0, rejected: 0, pending: 1, forInformation: 0 } },
+          { id: 10, tally: { approved: 0, rejected: 0, pending: 0, forInformation: 0 } },
           { id: 11 },
           { id: 12 },
         ],
       });
     } finally {
-      await pg.exec('UPDATE gradebook.fechamento SET rec1=10000 WHERE oferta_id=10 AND aluno_id=1');
+      await pg.exec(
+        'UPDATE gradebook.fechamento SET rec1=10000,rec2=10000,rec3=10000 WHERE oferta_id=10 AND aluno_id=1',
+      );
     }
     // The row stayed where it was, and is in force again with the grades that made it.
     expect(
@@ -637,38 +679,151 @@ describe('relational Council V3 lifecycle', () => {
     });
   });
 
-  it('takes for no decision a row of a student the calculation does not send to the Conselho', async () => {
-    // Rows left for the recovery still to be recorded (6), the N/C (4) and the R/R (5).
+  it('honours a decision only for a student it deliberates on', async () => {
+    // Rows for the N/C (4) and the R/R (5) of the sheet, which the Conselho only takes notice of,
+    // and for the recovery still to be recorded (6), which it votes on.
     for (const [studentId, decision] of [
       [4, 2],
       [5, 1],
       [6, 3],
     ])
-      await pg.query(SEEDED_DECISION, [studentId, decision, 'Deliberação semeada.', ACTOR]);
+      await pg.query(SEEDED_DECISION, [studentId, decision, ACTOR]);
     const workspace = await readWorkspace(11);
     expect(workspace.summary).toEqual({
       total: 4,
-      decided: 0,
-      // The student with the recovery to be recorded is still to be deliberated on.
-      pending: 1,
+      decided: 1,
+      pending: 0,
       approved: 0,
       rejected: 0,
-      absence: 0,
+      absence: 1,
       forInformation: 2,
     });
     expect(workspace.students.map((student) => [student.id, student.decision])).toEqual([
       [4, null],
       [5, null],
-      [6, null],
+      [6, { code: 3 }],
     ]);
     expect(await createRelationalCouncilV3(database, ACTOR).execute(CLASSES)).toMatchObject({
       state: 'ready',
       classes: [
         { id: 10 },
-        { id: 11, tally: { approved: 0, rejected: 0, pending: 1, forInformation: 2 } },
+        { id: 11, tally: { approved: 0, rejected: 1, pending: 0, forInformation: 2 } },
         { id: 12 },
       ],
     });
+  });
+
+  it('records votes and reasons only with the meeting open, each replacing what was recorded', async () => {
+    await pg.exec('DELETE FROM gradebook.conselho_decisao; DELETE FROM gradebook.conselho_votacao');
+    const service = createRelationalCouncilV3(database, ACTOR);
+    const vote = (studentId: number, approve: number, reject: number, classId = 10) =>
+      service.execute(request('vote', { classId, studentId, approve, reject }));
+    const reason = (studentId: number, value: string | null, classId = 10) =>
+      service.execute(request('reason', { classId, studentId, reason: value }));
+    const student = async (studentId: number, classId = 10) =>
+      (await readWorkspace(classId)).students.find((item) => item.id === studentId);
+    const rows = async () => ({
+      decisions: (
+        await pg.query(
+          'SELECT aluno_id,decisao::integer AS decisao FROM gradebook.conselho_decisao',
+        )
+      ).rows,
+      votes: (
+        await pg.query('SELECT aluno_id,favoraveis,contrarios FROM gradebook.conselho_votacao')
+      ).rows,
+    });
+    // The meeting of 6B is not open: nothing is recorded there.
+    expect(await vote(6, 1, 0, 11)).toEqual(INVALID);
+    expect(await reason(6, 'no-show', 11)).toEqual(INVALID);
+    expect(await rows()).toEqual({ decisions: [], votes: [] });
+
+    // Votes decide by majority, and every write is one the year reset knows of.
+    const resetBefore = await resetCounter();
+    expect(await vote(1, 2, 1)).toMatchObject({
+      state: 'ready',
+      operation: 'vote',
+      workspace: { summary: { decided: 1, approved: 1, pending: 0 } },
+    });
+    expect(await student(1)).toMatchObject({
+      decision: { code: 1 },
+      votes: { approve: 2, reject: 1 },
+    });
+    expect(await resetCounter()).toBe(resetBefore + 1);
+    expect(await vote(1, 1, 3)).toMatchObject({ workspace: { summary: { rejected: 1 } } });
+    expect(await student(1)).toMatchObject({
+      decision: { code: 2 },
+      votes: { approve: 1, reject: 3 },
+    });
+    // A tie decides nothing; the votes stay.
+    await vote(1, 3, 3);
+    expect(await student(1)).toMatchObject({ decision: null, votes: { approve: 3, reject: 3 } });
+    expect(await rows()).toEqual({
+      decisions: [],
+      votes: [{ aluno_id: 1, favoraveis: 3, contrarios: 3 }],
+    });
+    // No vote at all records nothing.
+    await vote(1, 0, 0);
+    expect(await rows()).toEqual({ decisions: [], votes: [] });
+
+    // A reason takes the place of the votes, and clearing takes everything away.
+    await vote(1, 2, 0);
+    expect(await reason(1, 'absence')).toMatchObject({
+      operation: 'reason',
+      workspace: { summary: { decided: 1, absence: 1 } },
+    });
+    expect(await student(1)).toMatchObject({ decision: { code: 3 }, votes: null });
+    expect(await rows()).toEqual({ decisions: [{ aluno_id: 1, decisao: 3 }], votes: [] });
+    // A missed recovery or the school's rules: not for a student whose recoveries are recorded.
+    expect(await reason(1, 'no-show')).toEqual(INVALID);
+    expect(await reason(1, 'repeat')).toEqual(INVALID);
+    await reason(1, null);
+    expect(await rows()).toEqual({ decisions: [], votes: [] });
+    // Not for a student out of the class, nor for an unknown one.
+    expect(await vote(4, 1, 0)).toEqual({ contractVersion: 3, state: 'not-found' });
+  });
+
+  it('takes a blank recovery the Conselho records as missed or by the rules into the calculation', async () => {
+    const service = createRelationalCouncilV3(database, ACTOR);
+    await service.execute(request('open', { classId: 11 }));
+    const reason = (studentId: number, value: string | null) =>
+      service.execute(request('reason', { classId: 11, studentId, reason: value }));
+    const student = async (studentId: number) =>
+      (await readWorkspace(11)).students.find((item) => item.id === studentId);
+    // Student 6 has no recovery recorded in the sheet.
+    expect(await student(6)).toMatchObject({
+      eligibility: { code: 'recovery-pending' },
+      decision: null,
+    });
+    await reason(6, 'no-show');
+    const missed = await student(6);
+    // As if the sheet said N/C in each recovery the student needed: failed, only for notice.
+    expect(missed).toMatchObject({
+      eligibility: { code: 'failed-no-show' },
+      decision: { code: 4 },
+    });
+    expect(missed?.components[0]?.result).toBe('failed-no-show');
+    expect(missed?.components[0]?.termRecoveries.map((item) => item.state)).toEqual([
+      'no-show',
+      'no-show',
+      'no-show',
+    ]);
+    // Votes are not for a student only taken notice of; the rules may take the place of N/C.
+    expect(
+      await service.execute(request('vote', { classId: 11, studentId: 6, approve: 1, reject: 0 })),
+    ).toEqual(INVALID);
+    await reason(6, 'repeat');
+    expect(await student(6)).toMatchObject({
+      eligibility: { code: 'failed-repeat' },
+      decision: { code: 5 },
+    });
+    // Clearing gives the student back to the deliberation.
+    await reason(6, null);
+    expect(await student(6)).toMatchObject({
+      eligibility: { code: 'recovery-pending' },
+      decision: null,
+    });
+    // A student the sheet itself fails (N/C) is not changed by the Conselho.
+    expect(await reason(4, 'repeat')).toEqual(INVALID);
   });
 });
 

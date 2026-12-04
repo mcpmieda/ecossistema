@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
+  councilRecordV1,
   effectiveCouncilDecisionV1,
   resolveSimplifiedAnnualOutcomeV1,
   type SimplifiedEnrollmentStatusV1,
@@ -162,5 +163,36 @@ describe('simplified annual outcome v1', () => {
       ),
     ).toBeNull();
     expect(effectiveCouncilDecisionV1(null, 1)).toBeNull();
+  });
+
+  it('keeps a Council decision for a student whose recovery is still to be recorded', () => {
+    const pending = resolve({
+      components: [component('recovery-pending'), component('approved-direct')],
+    });
+    expect(pending.state).toBe('recovery');
+    expect(effectiveCouncilDecisionV1(pending, 1)).toBe(1);
+    // A recovery still to come takes back neither an N/C nor the components above the limit.
+    for (const settled of [
+      [component('recovery-pending'), component('failed-no-show')],
+      [
+        component('recovery-pending'),
+        ...Array.from({ length: 3 }, () => component('not-approved')),
+      ],
+    ]) {
+      const annual = resolve({ components: settled });
+      expect(annual).toMatchObject({ state: 'recovery', councilEligibility: 'not-eligible' });
+      expect(effectiveCouncilDecisionV1(annual, 1)).toBeNull();
+    }
+  });
+
+  it('splits what the Council recorded into a decision or a blank recovery for the calculation', () => {
+    expect([null, 1, 2, 3, 4, 5].map(councilRecordV1)).toEqual([
+      { decision: null, missingRecovery: undefined },
+      { decision: 1, missingRecovery: undefined },
+      { decision: 2, missingRecovery: undefined },
+      { decision: 3, missingRecovery: undefined },
+      { decision: null, missingRecovery: 'NC' },
+      { decision: null, missingRecovery: 'RR' },
+    ]);
   });
 });

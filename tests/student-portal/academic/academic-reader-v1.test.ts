@@ -174,14 +174,47 @@ describe('official academic snapshot and self allowlist', () => {
     expect(result!.profile.annualSituation).toBe('failed-repeat');
   });
 
-  it('ignores an old Council decision while the student does not go to the Council', async () => {
-    // Recovery still pending: the student is not at the Council, so the decision does not show.
+  it('keeps a Council decision while the recovery is still to be recorded, and ignores it once the grades approve', async () => {
+    // Recovery still pending: the Council votes on that student too, so its decision shows.
     await pg.exec(
       "INSERT INTO gradebook.conselho_decisao(aluno_id,decisao,justificativa,registrado_por) VALUES (910001,2,'SYNTHETIC ONLY','11111111-1111-4111-8111-111111111111')",
     );
-    const pending = await readOfficialV1(sql, link, revision);
-    expect(pending?.profile.result).not.toBe('failed');
-    expect(pending?.profile.annualSituation).not.toBe('failed-by-council');
+    expect((await readOfficialV1(sql, link, revision))?.profile).toMatchObject({
+      result: 'failed',
+      annualSituation: 'failed-by-council',
+    });
+    // Recoveries that approve every component: the student no longer goes to the Council.
+    await pg.exec(
+      'UPDATE gradebook.fechamento SET rec1=30000,rec2=30000,rec3=40000 WHERE aluno_id=910001',
+    );
+    const approved = await readOfficialV1(sql, link, revision);
+    expect(approved?.profile.result).not.toBe('failed');
+    expect(approved?.profile.annualSituation).not.toBe('failed-by-council');
+  });
+
+  it('takes a blank recovery the Council recorded as N/C or R/R, as the sheet would', async () => {
+    // The codes of 0027, inside this test's transaction.
+    await pg.exec(`ALTER TABLE gradebook.conselho_decisao DROP CONSTRAINT conselho_decisao_codigo_ck,
+      ADD CONSTRAINT conselho_decisao_codigo_ck CHECK ((decisao = ANY (ARRAY[1, 2, 3, 4, 5])))`);
+    await pg.exec(
+      "INSERT INTO gradebook.conselho_decisao(aluno_id,decisao,justificativa,registrado_por) VALUES (910001,4,'SYNTHETIC ONLY','11111111-1111-4111-8111-111111111111')",
+    );
+    expect((await readOfficialV1(sql, link, revision))?.profile).toMatchObject({
+      result: 'failed',
+      annualSituation: 'failed-no-show',
+    });
+    await pg.exec('UPDATE gradebook.conselho_decisao SET decisao=5 WHERE aluno_id=910001');
+    expect((await readOfficialV1(sql, link, revision))?.profile).toMatchObject({
+      result: 'failed',
+      annualSituation: 'failed-repeat',
+    });
+    // Every recovery recorded in the sheet: the record changes nothing.
+    await pg.exec(
+      'UPDATE gradebook.fechamento SET rec1=30000,rec2=30000,rec3=40000 WHERE aluno_id=910001',
+    );
+    expect((await readOfficialV1(sql, link, revision))?.profile.annualSituation).not.toBe(
+      'failed-repeat',
+    );
   });
 
   it('applies formal attendance decision only to regular/7 and keeps assisted without global outcome', async () => {

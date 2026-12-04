@@ -404,3 +404,116 @@ describe('relational Council V3 hook: entering', () => {
     expect(hook.result.current.failure).toBeNull();
   });
 });
+
+describe('relational Council V3 hook: votes and reasons', () => {
+  /** What the Conselho answers to a vote or a reason: the class, with the meeting open. */
+  const recorded = (request: Request): Answer => ({
+    contractVersion: 3,
+    state: 'ready',
+    operation: request.operation === 'reason' ? 'reason' : 'vote',
+    workspace: workspaceOf(classId(request), 'open'),
+  });
+  const OPEN_10: Answer = {
+    contractVersion: 3,
+    state: 'ready',
+    operation: 'vote',
+    workspace: workspaceOf(10, 'open'),
+  };
+  /** The votes and reasons sent, in order, with the class each was made on. */
+  const written = () =>
+    send.mock.calls.flatMap(([request]) => {
+      if (request.operation === 'vote')
+        return [
+          `${request.classId} vote ${request.studentId}: ${request.approve}-${request.reject}`,
+        ];
+      if (request.operation === 'reason')
+        return [`${request.classId} reason ${request.studentId}: ${request.reason}`];
+      return [];
+    });
+  async function settle() {
+    for (let turn = 0; turn < 10; turn += 1) await act(async () => {});
+  }
+
+  it('records every click in order, the last count of a student replacing the one waiting', async () => {
+    const first = held();
+    let votes = 0;
+    answering({
+      classes: () => catalog(10),
+      workspace: () => read(10),
+      vote: (request) => (votes++ === 0 ? first.answer : recorded(request)),
+      reason: recorded,
+    });
+    const hook = await enter();
+    await choose(hook, 10);
+    act(() => {
+      const council = hook.result.current;
+      council.vote(1, 1, 0);
+      council.vote(1, 2, 0);
+      council.vote(1, 3, 0);
+      council.vote(2, 1, 0);
+      void council.setReason(1, 'absence');
+      council.vote(1, 0, 1);
+    });
+    await act(async () => {});
+    expect(hook.result.current.busy.command).toBe(true);
+    expect(hook.result.current.voteDrafts.get(1)).toEqual({ approve: 0, reject: 1 });
+    expect(hook.result.current.voteDrafts.get(2)).toEqual({ approve: 1, reject: 0 });
+    await act(async () => first.give(OPEN_10));
+    await settle();
+    expect(written()).toEqual([
+      '10 vote 1: 1-0',
+      '10 vote 1: 3-0',
+      '10 vote 2: 1-0',
+      '10 reason 1: absence',
+      '10 vote 1: 0-1',
+    ]);
+    expect(hook.result.current.voteDrafts.size).toBe(0);
+    expect(hook.result.current.busy).toEqual(IDLE);
+    expect(hook.result.current.failure).toBeNull();
+  });
+
+  it('records a vote made on another class while one of the class before is being saved', async () => {
+    const first = held();
+    let votes = 0;
+    answering({
+      classes: () => catalog(10, 11),
+      workspace: (request) => read(classId(request)),
+      vote: (request) => (votes++ === 0 ? first.answer : recorded(request)),
+    });
+    const hook = await enter();
+    await choose(hook, 10);
+    act(() => hook.result.current.vote(1, 1, 0));
+    await act(async () => {});
+    // The phone's back button changes the class while the vote is on its way.
+    await choose(hook, 11);
+    act(() => hook.result.current.vote(2, 0, 1));
+    await act(async () => first.give(OPEN_10));
+    await settle();
+    expect(written()).toEqual(['10 vote 1: 1-0', '11 vote 2: 0-1']);
+    expect(hook.result.current.workspace).toEqual(workspaceOf(11, 'open'));
+    expect(hook.result.current.busy).toEqual(IDLE);
+  });
+
+  it('drops what waits on a class whose write failed, and shows the failure', async () => {
+    const first = held();
+    answering({
+      classes: () => catalog(10),
+      workspace: () => read(10),
+      vote: () => first.answer,
+    });
+    const hook = await enter();
+    await choose(hook, 10);
+    let waiting: Promise<boolean> | undefined;
+    act(() => {
+      hook.result.current.vote(1, 1, 0);
+      waiting = hook.result.current.setReason(2, 'absence');
+    });
+    await act(async () => first.give(UNAVAILABLE));
+    await settle();
+    expect(await waiting).toBe(false);
+    expect(written()).toEqual(['10 vote 1: 1-0']);
+    expect(hook.result.current.failure).toBe('unavailable');
+    expect(hook.result.current.voteDrafts.size).toBe(0);
+    expect(hook.result.current.busy).toEqual(IDLE);
+  });
+});

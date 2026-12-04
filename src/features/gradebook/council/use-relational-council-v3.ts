@@ -41,6 +41,14 @@ type CouncilCommandV3 = RelationalCouncilRequestV3 extends infer R
     ? Omit<R, 'contractVersion' | 'year' | 'classId'>
     : never
   : never;
+/** A write waiting its turn, with the class it was made on. */
+type CouncilWriteV3 = {
+  readonly year: number;
+  readonly classId: number;
+  command: CouncilCommandV3;
+  done: (shown: boolean) => void;
+};
+type CouncilVotesV3 = { readonly approve: number; readonly reject: number };
 export type CouncilReasonV3 = Extract<
   RelationalCouncilRequestV3,
   { operation: 'reason' }
@@ -75,13 +83,9 @@ export function useRelationalCouncilV3() {
   const [classesStale, setClassesStale] = useState(false);
   const [workspaceStale, setWorkspaceStale] = useState(false);
   const [busy, setBusy] = useState({ classes: true, workspace: false, command: false });
-  const [voteDraft, setVoteDraft] = useState<{
-    studentId: number;
-    approve: number;
-    reject: number;
-  } | null>(null);
-  const pendingVote = useRef<{ studentId: number; approve: number; reject: number } | null>(null);
-  const savingVote = useRef(false);
+  const [voteDrafts, setVoteDrafts] = useState<ReadonlyMap<number, CouncilVotesV3>>(new Map());
+  const writes = useRef<CouncilWriteV3[]>([]);
+  const writing = useRef(false);
   const classesController = useRef<AbortController | null>(null);
   const workspaceController = useRef<AbortController | null>(null);
   const sequence = useRef(0);
@@ -371,62 +375,91 @@ export function useRelationalCouncilV3() {
     if (next !== null) await loadWorkspace(next);
   }
 
-  /** A write on the class on screen: opening its meeting, or a student's votes or reason. True
-   * once the class shows it. */
-  async function runCommand(command: CouncilCommandV3) {
-    if (!workspace || classId === null || year === null) return false;
-    const target = classId;
+  /** Sends one write: recorded and shown, recorded for a class no longer on screen, or failed. */
+  async function send(write: CouncilWriteV3): Promise<'shown' | 'recorded' | 'failed'> {
+    const { year: target, classId: targetClass } = write;
     workspaceController.current?.abort();
     sequence.current += 1;
-    setBusy((current) => ({ ...current, command: true }));
     setFailure(null);
     try {
       const response = await requestRelationalCouncilV3({
         contractVersion: 3,
-        year,
-        classId: target,
-        ...command,
+        year: target,
+        classId: targetClass,
+        ...write.command,
       });
       if (response.state === 'not-authorized') {
         loseAccess();
-        return false;
+        return 'failed';
       }
       // Another class was chosen meanwhile: its screen is not this answer's.
-      if (selectedClass.current !== target) return false;
+      const onScreen = selectedClass.current === targetClass;
       if (response.state !== 'ready' || response.operation === 'classes') {
-        setFailure(response.state === 'ready' ? 'unavailable' : response.state);
-        return false;
+        if (onScreen) setFailure(response.state === 'ready' ? 'unavailable' : response.state);
+        return 'failed';
       }
-      showWorkspace(year, response.workspace);
-      return true;
+      if (!onScreen) return 'recorded';
+      showWorkspace(target, response.workspace);
+      return 'shown';
     } catch {
-      if (selectedClass.current === target) setFailure('unavailable');
-      return false;
+      if (selectedClass.current === targetClass) setFailure('unavailable');
+      return 'failed';
+    }
+  }
+
+  /** Writes go one at a time, in the order they were made, so the last click is the one recorded.
+   * A failure drops what was still waiting on that class: the screen shows what is recorded. */
+  async function drain() {
+    if (writing.current) return;
+    writing.current = true;
+    setBusy((current) => ({ ...current, command: true }));
+    try {
+      for (let next = writes.current.shift(); next; next = writes.current.shift()) {
+        const outcome = await send(next);
+        next.done(outcome === 'shown');
+        if (outcome !== 'failed') continue;
+        const failedClass = next.classId;
+        for (const dropped of writes.current.filter((item) => item.classId === failedClass))
+          dropped.done(false);
+        writes.current = writes.current.filter((item) => item.classId !== failedClass);
+      }
     } finally {
+      writing.current = false;
+      setVoteDrafts(new Map());
       setBusy((current) => ({ ...current, command: false }));
     }
   }
 
+  /** A write on the class on screen: opening its meeting, or a student's votes or reason. True
+   * once the class shows it. */
+  function write(command: CouncilCommandV3) {
+    if (classId === null || year === null) return Promise.resolve(false);
+    const target = classId;
+    return new Promise<boolean>((done) => {
+      const last = writes.current.at(-1);
+      // Clicks on the same count while it waits replace each other: only the last is sent.
+      if (
+        command.operation === 'vote' &&
+        last?.classId === target &&
+        last.command.operation === 'vote' &&
+        last.command.studentId === command.studentId
+      ) {
+        const before = last.done;
+        last.command = command;
+        last.done = (shown) => {
+          before(shown);
+          done(shown);
+        };
+      } else writes.current.push({ year, classId: target, command, done });
+      void drain();
+    });
+  }
+
   /** Records a student's votes. A click while a count is being saved is not lost: the screen
-   * shows it at once and the last one is saved when the one under way ends. */
+   * shows it at once and it is saved after the ones before it. */
   function vote(studentId: number, approve: number, reject: number) {
-    const next = { studentId, approve, reject };
-    pendingVote.current = next;
-    setVoteDraft(next);
-    if (savingVote.current) return;
-    savingVote.current = true;
-    void (async () => {
-      try {
-        while (pendingVote.current) {
-          const sending = pendingVote.current;
-          pendingVote.current = null;
-          if (!(await runCommand({ operation: 'vote', ...sending }))) pendingVote.current = null;
-        }
-      } finally {
-        savingVote.current = false;
-        setVoteDraft(null);
-      }
-    })();
+    setVoteDrafts((current) => new Map(current).set(studentId, { approve, reject }));
+    void write({ operation: 'vote', studentId, approve, reject });
   }
 
   return {
@@ -439,11 +472,11 @@ export function useRelationalCouncilV3() {
     /** Reads again what failed: the open class, or the classes when none is open. */
     retry: () => (classId === null ? loadClasses() : loadWorkspace(classId)),
     selectClass,
-    openSession: async () => !busy.command && runCommand({ operation: 'open' }),
+    openSession: () => write({ operation: 'open' }),
     vote,
-    /** The votes the screen shows for a student while they are being saved. */
-    voteDraft,
-    setReason: async (studentId: number, reason: CouncilReasonV3) =>
-      !busy.command && runCommand({ operation: 'reason', studentId, reason }),
+    /** The votes the screen shows for each student while they are being saved. */
+    voteDrafts,
+    setReason: (studentId: number, reason: CouncilReasonV3) =>
+      write({ operation: 'reason', studentId, reason }),
   };
 }

@@ -65,7 +65,6 @@ type GradebookAclV1 = {
 const READ_DELETE_ONLY_TABLES_V1 = new Set<string>(['instrumento_historico', 'nota_historico']);
 
 const APPEND_DELETE_ONLY_TABLES_V1 = new Set<string>([
-  'conselho_idempotencia',
   'student_source_observation_v1',
   'student_reconciliation_decision_v1',
 ]);

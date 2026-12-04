@@ -308,19 +308,10 @@ integration('relational recovery and contention V2 on disposable PostgreSQL', ()
     expect(
       await rows(
         databaseA,
-        `SELECT estado::integer AS estado,versao::integer AS versao
-          FROM gradebook.conselho_sessao WHERE ano=$1 AND turma_id=$2`,
+        'SELECT estado::integer AS estado FROM gradebook.conselho_sessao WHERE ano=$1 AND turma_id=$2',
         [2026, classId],
       ),
-    ).toEqual([{ estado: 1, versao: 1 }]);
-    expect(
-      await rows(
-        databaseA,
-        `SELECT count(*)::integer AS count
-          FROM gradebook.conselho_idempotencia WHERE ano=$1 AND turma_id=$2`,
-        [2026, classId],
-      ),
-    ).toEqual([{ count: 0 }]);
+    ).toEqual([{ estado: 1 }]);
     await removeSyntheticCouncil(classId);
   }, 120_000);
 });

@@ -41,7 +41,6 @@ const RECONCILIATION_TABLES_V1 = [
 const RESET_TABLES_V1 = [
   'student_reconciliation_scope_v1',
   ...RECONCILIATION_TABLES_V1,
-  'conselho_idempotencia',
   'conselho_votacao',
   'conselho_sessao',
   'nota',
@@ -106,7 +105,6 @@ async function loadCounts(
        (SELECT count(*)::integer FROM gradebook.importacao_diagnostico d,y WHERE d.ano=y.ano) AS diagnostics,
        ((SELECT count(*) FROM gradebook.conselho_decisao c JOIN gradebook.aluno a ON a.id=c.aluno_id,y WHERE a.ano=y.ano)
         +(SELECT count(*) FROM gradebook.conselho_sessao c,y WHERE c.ano=y.ano)
-        +(SELECT count(*) FROM gradebook.conselho_idempotencia c,y WHERE c.ano=y.ano)
         +(SELECT count(*) FROM gradebook.conselho_votacao c,y WHERE c.ano=y.ano))::integer AS council,
        ((SELECT count(*) FROM gradebook.conselho_anterior_historico h JOIN gradebook.aluno a ON a.id=h.aluno_id,y WHERE a.ano=y.ano)
         +(SELECT count(*) FROM gradebook.fechamento_historico h JOIN gradebook.oferta o ON o.id=h.oferta_id,y WHERE o.ano=y.ano)
@@ -198,7 +196,7 @@ async function removeYear(database: GradebookPostgresTransactionV1, year: number
     [year],
   );
 
-  for (const table of ['conselho_idempotencia', 'conselho_votacao', 'conselho_sessao'] as const) {
+  for (const table of ['conselho_votacao', 'conselho_sessao'] as const) {
     await run(`DELETE FROM gradebook.${table} WHERE ano=$1`);
   }
   await run(`DELETE FROM gradebook.nota n USING gradebook.instrumento i,gradebook.oferta o

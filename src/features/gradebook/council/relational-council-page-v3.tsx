@@ -994,7 +994,7 @@ export function RelationalCouncilPageV3() {
                     key={selected.id}
                     student={selected}
                     votes={
-                      (state.voteDraft?.studentId === selected.id ? state.voteDraft : null) ??
+                      state.voteDrafts.get(selected.id) ??
                       selected.votes ?? { approve: 0, reject: 0 }
                     }
                     busy={state.busy.command}

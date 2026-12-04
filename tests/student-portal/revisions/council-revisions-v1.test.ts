@@ -24,12 +24,13 @@ beforeAll(async () => {
   await pg.exec(
     readFileSync('migrations/gradebook-simplified/0004_council_v3_least_privilege.sql', 'utf8'),
   );
-  await pg.exec(
-    readFileSync('migrations/gradebook-simplified/0023_council_current_state_only_v1.sql', 'utf8'),
-  );
-  await pg.exec(
-    readFileSync('migrations/gradebook-simplified/0009_granular_observations_names_v1.sql', 'utf8'),
-  );
+  for (const file of [
+    '0023_council_current_state_only_v1.sql',
+    '0027_council_recovery_records_v1.sql',
+    '0028_council_unused_v1.sql',
+    '0009_granular_observations_names_v1.sql',
+  ])
+    await pg.exec(readFileSync(`migrations/gradebook-simplified/${file}`, 'utf8'));
   await pg.exec(`
     INSERT INTO gradebook.ano_letivo VALUES (2026,60000,2);
     INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno) VALUES

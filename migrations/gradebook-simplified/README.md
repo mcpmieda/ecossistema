@@ -33,7 +33,7 @@ Para um ambiente PostgreSQL 17 **vazio e autorizado**, executar a baseline trans
 
 A baseline não cria extensões, contas Supabase, bindings Hyperdrive, secrets, políticas de backup nem snapshots institucionais ainda não contratados. As migrations antigas de streams/versions são memória e **não** devem ser reaplicadas sobre o modelo simplificado.
 
-As extensões `0003`–`0022` e `0024`–`0026` estão aplicadas em produção (a `0023` e a `0027` são da PR #1559, ainda não integradas).
+As extensões `0003`–`0022` e `0024`–`0026` estão aplicadas em produção (a `0023`, a `0027` e a `0028` são da PR #1559, ainda não integradas).
 O replay do Banco (`GRADEBOOK_CURRENT_SCHEMA_PLAN_V1`, em
 `server/gradebook/recovery/current-gradebook-schema-v1.ts`) aplica `0003`–`0014`,
 `0017`, `0019`, `0021`, `0022`, `0024`, `0026` e `current_cross_schema_indexes_v1.sql`, em
@@ -103,4 +103,8 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 
 ## 0027 — Registro do Conselho para recuperação em branco (03/12/2026)
 
-`0027_council_recovery_records_v1.sql` alarga o CHECK de `gradebook.conselho_decisao.decisao` de 1–3 para 1–5. Além das decisões (1 aprovado, 2 reprovado, 3 reprovado por falta), o Conselho registra o que a planilha deixou em branco nas recuperações do aluno: 4 não compareceu (N/C) e 5 reprovado pelo regimento (R/R), decisão do responsável de 03/12/2026 na PR #1559. O cálculo só os aplica onde a recuperação vale e está em branco; nota na planilha sempre vence. Continua uma linha por aluno: um registro novo substitui o anterior. Não muda nenhuma linha e nenhum código publicado antes grava 4 ou 5: **aplicar antes do deploy** do código que os grava. **Ainda não aplicada em produção** (o responsável autorizou aplicar quando aprovar a proposta final).
+`0027_council_recovery_records_v1.sql` alarga o CHECK de `gradebook.conselho_decisao.decisao` de 1–3 para 1–5 (BN-DEC-052): além das decisões (1 aprovado, 2 reprovado, 3 reprovado por falta), o Conselho registra o que a planilha deixou em branco nas recuperações do aluno, 4 não compareceu (N/C) e 5 reprovado pelo regimento (R/R). O cálculo só os aplica onde a recuperação vale e está em branco; nota na planilha sempre vence. Também põe valores padrão em `conselho_sessao.versao`, `conselho_votacao.versao`, `conselho_votacao.justificativa` e `conselho_decisao.justificativa`, que o código novo deixou de gravar e a `0028` apaga. Não muda nenhuma linha e o código publicado antes continua funcionando: **aplicar antes do deploy** do código que grava 4 e 5. **Ainda não aplicada em produção** (autorizada pelo responsável para a publicação desta PR).
+
+## 0028 — O que o Conselho deixou sem uso (03/12/2026)
+
+`0028_council_unused_v1.sql` apaga `gradebook.conselho_idempotencia` (chaves dos comandos antigos, sem uso desde 23/11/2026) e as colunas `conselho_sessao.versao`, `conselho_votacao.versao`, `conselho_votacao.justificativa` e `conselho_decisao.justificativa`, que o Conselho deixou de gravar (BN-DEC-049 e BN-DEC-052), com autorização do responsável de 03/12/2026. Nenhuma view, função ou gatilho as lê (a view de decisões do Portal lê só o aluno e o código); reset anual, exclusão de aluno e a lista de tabelas do esquema atual já não as citam. Em 04/12/2026 a produção tinha zero linhas em todas as tabelas do Conselho. **Aplicar depois do deploy**, junto com a `0023`. **Ainda não aplicada em produção.**

@@ -167,6 +167,24 @@ function deferred() {
   });
   return { promise, resolve };
 }
+/** What the server keeps for a student after its votes or its reason. */
+function recorded(
+  item: RelationalCouncilStudentV3,
+  body: Record<string, unknown>,
+): RelationalCouncilStudentV3 {
+  if (body.operation === 'reason') {
+    const code = ({ absence: 3, 'no-show': 4, repeat: 5 } as const)[
+      body.reason as 'absence' | 'no-show' | 'repeat'
+    ];
+    return { ...item, votes: null, decision: code ? { code } : null };
+  }
+  const approve = Number(body.approve);
+  const reject = Number(body.reject);
+  let decision: RelationalCouncilStudentV3['decision'] = null;
+  if (approve > reject) decision = { code: 1 };
+  if (reject > approve) decision = { code: 2 };
+  return { ...item, votes: approve + reject ? { approve, reject } : null, decision };
+}
 /** The answer of the Conselho to one request. */
 async function council(body: Record<string, unknown>) {
   if (body.operation === 'classes') {
@@ -194,6 +212,12 @@ async function council(body: Record<string, unknown>) {
     if (openFails) return unavailable();
     current = workspace(current.students, 'open', current.summary.total - current.students.length);
   }
+  if (body.operation === 'vote' || body.operation === 'reason')
+    current = workspace(
+      current.students.map((item) => (item.id === body.studentId ? recorded(item, body) : item)),
+      current.session.state,
+      current.summary.total - current.students.length,
+    );
   return reply({
     contractVersion: 3,
     state: 'ready',
@@ -848,24 +872,22 @@ describe('relational Council V3 client and HeroUI journey', () => {
     await mount();
     await waitFor(() => classButtons().length > 0);
     expect(classButtons().map(labelOf)).toEqual(['7A', '7B', '7C', '7E', '7F']);
+    // The button shows how many are still to decide, or a check once none is; read aloud, every count.
     const read = (label: string) => ({
       label: tally(label)?.getAttribute('aria-label'),
-      marks: [...(tally(label)?.querySelectorAll('[data-kind]') ?? [])].map(
-        (mark) => `${mark.getAttribute('data-kind')}:${mark.textContent}`,
-      ),
+      shown: tally(label)?.textContent,
+      done: tally(label)?.hasAttribute('data-done'),
     });
     expect(read('7A')).toEqual({
       label: '2 aprovados, 1 reprovado, 3 pendentes',
-      marks: ['approved:2', 'rejected:1', 'pending:3'],
+      shown: '3',
+      done: false,
     });
-    expect(read('7B')).toEqual({ label: '1 aprovado', marks: ['approved:1'] });
+    expect(read('7B')).toEqual({ label: '1 aprovado', shown: '', done: true });
     // The students only for information are not counted in the button.
-    expect(read('7C')).toEqual({
-      label: '2 reprovados, 1 pendente',
-      marks: ['rejected:2', 'pending:1'],
-    });
+    expect(read('7C')).toEqual({ label: '2 reprovados, 1 pendente', shown: '1', done: false });
     expect(tally('7E')?.hasAttribute('data-unavailable')).toBe(true);
-    expect(read('7E')).toEqual({ label: 'Contagem indisponível', marks: [] });
+    expect(read('7E')).toEqual({ label: 'Contagem indisponível', shown: '', done: false });
     expect(tally('7F')).toBeNull();
     expect(classButton('7F')?.textContent).toBe('7F');
     for (const item of classButtons()) {
@@ -1060,4 +1082,64 @@ describe('relational Council V3 client and HeroUI journey', () => {
     ).toEqual([]);
     expect(readFileSync('src/styles.css', 'utf8')).not.toContain('.council-');
   });
+});
+
+describe('relational Council V3 votes', () => {
+  const reasons = () =>
+    all('.council-vote__reasons > button:not(.council-vote__clear)').map(
+      (item) => item.textContent,
+    );
+  const more = () =>
+    host.querySelector<HTMLButtonElement>('button[aria-label="Um voto a mais para aprovar"]');
+
+  it('records the votes under the card only with the meeting open, and keeps the student in place', async () => {
+    current = workspace([student, cased(2, 'ALUNA SEGUNDA', 'eligible'), recoveryPending]);
+    await openJourney();
+    // Before the meeting opens nothing can be recorded.
+    expect(host.querySelector('.council-vote')).toBeNull();
+    await click('Abrir reunião');
+    await waitFor(() => host.querySelector('.council-vote') !== null);
+    // The student on top is deliberated on: the two counts, and absence among the reasons.
+    expect(reasons()).toEqual(['Reprovado por falta']);
+    expect(host.querySelector('.council-vote__clear')).toBeNull();
+    // Two clicks in a row: none is lost, the last count is the one saved.
+    await press(more());
+    await press(more());
+    await waitFor(() => card()?.getAttribute('data-outcome') === 'approved');
+    await waitFor(() => sent('vote').at(-1)?.approve === 2);
+    expect(sent('vote').at(-1)).toEqual({
+      contractVersion: 3,
+      operation: 'vote',
+      year,
+      classId: 10,
+      studentId: 1,
+      approve: 2,
+      reject: 0,
+    });
+    // Decided, the student keeps its place at the top of the queue, in its colour; the group counts
+    // who is still to be deliberated on.
+    expect(board()[0]).toMatchObject({ title: 'A deliberar', count: '2' });
+    expect(all('.council-queue-card')[0]?.textContent).toContain(student.name);
+    expect(queueCard(student.name)?.getAttribute('data-outcome')).toBe('approved');
+    // Clearing takes it all away.
+    await click('Limpar votação');
+    await waitFor(() => card()?.hasAttribute('data-outcome') === false);
+    expect(sent('reason').at(-1)).toEqual({
+      contractVersion: 3,
+      operation: 'reason',
+      year,
+      classId: 10,
+      studentId: 1,
+      reason: null,
+    });
+    expect(host.querySelector('.council-vote__clear')).toBeNull();
+    // A student whose recovery is blank may also be recorded as missed or failed by the rules.
+    await press(queueCard(recoveryPending.name));
+    await waitFor(() => reasons().length === 3);
+    expect(reasons()).toEqual([
+      'Reprovado por falta',
+      'Reprovado por não comparecimento',
+      'Reprovado pelo regimento',
+    ]);
+  }, 15_000);
 });

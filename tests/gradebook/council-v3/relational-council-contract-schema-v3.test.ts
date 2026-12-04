@@ -23,9 +23,12 @@ beforeAll(async () => {
   await pg.exec(
     readFileSync('migrations/gradebook-simplified/0004_council_v3_least_privilege.sql', 'utf8'),
   );
-  await pg.exec(
-    readFileSync('migrations/gradebook-simplified/0023_council_current_state_only_v1.sql', 'utf8'),
-  );
+  for (const file of [
+    '0023_council_current_state_only_v1.sql',
+    '0027_council_recovery_records_v1.sql',
+    '0028_council_unused_v1.sql',
+  ])
+    await pg.exec(readFileSync(`migrations/gradebook-simplified/${file}`, 'utf8'));
 }, 30_000);
 afterAll(async () => {
   await pg?.close();
@@ -50,6 +53,7 @@ const student = (id: number, code: string, decision: { code: number } | null = n
   name: `ALUNO SINTETICO ${id}`,
   eligibility: { eligible: code === 'eligible', code, failedComponentCount: 1 },
   decision,
+  votes: null,
   components: [component],
 });
 const emptySummary = {
@@ -124,7 +128,7 @@ describe('relational Council V3 contract', () => {
       expect(accepts({ ...open, ...extra })).toBe(false);
   });
 
-  it('has no close, reopen, decision or count command', () => {
+  it('has no close, reopen or decision command, nor the count of the earlier version', () => {
     for (const operation of ['close', 'reopen'])
       expect(accepts({ ...open, operation })).toBe(false);
     // Not even in the shape the earlier version accepted.
@@ -142,6 +146,29 @@ describe('relational Council V3 contract', () => {
       { operation: 'vote', favoraveis: 1, contrarios: 0 },
     ])
       expect(accepts({ ...open, ...record, studentId: 2, justification: 'Registro.' })).toBe(false);
+  });
+
+  it("records a student's votes, or a reason in their place, with the four fields of the class", () => {
+    const vote = { ...open, operation: 'vote', studentId: 2, approve: 3, reject: 1 };
+    expect(accepts(vote)).toBe(true);
+    expect(accepts({ ...vote, approve: 0, reject: 0 })).toBe(true);
+    for (const refused of [
+      { approve: -1 },
+      { reject: 100 },
+      { approve: 1.5 },
+      { studentId: 0 },
+      { justification: 'Motivo.' },
+      { expectedVersion: 1 },
+    ])
+      expect(accepts({ ...vote, ...refused })).toBe(false);
+    const { reject: _reject, ...withoutReject } = vote;
+    expect(accepts(withoutReject)).toBe(false);
+    const reason = { ...open, operation: 'reason', studentId: 2 };
+    for (const value of ['absence', 'no-show', 'repeat', null])
+      expect(accepts({ ...reason, reason: value })).toBe(true);
+    for (const value of ['approved', 3, undefined])
+      expect(accepts({ ...reason, reason: value })).toBe(false);
+    expect(accepts({ ...reason, reason: 'absence', approve: 1 })).toBe(false);
   });
 
   it('reads the classes of a year whole and one workspace, with no page and no tally flag', () => {
@@ -224,9 +251,14 @@ describe('relational Council V3 contract', () => {
       { ...noticed, decision: { code: 1, label: 'APROVADO PELO CONSELHO' } },
       { ...noticed, decision: { code: 1, justification: 'Registro.' } },
       { ...noticed, decision: { code: 1, updatedAt: '2026-11-23T12:00:00.000Z' } },
-      { ...noticed, decision: { code: 4 } },
+      { ...noticed, decision: { code: 6 } },
+      { ...noticed, votes: { approve: 1 } },
+      { ...noticed, votes: { approve: 1, reject: 100 } },
     ])
       expect(answers(withStudent(refused))).toBe(false);
+    // What the Conselho recorded for a blank recovery, and the votes counted for the student.
+    expect(answers(withStudent({ ...noticed, decision: { code: 4 } }))).toBe(true);
+    expect(answers(withStudent({ ...noticed, votes: { approve: 2, reject: 2 } }))).toBe(true);
   });
 
   it('answers each component with its terms, their RECs, the totals and the level of each mark', () => {
@@ -414,7 +446,7 @@ describe('relational Council V3 contract', () => {
 });
 
 describe('Council V3 schema with only its current state', () => {
-  it('keeps the session, the count and the idempotency keys, and no history or snapshot', async () => {
+  it('keeps the session, the count and the decision, and no history, snapshot or command key', async () => {
     const tables = (
       await pg.query<{ tablename: string }>(
         "SELECT tablename FROM pg_tables WHERE schemaname='gradebook' ORDER BY tablename",
@@ -423,10 +455,17 @@ describe('Council V3 schema with only its current state', () => {
     expect(tables.filter((table) => table.startsWith('conselho_'))).toEqual([
       'conselho_anterior_historico',
       'conselho_decisao',
-      'conselho_idempotencia',
       'conselho_sessao',
       'conselho_votacao',
     ]);
+    // Nor the version and the texts the Conselho stopped writing.
+    expect(
+      (
+        await pg.query(
+          "SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='gradebook' AND table_name LIKE 'conselho_%' AND column_name IN ('versao','justificativa')",
+        )
+      ).rows,
+    ).toEqual([]);
     expect(
       (
         await pg.query(
@@ -455,20 +494,26 @@ describe('Council V3 schema with only its current state', () => {
     expect(columns).not.toEqual(expect.arrayContaining(['presentes', 'diretor_id', 'desempate']));
   });
 
-  it('enforces immutable command keys, non-negative votes and backend-only grants', async () => {
+  it('enforces non-negative votes, the five codes of a record and backend-only grants', async () => {
     await pg.exec(`
       INSERT INTO gradebook.ano_letivo VALUES (2026,60000,2);
       INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno) VALUES (1,2026,'S1','TURMA SINTETICA',6,'TESTE');
       INSERT INTO gradebook.aluno (id,ano,nome) VALUES (1,2026,'ALUNO SINTETICO');
       INSERT INTO gradebook.vinculo (ano,turma_id,numero,aluno_id) VALUES (2026,1,1,1);
-      INSERT INTO gradebook.conselho_sessao (ano,turma_id,estado,versao,atualizado_por)
-        VALUES (2026,1,1,1,'11111111-1111-4111-8111-111111111111');
+      INSERT INTO gradebook.conselho_sessao (ano,turma_id,estado,atualizado_por)
+        VALUES (2026,1,1,'11111111-1111-4111-8111-111111111111');
     `);
     await expect(
       pg.exec(`INSERT INTO gradebook.conselho_votacao
-      (ano,turma_id,aluno_id,favoraveis,contrarios,versao,justificativa,registrado_por)
-      VALUES (2026,1,1,-1,0,2,'Teste','11111111-1111-4111-8111-111111111111')`),
+      (ano,turma_id,aluno_id,favoraveis,contrarios,registrado_por)
+      VALUES (2026,1,1,-1,0,'11111111-1111-4111-8111-111111111111')`),
     ).rejects.toMatchObject({ code: '23514' });
+    const record = (code: number) =>
+      pg.exec(`INSERT INTO gradebook.conselho_decisao (aluno_id,decisao,registrado_por)
+      VALUES (1,${code},'11111111-1111-4111-8111-111111111111')
+      ON CONFLICT (aluno_id) DO UPDATE SET decisao=EXCLUDED.decisao`);
+    for (const code of [1, 2, 3, 4, 5]) await expect(record(code)).resolves.toBeDefined();
+    for (const code of [0, 6]) await expect(record(code)).rejects.toMatchObject({ code: '23514' });
     const publicAccess = (
       await pg.query(
         "SELECT has_table_privilege('public','gradebook.conselho_sessao','SELECT') AS allowed",
@@ -481,10 +526,9 @@ describe('Council V3 schema with only its current state', () => {
       has_table_privilege('gradebook_app','gradebook.conselho_sessao','INSERT') AS session_insert,
       has_table_privilege('gradebook_app','gradebook.conselho_sessao','UPDATE') AS session_update,
       has_table_privilege('gradebook_app','gradebook.conselho_sessao','DELETE') AS session_delete,
-      has_table_privilege('gradebook_app','gradebook.conselho_idempotencia','SELECT') AS key_select,
-      has_table_privilege('gradebook_app','gradebook.conselho_idempotencia','INSERT') AS key_insert,
-      has_table_privilege('gradebook_app','gradebook.conselho_idempotencia','UPDATE') AS key_update,
-      has_table_privilege('gradebook_app','gradebook.conselho_idempotencia','DELETE') AS key_delete`)
+      has_table_privilege('gradebook_app','gradebook.conselho_votacao','SELECT') AS votes_select,
+      has_table_privilege('gradebook_app','gradebook.conselho_votacao','INSERT') AS votes_insert,
+      has_table_privilege('gradebook_app','gradebook.conselho_votacao','UPDATE') AS votes_update`)
     ).rows;
     expect(backendAccess).toEqual([
       {
@@ -492,10 +536,9 @@ describe('Council V3 schema with only its current state', () => {
         session_insert: true,
         session_update: true,
         session_delete: false,
-        key_select: true,
-        key_insert: true,
-        key_update: false,
-        key_delete: false,
+        votes_select: true,
+        votes_insert: true,
+        votes_update: true,
       },
     ]);
   });
