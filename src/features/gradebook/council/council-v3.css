@@ -582,16 +582,25 @@ fieldset:where(
    when rejected. On the card the colour breathes, slowly, while it stays; when a vote brings it,
    it comes in strong, with a ring that opens and fades. A card shown already decided does not
    play the coming in, so going from one student to another stays calm. */
+/* Green is stronger than red: the red of the failed components already tints the card. */
 .council-card[data-outcome='approved'] {
   --council-outcome: var(--success);
+  --council-outcome-rest: 16%;
+  --council-outcome-peak: 22%;
 }
 
 .council-card[data-outcome='rejected'] {
   --council-outcome: var(--danger);
+  --council-outcome-rest: 9%;
+  --council-outcome-peak: 14%;
 }
 
 .council-card[data-outcome] {
-  --council-card-bg: color-mix(in oklab, var(--council-outcome) 9%, var(--surface));
+  --council-card-bg: color-mix(
+    in oklab,
+    var(--council-outcome) var(--council-outcome-rest),
+    var(--surface)
+  );
   animation: council-outcome-breathes 4.5s ease-in-out infinite alternate;
 }
 
@@ -603,7 +612,11 @@ fieldset:where(
 
 @keyframes council-outcome-breathes {
   to {
-    --council-card-bg: color-mix(in oklab, var(--council-outcome) 14%, var(--surface));
+    --council-card-bg: color-mix(
+      in oklab,
+      var(--council-outcome) var(--council-outcome-peak),
+      var(--surface)
+    );
   }
 }
 
@@ -621,8 +634,8 @@ fieldset:where(
 }
 
 .council-queue-card[data-outcome='approved'] {
-  border-color: color-mix(in oklab, var(--success) 35%, var(--separator));
-  background: color-mix(in oklab, var(--success) 12%, var(--surface));
+  border-color: color-mix(in oklab, var(--success) 45%, var(--separator));
+  background: color-mix(in oklab, var(--success) 17%, var(--surface));
 }
 
 .council-queue-card[data-outcome='rejected'] {
