@@ -566,16 +566,17 @@ function StudentCardV3({
   );
 }
 
-/** The outcome a vote just gave the card on screen, so that its colour comes in with a motion;
- * none for a card shown already decided. */
+/** The outcome a vote just gave the card on screen, so that its colour comes in with a motion,
+ * and the one it had, so that a colour that goes fades out; none for a card shown already
+ * decided. */
 function useOutcomeChangeV3(outcome: string | undefined) {
   const [shown, setShown] = useState(outcome);
-  const [changed, setChanged] = useState<string>();
+  const [change, setChange] = useState<{ to: string; from: string | undefined }>();
   if (shown !== outcome) {
     setShown(outcome);
-    setChanged(outcome ?? 'none');
+    setChange({ to: outcome ?? 'none', from: shown });
   }
-  return changed;
+  return change;
 }
 
 /** The card of the student under discussion, in the colour of what the Conselho decided. */
@@ -585,13 +586,14 @@ function TopCardV3({
   className,
 }: Readonly<{ student: RelationalCouncilStudentV3; year: number; className: string }>) {
   const outcome = outcomeV3(student);
-  const changed = useOutcomeChangeV3(outcome);
+  const change = useOutcomeChangeV3(outcome);
   return (
     <article
       className="council-card"
       data-tone={situationV3(student).tone}
       data-outcome={outcome}
-      data-outcome-change={changed}
+      data-outcome-change={change?.to}
+      data-outcome-was={change?.to === 'none' ? change.from : undefined}
       aria-label={student.name}
     >
       <StudentCardV3 student={student} year={year} className={className} />

@@ -289,6 +289,7 @@ fieldset:where(
   text-align: left;
   transition:
     border-color 160ms var(--platform-ease),
+    background-color 300ms ease-out,
     box-shadow 160ms var(--platform-ease),
     transform 160ms var(--platform-ease);
 }
@@ -594,7 +595,7 @@ fieldset:where(
    play the coming in, so going from one student to another stays calm. */
 /* Strong at the left, lighter at the right. Green is stronger than red: the red of the failed
    components already tints the card. */
-.council-card[data-outcome='approved'] {
+.council-card:is([data-outcome='approved'], [data-outcome-was='approved']) {
   --council-outcome: var(--success);
   --council-outcome-rest: 22%;
   --council-outcome-rest-end: 9%;
@@ -602,7 +603,7 @@ fieldset:where(
   --council-outcome-peak-end: 13%;
 }
 
-.council-card[data-outcome='rejected'] {
+.council-card:is([data-outcome='rejected'], [data-outcome-was='rejected']) {
   --council-outcome: var(--danger);
   --council-outcome-rest: 14%;
   --council-outcome-rest-end: 5%;
@@ -628,6 +629,26 @@ fieldset:where(
   animation:
     council-outcome-comes 1.1s cubic-bezier(0.22, 1, 0.36, 1),
     council-outcome-breathes 4.5s ease-in-out 1.1s infinite alternate;
+}
+
+/* A colour that goes (a tie, or cleared) fades out lightly instead of being cut. */
+.council-card[data-outcome-was] {
+  animation: council-outcome-goes 450ms ease-out;
+}
+
+@keyframes council-outcome-goes {
+  from {
+    --council-card-bg: color-mix(
+      in oklab,
+      var(--council-outcome) var(--council-outcome-rest),
+      var(--surface)
+    );
+    --council-card-bg-end: color-mix(
+      in oklab,
+      var(--council-outcome) var(--council-outcome-rest-end),
+      var(--surface)
+    );
+  }
 }
 
 @keyframes council-outcome-breathes {
@@ -744,22 +765,23 @@ fieldset:where(
   text-align: center;
 }
 
+/* The reasons and clearing in one row whenever the card has room for them. */
 .council-vote__reasons {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.4rem;
+  gap: 0.3rem;
 }
 
 .council-vote__reasons > button {
   height: 2rem;
-  padding: 0 0.9rem;
+  padding: 0 0.6rem;
   border: 1px solid var(--separator);
   border-radius: 999px;
   background: var(--surface);
   color: var(--muted);
   cursor: pointer;
-  font-size: 0.8rem;
+  font-size: 0.74rem;
   font-weight: 600;
 }
 
