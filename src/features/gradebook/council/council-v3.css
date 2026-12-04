@@ -1228,20 +1228,22 @@ fieldset:where(
 
 /* With no class open, the scale weighs: its beam tips and the pans go up and down in turn, while
    the post and the base stay put. The parts are the icon's paths: post, right pan, beam, left pan,
-   base. */
-.council-empty__scale path:nth-child(3) {
-  transform-box: view-box;
-  transform-origin: 12px 5px;
-  animation: council-scale-beam 2.6s ease-in-out infinite;
-}
+   base. Only for whoever did not ask for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .council-empty__scale path:nth-child(3) {
+    transform-box: view-box;
+    transform-origin: 12px 5px;
+    animation: council-scale-beam 2.6s ease-in-out infinite;
+  }
 
-.council-empty__scale path:nth-child(2) {
-  animation: council-scale-pan 2.6s ease-in-out infinite;
-}
+  .council-empty__scale path:nth-child(2) {
+    animation: council-scale-pan 2.6s ease-in-out infinite;
+  }
 
-/* Half a beat behind: while one pan goes down, the other goes up, with the beam. */
-.council-empty__scale path:nth-child(4) {
-  animation: council-scale-pan 2.6s ease-in-out -1.3s infinite;
+  /* Half a beat behind: while one pan goes down, the other goes up, with the beam. */
+  .council-empty__scale path:nth-child(4) {
+    animation: council-scale-pan 2.6s ease-in-out -1.3s infinite;
+  }
 }
 
 @keyframes council-scale-beam {
@@ -1261,11 +1263,5 @@ fieldset:where(
   }
   50% {
     transform: translateY(1.1px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .council-empty__scale path {
-    animation: none;
   }
 }
