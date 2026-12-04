@@ -482,6 +482,14 @@ export function PerformanceLearningOverviewV1({
   onNotes: (offerId: number) => void;
 }>) {
   const [filter, setFilter] = useState<Filter>('attention');
+  // Another class or trimester takes the same overview in place; its list starts again from the
+  // students needing attention, with no search.
+  const scope = `${value.classGroup.id}:${value.period}`;
+  const [filterScope, setFilterScope] = useState(scope);
+  if (filterScope !== scope) {
+    setFilterScope(scope);
+    setFilter('attention');
+  }
   // The group opened from an indicator, shown in the side panel; null while the panel is closed.
   const [panel, setPanel] = useState<Filter | null>(null);
   const learning = value.learning;
@@ -737,6 +745,7 @@ export function PerformanceLearningOverviewV1({
           }
         >
           <FollowUpListV1
+            key={scope}
             rows={rows}
             filter={filter}
             onFilter={setFilter}
