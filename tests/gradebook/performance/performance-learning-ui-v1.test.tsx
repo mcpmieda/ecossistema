@@ -135,7 +135,9 @@ it('preserves DOM, search, focus and filter when the same scope revalidates', as
   expect(screen.getByRole('button', { name: 'Ver notas de Aluno exemplo 01' })).toBe(student);
   expect(screen.getByRole('heading', { name: 'Todos os alunos' })).toBeTruthy();
 });
-it('clears the previous filter and search when the selected period changes', async () => {
+/** Owner request 04/12/2026: another class or trimester updates the overview in place, without it
+ * disappearing and coming back; the list still starts again from those needing attention. */
+it('keeps the overview in place and clears the filter and search when the period changes', async () => {
   const model = props();
   const view = render(<PerformanceAnalyticsWorkspaceV6 {...model} />);
   const user = userEvent.setup();
@@ -145,7 +147,7 @@ it('clears the previous filter and search when the selected period changes', asy
   view.rerender(
     <PerformanceAnalyticsWorkspaceV6 {...model} value={learningFixtureV1({ period: 1 }).value} />,
   );
-  expect(screen.getByTestId('performance-learning-overview-v1')).not.toBe(previous);
+  expect(screen.getByTestId('performance-learning-overview-v1')).toBe(previous);
   expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('');
   expect(screen.getByRole('heading', { name: 'Atenção recorrente' })).toBeTruthy();
 });

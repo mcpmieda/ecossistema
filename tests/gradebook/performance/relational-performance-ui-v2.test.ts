@@ -348,6 +348,33 @@ async function select(label: string, value: string) {
   });
   await settle();
 }
+/** A second class whose reading waits for `release`, or fails when `fails` is set. */
+function secondClass(read: 'analytics' | 'dashboard', fails = false) {
+  const original = mock.getMockImplementation()!;
+  const held: { release?: () => void } = {};
+  mock.mockImplementation(async (url, init) => {
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    if (body.operation === 'classes') {
+      requests.push(body);
+      return reply({
+        ...catalog,
+        context: { ...context, year: body.year },
+        classes: [...catalog.classes, { id: 20, label: 'B1' }],
+      });
+    }
+    if (body.operation === read && body.classId === 20) {
+      await new Promise<void>((resolve) => {
+        held.release = resolve;
+      });
+      if (fails) {
+        requests.push(body);
+        return reply({ transportVersion: read === 'dashboard' ? 5 : 6, state: 'unavailable' });
+      }
+    }
+    return original(url, init);
+  });
+  return held;
+}
 async function loaded() {
   await mount();
   // A cold module load (test run alone) can take longer than one settle to show the shell.
@@ -591,6 +618,37 @@ describe('real shell, shared year and rendered performance journey', () => {
     const last = requests.filter((value) => value.operation === 'dashboard').at(-1);
     expect([last?.period, last?.includePrevious]).toEqual([3, true]);
   });
+  /** Owner request 04/12/2026: another class updates the charts, numbers and grades in place. */
+  it('keeps the grades and the lens in place while another class is read, then fills them', async () => {
+    const held = secondClass('dashboard');
+    await loaded();
+    await click('Quantitativo');
+    await waitFor(() => host.querySelector('[aria-label="Matriz da lente"]') !== null);
+    const grid = host.querySelector('[aria-label="Matriz da lente"]');
+    const panel = () => grid?.closest('.performance-lens-panel');
+    await select('Turma', '20');
+    await waitFor(() => held.release !== undefined);
+    expect(host.querySelector('[aria-label="Matriz da lente"]')).toBe(grid);
+    expect(panel()?.hasAttribute('data-held')).toBe(true);
+    await act(async () => held.release!());
+    await waitFor(() => panel()?.hasAttribute('data-held') === false);
+    expect(host.querySelector('[aria-label="Matriz da lente"]')).toBe(grid);
+    expect(requests.filter((value) => value.operation === 'dashboard').at(-1)).toMatchObject({
+      classId: 20,
+      lens: 'quantitative',
+    });
+  });
+  it('does not leave the class before on screen when the other class cannot be read', async () => {
+    const held = secondClass('dashboard', true);
+    await loaded();
+    await select('Turma', '20');
+    await waitFor(() => held.release !== undefined);
+    expect(host.textContent).toContain(student.name);
+    await act(async () => held.release!());
+    await waitFor(() => host.textContent?.includes('Consulta não concluída') === true);
+    expect(host.textContent).not.toContain(student.name);
+    expect(host.querySelector('[data-held]')).toBeNull();
+  });
   it('offers the period again under the bars once the bar of the grades scrolls away', async () => {
     type Watcher = { notify: (entries: { isIntersecting: boolean }[]) => void; target?: Element };
     const watchers: Watcher[] = [];
@@ -660,6 +718,7 @@ function analysisFixture(extra: Record<string, unknown> = {}) {
   );
   const base = performanceResponseSchemaV2.parse({
     ...matrix,
+    classGroup: { ...matrix.classGroup, id: request.classId },
     context: { ...context, year: request.year },
     period: request.period,
     mode: request.mode,
@@ -968,6 +1027,20 @@ describe('V6 HeroUI perspectives and shared live invalidation', () => {
     await settle();
     expect(host.querySelector('[aria-label="Mapa da turma por componente"]')).toBe(table);
     expect(analyticsCalls()).toBe(2);
+  });
+  it('keeps the overview in place while another class is read, without a loading screen', async () => {
+    const held = secondClass('analytics');
+    await loadedAnalytics();
+    const overview = host.querySelector('[data-testid="performance-analytics-v6"]');
+    await select('Turma', '20');
+    await waitFor(() => held.release !== undefined);
+    expect(host.querySelector('[aria-label="Carregando indicadores"]')).toBeNull();
+    expect(host.querySelector('[data-testid="performance-analytics-v6"]')).toBe(overview);
+    expect(host.querySelector('[data-held]')).not.toBeNull();
+    await act(async () => held.release!());
+    await waitFor(() => host.querySelector('[data-held]') === null);
+    expect(host.querySelector('[data-testid="performance-analytics-v6"]')).toBe(overview);
+    expect(requests.filter((item) => item.operation === 'analytics').at(-1)?.classId).toBe(20);
   });
   it('drops a delayed previous-term response after a new global period selection', async () => {
     await loadedAnalytics();

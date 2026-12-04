@@ -333,6 +333,45 @@ button.performance-kpi__button:hover {
   padding: 0;
 }
 
+/* Another class or trimester on its way: what stays (cards, titles, labels, the tables' headers)
+   is kept as it is, and what is read again shows as a skeleton until its own arrives. */
+.performance-workspace .tabs__panel[data-held] .table__body td {
+  color: transparent;
+}
+
+.performance-workspace
+  .tabs__panel[data-held]
+  :is(
+    .card__content > :not(.table-root),
+    .performance-kpi strong,
+    .performance-kpi__detail,
+    .performance-bar,
+    .performance-panorama__item strong,
+    .performance-matrix-header .chip,
+    .table__body td > *
+  ) {
+  border-color: transparent;
+  border-radius: calc(var(--radius) * 0.5);
+  background: color-mix(in oklab, var(--surface-tertiary) 70%, transparent);
+  box-shadow: none;
+  color: transparent;
+  animation: var(--animate-pulse);
+
+  & * {
+    visibility: hidden;
+  }
+}
+
+/* The ring keeps its shape, grey, with no numbers in it. */
+.performance-workspace .tabs__panel[data-held] .performance-donut {
+  filter: grayscale(1) opacity(0.3);
+  animation: var(--animate-pulse);
+
+  & .performance-donut__center > * {
+    visibility: hidden;
+  }
+}
+
 .performance-status-chip {
   min-height: 1.35rem;
   max-width: 100%;
