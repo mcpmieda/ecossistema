@@ -977,8 +977,8 @@ export function RelationalCouncilPageV3() {
             <div className="grid min-h-64 place-items-center rounded-2xl border border-dashed border-separator bg-surface-secondary/40 p-8 text-center">
               <div>
                 <Scale
-                  size={44}
-                  strokeWidth={1.6}
+                  size={72}
+                  strokeWidth={1.3}
                   className="council-empty__scale mx-auto mb-4 text-muted"
                 />
                 <strong className="text-lg">
