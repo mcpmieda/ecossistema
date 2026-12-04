@@ -717,7 +717,13 @@ function CouncilSessionV3({
           Abrir reunião
         </Button>
       )}
-      <Chip color={color} variant="soft" className="ml-auto">
+      <Chip
+        color={color}
+        variant="soft"
+        className="council-session__state ml-auto"
+        // Open and still deciding: a pulse goes out of it, as in a live broadcast.
+        data-live={(opened && !concluded) || undefined}
+      >
         <Chip.Label>{state}</Chip.Label>
       </Chip>
     </fieldset>

@@ -1265,3 +1265,29 @@ fieldset:where(
     transform: translateY(1.1px);
   }
 }
+
+/* The meeting open and still deciding: a ring goes out of its state and fades, like a live sign;
+   the state itself stays still. Only for whoever did not ask for less motion. */
+.council-session__state {
+  position: relative;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .council-session__state[data-live]::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    content: '';
+    pointer-events: none;
+    animation: council-live 1.8s ease-out infinite;
+  }
+}
+
+@keyframes council-live {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 9px transparent;
+  }
+}
