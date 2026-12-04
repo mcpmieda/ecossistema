@@ -41,9 +41,12 @@ export const relationalCouncilRequestSchemaV3 = z.discriminatedUnion('operation'
   z
     .object({ contractVersion: z.literal(3), operation: z.literal('workspace'), year, classId: id })
     .strict(),
-  // The meeting of a class opens once and stays open (BN-DEC-049).
+  // The meeting of a class opens, and opens again once closed; closed, nothing is recorded.
   z
     .object({ contractVersion: z.literal(3), operation: z.literal('open'), year, classId: id })
+    .strict(),
+  z
+    .object({ contractVersion: z.literal(3), operation: z.literal('close'), year, classId: id })
     .strict(),
   // With the meeting open: the votes for and against a student, which decide by majority (a tie
   // decides nothing), and replace whatever was recorded for the student before.
@@ -165,7 +168,7 @@ const workspace = z
     context: z.object({ year }).strict(),
     // The full name ("6º ANO A") is shown under the student.
     classGroup: reference.extend({ name: label }),
-    session: z.object({ state: z.enum(['not-opened', 'open']) }).strict(),
+    session: z.object({ state: z.enum(['not-opened', 'open', 'closed']) }).strict(),
     summary,
     students: z.array(student).max(RELATIONAL_COUNCIL_LIMITS_V3.students),
   })
@@ -228,7 +231,7 @@ export const relationalCouncilResponseSchemaV3 = z.union([
     .object({
       contractVersion: z.literal(3),
       state: z.literal('ready'),
-      operation: z.enum(['workspace', 'open', 'vote', 'reason']),
+      operation: z.enum(['workspace', 'open', 'close', 'vote', 'reason']),
       workspace,
     })
     .strict(),

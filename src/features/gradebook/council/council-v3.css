@@ -1011,15 +1011,11 @@ fieldset:where(
   font-weight: 750;
 }
 
-/* Grid lines only among the grades: a hairline between the components and between the terms, a
-   dotted one between a term's mark and its REC, and a firmer one over the totals. The components'
+/* Grid lines only among the grades: a hairline between the components and between the terms
+   (none between a term's mark and its REC), and a firmer one over the totals. The components'
    names, the terms' labels and the totals have none. */
 .council-report tbody :is(td:not(:last-child), th:not([rowspan])) {
   border-right: 1px solid var(--council-grid);
-}
-
-.council-report tbody tr[data-rec] > * {
-  border-top: 1px dashed color-mix(in oklab, var(--foreground) 8%, transparent);
 }
 
 /* With room enough (the Conselho's own width, with the side menu open or not): the student takes

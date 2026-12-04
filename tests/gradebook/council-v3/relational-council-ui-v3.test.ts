@@ -142,7 +142,7 @@ const counts = (
   forInformation = 0,
 ): RelationalCouncilTallyV3 => ({ approved: approvedCount, rejected, pending, forInformation });
 const RETIRED_TEXT =
-  /Fechar reunião|Reabrir|Revisar fechamento|Confirmar fechamento|Versão institucional|leitura segura|Sessão (?:aberta|fechada|da turma)|Reunião (?:aberta|reaberta|fechada)\.|Nenhum aluno elegível nesta turma|Nenhuma turma com alunos elegíveis|Não elegíveis|Decisão humana|Contagem opcional|Em curso|Elegível ao Conselho|decisão explícita/u;
+  /Revisar fechamento|Confirmar fechamento|Versão institucional|leitura segura|Sessão (?:aberta|fechada|da turma)|Reunião (?:aberta|reaberta|fechada)\.|Nenhum aluno elegível nesta turma|Nenhuma turma com alunos elegíveis|Não elegíveis|Decisão humana|Contagem opcional|Em curso|Elegível ao Conselho|decisão explícita/u;
 
 let host: HTMLDivElement;
 let root: Root | null;
@@ -212,6 +212,12 @@ async function council(body: Record<string, unknown>) {
     if (openFails) return unavailable();
     current = workspace(current.students, 'open', current.summary.total - current.students.length);
   }
+  if (body.operation === 'close')
+    current = workspace(
+      current.students,
+      'closed',
+      current.summary.total - current.students.length,
+    );
   if (body.operation === 'vote' || body.operation === 'reason')
     current = workspace(
       current.students.map((item) => (item.id === body.studentId ? recorded(item, body) : item)),
@@ -419,7 +425,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     // Neither a command of the earlier version nor the retired page and tally flag leave the browser.
     const calls = fetchMock.mock.calls.length;
     for (const retired of [
-      { contractVersion: 3, operation: 'close', year: 2026, classId: 10 },
+      { contractVersion: 3, operation: 'reopen', year: 2026, classId: 10 },
       { ...request, tally: true },
       { ...request, offset: 0, limit: 100 },
     ])
@@ -632,10 +638,11 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(meeting()?.textContent).toContain('Ainda não iniciada');
     await click('Abrir reunião');
     expect(sent('open')).toEqual([{ contractVersion: 3, operation: 'open', year, classId: 10 }]);
-    // The open meeting has no button left, and nothing announces the command.
+    // The open meeting offers to close it, and nothing announces the command.
     await waitFor(() => meeting()?.textContent?.includes('Aberta') === true);
     expect(meeting()?.textContent).not.toContain('Ainda não iniciada');
     expect(button('Abrir reunião')).toBeUndefined();
+    expect(button('Fechar reunião')).toBeDefined();
     expect(host.textContent).toContain(student.name);
     expect(host.textContent).not.toMatch(RETIRED_TEXT);
     // Recording a decision or a count is being redone: the open meeting offers neither form.
@@ -645,6 +652,23 @@ describe('relational Council V3 client and HeroUI journey', () => {
     // Opening answered with the class: nothing was read again.
     expect(sent('workspace')).toHaveLength(1);
     expect(sent('classes')).toHaveLength(1);
+  }, 15_000);
+
+  it('closes the meeting, with no votes while closed, and opens it again', async () => {
+    await openJourney();
+    await click('Abrir reunião');
+    await waitFor(() => button('Fechar reunião') !== undefined);
+    expect(host.querySelector('.council-vote')).not.toBeNull();
+    await click('Fechar reunião');
+    expect(sent('close')).toEqual([{ contractVersion: 3, operation: 'close', year, classId: 10 }]);
+    await waitFor(() => meeting()?.textContent?.includes('Encerrada') === true);
+    expect(host.querySelector('.council-session__state')?.hasAttribute('data-live')).toBe(false);
+    expect(host.querySelector('.council-vote')).toBeNull();
+    await click('Reabrir reunião');
+    await waitFor(() => meeting()?.textContent?.includes('Aberta') === true);
+    expect(sent('open')).toHaveLength(2);
+    expect(host.querySelector('.council-vote')).not.toBeNull();
+    expect(host.querySelector('.council-session__state')?.hasAttribute('data-live')).toBe(true);
   }, 15_000);
 
   it('keeps the button and shows the failure when the meeting could not be opened', async () => {

@@ -687,43 +687,49 @@ function CouncilStatusV3({
   );
 }
 
-/** The meeting of the class: not started, open, or concluded once every student it deliberates
- * on has a decision. It opens once and is never closed. */
+/** The meeting of the class: not started, open (concluded once every student it deliberates on
+ * has a decision) or closed. Closed, it can open again at any time to go on voting or change a
+ * vote. The button at the left, the state of the meeting at the right. */
 function CouncilSessionV3({
   workspace,
   busy,
   onOpen,
+  onClose,
 }: Readonly<{
   workspace: RelationalCouncilWorkspaceV3;
   busy: boolean;
   onOpen: () => void;
+  onClose: () => void;
 }>) {
-  const opened = workspace.session.state === 'open';
-  const concluded = opened && workspace.summary.pending === 0;
+  const session = workspace.session.state;
+  const concluded = session === 'open' && workspace.summary.pending === 0;
   let state = 'Ainda não iniciada';
   let color: 'default' | 'accent' | 'success' = 'default';
-  if (concluded) {
+  if (session === 'closed') state = 'Encerrada';
+  else if (concluded) {
     state = 'Concluída';
     color = 'success';
-  } else if (opened) {
+  } else if (session === 'open') {
     state = 'Aberta';
     color = 'accent';
   }
   return (
     <fieldset className="council-session" aria-label="Reunião da turma">
-      {/* The button at the left, the state of the meeting at the right. */}
-      {opened ? null : (
+      {session === 'open' ? (
+        <Button variant="secondary" isDisabled={busy} onPress={onClose}>
+          Fechar reunião
+        </Button>
+      ) : (
         <Button variant="primary" isDisabled={busy} onPress={onOpen}>
-          Abrir reunião
+          {session === 'closed' ? 'Reabrir reunião' : 'Abrir reunião'}
         </Button>
       )}
       <Chip
         color={color}
         variant="soft"
-        // Beside the button, at the right; alone once the meeting is open, in the middle.
-        className={`council-session__state ${opened ? 'mx-auto' : 'ml-auto'}`}
+        className="council-session__state ml-auto"
         // Open and still deciding: a pulse goes out of it, as in a live broadcast.
-        data-live={(opened && !concluded) || undefined}
+        data-live={(session === 'open' && !concluded) || undefined}
       >
         <Chip.Label>{state}</Chip.Label>
       </Chip>
@@ -737,11 +743,13 @@ function CouncilSummaryV3({
   votable,
   busy,
   onOpen,
+  onClose,
 }: Readonly<{
   workspace: RelationalCouncilWorkspaceV3;
   votable: number;
   busy: boolean;
   onOpen: () => void;
+  onClose: () => void;
 }>) {
   const { total, pending, decided } = workspace.summary;
   return (
@@ -762,7 +770,9 @@ function CouncilSummaryV3({
           tone="success"
         />
       </fieldset>
-      {votable ? <CouncilSessionV3 workspace={workspace} busy={busy} onOpen={onOpen} /> : null}
+      {votable ? (
+        <CouncilSessionV3 workspace={workspace} busy={busy} onOpen={onOpen} onClose={onClose} />
+      ) : null}
     </div>
   );
 }
@@ -952,6 +962,7 @@ export function RelationalCouncilPageV3() {
                   votable={votable.length}
                   busy={state.busy.command}
                   onOpen={() => void state.openSession()}
+                  onClose={() => void state.closeSession()}
                 />
                 <div className="council-queue">
                   <CouncilBoardV3
