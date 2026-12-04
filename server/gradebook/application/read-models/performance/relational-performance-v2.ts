@@ -23,6 +23,7 @@ import {
   type PerformanceFailureV2,
 } from '../../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import {
+  councilRecordV1,
   effectiveCouncilDecisionV1,
   resolveSimplifiedAnnualOutcomeV1,
 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1';
@@ -149,7 +150,10 @@ function makeRow(
           maxCouncilComponents,
         })
       : null;
-  const decision = effectiveCouncilDecisionV1(annual, nullable(source.decisao) as 1 | 2 | 3 | null);
+  const decision = effectiveCouncilDecisionV1(
+    annual,
+    councilRecordV1(nullable(source.decisao)).decision,
+  );
   return {
     student: info,
     calculatedAnnual: annual
@@ -457,16 +461,21 @@ export async function readRelationalPerformanceV2(
     students.length && offers.length
       ? await readGroupedFactsV2(db, request, options, assessmentNames)
       : new Map<string, { facts: PerformanceFactV2[]; closing: PerformanceClosingV2 }>();
-  const project = (value: Row) =>
-    offers.map((offering) => {
+  const project = (value: Row) => {
+    // A recovery the sheet left blank and the Conselho recorded as missed (N/C) or failed by the
+    // school's rules (R/R) enters the calculation of every component of the student.
+    const { missingRecovery } = councilRecordV1(nullable(value.decisao));
+    return offers.map((offering) => {
       const group = grouped.get(`${integer(value.id)}:${offering.id}`);
       return projectPerformanceFactsV2(
         offering.id,
         group?.facts ?? [],
         group?.closing ?? EMPTY_PERFORMANCE_CLOSING_V2,
         common.context.minimumApprovalMilli,
+        missingRecovery,
       );
     });
+  };
   if (request.operation === 'cell-detail') {
     const projection = project(students[0]!)[0]!;
     return {

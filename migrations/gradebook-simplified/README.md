@@ -33,7 +33,7 @@ Para um ambiente PostgreSQL 17 **vazio e autorizado**, executar a baseline trans
 
 A baseline não cria extensões, contas Supabase, bindings Hyperdrive, secrets, políticas de backup nem snapshots institucionais ainda não contratados. As migrations antigas de streams/versions são memória e **não** devem ser reaplicadas sobre o modelo simplificado.
 
-As extensões `0003`–`0022` e `0024`–`0026` estão aplicadas em produção (a `0023` é da PR #1559, ainda não integrada).
+As extensões `0003`–`0022` e `0024`–`0026` estão aplicadas em produção (a `0023` e a `0027` são da PR #1559, ainda não integradas).
 O replay do Banco (`GRADEBOOK_CURRENT_SCHEMA_PLAN_V1`, em
 `server/gradebook/recovery/current-gradebook-schema-v1.ts`) aplica `0003`–`0014`,
 `0017`, `0019`, `0021`, `0022`, `0024`, `0026` e `current_cross_schema_indexes_v1.sql`, em
@@ -100,3 +100,7 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 ## 0026 — Trilha humana da Auditoria (aplicada em 30/11/2026)
 
 `0026_drop_import_diagnostic_treatment_v1.sql` (auditoria ENX-001, decisão D19 de 29/11/2026) remove `gradebook.importacao_diagnostico_tratamento` (#674, `0006`) com sua sequência, chaves e índices. Sem tela desde a BN-DEC-046, a rota, o serviço e o contrato saíram junto com o `DELETE` que cada fotografia da Auditoria fazia nela e com a contagem "Trilha de auditoria" do reset anual. Aborta se a tabela tiver qualquer linha. Aplicar depois do deploy do código que deixou de citá-la; o código funciona antes e depois. A `0006` continua como histórico aplicado. Aplicada em produção em 30/11/2026 como `20261130115243`, depois da publicação do #1565 (tabela vazia; texto do ledger igual ao do arquivo).
+
+## 0027 — Registro do Conselho para recuperação em branco (03/12/2026)
+
+`0027_council_recovery_records_v1.sql` alarga o CHECK de `gradebook.conselho_decisao.decisao` de 1–3 para 1–5. Além das decisões (1 aprovado, 2 reprovado, 3 reprovado por falta), o Conselho registra o que a planilha deixou em branco nas recuperações do aluno: 4 não compareceu (N/C) e 5 reprovado pelo regimento (R/R), decisão do responsável de 03/12/2026 na PR #1559. O cálculo só os aplica onde a recuperação vale e está em branco; nota na planilha sempre vence. Continua uma linha por aluno: um registro novo substitui o anterior. Não muda nenhuma linha e nenhum código publicado antes grava 4 ou 5: **aplicar antes do deploy** do código que os grava. **Ainda não aplicada em produção** (o responsável autorizou aplicar quando aprovar a proposta final).

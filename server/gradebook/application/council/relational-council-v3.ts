@@ -32,6 +32,10 @@ type Database = GradebookPostgresWritePortV1 & {
   transaction<T>(operation: (database: GradebookPostgresTransactionV1) => Promise<T>): Promise<T>;
 };
 type OpenRequestV3 = Extract<RelationalCouncilRequestV3, { operation: 'open' }>;
+type StudentRequestV3 = Extract<RelationalCouncilRequestV3, { operation: 'vote' | 'reason' }>;
+const REASON_CODE_V3 = { absence: 3, 'no-show': 4, repeat: 5 } as const;
+// The columns ask for a text; the Conselho no longer writes one (BN-DEC-049).
+const RECORDED_BY_COUNCIL_V3 = 'Conselho de Classe';
 // The column also accepts 2, the closed meeting of the earlier version: closing no longer exists.
 const SESSION_OPEN_V3 = 1;
 const ALL_STATUSES = [null, 1, 2, 3, 4, 5, 7] as const;
@@ -115,6 +119,19 @@ function eligibility(
   return { eligible: code === 'eligible', code, failedComponentCount };
 }
 
+/** What the Conselho recorded that is in force for a student: for one it deliberates on, the
+ * decision the calculation honours (a decision recorded before a grade changed the student's case
+ * no longer counts, so Desempenho and the Conselho never disagree); for one it takes notice of, a
+ * blank recovery it recorded as missed or failed by the rules. */
+function decisionInForceV3(
+  deliberated: boolean,
+  honoured: 1 | 2 | 3 | null,
+  recorded: number | null,
+): RelationalCouncilStudentV3['decision'] {
+  if (deliberated) return honoured === null ? null : { code: honoured };
+  return recorded === 4 || recorded === 5 ? { code: recorded } : null;
+}
+
 /** Whether the Conselho sees the student at all, with the case narrowed to the ones it sends. */
 function beforeCouncilV3(
   studentCase: CouncilCaseV3,
@@ -159,6 +176,21 @@ async function readWorkspace(
     return performance.state === 'scope-too-large' ? 'scope-too-large' : 'unavailable';
   if (performance.operation !== 'matrix') return 'unavailable';
 
+  // What the Conselho recorded for the students of the class: a decision or reason, and votes.
+  const records = new Map(
+    (
+      await all(
+        db,
+        `SELECT v.aluno_id,cd.decisao,cv.favoraveis,cv.contrarios
+        FROM gradebook.vinculo v
+        LEFT JOIN gradebook.conselho_decisao cd ON cd.aluno_id=v.aluno_id
+        LEFT JOIN gradebook.conselho_votacao cv
+          ON cv.ano=v.ano AND cv.turma_id=v.turma_id AND cv.aluno_id=v.aluno_id
+        WHERE v.ano=$1 AND v.turma_id=$2 AND (cd.aluno_id IS NOT NULL OR cv.aluno_id IS NOT NULL)`,
+        [year, classId],
+      )
+    ).map((row) => [integer(row.aluno_id), row]),
+  );
   const maxCouncilComponents = integer(base.max_componentes_conselho);
   // Only who is before the Conselho is sent: the ones it deliberates on and the ones it takes
   // notice of. The marks of the rest of the class would be most of the answer, unread.
@@ -171,14 +203,20 @@ async function readWorkspace(
       maxCouncilComponents,
     );
     if (!beforeCouncilV3(studentCase)) return [];
+    const record = records.get(row.student.id);
     return {
       id: row.student.id,
       name: row.student.name,
       eligibility: studentCase,
-      // The decision in force is the one the calculation itself honours (a decision recorded
-      // before a grade changed the student's case no longer counts), so Desempenho and the
-      // Conselho never disagree.
-      decision: row.formalCouncilDecision ? { code: row.formalCouncilDecision.code } : null,
+      decision: decisionInForceV3(
+        relationalCouncilVotableV3({ eligibility: studentCase }),
+        row.formalCouncilDecision?.code ?? null,
+        record?.decisao == null ? null : integer(record.decisao),
+      ),
+      votes:
+        record?.favoraveis == null
+          ? null
+          : { approve: integer(record.favoraveis), reject: integer(record.contrarios) },
       components: performance.offers.map((offering, index) => {
         const projection = projections[index];
         if (!projection || projection.offerId !== offering.id)
@@ -263,6 +301,104 @@ async function openSessionV3(
   };
 }
 
+/** Votes decide by majority: more for than against approves, more against rejects; a tie, or no
+ * vote at all, decides nothing and the student stays to be deliberated on. */
+function voteOutcomeV3(approve: number, reject: number): 1 | 2 | null {
+  if (approve > reject) return 1;
+  if (reject > approve) return 2;
+  return null;
+}
+
+/** The code the request records for the student, or none. */
+function requestedCodeV3(request: StudentRequestV3): number | null {
+  if (request.operation === 'vote') return voteOutcomeV3(request.approve, request.reject);
+  return request.reason === null ? null : REASON_CODE_V3[request.reason];
+}
+
+/** Whether the request fits the student as the class stands now. Votes and absence are for a
+ * student the Conselho deliberates on; a missed or rules-failed recovery for one whose recovery
+ * is blank, or to change what the Conselho itself recorded; clearing, for anyone before it. */
+function acceptsV3(request: StudentRequestV3, student: RelationalCouncilStudentV3): boolean {
+  if (request.operation === 'vote' || request.reason === 'absence')
+    return relationalCouncilVotableV3(student);
+  if (request.reason === null) return true;
+  return (
+    student.eligibility.code === 'recovery-pending' ||
+    student.decision?.code === 4 ||
+    student.decision?.code === 5
+  );
+}
+
+/** A student's votes or reason, with the meeting open. What is recorded replaces what was: votes
+ * or a reason, never both, and nothing of the one before is kept (BN-DEC-049). */
+async function recordStudentV3(
+  db: GradebookPostgresTransactionV1,
+  request: StudentRequestV3,
+  actorId: string,
+): Promise<RelationalCouncilResponseV3> {
+  const classRow = await first(
+    db,
+    `SELECT s.estado FROM gradebook.turma t
+    LEFT JOIN gradebook.conselho_sessao s ON s.ano=t.ano AND s.turma_id=t.id
+    WHERE t.ano=$1 AND t.id=$2 FOR UPDATE OF t`,
+    [request.year, request.classId],
+  );
+  if (!classRow) return fail('not-found');
+  // Nothing is recorded before the meeting opens (BN-DEC-049).
+  if (classRow.estado === null) return fail('invalid-request');
+  const workspace = await readWorkspace(db, request.year, request.classId);
+  if (typeof workspace === 'string') return fail(workspace);
+  const student = workspace.students.find((item) => item.id === request.studentId);
+  if (!student) return fail('not-found');
+  if (!acceptsV3(request, student)) return fail('invalid-request');
+  const before = await first(
+    db,
+    'SELECT decisao FROM gradebook.conselho_decisao WHERE aluno_id=$1',
+    [request.studentId],
+  );
+  const code = requestedCodeV3(request);
+  if (request.operation === 'vote' && request.approve + request.reject > 0)
+    await db.executeNative(
+      `INSERT INTO gradebook.conselho_votacao (ano,turma_id,aluno_id,favoraveis,contrarios,versao,justificativa,registrado_por,registrado_em)
+      VALUES ($1, $2, $3, $4, $5, 1, $6, $7, transaction_timestamp())
+      ON CONFLICT (ano,turma_id,aluno_id) DO UPDATE SET favoraveis=EXCLUDED.favoraveis,
+      contrarios=EXCLUDED.contrarios,registrado_por=EXCLUDED.registrado_por,registrado_em=EXCLUDED.registrado_em`,
+      [
+        request.year,
+        request.classId,
+        request.studentId,
+        request.approve,
+        request.reject,
+        RECORDED_BY_COUNCIL_V3,
+        actorId,
+      ],
+    );
+  else
+    await db.executeNative(
+      'DELETE FROM gradebook.conselho_votacao WHERE ano=$1 AND turma_id=$2 AND aluno_id=$3',
+      [request.year, request.classId, request.studentId],
+    );
+  if (code === null)
+    await db.executeNative('DELETE FROM gradebook.conselho_decisao WHERE aluno_id=$1', [
+      request.studentId,
+    ]);
+  else
+    await db.executeNative(
+      `INSERT INTO gradebook.conselho_decisao (aluno_id,decisao,justificativa,registrado_por,registrado_em)
+      VALUES ($1, $2, $3, $4, transaction_timestamp())
+      ON CONFLICT (aluno_id) DO UPDATE SET decisao=EXCLUDED.decisao,justificativa=EXCLUDED.justificativa,
+      registrado_por=EXCLUDED.registrado_por,registrado_em=EXCLUDED.registrado_em`,
+      [request.studentId, code, RECORDED_BY_COUNCIL_V3, actorId],
+    );
+  // The Portal publishes the student again when what counts for the year changed.
+  const changed = (before === null ? null : integer(before.decisao)) !== code;
+  await recordResetWriteV1(db, request.year, 'council', {
+    changed,
+    studentIds: changed ? [request.studentId] : [],
+  });
+  return ready(db, request);
+}
+
 export function createRelationalCouncilV3(database: GradebookPostgresWritePortV1, actorId: string) {
   return {
     async execute(input: unknown): Promise<RelationalCouncilResponseV3> {
@@ -273,10 +409,12 @@ export function createRelationalCouncilV3(database: GradebookPostgresWritePortV1
       const request = parsed.data;
       const executeTransaction = () =>
         (database as Database).transaction(async (db) => {
-          if (request.operation === 'open') {
+          if (request.operation !== 'classes' && request.operation !== 'workspace') {
             await db.executeNative('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', []);
             await lockResetWriterV1(db, request.year);
-            return openSessionV3(db, request, actorId);
+            return request.operation === 'open'
+              ? openSessionV3(db, request, actorId)
+              : recordStudentV3(db, request, actorId);
           }
           await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
           if (request.operation === 'workspace') return ready(db, request);

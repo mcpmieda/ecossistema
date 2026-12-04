@@ -53,6 +53,7 @@ const student: RelationalCouncilStudentV3 = {
   name: 'ALUNO SINTETICO',
   eligibility: { eligible: true, code: 'eligible', failedComponentCount: 1 },
   decision: null,
+  votes: null,
   components: [mathematics, portuguese],
 };
 /** Another student before the Conselho, by the case of its eligibility. */

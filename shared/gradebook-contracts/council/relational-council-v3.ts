@@ -23,17 +23,52 @@ const label = z
   .min(1)
   .max(500)
   .refine((value) => !value.includes('\0'));
-const decisionCode = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+// 1 approved, 2 rejected, 3 rejected for absence: the decisions. 4 and 5 are what the Conselho
+// recorded for the recoveries the sheet left blank: missed (N/C) and the school's rules (R/R).
+const decisionCode = z.union([
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+  z.literal(4),
+  z.literal(5),
+]);
+// How many of the Conselho voted for and against the student.
+const voteCount = z.number().int().min(0).max(99);
+const votes = z.object({ approve: voteCount, reject: voteCount }).strict();
 export const relationalCouncilRequestSchemaV3 = z.discriminatedUnion('operation', [
   // Every class of the year, each with where it stands: one whole reading for each class.
   z.object({ contractVersion: z.literal(3), operation: z.literal('classes'), year }).strict(),
   z
     .object({ contractVersion: z.literal(3), operation: z.literal('workspace'), year, classId: id })
     .strict(),
-  // The only write: the meeting of a class opens once and stays open (BN-DEC-049). Recording a
-  // decision is being redone and has no command for now.
+  // The meeting of a class opens once and stays open (BN-DEC-049).
   z
     .object({ contractVersion: z.literal(3), operation: z.literal('open'), year, classId: id })
+    .strict(),
+  // With the meeting open: the votes for and against a student, which decide by majority (a tie
+  // decides nothing), and replace whatever was recorded for the student before.
+  z
+    .object({
+      contractVersion: z.literal(3),
+      operation: z.literal('vote'),
+      year,
+      classId: id,
+      studentId: id,
+      approve: voteCount,
+      reject: voteCount,
+    })
+    .strict(),
+  // With the meeting open: rejected for absence, or a blank recovery missed (N/C) or failed by the
+  // school's rules (R/R), in place of the votes; none clears what was recorded.
+  z
+    .object({
+      contractVersion: z.literal(3),
+      operation: z.literal('reason'),
+      year,
+      classId: id,
+      studentId: id,
+      reason: z.enum(['absence', 'no-show', 'repeat']).nullable(),
+    })
     .strict(),
 ]);
 export type RelationalCouncilRequestV3 = z.infer<typeof relationalCouncilRequestSchemaV3>;
@@ -104,8 +139,12 @@ const student = z
     id,
     name: label,
     eligibility,
-    // The decision of the Conselho that is in force for the student, if any.
+    // What the Conselho recorded that is in force for the student, if anything: a decision for a
+    // student it deliberates on, a blank recovery missed or failed by the rules for one it takes
+    // notice of.
     decision: z.object({ code: decisionCode }).strict().nullable(),
+    // The votes counted for the student, while they are what is recorded.
+    votes: votes.nullable(),
     components: z.array(component).max(RELATIONAL_COUNCIL_LIMITS_V3.offers),
   })
   .strict();
@@ -190,7 +229,7 @@ export const relationalCouncilResponseSchemaV3 = z.union([
     .object({
       contractVersion: z.literal(3),
       state: z.literal('ready'),
-      operation: z.enum(['workspace', 'open']),
+      operation: z.enum(['workspace', 'open', 'vote', 'reason']),
       workspace,
     })
     .strict(),

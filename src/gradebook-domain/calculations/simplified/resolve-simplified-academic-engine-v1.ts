@@ -64,6 +64,10 @@ interface SimplifiedComponentRecoveryInputV1 {
   ];
   readonly recovery: Readonly<Record<SimplifiedAcademicTermV1, SimplifiedRecoveryValueV1>>;
   readonly minimumApprovalMilli: number;
+  /** What the Conselho recorded for a recovery the sheet left blank: missed (N/C) or failed by
+   * the school's rules (R/R). It counts only where the recovery applies and is blank: a grade in
+   * the sheet always wins. */
+  readonly missingRecovery?: 'NC' | 'RR';
 }
 
 export const SIMPLIFIED_COMPONENT_CLASSIFICATIONS_V1 = [
@@ -290,10 +294,12 @@ export function resolveSimplifiedComponentRecoveryV1(
   let hasRr = false;
   for (const termNumber of [1, 2, 3] as const) {
     const term = terms[termNumber];
-    const source = input.recovery[termNumber];
-    if (typeof source === 'number') assertMilli(source, `recovery[${termNumber}]`);
-    if (source === 'RR') hasRr = true;
+    const recorded = input.recovery[termNumber];
+    if (typeof recorded === 'number') assertMilli(recorded, `recovery[${termNumber}]`);
     const applicable = recoveryRequired && term.roundedMilli * 5 < term.termMaximumMilli * 3;
+    const source =
+      recorded === null && applicable && input.missingRecovery ? input.missingRecovery : recorded;
+    if (source === 'RR') hasRr = true;
     const replacement = recoveryReplacementV1(term, source, applicable);
 
     recoveryTerms[termNumber] = {

@@ -80,6 +80,7 @@ export const GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 = [
   '0023_council_current_state_only_v1.sql',
   '0024_import_diagnostics_current_only_v1.sql',
   '0026_drop_import_diagnostic_treatment_v1.sql',
+  '0027_council_recovery_records_v1.sql',
   'current_cross_schema_indexes_v1.sql',
 ] as const;
 

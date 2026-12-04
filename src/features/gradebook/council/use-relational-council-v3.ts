@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   relationalCouncilTallyV3,
   type RelationalCouncilFailureV3,
+  type RelationalCouncilRequestV3,
   type RelationalCouncilResponseV3,
   type RelationalCouncilTallyV3,
   type RelationalCouncilWorkspaceV3,
@@ -34,6 +35,17 @@ export type CouncilClassViewV3 = Omit<CouncilClass, 'tally'> & {
   readonly tally: RelationalCouncilTallyV3 | null;
 };
 
+/** A write on the open class, without what every request carries. */
+type CouncilCommandV3 = RelationalCouncilRequestV3 extends infer R
+  ? R extends { operation: 'open' | 'vote' | 'reason' }
+    ? Omit<R, 'contractVersion' | 'year' | 'classId'>
+    : never
+  : never;
+export type CouncilReasonV3 = Extract<
+  RelationalCouncilRequestV3,
+  { operation: 'reason' }
+>['reason'];
+
 /** The students the class brings to the Conselho: the ones it deliberates on and the ones it
  * only takes notice of. */
 const listedV3 = (tally: RelationalCouncilTallyV3) =>
@@ -63,6 +75,13 @@ export function useRelationalCouncilV3() {
   const [classesStale, setClassesStale] = useState(false);
   const [workspaceStale, setWorkspaceStale] = useState(false);
   const [busy, setBusy] = useState({ classes: true, workspace: false, command: false });
+  const [voteDraft, setVoteDraft] = useState<{
+    studentId: number;
+    approve: number;
+    reject: number;
+  } | null>(null);
+  const pendingVote = useRef<{ studentId: number; approve: number; reject: number } | null>(null);
+  const savingVote = useRef(false);
   const classesController = useRef<AbortController | null>(null);
   const workspaceController = useRef<AbortController | null>(null);
   const sequence = useRef(0);
@@ -352,9 +371,10 @@ export function useRelationalCouncilV3() {
     if (next !== null) await loadWorkspace(next);
   }
 
-  /** Opens the meeting of the class on screen. True once the class shows it open. */
-  async function openSession() {
-    if (!workspace || classId === null || year === null || busy.command) return false;
+  /** A write on the class on screen: opening its meeting, or a student's votes or reason. True
+   * once the class shows it. */
+  async function runCommand(command: CouncilCommandV3) {
+    if (!workspace || classId === null || year === null) return false;
     const target = classId;
     workspaceController.current?.abort();
     sequence.current += 1;
@@ -363,9 +383,9 @@ export function useRelationalCouncilV3() {
     try {
       const response = await requestRelationalCouncilV3({
         contractVersion: 3,
-        operation: 'open',
         year,
         classId: target,
+        ...command,
       });
       if (response.state === 'not-authorized') {
         loseAccess();
@@ -387,6 +407,28 @@ export function useRelationalCouncilV3() {
     }
   }
 
+  /** Records a student's votes. A click while a count is being saved is not lost: the screen
+   * shows it at once and the last one is saved when the one under way ends. */
+  function vote(studentId: number, approve: number, reject: number) {
+    const next = { studentId, approve, reject };
+    pendingVote.current = next;
+    setVoteDraft(next);
+    if (savingVote.current) return;
+    savingVote.current = true;
+    void (async () => {
+      try {
+        while (pendingVote.current) {
+          const sending = pendingVote.current;
+          pendingVote.current = null;
+          if (!(await runCommand({ operation: 'vote', ...sending }))) pendingVote.current = null;
+        }
+      } finally {
+        savingVote.current = false;
+        setVoteDraft(null);
+      }
+    })();
+  }
+
   return {
     classes,
     classId,
@@ -397,6 +439,11 @@ export function useRelationalCouncilV3() {
     /** Reads again what failed: the open class, or the classes when none is open. */
     retry: () => (classId === null ? loadClasses() : loadWorkspace(classId)),
     selectClass,
-    openSession,
+    openSession: async () => !busy.command && runCommand({ operation: 'open' }),
+    vote,
+    /** The votes the screen shows for a student while they are being saved. */
+    voteDraft,
+    setReason: async (studentId: number, reason: CouncilReasonV3) =>
+      !busy.command && runCommand({ operation: 'reason', studentId, reason }),
   };
 }

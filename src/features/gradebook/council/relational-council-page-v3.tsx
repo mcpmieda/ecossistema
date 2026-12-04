@@ -8,6 +8,8 @@ import {
   Circle,
   CircleAlert,
   Clock3,
+  Minus,
+  Plus,
   RefreshCw,
   Scale,
   Users,
@@ -24,7 +26,11 @@ import {
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
-import { useRelationalCouncilV3, type CouncilClassViewV3 } from './use-relational-council-v3';
+import {
+  useRelationalCouncilV3,
+  type CouncilClassViewV3,
+  type CouncilReasonV3,
+} from './use-relational-council-v3';
 
 const FAILURE: Record<RelationalCouncilFailureV3, string> = {
   'invalid-request': 'A operação não pôde ser concluída. Atualize a tela e tente de novo.',
@@ -215,6 +221,7 @@ function QueueCard({
       type="button"
       className="council-queue-card"
       data-selected={selected || undefined}
+      data-outcome={outcomeV3(student)}
       onClick={onSelect}
       aria-pressed={selected}
     >
@@ -379,11 +386,128 @@ function situationV3(student: RelationalCouncilStudentV3): {
   readonly reason: string | null;
   readonly queue: string | null;
 } {
-  if (student.decision && queueKindV3(student) === 'decided') {
-    const [situation, tone] = SITUATION_V3[student.decision.code];
+  const code = student.decision?.code;
+  if ((code === 1 || code === 2 || code === 3) && queueKindV3(student) === 'decided') {
+    const [situation, tone] = SITUATION_V3[code];
     return { situation, tone, reason: null, queue: null };
   }
   return noticeV3(student) ?? { situation: 'Reprovado', tone: 'danger', reason: null, queue: null };
+}
+
+/** How the Conselho decided, for the colour of the card and of its line in the queue: green when
+ * approved, red when rejected; none while it is still to decide, or only takes notice. */
+function outcomeV3(student: RelationalCouncilStudentV3): 'approved' | 'rejected' | undefined {
+  if (queueKindV3(student) !== 'decided') return undefined;
+  return student.decision?.code === 1 ? 'approved' : 'rejected';
+}
+
+/** The reasons the Conselho records in place of votes: absence for a student it deliberates on,
+ * and, for a recovery the sheet left blank, missed (N/C) or failed by the school's rules (R/R). */
+const REASONS_V3 = [
+  ['absence', 'Por falta', 3],
+  ['no-show', 'Não compareceu', 4],
+  ['repeat', 'Pelo regimento', 5],
+] as const;
+
+/** One count of votes, with its buttons to take one away or add one. */
+function VoteCounterV3({
+  kind,
+  label,
+  value,
+  onChange,
+}: Readonly<{
+  kind: 'approve' | 'reject';
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}>) {
+  const verb = label.toLowerCase();
+  return (
+    <fieldset className="council-vote__counter" data-kind={kind} aria-label={label}>
+      <span className="council-vote__label" aria-hidden="true">
+        {kind === 'approve' ? <Check size={16} strokeWidth={3} /> : <X size={16} strokeWidth={3} />}
+        {label}
+      </span>
+      <button
+        type="button"
+        aria-label={`Um voto a menos para ${verb}`}
+        disabled={value === 0}
+        onClick={() => onChange(value - 1)}
+      >
+        <Minus size={16} />
+      </button>
+      <output aria-live="polite">{value}</output>
+      <button
+        type="button"
+        aria-label={`Um voto a mais para ${verb}`}
+        disabled={value === 99}
+        onClick={() => onChange(value + 1)}
+      >
+        <Plus size={16} />
+      </button>
+    </fieldset>
+  );
+}
+
+/** What the Conselho records for the student on top, with the meeting open: the votes for and
+ * against, which decide by majority, and the reasons that take their place. A tie decides
+ * nothing. A reason pressed again is cleared. */
+function CouncilVoteV3({
+  student,
+  votes,
+  busy,
+  onVote,
+  onReason,
+}: Readonly<{
+  student: RelationalCouncilStudentV3;
+  votes: { readonly approve: number; readonly reject: number };
+  busy: boolean;
+  onVote: (approve: number, reject: number) => void;
+  onReason: (reason: CouncilReasonV3) => void;
+}>) {
+  const deliberated = relationalCouncilVotableV3(student);
+  const code = student.decision?.code ?? null;
+  const blankRecovery = student.eligibility.code === 'recovery-pending' || code === 4 || code === 5;
+  const reasons = REASONS_V3.filter(([reason]) =>
+    reason === 'absence' ? deliberated : blankRecovery,
+  );
+  if (!reasons.length) return null;
+  return (
+    <fieldset className="council-vote" aria-label="Voto do Conselho">
+      {deliberated ? (
+        <div className="council-vote__counts">
+          <VoteCounterV3
+            kind="approve"
+            label="Aprovar"
+            value={votes.approve}
+            onChange={(value) => onVote(value, votes.reject)}
+          />
+          <VoteCounterV3
+            kind="reject"
+            label="Reprovar"
+            value={votes.reject}
+            onChange={(value) => onVote(votes.approve, value)}
+          />
+        </div>
+      ) : null}
+      {votes.approve > 0 && votes.approve === votes.reject ? (
+        <p className="council-vote__tie">Empate</p>
+      ) : null}
+      <div className="council-vote__reasons">
+        {reasons.map(([reason, label, value]) => (
+          <button
+            key={reason}
+            type="button"
+            aria-pressed={code === value}
+            disabled={busy}
+            onClick={() => onReason(code === value ? null : reason)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
 }
 
 /** The mark beside the year's end, so that the colour is never the only difference. */
@@ -464,12 +588,15 @@ function StudentDeckV3({
   year,
   className,
   onSelect,
+  children,
 }: Readonly<{
   queue: readonly RelationalCouncilStudentV3[];
   position: number;
   year: number;
   className: string;
   onSelect: (studentId: number) => void;
+  /** What the Conselho records for the student, under the card. */
+  children?: ReactNode;
 }>) {
   const student = queue[position];
   if (!student) return null;
@@ -484,11 +611,13 @@ function StudentDeckV3({
           key={student.id}
           className="council-card"
           data-tone={situationV3(student).tone}
+          data-outcome={outcomeV3(student)}
           aria-label={student.name}
         >
           <StudentCardV3 student={student} year={year} className={className} />
         </article>
       </div>
+      {children}
       {queue.length > 1 ? (
         // A shortcut for the mouse; by keyboard and by voice the queue does it.
         <div className="council-pager" aria-hidden="true">
@@ -806,7 +935,21 @@ export function RelationalCouncilPageV3() {
                 year={workspace.context.year}
                 className={workspace.classGroup.name}
                 onSelect={choose}
-              />
+              >
+                {workspace.session.state === 'open' ? (
+                  <CouncilVoteV3
+                    key={selected.id}
+                    student={selected}
+                    votes={
+                      (state.voteDraft?.studentId === selected.id ? state.voteDraft : null) ??
+                      selected.votes ?? { approve: 0, reject: 0 }
+                    }
+                    busy={state.busy.command}
+                    onVote={(approve, reject) => state.vote(selected.id, approve, reject)}
+                    onReason={(reason) => void state.setReason(selected.id, reason)}
+                  />
+                ) : null}
+              </StudentDeckV3>
             </div>
           ) : null}
         </div>
