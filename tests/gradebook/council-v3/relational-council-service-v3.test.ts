@@ -440,7 +440,9 @@ describe('relational Council V3 lifecycle', () => {
   });
 
   it('takes notice of a student an N/C already fails, even with a recovery still to be recorded', async () => {
-    await pg.exec('UPDATE gradebook.fechamento SET rec_rr_mask=0 WHERE oferta_id=12 AND aluno_id=8');
+    await pg.exec(
+      'UPDATE gradebook.fechamento SET rec_rr_mask=0 WHERE oferta_id=12 AND aluno_id=8',
+    );
     await pg.query(SEEDED_DECISION, [8, 1, ACTOR]);
     try {
       const workspace = await readWorkspace(12);
