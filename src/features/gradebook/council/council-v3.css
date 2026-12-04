@@ -934,7 +934,7 @@ fieldset:where(
   font-size: 0.72rem;
 }
 
-.council-report tbody tr:not([data-rec]) > * {
+.council-report tbody tr:not([data-rec]) > :not([rowspan]) {
   border-top: 1px solid var(--council-grid);
 }
 
@@ -994,6 +994,9 @@ fieldset:where(
 
 .council-report tfoot > tr > * {
   height: 2.3rem;
+}
+
+.council-report tfoot td {
   border-top: 1px solid var(--council-grid-strong);
 }
 
@@ -1008,10 +1011,10 @@ fieldset:where(
   font-weight: 750;
 }
 
-/* Grid lines: a hairline between the components and between the terms, a dotted one between a
-   term's mark and its REC, one after the labels and a firmer one over the total. */
-.council-report :is(thead th, td):not(:last-child),
-.council-report :is(thead td, tbody th:not([rowspan]), tfoot th) {
+/* Grid lines only among the grades: a hairline between the components and between the terms, a
+   dotted one between a term's mark and its REC, and a firmer one over the totals. The components'
+   names, the terms' labels and the totals have none. */
+.council-report tbody :is(td:not(:last-child), th:not([rowspan])) {
   border-right: 1px solid var(--council-grid);
 }
 
