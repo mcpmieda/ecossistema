@@ -720,7 +720,8 @@ function CouncilSessionV3({
       <Chip
         color={color}
         variant="soft"
-        className="council-session__state ml-auto"
+        // Beside the button, at the right; alone once the meeting is open, in the middle.
+        className={`council-session__state ${opened ? 'mx-auto' : 'ml-auto'}`}
         // Open and still deciding: a pulse goes out of it, as in a live broadcast.
         data-live={(opened && !concluded) || undefined}
       >
