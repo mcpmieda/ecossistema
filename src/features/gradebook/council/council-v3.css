@@ -1225,3 +1225,25 @@ fieldset:where(
     animation: none;
   }
 }
+
+/* With no class open, the scale tips gently from one side to the other. */
+.council-empty__scale {
+  transform-origin: 50% 18%;
+  animation: council-scale-sway 3.2s ease-in-out infinite;
+}
+
+@keyframes council-scale-sway {
+  0%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .council-empty__scale {
+    animation: none;
+  }
+}

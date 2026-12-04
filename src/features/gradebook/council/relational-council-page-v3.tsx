@@ -976,7 +976,11 @@ export function RelationalCouncilPageV3() {
           {!workspace && !state.busy.workspace && !state.busy.classes && !state.failure ? (
             <div className="grid min-h-64 place-items-center rounded-2xl border border-dashed border-separator bg-surface-secondary/40 p-8 text-center">
               <div>
-                <Scale size={44} strokeWidth={1.6} className="mx-auto mb-4 text-muted" />
+                <Scale
+                  size={44}
+                  strokeWidth={1.6}
+                  className="council-empty__scale mx-auto mb-4 text-muted"
+                />
                 <strong className="text-lg">
                   {state.classes.length
                     ? 'Escolha uma turma para abrir a pauta'
