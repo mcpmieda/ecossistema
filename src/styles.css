@@ -1223,6 +1223,14 @@ body {
 /* Computer: the open area of the side column is a tab of the sheet, in its colour, running into
    it, with the two inner corners curved the other way, above and under it. */
 @media (min-width: 901px) {
+  /* The list scrolls in a box that reaches the sheet, and the curves above and under the tab:
+     nothing of the tab is cut short of the sheet. */
+  .shell-side__groups {
+    margin-block: -0.85rem;
+    margin-right: -0.35rem;
+    padding-block: 0.85rem;
+    padding-right: 0.35rem;
+  }
   .shell-side__area[data-open='true'] {
     --tab-curve: 0.85rem;
     margin-right: -0.35rem;
