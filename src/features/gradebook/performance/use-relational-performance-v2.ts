@@ -218,19 +218,16 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
     if (!ticket) return;
     setBusy((value) => ({ ...value, matrix: true }));
     setFailure(null);
-    let previousPeriod: 1 | 2 | null;
-    if (request.period === 2) {
-      previousPeriod = 1;
-    } else if (request.period === 3) {
-      previousPeriod = 2;
-    } else {
-      previousPeriod = null;
-    }
+    const fail = (state: PerformanceFailureV2) => {
+      if (replacing) clearReading();
+      setFailure(state);
+      return false;
+    };
     try {
-      // The arrows need the previous trimester; the server sends it in the same read.
-      // A comparison already sets the two trimesters side by side; the arrows are not needed.
+      // The arrows need the previous trimester (of the 2nd or the 3rd); the server sends it in the
+      // same read. A comparison already sets the two trimesters side by side; no arrows then.
       const includePrevious =
-        previousPeriod !== null &&
+        (request.period === 2 || request.period === 3) &&
         request.lens !== 'assessments' &&
         request.referencePeriod === null;
       const response = await requestPerformanceDashboardV5(
@@ -239,11 +236,7 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       );
       if (!ticket.isCurrent()) return;
       if (response.state === 'not-authorized') loseAccess();
-      if (response.state !== 'ready') {
-        if (replacing) clearReading();
-        setFailure(response.state);
-        return false;
-      }
+      if (response.state !== 'ready') return fail(response.state);
       const current = dashboardAnalysisV5(response);
       setDashboard(response);
       setPreviousDashboard(response.previous ?? null);
@@ -254,11 +247,7 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       setHeld(false);
       return true;
     } catch {
-      if (ticket.isCurrent()) {
-        if (replacing) clearReading();
-        setFailure('unavailable');
-        return false;
-      }
+      if (ticket.isCurrent()) return fail('unavailable');
     } finally {
       if (ticket.isCurrent()) setBusy((value) => ({ ...value, matrix: false }));
       ticket.complete();
