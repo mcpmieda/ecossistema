@@ -1239,8 +1239,9 @@ fieldset:where(
   animation: council-scale-pan 2.6s ease-in-out infinite;
 }
 
+/* Half a beat behind: while one pan goes down, the other goes up, with the beam. */
 .council-empty__scale path:nth-child(4) {
-  animation: council-scale-pan 2.6s ease-in-out infinite reverse;
+  animation: council-scale-pan 2.6s ease-in-out -1.3s infinite;
 }
 
 @keyframes council-scale-beam {
