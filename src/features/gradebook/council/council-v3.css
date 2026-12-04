@@ -935,7 +935,7 @@ fieldset:where(
 }
 
 .council-report tbody tr:not([data-rec]) > * {
-  border-top: 1px solid var(--separator);
+  border-top: 1px solid var(--council-grid);
 }
 
 .council-report td,
@@ -994,7 +994,7 @@ fieldset:where(
 
 .council-report tfoot > tr > * {
   height: 2.3rem;
-  border-top: 1px solid var(--separator);
+  border-top: 1px solid var(--council-grid-strong);
 }
 
 .council-report tfoot th {
@@ -1006,6 +1006,23 @@ fieldset:where(
 .council-report tfoot td > span {
   font-size: 0.8rem;
   font-weight: 750;
+}
+
+/* Grid lines, faint enough for any colour of the card: a hairline between the components and
+   between the terms, a dotted one between a term's mark and its REC, one after the labels and a
+   firmer one over the total. */
+.council-report {
+  --council-grid: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --council-grid-strong: color-mix(in oklab, var(--foreground) 18%, transparent);
+}
+
+.council-report :is(thead th, td):not(:last-child),
+.council-report :is(thead td, tbody th:not([rowspan]), tfoot th) {
+  border-right: 1px solid var(--council-grid);
+}
+
+.council-report tbody tr[data-rec] > * {
+  border-top: 1px dashed color-mix(in oklab, var(--foreground) 8%, transparent);
 }
 
 /* With room enough (the Conselho's own width, with the side menu open or not): the student takes
