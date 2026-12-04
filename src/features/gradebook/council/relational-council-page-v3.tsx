@@ -140,8 +140,9 @@ function ClassTallyV3({ tally }: Readonly<{ tally: RelationalCouncilTallyV3 | nu
  * place); measure the text if codes of very different widths come. */
 const LONG_CLASS_V3 = 2;
 
-/** The classes of the Conselho, each one its own button. A long code takes two places and, past
- * them, ends in an ellipsis, whole on hovering it and read aloud. */
+/** The classes of the Conselho, each one its own button; pressing the open one closes it and
+ * the page asks for a class again. A long code takes two places and, past them, ends in an
+ * ellipsis, whole on hovering it and read aloud. */
 function CouncilClassesV3({
   classes,
   selectedId,
@@ -151,7 +152,7 @@ function CouncilClassesV3({
   classes: readonly CouncilClassViewV3[];
   selectedId: number | null;
   disabled: boolean;
-  onSelect: (id: number) => void;
+  onSelect: (id: number | null) => void;
 }>) {
   return (
     <fieldset className="council-classes" aria-label="Turmas do Conselho">
@@ -165,9 +166,7 @@ function CouncilClassesV3({
           data-long={item.label.length > LONG_CLASS_V3 || undefined}
           title={item.label.length > LONG_CLASS_V3 ? item.label : undefined}
           disabled={disabled}
-          onClick={() => {
-            if (item.id !== selectedId) onSelect(item.id);
-          }}
+          onClick={() => onSelect(item.id === selectedId ? null : item.id)}
         >
           <span className="council-class__label">{item.label}</span>
           <ClassTallyV3 tally={item.tally} />
@@ -712,14 +711,15 @@ function CouncilSessionV3({
   }
   return (
     <fieldset className="council-session" aria-label="Reunião da turma">
-      <Chip color={color} variant="soft">
-        <Chip.Label>{state}</Chip.Label>
-      </Chip>
+      {/* The button at the left, the state of the meeting at the right. */}
       {opened ? null : (
-        <Button variant="primary" className="ml-auto" isDisabled={busy} onPress={onOpen}>
+        <Button variant="primary" isDisabled={busy} onPress={onOpen}>
           Abrir reunião
         </Button>
       )}
+      <Chip color={color} variant="soft" className="ml-auto">
+        <Chip.Label>{state}</Chip.Label>
+      </Chip>
     </fieldset>
   );
 }

@@ -606,12 +606,25 @@ describe('relational Council V3 client and HeroUI journey', () => {
 
   it('asks for the classes once on entering the tab, with no flag, and then only for the class', async () => {
     await openJourney();
-    // Pressing the class already open reads nothing again.
-    await openClass('6A');
     expect(requests).toEqual([
       { contractVersion: 3, operation: 'classes', year },
       { contractVersion: 3, operation: 'workspace', year, classId: 10 },
     ]);
+  }, 15_000);
+
+  it('closes the open class when it is pressed again, back to asking for one', async () => {
+    await openJourney();
+    await openClass('6A');
+    await waitFor(() => summary() === null);
+    expect(classButton('6A')?.getAttribute('aria-pressed')).toBe('false');
+    expect(host.querySelector('.council-stage')).toBeNull();
+    expect(host.textContent).toContain('Escolha uma turma para abrir a pauta');
+    // Closing reads nothing; opening it again reads the class once more.
+    expect(sent('workspace')).toHaveLength(1);
+    await openClass('6A');
+    await waitFor(() => summary() !== null);
+    expect(classButton('6A')?.getAttribute('aria-pressed')).toBe('true');
+    expect(sent('workspace')).toHaveLength(2);
   }, 15_000);
 
   it('opens the meeting once, with only the class scope, and then shows it open', async () => {
