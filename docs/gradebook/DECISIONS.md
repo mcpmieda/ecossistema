@@ -793,3 +793,9 @@ Consequências: o contrato continua `contractVersion: 3`. Cada componente traz `
 **Substitui BN-DEC-021** somente em "Memória do trabalho D1" e **BN-DEC-041** somente quanto ao arquivo `Aprendizados/RUNTIME-D1-RETIRADO-1079`. Saem da árvore os relatórios de entrega por issue, as provas e fotografias antigas do banco, a documentação do D1 aposentado, `docs/gradebook/history/` e a pasta `Aprendizados/`. A memória passa a ser o histórico do Git, as issues e as PRs; nada disso é autoridade operacional.
 
 Ficam na árvore os documentos canônicos listados no README do Banco, os runbooks em uso e as evidências de migrations aplicadas citadas pelos READMEs de `migrations/`. BN-DEC-001–021 estão agora no início deste arquivo, com o texto original. Uma regra vigente que só existia num relatório apagado foi mantida, curta, no documento canônico correspondente.
+
+## BN-DEC-051 - Contrato compartilhado sem issue própria
+
+**Data:** 2026-12-03. **Origem:** responsável, na PR #1559, ao aprovar os votos do Conselho: "não precisa de issue, pode fazer direto. e aproveite para tirar essa obrigatoriedade de issue da documentação."
+
+**Substitui** a exigência de issue `[BN][CONTRATO]` própria para mudar contrato compartilhado (`AGENTS.md`, `AGENT_PROTOCOL.md`, `CONTRACTS.md` e a BN-DEC-020 somente nesse ponto). A mudança de contrato é feita no próprio PR da entrega, que registra o contrato alterado e o motivo; continua proibido ampliar contrato silenciosamente, e valem as demais regras de versão e compatibilidade.

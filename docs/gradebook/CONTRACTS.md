@@ -148,7 +148,7 @@ A política de retenção corrente é server-side: somente diagnósticos `blocki
 
 A aba Boletins do Banco de Notas foi removida em 20/11/2026 (pedido do responsável), com o contrato V2 #654, `POST /api/gradebook/bulletins` e `gradebook.boletim_snapshot` (migration `0022`); será refeita. O Boletim do Portal do Aluno não é afetado.
 
-Preservar interpretação histórica, ano explícito, identidade server-side, concorrência, idempotência, histórico e decisão humana. Não fabricar campos/IDs apenas para formatos obsoletos. Toda mudança em `shared/` exige issue `[BN][CONTRATO]`: a #639 autoriza V2; a PR #636 não modifica contratos compartilhados.
+Preservar interpretação histórica, ano explícito, identidade server-side, concorrência, idempotência, histórico e decisão humana. Não fabricar campos/IDs apenas para formatos obsoletos. Toda mudança em `shared/` é registrada no PR que a faz, com o contrato alterado e o motivo, sem issue própria (BN-DEC-051).
 
 ## Desempenho — fonte funcional
 

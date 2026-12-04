@@ -68,7 +68,7 @@ Regras obrigatórias:
 - Uma regra acadêmica existe em um único núcleo. Interface, Desempenho, Conselho, Boletins e Relatórios não criam cálculos concorrentes.
 - Persistência homologada, motor implementado e autoridade acadêmica aceita são estados diferentes. A #347 registra o aceite por consumidor/escopo; não há ativação ou reinterpretação histórica silenciosa.
 - Diagnósticos de importação guardam somente problemas atuais, conforme #629. Histórico acadêmico e decisões humanas permanecem separados e preservados.
-- Mudanças em contratos compartilhados exigem issue `[BN][CONTRATO]` própria. Um agente não amplia contrato silenciosamente dentro de outra tarefa.
+- Mudanças em contratos compartilhados são feitas no próprio PR, sem issue própria (BN-DEC-051): o PR registra o contrato alterado e o motivo. Um agente não amplia contrato silenciosamente.
 - Cada issue declara caminhos permitidos. Não altere arquivos fora deles sem registrar a necessidade e aguardar ajuste de escopo.
 - Atualize `PROJECT_STATE.yaml` só ao concluir/publicar uma entrega, distinguindo baseline integrada, trabalho na branch e publicação verificada.
 - Ao concluir, registre na issue: estado, commit, arquivos, contratos alterados, testes, pendências e próxima tarefa segura.

@@ -43,7 +43,7 @@ Retirada na auditoria 2026-11-25 (ENX-126, decisão D19 de 29/11/2026): a varian
 | `source-contract-v2.ts` | **CURRENT** (reduzido 30/11/2026) | slots R/S e AA–AJ, definições e classificadores, `SOURCE_CONTRACT_VERSION_V2` (reconhecedor, canonical import, diagnostics, Auditoria) | `SOURCE_CONTRACT_V2`, o mapa e as etapas saíram sem consumidor |
 | `source-contract-v3.ts` | REMOVIDO (ausente em 30/11/2026) | — | — |
 | `source-contract-v4.ts` | REMOVIDO (ausente em 30/11/2026) | — | a regra V4 (máximo qualitativo ausente não suspende notas) é aplicada por `canonical-import-v9.ts`; ver [contrato da fonte](SOURCE_CONTRACT.md) |
-| `source-values-contract-v5.ts` | REMOVIDO 30/11/2026 | — | sem importador em código ou teste (auditoria 2026-11-25, VOL-019, D19; commit `1ba3bc48`; registro na issue `[BN][CONTRATO]` própria pendente) |
+| `source-values-contract-v5.ts` | REMOVIDO 30/11/2026 | — | sem importador em código ou teste (auditoria 2026-11-25, VOL-019, D19; commit `1ba3bc48`) |
 
 ## 3. Result contracts
 
@@ -83,7 +83,7 @@ Estas versões representam **capacidades aditivas**, não uma fila em que V6 inv
 | `performance-dashboard-v5.ts` | **CURRENT-ADDITIVE** | widgets/dashboard |
 | `performance-analytics-v6.ts` | **CURRENT-ADDITIVE** | perspectivas analíticas/exports atuais |
 
-Limite do rótulo de atividade (auditoria 2026-11-25, BUG-022; registro na issue `[BN][CONTRATO]` própria pendente): o rótulo de avaliação/atividade do detalhe em `relational-performance-v2.ts` e o de `performance-analytics-v6.ts` passaram de 500 para `INSTRUMENT_DESCRIPTION_MAX_CHARS_V9` (512), novo export de `import-persistence-transport-v9.ts` e o mesmo limite que a importação aceita; a leitura do V6 usa a mesma constante para escolher entre a descrição e o rótulo genérico. `academic-student-reader-v1.ts` ganhou `academicLabelV1`, que encurta para 120 caracteres apenas a exibição no Portal. Só amplia limites: toda resposta válida antes continua válida.
+Limite do rótulo de atividade (auditoria 2026-11-25, BUG-022): o rótulo de avaliação/atividade do detalhe em `relational-performance-v2.ts` e o de `performance-analytics-v6.ts` passaram de 500 para `INSTRUMENT_DESCRIPTION_MAX_CHARS_V9` (512), novo export de `import-persistence-transport-v9.ts` e o mesmo limite que a importação aceita; a leitura do V6 usa a mesma constante para escolher entre a descrição e o rótulo genérico. `academic-student-reader-v1.ts` ganhou `academicLabelV1`, que encurta para 120 caracteres apenas a exibição no Portal. Só amplia limites: toda resposta válida antes continua válida.
 
 ## 7. Conselho
 
