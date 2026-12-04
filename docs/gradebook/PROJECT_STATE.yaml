@@ -1,7 +1,7 @@
 schema_version: 3
 project: banco-de-notas
 repository: mcpmieda/ecossistema-escola
-updated_at: 2026-11-30
+updated_at: 2026-12-04
 coordination:
   master_issue: 182
   executable_issue: null
@@ -26,7 +26,7 @@ storage:
   current_official_storage: supabase-postgresql-via-cloudflare-hyperdrive
   binding: PROD_DB
   schema: gradebook
-  council_current_state_migration: 0023-in-tree-pending-production-application-after-code-publication
+  council_migrations: 0027-before-code-publication-then-0023-and-0028-after-pr-1559
   import_transport: canonical-v9
   import_service: import-service-over-relational-import-writer
   migration_ledger: migrations/gradebook-simplified/README.md
@@ -46,7 +46,7 @@ runtime:
   cross_academic_year_comparison: forbidden
   audit: current-diagnostics-only-read-only
   rr: terminal-failed-not-deliberated-shown-in-council-for-information
-  relational_council_lifecycle: open-only-no-close-no-reopen-concluded-derived-current-state-only-no-history-no-snapshot-unjustified-open
+  relational_council_lifecycle: open-only-no-close-no-reopen-concluded-derived-current-state-only-no-history-no-snapshot-unjustified-open-votes-by-count-and-reasons-bn-dec-052
   year_reset: explicit-annual-preview-and-confirmation-portal-guard-required
   academic_browser_persistent_storage: forbidden
   cache_control: no-store
