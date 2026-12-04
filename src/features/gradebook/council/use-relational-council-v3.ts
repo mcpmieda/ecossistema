@@ -37,7 +37,7 @@ export type CouncilClassViewV3 = Omit<CouncilClass, 'tally'> & {
 
 /** A write on the open class, without what every request carries. */
 type CouncilCommandV3 = RelationalCouncilRequestV3 extends infer R
-  ? R extends { operation: 'open' | 'vote' | 'reason' }
+  ? R extends { operation: 'open' | 'close' | 'vote' | 'reason' }
     ? Omit<R, 'contractVersion' | 'year' | 'classId'>
     : never
   : never;
@@ -430,8 +430,8 @@ export function useRelationalCouncilV3() {
     }
   }
 
-  /** A write on the class on screen: opening its meeting, or a student's votes or reason. True
-   * once the class shows it. */
+  /** A write on the class on screen: opening or closing its meeting, or a student's votes or
+   * reason. True once the class shows it. */
   function write(command: CouncilCommandV3) {
     if (classId === null || year === null) return Promise.resolve(false);
     const target = classId;
@@ -473,6 +473,7 @@ export function useRelationalCouncilV3() {
     retry: () => (classId === null ? loadClasses() : loadWorkspace(classId)),
     selectClass,
     openSession: () => write({ operation: 'open' }),
+    closeSession: () => write({ operation: 'close' }),
     vote,
     /** The votes the screen shows for each student while they are being saved. */
     voteDrafts,

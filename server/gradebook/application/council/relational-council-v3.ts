@@ -31,11 +31,11 @@ type Row = Record<string, unknown>;
 type Database = GradebookPostgresWritePortV1 & {
   transaction<T>(operation: (database: GradebookPostgresTransactionV1) => Promise<T>): Promise<T>;
 };
-type OpenRequestV3 = Extract<RelationalCouncilRequestV3, { operation: 'open' }>;
+type SessionRequestV3 = Extract<RelationalCouncilRequestV3, { operation: 'open' | 'close' }>;
 type StudentRequestV3 = Extract<RelationalCouncilRequestV3, { operation: 'vote' | 'reason' }>;
 const REASON_CODE_V3 = { absence: 3, 'no-show': 4, repeat: 5 } as const;
-// The column also accepts 2, the closed meeting of the earlier version: closing no longer exists.
 const SESSION_OPEN_V3 = 1;
+const SESSION_CLOSED_V3 = 2;
 const ALL_STATUSES = [null, 1, 2, 3, 4, 5, 7] as const;
 
 const fail = (state: RelationalCouncilFailureV3): RelationalCouncilResponseV3 => ({
@@ -137,6 +137,12 @@ function beforeCouncilV3(
 ): studentCase is CouncilCaseV3 & RelationalCouncilStudentV3['eligibility'] {
   const eligibility = { eligibility: studentCase };
   return relationalCouncilVotableV3(eligibility) || relationalCouncilInformedV3(eligibility);
+}
+
+/** The meeting as the class stands: never opened, open, or closed until it opens again. */
+function sessionStateV3(estado: unknown): 'not-opened' | 'open' | 'closed' {
+  if (estado === null) return 'not-opened';
+  return integer(estado) === SESSION_CLOSED_V3 ? 'closed' : 'open';
 }
 
 async function readWorkspace(
@@ -246,7 +252,7 @@ async function readWorkspace(
   return {
     context: { year },
     classGroup: { id: integer(base.id), label: text(base.codigo), name: text(base.nome) },
-    session: { state: base.estado === null ? 'not-opened' : 'open' },
+    session: { state: sessionStateV3(base.estado) },
     summary: {
       total: performance.rows.length,
       decided: votable.filter((student) => student.decision).length,
@@ -270,33 +276,44 @@ async function ready(
     : { contractVersion: 3, state: 'ready', operation: request.operation, workspace };
 }
 
-/** Opening the meeting of a class. It opens once: asking again answers with the open meeting.
- * The class is read first, so a class that cannot be read is never left open behind a failure. */
-async function openSessionV3(
+/** Opening or closing the meeting of a class. Closed, nothing is recorded until it opens again,
+ * which it may at any time. Asking for the state it is in answers with it. A meeting never opened
+ * cannot be closed. The class is read first, so a class that cannot be read is never left changed
+ * behind a failure. */
+async function setSessionV3(
   db: GradebookPostgresTransactionV1,
-  request: OpenRequestV3,
+  request: SessionRequestV3,
   actorId: string,
 ): Promise<RelationalCouncilResponseV3> {
   const classRow = await first(
     db,
-    'SELECT id FROM gradebook.turma WHERE ano=$1 AND id=$2 FOR UPDATE',
+    `SELECT s.estado FROM gradebook.turma t
+    LEFT JOIN gradebook.conselho_sessao s ON s.ano=t.ano AND s.turma_id=t.id
+    WHERE t.ano=$1 AND t.id=$2 FOR UPDATE OF t`,
     [request.year, request.classId],
   );
   if (!classRow) return fail('not-found');
+  if (request.operation === 'close' && classRow.estado === null) return fail('invalid-request');
   const workspace = await readWorkspace(db, request.year, request.classId);
   if (typeof workspace === 'string') return fail(workspace);
-  const opened = await db.executeNative(
+  const target = request.operation === 'open' ? SESSION_OPEN_V3 : SESSION_CLOSED_V3;
+  const changed = await db.executeNative(
     `INSERT INTO gradebook.conselho_sessao (ano,turma_id,estado,atualizado_por) VALUES ($1, $2, $3, $4)
-    ON CONFLICT (ano,turma_id) DO NOTHING RETURNING turma_id`,
-    [request.year, request.classId, SESSION_OPEN_V3, actorId],
+    ON CONFLICT (ano,turma_id) DO UPDATE SET estado=EXCLUDED.estado,
+    atualizado_por=EXCLUDED.atualizado_por,atualizado_em=transaction_timestamp()
+    WHERE conselho_sessao.estado <> EXCLUDED.estado RETURNING turma_id`,
+    [request.year, request.classId, target, actorId],
   );
   // The year reset must know of the write; nothing the Portal publishes changed.
-  if (opened.rows.length) await recordResetWriteV1(db, request.year, 'council');
+  if (changed.rows.length) await recordResetWriteV1(db, request.year, 'council');
   return {
     contractVersion: 3,
     state: 'ready',
-    operation: 'open',
-    workspace: { ...workspace, session: { state: 'open' } },
+    operation: request.operation,
+    workspace: {
+      ...workspace,
+      session: { state: request.operation === 'open' ? 'open' : 'closed' },
+    },
   };
 }
 
@@ -343,8 +360,8 @@ async function recordStudentV3(
     [request.year, request.classId],
   );
   if (!classRow) return fail('not-found');
-  // Nothing is recorded before the meeting opens (BN-DEC-049).
-  if (classRow.estado === null) return fail('invalid-request');
+  // Nothing is recorded before the meeting opens (BN-DEC-049) nor while it is closed.
+  if (sessionStateV3(classRow.estado) !== 'open') return fail('invalid-request');
   const workspace = await readWorkspace(db, request.year, request.classId);
   if (typeof workspace === 'string') return fail(workspace);
   const student = workspace.students.find((item) => item.id === request.studentId);
@@ -403,8 +420,8 @@ export function createRelationalCouncilV3(database: GradebookPostgresWritePortV1
           if (request.operation !== 'classes' && request.operation !== 'workspace') {
             await db.executeNative('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', []);
             await lockResetWriterV1(db, request.year);
-            return request.operation === 'open'
-              ? openSessionV3(db, request, actorId)
+            return request.operation === 'open' || request.operation === 'close'
+              ? setSessionV3(db, request, actorId)
               : recordStudentV3(db, request, actorId);
           }
           await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);

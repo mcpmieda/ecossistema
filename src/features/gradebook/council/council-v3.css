@@ -1011,15 +1011,11 @@ fieldset:where(
   font-weight: 750;
 }
 
-/* Grid lines only among the grades: a hairline between the components and between the terms, a
-   dotted one between a term's mark and its REC, and a firmer one over the totals. The components'
+/* Grid lines only among the grades: a hairline between the components and between the terms
+   (none between a term's mark and its REC), and a firmer one over the totals. The components'
    names, the terms' labels and the totals have none. */
 .council-report tbody :is(td:not(:last-child), th:not([rowspan])) {
   border-right: 1px solid var(--council-grid);
-}
-
-.council-report tbody tr[data-rec] > * {
-  border-top: 1px dashed color-mix(in oklab, var(--foreground) 8%, transparent);
 }
 
 /* With room enough (the Conselho's own width, with the side menu open or not): the student takes
@@ -1223,5 +1219,73 @@ fieldset:where(
   .council-pager > button {
     transition: none !important; /* NOSONAR reduced motion wins over every motion rule */
     animation: none;
+  }
+}
+
+/* With no class open, the scale weighs: its beam tips and the pans go up and down in turn, while
+   the post and the base stay put. The parts are the icon's paths: post, right pan, beam, left pan,
+   base. Only for whoever did not ask for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .council-empty__scale path:nth-child(3) {
+    transform-box: view-box;
+    transform-origin: 12px 5px;
+    animation: council-scale-beam 2.6s ease-in-out infinite;
+  }
+
+  .council-empty__scale path:nth-child(2) {
+    animation: council-scale-pan 2.6s ease-in-out infinite;
+  }
+
+  /* Half a beat behind: while one pan goes down, the other goes up, with the beam. */
+  .council-empty__scale path:nth-child(4) {
+    animation: council-scale-pan 2.6s ease-in-out -1.3s infinite;
+  }
+}
+
+@keyframes council-scale-beam {
+  0%,
+  100% {
+    transform: rotate(-9deg);
+  }
+  50% {
+    transform: rotate(9deg);
+  }
+}
+
+@keyframes council-scale-pan {
+  0%,
+  100% {
+    transform: translateY(-1.1px);
+  }
+  50% {
+    transform: translateY(1.1px);
+  }
+}
+
+/* The state of the meeting, as tall as the button beside it. Open and still deciding, a ring goes
+   out of it and fades, like a live sign, while the state stays still; only for whoever did not ask
+   for less motion. */
+.council-session__state {
+  position: relative;
+  align-self: stretch;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .council-session__state[data-live]::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    content: '';
+    pointer-events: none;
+    animation: council-live 1.8s ease-out infinite;
+  }
+}
+
+@keyframes council-live {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 9px transparent;
   }
 }

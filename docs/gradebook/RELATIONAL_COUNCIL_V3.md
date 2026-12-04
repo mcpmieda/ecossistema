@@ -30,12 +30,13 @@ o campo `authority` saiu do contrato em 23/11/2026, por não ter leitor.
   aluno que a planilha já reprova por não comparecer à recuperação (N/C,
   `failed-no-show`) ou pelo regimento (R/R, `failed-repeat`). Não é deliberado e
   não entra nas contagens da turma;
-- a reunião de uma turma só abre, sem justificativa; não existem fechar nem
-  reabrir. A turma aparece como concluída quando todos os alunos a deliberar têm
+- a reunião de uma turma abre sem justificativa e, desde a BN-DEC-053
+  (04/12/2026), fecha e reabre a qualquer momento (`close`; `open` reabre). A
+  turma aberta aparece como concluída quando todos os alunos a deliberar têm
   decisão: é um estado derivado, não gravado, e a decisão pode mudar a qualquer
-  momento, mesmo depois disso;
-- antes de a reunião estar aberta nada pode ser inserido, só visualizado: `vote`
-  e `reason` respondem `invalid-request` sem reunião aberta;
+  momento com a reunião aberta;
+- antes de a reunião estar aberta, e enquanto está fechada, nada pode ser
+  inserido, só visualizado: `vote` e `reason` respondem `invalid-request`;
 - turma sem ninguém a deliberar não tem reunião a abrir. A aba lista só as turmas
   que têm alguém para o Conselho, a deliberar ou para conhecimento;
 - a elegibilidade é calculada na hora, pelas notas, sem trava no sistema: uma
@@ -223,7 +224,8 @@ Complemento do responsável à BN-DEC-049 (#1558, PR rascunho #1559), no mesmo d
 
 - a reunião de uma turma só abre. "Fechar" e "Reabrir" não existem mais; a turma
   aparece como concluída sozinha quando todos os alunos a deliberar têm decisão,
-  e a decisão pode mudar a qualquer momento, mesmo depois disso;
+  e a decisão pode mudar a qualquer momento, mesmo depois disso (substituído em
+  04/12/2026 pela BN-DEC-053: a reunião fecha e reabre);
 - antes de a reunião estar aberta, nada pode ser inserido, só visualizado;
 - turma sem ninguém a deliberar não tem reunião a abrir;
 - a elegibilidade continua calculada na hora, pelas notas. Se uma nota corrigida

@@ -280,10 +280,9 @@ describe('relational Council V3 lifecycle', () => {
       workspace: { session: { state: 'open' } },
     });
 
-    // Closing, reopening, the fields of the earlier version, a decision and the count of the earlier
-    // version: no command.
+    // Reopening (opening does it), the fields of the earlier version, a decision and the count of
+    // the earlier version: no command.
     for (const refused of [
-      request('close'),
       request('reopen'),
       request('open', { expectedVersion: 1 }),
       request('open', { idempotencyKey: 'open:synthetic:0001' }),
@@ -472,29 +471,51 @@ describe('relational Council V3 lifecycle', () => {
     expect(await resetCounter()).toBe(resetBefore);
   });
 
-  it('reads a meeting closed by the earlier version as open', async () => {
-    await pg.query(
-      'INSERT INTO gradebook.conselho_sessao (ano,turma_id,estado,atualizado_por) VALUES (2025,20,2,$1)',
-      [OTHER_ACTOR],
-    );
+  it('closes the meeting, records nothing while closed and opens it again at any time', async () => {
     const service = createRelationalCouncilV3(database, ACTOR);
-    const earlier = { year: 2025, classId: 20 };
-    expect(await service.execute(request('workspace', earlier))).toMatchObject({
+    // A meeting never opened is not closed.
+    expect(await service.execute(request('close', { classId: 11 }))).toEqual(INVALID);
+    expect((await sessionRows()).some((row) => row.turma_id === 11)).toBe(false);
+
+    const resetBefore = await resetCounter();
+    expect(await service.execute(request('close'))).toMatchObject({
       state: 'ready',
-      workspace: { session: { state: 'open' } },
+      operation: 'close',
+      workspace: { session: { state: 'closed' } },
     });
-    // Opening it answers the same and leaves the row as it was.
-    expect(await service.execute(request('open', earlier))).toMatchObject({
+    const closed = { ano: 2026, turma_id: 10, estado: 2, atualizado_por: ACTOR };
+    expect((await sessionRows()).find((row) => row.turma_id === 10)).toEqual(closed);
+    expect(await resetCounter()).toBe(resetBefore + 1);
+    expect(await service.execute(request('workspace'))).toMatchObject({
+      workspace: { session: { state: 'closed' } },
+    });
+    // Closed, nothing is recorded; closing again writes nothing.
+    expect(await service.execute(request('vote', { studentId: 1, approve: 1, reject: 0 }))).toEqual(
+      INVALID,
+    );
+    expect(await service.execute(request('reason', { studentId: 1, reason: 'absence' }))).toEqual(
+      INVALID,
+    );
+    expect(await service.execute(request('close'))).toMatchObject({
+      workspace: { session: { state: 'closed' } },
+    });
+    expect((await sessionRows()).find((row) => row.turma_id === 10)).toEqual(closed);
+    expect(await resetCounter()).toBe(resetBefore + 1);
+
+    // Opening it again, by anyone, lets the votes go on.
+    expect(
+      await createRelationalCouncilV3(database, OTHER_ACTOR).execute(request('open')),
+    ).toMatchObject({
       state: 'ready',
       operation: 'open',
       workspace: { session: { state: 'open' } },
     });
-    expect((await sessionRows()).find((row) => row.turma_id === 20)).toEqual({
-      ano: 2025,
-      turma_id: 20,
-      estado: 2,
+    expect((await sessionRows()).find((row) => row.turma_id === 10)).toEqual({
+      ...closed,
+      estado: 1,
       atualizado_por: OTHER_ACTOR,
     });
+    expect(await resetCounter()).toBe(resetBefore + 2);
   });
 
   it('answers every class of the year with its tally, from the class reading itself', async () => {
@@ -888,7 +909,7 @@ describe('relational Council V3 HTTP boundary', () => {
     expect(unknown.status).toBe(404);
     expect(await unknown.json()).toEqual({ contractVersion: 3, state: 'not-found' });
     for (const retired of [
-      request('close'),
+      request('reopen'),
       request('open', { expectedVersion: 1 }),
       { ...CLASSES, offset: 0, limit: 100 },
     ]) {

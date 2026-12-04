@@ -140,8 +140,9 @@ function ClassTallyV3({ tally }: Readonly<{ tally: RelationalCouncilTallyV3 | nu
  * place); measure the text if codes of very different widths come. */
 const LONG_CLASS_V3 = 2;
 
-/** The classes of the Conselho, each one its own button. A long code takes two places and, past
- * them, ends in an ellipsis, whole on hovering it and read aloud. */
+/** The classes of the Conselho, each one its own button; pressing the open one closes it and
+ * the page asks for a class again. A long code takes two places and, past them, ends in an
+ * ellipsis, whole on hovering it and read aloud. */
 function CouncilClassesV3({
   classes,
   selectedId,
@@ -151,7 +152,7 @@ function CouncilClassesV3({
   classes: readonly CouncilClassViewV3[];
   selectedId: number | null;
   disabled: boolean;
-  onSelect: (id: number) => void;
+  onSelect: (id: number | null) => void;
 }>) {
   return (
     <fieldset className="council-classes" aria-label="Turmas do Conselho">
@@ -165,9 +166,7 @@ function CouncilClassesV3({
           data-long={item.label.length > LONG_CLASS_V3 || undefined}
           title={item.label.length > LONG_CLASS_V3 ? item.label : undefined}
           disabled={disabled}
-          onClick={() => {
-            if (item.id !== selectedId) onSelect(item.id);
-          }}
+          onClick={() => onSelect(item.id === selectedId ? null : item.id)}
         >
           <span className="council-class__label">{item.label}</span>
           <ClassTallyV3 tally={item.tally} />
@@ -688,38 +687,52 @@ function CouncilStatusV3({
   );
 }
 
-/** The meeting of the class: not started, open, or concluded once every student it deliberates
- * on has a decision. It opens once and is never closed. */
+/** The meeting of the class: not started, open (concluded once every student it deliberates on
+ * has a decision) or closed. Closed, it can open again at any time to go on voting or change a
+ * vote. The button at the left, the state of the meeting at the right. */
 function CouncilSessionV3({
   workspace,
   busy,
   onOpen,
+  onClose,
 }: Readonly<{
   workspace: RelationalCouncilWorkspaceV3;
   busy: boolean;
   onOpen: () => void;
+  onClose: () => void;
 }>) {
-  const opened = workspace.session.state === 'open';
-  const concluded = opened && workspace.summary.pending === 0;
+  const session = workspace.session.state;
+  const concluded = session === 'open' && workspace.summary.pending === 0;
   let state = 'Ainda não iniciada';
   let color: 'default' | 'accent' | 'success' = 'default';
-  if (concluded) {
+  if (session === 'closed') state = 'Encerrada';
+  else if (concluded) {
     state = 'Concluída';
     color = 'success';
-  } else if (opened) {
+  } else if (session === 'open') {
     state = 'Aberta';
     color = 'accent';
   }
   return (
     <fieldset className="council-session" aria-label="Reunião da turma">
-      <Chip color={color} variant="soft">
-        <Chip.Label>{state}</Chip.Label>
-      </Chip>
-      {opened ? null : (
-        <Button variant="primary" className="ml-auto" isDisabled={busy} onPress={onOpen}>
-          Abrir reunião
+      {session === 'open' ? (
+        <Button variant="secondary" isDisabled={busy} onPress={onClose}>
+          Fechar reunião
+        </Button>
+      ) : (
+        <Button variant="primary" isDisabled={busy} onPress={onOpen}>
+          {session === 'closed' ? 'Reabrir reunião' : 'Abrir reunião'}
         </Button>
       )}
+      <Chip
+        color={color}
+        variant="soft"
+        className="council-session__state ml-auto"
+        // Open and still deciding: a pulse goes out of it, as in a live broadcast.
+        data-live={(session === 'open' && !concluded) || undefined}
+      >
+        <Chip.Label>{state}</Chip.Label>
+      </Chip>
     </fieldset>
   );
 }
@@ -730,11 +743,13 @@ function CouncilSummaryV3({
   votable,
   busy,
   onOpen,
+  onClose,
 }: Readonly<{
   workspace: RelationalCouncilWorkspaceV3;
   votable: number;
   busy: boolean;
   onOpen: () => void;
+  onClose: () => void;
 }>) {
   const { total, pending, decided } = workspace.summary;
   return (
@@ -755,7 +770,9 @@ function CouncilSummaryV3({
           tone="success"
         />
       </fieldset>
-      {votable ? <CouncilSessionV3 workspace={workspace} busy={busy} onOpen={onOpen} /> : null}
+      {votable ? (
+        <CouncilSessionV3 workspace={workspace} busy={busy} onOpen={onOpen} onClose={onClose} />
+      ) : null}
     </div>
   );
 }
@@ -945,6 +962,7 @@ export function RelationalCouncilPageV3() {
                   votable={votable.length}
                   busy={state.busy.command}
                   onOpen={() => void state.openSession()}
+                  onClose={() => void state.closeSession()}
                 />
                 <div className="council-queue">
                   <CouncilBoardV3
@@ -976,8 +994,12 @@ export function RelationalCouncilPageV3() {
           {!workspace && !state.busy.workspace && !state.busy.classes && !state.failure ? (
             <div className="grid min-h-64 place-items-center rounded-2xl border border-dashed border-separator bg-surface-secondary/40 p-8 text-center">
               <div>
-                <Scale className="mx-auto mb-3 text-muted" />
-                <strong className="text-sm">
+                <Scale
+                  size={72}
+                  strokeWidth={1.3}
+                  className="council-empty__scale mx-auto mb-4 text-muted"
+                />
+                <strong className="text-lg">
                   {state.classes.length
                     ? 'Escolha uma turma para abrir a pauta'
                     : 'Nenhuma turma com alunos para o Conselho'}

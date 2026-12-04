@@ -128,10 +128,11 @@ describe('relational Council V3 contract', () => {
       expect(accepts({ ...open, ...extra })).toBe(false);
   });
 
-  it('has no close, reopen or decision command, nor the count of the earlier version', () => {
-    for (const operation of ['close', 'reopen'])
-      expect(accepts({ ...open, operation })).toBe(false);
-    // Not even in the shape the earlier version accepted.
+  it('closes the meeting with the class scope only, and has no reopen or decision command', () => {
+    // Closed, the meeting opens again with the same command that opens it.
+    expect(accepts({ ...open, operation: 'close' })).toBe(true);
+    expect(accepts({ ...open, operation: 'reopen' })).toBe(false);
+    // Not in the shape the earlier version accepted.
     expect(
       accepts({
         ...open,
@@ -212,15 +213,14 @@ describe('relational Council V3 contract', () => {
     expect(answers({ ...classes, classes: many(limit + 1) })).toBe(false);
   });
 
-  it('answers a meeting that is either not opened or open, with nothing else about it', () => {
-    for (const state of ['not-opened', 'open'])
+  it('answers a meeting not opened, open or closed, with nothing else about it', () => {
+    for (const state of ['not-opened', 'open', 'closed'])
       expect(answers({ ...ready, workspace: { ...workspace, session: { state } } })).toBe(true);
-    expect(answers({ ...ready, operation: 'open' })).toBe(true);
-    expect(answers({ ...ready, workspace: { ...workspace, session: { state: 'closed' } } })).toBe(
+    for (const operation of ['open', 'close']) expect(answers({ ...ready, operation })).toBe(true);
+    expect(answers({ ...ready, workspace: { ...workspace, session: { state: 'reopened' } } })).toBe(
       false,
     );
-    for (const operation of ['close', 'reopen'])
-      expect(answers({ ...ready, operation })).toBe(false);
+    expect(answers({ ...ready, operation: 'reopen' })).toBe(false);
     for (const extra of [{ version: 1 }, { reviewReference: 'council-review:2026:1:1' }])
       expect(
         answers({ ...ready, workspace: { ...workspace, session: { state: 'open', ...extra } } }),
