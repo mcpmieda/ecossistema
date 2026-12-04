@@ -422,6 +422,12 @@ fieldset:where(
   animation-duration: 520ms;
 }
 
+/* The card on top stays over the piles, even over a pile that gets its first card: the browser
+   draws a name that only the new page has above all the others. */
+::view-transition-group(council-top) {
+  z-index: 1;
+}
+
 ::view-transition-old(council-top),
 ::view-transition-new(council-top) {
   transform-origin: 50% 100%;
