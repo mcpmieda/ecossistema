@@ -1262,10 +1262,12 @@ fieldset:where(
   }
 }
 
-/* The meeting open and still deciding: a ring goes out of its state and fades, like a live sign;
-   the state itself stays still. Only for whoever did not ask for less motion. */
+/* The state of the meeting, as tall as the button beside it. Open and still deciding, a ring goes
+   out of it and fades, like a live sign, while the state stays still; only for whoever did not ask
+   for less motion. */
 .council-session__state {
   position: relative;
+  align-self: stretch;
 }
 
 @media (prefers-reduced-motion: no-preference) {

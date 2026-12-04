@@ -430,8 +430,8 @@ export function useRelationalCouncilV3() {
     }
   }
 
-  /** A write on the class on screen: opening or closing its meeting, or a student's votes or reason. True
-   * once the class shows it. */
+  /** A write on the class on screen: opening or closing its meeting, or a student's votes or
+   * reason. True once the class shows it. */
   function write(command: CouncilCommandV3) {
     if (classId === null || year === null) return Promise.resolve(false);
     const target = classId;
