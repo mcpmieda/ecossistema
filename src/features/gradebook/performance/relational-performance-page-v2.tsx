@@ -118,6 +118,41 @@ function PeriodTabsV2({
   );
 }
 
+/** The classes again, in the bar that stays on screen as the grades go down: the same tabs as the
+ * period beside them, to change class without going back up. */
+function StickyClassTabsV2({
+  items,
+  selectedId,
+  onChange,
+}: {
+  readonly items: readonly { id: number; label: string }[];
+  readonly selectedId: number;
+  readonly onChange: (classId: number) => void;
+}) {
+  return (
+    <Tabs
+      className="performance-period-tabs performance-period-bar__classes"
+      selectedKey={String(selectedId)}
+      keyboardActivation="manual"
+      onSelectionChange={(key) => {
+        if (key !== String(selectedId) && items.some((item) => String(item.id) === key))
+          onChange(Number(key));
+      }}
+    >
+      <Tabs.ListContainer>
+        <Tabs.List aria-label="Turma">
+          {items.map((item) => (
+            <Tabs.Tab key={item.id} id={String(item.id)}>
+              {item.label}
+              <Tabs.Indicator />
+            </Tabs.Tab>
+          ))}
+        </Tabs.List>
+      </Tabs.ListContainer>
+    </Tabs>
+  );
+}
+
 /**
  * Once the element has scrolled out of sight under the shell's bars: how far below the top of what
  * scrolls those bars end, for something else to stick there. Null while it is in sight.
@@ -580,17 +615,16 @@ export function RelationalPerformancePageV2({
     notesBar,
     perspective === 'notes' && state.year !== null && state.filters.classId !== null,
   );
-  // There it stands where the header's own does: the same control, as if it had stayed on screen.
+  // There the period stands where the header's own does, as if it had stayed on screen (their
+  // right edges meet); the classes take the room at its left.
   const periodTabs = useRef<HTMLDivElement>(null);
   const alignPeriodBar = useCallback((bar: HTMLDivElement | null) => {
     if (!bar) return;
     const align = () => {
       const own = periodTabs.current?.querySelector('[role="tablist"]');
-      const copy = bar.querySelector('[role="tablist"]');
-      if (!own || !copy) return;
-      bar.style.paddingLeft = '0px';
-      const shift = own.getBoundingClientRect().left - copy.getBoundingClientRect().left;
-      bar.style.paddingLeft = `${Math.max(0, shift)}px`;
+      if (!own) return;
+      const shift = bar.getBoundingClientRect().right - own.getBoundingClientRect().right;
+      bar.style.paddingRight = `${Math.max(0, shift)}px`;
     };
     align();
     if (typeof ResizeObserver === 'undefined') return;
@@ -599,14 +633,15 @@ export function RelationalPerformancePageV2({
     observer.observe(bar);
     return () => observer.disconnect();
   }, []);
-  // Chosen there, the grades keep their height while the other period is read: the page stays put.
+  // Chosen there, the grades keep their height while the other period or class is read: the page
+  // stays put.
   const notesBlock = useRef<HTMLDivElement>(null);
   const hasGrades = state.analysis !== null;
-  const choosePeriodInPlace = useCallback(
-    (period: PerformancePeriodV2) => {
+  const selectInPlace = useCallback(
+    (change: { period: PerformancePeriodV2 } | { classId: number }) => {
       const block = notesBlock.current;
       if (block && hasGrades) block.style.minHeight = `${block.offsetHeight}px`;
-      void select({ period });
+      void select(change);
     },
     [select, hasGrades],
   );
@@ -717,7 +752,15 @@ export function RelationalPerformancePageV2({
                     className="performance-period-bar"
                     style={{ top: periodTop }}
                   >
-                    <PeriodTabsV2 period={state.filters.period} onChange={choosePeriodInPlace} />
+                    <StickyClassTabsV2
+                      items={state.classes?.classes ?? []}
+                      selectedId={state.filters.classId}
+                      onChange={(classId) => selectInPlace({ classId })}
+                    />
+                    <PeriodTabsV2
+                      period={state.filters.period}
+                      onChange={(period) => selectInPlace({ period })}
+                    />
                   </div>
                 ) : null}
                 <Tabs
