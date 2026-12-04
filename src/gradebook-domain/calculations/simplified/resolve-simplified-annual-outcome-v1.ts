@@ -79,14 +79,31 @@ function statusOutcomeV1(
 
 /**
  * A recorded Council decision counts only while the calculated result still sends the student to
- * the Council. When grades change afterwards (approved after a correction, or failing more
- * components than the limit), the old decision stops applying and the calculated result shows.
+ * the Council: eligible, or with a recovery still to be recorded, which the Council votes on too,
+ * unless an N/C or more failed components than the limit already settle the year. When grades
+ * change afterwards, the old decision stops applying and the calculated result shows.
  */
 export function effectiveCouncilDecisionV1<T>(
-  annual: Pick<SimplifiedAnnualOutcomeV1, 'councilEligibility'> | null,
+  annual: Pick<SimplifiedAnnualOutcomeV1, 'councilEligibility' | 'state'> | null,
   decision: T | null,
 ): T | null {
-  return annual?.councilEligibility === 'eligible' ? decision : null;
+  if (annual?.councilEligibility === 'eligible') return decision;
+  return annual?.state === 'recovery' && annual.councilEligibility !== 'not-eligible'
+    ? decision
+    : null;
+}
+
+/** What the Council recorded for a student, in two parts: a decision (1 approved, 2 rejected,
+ * 3 rejected for absence) or what the sheet left blank in the recoveries, which the calculation
+ * takes in (4 missed them: N/C, 5 failed by the school's rules: R/R). */
+export function councilRecordV1(code: number | null): {
+  readonly decision: 1 | 2 | 3 | null;
+  readonly missingRecovery: 'NC' | 'RR' | undefined;
+} {
+  if (code === 1 || code === 2 || code === 3) return { decision: code, missingRecovery: undefined };
+  if (code === 4) return { decision: null, missingRecovery: 'NC' };
+  if (code === 5) return { decision: null, missingRecovery: 'RR' };
+  return { decision: null, missingRecovery: undefined };
 }
 
 export function resolveSimplifiedAnnualOutcomeV1(
@@ -135,11 +152,15 @@ export function resolveSimplifiedAnnualOutcomeV1(
   }
 
   if (input.components.some((component) => component.classification === 'recovery-pending')) {
+    // No recovery still to come takes back an N/C or brings the failed components under the limit.
+    const settled =
+      input.components.some((component) => component.classification === 'failed-no-show') ||
+      failedComponentCount > input.maxCouncilComponents;
     return {
       ...base,
       state: 'recovery',
       visibleResult: 'EM RECUPERAÇÃO',
-      councilEligibility: 'not-applicable',
+      councilEligibility: settled ? 'not-eligible' : 'not-applicable',
       reasons: ['component:recovery-pending'],
     };
   }

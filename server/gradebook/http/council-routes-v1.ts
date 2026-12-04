@@ -47,20 +47,12 @@ async function councilSessionV1(
   }
 }
 
-/** The HTTP status of a V3 answer: ready, not found, invalid, unprocessable, unavailable or conflict. */
-function councilStatusV3(
-  state: RelationalCouncilResponseV3['state'],
-): 200 | 404 | 400 | 422 | 503 | 409 {
+/** The HTTP status of a V3 answer: ready, not found, invalid, unprocessable or unavailable. */
+function councilStatusV3(state: RelationalCouncilResponseV3['state']): 200 | 404 | 400 | 422 | 503 {
   if (state === 'ready') return 200;
   if (state === 'not-found') return 404;
   if (state === 'invalid-request') return 400;
-  if (
-    state === 'scope-too-large' ||
-    state === 'closure-blocked' ||
-    state === 'student-not-eligible'
-  )
-    return 422;
-  return state === 'unavailable' ? 503 : 409;
+  return state === 'scope-too-large' ? 422 : 503;
 }
 
 /** The relational Conselho (V3): only on PostgreSQL, and in production only once enabled. */
@@ -86,10 +78,8 @@ async function serveRelationalCouncilV3(
       env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
       session.oid,
     ).execute(parsed.data);
-    if (
-      response.state === 'ready' &&
-      ['open', 'decision', 'vote', 'close', 'reopen'].includes(response.operation)
-    )
+    // Votes and reasons change what the Portal and the other screens show; opening does not.
+    if (response.state === 'ready' && ['vote', 'reason'].includes(response.operation))
       afterCommit?.(session);
     return noStoreJsonV1(response, councilStatusV3(response.state));
   } catch {

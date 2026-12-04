@@ -33,40 +33,15 @@ async function seedYear(year: number, id: number) {
      INSERT INTO gradebook.nota VALUES ($2,$2,18000);
      INSERT INTO gradebook.fechamento (oferta_id,aluno_id,am1_fonte) VALUES ($2,$2,18000);
      INSERT INTO gradebook.conselho_anterior_historico VALUES ($2,false,true,$10,transaction_timestamp());
-     INSERT INTO gradebook.conselho_decisao VALUES ($2,1,'DECISAO SINTETICA',$10,transaction_timestamp());
-     INSERT INTO gradebook.conselho_decisao_historico VALUES ($2,2,1,'ANTERIOR','NOVA',$10,transaction_timestamp());
+     INSERT INTO gradebook.conselho_decisao (aluno_id,decisao,registrado_por) VALUES ($2,1,$10);
      INSERT INTO gradebook.fechamento_historico VALUES ($2,$2,$2,1,NULL,18000,0,1);
      INSERT INTO gradebook.vinculo_historico VALUES ($2,$2,1,NULL,1,NULL,NULL);
      INSERT INTO gradebook.importacao_diagnostico
        (id,ano,arquivo,hash,chave,nivel,codigo,aluno_numero,campo)
        VALUES ($2,$1,$8,decode(repeat($9,64),'hex'),$11,'warning','source-unavailable',1,'file');
-     INSERT INTO gradebook.conselho_sessao
-       (ano,turma_id,estado,versao,atualizado_por) VALUES ($1,$2,1,4,$10);
-     INSERT INTO gradebook.conselho_sessao_historico
-       (id,ano,turma_id,versao,evento,estado_novo,justificativa,alterado_por,chave_idempotencia)
-       VALUES ($2,$1,$2,1,1,1,'ABERTURA SINTETICA',$10,$12);
-     INSERT INTO gradebook.conselho_idempotencia
-       (chave,operacao,ano,turma_id,versao_anterior,versao_nova,justificativa,registrado_por)
-       VALUES ($13,1,$1,$2,0,1,'ABERTURA SINTETICA',$10);
+     INSERT INTO gradebook.conselho_sessao (ano,turma_id,estado,atualizado_por) VALUES ($1,$2,1,$10);
      INSERT INTO gradebook.conselho_votacao
-       (ano,turma_id,aluno_id,favoraveis,contrarios,versao,justificativa,registrado_por)
-       VALUES ($1,$2,$2,3,1,2,'VOTACAO SINTETICA',$10);
-     INSERT INTO gradebook.conselho_votacao_historico
-       (id,ano,turma_id,aluno_id,versao,favoraveis_novo,contrarios_novo,justificativa,
-        alterado_por,chave_idempotencia)
-       VALUES ($2,$1,$2,$2,2,3,1,'VOTACAO SINTETICA',$10,$14);
-     INSERT INTO gradebook.conselho_decisao_comando
-       (id,ano,turma_id,aluno_id,versao,decisao_nova,justificativa_nova,alterado_por,
-        chave_idempotencia)
-       VALUES ($2,$1,$2,$2,3,1,'DECISAO SINTETICA',$10,$15);
-     INSERT INTO gradebook.conselho_fechamento
-       (id,ano,turma_id,sequencia,versao,total,elegiveis,aprovados,reprovados,faltas,
-        nao_elegiveis,justificativa,fechado_por,chave_idempotencia)
-       VALUES ($2,$1,$2,1,4,1,1,1,0,0,0,'FECHAMENTO SINTETICO',$10,$16);
-     INSERT INTO gradebook.conselho_fechamento_item
-       (fechamento_id,aluno_id,elegivel,motivo_elegibilidade,decisao,favoraveis,contrarios)
-       VALUES ($2,$2,true,'ELEGIVEL',1,3,1);
-     UPDATE gradebook.conselho_sessao SET fechamento_atual_id=$2 WHERE ano=$1;`;
+       (ano,turma_id,aluno_id,favoraveis,contrarios,registrado_por) VALUES ($1,$2,$2,3,1,$10);`;
   const values: readonly (string | number)[] = [
     year,
     id,
@@ -79,11 +54,6 @@ async function seedYear(year: number, id: number) {
     hash,
     ACTOR,
     `achado-${id}`,
-    `council:open:${id}`,
-    `council:idempotence:${id}`,
-    `council:vote:${id}`,
-    `council:decision:${id}`,
-    `council:close:${id}`,
   ];
   for (let index = values.length - 1; index >= 0; index -= 1) {
     sql = sql.replaceAll(`$${String(index + 1)}`, sqlLiteral(values[index]!));
@@ -104,7 +74,10 @@ beforeAll(async () => {
     '0019_import_diagnostics_origin_v1.sql',
     '0021_vinculo_fora_da_relacao_v1.sql',
     '0022_drop_boletim_snapshot_v1.sql',
+    '0023_council_current_state_only_v1.sql',
     '0026_drop_import_diagnostic_treatment_v1.sql',
+    '0027_council_recovery_records_v1.sql',
+    '0028_council_unused_v1.sql',
   ]) {
     await pg.exec(readFileSync(`migrations/gradebook-simplified/${file}`, 'utf8'));
   }
@@ -291,7 +264,7 @@ describe('year reset V1 PostgreSQL service', () => {
 
     const current = await preview(2025);
     if (current.state !== 'ready' || current.operation !== 'preview') throw new Error('preview');
-    expect(current.counts.totalRows).toBeGreaterThan(25);
+    expect(current.counts.totalRows).toBeGreaterThan(18);
     const untouchedBefore = await preview(2026);
     const untouchedTechnicalBefore = await technicalState(2026);
     const result = await createYearResetServiceV1(database, ACTOR).execute({

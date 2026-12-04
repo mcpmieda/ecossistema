@@ -28,6 +28,7 @@ import {
   type SimplifiedInstrumentSlotV1,
 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import {
+  councilRecordV1,
   effectiveCouncilDecisionV1,
   resolveSimplifiedAnnualOutcomeV1,
 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1';
@@ -86,7 +87,15 @@ const bindingsSchema = z.array(
   }),
 );
 const minimumApprovalSchema = milli.positive();
-const councilDecisionSchema = z.union([z.null(), z.literal(1), z.literal(2), z.literal(3)]);
+// 1–3 are the Conselho's decisions; 4 and 5 what it recorded for recoveries the sheet left blank.
+const councilDecisionSchema = z.union([
+  z.null(),
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+  z.literal(4),
+  z.literal(5),
+]);
 const offersSchema = z.array(offerSchema).max(100);
 const accountIdSchema = z.uuid();
 type Mark = z.infer<typeof academicMarkSchemaV1>;
@@ -267,7 +276,9 @@ export class AcademicStudentReaderPostgresV1 {
     const minimum = minimumApprovalSchema.parse(row.minimum_approval);
     const names = assessmentNamesSchemaV1.parse(row.assessment_names ?? {});
     const maxCouncil = milli.parse(row.max_council_components);
-    const decision = councilDecisionSchema.parse(row.decision);
+    const { decision, missingRecovery } = councilRecordV1(
+      councilDecisionSchema.parse(row.decision),
+    );
     const offers = offersSchema
       .parse(row.offers)
       .sort(
@@ -305,6 +316,7 @@ export class AcademicStudentReaderPostgresV1 {
         terms,
         minimumApprovalMilli: minimum,
         recovery: { 1: recoveryValue(1), 2: recoveryValue(2), 3: recoveryValue(3) },
+        missingRecovery,
       });
       const periods: AcademicStudentV1['subjects'][number]['periods'] = ([1, 2, 3] as const).map(
         (term) => ({

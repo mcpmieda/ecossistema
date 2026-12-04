@@ -164,4 +164,54 @@ describe('simplified academic engine v1', () => {
     expect(outcome.classification).toBe('failed-repeat');
     expect(outcome.postRecoveryTotalMilli).toBe(100_000);
   });
+
+  it('takes a blank recovery the Conselho recorded as N/C or R/R only where it applies', () => {
+    const terms = [
+      completeTerm(1, 10_000),
+      completeTerm(2, 20_000),
+      completeTerm(3, 20_000),
+    ] as const;
+    // Terms 1 and 3 need a recovery; term 1's is in the sheet, term 3's is blank.
+    const recovery = { 1: 25_000, 2: null, 3: null } as const;
+    const missed = resolveSimplifiedComponentRecoveryV1({
+      terms,
+      recovery,
+      minimumApprovalMilli: 60_000,
+      missingRecovery: 'NC',
+    });
+    // The grade in the sheet stays; only the blank recovery that applies becomes N/C.
+    expect([1, 2, 3].map((term) => missed.recoveryTerms[term as 1 | 2 | 3].source)).toEqual([
+      25_000,
+      null,
+      'NC',
+    ]);
+    expect(missed.classification).toBe('failed-no-show');
+    const byRules = resolveSimplifiedComponentRecoveryV1({
+      terms,
+      recovery,
+      minimumApprovalMilli: 60_000,
+      missingRecovery: 'RR',
+    });
+    expect(byRules.recoveryTerms[2].source).toBeNull();
+    expect(byRules.recoveryTerms[3].source).toBe('RR');
+    expect(byRules.classification).toBe('failed-repeat');
+    // A component approved directly needs no recovery: the record changes nothing there.
+    expect(
+      resolveSimplifiedComponentRecoveryV1({
+        terms: [completeTerm(1, 20_000), completeTerm(2, 20_000), completeTerm(3, 20_000)],
+        recovery: { 1: null, 2: null, 3: null },
+        minimumApprovalMilli: 60_000,
+        missingRecovery: 'RR',
+      }).classification,
+    ).toBe('approved-direct');
+    // With every recovery that applies in the sheet, the record changes nothing either.
+    expect(
+      resolveSimplifiedComponentRecoveryV1({
+        terms,
+        recovery: { 1: 25_000, 2: null, 3: 25_000 },
+        minimumApprovalMilli: 60_000,
+        missingRecovery: 'NC',
+      }).classification,
+    ).toBe('approved-after-recovery');
+  });
 });

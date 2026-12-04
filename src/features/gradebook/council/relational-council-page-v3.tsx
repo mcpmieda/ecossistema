@@ -1,155 +1,179 @@
 import './council-v3.css';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { Alert, Button, Chip, Spinner } from '@heroui/react';
 import {
-  Alert,
-  Button,
-  Card,
-  Chip,
-  Label,
-  ListBox,
-  Select,
-  Spinner,
-  Surface,
-  Table,
-} from '@heroui/react';
-import {
-  Archive,
   Check,
   CheckCircle2,
-  CircleDot,
+  Circle,
+  CircleAlert,
   Clock3,
-  History,
-  LockKeyhole,
+  Eraser,
+  Minus,
+  Plus,
   RefreshCw,
-  RotateCcw,
   Scale,
-  ShieldCheck,
   Users,
-  Vote,
+  X,
 } from 'lucide-react';
 import {
-  RELATIONAL_COUNCIL_DECISIONS_V3,
+  relationalCouncilInformedV3,
+  relationalCouncilVotableV3,
   type RelationalCouncilFailureV3,
   type RelationalCouncilStudentV3,
+  type RelationalCouncilTallyV3,
   type RelationalCouncilWorkspaceV3,
 } from '../../../../shared/gradebook-contracts/council/relational-council-v3';
-import { gradeText } from '../performance/performance-display-v2';
+import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
+import '../../student-portal-admin/shared/student-avatar-v1.css';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
-import { useRelationalCouncilV3 } from './use-relational-council-v3';
+import {
+  useRelationalCouncilV3,
+  type CouncilClassViewV3,
+  type CouncilReasonV3,
+} from './use-relational-council-v3';
 
 const FAILURE: Record<RelationalCouncilFailureV3, string> = {
-  'invalid-request':
-    'A operação não pôde ser interpretada. Atualize a tela antes de tentar novamente.',
+  'invalid-request': 'A operação não pôde ser concluída. Atualize a tela e tente de novo.',
   'not-authorized': 'Sua sessão não possui autorização para operar o Conselho.',
-  'not-found': 'A turma ou o aluno não foi encontrado no contexto acadêmico atual.',
-  unavailable:
-    'O Conselho está temporariamente indisponível; nenhuma alteração parcial foi mantida.',
-  'scope-too-large': 'A turma excede o limite seguro desta leitura e não foi truncada.',
-  'version-conflict': 'Outra alteração foi salva antes desta. O estado atual foi recarregado.',
-  'idempotency-conflict': 'A chave desta ação já foi usada com outro conteúdo.',
-  'session-not-open': 'Abra a reunião antes de registrar deliberações.',
-  'session-already-open': 'A sessão já está aberta. Para corrigir um fechamento, use Reabrir.',
-  'session-closed': 'A sessão está fechada. Reabra-a com justificativa para editar.',
-  'closure-blocked': 'Ainda existem alunos elegíveis sem decisão explícita.',
-  'review-conflict': 'A revisão mudou. Confira a fila atual antes de fechar.',
-  'student-not-eligible': 'Este aluno não é elegível ao Conselho Final segundo o cálculo vigente.',
+  'not-found': 'A turma não foi encontrada neste ano letivo.',
+  unavailable: 'O Conselho está temporariamente indisponível. Tente de novo em instantes.',
+  'scope-too-large': 'Há turmas ou alunos demais para ler de uma vez.',
 };
-const RESULT_LABEL: Record<RelationalCouncilStudentV3['components'][number]['result'], string> = {
-  'in-progress': 'Em curso',
-  'approved-direct': 'Aprovado direto',
-  'recovery-pending': 'Recuperação pendente',
-  'approved-after-recovery': 'Aprovado pela recuperação',
-  'not-approved': 'Não aprovado',
-  'failed-no-show': 'N/C',
-  'failed-repeat': 'Reprovado (R/R)',
-  unavailable: 'Indisponível',
-};
-const RESULT_COLOR: Record<
-  RelationalCouncilStudentV3['components'][number]['result'],
-  'danger' | 'success' | 'default'
-> = {
-  'in-progress': 'default',
-  'approved-direct': 'success',
-  'recovery-pending': 'default',
-  'approved-after-recovery': 'success',
-  'not-approved': 'danger',
-  'failed-no-show': 'danger',
-  'failed-repeat': 'danger',
-  unavailable: 'default',
-};
-type SessionStateV3 = RelationalCouncilWorkspaceV3['session']['state'];
-const SESSION_COLOR: Record<SessionStateV3, 'success' | 'warning' | 'default'> = {
-  open: 'success',
-  closed: 'warning',
-  'not-opened': 'default',
-};
-const SESSION_LABEL: Record<SessionStateV3, string> = {
-  open: 'Sessão aberta',
-  closed: 'Sessão fechada',
-  'not-opened': 'Ainda não iniciada',
-};
-type SessionActionV3 = 'open' | 'close' | 'reopen';
-const SESSION_DONE: Record<SessionActionV3, string> = {
-  open: 'Reunião aberta.',
-  reopen: 'Reunião reaberta; o snapshot anterior foi preservado.',
-  close: 'Reunião fechada com novo snapshot imutável.',
-};
-const TIMELINE_LABEL = {
-  opened: 'Reunião aberta',
-  'decision-recorded': 'Decisão registrada',
-  'vote-recorded': 'Contagem registrada',
-  closed: 'Reunião fechada',
-  reopened: 'Reunião reaberta',
+type CouncilComponentV3 = RelationalCouncilStudentV3['components'][number];
+type CouncilGradeV3 = CouncilComponentV3['annual'];
+/** What the Conselho decided, in the words of the card and of the queue. */
+const SITUATION_V3 = {
+  1: ['Aprovado pelo Conselho', 'success'],
+  2: ['Reprovado pelo Conselho', 'danger'],
+  3: ['Reprovado por falta', 'danger'],
 } as const;
+/** What the card and the queue say of a student out of the ordinary: the one shown only for
+ * information (N/C or R/R in the sheet) and the one voted on with a recovery still to be
+ * recorded. `reason`, when there is one, goes in small words under the seal of the year's end. */
+const NOTICE_V3 = {
+  'failed-no-show': {
+    situation: 'Reprovado',
+    tone: 'danger',
+    reason: 'Não compareceu',
+    queue: 'Não compareceu à recuperação',
+  },
+  'failed-repeat': {
+    situation: 'Reprovado',
+    tone: 'danger',
+    reason: 'Pelo regimento',
+    queue: 'Reprovado pelo regimento',
+  },
+  'recovery-pending': {
+    situation: 'Recuperação pendente',
+    tone: 'warning',
+    reason: null,
+    queue: 'Recuperação ainda não lançada',
+  },
+} as const;
+const noticeV3 = (student: RelationalCouncilStudentV3) =>
+  student.eligibility.code in NOTICE_V3
+    ? NOTICE_V3[student.eligibility.code as keyof typeof NOTICE_V3]
+    : null;
+/** The components whose column is tinted: not passed, or with the recovery still to come. */
+const FAILED_RESULTS_V3: ReadonlySet<CouncilComponentV3['result']> = new Set([
+  'not-approved',
+  'failed-no-show',
+  'failed-repeat',
+  'recovery-pending',
+]);
+/** The report card always shows the decimal, as the school's does: 18,0. */
+const REPORT_MARK_V3 = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 3,
+});
+const TERM_LABELS_V3 = ['1º tri.', '2º tri.', '3º tri.'] as const;
 
-function CouncilClassSelect({
-  value,
-  disabled,
-  classes,
-  onChange,
-}: {
-  readonly value: number | null;
-  readonly disabled: boolean;
-  readonly classes: readonly {
-    readonly id: number;
-    readonly label: string;
-    readonly name: string;
-  }[];
-  readonly onChange: (value: number | null) => void;
-}) {
+/** One or many, in words: the counts are read aloud and label the summary. */
+const countedV3 = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
+
+const TALLY_KINDS = [
+  ['approved', 'aprovado', 'aprovados'],
+  ['rejected', 'reprovado', 'reprovados'],
+  ['pending', 'pendente', 'pendentes'],
+] as const;
+
+/** Where the class stands, inside its button, with no words: how many are still to decide, or a
+ * check once none is. Read aloud, every count. The mark differs in shape, so the colour is never
+ * the only difference. */
+function ClassTallyV3({ tally }: Readonly<{ tally: RelationalCouncilTallyV3 | null }>) {
+  if (tally === null)
+    return (
+      <span
+        className="council-tally"
+        data-unavailable
+        role="img"
+        aria-label="Contagem indisponível"
+      >
+        <CircleAlert size={12} />
+      </span>
+    );
+  const shown = TALLY_KINDS.filter(([kind]) => tally[kind] > 0);
+  // A class here only for the students it takes notice of has nothing to count.
+  if (!shown.length) return null;
   return (
-    <Select
-      selectedKey={value === null ? 'none' : String(value)}
-      isDisabled={disabled}
-      onSelectionChange={(key) => {
-        if (key !== null) onChange(key === 'none' ? null : Number(key));
-      }}
+    <span
+      className="council-tally"
+      data-done={tally.pending === 0 || undefined}
+      role="img"
+      aria-label={shown.map(([kind, one, many]) => countedV3(tally[kind], one, many)).join(', ')}
     >
-      <Label className="mb-1.5 block text-xs font-medium text-muted">Turma do Conselho</Label>
-      <Select.Trigger className="min-h-11 w-full">
-        <Select.Value />
-        <Select.Indicator />
-      </Select.Trigger>
-      <Select.Popover>
-        <ListBox>
-          <ListBox.Item id="none" textValue="Selecione a turma">
-            Selecione a turma
-            <ListBox.ItemIndicator />
-          </ListBox.Item>
-          {classes.map((item) => (
-            <ListBox.Item
-              key={item.id}
-              id={String(item.id)}
-              textValue={`${item.label} — ${item.name}`}
-            >
-              <span className="font-medium">{item.label}</span>
-              <span className="ml-2 text-xs text-muted">{item.name}</span>
-              <ListBox.ItemIndicator />
-            </ListBox.Item>
-          ))}
-        </ListBox>
-      </Select.Popover>
-    </Select>
+      {tally.pending ? (
+        <>
+          <Circle size={6} fill="currentColor" aria-hidden="true" />
+          {tally.pending}
+        </>
+      ) : (
+        <Check size={12} strokeWidth={3.5} aria-hidden="true" />
+      )}
+    </span>
+  );
+}
+
+/** shortcut: the length of a class's code stands for its width (up to two characters fit one
+ * place); measure the text if codes of very different widths come. */
+const LONG_CLASS_V3 = 2;
+
+/** The classes of the Conselho, each one its own button. A long code takes two places and, past
+ * them, ends in an ellipsis, whole on hovering it and read aloud. */
+function CouncilClassesV3({
+  classes,
+  selectedId,
+  disabled,
+  onSelect,
+}: Readonly<{
+  classes: readonly CouncilClassViewV3[];
+  selectedId: number | null;
+  disabled: boolean;
+  onSelect: (id: number) => void;
+}>) {
+  return (
+    <fieldset className="council-classes" aria-label="Turmas do Conselho">
+      {classes.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className="council-class"
+          data-selected={item.id === selectedId || undefined}
+          aria-pressed={item.id === selectedId}
+          data-long={item.label.length > LONG_CLASS_V3 || undefined}
+          title={item.label.length > LONG_CLASS_V3 ? item.label : undefined}
+          disabled={disabled}
+          onClick={() => {
+            if (item.id !== selectedId) onSelect(item.id);
+          }}
+        >
+          <span className="council-class__label">{item.label}</span>
+          <ClassTallyV3 tally={item.tally} />
+        </button>
+      ))}
+    </fieldset>
   );
 }
 
@@ -159,10 +183,10 @@ function Metric({
   value,
   tone = 'accent',
 }: {
-  readonly icon: React.ReactNode;
+  readonly icon: ReactNode;
   readonly label: string;
   readonly value: number;
-  readonly tone?: 'accent' | 'success' | 'warning' | 'danger';
+  readonly tone?: 'accent' | 'success' | 'warning';
 }) {
   return (
     <div className={`council-kpi council-kpi--${tone}`}>
@@ -177,475 +201,477 @@ function Metric({
 
 function QueueCard({
   student,
+  year,
   selected,
   onSelect,
 }: {
   readonly student: RelationalCouncilStudentV3;
+  readonly year: number;
   readonly selected: boolean;
   readonly onSelect: () => void;
 }) {
+  const kind = queueKindV3(student);
+  let mark = <Clock3 size={17} className="text-warning" aria-label="A deliberar" />;
+  if (kind === 'informed')
+    mark = <CircleAlert size={17} className="text-muted" aria-hidden="true" />;
+  else if (kind === 'decided')
+    mark = <CheckCircle2 size={17} className="text-success" aria-label="Decidido" />;
+  const { situation, queue } = situationV3(student);
   return (
     <button
       type="button"
       className="council-queue-card"
       data-selected={selected || undefined}
+      data-outcome={outcomeV3(student)}
       onClick={onSelect}
       aria-pressed={selected}
     >
-      <span className="council-queue-card__number">{student.number}</span>
+      <LinkedStudentPhotoAvatarV1
+        decorative
+        size="sm"
+        loading="lazy"
+        className="pa-student-avatar council-queue-card__photo"
+        fallbackTone={student.id % 6}
+        subject={{ source: 'gradebook', academicYear: year, studentIds: [student.id] }}
+      />
       <span className="min-w-0">
-        <strong className="block truncate text-sm">{student.name}</strong>
-        <span className="block truncate text-xs text-muted">
-          {student.decision?.label ??
-            `${student.eligibility.failedComponentCount} componente(s) abaixo`}
+        <strong className="line-clamp-2 break-words text-sm">{student.name}</strong>
+        <span className="council-queue-card__detail block truncate text-xs text-muted">
+          {queue ??
+            (kind === 'decided'
+              ? situation
+              : `${countedV3(student.eligibility.failedComponentCount, 'componente', 'componentes')} abaixo`)}
         </span>
       </span>
-      {student.decision ? (
-        <CheckCircle2 size={17} className="text-success" aria-label="Decidido" />
-      ) : (
-        <Clock3 size={17} className="text-warning" aria-label="A deliberar" />
-      )}
+      {mark}
     </button>
   );
 }
 
-function Grade({ value, state }: { readonly value: number | null; readonly state: string }) {
-  let label;
-  if (state === 'no-show') {
-    label = 'N/C';
-  } else if (state === 'repeat-failure') {
-    label = 'R/R';
-  } else if (state === 'recovery-pending') {
-    label = 'REC';
-  } else {
-    label = gradeText(value);
-  }
-  let tone = '';
-  if (state === 'no-show' || state === 'repeat-failure') tone = 'text-danger';
-  else if (value === null) tone = 'text-muted';
-  return <span className={`font-semibold tabular-nums ${tone}`}>{label}</span>;
+/** A mark of the report card: its value, N/C or R/R, and nothing where there is no mark to show. */
+function reportMarkV3(grade: CouncilGradeV3): string {
+  if (grade.state === 'no-show') return 'N/C';
+  if (grade.state === 'repeat-failure') return 'R/R';
+  return grade.valueMilli === null ? '' : REPORT_MARK_V3.format(grade.valueMilli / 1000);
 }
+/** The year's total of a component: with the recovery once it is complete; until then, and
+ * when the student did not take it, the total of the marks as they are. */
+const finalGradeV3 = (component: CouncilComponentV3): CouncilGradeV3 =>
+  component.recovery.state === 'complete' ? component.recovery : component.annual;
 
-/** A recorded vote count as the field shows it; empty when no count was recorded. */
-const voteCountTextV3 = (student: RelationalCouncilStudentV3, side: 'favoraveis' | 'contrarios') =>
-  student.vote ? String(student.vote[side]) : '';
-
-/** The recorded decision code as the field shows it; empty when nothing was decided yet. */
-const decisionCodeTextV3 = (student: RelationalCouncilStudentV3) =>
-  student.decision ? String(student.decision.code) : '';
-
-/** The recorded decision and count as comparable text, to tell a real change from a reread. */
-const recordedDecisionKeyV3 = (student: RelationalCouncilStudentV3) =>
-  JSON.stringify([decisionCodeTextV3(student), student.decision?.justification ?? '']);
-const recordedVoteKeyV3 = (student: RelationalCouncilStudentV3) =>
-  JSON.stringify([
-    voteCountTextV3(student, 'favoraveis'),
-    voteCountTextV3(student, 'contrarios'),
-    student.vote?.justification ?? '',
-  ]);
-
-/** Both counts as whole numbers, and who was present (their sum) once both are given. */
-function voteNumbersV3(favoraveis: string, contrarios: string) {
-  const favorableNumber = /^\d+$/u.test(favoraveis) ? Number(favoraveis) : null;
-  const contraryNumber = /^\d+$/u.test(contrarios) ? Number(contrarios) : null;
-  const present =
-    favorableNumber !== null && contraryNumber !== null ? favorableNumber + contraryNumber : null;
-  return { favorableNumber, contraryNumber, present };
-}
-
-/**
- * One section (decision or vote) after its record was read again. A draft is what differs from
- * both the record it started from and the record now: it is kept when the record changed under it
- * (someone else wrote), otherwise the section shows the new record. A section whose record did
- * not change keeps its draft, and so its dirty mark.
- */
-export function reconcileDraftV3(
-  recordedBefore: string,
-  recordedNow: string,
-  draft: string,
-): { readonly reset: boolean; readonly kept: boolean; readonly dirty: boolean } {
-  const changed = recordedBefore !== recordedNow;
-  const kept = changed && draft !== recordedBefore && draft !== recordedNow;
-  return { reset: changed && !kept, kept, dirty: kept || (!changed && draft !== recordedNow) };
-}
-
-/** What the panel shows when someone else changed this student while a draft was open. */
-function changedElsewhereTextV3(student: RelationalCouncilStudentV3): string {
-  const decision = student.decision
-    ? `${RELATIONAL_COUNCIL_DECISIONS_V3[student.decision.code]} (${student.decision.justification})`
-    : 'sem decisão';
-  const vote = student.vote
-    ? ` · contagem ${student.vote.favoraveis} × ${student.vote.contrarios}`
-    : '';
-  return `O que você digitou foi mantido e não foi gravado. Registro atual: ${decision}${vote}. Confira antes de gravar de novo.`;
-}
-
-function StudentPanel({
-  student,
-  sessionOpen,
-  busy,
-  onCommand,
-  onMessage,
-  onDirtyChange,
+/** One mark of the report card, on its own background: at or above the minimum, or below it. */
+function ReportCellV3({
+  grade,
+  failed,
 }: {
-  readonly student: RelationalCouncilStudentV3;
-  readonly sessionOpen: boolean;
-  readonly busy: boolean;
-  readonly onCommand: ReturnType<typeof useRelationalCouncilV3>['command'];
-  readonly onMessage: (message: string) => void;
-  readonly onDirtyChange: (dirty: boolean) => void;
+  readonly grade: CouncilGradeV3;
+  readonly failed: true | undefined;
 }) {
-  // No decision yet starts empty: the deliberation is chosen, never preselected.
-  const [decision, setDecision] = useState(decisionCodeTextV3(student));
-  const [decisionReason, setDecisionReason] = useState(student.decision?.justification ?? '');
-  const [favoraveis, setFavoraveis] = useState(voteCountTextV3(student, 'favoraveis'));
-  const [contrarios, setContrarios] = useState(voteCountTextV3(student, 'contrarios'));
-  const [voteReason, setVoteReason] = useState(student.vote?.justification ?? '');
-  // A reread brings new objects with the same content; only a real change replaces what is typed.
-  // When someone else changed this student while a draft was open, the draft is kept and a warning
-  // shows what is recorded now. The panel is keyed by student, so the id never changes here.
-  const recordedDecision = recordedDecisionKeyV3(student);
-  const recordedVote = recordedVoteKeyV3(student);
-  const recordedBefore = useRef({ decision: recordedDecision, vote: recordedVote });
-  const [changedElsewhere, setChangedElsewhere] = useState(false);
-  useEffect(() => {
-    const before = recordedBefore.current;
-    recordedBefore.current = { decision: recordedDecision, vote: recordedVote };
-    const decisionSection = reconcileDraftV3(
-      before.decision,
-      recordedDecision,
-      JSON.stringify([decision, decisionReason.trim()]),
+  // A recovery the student owes and the sheet has not brought yet: a mark of its own, no number.
+  if (grade.state === 'recovery-pending')
+    return (
+      <td data-failed={failed}>
+        <span data-level="pending" role="img" aria-label="Recuperação ainda não lançada">
+          <Clock3 size={12} strokeWidth={2.6} />
+        </span>
+      </td>
     );
-    const voteSection = reconcileDraftV3(
-      before.vote,
-      recordedVote,
-      JSON.stringify([favoraveis, contrarios, voteReason.trim()]),
-    );
-    if (decisionSection.reset) {
-      setDecision(decisionCodeTextV3(student));
-      setDecisionReason(student.decision?.justification ?? '');
-    }
-    if (voteSection.reset) {
-      setFavoraveis(voteCountTextV3(student, 'favoraveis'));
-      setContrarios(voteCountTextV3(student, 'contrarios'));
-      setVoteReason(student.vote?.justification ?? '');
-    }
-    setChangedElsewhere(decisionSection.kept || voteSection.kept);
-    onDirtyChange(decisionSection.dirty || voteSection.dirty);
-  }, [recordedDecision, recordedVote, onDirtyChange]);
-  const { favorableNumber, contraryNumber, present } = voteNumbersV3(favoraveis, contrarios);
+  const mark = reportMarkV3(grade);
   return (
-    <div className="grid min-w-0 gap-4">
-      <Card className="overflow-hidden">
-        <Card.Header className="flex flex-col items-start gap-3 border-b border-separator sm:flex-row sm:items-center">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-accent-soft font-bold text-accent">
-            {student.number}
-          </span>
-          <div className="min-w-0">
-            <Card.Title className="break-words text-xl">{student.name}</Card.Title>
-            <Card.Description>{student.statusLabel}</Card.Description>
-          </div>
-          <Chip
-            className="sm:ml-auto"
-            color={student.eligibility.eligible ? 'success' : 'default'}
-            variant="soft"
-          >
-            <Chip.Label>{student.eligibility.eligible ? 'Elegível' : 'Não elegível'}</Chip.Label>
-          </Chip>
-        </Card.Header>
-        <Card.Content className="grid gap-4 pt-4">
-          {changedElsewhere ? (
-            <Alert status="warning">
-              <Alert.Indicator />
-              <Alert.Content>
-                <Alert.Title>Outra pessoa alterou este aluno</Alert.Title>
-                <Alert.Description>{changedElsewhereTextV3(student)}</Alert.Description>
-              </Alert.Content>
-            </Alert>
+    <td data-failed={failed}>
+      {mark ? (
+        <span data-level={grade.level}>
+          {mark}
+          {/* N/C and R/R say it themselves; only a number needs the words. */}
+          {grade.level === 'below' &&
+          grade.state !== 'no-show' &&
+          grade.state !== 'repeat-failure' ? (
+            <span className="sr-only"> (abaixo do mínimo)</span>
           ) : null}
-          <Alert status={student.eligibility.eligible ? 'success' : 'default'}>
-            <Alert.Indicator />
-            <Alert.Content>
-              <Alert.Title>{student.eligibility.label}</Alert.Title>
-              <Alert.Description>
-                {student.calculatedResult ??
-                  'O resultado calculado ainda não emite decisão humana.'}
-              </Alert.Description>
-            </Alert.Content>
-          </Alert>
-          <Table>
-            <Table.ScrollContainer className="max-w-full overflow-x-auto">
-              <Table.Content
-                aria-label={`Resultado anual de ${student.name}`}
-                className="min-w-[760px]"
-              >
-                <Table.Header>
-                  <Table.Column id="subject" isRowHeader>
-                    Componente
-                  </Table.Column>
-                  <Table.Column id="t1">1º tri.</Table.Column>
-                  <Table.Column id="t2">2º tri.</Table.Column>
-                  <Table.Column id="t3">3º tri.</Table.Column>
-                  <Table.Column id="rec">REC</Table.Column>
-                  <Table.Column id="result">Resultado</Table.Column>
-                </Table.Header>
-                <Table.Body
-                  items={student.components}
-                  renderEmptyState={() => 'Nenhum componente disponível.'}
-                >
-                  {(component) => (
-                    <Table.Row id={component.offerId}>
-                      <Table.Cell>
-                        <span className="font-medium">
-                          {component.subject.abbreviation ?? component.subject.label}
-                        </span>
-                        <span className="ml-2 text-xs text-muted">{component.subject.label}</span>
-                      </Table.Cell>
-                      {component.terms.map((term, index) => (
-                        <Table.Cell key={index /* NOSONAR fixed T1-T3 tuple */}>
-                          <Grade value={term.valueMilli} state={term.state} />
-                        </Table.Cell>
-                      ))}
-                      <Table.Cell>
-                        <Grade
-                          value={component.recovery.valueMilli}
-                          state={component.recovery.state}
-                        />
-                      </Table.Cell>
-                      <Table.Cell>
-                        <Chip size="sm" variant="soft" color={RESULT_COLOR[component.result]}>
-                          <Chip.Label>{RESULT_LABEL[component.result]}</Chip.Label>
-                        </Chip>
-                      </Table.Cell>
-                    </Table.Row>
-                  )}
-                </Table.Body>
-              </Table.Content>
-            </Table.ScrollContainer>
-          </Table>
-        </Card.Content>
-      </Card>
+        </span>
+      ) : null}
+    </td>
+  );
+}
 
-      {student.eligibility.eligible ? (
-        <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-          <Card>
-            <Card.Header>
-              <div>
-                <Card.Title>Decisão humana</Card.Title>
-                <Card.Description>
-                  O sistema registra a deliberação; não a infere pelas notas ou pelos votos.
-                </Card.Description>
-              </div>
-            </Card.Header>
-            <Card.Content className="grid gap-3">
-              <Select
-                selectedKey={decision || null}
-                placeholder="Escolha a situação"
-                isDisabled={!sessionOpen || busy}
-                onSelectionChange={(key) => {
-                  if (key !== null) {
-                    onDirtyChange(true);
-                    setDecision(String(key));
-                  }
-                }}
-              >
-                <Label className="text-xs font-medium text-muted">Situação após o Conselho</Label>
-                <Select.Trigger>
-                  <Select.Value />
-                  <Select.Indicator />
-                </Select.Trigger>
-                <Select.Popover>
-                  <ListBox>
-                    {Object.entries(RELATIONAL_COUNCIL_DECISIONS_V3).map(([code, label]) => (
-                      <ListBox.Item key={code} id={code} textValue={label}>
-                        {label}
-                        <ListBox.ItemIndicator />
-                      </ListBox.Item>
-                    ))}
-                  </ListBox>
-                </Select.Popover>
-              </Select>
-              <div>
-                <Label
-                  htmlFor={`decision-reason-${student.id}`}
-                  className="mb-1.5 block text-xs font-medium text-muted"
-                >
-                  Justificativa da decisão
-                </Label>
-                <textarea
-                  id={`decision-reason-${student.id}`}
-                  value={decisionReason}
-                  onChange={(event) => {
-                    onDirtyChange(true);
-                    setDecisionReason(event.currentTarget.value);
-                  }}
-                  disabled={!sessionOpen || busy}
-                  rows={3}
-                  className="council-textarea"
+/** The student's year as the school's report card lays it out: a column for each component, a
+ * row for each term's mark and REC, and the year's total. The column of a component the student
+ * did not pass, or whose recovery is still to come, is tinted. */
+function StudentReportV3({ student }: { readonly student: RelationalCouncilStudentV3 }) {
+  const failed = (component: CouncilComponentV3) =>
+    FAILED_RESULTS_V3.has(component.result) || undefined;
+  return (
+    <div className="council-report__scroll">
+      <table className="council-report" aria-label={`Notas do ano de ${student.name}`}>
+        {/* The two label columns have their own widths: the second one stays beside the first
+            when a narrow screen slides the components. */}
+        <colgroup>
+          <col />
+          <col />
+        </colgroup>
+        <thead>
+          <tr>
+            <td colSpan={2} />
+            {student.components.map((component) => (
+              <th key={component.offerId} scope="col" data-failed={failed(component)}>
+                <span>{component.subject}</span>
+                {failed(component) ? (
+                  <span className="sr-only">
+                    {component.result === 'recovery-pending'
+                      ? ' (recuperação pendente)'
+                      : ' (não aprovado)'}
+                  </span>
+                ) : null}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        {TERM_LABELS_V3.map((label, term) => (
+          <tbody key={label}>
+            <tr>
+              <th scope="rowgroup" rowSpan={2}>
+                {label}
+              </th>
+              <th scope="row">Nota</th>
+              {student.components.map((component) => (
+                <ReportCellV3
+                  key={component.offerId}
+                  grade={component.terms[term]!}
+                  failed={failed(component)}
                 />
-              </div>
-              <Button
-                variant="primary"
-                isDisabled={
-                  !sessionOpen || busy || decision === '' || decisionReason.trim().length < 3
-                }
-                onPress={async () => {
-                  const response = await onCommand({
-                    operation: 'decision',
-                    studentId: student.id,
-                    decision: Number(decision) as 1 | 2 | 3,
-                    justification: decisionReason.trim(),
-                  });
-                  if (response?.state === 'ready') {
-                    onDirtyChange(false);
-                    onMessage('Decisão humana registrada com histórico.');
-                  }
-                }}
-              >
-                <ShieldCheck size={17} />
-                {student.decision ? 'Atualizar decisão' : 'Registrar decisão'}
-              </Button>
-            </Card.Content>
-          </Card>
-          <Card>
-            <Card.Header>
-              <div>
-                <Card.Title>Contagem opcional</Card.Title>
-                <Card.Description>
-                  Somente votos favoráveis e contrários. Presentes é calculado pela soma.
-                </Card.Description>
-              </div>
-            </Card.Header>
-            <Card.Content className="grid gap-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label
-                    htmlFor={`votes-for-${student.id}`}
-                    className="text-xs font-medium text-muted"
-                  >
-                    Favoráveis
-                  </Label>
-                  <input
-                    id={`votes-for-${student.id}`}
-                    inputMode="numeric"
-                    value={favoraveis}
-                    onChange={(event) => {
-                      onDirtyChange(true);
-                      setFavoraveis(event.currentTarget.value);
-                    }}
-                    disabled={!sessionOpen || busy}
-                    className="council-number-input"
-                  />
-                </div>
-                <div>
-                  <Label
-                    htmlFor={`votes-against-${student.id}`}
-                    className="text-xs font-medium text-muted"
-                  >
-                    Contrários
-                  </Label>
-                  <input
-                    id={`votes-against-${student.id}`}
-                    inputMode="numeric"
-                    value={contrarios}
-                    onChange={(event) => {
-                      onDirtyChange(true);
-                      setContrarios(event.currentTarget.value);
-                    }}
-                    disabled={!sessionOpen || busy}
-                    className="council-number-input"
-                  />
-                </div>
-              </div>
-              <PresentCountV3
-                present={present}
-                tie={present !== null && favorableNumber === contraryNumber}
+              ))}
+            </tr>
+            <tr data-rec>
+              <th scope="row">REC</th>
+              {student.components.map((component) => (
+                <ReportCellV3
+                  key={component.offerId}
+                  grade={component.termRecoveries[term]!}
+                  failed={failed(component)}
+                />
+              ))}
+            </tr>
+          </tbody>
+        ))}
+        <tfoot>
+          <tr>
+            <th scope="row" colSpan={2}>
+              Nota final
+            </th>
+            {student.components.map((component) => (
+              <ReportCellV3
+                key={component.offerId}
+                grade={finalGradeV3(component)}
+                failed={failed(component)}
               />
-              <div>
-                <Label
-                  htmlFor={`vote-reason-${student.id}`}
-                  className="mb-1.5 block text-xs font-medium text-muted"
-                >
-                  Justificativa do registro
-                </Label>
-                <textarea
-                  id={`vote-reason-${student.id}`}
-                  value={voteReason}
-                  onChange={(event) => {
-                    onDirtyChange(true);
-                    setVoteReason(event.currentTarget.value);
-                  }}
-                  disabled={!sessionOpen || busy}
-                  rows={3}
-                  className="council-textarea"
-                />
-              </div>
-              <Button
-                variant="secondary"
-                isDisabled={
-                  !sessionOpen || busy || present === null || voteReason.trim().length < 3
-                }
-                onPress={async () => {
-                  if (favorableNumber === null || contraryNumber === null) return;
-                  const response = await onCommand({
-                    operation: 'vote',
-                    studentId: student.id,
-                    favoraveis: favorableNumber,
-                    contrarios: contraryNumber,
-                    justification: voteReason.trim(),
-                  });
-                  if (response?.state === 'ready') {
-                    onDirtyChange(false);
-                    onMessage('Contagem registrada; nenhuma decisão foi criada automaticamente.');
-                  }
-                }}
-              >
-                <Vote size={17} />
-                {student.vote ? 'Atualizar contagem' : 'Registrar contagem'}
-              </Button>
-            </Card.Content>
-          </Card>
+            ))}
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}
+
+/** Where a student stands in the queue. A student the sheet already fails is there only for
+ * information, whatever was once decided about it. */
+function queueKindV3(student: RelationalCouncilStudentV3) {
+  if (relationalCouncilInformedV3(student)) return 'informed';
+  return student.decision ? 'decided' : 'pending';
+}
+
+/** The year's end of a student, its tone, why (under the seal) and what the queue says of it:
+ * not approved until the Conselho says otherwise. */
+function situationV3(student: RelationalCouncilStudentV3): {
+  readonly situation: string;
+  readonly tone: 'success' | 'danger' | 'warning';
+  readonly reason: string | null;
+  readonly queue: string | null;
+} {
+  const code = student.decision?.code;
+  if ((code === 1 || code === 2 || code === 3) && queueKindV3(student) === 'decided') {
+    const [situation, tone] = SITUATION_V3[code];
+    return { situation, tone, reason: null, queue: null };
+  }
+  return noticeV3(student) ?? { situation: 'Reprovado', tone: 'danger', reason: null, queue: null };
+}
+
+/** What the Conselho recorded, for the colour of the card and of its line in the queue: green when
+ * approved, red when rejected; none while nothing is recorded. */
+function outcomeV3(student: RelationalCouncilStudentV3): 'approved' | 'rejected' | undefined {
+  const code = student.decision?.code;
+  if (code === undefined) return undefined;
+  return code === 1 ? 'approved' : 'rejected';
+}
+
+/** The reasons the Conselho records in place of votes: absence for a student it deliberates on,
+ * and, for a recovery the sheet left blank, missed (N/C) or failed by the school's rules (R/R). */
+const REASONS_V3 = [
+  ['absence', 'Reprovado por falta', 3],
+  ['no-show', 'Reprovado por não comparecimento', 4],
+  ['repeat', 'Reprovado pelo regimento', 5],
+] as const;
+
+/** One count of votes, with its buttons to take one away or add one. */
+function VoteCounterV3({
+  kind,
+  label,
+  value,
+  onChange,
+}: Readonly<{
+  kind: 'approve' | 'reject';
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}>) {
+  const verb = label.toLowerCase();
+  return (
+    <fieldset className="council-vote__counter" data-kind={kind} aria-label={label}>
+      <span className="council-vote__label" aria-hidden="true">
+        {kind === 'approve' ? <Check size={16} strokeWidth={3} /> : <X size={16} strokeWidth={3} />}
+        {label}
+      </span>
+      <button
+        type="button"
+        aria-label={`Um voto a menos para ${verb}`}
+        disabled={value === 0}
+        onClick={() => onChange(value - 1)}
+      >
+        <Minus size={16} />
+      </button>
+      <output aria-live="polite">{value}</output>
+      <button
+        type="button"
+        aria-label={`Um voto a mais para ${verb}`}
+        disabled={value === 99}
+        onClick={() => onChange(value + 1)}
+      >
+        <Plus size={16} />
+      </button>
+    </fieldset>
+  );
+}
+
+/** What the Conselho records for the student on top, with the meeting open: the votes for and
+ * against, which decide by majority, and the reasons that take their place. A tie decides
+ * nothing. A reason pressed again, or clearing, takes away what was recorded. */
+function CouncilVoteV3({
+  student,
+  votes,
+  busy,
+  onVote,
+  onReason,
+}: Readonly<{
+  student: RelationalCouncilStudentV3;
+  votes: { readonly approve: number; readonly reject: number };
+  busy: boolean;
+  onVote: (approve: number, reject: number) => void;
+  onReason: (reason: CouncilReasonV3) => void;
+}>) {
+  const deliberated = relationalCouncilVotableV3(student);
+  const code = student.decision?.code ?? null;
+  const blankRecovery = student.eligibility.code === 'recovery-pending' || code === 4 || code === 5;
+  const reasons = REASONS_V3.filter(([reason]) =>
+    reason === 'absence' ? deliberated : blankRecovery,
+  );
+  if (!reasons.length) return null;
+  const recorded = code !== null || votes.approve + votes.reject > 0;
+  return (
+    <fieldset className="council-vote" aria-label="Voto do Conselho">
+      {deliberated ? (
+        <div className="council-vote__counts">
+          <VoteCounterV3
+            kind="approve"
+            label="Aprovar"
+            value={votes.approve}
+            onChange={(value) => onVote(value, votes.reject)}
+          />
+          <VoteCounterV3
+            kind="reject"
+            label="Reprovar"
+            value={votes.reject}
+            onChange={(value) => onVote(votes.approve, value)}
+          />
+        </div>
+      ) : null}
+      {votes.approve > 0 && votes.approve === votes.reject ? (
+        <p className="council-vote__tie">Empate</p>
+      ) : null}
+      <div className="council-vote__reasons">
+        {reasons.map(([reason, label, value]) => (
+          <button
+            key={reason}
+            type="button"
+            aria-pressed={code === value}
+            disabled={busy}
+            onClick={() => onReason(code === value ? null : reason)}
+          >
+            {label}
+          </button>
+        ))}
+        {recorded ? (
+          <button
+            type="button"
+            className="council-vote__clear"
+            disabled={busy}
+            onClick={() => onReason(null)}
+          >
+            <Eraser size={14} aria-hidden="true" />
+            Limpar votação
+          </button>
+        ) : null}
+      </div>
+    </fieldset>
+  );
+}
+
+/** The mark beside the year's end, so that the colour is never the only difference. */
+const SEAL_MARK_V3 = { success: Check, danger: X, warning: Clock3 } as const;
+
+/** What a student's card shows: the photo, the year's end and the report card. */
+function StudentCardV3({
+  student,
+  year,
+  className,
+}: Readonly<{ student: RelationalCouncilStudentV3; year: number; className: string }>) {
+  const { situation, tone, reason } = situationV3(student);
+  const Mark = SEAL_MARK_V3[tone];
+  return (
+    <>
+      <header className="council-card__header">
+        <LinkedStudentPhotoAvatarV1
+          decorative
+          size="lg"
+          loading="eager"
+          className="pa-student-avatar council-card__photo"
+          fallbackTone={student.id % 6}
+          subject={{ source: 'gradebook', academicYear: year, studentIds: [student.id] }}
+        />
+        <div className="council-card__name">
+          <h3 className="break-words text-base font-bold tracking-tight sm:text-lg">
+            {student.name}
+          </h3>
+          <p className="text-sm text-muted">{className}</p>
+        </div>
+        {/* The year's end as a seal and, under it, why. */}
+        <p className="council-card__status">
+          <strong>
+            <Mark size={15} strokeWidth={2.5} aria-hidden="true" />
+            {situation}
+          </strong>
+          {reason ? <span>{reason}</span> : null}
+        </p>
+      </header>
+      <StudentReportV3 student={student} />
+    </>
+  );
+}
+
+/** The outcome a vote just gave the card on screen, so that its colour comes in with a motion,
+ * and the one it had, so that a colour that goes fades out; none for a card shown already
+ * decided. */
+function useOutcomeChangeV3(outcome: string | undefined) {
+  const [shown, setShown] = useState(outcome);
+  const [change, setChange] = useState<{ to: string; from: string | undefined }>();
+  if (shown !== outcome) {
+    setShown(outcome);
+    setChange({ to: outcome ?? 'none', from: shown });
+  }
+  return change;
+}
+
+/** The card of the student under discussion, in the colour of what the Conselho decided. */
+function TopCardV3({
+  student,
+  year,
+  className,
+}: Readonly<{ student: RelationalCouncilStudentV3; year: number; className: string }>) {
+  const outcome = outcomeV3(student);
+  const change = useOutcomeChangeV3(outcome);
+  return (
+    <article
+      className="council-card"
+      data-tone={situationV3(student).tone}
+      data-outcome={outcome}
+      data-outcome-change={change?.to}
+      data-outcome-was={change?.to === 'none' ? change.from : undefined}
+      aria-label={student.name}
+    >
+      <StudentCardV3 student={student} year={year} className={className} />
+    </article>
+  );
+}
+
+/** The student under discussion as a card on a stage, with the student before it behind at the
+ * left and the one after it at the right. Under it, a dot for each student of the queue shows
+ * where the Conselho is. */
+function StudentDeckV3({
+  queue,
+  position,
+  year,
+  className,
+  onSelect,
+  children,
+}: Readonly<{
+  queue: readonly RelationalCouncilStudentV3[];
+  position: number;
+  year: number;
+  className: string;
+  onSelect: (studentId: number) => void;
+  /** What the Conselho records for the student, under the card. */
+  children?: ReactNode;
+}>) {
+  const student = queue[position];
+  if (!student) return null;
+  const before = queue[position - 1];
+  const after = queue[position + 1];
+  return (
+    <div className="council-stage">
+      <div className="council-deck">
+        {before ? (
+          <div className="council-deck__behind" data-side="before" aria-hidden="true" />
+        ) : null}
+        {after ? (
+          <div className="council-deck__behind" data-side="after" aria-hidden="true" />
+        ) : null}
+        <TopCardV3 key={student.id} student={student} year={year} className={className} />
+      </div>
+      {children}
+      {queue.length > 1 ? (
+        // A shortcut for the mouse; by keyboard and by voice the queue does it.
+        <div className="council-pager" aria-hidden="true">
+          {queue.map((student, index) => (
+            <button
+              key={student.id}
+              type="button"
+              tabIndex={-1}
+              data-kind={queueKindV3(student)}
+              data-current={index === position || undefined}
+              onClick={() => onSelect(student.id)}
+            />
+          ))}
         </div>
       ) : null}
     </div>
   );
 }
 
-/** Present = favourable + contrary; a tie is decided outside the system. */
-function PresentCountV3({ present, tie }: Readonly<{ present: number | null; tie: boolean }>) {
-  return (
-    <div className="flex min-h-8 items-center gap-2 text-sm">
-      <Users size={16} />
-      <span>{present === null ? 'Informe as duas contagens' : `${present} presente(s)`}</span>
-      {tie ? (
-        <Chip size="sm" color="warning" variant="soft">
-          <Chip.Label>Empate · decisão fora do sistema</Chip.Label>
-        </Chip>
-      ) : null}
-    </div>
-  );
-}
-
-/** The reads in progress, the last failure, a stale live read and the last confirmation. */
+/** The reads in progress, the last failure and a stale live read. */
 function CouncilStatusV3({
   busy,
   failure,
   stale,
-  message,
 }: Readonly<{
   busy: { classes: boolean; workspace: boolean };
   failure: RelationalCouncilFailureV3 | null;
   stale: boolean;
-  message: string;
 }>) {
   return (
-    <div className="min-h-10" aria-live="polite">
+    // Empty, it stays in the page for the announcements but out of the flow: no row and no gap.
+    <div className="empty:absolute" aria-live="polite">
       {busy.classes || busy.workspace ? (
         <p className="flex items-center gap-2 text-sm text-muted">
-          <output className="contents">
-            <Spinner size="sm" />
-            Carregando a leitura segura do Conselho…
-          </output>
+          <Spinner size="sm" />
+          Carregando…
         </p>
       ) : null}
       {failure ? (
@@ -658,444 +684,334 @@ function CouncilStatusV3({
         </Alert>
       ) : null}
       <LiveReadNoticeV1 failed={stale} />
-      {message ? <p className="text-sm font-medium text-success">{message}</p> : null}
     </div>
   );
 }
 
-/** The class session: its state, the justification, and open, reopen or a confirmed close. */
-function CouncilSessionCardV3({
+/** The meeting of the class: not started, open, or concluded once every student it deliberates
+ * on has a decision. It opens once and is never closed. */
+function CouncilSessionV3({
   workspace,
-  reason,
-  onReason,
-  confirmClose,
-  onConfirmClose,
   busy,
-  onSessionCommand,
+  onOpen,
 }: Readonly<{
   workspace: RelationalCouncilWorkspaceV3;
-  reason: string;
-  onReason: (reason: string) => void;
-  confirmClose: boolean;
-  onConfirmClose: (confirm: boolean) => void;
   busy: boolean;
-  onSessionCommand: (operation: SessionActionV3) => void;
+  onOpen: () => void;
 }>) {
+  const opened = workspace.session.state === 'open';
+  const concluded = opened && workspace.summary.pending === 0;
+  let state = 'Ainda não iniciada';
+  let color: 'default' | 'accent' | 'success' = 'default';
+  if (concluded) {
+    state = 'Concluída';
+    color = 'success';
+  } else if (opened) {
+    state = 'Aberta';
+    color = 'accent';
+  }
   return (
-    <Card>
-      <Card.Header className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div>
-          <Card.Title>Sessão da turma {workspace.classGroup.label}</Card.Title>
-          <Card.Description>
-            Versão institucional {workspace.session.version} · {workspace.session.snapshotCount}{' '}
-            fechamento(s) preservado(s)
-          </Card.Description>
-        </div>
-        <Chip className="sm:ml-auto" color={SESSION_COLOR[workspace.session.state]} variant="soft">
-          <Chip.Label>{SESSION_LABEL[workspace.session.state]}</Chip.Label>
-        </Chip>
-      </Card.Header>
-      <Card.Content className="grid gap-3 border-t border-separator pt-4">
-        <div>
-          <Label
-            htmlFor="council-session-reason"
-            className="mb-1.5 block text-xs font-medium text-muted"
-          >
-            Justificativa da ação na sessão
-          </Label>
-          <textarea
-            id="council-session-reason"
-            className="council-textarea"
-            rows={2}
-            value={reason}
-            onChange={(event) => onReason(event.currentTarget.value)}
-            disabled={busy}
-          />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {workspace.session.state === 'not-opened' ? (
-            <Button
-              variant="primary"
-              isDisabled={reason.trim().length < 3 || busy}
-              onPress={() => onSessionCommand('open')}
-            >
-              <CircleDot size={17} />
-              Abrir reunião
-            </Button>
-          ) : null}
-          {workspace.session.state === 'closed' ? (
-            <Button
-              variant="primary"
-              isDisabled={reason.trim().length < 3 || busy}
-              onPress={() => onSessionCommand('reopen')}
-            >
-              <RotateCcw size={17} />
-              Reabrir com justificativa
-            </Button>
-          ) : null}
-          {workspace.session.state === 'open' && !confirmClose ? (
-            <Button
-              variant="secondary"
-              isDisabled={workspace.summary.pending > 0 || reason.trim().length < 3 || busy}
-              onPress={() => onConfirmClose(true)}
-            >
-              <LockKeyhole size={17} />
-              Revisar fechamento
-            </Button>
-          ) : null}
-        </div>
-        {workspace.session.state === 'open' && workspace.summary.pending > 0 ? (
-          <p className="text-xs text-warning">
-            Faltam {workspace.summary.pending} decisão(ões) explícita(s) antes do fechamento.
-          </p>
-        ) : null}
-        {confirmClose ? (
-          <Alert status="warning">
-            <Alert.Indicator />
-            <Alert.Content>
-              <Alert.Title>Confirmar fechamento institucional?</Alert.Title>
-              <Alert.Description>
-                As edições serão bloqueadas e um novo snapshot imutável será criado. A correção
-                posterior exige reabertura justificada.
-              </Alert.Description>
-              <div className="mt-3 flex gap-2">
-                <Button
-                  variant="primary"
-                  isDisabled={busy}
-                  onPress={() => onSessionCommand('close')}
-                >
-                  <Archive size={16} />
-                  Fechar e preservar snapshot
-                </Button>
-                <Button variant="ghost" onPress={() => onConfirmClose(false)}>
-                  Cancelar
-                </Button>
-              </div>
-            </Alert.Content>
-          </Alert>
-        ) : null}
-      </Card.Content>
-    </Card>
+    <fieldset className="council-session" aria-label="Reunião da turma">
+      <Chip color={color} variant="soft">
+        <Chip.Label>{state}</Chip.Label>
+      </Chip>
+      {opened ? null : (
+        <Button variant="primary" className="ml-auto" isDisabled={busy} onPress={onOpen}>
+          Abrir reunião
+        </Button>
+      )}
+    </fieldset>
   );
 }
 
-/** The timeline of human actions and the preserved closures. */
-function CouncilHistoryV3({ workspace }: Readonly<{ workspace: RelationalCouncilWorkspaceV3 }>) {
+/** The counts of the class and its meeting, over the queue. */
+function CouncilSummaryV3({
+  workspace,
+  votable,
+  busy,
+  onOpen,
+}: Readonly<{
+  workspace: RelationalCouncilWorkspaceV3;
+  votable: number;
+  busy: boolean;
+  onOpen: () => void;
+}>) {
+  const { total, pending, decided } = workspace.summary;
   return (
-    <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(18rem,.8fr)]">
-      <Card>
-        <Card.Header>
-          <div className="flex items-center gap-2">
-            <History size={18} />
-            <Card.Title>Linha do tempo</Card.Title>
-          </div>
-          <Card.Description>
-            Histórico de ações humanas, sem participantes nominais da votação.
-          </Card.Description>
-        </Card.Header>
-        <Card.Content>
-          {workspace.timeline.length ? (
-            <ol className="council-timeline">
-              {workspace.timeline.map((event, index) => (
-                <li key={event.id}>
-                  <span className="council-timeline__rail">
-                    <span className="council-timeline__marker" />
-                    {index < workspace.timeline.length - 1 ? (
-                      <span className="council-timeline__connector" />
-                    ) : null}
-                  </span>
-                  <article>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <strong>{TIMELINE_LABEL[event.action]}</strong>
-                      <Chip size="sm" variant="soft">
-                        <Chip.Label>v{event.version}</Chip.Label>
-                      </Chip>
-                    </div>
-                    {event.studentLabel ? <p className="text-sm">{event.studentLabel}</p> : null}
-                    <p className="text-sm text-muted">{event.justification}</p>
-                    <time className="text-xs text-muted" dateTime={event.occurredAt}>
-                      {new Date(event.occurredAt).toLocaleString('pt-BR')}
-                    </time>
-                  </article>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="text-sm text-muted">
-              A linha do tempo começará quando a reunião for aberta.
-            </p>
-          )}
-        </Card.Content>
-      </Card>
-      <Card>
-        <Card.Header>
-          <Card.Title>Fechamentos preservados</Card.Title>
-          <Card.Description>Cada reabertura mantém os snapshots anteriores.</Card.Description>
-        </Card.Header>
-        <Card.Content>
-          {workspace.closures.length ? (
-            <ul className="grid gap-2">
-              {workspace.closures.map((closure) => (
-                <li key={closure.id} className="rounded-xl border border-separator p-3">
-                  <div className="flex items-center gap-2">
-                    <Archive size={16} />
-                    <strong>Fechamento {closure.sequence}</strong>
-                    <Chip size="sm" variant="soft" className="ml-auto">
-                      <Chip.Label>v{closure.version}</Chip.Label>
-                    </Chip>
-                  </div>
-                  <p className="mt-2 text-xs text-muted">
-                    {closure.summary.approved} aprovado(s) · {closure.summary.rejected} reprovado(s)
-                    · {closure.summary.absence} por falta
-                  </p>
-                  <time className="mt-1 block text-xs text-muted" dateTime={closure.closedAt}>
-                    {new Date(closure.closedAt).toLocaleString('pt-BR')}
-                  </time>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted">Nenhum fechamento realizado.</p>
-          )}
-        </Card.Content>
-      </Card>
+    <div className="council-summary">
+      <fieldset className="council-kpi-group" aria-label="Resumo do Conselho">
+        <Metric icon={<Users size={15} />} label={total === 1 ? 'aluno' : 'alunos'} value={total} />
+        <Metric
+          icon={<Scale size={15} />}
+          // Who is deliberated on, so that it is always the sum of the two counts beside it.
+          label={votable === 1 ? 'elegível' : 'elegíveis'}
+          value={votable}
+        />
+        <Metric icon={<Clock3 size={15} />} label="a deliberar" value={pending} tone="warning" />
+        <Metric
+          icon={<CheckCircle2 size={15} />}
+          label={decided === 1 ? 'decidido' : 'decididos'}
+          value={decided}
+          tone="success"
+        />
+      </fieldset>
+      {votable ? <CouncilSessionV3 workspace={workspace} busy={busy} onOpen={onOpen} /> : null}
     </div>
   );
+}
+
+/** One group of the queue: its title, how many it has and a card for each student. */
+function QueueColumnV3({
+  kind,
+  title,
+  dot,
+  students,
+  year,
+  selectedId,
+  onSelect,
+  children,
+}: Readonly<{
+  kind: ReturnType<typeof queueKindV3>;
+  title: string;
+  dot: string;
+  students: readonly RelationalCouncilStudentV3[];
+  year: number;
+  selectedId: number | undefined;
+  onSelect: (studentId: number) => void;
+  children?: ReactNode;
+}>) {
+  return (
+    <section className="council-board__column">
+      <header>
+        <span className={`size-2 rounded-full ${dot}`} />
+        <strong>{title}</strong>
+        {/* A student just decided stays in its place until the class is read again: the count is
+            of the ones that still are what the group says. */}
+        <span>{students.filter((student) => queueKindV3(student) === kind).length}</span>
+      </header>
+      <div className="council-board__cards">
+        {students.map((student) => (
+          <QueueCard
+            key={student.id}
+            student={student}
+            year={year}
+            selected={selectedId === student.id}
+            onSelect={() => onSelect(student.id)}
+          />
+        ))}
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** The queue, one group under the other: who is still to be discussed, who already has a
+ * decision and who is there only for the Conselho to take notice of. */
+function CouncilBoardV3({
+  pending,
+  decided,
+  informed,
+  ...column
+}: Readonly<{
+  pending: readonly RelationalCouncilStudentV3[];
+  decided: readonly RelationalCouncilStudentV3[];
+  informed: readonly RelationalCouncilStudentV3[];
+  year: number;
+  selectedId: number | undefined;
+  onSelect: (studentId: number) => void;
+}>) {
+  return (
+    <fieldset className="council-board" aria-label="Fila do Conselho">
+      {pending.length + decided.length ? (
+        <QueueColumnV3
+          kind="pending"
+          title="A deliberar"
+          dot="bg-warning"
+          students={pending}
+          {...column}
+        >
+          {pending.some((student) => queueKindV3(student) === 'pending') ? null : (
+            <p className="council-board__empty">
+              <Check size={16} />
+              Fila concluída
+            </p>
+          )}
+        </QueueColumnV3>
+      ) : null}
+      {decided.length ? (
+        <QueueColumnV3
+          kind="decided"
+          title="Decididos"
+          dot="bg-success"
+          students={decided}
+          {...column}
+        />
+      ) : null}
+      {informed.length ? (
+        <QueueColumnV3
+          kind="informed"
+          title="Para conhecimento"
+          dot="bg-muted"
+          students={informed}
+          {...column}
+        />
+      ) : null}
+    </fieldset>
+  );
+}
+
+/** Another student: the card on top slides out to one side and the new one comes in from the
+ * other, the way the queue goes (the browser's view transition; at once without it). */
+function slideV3(forward: boolean, apply: () => void) {
+  document.documentElement.dataset.councilStep = forward ? 'next' : 'previous';
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches)
+    apply();
+  else document.startViewTransition(() => flushSync(apply));
+}
+
+/** The queue of a class: who is still to be discussed, who already has a decision, and who is
+ * there only for the Conselho to take notice of. It keeps, for the class on screen, the groups it
+ * had when the class was read: a student just decided stays where it is, in its colour, and goes
+ * to its group when the class is read again (a reload, or another class chosen). */
+function useCouncilQueueV3(workspace: RelationalCouncilWorkspaceV3 | null) {
+  const students = workspace?.students ?? [];
+  const classId = workspace?.classGroup.id ?? null;
+  const [order, setOrder] = useState<{
+    classId: number;
+    kinds: ReadonlyMap<number, ReturnType<typeof queueKindV3>>;
+  } | null>(null);
+  if (classId !== null && order?.classId !== classId)
+    setOrder({
+      classId,
+      kinds: new Map(students.map((student) => [student.id, queueKindV3(student)])),
+    });
+  const kinds = order?.classId === classId ? order?.kinds : undefined;
+  const kindOf = (student: RelationalCouncilStudentV3) =>
+    kinds?.get(student.id) ?? queueKindV3(student);
+  const pending = students.filter((student) => kindOf(student) === 'pending');
+  const decided = students.filter((student) => kindOf(student) === 'decided');
+  const informed = students.filter((student) => kindOf(student) === 'informed');
+  return { pending, decided, informed, queue: [...pending, ...decided, ...informed] };
 }
 
 export function RelationalCouncilPageV3() {
   const state = useRelationalCouncilV3();
   const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null);
-  const [sessionReason, setSessionReason] = useState('');
-  const [confirmClose, setConfirmClose] = useState(false);
-  const [message, setMessage] = useState('');
-  const [studentDirty, setStudentDirty] = useState(false);
   const workspace = state.workspace;
-  const eligible = useMemo(
-    () => workspace?.students.filter((student) => student.eligibility.eligible) ?? [],
-    [workspace],
+  // Who the Conselho deliberates on: the eligible students and the ones with a recovery still to
+  // be recorded.
+  const votable = (workspace?.students ?? []).filter(relationalCouncilVotableV3);
+  // The pile follows the queue.
+  const { pending, decided, informed, queue } = useCouncilQueueV3(workspace);
+  const selected = queue.find((student) => student.id === selectedStudentId) ?? queue[0] ?? null;
+  const position = Math.max(
+    queue.findIndex((student) => student.id === selected?.id),
+    0,
   );
-  const pending = eligible.filter((student) => !student.decision);
-  const decided = eligible.filter((student) => student.decision);
-  const notEligible = workspace?.students.filter((student) => !student.eligibility.eligible) ?? [];
-  const selected =
-    eligible.find((student) => student.id === selectedStudentId) ?? eligible[0] ?? null;
-  const protectDrafts = studentDirty || sessionReason.length > 0 || confirmClose;
-  state.protectDrafts(protectDrafts);
+  const choose = (studentId: number) => {
+    const to = queue.findIndex((student) => student.id === studentId);
+    if (to >= 0 && to !== position) slideV3(to > position, () => setSelectedStudentId(studentId));
+  };
   useEffect(() => {
     if (!workspace) {
       setSelectedStudentId(null);
       return;
     }
     setSelectedStudentId((current) =>
-      eligible.some((student) => student.id === current)
-        ? current
-        : ((pending[0] ?? eligible[0])?.id ?? null),
+      queue.some((student) => student.id === current) ? current : (queue[0]?.id ?? null),
     );
-    setConfirmClose(false);
-    setSessionReason('');
-    setStudentDirty(false);
   }, [workspace?.classGroup.id]);
 
-  async function sessionCommand(operation: SessionActionV3) {
-    if (!workspace || sessionReason.trim().length < 3) return;
-    const response =
-      operation === 'close'
-        ? await state.command({
-            operation,
-            reviewReference: workspace.session.reviewReference,
-            justification: sessionReason.trim(),
-          })
-        : await state.command({ operation, justification: sessionReason.trim() });
-    if (response?.state === 'ready') {
-      setMessage(SESSION_DONE[operation]);
-      setSessionReason('');
-      setConfirmClose(false);
-    }
-  }
-
   return (
-    <section aria-label="Conselho de Classe relacional" className="grid min-w-0 gap-4">
-      <header className="flex min-h-12 flex-wrap items-center gap-3">
-        <div>
-          <h2 className="sr-only">Conselho de Classe</h2>
-          <p className="text-xs text-muted">
-            Deliberação humana auditável sobre a elegibilidade calculada do ano selecionado.
-          </p>
-        </div>
-        <Chip size="sm" variant="soft" color="accent" className="ml-auto">
-          <Chip.Label>{state.year} · decisão explícita</Chip.Label>
-        </Chip>
-      </header>
-      <Surface className="council-filterbar">
-        <div className="min-w-0 flex-1">
-          <CouncilClassSelect
-            value={state.classId}
-            disabled={state.busy.classes || state.busy.command}
-            classes={state.classes}
-            onChange={(value) => void state.selectClass(value)}
-          />
-        </div>
-        {state.failure && state.classId !== null ? (
-          <Button
-            variant="secondary"
-            isDisabled={state.busy.workspace || state.busy.command || protectDrafts}
-            onPress={() => void state.loadWorkspace(state.classId!)}
-          >
-            <RefreshCw size={16} />
-            Tentar novamente
-          </Button>
-        ) : null}
-      </Surface>
-      <CouncilStatusV3
-        busy={state.busy}
-        failure={state.failure}
-        stale={state.stale}
-        message={message}
-      />
-      {!workspace && !state.busy.workspace ? (
-        <div className="grid min-h-64 place-items-center rounded-2xl border border-dashed border-separator bg-surface-secondary/40 p-8 text-center">
-          <div>
-            <Scale className="mx-auto mb-3 text-muted" />
-            <strong className="text-sm">Escolha uma turma para abrir a pauta</strong>
-            <p className="mt-1 text-xs text-muted">
-              A fila, os resultados e o histórico serão carregados no mesmo snapshot.
-            </p>
-          </div>
-        </div>
-      ) : null}
-      {workspace ? (
-        <>
-          <div className="council-kpi-group" aria-label="Resumo do Conselho">
-            <Metric icon={<Users size={19} />} label="alunos" value={workspace.summary.total} />
-            <Metric
-              icon={<Scale size={19} />}
-              label="elegíveis"
-              value={workspace.summary.eligible}
-            />
-            <Metric
-              icon={<Clock3 size={19} />}
-              label="a deliberar"
-              value={workspace.summary.pending}
-              tone="warning"
-            />
-            <Metric
-              icon={<CheckCircle2 size={19} />}
-              label="decididos"
-              value={workspace.summary.decided}
-              tone="success"
-            />
-          </div>
-          <CouncilSessionCardV3
-            workspace={workspace}
-            reason={sessionReason}
-            onReason={setSessionReason}
-            confirmClose={confirmClose}
-            onConfirmClose={setConfirmClose}
-            busy={state.busy.command}
-            onSessionCommand={(operation) => void sessionCommand(operation)}
-          />
-          {eligible.length ? (
-            <div className="council-layout">
-              <aside className="min-w-0">
-                <div className="council-board" aria-label="Fluxo dos alunos elegíveis">
-                  <section className="council-board__column">
-                    <header>
-                      <span className="size-2 rounded-full bg-warning" />
-                      <strong>A deliberar</strong>
-                      <span>{pending.length}</span>
-                    </header>
-                    <div className="council-board__cards">
-                      {pending.map((student) => (
-                        <QueueCard
-                          key={student.id}
-                          student={student}
-                          selected={selected?.id === student.id}
-                          onSelect={() => setSelectedStudentId(student.id)}
-                        />
-                      ))}
-                      {!pending.length ? (
-                        <p className="council-board__empty">
-                          <Check size={16} />
-                          Fila concluída
-                        </p>
-                      ) : null}
-                    </div>
-                  </section>
-                  <section className="council-board__column">
-                    <header>
-                      <span className="size-2 rounded-full bg-success" />
-                      <strong>Decididos</strong>
-                      <span>{decided.length}</span>
-                    </header>
-                    <div className="council-board__cards">
-                      {decided.map((student) => (
-                        <QueueCard
-                          key={student.id}
-                          student={student}
-                          selected={selected?.id === student.id}
-                          onSelect={() => setSelectedStudentId(student.id)}
-                        />
-                      ))}
-                    </div>
-                  </section>
+    <section aria-labelledby="council-heading" className="council-page min-w-0">
+      <h2 id="council-heading" className="sr-only">
+        Conselho de Classe
+      </h2>
+      <div className="council-layout">
+        {state.classes.length || workspace ? (
+          <aside className="council-side min-w-0">
+            {state.classes.length ? (
+              <CouncilClassesV3
+                classes={state.classes}
+                selectedId={state.classId}
+                disabled={state.busy.command}
+                onSelect={(id) => void state.selectClass(id)}
+              />
+            ) : null}
+            {workspace ? (
+              <>
+                <CouncilSummaryV3
+                  workspace={workspace}
+                  votable={votable.length}
+                  busy={state.busy.command}
+                  onOpen={() => void state.openSession()}
+                />
+                <div className="council-queue">
+                  <CouncilBoardV3
+                    pending={pending}
+                    decided={decided}
+                    informed={informed}
+                    year={workspace.context.year}
+                    selectedId={selected?.id}
+                    onSelect={choose}
+                  />
                 </div>
-              </aside>
-              <main className="min-w-0">
-                {selected ? (
-                  <StudentPanel
+              </>
+            ) : null}
+          </aside>
+        ) : null}
+        <div className="council-main">
+          {state.failure ? (
+            <Button
+              variant="secondary"
+              className="justify-self-start"
+              isDisabled={state.busy.classes || state.busy.workspace || state.busy.command}
+              onPress={() => void state.retry()}
+            >
+              <RefreshCw size={16} />
+              Tentar novamente
+            </Button>
+          ) : null}
+          <CouncilStatusV3 busy={state.busy} failure={state.failure} stale={state.stale} />
+          {!workspace && !state.busy.workspace && !state.busy.classes && !state.failure ? (
+            <div className="grid min-h-64 place-items-center rounded-2xl border border-dashed border-separator bg-surface-secondary/40 p-8 text-center">
+              <div>
+                <Scale className="mx-auto mb-3 text-muted" />
+                <strong className="text-sm">
+                  {state.classes.length
+                    ? 'Escolha uma turma para abrir a pauta'
+                    : 'Nenhuma turma com alunos para o Conselho'}
+                </strong>
+              </div>
+            </div>
+          ) : null}
+          {workspace && selected ? (
+            <div className="council-layout__student min-w-0">
+              <StudentDeckV3
+                queue={queue}
+                position={position}
+                year={workspace.context.year}
+                className={workspace.classGroup.name}
+                onSelect={choose}
+              >
+                {workspace.session.state === 'open' ? (
+                  <CouncilVoteV3
                     key={selected.id}
                     student={selected}
-                    sessionOpen={workspace.session.state === 'open'}
+                    votes={
+                      state.voteDrafts.get(selected.id) ??
+                      selected.votes ?? { approve: 0, reject: 0 }
+                    }
                     busy={state.busy.command}
-                    onCommand={state.command}
-                    onMessage={setMessage}
-                    onDirtyChange={setStudentDirty}
+                    onVote={(approve, reject) => state.vote(selected.id, approve, reject)}
+                    onReason={(reason) => void state.setReason(selected.id, reason)}
                   />
                 ) : null}
-              </main>
+              </StudentDeckV3>
             </div>
-          ) : (
-            <Alert status="default">
-              <Alert.Content>
-                <Alert.Title>Nenhum aluno elegível nesta turma</Alert.Title>
-                <Alert.Description>
-                  Os motivos calculados permanecem disponíveis abaixo; nenhuma decisão foi
-                  inventada.
-                </Alert.Description>
-              </Alert.Content>
-            </Alert>
-          )}
-          {notEligible.length ? (
-            <details className="rounded-2xl border border-separator bg-surface p-4">
-              <summary className="flex cursor-pointer list-none items-center gap-2 font-medium">
-                <Users size={17} />
-                Não elegíveis{' '}
-                <Chip size="sm" variant="soft">
-                  <Chip.Label>{notEligible.length}</Chip.Label>
-                </Chip>
-                <span className="ml-auto text-xs text-muted">Ver motivos</span>
-              </summary>
-              <ul className="mt-3 grid gap-2">
-                {notEligible.map((student) => (
-                  <li
-                    key={student.id}
-                    className="flex flex-col gap-1 rounded-xl bg-surface-secondary p-3 sm:flex-row sm:items-center"
-                  >
-                    <span className="font-medium">
-                      Nº {student.number} · {student.name}
-                    </span>
-                    <span className="text-xs text-muted sm:ml-auto">
-                      {student.eligibility.label}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </details>
           ) : null}
-          <CouncilHistoryV3 workspace={workspace} />
-        </>
-      ) : null}
+        </div>
+      </div>
     </section>
   );
 }

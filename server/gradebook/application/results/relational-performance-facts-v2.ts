@@ -61,6 +61,7 @@ export function projectPerformanceFactsV2(
   facts: readonly PerformanceFactV2[],
   closing: PerformanceClosingV2,
   minimumApprovalMilli: number,
+  missingRecovery?: 'NC' | 'RR',
 ): PerformanceProjectionV2 {
   const terms = TERMS.map((term) => {
     const instruments = facts.filter((fact) => fact.term === term);
@@ -79,6 +80,7 @@ export function projectPerformanceFactsV2(
           terms: [t1, t2, t3],
           recovery: { 1: closing.rec[0], 2: closing.rec[1], 3: closing.rec[2] },
           minimumApprovalMilli,
+          missingRecovery,
         })
       : null;
   return { offerId, facts, closing, terms, recovery, minimumApprovalMilli };

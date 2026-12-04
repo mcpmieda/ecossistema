@@ -40,7 +40,7 @@ Se algum campo essencial estiver ausente e impedir uma implementação segura, r
 - Não duplique tipos ou regras para evitar uma dependência legítima.
 - Use dados sintéticos/anonimizados em testes.
 - Preserve compatibilidade do recurso já publicado.
-- Se descobrir impacto transversal, abra/solicite uma issue `[BN][CONTRATO]` ou `[BN][DECISÃO]`.
+- Se descobrir impacto transversal, registre-o no PR (contrato ou decisão afetados); contrato não exige issue própria (BN-DEC-051).
 - Se uma instrução nova conflitar com decisão anterior, pare a parte conflitante e cite as decisões envolvidas.
 - Atualize `PROJECT_STATE.yaml` só ao concluir/publicar uma entrega.
 

@@ -87,57 +87,40 @@ describe('post-commit notifications at HTTP boundaries', () => {
       expect(drainLive).not.toHaveBeenCalled();
     },
   );
-  it.each(['workspace', 'decision', 'vote', 'close', 'open', 'reopen'])(
-    'notifies committed council %s only when it mutates',
+  const councilEnv = {
+    ...testEnv,
+    GRADEBOOK_STORAGE_PROVIDER: 'postgres',
+    GRADEBOOK_PRODUCTION_ENABLED: 'true',
+    GRADEBOOK_DATABASE: {},
+  } as RuntimeEnv;
+  const councilBody = (operation: string) => ({
+    contractVersion: 3,
+    operation,
+    year: 2026,
+    classId: 1,
+    ...(operation === 'vote' ? { studentId: 1, approve: 1, reject: 0 } : {}),
+    ...(operation === 'reason' ? { studentId: 1, reason: null } : {}),
+  });
+  it.each(['workspace', 'open', 'vote', 'reason'])(
+    'notifies the Council %s only when it changes a result',
     async (operation) => {
       mocks.execute.mockResolvedValue({ contractVersion: 3, state: 'ready', operation });
       const afterCommit = vi.fn();
-      const base = { contractVersion: 3, operation, year: 2026, classId: 1 };
-      const body =
-        operation === 'workspace'
-          ? base
-          : {
-              ...base,
-              expectedVersion: 0,
-              idempotencyKey: 'synthetic-request',
-              justification: 'Synthetic test',
-              ...(operation === 'decision' ? { studentId: 1, decision: 1 } : {}),
-              ...(operation === 'vote' ? { studentId: 1, favoraveis: 1, contrarios: 0 } : {}),
-              ...(operation === 'close' ? { reviewReference: 'synthetic-review' } : {}),
-            };
       const response = await createCouncilWorkspaceRequestHandlerV1()(
-        request('/api/gradebook/council-workspace', body),
-        {
-          ...testEnv,
-          GRADEBOOK_STORAGE_PROVIDER: 'postgres',
-          GRADEBOOK_PRODUCTION_ENABLED: 'true',
-          GRADEBOOK_DATABASE: {},
-        } as RuntimeEnv,
+        request('/api/gradebook/council-workspace', councilBody(operation)),
+        councilEnv,
         afterCommit,
       );
       expect(response?.status).toBe(200);
-      expect(afterCommit).toHaveBeenCalledTimes(operation === 'workspace' ? 0 : 1);
+      expect(afterCommit).toHaveBeenCalledTimes(['vote', 'reason'].includes(operation) ? 1 : 0);
     },
   );
-  it('does not dispatch a rejected council command', async () => {
-    mocks.execute.mockResolvedValue({ contractVersion: 3, state: 'version-conflict' });
+  it('does not notify a refused Council vote', async () => {
+    mocks.execute.mockResolvedValue({ contractVersion: 3, state: 'invalid-request' });
     const afterCommit = vi.fn();
     await createCouncilWorkspaceRequestHandlerV1()(
-      request('/api/gradebook/council-workspace', {
-        contractVersion: 3,
-        operation: 'open',
-        year: 2026,
-        classId: 1,
-        expectedVersion: 0,
-        idempotencyKey: 'synthetic-request',
-        justification: 'Synthetic test',
-      }),
-      {
-        ...testEnv,
-        GRADEBOOK_STORAGE_PROVIDER: 'postgres',
-        GRADEBOOK_PRODUCTION_ENABLED: 'true',
-        GRADEBOOK_DATABASE: {},
-      } as RuntimeEnv,
+      request('/api/gradebook/council-workspace', councilBody('vote')),
+      councilEnv,
       afterCommit,
     );
     expect(afterCommit).not.toHaveBeenCalled();
