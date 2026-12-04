@@ -49,6 +49,8 @@ const STATUS_TONE: Record<Exclude<PerformanceRowV2['student']['status'], null>, 
 };
 /** The academic year of the grids below it; with it each row shows the student's photo. */
 export const PerformanceGridYearV2 = createContext<number | null>(null);
+/** Where the period bar sticks while it is on screen, or null: the pinned header goes under it. */
+export const PerformanceGridBarV2 = createContext<number | null>(null);
 
 /** Value columns start after number, situation and student. */
 const FIXED_COLUMNS = 3;
@@ -188,6 +190,7 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
   readonly label: string;
 }) {
   const academicYear = useContext(PerformanceGridYearV2);
+  const barTop = useContext(PerformanceGridBarV2);
   const headers = useMemo(
     () => [
       { id: 'number', label: 'Nº', width: 28 },
@@ -352,6 +355,11 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
     align(true);
     markBelow(hovered.current.row);
   }, [headers, below]);
+  // The period bar comes or goes only after the scroll that moved it was aligned: the copy moves
+  // under it, or back up, before the page is painted.
+  useLayoutEffect(() => {
+    align(false);
+  }, [barTop]);
 
   return (
     <div
