@@ -869,35 +869,40 @@ function slideV3(forward: boolean, apply: () => void) {
   else document.startViewTransition(() => flushSync(apply));
 }
 
+/** The queue of a class: who is still to be discussed, who already has a decision, and who is
+ * there only for the Conselho to take notice of. It keeps, for the class on screen, the groups it
+ * had when the class was read: a student just decided stays where it is, in its colour, and goes
+ * to its group when the class is read again (a reload, or another class chosen). */
+function useCouncilQueueV3(workspace: RelationalCouncilWorkspaceV3 | null) {
+  const students = workspace?.students ?? [];
+  const classId = workspace?.classGroup.id ?? null;
+  const [order, setOrder] = useState<{
+    classId: number;
+    kinds: ReadonlyMap<number, ReturnType<typeof queueKindV3>>;
+  } | null>(null);
+  if (classId !== null && order?.classId !== classId)
+    setOrder({
+      classId,
+      kinds: new Map(students.map((student) => [student.id, queueKindV3(student)])),
+    });
+  const kinds = order?.classId === classId ? order?.kinds : undefined;
+  const kindOf = (student: RelationalCouncilStudentV3) =>
+    kinds?.get(student.id) ?? queueKindV3(student);
+  const pending = students.filter((student) => kindOf(student) === 'pending');
+  const decided = students.filter((student) => kindOf(student) === 'decided');
+  const informed = students.filter((student) => kindOf(student) === 'informed');
+  return { pending, decided, informed, queue: [...pending, ...decided, ...informed] };
+}
+
 export function RelationalCouncilPageV3() {
   const state = useRelationalCouncilV3();
   const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null);
   const workspace = state.workspace;
   // Who the Conselho deliberates on: the eligible students and the ones with a recovery still to
   // be recorded.
-  const students = workspace?.students ?? [];
-  const votable = students.filter(relationalCouncilVotableV3);
-  // The queue keeps, for the class on screen, the groups it had when the class was read: a
-  // student just decided stays where it is, in its colour, and goes to its group when the class
-  // is read again (a reload, or another class chosen).
-  const [order, setOrder] = useState<{
-    classId: number;
-    kinds: ReadonlyMap<number, ReturnType<typeof queueKindV3>>;
-  } | null>(null);
-  if (workspace && order?.classId !== workspace.classGroup.id)
-    setOrder({
-      classId: workspace.classGroup.id,
-      kinds: new Map(students.map((student) => [student.id, queueKindV3(student)])),
-    });
-  const kindOf = (student: RelationalCouncilStudentV3) =>
-    (order?.classId === workspace?.classGroup.id ? order?.kinds.get(student.id) : undefined) ??
-    queueKindV3(student);
-  const pending = students.filter((student) => kindOf(student) === 'pending');
-  const decided = students.filter((student) => kindOf(student) === 'decided');
-  const informed = students.filter((student) => kindOf(student) === 'informed');
-  // The pile follows the queue: who is still to be discussed, who already has a decision, and
-  // who is there only for the Conselho to take notice of.
-  const queue = [...pending, ...decided, ...informed];
+  const votable = (workspace?.students ?? []).filter(relationalCouncilVotableV3);
+  // The pile follows the queue.
+  const { pending, decided, informed, queue } = useCouncilQueueV3(workspace);
   const selected = queue.find((student) => student.id === selectedStudentId) ?? queue[0] ?? null;
   const position = Math.max(
     queue.findIndex((student) => student.id === selected?.id),
