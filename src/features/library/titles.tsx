@@ -318,6 +318,15 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
                 >
                   <Trash2 className="size-4" /> Excluir
                 </Button>
+                {ids.length < rows.length && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onPress={() => setSelected(new Set(rows.map((title) => String(title.id))))}
+                  >
+                    Selecionar tudo
+                  </Button>
+                )}
                 <Button size="sm" variant="ghost" onPress={() => setSelected(new Set())}>
                   Limpar
                 </Button>
