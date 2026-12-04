@@ -1,4 +1,11 @@
-import type { ReactNode } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import {
   BookMarked,
   BookOpen,
@@ -212,6 +219,58 @@ export function mainNavigationAreasV1(
  */
 const HEALTH_LABELS_V1 = { normal: 'Normal', attention: 'Atenção', critical: 'Crítico' } as const;
 
+/**
+ * The open area's tab is one piece that slides from area to area, like a fill running down or up
+ * the column; by a transform, which the browser moves even while the page opened is being built.
+ * It leaves on the click itself (`slideTo`), before that page is built; it is placed at once the
+ * first time and when the column changes size. Returns `slideTo`.
+ */
+function useSlidingTabV1(
+  groups: RefObject<HTMLDivElement | null>,
+  tab: RefObject<HTMLSpanElement | null>,
+  openId: string | null,
+) {
+  const placed = useRef(false);
+  const place = useCallback(
+    (animate: boolean, to?: HTMLElement) => {
+      const box = groups.current;
+      const piece = tab.current;
+      if (!box || !piece) return;
+      const link = to ?? box.querySelector<HTMLElement>('.shell-side__area[data-open="true"]');
+      piece.hidden = !link;
+      if (!link) {
+        placed.current = false;
+        return;
+      }
+      const area = link.getBoundingClientRect();
+      const top = area.top - box.getBoundingClientRect().top + box.scrollTop;
+      piece.toggleAttribute('data-instant', !animate || !placed.current);
+      piece.style.height = `${area.height}px`;
+      piece.style.transform = `translateY(${top}px)`;
+      placed.current = true;
+    },
+    [groups, tab],
+  );
+  useLayoutEffect(() => {
+    place(true);
+  }, [openId, place]);
+  useLayoutEffect(() => {
+    const box = groups.current;
+    if (!box || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => place(false));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [groups, place]);
+  return useCallback(
+    (event: MouseEvent<HTMLAnchorElement>) => {
+      // Another tab or window, or a click the edit open kept here: the area stays.
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      place(true, event.currentTarget);
+    },
+    [place],
+  );
+}
+
 export function ShellSidebarV3({
   route,
   section,
@@ -241,10 +300,14 @@ export function ShellSidebarV3({
     readsAudit ? auditCount : null,
     readsReconciliation ? reconciliationCount : null,
   );
+  const groupsBox = useRef<HTMLDivElement>(null);
+  const tab = useRef<HTMLSpanElement>(null);
+  const slideTo = useSlidingTabV1(groupsBox, tab, areas.find((area) => area.open)?.id ?? null);
   return (
     <nav aria-label="Navegação principal" className="shell-side">
       <div className="shell-side__brand">{brand}</div>
-      <div className="shell-side__groups">
+      <div ref={groupsBox} className="shell-side__groups">
+        <span ref={tab} className="shell-side__tab" aria-hidden="true" hidden />
         {groups.map((group) => (
           <div key={group.label}>
             <p className="shell-side__group-label">{group.label}</p>
@@ -259,7 +322,10 @@ export function ShellSidebarV3({
                       data-open={module.open ? 'true' : undefined}
                       title={module.name}
                       className="shell-side__area no-underline"
-                      onClick={guardDraftLinkV1}
+                      onClick={(event) => {
+                        guardDraftLinkV1(event);
+                        slideTo(event);
+                      }}
                     >
                       <Icon className="size-4 shrink-0" aria-hidden />
                       <span className="truncate">{module.name}</span>

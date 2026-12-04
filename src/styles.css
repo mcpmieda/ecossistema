@@ -900,10 +900,15 @@ body {
 }
 .shell-side__groups {
   display: grid;
+  position: relative;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.6rem;
   overflow-x: hidden;
   overflow-y: auto;
+}
+/* The tab of the open area, on a computer (below). */
+.shell-side__tab {
+  display: none;
 }
 .shell-side__group-label {
   margin: 0 0 0.45rem 0.8rem;
@@ -1221,7 +1226,8 @@ body {
 }
 
 /* Computer: the open area of the side column is a tab of the sheet, in its colour, running into
-   it, with the two inner corners curved the other way, above and under it. */
+   it, with the two inner corners curved the other way, above and under it. The tab is one piece
+   that slides to the area opened, like a fill running down or up the column. */
 @media (min-width: 901px) {
   /* The list scrolls in a box that reaches the sheet, and the curves above and under the tab:
      nothing of the tab is cut short of the sheet. */
@@ -1231,24 +1237,36 @@ body {
     padding-block: 0.85rem;
     padding-right: 0.35rem;
   }
-  .shell-side__area[data-open='true'] {
-    --tab-curve: 0.85rem;
-    margin-right: -0.35rem;
-    border-radius: var(--tab-curve) 0 0 var(--tab-curve);
-    background: var(--sheet);
+  .shell-side__area[data-open='true'],
+  .shell-side__area[data-open='true']:hover {
+    background: transparent;
     box-shadow: none;
     backdrop-filter: none;
   }
-  .shell-side__area[data-open='true']::before,
-  .shell-side__area[data-open='true']::after {
+  .shell-side__tab:not([hidden]) {
+    --tab-curve: 0.85rem;
+    display: block;
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    border-radius: var(--tab-curve) 0 0 var(--tab-curve);
+    background: var(--sheet);
+    pointer-events: none;
+    transition: transform 360ms cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  .shell-side__tab[data-instant] {
+    transition: none;
+  }
+  .shell-side__tab::before,
+  .shell-side__tab::after {
     position: absolute;
     right: 0;
     width: var(--tab-curve);
     height: var(--tab-curve);
-    pointer-events: none;
     content: '';
   }
-  .shell-side__area[data-open='true']::before {
+  .shell-side__tab::before {
     bottom: 100%;
     background: radial-gradient(
       circle at 0 0,
@@ -1256,13 +1274,18 @@ body {
       var(--sheet) var(--tab-curve)
     );
   }
-  .shell-side__area[data-open='true']::after {
+  .shell-side__tab::after {
     top: 100%;
     background: radial-gradient(
       circle at 0 100%,
       transparent calc(var(--tab-curve) - 0.5px),
       var(--sheet) var(--tab-curve)
     );
+  }
+}
+@media (min-width: 901px) and (prefers-reduced-motion: reduce) {
+  .shell-side__tab:not([hidden]) {
+    transition: none;
   }
 }
 
