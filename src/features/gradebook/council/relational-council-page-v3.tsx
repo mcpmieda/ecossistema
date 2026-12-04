@@ -1,5 +1,5 @@
 import './council-v3.css';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Alert, Button, Chip, Spinner } from '@heroui/react';
 import {
@@ -8,6 +8,7 @@ import {
   Circle,
   CircleAlert,
   Clock3,
+  Eraser,
   Minus,
   Plus,
   RefreshCw,
@@ -394,19 +395,20 @@ function situationV3(student: RelationalCouncilStudentV3): {
   return noticeV3(student) ?? { situation: 'Reprovado', tone: 'danger', reason: null, queue: null };
 }
 
-/** How the Conselho decided, for the colour of the card and of its line in the queue: green when
- * approved, red when rejected; none while it is still to decide, or only takes notice. */
+/** What the Conselho recorded, for the colour of the card and of its line in the queue: green when
+ * approved, red when rejected; none while nothing is recorded. */
 function outcomeV3(student: RelationalCouncilStudentV3): 'approved' | 'rejected' | undefined {
-  if (queueKindV3(student) !== 'decided') return undefined;
-  return student.decision?.code === 1 ? 'approved' : 'rejected';
+  const code = student.decision?.code;
+  if (code === undefined) return undefined;
+  return code === 1 ? 'approved' : 'rejected';
 }
 
 /** The reasons the Conselho records in place of votes: absence for a student it deliberates on,
  * and, for a recovery the sheet left blank, missed (N/C) or failed by the school's rules (R/R). */
 const REASONS_V3 = [
-  ['absence', 'Por falta', 3],
-  ['no-show', 'Não compareceu', 4],
-  ['repeat', 'Pelo regimento', 5],
+  ['absence', 'Reprovado por falta', 3],
+  ['no-show', 'Reprovado por não comparecimento', 4],
+  ['repeat', 'Reprovado pelo regimento', 5],
 ] as const;
 
 /** One count of votes, with its buttons to take one away or add one. */
@@ -451,7 +453,7 @@ function VoteCounterV3({
 
 /** What the Conselho records for the student on top, with the meeting open: the votes for and
  * against, which decide by majority, and the reasons that take their place. A tie decides
- * nothing. A reason pressed again is cleared. */
+ * nothing. A reason pressed again, or clearing, takes away what was recorded. */
 function CouncilVoteV3({
   student,
   votes,
@@ -472,6 +474,7 @@ function CouncilVoteV3({
     reason === 'absence' ? deliberated : blankRecovery,
   );
   if (!reasons.length) return null;
+  const recorded = code !== null || votes.approve + votes.reject > 0;
   return (
     <fieldset className="council-vote" aria-label="Voto do Conselho">
       {deliberated ? (
@@ -505,6 +508,17 @@ function CouncilVoteV3({
             {label}
           </button>
         ))}
+        {recorded ? (
+          <button
+            type="button"
+            className="council-vote__clear"
+            disabled={busy}
+            onClick={() => onReason(null)}
+          >
+            <Eraser size={14} aria-hidden="true" />
+            Limpar votação
+          </button>
+        ) : null}
       </div>
     </fieldset>
   );
@@ -552,30 +566,36 @@ function StudentCardV3({
   );
 }
 
-/** A card behind the one on top, fanned out to its side: the student just before it at the left,
- * or just after it at the right, in the colour of where that student is in the queue and with its
- * photo on the outer edge. */
-function BehindCardV3({
-  side,
+/** The outcome a vote just gave the card on screen, so that its colour comes in with a motion;
+ * none for a card shown already decided. */
+function useOutcomeChangeV3(outcome: string | undefined) {
+  const [shown, setShown] = useState(outcome);
+  const [changed, setChanged] = useState<string>();
+  if (shown !== outcome) {
+    setShown(outcome);
+    setChanged(outcome ?? 'none');
+  }
+  return changed;
+}
+
+/** The card of the student under discussion, in the colour of what the Conselho decided. */
+function TopCardV3({
   student,
   year,
-}: Readonly<{ side: 'before' | 'after'; student: RelationalCouncilStudentV3; year: number }>) {
+  className,
+}: Readonly<{ student: RelationalCouncilStudentV3; year: number; className: string }>) {
+  const outcome = outcomeV3(student);
+  const changed = useOutcomeChangeV3(outcome);
   return (
-    <div
-      className="council-deck__behind"
-      data-side={side}
-      data-kind={queueKindV3(student)}
-      aria-hidden="true"
+    <article
+      className="council-card"
+      data-tone={situationV3(student).tone}
+      data-outcome={outcome}
+      data-outcome-change={changed}
+      aria-label={student.name}
     >
-      <LinkedStudentPhotoAvatarV1
-        decorative
-        size="sm"
-        loading="eager"
-        className="pa-student-avatar council-deck__photo"
-        fallbackTone={student.id % 6}
-        subject={{ source: 'gradebook', academicYear: year, studentIds: [student.id] }}
-      />
-    </div>
+      <StudentCardV3 student={student} year={year} className={className} />
+    </article>
   );
 }
 
@@ -605,17 +625,13 @@ function StudentDeckV3({
   return (
     <div className="council-stage">
       <div className="council-deck">
-        {before ? <BehindCardV3 side="before" student={before} year={year} /> : null}
-        {after ? <BehindCardV3 side="after" student={after} year={year} /> : null}
-        <article
-          key={student.id}
-          className="council-card"
-          data-tone={situationV3(student).tone}
-          data-outcome={outcomeV3(student)}
-          aria-label={student.name}
-        >
-          <StudentCardV3 student={student} year={year} className={className} />
-        </article>
+        {before ? (
+          <div className="council-deck__behind" data-side="before" aria-hidden="true" />
+        ) : null}
+        {after ? (
+          <div className="council-deck__behind" data-side="after" aria-hidden="true" />
+        ) : null}
+        <TopCardV3 key={student.id} student={student} year={year} className={className} />
       </div>
       {children}
       {queue.length > 1 ? (
@@ -744,6 +760,7 @@ function CouncilSummaryV3({
 
 /** One group of the queue: its title, how many it has and a card for each student. */
 function QueueColumnV3({
+  kind,
   title,
   dot,
   students,
@@ -752,6 +769,7 @@ function QueueColumnV3({
   onSelect,
   children,
 }: Readonly<{
+  kind: ReturnType<typeof queueKindV3>;
   title: string;
   dot: string;
   students: readonly RelationalCouncilStudentV3[];
@@ -765,7 +783,9 @@ function QueueColumnV3({
       <header>
         <span className={`size-2 rounded-full ${dot}`} />
         <strong>{title}</strong>
-        <span>{students.length}</span>
+        {/* A student just decided stays in its place until the class is read again: the count is
+            of the ones that still are what the group says. */}
+        <span>{students.filter((student) => queueKindV3(student) === kind).length}</span>
       </header>
       <div className="council-board__cards">
         {students.map((student) => (
@@ -801,8 +821,14 @@ function CouncilBoardV3({
   return (
     <fieldset className="council-board" aria-label="Fila do Conselho">
       {pending.length + decided.length ? (
-        <QueueColumnV3 title="A deliberar" dot="bg-warning" students={pending} {...column}>
-          {pending.length ? null : (
+        <QueueColumnV3
+          kind="pending"
+          title="A deliberar"
+          dot="bg-warning"
+          students={pending}
+          {...column}
+        >
+          {pending.some((student) => queueKindV3(student) === 'pending') ? null : (
             <p className="council-board__empty">
               <Check size={16} />
               Fila concluída
@@ -811,10 +837,22 @@ function CouncilBoardV3({
         </QueueColumnV3>
       ) : null}
       {decided.length ? (
-        <QueueColumnV3 title="Decididos" dot="bg-success" students={decided} {...column} />
+        <QueueColumnV3
+          kind="decided"
+          title="Decididos"
+          dot="bg-success"
+          students={decided}
+          {...column}
+        />
       ) : null}
       {informed.length ? (
-        <QueueColumnV3 title="Para conhecimento" dot="bg-muted" students={informed} {...column} />
+        <QueueColumnV3
+          kind="informed"
+          title="Para conhecimento"
+          dot="bg-muted"
+          students={informed}
+          {...column}
+        />
       ) : null}
     </fieldset>
   );
@@ -835,13 +873,26 @@ export function RelationalCouncilPageV3() {
   const workspace = state.workspace;
   // Who the Conselho deliberates on: the eligible students and the ones with a recovery still to
   // be recorded.
-  const votable = useMemo(
-    () => workspace?.students.filter(relationalCouncilVotableV3) ?? [],
-    [workspace],
-  );
-  const pending = votable.filter((student) => !student.decision);
-  const decided = votable.filter((student) => student.decision);
-  const informed = workspace?.students.filter(relationalCouncilInformedV3) ?? [];
+  const students = workspace?.students ?? [];
+  const votable = students.filter(relationalCouncilVotableV3);
+  // The queue keeps, for the class on screen, the groups it had when the class was read: a
+  // student just decided stays where it is, in its colour, and goes to its group when the class
+  // is read again (a reload, or another class chosen).
+  const [order, setOrder] = useState<{
+    classId: number;
+    kinds: ReadonlyMap<number, ReturnType<typeof queueKindV3>>;
+  } | null>(null);
+  if (workspace && order?.classId !== workspace.classGroup.id)
+    setOrder({
+      classId: workspace.classGroup.id,
+      kinds: new Map(students.map((student) => [student.id, queueKindV3(student)])),
+    });
+  const kindOf = (student: RelationalCouncilStudentV3) =>
+    (order?.classId === workspace?.classGroup.id ? order?.kinds.get(student.id) : undefined) ??
+    queueKindV3(student);
+  const pending = students.filter((student) => kindOf(student) === 'pending');
+  const decided = students.filter((student) => kindOf(student) === 'decided');
+  const informed = students.filter((student) => kindOf(student) === 'informed');
   // The pile follows the queue: who is still to be discussed, who already has a decision, and
   // who is there only for the Conselho to take notice of.
   const queue = [...pending, ...decided, ...informed];

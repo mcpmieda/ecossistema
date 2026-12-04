@@ -337,22 +337,29 @@ fieldset:where(
   padding: 0 1.25rem;
 }
 
+/* The card's colour, which the row labels kept in place read too; registered, so it can move. */
+@property --council-card-bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
 .council-card {
+  --council-card-bg: var(--surface);
   position: relative;
   z-index: 3;
   overflow: hidden;
   min-width: 0;
   border: 1px solid var(--separator);
   border-radius: var(--radius-3xl);
-  background: var(--surface);
+  background: var(--council-card-bg);
   box-shadow:
     0 1px 0 color-mix(in oklab, var(--surface) 80%, transparent) inset,
     0 30px 60px -38px var(--foreground);
   grid-area: 1 / 1;
 }
 
-/* Each card behind is white, with the student's photo half out of its outer edge, ringed in the
-   colour of where that student is in the queue. */
+/* Each card behind is plain white. */
 .council-deck__behind {
   position: relative;
   z-index: 1;
@@ -379,25 +386,6 @@ fieldset:where(
 .council-deck__behind[data-side='after'] {
   transform: translateX(var(--council-behind-x)) rotate(var(--council-behind-turn))
     scale(var(--council-behind-scale));
-}
-
-.council-deck__photo {
-  position: absolute;
-  top: 50%;
-  width: 2.1rem;
-  height: 2.1rem;
-  box-shadow:
-    0 0 0 2px var(--surface),
-    0 0 0 4px var(--council-kind);
-  translate: 0 -50%;
-}
-
-[data-side='before'] > .council-deck__photo {
-  left: -1.05rem;
-}
-
-[data-side='after'] > .council-deck__photo {
-  right: -1.05rem;
 }
 
 /* Another student: the pile moves as a real one would (the rest of the page changes at once).
@@ -590,18 +578,46 @@ fieldset:where(
     0 0 0 5px color-mix(in oklab, var(--council-tone) 55%, transparent);
 }
 
-/* How the Conselho decided, on the card and on its line in the queue: green when approved, red
-   when rejected. The colour comes in slowly when a vote changes it. */
-.council-card {
-  transition: background-color 700ms var(--platform-ease);
-}
-
+/* What the Conselho recorded, on the card and on its line in the queue: green when approved, red
+   when rejected. On the card the colour breathes, slowly, while it stays; when a vote brings it,
+   it comes in strong, with a ring that opens and fades. A card shown already decided does not
+   play the coming in, so going from one student to another stays calm. */
 .council-card[data-outcome='approved'] {
-  background: color-mix(in oklab, var(--success) 10%, var(--surface));
+  --council-outcome: var(--success);
 }
 
 .council-card[data-outcome='rejected'] {
-  background: color-mix(in oklab, var(--danger) 8%, var(--surface));
+  --council-outcome: var(--danger);
+}
+
+.council-card[data-outcome] {
+  --council-card-bg: color-mix(in oklab, var(--council-outcome) 9%, var(--surface));
+  animation: council-outcome-breathes 4.5s ease-in-out infinite alternate;
+}
+
+.council-card[data-outcome][data-outcome-change] {
+  animation:
+    council-outcome-comes 1.1s cubic-bezier(0.22, 1, 0.36, 1),
+    council-outcome-breathes 4.5s ease-in-out 1.1s infinite alternate;
+}
+
+@keyframes council-outcome-breathes {
+  to {
+    --council-card-bg: color-mix(in oklab, var(--council-outcome) 14%, var(--surface));
+  }
+}
+
+@keyframes council-outcome-comes {
+  from {
+    --council-card-bg: color-mix(in oklab, var(--council-outcome) 34%, var(--surface));
+    outline: 3px solid color-mix(in oklab, var(--council-outcome) 65%, transparent);
+    outline-offset: 0;
+  }
+
+  to {
+    outline: 3px solid transparent;
+    outline-offset: 14px;
+  }
 }
 
 .council-queue-card[data-outcome='approved'] {
@@ -621,6 +637,8 @@ fieldset:where(
   width: 100%;
   max-width: 48rem;
   gap: 0.6rem;
+  /* Clear of the fanned corners of the cards behind, which reach under the card. */
+  margin-top: 1.1rem;
   padding: 0 1.25rem;
 }
 
@@ -712,6 +730,14 @@ fieldset:where(
   color: var(--danger-soft-foreground);
 }
 
+.council-vote__reasons > .council-vote__clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-style: dashed;
+  background: transparent;
+}
+
 .council-vote__reasons > button:disabled {
   cursor: default;
   opacity: 0.6;
@@ -748,16 +774,16 @@ fieldset:where(
     opacity 200ms ease;
 }
 
-/* Where a student is in the queue, for its dot and for its card behind the one on top. */
-[data-kind='pending']:is(.council-pager > button, .council-deck__behind) {
+/* Where a student is in the queue, for its dot. */
+.council-pager > [data-kind='pending'] {
   --council-kind: var(--warning);
 }
 
-[data-kind='decided']:is(.council-pager > button, .council-deck__behind) {
+.council-pager > [data-kind='decided'] {
   --council-kind: var(--success);
 }
 
-[data-kind='informed']:is(.council-pager > button, .council-deck__behind) {
+.council-pager > [data-kind='informed'] {
   --council-kind: var(--muted);
 }
 
@@ -830,7 +856,7 @@ fieldset:where(
   position: sticky;
   left: 0;
   z-index: 1;
-  background: var(--surface);
+  background: var(--council-card-bg);
   color: var(--muted);
   font-size: 0.66rem;
   font-weight: 600;
@@ -1111,9 +1137,12 @@ fieldset:where(
 
 @media (prefers-reduced-motion: reduce) {
   .council-queue-card,
-  .council-class,
-  .council-card {
+  .council-class {
     transition: none !important; /* NOSONAR reduced motion wins over every motion rule */
+  }
+
+  .council-card {
+    animation: none !important; /* NOSONAR reduced motion wins over every motion rule */
   }
 
   .council-pager > button {
