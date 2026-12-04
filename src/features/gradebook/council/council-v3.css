@@ -1226,24 +1226,45 @@ fieldset:where(
   }
 }
 
-/* With no class open, the scale tips gently from one side to the other. */
-.council-empty__scale {
-  transform-origin: 50% 18%;
-  animation: council-scale-sway 3.2s ease-in-out infinite;
+/* With no class open, the scale weighs: its beam tips and the pans go up and down in turn, while
+   the post and the base stay put. The parts are the icon's paths: post, right pan, beam, left pan,
+   base. */
+.council-empty__scale path:nth-child(3) {
+  transform-box: view-box;
+  transform-origin: 12px 5px;
+  animation: council-scale-beam 2.6s ease-in-out infinite;
 }
 
-@keyframes council-scale-sway {
+.council-empty__scale path:nth-child(2) {
+  animation: council-scale-pan 2.6s ease-in-out infinite;
+}
+
+.council-empty__scale path:nth-child(4) {
+  animation: council-scale-pan 2.6s ease-in-out infinite reverse;
+}
+
+@keyframes council-scale-beam {
   0%,
   100% {
-    transform: rotate(-7deg);
+    transform: rotate(-9deg);
   }
   50% {
-    transform: rotate(7deg);
+    transform: rotate(9deg);
+  }
+}
+
+@keyframes council-scale-pan {
+  0%,
+  100% {
+    transform: translateY(-1.1px);
+  }
+  50% {
+    transform: translateY(1.1px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .council-empty__scale {
+  .council-empty__scale path {
     animation: none;
   }
 }
