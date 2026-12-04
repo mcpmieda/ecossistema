@@ -93,10 +93,16 @@ export function usePerformanceAnalyticsV6(
     active: enabled,
     canRefresh: () => (status.key !== key || !status.busy) && status.failure !== 'not-authorized',
   });
-  const data = request && snapshot?.key === key ? snapshot.data : null;
+  const busy = enabled && request !== null && (status.key !== key || status.busy);
+  const current = request && snapshot?.key === key ? snapshot.data : null;
+  // Another class or trimester of the year: the last reading stays on screen while its own is read,
+  // and goes if that read fails.
+  const held =
+    !current && busy && snapshot?.data.context.year === year ? (snapshot?.data ?? null) : null;
   return {
-    data,
-    busy: enabled && request !== null && (status.key !== key || status.busy),
+    data: current ?? held,
+    held: held !== null,
+    busy,
     failure: status.key === key ? status.failure : null,
   };
 }

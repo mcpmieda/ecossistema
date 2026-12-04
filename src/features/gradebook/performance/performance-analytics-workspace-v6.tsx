@@ -318,7 +318,6 @@ export const PerformanceAnalyticsWorkspaceV6 = memo(function PerformanceAnalytic
     return (
       <div data-testid="performance-analytics-v6" className="min-w-0">
         <PerformanceLearningOverviewV1
-          key={`${value.context.year}:${value.classGroup.id}:${value.period}`}
           value={value}
           onStudent={onCell}
           onComponent={openComponent}

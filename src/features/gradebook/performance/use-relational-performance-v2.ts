@@ -56,6 +56,8 @@ const storedFiltersV2 = z
   .strict();
 /** The reading always brings every situation; which ones are listed is chosen on screen. */
 const EVERY_STATUS_V2: PerformanceStatusV2[] = [null, 1, 2, 3, 4, 5, 7];
+/** What makes a reading of its own kind: another class or trimester changes only its content. */
+const READING_KIND_V2 = ['lens', 'mode', 'offerId', 'referencePeriod'] as const;
 const filtersKeyV2 = (year: number) => `gradebook-performance-filters:${year}`;
 const parseFiltersV2 = (value: unknown) => {
   const parsed = storedFiltersV2.safeParse(value);
@@ -107,6 +109,8 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
   const [failure, setFailure] = useState<PerformanceFailureV2 | null>(null);
   const [detailFailure, setDetailFailure] = useState<PerformanceFailureV2 | null>(null);
   const [busy, setBusy] = useState({ classes: year !== null, matrix: false, detail: false });
+  // The reading on screen is still the class or trimester chosen before, until its own arrives.
+  const [held, setHeld] = useState(false);
   useEffect(() => () => Object.values(gates).forEach((gate) => gate.invalidate()), [gates]);
   useEffect(() => {
     if (year !== null) void loadClasses();
@@ -121,15 +125,19 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
     setDetailFailure(null);
     setBusy((value) => ({ ...value, detail: false }));
   }
-  function loseAccess() {
-    clearAuthorization?.();
-    Object.values(gates).forEach((gate) => gate.invalidate());
-    setClasses(null);
+  function clearReading() {
     setMatrix(null);
     setAnalysis(null);
     setComparison(null);
     setDashboard(null);
     setPreviousDashboard(null);
+    setHeld(false);
+  }
+  function loseAccess() {
+    clearAuthorization?.();
+    Object.values(gates).forEach((gate) => gate.invalidate());
+    setClasses(null);
+    clearReading();
     setOffers([]);
     closeDetail();
     setBusy({ classes: false, matrix: false, detail: false });
@@ -186,7 +194,8 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       },
     );
   }
-  async function loadDashboard(selected: Filters): Promise<boolean | undefined> {
+  /** `replacing`: what is on screen belongs to another class or trimester and goes if this fails. */
+  async function loadDashboard(selected: Filters, replacing = false): Promise<boolean | undefined> {
     if (
       year === null ||
       selected.classId === null ||
@@ -231,6 +240,7 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       if (!ticket.isCurrent()) return;
       if (response.state === 'not-authorized') loseAccess();
       if (response.state !== 'ready') {
+        if (replacing) clearReading();
         setFailure(response.state);
         return false;
       }
@@ -241,9 +251,11 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       setAnalysis(current);
       setComparison(dashboardComparisonV5(response));
       setOffers(current.matrix.offers);
+      setHeld(false);
       return true;
     } catch {
       if (ticket.isCurrent()) {
+        if (replacing) clearReading();
         setFailure('unavailable');
         return false;
       }
@@ -331,9 +343,9 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
   async function select(next: Partial<Filters>, forceDashboard = false) {
     const selected = { ...filters, ...next };
     if ('classId' in next && next.classId !== filters.classId) {
-      selected.lens = 'result';
+      // The lens and the comparison stay; the assessments are of one component of the class.
+      if (selected.lens === 'assessments') selected.lens = 'result';
       selected.offerId = null;
-      selected.referencePeriod = null;
       setOffers([]);
     }
     if (selected.lens !== 'assessments') selected.offerId = null;
@@ -357,18 +369,22 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       setFilters(selected);
       return;
     }
-    // Only a real context/filter change clears the old data and closes its detail.
+    // Only a real context/filter change closes the detail. Another class or trimester of the same
+    // kind of reading keeps the one on screen until its own arrives; any other change clears it.
+    const loading = dashboardEnabled || forceDashboard;
+    const keep =
+      loading &&
+      matrix !== null &&
+      selected.classId !== null &&
+      READING_KIND_V2.every((key) => selected[key] === filters[key]);
     setFilters(selected);
     closeDetail();
     gates.matrix.invalidate();
-    setMatrix(null);
-    setAnalysis(null);
-    setComparison(null);
-    setDashboard(null);
-    setPreviousDashboard(null);
+    if (keep) setHeld(true);
+    else clearReading();
     setFailure(null);
     setBusy((value) => ({ ...value, matrix: false }));
-    if (dashboardEnabled || forceDashboard) await loadDashboard(selected);
+    if (loading) await loadDashboard(selected, keep);
   }
   async function open(studentId: number, offerId?: number) {
     if (year === null || filters.classId === null) return;
@@ -409,6 +425,7 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
     detail,
     detailOpen,
     busy,
+    held,
     failure,
     detailFailure,
     ...actions,
