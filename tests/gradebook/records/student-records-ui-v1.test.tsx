@@ -48,10 +48,11 @@ const student = (id: number, name: string, situation: string, final: number) => 
           lessons: 200,
           absences: 10,
           months: [0, 2, 8, ...Array.from({ length: 9 }, () => null)],
-          // The timetable was first read in March: no subject is named before it.
+          // The timetable was first read in March: no subject is named before it. The attendance
+          // names the subject its official way, the component as the Notas write it.
           subjects: [
             {
-              subject: 'MATEMATICA',
+              subject: 'MATEMÁTICA',
               months: [null, null, 3, ...Array.from({ length: 9 }, () => null)],
               year: null,
             },
@@ -124,7 +125,7 @@ it('opens on a class, filters by situation, keeps the batch and shows the sheet 
   // The sheet of the first student, with what the school's records and the attendance brought.
   const sheet = screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
   expect(within(sheet).getByText('09/03/2014')).toBeTruthy();
-  expect(within(sheet).getByText('APROVADO DIRETO')).toBeTruthy();
+  expect(within(sheet).getByText('Aprovado direto')).toBeTruthy();
   expect(within(sheet).getByText('95,0%')).toBeTruthy();
   const row = (within_: HTMLElement, label: string) =>
     within(within_).getByRole('rowheader', { name: label }).closest('tr')?.textContent;

@@ -7,6 +7,7 @@ import { handleStudentReconciliationRequestV1 } from '../server/student-identity
 import { validateEnv } from '../server/env';
 import { handleSystemHealthRequestV1 } from '../server/platform/system-health-http-v1';
 import { handleAccessRequestV1 } from '../server/platform/access-http-v1';
+import { handleSchoolLetterheadRequestV1 } from '../server/platform/school-letterhead-http-v1';
 import { handleGroupsRequestV1 } from '../server/platform/groups/groups-http-v1';
 import { handleGroupDeleteCallbackV1 } from '../server/platform/groups/groups-delete-v1';
 import { handlePublicDemoRequestV1 } from '../server/platform/public-demo-http-v1';
@@ -452,6 +453,8 @@ async function routeServicesV1(
   if (groupsResponse) return groupsResponse;
   const accessResponse = await handleAccessRequestV1(request, env);
   if (accessResponse) return accessResponse;
+  const letterheadResponse = await handleSchoolLetterheadRequestV1(request, env);
+  if (letterheadResponse) return letterheadResponse;
 
   if (url.pathname.startsWith('/api/student-portal/admin/')) {
     const binding = env.PORTAL_SERVICE as PortalAdminServiceBindingV1 | undefined;

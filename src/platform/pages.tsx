@@ -33,6 +33,7 @@ if (typeof window !== 'undefined') {
 }
 import { formatDate, PageHeader } from './presentation';
 import { AccessGrantsSettingV1 } from './access-grants-setting-v1';
+import { SchoolLetterheadSettingV1 } from './school-letterhead-setting-v1';
 import { GroupsSettingV1 } from './groups-setting-v1';
 import { GroupRulesSettingV1 } from './group-rules-setting-v1';
 
@@ -243,7 +244,7 @@ function SettingsPage() {
     <>
       <PageHeader
         title="Configurações"
-        description="Ano letivo, duração da sessão, acessos e grupos do Centro."
+        description="Ano letivo, duração da sessão, cabeçalho dos documentos, acessos e grupos do Centro."
       />
 
       <Card variant="default" className="mb-5 overflow-hidden">
@@ -258,6 +259,7 @@ function SettingsPage() {
       </Card>
 
       <SessionDurationSetting />
+      <SchoolLetterheadSettingV1 />
       <AccessGrantsSettingV1 />
       <GroupsSettingV1 />
       <GroupRulesSettingV1 />

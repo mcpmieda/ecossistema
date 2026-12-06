@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from '../App';
 import '../styles.css';
 import { PLATFORM_CAPABILITIES } from '../../shared/platform-contract';
+import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
 import type { SystemHealthSnapshotV1 } from '../../shared/system-health-v1';
 import {
   RECONCILIATION_PENDING_CAP_V1,
@@ -256,10 +257,19 @@ function previewAccessV1(init?: RequestInit): Response {
   return json({ contractVersion: 1, grants: previewGrantsV1, history: previewAccessHistoryV1 });
 }
 
+/** The school's letterhead chosen in this preview, for as long as the page is open. */
+let letterhead: Blob | null = null;
+function previewLetterheadV1(init: RequestInit | undefined): Response {
+  if (init?.method !== 'PUT') return new Response(letterhead, { status: letterhead ? 200 : 404 });
+  letterhead = init.body instanceof Blob ? init.body : null;
+  return new Response(null, { status: 204 });
+}
+
 /** The synthetic answer for an API path, or null when this preview has none. */
 function answerV1(request: PreviewRequestV1): Promise<Response> | Response | null {
   const { init, path, search } = request;
   if (path === '/api/me') return json(identity);
+  if (path === SCHOOL_LETTERHEAD_PATH_V1) return previewLetterheadV1(init);
   if (path === '/api/platform/access') return previewAccessV1(init);
   if (path === '/api/platform/groups' && typeof init?.body === 'string') {
     const answer = previewGroupsV1(init.body);

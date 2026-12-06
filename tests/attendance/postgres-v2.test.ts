@@ -2161,7 +2161,10 @@ describe('frequency V2 private PostgreSQL service', () => {
               classId: 101,
               sourceClassId: '123',
               sourceClassLabel: '6A',
-              lessons: subjects.map((subject, index) => ({ weekday: 1, slot: index + 1, subject })),
+              // An empty name leaves the position free.
+              lessons: subjects.flatMap((subject, index) =>
+                subject ? [{ weekday: 1, slot: index + 1, subject }] : [],
+              ),
             },
           ],
         },
@@ -2175,15 +2178,56 @@ describe('frequency V2 private PostgreSQL service', () => {
     await pg.exec(
       'DELETE FROM attendance.schedule_state_v2; DELETE FROM attendance.schedule_version_v2',
     );
-    // Read before the lesson day, and changed after it: the day keeps the grid it had.
+    // Read before the lesson day, and changed after it: the day keeps the grid it had. The grid
+    // leaves four of the day's six lessons unnamed: the month's absences have their subject, the
+    // year's lessons do not.
     await timetable('2026-01-04T12:00:00Z', ['LINGUA PORTUGUESA', 'MATEMATICA']);
     await timetable('2026-01-06T12:00:00Z', ['ARTE', 'MATEMATICA']);
     const january = (absences: number) => [absences, ...unknownMonths.slice(1)];
     expect((await years([uid])).get(uid)?.subjects).toEqual([
+      { subject: 'PORTUGUÊS', months: january(1), year: null },
+      { subject: 'MATEMÁTICA', months: january(0), year: null },
+      { subject: 'ARTE', months: january(0), year: null },
+    ]);
+    // The route's own reading brings the same.
+    expect((await sheets())[0]?.subjects).toEqual((await years([uid])).get(uid)?.subjects);
+    // The absence falls on a lesson the grid does not name: no subject takes it, so the month is
+    // not given by subject at all (its subjects would not add up to its absences).
+    await pg.exec(
+      'DELETE FROM attendance.schedule_state_v2; DELETE FROM attendance.schedule_version_v2',
+    );
+    await timetable('2026-01-04T12:00:00Z', ['', 'MATEMATICA']);
+    expect((await years([uid])).get(uid)?.subjects).toEqual([
+      { subject: 'MATEMÁTICA', months: unknownMonths, year: null },
+    ]);
+    await pg.exec(
+      'DELETE FROM attendance.schedule_state_v2; DELETE FROM attendance.schedule_version_v2',
+    );
+    // Every lesson of the day named: the year by subject is known.
+    await timetable('2026-01-04T12:00:00Z', [
+      'LINGUA PORTUGUESA',
+      'MATEMATICA',
+      'ARTE',
+      'HISTORIA',
+      'GEOGRAFIA',
+      'CIENCIAS',
+    ]);
+    const named = (await years([uid])).get(uid)?.subjects;
+    expect(named?.slice(0, 2)).toEqual([
       { subject: 'PORTUGUÊS', months: january(1), year: { lessons: 1, absences: 1 } },
       { subject: 'MATEMÁTICA', months: january(0), year: { lessons: 1, absences: 0 } },
-      { subject: 'ARTE', months: january(0), year: { lessons: 0, absences: 0 } },
     ]);
+    // Another class's grid says nothing of lessons the student had in this one.
+    await pg.exec(
+      `INSERT INTO attendance.schedule_version_v2
+       SELECT gen_random_uuid(),academic_year,102,source_version,source_class_id,source_class_label,
+         content_hash,lessons_json,observed_at,received_at,actor_id,device_id
+       FROM attendance.schedule_version_v2`,
+    );
+    const other = await database.transaction((db) => readStudentYearsV2(db, 102, [uid]));
+    expect(other.years.get(uid)?.subjects.map((item) => [item.months[0], item.year])).toEqual(
+      Array.from({ length: 6 }, () => [null, null]),
+    );
     await pg.exec('DROP TABLE student_portal.school_calendar_v1');
     const empty = await pg.query(
       "SELECT 1 FROM attendance.coverage_v2 WHERE slots_json='[]'::jsonb",

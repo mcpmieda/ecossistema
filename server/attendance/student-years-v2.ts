@@ -33,11 +33,7 @@ export type StudentYearsV2 = {
 
 /** A weekly grid of the class and the school day it was first read: a lesson is given its subject
  * only from then on (attendance 0020), until the next grid of the class. */
-type GridV2 = {
-  readonly from: string;
-  readonly label: string;
-  readonly subjects: ReadonlyMap<string, string>;
-};
+type GridV2 = { readonly from: string; readonly subjects: ReadonlyMap<string, string> };
 const lessonsV2 = z
   .array(
     z.object({
@@ -49,45 +45,55 @@ const lessonsV2 = z
   .max(30);
 async function readGridsV2(db: GradebookPostgresReadPortV1, classId: number): Promise<GridV2[]> {
   const rows = await db.query<Row>(
-    `SELECT (observed_at AT TIME ZONE $2)::date::text AS valid_from,source_class_label,lessons_json
+    `SELECT (observed_at AT TIME ZONE $2)::date::text AS valid_from,lessons_json
      FROM attendance.schedule_version_v2 WHERE academic_year=2026 AND class_id=$1
      ORDER BY observed_at,received_at`,
     [classId, SCHOOL_TIME_ZONE_V1],
   );
-  return rows.map((row) => {
-    // The database port gives a JSON column as text.
+  return rows.flatMap((row) => {
+    // The database port gives a JSON column as text. A grid that does not read as one names no
+    // lesson; the rest of the attendance still goes out.
     const stored: unknown = row.lessons_json;
-    const lessons = lessonsV2.parse(typeof stored === 'string' ? JSON.parse(stored) : stored);
-    return {
-      from: String(row.valid_from),
-      label: String(row.source_class_label),
-      subjects: new Map(
-        lessons.map((lesson) => [
-          `${lesson.weekday}:${lesson.slot}`,
-          officialSubjectV1(lesson.subject),
-        ]),
-      ),
-    };
+    const lessons = lessonsV2.safeParse(typeof stored === 'string' ? JSON.parse(stored) : stored);
+    return lessons.success
+      ? [
+          {
+            from: String(row.valid_from),
+            subjects: new Map(
+              lessons.data.map((lesson) => [
+                `${lesson.weekday}:${lesson.slot}`,
+                officialSubjectV1(lesson.subject),
+              ]),
+            ),
+          },
+        ]
+      : [];
   });
 }
 /** The subject of a lesson by the grid in force on its day; null when no grid of the class says
- * it (a day before the first reading, a Saturday, a mark of another class). */
+ * it (a day the student had lessons in another class, a Saturday, a position the grid leaves
+ * free). */
 function subjectAtV2(
   grids: readonly GridV2[],
+  elsewhere: ReadonlySet<string>,
   date: string,
   slot: number,
-  labels?: readonly string[],
 ): string | null {
+  if (elsewhere.has(date)) return null;
   let grid: GridV2 | undefined;
   for (const item of grids) if (item.from <= date) grid = item;
-  if (!grid || (labels && !labels.includes(grid.label))) return null;
-  return grid.subjects.get(`${new Date(`${date}T12:00:00Z`).getUTCDay()}:${slot}`) ?? null;
+  return grid?.subjects.get(`${new Date(`${date}T12:00:00Z`).getUTCDay()}:${slot}`) ?? null;
 }
-/** The year by subject, from the months the Portal's count gave (the same days and marks). */
+/**
+ * The year by subject, from the months the Portal's count gave (the same days and marks). A month
+ * is given only when every absence of it has its subject, so its subjects always add up to the
+ * month's absences; the year only when every lesson has too.
+ */
 function subjectsOfV2(
   months: readonly FrequencySummaryV2[],
   today: string,
   grids: readonly GridV2[],
+  elsewhere: ReadonlySet<string>,
 ): StudentYearV2['subjects'] {
   const names = [...new Set(grids.flatMap((grid) => [...grid.subjects.values()]))];
   const table = new Map(
@@ -106,19 +112,24 @@ function subjectsOfV2(
       whole = false;
       continue;
     }
-    const index = Number(month.month.slice(5)) - 1;
-    for (const entry of table.values()) entry.months[index] = 0;
     for (const day of days)
       for (const slot of day.slots) {
-        const entry = table.get(subjectAtV2(grids, day.date, slot) ?? '');
+        const entry = table.get(subjectAtV2(grids, elsewhere, day.date, slot) ?? '');
         if (entry) entry.lessons += 1;
+        else whole = false;
       }
-    for (const mark of month.marks) {
-      if (mark.mark !== 'X' || mark.date >= today) continue;
-      const entry = table.get(subjectAtV2(grids, mark.date, mark.slot, mark.classLabels) ?? '');
-      if (!entry) continue;
-      entry.months[index]! += 1;
-      entry.absences += 1;
+    const absent = month.marks
+      .filter((mark) => mark.mark === 'X' && mark.date < today)
+      .map((mark) => table.get(subjectAtV2(grids, elsewhere, mark.date, mark.slot) ?? ''));
+    if (absent.includes(undefined)) {
+      whole = false;
+      continue;
+    }
+    const index = Number(month.month.slice(5)) - 1;
+    for (const entry of table.values()) entry.months[index] = 0;
+    for (const entry of absent) {
+      entry!.months[index]! += 1;
+      entry!.absences += 1;
     }
   }
   return names.map((subject) => {
@@ -170,7 +181,7 @@ const DAYS_V2 = `WITH latest AS MATERIALIZED (
   ORDER BY s.student_uid,b.class_id,c.record_key,c.date,b.received_at DESC,b.id DESC),
  k AS MATERIALIZED (SELECT DISTINCT academic_year,student_uid,class_id,source_ids_json,observation_ids_json FROM latest),
  v AS MATERIALIZED (SELECT k.*,${EVIDENCE_V2} AS ok FROM k)
- SELECT l.student_uid::text AS owner,l.date::text AS date,l.shift,l.slots_json,l.complete,l.pending_json
+ SELECT l.student_uid::text AS owner,l.date::text AS date,l.shift,l.slots_json,l.complete,l.pending_json,l.class_id
  FROM latest l JOIN v ON ${SAME_EVIDENCE_V2('l')} WHERE v.ok ORDER BY l.date,l.shift`;
 
 /**
@@ -223,7 +234,17 @@ export async function readStudentYearsV2(
     years.set(uid, {
       ...summary.year,
       months,
-      subjects: subjectsOfV2(summary.months, read.today, grids),
+      // The class's grids say nothing of a day the student had lessons in another class.
+      subjects: subjectsOfV2(
+        summary.months,
+        read.today,
+        grids,
+        new Set(
+          read.days
+            .filter((row) => Number(row.class_id) !== classId)
+            .map((row) => String(row.date)),
+        ),
+      ),
     });
   }
   return { schoolDays: schoolDays?.size ?? null, years };
