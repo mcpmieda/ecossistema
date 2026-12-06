@@ -670,21 +670,6 @@ body {
   gap: 0.15rem 0.6rem;
 }
 
-/* Text that does not fit ends in an ellipsis; while it slides (data-moving) it shows the rest. */
-.marquee-text-v1 {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.marquee-text-v1[data-moving] {
-  text-overflow: clip;
-}
-.marquee-text-v1[data-moving] > span {
-  display: inline-block;
-}
-
 /* Native buttons in matrix cells: HeroUI's focus ring when reached by keyboard. */
 .cell-button-v1:focus-visible {
   box-shadow:

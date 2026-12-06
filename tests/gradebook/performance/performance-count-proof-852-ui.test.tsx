@@ -29,8 +29,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
-
 function valueAfter(label: string): string | null {
   const term = screen.getByText(label, { selector: 'dt' });
   return term.parentElement?.querySelector('dd')?.textContent ?? null;
@@ -513,22 +511,6 @@ it('renders every Notas V5 component bar, class panorama and completeness KPI fr
       open={vi.fn()}
     />,
   );
-  const kpis = screen.getByLabelText('Resumo da turma').querySelectorAll('.performance-kpi');
-  expect(kpis[0]?.textContent).toContain(analysis.matrix.statistics.visibleRows + 'estudantes');
-  expect(kpis[1]?.textContent).toContain(
-    dashboard.overview.students.withBelow + 'abaixo do mínimo',
-  );
-  const completePercent =
-    analysis.matrix.statistics.consideredCells === 0
-      ? 0
-      : (analysis.matrix.statistics.completeCells / analysis.matrix.statistics.consideredCells) *
-        100;
-  expect(kpis[2]?.textContent).toContain(number.format(completePercent) + '%completos');
-  // The fourth indicator only exists while some student waits for a classification.
-  if (dashboard.overview.students.pending > 0)
-    expect(kpis[3]?.textContent).toContain(dashboard.overview.students.pending + 'com pendências');
-  else expect(kpis).toHaveLength(3);
-
   const offers = new Map(analysis.matrix.offers.map((offer) => [offer.id, offer]));
   for (const column of dashboard.overview.columns) {
     const title = offers.get(column.offerId)!.subject.label;

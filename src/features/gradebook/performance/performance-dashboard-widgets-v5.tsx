@@ -1,18 +1,13 @@
-import { MarqueeTextV1 } from '../../../shared/ui/marquee-text-v1';
-import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Button, Chip, Surface } from '@heroui/react';
 import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
   ChartNoAxesColumnIncreasing,
-  CheckCircle2,
   ChevronRight,
   Medal,
-  CircleAlert,
-  Clock3,
   PieChart,
-  UsersRound,
 } from 'lucide-react';
 import type { PerformanceDashboardV5 } from '../../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
 import {
@@ -28,128 +23,6 @@ export type PerformanceDashboardSelectionV5 =
   | { readonly kind: 'column'; readonly key: string; readonly bucket: 'above' | 'below' }
   | { readonly kind: 'group'; readonly group: 'allAtOrAbove' | 'withBelow' | 'pending' }
   | null;
-
-function KpiCard({
-  icon,
-  value,
-  label,
-  detail,
-  tone,
-  pressed,
-  onPress,
-}: {
-  readonly icon: ReactNode;
-  readonly value: string | number;
-  readonly label: string;
-  readonly detail: string;
-  readonly tone: 'accent' | 'danger' | 'success' | 'warning';
-  readonly pressed?: boolean;
-  readonly onPress?: () => void;
-}) {
-  const content = (
-    <>
-      <span className={`performance-kpi__icon performance-kpi__icon--${tone}`} aria-hidden="true">
-        {icon}
-      </span>
-      <span className="min-w-0">
-        <span className="flex items-baseline gap-2">
-          <strong className="text-2xl font-semibold tabular-nums tracking-[-0.04em]">
-            {value}
-          </strong>
-          <span className="text-xs font-medium">{label}</span>
-        </span>
-        <MarqueeTextV1 className="performance-kpi__detail">{detail}</MarqueeTextV1>
-      </span>
-    </>
-  );
-  return (
-    <Surface
-      variant="default"
-      className={`performance-kpi ${pressed ? 'performance-kpi--pressed' : ''}`}
-    >
-      {onPress ? (
-        <button
-          type="button"
-          className="performance-kpi__button"
-          aria-pressed={pressed}
-          onClick={onPress}
-        >
-          {content}
-        </button>
-      ) : (
-        <div className="performance-kpi__button">{content}</div>
-      )}
-    </Surface>
-  );
-}
-
-function PerformanceKpisV5({
-  value,
-  selection,
-  onSelectionChange,
-}: {
-  readonly value: PerformanceDashboardV5;
-  readonly selection: PerformanceDashboardSelectionV5;
-  readonly onSelectionChange: (selection: PerformanceDashboardSelectionV5) => void;
-}) {
-  const analysis = dashboardAnalysisV5(value);
-  const completePercent =
-    analysis.matrix.statistics.consideredCells === 0
-      ? 0
-      : (analysis.matrix.statistics.completeCells / analysis.matrix.statistics.consideredCells) *
-        100;
-  const selected = (group: 'withBelow' | 'pending') =>
-    selection?.kind === 'group' && selection.group === group;
-  // Shown only when some student is still waiting for a classification; by BN-DEC-042 a missing
-  // mark no longer leaves anyone there.
-  const pending = value.overview.students.pending;
-  return (
-    <div
-      className="performance-kpi-group"
-      data-cards={pending > 0 ? 4 : 3}
-      aria-label="Resumo da turma"
-    >
-      <KpiCard
-        icon={<UsersRound size={20} />}
-        value={analysis.matrix.statistics.visibleRows}
-        label="estudantes"
-        detail={analysis.matrix.classGroup.name ?? analysis.matrix.classGroup.label}
-        tone="accent"
-      />
-      <KpiCard
-        icon={<CircleAlert size={20} />}
-        value={value.overview.students.withBelow}
-        label="abaixo do mínimo"
-        detail="Com pelo menos um componente"
-        tone="danger"
-        pressed={selected('withBelow')}
-        onPress={() =>
-          onSelectionChange(selected('withBelow') ? null : { kind: 'group', group: 'withBelow' })
-        }
-      />
-      <KpiCard
-        icon={<CheckCircle2 size={20} />}
-        value={percent(completePercent)}
-        label="completos"
-        detail={`${analysis.matrix.statistics.completeCells} de ${analysis.matrix.statistics.consideredCells} leituras`}
-        tone="success"
-      />
-      {pending > 0 ? (
-        <KpiCard
-          icon={<Clock3 size={20} />}
-          value={pending}
-          label="com pendências"
-          detail="Ainda sem classificação integral"
-          tone="warning"
-          pressed={selected('pending')}
-          onPress={() =>
-            onSelectionChange(selected('pending') ? null : { kind: 'group', group: 'pending' })
-          }
-        />
-      ) : null}
-    </div>
-  );
-}
 
 /** Names without an abbreviation are shortened so they fit on one line: initials of a longer name
  * (PV), the start of a single word (ESP); when two would read the same, each keeps the start of
@@ -685,11 +558,6 @@ export const PerformanceDashboardWidgetsV5 = memo(function PerformanceDashboardW
 }) {
   return (
     <div className="grid min-w-0 gap-4">
-      <PerformanceKpisV5
-        value={value}
-        selection={selection}
-        onSelectionChange={onSelectionChange}
-      />
       <div className="performance-dashboard-grid">
         <ComponentBarsV5
           value={value}
