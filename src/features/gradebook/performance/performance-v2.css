@@ -394,19 +394,22 @@
   color: var(--muted);
 }
 
-/* Every chip of the column is as wide as the column, so their colours end on one line. */
+/* Every chip of the column is as wide as the column, so their colours end on one line. Its text
+   stands in the middle; one that does not fit starts at the left, where it slides from. */
 .performance-grid .performance-status-chip {
   display: flex;
   width: 100%;
+  justify-content: center;
+}
+
+.performance-grid .performance-status-chip > * {
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
 /* The year's result in a chip as wide as "Em recuperação": a longer one slides inside it. */
 .performance-grid .performance-status-chip--year {
   width: 5.9rem;
-}
-
-.performance-status-chip--year > * {
-  min-width: 0;
 }
 
 .performance-matrix-filters {
