@@ -42,18 +42,24 @@ function Mark({ grade, strong }: Readonly<{ grade: CouncilGradeV3; strong?: bool
     </td>
   );
 }
-/** A line of the enrolment data; blank when the school's records brought nothing for it. */
+/** A line of the enrolment data, or two; blank when the school's records brought nothing. */
 function Field({
   label,
-  values,
+  value,
+  second,
   wide,
-}: Readonly<{ label: string; values: readonly (string | null | undefined)[]; wide?: boolean }>) {
+}: Readonly<{
+  label: string;
+  value: string | null | undefined;
+  /** Given, even when empty, for a field of two lines. */
+  second?: string | null;
+  wide?: boolean;
+}>) {
   return (
     <div className="record-field" data-wide={wide || undefined}>
       <dt>{label}</dt>
-      {values.map((value, index) => (
-        <dd key={index}>{value}</dd>
-      ))}
+      <dd>{value}</dd>
+      {second === undefined ? null : <dd>{second}</dd>}
     </div>
   );
 }
@@ -104,14 +110,15 @@ export function StudentRecordSheetV1({ sheet }: Readonly<{ sheet: StudentSheetV1
           <section className="record-sheet__block">
             <h4>Dados do aluno</h4>
             <dl className="record-sheet__fields">
-              <Field label="Nascimento" values={[birth]} />
-              <Field label="Naturalidade" values={[profile?.birthPlace]} />
+              <Field label="Nascimento" value={birth} />
+              <Field label="Naturalidade" value={profile?.birthPlace} />
               <Field
                 label="Filiação"
-                values={[profile?.filiation[0], profile?.filiation[1]]}
+                value={profile?.filiation[0]}
+                second={profile?.filiation[1] ?? null}
                 wide
               />
-              <Field label="Endereço" values={[profile?.address]} wide />
+              <Field label="Endereço" value={profile?.address} wide />
             </dl>
           </section>
 
@@ -136,9 +143,9 @@ export function StudentRecordSheetV1({ sheet }: Readonly<{ sheet: StudentSheetV1
                 {student.components.map((component) => (
                   <tr key={component.offerId}>
                     <th scope="row">{component.subject}</th>
-                    {component.terms.map((grade, term) => [
-                      <Mark key={term} grade={grade} />,
-                      <Mark key={term + 'rec'} grade={component.termRecoveries[term]!} />,
+                    {TERMS_V1.map((label, term) => [
+                      <Mark key={label} grade={component.terms[term]!} />,
+                      <Mark key={label + 'rec'} grade={component.termRecoveries[term]!} />,
                     ])}
                     <Mark grade={finalGradeV3(component)} strong />
                   </tr>

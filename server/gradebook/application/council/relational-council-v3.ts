@@ -86,8 +86,7 @@ export function councilComponentsV3(
 ): RelationalCouncilStudentV3['components'] {
   return offers.map((offering, index) => {
     const projection = projections[index];
-    if (!projection || projection.offerId !== offering.id)
-      throw new Error('inconsistent-council-projection');
+    if (projection?.offerId !== offering.id) throw new Error('inconsistent-council-projection');
     return {
       offerId: offering.id,
       subject: offering.subject.label,

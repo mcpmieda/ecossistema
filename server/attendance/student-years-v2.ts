@@ -86,15 +86,10 @@ export async function readStudentYearsV2(
   ];
   // The school's calendar marked in the ADM: only its school days count, as in the Portal. The
   // database port gives a JSON column as text.
-  const marked: unknown = calendar[0]?.days_json;
+  const stored: unknown = calendar[0]?.days_json;
+  const marked: unknown = typeof stored === 'string' ? JSON.parse(stored) : stored;
   const schoolDays =
-    marked == null
-      ? undefined
-      : new Set(
-          schoolDaysOfV1(
-            schoolCalendarDaysV1.parse(typeof marked === 'string' ? JSON.parse(marked) : marked),
-          ),
-        );
+    marked == null ? undefined : new Set(schoolDaysOfV1(schoolCalendarDaysV1.parse(marked)));
   const ofStudent = (rows: readonly Row[], uid: string) =>
     rows.filter((row) => row.owner === uid).map(({ owner: _owner, ...row }) => row);
   for (const uid of studentUids) {

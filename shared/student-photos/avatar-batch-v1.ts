@@ -54,6 +54,13 @@ export const PHOTO_AVATAR_BATCH_TYPE_V1 = 'application/octet-stream';
 const PHOTO_AVATAR_BATCH_MAX_BYTES_V1 =
   HEADER_BYTES_V1 + PHOTO_AVATAR_BATCH_MAX_V1 * (ITEM_HEADER_BYTES_V1 + STUDENT_PHOTO_MAX_BYTES_V1);
 
+/** What an entry writes where its length goes: the image's, or its mark. */
+function lengthFieldV1(image: PhotoAvatarBatchItemV1): number {
+  if (image === 'unavailable') return UNAVAILABLE_V1;
+  if (image === 'unchanged') return UNCHANGED_V1;
+  return image?.length ?? 0;
+}
+
 /** One entry per requested student, in request order. */
 export function encodePhotoAvatarBatchV1(images: readonly PhotoAvatarBatchItemV1[]): Uint8Array {
   if (images.length < 1 || images.length > PHOTO_AVATAR_BATCH_MAX_V1)
@@ -73,10 +80,7 @@ export function encodePhotoAvatarBatchV1(images: readonly PhotoAvatarBatchItemV1
   view.setUint8(4, images.length);
   let offset = HEADER_BYTES_V1;
   for (const image of images) {
-    let length = image instanceof Uint8Array ? image.length : 0;
-    if (image === 'unavailable') length = UNAVAILABLE_V1;
-    if (image === 'unchanged') length = UNCHANGED_V1;
-    view.setUint32(offset, length);
+    view.setUint32(offset, lengthFieldV1(image));
     offset += ITEM_HEADER_BYTES_V1;
     if (image instanceof Uint8Array) {
       bytes.set(image, offset);
