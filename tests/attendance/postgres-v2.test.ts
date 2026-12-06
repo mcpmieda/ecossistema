@@ -31,7 +31,7 @@ import {
   STUDENT_REPORT_PROFILE_SYNTHETIC_V2,
 } from './synthetic-fixture-v2';
 import { recordFrequencyFailureV2 } from '../../server/attendance/failure-log-v2';
-import { readStudentYearsV2 } from '../../server/attendance/student-years-v2';
+import { readStudentYearsV2, readTermRangesV2 } from '../../server/attendance/student-years-v2';
 import { createStudentRecordsV1 } from '../../server/gradebook/application/records/student-records-v1';
 import { frequencyContentHashV2 } from '../../shared/attendance-contracts/frequency-v2';
 const uid = '10000000-0000-4000-8000-000000000001';
@@ -2159,6 +2159,54 @@ describe('frequency V2 private PostgreSQL service', () => {
       ),
     );
     expect(termly.years.get(uid)?.terms).toEqual([1, 0, null]);
+    // The terms' dates are the school's calendar value of the Portal's settings. The ADM's role
+    // reads that one row, and only after the migration; the sheets print without it until then.
+    await pg.exec(
+      `CREATE TABLE student_portal.setting(scope_key text,field_key text,scope_kind text,
+         academic_year smallint,value_json jsonb,PRIMARY KEY(scope_key,field_key));
+       ALTER TABLE student_portal.setting ENABLE ROW LEVEL SECURITY;
+       REVOKE ALL ON student_portal.setting FROM gradebook_app;`,
+    );
+    await pg.query(
+      `INSERT INTO student_portal.setting VALUES
+         ('school:2026','calendar','school',2026,$1::jsonb),
+         ('school:2026','risk','school',2026,'{}'::jsonb),
+         ('class:2026:101','calendar','class',2026,'{}'::jsonb)`,
+      [
+        JSON.stringify({
+          yearStartsAt: '2026-01-01T03:00:00.000Z',
+          t1EndsAt: '2026-02-01T03:00:00.000Z',
+          t2StartsAt: '2026-02-02T03:00:00.000Z',
+          t2EndsAt: '2026-03-01T03:00:00.000Z',
+          t3StartsAt: '2026-03-02T03:00:00.000Z',
+        }),
+      ],
+    );
+    const ranges = () => database.transaction((db) => readTermRangesV2(db));
+    await expect(ranges()).rejects.toThrow();
+    expect((await sheets())[0]?.terms).toEqual([null, null, null]);
+    await pg.exec(
+      readFileSync('migrations/attendance/0036_term_dates_read_for_records_v2.sql', 'utf8'),
+    );
+    // An end is the first moment of the day after the term's last day; a term with a date not
+    // marked is not given.
+    expect(await ranges()).toEqual([
+      { from: '2026-01-01', to: '2026-01-31' },
+      { from: '2026-02-02', to: '2026-02-28' },
+      null,
+    ]);
+    expect(
+      await database.transaction((db) =>
+        db.query<{ scope_kind: string; field_key: string }>(
+          'SELECT scope_kind,field_key FROM student_portal.setting',
+          [],
+        ),
+      ),
+    ).toEqual([{ scope_kind: 'school', field_key: 'calendar' }]);
+    await expect(
+      database.transaction((db) => db.query('DELETE FROM student_portal.setting', [])),
+    ).rejects.toThrow();
+    expect((await sheets())[0]?.terms).toEqual([1, 0, null]);
     // The class's timetable names the subject of a lesson only from the day it was first read.
     const timetable = (observedAt: string, subjects: readonly string[]) =>
       service.execute(

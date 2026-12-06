@@ -624,11 +624,6 @@ body {
   align-self: stretch;
 }
 
-.performance-kpi strong {
-  font-size: 1.2rem;
-  line-height: 1.5rem;
-}
-
 .performance-notes-bar > .tabs__list-container .tabs__tab {
   width: auto;
   flex: 0 0 auto;

@@ -133,6 +133,11 @@ it('opens on a class, filters by situation, keeps the batch and shows the sheet 
   // The month's absences under their subject once the timetable is known, and the month's total.
   expect(row(sheet, 'Fevereiro')).toBe('Fevereiro2');
   expect(row(sheet, 'Março')).toBe('Março38');
+  // Each term's absences close its row of grades; a term not known stays blank, the year sums.
+  const absences = (label: string) =>
+    within(sheet).getAllByRole('rowheader', { name: label })[0]?.closest('tr')?.lastElementChild
+      ?.textContent;
+  expect(['I trimestre', 'II trimestre', 'Total'].map(absences)).toEqual(['10', '', '10']);
   expect(within(sheet).getByRole('table', { name: 'Regime de avaliação' }).textContent).toContain(
     'III trimestre2440Total60100',
   );
