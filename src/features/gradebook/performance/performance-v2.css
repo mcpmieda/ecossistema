@@ -261,6 +261,32 @@ button.performance-kpi__button:hover {
   white-space: nowrap;
 }
 
+/* A column of marks is as wide as a mark needs, so the marks stand close together and the room
+   left goes to the student's name. */
+.performance-grid .performance-grid__mark {
+  width: 2.75rem;
+}
+
+/* A mark of the matrix, filled in its level's colour as the Conselho's table fills it. */
+.performance-grid .performance-grade {
+  display: inline-block;
+  min-width: 2.35rem;
+  padding: 0.12rem 0.1rem;
+  border-radius: 0.45rem;
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.performance-grid .performance-grade[data-level='at-or-above'] {
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+  color: color-mix(in oklab, var(--accent) 78%, var(--foreground));
+}
+
+.performance-grid .performance-grade[data-level='below'] {
+  background: color-mix(in oklab, var(--danger) 15%, transparent);
+  color: color-mix(in oklab, var(--danger) 82%, var(--foreground));
+}
+
 /* The column under the pointer, in the same tone the row gets. */
 @media (hover: hover) {
   .performance-grid .table__row .table__cell[data-col-hover] {

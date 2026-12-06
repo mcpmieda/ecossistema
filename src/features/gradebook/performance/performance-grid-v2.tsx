@@ -181,7 +181,7 @@ const PerformanceGridLineV2 = memo(function PerformanceGridLineV2({
             role={header.id === 'student' ? 'rowheader' : 'gridcell'}
             tabIndex={-1}
             data-slot="table-cell"
-            className={`table__cell performance-grid__cell py-0.5 ${header.id === 'student' ? 'pl-1 pr-2' : 'px-1'}${header.id === 'number' ? ' text-center' : ''}${header.id === 'number' || header.id === 'status' ? ' performance-grid__fit' : ''}`}
+            className={`table__cell performance-grid__cell py-0.5 ${header.id === 'student' ? 'pl-1 pr-2' : 'px-0.5'}${header.id === 'number' ? ' text-center' : ''}${header.id === 'number' || header.id === 'status' ? ' performance-grid__fit' : ''}`}
           >
             {content}
           </td>
@@ -460,7 +460,7 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
                       tabIndex={-1}
                       data-slot="table-column"
                       data-key={header.id}
-                      className={`table__column performance-grid__head py-1 ${header.id === 'student' ? 'px-2' : 'px-1'}${header.id === 'number' || header.id === 'status' ? ' performance-grid__fit' : ''}`}
+                      className={`table__column performance-grid__head py-1 ${header.id === 'student' ? 'px-2' : 'px-0.5'}${header.id === 'number' || header.id === 'status' ? ' performance-grid__fit' : ''}${column && header.width === 44 ? ' performance-grid__mark' : ''}`}
                     >
                       {title}
                     </th>
