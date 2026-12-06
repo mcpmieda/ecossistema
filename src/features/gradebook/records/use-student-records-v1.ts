@@ -71,6 +71,7 @@ export function useStudentRecordsV1(active: boolean) {
   useEffect(() => {
     if (year === null) return;
     const controller = new AbortController();
+    setFailure(null);
     requestClassesV1(year, controller.signal).then(
       (value) => {
         if (controller.signal.aborted) return;

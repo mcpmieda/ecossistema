@@ -259,7 +259,8 @@ function AccountViewsGateV1({
     return () => {
       active = false;
     };
-  }, [owner, seesPhotos]);
+    // Only the person starts it again: a capability that changes meanwhile is App's own erasing.
+  }, [owner]);
   return ready ? children : <SessionCheckExperience />;
 }
 function AdminShell({ identity }: Readonly<{ identity: Identity }>) {

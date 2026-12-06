@@ -2118,6 +2118,25 @@ describe('frequency V2 private PostgreSQL service', () => {
     ]);
     // The only day with lessons is not a school day of the calendar: no year to print.
     expect((await years([uid])).has(uid)).toBe(false);
+    // A record of the diary that was one student's becomes another's in a later reading: each
+    // student keeps the latest reading of its own days, as the Portal reads it.
+    await pg.exec('DELETE FROM student_portal.school_calendar_v1');
+    await service.execute(
+      collection({
+        expectedRevision: 2,
+        sourceVersion: `sha256:${'c'.repeat(64)}`,
+        observedAt: '2026-01-12T12:00:00Z',
+        rosterComplete: false,
+        records: [{ recordKey: 'r1', originalName: 'ALUNO SINTETICO DOIS', originalClass: '6A' }],
+        coverage: [{ recordKey: 'r1', date: '2026-01-05', slots: [1, 2], complete: true }],
+        marks: [],
+      }),
+      actor,
+    );
+    const moved = await years([uid, second]);
+    expect(moved.get(uid)).toMatchObject({ lessons: 6, absences: 1 });
+    expect(moved.get(uid)).toEqual(await asPortal(uid));
+    expect(moved.get(second)).toEqual(await asPortal(second));
     await pg.exec('DROP TABLE student_portal.school_calendar_v1');
     const empty = await pg.query(
       "SELECT 1 FROM attendance.coverage_v2 WHERE slots_json='[]'::jsonb",

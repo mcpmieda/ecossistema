@@ -29,8 +29,9 @@ const fail = (state: StudentRecordsFailureV1): StudentRecordsResponseV1 => ({
 });
 const words = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, 500) : null;
+/** The parts that exist, in one line no longer than the contract accepts. */
 const joined = (parts: readonly (string | null)[], separator: string): string | null =>
-  parts.filter(Boolean).join(separator) || null;
+  parts.filter(Boolean).join(separator).slice(0, 500).trim() || null;
 
 /** The address in one line, as the enrolment form holds it. */
 function addressV1(form: Row): string | null {
@@ -54,6 +55,7 @@ function addressV1(form: Row): string | null {
  */
 async function apartV1<T>(
   database: GradebookPostgresTransactionalPortV1,
+  part: 'profiles' | 'forms' | 'frequency',
   none: T,
   read: (db: GradebookPostgresReadPortV1) => Promise<T>,
 ): Promise<T> {
@@ -62,7 +64,15 @@ async function apartV1<T>(
       await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
       return read(db);
     });
-  } catch {
+  } catch (cause) {
+    // The sheets still go out, so the failure is told here: its kind only, nothing of a student.
+    const code = (cause as { code?: unknown } | null)?.code;
+    console.error(
+      'student-records-part-unavailable',
+      part,
+      cause instanceof Error ? cause.name : 'unknown',
+      typeof code === 'string' ? code : '',
+    );
     return none;
   }
 }
@@ -194,18 +204,24 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
         return { base, performance, projections };
       });
       if (typeof read === 'string') return fail(read);
-      const profiles = await apartV1(transactional, new Map(), (db) =>
-        readProfilesV1(db, year, classId),
+      const profiles = await apartV1(
+        transactional,
+        'profiles',
+        new Map<number, ProfileV1 & { readonly enrollment: string }>(),
+        (db) => readProfilesV1(db, year, classId),
       );
-      const forms = await apartV1(transactional, new Map<string, Row>(), (db) =>
+      const forms = await apartV1(transactional, 'forms', new Map<string, Row>(), (db) =>
         readFormsV1(
           db,
           year,
           [...profiles.values()].map((profile) => profile.enrollment),
         ),
       );
-      const frequency = await apartV1(transactional, new Map<number, StudentYearV2>(), (db) =>
-        readFrequencyV1(db, year, classId),
+      const frequency = await apartV1(
+        transactional,
+        'frequency',
+        new Map<number, StudentYearV2>(),
+        (db) => readFrequencyV1(db, year, classId),
       );
       const response: StudentRecordsResponseV1 = {
         contractVersion: 1,
