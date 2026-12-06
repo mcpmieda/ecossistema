@@ -407,9 +407,10 @@
   flex: 0 1 auto;
 }
 
-/* The year's result in a chip as wide as "Em recuperação": a longer one slides inside it. */
+/* The year's result in a chip as wide as "Reprovado pelo conselho": a longer one slides inside
+   it. */
 .performance-grid .performance-status-chip--year {
-  width: 5.9rem;
+  width: 8.4rem;
 }
 
 .performance-matrix-filters {

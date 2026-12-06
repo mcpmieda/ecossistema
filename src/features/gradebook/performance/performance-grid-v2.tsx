@@ -224,7 +224,7 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
   const headers = useMemo(
     () => [
       { id: 'number', label: 'Nº', width: 28 },
-      { id: 'status', label: 'Situação', width: annual ? 108 : 72 },
+      { id: 'status', label: 'Situação', width: annual ? 146 : 72 },
       { id: 'student', label: 'Aluno', width: 192 },
       ...columns.map((column) => ({
         id: `value-${column.key}`,
