@@ -100,5 +100,6 @@ ou `student_portal_app`; os históricos aceitam só leitura e inclusão.
 Preferências do Centro no schema `admin_preferences`, do `gradebook_app`, com RLS e sem acesso de
 `anon`, `authenticated`, `service_role` ou `student_portal_app`. `0001` guarda a última visão de
 cada pessoa. `0002` (PR #1610) guarda o cabeçalho dos documentos da escola, uma imagem única
-trocada em Configurações: **candidata, aguardando autorização do responsável para aplicar**. Sem
-ela a leitura responde 503 e a Ficha mostra o brasão e o nome da escola no lugar do cabeçalho.
+trocada em Configurações: aplicada em produção em 06/12/2026, com autorização do responsável
+(versão `20261206171115`); conferido que o `gradebook_app` lê e grava, não apaga, e que `anon` e
+`student_portal_app` não leem.
