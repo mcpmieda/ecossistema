@@ -48,7 +48,9 @@ function PrintJobV1({
   useEffect(() => {
     const deadline = Date.now() + 15_000;
     let timer = 0;
+    // The letterhead still being read has no picture yet: its place is empty.
     const waiting = () =>
+      root.current?.querySelector('.record-sheet__letterhead:empty') != null ||
       [...(root.current?.querySelectorAll('.student-photo-avatar[data-photo], img') ?? [])].some(
         (node) => {
           const image = node instanceof HTMLImageElement ? node : node.querySelector('img');

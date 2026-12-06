@@ -49,6 +49,13 @@ it('changes the letterhead only for a picture of its size', async () => {
   expect((await screen.findByRole('alert')).textContent).toContain('2769 × 353');
   expect(puts).toEqual([]);
 
+  // Of the size as chosen, but not as it is sent (2000 × 300 is a little too tall).
+  size = { width: 2001, height: 300 };
+  choose();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Trocar imagem' })).toBeTruthy());
+  expect((await screen.findByRole('alert')).textContent).toContain('2769 × 353');
+  expect(puts).toEqual([]);
+
   size = { width: 2769, height: 353 };
   choose();
   await waitFor(() => expect(screen.getByRole('img', { name: 'Cabeçalho atual' })).toBeTruthy());

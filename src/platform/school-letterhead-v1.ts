@@ -8,6 +8,8 @@ import {
 /** The letterhead on this page: not asked for yet (undefined), none chosen (null) or its address. */
 let shown: string | null | undefined;
 let asked = false;
+/** Counts what was shown last, so a reading that answers after a newer picture never undoes it. */
+let turn = 0;
 const listeners = new Set<() => void>();
 
 function show(image: Blob | null): void {
@@ -17,12 +19,23 @@ function show(image: Blob | null): void {
 }
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  // Read once for the page, by the first sheet or setting that shows it.
+  // Read once for the page, by the first sheet or setting that shows it. A reading that fails
+  // shows none for now and is tried again by the next one that shows it.
   if (!asked) {
     asked = true;
+    const mine = ++turn;
     fetch(SCHOOL_LETTERHEAD_PATH_V1, { credentials: 'same-origin', cache: 'no-store' })
-      .then(async (response) => show(response.ok ? await response.blob() : null))
-      .catch(() => show(null));
+      .then(async (response) => {
+        const image = response.ok ? await response.blob() : null;
+        if (mine !== turn) return;
+        asked = response.ok || response.status === 404;
+        show(image);
+      })
+      .catch(() => {
+        if (mine !== turn) return;
+        asked = false;
+        show(null);
+      });
   }
   return () => listeners.delete(listener);
 }
@@ -48,6 +61,8 @@ export async function saveSchoolLetterheadV1(
     const canvas = document.createElement('canvas');
     canvas.width = Math.min(bitmap.width, SCHOOL_LETTERHEAD_WIDTH_V1);
     canvas.height = Math.round((bitmap.height * canvas.width) / bitmap.width);
+    // The server checks the picture as it is sent, a little flatter or taller after the rounding.
+    if (!schoolLetterheadFitsV1(canvas.width, canvas.height)) return 'size';
     const context = canvas.getContext('2d');
     if (!context) return 'unreadable';
     // A transparent picture goes on white, as it prints.
@@ -67,6 +82,7 @@ export async function saveSchoolLetterheadV1(
     }).catch(() => null);
     if (!response?.ok) return 'refused';
     asked = true;
+    turn += 1;
     show(image);
     return 'saved';
   } finally {

@@ -328,11 +328,12 @@
   overflow: hidden;
   border-radius: 0.8em;
 }
+/* Whole, never cut: a letterhead a little flatter or taller than the school's own keeps its edges. */
 .record-sheet__letterhead > img {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 .record-sheet__letterhead[data-none] {
   display: flex;

@@ -269,7 +269,6 @@ function previewLetterheadV1(init: RequestInit | undefined): Response {
 function answerV1(request: PreviewRequestV1): Promise<Response> | Response | null {
   const { init, path, search } = request;
   if (path === '/api/me') return json(identity);
-  if (path === SCHOOL_LETTERHEAD_PATH_V1) return previewLetterheadV1(init);
   if (path === '/api/platform/access') return previewAccessV1(init);
   if (path === '/api/platform/groups' && typeof init?.body === 'string') {
     const answer = previewGroupsV1(init.body);
@@ -300,6 +299,7 @@ window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   // Vite modules, styles and images are real local files.
   if (url.origin !== window.location.origin || !url.pathname.startsWith('/api/'))
     return nativeFetch(input, init);
+  if (url.pathname === SCHOOL_LETTERHEAD_PATH_V1) return previewLetterheadV1(init);
   return (
     (await answerV1({ input, init, path: url.pathname, search: url.search })) ??
     unansweredV1(url.pathname)

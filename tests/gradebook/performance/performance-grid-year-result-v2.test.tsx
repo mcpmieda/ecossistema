@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { PerformanceGridV2 } from '../../../src/features/gradebook/performance/performance-grid-v2';
+import { yearResultV2 } from '../../../src/features/gradebook/performance/performance-result-matrix-v2';
 
 afterEach(cleanup);
 
@@ -33,7 +34,9 @@ it("shows the year's result in the student's chip, and the status where there is
           values: [],
           annual: 'REPROVADO APÓS RECUPERAÇÃO',
         },
-        { student: student(4, 'ALUNO SINTETICO QUATRO', 4), values: [], annual: null },
+        // A result that is the status itself keeps the status' colour.
+        { student: student(4, 'ALUNO SINTETICO QUATRO', 4), values: [], annual: 'TRANSFERIDO' },
+        { student: student(5, 'ALUNO SINTETICO CINCO'), values: [], annual: null },
       ]}
     />,
   );
@@ -45,10 +48,29 @@ it("shows the year's result in the student's chip, and the status where there is
   expect(tone('Aprovado pela recuperação')).toEqual(['performance-status-chip--approved-recovery']);
   expect(tone('Reprovado após recuperação')).toEqual(['performance-status-chip--withdrawn']);
   expect(tone('Transferido')).toEqual(['performance-status-chip--transferred']);
+  expect(tone('Em curso')).toEqual(['performance-status-chip--regular']);
   // The result is nowhere else in the grid.
   expect(screen.getAllByRole('columnheader').map((item) => item.textContent)).toEqual([
     'Nº',
     'Situação',
     'Aluno',
   ]);
+});
+
+it('gives the result only for the whole year, the Conselho decision before the calculated one', () => {
+  const row = {
+    formalCouncilDecision: { label: 'APROVADO PELO CONSELHO' },
+    calculatedAnnual: { label: 'REPROVADO APÓS RECUPERAÇÃO' },
+  } as never;
+  expect(yearResultV2('annual', row)).toBe('APROVADO PELO CONSELHO');
+  expect(yearResultV2(3, row)).toBeNull();
+  expect(
+    yearResultV2('annual', {
+      formalCouncilDecision: null,
+      calculatedAnnual: { label: 'APROVADO DIRETO' },
+    } as never),
+  ).toBe('APROVADO DIRETO');
+  expect(
+    yearResultV2('annual', { formalCouncilDecision: null, calculatedAnnual: null }),
+  ).toBeNull();
 });

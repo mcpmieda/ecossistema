@@ -95,7 +95,9 @@ it('only the administrator changes the letterhead, and only for a JPEG of its si
   expect((await serve({ cookie: teacher })).status).toBe(404);
   expect((await put(teacher, image)).status).toBe(403);
   expect((await put(admin, image, 'image/png')).status).toBe(415);
-  expect((await put(admin, jpeg(1500, 1500))).status).toBe(400);
+  expect((await put(admin, jpeg(1500, 1500, 4096))).status).toBe(400);
+  // A header alone, of the right size: no picture in it.
+  expect((await put(admin, jpeg(2000, 255))).status).toBe(400);
   expect((await put(admin, new Uint8Array(4096))).status).toBe(400);
   expect((await put(admin, jpeg(2000, 255, SCHOOL_LETTERHEAD_MAX_BYTES_V1 + 1))).status).toBe(413);
   expect(kept).toBeNull();

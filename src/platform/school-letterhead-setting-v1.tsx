@@ -20,7 +20,7 @@ export function SchoolLetterheadSettingV1() {
     if (!file) return;
     setSaving(true);
     setRefusal(null);
-    const result = await saveSchoolLetterheadV1(file);
+    const result = await saveSchoolLetterheadV1(file).catch(() => 'unreadable' as const);
     setRefusal(result === 'saved' ? null : result);
     setSaving(false);
   };

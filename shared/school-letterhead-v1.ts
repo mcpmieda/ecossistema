@@ -17,8 +17,9 @@ export function schoolLetterheadFitsV1(width: number, height: number): boolean {
   const shape = width / height;
   return width >= 1200 && width <= 3600 && shape >= SHAPE_V1 * 0.85 && shape <= SHAPE_V1 * 1.15;
 }
-/** Whether the bytes are a JPEG the sheet can carry as its letterhead. */
+/** Whether the bytes are a JPEG the sheet can carry as its letterhead (never a header alone). */
 export function isSchoolLetterheadV1(bytes: Uint8Array): boolean {
+  if (bytes.length < 1024) return false;
   try {
     const image = probePhotoSourceV1(bytes);
     return image.type === 'image/jpeg' && schoolLetterheadFitsV1(image.width, image.height);

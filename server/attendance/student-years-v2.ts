@@ -82,7 +82,45 @@ function subjectAtV2(
   if (elsewhere.has(date)) return null;
   let grid: GridV2 | undefined;
   for (const item of grids) if (item.from <= date) grid = item;
-  return grid?.subjects.get(`${new Date(`${date}T12:00:00Z`).getUTCDay()}:${slot}`) ?? null;
+  const weekday = new Date(date + 'T12:00:00Z').getUTCDay();
+  return grid?.subjects.get(`${weekday}:${slot}`) ?? null;
+}
+/** Whether a day's row has lessons; the database port gives its positions as text. */
+function hasLessonsV2(slots: unknown): boolean {
+  const list: unknown = typeof slots === 'string' ? JSON.parse(slots) : slots;
+  return Array.isArray(list) && list.length > 0;
+}
+type TallyV2 = { months: (number | null)[]; lessons: number; absences: number };
+/**
+ * One month into the tally: its lessons under their subjects and, when every absence of it has
+ * its subject, its absences too. Says whether every lesson and absence of the month was named.
+ */
+function monthBySubjectV2(
+  tally: ReadonlyMap<string, TallyV2>,
+  month: FrequencySummaryV2,
+  today: string,
+  subjectAt: (date: string, slot: number) => string | null,
+): boolean {
+  let whole = true;
+  for (const day of month.days ?? []) {
+    if (day.date >= today) continue;
+    for (const slot of day.slots) {
+      const entry = tally.get(subjectAt(day.date, slot) ?? '');
+      if (entry) entry.lessons += 1;
+      else whole = false;
+    }
+  }
+  const absent = month.marks
+    .filter((mark) => mark.mark === 'X' && mark.date < today)
+    .map((mark) => tally.get(subjectAt(mark.date, mark.slot) ?? ''));
+  if (absent.includes(undefined)) return false;
+  const index = Number(month.month.slice(5)) - 1;
+  for (const entry of tally.values()) entry.months[index] = 0;
+  for (const entry of absent) {
+    entry!.months[index]! += 1;
+    entry!.absences += 1;
+  }
+  return whole;
 }
 /**
  * The year by subject, from the months the Portal's count gave (the same days and marks). A month
@@ -97,40 +135,24 @@ function subjectsOfV2(
 ): StudentYearV2['subjects'] {
   const names = [...new Set(grids.flatMap((grid) => [...grid.subjects.values()]))];
   const table = new Map(
-    names.map((name) => [
+    names.map((name): [string, TallyV2] => [
       name,
-      { months: Array.from({ length: 12 }, (): number | null => null), lessons: 0, absences: 0 },
+      { months: Array.from({ length: 12 }, () => null), lessons: 0, absences: 0 },
     ]),
   );
+  const start = grids[0]?.from;
   let whole = true;
   for (const month of months) {
-    const days = (month.days ?? []).filter((day) => day.date < today);
-    const first = days[0]?.date;
+    const first = month.days?.find((day) => day.date < today)?.date;
     if (first === undefined) continue;
-    const start = grids[0]?.from;
-    if (month.absences === null || start === undefined || start > first) {
-      whole = false;
-      continue;
-    }
-    for (const day of days)
-      for (const slot of day.slots) {
-        const entry = table.get(subjectAtV2(grids, elsewhere, day.date, slot) ?? '');
-        if (entry) entry.lessons += 1;
-        else whole = false;
-      }
-    const absent = month.marks
-      .filter((mark) => mark.mark === 'X' && mark.date < today)
-      .map((mark) => table.get(subjectAtV2(grids, elsewhere, mark.date, mark.slot) ?? ''));
-    if (absent.includes(undefined)) {
-      whole = false;
-      continue;
-    }
-    const index = Number(month.month.slice(5)) - 1;
-    for (const entry of table.values()) entry.months[index] = 0;
-    for (const entry of absent) {
-      entry!.months[index]! += 1;
-      entry!.absences += 1;
-    }
+    // A month counted in full, with the class's grid already read on its first lesson day.
+    const known = month.absences !== null && start !== undefined && start <= first;
+    whole =
+      known &&
+      monthBySubjectV2(table, month, today, (date, slot) =>
+        subjectAtV2(grids, elsewhere, date, slot),
+      ) &&
+      whole;
   }
   return names.map((subject) => {
     const { months: absences, ...year } = table.get(subject)!;
@@ -234,14 +256,15 @@ export async function readStudentYearsV2(
     years.set(uid, {
       ...summary.year,
       months,
-      // The class's grids say nothing of a day the student had lessons in another class.
+      // The class's grids say nothing of a day the student had lessons in another class (a day
+      // that class's diary no longer gives the student has no lesson there).
       subjects: subjectsOfV2(
         summary.months,
         read.today,
         grids,
         new Set(
           read.days
-            .filter((row) => Number(row.class_id) !== classId)
+            .filter((row) => Number(row.class_id) !== classId && hasLessonsV2(row.slots_json))
             .map((row) => String(row.date)),
         ),
       ),
