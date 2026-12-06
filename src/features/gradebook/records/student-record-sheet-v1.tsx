@@ -1,6 +1,15 @@
-import { SCHOOL_LOGO_SRC_V1, SCHOOL_NAME_V1 } from '../../../shared/brand/school-mark-v1';
+import type { ReactNode } from 'react';
+import { SCHOOL_LOGO_SRC_V1 } from '../../../shared/brand/school-mark-v1';
+import { SCHOOL_CARD_NAME_LINES_V1, SCHOOL_NAME_V1 } from '../../../shared/brand/school-name-v1';
+import { useSchoolLetterheadV1 } from '../../../platform/school-letterhead-v1';
+import { officialSubjectV1 } from '../../../../shared/student-portal-contracts/official-subjects-v1';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
-import { finalGradeV3, reportMarkV3, type CouncilGradeV3 } from '../council/council-marks-v3';
+import {
+  finalGradeV3,
+  reportMarkV3,
+  type CouncilComponentV3,
+  type CouncilGradeV3,
+} from '../council/council-marks-v3';
 import type { StudentSheetV1 } from './use-student-records-v1';
 
 const SCHOOL_PLACE_V1 = 'Medeiros Neto – BA';
@@ -10,21 +19,22 @@ const PERCENT_V1 = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
 });
+const POINTS_V1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 const MONTHS_V1 = [
-  'Jan',
-  'Fev',
-  'Mar',
-  'Abr',
-  'Mai',
-  'Jun',
-  'Jul',
-  'Ago',
-  'Set',
-  'Out',
-  'Nov',
-  'Dez',
+  'Janeiro',
+  'Fevereiro',
+  'Março',
+  'Abril',
+  'Maio',
+  'Junho',
+  'Julho',
+  'Agosto',
+  'Setembro',
+  'Outubro',
+  'Novembro',
+  'Dezembro',
 ] as const;
-const TERMS_V1 = ['1º tri', '2º tri', '3º tri'] as const;
+const TERMS_V1 = ['I trimestre', 'II trimestre', 'III trimestre'] as const;
 
 /** How the year ended, for the colour of its seal. */
 export function situationToneV1(situation: string): 'success' | 'danger' | 'neutral' {
@@ -34,32 +44,96 @@ export function situationToneV1(situation: string): 'success' | 'danger' | 'neut
 /** "APROVADO DIRETO" as "Aprovado direto". */
 export const situationLabelV1 = (situation: string) =>
   situation.charAt(0) + situation.slice(1).toLocaleLowerCase('pt-BR');
+/** "ED. FÍSICA" as "Ed. Física": a component's name over its column. */
+const subjectLabelV1 = (subject: string) =>
+  subject
+    .toLocaleLowerCase('pt-BR')
+    .replace(
+      /(^|[\s.])(\p{L})/gu,
+      (_, before: string, letter: string) => before + letter.toLocaleUpperCase('pt-BR'),
+    );
+const percentV1 = (year: { lessons: number; absences: number } | null | undefined) =>
+  year?.lessons ? PERCENT_V1.format(1 - year.absences / year.lessons) : null;
 
-function Mark({ grade, strong }: Readonly<{ grade: CouncilGradeV3; strong?: boolean }>) {
+/** The heading of a table with a column for each component: its title in the corner and the
+ * components' names standing over their columns. */
+function Subjects({
+  title,
+  components,
+  last,
+}: Readonly<{
+  title: string;
+  components: readonly CouncilComponentV3[];
+  /** The heading of one more column, after the components. */
+  last?: string;
+}>) {
   return (
-    <td data-level={grade.level} data-strong={strong || undefined}>
-      {reportMarkV3(grade)}
+    <thead>
+      <tr>
+        <th scope="col" className="record-table__title">
+          {title}
+        </th>
+        {components.map((component) => (
+          <th key={component.offerId} scope="col" className="record-table__subject">
+            <span>{subjectLabelV1(component.subject)}</span>
+          </th>
+        ))}
+        {last === undefined ? null : (
+          <th scope="col" className="record-table__subject" data-sum>
+            <span>{last}</span>
+          </th>
+        )}
+      </tr>
+    </thead>
+  );
+}
+/** A row of marks, one for each component. */
+function Marks({
+  label,
+  components,
+  grade,
+  kind,
+}: Readonly<{
+  label: string;
+  components: readonly CouncilComponentV3[];
+  grade: (component: CouncilComponentV3) => CouncilGradeV3;
+  kind?: 'sum' | 'final';
+}>) {
+  return (
+    <tr data-kind={kind}>
+      <th scope="row">{label}</th>
+      {components.map((component) => {
+        const mark = grade(component);
+        return (
+          <td key={component.offerId} data-level={mark.level}>
+            {reportMarkV3(mark)}
+          </td>
+        );
+      })}
+    </tr>
+  );
+}
+/** A count of absences; a zero is there, quieter than a number that asks to be read. */
+function Count({ value, sum }: Readonly<{ value: number | null | undefined; sum?: boolean }>) {
+  return (
+    <td data-zero={value === 0 || undefined} data-sum={sum || undefined}>
+      {value}
     </td>
   );
 }
-/** A line of the enrolment data, or two; blank when the school's records brought nothing. */
-function Field({
-  label,
-  value,
-  second,
-  wide,
-}: Readonly<{
-  label: string;
-  value: string | null | undefined;
-  /** Given, even when empty, for a field of two lines. */
-  second?: string | null;
-  wide?: boolean;
-}>) {
+function Figure({ label, value }: Readonly<{ label: string; value: ReactNode }>) {
   return (
-    <div className="record-field" data-wide={wide || undefined}>
+    <div className="record-figure">
       <dt>{label}</dt>
-      <dd>{value}</dd>
-      {second === undefined ? null : <dd>{second}</dd>}
+      <dd>{value ?? '–'}</dd>
+    </div>
+  );
+}
+function Field({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
+  return (
+    <div className="record-field">
+      <dt>{label}</dt>
+      <dd>{children}</dd>
     </div>
   );
 }
@@ -67,137 +141,182 @@ function Field({
 /** One student's year on an A4 sheet: the same on screen and on paper. Every measure follows the
  * sheet's width, so the preview is the page itself, smaller. */
 export function StudentRecordSheetV1({ sheet }: Readonly<{ sheet: StudentSheetV1 }>) {
-  const { student, classGroup, year } = sheet;
-  const { profile, frequency } = student;
-  const birth = profile?.birthDate?.split('-').reverse().join('/');
+  const { student, classGroup, year, regime, schoolDays } = sheet;
+  const { profile, frequency, components } = student;
+  // The attendance names a subject by its official name; a component may be written another way.
+  const bySubject = new Map(frequency?.subjects.map((item) => [item.subject, item]));
+  const absencesOf = (component: CouncilComponentV3) =>
+    bySubject.get(officialSubjectV1(component.subject));
+  const sport = frequency?.subjects.find((item) => /F[IÍ]SICA/iu.test(item.subject))?.year;
+  const points = (milli: number) => POINTS_V1.format(milli / 1000);
+  const letterhead = useSchoolLetterheadV1();
   return (
     <div className="record-page">
       <article className="record-sheet" aria-label={`Ficha de ${student.name}`}>
-        <header className="record-sheet__band">
-          <img src={SCHOOL_LOGO_SRC_V1} alt="" />
-          <div>
-            <p className="record-sheet__school">{SCHOOL_NAME_V1}</p>
-            <h3>Ficha individual do aluno</h3>
+        <header className="record-sheet__head">
+          {/* The letterhead chosen in Configurações; with none, the school's crest and name. */}
+          <div className="record-sheet__letterhead" data-none={letterhead === null || undefined}>
+            {letterhead ? <img src={letterhead} alt={SCHOOL_NAME_V1} /> : null}
+            {letterhead === null ? (
+              <>
+                <img src={SCHOOL_LOGO_SRC_V1} alt="" />
+                <p>
+                  <span>{SCHOOL_CARD_NAME_LINES_V1[0]}</span>
+                  <strong>{SCHOOL_CARD_NAME_LINES_V1[1]}</strong>
+                </p>
+              </>
+            ) : null}
           </div>
-          <p className="record-sheet__year">
-            <span>Ano letivo</span>
-            {year}
-          </p>
-        </header>
-        <div className="record-sheet__body">
-          <section className="record-sheet__student">
-            <LinkedStudentPhotoAvatarV1
-              decorative
-              size="lg"
-              loading="eager"
-              className="record-sheet__photo"
-              fallbackTone={0}
-              subject={{ source: 'gradebook', academicYear: year, studentIds: [student.id] }}
-            />
-            <div className="record-sheet__identity">
-              <p className="record-sheet__name">{student.name}</p>
-              <p className="record-sheet__class">
-                <span>{classGroup.name}</span>
-                <span>Nº {student.number}</span>
-              </p>
+          <div className="record-sheet__title">
+            <div>
+              <p>Ensino Fundamental · Anos Finais</p>
+              <h3>Ficha individual do aluno</h3>
             </div>
-            <p className="record-sheet__seal" data-tone={situationToneV1(student.situation)}>
-              <span>Situação</span>
-              {situationLabelV1(student.situation)}
+            <p className="record-sheet__year">
+              <span>Ano letivo</span>
+              {year}
             </p>
-          </section>
+          </div>
+        </header>
 
-          <section className="record-sheet__block">
-            <h4>Dados do aluno</h4>
-            <dl className="record-sheet__fields">
-              <Field label="Nascimento" value={birth} />
-              <Field label="Naturalidade" value={profile?.birthPlace} />
-              <Field
-                label="Filiação"
-                value={profile?.filiation[0]}
-                second={profile?.filiation[1] ?? null}
-                wide
-              />
-              <Field label="Endereço" value={profile?.address} wide />
+        <section className="record-sheet__student">
+          <div>
+            <p className="record-sheet__name">{student.name}</p>
+            <p className="record-sheet__class">
+              <span>{classGroup.name}</span>
+              <span>Nº {student.number}</span>
+            </p>
+            <dl>
+              <Field label="Nascimento">{profile?.birthDate?.split('-').reverse().join('/')}</Field>
+              <Field label="Naturalidade">{profile?.birthPlace}</Field>
+              <Field label="Filiação">
+                <span>{profile?.filiation[0]}</span>
+                <span>{profile?.filiation[1]}</span>
+              </Field>
+              <Field label="Residência">{profile?.address}</Field>
             </dl>
-          </section>
+          </div>
+          <LinkedStudentPhotoAvatarV1
+            decorative
+            size="lg"
+            loading="eager"
+            className="record-sheet__photo"
+            fallbackTone={0}
+            subject={{ source: 'gradebook', academicYear: year, studentIds: [student.id] }}
+          />
+        </section>
 
-          <section className="record-sheet__block">
-            <h4>Rendimento escolar</h4>
-            <table className="record-sheet__marks">
+        <div className="record-sheet__grid">
+          <table className="record-table">
+            <Subjects title="Aproveitamento anual" components={components} />
+            <tbody>
+              {TERMS_V1.map((label, term) => (
+                <Marks
+                  key={label}
+                  label={label}
+                  components={components}
+                  grade={(component) => component.terms[term]!}
+                />
+              ))}
+              <Marks
+                label="Total"
+                components={components}
+                grade={(component) => component.annual}
+                kind="sum"
+              />
+            </tbody>
+            <tbody>
+              <tr className="record-table__group">
+                <th colSpan={components.length + 1} scope="rowgroup">
+                  Recuperação
+                </th>
+              </tr>
+              {TERMS_V1.map((label, term) => (
+                <Marks
+                  key={label}
+                  label={label}
+                  components={components}
+                  grade={(component) => component.termRecoveries[term]!}
+                />
+              ))}
+            </tbody>
+            <tbody>
+              <Marks label="Nota final" components={components} grade={finalGradeV3} kind="final" />
+            </tbody>
+          </table>
+          <div className="record-sheet__side">
+            <p className="record-seal" data-tone={situationToneV1(student.situation)}>
+              <span>Situação</span>
+              <strong>{situationLabelV1(student.situation)}</strong>
+            </p>
+            <table className="record-regime">
+              <caption>Regime de avaliação</caption>
               <thead>
                 <tr>
-                  <th scope="col">Componente curricular</th>
-                  {TERMS_V1.map((term) => [
-                    <th key={term} scope="col">
-                      {term}
-                    </th>,
-                    <th key={term + 'rec'} scope="col" data-rec>
-                      REC
-                    </th>,
-                  ])}
-                  <th scope="col">Nota final</th>
+                  <th scope="col">Etapa</th>
+                  <th scope="col">Mín</th>
+                  <th scope="col">Máx</th>
                 </tr>
               </thead>
               <tbody>
-                {student.components.map((component) => (
-                  <tr key={component.offerId}>
-                    <th scope="row">{component.subject}</th>
-                    {TERMS_V1.map((label, term) => [
-                      <Mark key={label} grade={component.terms[term]!} />,
-                      <Mark key={label + 'rec'} grade={component.termRecoveries[term]!} />,
-                    ])}
-                    <Mark grade={finalGradeV3(component)} strong />
+                {regime.map((term, index) => (
+                  <tr key={TERMS_V1[index]}>
+                    <th scope="row">{TERMS_V1[index]}</th>
+                    <td>{points(term.minimumMilli)}</td>
+                    <td>{points(term.maximumMilli)}</td>
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">Total</th>
+                  <td>{points(regime.reduce((sum, term) => sum + term.minimumMilli, 0))}</td>
+                  <td>{points(regime.reduce((sum, term) => sum + term.maximumMilli, 0))}</td>
+                </tr>
+              </tfoot>
             </table>
-          </section>
+          </div>
 
-          {frequency ? (
-            <section className="record-sheet__block">
-              <h4>Frequência anual</h4>
-              <div className="record-sheet__frequency">
-                <ol>
-                  {MONTHS_V1.map((month, index) => (
-                    <li key={month}>
-                      <span>{month}</span>
-                      {frequency.months[index] ?? '–'}
-                    </li>
+          <table className="record-table">
+            <Subjects title="Frequência" components={components} last="Faltas" />
+            <tbody>
+              {MONTHS_V1.map((month, index) => (
+                <tr key={month}>
+                  <th scope="row">{month}</th>
+                  {components.map((component) => (
+                    <Count key={component.offerId} value={absencesOf(component)?.months[index]} />
                   ))}
-                </ol>
-                <dl>
-                  <div>
-                    <dt>Aulas</dt>
-                    <dd>{frequency.lessons}</dd>
-                  </div>
-                  <div>
-                    <dt>Faltas</dt>
-                    <dd>{frequency.absences}</dd>
-                  </div>
-                  <div data-strong>
-                    <dt>Frequência</dt>
-                    <dd>
-                      {frequency.lessons
-                        ? PERCENT_V1.format(1 - frequency.absences / frequency.lessons)
-                        : '–'}
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-            </section>
-          ) : null}
-
-          <footer className="record-sheet__foot">
-            <p>
-              {SCHOOL_PLACE_V1}, {TODAY_V1.format(new Date())}.
-            </p>
-            <div>
-              <span>Secretaria escolar</span>
-              <span>Direção</span>
-            </div>
-          </footer>
+                  <Count value={frequency?.months[index]} sum />
+                </tr>
+              ))}
+              <tr data-kind="sum">
+                <th scope="row">Total</th>
+                {components.map((component) => (
+                  <Count key={component.offerId} value={absencesOf(component)?.year?.absences} />
+                ))}
+                <Count value={frequency?.absences} sum />
+              </tr>
+            </tbody>
+          </table>
+          <dl className="record-sheet__side">
+            <Figure label="Dias letivos" value={schoolDays} />
+            <Figure label="Aulas dadas no ano" value={frequency?.lessons} />
+            <Figure label="Faltas no ano" value={frequency?.absences} />
+            <Figure label="Presença" value={percentV1(frequency)} />
+            <Figure label="Aulas de Educação Física" value={sport?.lessons} />
+            <Figure label="Presença em Educação Física" value={percentV1(sport)} />
+          </dl>
         </div>
+
+        <footer className="record-sheet__foot">
+          <p>
+            {SCHOOL_PLACE_V1}, {TODAY_V1.format(new Date())}.
+          </p>
+          <div>
+            <span>Secretaria escolar</span>
+            <span>Direção</span>
+          </div>
+        </footer>
       </article>
     </div>
   );

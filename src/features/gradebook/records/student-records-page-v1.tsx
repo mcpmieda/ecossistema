@@ -48,7 +48,9 @@ function PrintJobV1({
   useEffect(() => {
     const deadline = Date.now() + 15_000;
     let timer = 0;
+    // The letterhead still being read has no picture yet: its place is empty.
     const waiting = () =>
+      root.current?.querySelector('.record-sheet__letterhead:empty') != null ||
       [...(root.current?.querySelectorAll('.student-photo-avatar[data-photo], img') ?? [])].some(
         (node) => {
           const image = node instanceof HTMLImageElement ? node : node.querySelector('img');
@@ -122,7 +124,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   return (
     <section aria-labelledby="records-heading" className="records-page">
       <h2 id="records-heading" className="sr-only">
-        Ficha
+        Ficha do aluno
       </h2>
       <div className="records-bar">
         <fieldset className="records-classes" aria-label="Turma">

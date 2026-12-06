@@ -4,9 +4,9 @@ import type {
   PerformanceCellV2,
   PerformanceOfferV2,
 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
-import { analyticsGradeV6 as gradeText } from './analytics-format-v6';
+import { reportNumberV3 } from '../council/council-marks-v3';
 
-export { gradeText };
+export { analyticsGradeV6 as gradeText } from './analytics-format-v6';
 const stateText: Record<PerformanceCellV2['state'], string> = {
   complete: 'Completo',
   partial: 'Parcial',
@@ -64,21 +64,26 @@ export function GradeValue({
     <span
       className={`inline-flex flex-col items-center ${prominent ? 'gap-0.5' : 'gap-0'} ${tone}`}
     >
-      <span className="relative inline-flex items-start">
-        <span
-          className={`font-semibold tabular-nums ${prominent ? 'text-4xl tracking-tight' : 'text-sm leading-4'}`}
-        >
-          {SHORT_STATE[cell.state] ?? gradeText(cell.valueMilli)}
+      {/* The grade's own box: in the matrix it is filled in its level's colour. */}
+      <span
+        data-level={cell.level}
+        className={`performance-grade font-semibold tabular-nums ${prominent ? 'text-4xl tracking-tight' : 'text-sm leading-4'}`}
+      >
+        <span className="relative">
+          {/* Always with its decimal, as the Conselho's table shows a grade. */}
+          {SHORT_STATE[cell.state] ??
+            (cell.valueMilli === null ? '—' : reportNumberV3(cell.valueMilli))}
+          {partialMarker ? (
+            // Right after the last digit, raised: it never moves the number.
+            <span
+              className="absolute left-full -top-0.5 text-[10px] font-bold leading-none"
+              title="Resultado parcial"
+            >
+              <span aria-hidden="true">*</span>
+              <span className="sr-only">Resultado parcial</span>
+            </span>
+          ) : null}
         </span>
-        {partialMarker ? (
-          <span
-            className="absolute -right-2 -top-1 text-[10px] font-bold leading-none"
-            title="Resultado parcial"
-          >
-            <span aria-hidden="true">*</span>
-            <span className="sr-only">Resultado parcial</span>
-          </span>
-        ) : null}
       </span>
       {footer}
     </span>

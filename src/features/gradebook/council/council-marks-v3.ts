@@ -9,11 +9,14 @@ const REPORT_MARK_V3 = new Intl.NumberFormat('pt-BR', {
   maximumFractionDigits: 3,
 });
 
+/** A grade as the report card writes it, wherever the Banco shows one: 18,0. */
+export const reportNumberV3 = (valueMilli: number): string =>
+  REPORT_MARK_V3.format(valueMilli / 1000);
 /** A mark of the report card: its value, N/C or R/R, and nothing where there is no mark to show. */
 export function reportMarkV3(grade: CouncilGradeV3): string {
   if (grade.state === 'no-show') return 'N/C';
   if (grade.state === 'repeat-failure') return 'R/R';
-  return grade.valueMilli === null ? '' : REPORT_MARK_V3.format(grade.valueMilli / 1000);
+  return grade.valueMilli === null ? '' : reportNumberV3(grade.valueMilli);
 }
 /** The year's total of a component: with the recovery once it is complete; until then, and
  * when the student did not take it, the total of the marks as they are. */

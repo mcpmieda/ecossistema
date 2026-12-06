@@ -8,6 +8,7 @@ import {
 } from '../../shared/student-identity/reconciliation-v1';
 import { PUBLIC_DEMO_ADMIN_PATH_V1 } from '../../shared/public-demo-control-v1';
 import { GROUPS_PATH_V1, GROUPS_READ_OPERATIONS_V1 } from '../../shared/platform-groups-v1';
+import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
 import type {
   AdminOperationV1,
   PortalAdminServiceBindingV1,
@@ -38,6 +39,8 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
     bodyBytes: 256,
   },
   '/api/platform/access': { methods: ['GET', 'PUT'], operation: 'write', bodyBytes: 2048 },
+  // The picture is read, bounded, by its own handler.
+  [SCHOOL_LETTERHEAD_PATH_V1]: { methods: ['GET', 'PUT'], operation: 'write' },
   [GROUPS_PATH_V1]: { methods: ['POST'], operation: 'write', bodyBytes: 2048 },
   '/api/platform/system-health': { methods: ['POST'], operation: 'read' },
   '/api/platform/system-health/history': { methods: ['POST'], operation: 'read' },

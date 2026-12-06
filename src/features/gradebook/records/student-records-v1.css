@@ -273,334 +273,425 @@
   aspect-ratio: 210 / 297;
   overflow: hidden;
 }
+/* Navy from the school's letterhead, one blue beside it, quiet tints and hairlines: the numbers
+   are what is read. */
 .record-sheet {
-  --ink: #18212f;
-  --soft: #5d6878;
-  --line: #dde2ea;
-  --tint: #f4f6fa;
-  --brand: #1e3a8a;
-  --brand-2: #2f5fd0;
+  --ink: #1b2140;
+  --soft: #69718f;
+  --navy: #1f1d5e;
+  --blue: #2f55c8;
+  --tint: #f4f6fc;
+  --tint-strong: #e8edfa;
+  --line: #e0e5f1;
+  --bad: #c0362c;
   display: flex;
   flex-direction: column;
+  gap: 1.25em;
   box-sizing: border-box;
   height: 100%;
+  padding: 2.6em 3.2em 2.4em;
   background: #fff;
   color: var(--ink);
-  font-size: 1.56cqw;
-  line-height: 1.3;
+  font-size: 1.5cqw;
+  line-height: 1.25;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
 .record-sheet p,
 .record-sheet h3,
-.record-sheet h4,
 .record-sheet dl,
-.record-sheet dd,
-.record-sheet ol {
+.record-sheet dd {
   margin: 0;
   padding: 0;
 }
-.record-sheet__band {
+/* The small names over what they name. */
+.record-sheet__title > div > p,
+.record-sheet__year > span,
+.record-field > dt,
+.record-seal > span,
+.record-regime caption,
+.record-table__group > th {
+  color: var(--soft);
+  font-size: 0.66em;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.record-sheet__head {
+  display: grid;
+  gap: 1.1em;
+}
+/* The letterhead's place has its shape before the picture comes, so nothing below it moves. */
+.record-sheet__letterhead {
+  aspect-ratio: 2769 / 353;
+  overflow: hidden;
+  border-radius: 0.8em;
+}
+/* Whole, never cut: a letterhead a little flatter or taller than the school's own keeps its edges. */
+.record-sheet__letterhead > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.record-sheet__letterhead[data-none] {
   display: flex;
   align-items: center;
-  gap: 1.3em;
-  padding: 2.3em 4.6em;
-  background: linear-gradient(120deg, var(--brand), var(--brand-2));
+  gap: 1.4em;
+  padding: 0 2em;
+  background: linear-gradient(120deg, var(--navy), var(--blue));
   color: #fff;
 }
-.record-sheet__band > img {
+.record-sheet__letterhead[data-none] > img {
   box-sizing: border-box;
-  width: 5.2em;
-  height: 5.2em;
-  padding: 0.35em;
+  width: 6em;
+  height: 6em;
+  padding: 0.3em;
   border-radius: 50%;
   background: #fff;
   object-fit: contain;
 }
-.record-sheet__band > div {
-  flex: 1;
-  min-width: 0;
-}
-.record-sheet__school {
-  font-size: 1.28em;
-  font-weight: 700;
-}
-.record-sheet__band h3 {
-  margin-top: 0.3em;
-  font-size: 0.88em;
-  font-weight: 600;
-  letter-spacing: 0.18em;
+.record-sheet__letterhead[data-none] > p {
+  display: grid;
+  gap: 0.15em;
   text-transform: uppercase;
-  opacity: 0.85;
+}
+.record-sheet__letterhead[data-none] span {
+  font-size: 0.95em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  opacity: 0.9;
+}
+.record-sheet__letterhead[data-none] strong {
+  font-size: 2em;
+  font-weight: 800;
+  line-height: 1.05;
+}
+.record-sheet__title {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2em;
+}
+.record-sheet__title > div > p {
+  color: var(--blue);
+}
+.record-sheet__title h3 {
+  margin-top: 0.15em;
+  color: var(--navy);
+  font-size: 2.15em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
 }
 .record-sheet__year {
   display: grid;
   justify-items: end;
-  font-size: 2.4em;
+  color: var(--navy);
+  font-size: 2.15em;
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .record-sheet__year > span {
   font-size: 0.3em;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  opacity: 0.85;
 }
-.record-sheet__body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 1.7em;
-  min-height: 0;
-  padding: 2.4em 4.6em 3.4em;
-}
+
+/* The student: who it is on the left, the 3x4 photo on the right. */
 .record-sheet__student {
   display: flex;
   align-items: center;
-  gap: 1.7em;
-  padding: 1.3em 1.6em;
-  border-radius: 1.3em;
-  background: var(--tint);
+  gap: 2em;
+  padding: 1.4em 1.7em;
+  border-radius: 1.2em;
+  background: linear-gradient(120deg, var(--tint), var(--tint-strong));
 }
-/* The avatar keeps its own image and fallback; the sheet only sizes it. */
-.record-sheet .record-sheet__photo {
-  flex: none;
-  width: 8.4em;
-  height: 8.4em;
-  background: #e6eaf1;
-  box-shadow: 0 0 0 0.3em #fff;
-}
-/* No photo: a quiet circle, not a colour. */
-.record-sheet .record-sheet__photo [data-slot='avatar-fallback'] {
-  background: #e6eaf1;
-}
-.record-sheet__identity {
+.record-sheet__student > div {
+  display: grid;
   flex: 1;
+  gap: 0.75em;
   min-width: 0;
 }
 .record-sheet__name {
-  font-size: 1.8em;
-  font-weight: 800;
-  line-height: 1.12;
+  color: var(--navy);
+  font-size: 1.7em;
+  font-weight: 700;
   letter-spacing: -0.01em;
+  line-height: 1.1;
   overflow-wrap: anywhere;
 }
 .record-sheet__class {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5em;
-  margin-top: 0.6em;
 }
 .record-sheet__class > span {
-  padding: 0.22em 0.8em;
+  padding: 0.2em 0.8em;
   border-radius: 999px;
   background: #fff;
-  color: var(--brand);
-  font-size: 0.98em;
+  color: var(--blue);
+  font-size: 0.86em;
   font-weight: 700;
 }
-.record-sheet__seal {
+.record-sheet__student dl {
   display: grid;
-  gap: 0.3em;
-  flex: none;
-  max-width: 14em;
-  padding: 0.8em 1.2em;
-  border-radius: 1em;
-  background: #fff;
-  color: var(--soft);
-  font-size: 1.12em;
-  font-weight: 800;
-  line-height: 1.15;
-  text-align: center;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 0.7em 2em;
+  margin-top: 0.25em;
 }
-.record-sheet__seal > span {
-  color: var(--soft);
-  font-size: 0.58em;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.record-sheet__seal[data-tone='success'] {
-  background: #e7f6ed;
-  color: #14613a;
-}
-.record-sheet__seal[data-tone='danger'] {
-  background: #fdecec;
-  color: #a0262a;
-}
-.record-sheet__block > h4 {
-  display: flex;
-  align-items: center;
-  gap: 0.7em;
-  padding-bottom: 0.8em;
-  color: var(--brand);
-  font-size: 0.82em;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-.record-sheet__block > h4::after {
-  flex: 1;
-  height: 0.12em;
-  border-radius: 1em;
-  background: var(--line);
-  content: '';
-}
-.record-sheet__fields {
+.record-field {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.8em 2.2em;
-}
-.record-field[data-wide] {
-  grid-column: 1 / -1;
-}
-.record-field > dt {
-  color: var(--soft);
-  font-size: 0.7em;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  align-content: start;
+  gap: 0.15em;
+  min-width: 0;
 }
 .record-field > dd {
-  min-height: 1.7em;
-  border-bottom: 0.08em solid var(--line);
-  font-size: 1.04em;
+  display: grid;
+  min-height: 1.25em;
+  font-size: 0.94em;
   font-weight: 600;
-  line-height: 1.7;
+  overflow-wrap: anywhere;
 }
-.record-sheet__marks {
+/* The avatar keeps its own image and fallback; the sheet frames it 3x4. The component sets its
+   round corners itself, so the frame's are forced. */
+.record-sheet .record-sheet__photo {
+  flex: none;
+  width: 8.4em;
+  height: 11.2em;
+  border-radius: 0.9em !important;
+  background: #fff;
+  box-shadow:
+    0 0 0 0.3em #fff,
+    0 0.5em 1.4em rgb(31 29 94 / 16%);
+}
+.record-sheet .record-sheet__photo img {
   width: 100%;
+  height: 100%;
+  border-radius: 0;
+  object-fit: cover;
+}
+/* No photo: a quiet frame, not a colour. */
+.record-sheet .record-sheet__photo [data-slot='avatar-fallback'] {
+  border-radius: 0;
+  background: #fff;
+}
+
+/* The tables on the left, what goes with each on the right. */
+.record-sheet__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 12.6em;
+  gap: 1.25em 1.4em;
+  align-items: start;
+}
+.record-sheet__side {
+  display: grid;
+  gap: 0.7em;
+}
+/* No grid of boxes: a line under each row, and the eye follows the column of its component. */
+.record-table {
+  width: 100%;
+  overflow: hidden;
+  border: 0.08em solid var(--line);
+  border-radius: 1em;
   border-collapse: separate;
   border-spacing: 0;
-  border: 0.1em solid var(--line);
-  border-radius: 1em;
-  overflow: hidden;
   table-layout: fixed;
   font-variant-numeric: tabular-nums;
 }
-.record-sheet__marks th,
-.record-sheet__marks td {
-  padding: 0.5em;
-  border-bottom: 0.08em solid var(--line);
+.record-table th,
+.record-table td {
+  padding: 0;
   text-align: center;
 }
-.record-sheet__marks tbody tr:last-child > * {
-  border-bottom: 0;
-}
-.record-sheet__marks thead th {
-  background: var(--brand);
-  color: #fff;
-  font-size: 0.82em;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-.record-sheet__marks thead th[data-rec] {
-  font-weight: 500;
-  opacity: 0.8;
-}
-.record-sheet__marks th:first-child {
-  width: 34%;
+.record-table th:first-child {
+  width: 23%;
   padding-left: 1.1em;
   text-align: left;
 }
-.record-sheet__marks tbody th {
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.record-sheet__marks tbody tr:nth-child(even) > * {
+.record-table thead th {
   background: var(--tint);
+  vertical-align: bottom;
 }
-.record-sheet__marks td[data-level='below'] {
-  color: #b3261e;
+.record-table .record-table__title {
+  padding-bottom: 0.8em;
+  color: var(--navy);
+  font-size: 1.02em;
+  font-weight: 700;
+  line-height: 1.15;
+}
+/* A component's name stands over its column, read from the bottom up. */
+.record-table .record-table__subject {
+  height: 5.7em;
+  padding-bottom: 0.55em;
+}
+.record-table__subject > span {
+  display: inline-block;
+  max-height: 7.4em;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 0.68em;
+  font-weight: 600;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+.record-table tbody > tr > * {
+  height: 1.85em;
+  border-top: 0.07em solid var(--line);
+}
+.record-table tbody th {
+  color: var(--soft);
+  font-size: 0.84em;
+  font-weight: 500;
+}
+.record-table tbody td {
+  font-size: 0.9em;
+}
+.record-table td[data-level='below'] {
+  color: var(--bad);
   font-weight: 700;
 }
-.record-sheet__marks tbody td[data-strong] {
-  background: #e9eefb;
-  color: var(--brand);
-  font-weight: 800;
+.record-table td[data-zero] {
+  color: #b3bad0;
 }
-.record-sheet__marks tbody td[data-strong][data-level='below'] {
-  background: #fdecec;
-  color: #a0262a;
+.record-table [data-sum],
+.record-table tr[data-kind='sum'] > * {
+  background: var(--tint-strong);
+  color: var(--navy);
+  font-weight: 700;
 }
-.record-sheet__frequency {
+.record-table tr[data-kind='sum'] > td[data-level='below'] {
+  color: var(--bad);
+}
+.record-table .record-table__group > th {
+  height: 1.9em;
+  background: var(--tint);
+  vertical-align: bottom;
+}
+.record-table tr[data-kind='final'] > * {
+  height: 2.25em;
+  border-top: 0;
+  background: var(--navy);
+  color: #fff;
+  font-weight: 700;
+}
+.record-table tr[data-kind='final'] > th {
+  font-size: 0.95em;
+}
+.record-table tr[data-kind='final'] > td {
+  font-size: 0.98em;
+}
+.record-table tr[data-kind='final'] > td[data-level='below'] {
+  color: #ffb9b0;
+}
+
+/* How the year ended, in the colour of its result. */
+.record-sheet .record-seal {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 1.4em;
-  align-items: stretch;
-}
-.record-sheet__frequency ol {
-  display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  border: 0.1em solid var(--line);
+  gap: 0.3em;
+  padding: 0.9em 1em;
   border-radius: 1em;
+  background: var(--tint);
+  color: var(--navy);
+}
+.record-seal > strong {
+  font-size: 1.12em;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.record-seal[data-tone='success'] {
+  background: #e4f6eb;
+  color: #12603a;
+}
+.record-seal[data-tone='danger'] {
+  background: #fdebe9;
+  color: #a3261f;
+}
+.record-seal[data-tone] > span {
+  color: inherit;
+  opacity: 0.75;
+}
+.record-regime {
+  width: 100%;
   overflow: hidden;
-  list-style: none;
+  border: 0.08em solid var(--line);
+  border-radius: 1em;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8em;
   font-variant-numeric: tabular-nums;
 }
-.record-sheet__frequency li {
-  display: grid;
-  justify-items: center;
-  gap: 0.2em;
-  padding: 0.6em 0;
-  font-weight: 700;
+.record-regime caption {
+  padding: 0 0 0.5em 1.1em;
+  font-size: 0.82em;
+  text-align: left;
 }
-.record-sheet__frequency li + li {
-  border-left: 0.08em solid var(--line);
+.record-regime th,
+.record-regime td {
+  padding: 0.42em 0.5em;
+  font-weight: 500;
+  text-align: center;
 }
-.record-sheet__frequency li > span,
-.record-sheet__frequency dt {
+.record-regime th:first-child {
+  padding-left: 0.9em;
+  text-align: left;
+}
+.record-regime thead th {
+  background: var(--tint);
   color: var(--soft);
-  font-size: 0.7em;
+  font-weight: 600;
+}
+.record-regime tbody > tr > * {
+  border-top: 0.07em solid var(--line);
+}
+.record-regime tfoot > tr > * {
+  background: var(--tint-strong);
+  color: var(--navy);
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
-.record-sheet__frequency dl {
+/* A number of the year and, under it, what it counts. */
+.record-figure {
   display: flex;
-  gap: 0.6em;
-}
-.record-sheet__frequency dl > div {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 0.2em;
-  min-width: 6em;
-  padding: 0.45em 0.9em;
-  border-radius: 1em;
+  flex-direction: column-reverse;
+  gap: 0.1em;
+  padding: 0.6em 1em;
+  border-radius: 0.9em;
   background: var(--tint);
 }
-.record-sheet__frequency dl > div[data-strong] {
-  background: var(--brand);
-  color: #fff;
-}
-.record-sheet__frequency dl > div[data-strong] > dt {
-  color: inherit;
-  opacity: 0.85;
-}
-.record-sheet__frequency dd {
-  font-size: 1.25em;
+.record-figure > dd {
+  color: var(--navy);
+  font-size: 1.35em;
   font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
+.record-figure > dt {
+  color: var(--soft);
+  font-size: 0.68em;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
 .record-sheet__foot {
   display: grid;
-  gap: 3.2em;
+  gap: 2.8em;
   margin-top: auto;
   color: var(--soft);
+}
+.record-sheet__foot > p {
+  font-size: 0.86em;
 }
 .record-sheet__foot > div {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4em;
+  gap: 5em;
+  padding: 0 2em;
 }
 .record-sheet__foot span {
-  padding-top: 0.5em;
+  padding-top: 0.45em;
   border-top: 0.08em solid var(--ink);
-  font-size: 0.9em;
+  font-size: 0.82em;
   text-align: center;
 }
 

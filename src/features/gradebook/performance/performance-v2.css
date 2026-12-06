@@ -261,6 +261,32 @@ button.performance-kpi__button:hover {
   white-space: nowrap;
 }
 
+/* A column of marks is as wide as a mark needs, so the marks stand close together and the room
+   left goes to the student's name. */
+.performance-grid .performance-grid__mark {
+  width: 2.75rem;
+}
+
+/* A mark of the matrix, filled in its level's colour as the Conselho's table fills it. */
+.performance-grid .performance-grade {
+  display: inline-block;
+  min-width: 2.35rem;
+  padding: 0.12rem 0.1rem;
+  border-radius: 0.45rem;
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.performance-grid .performance-grade[data-level='at-or-above'] {
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+  color: color-mix(in oklab, var(--accent) 78%, var(--foreground));
+}
+
+.performance-grid .performance-grade[data-level='below'] {
+  background: color-mix(in oklab, var(--danger) 15%, transparent);
+  color: color-mix(in oklab, var(--danger) 82%, var(--foreground));
+}
+
 /* The column under the pointer, in the same tone the row gets. */
 @media (hover: hover) {
   .performance-grid .table__row .table__cell[data-col-hover] {
@@ -390,6 +416,21 @@ button.performance-kpi__button:hover {
   color: var(--accent);
 }
 
+/* Passed by the recovery, and by the Conselho: each apart from passing outright. */
+.performance-status-chip--approved-recovery {
+  background: color-mix(
+    in oklab,
+    var(--success) 10%,
+    color-mix(in oklab, var(--accent) 12%, transparent)
+  );
+  color: color-mix(in oklab, var(--success) 45%, var(--accent));
+}
+
+.performance-status-chip--approved-council {
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
 .performance-status-chip--assisted {
   background: color-mix(in oklab, var(--warning) 15%, transparent);
   color: color-mix(in oklab, var(--warning) 72%, var(--foreground));
@@ -408,6 +449,22 @@ button.performance-kpi__button:hover {
 .performance-status-chip--deceased {
   background: var(--surface-secondary);
   color: var(--muted);
+}
+
+/* The year's result is longer than a status: on a phone it breaks into lines, so the student's
+   name stays on screen beside it. */
+@media (max-width: 760px) {
+  .performance-status-chip--year {
+    max-width: 6.4rem;
+    height: auto;
+    padding-block: 0.15rem;
+  }
+
+  .performance-status-chip--year span {
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+  }
 }
 
 @media (max-width: 760px) {
@@ -448,6 +505,12 @@ button.performance-kpi__button:hover {
   gap: 0.3rem 0.4rem;
   /* Beside the title; on narrower screens the filters wrap inside this space, not under it. */
   margin-left: 0.5rem;
+}
+
+/* Which situations are shown: at the end of the header, on the title's own line. */
+.performance-matrix-status-filter {
+  flex: none;
+  margin-left: auto;
 }
 
 .performance-matrix-filters .tag {
@@ -699,6 +762,29 @@ button.performance-kpi__button:hover {
   margin-left: auto;
 }
 
+/* On a phone the classes and the period do not fit side by side: the classes go on a line of
+   their own, over the period. The padding the page sets to line the period up with the header's
+   own is for one line only. */
+@media (max-width: 760px) {
+  .performance-period-bar {
+    height: 5.5rem;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 0.25rem;
+    margin-bottom: -6.5rem;
+    padding-right: 0 !important;
+  }
+
+  .performance-period-bar__classes {
+    flex: none;
+  }
+
+  .performance-period-bar > .performance-period-tabs:last-child {
+    margin-left: 0;
+  }
+}
+
 @keyframes performance-period-bar-in {
   from {
     opacity: 0;
@@ -932,6 +1018,7 @@ button.performance-kpi__button:hover {
   }
 
   .performance-matrix-filters {
+    order: 1;
     flex-basis: 100%;
     margin-left: 0;
     gap: 0.6rem;

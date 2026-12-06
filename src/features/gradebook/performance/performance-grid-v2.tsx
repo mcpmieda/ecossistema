@@ -29,6 +29,8 @@ interface PerformanceGridRowV2 {
   readonly values: readonly ReactNode[];
   /** Per value column, whether this student is below the minimum there. */
   readonly below?: readonly boolean[];
+  /** The year's result in words ("APROVADO DIRETO"), when the grid is of the whole year: it takes
+   * the place of the enrolment status in the student's chip. */
   readonly annual?: string | null;
 }
 const STATUS_SHORT: Record<Exclude<PerformanceRowV2['student']['status'], null>, string> = {
@@ -60,6 +62,28 @@ const byName = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }
 function statusShort(student: PerformanceRowV2['student']) {
   if (student.status === null) return 'Em curso';
   return student.status === 7 ? student.statusLabel : STATUS_SHORT[student.status];
+}
+/** The colour of a year's result: each way of passing its own, recovery pending, failing, and the
+ * year still under way. A result that is none of these keeps the enrolment status' colour. */
+function annualTone(annual: string): string | null {
+  if (annual === 'APROVADO PELA RECUPERAÇÃO') return 'approved-recovery';
+  if (annual === 'APROVADO PELO CONSELHO') return 'approved-council';
+  if (annual.startsWith('APROVADO')) return 'regular';
+  if (annual.startsWith('REPROVADO')) return 'withdrawn';
+  if (annual === 'EM RECUPERAÇÃO') return 'assisted';
+  return annual === 'EM CURSO' ? 'deceased' : null;
+}
+/** The student's chip: the year's result when the grid has it, the enrolment status otherwise. */
+function statusChip(row: PerformanceGridRowV2): { label: string; title: string; tone: string } {
+  const { student, annual } = row;
+  const status = student.status === null ? 'regular' : STATUS_TONE[student.status];
+  if (!annual) return { label: statusShort(student), title: student.statusLabel, tone: status };
+  const label = annual.charAt(0) + annual.slice(1).toLocaleLowerCase('pt-BR');
+  return {
+    label,
+    title: label,
+    tone: `${annualTone(annual) ?? status} performance-status-chip--year`,
+  };
 }
 
 type PerformanceGridHeaderV2 = {
@@ -104,15 +128,16 @@ const PerformanceGridLineV2 = memo(function PerformanceGridLineV2({
         if (header.id === 'number') {
           content = <span className="tabular-nums">{row.position}</span>;
         } else if (header.id === 'status') {
+          const chip = statusChip(row);
           content = (
             <Chip
               size="sm"
               variant="soft"
-              title={row.student.statusLabel}
-              aria-label={row.student.statusLabel}
-              className={`performance-status-chip performance-status-chip--${row.student.status === null ? 'regular' : STATUS_TONE[row.student.status]}`}
+              title={chip.title}
+              aria-label={chip.title}
+              className={`performance-status-chip performance-status-chip--${chip.tone}`}
             >
-              <Chip.Label className="whitespace-nowrap">{statusShort(row.student)}</Chip.Label>
+              <Chip.Label className="whitespace-nowrap">{chip.label}</Chip.Label>
             </Chip>
           );
         } else if (header.id === 'student') {
@@ -137,8 +162,6 @@ const PerformanceGridLineV2 = memo(function PerformanceGridLineV2({
               </CellButtonV1>
             </span>
           );
-        } else if (header.id === 'annual') {
-          content = <span className="text-xs">{row.annual ?? '—'}</span>;
         } else {
           content = (
             <CellButtonV1
@@ -158,7 +181,7 @@ const PerformanceGridLineV2 = memo(function PerformanceGridLineV2({
             role={header.id === 'student' ? 'rowheader' : 'gridcell'}
             tabIndex={-1}
             data-slot="table-cell"
-            className={`table__cell performance-grid__cell py-0.5 ${header.id === 'student' ? 'pl-1 pr-2' : 'px-1'}${header.id === 'number' ? ' text-center' : ''}${header.id === 'number' || header.id === 'status' ? ' performance-grid__fit' : ''}`}
+            className={`table__cell performance-grid__cell py-0.5 ${header.id === 'student' ? 'pl-1 pr-2' : 'px-0.5'}${header.id === 'number' ? ' text-center' : ''}${header.id === 'number' || header.id === 'status' ? ' performance-grid__fit' : ''}`}
           >
             {content}
           </td>
@@ -179,31 +202,30 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
   rows,
   open,
   focusOffer,
-  showAnnual = false,
   label,
 }: {
   readonly columns: readonly PerformanceGridColumnV2[];
   readonly rows: readonly PerformanceGridRowV2[];
   readonly open: (studentId: number, offerId?: number) => void;
   readonly focusOffer?: (offerId: number) => void;
-  readonly showAnnual?: boolean;
   readonly label: string;
 }) {
   const academicYear = useContext(PerformanceGridYearV2);
   const barTop = useContext(PerformanceGridBarV2);
+  // The year's result is longer than a status: its column takes the room it needs.
+  const annual = rows.some((row) => row.annual);
   const headers = useMemo(
     () => [
       { id: 'number', label: 'Nº', width: 28 },
-      { id: 'status', label: 'Situação', width: 72 },
+      { id: 'status', label: 'Situação', width: annual ? 150 : 72 },
       { id: 'student', label: 'Aluno', width: 192 },
       ...columns.map((column) => ({
         id: `value-${column.key}`,
         label: column.label,
         width: column.label.length > 5 ? 112 : 44,
       })),
-      ...(showAnnual ? [{ id: 'annual', label: 'Resultado', width: 150 }] : []),
     ],
-    [columns, showAnnual],
+    [columns, annual],
   );
   // Shown in alphabetical order and counted from 1 over what is listed; the number and the
   // order of the source spreadsheet stay where they are stored.
@@ -438,7 +460,7 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
                       tabIndex={-1}
                       data-slot="table-column"
                       data-key={header.id}
-                      className={`table__column performance-grid__head py-1 ${header.id === 'student' ? 'px-2' : 'px-1'}${header.id === 'number' || header.id === 'status' ? ' performance-grid__fit' : ''}`}
+                      className={`table__column performance-grid__head py-1 ${header.id === 'student' ? 'px-2' : 'px-0.5'}${header.id === 'number' || header.id === 'status' ? ' performance-grid__fit' : ''}${column && header.width === 44 ? ' performance-grid__mark' : ''}`}
                     >
                       {title}
                     </th>

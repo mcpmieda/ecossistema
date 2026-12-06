@@ -16,6 +16,8 @@ type ClassV1 = { readonly id: number; readonly label: string };
 export type StudentSheetV1 = {
   readonly year: number;
   readonly classGroup: StudentRecordsReadyV1['classGroup'];
+  readonly regime: StudentRecordsReadyV1['regime'];
+  readonly schoolDays: StudentRecordsReadyV1['schoolDays'];
   readonly student: StudentRecordV1;
 };
 /** Classes read at the same time when every class is asked for. */
@@ -135,6 +137,8 @@ export function useStudentRecordsV1(active: boolean) {
           ? item.students.map((student) => ({
               year: item.year,
               classGroup: item.classGroup,
+              regime: item.regime,
+              schoolDays: item.schoolDays,
               student,
             }))
           : [];

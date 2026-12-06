@@ -9,7 +9,15 @@ import {
 import type { PerformanceProjectionV2 } from '../results/relational-performance-facts-v2';
 import { readRelationalPerformanceV2 } from '../read-models/performance/relational-performance-v2';
 import { councilComponentsV3 } from '../council/relational-council-v3';
-import { readStudentYearsV2, type StudentYearV2 } from '../../../attendance/student-years-v2';
+import {
+  readStudentYearsV2,
+  type StudentYearV2,
+  type StudentYearsV2,
+} from '../../../attendance/student-years-v2';
+import {
+  SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1,
+  SIMPLIFIED_TERM_MAXIMUM_MILLI_V1,
+} from '../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import {
   transactionalDatabaseV1,
   type GradebookPostgresReadPortV1,
@@ -136,14 +144,17 @@ async function readFormsV1(
   );
 }
 
+type FrequencyV1 = Pick<StudentYearsV2, 'schoolDays'> & {
+  readonly years: Map<number, StudentYearV2>;
+};
 /** The attendance of the year of the students of the class, as the Portal counts it (2026 only). */
 async function readFrequencyV1(
   db: GradebookPostgresReadPortV1,
   year: number,
   classId: number,
-): Promise<Map<number, StudentYearV2>> {
+): Promise<FrequencyV1> {
   const years = new Map<number, StudentYearV2>();
-  if (year !== 2026) return years;
+  if (year !== 2026) return { schoolDays: null, years };
   const students = await db.query<Row>(
     `SELECT a.id,a.student_uid::text AS student_uid FROM gradebook.vinculo v
     JOIN gradebook.aluno a ON a.id=v.aluno_id
@@ -152,13 +163,14 @@ async function readFrequencyV1(
   );
   const read = await readStudentYearsV2(
     db,
+    classId,
     students.map((row) => String(row.student_uid)),
   );
   for (const row of students) {
-    const found = read.get(String(row.student_uid));
+    const found = read.years.get(String(row.student_uid));
     if (found) years.set(Number(row.id), found);
   }
-  return years;
+  return { schoolDays: read.schoolDays, years };
 }
 
 export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
@@ -217,12 +229,13 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
           [...profiles.values()].map((profile) => profile.enrollment),
         ),
       );
-      const frequency = await apartV1(
+      const frequency = await apartV1<FrequencyV1>(
         transactional,
         'frequency',
-        new Map<number, StudentYearV2>(),
+        { schoolDays: null, years: new Map() },
         (db) => readFrequencyV1(db, year, classId),
       );
+      const minimum = read.performance.context.minimumApprovalMilli;
       const response: StudentRecordsResponseV1 = {
         contractVersion: 1,
         state: 'ready',
@@ -232,6 +245,14 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
           label: String(read.base.codigo),
           name: String(read.base.nome),
         },
+        // The least that passes a term: the year's minimum in proportion to the term's maximum.
+        regime: ([1, 2, 3] as const).map((term) => ({
+          maximumMilli: SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term],
+          minimumMilli: Math.round(
+            (SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term] * minimum) / SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1,
+          ),
+        })),
+        schoolDays: frequency.schoolDays,
         students: read.performance.rows.map((row) => {
           const known = profiles.get(row.student.id);
           const form = known ? forms.get(known.enrollment) : undefined;
@@ -258,7 +279,7 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
                   address: form ? addressV1(form) : null,
                 }
               : null,
-            frequency: frequency.get(row.student.id) ?? null,
+            frequency: frequency.years.get(row.student.id) ?? null,
           };
         }),
       };

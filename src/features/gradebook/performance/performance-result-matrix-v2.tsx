@@ -33,6 +33,16 @@ function statusSummaryV2(shown: readonly string[], total: number) {
   return (shown[0] ?? '') + more;
 }
 
+/** A student's result of the year, for the grid of the whole year only: a Conselho decision in
+ * force before the calculated one, as the Ficha has it. */
+export const yearResultV2 = (
+  period: PerformanceMatrixV2['period'],
+  row: Pick<PerformanceMatrixV2['rows'][number], 'formalCouncilDecision' | 'calculatedAnnual'>,
+): string | null =>
+  period === 'annual'
+    ? (row.formalCouncilDecision?.label ?? row.calculatedAnnual?.label ?? null)
+    : null;
+
 export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2({
   value,
   open,
@@ -95,9 +105,9 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
           <GradeValue key={cell.offerId} cell={cell} partialAsMarker />
         )),
         below: row.cells.map((cell) => cell.level === 'below'),
-        annual: row.calculatedAnnual?.label,
+        annual: yearResultV2(value.period, row),
       })),
-    [rows],
+    [rows, value.period],
   );
   const statusTags = useMemo(
     () => statusOptions.map((option) => ({ id: statusKey(option.value), label: option.label })),
@@ -134,42 +144,39 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
               if (next) setInvestigation(next.id);
             }}
           />
-          <Popover>
-            <Button
-              size="sm"
-              isIconOnly
-              variant={statusSummary === 'Todas' ? 'ghost' : 'secondary'}
-              aria-label={`Situações exibidas: ${statusSummary}`}
-            >
-              <ListFilter size={15} aria-hidden="true" />
-            </Button>
-            <Popover.Content placement="bottom end">
-              <Popover.Dialog
-                aria-label="Situações exibidas"
-                className="performance-matrix-statuses"
-              >
-                <FilterTagsV1
-                  label="Situações exibidas"
-                  selected={selectedStatuses}
-                  options={statusTags}
-                  onChange={(keys) => {
-                    // At least one situation stays shown; an emptied group keeps the last reading.
-                    const selected = statusOptions
-                      .filter((option) => keys.has(statusKey(option.value)))
-                      .map((option) => option.value);
-                    if (selected.length > 0) onStatusesChange(selected);
-                  }}
-                />
-              </Popover.Dialog>
-            </Popover.Content>
-          </Popover>
         </div>
+        <Popover>
+          <Button
+            size="sm"
+            isIconOnly
+            className="performance-matrix-status-filter"
+            variant={statusSummary === 'Todas' ? 'ghost' : 'secondary'}
+            aria-label={`Situações exibidas: ${statusSummary}`}
+          >
+            <ListFilter size={15} aria-hidden="true" />
+          </Button>
+          <Popover.Content placement="bottom end">
+            <Popover.Dialog aria-label="Situações exibidas" className="performance-matrix-statuses">
+              <FilterTagsV1
+                label="Situações exibidas"
+                selected={selectedStatuses}
+                options={statusTags}
+                onChange={(keys) => {
+                  // At least one situation stays shown; an emptied group keeps the last reading.
+                  const selected = statusOptions
+                    .filter((option) => keys.has(statusKey(option.value)))
+                    .map((option) => option.value);
+                  if (selected.length > 0) onStatusesChange(selected);
+                }}
+              />
+            </Popover.Dialog>
+          </Popover.Content>
+        </Popover>
       </header>
       <PerformanceGridV2
         label="Matriz de Desempenho"
         columns={gridColumns}
         rows={gridRows}
-        showAnnual={value.period === 'annual' || value.period === 3 || value.mode === 'recovery'}
         open={open}
         focusOffer={focusOffer}
       />
