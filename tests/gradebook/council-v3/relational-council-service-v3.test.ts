@@ -953,6 +953,13 @@ describe('student records (Ficha)', () => {
     const response = await records(10);
     if (response.state !== 'ready') throw new Error('records-unavailable');
     expect(response.classGroup).toEqual({ id: 10, label: '6A', name: 'TURMA SINTETICA' });
+    // The year's minimum (60 of 100) in proportion to what each term is worth.
+    expect(response.regime).toEqual([
+      { maximumMilli: 30000, minimumMilli: 18000 },
+      { maximumMilli: 30000, minimumMilli: 18000 },
+      { maximumMilli: 40000, minimumMilli: 24000 },
+    ]);
+    expect(response.schoolDays).toBeNull();
     expect(response.students.map((student) => [student.id, student.number])).toEqual([
       [1, 1],
       [2, 2],
@@ -961,7 +968,7 @@ describe('student records (Ficha)', () => {
     const [, approved, transferred] = response.students;
     expect(approved).toMatchObject({
       situation: 'APROVADO DIRETO',
-      // No attendance in this database: the sheet has no attendance block.
+      // No attendance in this database: the sheet's attendance stays blank.
       frequency: null,
       components: [{ offerId: 10, subject: 'MATEMATICA', result: 'approved-direct' }],
     });

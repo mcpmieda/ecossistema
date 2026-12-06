@@ -20,6 +20,8 @@ const label = z
   .refine((value) => !value.includes('\0'));
 const line = label.nullable();
 const count = z.number().int().min(0).max(100_000);
+const months = z.array(count.nullable()).length(12);
+const milli = z.number().int().min(0).max(1_000_000);
 
 export const studentRecordsRequestSchemaV1 = z
   .object({ contractVersion: z.literal(1), year, classId: id })
@@ -40,7 +42,21 @@ const frequency = z
     lessons: count,
     absences: count,
     /** January to December; null for a month with no lesson or not known in full. */
-    months: z.array(count.nullable()).length(12),
+    months,
+    /** The subjects of the class's timetable, named as the components are: the absences of each
+     * month whose every lesson has its subject known (null otherwise: the timetable is known only
+     * from the day it was first read), and the year's lessons and absences once every month has. */
+    subjects: z
+      .array(
+        z
+          .object({
+            subject: label,
+            months,
+            year: z.object({ lessons: count, absences: count }).strict().nullable(),
+          })
+          .strict(),
+      )
+      .max(RELATIONAL_COUNCIL_LIMITS_V3.offers),
   })
   .strict();
 const student = z
@@ -78,6 +94,10 @@ export const studentRecordsResponseSchemaV1 = z.union([
       year,
       // The full name ("6º ANO A") goes on the sheet.
       classGroup: z.object({ id, label, name: label }).strict(),
+      /** The most a term is worth and the least that passes it, first to third. */
+      regime: z.array(z.object({ maximumMilli: milli, minimumMilli: milli }).strict()).length(3),
+      /** The school days of the calendar marked in the ADM; null when there is none. */
+      schoolDays: count.nullable(),
       students: z.array(student).max(RELATIONAL_COUNCIL_LIMITS_V3.students),
     })
     .strict(),

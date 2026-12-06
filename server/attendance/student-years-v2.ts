@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import type { FrequencySummaryV2 } from '../../shared/attendance-contracts/frequency-v2';
+import { officialSubjectV1 } from '../../shared/student-portal-contracts/official-subjects-v1';
 import {
   schoolCalendarDaysV1,
   schoolDaysOfV1,
@@ -13,7 +16,116 @@ export type StudentYearV2 = {
   readonly lessons: number;
   readonly absences: number;
   readonly months: (number | null)[];
+  /** The subjects of the class's timetable, by their official names: the absences of each month
+   * whose every lesson has its subject known (null otherwise), and the year's lessons and absences
+   * once every month has. */
+  readonly subjects: {
+    readonly subject: string;
+    readonly months: (number | null)[];
+    readonly year: { readonly lessons: number; readonly absences: number } | null;
+  }[];
 };
+/** What the Ficha prints of the attendance: the calendar's school days and each student's year. */
+export type StudentYearsV2 = {
+  readonly schoolDays: number | null;
+  readonly years: Map<string, StudentYearV2>;
+};
+
+/** A weekly grid of the class and the school day it was first read: a lesson is given its subject
+ * only from then on (attendance 0020), until the next grid of the class. */
+type GridV2 = {
+  readonly from: string;
+  readonly label: string;
+  readonly subjects: ReadonlyMap<string, string>;
+};
+const lessonsV2 = z
+  .array(
+    z.object({
+      weekday: z.number().int().min(1).max(5),
+      slot: z.number().int().min(1).max(6),
+      subject: z.string().min(1).max(120),
+    }),
+  )
+  .max(30);
+async function readGridsV2(db: GradebookPostgresReadPortV1, classId: number): Promise<GridV2[]> {
+  const rows = await db.query<Row>(
+    `SELECT (observed_at AT TIME ZONE $2)::date::text AS valid_from,source_class_label,lessons_json
+     FROM attendance.schedule_version_v2 WHERE academic_year=2026 AND class_id=$1
+     ORDER BY observed_at,received_at`,
+    [classId, SCHOOL_TIME_ZONE_V1],
+  );
+  return rows.map((row) => {
+    // The database port gives a JSON column as text.
+    const stored: unknown = row.lessons_json;
+    const lessons = lessonsV2.parse(typeof stored === 'string' ? JSON.parse(stored) : stored);
+    return {
+      from: String(row.valid_from),
+      label: String(row.source_class_label),
+      subjects: new Map(
+        lessons.map((lesson) => [
+          `${lesson.weekday}:${lesson.slot}`,
+          officialSubjectV1(lesson.subject),
+        ]),
+      ),
+    };
+  });
+}
+/** The subject of a lesson by the grid in force on its day; null when no grid of the class says
+ * it (a day before the first reading, a Saturday, a mark of another class). */
+function subjectAtV2(
+  grids: readonly GridV2[],
+  date: string,
+  slot: number,
+  labels?: readonly string[],
+): string | null {
+  let grid: GridV2 | undefined;
+  for (const item of grids) if (item.from <= date) grid = item;
+  if (!grid || (labels && !labels.includes(grid.label))) return null;
+  return grid.subjects.get(`${new Date(`${date}T12:00:00Z`).getUTCDay()}:${slot}`) ?? null;
+}
+/** The year by subject, from the months the Portal's count gave (the same days and marks). */
+function subjectsOfV2(
+  months: readonly FrequencySummaryV2[],
+  today: string,
+  grids: readonly GridV2[],
+): StudentYearV2['subjects'] {
+  const names = [...new Set(grids.flatMap((grid) => [...grid.subjects.values()]))];
+  const table = new Map(
+    names.map((name) => [
+      name,
+      { months: Array.from({ length: 12 }, (): number | null => null), lessons: 0, absences: 0 },
+    ]),
+  );
+  let whole = true;
+  for (const month of months) {
+    const days = (month.days ?? []).filter((day) => day.date < today);
+    const first = days[0]?.date;
+    if (first === undefined) continue;
+    const start = grids[0]?.from;
+    if (month.absences === null || start === undefined || start > first) {
+      whole = false;
+      continue;
+    }
+    const index = Number(month.month.slice(5)) - 1;
+    for (const entry of table.values()) entry.months[index] = 0;
+    for (const day of days)
+      for (const slot of day.slots) {
+        const entry = table.get(subjectAtV2(grids, day.date, slot) ?? '');
+        if (entry) entry.lessons += 1;
+      }
+    for (const mark of month.marks) {
+      if (mark.mark !== 'X' || mark.date >= today) continue;
+      const entry = table.get(subjectAtV2(grids, mark.date, mark.slot, mark.classLabels) ?? '');
+      if (!entry) continue;
+      entry.months[index]! += 1;
+      entry.absences += 1;
+    }
+  }
+  return names.map((subject) => {
+    const { months: absences, ...year } = table.get(subject)!;
+    return { subject, months: absences, year: whole ? year : null };
+  });
+}
 
 /** The students asked for, as a set the statements below read from their first parameter. */
 const STUDENTS_V2 = '(SELECT value::uuid FROM jsonb_array_elements_text($1::text::jsonb))';
@@ -64,16 +176,18 @@ const DAYS_V2 = `WITH latest AS MATERIALIZED (
 /**
  * The school year so far of several students, counted as the Portal counts each one's
  * (portalFrequencyYearV2, with the school's calendar and today never counting): what the Ficha
- * prints. A student with no lesson, or with a month not known in full, has no entry. Only 2026.
+ * prints, with the absences of each subject of the class's timetable. A student with no lesson, or
+ * with a month not known in full, has no entry. Only 2026.
  */
 export async function readStudentYearsV2(
   db: GradebookPostgresReadPortV1,
+  classId: number,
   studentUids: readonly string[],
-): Promise<Map<string, StudentYearV2>> {
+): Promise<StudentYearsV2> {
   const years = new Map<string, StudentYearV2>();
-  if (!studentUids.length) return years;
+  if (!studentUids.length) return { schoolDays: null, years };
   const students = JSON.stringify(studentUids);
-  const [origins, days, clock, calendar] = [
+  const [origins, days, clock, calendar, grids] = [
     await db.query<Row>(ORIGINS_V2, [students]),
     await db.query<Row>(DAYS_V2, [students]),
     // The school's today, in the school's own zone, as the Portal's reader takes it.
@@ -84,6 +198,7 @@ export async function readStudentYearsV2(
       'SELECT days_json FROM student_portal.school_calendar_v1 WHERE academic_year=2026',
       [],
     ),
+    await readGridsV2(db, classId),
   ];
   // The school's calendar marked in the ADM: only its school days count, as in the Portal. The
   // database port gives a JSON column as text.
@@ -105,7 +220,11 @@ export async function readStudentYearsV2(
     const months: (number | null)[] = Array.from({ length: 12 }, () => null);
     for (const month of summary.months)
       months[Number(month.month.slice(5)) - 1] = month.absences ?? null;
-    years.set(uid, { ...summary.year, months });
+    years.set(uid, {
+      ...summary.year,
+      months,
+      subjects: subjectsOfV2(summary.months, read.today, grids),
+    });
   }
-  return years;
+  return { schoolDays: schoolDays?.size ?? null, years };
 }

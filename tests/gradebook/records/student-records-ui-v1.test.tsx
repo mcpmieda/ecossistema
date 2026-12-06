@@ -44,7 +44,19 @@ const student = (id: number, name: string, situation: string, final: number) => 
       : null,
   frequency:
     id === 1
-      ? { lessons: 200, absences: 10, months: [0, 2, 8, ...Array.from({ length: 9 }, () => null)] }
+      ? {
+          lessons: 200,
+          absences: 10,
+          months: [0, 2, 8, ...Array.from({ length: 9 }, () => null)],
+          // The timetable was first read in March: no subject is named before it.
+          subjects: [
+            {
+              subject: 'MATEMATICA',
+              months: [null, null, 3, ...Array.from({ length: 9 }, () => null)],
+              year: null,
+            },
+          ],
+        }
       : null,
 });
 const RECORDS: StudentRecordsResponseV1 = {
@@ -52,6 +64,12 @@ const RECORDS: StudentRecordsResponseV1 = {
   state: 'ready',
   year: 2026,
   classGroup: { id: 10, label: '6A', name: '6º ANO A' },
+  regime: [
+    { maximumMilli: 30000, minimumMilli: 18000 },
+    { maximumMilli: 30000, minimumMilli: 18000 },
+    { maximumMilli: 40000, minimumMilli: 24000 },
+  ],
+  schoolDays: 200,
   students: [
     student(1, 'ALUNO SINTETICO UM', 'APROVADO DIRETO', 60000),
     student(2, 'ALUNO SINTETICO DOIS', 'REPROVADO', 30000),
@@ -106,8 +124,16 @@ it('opens on a class, filters by situation, keeps the batch and shows the sheet 
   // The sheet of the first student, with what the school's records and the attendance brought.
   const sheet = screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
   expect(within(sheet).getByText('09/03/2014')).toBeTruthy();
-  expect(within(sheet).getByText('Aprovado direto')).toBeTruthy();
+  expect(within(sheet).getByText('APROVADO DIRETO')).toBeTruthy();
   expect(within(sheet).getByText('95,0%')).toBeTruthy();
+  const row = (within_: HTMLElement, label: string) =>
+    within(within_).getByRole('rowheader', { name: label }).closest('tr')?.textContent;
+  // The month's absences under their subject once the timetable is known, and the month's total.
+  expect(row(sheet, 'Fevereiro')).toBe('Fevereiro2');
+  expect(row(sheet, 'Março')).toBe('Março38');
+  expect(within(sheet).getByRole('table', { name: 'Regime de avaliação' }).textContent).toContain(
+    'III trimestre2440Total60100',
+  );
 
   // Only the situations some student has are offered; the two ways of failing count together.
   const situations = screen.getByRole('group', { name: 'Situação' });
@@ -119,8 +145,8 @@ it('opens on a class, filters by situation, keeps the batch and shows the sheet 
   fireEvent.click(within(situations).getByRole('button', { name: /Reprovado/u }));
   expect(within(list).getAllByRole('listitem')).toHaveLength(2);
   const failed = screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO DOIS' });
-  // Nothing came for this student: no attendance block, and the enrolment lines stay blank.
-  expect(within(failed).queryByText('Frequência anual')).toBeNull();
+  // Nothing came for this student: the attendance and the enrolment lines stay blank.
+  expect(row(failed, 'Março')).toBe('Março');
 
   expect(screen.getByRole('button', { name: 'Imprimir lote · 2' })).toBeTruthy();
   fireEvent.click(screen.getByRole('checkbox', { name: 'Incluir ALUNO SINTETICO DOIS no lote' }));

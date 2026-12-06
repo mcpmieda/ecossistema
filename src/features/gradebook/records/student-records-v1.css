@@ -274,20 +274,22 @@
   overflow: hidden;
 }
 .record-sheet {
-  --ink: #18212f;
-  --soft: #5d6878;
-  --line: #dde2ea;
-  --tint: #f4f6fa;
-  --brand: #1e3a8a;
-  --brand-2: #2f5fd0;
+  --ink: #111827;
+  --line: #c3cad6;
+  --panel: #d6dce5;
+  --bar: #8497b0;
+  --navy: #25285f;
   display: flex;
   flex-direction: column;
+  gap: 1.15em;
   box-sizing: border-box;
   height: 100%;
+  padding: 2.6em 3.4em 2.4em;
   background: #fff;
   color: var(--ink);
-  font-size: 1.56cqw;
-  line-height: 1.3;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 1.42cqw;
+  line-height: 1.2;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
@@ -295,312 +297,357 @@
 .record-sheet h3,
 .record-sheet h4,
 .record-sheet dl,
-.record-sheet dd,
-.record-sheet ol {
+.record-sheet dd {
   margin: 0;
   padding: 0;
+}
+.record-sheet h3,
+.record-sheet h4,
+.record-sheet caption,
+.record-sheet dt,
+.record-matrix__title,
+.record-matrix tr[data-strong] > th,
+.record-matrix--final tbody th,
+.record-regime tfoot th,
+.record-sheet__foot > p {
+  font-family: 'Arial Black', Arial, Helvetica, sans-serif;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+/* The school's band, its address and the sheet's title. */
+.record-sheet__head {
+  display: grid;
+  gap: 0.45em;
 }
 .record-sheet__band {
   display: flex;
   align-items: center;
-  gap: 1.3em;
-  padding: 2.3em 4.6em;
-  background: linear-gradient(120deg, var(--brand), var(--brand-2));
+  gap: 1.4em;
+  padding: 0.9em 2em;
+  background: var(--navy);
   color: #fff;
 }
 .record-sheet__band > img {
   box-sizing: border-box;
-  width: 5.2em;
-  height: 5.2em;
-  padding: 0.35em;
+  width: 6.4em;
+  height: 6.4em;
+  margin: -0.3em 0;
+  padding: 0.3em;
   border-radius: 50%;
   background: #fff;
   object-fit: contain;
 }
-.record-sheet__band > div {
-  flex: 1;
-  min-width: 0;
-}
-.record-sheet__school {
-  font-size: 1.28em;
-  font-weight: 700;
-}
-.record-sheet__band h3 {
-  margin-top: 0.3em;
-  font-size: 0.88em;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  opacity: 0.85;
-}
-.record-sheet__year {
+.record-sheet__band > p {
   display: grid;
-  justify-items: end;
-  font-size: 2.4em;
+  gap: 0.1em;
+  text-transform: uppercase;
+}
+.record-sheet__band span {
+  font-size: 1.05em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  opacity: 0.9;
+}
+.record-sheet__band strong {
+  font-size: 2.3em;
   font-weight: 800;
-  line-height: 1;
+  line-height: 1.05;
+}
+.record-sheet__address {
+  padding: 0 0.3em;
+  font-size: 0.86em;
+  font-weight: 700;
+  text-align: right;
+}
+.record-sheet__title {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 1.6em;
+  align-items: center;
+}
+.record-sheet__title > h3 {
+  padding: 0.35em 0;
+  background: var(--panel);
+  font-size: 1.7em;
+  letter-spacing: 0.02em;
+  text-align: center;
+  white-space: nowrap;
+}
+.record-sheet__title > p {
+  max-width: 17em;
+  font-size: 1.12em;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+.record-sheet__title > .record-sheet__year {
+  padding: 0.05em 0.5em;
+  border: 0.09em solid var(--ink);
+  font-size: 2.3em;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
-.record-sheet__year > span {
-  font-size: 0.3em;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  opacity: 0.85;
-}
-.record-sheet__body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 1.7em;
-  min-height: 0;
-  padding: 2.4em 4.6em 3.4em;
-}
+
+/* The student: the name on the bar, the enrolment data under it. */
 .record-sheet__student {
+  background: var(--panel);
+}
+.record-sheet__student > h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 1.1em;
+  padding: 0.5em 1em;
+  background: var(--bar);
+  font-size: 1.3em;
+}
+.record-sheet__student > h4 > strong {
+  flex: 1;
+  min-width: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.record-sheet__student > h4 > span:last-child {
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 0.78em;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.record-sheet__student > div {
   display: flex;
   align-items: center;
-  gap: 1.7em;
-  padding: 1.3em 1.6em;
-  border-radius: 1.3em;
-  background: var(--tint);
+  gap: 1.6em;
+  padding: 1em 1.4em;
 }
 /* The avatar keeps its own image and fallback; the sheet only sizes it. */
 .record-sheet .record-sheet__photo {
   flex: none;
-  width: 8.4em;
-  height: 8.4em;
-  background: #e6eaf1;
-  box-shadow: 0 0 0 0.3em #fff;
+  width: 7.4em;
+  height: 7.4em;
+  background: #eef1f5;
+  box-shadow: 0 0 0 0.25em #fff;
 }
 /* No photo: a quiet circle, not a colour. */
 .record-sheet .record-sheet__photo [data-slot='avatar-fallback'] {
-  background: #e6eaf1;
+  background: #eef1f5;
 }
-.record-sheet__identity {
+.record-sheet__student dl {
+  display: grid;
   flex: 1;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 0.9em 2em;
   min-width: 0;
 }
-.record-sheet__name {
-  font-size: 1.8em;
-  font-weight: 800;
-  line-height: 1.12;
-  letter-spacing: -0.01em;
+.record-sheet__student dl > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.8em;
+  align-items: baseline;
+  min-width: 0;
+}
+.record-sheet__student dt {
+  font-size: 0.8em;
+}
+.record-sheet__student dd {
+  display: grid;
+  min-height: 1.2em;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
-.record-sheet__class {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5em;
-  margin-top: 0.6em;
+
+/* The tables on the left, what goes with each on the right. */
+.record-sheet__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 13.2em;
+  gap: 1em 1.6em;
+  align-items: start;
 }
-.record-sheet__class > span {
-  padding: 0.22em 0.8em;
-  border-radius: 999px;
+.record-matrix {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 0.3em solid var(--panel);
+  border-bottom-width: 0.4em;
+  background: var(--panel);
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+.record-matrix th,
+.record-matrix td {
+  padding: 0;
+  text-align: center;
+}
+.record-matrix th:first-child {
+  width: 27%;
+}
+.record-matrix__title {
+  font-size: 1.02em;
+}
+/* A component's name stands in its column, read from the bottom up. */
+.record-matrix__subject {
+  height: 6.2em;
+  vertical-align: middle;
+}
+.record-matrix__subject > span {
+  display: inline-block;
+  max-height: 9.8em;
+  overflow: hidden;
+  font-size: 0.6em;
+  font-weight: 400;
+  line-height: 1.1;
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+.record-matrix tbody th {
+  padding-right: 0.5em;
+  font-size: 0.86em;
+  font-weight: 700;
+  text-align: right;
+  text-transform: uppercase;
+}
+.record-matrix tbody td {
+  height: 1.62em;
+  border: 0.06em solid var(--line);
   background: #fff;
-  color: var(--brand);
-  font-size: 0.98em;
+  font-size: 0.9em;
+}
+.record-matrix tr[data-strong] > th {
+  font-size: 1.05em;
+}
+.record-matrix tr[data-strong] > td {
   font-weight: 700;
 }
+.record-matrix td[data-level='below'] {
+  color: #b3261e;
+  font-weight: 700;
+}
+.record-matrix--final {
+  border-color: var(--bar);
+  border-bottom-width: 0.3em;
+  background: var(--bar);
+}
+.record-matrix--final tbody th {
+  color: #fff;
+  font-size: 1.02em;
+}
+.record-matrix--final tbody td {
+  font-weight: 700;
+}
+
+/* How the year ended: its name on the dark box, as the school's sheet has it. */
 .record-sheet__seal {
   display: grid;
-  gap: 0.3em;
-  flex: none;
-  max-width: 14em;
-  padding: 0.8em 1.2em;
-  border-radius: 1em;
-  background: #fff;
-  color: var(--soft);
-  font-size: 1.12em;
+  gap: 0.5em;
+  align-self: stretch;
+  align-content: end;
+}
+.record-sheet__seal > span {
+  padding: 0.7em 0;
+  border-right: 0.25em solid var(--bar);
+  background: var(--panel);
+  font-size: 0.8em;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+.record-sheet__seal > strong {
+  display: grid;
+  min-height: 3em;
+  padding: 0.3em 0.5em;
+  place-items: center;
+  background: #171717;
+  color: #fff;
+  font-size: 0.95em;
   font-weight: 800;
   line-height: 1.15;
   text-align: center;
 }
-.record-sheet__seal > span {
-  color: var(--soft);
-  font-size: 0.58em;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+.record-sheet__seal[data-tone='success'] > strong {
+  color: #b9f3cf;
 }
-.record-sheet__seal[data-tone='success'] {
-  background: #e7f6ed;
-  color: #14613a;
+.record-sheet__seal[data-tone='danger'] > strong {
+  color: #ffc9c9;
 }
-.record-sheet__seal[data-tone='danger'] {
-  background: #fdecec;
-  color: #a0262a;
-}
-.record-sheet__block > h4 {
-  display: flex;
-  align-items: center;
-  gap: 0.7em;
-  padding-bottom: 0.8em;
-  color: var(--brand);
-  font-size: 0.82em;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-.record-sheet__block > h4::after {
-  flex: 1;
-  height: 0.12em;
-  border-radius: 1em;
-  background: var(--line);
-  content: '';
-}
-.record-sheet__fields {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.8em 2.2em;
-}
-.record-field[data-wide] {
-  grid-column: 1 / -1;
-}
-.record-field > dt {
-  color: var(--soft);
-  font-size: 0.7em;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-.record-field > dd {
-  min-height: 1.7em;
-  border-bottom: 0.08em solid var(--line);
-  font-size: 1.04em;
-  font-weight: 600;
-  line-height: 1.7;
-}
-.record-sheet__marks {
+.record-regime {
   width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  border: 0.1em solid var(--line);
-  border-radius: 1em;
-  overflow: hidden;
-  table-layout: fixed;
+  border-collapse: collapse;
+  background: var(--panel);
+  font-size: 0.8em;
   font-variant-numeric: tabular-nums;
 }
-.record-sheet__marks th,
-.record-sheet__marks td {
-  padding: 0.5em;
-  border-bottom: 0.08em solid var(--line);
+.record-regime caption {
+  padding: 0.5em 0 0.3em;
+  background: var(--panel);
+  font-size: 0.95em;
+}
+.record-regime th,
+.record-regime td {
+  padding: 0.32em 0.3em;
   text-align: center;
 }
-.record-sheet__marks tbody tr:last-child > * {
-  border-bottom: 0;
-}
-.record-sheet__marks thead th {
-  background: var(--brand);
-  color: #fff;
-  font-size: 0.82em;
+.record-regime thead th {
   font-weight: 700;
-  letter-spacing: 0.04em;
-}
-.record-sheet__marks thead th[data-rec] {
-  font-weight: 500;
-  opacity: 0.8;
-}
-.record-sheet__marks th:first-child {
-  width: 34%;
-  padding-left: 1.1em;
-  text-align: left;
-}
-.record-sheet__marks tbody th {
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.record-sheet__marks tbody tr:nth-child(even) > * {
-  background: var(--tint);
-}
-.record-sheet__marks td[data-level='below'] {
-  color: #b3261e;
-  font-weight: 700;
-}
-.record-sheet__marks tbody td[data-strong] {
-  background: #e9eefb;
-  color: var(--brand);
-  font-weight: 800;
-}
-.record-sheet__marks tbody td[data-strong][data-level='below'] {
-  background: #fdecec;
-  color: #a0262a;
-}
-.record-sheet__frequency {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 1.4em;
-  align-items: stretch;
-}
-.record-sheet__frequency ol {
-  display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  border: 0.1em solid var(--line);
-  border-radius: 1em;
-  overflow: hidden;
-  list-style: none;
-  font-variant-numeric: tabular-nums;
-}
-.record-sheet__frequency li {
-  display: grid;
-  justify-items: center;
-  gap: 0.2em;
-  padding: 0.6em 0;
-  font-weight: 700;
-}
-.record-sheet__frequency li + li {
-  border-left: 0.08em solid var(--line);
-}
-.record-sheet__frequency li > span,
-.record-sheet__frequency dt {
-  color: var(--soft);
-  font-size: 0.7em;
-  font-weight: 700;
-  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.record-sheet__frequency dl {
-  display: flex;
-  gap: 0.6em;
+.record-regime tbody th {
+  font-weight: 400;
+  text-transform: uppercase;
 }
-.record-sheet__frequency dl > div {
+.record-regime tbody td {
+  background: #eef1f5;
+}
+.record-regime tfoot > tr > * {
+  background: var(--bar);
+  font-weight: 700;
+}
+.record-regime tfoot th {
+  font-size: 1.15em;
+}
+.record-sheet__figures {
   display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 0.2em;
-  min-width: 6em;
-  padding: 0.45em 0.9em;
-  border-radius: 1em;
-  background: var(--tint);
+  gap: 0.5em;
 }
-.record-sheet__frequency dl > div[data-strong] {
-  background: var(--brand);
-  color: #fff;
+.record-figure {
+  display: grid;
+  gap: 0.35em;
+  padding: 0.6em 0.5em;
+  border-right: 0.25em solid var(--bar);
+  background: var(--panel);
+  text-align: center;
 }
-.record-sheet__frequency dl > div[data-strong] > dt {
-  color: inherit;
-  opacity: 0.85;
+.record-sheet .record-figure > dt {
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 0.6em;
+  font-weight: 700;
+  line-height: 1.15;
 }
-.record-sheet__frequency dd {
-  font-size: 1.25em;
-  font-weight: 800;
+.record-figure > dd {
+  font-size: 1.35em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
+
 .record-sheet__foot {
   display: grid;
-  gap: 3.2em;
+  gap: 2.6em;
   margin-top: auto;
-  color: var(--soft);
+}
+.record-sheet__foot > p {
+  font-size: 0.8em;
+  text-align: center;
 }
 .record-sheet__foot > div {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4em;
+  gap: 5em;
+  padding: 0 3em;
 }
 .record-sheet__foot span {
-  padding-top: 0.5em;
+  padding-top: 0.4em;
   border-top: 0.08em solid var(--ink);
-  font-size: 0.9em;
+  font-size: 0.82em;
   text-align: center;
 }
 

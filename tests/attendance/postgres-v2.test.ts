@@ -2061,8 +2061,9 @@ describe('frequency V2 private PostgreSQL service', () => {
     );
     const second = '10000000-0000-4000-8000-000000000002';
     const unknown = '10000000-0000-4000-8000-0000000000ff';
-    const years = (students: readonly string[]) =>
-      database.transaction((db) => readStudentYearsV2(db, students));
+    const whole = (students: readonly string[]) =>
+      database.transaction((db) => readStudentYearsV2(db, 101, students));
+    const years = async (students: readonly string[]) => (await whole(students)).years;
     const sheets = async () => {
       const read = await createStudentRecordsV1(database).execute({
         contractVersion: 1,
@@ -2083,6 +2084,7 @@ describe('frequency V2 private PostgreSQL service', () => {
       return year.year
         ? {
             ...year.year,
+            subjects: [],
             months: Array.from(
               { length: 12 },
               (_, index) =>
@@ -2100,7 +2102,13 @@ describe('frequency V2 private PostgreSQL service', () => {
     );
     // No calendar marked yet: the diary as it is, each student with its own days.
     const diary = await years([unknown, uid, second]);
-    expect(diary.get(uid)).toEqual({ lessons: 6, absences: 1, months: expect.any(Array) });
+    expect(diary.get(uid)).toEqual({
+      lessons: 6,
+      absences: 1,
+      months: expect.any(Array),
+      subjects: [],
+    });
+    expect((await whole([uid])).schoolDays).toBeNull();
     expect(diary.get(uid)).toEqual(await asPortal(uid));
     expect(diary.get(second)).toEqual(await asPortal(second));
     expect(diary.has(unknown)).toBe(false);
@@ -2113,6 +2121,7 @@ describe('frequency V2 private PostgreSQL service', () => {
     const marked = await years([uid, second]);
     expect(marked.get(uid)).toEqual(await asPortal(uid, new Set(['2026-01-05'])));
     expect(marked.get(uid)?.months[0]).toBe(1);
+    expect((await whole([uid])).schoolDays).toBe(1);
     await pg.query('UPDATE student_portal.school_calendar_v1 SET days_json=$1::jsonb', [
       JSON.stringify([{ date: '2026-01-06', kind: 'letivo' }]),
     ]);
@@ -2137,6 +2146,44 @@ describe('frequency V2 private PostgreSQL service', () => {
     expect(moved.get(uid)).toMatchObject({ lessons: 6, absences: 1 });
     expect(moved.get(uid)).toEqual(await asPortal(uid));
     expect(moved.get(second)).toEqual(await asPortal(second));
+    // The class's timetable names the subject of a lesson only from the day it was first read.
+    const timetable = (observedAt: string, subjects: readonly string[]) =>
+      service.execute(
+        {
+          operation: 'schedule-collect',
+          academicYear: 2026,
+          requestId: id(),
+          fencingToken: token,
+          sourceVersion: `sha256:${'d'.repeat(64)}`,
+          observedAt,
+          classes: [
+            {
+              classId: 101,
+              sourceClassId: '123',
+              sourceClassLabel: '6A',
+              lessons: subjects.map((subject, index) => ({ weekday: 1, slot: index + 1, subject })),
+            },
+          ],
+        },
+        actor,
+      );
+    const unknownMonths = Array.from({ length: 12 }, () => null);
+    await timetable('2026-01-06T12:00:00Z', ['MATEMATICA']);
+    expect((await years([uid])).get(uid)?.subjects).toEqual([
+      { subject: 'MATEMÁTICA', months: unknownMonths, year: null },
+    ]);
+    await pg.exec(
+      'DELETE FROM attendance.schedule_state_v2; DELETE FROM attendance.schedule_version_v2',
+    );
+    // Read before the lesson day, and changed after it: the day keeps the grid it had.
+    await timetable('2026-01-04T12:00:00Z', ['LINGUA PORTUGUESA', 'MATEMATICA']);
+    await timetable('2026-01-06T12:00:00Z', ['ARTE', 'MATEMATICA']);
+    const january = (absences: number) => [absences, ...unknownMonths.slice(1)];
+    expect((await years([uid])).get(uid)?.subjects).toEqual([
+      { subject: 'PORTUGUÊS', months: january(1), year: { lessons: 1, absences: 1 } },
+      { subject: 'MATEMÁTICA', months: january(0), year: { lessons: 1, absences: 0 } },
+      { subject: 'ARTE', months: january(0), year: { lessons: 0, absences: 0 } },
+    ]);
     await pg.exec('DROP TABLE student_portal.school_calendar_v1');
     const empty = await pg.query(
       "SELECT 1 FROM attendance.coverage_v2 WHERE slots_json='[]'::jsonb",
