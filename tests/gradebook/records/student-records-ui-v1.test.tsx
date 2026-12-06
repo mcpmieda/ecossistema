@@ -48,6 +48,7 @@ const student = (id: number, name: string, situation: string, final: number) => 
           lessons: 200,
           absences: 10,
           months: [0, 2, 8, ...Array.from({ length: 9 }, () => null)],
+          terms: [10, null, null],
           // The timetable was first read in March: no subject is named before it. The attendance
           // names the subject its official way, the component as the Notas write it.
           subjects: [

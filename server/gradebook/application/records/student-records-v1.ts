@@ -11,8 +11,10 @@ import { readRelationalPerformanceV2 } from '../read-models/performance/relation
 import { councilComponentsV3 } from '../council/relational-council-v3';
 import {
   readStudentYearsV2,
+  readTermRangesV2,
   type StudentYearV2,
   type StudentYearsV2,
+  type TermRangesV2,
 } from '../../../attendance/student-years-v2';
 import {
   SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1,
@@ -63,7 +65,7 @@ function addressV1(form: Row): string | null {
  */
 async function apartV1<T>(
   database: GradebookPostgresTransactionalPortV1,
-  part: 'profiles' | 'forms' | 'frequency',
+  part: 'profiles' | 'forms' | 'terms' | 'frequency',
   none: T,
   read: (db: GradebookPostgresReadPortV1) => Promise<T>,
 ): Promise<T> {
@@ -152,6 +154,7 @@ async function readFrequencyV1(
   db: GradebookPostgresReadPortV1,
   year: number,
   classId: number,
+  terms: TermRangesV2,
 ): Promise<FrequencyV1> {
   const years = new Map<number, StudentYearV2>();
   if (year !== 2026) return { schoolDays: null, years };
@@ -165,6 +168,7 @@ async function readFrequencyV1(
     db,
     classId,
     students.map((row) => String(row.student_uid)),
+    terms,
   );
   for (const row of students) {
     const found = read.years.get(String(row.student_uid));
@@ -229,11 +233,16 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
           [...profiles.values()].map((profile) => profile.enrollment),
         ),
       );
+      // The terms' dates are the Portal's: read apart, so that without them (or without the
+      // leave to read them) the attendance still goes out, with the terms' absences blank.
+      const terms = await apartV1<TermRangesV2>(transactional, 'terms', [], (db) =>
+        year === 2026 ? readTermRangesV2(db) : Promise.resolve([]),
+      );
       const frequency = await apartV1<FrequencyV1>(
         transactional,
         'frequency',
         { schoolDays: null, years: new Map() },
-        (db) => readFrequencyV1(db, year, classId),
+        (db) => readFrequencyV1(db, year, classId, terms),
       );
       const minimum = read.performance.context.minimumApprovalMilli;
       const response: StudentRecordsResponseV1 = {

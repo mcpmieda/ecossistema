@@ -43,6 +43,9 @@ const frequency = z
     absences: count,
     /** January to December; null for a month with no lesson or not known in full. */
     months,
+    /** The absences of each term, first to third (the terms' dates are the ones marked in the
+     * Portal's calendar); null for a term not started, not marked or not known in full. */
+    terms: z.array(count.nullable()).length(3),
     /** The subjects of the class's timetable, named as the components are: the absences of each
      * month whose every lesson has its subject known (null otherwise: the timetable is known only
      * from the day it was first read), and the year's lessons and absences once every month has. */

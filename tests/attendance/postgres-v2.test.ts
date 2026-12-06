@@ -2084,6 +2084,7 @@ describe('frequency V2 private PostgreSQL service', () => {
       return year.year
         ? {
             ...year.year,
+            terms: [null, null, null],
             subjects: [],
             months: Array.from(
               { length: 12 },
@@ -2106,6 +2107,7 @@ describe('frequency V2 private PostgreSQL service', () => {
       lessons: 6,
       absences: 1,
       months: expect.any(Array),
+      terms: [null, null, null],
       subjects: [],
     });
     expect((await whole([uid])).schoolDays).toBeNull();
@@ -2146,6 +2148,17 @@ describe('frequency V2 private PostgreSQL service', () => {
     expect(moved.get(uid)).toMatchObject({ lessons: 6, absences: 1 });
     expect(moved.get(uid)).toEqual(await asPortal(uid));
     expect(moved.get(second)).toEqual(await asPortal(second));
+    // The absences of each term, by the dates the Portal's calendar marks: a term with no lesson
+    // has none, a term not marked is not given.
+    const termly = await database.transaction((db) =>
+      readStudentYearsV2(
+        db,
+        101,
+        [uid],
+        [{ from: '2026-01-01', to: '2026-01-31' }, { from: '2026-02-01', to: '2026-02-28' }, null],
+      ),
+    );
+    expect(termly.years.get(uid)?.terms).toEqual([1, 0, null]);
     // The class's timetable names the subject of a lesson only from the day it was first read.
     const timetable = (observedAt: string, subjects: readonly string[]) =>
       service.execute(
