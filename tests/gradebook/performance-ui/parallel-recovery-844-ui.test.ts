@@ -29,7 +29,7 @@ it.each([true, false])(
     expect(html).not.toContain('Soma antes');
     expect(html).not.toContain('arredondamento');
     expect(html).not.toContain('19,2');
-    expect(html).toContain('>19</span>');
+    expect(html).toContain('>19,0</span>');
     expect(html).toContain('text-accent');
     expect(html).toContain('No limite ou acima');
     expect(cell).toEqual(before);
@@ -42,7 +42,7 @@ it('does not add extra labels to the matrix or invent a sum for an older respons
   delete legacy.rawMilli;
   const html = renderToStaticMarkup(createElement(GradeValue, { cell: legacy, prominent: true }));
   expect(html).not.toContain('Soma antes');
-  expect(html).toContain('>19</span>');
+  expect(html).toContain('>19,0</span>');
 });
 
 it('retains the partial status in the prominent grade without the technical explanation', () => {
@@ -52,7 +52,7 @@ it('retains the partial status in the prominent grade without the technical expl
       prominent: true,
     }),
   );
-  expect(html).toContain('>19</span>');
+  expect(html).toContain('>19,0</span>');
   expect(html).toContain('Parcial');
   expect(html).toContain('text-accent');
   expect(html).not.toContain('arredondamento');
@@ -66,7 +66,7 @@ it('preserves recorded zero and its below-minimum classification', () => {
       prominent: true,
     }),
   );
-  expect(html).toContain('>0</span>');
+  expect(html).toContain('>0,0</span>');
   expect(html).toContain('text-danger');
   expect(html).toContain('Abaixo do limite');
   expect(html).not.toContain('arredondamento');

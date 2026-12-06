@@ -122,7 +122,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   return (
     <section aria-labelledby="records-heading" className="records-page">
       <h2 id="records-heading" className="sr-only">
-        Ficha
+        Ficha do aluno
       </h2>
       <div className="records-bar">
         <fieldset className="records-classes" aria-label="Turma">

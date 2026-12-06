@@ -1,6 +1,6 @@
 # Ficha individual do aluno
 
-Área **Ficha** do Banco de Notas, entre **Desempenho** e **Conselho** (BN-DEC-055, PR #1608; folha no desenho da planilha, BN-DEC-056, PR #1610). A secretaria escolhe a turma, filtra por situação, confere a folha e imprime uma ficha ou um lote.
+Área **Ficha do aluno** do Banco de Notas, entre **Desempenho** e **Conselho** (BN-DEC-055, PR #1608; folha no desenho da planilha, BN-DEC-056, PR #1610). A secretaria escolhe a turma, filtra por situação, confere a folha e imprime uma ficha ou um lote.
 
 ## Tela
 
@@ -12,9 +12,11 @@
 
 ## Folha
 
-No desenho da aba FICHA ALUNO da planilha da escola (BN-DEC-056): faixa da escola com o endereço, título, etapa e ano letivo; barra do aluno com nome, turma e número, e abaixo foto, nascimento, naturalidade, filiação e residência; tabelas com uma coluna por componente — aproveitamento anual (os três trimestres e o total), recuperação de cada trimestre, nota final e frequência (faltas de cada mês por matéria e o total do mês); ao lado delas, situação, regime de avaliação (mínimo e máximo de cada trimestre) e os totais (dias letivos, aulas dadas, faltas, percentual de presença, aulas e presença de Educação Física); local, data e assinaturas. A folha da prévia é a mesma que vai para o papel (`student-record-sheet-v1.tsx`); todas as medidas seguem a largura da página.
+Com o conteúdo da aba FICHA ALUNO da planilha da escola e visual próprio (BN-DEC-056): cabeçalho dos documentos da escola, título, etapa e ano letivo; quadro do aluno com nome, turma, número, nascimento, naturalidade, filiação e residência, e a foto 3x4 à direita; um quadro com uma coluna por componente para o aproveitamento anual (os três trimestres e o total), a recuperação de cada trimestre e a nota final; outro para a frequência (faltas de cada mês por matéria e o total do mês); ao lado deles, situação, regime de avaliação (mínimo e máximo de cada trimestre) e os totais (dias letivos, aulas dadas, faltas, presença, aulas e presença de Educação Física); local, data e assinaturas.
 
-A matéria de uma falta só é conhecida a partir do dia em que o horário da turma foi lido pelo Coletor (em 2026, 23/10): o mês anterior a essa leitura sai só com o total, e as aulas e a presença de Educação Física só saem quando o ano inteiro tem a matéria conhecida.
+O cabeçalho é uma imagem única da escola, trocada em **Configurações › Cabeçalho dos documentos** pelo administrador: só entra imagem do tamanho do timbre (2769 × 353) ou parecido, guardada como JPEG de até 2000 px de largura na tabela `admin_preferences.school_letterhead_v1` e lida em `/api/platform/school-letterhead` por quem está no Centro. A imagem tem foto e contatos da escola e não é arquivo do repositório. Sem imagem, a folha mostra o brasão e o nome da escola. A folha da prévia é a mesma que vai para o papel (`student-record-sheet-v1.tsx`); todas as medidas seguem a largura da página.
+
+A matéria de uma falta só é conhecida a partir do dia em que o horário da turma foi lido pelo Coletor (em 2026, 23/10). O mês só sai por matéria quando toda falta dele tem matéria conhecida (as matérias sempre somam o total do mês): mês anterior à leitura do horário, falta em aula que a grade não nomeia ou em dia de aula em outra turma deixam o mês só com o total. As aulas e a presença de Educação Física só saem quando toda aula do ano tem matéria conhecida.
 
 ## Dados
 

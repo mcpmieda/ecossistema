@@ -94,3 +94,11 @@ no schema `admin_access`. Cada arquivo foi aplicado uma vez, na ordem, com autor
 `0004` regras por cargo no histórico e `0005` acesso pela pessoa (oid) com histórico próprio.
 As tabelas são do `gradebook_app`, com RLS e sem acesso de `anon`, `authenticated`, `service_role`
 ou `student_portal_app`; os históricos aceitam só leitura e inclusão.
+
+## Centro de Administração: `admin-preferences`
+
+Preferências do Centro no schema `admin_preferences`, do `gradebook_app`, com RLS e sem acesso de
+`anon`, `authenticated`, `service_role` ou `student_portal_app`. `0001` guarda a última visão de
+cada pessoa. `0002` (PR #1610) guarda o cabeçalho dos documentos da escola, uma imagem única
+trocada em Configurações: **candidata, aguardando autorização do responsável para aplicar**. Sem
+ela a leitura responde 503 e a Ficha mostra o brasão e o nome da escola no lugar do cabeçalho.

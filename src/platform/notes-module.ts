@@ -48,7 +48,7 @@ export const notesSections: NotesSection[] = [
   },
   {
     id: 'records',
-    label: 'Ficha',
+    label: 'Ficha do aluno',
     description: 'Conferir e imprimir a ficha individual dos alunos.',
     href: notesAreaHref('records'),
   },

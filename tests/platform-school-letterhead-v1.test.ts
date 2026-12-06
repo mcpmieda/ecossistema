@@ -59,7 +59,12 @@ const serve = (init: RequestInit & { cookie?: string }) =>
     waitUntil: () => undefined,
   } as unknown as Parameters<typeof onRequest>[0]);
 const put = (who: string, image: Uint8Array, type = 'image/jpeg') =>
-  serve({ method: 'PUT', cookie: who, headers: { 'Content-Type': type }, body: image });
+  serve({
+    method: 'PUT',
+    cookie: who,
+    headers: { 'Content-Type': type },
+    body: Uint8Array.from(image),
+  });
 
 beforeEach(() => {
   kept = null;

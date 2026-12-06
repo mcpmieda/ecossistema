@@ -4,6 +4,7 @@ import type {
   PerformanceCellV2,
   PerformanceOfferV2,
 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import { reportNumberV3 } from '../council/council-marks-v3';
 import { analyticsGradeV6 as gradeText } from './analytics-format-v6';
 
 export { gradeText };
@@ -68,7 +69,9 @@ export function GradeValue({
         <span
           className={`font-semibold tabular-nums ${prominent ? 'text-4xl tracking-tight' : 'text-sm leading-4'}`}
         >
-          {SHORT_STATE[cell.state] ?? gradeText(cell.valueMilli)}
+          {/* Always with its decimal, as the Conselho's table shows a grade. */}
+          {SHORT_STATE[cell.state] ??
+            (cell.valueMilli === null ? '—' : reportNumberV3(cell.valueMilli))}
         </span>
         {partialMarker ? (
           <span
