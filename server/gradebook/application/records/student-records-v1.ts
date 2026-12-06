@@ -1,0 +1,271 @@
+import {
+  studentRecordsRequestSchemaV1,
+  studentRecordsResponseMatchesV1,
+  studentRecordsResponseSchemaV1,
+  type StudentRecordV1,
+  type StudentRecordsFailureV1,
+  type StudentRecordsResponseV1,
+} from '../../../../shared/gradebook-contracts/records/student-records-v1';
+import type { PerformanceProjectionV2 } from '../results/relational-performance-facts-v2';
+import { readRelationalPerformanceV2 } from '../read-models/performance/relational-performance-v2';
+import { councilComponentsV3 } from '../council/relational-council-v3';
+import { readStudentYearsV2, type StudentYearV2 } from '../../../attendance/student-years-v2';
+import {
+  transactionalDatabaseV1,
+  type GradebookPostgresReadPortV1,
+  type GradebookPostgresTransactionalPortV1,
+  type GradebookPostgresWritePortV1,
+} from '../../persistence/postgres/postgres-database-v1';
+
+type Row = Record<string, unknown>;
+type ProfileV1 = NonNullable<StudentRecordV1['profile']>;
+/** Enrolled or not: the sheet is of everyone the class lists (a student who went to another class
+ * is on that class's sheets). */
+const ALL_STATUSES = [null, 1, 2, 3, 4, 5, 7] as const;
+
+const fail = (state: StudentRecordsFailureV1): StudentRecordsResponseV1 => ({
+  contractVersion: 1,
+  state,
+});
+const words = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() ? value.trim().slice(0, 500) : null;
+/** The parts that exist, in one line no longer than the contract accepts. */
+const joined = (parts: readonly (string | null)[], separator: string): string | null =>
+  parts.filter(Boolean).join(separator).slice(0, 500).trim() || null;
+
+/** The address in one line, as the enrolment form holds it. */
+function addressV1(form: Row): string | null {
+  const cep = words(form.cep);
+  return joined(
+    [
+      joined([words(form.address), words(form.addressNumber)], ', '),
+      words(form.addressComplement),
+      words(form.district),
+      joined([words(form.city), words(form.state)], ' - '),
+      cep && /^\d{8}$/u.test(cep) ? `CEP ${cep.slice(0, 5)}-${cep.slice(5)}` : null,
+    ],
+    ' · ',
+  );
+}
+
+/**
+ * A reading of its own, in its own transaction (the database port reads nowhere else): whatever
+ * goes wrong in it, the sheet still has the rest. A year the Conciliação never saw, or a database
+ * without the attendance, has its sheets with those lines blank.
+ */
+async function apartV1<T>(
+  database: GradebookPostgresTransactionalPortV1,
+  part: 'profiles' | 'forms' | 'frequency',
+  none: T,
+  read: (db: GradebookPostgresReadPortV1) => Promise<T>,
+): Promise<T> {
+  try {
+    return await database.transaction(async (db) => {
+      await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
+      return read(db);
+    });
+  } catch (cause) {
+    // The sheets still go out, so the failure is told here: its kind only, nothing of a student.
+    const code = (cause as { code?: unknown } | null)?.code;
+    console.error(
+      'student-records-part-unavailable',
+      part,
+      cause instanceof Error ? cause.name : 'unknown',
+      typeof code === 'string' ? code : '',
+    );
+    return none;
+  }
+}
+
+/** What the Smecel report last brought for the students of the class: the row the Conciliação
+ * chose for each one, unless it is waiting for a review there. */
+async function readProfilesV1(
+  db: GradebookPostgresReadPortV1,
+  year: number,
+  classId: number,
+): Promise<Map<number, ProfileV1 & { readonly enrollment: string }>> {
+  const rows = await db.query<Row>(
+    `SELECT a.id,o.birth_date::text AS birth_date,o.filiation1,o.enrollment_hash
+    FROM gradebook.vinculo v JOIN gradebook.aluno a ON a.id=v.aluno_id
+    JOIN gradebook.student_report_profile_v1 p ON p.academic_year=a.ano AND p.student_uid=a.student_uid
+    JOIN gradebook.student_source_observation_v1 o
+      ON o.academic_year=p.academic_year AND o.id=p.observation_id
+    WHERE v.ano=$1 AND v.turma_id=$2 AND NOT p.review_required`,
+    [year, classId],
+  );
+  return new Map(
+    rows.map((row) => {
+      const birthDate = words(row.birth_date);
+      const filiation = words(row.filiation1);
+      return [
+        Number(row.id),
+        {
+          birthDate: birthDate && /^\d{4}-\d{2}-\d{2}$/u.test(birthDate) ? birthDate : null,
+          birthPlace: null,
+          filiation: filiation ? [filiation] : [],
+          address: null,
+          enrollment: String(row.enrollment_hash),
+        },
+      ];
+    }),
+  );
+}
+
+/** The enrolment form's part (place of birth, second filiation, address), kept with the
+ * attendance. */
+async function readFormsV1(
+  db: GradebookPostgresReadPortV1,
+  year: number,
+  enrollments: readonly string[],
+): Promise<Map<string, Row>> {
+  if (!enrollments.length) return new Map();
+  const rows = await db.query<Row>(
+    `SELECT enrollment_hash,profile_json FROM attendance.student_report_profile_v2
+    WHERE academic_year=$1 AND enrollment_hash IN (SELECT jsonb_array_elements_text($2::text::jsonb))`,
+    [year, JSON.stringify(enrollments)],
+  );
+  return new Map(
+    rows.flatMap((row) => {
+      // The database port gives a JSON column as text.
+      const form: unknown =
+        typeof row.profile_json === 'string' ? JSON.parse(row.profile_json) : row.profile_json;
+      return form !== null && typeof form === 'object'
+        ? [[String(row.enrollment_hash), form as Row] as const]
+        : [];
+    }),
+  );
+}
+
+/** The attendance of the year of the students of the class, as the Portal counts it (2026 only). */
+async function readFrequencyV1(
+  db: GradebookPostgresReadPortV1,
+  year: number,
+  classId: number,
+): Promise<Map<number, StudentYearV2>> {
+  const years = new Map<number, StudentYearV2>();
+  if (year !== 2026) return years;
+  const students = await db.query<Row>(
+    `SELECT a.id,a.student_uid::text AS student_uid FROM gradebook.vinculo v
+    JOIN gradebook.aluno a ON a.id=v.aluno_id
+    WHERE v.ano=$1 AND v.turma_id=$2 AND a.student_uid IS NOT NULL`,
+    [year, classId],
+  );
+  const read = await readStudentYearsV2(
+    db,
+    students.map((row) => String(row.student_uid)),
+  );
+  for (const row of students) {
+    const found = read.get(String(row.student_uid));
+    if (found) years.set(Number(row.id), found);
+  }
+  return years;
+}
+
+export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
+  return {
+    async execute(input: unknown): Promise<StudentRecordsResponseV1> {
+      const parsed = studentRecordsRequestSchemaV1.safeParse(input);
+      if (!parsed.success) return fail('invalid-request');
+      const transactional = transactionalDatabaseV1(database);
+      if (!transactional) return fail('unavailable');
+      const { year, classId } = parsed.data;
+      const read = await transactional.transaction(async (db) => {
+        await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
+        const base = (
+          await db.query<Row>('SELECT id,codigo,nome FROM gradebook.turma WHERE ano=$1 AND id=$2', [
+            year,
+            classId,
+          ])
+        )[0];
+        if (!base) return 'not-found' as const;
+        const projections = new Map<number, readonly PerformanceProjectionV2[]>();
+        const performance = await readRelationalPerformanceV2(
+          db,
+          {
+            transportVersion: 2,
+            operation: 'matrix',
+            year,
+            classId,
+            period: 'annual',
+            mode: 'regular',
+            statuses: [...ALL_STATUSES],
+          },
+          {
+            collect: (value) => {
+              for (const [studentId, items] of value) projections.set(studentId, items);
+            },
+          },
+        );
+        if (performance.state !== 'ready')
+          return performance.state === 'scope-too-large'
+            ? ('scope-too-large' as const)
+            : ('unavailable' as const);
+        if (performance.operation !== 'matrix') return 'unavailable' as const;
+        return { base, performance, projections };
+      });
+      if (typeof read === 'string') return fail(read);
+      const profiles = await apartV1(
+        transactional,
+        'profiles',
+        new Map<number, ProfileV1 & { readonly enrollment: string }>(),
+        (db) => readProfilesV1(db, year, classId),
+      );
+      const forms = await apartV1(transactional, 'forms', new Map<string, Row>(), (db) =>
+        readFormsV1(
+          db,
+          year,
+          [...profiles.values()].map((profile) => profile.enrollment),
+        ),
+      );
+      const frequency = await apartV1(
+        transactional,
+        'frequency',
+        new Map<number, StudentYearV2>(),
+        (db) => readFrequencyV1(db, year, classId),
+      );
+      const response: StudentRecordsResponseV1 = {
+        contractVersion: 1,
+        state: 'ready',
+        year,
+        classGroup: {
+          id: Number(read.base.id),
+          label: String(read.base.codigo),
+          name: String(read.base.nome),
+        },
+        students: read.performance.rows.map((row) => {
+          const known = profiles.get(row.student.id);
+          const form = known ? forms.get(known.enrollment) : undefined;
+          const second = words(form?.filiation2);
+          return {
+            id: row.student.id,
+            name: row.student.name,
+            number: row.student.number,
+            situation:
+              row.formalCouncilDecision?.label ??
+              row.calculatedAnnual?.label ??
+              row.student.statusLabel.toUpperCase(),
+            components: councilComponentsV3(
+              read.performance.offers,
+              read.projections.get(row.student.id) ?? [],
+            ),
+            profile: known
+              ? {
+                  birthDate: known.birthDate,
+                  birthPlace: form
+                    ? joined([words(form.birthCity), words(form.birthState)], ' - ')
+                    : null,
+                  filiation: second ? [...known.filiation, second] : known.filiation,
+                  address: form ? addressV1(form) : null,
+                }
+              : null,
+            frequency: frequency.get(row.student.id) ?? null,
+          };
+        }),
+      };
+      const checked = studentRecordsResponseSchemaV1.parse(response);
+      if (!studentRecordsResponseMatchesV1(parsed.data, checked))
+        throw new Error('inconsistent-student-records-response');
+      return checked;
+    },
+  };
+}

@@ -105,3 +105,17 @@ import_performance_1225:
   issue: 1225
   import_transport: canonical-v9-unchanged
   real_use_validation: pending-responsible-after-publication
+student_records_1608:
+  pull_request: 1608
+  updated_at: 2026-12-06
+  decisions: [BN-DEC-054, BN-DEC-055]
+  area: ficha-before-council
+  read_route: /api/gradebook/student-records
+  contract: shared/gradebook-contracts/records/student-records-v1.ts
+  academic_rule: shared-with-council-and-performance
+  attendance_rule: shared-with-portal
+  migration: attendance/0035_school_calendar_read_for_records_v2.sql
+  production_migration_applied: true
+  production_migration_version: 20261206142502
+  student_photos: kept-in-browser-per-signed-in-person
+  real_use_validation: pending-responsible-after-publication

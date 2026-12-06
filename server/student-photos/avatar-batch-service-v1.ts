@@ -24,12 +24,14 @@ const sameFamilyV1 = (left: AvatarBatchFamilyV1 | null, right: AvatarBatchFamily
 /**
  * The single image read for several students at once: access is checked before the catalog and
  * again after Storage, and an image is returned only for a student whose reference and current
- * photo did not change in between. One student's Storage failure never fails the others.
+ * photo did not change in between. One student's Storage failure never fails the others. An image
+ * the browser already holds (`known`, its SHA-256 per subject) is not read from Storage again.
  */
 export async function readAvatarBatchV1(
   subjects: readonly PhotoAdminSubjectV1[],
   ports: AvatarBatchPortsV1,
   signal: AbortSignal,
+  known: readonly (string | null)[] = [],
 ): Promise<PhotoAvatarBatchItemV1[]> {
   signal.throwIfAborted();
   await ports.authorize();
@@ -37,8 +39,9 @@ export async function readAvatarBatchV1(
   const before = await ports.families(subjects);
   if (before.length !== subjects.length) throw new Error('student-photo-batch-invalid');
   const images = await Promise.all(
-    before.map(async (family): Promise<PhotoAvatarBatchItemV1> => {
+    before.map(async (family, index): Promise<PhotoAvatarBatchItemV1> => {
       if (!family?.asset) return null;
+      if (known[index] === family.asset.sha256) return 'unchanged';
       try {
         return await ports.read(family.asset, signal);
       } catch {
@@ -46,6 +49,8 @@ export async function readAvatarBatchV1(
       }
     }),
   );
+  // No image leaves in this answer: there is nothing whose access or photo could have changed since.
+  if (!images.some((image) => image instanceof Uint8Array)) return images;
   const clear = () => {
     for (const image of images) if (image instanceof Uint8Array) image.fill(0);
   };

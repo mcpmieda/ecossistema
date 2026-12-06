@@ -5,6 +5,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRelationalCouncilV3 } from '../../../server/gradebook/application/council/relational-council-v3';
 import { createCouncilWorkspaceRequestHandlerV1 } from '../../../server/gradebook/http/council-routes-v1';
+import { createStudentRecordsV1 } from '../../../server/gradebook/application/records/student-records-v1';
+import { handleStudentRecordsRequestV1 } from '../../../server/gradebook/http/student-records-routes-v1';
 import { seal } from '../../../server/auth/sealed';
 import { SESSION_COOKIE } from '../../../server/auth/session';
 import { testEnv } from '../../fixtures';
@@ -940,5 +942,105 @@ describe('relational Council V3 HTTP boundary', () => {
     });
     expect(gated.status).toBe(503);
     expect(await gated.json()).toEqual({ contractVersion: 3, state: 'unavailable' });
+  });
+});
+
+describe('student records (Ficha)', () => {
+  const records = (classId: number, year = 2026) =>
+    createStudentRecordsV1(database).execute({ contractVersion: 1, year, classId });
+
+  it('reads every student of the class, enrolled or not, with the year the Conselho reads', async () => {
+    const response = await records(10);
+    if (response.state !== 'ready') throw new Error('records-unavailable');
+    expect(response.classGroup).toEqual({ id: 10, label: '6A', name: 'TURMA SINTETICA' });
+    expect(response.students.map((student) => [student.id, student.number])).toEqual([
+      [1, 1],
+      [2, 2],
+      [3, 3],
+    ]);
+    const [, approved, transferred] = response.students;
+    expect(approved).toMatchObject({
+      situation: 'APROVADO DIRETO',
+      // No attendance in this database: the sheet has no attendance block.
+      frequency: null,
+      components: [{ offerId: 10, subject: 'MATEMATICA', result: 'approved-direct' }],
+    });
+    expect(approved!.components[0]!.annual).toMatchObject({ state: 'complete' });
+    expect(transferred!.situation).toBe('TRANSFERIDO');
+  });
+
+  it('prints what the Smecel report brought, except for a profile waiting for a review', async () => {
+    await pg.exec(`
+      ALTER TABLE gradebook.aluno ADD COLUMN IF NOT EXISTS student_uid uuid;
+      UPDATE gradebook.aluno SET student_uid=('70000000-0000-4000-8000-00000000000'||id)::uuid WHERE id IN (2,3);
+      CREATE TABLE gradebook.student_source_observation_v1(
+        id uuid PRIMARY KEY,academic_year smallint,birth_date date,filiation1 text,enrollment_hash text);
+      CREATE TABLE gradebook.student_report_profile_v1(
+        academic_year smallint,student_uid uuid,observation_id uuid,review_required boolean DEFAULT false);
+      CREATE SCHEMA attendance;
+      CREATE TABLE attendance.student_report_profile_v2(
+        academic_year smallint,enrollment_hash text,profile_json jsonb);
+      INSERT INTO gradebook.student_source_observation_v1 VALUES
+        ('80000000-0000-4000-8000-000000000002',2026,'2014-03-09','RESPONSAVEL SINTETICO UM','hash-2'),
+        ('80000000-0000-4000-8000-000000000003',2026,'2014-04-10','RESPONSAVEL SINTETICO TRES','hash-3');
+      INSERT INTO gradebook.student_report_profile_v1 VALUES
+        (2026,'70000000-0000-4000-8000-000000000002','80000000-0000-4000-8000-000000000002',false),
+        (2026,'70000000-0000-4000-8000-000000000003','80000000-0000-4000-8000-000000000003',true);
+      INSERT INTO attendance.student_report_profile_v2 VALUES (2026,'hash-2',
+        '{"birthCity":"CIDADE SINTETICA","birthState":"BA","filiation2":"RESPONSAVEL SINTETICO DOIS",
+          "address":"RUA SINTETICA","addressNumber":"10","addressComplement":null,"district":"CENTRO",
+          "city":"CIDADE SINTETICA","state":"BA","cep":"45960000","cpf":"00000000000"}');
+    `);
+    const response = await records(10);
+    if (response.state !== 'ready') throw new Error('records-unavailable');
+    const [without, known, reviewed] = response.students;
+    expect(known!.profile).toEqual({
+      birthDate: '2014-03-09',
+      birthPlace: 'CIDADE SINTETICA - BA',
+      filiation: ['RESPONSAVEL SINTETICO UM', 'RESPONSAVEL SINTETICO DOIS'],
+      address: 'RUA SINTETICA, 10 · CENTRO · CIDADE SINTETICA - BA · CEP 45960-000',
+    });
+    // Nothing else of the enrolment form leaves the server.
+    expect(JSON.stringify(response)).not.toContain('00000000000');
+    expect(without!.profile).toBeNull();
+    expect(reviewed!.profile).toBeNull();
+  });
+
+  it('answers not-found for a class of another year and refuses a malformed request', async () => {
+    expect(await records(10, 2025)).toEqual({ contractVersion: 1, state: 'not-found' });
+    expect(await createStudentRecordsV1(database).execute({ year: 2026, classId: 10 })).toEqual({
+      contractVersion: 1,
+      state: 'invalid-request',
+    });
+  });
+
+  it('serves the sheets only to who may read Desempenho, with no-store', async () => {
+    const send = async (role: 'ADMINISTRADOR' | 'PROFESSOR' | null) => {
+      const headers = new Headers({
+        Origin: testEnv.OFFICIAL_ORIGIN,
+        'Content-Type': 'application/json',
+      });
+      if (role)
+        headers.set(
+          'Cookie',
+          `${SESSION_COOKIE}=${await seal({ oid: ACTOR, name: 'Synthetic', username: 'synthetic@example.test', roles: [role], exp: Math.floor(Date.now() / 1000) + 600 }, testEnv.SESSION_SECRET, 'admin-session')}`,
+        );
+      const response = await handleStudentRecordsRequestV1(
+        new Request(`${testEnv.OFFICIAL_ORIGIN}/api/gradebook/student-records`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ contractVersion: 1, year: 2026, classId: 10 }),
+        }),
+        { ...testEnv, GRADEBOOK_DATABASE: database } as RuntimeEnv,
+      );
+      if (!response) throw new Error('route-not-found');
+      return response;
+    };
+    const served = await send('ADMINISTRADOR');
+    expect(served.status).toBe(200);
+    expect(served.headers.get('Cache-Control')).toContain('no-store');
+    expect(await served.json()).toMatchObject({ contractVersion: 1, state: 'ready', year: 2026 });
+    expect((await send('PROFESSOR')).status).toBe(403);
+    expect((await send(null)).status).toBe(401);
   });
 });

@@ -9,16 +9,21 @@ import {
 } from '../../../shared/student-photos/avatar-batch-v1';
 import { STUDENT_PHOTO_MAX_BYTES_V1 } from '../../../shared/student-photos/portrait-v1';
 import { PHOTO_CHANGED_EVENT_V1 } from './catalog-client-v1';
+import { forgetPhotoStoreV1, takeKeptPhotosV1, writePhotoStoreV1 } from './photo-store-v1';
 
 /**
- * Session memory for the small approved images shown beside names. One authenticated download per
- * image and document, shared by every list that shows the same student; nothing reaches persistent
- * browser storage and leaving the page releases it. The avatars of the rows mounted together are
- * asked for in one request.
+ * Memory for the small approved images shown beside names, shared by every list that shows the same
+ * student. A current avatar is also kept in this browser for the signed-in person (photo-store-v1),
+ * so it is on screen with its row; when the row mounts the server is asked, in one request for the
+ * rows mounted together, whether each kept image is still the current one.
  */
 interface PhotoMemoryEntryV1 {
   state: 'idle' | 'queued' | 'loading' | 'ready' | 'absent';
   src?: string;
+  /** SHA-256 of the image shown, once computed: what the server is asked about. */
+  sha?: string;
+  /** Nothing to show: no photo, or it could not be read. Stays while that is asked again. */
+  blank?: boolean;
   /** Present for a current avatar: the student to ask for when several are read together. */
   subject?: PhotoAdminSubjectV1;
   loadedAt: number;
@@ -54,6 +59,16 @@ function notifyV1(entry: PhotoMemoryEntryV1) {
 function releaseSrcV1(entry: PhotoMemoryEntryV1) {
   if (entry.src) URL.revokeObjectURL(entry.src);
   entry.src = undefined;
+  entry.sha = undefined;
+  entry.blank = undefined;
+}
+/** Access was refused: nothing kept for this person may stay, in memory or in the browser. */
+async function refusedV1(response: Response) {
+  if (response.status !== 401 && response.status !== 403) return;
+  await discardV1(response);
+  void forgetPhotoStoreV1();
+  clearPhotoMemoryV1();
+  throw new Error('student-photo-refused');
 }
 const typeOfV1 = (response: Response) =>
   response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
@@ -67,6 +82,7 @@ async function downloadV1(url: string, signal: AbortSignal): Promise<Uint8Array 
     redirect: 'error',
     signal,
   });
+  await refusedV1(response);
   // The server answers a student without photo with a plain colored shape, not a WebP.
   if (response.status === 404 || (response.ok && typeOfV1(response) !== 'image/webp')) {
     await discardV1(response);
@@ -84,6 +100,7 @@ async function downloadV1(url: string, signal: AbortSignal): Promise<Uint8Array 
 }
 async function downloadTogetherV1(
   subjects: readonly PhotoAdminSubjectV1[],
+  known: readonly (string | null)[],
   signal: AbortSignal,
 ): Promise<PhotoAvatarBatchItemV1[]> {
   const response = await fetch(PHOTO_AVATAR_BATCH_PATH_V1, {
@@ -93,8 +110,9 @@ async function downloadTogetherV1(
     redirect: 'error',
     signal,
     headers: { 'Content-Type': 'application/json', 'X-Student-Photo-Request': '1' },
-    body: JSON.stringify({ version: 1, subjects }),
+    body: JSON.stringify({ version: 1, subjects, known: known.some(Boolean) ? known : undefined }),
   });
+  await refusedV1(response);
   if (!response.ok || typeOfV1(response) !== PHOTO_AVATAR_BATCH_TYPE_V1) {
     await discardV1(response);
     throw new Error('student-photo-unavailable');
@@ -103,19 +121,41 @@ async function downloadTogetherV1(
   signal.throwIfAborted();
   return images;
 }
-function showV1(entry: PhotoMemoryEntryV1, image: Uint8Array | null) {
+/** Names the image shown and keeps it for the next visit. Only a current avatar is kept: a given
+ * revision is read once and alone. */
+async function keepV1(url: string, entry: PhotoMemoryEntryV1, bytes: ArrayBuffer | null) {
+  const shown = entry.src;
+  try {
+    const sha = bytes
+      ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (byte) =>
+          byte.toString(16).padStart(2, '0'),
+        ).join('')
+      : undefined;
+    // Another answer arrived meanwhile: that one is kept instead.
+    if (entry.src !== shown || entry.blank !== !bytes) return;
+    entry.sha = sha;
+    await writePhotoStoreV1(url, bytes && sha ? { bytes, sha } : undefined);
+  } catch {
+    // Not kept: the image is simply downloaded again on the next visit.
+  }
+}
+function showV1(url: string, entry: PhotoMemoryEntryV1, image: Uint8Array | null) {
   releaseSrcV1(entry);
-  entry.src = image
-    ? URL.createObjectURL(new Blob([new Uint8Array(image).buffer], { type: 'image/webp' }))
-    : undefined;
-  entry.state = image ? 'ready' : 'absent';
+  const bytes = image ? new Uint8Array(image).buffer : null;
+  entry.src = bytes ? URL.createObjectURL(new Blob([bytes], { type: 'image/webp' })) : undefined;
+  entry.blank = !bytes;
+  entry.state = bytes ? 'ready' : 'absent';
   entry.loadedAt = Date.now();
   notifyV1(entry);
+  if (entry.subject) void keepV1(url, entry, bytes);
 }
 /** Photos are optional: keep what is already shown and do not retry in a tight loop. */
 function failV1(entry: PhotoMemoryEntryV1) {
   entry.state = entry.src ? 'ready' : 'idle';
   entry.retryAt = Date.now() + RETRY_MS_V1;
+  if (entry.src || entry.blank) return;
+  entry.blank = true;
+  notifyV1(entry);
 }
 /** The entries still owned by this read (a newer read may have taken some). */
 function ownedV1(items: readonly QueuedV1[], controller: AbortController) {
@@ -135,7 +175,7 @@ async function loadV1(items: readonly QueuedV1[]) {
       const image = await downloadV1(first.url, controller.signal);
       if (controller.signal.aborted) return;
       try {
-        showV1(first.entry, image);
+        showV1(first.url, first.entry, image);
       } finally {
         image?.fill(0);
       }
@@ -143,15 +183,19 @@ async function loadV1(items: readonly QueuedV1[]) {
     }
     const images = await downloadTogetherV1(
       items.map(({ entry }) => entry.subject!),
+      items.map(({ entry }) => entry.sha ?? null),
       controller.signal,
     );
     if (controller.signal.aborted) return;
-    items.forEach(({ entry }, index) => {
+    items.forEach(({ url, entry }, index) => {
       const image = images[index]!;
-      if (image === 'unavailable') failV1(entry);
+      if (image === 'unchanged' && entry.src) {
+        entry.state = 'ready';
+        entry.loadedAt = Date.now();
+      } else if (typeof image === 'string') failV1(entry);
       else
         try {
-          showV1(entry, image);
+          showV1(url, entry, image);
         } catch {
           failV1(entry);
         } finally {
@@ -253,6 +297,23 @@ function startV1() {
   });
   window.addEventListener(PHOTO_CHANGED_EVENT_V1, refreshPhotoMemoryV1);
 }
+/** Takes what the browser kept: it is on screen with its row, and confirmed with the server when
+ * the row asks for it. Runs as this module loads, after the store was read, and again whenever the
+ * store is read later. */
+function adoptKeptV1() {
+  for (const { url, image, sha } of takeKeptPhotosV1(adoptKeptV1)) {
+    if (!url) continue;
+    const entry = entryV1(url);
+    // Already answered in this visit: that is newer than what was kept.
+    if (entry.loadedAt || entry.src) continue;
+    entry.src = image ? URL.createObjectURL(image) : undefined;
+    entry.sha = sha;
+    entry.blank = !image;
+    if (entry.state === 'idle') entry.state = image ? 'ready' : 'absent';
+    notifyV1(entry);
+  }
+}
+adoptKeptV1();
 function retainV1(url: string, urgent: boolean, subject?: PhotoAdminSubjectV1) {
   startV1();
   const entry = entryV1(url);
@@ -284,14 +345,15 @@ export function primePhotoMemoryV1(
   pumpV1();
 }
 
-/** The in-memory image for an authenticated same-origin URL. Every mounted avatar asks for its
- * photo; the ones near the screen go first. `subject` marks a current avatar, which may be read
- * together with the others. */
+/** The in-memory image for an authenticated same-origin URL: null when there is none to show (no
+ * photo, or it could not be read), undefined while that is not known yet. Every mounted avatar asks for its photo; the ones
+ * near the screen go first. `subject` marks a current avatar, which may be read together with the
+ * others. */
 export function usePhotoMemoryV1(
   url: string | undefined,
   near: boolean,
   subject?: PhotoAdminSubjectV1,
-): string | undefined {
+): string | null | undefined {
   const subscribe = useCallback(
     (listener: () => void) => {
       if (!url) return () => undefined;
@@ -303,7 +365,10 @@ export function usePhotoMemoryV1(
     },
     [url],
   );
-  const src = useSyncExternalStore(subscribe, () => (url ? entries.get(url)?.src : undefined));
+  const src = useSyncExternalStore(subscribe, () => {
+    const entry = url ? entries.get(url) : undefined;
+    return entry?.blank ? null : entry?.src;
+  });
   // The subject is not a dependency: it is fully described by the URL it produced.
   useEffect(() => (url ? retainV1(url, near, subject) : undefined), [url, near]);
   return src;

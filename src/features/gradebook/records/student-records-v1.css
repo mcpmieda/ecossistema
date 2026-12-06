@@ -1,0 +1,612 @@
+/* ---- The area on screen ---- */
+.records-page {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.records-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+/* Every class one click away, on a line of its own. */
+.records-classes {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.records-classes > .records-chip {
+  justify-content: center;
+  min-width: 2.35rem;
+  max-width: 11rem;
+  padding: 0 0.55rem;
+  font-weight: 600;
+}
+/* A long class name is cut short; the whole of it is in the button's title. */
+.records-classes > .records-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.records-bar__print {
+  display: flex;
+  flex: none;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+.records-situations {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.records-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.75rem;
+  padding: 0 0.35rem 0 0.7rem;
+  border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+.records-chip:hover {
+  background: var(--surface-secondary);
+}
+.records-chip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.records-chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.records-chip > b {
+  min-width: 1.3rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, currentColor 12%, transparent);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.3rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.records-chip[data-tone='success']:not([aria-pressed='true']) > b {
+  background: color-mix(in oklab, var(--success) 18%, transparent);
+  color: var(--success);
+}
+.records-chip[data-tone='danger']:not([aria-pressed='true']) > b {
+  background: color-mix(in oklab, var(--danger) 16%, transparent);
+  color: var(--danger);
+}
+.records-progress {
+  width: 7rem;
+}
+
+/* The sheet takes the room; the students stay beside it, on the right. */
+.records-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(13.5rem, 23vw, 19rem);
+  gap: 0.75rem;
+  align-items: start;
+  min-width: 0;
+}
+.records-preview {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: var(--surface-secondary);
+}
+.records-preview__paper {
+  width: min(100%, 46rem);
+  overflow: hidden;
+  border-radius: 0.3rem;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 10%),
+    0 14px 36px rgb(15 23 42 / 14%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .records-preview__paper {
+    animation: records-paper 180ms ease-out;
+  }
+}
+@keyframes records-paper {
+  from {
+    opacity: 0;
+    transform: translateY(0.3rem);
+  }
+}
+.records-list {
+  position: sticky;
+  top: 0.75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  border-radius: 1rem;
+  background: var(--surface);
+  min-width: 0;
+}
+.records-list__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem 0.5rem;
+  padding: 0 0.3rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.records-list__rows {
+  display: grid;
+  align-content: start;
+  gap: 0.1rem;
+  max-height: calc(100svh - 17rem);
+  min-height: 10rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.records-row {
+  display: flex;
+  align-items: center;
+  border-radius: 0.75rem;
+  transition: background-color 120ms ease;
+}
+.records-row[data-current] {
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+}
+.records-row:hover:not([data-current]) {
+  background: var(--surface-secondary);
+}
+.records-row > label {
+  display: grid;
+  place-items: center;
+  padding-left: 0.4rem;
+}
+.records-row__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  padding: 0.35rem 0.5rem 0.35rem 0.35rem;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.records-row__open:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.records-row__text {
+  display: grid;
+  min-width: 0;
+}
+.records-row__name {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.records-row__detail {
+  overflow: hidden;
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.records-row__detail[data-tone='success'] {
+  color: var(--success);
+}
+.records-row__detail[data-tone='danger'] {
+  color: var(--danger);
+}
+.records-empty {
+  padding: 3rem 1rem;
+  text-align: center;
+  color: var(--muted);
+}
+@media (max-width: 50rem) {
+  .records-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .records-list {
+    position: static;
+    order: -1;
+  }
+  .records-list__rows {
+    max-height: 14rem;
+  }
+}
+
+/* ---- The sheet: every measure follows the page's width ---- */
+.record-page {
+  container-type: inline-size;
+  width: 100%;
+  aspect-ratio: 210 / 297;
+  overflow: hidden;
+}
+.record-sheet {
+  --ink: #18212f;
+  --soft: #5d6878;
+  --line: #dde2ea;
+  --tint: #f4f6fa;
+  --brand: #1e3a8a;
+  --brand-2: #2f5fd0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1.56cqw;
+  line-height: 1.3;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.record-sheet p,
+.record-sheet h3,
+.record-sheet h4,
+.record-sheet dl,
+.record-sheet dd,
+.record-sheet ol {
+  margin: 0;
+  padding: 0;
+}
+.record-sheet__band {
+  display: flex;
+  align-items: center;
+  gap: 1.3em;
+  padding: 2.3em 4.6em;
+  background: linear-gradient(120deg, var(--brand), var(--brand-2));
+  color: #fff;
+}
+.record-sheet__band > img {
+  box-sizing: border-box;
+  width: 5.2em;
+  height: 5.2em;
+  padding: 0.35em;
+  border-radius: 50%;
+  background: #fff;
+  object-fit: contain;
+}
+.record-sheet__band > div {
+  flex: 1;
+  min-width: 0;
+}
+.record-sheet__school {
+  font-size: 1.28em;
+  font-weight: 700;
+}
+.record-sheet__band h3 {
+  margin-top: 0.3em;
+  font-size: 0.88em;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.record-sheet__year {
+  display: grid;
+  justify-items: end;
+  font-size: 2.4em;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.record-sheet__year > span {
+  font-size: 0.3em;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.record-sheet__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.7em;
+  min-height: 0;
+  padding: 2.4em 4.6em 3.4em;
+}
+.record-sheet__student {
+  display: flex;
+  align-items: center;
+  gap: 1.7em;
+  padding: 1.3em 1.6em;
+  border-radius: 1.3em;
+  background: var(--tint);
+}
+/* The avatar keeps its own image and fallback; the sheet only sizes it. */
+.record-sheet .record-sheet__photo {
+  flex: none;
+  width: 8.4em;
+  height: 8.4em;
+  background: #e6eaf1;
+  box-shadow: 0 0 0 0.3em #fff;
+}
+/* No photo: a quiet circle, not a colour. */
+.record-sheet .record-sheet__photo [data-slot='avatar-fallback'] {
+  background: #e6eaf1;
+}
+.record-sheet__identity {
+  flex: 1;
+  min-width: 0;
+}
+.record-sheet__name {
+  font-size: 1.8em;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.record-sheet__class {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  margin-top: 0.6em;
+}
+.record-sheet__class > span {
+  padding: 0.22em 0.8em;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--brand);
+  font-size: 0.98em;
+  font-weight: 700;
+}
+.record-sheet__seal {
+  display: grid;
+  gap: 0.3em;
+  flex: none;
+  max-width: 14em;
+  padding: 0.8em 1.2em;
+  border-radius: 1em;
+  background: #fff;
+  color: var(--soft);
+  font-size: 1.12em;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+}
+.record-sheet__seal > span {
+  color: var(--soft);
+  font-size: 0.58em;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.record-sheet__seal[data-tone='success'] {
+  background: #e7f6ed;
+  color: #14613a;
+}
+.record-sheet__seal[data-tone='danger'] {
+  background: #fdecec;
+  color: #a0262a;
+}
+.record-sheet__block > h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding-bottom: 0.8em;
+  color: var(--brand);
+  font-size: 0.82em;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.record-sheet__block > h4::after {
+  flex: 1;
+  height: 0.12em;
+  border-radius: 1em;
+  background: var(--line);
+  content: '';
+}
+.record-sheet__fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8em 2.2em;
+}
+.record-field[data-wide] {
+  grid-column: 1 / -1;
+}
+.record-field > dt {
+  color: var(--soft);
+  font-size: 0.7em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.record-field > dd {
+  min-height: 1.7em;
+  border-bottom: 0.08em solid var(--line);
+  font-size: 1.04em;
+  font-weight: 600;
+  line-height: 1.7;
+}
+.record-sheet__marks {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 0.1em solid var(--line);
+  border-radius: 1em;
+  overflow: hidden;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+.record-sheet__marks th,
+.record-sheet__marks td {
+  padding: 0.5em;
+  border-bottom: 0.08em solid var(--line);
+  text-align: center;
+}
+.record-sheet__marks tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.record-sheet__marks thead th {
+  background: var(--brand);
+  color: #fff;
+  font-size: 0.82em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.record-sheet__marks thead th[data-rec] {
+  font-weight: 500;
+  opacity: 0.8;
+}
+.record-sheet__marks th:first-child {
+  width: 34%;
+  padding-left: 1.1em;
+  text-align: left;
+}
+.record-sheet__marks tbody th {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-sheet__marks tbody tr:nth-child(even) > * {
+  background: var(--tint);
+}
+.record-sheet__marks td[data-level='below'] {
+  color: #b3261e;
+  font-weight: 700;
+}
+.record-sheet__marks tbody td[data-strong] {
+  background: #e9eefb;
+  color: var(--brand);
+  font-weight: 800;
+}
+.record-sheet__marks tbody td[data-strong][data-level='below'] {
+  background: #fdecec;
+  color: #a0262a;
+}
+.record-sheet__frequency {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1.4em;
+  align-items: stretch;
+}
+.record-sheet__frequency ol {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  border: 0.1em solid var(--line);
+  border-radius: 1em;
+  overflow: hidden;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.record-sheet__frequency li {
+  display: grid;
+  justify-items: center;
+  gap: 0.2em;
+  padding: 0.6em 0;
+  font-weight: 700;
+}
+.record-sheet__frequency li + li {
+  border-left: 0.08em solid var(--line);
+}
+.record-sheet__frequency li > span,
+.record-sheet__frequency dt {
+  color: var(--soft);
+  font-size: 0.7em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.record-sheet__frequency dl {
+  display: flex;
+  gap: 0.6em;
+}
+.record-sheet__frequency dl > div {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.2em;
+  min-width: 6em;
+  padding: 0.45em 0.9em;
+  border-radius: 1em;
+  background: var(--tint);
+}
+.record-sheet__frequency dl > div[data-strong] {
+  background: var(--brand);
+  color: #fff;
+}
+.record-sheet__frequency dl > div[data-strong] > dt {
+  color: inherit;
+  opacity: 0.85;
+}
+.record-sheet__frequency dd {
+  font-size: 1.25em;
+  font-weight: 800;
+}
+.record-sheet__foot {
+  display: grid;
+  gap: 3.2em;
+  margin-top: auto;
+  color: var(--soft);
+}
+.record-sheet__foot > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4em;
+}
+.record-sheet__foot span {
+  padding-top: 0.5em;
+  border-top: 0.08em solid var(--ink);
+  font-size: 0.9em;
+  text-align: center;
+}
+
+/* ---- On paper: only the sheets, one for each A4 page ---- */
+.record-print {
+  display: none;
+}
+@page record-sheet {
+  size: A4;
+  margin: 0;
+}
+@media print {
+  html.record-printing body > :not(.record-print) {
+    display: none !important;
+  }
+  html.record-printing .record-print {
+    display: block;
+    page: record-sheet;
+  }
+  .record-print .record-page {
+    width: 210mm;
+    height: 297mm;
+    aspect-ratio: auto;
+    break-after: page;
+    break-inside: avoid;
+  }
+}

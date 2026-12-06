@@ -89,6 +89,7 @@ function LinkedAvatarSessionV1({
       rootRef={rootRef}
       identityKey={identityKey}
       photo={src ? { identityKey, src } : undefined}
+      pending={src === undefined}
     />
   );
 }

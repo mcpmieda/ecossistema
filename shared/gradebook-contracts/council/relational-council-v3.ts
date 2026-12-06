@@ -237,6 +237,8 @@ export const relationalCouncilResponseSchemaV3 = z.union([
     .strict(),
 ]);
 export type RelationalCouncilResponseV3 = z.infer<typeof relationalCouncilResponseSchemaV3>;
+/** A component's year as the Conselho reads it; the Ficha shows the same. */
+export { component as relationalCouncilComponentSchemaV3 };
 
 export function relationalCouncilResponseMatchesV3(
   request: RelationalCouncilRequestV3,

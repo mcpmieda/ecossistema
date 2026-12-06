@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Alert,
   Avatar,
@@ -36,6 +36,7 @@ import {
 import { LiveRefreshAutomaticV1Provider } from './shared/live-data/live-refresh-scope-v1';
 import { DraftUpdatesNoticeV1 } from './shared/forms/draft-navigation-v1';
 import { rememberAddressV1, startAccountViewsV1 } from './shared/ui/session-view-v1';
+import { forgetPhotoStoreV1, openPhotoStoreV1 } from './features/student-photos/photo-store-v1';
 import { PlatformCapabilitiesProviderV1 } from './platform/capabilities-context-v1';
 
 /** No automatic refresh (it made screens blink): the readers of the screens read again only when
@@ -203,6 +204,12 @@ function AuthErrorExperience({ correlationId }: Readonly<AuthFailure>) {
     </main>
   );
 }
+/** Signing out erases the student photos this browser kept, before the page leaves. */
+function signOutV1(event: FormEvent<HTMLFormElement>) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  void forgetPhotoStoreV1().finally(() => form.submit());
+}
 function RestrictedExperience({ name }: Readonly<{ name?: string }>) {
   return (
     <main className="platform-shell grid min-h-svh place-items-center p-4">
@@ -220,7 +227,7 @@ function RestrictedExperience({ name }: Readonly<{ name?: string }>) {
             </Alert.Description>
           </Alert.Content>
         </Alert>
-        <form method="post" action="/auth/logout" className="mt-6">
+        <form method="post" action="/auth/logout" className="mt-6" onSubmit={signOutV1}>
           <Button variant="outline" type="submit">
             <LogOut />
             Sair
@@ -231,17 +238,28 @@ function RestrictedExperience({ name }: Readonly<{ name?: string }>) {
   );
 }
 /** The person's last views are in place before any screen reads them. */
-function AccountViewsGateV1({ owner, children }: Readonly<{ owner: string; children: ReactNode }>) {
+function AccountViewsGateV1({
+  owner,
+  photos: seesPhotos,
+  children,
+}: Readonly<{ owner: string; photos: boolean; children: ReactNode }>) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let active = true;
-    void startAccountViewsV1(owner, OPENED_WITHOUT_ADDRESS_V1).finally(() => {
-      moveRetiredReconciliationAddressV1();
-      if (active) setReady(true);
-    });
+    // The photos this browser keeps for the person are in place too: the first list opens with them.
+    const photos = seesPhotos
+      ? Promise.race([openPhotoStoreV1(owner), new Promise((resolve) => setTimeout(resolve, 600))])
+      : undefined;
+    void Promise.all([startAccountViewsV1(owner, OPENED_WITHOUT_ADDRESS_V1), photos]).finally(
+      () => {
+        moveRetiredReconciliationAddressV1();
+        if (active) setReady(true);
+      },
+    );
     return () => {
       active = false;
     };
+    // Only the person starts it again: a capability that changes meanwhile is App's own erasing.
   }, [owner]);
   return ready ? children : <SessionCheckExperience />;
 }
@@ -434,7 +452,13 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
           </a>
         </div>
         <div className="shell-tools">
-          <form ref={logoutFormRef} method="post" action="/auth/logout" className="hidden" />
+          <form
+            ref={logoutFormRef}
+            method="post"
+            action="/auth/logout"
+            className="hidden"
+            onSubmit={signOutV1}
+          />
           {profileMenu}
         </div>
       </Surface>
@@ -510,6 +534,19 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
 export function App() {
   const { identity, accessError, retry } = usePlatformIdentityV1();
   const authFailure = authFailureFromUrl();
+  // The areas that show student photos (PHOTO_VIEW_AREAS_V1 on the server).
+  const seesPhotos =
+    identity?.authenticated === true &&
+    Boolean(identity.capabilities?.includes('platform.snapshot.read')) &&
+    ['area.desempenho', 'area.painel-do-aluno', 'area.biblioteca'].some((area) =>
+      identity.capabilities?.includes(area as (typeof identity.capabilities)[number]),
+    );
+  // Whoever is not to see them erases what this browser kept: a session that ended without a
+  // sign-out here (expired, or ended elsewhere), and a person signed in without those areas.
+  const erasePhotos = identity !== null && !seesPhotos;
+  useEffect(() => {
+    if (erasePhotos) void forgetPhotoStoreV1();
+  }, [erasePhotos]);
   if (accessError)
     return (
       <main className="platform-shell grid min-h-svh place-items-center p-4 sm:p-6">
@@ -539,6 +576,7 @@ export function App() {
     <LiveRefreshAutomaticV1Provider enabled={ADMIN_AUTOMATIC_READS_V1}>
       <AccountViewsGateV1
         owner={(identity.identityKey ?? 'current-session').split(':')[0] ?? 'current-session'}
+        photos={seesPhotos}
       >
         <PlatformCapabilitiesProviderV1 value={identity.capabilities}>
           <AdminShell

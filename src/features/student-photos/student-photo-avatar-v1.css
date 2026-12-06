@@ -1,0 +1,15 @@
+/* A photo, or the wait for one, sits on a neutral circle. */
+.student-photo-avatar[data-photo] {
+  background-color: var(--surface-secondary);
+}
+/* On paper nothing fades in: a sheet laid out before its photo arrived prints it whole. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .student-photo-avatar[data-arrived] > * {
+    animation: student-photo-arrive 180ms ease-out;
+  }
+}
+@keyframes student-photo-arrive {
+  from {
+    opacity: 0;
+  }
+}

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { describe, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { PLATFORM_CAPABILITIES } from '../shared/platform-contract';
 
@@ -159,7 +159,7 @@ it('uses semantic section links with current-route state and no dangling tab con
   const app = within(view.container);
   const nav = await app.findByRole('navigation', { name: 'Seções de Banco de notas' });
   const links = within(nav).getAllByRole('link');
-  expect(links).toHaveLength(3);
+  expect(links).toHaveLength(4);
   expect(within(nav).getByRole('link', { name: 'Desempenho' }).getAttribute('aria-current')).toBe(
     'page',
   );
@@ -236,7 +236,7 @@ it('supports focus-only arrow keys and guarded mouse and native Enter activation
     await user.keyboard('{Home}');
     expect(document.activeElement).toBe(first);
     await user.keyboard('{ArrowRight}');
-    expect(document.activeElement).toBe(within(nav).getByRole('link', { name: 'Conselho' }));
+    expect(document.activeElement).toBe(within(nav).getByRole('link', { name: 'Ficha' }));
     await user.keyboard('{End}');
     expect(document.activeElement).toBe(last);
     expect(last.getAttribute('href')).toBe('#/banco-de-notas?area=settings');
@@ -254,4 +254,47 @@ it('supports focus-only arrow keys and guarded mouse and native Enter activation
     window.removeEventListener('ecossistema-before-navigation', block);
     last.removeEventListener('click', observeClick);
   }
+});
+
+describe('student photos kept in the browser', () => {
+  /** The browser's stores, and the ones opened since. */
+  function keptPhotos() {
+    const stores = new Set(['student-photos-v1:someone-else']);
+    const opened: string[] = [];
+    vi.stubGlobal('caches', {
+      keys: async () => [...stores],
+      delete: async (name: string) => stores.delete(name),
+      open: async (name: string) => {
+        opened.push(name);
+        stores.add(name);
+        return { matchAll: async () => [], put: async () => undefined };
+      },
+    });
+    return { stores, opened };
+  }
+  const signedIn = (capabilities: readonly string[]) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (path) =>
+        path === '/api/me'
+          ? Response.json({ authenticated: true, identityKey: 'person-a:1', capabilities })
+          : new Response(null, { status: 503 }),
+      ),
+    );
+
+  it('erases them for a person signed in without an area that shows photos, and opens no store', async () => {
+    const { stores, opened } = keptPhotos();
+    signedIn(['platform.snapshot.read', 'area.saude']);
+    render(<App />);
+    await waitFor(() => expect(stores.size).toBe(0));
+    expect(opened).toEqual([]);
+  });
+
+  it("opens the person's own store and erases another person's", async () => {
+    const { stores, opened } = keptPhotos();
+    signedIn(PLATFORM_CAPABILITIES);
+    render(<App />);
+    await waitFor(() => expect(opened).toEqual(['student-photos-v1:person-a']));
+    expect([...stores]).toEqual(['student-photos-v1:person-a']);
+  });
 });
