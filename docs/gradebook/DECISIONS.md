@@ -824,3 +824,33 @@ Ficam na árvore os documentos canônicos listados no README do Banco, os runboo
 **Decisão.** A reunião aberta pode ser fechada ("Fechar reunião"); fechada, aparece como "Encerrada" e nada é gravado: votos e motivos ficam como estavam e os controles de voto saem da tela. Ela pode ser reaberta a qualquer momento ("Reabrir reunião") para continuar a votação ou mudar um voto. Não se guarda quem fechou ou reabriu antes nem quando (BN-DEC-049): só o estado atual. A turma aberta com todos decididos continua aparecendo como "Concluída", sem fechar sozinha.
 
 **Consequências.** Contrato `contractVersion: 3`: comando `close` `{ year, classId }` (o mesmo escopo de `open`; `open` reabre); `session.state` passa a `not-opened | open | closed`. Persistência: `conselho_sessao.estado` 1 (aberta) e 2 (fechada), que a coluna já aceitava; sem migration (em 04/12/2026 a produção tinha só reuniões abertas). `vote` e `reason` respondem `invalid-request` com a reunião fechada; fechar uma reunião nunca aberta também. A mudança de contrato foi feita no próprio PR (BN-DEC-051).
+
+## BN-DEC-054 - Fotos dos alunos guardadas no navegador
+
+**Data:** 2026-12-04, com o pedido de 06/12/2026. **Origem:** decisão do responsável na PR #1608, sobre a foto que aparecia depois da bolinha colorida: aprovou guardar as fotos no navegador "com limpeza ao sair do sistema (logout) por causa de computadores compartilhados" e autorizou flexibilizar as regras do código para as fotos ficarem mais rápidas; em 06/12: "minha intenção é que o aparecimento das fotos em qualquer lugar do ecossistema seja instantâneo, hoje e nas melhorias futuras".
+
+**Substitui** a regra de `photo-memory-v1.ts` "nothing reaches persistent browser storage", somente para os avatares do ADM. O retrato grande do editor de fotos e a foto do próprio aluno no Portal continuam sem ficar guardados.
+
+**Decisão.**
+
+- O avatar aprovado que o navegador já baixou fica guardado (Cache API, um depósito por pessoa conectada) e volta para a tela antes da primeira lista abrir. Quem ainda não tem foto conhecida mostra um círculo neutro; a bolinha colorida fica só para quem não tem foto.
+- O servidor continua autorizando toda leitura. Ao montar a linha, o navegador diz qual foto tem (SHA-256) e o servidor responde se ainda é a atual, sem ler o Storage; só manda a imagem quando mudou.
+- O que foi guardado é apagado ao sair, quando outra pessoa entra no mesmo navegador, quando o sistema abre sem sessão e quando uma leitura é recusada (401/403).
+- Telas novas usam `LinkedStudentPhotoAvatarV1`; nenhuma tela cria outro carregamento de foto.
+
+**Consequências.** Contrato do lote de avatares (`shared/student-photos/avatar-batch-v1.ts`): `known` na requisição e a marca `unchanged` na resposta; quando nenhuma imagem sai na resposta, a segunda checagem de autorização e catálogo não é repetida. Sem migration. Mudança de contrato feita no próprio PR (BN-DEC-051).
+
+## BN-DEC-055 - Ficha individual do aluno
+
+**Data:** 2026-12-06. **Origem:** pedidos do responsável na PR #1608: plano aprovado em 04/12/2026 (área Ficha antes de Conselho, filtros por turma e situação, impressão individual e em lote); em 06/12: "rápida, barata e eficiente", "bonita também", "quero incluir abaixo a frequência anual do aluno", "deixa o topo mais compacto, e deixa a lista de alunos à direita", botões de turma sempre à vista com "Todas" primeiro, botões de imprimir no topo e sem setas na ficha. A planilha antiga serve só de inspiração de uso: nenhuma fórmula ou macro é copiada.
+
+**Decisão.**
+
+- Área **Ficha** no Banco de Notas, antes de **Conselho**, para quem lê o Desempenho. Abre na primeira turma; os filtros valem na hora, sem botão de pesquisar.
+- A folha A4 traz: escola e ano letivo; foto, nome, turma e número; situação; nascimento, naturalidade, filiação e endereço; notas de cada trimestre com a REC e a nota final por componente; e a frequência anual (faltas por mês, aulas, faltas e percentual).
+- Uma regra, um núcleo: notas, REC, nota final e situação são as do Conselho e do Desempenho (a decisão do Conselho em vigor vem antes do resultado calculado); a frequência é contada como no Portal do Aluno, com o calendário escolar do ADM e sem contar o dia de hoje.
+- Os dados cadastrais são os que o Relatório de alunos do Smecel já traz pelo Coletor (`attendance.student_report_profile_v2`, até aqui só da rematrícula). A Ficha usa nascimento, naturalidade, filiação e endereço; nada mais da ficha de matrícula sai do servidor. Sem dado, a linha fica em branco e a ficha imprime do mesmo jeito.
+- Impressão pelo navegador, a partir da mesma folha da prévia (uma ficha, ou o lote marcado na lista). O plano previa PDF com `pdf-lib`; a impressão direta evita desenhar a folha duas vezes.
+- Remanejados ("Foi para…") não entram: a ficha é da turma atual do aluno.
+
+**Consequências.** Contrato novo `shared/gradebook-contracts/records/student-records-v1.ts` e rota de leitura `/api/gradebook/student-records` (área Desempenho, sem gravação). O contrato do Conselho exporta o componente do ano (`relationalCouncilComponentSchemaV3`) e o servidor expõe `councilComponentsV3`, usados pelos dois. Frequência: `server/attendance/student-years-v2.ts` (as duas leituras de `read_portal_frequency_v4`, para vários alunos, sem a sessão do Portal) sobre `portalFrequencyYearV2`; só 2026. Migration `attendance/0035`: o papel do ADM passa a ler o calendário escolar (somente leitura). A leitura cadastral e a da frequência são feitas à parte: se faltarem, a ficha sai sem esses blocos. Detalhes em `FICHA_INDIVIDUAL.md`.

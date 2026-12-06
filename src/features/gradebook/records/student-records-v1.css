@@ -35,6 +35,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.records-bar__print {
+  display: flex;
+  flex: none;
+  gap: 0.4rem;
+  margin-left: auto;
+}
 .records-situations {
   display: flex;
   flex: 1;
@@ -158,7 +164,7 @@
   display: grid;
   align-content: start;
   gap: 0.1rem;
-  max-height: calc(100svh - 22.5rem);
+  max-height: calc(100svh - 17rem);
   min-height: 10rem;
   margin: 0;
   padding: 0;
@@ -223,13 +229,6 @@
 }
 .records-row__detail[data-tone='danger'] {
   color: var(--danger);
-}
-.records-list__print {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.4rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
 }
 .records-empty {
   padding: 3rem 1rem;

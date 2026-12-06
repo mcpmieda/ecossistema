@@ -176,6 +176,26 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
             </ProgressBar.Track>
           </ProgressBar>
         ) : null}
+        <div className="records-bar__print">
+          <Button
+            size="sm"
+            variant="primary"
+            isDisabled={!current || printing !== null}
+            onPress={() => current && setPrinting([current])}
+          >
+            <Printer className="size-4" />
+            Imprimir ficha
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            isDisabled={!batch.length || printing !== null}
+            onPress={() => setPrinting(batch)}
+          >
+            <Printer className="size-4" />
+            Imprimir lote · {batch.length}
+          </Button>
+        </div>
       </div>
 
       {state.failure ? (
@@ -289,23 +309,6 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
                 );
               })}
             </ul>
-            <div className="records-list__print">
-              <Button
-                variant="primary"
-                isDisabled={!current || printing !== null}
-                onPress={() => current && setPrinting([current])}
-              >
-                <Printer className="size-4" />
-                Imprimir ficha
-              </Button>
-              <Button
-                variant="outline"
-                isDisabled={!batch.length || printing !== null}
-                onPress={() => setPrinting(batch)}
-              >
-                Imprimir lote · {batch.length}
-              </Button>
-            </div>
           </aside>
         </div>
       )}

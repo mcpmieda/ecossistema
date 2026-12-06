@@ -73,7 +73,9 @@ export async function writePhotoStoreV1(
   image?: { bytes: ArrayBuffer; sha: string },
 ): Promise<void> {
   const headers = { [URL_HEADER_V1]: url, 'Content-Type': 'image/webp' };
-  await (await store)
+  await (
+    await store
+  )
     ?.put(
       url,
       image

@@ -247,10 +247,12 @@ function AccountViewsGateV1({ owner, children }: Readonly<{ owner: string; child
       openPhotoStoreV1(owner),
       new Promise((resolve) => setTimeout(resolve, 600)),
     ]);
-    void Promise.all([startAccountViewsV1(owner, OPENED_WITHOUT_ADDRESS_V1), photos]).finally(() => {
-      moveRetiredReconciliationAddressV1();
-      if (active) setReady(true);
-    });
+    void Promise.all([startAccountViewsV1(owner, OPENED_WITHOUT_ADDRESS_V1), photos]).finally(
+      () => {
+        moveRetiredReconciliationAddressV1();
+        if (active) setReady(true);
+      },
+    );
     return () => {
       active = false;
     };
