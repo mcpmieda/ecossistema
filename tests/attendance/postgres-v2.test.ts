@@ -30,6 +30,7 @@ import {
   STUDENT_REPORT_PROFILE_SYNTHETIC_V2,
 } from './synthetic-fixture-v2';
 import { recordFrequencyFailureV2 } from '../../server/attendance/failure-log-v2';
+import { readStudentYearsV2 } from '../../server/attendance/student-years-v2';
 import { frequencyContentHashV2 } from '../../shared/attendance-contracts/frequency-v2';
 const uid = '10000000-0000-4000-8000-000000000001';
 const admin: FrequencyActorV2 = {
@@ -2048,6 +2049,30 @@ describe('frequency V2 private PostgreSQL service', () => {
       actor,
     );
     expect(await summary()).toMatchObject({ coverage: 'reliable', denominator: 6, absences: 1 });
+    // The Ficha reads the year of several students at once and counts it as the Portal does.
+    const [portal] = (
+      await pg.query<{ read: PortalFrequencyYearReadV2 }>(
+        `SELECT attendance.read_portal_frequency_v4($1::uuid,$1::uuid,'2026-01','2026-12') AS read`,
+        [uid],
+      )
+    ).rows;
+    const year = portalFrequencyYearV2(portal!.read);
+    expect(year.year).toEqual({ lessons: 6, absences: 1 });
+    await pg.exec(
+      'CREATE TABLE IF NOT EXISTS student_portal.school_calendar_v1(academic_year smallint PRIMARY KEY,days_json jsonb)',
+    );
+    const other = '10000000-0000-4000-8000-0000000000ff';
+    const years = await readStudentYearsV2(database, [other, uid]);
+    expect([...years.keys()]).toEqual([uid]);
+    expect(years.get(uid)).toEqual({
+      ...year.year,
+      months: Array.from(
+        { length: 12 },
+        (_, index) =>
+          year.months.find((month) => Number(month.month.slice(5)) === index + 1)?.absences ?? null,
+      ),
+    });
+    expect(years.get(uid)!.months[0]).toBe(1);
     const empty = await pg.query(
       "SELECT 1 FROM attendance.coverage_v2 WHERE slots_json='[]'::jsonb",
     );

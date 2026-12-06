@@ -22,6 +22,7 @@ import { notesSectionCapabilityV1 } from './notes-module';
 export const GRADEBOOK_WORKSPACE_SURFACES = [
   { id: 'importacao', label: 'Importação' },
   { id: 'performance', label: 'Desempenho' },
+  { id: 'records', label: 'Ficha' },
   { id: 'council', label: 'Conselho' },
   { id: 'audit', label: 'Auditoria' },
   { id: 'onedrive', label: 'OneDrive' },
@@ -73,6 +74,12 @@ const PerformancePage = preloadedSectionV1<{ isActive?: boolean }>(() =>
   ),
 );
 
+const RecordsPage = preloadedSectionV1<{ isActive?: boolean }>(() =>
+  import('../features/gradebook/records/student-records-page-v1').then(
+    (module) => module.StudentRecordsPageV1,
+  ),
+);
+
 const CouncilWorkspaceSurface = preloadedSectionV1(() =>
   import('./gradebook-council-surface').then((module) => module.GradebookCouncilSurface),
 );
@@ -99,6 +106,7 @@ const OneDriveSyncPage = preloadedSectionV1<{ isActive?: boolean }>(() =>
 const SURFACE_SECTIONS_V1 = {
   audit: GradebookAuditSurface,
   performance: PerformancePage,
+  records: RecordsPage,
   council: CouncilWorkspaceSurface,
   settings: SettingsPage,
   onedrive: OneDriveSyncPage,
@@ -316,6 +324,8 @@ const WorkspaceSurfaceV1 = memo(function WorkspaceSurfaceV1({
               {(() => {
                 if (surface.id === 'performance')
                   return <PerformancePage key={scopeKey} isActive={active} />;
+                if (surface.id === 'records')
+                  return <RecordsPage key={scopeKey} isActive={active} />;
                 if (surface.id === 'settings')
                   return <SettingsPage key={scopeKey} isActive={active} />;
                 if (surface.id === 'onedrive')

@@ -47,6 +47,12 @@ export const notesSections: NotesSection[] = [
     href: notesAreaHref('performance'),
   },
   {
+    id: 'records',
+    label: 'Ficha',
+    description: 'Conferir e imprimir a ficha individual dos alunos.',
+    href: notesAreaHref('records'),
+  },
+  {
     id: 'council',
     label: 'Conselho',
     description: 'Abrir fila, decisões e fechamento institucional do Conselho de Classe.',

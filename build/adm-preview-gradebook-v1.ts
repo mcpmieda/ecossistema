@@ -87,6 +87,7 @@ const ROUTES = [
   ['operational-workspace-routes-v1', 'handleOperationalWorkspaceRequestV1'],
   ['performance-routes-v1', 'handlePerformanceRequestV1'],
   ['council-routes-v1', 'handleCouncilWorkspaceRequestV1'],
+  ['student-records-routes-v1', 'handleStudentRecordsRequestV1'],
 ] as const;
 
 /** One folder per schema and seed: a change in a migration, in the Portal lineage or in the seed

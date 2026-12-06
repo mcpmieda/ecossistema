@@ -5,6 +5,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRelationalCouncilV3 } from '../../../server/gradebook/application/council/relational-council-v3';
 import { createCouncilWorkspaceRequestHandlerV1 } from '../../../server/gradebook/http/council-routes-v1';
+import { createStudentRecordsV1 } from '../../../server/gradebook/application/records/student-records-v1';
+import { handleStudentRecordsRequestV1 } from '../../../server/gradebook/http/student-records-routes-v1';
 import { seal } from '../../../server/auth/sealed';
 import { SESSION_COOKIE } from '../../../server/auth/session';
 import { testEnv } from '../../fixtures';
@@ -940,5 +942,69 @@ describe('relational Council V3 HTTP boundary', () => {
     });
     expect(gated.status).toBe(503);
     expect(await gated.json()).toEqual({ contractVersion: 3, state: 'unavailable' });
+  });
+});
+
+describe('student records (Ficha)', () => {
+  const records = (classId: number, year = 2026) =>
+    createStudentRecordsV1(database).execute({ contractVersion: 1, year, classId });
+
+  it('reads every student of the class, enrolled or not, with the year the Conselho reads', async () => {
+    const response = await records(10);
+    if (response.state !== 'ready') throw new Error('records-unavailable');
+    expect(response.classGroup).toEqual({ id: 10, label: '6A', name: 'TURMA SINTETICA' });
+    expect(response.students.map((student) => [student.id, student.number])).toEqual([
+      [1, 1],
+      [2, 2],
+      [3, 3],
+    ]);
+    const [, approved, transferred] = response.students;
+    expect(approved).toMatchObject({
+      situation: 'APROVADO DIRETO',
+      // Nothing came from the Smecel report nor from the attendance for the synthetic class.
+      profile: null,
+      frequency: null,
+      components: [{ offerId: 10, subject: 'MATEMATICA', result: 'approved-direct' }],
+    });
+    expect(approved!.components[0]!.annual).toMatchObject({ state: 'complete' });
+    expect(transferred!.situation).toBe('TRANSFERIDO');
+  });
+
+  it('answers not-found for a class of another year and refuses a malformed request', async () => {
+    expect(await records(10, 2025)).toEqual({ contractVersion: 1, state: 'not-found' });
+    expect(await createStudentRecordsV1(database).execute({ year: 2026, classId: 10 })).toEqual({
+      contractVersion: 1,
+      state: 'invalid-request',
+    });
+  });
+
+  it('serves the sheets only to who may read Desempenho, with no-store', async () => {
+    const send = async (role: 'ADMINISTRADOR' | 'PROFESSOR' | null) => {
+      const headers = new Headers({
+        Origin: testEnv.OFFICIAL_ORIGIN,
+        'Content-Type': 'application/json',
+      });
+      if (role)
+        headers.set(
+          'Cookie',
+          `${SESSION_COOKIE}=${await seal({ oid: ACTOR, name: 'Synthetic', username: 'synthetic@example.test', roles: [role], exp: Math.floor(Date.now() / 1000) + 600 }, testEnv.SESSION_SECRET, 'admin-session')}`,
+        );
+      const response = await handleStudentRecordsRequestV1(
+        new Request(`${testEnv.OFFICIAL_ORIGIN}/api/gradebook/student-records`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ contractVersion: 1, year: 2026, classId: 10 }),
+        }),
+        { ...testEnv, GRADEBOOK_DATABASE: database } as RuntimeEnv,
+      );
+      if (!response) throw new Error('route-not-found');
+      return response;
+    };
+    const served = await send('ADMINISTRADOR');
+    expect(served.status).toBe(200);
+    expect(served.headers.get('Cache-Control')).toContain('no-store');
+    expect(await served.json()).toMatchObject({ contractVersion: 1, state: 'ready', year: 2026 });
+    expect((await send('PROFESSOR')).status).toBe(403);
+    expect((await send(null)).status).toBe(401);
   });
 });

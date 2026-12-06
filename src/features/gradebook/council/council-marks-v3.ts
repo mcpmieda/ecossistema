@@ -1,0 +1,21 @@
+import type { RelationalCouncilStudentV3 } from '../../../../shared/gradebook-contracts/council/relational-council-v3';
+
+export type CouncilComponentV3 = RelationalCouncilStudentV3['components'][number];
+export type CouncilGradeV3 = CouncilComponentV3['annual'];
+
+/** The report card always shows the decimal, as the school's does: 18,0. */
+const REPORT_MARK_V3 = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 3,
+});
+
+/** A mark of the report card: its value, N/C or R/R, and nothing where there is no mark to show. */
+export function reportMarkV3(grade: CouncilGradeV3): string {
+  if (grade.state === 'no-show') return 'N/C';
+  if (grade.state === 'repeat-failure') return 'R/R';
+  return grade.valueMilli === null ? '' : REPORT_MARK_V3.format(grade.valueMilli / 1000);
+}
+/** The year's total of a component: with the recovery once it is complete; until then, and
+ * when the student did not take it, the total of the marks as they are. */
+export const finalGradeV3 = (component: CouncilComponentV3): CouncilGradeV3 =>
+  component.recovery.state === 'complete' ? component.recovery : component.annual;

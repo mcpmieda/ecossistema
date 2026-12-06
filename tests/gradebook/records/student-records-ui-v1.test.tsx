@@ -1,0 +1,130 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { StudentRecordsPageV1 } from '../../../src/features/gradebook/records/student-records-page-v1';
+import {
+  GradebookYearContext,
+  type GradebookYearContextValue,
+} from '../../../src/platform/gradebook-year-context';
+import type { StudentRecordsResponseV1 } from '../../../shared/gradebook-contracts/records/student-records-v1';
+
+const grade = (valueMilli: number | null, level: 'at-or-above' | 'below' | 'not-classified') => ({
+  valueMilli,
+  state: valueMilli === null ? ('not-recorded' as const) : ('complete' as const),
+  level,
+});
+const blank = grade(null, 'not-classified');
+const student = (id: number, name: string, situation: string, final: number) => ({
+  id,
+  name,
+  number: id,
+  situation,
+  components: [
+    {
+      offerId: 10,
+      subject: 'MATEMATICA',
+      terms: [
+        grade(20000, 'at-or-above'),
+        grade(20000, 'at-or-above'),
+        grade(20000, 'at-or-above'),
+      ],
+      termRecoveries: [blank, blank, blank],
+      annual: grade(final, final >= 60000 ? 'at-or-above' : 'below'),
+      recovery: blank,
+      result: 'approved-direct' as const,
+    },
+  ] as [never],
+  profile:
+    id === 1
+      ? {
+          birthDate: '2014-03-09',
+          birthPlace: 'CIDADE SINTETICA - BA',
+          filiation: ['RESPONSAVEL SINTETICO'],
+          address: 'RUA SINTETICA, 10',
+        }
+      : null,
+  frequency:
+    id === 1
+      ? { lessons: 200, absences: 10, months: [0, 2, 8, ...Array.from({ length: 9 }, () => null)] }
+      : null,
+});
+const RECORDS: StudentRecordsResponseV1 = {
+  contractVersion: 1,
+  state: 'ready',
+  year: 2026,
+  classGroup: { id: 10, label: '6A', name: '6º ANO A' },
+  students: [
+    student(1, 'ALUNO SINTETICO UM', 'APROVADO DIRETO', 60000),
+    student(2, 'ALUNO SINTETICO DOIS', 'REPROVADO', 30000),
+    student(3, 'ALUNO SINTETICO TRES', 'REPROVADO APÓS RECUPERAÇÃO', 40000),
+  ],
+};
+const CLASSES = {
+  transportVersion: 2,
+  state: 'ready',
+  context: { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 },
+  readAt: '2026-12-06T12:00:00.000Z',
+  authority: 'calculated-preview',
+  operation: 'classes',
+  statusOptions: [{ value: null, label: 'Em curso' }],
+  classes: [{ id: 10, label: '6A' }],
+  nextOffset: null,
+};
+const YEAR = {
+  year: 2026,
+  years: [],
+  loading: false,
+  epoch: 0,
+  failure: null,
+} as Partial<GradebookYearContextValue> as GradebookYearContextValue;
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it('opens on a class, filters by situation, keeps the batch and shows the sheet of the student chosen', async () => {
+  const fetcher = vi.fn(async (url: string, _init?: RequestInit) =>
+    Response.json(String(url).endsWith('/student-records') ? RECORDS : CLASSES),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  render(
+    <GradebookYearContext.Provider value={YEAR}>
+      <StudentRecordsPageV1 />
+    </GradebookYearContext.Provider>,
+  );
+  const list = await screen.findByRole('complementary', { name: 'Alunos' });
+  await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(3));
+  // The first class of the year was read without a choice.
+  expect(screen.getByRole('button', { name: '6A' }).getAttribute('aria-pressed')).toBe('true');
+  const asked = fetcher.mock.calls.find(([url]) => String(url).endsWith('/student-records'));
+  expect(JSON.parse(String((asked?.[1] as RequestInit | undefined)?.body))).toEqual({
+    contractVersion: 1,
+    year: 2026,
+    classId: 10,
+  });
+
+  // The sheet of the first student, with what the school's records and the attendance brought.
+  const sheet = screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
+  expect(within(sheet).getByText('09/03/2014')).toBeTruthy();
+  expect(within(sheet).getByText('Aprovado direto')).toBeTruthy();
+  expect(within(sheet).getByText('95,0%')).toBeTruthy();
+
+  // Only the situations some student has are offered; the two ways of failing count together.
+  const situations = screen.getByRole('group', { name: 'Situação' });
+  expect(
+    within(situations)
+      .getAllByRole('button')
+      .map((item) => item.textContent),
+  ).toEqual(['Aprovado direto1', 'Reprovado2']);
+  fireEvent.click(within(situations).getByRole('button', { name: /Reprovado/u }));
+  expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+  const failed = screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO DOIS' });
+  // Nothing came for this student: no attendance block, and the enrolment lines stay blank.
+  expect(within(failed).queryByText('Frequência anual')).toBeNull();
+
+  expect(screen.getByRole('button', { name: 'Imprimir lote · 2' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Incluir ALUNO SINTETICO DOIS no lote' }));
+  expect(screen.getByRole('button', { name: 'Imprimir lote · 1' })).toBeTruthy();
+  fireEvent.click(within(list).getByRole('button', { name: /ALUNO SINTETICO TRES/u }));
+  expect(screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO TRES' })).toBeTruthy();
+});

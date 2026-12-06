@@ -25,6 +25,12 @@ import {
   type RelationalCouncilWorkspaceV3,
 } from '../../../../shared/gradebook-contracts/council/relational-council-v3';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
+import {
+  finalGradeV3,
+  reportMarkV3,
+  type CouncilComponentV3,
+  type CouncilGradeV3,
+} from './council-marks-v3';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
 import {
@@ -40,8 +46,6 @@ const FAILURE: Record<RelationalCouncilFailureV3, string> = {
   unavailable: 'O Conselho está temporariamente indisponível. Tente de novo em instantes.',
   'scope-too-large': 'Há turmas ou alunos demais para ler de uma vez.',
 };
-type CouncilComponentV3 = RelationalCouncilStudentV3['components'][number];
-type CouncilGradeV3 = CouncilComponentV3['annual'];
 /** What the Conselho decided, in the words of the card and of the queue. */
 const SITUATION_V3 = {
   1: ['Aprovado pelo Conselho', 'success'],
@@ -82,11 +86,6 @@ const FAILED_RESULTS_V3: ReadonlySet<CouncilComponentV3['result']> = new Set([
   'failed-repeat',
   'recovery-pending',
 ]);
-/** The report card always shows the decimal, as the school's does: 18,0. */
-const REPORT_MARK_V3 = new Intl.NumberFormat('pt-BR', {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 3,
-});
 const TERM_LABELS_V3 = ['1º tri.', '2º tri.', '3º tri.'] as const;
 
 /** One or many, in words: the counts are read aloud and label the summary. */
@@ -246,17 +245,6 @@ function QueueCard({
     </button>
   );
 }
-
-/** A mark of the report card: its value, N/C or R/R, and nothing where there is no mark to show. */
-function reportMarkV3(grade: CouncilGradeV3): string {
-  if (grade.state === 'no-show') return 'N/C';
-  if (grade.state === 'repeat-failure') return 'R/R';
-  return grade.valueMilli === null ? '' : REPORT_MARK_V3.format(grade.valueMilli / 1000);
-}
-/** The year's total of a component: with the recovery once it is complete; until then, and
- * when the student did not take it, the total of the marks as they are. */
-const finalGradeV3 = (component: CouncilComponentV3): CouncilGradeV3 =>
-  component.recovery.state === 'complete' ? component.recovery : component.annual;
 
 /** One mark of the report card, on its own background: at or above the minimum, or below it. */
 function ReportCellV3({

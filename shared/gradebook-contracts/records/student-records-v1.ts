@@ -1,0 +1,98 @@
+import { z } from 'zod';
+import { gradebookAcademicYearSchemaV2 as year } from '../academic-year-v2';
+import {
+  RELATIONAL_COUNCIL_LIMITS_V3,
+  relationalCouncilComponentSchemaV3,
+} from '../council/relational-council-v3';
+
+/**
+ * The Ficha: the year of every student of a class on one sheet each. The marks and the situation
+ * are the ones the Conselho and Desempenho read (the one calculation); the enrolment data is what
+ * the Smecel report last brought, and the attendance is the year as the Portal counts it. Personal
+ * data: only for the sheet, never in a log.
+ */
+const id = z.number().int().min(1).max(2_147_483_647);
+const label = z
+  .string()
+  .trim()
+  .min(1)
+  .max(500)
+  .refine((value) => !value.includes('\0'));
+const line = label.nullable();
+const count = z.number().int().min(0).max(100_000);
+
+export const studentRecordsRequestSchemaV1 = z
+  .object({ contractVersion: z.literal(1), year, classId: id })
+  .strict();
+export type StudentRecordsRequestV1 = z.infer<typeof studentRecordsRequestSchemaV1>;
+
+const profile = z
+  .object({
+    birthDate: z.iso.date().nullable(),
+    /** City and state of birth. */
+    birthPlace: line,
+    filiation: z.array(label).max(2),
+    address: line,
+  })
+  .strict();
+const frequency = z
+  .object({
+    lessons: count,
+    absences: count,
+    /** January to December; null for a month with no lesson or not known in full. */
+    months: z.array(count.nullable()).length(12),
+  })
+  .strict();
+const student = z
+  .object({
+    id,
+    name: label,
+    number: z.number().int().min(1).max(32767),
+    /** The year's result in words, a Conselho decision in force before the calculated one. */
+    situation: label,
+    components: z
+      .array(relationalCouncilComponentSchemaV3)
+      .max(RELATIONAL_COUNCIL_LIMITS_V3.offers),
+    /** Null: the Smecel report brought nothing for the student. */
+    profile: profile.nullable(),
+    /** Null: no attendance known in full for the year. */
+    frequency: frequency.nullable(),
+  })
+  .strict();
+export type StudentRecordV1 = z.infer<typeof student>;
+
+const failureState = z.enum([
+  'invalid-request',
+  'not-authorized',
+  'not-found',
+  'unavailable',
+  'scope-too-large',
+]);
+export type StudentRecordsFailureV1 = z.infer<typeof failureState>;
+export const studentRecordsResponseSchemaV1 = z.union([
+  z.object({ contractVersion: z.literal(1), state: failureState }).strict(),
+  z
+    .object({
+      contractVersion: z.literal(1),
+      state: z.literal('ready'),
+      year,
+      // The full name ("6º ANO A") goes on the sheet.
+      classGroup: z.object({ id, label, name: label }).strict(),
+      students: z.array(student).max(RELATIONAL_COUNCIL_LIMITS_V3.students),
+    })
+    .strict(),
+]);
+export type StudentRecordsResponseV1 = z.infer<typeof studentRecordsResponseSchemaV1>;
+export type StudentRecordsReadyV1 = Extract<StudentRecordsResponseV1, { state: 'ready' }>;
+
+export function studentRecordsResponseMatchesV1(
+  request: StudentRecordsRequestV1,
+  response: StudentRecordsResponseV1,
+): boolean {
+  return (
+    response.state !== 'ready' ||
+    (response.year === request.year &&
+      response.classGroup.id === request.classId &&
+      new Set(response.students.map((item) => item.id)).size === response.students.length)
+  );
+}

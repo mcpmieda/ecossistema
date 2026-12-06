@@ -78,6 +78,36 @@ function cell(
   return { valueMilli: value.valueMilli, state: value.state, level: value.level };
 }
 
+/** A student's year, component by component: each term and its REC, the year's total before
+ * recovery and after it, and the component's result. The Ficha reads the same. */
+export function councilComponentsV3(
+  offers: readonly { readonly id: number; readonly subject: { readonly label: string } }[],
+  projections: readonly PerformanceProjectionV2[],
+): RelationalCouncilStudentV3['components'] {
+  return offers.map((offering, index) => {
+    const projection = projections[index];
+    if (!projection || projection.offerId !== offering.id)
+      throw new Error('inconsistent-council-projection');
+    return {
+      offerId: offering.id,
+      subject: offering.subject.label,
+      terms: [
+        cell(projection, 1, 'regular'),
+        cell(projection, 2, 'regular'),
+        cell(projection, 3, 'regular'),
+      ],
+      termRecoveries: [
+        cell(projection, 1, 'recovery'),
+        cell(projection, 2, 'recovery'),
+        cell(projection, 3, 'recovery'),
+      ],
+      annual: cell(projection, 'annual', 'regular'),
+      recovery: cell(projection, 'annual', 'recovery'),
+      result: projection.recovery?.classification ?? 'unavailable',
+    };
+  });
+}
+
 /** Why a student is, or is not, a student of the Conselho. The annual outcome comes from the one
  * calculation; this only names its case, R/R before N/C as the calculation itself does. */
 type CouncilCaseV3 = {
@@ -222,28 +252,7 @@ async function readWorkspace(
         record?.favoraveis == null
           ? null
           : { approve: integer(record.favoraveis), reject: integer(record.contrarios) },
-      components: performance.offers.map((offering, index) => {
-        const projection = projections[index];
-        if (!projection || projection.offerId !== offering.id)
-          throw new Error('inconsistent-council-projection');
-        return {
-          offerId: offering.id,
-          subject: offering.subject.label,
-          terms: [
-            cell(projection, 1, 'regular'),
-            cell(projection, 2, 'regular'),
-            cell(projection, 3, 'regular'),
-          ],
-          termRecoveries: [
-            cell(projection, 1, 'recovery'),
-            cell(projection, 2, 'recovery'),
-            cell(projection, 3, 'recovery'),
-          ],
-          annual: cell(projection, 'annual', 'regular'),
-          recovery: cell(projection, 'annual', 'recovery'),
-          result: projection.recovery?.classification ?? 'unavailable',
-        };
-      }),
+      components: councilComponentsV3(performance.offers, projections),
     };
   });
   // The counts follow who the Conselho deliberates on, which includes a recovery still to be
