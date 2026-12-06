@@ -1130,6 +1130,16 @@
   margin-left: auto;
 }
 
+/* The fold stands at the end of each chart's title; folded, the two charts are their titles. */
+.performance-widget__fold {
+  flex: none;
+  margin-left: auto;
+}
+
+.performance-ranking__open + .performance-widget__fold {
+  margin-left: 0.25rem;
+}
+
 .performance-ranking__open:focus-visible {
   outline: 2px solid color-mix(in oklab, var(--accent) 72%, transparent);
   outline-offset: 1px;
@@ -1233,9 +1243,11 @@
   flex-direction: column;
 }
 
+/* A target easy to hit, with the finger too. */
 .performance-widget--panorama .performance-ranking__open {
+  min-height: 2.5rem;
   margin: 0 0 0 auto;
-  padding: 0.25rem 0.35rem;
+  padding: 0.3rem 0.6rem;
 }
 
 .performance-widget--panorama .performance-panorama {

@@ -5,7 +5,9 @@ import {
   ArrowLeft,
   ArrowUp,
   ChartNoAxesColumnIncreasing,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Medal,
   PieChart,
 } from 'lucide-react';
@@ -18,6 +20,28 @@ import {
 import { gradeText, subjectText } from './performance-display-v2';
 import { analyticsPercentV6 as percent } from './analytics-format-v6';
 import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
+import { readSessionRecordV1, writeSessionViewV1 } from '../../../shared/ui/session-view-v1';
+
+/** Whether the person left the two charts folded: kept with their last view, on any computer. */
+const CHARTS_KEY_V5 = 'gradebook-performance-charts';
+type ChartsFoldV5 = { readonly folded: boolean; readonly toggle: () => void };
+
+/** Folds the two charts into their titles, or opens them again. */
+function FoldButtonV5({ folded, toggle }: ChartsFoldV5) {
+  return (
+    <Button
+      size="sm"
+      isIconOnly
+      variant="ghost"
+      className="performance-widget__fold"
+      aria-label={folded ? 'Abrir os gráficos' : 'Recolher os gráficos'}
+      aria-expanded={!folded}
+      onPress={toggle}
+    >
+      {folded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+    </Button>
+  );
+}
 
 export type PerformanceDashboardSelectionV5 =
   | { readonly kind: 'column'; readonly key: string; readonly bucket: 'above' | 'below' }
@@ -84,12 +108,14 @@ function ComponentBarsV5({
   selection,
   onSelectionChange,
   open,
+  fold,
 }: {
   readonly value: PerformanceDashboardV5;
   readonly previous: PerformanceDashboardV5 | null;
   readonly selection: PerformanceDashboardSelectionV5;
   readonly onSelectionChange: (selection: PerformanceDashboardSelectionV5) => void;
   readonly open: (studentId: number, offerId?: number) => void;
+  readonly fold: ChartsFoldV5;
 }) {
   const analysis = dashboardAnalysisV5(value);
   const offers = new Map(analysis.matrix.offers.map((offer) => [offer.id, offer]));
@@ -145,18 +171,26 @@ function ComponentBarsV5({
   let slide = '';
   if (selectedColumn) slide = 'performance-widget--detail';
   else if (back) slide = 'performance-slide--back';
+  const title = (
+    <header className="performance-widget__header">
+      <span className="performance-widget__icon performance-widget__icon--accent">
+        <ChartNoAxesColumnIncreasing size={18} />
+      </span>
+      <span className="min-w-0">
+        <h3 className="text-sm font-semibold">Situação por componente</h3>
+      </span>
+      <FoldButtonV5 {...fold} />
+    </header>
+  );
+  if (fold.folded)
+    return (
+      <Surface ref={card} variant="default" className="performance-widget min-w-0">
+        {title}
+      </Surface>
+    );
   return (
     <Surface ref={card} variant="default" className={`performance-widget min-w-0 ${slide}`}>
-      {!selectedColumn ? (
-        <header className="performance-widget__header">
-          <span className="performance-widget__icon performance-widget__icon--accent">
-            <ChartNoAxesColumnIncreasing size={18} />
-          </span>
-          <span className="min-w-0">
-            <h3 className="text-sm font-semibold">Situação por componente</h3>
-          </span>
-        </header>
-      ) : null}
+      {selectedColumn ? null : title}
       {selectedColumn ? (
         <section
           className="performance-bars__detail"
@@ -305,12 +339,14 @@ function ClassPanoramaV5({
   selection,
   onSelectionChange,
   open,
+  fold,
 }: {
   readonly value: PerformanceDashboardV5;
   readonly previous: PerformanceDashboardV5 | null;
   readonly selection: PerformanceDashboardSelectionV5;
   readonly onSelectionChange: (selection: PerformanceDashboardSelectionV5) => void;
   readonly open: (studentId: number, offerId?: number) => void;
+  readonly fold: ChartsFoldV5;
 }) {
   const analysis = dashboardAnalysisV5(value);
   const stats = value.overview.students;
@@ -357,7 +393,7 @@ function ClassPanoramaV5({
   const partial = value.overview.ranking.some((entry) => entry.partial);
   // Equal totals share a place and a medal (1º, 2º, 2º, 4º).
   const places = rankingPlacesV5(value.overview.ranking.map((entry) => entry.totalMilli));
-  if (rankingOpen)
+  if (rankingOpen && !fold.folded)
     return (
       <Surface
         ref={card}
@@ -466,79 +502,84 @@ function ClassPanoramaV5({
         <span>
           <h3 className="text-sm font-semibold">Panorama da turma</h3>
         </span>
-        <button
-          type="button"
-          className="performance-ranking__open"
-          aria-label={`Classificação da turma: ${PERFORMANCE_RANKING_PLACES_V5} maiores somatórios`}
-          onClick={() => {
-            setBack(false);
-            setRankingOpen(true);
-          }}
-        >
-          <span className="flex items-center gap-1.5">
-            <Chip size="sm" variant="soft" color="accent">
-              {`Top ${PERFORMANCE_RANKING_PLACES_V5}`}
-            </Chip>
-            <ChevronRight className="text-muted" size={15} />
-          </span>
-        </button>
-      </header>
-      <div className="performance-panorama">
-        <div
-          className="performance-donut"
-          role="img"
-          aria-label={`${stats.allAtOrAbove} estudantes com todos os componentes no mínimo ou acima, ${stats.withBelow} com pelo menos um abaixo e ${stats.pending} sem leitura classificada`}
-          style={{
-            background: `conic-gradient(var(--performance-above) 0 ${good}%, var(--performance-below) ${good}% ${good + below}%, var(--performance-pending) ${good + below}% ${good + below + pending}%, var(--performance-empty) 0)`,
-          }}
-        >
-          <div className="performance-donut__center">
-            <strong>{percent(good)}</strong>
-            <span>
-              {stats.allAtOrAbove} de {stats.eligible}
+        {fold.folded ? null : (
+          <button
+            type="button"
+            className="performance-ranking__open"
+            aria-label={`Classificação da turma: ${PERFORMANCE_RANKING_PLACES_V5} maiores somatórios`}
+            onClick={() => {
+              setBack(false);
+              setRankingOpen(true);
+            }}
+          >
+            <span className="flex items-center gap-1.5">
+              <Chip size="md" variant="soft" color="accent">
+                {`Top ${PERFORMANCE_RANKING_PLACES_V5}`}
+              </Chip>
+              <ChevronRight className="text-muted" size={17} />
             </span>
+          </button>
+        )}
+        <FoldButtonV5 {...fold} />
+      </header>
+      {fold.folded ? null : (
+        <div className="performance-panorama">
+          <div
+            className="performance-donut"
+            role="img"
+            aria-label={`${stats.allAtOrAbove} estudantes com todos os componentes no mínimo ou acima, ${stats.withBelow} com pelo menos um abaixo e ${stats.pending} sem leitura classificada`}
+            style={{
+              background: `conic-gradient(var(--performance-above) 0 ${good}%, var(--performance-below) ${good}% ${good + below}%, var(--performance-pending) ${good + below}% ${good + below + pending}%, var(--performance-empty) 0)`,
+            }}
+          >
+            <div className="performance-donut__center">
+              <strong>{percent(good)}</strong>
+              <span>
+                {stats.allAtOrAbove} de {stats.eligible}
+              </span>
+            </div>
+          </div>
+          <div className="performance-panorama__counts" aria-label="Quantidades do panorama">
+            {(
+              [
+                [
+                  'allAtOrAbove',
+                  'above',
+                  'No mínimo ou acima',
+                  'Todos no mínimo ou acima',
+                  'com todos os componentes no mínimo ou acima',
+                ],
+                [
+                  'withBelow',
+                  'below',
+                  'Abaixo do mínimo',
+                  'Algum componente abaixo do mínimo',
+                  'com algum componente abaixo do mínimo',
+                ],
+                ['pending', 'pending', 'Sem classificação', pendingLabel, `: ${pendingLabel}`],
+              ] as const
+            )
+              .filter(([group]) => group !== 'pending' || stats.pending > 0)
+              .map(([group, tone, , title, spoken]) => (
+                <button
+                  key={group}
+                  type="button"
+                  className="performance-panorama__item"
+                  title={title}
+                  aria-label={`${stats[group]} estudante(s) ${spoken}`}
+                  aria-pressed={selection?.kind === 'group' && selection.group === group}
+                  onClick={() => choose(group)}
+                >
+                  <i className={`performance-legend performance-legend--${tone}`} />
+                  <strong>{String(stats[group]).padStart(2, '0')}</strong>
+                  {before && previousPeriod !== null ? (
+                    <DeltaV5 now={stats[group]} before={before[group]} period={previousPeriod} />
+                  ) : null}
+                </button>
+              ))}
           </div>
         </div>
-        <div className="performance-panorama__counts" aria-label="Quantidades do panorama">
-          {(
-            [
-              [
-                'allAtOrAbove',
-                'above',
-                'No mínimo ou acima',
-                'Todos no mínimo ou acima',
-                'com todos os componentes no mínimo ou acima',
-              ],
-              [
-                'withBelow',
-                'below',
-                'Abaixo do mínimo',
-                'Algum componente abaixo do mínimo',
-                'com algum componente abaixo do mínimo',
-              ],
-              ['pending', 'pending', 'Sem classificação', pendingLabel, `: ${pendingLabel}`],
-            ] as const
-          )
-            .filter(([group]) => group !== 'pending' || stats.pending > 0)
-            .map(([group, tone, , title, spoken]) => (
-              <button
-                key={group}
-                type="button"
-                className="performance-panorama__item"
-                title={title}
-                aria-label={`${stats[group]} estudante(s) ${spoken}`}
-                aria-pressed={selection?.kind === 'group' && selection.group === group}
-                onClick={() => choose(group)}
-              >
-                <i className={`performance-legend performance-legend--${tone}`} />
-                <strong>{String(stats[group]).padStart(2, '0')}</strong>
-                {before && previousPeriod !== null ? (
-                  <DeltaV5 now={stats[group]} before={before[group]} period={previousPeriod} />
-                ) : null}
-              </button>
-            ))}
-        </div>
-      </div>
+      )}
     </Surface>
   );
 }
@@ -556,15 +597,26 @@ export const PerformanceDashboardWidgetsV5 = memo(function PerformanceDashboardW
   readonly onSelectionChange: (selection: PerformanceDashboardSelectionV5) => void;
   readonly open: (studentId: number, offerId?: number) => void;
 }) {
+  const [folded, setFolded] = useState(() => readSessionRecordV1(CHARTS_KEY_V5)?.folded === true);
+  const fold: ChartsFoldV5 = {
+    folded,
+    toggle: () => {
+      setFolded(!folded);
+      writeSessionViewV1(CHARTS_KEY_V5, { folded: !folded });
+      // A column or group picked on a chart filters the matrix: folded, nothing says so.
+      if (!folded) onSelectionChange(null);
+    },
+  };
   return (
     <div className="grid min-w-0 gap-4">
-      <div className="performance-dashboard-grid">
+      <div className="performance-dashboard-grid" data-folded={folded || undefined}>
         <ComponentBarsV5
           value={value}
           previous={previous}
           selection={selection}
           onSelectionChange={onSelectionChange}
           open={open}
+          fold={fold}
         />
         <ClassPanoramaV5
           value={value}
@@ -572,6 +624,7 @@ export const PerformanceDashboardWidgetsV5 = memo(function PerformanceDashboardW
           selection={selection}
           onSelectionChange={onSelectionChange}
           open={open}
+          fold={fold}
         />
       </div>
     </div>

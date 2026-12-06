@@ -500,13 +500,27 @@ it('renders every Notas V5 component bar, class panorama and completeness KPI fr
     view: analysis,
     overview: buildPerformanceDashboardOverviewV5(analysis),
   };
+  const onSelectionChange = vi.fn();
   const { container } = render(
     <PerformanceDashboardWidgetsV5
       value={dashboard}
       selection={null}
-      onSelectionChange={vi.fn()}
+      onSelectionChange={onSelectionChange}
       open={vi.fn()}
     />,
+  );
+  // The person folds the two charts into their titles and opens them again; the choice is kept
+  // with their last view, and folding drops what a chart had picked.
+  fireEvent.click(screen.getAllByRole('button', { name: 'Recolher os gráficos' })[0]!);
+  expect(container.querySelector('.performance-donut')).toBeNull();
+  expect(screen.queryByRole('button', { name: /maiores somatórios/u })).toBeNull();
+  expect(onSelectionChange).toHaveBeenCalledWith(null);
+  expect(window.sessionStorage.getItem('ecossistema-view-v1:gradebook-performance-charts')).toBe(
+    '{"folded":true}',
+  );
+  fireEvent.click(screen.getAllByRole('button', { name: 'Abrir os gráficos' })[1]!);
+  expect(window.sessionStorage.getItem('ecossistema-view-v1:gradebook-performance-charts')).toBe(
+    '{"folded":false}',
   );
   const offers = new Map(analysis.matrix.offers.map((offer) => [offer.id, offer]));
   for (const column of dashboard.overview.columns) {

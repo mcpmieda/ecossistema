@@ -190,10 +190,9 @@ function StickyClassTabsV2({
  * Once the element has scrolled out of sight under the shell's bars: how far below the top of what
  * scrolls those bars end, for something else to stick there. Null while it is in sight.
  */
-function useScrolledAwayV2(target: RefObject<HTMLElement | null>, enabled: boolean): number | null {
+function useScrolledAwayV2(element: HTMLElement | null, enabled: boolean): number | null {
   const [state, setState] = useState({ away: false, top: 0 });
   useEffect(() => {
-    const element = target.current;
     if (!enabled || !element || typeof IntersectionObserver === 'undefined') return;
     let observer: IntersectionObserver | null = null;
     const measure = () => {
@@ -234,7 +233,9 @@ function useScrolledAwayV2(target: RefObject<HTMLElement | null>, enabled: boole
       observer?.disconnect();
       window.removeEventListener('resize', watch);
     };
-  }, [target, enabled]);
+    // Watched again whenever the element itself is another one: a watcher left on a bar that was
+    // taken off the page would say it is out of sight for good.
+  }, [element, enabled]);
   return enabled && state.away ? state.top : null;
 }
 
@@ -598,7 +599,7 @@ export function RelationalPerformancePageV2({
     [select],
   );
   // The period again, stuck under the shell's bars, once the bar of the grades has scrolled away.
-  const notesBar = useRef<HTMLDivElement>(null);
+  const [notesBar, setNotesBar] = useState<HTMLDivElement | null>(null);
   const periodTop = useScrolledAwayV2(
     notesBar,
     perspective === 'notes' && state.year !== null && state.filters.classId !== null,
@@ -750,7 +751,7 @@ export function RelationalPerformancePageV2({
                           void state.select({ lens: key as PerformanceLensV3 });
                       }}
                     >
-                      <div ref={notesBar} className="performance-notes-bar">
+                      <div ref={setNotesBar} className="performance-notes-bar">
                         <Tabs.ListContainer className="h-10 max-w-full self-start">
                           <Tabs.List aria-label="Lentes de Desempenho">
                             {PERFORMANCE_LENSES_V3.map((lens) => (
