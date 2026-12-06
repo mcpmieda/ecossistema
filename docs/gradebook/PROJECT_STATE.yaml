@@ -115,5 +115,7 @@ student_records_1608:
   academic_rule: shared-with-council-and-performance
   attendance_rule: shared-with-portal
   migration: attendance/0035_school_calendar_read_for_records_v2.sql
+  production_migration_applied: true
+  production_migration_version: 20261206142502
   student_photos: kept-in-browser-per-signed-in-person
   real_use_validation: pending-responsible-after-publication
