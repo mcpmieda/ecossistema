@@ -777,7 +777,7 @@ export function RelationalPerformancePageV2({
                         <Tabs.Panel
                           key={lens}
                           id={lens}
-                          className="performance-lens-panel grid min-w-0 gap-4"
+                          className="performance-lens-panel grid min-w-0 gap-3"
                           data-held={state.held || undefined}
                         >
                           {state.filters.lens === lens ? (
