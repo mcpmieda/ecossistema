@@ -41,9 +41,10 @@
   gap: 0.4rem;
   margin-left: auto;
 }
+/* Too little room beside the print buttons: they go to a line of their own. */
 .records-situations {
   display: flex;
-  flex: 1;
+  flex: 1 1 16rem;
   flex-wrap: wrap;
   gap: 0.3rem;
   min-width: 0;
@@ -60,6 +61,7 @@
   color: var(--foreground);
   font-size: 0.78rem;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background-color 140ms ease,
@@ -245,6 +247,22 @@
   }
   .records-list__rows {
     max-height: 14rem;
+  }
+}
+@media (max-width: 36rem) {
+  .records-bar__print {
+    flex: 1 0 100%;
+  }
+  .records-bar__print > * {
+    flex: 1;
+  }
+}
+@media (pointer: coarse) {
+  .records-chip {
+    min-height: 2.1rem;
+  }
+  .records-classes > .records-chip {
+    min-width: 2.75rem;
   }
 }
 
