@@ -119,3 +119,11 @@ student_records_1608:
   production_migration_version: 20261206142502
   student_photos: kept-in-browser-per-signed-in-person
   real_use_validation: pending-responsible-after-publication
+  sheet:
+    pull_request: 1610
+    decision: BN-DEC-056
+    layout: school-spreadsheet-ficha-aluno
+    adds: [assessment-regime, school-days, absences-by-subject, physical-education-totals]
+    absences_by_subject_from: class-timetable-first-reading (2026-10-23 in production)
+    migration: none
+    left_out: [absences-by-term (no term dates), school-phone-and-email (pending-responsible)]

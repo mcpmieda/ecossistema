@@ -854,3 +854,18 @@ Ficam na árvore os documentos canônicos listados no README do Banco, os runboo
 - Remanejados ("Foi para…") não entram: a ficha é da turma atual do aluno.
 
 **Consequências.** Contrato novo `shared/gradebook-contracts/records/student-records-v1.ts` e rota de leitura `/api/gradebook/student-records` (área Desempenho, sem gravação). O contrato do Conselho exporta o componente do ano (`relationalCouncilComponentSchemaV3`) e o servidor expõe `councilComponentsV3`, usados pelos dois. Frequência: `server/attendance/student-years-v2.ts` (as duas leituras de `read_portal_frequency_v4`, para vários alunos, sem a sessão do Portal) sobre `portalFrequencyYearV2`; só 2026. Migration `attendance/0035`: o papel do ADM passa a ler o calendário escolar (somente leitura). A leitura cadastral e a da frequência são feitas à parte, cada uma na sua transação: se faltarem, a ficha sai sem esses blocos. Detalhes em `FICHA_INDIVIDUAL.md`.
+
+## BN-DEC-056 - Ficha no desenho da planilha, com regime, dias letivos e faltas por matéria
+
+**Data:** 2026-12-06. **Origem:** pedidos do responsável na conversa da PR #1610, depois de comparar a Ficha publicada (BN-DEC-055) com a aba FICHA ALUNO da planilha da escola: "pode fazer os 4 itens" (cabeçalho completo, regime de avaliação, total de dias letivos e faltas por matéria) e "deixe a ficha do ecossistema parecida com a da planilha, no design".
+
+**Decisão.**
+
+- A folha segue o desenho da ficha da planilha: faixa da escola, título, etapa e ano; barra do aluno; tabelas de aproveitamento anual, recuperação, nota final e frequência com uma coluna por componente; situação, regime de avaliação e totais ao lado. Foto, turma, número e assinaturas continuam.
+- **Regime de avaliação:** o máximo de cada trimestre é o do núcleo simplificado; o mínimo é o mínimo do ano na mesma proporção. Nenhum valor é digitado na tela.
+- **Dias letivos:** os do calendário escolar marcado no ADM.
+- **Faltas por matéria:** cada falta contada pela regra do Portal recebe a matéria da grade da turma em vigor no dia. Vale a regra já decidida na `attendance/0020`: a matéria só é nomeada a partir do dia em que a grade foi lida; antes disso não se presume o horário. Em 2026 o horário começou a ser lido em 23/10: os meses anteriores saem só com o total de faltas. As aulas e a presença de Educação Física só saem quando o ano inteiro tem a matéria conhecida.
+- O cabeçalho traz a etapa e o endereço da escola. Telefone e e-mail ficam fora até o responsável dizer se podem estar no repositório público; a foto de alunos da faixa da planilha não entra.
+- Faltas por trimestre ficam fora: o sistema não guarda as datas dos trimestres.
+
+**Consequências.** Contrato `student-records-v1` ampliado no próprio PR (BN-DEC-051): `regime`, `schoolDays` e `frequency.subjects`. `readStudentYearsV2` recebe a turma e lê `attendance.schedule_version_v2` (o papel do ADM já a lê desde a `attendance/0010`; sem migration). Detalhes em `FICHA_INDIVIDUAL.md`.
