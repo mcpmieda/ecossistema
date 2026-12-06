@@ -124,7 +124,6 @@ export function learningFixtureV1(
       completeCells: rows.flatMap((row) => row.cells).filter((cell) => cell.state === 'complete')
         .length,
     },
-    comparison: { available: false, reason: 'comparability-not-contracted' },
   };
   return { value: buildPerformanceAnalyticsV6(matrix, projections), matrix, projections };
 }

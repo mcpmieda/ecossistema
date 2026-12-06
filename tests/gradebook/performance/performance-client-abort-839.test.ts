@@ -22,7 +22,6 @@ const readers = [
         statuses: [null, 7],
         lens: 'result',
         offerId: null,
-        referencePeriod: null,
       },
       signal,
     ),

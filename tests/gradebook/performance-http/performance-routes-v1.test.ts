@@ -20,7 +20,7 @@ async function json(response: Response): Promise<Record<string, unknown>> {
   return (await response.json()) as Record<string, unknown>;
 }
 describe('Performance HTTP dispatch', () => {
-  it('mantém dispatch explícito e gate fail-closed para transportes V2 a V6', async () => {
+  it('mantém dispatch explícito e gate fail-closed para os transportes V2, V3, V5 e V6', async () => {
     const route = handler();
     const down = () => Promise.reject(new Error('synthetic-database-down'));
     const unavailableDatabase = {
@@ -41,24 +41,11 @@ describe('Performance HTTP dispatch', () => {
         offerId: null,
       },
       {
-        transportVersion: 4,
-        operation: 'term-comparison',
-        year: 2026,
-        classId: 10,
-        period: 3,
-        referencePeriod: 1,
-        mode: 'regular',
-        statuses: [null, 7],
-        lens: 'result',
-        offerId: null,
-      },
-      {
         transportVersion: 5,
         operation: 'dashboard',
         year: 2026,
         classId: 10,
         period: 1,
-        referencePeriod: null,
         mode: 'regular',
         statuses: [null, 7],
         lens: 'result',
@@ -84,7 +71,7 @@ describe('Performance HTTP dispatch', () => {
       }
     }
 
-    for (const transportVersion of [2, 3, 4, 5, 6] as const) {
+    for (const transportVersion of [2, 3, 5, 6] as const) {
       const response = await route(request({ transportVersion }), unavailableDatabase);
       expect(response?.status).toBe(400);
       expect(await json(response as Response)).toEqual({
@@ -92,5 +79,9 @@ describe('Performance HTTP dispatch', () => {
         state: 'invalid-request',
       });
     }
+
+    const retired = await route(request({ transportVersion: 4 }), unavailableDatabase);
+    expect(retired?.status).toBe(410);
+    expect(await json(retired as Response)).toEqual({ state: 'retired' });
   });
 });

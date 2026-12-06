@@ -4,14 +4,9 @@ import type {
 } from '../../../../shared/gradebook-contracts/performance/performance-analysis-v3';
 import {
   dashboardAnalysisV5,
-  dashboardComparisonV5,
   type PerformanceDashboardV5,
 } from '../../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
 import { requestPerformanceDashboardV5 } from './performance-dashboard-client-v5';
-import type {
-  PerformanceReferencePeriodV4,
-  PerformanceTermComparisonV4,
-} from '../../../../shared/gradebook-contracts/performance/performance-term-comparison-v4';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { PERFORMANCE_LENSES_V3 } from '../../../../shared/gradebook-contracts/performance/performance-analysis-v3';
@@ -39,7 +34,6 @@ type Filters = {
   statuses: PerformanceStatusV2[];
   lens: PerformanceLensV3;
   offerId: number | null;
-  referencePeriod: PerformanceReferencePeriodV4 | null;
 };
 type Detail = Extract<PerformanceReadyV2, { operation: 'student-detail' | 'cell-detail' }>;
 /** Filters kept for the tab so a reload returns to the same reading; ids and choices only. */
@@ -51,13 +45,12 @@ const storedFiltersV2 = z
     statuses: z.array(z.number().int().min(1).max(7).nullable()).min(1).max(8),
     lens: z.enum(PERFORMANCE_LENSES_V3),
     offerId: z.number().int().positive().nullable(),
-    referencePeriod: z.union([z.literal(1), z.literal(2)]).nullable(),
   })
   .strict();
 /** The reading always brings every situation; which ones are listed is chosen on screen. */
 const EVERY_STATUS_V2: PerformanceStatusV2[] = [null, 1, 2, 3, 4, 5, 7];
 /** What makes a reading of its own kind: another class or trimester changes only its content. */
-const READING_KIND_V2 = ['lens', 'mode', 'offerId', 'referencePeriod'] as const;
+const READING_KIND_V2 = ['lens', 'mode', 'offerId'] as const;
 const filtersKeyV2 = (year: number) => `gradebook-performance-filters:${year}`;
 const parseFiltersV2 = (value: unknown) => {
   const parsed = storedFiltersV2.safeParse(value);
@@ -86,7 +79,6 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
         statuses: [null, 7],
         lens: 'result',
         offerId: null,
-        referencePeriod: null,
       },
   );
   // A restored class still has to exist in what the server lists, and its reading is asked
@@ -94,7 +86,6 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
   const restoring = useRef(filters.classId !== null);
   const [matrix, setMatrix] = useState<PerformanceMatrixV2 | null>(null);
   const [analysis, setAnalysis] = useState<PerformanceAnalysisV3 | null>(null);
-  const [comparison, setComparison] = useState<PerformanceTermComparisonV4 | null>(null);
   const [dashboard, setDashboard] = useState<PerformanceDashboardV5 | null>(null);
   // The same reading of the trimester before, for the arrows of the component chart.
   const [previousDashboard, setPreviousDashboard] = useState<PerformanceDashboardV5 | null>(null);
@@ -128,7 +119,6 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
   function clearReading() {
     setMatrix(null);
     setAnalysis(null);
-    setComparison(null);
     setDashboard(null);
     setPreviousDashboard(null);
     setHeld(false);
@@ -212,7 +202,6 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       statuses: EVERY_STATUS_V2,
       lens: selected.lens,
       offerId: selected.offerId,
-      referencePeriod: selected.referencePeriod,
     } as const;
     const ticket = gates.matrix.begin(JSON.stringify(request));
     if (!ticket) return;
@@ -225,11 +214,9 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
     };
     try {
       // The arrows need the previous trimester (of the 2nd or the 3rd); the server sends it in the
-      // same read. A comparison already sets the two trimesters side by side; no arrows then.
+      // same read.
       const includePrevious =
-        (request.period === 2 || request.period === 3) &&
-        request.lens !== 'assessments' &&
-        request.referencePeriod === null;
+        (request.period === 2 || request.period === 3) && request.lens !== 'assessments';
       const response = await requestPerformanceDashboardV5(
         includePrevious ? { ...request, includePrevious } : request,
         ticket.signal,
@@ -242,7 +229,6 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       setPreviousDashboard(response.previous ?? null);
       setMatrix(current.matrix);
       setAnalysis(current);
-      setComparison(dashboardComparisonV5(response));
       setOffers(current.matrix.offers);
       setHeld(false);
       return true;
@@ -322,7 +308,6 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
         classId: null,
         lens: 'result',
         offerId: null,
-        referencePeriod: null,
       }));
       return;
     }
@@ -332,19 +317,12 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
   async function select(next: Partial<Filters>, forceDashboard = false) {
     const selected = { ...filters, ...next };
     if ('classId' in next && next.classId !== filters.classId) {
-      // The lens and the comparison stay; the assessments are of one component of the class.
+      // The lens stays; the assessments are of one component of the class.
       if (selected.lens === 'assessments') selected.lens = 'result';
       selected.offerId = null;
       setOffers([]);
     }
     if (selected.lens !== 'assessments') selected.offerId = null;
-    else selected.referencePeriod = null;
-    if (
-      selected.period === 'annual' ||
-      selected.period === 1 ||
-      (selected.referencePeriod !== null && selected.referencePeriod >= selected.period)
-    )
-      selected.referencePeriod = null;
     if (selected.statuses.length === 0) return;
     if (JSON.stringify(selected) === JSON.stringify(filters)) {
       await refresh(forceDashboard);
@@ -407,7 +385,6 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
     filters,
     matrix,
     analysis,
-    comparison,
     dashboard,
     previousDashboard,
     offers,

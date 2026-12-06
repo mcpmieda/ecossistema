@@ -103,7 +103,6 @@ export function parallelFixture848(options: ParallelOptions848 = {}) {
     operation: 'matrix',
     offers: [offer],
     rows: [{ student, calculatedAnnual: null, formalCouncilDecision: null, cells: [cell] }],
-    comparison: { available: false, reason: 'comparability-not-contracted' },
     statistics: {
       classRows: 1,
       visibleRows: 1,

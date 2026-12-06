@@ -14,7 +14,6 @@ import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-
 import { PerformanceResultMatrixV2 } from './performance-result-matrix-v2';
 import { PerformanceGridBarV2, PerformanceGridYearV2 } from './performance-grid-v2';
 import { PerformanceAnalysisPanelV3 } from './performance-analysis-panel-v3';
-import { PerformanceTermComparisonPanelV4 } from './performance-term-comparison-panel-v4';
 import {
   PERFORMANCE_LENSES_V3,
   type PerformanceLensV3,
@@ -77,7 +76,6 @@ interface FilterItem {
   readonly id: string;
   readonly label: string;
 }
-type PerformanceSelectId = 'period' | 'mode' | 'comparison' | 'assessment-component';
 const PERIOD_TABS = [
   { id: '1', label: '1º tri' },
   { id: '2', label: '2º tri' },
@@ -107,6 +105,41 @@ function PeriodTabsV2({
       <Tabs.ListContainer>
         <Tabs.List aria-label="Período">
           {PERIOD_TABS.map((item) => (
+            <Tabs.Tab key={item.id} id={item.id}>
+              {item.label}
+              <Tabs.Indicator />
+            </Tabs.Tab>
+          ))}
+        </Tabs.List>
+      </Tabs.ListContainer>
+    </Tabs>
+  );
+}
+
+const MODE_TABS = [
+  { id: 'regular', label: 'Regular' },
+  { id: 'recovery', label: 'Recuperação' },
+] as const;
+/** Regular or recovery marks: one or the other, a tab away, as the class and the period are. */
+function ModeTabsV2({
+  mode,
+  onChange,
+}: {
+  readonly mode: PerformanceModeV2;
+  readonly onChange: (mode: PerformanceModeV2) => void;
+}) {
+  return (
+    <Tabs
+      className="performance-period-tabs"
+      selectedKey={mode}
+      onSelectionChange={(key) => {
+        const next = MODE_TABS.find((item) => item.id === key);
+        if (next && next.id !== mode) onChange(next.id);
+      }}
+    >
+      <Tabs.ListContainer>
+        <Tabs.List aria-label="Modo">
+          {MODE_TABS.map((item) => (
             <Tabs.Tab key={item.id} id={item.id}>
               {item.label}
               <Tabs.Indicator />
@@ -206,54 +239,19 @@ function useScrolledAwayV2(target: RefObject<HTMLElement | null>, enabled: boole
 }
 
 function PerformanceSelect({
-  id,
   label,
   value,
   items,
-  disabled = false,
-  isOpen,
-  onOpenChange,
   onChange,
 }: {
-  readonly id: PerformanceSelectId;
   readonly label: string;
   readonly value: string;
   readonly items: readonly FilterItem[];
-  readonly disabled?: boolean;
-  readonly isOpen: boolean;
-  readonly onOpenChange: (id: PerformanceSelectId, isOpen: boolean) => void;
   readonly onChange: (value: string) => void;
 }) {
-  const root = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!isOpen) return;
-    const closeOutside = (event: PointerEvent) => {
-      const target = event.target;
-      if (
-        !(target instanceof Element) ||
-        root.current?.contains(target) ||
-        target.closest(`[data-performance-select-popover="${id}"]`)
-      )
-        return;
-      const nextSelect = target.closest<HTMLElement>('[data-performance-select]')?.dataset
-        .performanceSelect as PerformanceSelectId | undefined;
-      if (nextSelect !== undefined && event.pointerType !== 'touch') {
-        onOpenChange(nextSelect, true);
-        return;
-      }
-      onOpenChange(id, false);
-    };
-    document.addEventListener('pointerdown', closeOutside, true);
-    return () => document.removeEventListener('pointerdown', closeOutside, true);
-  }, [id, isOpen, onOpenChange]);
   return (
     <Select
-      ref={root}
-      data-performance-select={id}
       selectedKey={value}
-      isDisabled={disabled}
-      isOpen={isOpen}
-      onOpenChange={(open) => onOpenChange(id, open)}
       onSelectionChange={(key) => {
         if (key !== null && key !== value) onChange(String(key));
       }}
@@ -263,7 +261,7 @@ function PerformanceSelect({
         <Select.Value />
         <Select.Indicator />
       </Select.Trigger>
-      <Select.Popover isNonModal data-performance-select-popover={id}>
+      <Select.Popover>
         <ListBox>
           {items.map((item) => (
             <ListBox.Item key={item.id} id={item.id} textValue={item.label}>
@@ -279,16 +277,6 @@ function PerformanceSelect({
 
 type AnalyticsReadV2 = ReturnType<typeof usePerformanceAnalyticsV6>;
 type AnalyticsWorkspacePropsV2 = Parameters<typeof PerformanceAnalyticsWorkspaceV6>[0];
-
-/** Earlier trimesters to compare with: the 1st, and the 2nd from the 3rd on. */
-function comparisonItemsV2(period: unknown): FilterItem[] {
-  const items: FilterItem[] = [
-    { id: 'none', label: 'Sem comparação' },
-    { id: '1', label: '1º trimestre' },
-  ];
-  if (period === 3) items.push({ id: '2', label: '2º trimestre' });
-  return items;
-}
 
 /** The same empty list on every render while the classes are not read, for the memoized matrix. */
 const NO_STATUS_OPTIONS: readonly { value: PerformanceStatusV2; label: string }[] = [];
@@ -657,18 +645,6 @@ export function RelationalPerformancePageV2({
     (statuses: PerformanceStatusV2[]) => void select({ statuses }),
     [select],
   );
-  const [openSelect, setOpenSelect] = useState<PerformanceSelectId | null>(null);
-  const changeOpenSelect = useCallback((id: PerformanceSelectId, isOpen: boolean) => {
-    setOpenSelect((current) => {
-      if (isOpen) {
-        return id;
-      }
-      if (current === id) {
-        return null;
-      }
-      return current;
-    });
-  }, []);
   const { openingId, focusTerm, open, openFromAnalytics, close, goBack, backLabel, depth } =
     useDetailStepsV2({ isOpen: state.detailOpen, open: state.open, close: closeDetail });
   const lensLabel: Record<PerformanceLensV3, string> = {
@@ -688,12 +664,7 @@ export function RelationalPerformancePageV2({
     return <YearPendingV2 loading={!!sharedYear?.loading} />;
   const detail = state.detail;
   const openingName = openingNameV2(openingId, state.matrix, analytics.data);
-  const comparisonDisabled =
-    state.filters.lens === 'assessments' ||
-    state.filters.period === 1 ||
-    state.filters.period === 'annual';
   const selectedClass = state.classes?.classes.find((item) => item.id === state.filters.classId);
-  const comparisonItems = comparisonItemsV2(state.filters.period);
   return (
     <section
       aria-label="Desempenho relacional"
@@ -761,144 +732,108 @@ export function RelationalPerformancePageV2({
                       />
                     </div>
                   ) : null}
-                  <Tabs
-                    ref={notesBlock}
-                    selectedKey={state.filters.lens}
-                    className="performance-lens-tabs min-w-0"
-                    onSelectionChange={(key) => {
-                      if (
-                        key !== state.filters.lens &&
-                        PERFORMANCE_LENSES_V3.includes(key as PerformanceLensV3)
-                      )
-                        void state.select({ lens: key as PerformanceLensV3 });
-                    }}
-                  >
-                    <div ref={notesBar} className="performance-notes-bar">
-                      <Tabs.ListContainer className="h-10 max-w-full self-start">
-                        <Tabs.List aria-label="Lentes de Desempenho">
-                          {PERFORMANCE_LENSES_V3.map((lens) => (
-                            <Tabs.Tab key={lens} id={lens} className="min-w-28">
-                              {lensLabel[lens]}
-                              <Tabs.Indicator />
-                            </Tabs.Tab>
-                          ))}
-                        </Tabs.List>
-                      </Tabs.ListContainer>
-                      <div className="performance-notes-bar__selects">
-                        <PerformanceSelect
-                          id="mode"
-                          label="Modo"
-                          value={state.filters.mode}
-                          isOpen={openSelect === 'mode'}
-                          onOpenChange={changeOpenSelect}
-                          items={[
-                            { id: 'regular', label: 'Regular' },
-                            { id: 'recovery', label: 'Recuperação' },
-                          ]}
-                          onChange={(value) =>
-                            void state.select({ mode: value as PerformanceModeV2 })
-                          }
-                        />
-                        <PerformanceSelect
-                          id="comparison"
-                          label="Comparar com"
-                          value={
-                            state.filters.referencePeriod === null
-                              ? 'none'
-                              : String(state.filters.referencePeriod)
-                          }
-                          items={comparisonItems}
-                          disabled={comparisonDisabled}
-                          isOpen={openSelect === 'comparison'}
-                          onOpenChange={changeOpenSelect}
-                          onChange={(value) =>
-                            void state.select({
-                              referencePeriod: value === 'none' ? null : (Number(value) as 1 | 2),
-                            })
-                          }
-                        />
+                  {/* The mode's tabs stand beside the lenses' but outside their box: tabs inside
+                      another set of tabs join its list. */}
+                  <div ref={notesBlock} className="performance-notes">
+                    <ModeTabsV2
+                      mode={state.filters.mode}
+                      onChange={(mode) => void state.select({ mode })}
+                    />
+                    <Tabs
+                      selectedKey={state.filters.lens}
+                      className="performance-lens-tabs min-w-0"
+                      onSelectionChange={(key) => {
+                        if (
+                          key !== state.filters.lens &&
+                          PERFORMANCE_LENSES_V3.includes(key as PerformanceLensV3)
+                        )
+                          void state.select({ lens: key as PerformanceLensV3 });
+                      }}
+                    >
+                      <div ref={notesBar} className="performance-notes-bar">
+                        <Tabs.ListContainer className="h-10 max-w-full self-start">
+                          <Tabs.List aria-label="Lentes de Desempenho">
+                            {PERFORMANCE_LENSES_V3.map((lens) => (
+                              <Tabs.Tab key={lens} id={lens} className="min-w-28">
+                                {lensLabel[lens]}
+                                <Tabs.Indicator />
+                              </Tabs.Tab>
+                            ))}
+                          </Tabs.List>
+                        </Tabs.ListContainer>
                       </div>
-                    </div>
-                    <div className="performance-lens-status" aria-live="polite">
-                      {state.failure ? (
-                        <Alert status="warning">
-                          <Alert.Content>
-                            <Alert.Title>Consulta não concluída</Alert.Title>
-                            <Alert.Description>{failures[state.failure]}</Alert.Description>
-                          </Alert.Content>
-                        </Alert>
-                      ) : null}
-                    </div>
-                    {PERFORMANCE_LENSES_V3.map((lens) => (
-                      <Tabs.Panel
-                        key={lens}
-                        id={lens}
-                        className="performance-lens-panel grid min-w-0 gap-4"
-                        data-held={state.held || undefined}
-                      >
-                        {state.filters.lens === lens ? (
-                          <>
-                            {lens === 'assessments' ? (
-                              <div className="max-w-xl">
-                                <PerformanceSelect
-                                  id="assessment-component"
-                                  label="Componente das avaliações"
-                                  value={
-                                    state.filters.offerId === null
-                                      ? 'none'
-                                      : String(state.filters.offerId)
-                                  }
-                                  isOpen={openSelect === 'assessment-component'}
-                                  onOpenChange={changeOpenSelect}
-                                  items={[
-                                    { id: 'none', label: 'Selecione o componente' },
-                                    ...state.offers.map((offer) => ({
-                                      id: String(offer.id),
-                                      label: `${offer.subject.label} · ${offer.teacher.label}`,
-                                    })),
-                                  ]}
-                                  onChange={(value) =>
-                                    void state.select({
-                                      offerId: value === 'none' ? null : Number(value),
-                                    })
-                                  }
-                                />
-                              </div>
-                            ) : null}
-                            {state.comparison ? (
-                              <PerformanceTermComparisonPanelV4
-                                value={state.comparison}
-                                open={open}
-                              />
-                            ) : null}
-                            {state.analysis && state.dashboard ? (
-                              <PerformanceAnalysisPanelV3
-                                value={state.analysis}
-                                dashboard={state.dashboard}
-                                previous={state.previousDashboard}
-                                open={open}
-                                statuses={state.filters.statuses}
-                                focusOffer={focusOffer}
-                                renderResult={(ids) => (
-                                  <PerformanceResultMatrixV2
-                                    value={state.analysis!.matrix}
-                                    open={open}
-                                    allowedIds={ids}
-                                    focusOffer={focusOffer}
-                                    statusOptions={
-                                      state.classes?.statusOptions ?? NO_STATUS_OPTIONS
-                                    }
-                                    statuses={state.filters.statuses}
-                                    onStatusesChange={changeStatuses}
-                                  />
-                                )}
-                              />
-                            ) : null}
-                          </>
+                      <div className="performance-lens-status" aria-live="polite">
+                        {state.failure ? (
+                          <Alert status="warning">
+                            <Alert.Content>
+                              <Alert.Title>Consulta não concluída</Alert.Title>
+                              <Alert.Description>{failures[state.failure]}</Alert.Description>
+                            </Alert.Content>
+                          </Alert>
                         ) : null}
-                      </Tabs.Panel>
-                    ))}
-                  </Tabs>
+                      </div>
+                      {PERFORMANCE_LENSES_V3.map((lens) => (
+                        <Tabs.Panel
+                          key={lens}
+                          id={lens}
+                          className="performance-lens-panel grid min-w-0 gap-4"
+                          data-held={state.held || undefined}
+                        >
+                          {state.filters.lens === lens ? (
+                            <>
+                              {lens === 'assessments' ? (
+                                <div className="max-w-xl">
+                                  <PerformanceSelect
+                                    label="Componente das avaliações"
+                                    value={
+                                      state.filters.offerId === null
+                                        ? 'none'
+                                        : String(state.filters.offerId)
+                                    }
+                                    items={[
+                                      { id: 'none', label: 'Selecione o componente' },
+                                      ...state.offers.map((offer) => ({
+                                        id: String(offer.id),
+                                        label: `${offer.subject.label} · ${offer.teacher.label}`,
+                                      })),
+                                    ]}
+                                    onChange={(value) =>
+                                      void state.select({
+                                        offerId: value === 'none' ? null : Number(value),
+                                      })
+                                    }
+                                  />
+                                </div>
+                              ) : null}
+                              {state.analysis && state.dashboard ? (
+                                <PerformanceAnalysisPanelV3
+                                  value={state.analysis}
+                                  dashboard={state.dashboard}
+                                  previous={state.previousDashboard}
+                                  open={open}
+                                  statuses={state.filters.statuses}
+                                  focusOffer={focusOffer}
+                                  renderResult={(ids) => (
+                                    <PerformanceResultMatrixV2
+                                      value={state.analysis!.matrix}
+                                      open={open}
+                                      allowedIds={ids}
+                                      focusOffer={focusOffer}
+                                      statusOptions={
+                                        state.classes?.statusOptions ?? NO_STATUS_OPTIONS
+                                      }
+                                      statuses={state.filters.statuses}
+                                      onStatusesChange={changeStatuses}
+                                    />
+                                  )}
+                                />
+                              ) : null}
+                            </>
+                          ) : null}
+                        </Tabs.Panel>
+                      ))}
+                    </Tabs>
+                  </div>
                 </PerformanceGridBarV2.Provider>
               </PerformanceGridYearV2.Provider>
             ) : (

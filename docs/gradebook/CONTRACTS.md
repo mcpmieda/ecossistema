@@ -108,7 +108,7 @@ Base: BN-DEC-022, #613 e programa #182.
 | Cálculo simplificado              | `src/gradebook-domain/calculations/simplified/`                                                                                                                          | núcleo em milésimos                                                                                                     |
 | Projeção anual                    | `src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1.ts`, via `server/gradebook/application/read-models/performance/relational-performance-v2.ts` e `server/student-portal/academic/academic-reader-v1.ts` | turma atual, decisão humana separada; não transporte UI                                                                 |
 | Workspace operacional V2          | `shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2.ts`                                                                                 | `bootstrap` (anos materializados) e `search` de turmas; `context`/`center` saíram (ENX-002)                             |
-| Desempenho relacional V2/V3/V4/V5 | `shared/gradebook-contracts/performance/relational-performance-v2.ts`, `performance-analysis-v3.ts`, `performance-term-comparison-v4.ts` e `performance-dashboard-v5.ts` | matriz/lentes/detalhe integrados; comparação trimestral no mesmo ano; panorama e ranking descritivo no servidor na #672 |
+| Desempenho relacional V2/V3/V5 | `shared/gradebook-contracts/performance/relational-performance-v2.ts`, `performance-analysis-v3.ts` e `performance-dashboard-v5.ts` | matriz/lentes/detalhe integrados; panorama e ranking descritivo no servidor na #672 |
 | Conselho relacional V3            | `shared/gradebook-contracts/council/relational-council-v3.ts`                                                                                                            | contrato #648, BN-DEC-049 e BN-DEC-053; reunião que abre, fecha e reabre, só o estado atual, com decisão humana explícita                        |
 | Auditoria atual V2                | `shared/gradebook-contracts/imports/import-diagnostics-v1.ts`                                                                                                            | #658/#676 reutiliza o contrato vigente para leitura corrente do ano global                                              |
 | Tratamento humano da Auditoria V1 | (retirado)                                                                                                                                                               | retirado em 30/11/2026 (ENX-001, D19); `gradebook-simplified/0026` remove a tabela depois do deploy                      |
@@ -136,7 +136,7 @@ O responsável decidiu em 29/11/2026 (D19) retirar dos contratos as peças sem c
 
 ## Consumidores
 
-Conselho usa V3 relacional; Auditoria usa somente diagnósticos atuais; Desempenho usa a projeção relacional V2–V6; professor, componente e oferta vêm da importação (#660), sem cadastro manual. O ano global invalida e refaz as leituras no contexto selecionado. Ver [mapa](CONSUMER_MAP.md), [Conselho V3](RELATIONAL_COUNCIL_V3.md) e [comparação entre trimestres](TERM_COMPARISON_2026_V4.md).
+Conselho usa V3 relacional; Auditoria usa somente diagnósticos atuais; Desempenho usa a projeção relacional V2, V3, V5 e V6; professor, componente e oferta vêm da importação (#660), sem cadastro manual. O ano global invalida e refaz as leituras no contexto selecionado. Ver [mapa](CONSUMER_MAP.md), [Conselho V3](RELATIONAL_COUNCIL_V3.md) e [comparação entre trimestres](TERM_COMPARISON_2026_V4.md).
 
 ## Auditoria atual V2 — #658
 
@@ -156,7 +156,7 @@ Preservar interpretação histórica, ano explícito, identidade server-side, co
 
 Metas de §16.1: payload inicial até 500 KB compactados; backend inicial p95 até 600 ms aquecido; detalhe p95 até 400 ms; matriz utilizável até 2 s no cenário documentado. A #668 registrou medição autenticada verde dessas quatro metas num recorte publicado; não é SLA universal.
 
-O campo V2 legado permanece `comparability-not-contracted` para não reinterpretar clientes anteriores. A operação V4 da #649/#676 contrata separadamente apenas a comparação proporcional T2→T1 e T3→T1/T2 dentro do mesmo ano, nas lentes Resultado/Quantitativo/Qualitativo e no mesmo snapshot. Não compara anos, slots de avaliação nem herda configuração do runtime antigo.
+A comparação entre trimestres (operação V4 da #649/#676, o seletor "Comparar com" e o campo `comparison` da matriz V2) foi retirada a pedido do responsável em 06/12/2026. As setas do painel contra o trimestre anterior continuam, pelo `previous` do V5.
 
 ## Conselho — única parte preservada do documento antigo
 

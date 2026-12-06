@@ -7,17 +7,12 @@ import {
 } from '../../../server/gradebook/application/results/relational-performance-facts-v2';
 import { buildPerformanceAnalysisV3 } from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
 import { buildPerformanceDashboardOverviewV5 } from '../../../server/gradebook/application/read-models/performance/performance-dashboard-v5';
-import { buildPerformanceTermComparisonV4 } from '../../../server/gradebook/application/read-models/performance/performance-term-comparison-v4';
 import {
   performanceAnalysisRequestSchemaV3,
   type AnalysisReadingV3,
   type PerformanceAnalysisRequestV3,
   type PerformanceAnalysisV3,
 } from '../../../shared/gradebook-contracts/performance/performance-analysis-v3';
-import {
-  performanceTermComparisonRequestSchemaV4,
-  type PerformanceTermComparisonValueV4,
-} from '../../../shared/gradebook-contracts/performance/performance-term-comparison-v4';
 import type {
   PerformanceAnalyticsStatsV6,
   PerformanceAnalyticsSummaryV6,
@@ -771,14 +766,13 @@ function analysisRequest(
   matrix: PerformanceMatrixV2,
   lens: 'result' | 'quantitative' | 'qualitative' | 'assessments',
   offerId: number | null,
-  period: PerformancePeriodV2 = matrix.period,
 ): PerformanceAnalysisRequestV3 {
   return performanceAnalysisRequestSchemaV3.parse({
     transportVersion: 3,
     operation: 'analysis',
     year: matrix.context.year,
     classId: matrix.classGroup.id,
-    period,
+    period: matrix.period,
     mode: matrix.mode,
     statuses: [null, 7],
     lens,
@@ -854,13 +848,7 @@ function oracleAnalysis(
             percent: null,
             bucket: 'excluded',
           };
-        const matrixCell = row.cells[offerIndexes.get(column.offerId)!]!;
-        const scopeCell =
-          request.period === matrix.period
-            ? matrixCell
-            : request.period === 'annual'
-              ? matrixCell
-              : performanceCellV2(projection, request.period, request.mode);
+        const scopeCell = row.cells[offerIndexes.get(column.offerId)!]!;
 
         let raw: OracleRawReading;
         if (request.lens === 'result') {
@@ -1125,135 +1113,6 @@ function proveAnalysisAndDashboard(
   return { analysis, overview, oracle };
 }
 
-function oracleComparison(
-  current: AnalysisReadingV3,
-  reference: AnalysisReadingV3,
-): PerformanceTermComparisonValueV4 {
-  const unavailableReason =
-    current.bucket === 'excluded'
-      ? 'current-excluded'
-      : reference.bucket === 'excluded'
-        ? 'reference-excluded'
-        : !counts(current.state)
-          ? 'current-incomplete'
-          : !counts(reference.state)
-            ? 'reference-incomplete'
-            : current.maximumMilli === null || current.maximumMilli <= 0
-              ? 'current-no-positive-maximum'
-              : 'reference-no-positive-maximum';
-  if (
-    current.bucket === 'excluded' ||
-    reference.bucket === 'excluded' ||
-    !counts(current.state) ||
-    !counts(reference.state) ||
-    current.valueMilli === null ||
-    reference.valueMilli === null ||
-    current.maximumMilli === null ||
-    reference.maximumMilli === null ||
-    current.maximumMilli <= 0 ||
-    reference.maximumMilli <= 0 ||
-    current.percent === null ||
-    reference.percent === null
-  )
-    return {
-      key: current.key,
-      state: 'unavailable',
-      currentPercent: current.percent,
-      referencePercent: reference.percent,
-      deltaPercentagePoints: null,
-      relation: null,
-      reason: unavailableReason,
-    };
-
-  const left = BigInt(current.valueMilli) * BigInt(reference.maximumMilli);
-  const right = BigInt(reference.valueMilli) * BigInt(current.maximumMilli);
-  const relation = left === right ? 'equal' : left > right ? 'higher' : 'lower';
-  return {
-    key: current.key,
-    state: 'comparable',
-    currentPercent: current.percent,
-    referencePercent: reference.percent,
-    deltaPercentagePoints: relation === 'equal' ? 0 : current.percent - reference.percent,
-    relation,
-    reason: null,
-  };
-}
-
-function proveTermComparison(
-  matrix: PerformanceMatrixV2,
-  projections: ReadonlyMap<number, readonly PerformanceProjectionV2[]>,
-  lens: 'result' | 'quantitative' | 'qualitative',
-) {
-  if (matrix.period !== 2 && matrix.period !== 3)
-    throw new Error('proof-comparison-requires-current-term');
-  const referencePeriod = (matrix.period - 1) as 1 | 2;
-  const request = performanceTermComparisonRequestSchemaV4.parse({
-    transportVersion: 4,
-    operation: 'term-comparison',
-    year: matrix.context.year,
-    classId: matrix.classGroup.id,
-    period: matrix.period,
-    referencePeriod,
-    mode: matrix.mode,
-    statuses: [null, 7],
-    lens,
-    offerId: null,
-  });
-  const comparison = buildPerformanceTermComparisonV4(matrix, projections, request);
-  const currentRequest = analysisRequest(matrix, lens, null, matrix.period);
-  const referenceRequest = analysisRequest(matrix, lens, null, referencePeriod);
-  const currentOracle = oracleAnalysis(matrix, projections, currentRequest);
-  const referenceOracle = oracleAnalysis(matrix, projections, referenceRequest);
-  expectAnalysis(comparison.analysis, currentOracle);
-
-  const expectedRows = currentOracle.rows.map((row, rowIndex) => ({
-    studentId: row.studentId,
-    values: row.values.map((value, columnIndex) =>
-      oracleComparison(value, referenceOracle.rows[rowIndex]!.values[columnIndex]!),
-    ),
-  }));
-  expect(comparison.rows.map((row) => row.studentId)).toEqual(
-    expectedRows.map((row) => row.studentId),
-  );
-  comparison.rows.forEach((row, rowIndex) =>
-    row.values.forEach((value, columnIndex) => {
-      const expectedValue = expectedRows[rowIndex]!.values[columnIndex]!;
-      expect(value).toMatchObject({
-        key: expectedValue.key,
-        state: expectedValue.state,
-        relation: expectedValue.relation,
-        reason: expectedValue.reason,
-      });
-      expectMetric(value.currentPercent, expectedValue.currentPercent);
-      expectMetric(value.referencePercent, expectedValue.referencePercent);
-      expectMetric(value.deltaPercentagePoints, expectedValue.deltaPercentagePoints);
-    }),
-  );
-
-  comparison.columns.forEach((column, columnIndex) => {
-    const groups = {
-      higher: expectedRows
-        .filter((row) => row.values[columnIndex]!.relation === 'higher')
-        .map((row) => row.studentId),
-      equal: expectedRows
-        .filter((row) => row.values[columnIndex]!.relation === 'equal')
-        .map((row) => row.studentId),
-      lower: expectedRows
-        .filter((row) => row.values[columnIndex]!.relation === 'lower')
-        .map((row) => row.studentId),
-      unavailable: expectedRows
-        .filter((row) => row.values[columnIndex]!.state === 'unavailable')
-        .map((row) => row.studentId),
-    };
-    expect(column.summary.groups).toEqual(groups);
-    expect(column.summary.comparable).toBe(
-      groups.higher.length + groups.equal.length + groups.lower.length,
-    );
-    expect(column.summary.unavailable).toBe(groups.unavailable.length);
-  });
-  return comparison;
-}
-
 describe('performance count proof #852', () => {
   it.each([
     { period: 1 as const, label: 'T1' },
@@ -1307,36 +1166,6 @@ describe('performance count proof #852', () => {
     (lens) => {
       const { matrix, projections } = learningFixtureV1({ period: 2 });
       proveAnalysisAndDashboard(matrix, projections, lens);
-    },
-  );
-
-  it.each(['result', 'quantitative', 'qualitative'] as const)(
-    'recomputes every V4 relation independently for lens %s',
-    (lens) => {
-      const { matrix, projections } = learningFixtureV1({ period: 2 });
-      const comparison = proveTermComparison(matrix, projections, lens);
-      expect(comparison.rows.reduce((sum, row) => sum + row.values.length, 0)).toBe(
-        comparison.rows.length * comparison.columns.length,
-      );
-    },
-  );
-
-  it.each(['result', 'quantitative', 'qualitative'] as const)(
-    'recomputes V4 relation edge cases independently for lens %s',
-    (lens) => {
-      const { matrix, projections } = learningFixtureV1({
-        period: 2,
-        override: (fact, student, component) => {
-          if (student === 0 && component === 0 && fact.term === 2 && fact.slot === 3)
-            return { valueMilli: null };
-          if (student === 1 && component === 0 && fact.term === 2 && fact.slot === 3)
-            return { valueMilli: 13_000 };
-          if (student === 2 && component === 1 && fact.term === 2 && fact.slot === 13)
-            return { maximumMilli: null };
-          return {};
-        },
-      });
-      proveTermComparison(matrix, projections, lens);
     },
   );
 });

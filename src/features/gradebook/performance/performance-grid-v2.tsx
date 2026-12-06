@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom';
 import { Chip } from '@heroui/react';
 import { CellButtonV1 } from '../../../shared/ui/cell-button-v1';
 import { useGridNavigationV1 } from '../../../shared/ui/grid-navigation-v1';
+import { MarqueeTextV1 } from '../../../shared/ui/marquee-text-v1';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import type { PerformanceRowV2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
@@ -63,27 +64,30 @@ function statusShort(student: PerformanceRowV2['student']) {
   if (student.status === null) return 'Em curso';
   return student.status === 7 ? student.statusLabel : STATUS_SHORT[student.status];
 }
-/** The colour of a year's result: each way of passing its own, recovery pending, failing, and the
- * year still under way. A result that is none of these keeps the enrolment status' colour. */
+/** The colour of a year's result: each way of passing its own, yellow for recovery pending (no
+ * other chip is yellow), red for failing, grey for the year still under way. A result that is
+ * none of these keeps the enrolment status' colour. */
 function annualTone(annual: string): string | null {
   if (annual === 'APROVADO PELA RECUPERAÇÃO') return 'approved-recovery';
   if (annual === 'APROVADO PELO CONSELHO') return 'approved-council';
   if (annual.startsWith('APROVADO')) return 'regular';
   if (annual.startsWith('REPROVADO')) return 'withdrawn';
-  if (annual === 'EM RECUPERAÇÃO') return 'assisted';
+  if (annual === 'EM RECUPERAÇÃO') return 'recovery';
   return annual === 'EM CURSO' ? 'deceased' : null;
 }
 /** The student's chip: the year's result when the grid has it, the enrolment status otherwise. */
-function statusChip(row: PerformanceGridRowV2): { label: string; title: string; tone: string } {
+function statusChip(row: PerformanceGridRowV2): {
+  label: string;
+  title: string;
+  tone: string;
+  year: boolean;
+} {
   const { student, annual } = row;
   const status = student.status === null ? 'regular' : STATUS_TONE[student.status];
-  if (!annual) return { label: statusShort(student), title: student.statusLabel, tone: status };
+  if (!annual)
+    return { label: statusShort(student), title: student.statusLabel, tone: status, year: false };
   const label = annual.charAt(0) + annual.slice(1).toLocaleLowerCase('pt-BR');
-  return {
-    label,
-    title: label,
-    tone: `${annualTone(annual) ?? status} performance-status-chip--year`,
-  };
+  return { label, title: label, tone: annualTone(annual) ?? status, year: true };
 }
 
 type PerformanceGridHeaderV2 = {
@@ -135,9 +139,12 @@ const PerformanceGridLineV2 = memo(function PerformanceGridLineV2({
               variant="soft"
               title={chip.title}
               aria-label={chip.title}
-              className={`performance-status-chip performance-status-chip--${chip.tone}`}
+              className={`performance-status-chip performance-status-chip--${chip.tone}${chip.year ? ' performance-status-chip--year' : ''}`}
             >
-              <Chip.Label className="whitespace-nowrap">{chip.label}</Chip.Label>
+              <Chip.Label className="whitespace-nowrap">
+                {/* A result longer than the chip slides inside it, so the column stays narrow. */}
+                {chip.year ? <MarqueeTextV1>{chip.label}</MarqueeTextV1> : chip.label}
+              </Chip.Label>
             </Chip>
           );
         } else if (header.id === 'student') {
@@ -212,12 +219,12 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
 }) {
   const academicYear = useContext(PerformanceGridYearV2);
   const barTop = useContext(PerformanceGridBarV2);
-  // The year's result is longer than a status: its column takes the room it needs.
+  // The year's result is a little longer than a status; a long one slides inside its chip.
   const annual = rows.some((row) => row.annual);
   const headers = useMemo(
     () => [
       { id: 'number', label: 'Nº', width: 28 },
-      { id: 'status', label: 'Situação', width: annual ? 150 : 72 },
+      { id: 'status', label: 'Situação', width: annual ? 108 : 72 },
       { id: 'student', label: 'Aluno', width: 192 },
       ...columns.map((column) => ({
         id: `value-${column.key}`,

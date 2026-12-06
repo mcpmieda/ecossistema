@@ -34,6 +34,7 @@ it("shows the year's result in the student's chip, and the status where there is
           values: [],
           annual: 'REPROVADO APÓS RECUPERAÇÃO',
         },
+        { student: student(6, 'ALUNO SINTETICO SEIS'), values: [], annual: 'EM RECUPERAÇÃO' },
         // A result that is the status itself keeps the status' colour.
         { student: student(4, 'ALUNO SINTETICO QUATRO', 4), values: [], annual: 'TRANSFERIDO' },
         { student: student(5, 'ALUNO SINTETICO CINCO'), values: [], annual: null },
@@ -47,6 +48,8 @@ it("shows the year's result in the student's chip, and the status where there is
   expect(tone('Aprovado direto')).toEqual(['performance-status-chip--regular']);
   expect(tone('Aprovado pela recuperação')).toEqual(['performance-status-chip--approved-recovery']);
   expect(tone('Reprovado após recuperação')).toEqual(['performance-status-chip--withdrawn']);
+  // Recovery pending: the one yellow chip.
+  expect(tone('Em recuperação')).toEqual(['performance-status-chip--recovery']);
   expect(tone('Transferido')).toEqual(['performance-status-chip--transferred']);
   expect(tone('Em curso')).toEqual(['performance-status-chip--regular']);
   // The result is nowhere else in the grid.

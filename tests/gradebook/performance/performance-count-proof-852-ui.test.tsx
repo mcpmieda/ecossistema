@@ -15,12 +15,9 @@ import {
   analyticsPercentV6 as percent,
 } from '../../../src/features/gradebook/performance/analytics-format-v6';
 import { PerformanceDashboardWidgetsV5 } from '../../../src/features/gradebook/performance/performance-dashboard-widgets-v5';
-import { PerformanceTermComparisonPanelV4 } from '../../../src/features/gradebook/performance/performance-term-comparison-panel-v4';
 import { buildPerformanceAnalysisV3 } from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
 import { buildPerformanceDashboardOverviewV5 } from '../../../server/gradebook/application/read-models/performance/performance-dashboard-v5';
-import { buildPerformanceTermComparisonV4 } from '../../../server/gradebook/application/read-models/performance/performance-term-comparison-v4';
 import { performanceAnalysisRequestSchemaV3 } from '../../../shared/gradebook-contracts/performance/performance-analysis-v3';
-import { performanceTermComparisonRequestSchemaV4 } from '../../../shared/gradebook-contracts/performance/performance-term-comparison-v4';
 import type { PerformanceDashboardV5 } from '../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
 
 afterEach(() => {
@@ -543,43 +540,5 @@ it('renders every Notas V5 component bar, class panorama and completeness KPI fr
   );
   expect(container.querySelectorAll('.performance-bars__student-group--ranking li')).toHaveLength(
     dashboard.overview.ranking.length,
-  );
-});
-
-it('renders the four V4 comparison totals as the exact partition of compared cells', () => {
-  const { matrix, projections } = learningFixtureV1({ period: 2 });
-  const request = performanceTermComparisonRequestSchemaV4.parse({
-    transportVersion: 4,
-    operation: 'term-comparison',
-    year: matrix.context.year,
-    classId: matrix.classGroup.id,
-    period: 2,
-    referencePeriod: 1,
-    mode: 'regular',
-    statuses: [null, 7],
-    lens: 'result',
-    offerId: null,
-  });
-  const comparison = buildPerformanceTermComparisonV4(matrix, projections, request);
-  const totals = comparison.rows
-    .flatMap((row) => row.values)
-    .reduce(
-      (result, item) => {
-        result[item.state === 'unavailable' ? 'unavailable' : item.relation]++;
-        return result;
-      },
-      { higher: 0, equal: 0, lower: 0, unavailable: 0 },
-    );
-  render(<PerformanceTermComparisonPanelV4 value={comparison} open={vi.fn()} />);
-  const summary = screen.getByLabelText('Resumo comparativo');
-  const cells = within(summary).getAllByText(/\d+/u, { selector: 'strong' });
-  expect(cells.map((cell) => Number(cell.textContent))).toEqual([
-    totals.higher,
-    totals.equal,
-    totals.lower,
-    totals.unavailable,
-  ]);
-  expect(totals.higher + totals.equal + totals.lower + totals.unavailable).toBe(
-    comparison.rows.length * comparison.columns.length,
   );
 });

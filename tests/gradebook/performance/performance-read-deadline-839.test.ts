@@ -77,7 +77,6 @@ const dashboard = () =>
     statuses: [null, 7],
     lens: 'result',
     offerId: null,
-    referencePeriod: null,
   });
 const classes = () =>
   requestRelationalPerformanceV2({

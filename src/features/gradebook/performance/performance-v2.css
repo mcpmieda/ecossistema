@@ -186,7 +186,7 @@
 }
 
 .performance-grid__row {
-  height: 2.25rem;
+  height: 1.75rem;
 }
 
 /* Number and situation take only what they show; the rest goes to the student and the marks. */
@@ -288,6 +288,11 @@
   align-items: center;
 }
 
+/* What a perspective shows keeps the side edges of the header above it. */
+.performance-workspace .tabs__panel {
+  padding-inline: 0;
+}
+
 .performance-lens-panel.tabs__panel {
   margin-top: 0.25rem;
   padding: 0;
@@ -363,9 +368,15 @@
   color: var(--accent);
 }
 
-.performance-status-chip--assisted {
+/* Yellow is of recovery pending alone. */
+.performance-status-chip--recovery {
   background: color-mix(in oklab, var(--warning) 15%, transparent);
   color: color-mix(in oklab, var(--warning) 72%, var(--foreground));
+}
+
+.performance-status-chip--assisted {
+  background: color-mix(in oklab, #7c3aed 13%, transparent);
+  color: color-mix(in oklab, #7c3aed 78%, var(--foreground));
 }
 
 .performance-status-chip--withdrawn {
@@ -383,20 +394,19 @@
   color: var(--muted);
 }
 
-/* The year's result is longer than a status: on a phone it breaks into lines, so the student's
-   name stays on screen beside it. */
-@media (max-width: 760px) {
-  .performance-status-chip--year {
-    max-width: 6.4rem;
-    height: auto;
-    padding-block: 0.15rem;
-  }
+/* Every chip of the column is as wide as the column, so their colours end on one line. */
+.performance-grid .performance-status-chip {
+  display: flex;
+  width: 100%;
+}
 
-  .performance-status-chip--year span {
-    line-height: 1.15;
-    text-align: center;
-    white-space: normal;
-  }
+/* The year's result in a chip as wide as "Em recuperação": a longer one slides inside it. */
+.performance-grid .performance-status-chip--year {
+  width: 5.9rem;
+}
+
+.performance-status-chip--year > * {
+  min-width: 0;
 }
 
 .performance-matrix-filters {
@@ -428,11 +438,6 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
-}
-
-.performance-matrix-statuses {
-  max-width: 22rem;
-  padding: 0.75rem;
 }
 
 /* Student detail: an easier close target, and on a phone the term table fits the screen
@@ -563,28 +568,62 @@
   font-weight: 650;
 }
 
-/* Notas: the lenses, then mode and comparison right beside them. */
+/* Notas: the lenses and, beside them, the mode. The lenses' box gives its children to this grid,
+   so the mode's tabs sit on the lenses' line without being inside their set of tabs. */
+.performance-notes {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+
+.performance-notes > .performance-lens-tabs {
+  display: contents;
+}
+
+.performance-notes > .performance-lens-tabs > * {
+  grid-column: 1 / -1;
+}
+
+.performance-notes > .performance-lens-tabs > .performance-notes-bar {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.performance-notes > .performance-period-tabs {
+  grid-row: 1;
+  grid-column: 2;
+  justify-self: start;
+}
+
+/* As tall as the lenses beside them, in the same letter. */
+.performance-notes > .performance-period-tabs .tabs__list-container,
+.performance-notes > .performance-period-tabs .tabs__list {
+  height: 2.5rem;
+}
+
+.performance-notes > .performance-period-tabs .tabs__tab {
+  height: 2rem;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 760px) {
+  .performance-notes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .performance-notes > .performance-period-tabs {
+    grid-row: 2;
+    grid-column: 1;
+  }
+}
+
 .performance-notes-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem 1rem;
-}
-
-.performance-notes-bar__selects {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
-
-.performance-notes-bar__selects .label {
-  margin: 0;
-}
-
-.performance-notes-bar__selects .select__trigger {
-  width: auto;
-  min-height: 2.25rem;
-  min-width: 7.5rem;
 }
 
 .performance-workspace .performance-notes-bar > .tabs__list-container {
@@ -871,25 +910,6 @@
 }
 
 @media (max-width: 640px) {
-  /* Mode and comparison side by side, each with its label above. */
-  .performance-notes-bar__selects {
-    display: grid;
-    width: 100%;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    margin-left: 0;
-  }
-
-  .performance-notes-bar__selects .select {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.2rem;
-  }
-
-  .performance-notes-bar__selects .select__trigger {
-    width: 100%;
-    min-width: 0;
-  }
-
   /* Matrix filters: label above, tags in one row that slides; no search field. */
   .performance-matrix-header {
     flex-wrap: wrap;
@@ -922,13 +942,6 @@
   .performance-head > [aria-label='Contexto acadêmico atual'] {
     order: 1;
   }
-
-  .performance-notes-bar__selects .select__value {
-    overflow: hidden;
-    font-size: 0.8rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 }
 
 /* The grades table of the drawer never scrolls on its own: no stray scrollbar over its corner. */
@@ -937,27 +950,13 @@
 }
 
 @media (min-width: 1000px) {
-  .performance-workspace .performance-notes-bar,
-  .performance-workspace .performance-notes-bar__selects {
-    flex-wrap: nowrap;
-  }
-
   .performance-workspace .performance-notes-bar {
+    flex-wrap: nowrap;
     gap: 0.6rem;
   }
 
   .performance-workspace .performance-notes-bar > .tabs__list-container .tabs__tab {
     padding-inline: 0.5rem;
-  }
-
-  .performance-workspace .performance-notes-bar__selects {
-    flex: none;
-    gap: 0.4rem;
-  }
-
-  .performance-workspace .performance-notes-bar__selects .label,
-  .performance-workspace .performance-notes-bar__selects .select__value {
-    white-space: nowrap;
   }
 }
 

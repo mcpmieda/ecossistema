@@ -7,9 +7,12 @@ import {
   type PerformanceDashboardResponseV5,
   type PerformanceDashboardV5,
 } from '../../../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
-import { performanceTermComparisonRequestSchemaV4 } from '../../../../../shared/gradebook-contracts/performance/performance-term-comparison-v4';
 import type { PerformanceAnalysisV3 } from '../../../../../shared/gradebook-contracts/performance/performance-analysis-v3';
-import type { PerformanceProjectionV2 } from '../../results/relational-performance-facts-v2';
+import type { PerformanceMatrixV2 } from '../../../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import {
+  performanceCellV2,
+  type PerformanceProjectionV2,
+} from '../../results/relational-performance-facts-v2';
 import {
   type GradebookPostgresWritePortV1,
   transactionalDatabaseV1,
@@ -17,10 +20,35 @@ import {
 
 import { buildPerformanceAnalysisV3 } from './performance-analysis-v3';
 import {
-  buildPerformanceTermComparisonV4,
-  projectReferenceMatrix,
-} from './performance-term-comparison-v4';
-import { readRelationalPerformanceV2 } from './relational-performance-v2';
+  performanceMatrixStatisticsV2,
+  readRelationalPerformanceV2,
+} from './relational-performance-v2';
+
+/** The same class read projected on an earlier trimester, for the arrows; no query. */
+function projectEarlierMatrix(
+  matrix: PerformanceMatrixV2,
+  projections: ReadonlyMap<number, readonly PerformanceProjectionV2[]>,
+  period: 1 | 2,
+): PerformanceMatrixV2 {
+  const rows = matrix.rows.map((row) => {
+    const byOffer = new Map(
+      (projections.get(row.student.id) ?? []).map((projection) => [projection.offerId, projection]),
+    );
+    return {
+      ...row,
+      cells: matrix.offers.map((offer) =>
+        performanceCellV2(byOffer.get(offer.id)!, period, matrix.mode),
+      ),
+    };
+  });
+  // The caller's response schema validates the projection; it is not parsed twice here.
+  return {
+    ...matrix,
+    period,
+    rows,
+    statistics: performanceMatrixStatisticsV2(rows, matrix.statistics.classRows, matrix.mode),
+  };
+}
 
 export function buildPerformanceDashboardOverviewV5(
   analysis: PerformanceAnalysisV3,
@@ -106,26 +134,11 @@ export function createPerformanceDashboardV5(database: GradebookPostgresWritePor
         ) {
           return { transportVersion: 5, state: 'not-found' } as const;
         }
-        const view =
-          request.referencePeriod === null
-            ? buildPerformanceAnalysisV3(matrix, projections, dashboardAnalysisRequestV3(request))
-            : buildPerformanceTermComparisonV4(
-                matrix,
-                projections,
-                performanceTermComparisonRequestSchemaV4.parse({
-                  transportVersion: 4,
-                  operation: 'term-comparison',
-                  year: request.year,
-                  classId: request.classId,
-                  period: request.period,
-                  mode: request.mode,
-                  statuses: request.statuses,
-                  lens: request.lens,
-                  offerId: null,
-                  referencePeriod: request.referencePeriod,
-                }),
-              );
-        const analysis = view.operation === 'term-comparison' ? view.analysis : view;
+        const view = buildPerformanceAnalysisV3(
+          matrix,
+          projections,
+          dashboardAnalysisRequestV3(request),
+        );
         // The previous trimester from the same facts: no second request, no second read.
         const previousPeriod =
           request.includePrevious === true && typeof request.period === 'number'
@@ -134,13 +147,9 @@ export function createPerformanceDashboardV5(database: GradebookPostgresWritePor
         let previous = null;
         if (previousPeriod === 1 || previousPeriod === 2) {
           const before = buildPerformanceAnalysisV3(
-            projectReferenceMatrix(matrix, projections, previousPeriod),
+            projectEarlierMatrix(matrix, projections, previousPeriod),
             projections,
-            dashboardAnalysisRequestV3({
-              ...request,
-              period: previousPeriod,
-              referencePeriod: null,
-            }),
+            dashboardAnalysisRequestV3({ ...request, period: previousPeriod }),
           );
           previous = {
             transportVersion: 5,
@@ -155,7 +164,7 @@ export function createPerformanceDashboardV5(database: GradebookPostgresWritePor
           operation: 'dashboard',
           state: 'ready',
           view,
-          overview: buildPerformanceDashboardOverviewV5(analysis),
+          overview: buildPerformanceDashboardOverviewV5(view),
           ...(previous === null ? {} : { previous }),
         });
         if (!performanceDashboardMatchesV5(request, response)) {

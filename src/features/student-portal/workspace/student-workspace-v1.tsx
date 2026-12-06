@@ -190,8 +190,7 @@ function scoreToneV1(mark: ScoreMarkV1 | null) {
 }
 
 /*
- * Descriptive trend against the previous trimester, following the gradebook term comparison
- * (docs/gradebook/TERM_COMPARISON_2026_V4.md): percentages via exact cross-multiplication in
+ * Descriptive trend against the previous trimester: percentages via exact cross-multiplication in
  * milli units, so T3 (max 40) is fairly compared with T2 (max 30). Only two numeric marks with
  * a positive maximum are comparable; anything else shows no indicator.
  */

@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from 'react';
-import { Button, Chip, Popover, Surface } from '@heroui/react';
+import { Button, Chip, Dropdown, Label, Surface } from '@heroui/react';
 import {
   CircleAlert,
   CircleCheck,
@@ -109,10 +109,6 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
       })),
     [rows, value.period],
   );
-  const statusTags = useMemo(
-    () => statusOptions.map((option) => ({ id: statusKey(option.value), label: option.label })),
-    [statusOptions],
-  );
   const selectedStatuses = useMemo(() => new Set(statuses.map(statusKey)), [statuses]);
   const selectedInvestigation = useMemo(() => new Set<string>([investigation]), [investigation]);
   // The situations live behind one button, so the title and filters share a single line.
@@ -145,7 +141,7 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
             }}
           />
         </div>
-        <Popover>
+        <Dropdown>
           <Button
             size="sm"
             isIconOnly
@@ -155,23 +151,32 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
           >
             <ListFilter size={15} aria-hidden="true" />
           </Button>
-          <Popover.Content placement="bottom end">
-            <Popover.Dialog aria-label="Situações exibidas" className="performance-matrix-statuses">
-              <FilterTagsV1
-                label="Situações exibidas"
-                selected={selectedStatuses}
-                options={statusTags}
-                onChange={(keys) => {
-                  // At least one situation stays shown; an emptied group keeps the last reading.
-                  const selected = statusOptions
-                    .filter((option) => keys.has(statusKey(option.value)))
-                    .map((option) => option.value);
-                  if (selected.length > 0) onStatusesChange(selected);
-                }}
-              />
-            </Popover.Dialog>
-          </Popover.Content>
-        </Popover>
+          <Dropdown.Popover placement="bottom end">
+            <Dropdown.Menu
+              aria-label="Situações exibidas"
+              selectionMode="multiple"
+              selectedKeys={selectedStatuses}
+              onSelectionChange={(keys) => {
+                // At least one situation stays shown; an emptied menu keeps the last reading.
+                const selected = statusOptions
+                  .filter((option) => keys === 'all' || keys.has(statusKey(option.value)))
+                  .map((option) => option.value);
+                if (selected.length > 0) onStatusesChange(selected);
+              }}
+            >
+              {statusOptions.map((option) => (
+                <Dropdown.Item
+                  key={statusKey(option.value)}
+                  id={statusKey(option.value)}
+                  textValue={option.label}
+                >
+                  <Dropdown.ItemIndicator />
+                  <Label>{option.label}</Label>
+                </Dropdown.Item>
+              ))}
+            </Dropdown.Menu>
+          </Dropdown.Popover>
+        </Dropdown>
       </header>
       <PerformanceGridV2
         label="Matriz de Desempenho"

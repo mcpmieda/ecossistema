@@ -7,10 +7,6 @@ import {
   type PerformanceAnalysisV3,
 } from './performance-analysis-v3';
 import {
-  performanceTermComparisonReadySchemaV4 as comparisonReady,
-  type PerformanceTermComparisonV4,
-} from './performance-term-comparison-v4';
-import {
   performanceCountSchemaV2 as count,
   performanceFailureSchemaV2,
   performanceIdSchemaV2 as id,
@@ -73,7 +69,6 @@ export const performanceDashboardRequestSchemaV5 = matrixRequest
     operation: z.literal('dashboard'),
     lens,
     offerId: id.nullable(),
-    referencePeriod: z.union([z.literal(1), z.literal(2)]).nullable(),
     /** The previous trimester's panel in the same read, for the arrows. */
     includePrevious: z.boolean().optional(),
   })
@@ -81,26 +76,12 @@ export const performanceDashboardRequestSchemaV5 = matrixRequest
   .superRefine((value, ctx) => {
     if (
       value.includePrevious === true &&
-      (value.lens === 'assessments' ||
-        value.referencePeriod !== null ||
-        (value.period !== 2 && value.period !== 3))
+      (value.lens === 'assessments' || (value.period !== 2 && value.period !== 3))
     ) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'previous trimester only for T2 or T3 without a comparison',
-      });
+      ctx.addIssue({ code: 'custom', message: 'previous trimester only for T2 or T3' });
     }
     if ((value.lens === 'assessments') !== (value.offerId !== null)) {
       ctx.addIssue({ code: 'custom', message: 'assessment lens requires one offer' });
-    }
-    if (
-      value.referencePeriod !== null &&
-      (value.lens === 'assessments' ||
-        value.period === 'annual' ||
-        value.period === 1 ||
-        value.referencePeriod >= value.period)
-    ) {
-      ctx.addIssue({ code: 'custom', message: 'invalid trimester comparison' });
     }
   });
 
@@ -158,14 +139,14 @@ const dashboardShape = {
   transportVersion: z.literal(5),
   operation: z.literal('dashboard'),
   state: z.literal('ready'),
-  view: z.union([analysisReady, comparisonReady]),
+  view: analysisReady,
   overview,
 };
 const dashboardCore = z.object(dashboardShape).strict();
 
 function checkDashboardV5(value: z.infer<typeof dashboardCore>, ctx: z.RefinementCtx) {
   const fail = (message: string) => ctx.addIssue({ code: 'custom', message });
-  const analysis = value.view.operation === 'analysis' ? value.view : value.view.analysis;
+  const analysis = value.view;
   const ids = analysis.matrix.rows
     .filter((row) => row.student.indicatorEligible)
     .map((row) => row.student.id);
@@ -223,12 +204,8 @@ function checkDashboardV5(value: z.infer<typeof dashboardCore>, ctx: z.Refinemen
     fail('inconsistent overview columns');
 }
 
-/** The previous trimester's panel: the same checks, never a comparison and never nested. */
-const previousDashboard = dashboardCore.superRefine((value, ctx) => {
-  checkDashboardV5(value, ctx);
-  if (value.view.operation !== 'analysis')
-    ctx.addIssue({ code: 'custom', message: 'previous panel is an analysis' });
-});
+/** The previous trimester's panel: the same checks, never nested. */
+const previousDashboard = dashboardCore.superRefine(checkDashboardV5);
 
 const ready = z
   .object({ ...dashboardShape, previous: previousDashboard.nullable().optional() })
@@ -247,13 +224,7 @@ export type PerformanceDashboardV5 = z.infer<typeof ready>;
 export type PerformanceDashboardResponseV5 = z.infer<typeof performanceDashboardResponseSchemaV5>;
 
 export function dashboardAnalysisV5(value: PerformanceDashboardV5): PerformanceAnalysisV3 {
-  return value.view.operation === 'analysis' ? value.view : value.view.analysis;
-}
-
-export function dashboardComparisonV5(
-  value: PerformanceDashboardV5,
-): PerformanceTermComparisonV4 | null {
-  return value.view.operation === 'term-comparison' ? value.view : null;
+  return value.view;
 }
 
 export function dashboardAnalysisRequestV3(request: PerformanceDashboardRequestV5) {
@@ -278,7 +249,6 @@ export function performanceDashboardMatchesV5(
   const parsed = performanceDashboardRequestSchemaV5.safeParse(request);
   if (!parsed.success) return false;
   const analysis = dashboardAnalysisV5(response);
-  const comparison = dashboardComparisonV5(response);
   const previous = response.previous ?? null;
   if (previous !== null) {
     const before = dashboardAnalysisV5(previous);
@@ -300,9 +270,6 @@ export function performanceDashboardMatchesV5(
     analysis.matrix.context.year === parsed.data.year &&
     analysis.matrix.classGroup.id === parsed.data.classId &&
     analysis.matrix.period === parsed.data.period &&
-    analysis.matrix.mode === parsed.data.mode &&
-    (parsed.data.referencePeriod === null
-      ? comparison === null
-      : comparison?.referencePeriod === parsed.data.referencePeriod)
+    analysis.matrix.mode === parsed.data.mode
   );
 }
