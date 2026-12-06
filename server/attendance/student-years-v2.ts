@@ -2,6 +2,7 @@ import {
   schoolCalendarDaysV1,
   schoolDaysOfV1,
 } from '../../shared/student-portal-contracts/school-calendar-v1';
+import { SCHOOL_TIME_ZONE_V1 } from '../../shared/school-time-zone-v1';
 import type { GradebookPostgresReadPortV1 } from '../gradebook/persistence/postgres/postgres-database-v1';
 import { portalFrequencyYearV2, type PortalFrequencyYearReadV2 } from './service-v2';
 
@@ -75,10 +76,10 @@ export async function readStudentYearsV2(
   const [origins, days, clock, calendar] = [
     await db.query<Row>(ORIGINS_V2, [students]),
     await db.query<Row>(DAYS_V2, [students]),
-    await db.query<Row>(
-      "SELECT (clock_timestamp() AT TIME ZONE 'America/Bahia')::date::text AS today",
-      [],
-    ),
+    // The school's today, in the school's own zone, as the Portal's reader takes it.
+    await db.query<Row>('SELECT (clock_timestamp() AT TIME ZONE $1)::date::text AS today', [
+      SCHOOL_TIME_ZONE_V1,
+    ]),
     await db.query<Row>(
       'SELECT days_json FROM student_portal.school_calendar_v1 WHERE academic_year=2026',
       [],
