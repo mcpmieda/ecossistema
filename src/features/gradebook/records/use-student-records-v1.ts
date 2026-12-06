@@ -66,6 +66,7 @@ export function useStudentRecordsV1(active: boolean) {
   const [waiting, setWaiting] = useState(0);
   const [failure, setFailure] = useState<StudentRecordsFailureV1 | null>(null);
   const reading = useRef<AbortController | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (year === null) return;
@@ -83,7 +84,7 @@ export function useStudentRecordsV1(active: boolean) {
       },
     );
     return () => controller.abort();
-  }, [year]);
+  }, [year, attempt]);
 
   const wanted = useMemo(() => {
     if (selected === null) return [];
@@ -149,6 +150,7 @@ export function useStudentRecordsV1(active: boolean) {
     waiting,
     total: wanted.length,
     failure,
-    retry: () => load(true),
+    // Without classes it was their reading that failed: that is what is read again.
+    retry: () => (classes?.length ? load(true) : setAttempt((count) => count + 1)),
   };
 }

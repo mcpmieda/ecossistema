@@ -238,15 +238,18 @@ function RestrictedExperience({ name }: Readonly<{ name?: string }>) {
   );
 }
 /** The person's last views are in place before any screen reads them. */
-function AccountViewsGateV1({ owner, children }: Readonly<{ owner: string; children: ReactNode }>) {
+function AccountViewsGateV1({
+  owner,
+  photos: seesPhotos,
+  children,
+}: Readonly<{ owner: string; photos: boolean; children: ReactNode }>) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let active = true;
     // The photos this browser keeps for the person are in place too: the first list opens with them.
-    const photos = Promise.race([
-      openPhotoStoreV1(owner),
-      new Promise((resolve) => setTimeout(resolve, 600)),
-    ]);
+    const photos = seesPhotos
+      ? Promise.race([openPhotoStoreV1(owner), new Promise((resolve) => setTimeout(resolve, 600))])
+      : undefined;
     void Promise.all([startAccountViewsV1(owner, OPENED_WITHOUT_ADDRESS_V1), photos]).finally(
       () => {
         moveRetiredReconciliationAddressV1();
@@ -256,7 +259,7 @@ function AccountViewsGateV1({ owner, children }: Readonly<{ owner: string; child
     return () => {
       active = false;
     };
-  }, [owner]);
+  }, [owner, seesPhotos]);
   return ready ? children : <SessionCheckExperience />;
 }
 function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
@@ -530,11 +533,19 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
 export function App() {
   const { identity, accessError, retry } = usePlatformIdentityV1();
   const authFailure = authFailureFromUrl();
-  const signedOut = identity?.authenticated === false;
-  // A session that ended without a sign-out here (expired, or ended elsewhere) erases them too.
+  // The areas that show student photos (PHOTO_VIEW_AREAS_V1 on the server).
+  const seesPhotos =
+    identity?.authenticated === true &&
+    Boolean(identity.capabilities?.includes('platform.snapshot.read')) &&
+    ['area.desempenho', 'area.painel-do-aluno', 'area.biblioteca'].some((area) =>
+      identity.capabilities?.includes(area as (typeof identity.capabilities)[number]),
+    );
+  // Whoever is not to see them erases what this browser kept: a session that ended without a
+  // sign-out here (expired, or ended elsewhere), and a person signed in without those areas.
+  const erasePhotos = identity !== null && !seesPhotos;
   useEffect(() => {
-    if (signedOut) void forgetPhotoStoreV1();
-  }, [signedOut]);
+    if (erasePhotos) void forgetPhotoStoreV1();
+  }, [erasePhotos]);
   if (accessError)
     return (
       <main className="platform-shell grid min-h-svh place-items-center p-4 sm:p-6">
@@ -564,6 +575,7 @@ export function App() {
     <LiveRefreshAutomaticV1Provider enabled={ADMIN_AUTOMATIC_READS_V1}>
       <AccountViewsGateV1
         owner={(identity.identityKey ?? 'current-session').split(':')[0] ?? 'current-session'}
+        photos={seesPhotos}
       >
         <PlatformCapabilitiesProviderV1 value={identity.capabilities}>
           <AdminShell

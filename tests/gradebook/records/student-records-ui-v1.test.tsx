@@ -128,3 +128,50 @@ it('opens on a class, filters by situation, keeps the batch and shows the sheet 
   fireEvent.click(within(list).getByRole('button', { name: /ALUNO SINTETICO TRES/u }));
   expect(screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO TRES' })).toBeTruthy();
 });
+
+it('lays the batch out apart from the screen, prints it once and clears it after the print', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      Response.json(String(url).endsWith('/student-records') ? RECORDS : CLASSES),
+    ),
+  );
+  const print = vi.fn();
+  vi.stubGlobal('print', print);
+  render(
+    <GradebookYearContext.Provider value={YEAR}>
+      <StudentRecordsPageV1 />
+    </GradebookYearContext.Provider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Imprimir lote · 3' }));
+  const paper = () => document.querySelector('body > .record-print');
+  expect(paper()?.querySelectorAll('.record-sheet')).toHaveLength(3);
+  // While the sheets are prepared nothing else is sent to the printer.
+  expect(screen.getByRole('button', { name: 'Imprimir ficha' }).hasAttribute('disabled')).toBe(
+    true,
+  );
+  await waitFor(() => expect(print).toHaveBeenCalledTimes(1), { timeout: 20_000 });
+  expect(document.documentElement.classList.contains('record-printing')).toBe(true);
+  fireEvent(window, new Event('afterprint'));
+  await waitFor(() => expect(paper()).toBeNull());
+  expect(document.documentElement.classList.contains('record-printing')).toBe(false);
+}, 30_000);
+
+it('reads the classes again when it was their reading that failed', async () => {
+  let failing = true;
+  const fetcher = vi.fn(async (url: string) => {
+    if (String(url).endsWith('/student-records')) return Response.json(RECORDS);
+    return failing ? new Response(null, { status: 503 }) : Response.json(CLASSES);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(
+    <GradebookYearContext.Provider value={YEAR}>
+      <StudentRecordsPageV1 />
+    </GradebookYearContext.Provider>,
+  );
+  const retry = await screen.findByRole('button', { name: 'Tentar de novo' });
+  failing = false;
+  fireEvent.click(retry);
+  expect(await screen.findByRole('button', { name: '6A' })).toBeTruthy();
+  await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
+});

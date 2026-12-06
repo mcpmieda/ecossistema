@@ -13,6 +13,7 @@ import { readStudentYearsV2, type StudentYearV2 } from '../../../attendance/stud
 import {
   transactionalDatabaseV1,
   type GradebookPostgresReadPortV1,
+  type GradebookPostgresTransactionalPortV1,
   type GradebookPostgresWritePortV1,
 } from '../../persistence/postgres/postgres-database-v1';
 
@@ -46,25 +47,42 @@ function addressV1(form: Row): string | null {
   );
 }
 
+/**
+ * A reading of its own, in its own transaction (the database port reads nowhere else): whatever
+ * goes wrong in it, the sheet still has the rest. A year the Conciliação never saw, or a database
+ * without the attendance, has its sheets with those lines blank.
+ */
+async function apartV1<T>(
+  database: GradebookPostgresTransactionalPortV1,
+  none: T,
+  read: (db: GradebookPostgresReadPortV1) => Promise<T>,
+): Promise<T> {
+  try {
+    return await database.transaction(async (db) => {
+      await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
+      return read(db);
+    });
+  } catch {
+    return none;
+  }
+}
+
 /** What the Smecel report last brought for the students of the class: the row the Conciliação
- * chose for each one. Read on its own, as the form below: a year the Conciliação never saw still
- * has its sheets, with these lines blank. */
+ * chose for each one, unless it is waiting for a review there. */
 async function readProfilesV1(
   db: GradebookPostgresReadPortV1,
   year: number,
   classId: number,
 ): Promise<Map<number, ProfileV1 & { readonly enrollment: string }>> {
-  const rows = await db
-    .query<Row>(
-      `SELECT a.id,o.birth_date::text AS birth_date,o.filiation1,o.enrollment_hash
+  const rows = await db.query<Row>(
+    `SELECT a.id,o.birth_date::text AS birth_date,o.filiation1,o.enrollment_hash
     FROM gradebook.vinculo v JOIN gradebook.aluno a ON a.id=v.aluno_id
     JOIN gradebook.student_report_profile_v1 p ON p.academic_year=a.ano AND p.student_uid=a.student_uid
     JOIN gradebook.student_source_observation_v1 o
       ON o.academic_year=p.academic_year AND o.id=p.observation_id
-    WHERE v.ano=$1 AND v.turma_id=$2`,
-      [year, classId],
-    )
-    .catch((): readonly Row[] => []);
+    WHERE v.ano=$1 AND v.turma_id=$2 AND NOT p.review_required`,
+    [year, classId],
+  );
   return new Map(
     rows.map((row) => {
       const birthDate = words(row.birth_date);
@@ -84,57 +102,51 @@ async function readProfilesV1(
 }
 
 /** The enrolment form's part (place of birth, second filiation, address), kept with the
- * attendance. Read on its own: without it the sheet still has the rest. */
+ * attendance. */
 async function readFormsV1(
-  database: GradebookPostgresReadPortV1,
+  db: GradebookPostgresReadPortV1,
   year: number,
   enrollments: readonly string[],
 ): Promise<Map<string, Row>> {
   if (!enrollments.length) return new Map();
-  try {
-    const rows = await database.query<Row>(
-      `SELECT enrollment_hash,profile_json FROM attendance.student_report_profile_v2
-      WHERE academic_year=$1 AND enrollment_hash IN (SELECT jsonb_array_elements_text($2::text::jsonb))`,
-      [year, JSON.stringify(enrollments)],
-    );
-    return new Map(
-      rows.flatMap((row) =>
-        row.profile_json !== null && typeof row.profile_json === 'object'
-          ? [[String(row.enrollment_hash), row.profile_json as Row] as const]
-          : [],
-      ),
-    );
-  } catch {
-    return new Map();
-  }
+  const rows = await db.query<Row>(
+    `SELECT enrollment_hash,profile_json FROM attendance.student_report_profile_v2
+    WHERE academic_year=$1 AND enrollment_hash IN (SELECT jsonb_array_elements_text($2::text::jsonb))`,
+    [year, JSON.stringify(enrollments)],
+  );
+  return new Map(
+    rows.flatMap((row) => {
+      // The database port gives a JSON column as text.
+      const form: unknown =
+        typeof row.profile_json === 'string' ? JSON.parse(row.profile_json) : row.profile_json;
+      return form !== null && typeof form === 'object'
+        ? [[String(row.enrollment_hash), form as Row] as const]
+        : [];
+    }),
+  );
 }
 
-/** The attendance of the year of the students of the class, as the Portal counts it (2026 only).
- * Read on its own: without it the sheet has no attendance block. */
+/** The attendance of the year of the students of the class, as the Portal counts it (2026 only). */
 async function readFrequencyV1(
-  database: GradebookPostgresReadPortV1,
+  db: GradebookPostgresReadPortV1,
   year: number,
   classId: number,
 ): Promise<Map<number, StudentYearV2>> {
   const years = new Map<number, StudentYearV2>();
   if (year !== 2026) return years;
-  try {
-    const students = await database.query<Row>(
-      `SELECT a.id,a.student_uid::text AS student_uid FROM gradebook.vinculo v
-      JOIN gradebook.aluno a ON a.id=v.aluno_id
-      WHERE v.ano=$1 AND v.turma_id=$2 AND a.student_uid IS NOT NULL`,
-      [year, classId],
-    );
-    const read = await readStudentYearsV2(
-      database,
-      students.map((row) => String(row.student_uid)),
-    );
-    for (const row of students) {
-      const found = read.get(String(row.student_uid));
-      if (found) years.set(Number(row.id), found);
-    }
-  } catch {
-    years.clear();
+  const students = await db.query<Row>(
+    `SELECT a.id,a.student_uid::text AS student_uid FROM gradebook.vinculo v
+    JOIN gradebook.aluno a ON a.id=v.aluno_id
+    WHERE v.ano=$1 AND v.turma_id=$2 AND a.student_uid IS NOT NULL`,
+    [year, classId],
+  );
+  const read = await readStudentYearsV2(
+    db,
+    students.map((row) => String(row.student_uid)),
+  );
+  for (const row of students) {
+    const found = read.get(String(row.student_uid));
+    if (found) years.set(Number(row.id), found);
   }
   return years;
 }
@@ -182,12 +194,18 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
         return { base, performance, projections };
       });
       if (typeof read === 'string') return fail(read);
-      const profiles = await readProfilesV1(database, year, classId);
-      const frequency = await readFrequencyV1(database, year, classId);
-      const forms = await readFormsV1(
-        database,
-        year,
-        [...profiles.values()].map((profile) => profile.enrollment),
+      const profiles = await apartV1(transactional, new Map(), (db) =>
+        readProfilesV1(db, year, classId),
+      );
+      const forms = await apartV1(transactional, new Map<string, Row>(), (db) =>
+        readFormsV1(
+          db,
+          year,
+          [...profiles.values()].map((profile) => profile.enrollment),
+        ),
+      );
+      const frequency = await apartV1(transactional, new Map<number, StudentYearV2>(), (db) =>
+        readFrequencyV1(db, year, classId),
       );
       const response: StudentRecordsResponseV1 = {
         contractVersion: 1,

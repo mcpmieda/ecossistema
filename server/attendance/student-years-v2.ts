@@ -23,7 +23,9 @@ const SAME_EVIDENCE_V2 = (alias: string) =>
    AND v.class_id=${alias}.class_id AND v.source_ids_json IS NOT DISTINCT FROM ${alias}.source_ids_json
    AND v.observation_ids_json IS NOT DISTINCT FROM ${alias}.observation_ids_json`;
 /** The marks and the lesson days of read_portal_frequency_v4 (attendance 0033), for several
- * students at once and without the Portal's session: the same rows, each with its student. */
+ * students at once and without the Portal's session: the same rows, each with its student. The
+ * latest reading of a day is chosen for each student, as the Portal chooses it for the one it
+ * reads: a record of the diary that once was another student's never hides this one's day. */
 const ORIGINS_V2 = `WITH r AS MATERIALIZED (
   SELECT o.student_uid AS owner,o.id,o.date,o.slot,o.shift,o.mark,c.id AS cid,b.source_class_label,b.id AS bid,
     b.observed_at,b.received_at,cs.last_batch_id,cs.last_observed_at,cs.last_received_at,
@@ -46,13 +48,13 @@ const ORIGINS_V2 = `WITH r AS MATERIALIZED (
  GROUP BY r.owner,r.id,r.date,r.slot,r.shift,r.mark,r.cid,r.source_class_label
  ORDER BY r.date,r.shift,r.slot,r.source_class_label`;
 const DAYS_V2 = `WITH latest AS MATERIALIZED (
-  SELECT DISTINCT ON(b.class_id,c.record_key,c.date) c.date,b.shift,c.slots_json,c.complete,c.pending_json,
+  SELECT DISTINCT ON(s.student_uid,b.class_id,c.record_key,c.date) c.date,b.shift,c.slots_json,c.complete,c.pending_json,
     b.academic_year,s.student_uid,b.class_id,s.source_ids_json,s.observation_ids_json
   FROM attendance.coverage_v2 c JOIN attendance.batch_v2 b ON b.id=c.batch_id
   JOIN attendance.source_row_v2 s ON s.batch_id=c.batch_id AND s.record_key=c.record_key
   WHERE b.academic_year=2026 AND s.student_uid IN ${STUDENTS_V2}
     AND c.date>=DATE '2026-01-01' AND c.date<DATE '2027-01-01'
-  ORDER BY b.class_id,c.record_key,c.date,b.received_at DESC,b.id DESC),
+  ORDER BY s.student_uid,b.class_id,c.record_key,c.date,b.received_at DESC,b.id DESC),
  k AS MATERIALIZED (SELECT DISTINCT academic_year,student_uid,class_id,source_ids_json,observation_ids_json FROM latest),
  v AS MATERIALIZED (SELECT k.*,${EVIDENCE_V2} AS ok FROM k)
  SELECT l.student_uid::text AS owner,l.date::text AS date,l.shift,l.slots_json,l.complete,l.pending_json
@@ -82,10 +84,17 @@ export async function readStudentYearsV2(
       [],
     ),
   ];
-  const marked = calendar[0]?.days_json;
-  // The school's calendar marked in the ADM: only its school days count, as in the Portal.
+  // The school's calendar marked in the ADM: only its school days count, as in the Portal. The
+  // database port gives a JSON column as text.
+  const marked: unknown = calendar[0]?.days_json;
   const schoolDays =
-    marked == null ? undefined : new Set(schoolDaysOfV1(schoolCalendarDaysV1.parse(marked)));
+    marked == null
+      ? undefined
+      : new Set(
+          schoolDaysOfV1(
+            schoolCalendarDaysV1.parse(typeof marked === 'string' ? JSON.parse(marked) : marked),
+          ),
+        );
   const ofStudent = (rows: readonly Row[], uid: string) =>
     rows.filter((row) => row.owner === uid).map(({ owner: _owner, ...row }) => row);
   for (const uid of studentUids) {

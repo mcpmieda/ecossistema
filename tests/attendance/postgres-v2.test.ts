@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import postgres from 'postgres';
 import { beforeAll, beforeEach, afterAll, describe, it, expect } from 'vitest';
@@ -31,6 +32,7 @@ import {
 } from './synthetic-fixture-v2';
 import { recordFrequencyFailureV2 } from '../../server/attendance/failure-log-v2';
 import { readStudentYearsV2 } from '../../server/attendance/student-years-v2';
+import { createStudentRecordsV1 } from '../../server/gradebook/application/records/student-records-v1';
 import { frequencyContentHashV2 } from '../../shared/attendance-contracts/frequency-v2';
 const uid = '10000000-0000-4000-8000-000000000001';
 const admin: FrequencyActorV2 = {
@@ -2049,30 +2051,74 @@ describe('frequency V2 private PostgreSQL service', () => {
       actor,
     );
     expect(await summary()).toMatchObject({ coverage: 'reliable', denominator: 6, absences: 1 });
-    // The Ficha reads the year of several students at once and counts it as the Portal does.
-    const [portal] = (
-      await pg.query<{ read: PortalFrequencyYearReadV2 }>(
-        `SELECT attendance.read_portal_frequency_v4($1::uuid,$1::uuid,'2026-01','2026-12') AS read`,
-        [uid],
-      )
-    ).rows;
-    const year = portalFrequencyYearV2(portal!.read);
-    expect(year.year).toEqual({ lessons: 6, absences: 1 });
+    // The Ficha reads the year of several students at once and counts it as the Portal does:
+    // with the school's calendar, which the database port hands over as text. It reads as the
+    // ADM's runtime role, inside a transaction, as its route does.
     await pg.exec(
-      'CREATE TABLE IF NOT EXISTS student_portal.school_calendar_v1(academic_year smallint PRIMARY KEY,days_json jsonb)',
+      `CREATE TABLE student_portal.school_calendar_v1(academic_year smallint PRIMARY KEY,days_json jsonb);
+       ALTER TABLE student_portal.school_calendar_v1 ENABLE ROW LEVEL SECURITY;
+       REVOKE ALL ON student_portal.school_calendar_v1 FROM gradebook_app;`,
     );
-    const other = '10000000-0000-4000-8000-0000000000ff';
-    const years = await readStudentYearsV2(database, [other, uid]);
-    expect([...years.keys()]).toEqual([uid]);
-    expect(years.get(uid)).toEqual({
-      ...year.year,
-      months: Array.from(
-        { length: 12 },
-        (_, index) =>
-          year.months.find((month) => Number(month.month.slice(5)) === index + 1)?.absences ?? null,
-      ),
-    });
-    expect(years.get(uid)!.months[0]).toBe(1);
+    const second = '10000000-0000-4000-8000-000000000002';
+    const unknown = '10000000-0000-4000-8000-0000000000ff';
+    const years = (students: readonly string[]) =>
+      database.transaction((db) => readStudentYearsV2(db, students));
+    const sheets = async () => {
+      const read = await createStudentRecordsV1(database).execute({
+        contractVersion: 1,
+        year: 2026,
+        classId: 101,
+      });
+      if (read.state !== 'ready') throw new Error(`records-${read.state}`);
+      return read.students.map((student) => student.frequency);
+    };
+    const asPortal = async (student: string, schoolDays?: ReadonlySet<string>) => {
+      const [row] = (
+        await pg.query<{ read: PortalFrequencyYearReadV2 }>(
+          `SELECT attendance.read_portal_frequency_v4($1::uuid,$1::uuid,'2026-01','2026-12') AS read`,
+          [student],
+        )
+      ).rows;
+      const year = portalFrequencyYearV2(row!.read, schoolDays);
+      return year.year
+        ? {
+            ...year.year,
+            months: Array.from(
+              { length: 12 },
+              (_, index) =>
+                year.months.find((month) => Number(month.month.slice(5)) === index + 1)?.absences ??
+                null,
+            ),
+          }
+        : undefined;
+    };
+    // Before the migration the ADM cannot read the calendar: the sheets come without attendance.
+    await expect(years([uid])).rejects.toThrow();
+    expect(await sheets()).toEqual([null, null]);
+    await pg.exec(
+      readFileSync('migrations/attendance/0035_school_calendar_read_for_records_v2.sql', 'utf8'),
+    );
+    // No calendar marked yet: the diary as it is, each student with its own days.
+    const diary = await years([unknown, uid, second]);
+    expect(diary.get(uid)).toEqual({ lessons: 6, absences: 1, months: expect.any(Array) });
+    expect(diary.get(uid)).toEqual(await asPortal(uid));
+    expect(diary.get(second)).toEqual(await asPortal(second));
+    expect(diary.has(unknown)).toBe(false);
+    // The Ficha of the class brings each student's year, through the route's own reading.
+    expect(await sheets()).toEqual([diary.get(uid), diary.get(second) ?? null]);
+    // The calendar marked in the ADM: only its school days count.
+    await pg.query('INSERT INTO student_portal.school_calendar_v1 VALUES(2026,$1::jsonb)', [
+      JSON.stringify([{ date: '2026-01-05', kind: 'letivo' }]),
+    ]);
+    const marked = await years([uid, second]);
+    expect(marked.get(uid)).toEqual(await asPortal(uid, new Set(['2026-01-05'])));
+    expect(marked.get(uid)?.months[0]).toBe(1);
+    await pg.query('UPDATE student_portal.school_calendar_v1 SET days_json=$1::jsonb', [
+      JSON.stringify([{ date: '2026-01-06', kind: 'letivo' }]),
+    ]);
+    // The only day with lessons is not a school day of the calendar: no year to print.
+    expect((await years([uid])).has(uid)).toBe(false);
+    await pg.exec('DROP TABLE student_portal.school_calendar_v1');
     const empty = await pg.query(
       "SELECT 1 FROM attendance.coverage_v2 WHERE slots_json='[]'::jsonb",
     );

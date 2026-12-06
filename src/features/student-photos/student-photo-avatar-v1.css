@@ -2,7 +2,8 @@
 .student-photo-avatar[data-photo] {
   background-color: var(--surface-secondary);
 }
-@media (prefers-reduced-motion: no-preference) {
+/* On paper nothing fades in: a sheet laid out before its photo arrived prints it whole. */
+@media screen and (prefers-reduced-motion: no-preference) {
   .student-photo-avatar[data-arrived] > * {
     animation: student-photo-arrive 180ms ease-out;
   }
