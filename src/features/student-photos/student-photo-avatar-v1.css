@@ -1,0 +1,14 @@
+/* A photo, or the wait for one, sits on a neutral circle. */
+.student-photo-avatar[data-photo] {
+  background-color: var(--surface-secondary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .student-photo-avatar[data-arrived] > * {
+    animation: student-photo-arrive 180ms ease-out;
+  }
+}
+@keyframes student-photo-arrive {
+  from {
+    opacity: 0;
+  }
+}

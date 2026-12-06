@@ -5,6 +5,7 @@ import {
   clearPhotoMemoryV1,
   primePhotoMemoryV1,
 } from '../../src/features/student-photos/photo-memory-v1';
+import { openPhotoStoreV1 } from '../../src/features/student-photos/photo-store-v1';
 import { PHOTO_CHANGED_EVENT_V1 } from '../../src/features/student-photos/catalog-client-v1';
 import { studentAvatarPhotoV1 } from '../../src/features/student-portal-admin/shared/student-avatar-v1';
 import {
@@ -279,4 +280,88 @@ it('releases every image when the page is left and revalidates what is on screen
   expect(revoked).toHaveBeenCalledWith('blob:synthetic-2');
   await settle();
   expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+/** The browser's kept responses, by store name. */
+function keptPhotos() {
+  const stores = new Map<string, Map<string, Response>>();
+  vi.stubGlobal('caches', {
+    keys: async () => [...stores.keys()],
+    delete: async (name: string) => stores.delete(name),
+    open: async (name: string) => {
+      const items = stores.get(name) ?? new Map<string, Response>();
+      stores.set(name, items);
+      return {
+        matchAll: async () => [...items.values()].map((response) => response.clone()),
+        put: async (url: string, response: Response) => void items.set(url, response),
+      };
+    },
+  });
+  return stores;
+}
+const known = (init?: RequestInit) =>
+  (JSON.parse(String(init?.body)) as { known?: (string | null)[] }).known;
+
+it('shows a kept photo with its row on the next visit and only asks whether it is still the current one', async () => {
+  const stores = keptPhotos();
+  const fetcher = vi.fn(async (_url: string, init?: RequestInit) =>
+    together(asked(init).map((n) => (n === 2 ? null : webp()))),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  const list = () => (
+    <>
+      <LinkedStudentPhotoAvatarV1 subject={subject(1)} />
+      <LinkedStudentPhotoAvatarV1 subject={subject(2)} />
+    </>
+  );
+  await openPhotoStoreV1('person-a');
+  const first = render(list());
+  // Not known yet: neither a photo nor the colored circle.
+  expect(first.container.querySelectorAll('[data-slot="avatar-fallback"]')).toHaveLength(0);
+  await waitFor(() => expect(stores.get('student-photos-v1:person-a')?.size).toBe(2));
+  expect(images(first)).toHaveLength(1);
+  expect(known(fetcher.mock.calls[0]?.[1])).toBeUndefined();
+  first.unmount();
+
+  // Another visit: the page starts with nothing in memory.
+  clearPhotoMemoryV1();
+  fetcher.mockImplementation(async (_url: string, init?: RequestInit) =>
+    together(asked(init).map((n) => (n === 2 ? null : 'unchanged'))),
+  );
+  await openPhotoStoreV1('person-a');
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  const second = render(list());
+  expect(images(second)).toHaveLength(1);
+  expect(second.container.querySelectorAll('[data-slot="avatar-fallback"]')).toHaveLength(1);
+  const shown = images(second)[0];
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+  await settle();
+  const sent = fetcher.mock.calls[1]?.[1];
+  expect(known(sent)?.[asked(sent).indexOf(1)]).toMatch(/^[0-9a-f]{64}$/u);
+  expect(known(sent)?.[asked(sent).indexOf(2)]).toBeNull();
+  expect(images(second)).toEqual([shown]);
+  // The kept image was shown as it is: one download in the first visit, none in the second.
+  expect(created).toHaveBeenCalledTimes(2);
+});
+
+it('erases what was kept when access is refused or another person signs in', async () => {
+  const stores = keptPhotos();
+  const fetcher = vi.fn(async (_url: string, init?: RequestInit) =>
+    together(asked(init).map(webp)),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  await openPhotoStoreV1('person-a');
+  const view = render(<LinkedStudentPhotoAvatarV1 subject={subject(1)} />);
+  await waitFor(() => expect(stores.get('student-photos-v1:person-a')?.size).toBe(1));
+  view.unmount();
+  await openPhotoStoreV1('person-b');
+  expect([...stores.keys()]).toEqual(['student-photos-v1:person-b']);
+
+  const other = render(<LinkedStudentPhotoAvatarV1 subject={subject(2)} />);
+  await waitFor(() => expect(stores.get('student-photos-v1:person-b')?.size).toBe(1));
+  fetcher.mockImplementation(async () => new Response(null, { status: 403 }));
+  const refused = render(<LinkedStudentPhotoAvatarV1 subject={subject(3)} />);
+  await waitFor(() => expect(stores.size).toBe(0));
+  expect(images(other)).toHaveLength(0);
+  expect(images(refused)).toHaveLength(0);
 });

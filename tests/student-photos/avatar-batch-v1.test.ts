@@ -37,9 +37,15 @@ const signal = () => new AbortController().signal;
 
 describe('transport of several avatars', () => {
   it('returns each entry in order, with absence and unavailability kept apart', () => {
-    const items: PhotoAvatarBatchItemV1[] = [bytes(1), null, 'unavailable', bytes(2, 131072)];
+    const items: PhotoAvatarBatchItemV1[] = [
+      bytes(1),
+      null,
+      'unavailable',
+      bytes(2, 131072),
+      'unchanged',
+    ];
     const encoded = encodePhotoAvatarBatchV1(items);
-    expect(decodePhotoAvatarBatchV1(encoded.buffer as ArrayBuffer, 4)).toEqual(items);
+    expect(decodePhotoAvatarBatchV1(encoded.buffer as ArrayBuffer, 5)).toEqual(items);
   });
 
   it('rejects another count, truncation, padding, an oversized image and a foreign format', () => {
@@ -105,6 +111,16 @@ describe('transport of several avatars', () => {
       photoAvatarBatchRequestV1.safeParse({ version: 1, subjects: [subject(1)], extra: true })
         .success,
     ).toBe(false);
+    // The images the browser already holds: one per student, a SHA-256 or nothing.
+    const known = (value: unknown[]) =>
+      photoAvatarBatchRequestV1.safeParse({
+        version: 1,
+        subjects: [subject(1), subject(2)],
+        known: value,
+      }).success;
+    expect(known(['a'.repeat(64), null])).toBe(true);
+    expect(known(['a'.repeat(64)])).toBe(false);
+    expect(known(['A'.repeat(64), null])).toBe(false);
   });
 });
 
@@ -144,6 +160,33 @@ describe('joint avatar read', () => {
       asset(11).itemId,
       asset(14, 'portrait').itemId,
     ]);
+  });
+
+  it('does not read from Storage the image the browser already holds, nor check twice when no image leaves', async () => {
+    const families = [
+      { uid: uid(1), asset: asset(11) },
+      { uid: uid(2), asset: asset(12) },
+      { uid: uid(3), asset: null },
+    ];
+    const held = ports(families);
+    expect(
+      await readAvatarBatchV1([1, 2, 3].map(subject), held.value, signal(), [
+        asset(11).sha256,
+        asset(12).sha256,
+        null,
+      ]),
+    ).toEqual(['unchanged', 'unchanged', null]);
+    expect(held.trace).toEqual(['authorize', 'families']);
+    // Another image than the current one is answered with the current one, checked as any read.
+    const replaced = ports(families);
+    expect(
+      await readAvatarBatchV1([1, 2, 3].map(subject), replaced.value, signal(), [
+        asset(11).sha256,
+        asset(99).sha256,
+        asset(13).sha256,
+      ]),
+    ).toEqual(['unchanged', bytes(12), null]);
+    expect(replaced.trace).toEqual(['authorize', 'families', 'read', 'authorize', 'families']);
   });
 
   it('returns nothing readable for a student whose reference or photo changed during the read', async () => {

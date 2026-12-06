@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Alert,
   Avatar,
@@ -36,6 +36,7 @@ import {
 import { LiveRefreshAutomaticV1Provider } from './shared/live-data/live-refresh-scope-v1';
 import { DraftUpdatesNoticeV1 } from './shared/forms/draft-navigation-v1';
 import { rememberAddressV1, startAccountViewsV1 } from './shared/ui/session-view-v1';
+import { forgetPhotoStoreV1, openPhotoStoreV1 } from './features/student-photos/photo-store-v1';
 import { PlatformCapabilitiesProviderV1 } from './platform/capabilities-context-v1';
 
 /** No automatic refresh (it made screens blink): the readers of the screens read again only when
@@ -203,6 +204,12 @@ function AuthErrorExperience({ correlationId }: Readonly<AuthFailure>) {
     </main>
   );
 }
+/** Signing out erases the student photos this browser kept, before the page leaves. */
+function signOutV1(event: FormEvent<HTMLFormElement>) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  void forgetPhotoStoreV1().finally(() => form.submit());
+}
 function RestrictedExperience({ name }: Readonly<{ name?: string }>) {
   return (
     <main className="platform-shell grid min-h-svh place-items-center p-4">
@@ -220,7 +227,7 @@ function RestrictedExperience({ name }: Readonly<{ name?: string }>) {
             </Alert.Description>
           </Alert.Content>
         </Alert>
-        <form method="post" action="/auth/logout" className="mt-6">
+        <form method="post" action="/auth/logout" className="mt-6" onSubmit={signOutV1}>
           <Button variant="outline" type="submit">
             <LogOut />
             Sair
@@ -235,7 +242,12 @@ function AccountViewsGateV1({ owner, children }: Readonly<{ owner: string; child
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let active = true;
-    void startAccountViewsV1(owner, OPENED_WITHOUT_ADDRESS_V1).finally(() => {
+    // The photos this browser keeps for the person are in place too: the first list opens with them.
+    const photos = Promise.race([
+      openPhotoStoreV1(owner),
+      new Promise((resolve) => setTimeout(resolve, 600)),
+    ]);
+    void Promise.all([startAccountViewsV1(owner, OPENED_WITHOUT_ADDRESS_V1), photos]).finally(() => {
       moveRetiredReconciliationAddressV1();
       if (active) setReady(true);
     });
@@ -434,7 +446,13 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
           </a>
         </div>
         <div className="shell-tools">
-          <form ref={logoutFormRef} method="post" action="/auth/logout" className="hidden" />
+          <form
+            ref={logoutFormRef}
+            method="post"
+            action="/auth/logout"
+            className="hidden"
+            onSubmit={signOutV1}
+          />
           {profileMenu}
         </div>
       </Surface>
@@ -510,6 +528,11 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
 export function App() {
   const { identity, accessError, retry } = usePlatformIdentityV1();
   const authFailure = authFailureFromUrl();
+  const signedOut = identity?.authenticated === false;
+  // A session that ended without a sign-out here (expired, or ended elsewhere) erases them too.
+  useEffect(() => {
+    if (signedOut) void forgetPhotoStoreV1();
+  }, [signedOut]);
   if (accessError)
     return (
       <main className="platform-shell grid min-h-svh place-items-center p-4 sm:p-6">

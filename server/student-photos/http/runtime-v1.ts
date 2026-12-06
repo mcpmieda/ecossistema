@@ -173,6 +173,7 @@ async function serveAvatarBatchV1(
       },
     },
     request.signal,
+    batch.known,
   );
   try {
     const body = encodePhotoAvatarBatchV1(images);

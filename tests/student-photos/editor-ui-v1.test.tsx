@@ -209,7 +209,7 @@ it('uses the Portal gradient fallback without an overriding solid color', () => 
   expect(circle.style.backgroundColor).toBe('');
   expect(fallback?.style.backgroundColor).toBe('');
 });
-it('paints an image over its fallback at once, then an actual error, then a new source without a conditional assertion', async () => {
+it('paints an image at once with no colored circle under it, then an actual error, then a new source without a conditional assertion', async () => {
   const preloaders: HTMLImageElement[] = [];
   vi.stubGlobal(
     'Image',
@@ -232,7 +232,7 @@ it('paints an image over its fallback at once, then an actual error, then a new 
   expect(preloaders).toHaveLength(0);
   expect(view.container.querySelector('img')?.style.objectFit).toBe('cover');
   const circle = screen.getByRole('img', { name: 'Foto do aluno' });
-  expect(circle.querySelector('[data-slot="avatar-fallback"]')).not.toBeNull();
+  expect(circle.querySelector('[data-slot="avatar-fallback"]')).toBeNull();
   fireEvent.error(view.container.querySelector('img')!);
   await waitFor(() => expect(view.container.querySelector('img')).toBeNull());
   const fallback = circle.querySelector<HTMLElement>('[aria-hidden="true"]');
