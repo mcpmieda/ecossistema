@@ -127,7 +127,7 @@ student_records_1608:
     letterhead: configurable-in-settings (admin-preferences/0002, kept in database, not in repository)
     letterhead_migration_applied: true
     letterhead_migration_version: 20261206171115
-    adds: [assessment-regime, school-days, absences-by-subject, physical-education-totals]
+    adds: [assessment-regime, school-days, absences-by-subject]
     absences_by_subject_from: class-current-timetable-for-the-whole-year (BN-DEC-058)
     migration: admin-preferences/0002_school_letterhead_v1.sql
     performance_grid: year-result-in-status-chip, result-column-removed, grades-with-decimal, classes-in-sticky-bar-on-phone

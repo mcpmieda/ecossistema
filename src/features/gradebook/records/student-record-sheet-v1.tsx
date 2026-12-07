@@ -52,10 +52,8 @@ const subjectLabelV1 = (subject: string) =>
       /(^|[\s.])(\p{L})/gu,
       (_, before: string, letter: string) => before + letter.toLocaleUpperCase('pt-BR'),
     );
-const percentV1 = (year: { lessons: number | null; absences: number | null } | null | undefined) =>
-  year?.lessons && year.absences !== null
-    ? PERCENT_V1.format(1 - year.absences / year.lessons)
-    : null;
+const percentV1 = (year: { lessons: number; absences: number } | null | undefined) =>
+  year?.lessons ? PERCENT_V1.format(1 - year.absences / year.lessons) : null;
 
 /** The heading of a table with a column for each component: its title in the corner and the
  * components' names standing over their columns. */
@@ -153,7 +151,6 @@ export function StudentRecordSheetV1({ sheet }: Readonly<{ sheet: StudentSheetV1
   const bySubject = new Map(frequency?.subjects.map((item) => [item.subject, item]));
   const absencesOf = (component: CouncilComponentV3) =>
     bySubject.get(officialSubjectV1(component.subject));
-  const sport = frequency?.subjects.find((item) => /F[IÍ]SICA/iu.test(item.subject));
   const points = (milli: number) => POINTS_V1.format(milli / 1000);
   const letterhead = useSchoolLetterheadV1();
   return (
@@ -311,8 +308,6 @@ export function StudentRecordSheetV1({ sheet }: Readonly<{ sheet: StudentSheetV1
             <Figure label="Aulas dadas no ano" value={frequency?.lessons} />
             <Figure label="Faltas no ano" value={frequency?.absences} />
             <Figure label="Presença" value={percentV1(frequency)} />
-            <Figure label="Aulas de Educação Física" value={sport?.lessons} />
-            <Figure label="Presença em Educação Física" value={percentV1(sport)} />
           </dl>
         </div>
 

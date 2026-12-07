@@ -893,3 +893,11 @@ Ficam na árvore os documentos canônicos listados no README do Banco, os runboo
 **Decisão.** Na Ficha, a matéria de cada falta é a do horário atual da turma (a última grade lida pelo Coletor), em todos os meses do ano, inclusive os anteriores à primeira leitura do horário (em 2026, 23/10). A Ficha não acompanha os horários que a turma teve antes: uma mudança de horário passa a valer para o ano todo.
 
 **Consequências.** `readStudentYearsV2` lê só a última versão de `attendance.schedule_version_v2` da turma. O risco foi informado ao responsável antes da decisão: onde o horário mudou ao longo do ano, a falta de um mês anterior pode sair numa matéria que não era a daquele dia (desde 23/10, uma das 15 turmas teve o horário alterado); o total do mês e do ano não muda. O mês continua só com o total quando uma falta cai em aula que a grade não nomeia ou em dia de aula em outra turma. As aulas e a presença de Educação Física passam a sair quando toda aula do ano tem matéria na grade atual. O Portal do Aluno não muda: lá a regra da `attendance/0020` continua. Sem mudança de contrato nem de banco.
+
+## BN-DEC-059 - Ficha sem aulas e presença de Educação Física
+
+**Data:** 2026-12-06. **Origem:** decisão do responsável na conversa de 06/12/2026, ao saber que os dois números continuavam em branco (as aulas de sábado letivo não têm matéria no horário): "remova essas aulas de educação física específicas da ficha e essa presença em educação física. Não vão entrar nessa nova ficha". Substitui, na BN-DEC-056, os totais de Educação Física ao lado da frequência.
+
+**Decisão.** A Ficha deixa de mostrar "Aulas de Educação Física" e "Presença em Educação Física". A coluna de Educação Física no quadro de frequência continua, com as faltas de cada mês e do ano. O total de faltas de cada matéria no ano sai quando todos os meses saem por matéria.
+
+**Consequências.** Contrato `student-records-v1` alterado no próprio PR (BN-DEC-051): em `frequency.subjects`, `year` (aulas e faltas do ano) dá lugar a `absences` (faltas do ano); a contagem de aulas por matéria deixa de existir no servidor.
