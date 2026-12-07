@@ -406,11 +406,8 @@ fieldset:where(
    Going down the queue, the next card rises from the pile at the right to the top, over the one
    that was there, and that pile shows at once the card under it; the card that was on top goes
    onto the pile at the left, and lands there face down. Going up, the other way. Each place of
-   the pile has its own name, so no more cards are ever seen than the pile has. */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-}
+   the pile has its own name, so no more cards are ever seen than the pile has. The rest of the
+   page changes at once (styles.css). */
 
 :root[data-council-step='previous'] {
   --council-step: -1;

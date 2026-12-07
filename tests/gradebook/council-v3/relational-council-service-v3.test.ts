@@ -973,7 +973,26 @@ describe('student records (Ficha)', () => {
       components: [{ offerId: 10, subject: 'MATEMATICA', result: 'approved-direct' }],
     });
     expect(approved!.components[0]!.annual).toMatchObject({ state: 'complete' });
-    expect(transferred!.situation).toBe('TRANSFERIDO');
+    expect(approved!.enrollment).toBeNull();
+    // A transfer is the situation itself, with no line under it.
+    expect(transferred).toMatchObject({ situation: 'TRANSFERIDO', enrollment: null });
+  });
+
+  it('puts the class a student was in, or a special student, under the situation', async () => {
+    await pg.exec(`UPDATE gradebook.vinculo SET situacao=7,turma_relacionada_id=11 WHERE aluno_id=1;
+      UPDATE gradebook.vinculo SET situacao=1 WHERE aluno_id=2;`);
+    try {
+      const response = await records(10);
+      if (response.state !== 'ready') throw new Error('records-unavailable');
+      expect(response.students.map((student) => student.enrollment)).toEqual([
+        'Estava no 6B',
+        'Especial',
+        null,
+      ]);
+    } finally {
+      await pg.exec(`UPDATE gradebook.vinculo SET situacao=NULL,turma_relacionada_id=NULL
+        WHERE aluno_id IN (1,2)`);
+    }
   });
 
   it('prints what the Smecel report brought, except for a profile waiting for a review', async () => {

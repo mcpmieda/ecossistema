@@ -43,6 +43,14 @@ const words = (value: unknown): string | null =>
 const joined = (parts: readonly (string | null)[], separator: string): string | null =>
   parts.filter(Boolean).join(separator).slice(0, 500).trim() || null;
 
+/** The line under the situation: where the student was ("ESTAVA NO 6B" reads "Estava no 6B") or
+ * a special student, who passes without the grades deciding it. */
+function enrollmentV1(status: number | null, label: string): string | null {
+  if (status === 1) return 'Especial';
+  // The database keeps the class of a move (vinculo_situacao_turma_relacionada_ck).
+  return status === 7 ? label.replace(/^ESTAVA NO /u, 'Estava no ') : null;
+}
+
 /** The address in one line, as the enrolment form holds it. */
 function addressV1(form: Row): string | null {
   const cep = words(form.cep);
@@ -185,65 +193,74 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
       const transactional = transactionalDatabaseV1(database);
       if (!transactional) return fail('unavailable');
       const { year, classId } = parsed.data;
-      const read = await transactional.transaction(async (db) => {
-        await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
-        const base = (
-          await db.query<Row>('SELECT id,codigo,nome FROM gradebook.turma WHERE ano=$1 AND id=$2', [
-            year,
-            classId,
-          ])
-        )[0];
-        if (!base) return 'not-found' as const;
-        const projections = new Map<number, readonly PerformanceProjectionV2[]>();
-        const performance = await readRelationalPerformanceV2(
-          db,
-          {
-            transportVersion: 2,
-            operation: 'matrix',
-            year,
-            classId,
-            period: 'annual',
-            mode: 'regular',
-            statuses: [...ALL_STATUSES],
-          },
-          {
-            collect: (value) => {
-              for (const [studentId, items] of value) projections.set(studentId, items);
+      // Three readings at once, each in its own transaction: the grades; the Smecel report and the
+      // enrolment form it points to; the terms' dates and the attendance that uses them.
+      const [read, [profiles, forms], frequency] = await Promise.all([
+        transactional.transaction(async (db) => {
+          await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
+          const base = (
+            await db.query<Row>(
+              'SELECT id,codigo,nome FROM gradebook.turma WHERE ano=$1 AND id=$2',
+              [year, classId],
+            )
+          )[0];
+          if (!base) return 'not-found' as const;
+          const projections = new Map<number, readonly PerformanceProjectionV2[]>();
+          const performance = await readRelationalPerformanceV2(
+            db,
+            {
+              transportVersion: 2,
+              operation: 'matrix',
+              year,
+              classId,
+              period: 'annual',
+              mode: 'regular',
+              statuses: [...ALL_STATUSES],
             },
-          },
-        );
-        if (performance.state !== 'ready')
-          return performance.state === 'scope-too-large'
-            ? ('scope-too-large' as const)
-            : ('unavailable' as const);
-        if (performance.operation !== 'matrix') return 'unavailable' as const;
-        return { base, performance, projections };
-      });
+            {
+              collect: (value) => {
+                for (const [studentId, items] of value) projections.set(studentId, items);
+              },
+            },
+          );
+          if (performance.state !== 'ready')
+            return performance.state === 'scope-too-large'
+              ? ('scope-too-large' as const)
+              : ('unavailable' as const);
+          if (performance.operation !== 'matrix') return 'unavailable' as const;
+          return { base, performance, projections };
+        }),
+        (async () => {
+          const known = await apartV1(
+            transactional,
+            'profiles',
+            new Map<number, ProfileV1 & { readonly enrollment: string }>(),
+            (db) => readProfilesV1(db, year, classId),
+          );
+          const filled = await apartV1(transactional, 'forms', new Map<string, Row>(), (db) =>
+            readFormsV1(
+              db,
+              year,
+              [...known.values()].map((profile) => profile.enrollment),
+            ),
+          );
+          return [known, filled] as const;
+        })(),
+        (async () => {
+          // The terms' dates are the Portal's: read apart, so that without them (or without the
+          // leave to read them) the attendance still goes out, with the terms' absences blank.
+          const terms = await apartV1<TermRangesV2>(transactional, 'terms', [], (db) =>
+            year === 2026 ? readTermRangesV2(db) : Promise.resolve([]),
+          );
+          return apartV1<FrequencyV1>(
+            transactional,
+            'frequency',
+            { schoolDays: null, years: new Map() },
+            (db) => readFrequencyV1(db, year, classId, terms),
+          );
+        })(),
+      ]);
       if (typeof read === 'string') return fail(read);
-      const profiles = await apartV1(
-        transactional,
-        'profiles',
-        new Map<number, ProfileV1 & { readonly enrollment: string }>(),
-        (db) => readProfilesV1(db, year, classId),
-      );
-      const forms = await apartV1(transactional, 'forms', new Map<string, Row>(), (db) =>
-        readFormsV1(
-          db,
-          year,
-          [...profiles.values()].map((profile) => profile.enrollment),
-        ),
-      );
-      // The terms' dates are the Portal's: read apart, so that without them (or without the
-      // leave to read them) the attendance still goes out, with the terms' absences blank.
-      const terms = await apartV1<TermRangesV2>(transactional, 'terms', [], (db) =>
-        year === 2026 ? readTermRangesV2(db) : Promise.resolve([]),
-      );
-      const frequency = await apartV1<FrequencyV1>(
-        transactional,
-        'frequency',
-        { schoolDays: null, years: new Map() },
-        (db) => readFrequencyV1(db, year, classId, terms),
-      );
       const minimum = read.performance.context.minimumApprovalMilli;
       const response: StudentRecordsResponseV1 = {
         contractVersion: 1,
@@ -274,6 +291,7 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
               row.formalCouncilDecision?.label ??
               row.calculatedAnnual?.label ??
               row.student.statusLabel.toUpperCase(),
+            enrollment: enrollmentV1(row.student.status, row.student.statusLabel),
             components: councilComponentsV3(
               read.performance.offers,
               read.projections.get(row.student.id) ?? [],

@@ -59,8 +59,30 @@ async function requestClassesV1(year: number, signal: AbortSignal): Promise<Clas
   return classes;
 }
 
-/** The sheets of the class chosen, or of every class of the year, as they are read. */
-export function useStudentRecordsV1(active: boolean) {
+/** The sheets of a class read, made once for each reading: a class arriving later leaves the
+ * others' sheets the same objects, so their rows and sheet are not drawn again. */
+const SHEETS_V1 = new WeakMap<StudentRecordsReadyV1, StudentSheetV1[]>();
+function sheetsOfV1(item: StudentRecordsReadyV1): StudentSheetV1[] {
+  let sheets = SHEETS_V1.get(item);
+  if (!sheets) {
+    sheets = item.students.map((student) => ({
+      year: item.year,
+      classGroup: item.classGroup,
+      regime: item.regime,
+      schoolDays: item.schoolDays,
+      student,
+    }));
+    SHEETS_V1.set(item, sheets);
+  }
+  return sheets;
+}
+/** Classes a search reads at the same time, after the class on screen: two, so that with the
+ * server's three readings for each the database never has more than a few connections open. */
+const SEARCHING_TOGETHER_V1 = 2;
+
+/** The sheets of the class chosen, or of every class of the year, as they are read. With
+ * `everywhere` (a search), the other classes are read too, apart, and come in `others`. */
+export function useStudentRecordsV1(active: boolean, everywhere = false) {
   const year = useGradebookYear()?.year ?? null;
   const [classes, setClasses] = useState<readonly ClassV1[] | null>(null);
   const [selected, setSelected] = useState<number | 'all' | null>(null);
@@ -68,6 +90,11 @@ export function useStudentRecordsV1(active: boolean) {
   const [waiting, setWaiting] = useState(0);
   const [failure, setFailure] = useState<StudentRecordsFailureV1 | null>(null);
   const reading = useRef<AbortController | null>(null);
+  // What was read, for the search's reading to skip it without starting again at every class read.
+  const readRef = useRef(read);
+  useEffect(() => {
+    readRef.current = read;
+  }, [read]);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -129,21 +156,50 @@ export function useStudentRecordsV1(active: boolean) {
   }, [load]);
   useLiveRefreshV1(() => load(true), { domains: ['gradebook'], active });
 
-  const sheets = useMemo<StudentSheetV1[]>(
+  // A search reads the classes not read yet, once the class on screen is read and while the area
+  // is open, without stopping that class; what it read stays for the next search.
+  const [searching, setSearching] = useState(0);
+  const [missed, setMissed] = useState(0);
+  const others = useMemo(
     () =>
-      wanted.flatMap((id) => {
-        const item = read.get(id);
-        return item
-          ? item.students.map((student) => ({
-              year: item.year,
-              classGroup: item.classGroup,
-              regime: item.regime,
-              schoolDays: item.schoolDays,
-              student,
-            }))
-          : [];
-      }),
+      everywhere && year !== null
+        ? (classes ?? []).filter((item) => !wanted.includes(item.id)).map((item) => item.id)
+        : [],
+    [everywhere, year, classes, wanted],
+  );
+  const reads = active && waiting === 0;
+  useEffect(() => {
+    if (!reads || !others.length || year === null) return;
+    const controller = new AbortController();
+    const queue = others.filter((id) => !readRef.current.has(id));
+    setSearching(queue.length);
+    setMissed(0);
+    const next = async (): Promise<void> => {
+      const classId = queue.shift();
+      if (classId === undefined) return;
+      const response = await requestStudentRecordsV1(year, classId, controller.signal).catch(
+        () => ({ contractVersion: 1, state: 'unavailable' }) as const,
+      );
+      if (controller.signal.aborted) return;
+      if (response.state === 'ready') setRead((current) => new Map(current).set(classId, response));
+      else setMissed((count) => count + 1);
+      setSearching((count) => count - 1);
+      return next();
+    };
+    for (let index = 0; index < SEARCHING_TOGETHER_V1; index++) void next();
+    return () => {
+      controller.abort();
+      setSearching(0);
+    };
+  }, [reads, others, year]);
+
+  const sheets = useMemo<StudentSheetV1[]>(
+    () => wanted.flatMap((id) => (read.has(id) ? sheetsOfV1(read.get(id)!) : [])),
     [read, wanted],
+  );
+  const elsewhere = useMemo<StudentSheetV1[]>(
+    () => others.flatMap((id) => (read.has(id) ? sheetsOfV1(read.get(id)!) : [])),
+    [read, others],
   );
   return {
     year,
@@ -151,6 +207,11 @@ export function useStudentRecordsV1(active: boolean) {
     selected,
     select: setSelected,
     sheets,
+    /** The other classes' sheets read for a search. */
+    others: elsewhere,
+    /** Other classes still being read for a search, and those that could not be read. */
+    searching,
+    missed,
     /** Classes still being read, of `total`. */
     waiting,
     total: wanted.length,

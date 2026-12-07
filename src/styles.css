@@ -352,6 +352,13 @@ body {
   min-height: 2.75rem;
 }
 
+/* A view transition (the Conselho's cards, the Ficha's sheets) moves only what it names: the rest
+   of the page changes at once, never fading as a whole. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
 @keyframes route-reveal {
   from {
     opacity: 0;

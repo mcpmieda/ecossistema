@@ -44,6 +44,8 @@ Orientação explícita do responsável em 18/09/2026, 00:10 UTC, registrada na 
 - Não acrescente comentários explicativos, justificativas técnicas, notas sobre correções/implantações ou detalhes internos de cálculo às telas, salvo quando absolutamente necessários para compreender ou executar a tarefa com segurança. Não troque um comentário removido por outro texto, tooltip ou aviso não solicitado.
 - Mantenha apenas textos úteis à operação: rótulos, resultados, estados e mensagens indispensáveis. Preserve acessibilidade, avisos essenciais de erro, conflito, indisponibilidade, segurança, perda de dados e confirmações de ações críticas; não faça remoção indiscriminada dessas mensagens.
 - Registre razões técnicas, alterações de fórmula, evidências e histórico em issues, PRs e documentação, não como comentários permanentes na interface. Na revisão do diff, confira se cada novo texto visível é realmente necessário.
+- Alinhamento (orientação do responsável em 06/12/2026, BN-DEC-060): controles empilhados dividem as mesmas colunas e bordas; prefira grades com número par de colunas para o meio coincidir. Meça as bordas no navegador em larguras diferentes, inclusive celular, antes de entregar.
+- Carregamento parado: barra, aviso ou esqueleto de leitura nunca empurra nem mexe no que já está na tela (sobreposição ou espaço reservado); recarga silenciosa não mostra indicador.
 
 ## Banco de Notas
 

@@ -18,6 +18,7 @@ const student = (id: number, name: string, situation: string, final: number) => 
   name,
   number: id,
   situation,
+  enrollment: id === 2 ? 'Estava no 6B' : null,
   components: [
     {
       offerId: 10,
@@ -129,10 +130,14 @@ it('opens on a class, filters by situation, keeps the batch and shows the sheet 
   expect(within(sheet).getByText('09/03/2014')).toBeTruthy();
   expect(within(sheet).getByText('Aprovado direto')).toBeTruthy();
   expect(within(sheet).getByText('95,0%')).toBeTruthy();
+  // The lessons the student was in: the lessons given less the absences.
+  expect(within(sheet).getByText('190')).toBeTruthy();
+  expect(within(sheet).getByText('de 200 dadas')).toBeTruthy();
   const row = (within_: HTMLElement, label: string) =>
     within(within_).getByRole('rowheader', { name: label }).closest('tr')?.textContent;
-  // The month's absences under their subject once the timetable is known, and the month's total.
-  expect(row(sheet, 'Fevereiro')).toBe('Fevereiro2');
+  // The month's absences under their subject once the timetable is known, and the month's total; a
+  // dash where there is none or no count.
+  expect(row(sheet, 'Fevereiro')).toBe('Fevereiro–2');
   expect(row(sheet, 'Março')).toBe('Março38');
   // Each term's absences close its row of grades; a term not known stays blank, the year sums.
   const absences = (label: string) =>
@@ -154,11 +159,18 @@ it('opens on a class, filters by situation, keeps the batch and shows the sheet 
   expect(within(list).getAllByRole('listitem')).toHaveLength(2);
   const failed = screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO DOIS' });
   // Nothing came for this student: the attendance and the enrolment lines stay blank.
-  expect(row(failed, 'Março')).toBe('Março');
+  expect(row(failed, 'Março')).toBe('Março––');
+  // The class the student was in, under the situation.
+  expect(within(failed).getByText('Estava no 6B')).toBeTruthy();
 
+  // Nobody comes marked: the batch is everyone listed until some are chosen.
+  const pick = screen.getByRole('checkbox', { name: 'Incluir ALUNO SINTETICO DOIS no lote' });
+  expect((pick as HTMLInputElement).checked).toBe(false);
+  expect(screen.getByText('Todos os 2 no lote')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Imprimir lote · 2' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Incluir ALUNO SINTETICO DOIS no lote' }));
+  fireEvent.click(pick);
   expect(screen.getByRole('button', { name: 'Imprimir lote · 1' })).toBeTruthy();
+  expect(screen.getByText('1 de 2 no lote')).toBeTruthy();
   fireEvent.click(within(list).getByRole('button', { name: /ALUNO SINTETICO TRES/u }));
   expect(screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO TRES' })).toBeTruthy();
 });

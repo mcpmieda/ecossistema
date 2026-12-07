@@ -3,30 +3,34 @@
   display: grid;
   gap: 0.75rem;
   min-width: 0;
+  container: records / inline-size;
 }
-.records-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 0.75rem;
-  padding: 0.45rem 0.55rem;
-  border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
-  border-radius: 1rem;
-  background: var(--surface);
-}
-/* Every class one click away, on a line of its own. */
-.records-classes {
-  display: flex;
-  flex: 1 0 100%;
-  flex-wrap: wrap;
-  gap: 0.25rem;
+/* The column at the right, one card as in the Conselho: the classes, then the filters and the
+   print, then the students. */
+.records-side {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  overflow: hidden;
   min-width: 0;
+  border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  border-radius: 1.25rem;
+  position: relative;
+  background: var(--surface);
+  container: side / inline-size;
+}
+/* Every class one click away, in an even number of columns: the middle of the classes is the
+   middle of the filters and of the print buttons under them. */
+.records-classes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.55rem;
 }
 .records-classes > .records-chip {
   justify-content: center;
-  min-width: 2.35rem;
-  max-width: 11rem;
-  padding: 0 0.55rem;
+  min-width: 0;
+  padding: 0 0.4rem;
   font-weight: 600;
 }
 /* A long class name is cut short; the whole of it is in the button's title. */
@@ -35,19 +39,34 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.records-bar__print {
-  display: flex;
-  flex: none;
-  gap: 0.4rem;
-  margin-left: auto;
+.records-side__tools {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.55rem;
+  border-block: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  background: color-mix(in oklab, var(--accent) 6%, var(--surface));
 }
-/* Too little room beside the print buttons: they go to a line of their own. */
-.records-situations {
-  display: flex;
-  flex: 1 1 16rem;
-  flex-wrap: wrap;
+/* The filters and the print buttons in the same two columns. */
+.records-situations,
+.records-bar__print {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.3rem;
   min-width: 0;
+}
+.records-bar__print > .button {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 0.5rem;
+}
+.records-situations > .records-chip {
+  justify-content: space-between;
+  min-width: 0;
+}
+/* A long situation is cut short; the whole of it is in the button's title. */
+.records-situations > .records-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .records-chip {
   display: inline-flex;
@@ -99,57 +118,208 @@
   background: color-mix(in oklab, var(--danger) 16%, transparent);
   color: var(--danger);
 }
+/* Reading every class: a thin line over the card's top edge, which moves nothing on the page. */
 .records-progress {
-  width: 7rem;
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+}
+.records-progress .progress-bar__track {
+  height: 0.2rem;
+  border-radius: 0;
 }
 
-/* The sheet takes the room; the students stay beside it, on the right. */
+/* The sheet takes the room; everything else stays beside it, on the right. */
 .records-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(13.5rem, 23vw, 19rem);
-  gap: 0.75rem;
+  /* The card at the right edge, as in the Conselho: it takes what the sheet (42rem and its pile's
+     room) leaves, up to its own largest size; past that, the sheet stays in the middle of its
+     column. */
+  grid-template-columns: minmax(0, 1fr) clamp(20rem, calc(100% - 46.5rem), 28rem);
+  gap: 1rem;
   align-items: start;
   min-width: 0;
 }
+/* The card ends where the sheet ends (its own size does not count for the row), but never past
+   the screen, where it stays in sight while the sheet goes by.
+   shortcut: 4.5rem stands for the section tabs above it and a gap under it, as in the
+   Conselho; measure them if the tabs change. */
+.records-body > .records-side {
+  position: sticky;
+  top: 0;
+  grid-column: 2;
+  grid-row: 1;
+  align-self: stretch;
+  contain: size;
+  min-height: min(24rem, calc(100dvh - 4.5rem));
+  max-height: calc(100dvh - 4.5rem);
+}
 .records-preview {
+  position: relative;
+  /* The pile stays under the card at its right, whatever its corners reach. */
+  isolation: isolate;
   display: grid;
-  justify-items: center;
+  justify-self: center;
+  width: 100%;
+  max-width: 45.5rem;
   min-width: 0;
-  padding: 1rem;
-  border-radius: 1rem;
-  background: var(--surface-secondary);
+  /* Room for the corners of the sheets behind, fanned out: they stay clear of the page's edge and of
+     the card at the right. */
+  padding-inline: 1.75rem;
 }
 .records-preview__paper {
-  width: min(100%, 46rem);
+  position: relative;
+  z-index: 3;
+  width: 100%;
   overflow: hidden;
-  border-radius: 0.3rem;
+  border: 1px solid var(--separator);
+  /* As round as the Conselho's cards. */
+  border-radius: var(--radius-3xl);
   background: #fff;
-  box-shadow:
-    0 1px 2px rgb(15 23 42 / 10%),
-    0 14px 36px rgb(15 23 42 / 14%);
+  grid-area: 1 / 1;
+  view-transition-name: records-top;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .records-preview__paper {
-    animation: records-paper 180ms ease-out;
+/* Each sheet behind is a plain white page. */
+.records-deck__behind {
+  position: relative;
+  z-index: 1;
+  border: 1px solid var(--separator);
+  /* As round as the Conselho's cards. */
+  border-radius: var(--radius-3xl);
+  background: #fff;
+  grid-area: 1 / 1;
+  /* A page is tall: turned from its middle, not its foot, its top corners stay close to it. */
+  transform-origin: 50% 50%;
+}
+/* Where a sheet behind sits, from the one on top; the motion between students reads it too. A
+   page is taller than the Conselho's card: it turns less, so its corners stay near it. */
+:root {
+  --records-behind-x: 2.5%;
+  --records-behind-turn: 1.6deg;
+  --records-behind-scale: 0.965;
+}
+@media (max-width: 640px) {
+  :root {
+    --records-behind-x: 1.5%;
+    --records-behind-turn: 1deg;
+    --records-behind-scale: 0.975;
   }
 }
-@keyframes records-paper {
+.records-deck__behind[data-side='before'] {
+  transform: translateX(calc(-1 * var(--records-behind-x)))
+    rotate(calc(-1 * var(--records-behind-turn))) scale(var(--records-behind-scale));
+  view-transition-name: records-before;
+}
+.records-deck__behind[data-side='after'] {
+  transform: translateX(var(--records-behind-x)) rotate(var(--records-behind-turn))
+    scale(var(--records-behind-scale));
+  view-transition-name: records-after;
+}
+/* The second sheet on each side, under the first and fanned out a little further. It only stands
+   there: the page under the moving sheets shows it, so it costs no picture of its own. */
+.records-deck__behind[data-depth='2'] {
+  z-index: 0;
+  view-transition-name: none;
+}
+.records-deck__behind[data-depth='2'][data-side='before'] {
+  transform: translateX(calc(-1.7 * var(--records-behind-x)))
+    rotate(calc(-1.7 * var(--records-behind-turn))) scale(calc(var(--records-behind-scale) - 0.035));
+}
+.records-deck__behind[data-depth='2'][data-side='after'] {
+  transform: translateX(calc(1.7 * var(--records-behind-x)))
+    rotate(calc(1.7 * var(--records-behind-turn))) scale(calc(var(--records-behind-scale) - 0.035));
+}
+
+/* Another student, as the Conselho's pile: going down the list, the next sheet rises from the pile
+   at the right to the top and the one that was there goes onto the pile at the left; going up,
+   the other way. The rest of the page changes at once (styles.css). */
+:root[data-records-step='previous'] {
+  --records-step: -1;
+}
+::view-transition-group(records-top),
+::view-transition-group(records-before),
+::view-transition-group(records-after) {
+  animation-duration: 520ms;
+}
+::view-transition-group(records-top) {
+  z-index: 1;
+}
+::view-transition-old(records-top),
+::view-transition-new(records-top) {
+  transform-origin: 50% 50%;
+}
+::view-transition-old(records-top) {
+  animation: records-to-pile 520ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+::view-transition-new(records-top) {
+  animation: records-from-pile 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+::view-transition-old(records-before),
+::view-transition-old(records-after) {
+  animation: none;
+}
+::view-transition-new(records-after),
+:root[data-records-step='previous']::view-transition-new(records-before) {
+  animation: records-pile-shows 130ms ease-out both;
+}
+::view-transition-new(records-before),
+:root[data-records-step='previous']::view-transition-new(records-after) {
+  animation: records-pile-lands 520ms linear both;
+}
+::view-transition-old(records-before):only-child,
+::view-transition-old(records-after):only-child {
+  animation: records-pile-empties 130ms ease-out both;
+}
+@keyframes records-to-pile {
+  75% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--records-step, 1) * -1 * var(--records-behind-x)))
+      rotate(calc(var(--records-step, 1) * -1 * var(--records-behind-turn)))
+      scale(var(--records-behind-scale));
+  }
+}
+@keyframes records-from-pile {
   from {
     opacity: 0;
-    transform: translateY(0.3rem);
+    transform: translateX(calc(var(--records-step, 1) * var(--records-behind-x)))
+      rotate(calc(var(--records-step, 1) * var(--records-behind-turn)))
+      scale(var(--records-behind-scale));
+  }
+  10% {
+    opacity: 1;
+  }
+}
+@keyframes records-pile-shows {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes records-pile-lands {
+  0%,
+  60% {
+    opacity: 0;
+  }
+  90%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes records-pile-empties {
+  to {
+    opacity: 0;
   }
 }
 .records-list {
-  position: sticky;
-  top: 0.75rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   gap: 0.5rem;
-  padding: 0.6rem;
-  border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
-  border-radius: 1rem;
-  background: var(--surface);
   min-width: 0;
+  min-height: 0;
+  padding: 0.55rem;
 }
 .records-list__head {
   display: flex;
@@ -157,7 +327,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.2rem 0.5rem;
-  padding: 0 0.3rem;
+  padding: 0 0.75rem;
   font-size: 0.78rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -166,12 +336,34 @@
   display: grid;
   align-content: start;
   gap: 0.1rem;
-  max-height: calc(100svh - 17rem);
-  min-height: 10rem;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.records-list__rows > ul {
+  display: grid;
+  gap: 0.1rem;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
+}
+/* A search in one class: the class's students, then the other classes' under their title. */
+.records-list__group {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.75rem 0.2rem;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.records-list__group > span {
+  font-weight: 500;
 }
 .records-row {
   display: flex;
@@ -185,18 +377,17 @@
 .records-row:hover:not([data-current]) {
   background: var(--surface-secondary);
 }
-.records-row > label {
-  display: grid;
-  place-items: center;
-  padding-left: 0.4rem;
+/* The checkboxes stand in one column with the search icon. */
+.records-row > .checkbox {
+  padding-left: 0.75rem;
 }
 .records-row__open {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.5rem;
   min-width: 0;
-  padding: 0.35rem 0.5rem 0.35rem 0.35rem;
+  padding: 0.25rem 0.5rem 0.25rem 0.35rem;
   border: 0;
   border-radius: inherit;
   background: none;
@@ -212,16 +403,20 @@
   display: grid;
   min-width: 0;
 }
+.records-row .pa-student-avatar {
+  width: 1.75rem;
+  height: 1.75rem;
+}
 .records-row__name {
   overflow: hidden;
-  font-size: 0.8125rem;
+  font-size: 0.78rem;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .records-row__detail {
   overflow: hidden;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -237,24 +432,43 @@
   text-align: center;
   color: var(--muted);
 }
-@media (max-width: 50rem) {
+/* One column: the card goes over the sheet. */
+@container side (width < 22rem) {
+  .records-classes {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container records (width < 48rem) {
   .records-body {
     grid-template-columns: minmax(0, 1fr);
   }
-  .records-list {
-    position: static;
-    order: -1;
+  .records-body > .records-side {
+    position: relative;
+    grid-column: 1;
+    contain: none;
+    min-height: 0;
+    max-height: none;
   }
   .records-list__rows {
     max-height: 14rem;
   }
-}
-@media (max-width: 36rem) {
-  .records-bar__print {
-    flex: 1 0 100%;
+  .records-classes {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
   }
-  .records-bar__print > * {
-    flex: 1;
+  .records-situations {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container records (width < 36rem) {
+  .records-classes {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  /* A phone: the pile fans out less, as the Conselho's does, and the sheet keeps the width. */
+  .records-preview {
+    padding-inline: 0.9rem;
+  }
+  .records-situations {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (pointer: coarse) {
@@ -286,10 +500,10 @@
   --bad: #c0362c;
   display: flex;
   flex-direction: column;
-  gap: 1.25em;
+  gap: 1em;
   box-sizing: border-box;
   height: 100%;
-  padding: 2.6em 3.2em 2.4em;
+  padding: 2.2em 3.2em 1.8em;
   background: #fff;
   color: var(--ink);
   font-size: 1.5cqw;
@@ -320,7 +534,7 @@
 
 .record-sheet__head {
   display: grid;
-  gap: 1.1em;
+  gap: 0.8em;
 }
 /* The letterhead's place has its shape before the picture comes, so nothing below it moves. */
 .record-sheet__letterhead {
@@ -403,7 +617,7 @@
   display: flex;
   align-items: center;
   gap: 2em;
-  padding: 1.4em 1.7em;
+  padding: 1em 1.7em;
   border-radius: 1.2em;
   background: linear-gradient(120deg, var(--tint), var(--tint-strong));
 }
@@ -457,8 +671,8 @@
    round corners itself, so the frame's are forced. */
 .record-sheet .record-sheet__photo {
   flex: none;
-  width: 8.4em;
-  height: 11.2em;
+  width: 7em;
+  height: 9.35em;
   border-radius: 0.9em !important;
   background: #fff;
   box-shadow:
@@ -481,8 +695,137 @@
 .record-sheet__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 12.6em;
-  gap: 1.25em 1.4em;
+  gap: 1em 1.4em;
   align-items: start;
+}
+/* The chart and the attendance stay in the tables' column, whatever the side has beside them. */
+.record-chart,
+.record-table[data-compact] {
+  grid-column: 1;
+}
+/* The bars stand under the columns of the table above: the same border and the same first
+   column. */
+.record-chart {
+  display: grid;
+  grid-template-columns: 23% minmax(0, 1fr);
+  padding: 0.5em 0;
+  border: 0.08em solid var(--line);
+  border-radius: 1em;
+}
+.record-chart__key {
+  display: grid;
+  align-content: start;
+  gap: 0.45em;
+  padding-left: 1.1em;
+  color: var(--soft);
+  font-size: 0.68em;
+}
+.record-chart__key > p {
+  color: var(--navy);
+  font-size: 1.5em;
+  font-weight: 700;
+}
+.record-chart__key > span {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.record-chart__key > span::before {
+  content: '';
+  flex: none;
+  width: 1.6em;
+}
+.record-chart__key > [data-mark='minimum']::before {
+  border-top: 0.14em dashed var(--ink);
+}
+.record-chart__key > [data-mark='above']::before,
+.record-chart__key > [data-mark='below']::before {
+  width: 0.75em;
+  height: 0.75em;
+  margin-inline: 0.42em;
+  border-radius: 50%;
+  background: var(--navy);
+}
+.record-chart__key > [data-mark='below']::before {
+  border: 0.14em solid var(--bad);
+  background: #fff;
+}
+/* One place for each component and, under the absences, the minimum's number. Each mark is a
+   lollipop on a pale rail as tall as the most a mark can be: a solid stem and a filled dot from the
+   minimum up, a dashed stem and a hollow dot below it, which a black-and-white page still shows. */
+.record-chart__plot {
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  height: 5em;
+}
+.record-chart__plot::after {
+  content: '';
+}
+.record-chart__plot::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: calc(100% / var(--columns));
+  bottom: calc(var(--minimum) * 100%);
+  border-top: 0.1em dashed var(--ink);
+}
+.record-chart__plot > span {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.record-chart__plot > span::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 0.16em;
+  border-radius: 1em;
+  background: var(--tint-strong);
+  transform: translateX(-50%);
+}
+.record-chart__plot i {
+  position: relative;
+  width: 0.2em;
+  height: calc(var(--value) * 100%);
+  background: var(--navy);
+}
+.record-chart__plot i::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 50%;
+  box-sizing: border-box;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  background: var(--navy);
+  transform: translate(-50%, -50%);
+}
+.record-chart__plot i[data-below] {
+  width: 0;
+  border-left: 0.16em dashed var(--bad);
+  background: none;
+}
+.record-chart__plot i[data-below]::after {
+  border: 0.16em solid var(--bad);
+  background: #fff;
+}
+.record-chart__plot > b {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--minimum) * 100%);
+  width: calc(100% / var(--columns));
+  transform: translateY(50%);
+  color: var(--ink);
+  font-size: 0.72em;
+  font-weight: 700;
+  text-align: center;
 }
 .record-sheet__side {
   display: grid;
@@ -511,34 +854,44 @@
 }
 .record-table thead th {
   background: var(--tint);
-  vertical-align: bottom;
+  vertical-align: middle;
 }
 .record-table .record-table__title {
-  padding-bottom: 0.8em;
   color: var(--navy);
   font-size: 1.02em;
   font-weight: 700;
   line-height: 1.15;
 }
-/* A component's name stands over its column, read from the bottom up. */
+/* A component's name stands in the middle of its column's heading, read from the bottom up. The
+   heading has a fixed height (the page's room is counted): the longest name of 2025 and 2026
+   ("Computação") fits with room to spare, and a longer one ends in "…" rather than going past the
+   table's edge. */
 .record-table .record-table__subject {
-  height: 5.7em;
-  padding-bottom: 0.55em;
+  height: 5.25em;
+  padding: 0.4em 0;
+  /* Only the name sets the line, so it sits exactly in the middle. */
+  line-height: 0;
 }
 .record-table__subject > span {
   display: inline-block;
-  max-height: 7.4em;
+  max-inline-size: 6.5em;
   overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--ink);
   font-size: 0.68em;
   font-weight: 600;
   white-space: nowrap;
+  line-height: 1.25;
+  vertical-align: middle;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
 }
 .record-table tbody > tr > * {
-  height: 1.85em;
+  height: 1.6em;
   border-top: 0.07em solid var(--line);
+}
+.record-table[data-compact] tbody > tr > * {
+  height: 1.4em;
 }
 .record-table tbody th {
   color: var(--soft);
@@ -552,8 +905,11 @@
   color: var(--bad);
   font-weight: 700;
 }
-.record-table td[data-zero] {
+/* No absence: quieter than a number that asks to be read, in the totals too. */
+.record-table td[data-zero],
+.record-table tr[data-kind] > td[data-zero] {
   color: #b3bad0;
+  font-weight: 400;
 }
 .record-table [data-sum],
 .record-table tr[data-kind='sum'] > * {
@@ -561,8 +917,13 @@
   color: var(--navy);
   font-weight: 700;
 }
-.record-table tr[data-kind='sum'] > td[data-level='below'] {
+.record-table tr[data-kind='sum'] > td[data-level='below'],
+.record-table tr[data-kind='final'] > td[data-level='below'] {
   color: var(--bad);
+}
+/* Only a mark below the line is bold, so a black-and-white print still shows it. */
+.record-table tr[data-kind] > td[data-level]:not([data-level='below']) {
+  font-weight: 400;
 }
 .record-table .record-table__group > th {
   height: 1.9em;
@@ -571,9 +932,9 @@
 }
 .record-table tr[data-kind='final'] > * {
   height: 2.25em;
-  border-top: 0;
-  background: var(--navy);
-  color: #fff;
+  border-top: 0.14em solid var(--navy);
+  background: var(--tint-strong);
+  color: var(--navy);
   font-weight: 700;
 }
 .record-table tr[data-kind='final'] > th {
@@ -581,9 +942,6 @@
 }
 .record-table tr[data-kind='final'] > td {
   font-size: 0.98em;
-}
-.record-table tr[data-kind='final'] > td[data-level='below'] {
-  color: #ffb9b0;
 }
 
 /* How the year ended, in the colour of its result. */
@@ -599,6 +957,12 @@
   font-size: 1.12em;
   font-weight: 800;
   line-height: 1.15;
+}
+/* Where the student was, or a special student, under the result. */
+.record-seal > small {
+  color: var(--soft);
+  font-size: 0.78em;
+  font-weight: 600;
 }
 .record-seal[data-tone='success'] {
   background: #e4f6eb;
@@ -660,6 +1024,10 @@
   background: var(--tint);
 }
 .record-figure > dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.35em;
   color: var(--navy);
   font-size: 1.35em;
   font-weight: 800;
@@ -672,21 +1040,88 @@
   font-weight: 500;
   line-height: 1.2;
 }
+.record-figure > dd > small {
+  color: var(--soft);
+  font-size: 0.5em;
+  font-weight: 600;
+}
+/* A ring around the share, the number beside it. */
+.record-figure[data-ring] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: 'ring value' 'ring label';
+  align-content: center;
+  column-gap: 0.8em;
+}
+.record-figure[data-ring]::before {
+  content: '';
+  grid-area: ring;
+  width: 3.2em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(var(--navy) calc(var(--share) * 1turn), var(--tint-strong) 0);
+  mask: radial-gradient(farthest-side, transparent 62%, #000 63%);
+}
+.record-figure[data-ring] > dd {
+  grid-area: value;
+  align-self: end;
+}
+.record-figure[data-ring] > dt {
+  grid-area: label;
+  align-self: start;
+}
+/* The lessons the student was in, as a part of the lessons given. */
+.record-meter {
+  flex-basis: 100%;
+  height: 0.32em;
+  margin-block: 0.25em 0.15em;
+  overflow: hidden;
+  border-radius: 1em;
+  background: var(--tint-strong);
+}
+.record-meter > i {
+  display: block;
+  width: calc(var(--share) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--navy);
+}
+/* The absences of each month, as small columns over a line. */
+.record-months {
+  display: grid;
+  flex-basis: 100%;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.08em;
+  height: 1.1em;
+  margin-block: 0.25em 0.15em;
+  border-bottom: 0.04em solid var(--soft);
+}
+.record-months > i {
+  height: max(calc(var(--value) * 100%), 0.04em);
+  border-radius: 0.1em 0.1em 0 0;
+  background: var(--navy);
+}
+.record-months > i[data-none] {
+  background: none;
+}
 
+/* Right after the tables: whatever the page has left under the signatures is the stamp's. */
 .record-sheet__foot {
   display: grid;
-  gap: 2.8em;
-  margin-top: auto;
+  gap: 1em;
   color: var(--soft);
 }
 .record-sheet__foot > p {
   font-size: 0.86em;
+  text-align: center;
 }
+/* Room to sign above each line. */
 .record-sheet__foot > div {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 5em;
-  padding: 0 2em;
+  gap: 6em;
+  padding: 3.2em 1.5em 0;
 }
 .record-sheet__foot span {
   padding-top: 0.45em;

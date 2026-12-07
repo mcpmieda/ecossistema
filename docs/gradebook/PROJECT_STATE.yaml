@@ -132,6 +132,12 @@ student_records_1608:
     migration: admin-preferences/0002_school_letterhead_v1.sql
     performance_grid: year-result-in-status-chip, result-column-removed, grades-with-decimal, classes-in-sticky-bar-on-phone
     left_out: [school-phone-and-email (pending-responsible)]
+  screen_like_council:
+    pull_request: 1614
+    decision: BN-DEC-060
+    adds: [card-at-right-edge, sheet-pile-view-transition, search-in-every-class, batch-empty-prints-all, final-mark-lollipop-chart, attendance-figures-with-charts, enrollment-line-under-situation, black-and-white-print]
+    contract_change: student-records-v1 student.enrollment
+    migration: none
   term_absences:
     decision: BN-DEC-057
     source: portal-calendar-main-dates (student_portal.setting, school calendar value)

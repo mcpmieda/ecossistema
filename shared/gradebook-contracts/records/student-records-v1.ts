@@ -69,6 +69,10 @@ const student = z
     number: z.number().int().min(1).max(32767),
     /** The year's result in words, a Conselho decision in force before the calculated one. */
     situation: label,
+    /** What the Relação says of the student besides the result, on a line under it: the class the
+     * student was in ("Estava no 6B") or "Especial"; null otherwise. A transfer, a death or a
+     * dropping out is the result itself. */
+    enrollment: line,
     components: z
       .array(relationalCouncilComponentSchemaV3)
       .max(RELATIONAL_COUNCIL_LIMITS_V3.offers),

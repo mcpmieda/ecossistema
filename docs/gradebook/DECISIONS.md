@@ -901,3 +901,12 @@ Ficam na árvore os documentos canônicos listados no README do Banco, os runboo
 **Decisão.** A Ficha deixa de mostrar "Aulas de Educação Física" e "Presença em Educação Física". A coluna de Educação Física no quadro de frequência continua, com as faltas de cada mês e do ano. O total de faltas de cada matéria no ano sai quando todos os meses saem por matéria.
 
 **Consequências.** Contrato `student-records-v1` alterado no próprio PR (BN-DEC-051): em `frequency.subjects`, `year` (aulas e faltas do ano) dá lugar a `absences` (faltas do ano); a contagem de aulas por matéria deixa de existir no servidor.
+
+## BN-DEC-060 - Ficha como o Conselho, gráficos para preto e branco e lote por escolha
+
+**Data:** 2026-12-06. **Origem:** pedidos do responsável na conversa de 06 e 07/12/2026, a partir do preview (PR #1614).
+
+**Decisão.** A tela da Ficha segue o Conselho: folha à esquerda, cartão de controles à direita encostado na borda, folha em pilha com a mesma transição dos cartões do Conselho. O lote começa sem ninguém marcado e, assim, imprime todos os listados; marcar alunos imprime só eles. A busca numa turma procura também nas outras, listadas depois da turma. A folha ganha o gráfico da nota final (pirulito), gráficos nos totais ao lado da frequência ("Aulas recebidas no ano" no lugar de "Aulas dadas no ano"), tracinho onde não há falta, e é legível em preto e branco. Sob a situação sai a turma de onde o aluno veio ("Estava no 6B") ou "Especial"; transferido, falecido, desistente e assistido continuam sendo a própria situação.
+
+**Consequências.** Contrato `student-records-v1` alterado no próprio PR (BN-DEC-051): cada aluno ganha `enrollment` (texto ou null). O servidor lê as notas, os dados cadastrais e a frequência em três transações ao mesmo tempo. Os gráficos não fazem conta nova: repetem números da folha (nota final, mínimo do regime, aulas, faltas e presença). Sem migration.
+

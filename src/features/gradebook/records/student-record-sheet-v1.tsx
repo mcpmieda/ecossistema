@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type CSSProperties, type ReactNode } from 'react';
 import { SCHOOL_LOGO_SRC_V1 } from '../../../shared/brand/school-mark-v1';
 import { SCHOOL_CARD_NAME_LINES_V1, SCHOOL_NAME_V1 } from '../../../shared/brand/school-name-v1';
 import { useSchoolLetterheadV1 } from '../../../platform/school-letterhead-v1';
@@ -20,6 +20,7 @@ const PERCENT_V1 = new Intl.NumberFormat('pt-BR', {
   maximumFractionDigits: 1,
 });
 const POINTS_V1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+const COUNT_V1 = new Intl.NumberFormat('pt-BR');
 const MONTHS_V1 = [
   'Janeiro',
   'Fevereiro',
@@ -52,8 +53,9 @@ const subjectLabelV1 = (subject: string) =>
       /(^|[\s.])(\p{L})/gu,
       (_, before: string, letter: string) => before + letter.toLocaleUpperCase('pt-BR'),
     );
-const percentV1 = (year: { lessons: number; absences: number } | null | undefined) =>
-  year?.lessons ? PERCENT_V1.format(1 - year.absences / year.lessons) : null;
+/** A part of a whole, between nothing and all of it. */
+const shareV1 = (part: number, whole: number) =>
+  whole > 0 ? Math.min(1, Math.max(0, part / whole)) : 0;
 
 /** The heading of a table with a column for each component: its title in the corner and the
  * components' names standing over their columns. */
@@ -74,7 +76,12 @@ function Subjects({
           {title}
         </th>
         {components.map((component) => (
-          <th key={component.offerId} scope="col" className="record-table__subject">
+          <th
+            key={component.offerId}
+            scope="col"
+            className="record-table__subject"
+            title={subjectLabelV1(component.subject)}
+          >
             <span>{subjectLabelV1(component.subject)}</span>
           </th>
         ))}
@@ -118,19 +125,121 @@ function Marks({
   );
 }
 /** A count of absences; a zero is there, quieter than a number that asks to be read. */
-function Count({ value, sum }: Readonly<{ value: number | null | undefined; sum?: boolean }>) {
+function Count({
+  value,
+  sum,
+  dash,
+}: Readonly<{
+  value: number | null | undefined;
+  sum?: boolean;
+  /** A dash where there is no absence or no count of them (the attendance table). */
+  dash?: boolean;
+}>) {
+  const none = !value;
   return (
-    <td data-zero={value === 0 || undefined} data-sum={sum || undefined}>
-      {value}
+    <td data-zero={(dash ? none : value === 0) || undefined} data-sum={sum || undefined}>
+      {dash && none ? '–' : value}
     </td>
   );
 }
-function Figure({ label, value }: Readonly<{ label: string; value: ReactNode }>) {
+/** The final marks again, as lollipops under their columns: the line is the year's minimum, and a
+ * mark under it is hollow on a dashed stem, so the paper shows it without colour. It repeats the
+ * table above, so it is hidden from screen readers. */
+function FinalChart({
+  components,
+  minimumMilli,
+  maximumMilli,
+}: Readonly<{
+  components: readonly CouncilComponentV3[];
+  minimumMilli: number;
+  maximumMilli: number;
+}>) {
   return (
-    <div className="record-figure">
-      <dt>{label}</dt>
-      <dd>{value ?? '–'}</dd>
+    <div
+      className="record-chart"
+      aria-hidden="true"
+      style={{ '--minimum': minimumMilli / maximumMilli } as CSSProperties}
+    >
+      <div className="record-chart__key">
+        <p>Nota final</p>
+        <span data-mark="minimum">Mínimo {POINTS_V1.format(minimumMilli / 1000)}</span>
+        <span data-mark="above">{POINTS_V1.format(minimumMilli / 1000)} ou mais</span>
+        <span data-mark="below">Abaixo do mínimo</span>
+      </div>
+      <div
+        className="record-chart__plot"
+        style={{ '--columns': components.length + 1 } as CSSProperties}
+      >
+        {components.map((component) => {
+          const grade = finalGradeV3(component);
+          return (
+            <span key={component.offerId}>
+              {grade.valueMilli === null ? null : (
+                <i
+                  data-below={grade.level === 'below' || undefined}
+                  style={{ '--value': shareV1(grade.valueMilli, maximumMilli) } as CSSProperties}
+                />
+              )}
+            </span>
+          );
+        })}
+        <b>{POINTS_V1.format(minimumMilli / 1000)}</b>
+      </div>
     </div>
+  );
+}
+/** A number of the year beside the attendance, with a small picture of it: a ring around its
+ * share, or what the children draw. */
+function Figure({
+  label,
+  value,
+  detail,
+  ring,
+  children,
+}: Readonly<{
+  label: string;
+  value: ReactNode;
+  detail?: ReactNode;
+  /** The share the ring is filled to; null draws it empty. */
+  ring?: number | null;
+  children?: ReactNode;
+}>) {
+  return (
+    <div
+      className="record-figure"
+      data-ring={ring === undefined ? undefined : true}
+      style={ring === undefined ? undefined : ({ '--share': ring ?? 0 } as CSSProperties)}
+    >
+      <dt>{label}</dt>
+      <dd>
+        <span>{value ?? '–'}</span>
+        {detail ? <small>{detail}</small> : null}
+        {children}
+      </dd>
+    </div>
+  );
+}
+/** The lessons the student was in, as a part of the lessons given. */
+function Meter({ share }: Readonly<{ share: number }>) {
+  return (
+    <span className="record-meter" aria-hidden="true">
+      <i style={{ '--share': share } as CSSProperties} />
+    </span>
+  );
+}
+/** The absences of each month, January to December, as small columns. */
+function Months({ months }: Readonly<{ months: readonly (number | null)[] }>) {
+  const most = Math.max(1, ...months.map((month) => month ?? 0));
+  return (
+    <span className="record-months" aria-hidden="true">
+      {months.map((month, index) => (
+        <i
+          key={MONTHS_V1[index]}
+          data-none={month === null || undefined}
+          style={{ '--value': shareV1(month ?? 0, most) } as CSSProperties}
+        />
+      ))}
+    </span>
   );
 }
 function Field({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
@@ -144,7 +253,9 @@ function Field({ label, children }: Readonly<{ label: string; children: ReactNod
 
 /** One student's year on an A4 sheet: the same on screen and on paper. Every measure follows the
  * sheet's width, so the preview is the page itself, smaller. */
-export function StudentRecordSheetV1({ sheet }: Readonly<{ sheet: StudentSheetV1 }>) {
+export const StudentRecordSheetV1 = memo(function StudentRecordSheetV1({
+  sheet,
+}: Readonly<{ sheet: StudentSheetV1 }>) {
   const { student, classGroup, year, regime, schoolDays } = sheet;
   const { profile, frequency, components } = student;
   // The attendance names a subject by its official name; a component may be written another way.
@@ -153,6 +264,11 @@ export function StudentRecordSheetV1({ sheet }: Readonly<{ sheet: StudentSheetV1
     bySubject.get(officialSubjectV1(component.subject));
   const points = (milli: number) => POINTS_V1.format(milli / 1000);
   const letterhead = useSchoolLetterheadV1();
+  const minimumMilli = regime.reduce((sum, term) => sum + term.minimumMilli, 0);
+  const maximumMilli = regime.reduce((sum, term) => sum + term.maximumMilli, 0);
+  const presence = frequency?.lessons
+    ? shareV1(frequency.lessons - frequency.absences, frequency.lessons)
+    : null;
   return (
     <div className="record-page">
       <article className="record-sheet" aria-label={`Ficha de ${student.name}`}>
@@ -253,6 +369,7 @@ export function StudentRecordSheetV1({ sheet }: Readonly<{ sheet: StudentSheetV1
             <p className="record-seal" data-tone={situationToneV1(student.situation)}>
               <span>Situação</span>
               <strong>{situationLabelV1(student.situation)}</strong>
+              {student.enrollment ? <small>{student.enrollment}</small> : null}
             </p>
             <table className="record-regime">
               <caption>Regime de avaliação</caption>
@@ -275,39 +392,68 @@ export function StudentRecordSheetV1({ sheet }: Readonly<{ sheet: StudentSheetV1
               <tfoot>
                 <tr>
                   <th scope="row">Total</th>
-                  <td>{points(regime.reduce((sum, term) => sum + term.minimumMilli, 0))}</td>
-                  <td>{points(regime.reduce((sum, term) => sum + term.maximumMilli, 0))}</td>
+                  <td>{points(minimumMilli)}</td>
+                  <td>{points(maximumMilli)}</td>
                 </tr>
               </tfoot>
             </table>
           </div>
+          {maximumMilli > 0 ? (
+            <FinalChart
+              components={components}
+              minimumMilli={minimumMilli}
+              maximumMilli={maximumMilli}
+            />
+          ) : null}
 
-          <table className="record-table">
+          <table className="record-table" data-compact>
             <Subjects title="Frequência" components={components} last="Faltas" />
             <tbody>
               {MONTHS_V1.map((month, index) => (
                 <tr key={month}>
                   <th scope="row">{month}</th>
                   {components.map((component) => (
-                    <Count key={component.offerId} value={absencesOf(component)?.months[index]} />
+                    <Count
+                      key={component.offerId}
+                      value={absencesOf(component)?.months[index]}
+                      dash
+                    />
                   ))}
-                  <Count value={frequency?.months[index]} sum />
+                  <Count value={frequency?.months[index]} sum dash />
                 </tr>
               ))}
               <tr data-kind="sum">
                 <th scope="row">Total</th>
                 {components.map((component) => (
-                  <Count key={component.offerId} value={absencesOf(component)?.absences} />
+                  <Count key={component.offerId} value={absencesOf(component)?.absences} dash />
                 ))}
-                <Count value={frequency?.absences} sum />
+                <Count value={frequency?.absences} sum dash />
               </tr>
             </tbody>
           </table>
           <dl className="record-sheet__side">
-            <Figure label="Dias letivos" value={schoolDays} />
-            <Figure label="Aulas dadas no ano" value={frequency?.lessons} />
-            <Figure label="Faltas no ano" value={frequency?.absences} />
-            <Figure label="Presença" value={percentV1(frequency)} />
+            <Figure
+              label="Dias letivos"
+              value={schoolDays === null ? null : COUNT_V1.format(schoolDays)}
+            />
+            <Figure
+              label="Aulas recebidas no ano"
+              value={frequency ? COUNT_V1.format(frequency.lessons - frequency.absences) : null}
+              detail={frequency ? `de ${COUNT_V1.format(frequency.lessons)} dadas` : null}
+            >
+              <Meter share={presence ?? 0} />
+            </Figure>
+            <Figure
+              label="Faltas no ano"
+              value={frequency ? COUNT_V1.format(frequency.absences) : null}
+            >
+              <Months months={frequency?.months ?? Array.from({ length: 12 }, () => null)} />
+            </Figure>
+            <Figure
+              label="Presença"
+              value={presence === null ? null : PERCENT_V1.format(presence)}
+              ring={presence}
+            />
           </dl>
         </div>
 
@@ -323,4 +469,4 @@ export function StudentRecordSheetV1({ sheet }: Readonly<{ sheet: StudentSheetV1
       </article>
     </div>
   );
-}
+});
