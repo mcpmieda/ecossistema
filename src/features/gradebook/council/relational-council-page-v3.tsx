@@ -1140,6 +1140,12 @@ export function RelationalCouncilPageV3() {
   };
   // The room's code on the screen: before the meeting starts, or again for someone arriving late.
   const codeOnScreen = room !== null && (room.phase === 'lobby' || live.showingCode);
+  // Starting with the people in the room opens the class's meeting too, if it is not open yet.
+  const startRoom = () =>
+    void live.send({ operation: 'start' }).then((started) => {
+      if (started?.phase === 'running' && workspace?.session.state !== 'open')
+        void state.openSession();
+    });
   const idle = !state.busy.workspace && !state.busy.classes && !state.failure;
   useEffect(() => {
     if (!workspace) {
@@ -1182,7 +1188,9 @@ export function RelationalCouncilPageV3() {
           ) : null}
           <CouncilStatusV3 busy={state.busy} failure={state.failure} stale={state.stale} />
           {!workspace && idle ? <CouncilEmptyV3 hasClasses={state.classes.length > 0} /> : null}
-          {room && codeOnScreen ? <CouncilLiveCodeV1 room={room} live={live} /> : null}
+          {room && codeOnScreen ? (
+            <CouncilLiveCodeV1 room={room} live={live} onStart={startRoom} />
+          ) : null}
           {workspace && selected && !codeOnScreen ? (
             <CouncilStudentV3
               state={state}

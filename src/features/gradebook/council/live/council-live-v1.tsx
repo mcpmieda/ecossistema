@@ -158,7 +158,8 @@ function RoomQrV1({ code }: Readonly<{ code: string }>) {
 export function CouncilLiveCodeV1({
   room,
   live,
-}: Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1 }>) {
+  onStart,
+}: Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1; onStart: () => void }>) {
   const lobby = room.phase === 'lobby';
   return (
     <section className="council-live-code" aria-labelledby="council-live-code-title">
@@ -179,11 +180,7 @@ export function CouncilLiveCodeV1({
         <PeopleV1 room={room} live={live} />
         <div className="council-live-code__actions">
           {lobby ? (
-            <Button
-              variant="primary"
-              isDisabled={live.busy}
-              onPress={() => void live.send({ operation: 'start' })}
-            >
+            <Button variant="primary" isDisabled={live.busy} onPress={onStart}>
               Iniciar com os presentes
             </Button>
           ) : (
