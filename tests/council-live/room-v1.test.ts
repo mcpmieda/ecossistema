@@ -225,12 +225,13 @@ describe('Conselho ao vivo', () => {
     expect((await live.hand(2, { approve: 1, reject: 0 })).status).toBe(409);
     // Near the top, coming back gives the same counts.
     await live.hand(1, { approve: 94, reject: 0 });
+    expect((await live.room()).tally).toMatchObject({ approve: 98, reject: 1 });
     await live.show(2);
-    await live.show(1, { approve: 99, reject: 1 });
-    expect((await live.room()).tally).toMatchObject({ approve: 99, reject: 1 });
+    await live.show(1, { approve: 98, reject: 1 });
+    expect((await live.room()).tally).toMatchObject({ approve: 98, reject: 1 });
   });
 
-  it('forgets what the Conselho cleared, and never brings it back', async () => {
+  it('forgets what was cleared, and gives back what the Conselho missed', async () => {
     const live = await sitting();
     const ana = await live.phone('Ana Professora');
     await live.command({ operation: 'start', code: live.code });
@@ -244,11 +245,12 @@ describe('Conselho ao vivo', () => {
     await live.command({ operation: 'clear', code: live.code, classId: 10 });
     await live.show(1);
     expect((await ana.seat()).seat.mine).toBeNull();
-    // Votes the Conselho no longer has (cleared elsewhere) are not brought back either.
+    // A vote the Conselho never got (the PC offline, a session expired): the room has it, and
+    // gives it back for the screen to record.
     await ana.vote(1, 'reject');
     await live.show(2);
-    await live.show(1);
-    expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 0, voted: 0 });
+    await live.show(1, NONE);
+    expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 1, voted: 1 });
   });
 
   it('gives a person back their votes on another phone, counted once', async () => {

@@ -41,9 +41,9 @@ export type RoomV1 = {
   readonly votes: BallotV1;
   /** The coordinator showed the result to the phones before everyone voted. */
   readonly revealed: boolean;
-  /** Each student shown before (class:student) as it was left, with the total it recorded: coming
-   * back shows each teacher's vote and counts nothing twice. */
-  readonly kept: Readonly<Record<string, { readonly votes: BallotV1; readonly total: VotesV1 }>>;
+  /** Each student shown before (class:student) as it was left: coming back shows each teacher's
+   * vote and counts nothing twice. */
+  readonly kept: Readonly<Record<string, BallotV1>>;
   /** Seats that left (role:name → id): the same person joining again takes back their votes. */
   readonly departed: Readonly<Record<string, string>>;
   readonly revision: number;
@@ -151,10 +151,7 @@ export function removeSeatV1(room: RoomV1, id: string): RoomV1 {
   const twin = room.seats.find((item) => item.id !== id && personV1(item) === personV1(seat));
   const kept = twin
     ? Object.fromEntries(
-        Object.entries(room.kept).map(([key, entry]) => [
-          key,
-          { ...entry, votes: handOverV1(entry.votes, id, twin.id) },
-        ]),
+        Object.entries(room.kept).map(([key, votes]) => [key, handOverV1(votes, id, twin.id)]),
       )
     : room.kept;
   // shortcut: the last 200 people who left are remembered; a room holds 60 at a time.
@@ -185,28 +182,21 @@ function keepV1(room: RoomV1, card: CouncilLiveCardV1): RoomV1['kept'] {
   const key = keyV1(card.classId, card.studentId);
   const { [key]: _before, ...others } = room.kept;
   if (!Object.keys(room.votes.choices).length) return others;
-  const { approve, reject } = totalV1(room.votes);
   const entries = Object.entries(others).slice(-(KEPT_STUDENTS_V1 - 1));
-  return Object.fromEntries([...entries, [key, { votes: room.votes, total: { approve, reject } }]]);
+  return Object.fromEntries([...entries, [key, room.votes]]);
 }
 
-/** What a student comes back with, given the Conselho's counts now (`counted`): as it was left
- * when the Conselho still has what it recorded; its phones' votes, with the rest by hand, when
- * only the hand count changed elsewhere; or only the Conselho's counts, by hand, when its votes
- * were cleared. */
-function comingBackV1(entry: RoomV1['kept'][string] | undefined, counted: VotesV1): BallotV1 {
-  const byHand = { approve: atMostV1(counted.approve), reject: atMostV1(counted.reject) };
-  if (!entry) return { ...NO_BALLOT_V1, byHand };
-  if (entry.total.approve === counted.approve && entry.total.reject === counted.reject)
-    return entry.votes;
-  const phones = totalV1({ choices: entry.votes.choices, tiebreak: null, byHand: NO_VOTES_V1 });
-  if (counted.approve < phones.approve || counted.reject < phones.reject)
-    return { ...NO_BALLOT_V1, byHand };
-  return settledV1({
-    choices: entry.votes.choices,
-    tiebreak: null,
-    byHand: { approve: counted.approve - phones.approve, reject: counted.reject - phones.reject },
-  });
+/** What a student comes back with: as the room left it, when it has the student (the room is the
+ * count's owner: a write to the Conselho that failed meanwhile, a session that expired, a PC
+ * offline, is made good once the screen records it again; clearing the votes always goes through
+ * the room first); otherwise the Conselho's counts (`counted`), as counted by hand. */
+function comingBackV1(entry: BallotV1 | undefined, counted: VotesV1): BallotV1 {
+  return (
+    entry ?? {
+      ...NO_BALLOT_V1,
+      byHand: { approve: atMostV1(counted.approve), reject: atMostV1(counted.reject) },
+    }
+  );
 }
 
 /** The student on screen, the vote open on it when the Conselho can decide. The same student

@@ -416,7 +416,9 @@ export function useRelationalCouncilV3() {
     try {
       for (let next = writes.current.shift(); next; next = writes.current.shift()) {
         const outcome = await send(next);
-        next.done(outcome === 'shown');
+        // A vote answers whether it was recorded (the Conselho ao vivo records other classes'
+        // too); the rest, whether the class on screen shows it.
+        next.done(next.command.operation === 'vote' ? outcome !== 'failed' : outcome === 'shown');
         if (outcome !== 'failed') continue;
         const failedClass = next.classId;
         for (const dropped of writes.current.filter((item) => item.classId === failedClass))
