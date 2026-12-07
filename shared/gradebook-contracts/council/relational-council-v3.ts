@@ -35,24 +35,21 @@ const decisionCode = z.union([
 // How many of the Conselho voted for and against the student.
 const voteCount = z.number().int().min(0).max(99);
 const votes = z.object({ approve: voteCount, reject: voteCount }).strict();
+/** A command on one class, carrying nothing else. */
+const classCommandV3 = <T extends string>(operation: T) =>
+  z
+    .object({ contractVersion: z.literal(3), operation: z.literal(operation), year, classId: id })
+    .strict();
 export const relationalCouncilRequestSchemaV3 = z.discriminatedUnion('operation', [
   // Every class of the year, each with where it stands: one whole reading for each class.
   z.object({ contractVersion: z.literal(3), operation: z.literal('classes'), year }).strict(),
-  z
-    .object({ contractVersion: z.literal(3), operation: z.literal('workspace'), year, classId: id })
-    .strict(),
+  classCommandV3('workspace'),
   // The meeting of a class opens, and opens again once closed; closed, nothing is recorded.
-  z
-    .object({ contractVersion: z.literal(3), operation: z.literal('open'), year, classId: id })
-    .strict(),
-  z
-    .object({ contractVersion: z.literal(3), operation: z.literal('close'), year, classId: id })
-    .strict(),
+  classCommandV3('open'),
+  classCommandV3('close'),
   // The Conselho of the class from nothing: every vote, decision and reason of its students goes,
   // and its meeting with them, as if it had never started (BN-DEC-061).
-  z
-    .object({ contractVersion: z.literal(3), operation: z.literal('reset'), year, classId: id })
-    .strict(),
+  classCommandV3('reset'),
   // With the meeting open: the votes for and against a student, which decide by majority (a tie
   // decides nothing), and replace whatever was recorded for the student before.
   z
