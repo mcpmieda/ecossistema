@@ -745,17 +745,6 @@ function CouncilSessionV3({
         </Button>
       )}
       <span className="council-session__end">
-        {started ? (
-          <Button
-            isIconOnly
-            variant="ghost"
-            aria-label="Zerar o Conselho da turma"
-            isDisabled={busy}
-            onPress={() => setAsking(true)}
-          >
-            <RotateCcw size={17} aria-hidden="true" />
-          </Button>
-        ) : null}
         <AlertDialog.Backdrop isOpen={asking} onOpenChange={setAsking}>
           <AlertDialog.Container size="sm" placement="center">
             <AlertDialog.Dialog>
@@ -795,6 +784,20 @@ function CouncilSessionV3({
           <Chip.Label>{state}</Chip.Label>
         </Chip>
       </span>
+      {/* On a line of its own, as wide as the one above: its name does not fit beside the
+          meeting's button and state. */}
+      {started ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="council-session__reset"
+          isDisabled={busy}
+          onPress={() => setAsking(true)}
+        >
+          <RotateCcw size={15} aria-hidden="true" />
+          Zerar turma
+        </Button>
+      ) : null}
     </fieldset>
   );
 }

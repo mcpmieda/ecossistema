@@ -135,13 +135,25 @@ fieldset:where(
   font-size: 0.875rem;
 }
 
+/* The meeting's button and where it stands, side by side; clearing the class under them, as
+   wide as both (a grid: a line that wraps would widen the column by its whole length). */
 .council-session {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.6rem;
   margin-left: auto;
 }
-/* Clearing the class and where the meeting stands, at the end of the row. */
+
+.council-session > .button {
+  width: 100%;
+}
+
+.council-session > .council-session__reset {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+/* Where the meeting stands, at the end of the row. */
 .council-session__end {
   display: flex;
   align-items: center;
@@ -1081,8 +1093,11 @@ fieldset:where(
     grid-column: 2;
     grid-row: 1;
     /* The classes, the counts, the room of the votação pelo celular (when there is one) and
-       the queue, which takes what is left. */
-    grid-template-rows: auto auto auto minmax(0, 1fr);
+       the queue, which takes what is left and never less than a few students: a full room must
+       not push it out of sight. Nothing above it is squeezed (min-content: the counts' own
+       min-height would let them shrink under the room); on a short screen the column scrolls. */
+    grid-template-rows: min-content min-content min-content minmax(8rem, 1fr);
+    overflow: hidden auto;
   }
 
   .council-layout > .council-side > .council-queue {
@@ -1093,6 +1108,7 @@ fieldset:where(
      its icon, and the meeting under them. */
   .council-side .council-summary {
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
     gap: 0.5rem;
     padding: 0.5rem var(--council-side-inset);
@@ -1114,10 +1130,6 @@ fieldset:where(
   /* The meeting in one line: where it stands and, until it opens, the button beside it. */
   .council-side .council-session {
     margin-left: 0;
-  }
-
-  .council-side .council-session > .button {
-    flex: 1 1 auto;
   }
 
   /* The queue goes down inside the column, and its scroll stays in it: at its end the page does
@@ -1255,6 +1267,12 @@ fieldset:where(
     flex-direction: column;
     align-items: flex-start;
     gap: 0.15rem;
+  }
+
+  /* Under the counts, from edge to edge like them. */
+  .council-session {
+    width: 100%;
+    margin-left: 0;
   }
 }
 
