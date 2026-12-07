@@ -2207,7 +2207,8 @@ describe('frequency V2 private PostgreSQL service', () => {
       database.transaction((db) => db.query('DELETE FROM student_portal.setting', [])),
     ).rejects.toThrow();
     expect((await sheets())[0]?.terms).toEqual([1, 0, null]);
-    // The class's timetable names the subject of a lesson only from the day it was first read.
+    // The class's current timetable names the lessons of the whole year, those before it was
+    // first read too.
     const timetable = (observedAt: string, subjects: readonly string[]) =>
       service.execute(
         {
@@ -2232,23 +2233,22 @@ describe('frequency V2 private PostgreSQL service', () => {
         actor,
       );
     const unknownMonths = Array.from({ length: 12 }, () => null);
+    const january = (absences: number) => [absences, ...unknownMonths.slice(1)];
+    // Read after the lesson day. The grid leaves five of the day's six lessons unnamed: the
+    // month's absences have their subject, the year's lessons do not.
     await timetable('2026-01-06T12:00:00Z', ['MATEMATICA']);
     expect((await years([uid])).get(uid)?.subjects).toEqual([
-      { subject: 'MATEMÁTICA', months: unknownMonths, year: null },
+      { subject: 'MATEMÁTICA', months: january(1), year: null },
     ]);
     await pg.exec(
       'DELETE FROM attendance.schedule_state_v2; DELETE FROM attendance.schedule_version_v2',
     );
-    // Read before the lesson day, and changed after it: the day keeps the grid it had. The grid
-    // leaves four of the day's six lessons unnamed: the month's absences have their subject, the
-    // year's lessons do not.
+    // Changed after the lesson day: the grid the class has now is the one that counts.
     await timetable('2026-01-04T12:00:00Z', ['LINGUA PORTUGUESA', 'MATEMATICA']);
     await timetable('2026-01-06T12:00:00Z', ['ARTE', 'MATEMATICA']);
-    const january = (absences: number) => [absences, ...unknownMonths.slice(1)];
     expect((await years([uid])).get(uid)?.subjects).toEqual([
-      { subject: 'PORTUGUÊS', months: january(1), year: null },
+      { subject: 'ARTE', months: january(1), year: null },
       { subject: 'MATEMÁTICA', months: january(0), year: null },
-      { subject: 'ARTE', months: january(0), year: null },
     ]);
     // The route's own reading brings the same.
     expect((await sheets())[0]?.subjects).toEqual((await years([uid])).get(uid)?.subjects);

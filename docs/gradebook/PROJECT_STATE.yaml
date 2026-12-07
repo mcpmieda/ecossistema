@@ -128,7 +128,7 @@ student_records_1608:
     letterhead_migration_applied: true
     letterhead_migration_version: 20261206171115
     adds: [assessment-regime, school-days, absences-by-subject, physical-education-totals]
-    absences_by_subject_from: class-timetable-first-reading (2026-10-23 in production)
+    absences_by_subject_from: class-current-timetable-for-the-whole-year (BN-DEC-058)
     migration: admin-preferences/0002_school_letterhead_v1.sql
     performance_grid: year-result-in-status-chip, result-column-removed, grades-with-decimal, classes-in-sticky-bar-on-phone
     left_out: [school-phone-and-email (pending-responsible)]

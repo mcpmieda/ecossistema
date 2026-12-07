@@ -885,3 +885,11 @@ Ficam na árvore os documentos canônicos listados no README do Banco, os runboo
 - A barra lateral do Centro fica mais estreita (12rem).
 
 **Consequências.** Contrato `student-records-v1` ampliado no próprio PR (BN-DEC-051): `frequency.terms`. Migration `attendance/0036`: o papel do ADM passa a ler, de `student_portal.setting`, somente a linha do calendário da escola (leitura; nada mais das configurações do Portal); sem ela a Ficha sai com as faltas dos trimestres em branco. Contratos do Desempenho reduzidos no próprio PR: o pedido V5 perde `referencePeriod`, a matriz V2 perde `comparison`, e o transporte V4 responde 410. Uma página do Desempenho aberta durante a publicação precisa ser recarregada. Detalhes em `FICHA_INDIVIDUAL.md` e `CONTRACTS.md`.
+
+## BN-DEC-058 - Faltas por matéria na Ficha pelo horário atual da turma
+
+**Data:** 2026-12-06. **Origem:** decisão do responsável na conversa de 06/12/2026, ao abrir uma ficha publicada e ver as faltas por matéria só em novembro e dezembro: "use para os outros meses. deixe como regra usar o horário atual". Substitui, só para a Ficha, o item "Faltas por matéria" da BN-DEC-056 (a matéria só nomeada a partir do dia em que a grade foi lida).
+
+**Decisão.** Na Ficha, a matéria de cada falta é a do horário atual da turma (a última grade lida pelo Coletor), em todos os meses do ano, inclusive os anteriores à primeira leitura do horário (em 2026, 23/10). A Ficha não acompanha os horários que a turma teve antes: uma mudança de horário passa a valer para o ano todo.
+
+**Consequências.** `readStudentYearsV2` lê só a última versão de `attendance.schedule_version_v2` da turma. O risco foi informado ao responsável antes da decisão: onde o horário mudou ao longo do ano, a falta de um mês anterior pode sair numa matéria que não era a daquele dia (desde 23/10, uma das 15 turmas teve o horário alterado); o total do mês e do ano não muda. O mês continua só com o total quando uma falta cai em aula que a grade não nomeia ou em dia de aula em outra turma. As aulas e a presença de Educação Física passam a sair quando toda aula do ano tem matéria na grade atual. O Portal do Aluno não muda: lá a regra da `attendance/0020` continua. Sem mudança de contrato nem de banco.
