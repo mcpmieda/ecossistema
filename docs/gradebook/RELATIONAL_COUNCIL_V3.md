@@ -37,6 +37,12 @@ o campo `authority` saiu do contrato em 23/11/2026, por não ter leitor.
   momento com a reunião aberta;
 - antes de a reunião estar aberta, e enquanto está fechada, nada pode ser
   inserido, só visualizado: `vote` e `reason` respondem `invalid-request`;
+- a turma pode ser zerada a qualquer momento (`reset`, BN-DEC-061, com
+  confirmação na tela): saem os votos, as decisões e os motivos de todos os
+  alunos da turma e a linha da reunião, e a turma volta a "Ainda não iniciada",
+  como se o Conselho nunca tivesse começado. O aluno que foi para outra turma
+  ("Foi para") mantém o que o Conselho da turma nova registrou. Não há
+  histórico nem desfazer;
 - turma sem ninguém a deliberar não tem reunião a abrir. A aba lista só as turmas
   que têm alguém para o Conselho, a deliberar ou para conhecimento;
 - a elegibilidade é calculada na hora, pelas notas, sem trava no sistema: uma

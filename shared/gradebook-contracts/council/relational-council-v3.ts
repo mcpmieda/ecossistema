@@ -48,6 +48,11 @@ export const relationalCouncilRequestSchemaV3 = z.discriminatedUnion('operation'
   z
     .object({ contractVersion: z.literal(3), operation: z.literal('close'), year, classId: id })
     .strict(),
+  // The Conselho of the class from nothing: every vote, decision and reason of its students goes,
+  // and its meeting with them, as if it had never started (BN-DEC-061).
+  z
+    .object({ contractVersion: z.literal(3), operation: z.literal('reset'), year, classId: id })
+    .strict(),
   // With the meeting open: the votes for and against a student, which decide by majority (a tie
   // decides nothing), and replace whatever was recorded for the student before.
   z
@@ -231,7 +236,7 @@ export const relationalCouncilResponseSchemaV3 = z.union([
     .object({
       contractVersion: z.literal(3),
       state: z.literal('ready'),
-      operation: z.enum(['workspace', 'open', 'close', 'vote', 'reason']),
+      operation: z.enum(['workspace', 'open', 'close', 'reset', 'vote', 'reason']),
       workspace,
     })
     .strict(),

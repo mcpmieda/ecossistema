@@ -1,7 +1,7 @@
 import './council-v3.css';
 import { useEffect, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { Alert, Button, Chip, Spinner } from '@heroui/react';
+import { Alert, AlertDialog, Button, Chip, Spinner } from '@heroui/react';
 import {
   Check,
   CheckCircle2,
@@ -12,6 +12,7 @@ import {
   Minus,
   Plus,
   RefreshCw,
+  RotateCcw,
   Scale,
   Users,
   X,
@@ -683,13 +684,20 @@ function CouncilSessionV3({
   busy,
   onOpen,
   onClose,
+  onReset,
 }: Readonly<{
   workspace: RelationalCouncilWorkspaceV3;
   busy: boolean;
   onOpen: () => void;
   onClose: () => void;
+  onReset: () => void;
 }>) {
+  const [asking, setAsking] = useState(false);
   const session = workspace.session.state;
+  // Something to clear: a meeting started, or anything recorded for a student.
+  const started =
+    session !== 'not-opened' ||
+    workspace.students.some((student) => student.decision !== null || student.votes !== null);
   const concluded = session === 'open' && workspace.summary.pending === 0;
   let state = 'Ainda não iniciada';
   let color: 'default' | 'accent' | 'success' = 'default';
@@ -712,6 +720,46 @@ function CouncilSessionV3({
           {session === 'closed' ? 'Reabrir reunião' : 'Abrir reunião'}
         </Button>
       )}
+      {started ? (
+        <Button
+          isIconOnly
+          variant="ghost"
+          aria-label="Zerar o Conselho da turma"
+          isDisabled={busy}
+          onPress={() => setAsking(true)}
+        >
+          <RotateCcw size={17} aria-hidden="true" />
+        </Button>
+      ) : null}
+      <AlertDialog.Backdrop isOpen={asking} onOpenChange={setAsking}>
+        <AlertDialog.Container size="sm" placement="center">
+          <AlertDialog.Dialog>
+            <AlertDialog.Header>
+              <AlertDialog.Heading>
+                Zerar o Conselho do {workspace.classGroup.label}?
+              </AlertDialog.Heading>
+            </AlertDialog.Header>
+            <AlertDialog.Body>
+              Os votos, as decisões e os motivos de todos os alunos da turma serão apagados, e a
+              reunião volta a não iniciada. Não dá para desfazer.
+            </AlertDialog.Body>
+            <AlertDialog.Footer>
+              <Button variant="secondary" onPress={() => setAsking(false)}>
+                Cancelar
+              </Button>
+              <Button
+                variant="danger"
+                onPress={() => {
+                  setAsking(false);
+                  onReset();
+                }}
+              >
+                Zerar
+              </Button>
+            </AlertDialog.Footer>
+          </AlertDialog.Dialog>
+        </AlertDialog.Container>
+      </AlertDialog.Backdrop>
       <Chip
         color={color}
         variant="soft"
@@ -732,12 +780,14 @@ function CouncilSummaryV3({
   busy,
   onOpen,
   onClose,
+  onReset,
 }: Readonly<{
   workspace: RelationalCouncilWorkspaceV3;
   votable: number;
   busy: boolean;
   onOpen: () => void;
   onClose: () => void;
+  onReset: () => void;
 }>) {
   const { total, pending, decided } = workspace.summary;
   return (
@@ -759,7 +809,13 @@ function CouncilSummaryV3({
         />
       </fieldset>
       {votable ? (
-        <CouncilSessionV3 workspace={workspace} busy={busy} onOpen={onOpen} onClose={onClose} />
+        <CouncilSessionV3
+          workspace={workspace}
+          busy={busy}
+          onOpen={onOpen}
+          onClose={onClose}
+          onReset={onReset}
+        />
       ) : null}
     </div>
   );
@@ -951,6 +1007,7 @@ export function RelationalCouncilPageV3() {
                   busy={state.busy.command}
                   onOpen={() => void state.openSession()}
                   onClose={() => void state.closeSession()}
+                  onReset={() => void state.resetSession()}
                 />
                 <div className="council-queue">
                   <CouncilBoardV3

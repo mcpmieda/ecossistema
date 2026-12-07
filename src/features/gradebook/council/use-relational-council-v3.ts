@@ -37,7 +37,7 @@ export type CouncilClassViewV3 = Omit<CouncilClass, 'tally'> & {
 
 /** A write on the open class, without what every request carries. */
 type CouncilCommandV3 = RelationalCouncilRequestV3 extends infer R
-  ? R extends { operation: 'open' | 'close' | 'vote' | 'reason' }
+  ? R extends { operation: 'open' | 'close' | 'reset' | 'vote' | 'reason' }
     ? Omit<R, 'contractVersion' | 'year' | 'classId'>
     : never
   : never;
@@ -474,6 +474,8 @@ export function useRelationalCouncilV3() {
     selectClass,
     openSession: () => write({ operation: 'open' }),
     closeSession: () => write({ operation: 'close' }),
+    /** The class's Conselho from nothing, its meeting not started. */
+    resetSession: () => write({ operation: 'reset' }),
     vote,
     /** The votes the screen shows for each student while they are being saved. */
     voteDrafts,
