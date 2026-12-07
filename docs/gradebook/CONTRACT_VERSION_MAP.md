@@ -79,7 +79,7 @@ Estas versões representam **capacidades aditivas**, não uma fila em que V6 inv
 | `performance-transport-v1.ts` | REMOVIDO (ausente em 30/11/2026) | #1079: pedido V1 recebe HTTP 410 por `server/gradebook/http/retired-request-v1.ts`, sem o DTO |
 | `relational-performance-v2.ts` | **CURRENT** | base relacional de performance |
 | `performance-analysis-v3.ts` | **CURRENT-ADDITIVE** | análise descritiva |
-| `performance-term-comparison-v4.ts` | **CURRENT-ADDITIVE** | comparação trimestral |
+| `performance-term-comparison-v4.ts` | REMOVIDO (06/12/2026) | comparação trimestral retirada a pedido do responsável |
 | `performance-dashboard-v5.ts` | **CURRENT-ADDITIVE** | widgets/dashboard |
 | `performance-analytics-v6.ts` | **CURRENT-ADDITIVE** | perspectivas analíticas/exports atuais |
 

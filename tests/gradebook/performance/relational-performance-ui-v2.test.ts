@@ -9,7 +9,6 @@ import {
   EMPTY_PERFORMANCE_CLOSING_V2,
 } from '../../../server/gradebook/application/results/relational-performance-facts-v2';
 import { performanceAnalysisRequestSchemaV3 } from '../../../shared/gradebook-contracts/performance/performance-analysis-v3';
-import { performanceTermComparisonResponseSchemaV4 } from '../../../shared/gradebook-contracts/performance/performance-term-comparison-v4';
 import { buildPerformanceDashboardOverviewV5 } from '../../../server/gradebook/application/read-models/performance/performance-dashboard-v5';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -87,7 +86,6 @@ const matrix = {
   operation: 'matrix',
   offers: [offering],
   rows: [row, belowRow],
-  comparison: { available: false, reason: 'comparability-not-contracted' },
   statistics: {
     classRows: 2,
     visibleRows: 2,
@@ -172,7 +170,6 @@ beforeEach(() => {
           period: body.period as 1 | 2 | 3 | 'annual',
         }),
       );
-    if (body.operation === 'term-comparison') return reply(comparisonFixture(body));
     if (body.operation === 'analysis') return reply(analysisFixture(body));
     if (body.operation === 'dashboard') return reply(dashboardFixture(body));
     if (body.operation === 'matrix')
@@ -288,11 +285,7 @@ function selectRoot(label: string) {
     ) ?? null
   );
 }
-function selectTrigger(label: string) {
-  return (
-    selectRoot(label)?.querySelector<HTMLButtonElement>('[data-slot="select-trigger"]') ?? null
-  );
-}
+const modeTabs = () => document.querySelector('[role="tablist"][aria-label="Modo"]');
 function selectedValue(label: string) {
   if (label === 'Período') {
     const key = document
@@ -305,9 +298,9 @@ function selectedValue(label: string) {
   );
 }
 async function select(label: string, value: string) {
-  if (label === 'Período') {
-    // The period is a row of buttons in the header.
-    const selector = `[role="tablist"][aria-label="Período"] [data-key="${value}"]`;
+  if (label === 'Período' || label === 'Modo') {
+    // The period is a row of buttons in the header; the mode, one beside the lenses.
+    const selector = `[role="tablist"][aria-label="${label}"] [data-key="${value}"]`;
     await waitFor(() => Boolean(document.querySelector(selector)));
     await act(async () => document.querySelector<HTMLElement>(selector)!.click());
     await settle();
@@ -460,7 +453,7 @@ describe('real shell, shared year and rendered performance journey', () => {
     );
     expect(requests.filter((value) => value.operation === 'bootstrap')).toHaveLength(1);
   });
-  it('places the period first, uses class tabs, and hands open local filters off without an extra click', async () => {
+  it('places the period first and uses class and mode tabs', async () => {
     await loaded();
     expect(selectRoot('Turma')).toBeNull();
     const classTabs = document.querySelector(
@@ -471,21 +464,7 @@ describe('real shell, shared year and rendered performance journey', () => {
     expect(
       period.compareDocumentPosition(classTabs) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    await act(async () => selectTrigger('Modo')!.click());
-    await settle();
-    expect(selectRoot('Modo')?.hasAttribute('data-open')).toBe(true);
-    await act(async () =>
-      selectTrigger('Comparar com')!.dispatchEvent(
-        new MouseEvent('pointerdown', { bubbles: true }),
-      ),
-    );
-    await settle();
-    expect(selectRoot('Modo')?.hasAttribute('data-open')).toBe(false);
-    await act(async () =>
-      document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })),
-    );
-    await settle();
-    expect(selectRoot('Comparar com')?.hasAttribute('data-open')).toBe(false);
+    expect(modeTabs()).not.toBeNull();
   });
   it('loads shared year, class and matrix, then closes the student drawer without leaving Performance', async () => {
     await loaded();
@@ -527,35 +506,30 @@ describe('real shell, shared year and rendered performance journey', () => {
       );
     },
   );
-  it('updates the matrix immediately from the multiple status tags', async () => {
+  it('updates the matrix immediately from the situations menu', async () => {
     await loaded();
-    // The situations sit behind the filter icon at the end of the quick filters.
+    // The situations sit behind the filter icon at the end of the matrix header.
     const trigger = host.querySelector<HTMLElement>('[aria-label^="Situações exibidas"]');
     expect(trigger).not.toBeNull();
     await act(async () => {
       trigger!.click();
     });
-    const menu = '[role="dialog"] [data-slot="tag-group"]';
+    const menu = '[role="menu"][aria-label="Situações exibidas"]';
     await waitFor(() => Boolean(document.querySelector(menu)));
-    const group = document.querySelector(menu);
-    expect(group?.textContent).toContain('Situações exibidas');
-    const labelledBy = group
-      ?.querySelector('[data-slot="tag-group-list"]')
-      ?.getAttribute('aria-labelledby');
-    expect(document.getElementById(labelledBy!.split(' ')[0]!)?.textContent).toBe(
-      'Situações exibidas',
-    );
-    const tags = [...group!.querySelectorAll<HTMLElement>('[data-slot="tag"]')];
-    expect(tags.map((tag) => tag.textContent)).toEqual(['Em curso', 'Estava no']);
-    expect(tags.every((tag) => tag.getAttribute('data-selected') === 'true')).toBe(true);
+    const items = () => [
+      ...document.querySelector(menu)!.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]'),
+    ];
+    expect(items().map((item) => item.textContent)).toEqual(['Em curso', 'Estava no']);
+    expect(items().every((item) => item.getAttribute('aria-checked') === 'true')).toBe(true);
     const read = requests.filter((value) => value.operation === 'dashboard');
     expect(read).toHaveLength(1);
-    // One reading brings every situation; the tags only choose which ones are listed.
+    // One reading brings every situation; the menu only chooses which ones are listed.
     expect(read[0]!.statuses).toEqual([null, 1, 2, 3, 4, 5, 7]);
     await act(async () => {
-      tags[1]!.click();
+      items()[1]!.click();
     });
-    await waitFor(() => tags[1]!.getAttribute('data-selected') !== 'true');
+    // The menu stays open while the situations are chosen, and nothing is read again.
+    await waitFor(() => items()[1]!.getAttribute('aria-checked') !== 'true');
     expect(requests.filter((value) => value.operation === 'dashboard')).toHaveLength(1);
   });
   it('reopens the same student after closing without discarding the performance matrix', async () => {
@@ -611,7 +585,7 @@ describe('real shell, shared year and rendered performance journey', () => {
     await select('Período', '3');
     expect(pendingSignal?.aborted).toBe(true);
     await act(async () => {
-      resolve(reply(dashboardFixture({ period: 2, referencePeriod: null })));
+      resolve(reply(dashboardFixture({ period: 2 })));
     });
     expect(selectedValue('Período')).toBe('3º trimestre');
     // The current trimester, with the one before in the same read for the arrows (issue #1471).
@@ -752,50 +726,6 @@ function analysisFixture(extra: Record<string, unknown> = {}) {
   );
 }
 
-function comparisonFixture(extra: Record<string, unknown> = {}) {
-  const analysis = analysisFixture({
-    year: extra.year,
-    classId: extra.classId,
-    period: extra.period,
-    mode: extra.mode,
-    statuses: extra.statuses,
-    lens: extra.lens,
-    offerId: null,
-  });
-  const studentIds = analysis.rows.map((row) => row.studentId);
-  return performanceTermComparisonResponseSchemaV4.parse({
-    transportVersion: 4,
-    operation: 'term-comparison',
-    state: 'ready',
-    authority: 'descriptive-observation',
-    basis: 'percentage-points-of-official-maximum',
-    referencePeriod: extra.referencePeriod,
-    analysis,
-    columns: analysis.columns.map((column) => ({
-      key: column.key,
-      offerId: column.offerId,
-      label: column.label,
-      summary: {
-        comparable: studentIds.length,
-        unavailable: 0,
-        groups: { higher: studentIds, equal: [], lower: [], unavailable: [] },
-      },
-    })),
-    rows: analysis.rows.map((row) => ({
-      studentId: row.studentId,
-      values: row.values.map((value) => ({
-        key: value.key,
-        state: 'comparable',
-        currentPercent: value.percent,
-        referencePercent: value.percent! - 10,
-        deltaPercentagePoints: 10,
-        relation: 'higher',
-        reason: null,
-      })),
-    })),
-  });
-}
-
 function dashboardFixture(extra: Record<string, unknown> = {}) {
   const allowed = new Set(['year', 'classId', 'period', 'mode', 'statuses', 'lens', 'offerId']);
   const analysisInput = Object.fromEntries(
@@ -806,47 +736,12 @@ function dashboardFixture(extra: Record<string, unknown> = {}) {
     transportVersion: 5,
     operation: 'dashboard',
     state: 'ready',
-    view:
-      extra.referencePeriod === null || extra.referencePeriod === undefined
-        ? analysis
-        : comparisonFixture(extra),
+    view: analysis,
     overview: buildPerformanceDashboardOverviewV5(analysis),
   };
 }
 
 describe('four lenses and analytical investigation V3', () => {
-  it('offers only explicit prior-trimester comparisons and renders descriptive percentage-point differences', async () => {
-    await loaded();
-    expect(selectTrigger('Comparar com')?.disabled).toBe(true);
-    await select('Período', '2');
-    await select('Comparar com', '1');
-    await waitFor(() =>
-      requests.some((value) => value.operation === 'dashboard' && value.referencePeriod === 1),
-    );
-    expect(requests.at(-1)).toMatchObject({
-      transportVersion: 5,
-      operation: 'dashboard',
-      year: 2026,
-      period: 2,
-      referencePeriod: 1,
-      lens: 'result',
-      offerId: null,
-    });
-    expect(host.textContent).toContain('T2 comparado ao T1');
-    expect(host.textContent).toContain('+10 p.p.');
-    expect(
-      host.querySelector(
-        '[aria-label="Comparação entre trimestres"] button[aria-label^="Ver avaliações"]',
-      ),
-    ).toBeNull();
-    await select('Período', '3');
-    const comparisonOptions = [
-      ...selectRoot('Comparar com')!.querySelectorAll<HTMLOptionElement>('option'),
-    ].filter((option) => option.value !== '');
-    expect(comparisonOptions.map((option) => option.value)).toEqual(['none', '1', '2']);
-    await click('Avaliações');
-    expect(selectTrigger('Comparar com')?.disabled).toBe(true);
-  });
   it('changes all four lenses with one request per selection, not per student', async () => {
     await loaded();
     await click('Quantitativo');
@@ -957,7 +852,7 @@ describe('four lenses and analytical investigation V3', () => {
     );
     expect(signal?.aborted).toBe(true);
     await act(async () => {
-      resolve(reply(dashboardFixture({ lens: 'quantitative', referencePeriod: null })));
+      resolve(reply(dashboardFixture({ lens: 'quantitative' })));
     });
     expect(host.textContent).toContain('72,7%');
     expect(requests.filter((value) => value.operation === 'dashboard').at(-1)?.lens).toBe(
@@ -983,8 +878,7 @@ describe('V6 HeroUI perspectives and shared live invalidation', () => {
       await click(tab);
     expect(analyticsCalls()).toBe(1);
     expect(host.textContent).not.toContain('Erro inesperado');
-    expect(selectRoot('Modo')).toBeNull();
-    expect(selectRoot('Comparar com')).toBeNull();
+    expect(modeTabs()).toBeNull();
   });
   it('preserves global term and local student selection across perspectives without extra fetches', async () => {
     await loadedAnalytics();
@@ -1114,7 +1008,7 @@ describe('V6 HeroUI perspectives and shared live invalidation', () => {
       lens: 'assessments',
       offerId: 10,
     });
-    expect(selectRoot('Modo')).not.toBeNull();
+    expect(modeTabs()).not.toBeNull();
   });
   it.each([401, 403])('removes visible analytics on authorization loss (%s)', async (status) => {
     await loadedAnalytics();

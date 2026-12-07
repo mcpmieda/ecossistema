@@ -239,9 +239,6 @@ const matrixResponse = z
     offers: z.array(offer).max(PERFORMANCE_LIMITS_V2.offers),
     rows: z.array(row).max(PERFORMANCE_LIMITS_V2.students),
     statistics,
-    comparison: z
-      .object({ available: z.literal(false), reason: z.literal('comparability-not-contracted') })
-      .strict(),
   })
   .strict();
 export const performanceResponseSchemaV2 = z.union([

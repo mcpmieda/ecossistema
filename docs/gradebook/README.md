@@ -10,7 +10,7 @@ O Banco de Notas usa o mesmo shell, identidade, autorização e publicação do 
 4. A issue atribuída.
 5. [CONSUMER_MAP.md](CONSUMER_MAP.md), [CONTRACTS.md](CONTRACTS.md), [CONTRACT_VERSION_MAP.md](CONTRACT_VERSION_MAP.md), [SOURCE_CONTRACT.md](SOURCE_CONTRACT.md) e [TEST_MATRIX.md](TEST_MATRIX.md).
 
-Referência técnica: [ARCHITECTURE.md](ARCHITECTURE.md), [ACADEMIC_CONTEXT.md](ACADEMIC_CONTEXT.md), [STORAGE_RUNTIME_MAP.md](STORAGE_RUNTIME_MAP.md), [AGENT_PROTOCOL.md](AGENT_PROTOCOL.md), [Conselho V3](RELATIONAL_COUNCIL_V3.md), [Ficha individual](FICHA_INDIVIDUAL.md), [comparação entre trimestres](TERM_COMPARISON_2026_V4.md) e [resiliência live](LIVE_RESILIENCE_CURRENT_970.md).
+Referência técnica: [ARCHITECTURE.md](ARCHITECTURE.md), [ACADEMIC_CONTEXT.md](ACADEMIC_CONTEXT.md), [STORAGE_RUNTIME_MAP.md](STORAGE_RUNTIME_MAP.md), [AGENT_PROTOCOL.md](AGENT_PROTOCOL.md), [Conselho V3](RELATIONAL_COUNCIL_V3.md), [Ficha individual](FICHA_INDIVIDUAL.md) e [resiliência live](LIVE_RESILIENCE_CURRENT_970.md).
 
 Runbooks em uso: [leitura automática das planilhas](NOTAS_ONEDRIVE_SYNC.md), [Configurações e reset anual](YEAR_RESET_SETTINGS.md), [validação com planilhas reais](REAL_DATA_VALIDATION.md) e [ACL das funções](FUNCTION_EXECUTE_1128.md) ([postflight da `0014`](POSTFLIGHT_0014.md)). As migrations e seu estado aplicado estão em [`migrations/gradebook-simplified/README.md`](../../migrations/gradebook-simplified/README.md).
 

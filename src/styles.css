@@ -261,8 +261,9 @@ body {
   background: color-mix(in oklab, var(--accent) 10%, transparent);
 }
 
-.performance-grid__cell {
-  height: 2.25rem;
+/* A line of the matrix is as low as its mark, with a little air: more students on screen. */
+.performance-grid .performance-grid__cell {
+  height: 1.75rem;
   line-height: 1rem;
   vertical-align: middle;
 }
@@ -614,24 +615,12 @@ body {
   box-shadow: none;
 }
 
-.performance-notes-bar__selects .select {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 0.4rem;
-}
-
 .performance-workspace .school-class-tabs[data-orientation='horizontal'] > .tabs__list-container,
 .performance-workspace
   .tabs[data-orientation='horizontal']
   > .performance-perspectives.tabs__list-container {
   width: 100%;
   align-self: stretch;
-}
-
-.performance-kpi strong {
-  font-size: 1.2rem;
-  line-height: 1.5rem;
 }
 
 .performance-notes-bar > .tabs__list-container .tabs__tab {
@@ -721,7 +710,7 @@ body {
 .platform-shell--v2 {
   --sheet: #f6f7f9;
   --shell-top: 3.25rem;
-  --shell-aside: 15rem;
+  --shell-aside: 12rem;
   --glass: rgb(255 255 255 / 0.62);
   --glass-strong: rgb(255 255 255 / 0.78);
   --glass-edge: rgb(255 255 255 / 0.85);
@@ -1186,12 +1175,6 @@ body {
     box-shadow: 0 0 0 2px #fff;
   }
 }
-/* On a narrower computer window the side column gives up some width first. */
-@media (min-width: 901px) and (max-width: 1279px) {
-  .platform-shell--v2 {
-    --shell-aside: 13rem;
-  }
-}
 @keyframes sheet-head-lift {
   from {
     border-bottom-color: transparent;
@@ -1414,12 +1397,6 @@ body {
     .shell-aside {
       transition: none;
     }
-  }
-}
-
-@media (min-width: 1000px) {
-  .performance-workspace .performance-notes-bar__selects .select__trigger {
-    min-width: 5.5rem;
   }
 }
 

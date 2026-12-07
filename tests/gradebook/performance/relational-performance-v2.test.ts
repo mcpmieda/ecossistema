@@ -19,7 +19,7 @@ import {
   wrapPdfTextV1,
 } from '../../../src/features/gradebook/performance/performance-analytics-pdf-v6';
 import { PDFDocument } from 'pdf-lib';
-import * as performanceAnalysisModuleV3 from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
+import { createPerformanceAnalysisV3 } from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
 import {
   buildPerformanceDashboardOverviewV5,
   createPerformanceDashboardV5,
@@ -30,12 +30,6 @@ import {
   performanceDashboardRequestSchemaV5,
   performanceDashboardResponseSchemaV5,
 } from '../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
-import { createPerformanceTermComparisonV4 } from '../../../server/gradebook/application/read-models/performance/performance-term-comparison-v4';
-import {
-  performanceTermComparisonRequestSchemaV4,
-  performanceTermComparisonResponseSchemaV4,
-  performanceTermComparisonMatchesV4,
-} from '../../../shared/gradebook-contracts/performance/performance-term-comparison-v4';
 import {
   performanceAnalysisRequestSchemaV3,
   performanceAnalysisResponseSchemaV3,
@@ -45,7 +39,7 @@ import { readFileSync } from 'node:fs';
 import { INSTRUMENT_DESCRIPTION_MAX_CHARS_V9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import { gzipSync } from 'node:zlib';
 import { PGlite } from '@electric-sql/pglite';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   createGradebookPostgresDatabaseFromSqlV1,
   type GradebookPostgresDatabaseV1,
@@ -64,7 +58,6 @@ import { SESSION_COOKIE } from '../../../server/auth/session';
 import { testEnv } from '../../fixtures';
 import type { RuntimeEnv } from '../../../server/env';
 
-const { createPerformanceAnalysisV3 } = performanceAnalysisModuleV3;
 let pg: PGlite;
 let database: GradebookPostgresDatabaseV1;
 let readsFail = false;
@@ -82,26 +75,12 @@ const matrixRequest = (extra = {}): PerformanceRequestV2 => ({
   ...extra,
 });
 const service = () => createRelationalPerformanceV2(database);
-const comparisonRequest = (extra: Record<string, unknown> = {}) => ({
-  transportVersion: 4,
-  operation: 'term-comparison',
-  year: 2026,
-  classId: 10,
-  period: 3,
-  referencePeriod: 1,
-  mode: 'regular',
-  statuses: [null, 1, 2, 3, 4, 5, 7],
-  lens: 'result',
-  offerId: null,
-  ...extra,
-});
 const dashboardRequest = (extra: Record<string, unknown> = {}) => ({
   transportVersion: 5,
   operation: 'dashboard',
   year: 2026,
   classId: 10,
   period: 1,
-  referencePeriod: null,
   mode: 'regular',
   statuses: [null, 1, 2, 3, 4, 5, 7],
   lens: 'result',
@@ -331,10 +310,6 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
       formalCouncilDecision: null,
     });
   });
-  it('refuses to invent comparability', async () => {
-    const result = await matrix();
-    expect(result.comparison).toEqual({ available: false, reason: 'comparability-not-contracted' });
-  });
   it.each([1, 2, 3, 'annual'])('keeps period %s in the returned request scope', async (period) => {
     expect(await matrix({ period })).toMatchObject({ period, mode: 'regular' });
   });
@@ -528,83 +503,6 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
   });
 });
 
-describe('same-year trimester comparison V4', () => {
-  it('compares exact proportions from one repeatable-read snapshot without N+1', async () => {
-    const request = performanceTermComparisonRequestSchemaV4.parse(comparisonRequest());
-    const result = await createPerformanceTermComparisonV4(database).execute(request);
-    expect(result.state).toBe('ready');
-    if (result.state !== 'ready') throw new Error('unexpected-comparison-failure');
-    expect(queries).toHaveLength(6);
-    expect(queries.join('\n')).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/u);
-    expect(result).toMatchObject({
-      authority: 'descriptive-observation',
-      basis: 'percentage-points-of-official-maximum',
-      referencePeriod: 1,
-      analysis: { lens: 'result', matrix: { period: 3, context: { year: 2026 } } },
-    });
-    const row = (id: number) => result.rows.find((value) => value.studentId === id)!.values[0]!;
-    expect(row(1)).toMatchObject({ state: 'comparable', relation: 'lower' });
-    expect(row(2)).toMatchObject({
-      state: 'comparable',
-      relation: 'equal',
-      deltaPercentagePoints: 0,
-      currentPercent: 0,
-      referencePercent: 0,
-    });
-    expect(row(3)).toMatchObject({ state: 'comparable' });
-    expect(performanceTermComparisonResponseSchemaV4.safeParse(result).success).toBe(true);
-    expect(performanceTermComparisonMatchesV4(request, result)).toBe(true);
-  });
-  it('supports T3 against T2 and T2 against T1 for every non-assessment lens', async () => {
-    for (const [period, referencePeriod, lens] of [
-      [3, 2, 'result'],
-      [2, 1, 'quantitative'],
-      [2, 1, 'qualitative'],
-    ] as const) {
-      const result = await createPerformanceTermComparisonV4(database).execute(
-        comparisonRequest({ period, referencePeriod, lens }),
-      );
-      expect(result).toMatchObject({
-        state: 'ready',
-        referencePeriod,
-        analysis: { lens, matrix: { period } },
-      });
-    }
-  });
-  it.each([
-    { period: 1, referencePeriod: 1 },
-    { period: 2, referencePeriod: 2 },
-    { period: 'annual', referencePeriod: 1 },
-    { lens: 'assessments', offerId: 10 },
-    { year: 2025 },
-  ])('rejects an invalid comparison or isolates another year %j', async (extra) => {
-    expect(
-      await createPerformanceTermComparisonV4(database).execute(comparisonRequest(extra)),
-    ).toEqual({ transportVersion: 4, state: 'year' in extra ? 'not-found' : 'invalid-request' });
-    if (!('year' in extra)) expect(queries).toHaveLength(0);
-  });
-  it('routes V4 through the existing authenticated no-store boundary', async () => {
-    const response = await http(comparisonRequest());
-    expect(response.status).toBe(200);
-    expect(response.headers.get('Cache-Control')).toContain('no-store');
-    expect(await response.json()).toMatchObject({
-      transportVersion: 4,
-      state: 'ready',
-      operation: 'term-comparison',
-    });
-  });
-  it('rejects forged comparison membership and a mismatched reference', async () => {
-    const request = performanceTermComparisonRequestSchemaV4.parse(comparisonRequest());
-    const result = await createPerformanceTermComparisonV4(database).execute(request);
-    if (result.state !== 'ready') throw new Error('unexpected-comparison-failure');
-    expect(performanceTermComparisonMatchesV4({ ...request, referencePeriod: 2 }, result)).toBe(
-      false,
-    );
-    result.columns[0]!.summary.groups.higher.push(9999);
-    expect(performanceTermComparisonResponseSchemaV4.safeParse(result).success).toBe(false);
-  });
-});
-
 const analysisRequest = (extra = {}) => ({
   ...matrixRequest(),
   transportVersion: 3,
@@ -679,7 +577,6 @@ describe('analytical lenses V3 preserve V2 facts and one read snapshot', () => {
       const first = result.rows[0]!.values[0]!;
       expect(first.valueMilli).toBe(period === 'annual' ? 36000 : 12000);
       expect(first.maximumMilli).toBe(period === 'annual' ? 55000 : period === 3 ? 22000 : 16500);
-      expect(result.matrix.comparison.available).toBe(false);
     },
   );
   it('does not assign a percentage to a complete reading whose maximum is unknown', async () => {
@@ -892,7 +789,6 @@ describe('performance dashboard V5', () => {
   it('refuses the previous trimester where the arrows do not apply', async () => {
     for (const extra of [
       { period: 1 },
-      { period: 3, referencePeriod: 1 },
       { period: 2, lens: 'assessments', offerId: 10 },
       { period: 'annual' },
     ]) {
@@ -904,40 +800,8 @@ describe('performance dashboard V5', () => {
     }
     expect(queries).toHaveLength(0);
   });
-  it.each(['result', 'quantitative', 'qualitative'])(
-    'reuses the current %s analysis for the same-snapshot comparison panorama',
-    async (lens) => {
-      const build = vi.spyOn(performanceAnalysisModuleV3, 'buildPerformanceAnalysisV3');
-      try {
-        const result = await createPerformanceDashboardV5(database).execute(
-          dashboardRequest({ period: 3, referencePeriod: 1, lens }),
-        );
-        expect(result.state).toBe('ready');
-        if (result.state !== 'ready') throw new Error('unexpected-dashboard-failure');
-        expect(result.view).toMatchObject({
-          transportVersion: 4,
-          operation: 'term-comparison',
-          referencePeriod: 1,
-          analysis: { matrix: { period: 3 } },
-        });
-        expect(queries).toHaveLength(6);
-        expect(build).toHaveBeenCalledTimes(2);
-        expect(build.mock.calls.map((call) => call[2].period)).toEqual([3, 1]);
-        expect(result.overview).toEqual(
-          buildPerformanceDashboardOverviewV5(dashboardAnalysisV5(result)),
-        );
-        expect(JSON.stringify(result).match(/"operation":"analysis"/gu)).toHaveLength(1);
-      } finally {
-        build.mockRestore();
-      }
-    },
-  );
   it('rejects invalid scopes and forged panorama membership', async () => {
-    for (const extra of [
-      { year: 2025 },
-      { period: 1, referencePeriod: 1 },
-      { lens: 'assessments', offerId: 10, referencePeriod: 1 },
-    ]) {
+    for (const extra of [{ year: 2025 }, { lens: 'assessments' }, { offerId: 10 }]) {
       expect(await createPerformanceDashboardV5(database).execute(dashboardRequest(extra))).toEqual(
         { transportVersion: 5, state: 'year' in extra ? 'not-found' : 'invalid-request' },
       );

@@ -99,7 +99,6 @@ export function performanceAnalyticsFixtureV6({
       completeCells: rows.flatMap((row) => row.cells).filter((cell) => cell.state === 'complete')
         .length,
     },
-    comparison: { available: false, reason: 'comparability-not-contracted' },
   };
   const result = performanceAnalyticsResponseSchemaV6.parse(
     buildPerformanceAnalyticsV6(matrix, projections),

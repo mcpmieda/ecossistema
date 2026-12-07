@@ -1,7 +1,6 @@
 import { createPerformanceAnalyticsV6 } from '../application/read-models/performance/performance-analytics-v6';
 import { createPerformanceAnalysisV3 } from '../application/read-models/performance/performance-analysis-v3';
 import { createPerformanceDashboardV5 } from '../application/read-models/performance/performance-dashboard-v5';
-import { createPerformanceTermComparisonV4 } from '../application/read-models/performance/performance-term-comparison-v4';
 import { createRelationalPerformanceV2 } from '../application/read-models/performance/relational-performance-v2';
 import type { GradebookPostgresWritePortV1 } from '../persistence/postgres/postgres-database-v1';
 import { requireAuth } from '../../auth/session';
@@ -35,7 +34,6 @@ const defaultDependencies: PerformanceRequestHandlerDependenciesV1 = {
 const CURRENT_PERFORMANCE_SERVICES_V1 = {
   2: createRelationalPerformanceV2,
   3: createPerformanceAnalysisV3,
-  4: createPerformanceTermComparisonV4,
   5: createPerformanceDashboardV5,
   6: createPerformanceAnalyticsV6,
 } as const;

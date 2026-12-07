@@ -5,6 +5,7 @@ import {
   schoolCalendarDaysV1,
   schoolDaysOfV1,
 } from '../../shared/student-portal-contracts/school-calendar-v1';
+import { schoolIsoDateV1 } from '../../shared/locale-format-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../shared/school-time-zone-v1';
 import type { GradebookPostgresReadPortV1 } from '../gradebook/persistence/postgres/postgres-database-v1';
 import { portalFrequencyYearV2, type PortalFrequencyYearReadV2 } from './service-v2';
@@ -16,6 +17,9 @@ export type StudentYearV2 = {
   readonly lessons: number;
   readonly absences: number;
   readonly months: (number | null)[];
+  /** The absences of each term, first to third; null for a term not started, with its dates not
+   * marked or with a month not known in full. */
+  readonly terms: (number | null)[];
   /** The subjects of the class's timetable, by their official names: the absences of each month
    * whose every lesson has its subject known (null otherwise), and the year's lessons and absences
    * once every month has. */
@@ -25,6 +29,59 @@ export type StudentYearV2 = {
     readonly year: { readonly lessons: number; readonly absences: number } | null;
   }[];
 };
+/** The first and last school day of each term of 2026, first to third; null where the Portal's
+ * calendar has a date of it not marked. */
+export type TermRangesV2 = readonly ({ readonly from: string; readonly to: string } | null)[];
+/** Each term's start, the date it starts at when that one is not marked (the previous term's end,
+ * as the Portal's `periodStartV1`), and its end. */
+const TERM_DATES_V2 = [
+  ['yearStartsAt', 'yearStartsAt', 't1EndsAt'],
+  ['t2StartsAt', 't1EndsAt', 't2EndsAt'],
+  ['t3StartsAt', 't2EndsAt', 't3EndsAt'],
+] as const;
+/**
+ * The terms as the school marked them in the Portal's calendar ("Datas principais"): a start is
+ * its day's first moment, an end the first moment of the day after its last day. Read in a
+ * transaction of its own: the ADM's role reads that one row only after attendance 0036.
+ */
+export async function readTermRangesV2(db: GradebookPostgresReadPortV1): Promise<TermRangesV2> {
+  const rows = await db.query<Row>(
+    `SELECT value_json FROM student_portal.setting
+     WHERE scope_kind='school' AND field_key='calendar' AND academic_year=2026`,
+    [],
+  );
+  // The database port gives a JSON column as text.
+  const stored: unknown = rows[0]?.value_json;
+  const calendar = (typeof stored === 'string' ? JSON.parse(stored) : stored) as Row | null;
+  const day = (key: string, end: boolean) => {
+    const instant = Date.parse(String(calendar?.[key]));
+    return Number.isNaN(instant) ? null : schoolIsoDateV1(new Date(instant - Number(end)));
+  };
+  return TERM_DATES_V2.map(([start, otherwise, end]) => {
+    const from = day(start, false) ?? day(otherwise, false);
+    const to = day(end, true);
+    return from && to ? { from, to } : null;
+  });
+}
+/** The absences of each term, from the months the Portal's count gave (the same days and marks). */
+function termsOfV2(
+  months: readonly FrequencySummaryV2[],
+  today: string,
+  terms: TermRangesV2,
+): (number | null)[] {
+  return [0, 1, 2].map((index) => {
+    const term = terms[index];
+    if (!term || term.from >= today) return null;
+    const within = (date: string) => date < today && date >= term.from && date <= term.to;
+    let absences = 0;
+    for (const month of months) {
+      if (!month.days?.some((day) => within(day.date))) continue;
+      if (month.absences === null) return null;
+      absences += month.marks.filter((mark) => mark.mark === 'X' && within(mark.date)).length;
+    }
+    return absences;
+  });
+}
 /** What the Ficha prints of the attendance: the calendar's school days and each student's year. */
 export type StudentYearsV2 = {
   readonly schoolDays: number | null;
@@ -216,6 +273,7 @@ export async function readStudentYearsV2(
   db: GradebookPostgresReadPortV1,
   classId: number,
   studentUids: readonly string[],
+  terms: TermRangesV2 = [],
 ): Promise<StudentYearsV2> {
   const years = new Map<string, StudentYearV2>();
   if (!studentUids.length) return { schoolDays: null, years };
@@ -256,6 +314,7 @@ export async function readStudentYearsV2(
     years.set(uid, {
       ...summary.year,
       months,
+      terms: termsOfV2(summary.months, read.today, terms),
       // The class's grids say nothing of a day the student had lessons in another class (a day
       // that class's diary no longer gives the student has no lesson there).
       subjects: subjectsOfV2(

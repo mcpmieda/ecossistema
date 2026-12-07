@@ -4,7 +4,7 @@ import { onRequest as importDiagnosticsOnRequest } from '../../../functions/api/
 import type { RuntimeEnv } from '../../../server/env';
 import { createRelationalCouncilV3 } from '../../../server/gradebook/application/council/relational-council-v3';
 import { replaceGradebookImportDiagnosticsSnapshotV1 } from '../../../server/gradebook/application/import/import-diagnostics-snapshot-v1';
-import { createPerformanceTermComparisonV4 } from '../../../server/gradebook/application/read-models/performance/performance-term-comparison-v4';
+import { createPerformanceDashboardV5 } from '../../../server/gradebook/application/read-models/performance/performance-dashboard-v5';
 import {
   createGradebookPostgresDatabaseV1,
   type GradebookPostgresDatabaseV1,
@@ -140,7 +140,7 @@ integration('relational recovery and contention V2 on disposable PostgreSQL', ()
     await Promise.all([databaseA?.close(), databaseB?.close()]);
   });
 
-  it('serves recovered classes, T2 versus T1, audit and Council', async () => {
+  it('serves recovered classes, T2 with the trimester before, audit and Council', async () => {
     const [firstClass] = await rows(
       databaseA,
       'SELECT id FROM gradebook.turma WHERE ano=$1 ORDER BY id LIMIT 1',
@@ -149,9 +149,9 @@ integration('relational recovery and contention V2 on disposable PostgreSQL', ()
     expect(firstClass).toBeDefined();
     const classId = Number(firstClass!.id);
 
-    const performance = await createPerformanceTermComparisonV4(databaseA).execute({
-      transportVersion: 4,
-      operation: 'term-comparison',
+    const performance = await createPerformanceDashboardV5(databaseA).execute({
+      transportVersion: 5,
+      operation: 'dashboard',
       year: 2026,
       classId,
       period: 2,
@@ -159,7 +159,7 @@ integration('relational recovery and contention V2 on disposable PostgreSQL', ()
       statuses: [...ALL_STATUSES],
       lens: 'result',
       offerId: null,
-      referencePeriod: 1,
+      includePrevious: true,
     });
     expect(performance.state).toBe('ready');
 

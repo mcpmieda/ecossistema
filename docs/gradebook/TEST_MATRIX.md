@@ -283,23 +283,18 @@ Linhas revistas em 23/11/2026 pela BN-DEC-049 (#1558). Descrevem o comportamento
 - `F2-646-006`: contratos V1 recebem apenas correspondência única/exata do ano numérico; ausência, duplicidade ou vizinhança fecham o mapeamento.
 - `F2-646-007`: detalhe preserva zero/parcial/N-C/REC e recebe elegibilidade de paralela e REC final como sinais independentes do núcleo.
 - `F2-646-008`: Tabs HeroUI, quatro lentes, matriz compartilhada, gráfico investigável e controles desktop mantêm um request por seleção, não por aluno.
-- `F2-646-009`: o campo V2 histórico permanece fail-closed; a comparação trimestral posterior usa contrato V4 separado da #649.
 - `F2-646-010`: `npm run verify`, CI do head final, revisão, merge e deploy seguem BN-DEC-023; validação visual adiada não é registrada como aprovada.
 
-## F12-649 — 2026 fixo e comparação trimestral V4
+## F12-649 — 2026 fixo
+
+A comparação entre trimestres (casos `F12-649-004` a `-009`, `F2-646-009`) foi retirada do produto em 06/12/2026, a pedido do responsável; os testes saíram com ela.
 
 - `F12-649-001`: superfície, cliente, contrato e serviço de criação de anos não existem mais no produto ativo.
 - `F12-649-002`: shell/Centrais/Desempenho não exibem seletor nem usam catálogo/sessionStorage; todo request ativo leva 2026.
-- `F12-649-003`: Centrais V2, Desempenho V2/V3/V4 e importação V9 rejeitam outro ano antes de SQL/DML.
+- `F12-649-003`: Centrais V2, Desempenho V2/V3 e importação V9 rejeitam outro ano antes de SQL/DML.
 - `F5-660-001`: Centrais, Desempenho, Boletins e projeção anual apresentam P, M, H, G, C e os demais componentes na ordem observada na configuração da fonte; desconhecidos ficam depois sem posição inventada.
 - `F5-660-002`: Central docente usa somente V2 relacional/2026, HeroUI Select e fatos importados, sem select HTML escrito pela aplicação ou arraste de colunas.
 - `F5-660-003`: todo payload `maintenanceVersion: 1` é recusado depois de auth e antes de instanciar/tocar o runtime legado; V2 continua read-only/repeatable-read e sem DML.
-- `F12-649-004`: T2 aceita somente T1; T3 aceita T1/T2; T1, Visão geral e Avaliações não oferecem comparação.
-- `F12-649-005`: compara o mesmo aluno/turma/componente/lente/modo por `valor/máximo oficial positivo` e relação racional exata.
-- `F12-649-006`: diferença é em pontos percentuais; zero é comparável, igualdade é zero exato e valor acima de 100% não é limitado.
-- `F12-649-007`: excluído, parcial, vazio, N/C, REC pendente, não aplicável, indisponível ou sem máximo positivo resulta indisponível com motivo.
-- `F12-649-008`: resposta declara `descriptive-observation`; não contém tendência, ranking, tolerância, melhora/piora ou emissão oficial.
-- `F12-649-009`: atual e referência usam uma transação read-only/repeatable-read, um carregamento de fatos e até seis instruções, sem N+1.
 - `F12-649-010`: cliente valida alinhamento/grupos, usa no-store, mantém seleção em memória e cancela/descarta resposta obsoleta.
 - `F12-649-011`: testes usam somente massa sintética/de teste; seu conteúdo não é evidência acadêmica oficial.
 - `F12-649-012`: validação visual de FINAL-1/FINAL-2 continua pendente e será anunciada antes da sessão única com o responsável.

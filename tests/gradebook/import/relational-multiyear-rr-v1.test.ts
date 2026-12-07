@@ -195,7 +195,6 @@ describe('materialização multi-ano e R/R terminal', () => {
       statuses: [null, 7],
       lens: 'result',
       offerId: null,
-      referencePeriod: null,
     });
     expect(dashboard).toMatchObject({
       state: 'ready',

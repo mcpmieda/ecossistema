@@ -93,11 +93,14 @@ function Marks({
   components,
   grade,
   kind,
+  absences,
 }: Readonly<{
   label: string;
   components: readonly CouncilComponentV3[];
   grade: (component: CouncilComponentV3) => CouncilGradeV3;
   kind?: 'sum' | 'final';
+  /** The absences of the row's term or year, in the column after the components. */
+  absences?: number | null;
 }>) {
   return (
     <tr data-kind={kind}>
@@ -110,6 +113,7 @@ function Marks({
           </td>
         );
       })}
+      <Count value={absences} sum />
     </tr>
   );
 }
@@ -208,7 +212,7 @@ export function StudentRecordSheetV1({ sheet }: Readonly<{ sheet: StudentSheetV1
 
         <div className="record-sheet__grid">
           <table className="record-table">
-            <Subjects title="Aproveitamento anual" components={components} />
+            <Subjects title="Aproveitamento anual" components={components} last="Faltas" />
             <tbody>
               {TERMS_V1.map((label, term) => (
                 <Marks
@@ -216,6 +220,7 @@ export function StudentRecordSheetV1({ sheet }: Readonly<{ sheet: StudentSheetV1
                   label={label}
                   components={components}
                   grade={(component) => component.terms[term]!}
+                  absences={frequency?.terms[term]}
                 />
               ))}
               <Marks
@@ -223,11 +228,12 @@ export function StudentRecordSheetV1({ sheet }: Readonly<{ sheet: StudentSheetV1
                 components={components}
                 grade={(component) => component.annual}
                 kind="sum"
+                absences={frequency?.absences}
               />
             </tbody>
             <tbody>
               <tr className="record-table__group">
-                <th colSpan={components.length + 1} scope="rowgroup">
+                <th colSpan={components.length + 2} scope="rowgroup">
                   Recuperação
                 </th>
               </tr>

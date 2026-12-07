@@ -14,7 +14,6 @@ vi.mock('../../src/features/gradebook/performance/performance-dashboard-client-v
 // These tests isolate hook lifecycle; the existing native suites cover full academic DTOs.
 vi.mock('../../shared/gradebook-contracts/performance/performance-dashboard-v5', () => ({
   dashboardAnalysisV5: (value: { analysis: unknown }) => value.analysis,
-  dashboardComparisonV5: () => null,
 }));
 import { useRelationalPerformanceV2 } from '../../src/features/gradebook/performance/use-relational-performance-v2';
 const snapshot = (at: string) => ({

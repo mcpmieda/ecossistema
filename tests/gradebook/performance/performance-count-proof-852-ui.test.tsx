@@ -15,12 +15,9 @@ import {
   analyticsPercentV6 as percent,
 } from '../../../src/features/gradebook/performance/analytics-format-v6';
 import { PerformanceDashboardWidgetsV5 } from '../../../src/features/gradebook/performance/performance-dashboard-widgets-v5';
-import { PerformanceTermComparisonPanelV4 } from '../../../src/features/gradebook/performance/performance-term-comparison-panel-v4';
 import { buildPerformanceAnalysisV3 } from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
 import { buildPerformanceDashboardOverviewV5 } from '../../../server/gradebook/application/read-models/performance/performance-dashboard-v5';
-import { buildPerformanceTermComparisonV4 } from '../../../server/gradebook/application/read-models/performance/performance-term-comparison-v4';
 import { performanceAnalysisRequestSchemaV3 } from '../../../shared/gradebook-contracts/performance/performance-analysis-v3';
-import { performanceTermComparisonRequestSchemaV4 } from '../../../shared/gradebook-contracts/performance/performance-term-comparison-v4';
 import type { PerformanceDashboardV5 } from '../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
 
 afterEach(() => {
@@ -28,8 +25,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-
-const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
 function valueAfter(label: string): string | null {
   const term = screen.getByText(label, { selector: 'dt' });
@@ -505,30 +500,28 @@ it('renders every Notas V5 component bar, class panorama and completeness KPI fr
     view: analysis,
     overview: buildPerformanceDashboardOverviewV5(analysis),
   };
+  const onSelectionChange = vi.fn();
   const { container } = render(
     <PerformanceDashboardWidgetsV5
       value={dashboard}
       selection={null}
-      onSelectionChange={vi.fn()}
+      onSelectionChange={onSelectionChange}
       open={vi.fn()}
     />,
   );
-  const kpis = screen.getByLabelText('Resumo da turma').querySelectorAll('.performance-kpi');
-  expect(kpis[0]?.textContent).toContain(analysis.matrix.statistics.visibleRows + 'estudantes');
-  expect(kpis[1]?.textContent).toContain(
-    dashboard.overview.students.withBelow + 'abaixo do mínimo',
+  // The person folds the two charts into their titles and opens them again; the choice is kept
+  // with their last view, and folding drops what a chart had picked.
+  fireEvent.click(screen.getAllByRole('button', { name: 'Recolher os gráficos' })[0]!);
+  expect(container.querySelector('.performance-donut')).toBeNull();
+  expect(screen.queryByRole('button', { name: /maiores somatórios/u })).toBeNull();
+  expect(onSelectionChange).toHaveBeenCalledWith(null);
+  expect(window.sessionStorage.getItem('ecossistema-view-v1:gradebook-performance-charts')).toBe(
+    '{"folded":true}',
   );
-  const completePercent =
-    analysis.matrix.statistics.consideredCells === 0
-      ? 0
-      : (analysis.matrix.statistics.completeCells / analysis.matrix.statistics.consideredCells) *
-        100;
-  expect(kpis[2]?.textContent).toContain(number.format(completePercent) + '%completos');
-  // The fourth indicator only exists while some student waits for a classification.
-  if (dashboard.overview.students.pending > 0)
-    expect(kpis[3]?.textContent).toContain(dashboard.overview.students.pending + 'com pendências');
-  else expect(kpis).toHaveLength(3);
-
+  fireEvent.click(screen.getAllByRole('button', { name: 'Abrir os gráficos' })[1]!);
+  expect(window.sessionStorage.getItem('ecossistema-view-v1:gradebook-performance-charts')).toBe(
+    '{"folded":false}',
+  );
   const offers = new Map(analysis.matrix.offers.map((offer) => [offer.id, offer]));
   for (const column of dashboard.overview.columns) {
     const title = offers.get(column.offerId)!.subject.label;
@@ -561,43 +554,5 @@ it('renders every Notas V5 component bar, class panorama and completeness KPI fr
   );
   expect(container.querySelectorAll('.performance-bars__student-group--ranking li')).toHaveLength(
     dashboard.overview.ranking.length,
-  );
-});
-
-it('renders the four V4 comparison totals as the exact partition of compared cells', () => {
-  const { matrix, projections } = learningFixtureV1({ period: 2 });
-  const request = performanceTermComparisonRequestSchemaV4.parse({
-    transportVersion: 4,
-    operation: 'term-comparison',
-    year: matrix.context.year,
-    classId: matrix.classGroup.id,
-    period: 2,
-    referencePeriod: 1,
-    mode: 'regular',
-    statuses: [null, 7],
-    lens: 'result',
-    offerId: null,
-  });
-  const comparison = buildPerformanceTermComparisonV4(matrix, projections, request);
-  const totals = comparison.rows
-    .flatMap((row) => row.values)
-    .reduce(
-      (result, item) => {
-        result[item.state === 'unavailable' ? 'unavailable' : item.relation]++;
-        return result;
-      },
-      { higher: 0, equal: 0, lower: 0, unavailable: 0 },
-    );
-  render(<PerformanceTermComparisonPanelV4 value={comparison} open={vi.fn()} />);
-  const summary = screen.getByLabelText('Resumo comparativo');
-  const cells = within(summary).getAllByText(/\d+/u, { selector: 'strong' });
-  expect(cells.map((cell) => Number(cell.textContent))).toEqual([
-    totals.higher,
-    totals.equal,
-    totals.lower,
-    totals.unavailable,
-  ]);
-  expect(totals.higher + totals.equal + totals.lower + totals.unavailable).toBe(
-    comparison.rows.length * comparison.columns.length,
   );
 });

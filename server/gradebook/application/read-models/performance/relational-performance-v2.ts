@@ -530,7 +530,6 @@ export async function readRelationalPerformanceV2(
     operation: 'matrix',
     offers,
     rows,
-    comparison: { available: false, reason: 'comparability-not-contracted' },
     statistics: performanceMatrixStatisticsV2(rows, allRows.length, request.mode),
   };
 }
