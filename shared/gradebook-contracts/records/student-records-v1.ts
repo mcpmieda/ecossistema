@@ -48,14 +48,16 @@ const frequency = z
     terms: z.array(count.nullable()).length(3),
     /** The subjects of the class's timetable, named as the components are: the absences of each
      * month whose every absence has its subject by the class's current timetable (null otherwise),
-     * and the year's lessons and absences once every lesson has. */
+     * the year's absences once every month is given, and the year's lessons once every lesson has
+     * its subject. */
     subjects: z
       .array(
         z
           .object({
             subject: label,
             months,
-            year: z.object({ lessons: count, absences: count }).strict().nullable(),
+            absences: count.nullable(),
+            lessons: count.nullable(),
           })
           .strict(),
       )

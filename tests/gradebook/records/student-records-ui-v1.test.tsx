@@ -56,7 +56,8 @@ const student = (id: number, name: string, situation: string, final: number) => 
             {
               subject: 'MATEMÁTICA',
               months: [null, null, 3, ...Array.from({ length: 9 }, () => null)],
-              year: null,
+              absences: null,
+              lessons: null,
             },
           ],
         }

@@ -21,12 +21,13 @@ export type StudentYearV2 = {
    * marked or with a month not known in full. */
   readonly terms: (number | null)[];
   /** The subjects of the class's current timetable, by their official names: the absences of each
-   * month whose every absence has its subject (null otherwise), and the year's lessons and
-   * absences once every lesson has. */
+   * month whose every absence has its subject (null otherwise), the year's absences once every
+   * month is given, and the year's lessons once every lesson has its subject. */
   readonly subjects: {
     readonly subject: string;
     readonly months: (number | null)[];
-    readonly year: { readonly lessons: number; readonly absences: number } | null;
+    readonly absences: number | null;
+    readonly lessons: number | null;
   }[];
 };
 /** The first and last school day of each term of 2026, first to third; null where the Portal's
@@ -139,41 +140,44 @@ function hasLessonsV2(slots: unknown): boolean {
   return Array.isArray(list) && list.length > 0;
 }
 type TallyV2 = { months: (number | null)[]; lessons: number; absences: number };
+/** What of a month was named: every absence of it, and every lesson. */
+type NamedV2 = { readonly absences: boolean; readonly lessons: boolean };
 /**
  * One month into the tally: its lessons under their subjects and, when every absence of it has
- * its subject, its absences too. Says whether every lesson and absence of the month was named.
+ * its subject, its absences too.
  */
 function monthBySubjectV2(
   tally: ReadonlyMap<string, TallyV2>,
   month: FrequencySummaryV2,
   today: string,
   subjectAt: (date: string, slot: number) => string | null,
-): boolean {
-  let whole = true;
+): NamedV2 {
+  let lessons = true;
   for (const day of month.days ?? []) {
     if (day.date >= today) continue;
     for (const slot of day.slots) {
       const entry = tally.get(subjectAt(day.date, slot) ?? '');
       if (entry) entry.lessons += 1;
-      else whole = false;
+      else lessons = false;
     }
   }
   const absent = month.marks
     .filter((mark) => mark.mark === 'X' && mark.date < today)
     .map((mark) => tally.get(subjectAt(mark.date, mark.slot) ?? ''));
-  if (absent.includes(undefined)) return false;
+  if (absent.includes(undefined)) return { absences: false, lessons: false };
   const index = Number(month.month.slice(5)) - 1;
   for (const entry of tally.values()) entry.months[index] = 0;
   for (const entry of absent) {
     entry!.months[index]! += 1;
     entry!.absences += 1;
   }
-  return whole;
+  return { absences: true, lessons };
 }
 /**
  * The year by subject, from the months the Portal's count gave (the same days and marks). A month
  * is given only when every absence of it has its subject, so its subjects always add up to the
- * month's absences; the year only when every lesson has too.
+ * month's absences; the year's absences when every month is given, its lessons when every lesson
+ * has its subject too (a Saturday's lessons have none).
  */
 function subjectsOfV2(
   months: readonly FrequencySummaryV2[],
@@ -188,20 +192,28 @@ function subjectsOfV2(
       { months: Array.from({ length: 12 }, () => null), lessons: 0, absences: 0 },
     ]),
   );
-  let whole = true;
+  let absences = true;
+  let lessons = true;
   for (const month of months) {
     if (!month.days?.some((day) => day.date < today)) continue;
     // Only a month counted in full is given by subject.
-    whole =
-      month.absences !== null &&
-      monthBySubjectV2(table, month, today, (date, slot) =>
-        subjectAtV2(grid, elsewhere, date, slot),
-      ) &&
-      whole;
+    const named =
+      month.absences === null
+        ? { absences: false, lessons: false }
+        : monthBySubjectV2(table, month, today, (date, slot) =>
+            subjectAtV2(grid, elsewhere, date, slot),
+          );
+    absences &&= named.absences;
+    lessons &&= named.lessons;
   }
   return names.map((subject) => {
-    const { months: absences, ...year } = table.get(subject)!;
-    return { subject, months: absences, year: whole ? year : null };
+    const tally = table.get(subject)!;
+    return {
+      subject,
+      months: tally.months,
+      absences: absences ? tally.absences : null,
+      lessons: lessons ? tally.lessons : null,
+    };
   });
 }
 
