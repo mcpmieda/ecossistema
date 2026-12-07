@@ -309,10 +309,21 @@ export function CouncilLiveBallotV1({
 const atMostV1 = (value: number) => Math.min(99, Math.max(0, value));
 
 type AtV1 = { readonly year: number; readonly classId: number };
-type PendingV1 = { readonly studentId: number; readonly at: AtV1; readonly votes: VotesV1 };
+/** A count to record, with the room's revision it came from. */
+type PendingV1 = {
+  readonly studentId: number;
+  readonly at: AtV1;
+  readonly votes: VotesV1;
+  readonly revision: number;
+};
 /** The counts of the room wait this long before they are recorded: a teacher changing their mind
  * twice, or many voting at once, make one write (the Centro limits writes per minute). */
 const RECORD_AFTER_MS_V1 = 800;
+/** A write that failed (the PC's network, the Centro's limit) is tried again 3 s after, then a
+ * little later each time up to 30 s: about half an hour; the screen shows the failure meanwhile.
+ * A student shown again later records what the room kept, whatever was missed. */
+const RECORD_RETRY_MS_V1 = 3_000;
+const RECORD_TRIES_V1 = 60;
 
 /**
  * What ties the room to the Conselho on screen. The student shown goes to the phones (with the
@@ -351,16 +362,27 @@ export function useLiveCouncilBridgeV1({
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const room = live.room;
 
+  const tries = useRef(new Map<string, number>());
   const flush = () => {
     clearTimeout(timer.current);
     timer.current = undefined;
     const due = [...pending.current];
     pending.current.clear();
-    for (const [key, { studentId, at, votes: counts }] of due)
+    for (const [key, entry] of due)
       void latest.current
-        .onVote(studentId, counts.approve, counts.reject, at)
-        // Not recorded: the next change of the room tries again.
-        .then((done) => done || written.current.delete(key));
+        .onVote(entry.studentId, entry.votes.approve, entry.votes.reject, entry.at)
+        .then((done) => {
+          const tried = (tries.current.get(key) ?? 0) + 1;
+          if (done || tried >= RECORD_TRIES_V1) return tries.current.delete(key);
+          // Not recorded: tried again in a while, unless a newer count is waiting or the votes were
+          // cleared meanwhile (it is no longer the count to record).
+          tries.current.set(key, tried);
+          const latestCount = `${entry.votes.approve}:${entry.votes.reject}`;
+          if (pending.current.has(key) || held.current.has(key)) return;
+          if (written.current.get(key) !== latestCount) return;
+          pending.current.set(key, entry);
+          timer.current ??= setTimeout(flush, Math.min(30_000, RECORD_RETRY_MS_V1 * tried));
+        });
   };
   // Whatever waits is recorded when the page goes.
   useEffect(() => flush, []);
@@ -378,6 +400,7 @@ export function useLiveCouncilBridgeV1({
       studentId: card.studentId,
       at: { year: card.year, classId: card.classId },
       votes: { approve, reject },
+      revision: room.revision,
     });
     timer.current ??= setTimeout(flush, RECORD_AFTER_MS_V1);
   }, [room]);
@@ -414,13 +437,23 @@ export function useLiveCouncilBridgeV1({
     if (!current.room || current.room.phase === 'ended') return true;
     const card = current.room.card;
     const prefix = `${at.year}:${at.classId}:`;
-    for (const key of pending.current.keys())
-      if (key.startsWith(prefix) && (studentId === undefined || key === `${prefix}${studentId}`))
-        pending.current.delete(key);
-    const cleared = await current.send({ operation: 'clear', classId: at.classId, studentId });
-    if (!cleared) return false;
-    if (card?.classId === at.classId && (studentId === undefined || card.studentId === studentId))
-      written.current.set(`${card.year}:${card.classId}:${card.studentId}`, '0:0');
+    const inScope = (key: string) =>
+      key.startsWith(prefix) && (studentId === undefined || key === `${prefix}${studentId}`);
+    // Nothing counted before the clearing is recorded, or tried again, after it; a vote that
+    // reached the room after it is.
+    const forget = (before: number) => {
+      for (const [key, entry] of pending.current)
+        if (inScope(key) && entry.revision < before) pending.current.delete(key);
+      for (const key of written.current.keys())
+        if (inScope(key) && !pending.current.has(key)) written.current.delete(key);
+    };
+    forget(Number.POSITIVE_INFINITY);
+    const room = await current.send({ operation: 'clear', classId: at.classId, studentId });
+    if (!room) return false;
+    forget(room.revision);
+    const cardKey = card && `${card.year}:${card.classId}:${card.studentId}`;
+    if (cardKey && inScope(cardKey) && !pending.current.has(cardKey))
+      written.current.set(cardKey, '0:0');
     return true;
   };
   const reveal = () => void latest.current.live.send({ operation: 'reveal' });

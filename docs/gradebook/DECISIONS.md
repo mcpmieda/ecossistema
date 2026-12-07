@@ -944,6 +944,7 @@ Ficam na árvore os documentos canônicos listados no README do Banco, os runboo
   - recarregar o celular com a rede fraca tenta de novo em vez de pedir a entrada, o que criava um lugar duplicado; depois de **Sair**, nenhuma resposta atrasada devolve a sala;
   - a aba escondida do celular não reconecta sozinha, e as duas abas do mesmo aparelho deixam de disputar a ligação (era um "Reconectando…" sem fim);
   - na tela cheia, as janelas da página abrem dentro dela; recarregar a página da coordenadora mantém nos celulares o aluno que estava em tela.
+- Revisão para o dia (07/12, pedido "revisa pra mim", medo de dar problema no dia): a sala é a dona da contagem de cada aluno que guardou e, ao voltar a ele, restaura tudo e a tela grava o que o Conselho deixou de receber (PC sem rede, sessão expirada); antes, uma contagem do Conselho menor que a da sala fazia a sala descartar os votos dos celulares. Uma gravação que falha é refeita sozinha por cerca de meia hora. Roteiro do dia em `CONSELHO_AO_VIVO.md`.
 
 ## BN-DEC-063 - O ano letivo escolhido continua depois de recarregar a página
 

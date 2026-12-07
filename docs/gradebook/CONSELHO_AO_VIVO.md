@@ -55,10 +55,12 @@ resultado só com todos, desempate do diretor).
   dos professores atrás do mesmo IP da escola e impede adivinhar o código.
 - **Voto:** fica só na sala, que é a dona da contagem do aluno em tela: celulares, contados à mão
   (os + e − chegam como mudança, em fila) e desempate. Ao deixar um aluno, a sala guarda como ele
-  ficou e o total gravado; ao voltar, restaura tudo se o Conselho ainda tem esse total. Se só a
-  conta à mão mudou fora da sala, mantém os votos dos celulares; se os votos foram limpos, começa
-  do que o Conselho tem. A cada mudança, a tela grava o total com a operação `vote` do Conselho
-  (`relational-council-v3`) na turma do próprio cartão, 0,8 s depois, para juntar votos seguidos.
+  ficou e, ao voltar, restaura tudo: a sala é a dona da contagem, e o que o Conselho deixou de
+  receber (PC sem rede, sessão expirada) é gravado de novo. Limpar e Zerar passam sempre pela
+  sala antes. A cada mudança, a tela grava o total com a operação `vote` do Conselho
+  (`relational-council-v3`) na turma do próprio cartão, 0,8 s depois, para juntar votos seguidos;
+  uma gravação que falha é refeita sozinha (3 s, depois até 30 s entre tentativas, por cerca de
+  meia hora).
   Cada mudança tem uma revisão, e as telas descartam uma resposta mais velha que chega atrasada.
   Quem sai leva o voto do aluno em tela; quem volta com o mesmo nome e perfil recebe os seus de
   volta. Limite: 600 alunos guardados por sala. Sem migration, sem tabela nova, sem histórico
@@ -95,6 +97,22 @@ resultado só com todos, desempate do diretor).
 | Pessoa saiu e voltou (outro celular) | Mesmo nome e perfil: recebe os próprios votos de volta |
 | Tela cheia | As janelas (Zerar, Encerrar) abrem dentro dela |
 | Várias turmas na reunião | A sala é da reunião: trocar a turma no PC troca nos celulares |
+
+## No dia da reunião
+
+1. **Antes:** no Centro, Configurações › Duração da sessão: **30 dias** e **Aplicar** (uma sessão
+   que vence no meio da reunião para a gravação até entrar de novo). Use um PC ligado na tomada e
+   com a internet da escola; não publique nada no sistema durante a reunião (uma publicação
+   reconecta todos os celulares).
+2. **Uma aba só** do Conselho no PC. Peça aos professores **nome completo**: dois "Ana" iguais se
+   confundem quando um sai e volta.
+3. Se aparecer **"A sala não respondeu"** ou um aviso de indisponível no PC: espere alguns
+   segundos, a gravação é refeita sozinha; se a rede do PC caiu, ao voltar, passe de novo pelos
+   alunos votados nesse intervalo (a sala grava o que faltou).
+4. Se um professor ficar de fora: ele abre `…/conselho`, digita o código e entra de novo com o
+   **mesmo nome e perfil**; os votos dele voltam. O lugar antigo pode ser tirado pelo **×**.
+5. Alguém não vota: **Mostrar resultado nos celulares**. Ninguém de diretor na sala: o empate não
+   decide; resolva com os + e − ou um motivo.
 
 ## Publicação
 
