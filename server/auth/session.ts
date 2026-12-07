@@ -3,15 +3,14 @@ import { z } from 'zod';
 import type { RuntimeEnv } from '../env';
 import type { AccessArea } from '../../shared/platform-contract';
 import { accessAreasForV1 } from './access-grants-v1';
-import { capabilitiesForRoles } from './capabilities';
 import { readCookie } from './cookies';
 import type { Role } from './roles';
 import { unseal } from './sealed';
+import { isVouchedByDirectoryV1 } from './session-directory-v1';
 import { isSessionRevokedV1, newSessionIdV1, SESSION_ID_PATTERN_V1 } from './session-revocation-v1';
 import {
   DEFAULT_SESSION_DURATION_HOURS,
   isSessionDurationHours,
-  SESSION_DURATION_OPTIONS_HOURS,
   type SessionDurationHours,
 } from './session-policy';
 
@@ -41,38 +40,11 @@ type SessionIdentity = Pick<Session, 'oid' | 'name' | 'username' | 'roles'> & {
   readonly sid?: string;
 };
 
-/** "Sair" ends the session on the server (session-revocation-v1), but leaving the admin group in
- * Entra only stops at exp. A session that can change data therefore lasts at most this long,
- * whatever length was chosen. */
-export const WRITE_SESSION_MAX_HOURS: SessionDurationHours = 8;
-
-/** The lengths this identity may choose: a session with write power (a role, or an area opened to
- * the person, #1530 A6) never above the cap. */
-export function sessionDurationOptionsFor(
-  roles: readonly Role[],
-  areas: readonly unknown[] = [],
-): SessionDurationHours[] {
-  const writes = capabilitiesForRoles(roles).length > 0 || areas.length > 0;
-  return SESSION_DURATION_OPTIONS_HOURS.filter(
-    (hours) => !writes || hours <= WRITE_SESSION_MAX_HOURS,
-  );
-}
-
-function cappedDurationHours(
-  roles: readonly Role[],
-  durationHours: SessionDurationHours,
-): SessionDurationHours {
-  return capabilitiesForRoles(roles).length > 0 && durationHours > WRITE_SESSION_MAX_HOURS
-    ? WRITE_SESSION_MAX_HOURS
-    : durationHours;
-}
-
 export function createApplicationSession(
   identity: SessionIdentity,
   durationHours: SessionDurationHours = DEFAULT_SESSION_DURATION_HOURS,
   authenticatedAt = Math.floor(Date.now() / 1000),
 ): Session {
-  const hours = cappedDurationHours(identity.roles, durationHours);
   // The cookie schema is strict: what the database grants is never sealed into it.
   const { oid, name, username, roles, sid } = identity;
   return {
@@ -83,8 +55,8 @@ export function createApplicationSession(
     // A new sign-in gets a new id; changing the length keeps it (the same session).
     sid: sid ?? newSessionIdV1(),
     authenticatedAt,
-    durationHours: hours,
-    exp: authenticatedAt + hours * 60 * 60,
+    durationHours,
+    exp: authenticatedAt + durationHours * 60 * 60,
   };
 }
 
@@ -134,29 +106,16 @@ export async function readSession(request: Request, env: RuntimeEnv): Promise<Se
   if (scope) scope.verification = cached;
   const session = await cached.session;
   if (!session) return null;
-  // A role with write power is capped when the session is created (createApplicationSession).
   const exp = session.exp;
   if (exp <= Math.floor(Date.now() / 1000)) return null;
   if (session.sid !== undefined && (await isSessionRevokedV1(env, session.sid, exp))) return null;
+  // Past its first hours, a session lasts only while Entra still vouches for the person.
+  if (!(await isVouchedByDirectoryV1(env, session))) return null;
   // The administrator has every area; anyone else gets what was opened to them.
   const areas = session.roles.includes('ADMINISTRADOR')
     ? []
     : await accessAreasForV1(env, session.oid);
   const granted = areas.length > 0 ? { areas: [...areas] } : {};
-  // An area can change data, so it holds a session to the same cap as a role that can (#1530 A6),
-  // and the session says so (the Centro shows when it ends).
-  if (areas.length > 0 && session.authenticatedAt !== undefined) {
-    const capped = Math.min(exp, session.authenticatedAt + WRITE_SESSION_MAX_HOURS * 60 * 60);
-    if (capped <= Math.floor(Date.now() / 1000)) return null;
-    if (capped !== exp)
-      return {
-        ...session,
-        exp: capped,
-        durationHours: WRITE_SESSION_MAX_HOURS,
-        roles: [...session.roles],
-        ...granted,
-      };
-  }
   // Do not expose the memoized roles object to a handler that could mutate it.
   return { ...session, roles: [...session.roles], ...granted };
 }

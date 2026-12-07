@@ -242,7 +242,7 @@ describe('administrative session settings', () => {
       version: 1,
       policy: 'absolute',
       defaultDurationHours: 8,
-      allowedDurationsHours: [4, 8],
+      allowedDurationsHours: [4, 8, 12, 720],
       currentDurationHours: 8,
       configured: false,
     });

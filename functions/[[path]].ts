@@ -21,7 +21,6 @@ import {
   createApplicationSession,
   readSession,
   reconfigureApplicationSession,
-  sessionDurationOptionsFor,
 } from '../server/auth/session';
 import { revokeSessionV1 } from '../server/auth/session-revocation-v1';
 import {
@@ -93,7 +92,7 @@ function sessionPolicyPayload(
     version: 1,
     policy: 'absolute' as const,
     defaultDurationHours: DEFAULT_SESSION_DURATION_HOURS,
-    allowedDurationsHours: sessionDurationOptionsFor(session.roles, session.areas),
+    allowedDurationsHours: SESSION_DURATION_OPTIONS_HOURS,
     currentDurationHours: session.durationHours ?? DEFAULT_SESSION_DURATION_HOURS,
     configured: session.durationHours !== undefined,
     authenticatedAt: new Date((session.authenticatedAt ?? now) * 1000).toISOString(),
@@ -402,12 +401,7 @@ async function serveSessionSettingsV1(
   enforceWriteOrigin(request, env);
   requireCapability(capabilities, 'platform.settings.write');
   const input = (await readBoundedJson(request, 256)) as { durationHours?: unknown } | null;
-  if (
-    !isSessionDurationHours(input?.durationHours) ||
-    !sessionDurationOptionsFor(currentSession.roles, currentSession.areas).includes(
-      input.durationHours,
-    )
-  ) {
+  if (!isSessionDurationHours(input?.durationHours)) {
     throw new HttpError(400, 'Invalid session duration');
   }
 
