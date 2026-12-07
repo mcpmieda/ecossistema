@@ -121,6 +121,13 @@ fieldset:where(
   gap: 0.6rem;
   margin-left: auto;
 }
+/* Clearing the class and where the meeting stands, at the end of the row. */
+.council-session__end {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-left: auto;
+}
 
 .council-kpi-group {
   display: flex;
@@ -587,22 +594,27 @@ fieldset:where(
    when rejected. On the card the colour breathes, slowly, while it stays; when a vote brings it,
    it comes in strong, with a ring that opens and fades. A card shown already decided does not
    play the coming in, so going from one student to another stays calm. */
-/* Strong at the left, lighter at the right. Green is stronger than red: the red of the failed
-   components already tints the card. */
+/* A deep green or red, strong at the left and fading clearly to the right. */
 .council-card:is([data-outcome='approved'], [data-outcome-was='approved']) {
-  --council-outcome: var(--success);
-  --council-outcome-rest: 22%;
-  --council-outcome-rest-end: 9%;
-  --council-outcome-peak: 29%;
-  --council-outcome-peak-end: 13%;
+  --council-outcome: color-mix(in oklab, var(--success) 78%, black);
+  --council-outcome-rest: 30%;
+  --council-outcome-rest-end: 6%;
+  --council-outcome-peak: 38%;
+  --council-outcome-peak-end: 9%;
 }
 
 .council-card:is([data-outcome='rejected'], [data-outcome-was='rejected']) {
-  --council-outcome: var(--danger);
-  --council-outcome-rest: 14%;
-  --council-outcome-rest-end: 5%;
-  --council-outcome-peak: 19%;
-  --council-outcome-peak-end: 8%;
+  --council-outcome: color-mix(in oklab, var(--danger) 80%, black);
+  --council-outcome-rest: 24%;
+  --council-outcome-rest-end: 4%;
+  --council-outcome-peak: 31%;
+  --council-outcome-peak-end: 7%;
+}
+
+/* On a coloured card every mark keeps a solid ground, so no number fades into the red. */
+.council-card[data-outcome] .council-report td > span {
+  background-color: color-mix(in oklab, var(--surface) 82%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 22%, transparent);
 }
 
 .council-card[data-outcome] {
@@ -621,13 +633,13 @@ fieldset:where(
 
 .council-card[data-outcome][data-outcome-change] {
   animation:
-    council-outcome-comes 1.1s cubic-bezier(0.22, 1, 0.36, 1),
-    council-outcome-breathes 4.5s ease-in-out 1.1s infinite alternate;
+    council-outcome-comes 1.4s cubic-bezier(0.22, 1, 0.36, 1),
+    council-outcome-breathes 4.5s ease-in-out 1.4s infinite alternate;
 }
 
 /* A colour that goes (a tie, or cleared) fades out lightly instead of being cut. */
 .council-card[data-outcome-was] {
-  animation: council-outcome-goes 450ms ease-out;
+  animation: council-outcome-goes 700ms ease-out;
 }
 
 @keyframes council-outcome-goes {
@@ -662,15 +674,15 @@ fieldset:where(
 
 @keyframes council-outcome-comes {
   from {
-    --council-card-bg: color-mix(in oklab, var(--council-outcome) 40%, var(--surface));
-    --council-card-bg-end: color-mix(in oklab, var(--council-outcome) 24%, var(--surface));
-    outline: 3px solid color-mix(in oklab, var(--council-outcome) 65%, transparent);
+    --council-card-bg: color-mix(in oklab, var(--council-outcome) 62%, var(--surface));
+    --council-card-bg-end: color-mix(in oklab, var(--council-outcome) 34%, var(--surface));
+    outline: 4px solid color-mix(in oklab, var(--council-outcome) 80%, transparent);
     outline-offset: 0;
   }
 
   to {
-    outline: 3px solid transparent;
-    outline-offset: 14px;
+    outline: 4px solid transparent;
+    outline-offset: 22px;
   }
 }
 
@@ -696,9 +708,10 @@ fieldset:where(
   padding: 0 1.25rem;
 }
 
+/* Side by side while both fit whole; on a phone, one under the other. */
 .council-vote__counts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   gap: 0.6rem;
 }
 
@@ -729,6 +742,7 @@ fieldset:where(
 
 .council-vote__counter > button {
   display: grid;
+  flex: none;
   width: 2.1rem;
   height: 2.1rem;
   place-items: center;
@@ -861,8 +875,9 @@ fieldset:where(
 /* The year as the report card lays it out: components in columns, each term's mark and REC in
    rows, the total at the foot. Each mark has its own background: above or below the minimum. */
 .council-report__scroll {
+  --council-report-pad: 1.1rem;
   overflow-x: auto;
-  padding: 0 1.1rem 1rem;
+  padding: 0 var(--council-report-pad) 1rem;
   scrollbar-width: thin;
 }
 
@@ -908,13 +923,17 @@ fieldset:where(
   transform: rotate(180deg);
 }
 
-/* The row labels stay in place while a narrow screen slides the components. */
+/* The row labels, and the corner over them, stay in place while a narrow screen slides the
+   components. The card's own colour reaches from them to the card's edge, so nothing sliding by
+   shows in the margin at their left. */
+.council-report thead td:first-child,
 .council-report tbody th,
 .council-report tfoot th {
   position: sticky;
   left: 0;
   z-index: 1;
   background: var(--council-card-bg);
+  box-shadow: calc(-1 * var(--council-report-pad)) 0 0 var(--council-card-bg);
   color: var(--muted);
   font-size: 0.66rem;
   font-weight: 600;
@@ -943,8 +962,10 @@ fieldset:where(
 
 .council-report td > span {
   display: inline-block;
-  min-width: 2.3rem;
+  /* Never wider than its cell: on a phone's narrow column the mark stays between its lines. */
+  min-width: min(2.3rem, 100%);
   max-width: 100%;
+  box-sizing: border-box;
   padding: 0.14rem 0.12rem;
   border-radius: 0.45rem;
   font-weight: 650;
@@ -1172,7 +1193,7 @@ fieldset:where(
 
   .council-card__header,
   .council-report__scroll {
-    padding-inline: 1rem;
+    --council-report-pad: 1rem;
   }
 
   /* On a line of its own, under the photo and the name. */

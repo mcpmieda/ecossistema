@@ -325,6 +325,42 @@ async function setSessionV3(
   };
 }
 
+/** The Conselho of a class from nothing (BN-DEC-061): the votes, decisions and reasons of its
+ * students go, and its meeting with them, so the class shows as never started. A student who went
+ * to another class keeps what that class's Conselho recorded. */
+async function resetClassV3(
+  db: GradebookPostgresTransactionV1,
+  request: Extract<RelationalCouncilRequestV3, { operation: 'reset' }>,
+): Promise<RelationalCouncilResponseV3> {
+  const classRow = await first(
+    db,
+    'SELECT id FROM gradebook.turma WHERE ano=$1 AND id=$2 FOR UPDATE',
+    [request.year, request.classId],
+  );
+  if (!classRow) return fail('not-found');
+  await db.executeNative('DELETE FROM gradebook.conselho_votacao WHERE ano=$1 AND turma_id=$2', [
+    request.year,
+    request.classId,
+  ]);
+  const decisions = await db.executeNative(
+    `DELETE FROM gradebook.conselho_decisao d USING gradebook.vinculo v
+    WHERE v.ano=$1 AND v.turma_id=$2 AND v.aluno_id=d.aluno_id AND v.situacao IS DISTINCT FROM 6
+    RETURNING d.aluno_id`,
+    [request.year, request.classId],
+  );
+  await db.executeNative('DELETE FROM gradebook.conselho_sessao WHERE ano=$1 AND turma_id=$2', [
+    request.year,
+    request.classId,
+  ]);
+  // The Portal publishes again the students whose year changed.
+  const studentIds = decisions.rows.map((row) => integer(row.aluno_id));
+  await recordResetWriteV1(db, request.year, 'council', {
+    changed: studentIds.length > 0,
+    studentIds,
+  });
+  return ready(db, request);
+}
+
 /** Votes decide by majority: more for than against approves, more against rejects; a tie, or no
  * vote at all, decides nothing and the student stays to be deliberated on. */
 function voteOutcomeV3(approve: number, reject: number): 1 | 2 | null {
@@ -428,6 +464,7 @@ export function createRelationalCouncilV3(database: GradebookPostgresWritePortV1
           if (request.operation !== 'classes' && request.operation !== 'workspace') {
             await db.executeNative('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', []);
             await lockResetWriterV1(db, request.year);
+            if (request.operation === 'reset') return resetClassV3(db, request);
             return request.operation === 'open' || request.operation === 'close'
               ? setSessionV3(db, request, actorId)
               : recordStudentV3(db, request, actorId);

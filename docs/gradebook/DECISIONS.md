@@ -910,3 +910,11 @@ Ficam na árvore os documentos canônicos listados no README do Banco, os runboo
 
 **Consequências.** Contrato `student-records-v1` alterado no próprio PR (BN-DEC-051): cada aluno ganha `enrollment` (texto ou null). O servidor lê as notas, os dados cadastrais e a frequência em três transações ao mesmo tempo. Os gráficos não fazem conta nova: repetem números da folha (nota final, mínimo do regime, aulas, faltas e presença). Sem migration.
 
+## BN-DEC-061 - Zerar o Conselho de uma turma
+
+**Data:** 2026-12-07. **Origem:** pedido do responsável na conversa de 07/12/2026: "quero que tenha a opção de resetar decisão em turmas" e "quando resetar, não é pra ficar aparecendo como se a reunião tivesse sido iniciada e fechada. É pra zerar mesmo".
+
+**Decisão.** No Conselho, a turma ganha a ação "Zerar" (ícone ao lado da reunião, com confirmação). Ela apaga os votos, as decisões e os motivos de todos os alunos da turma e a própria reunião: a turma volta a "Ainda não iniciada". Vale a qualquer momento, com a reunião aberta, fechada ou nunca aberta.
+
+**Consequências.** Contrato `relational-council-v3` alterado no próprio PR (BN-DEC-051): nova operação `reset { year, classId }`, também aceita na resposta. Sem migration: apaga de `conselho_votacao`, `conselho_decisao` (alunos da turma, exceto quem tem "Foi para" nela) e `conselho_sessao`, na mesma transação serializável dos outros comandos, e avisa o Portal (`recordResetWriteV1`) dos alunos cuja decisão saiu. Sem histórico (BN-DEC-049).
+

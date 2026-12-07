@@ -807,6 +807,38 @@ describe('relational Council V3 lifecycle', () => {
     expect(await vote(4, 1, 0)).toEqual({ contractVersion: 3, state: 'not-found' });
   });
 
+  it('zeroes a class: votes, decisions, reasons and the meeting go, as if it never started', async () => {
+    const service = createRelationalCouncilV3(database, ACTOR);
+    await service.execute(request('open'));
+    await service.execute(request('vote', { studentId: 1, approve: 2, reject: 1 }));
+    expect((await readWorkspace(10)).summary.decided).toBe(1);
+    const resetBefore = await resetCounter();
+
+    expect(await service.execute(request('reset'))).toMatchObject({
+      state: 'ready',
+      operation: 'reset',
+      workspace: { session: { state: 'not-opened' }, summary: { decided: 0 } },
+    });
+    expect((await readWorkspace(10)).students.find((item) => item.id === 1)).toMatchObject({
+      decision: null,
+      votes: null,
+    });
+    expect((await sessionRows()).filter((row) => row.turma_id === 10)).toEqual([]);
+    // The Portal publishes the student again.
+    expect(await resetCounter()).toBe(resetBefore + 1);
+    // Nothing is recorded until the meeting opens again, as for a class never started.
+    expect(await service.execute(request('vote', { studentId: 1, approve: 1, reject: 0 }))).toEqual(
+      INVALID,
+    );
+    // A class with nothing to clear answers as it is; an unknown one is not found.
+    expect(await service.execute(request('reset'))).toMatchObject({ state: 'ready' });
+    expect(await service.execute(request('reset', { classId: 999 }))).toEqual({
+      contractVersion: 3,
+      state: 'not-found',
+    });
+    await service.execute(request('open'));
+  });
+
   it('takes a blank recovery the Conselho records as missed or by the rules into the calculation', async () => {
     const service = createRelationalCouncilV3(database, ACTOR);
     await service.execute(request('open', { classId: 11 }));
