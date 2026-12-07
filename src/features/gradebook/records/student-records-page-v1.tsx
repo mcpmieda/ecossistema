@@ -1,14 +1,5 @@
 import './student-records-v1.css';
-import {
-  Fragment,
-  memo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { Alert, Button, Checkbox, ProgressBar, SearchField } from '@heroui/react';
 import { Printer } from 'lucide-react';
@@ -116,6 +107,148 @@ const StudentRowV1 = memo(function StudentRowV1({
     </li>
   );
 });
+
+/** Every class one click away, "Todas" before them. */
+function ClassChipsV1({
+  classes,
+  selected,
+  onSelect,
+}: Readonly<{
+  classes: readonly { id: number; label: string }[] | null;
+  selected: number | 'all' | null;
+  onSelect: (choice: number | 'all') => void;
+}>) {
+  return (
+    <fieldset className="records-classes" aria-label="Turma">
+      {classes?.length ? (
+        <button
+          type="button"
+          className="records-chip"
+          aria-pressed={selected === 'all'}
+          onClick={() => onSelect('all')}
+        >
+          Todas
+        </button>
+      ) : null}
+      {classes?.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className="records-chip"
+          aria-pressed={selected === item.id}
+          title={item.label}
+          onClick={() => onSelect(item.id)}
+        >
+          <span>{item.label}</span>
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+function FailureV1({
+  failure,
+  onRetry,
+}: Readonly<{ failure: StudentRecordsFailureV1; onRetry: () => void }>) {
+  return (
+    <Alert status="danger" role="alert">
+      <Alert.Indicator />
+      <Alert.Content>
+        <Alert.Title>{FAILURE_V1[failure]}</Alert.Title>
+        <div className="mt-2">
+          <Button size="sm" variant="outline" onPress={onRetry}>
+            Tentar de novo
+          </Button>
+        </div>
+      </Alert.Content>
+    </Alert>
+  );
+}
+/** The students of one part of the list. */
+function StudentRowsV1({
+  sheets,
+  current,
+  picked,
+  withClass,
+  onOpen,
+  onToggle,
+}: Readonly<{
+  sheets: readonly StudentSheetV1[];
+  current: StudentSheetV1 | undefined;
+  picked: ReadonlySet<string>;
+  withClass: boolean;
+  onOpen: (key: string) => void;
+  onToggle: (key: string) => void;
+}>) {
+  return (
+    <ul>
+      {sheets.map((sheet) => {
+        const key = sheetKeyV1(sheet);
+        return (
+          <StudentRowV1
+            key={key}
+            sheet={sheet}
+            isCurrent={sheet === current}
+            inBatch={picked.has(key)}
+            withClass={withClass}
+            onOpen={onOpen}
+            onToggle={onToggle}
+          />
+        );
+      })}
+    </ul>
+  );
+}
+const batchLabelV1 = (chosen: number, listed: number) =>
+  chosen ? `${chosen} de ${listed} no lote` : `Todos os ${listed} no lote`;
+/** How the search in the other classes goes: still reading, or some class could not be read. */
+function SearchStateV1({ searching, missed }: Readonly<{ searching: boolean; missed: boolean }>) {
+  if (searching) return <span>Buscando…</span>;
+  return missed ? <span role="alert">Nem todas as turmas foram lidas</span> : null;
+}
+/** The sheet on top; behind it, fanned out, the students before it at the left and after it at
+ * the right. While the class is read, a blank sheet holds its place: nothing moves when it comes. */
+function SheetPileV1({
+  sheets,
+  position,
+  current,
+  waiting,
+}: Readonly<{
+  sheets: readonly StudentSheetV1[];
+  position: number;
+  current: StudentSheetV1 | undefined;
+  waiting: boolean;
+}>) {
+  if (!current && !waiting) return <p className="records-empty">Nenhum aluno com esses filtros.</p>;
+  if (!current)
+    return (
+      <output className="records-preview">
+        <span className="sr-only">Lendo as fichas</span>
+        <div className="records-preview__paper">
+          <div className="record-page" />
+        </div>
+      </output>
+    );
+  const sides = DEPTHS_V1.flatMap((depth) => [
+    position >= depth ? (['before', depth] as const) : null,
+    position + depth < sheets.length ? (['after', depth] as const) : null,
+  ]).filter((side) => side !== null);
+  return (
+    <div className="records-preview">
+      {sides.map(([side, depth]) => (
+        <div
+          key={`${side}${depth}`}
+          className="records-deck__behind"
+          data-side={side}
+          data-depth={depth}
+          aria-hidden="true"
+        />
+      ))}
+      <div key={sheetKeyV1(current)} className="records-preview__paper">
+        <StudentRecordSheetV1 sheet={current} />
+      </div>
+    </div>
+  );
+}
 
 /** Another student: the sheet on top goes onto the pile at one side and the next rises from the
  * other, the way the list goes, as the Conselho's cards do (the browser's view transition; at once
@@ -233,59 +366,16 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
       <h2 id="records-heading" className="sr-only">
         Ficha do aluno
       </h2>
-      {state.failure ? (
-        <Alert status="danger" role="alert">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title>{FAILURE_V1[state.failure]}</Alert.Title>
-            <div className="mt-2">
-              <Button size="sm" variant="outline" onPress={state.retry}>
-                Tentar de novo
-              </Button>
-            </div>
-          </Alert.Content>
-        </Alert>
-      ) : null}
+      {state.failure ? <FailureV1 failure={state.failure} onRetry={state.retry} /> : null}
 
       <div className="records-body">
-        {state.selected === null ? null : current ? (
-          // The sheet on top; behind it, fanned out, the student before it at the left and the one
-          // after it at the right.
-          <div className="records-preview">
-            {DEPTHS_V1.map((depth) => (
-              <Fragment key={depth}>
-                {position >= depth ? (
-                  <div
-                    className="records-deck__behind"
-                    data-side="before"
-                    data-depth={depth}
-                    aria-hidden="true"
-                  />
-                ) : null}
-                {position + depth < shown.length ? (
-                  <div
-                    className="records-deck__behind"
-                    data-side="after"
-                    data-depth={depth}
-                    aria-hidden="true"
-                  />
-                ) : null}
-              </Fragment>
-            ))}
-            <div key={sheetKeyV1(current)} className="records-preview__paper">
-              <StudentRecordSheetV1 sheet={current} />
-            </div>
-          </div>
-        ) : state.waiting ? (
-          // While the class is read, a blank sheet holds its place: nothing moves when it comes.
-          <div className="records-preview" role="status">
-            <span className="sr-only">Lendo as fichas</span>
-            <div className="records-preview__paper">
-              <div className="record-page" />
-            </div>
-          </div>
-        ) : (
-          <p className="records-empty">Nenhum aluno com esses filtros.</p>
+        {state.selected === null ? null : (
+          <SheetPileV1
+            sheets={shown}
+            position={position}
+            current={current}
+            waiting={state.waiting > 0}
+          />
         )}
 
         <div className="records-side">
@@ -301,30 +391,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
               </ProgressBar.Track>
             </ProgressBar>
           ) : null}
-          <fieldset className="records-classes" aria-label="Turma">
-            {state.classes?.length ? (
-              <button
-                type="button"
-                className="records-chip"
-                aria-pressed={state.selected === 'all'}
-                onClick={() => state.select('all')}
-              >
-                Todas
-              </button>
-            ) : null}
-            {state.classes?.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="records-chip"
-                aria-pressed={state.selected === item.id}
-                title={item.label}
-                onClick={() => state.select(item.id)}
-              >
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </fieldset>
+          <ClassChipsV1 classes={state.classes} selected={state.selected} onSelect={state.select} />
           <div className="records-side__tools">
             <fieldset className="records-situations" aria-label="Situação">
               {counts.map(([group, count]) => (
@@ -378,69 +445,40 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
                   isSelected={chosen.length === shown.length && shown.length > 0}
                   isIndeterminate={chosen.length > 0 && chosen.length < shown.length}
                   isDisabled={!shown.length}
-                  onChange={(all) => {
-                    const next = new Set(picked);
-                    for (const sheet of shown)
-                      if (all) next.add(sheetKeyV1(sheet));
-                      else next.delete(sheetKeyV1(sheet));
-                    setPicked(next);
-                  }}
+                  onChange={(all) => setPicked(all ? new Set(shown.map(sheetKeyV1)) : new Set())}
                 >
                   <Checkbox.Content>
                     <Checkbox.Control>
                       <Checkbox.Indicator />
                     </Checkbox.Control>
-                    <span>
-                      {chosen.length
-                        ? `${chosen.length} de ${shown.length} no lote`
-                        : `Todos os ${shown.length} no lote`}
-                    </span>
+                    <span>{batchLabelV1(chosen.length, shown.length)}</span>
                   </Checkbox.Content>
                 </Checkbox>
               </div>
               <div className="records-list__rows">
                 {apart ? <p className="records-list__group">{classLabel}</p> : null}
-                <ul>
-                  {listed.map((sheet) => {
-                    const key = sheetKeyV1(sheet);
-                    return (
-                      <StudentRowV1
-                        key={key}
-                        sheet={sheet}
-                        isCurrent={sheet === current}
-                        inBatch={picked.has(key)}
-                        withClass={state.selected === 'all'}
-                        onOpen={open}
-                        onToggle={toggleInBatch}
-                      />
-                    );
-                  })}
-                </ul>
+                <StudentRowsV1
+                  sheets={listed}
+                  current={current}
+                  picked={picked}
+                  withClass={state.selected === 'all'}
+                  onOpen={open}
+                  onToggle={toggleInBatch}
+                />
                 {apart && (elsewhere.length || state.searching || state.missed) ? (
                   <>
                     <p className="records-list__group">
                       Outras turmas
-                      {state.searching ? <span>Buscando…</span> : null}
-                      {!state.searching && state.missed ? (
-                        <span role="alert">Nem todas as turmas foram lidas</span>
-                      ) : null}
+                      <SearchStateV1 searching={state.searching > 0} missed={state.missed > 0} />
                     </p>
-                    <ul>
-                      {elsewhere.map((sheet) => {
-                        const key = sheetKeyV1(sheet);
-                        return (
-                          <StudentRowV1
-                            key={key}
-                            sheet={sheet}
-                            isCurrent={sheet === current}
-                            inBatch={picked.has(key)}
-                            withClass
-                            onOpen={open}
-                            onToggle={toggleInBatch}
-                          />
-                        );
-                      })}
-                    </ul>
+                    <StudentRowsV1
+                      sheets={elsewhere}
+                      current={current}
+                      picked={picked}
+                      withClass
+                      onOpen={open}
+                      onToggle={toggleInBatch}
+                    />
                   </>
                 ) : null}
               </div>
