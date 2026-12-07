@@ -4,7 +4,9 @@ import { readCookie, secureCookie } from './cookies';
 import { seal, unseal } from './sealed';
 
 export const SESSION_POLICY_COOKIE = '__Host-ecossistema_session_policy';
-export const SESSION_DURATION_OPTIONS_HOURS = [4, 8, 12] as const;
+/** Up to 30 days; past its first hours a session goes on only while Entra vouches for the person
+ * (session-directory-v1). */
+export const SESSION_DURATION_OPTIONS_HOURS = [4, 8, 12, 720] as const;
 export const DEFAULT_SESSION_DURATION_HOURS = 8;
 
 export type SessionDurationHours = (typeof SESSION_DURATION_OPTIONS_HOURS)[number];

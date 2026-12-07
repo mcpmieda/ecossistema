@@ -79,7 +79,7 @@ describe('A25: "Sair" ends the ADM session on the server', () => {
     } as never);
     expect(logout.status).toBe(303);
     expect(logout.headers.get('Set-Cookie')).toContain(`${SESSION_COOKIE}=;`);
-    expect(memory.revoked.get(session.sid!)).toBe(session.authenticatedAt! + 12 * 60 * 60);
+    expect(memory.revoked.get(session.sid!)).toBe(session.authenticatedAt! + 720 * 60 * 60);
 
     // The copy on this instance, and on another one that never saw the "Sair".
     await expect(readSession(request(cookie), testEnv)).resolves.toBeNull();
