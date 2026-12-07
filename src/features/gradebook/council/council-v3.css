@@ -121,6 +121,13 @@ fieldset:where(
   gap: 0.6rem;
   margin-left: auto;
 }
+/* Clearing the class and where the meeting stands, at the end of the row. */
+.council-session__end {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-left: auto;
+}
 
 .council-kpi-group {
   display: flex;

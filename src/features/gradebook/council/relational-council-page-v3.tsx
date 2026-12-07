@@ -720,55 +720,57 @@ function CouncilSessionV3({
           {session === 'closed' ? 'Reabrir reunião' : 'Abrir reunião'}
         </Button>
       )}
-      {started ? (
-        <Button
-          isIconOnly
-          variant="ghost"
-          aria-label="Zerar o Conselho da turma"
-          isDisabled={busy}
-          onPress={() => setAsking(true)}
+      <span className="council-session__end">
+        {started ? (
+          <Button
+            isIconOnly
+            variant="ghost"
+            aria-label="Zerar o Conselho da turma"
+            isDisabled={busy}
+            onPress={() => setAsking(true)}
+          >
+            <RotateCcw size={17} aria-hidden="true" />
+          </Button>
+        ) : null}
+        <AlertDialog.Backdrop isOpen={asking} onOpenChange={setAsking}>
+          <AlertDialog.Container size="sm" placement="center">
+            <AlertDialog.Dialog>
+              <AlertDialog.Header>
+                <AlertDialog.Heading>
+                  Zerar o Conselho do {workspace.classGroup.label}?
+                </AlertDialog.Heading>
+              </AlertDialog.Header>
+              <AlertDialog.Body>
+                Os votos, as decisões e os motivos de todos os alunos da turma serão apagados, e a
+                reunião volta a não iniciada. Não dá para desfazer.
+              </AlertDialog.Body>
+              <AlertDialog.Footer>
+                <Button variant="secondary" onPress={() => setAsking(false)}>
+                  Cancelar
+                </Button>
+                <Button
+                  variant="danger"
+                  onPress={() => {
+                    setAsking(false);
+                    onReset();
+                  }}
+                >
+                  Zerar
+                </Button>
+              </AlertDialog.Footer>
+            </AlertDialog.Dialog>
+          </AlertDialog.Container>
+        </AlertDialog.Backdrop>
+        <Chip
+          color={color}
+          variant="soft"
+          className="council-session__state"
+          // Open and still deciding: a pulse goes out of it, as in a live broadcast.
+          data-live={(session === 'open' && !concluded) || undefined}
         >
-          <RotateCcw size={17} aria-hidden="true" />
-        </Button>
-      ) : null}
-      <AlertDialog.Backdrop isOpen={asking} onOpenChange={setAsking}>
-        <AlertDialog.Container size="sm" placement="center">
-          <AlertDialog.Dialog>
-            <AlertDialog.Header>
-              <AlertDialog.Heading>
-                Zerar o Conselho do {workspace.classGroup.label}?
-              </AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body>
-              Os votos, as decisões e os motivos de todos os alunos da turma serão apagados, e a
-              reunião volta a não iniciada. Não dá para desfazer.
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button variant="secondary" onPress={() => setAsking(false)}>
-                Cancelar
-              </Button>
-              <Button
-                variant="danger"
-                onPress={() => {
-                  setAsking(false);
-                  onReset();
-                }}
-              >
-                Zerar
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
-      <Chip
-        color={color}
-        variant="soft"
-        className="council-session__state ml-auto"
-        // Open and still deciding: a pulse goes out of it, as in a live broadcast.
-        data-live={(session === 'open' && !concluded) || undefined}
-      >
-        <Chip.Label>{state}</Chip.Label>
-      </Chip>
+          <Chip.Label>{state}</Chip.Label>
+        </Chip>
+      </span>
     </fieldset>
   );
 }
