@@ -121,10 +121,10 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
   return (
     <>
       {connected ? null : (
-        <p className="phone-offline" role="status">
+        <output className="phone-offline">
           <WifiOff size={15} aria-hidden="true" />
           Reconectando…
-        </p>
+        </output>
       )}
       {view.seat.phase === 'running' && view.seat.card ? (
         <SeatV1 seat={view.seat} card={view.seat.card} apply={apply} onLeave={leave} />
@@ -541,6 +541,10 @@ function BallotV1({
   };
 
   const shown = pending ?? seat.mine;
+  const mineLabel = (choice: CouncilLiveChoiceV1) => {
+    if (shown !== choice) return '';
+    return pending ? 'Enviando…' : 'Seu voto';
+  };
   if (seat.ballot === 'idle')
     return (
       <footer className="phone-ballot" data-ballot="idle">
@@ -550,14 +554,18 @@ function BallotV1({
         </p>
       </footer>
     );
-  if (seat.ballot === 'closed' && seat.tally) {
-    const verdict = verdictOf(seat.tally);
+  if (seat.ballot === 'closed') {
+    const verdict = seat.tally ? verdictOf(seat.tally) : null;
     return (
       <footer className="phone-ballot" data-ballot="closed">
-        <p className="phone-verdict" data-tone={verdict.tone} role="status">
-          <span className="phone-verdict__text">{verdict.text}</span>
-          <span className="phone-verdict__score">{verdict.score}</span>
-        </p>
+        {verdict ? (
+          <output className="phone-verdict" data-tone={verdict.tone}>
+            <span className="phone-verdict__text">{verdict.text}</span>
+            <span className="phone-verdict__score">{verdict.score}</span>
+          </output>
+        ) : (
+          <p className="phone-ballot__open">Votação encerrada</p>
+        )}
         {seat.me.votes && seat.mine ? (
           <p className="phone-ballot__mine">Seu voto: {CHOICE_LABELS[seat.mine]}</p>
         ) : null}
@@ -589,9 +597,7 @@ function BallotV1({
                 <ThumbsDown size={30} aria-hidden="true" />
               )}
               <span className="phone-vote__label">{CHOICE_LABELS[choice]}</span>
-              <span className="phone-vote__mine">
-                {shown === choice ? (pending ? 'Enviando…' : 'Seu voto') : ''}
-              </span>
+              <span className="phone-vote__mine">{mineLabel(choice)}</span>
             </label>
           ))}
         </fieldset>

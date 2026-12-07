@@ -154,41 +154,52 @@ async function joinAllowedV1(request: Request, env: RuntimeEnv): Promise<boolean
   return service.limitCouncilJoin(peer).catch(() => false);
 }
 
+/** A phone joining with the room's code: its seat comes back with the cookie that proves it. */
+async function joinV1(request: Request, env: RuntimeEnv) {
+  if (request.method !== 'POST') throw new HttpError(405, 'Method not allowed');
+  if (!(await joinAllowedV1(request, env))) return noStoreJsonV1({ state: 'unavailable' }, 429);
+  const join = councilLiveJoinSchemaV1.safeParse(await readBoundedJson(request, PHONE_BYTES_V1));
+  if (!join.success) throw new HttpError(400, 'Bad request');
+  const { code, ...person } = join.data;
+  const answer = await roomOfV1(env, code).fetch('https://room/join', post(person));
+  if (answer.status !== 200) return relayV1(answer);
+  const body = (await answer.json()) as { token: string; seat: unknown };
+  const response = noStoreJsonV1({ state: 'ready', seat: body.seat });
+  response.headers.append('Set-Cookie', setSeatV1(`${code}.${body.token}`));
+  return response;
+}
+
+/** A phone's seat, vote or leaving, passed to its room. */
+async function askSeatRoomV1(
+  room: ReturnType<typeof roomOfV1>,
+  request: Request,
+  action: string,
+  headers: Record<string, string>,
+): Promise<Response> {
+  if (action === 'seat' && request.method === 'GET')
+    return room.fetch('https://room/seat', { headers });
+  if (action === 'leave' && request.method === 'POST')
+    return room.fetch('https://room/leave', post({}, headers));
+  if (action !== 'vote' || request.method !== 'POST') throw new HttpError(404, 'Not found');
+  const vote = councilLiveVoteSchemaV1.safeParse(await readBoundedJson(request, PHONE_BYTES_V1));
+  if (!vote.success) throw new HttpError(400, 'Bad request');
+  return room.fetch('https://room/vote', post(vote.data, headers));
+}
+
 /** A phone: joining with the room's code, then its seat, its vote, leaving and its socket. */
 async function servePhoneV1(request: Request, env: RuntimeEnv, action: string) {
   enforceOfficialOrigin(request, env);
   if (request.method !== 'GET' || action === 'socket') enforceWriteOrigin(request, env);
-  if (action === 'join') {
-    if (request.method !== 'POST') throw new HttpError(405, 'Method not allowed');
-    if (!(await joinAllowedV1(request, env))) return noStoreJsonV1({ state: 'unavailable' }, 429);
-    const join = councilLiveJoinSchemaV1.safeParse(await readBoundedJson(request, PHONE_BYTES_V1));
-    if (!join.success) throw new HttpError(400, 'Bad request');
-    const { code, ...person } = join.data;
-    const answer = await roomOfV1(env, code).fetch('https://room/join', post(person));
-    if (answer.status !== 200) return relayV1(answer);
-    const body = (await answer.json()) as { token: string; seat: unknown };
-    const response = noStoreJsonV1({ state: 'ready', seat: body.seat });
-    response.headers.append('Set-Cookie', setSeatV1(`${code}.${body.token}`));
-    return response;
-  }
+  if (action === 'join') return joinV1(request, env);
   const seat = seatCookieV1(request);
   if (!seat) return noStoreJsonV1({ state: 'not-authorized' }, 401);
   const room = roomOfV1(env, seat.code);
   const headers = { 'x-council-seat': seat.token };
-  let answer: Response;
-  if (action === 'seat' && request.method === 'GET')
-    answer = await room.fetch('https://room/seat', { headers });
-  else if (action === 'socket' && request.headers.get('Upgrade') === 'websocket')
+  if (action === 'socket' && request.headers.get('Upgrade') === 'websocket')
     return room.fetch('https://room/socket?role=seat', {
       headers: { ...headers, Upgrade: 'websocket' },
     });
-  else if (action === 'vote' && request.method === 'POST') {
-    const vote = councilLiveVoteSchemaV1.safeParse(await readBoundedJson(request, PHONE_BYTES_V1));
-    if (!vote.success) throw new HttpError(400, 'Bad request');
-    answer = await room.fetch('https://room/vote', post(vote.data, headers));
-  } else if (action === 'leave' && request.method === 'POST')
-    answer = await room.fetch('https://room/leave', post({}, headers));
-  else throw new HttpError(404, 'Not found');
+  const answer = await askSeatRoomV1(room, request, action, headers);
   // A seat the room no longer knows (removed, or the room is gone): the phone starts again.
   const gone = answer.status === 401 || answer.status === 404 || action === 'leave';
   return relayV1(answer, gone ? { 'Set-Cookie': clearSeatV1 } : {});

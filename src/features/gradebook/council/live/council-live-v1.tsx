@@ -89,7 +89,9 @@ function PersonV1({
         size="sm"
         isSelected={person.votes}
         isDisabled={live.busy}
-        aria-label={`${person.name} vota${room.card ? ` no ${room.card.classLabel}` : ''}`}
+        aria-label={
+          room.card ? `${person.name} vota no ${room.card.classLabel}` : `${person.name} vota`
+        }
         onChange={(votes) =>
           void live.send({ operation: 'voter', participantId: person.id, votes })
         }
@@ -327,15 +329,50 @@ export function CouncilLiveBallotV1({
   );
 }
 
+/** Moving to another student or class with the vote open asks first (`guard`); going on closes
+ * it, its votes recorded, and then moves. */
+export function useLiveLeaveV1(room: CouncilLiveRoomV1 | null, close: () => Promise<boolean>) {
+  // The move waiting for the answer, and the student's name, kept while the dialog fades out.
+  const leaving = useRef<(() => void) | null>(null);
+  const [isOpen, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  return {
+    guard: (go: () => void) => {
+      if (room?.ballot !== 'open') return go();
+      leaving.current = go;
+      setName(room.card?.name ?? '');
+      setOpen(true);
+    },
+    dialog: {
+      isOpen,
+      name,
+      onStay: () => {
+        leaving.current = null;
+        setOpen(false);
+      },
+      onGo: () => {
+        // A second press while the first is on its way does nothing.
+        const go = leaving.current;
+        if (!go) return;
+        leaving.current = null;
+        setOpen(false);
+        // Only once the votes are recorded: a close that failed keeps the student on screen.
+        void close().then((recorded) => recorded && go());
+      },
+    },
+  };
+}
+
 /** Asked when the coordinator moves to another student or class with the vote open: stay, or
  * close it (its votes recorded) and go on. */
 export function CouncilLiveLeaveV1({
+  isOpen,
   name,
   onStay,
   onGo,
-}: Readonly<{ name: string | null; onStay: () => void; onGo: () => void }>) {
+}: Readonly<{ isOpen: boolean; name: string; onStay: () => void; onGo: () => void }>) {
   return (
-    <AlertDialog.Backdrop isOpen={name !== null} onOpenChange={(open) => open || onStay()}>
+    <AlertDialog.Backdrop isOpen={isOpen} onOpenChange={(open) => open || onStay()}>
       <AlertDialog.Container size="sm" placement="center">
         <AlertDialog.Dialog>
           <AlertDialog.Header>
@@ -391,11 +428,13 @@ export function useLiveCouncilBridgeV1({
 
   // The room adds the phones to what was counted by hand and gives the total; it is recorded for
   // the card's own class, which may no longer be the one on screen.
+  // True once the votes are recorded.
   const close = async () => {
     const room = await latest.current.live.send({ operation: 'ballot-close' });
-    if (!room?.card || room.ballot !== 'closed') return;
+    if (!room?.card || room.ballot !== 'closed') return false;
     const { studentId, year, classId } = room.card;
     latest.current.onVote(studentId, room.tally.approve, room.tally.reject, { year, classId });
+    return true;
   };
   const open = () =>
     void latest.current.live.send({ operation: 'ballot-open', counted: latest.current.votes });
@@ -422,8 +461,9 @@ export function useLiveCouncilBridgeV1({
       const record = (await classRecords).get(student.id);
       if (cancelled) return;
       const room = latest.current.live.room;
-      if (room?.ballot === 'open' && room.card && room.card.studentId !== student.id) await close();
-      if (cancelled) return;
+      // The phones keep the last student while its open vote could not be recorded.
+      const unrecorded = room?.ballot === 'open' && room.card?.studentId !== student.id;
+      if (cancelled || (unrecorded && !(await close()))) return;
       await latest.current.live.send({
         operation: 'show',
         card: liveCardV1({

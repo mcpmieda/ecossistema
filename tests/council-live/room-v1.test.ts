@@ -117,7 +117,7 @@ describe('Conselho ao vivo', () => {
     // Who only follows does not vote, and a vote for another student is refused.
     expect((await caio.vote(1, 'approve')).status).toBe(409);
     expect((await ana.vote(2, 'reject')).status).toBe(409);
-    // While open, everyone sees the counts as they go (never who voted what).
+    // While open, everyone sees the counts as they go.
     expect((await live.room()).tally).toEqual({ approve: 1, reject: 1, voted: 2, voters: 2 });
     expect((await caio.seat()).seat.tally).toEqual({ approve: 1, reject: 1, voted: 2, voters: 2 });
 

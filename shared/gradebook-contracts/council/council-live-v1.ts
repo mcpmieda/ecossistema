@@ -1,12 +1,11 @@
 import { z } from 'zod';
 import {
-  COUNCIL_LIVE_ALPHABET_V1,
   COUNCIL_LIVE_LIMITS_V1,
   isCouncilLiveCodeV1,
   isCouncilLiveNameV1,
 } from './council-live-basics-v1';
 
-export { COUNCIL_LIVE_ALPHABET_V1, COUNCIL_LIVE_LIMITS_V1 };
+export { COUNCIL_LIVE_ALPHABET_V1, COUNCIL_LIVE_LIMITS_V1 } from './council-live-basics-v1';
 
 /*
  * The Conselho ao vivo (BN-DEC-062): a room for one sitting of the Conselho. The coordinator

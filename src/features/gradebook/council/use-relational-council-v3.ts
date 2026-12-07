@@ -434,11 +434,11 @@ export function useRelationalCouncilV3() {
    * student's votes or reason. True once the class shows it. */
   function write(
     command: CouncilCommandV3,
-    at: { readonly year: number | null; readonly classId: number | null } = { year, classId },
+    at?: { readonly year: number; readonly classId: number },
   ) {
-    if (at.classId === null || at.year === null) return Promise.resolve(false);
-    const target = at.classId;
-    const targetYear = at.year;
+    const targetYear = at ? at.year : year;
+    const target = at ? at.classId : classId;
+    if (target === null || targetYear === null) return Promise.resolve(false);
     return new Promise<boolean>((done) => {
       const last = writes.current.at(-1);
       // Clicks on the same count while it waits replace each other: only the last is sent.

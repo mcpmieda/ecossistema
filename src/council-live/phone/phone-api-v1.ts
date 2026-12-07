@@ -30,6 +30,7 @@ export function isSeatV1(value: unknown): value is CouncilLiveSeatV1 {
   const me = seat?.me as LooseV1;
   return (
     typeof seat === 'object' &&
+    seat !== null &&
     PHASES_V1.has(seat.phase) &&
     BALLOTS_V1.has(seat.ballot) &&
     typeof me?.name === 'string' &&

@@ -156,33 +156,26 @@ function inspectsBodyV1(route: RouteV1, request: Request): boolean {
   return length !== null && /^\d+$/u.test(length) && Number(length) <= route.bodyBytes;
 }
 
+/** The operations that only read, on routes that also write. */
+const READ_OPERATIONS_V1: Readonly<Record<string, readonly unknown[]>> = {
+  '/api/gradebook/council-workspace': ['classes', 'workspace'],
+  [RECONCILIATION_ROUTE_V1]: RECONCILIATION_READ_OPERATIONS_V1,
+  '/api/gradebook/assessment-names': ['read'],
+  [GROUPS_PATH_V1]: GROUPS_READ_OPERATIONS_V1,
+  '/api/gradebook/year-reset': ['preview'],
+  '/api/gradebook/frequency/v2': ['status'],
+  '/api/gradebook/council-live': ['state'],
+};
+
 export function classifyAdminOperationV1(
   path: string,
   method: string,
   payload: PayloadV1,
 ): AdminOperationV1 {
   if (method === 'GET') return 'read';
-  const operation = payload.operation;
-  if (
-    path === '/api/gradebook/council-workspace' &&
-    ['classes', 'workspace'].includes(String(operation))
-  )
-    return 'read';
-  if (
-    path === RECONCILIATION_ROUTE_V1 &&
-    RECONCILIATION_READ_OPERATIONS_V1.includes(String(operation))
-  )
-    return 'read';
-  if (path === '/api/gradebook/assessment-names' && operation === 'read') return 'read';
-  if (
-    path === GROUPS_PATH_V1 &&
-    (GROUPS_READ_OPERATIONS_V1 as readonly unknown[]).includes(operation)
-  )
-    return 'read';
+  const reads = Object.hasOwn(READ_OPERATIONS_V1, path) ? READ_OPERATIONS_V1[path] : undefined;
+  if (reads?.includes(payload.operation)) return 'read';
   if (path === PUBLIC_DEMO_ADMIN_PATH_V1 && Object.keys(payload).length === 0) return 'read';
-  if (path === '/api/gradebook/year-reset' && operation === 'preview') return 'read';
-  if (path === '/api/gradebook/frequency/v2' && operation === 'status') return 'read';
-  if (path === '/api/gradebook/council-live' && operation === 'state') return 'read';
   return routes[path]?.operation ?? 'write';
 }
 

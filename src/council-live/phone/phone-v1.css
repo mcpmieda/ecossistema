@@ -279,7 +279,7 @@ p {
 }
 
 .phone-tile[data-checked] .phone-tile__icon {
-  background: rgb(255 255 255 / 0.16);
+  background: #3f4379;
   color: #fff;
 }
 
@@ -457,8 +457,8 @@ p {
   padding: 0.5rem 0.75rem;
   border: 0;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.12);
-  color: rgb(255 255 255 / 0.9);
+  background: #383c76;
+  color: #fff;
   cursor: pointer;
   font-size: 0.9rem;
   font-weight: 650;

@@ -66,17 +66,17 @@ const failed = (failure: RoomFailureV1) => json({ state: failure }, FAILURE_STAT
 /** 128 bits, URL-safe: the secret a phone's cookie proves its seat with. */
 function randomTokenV1(bytes: number): string {
   const raw = crypto.getRandomValues(new Uint8Array(bytes));
-  return btoa(String.fromCharCode(...raw))
+  return btoa(String.fromCodePoint(...raw))
     .replaceAll('+', '-')
     .replaceAll('/', '_')
-    .replace(/=+$/u, '');
+    .replaceAll('=', '');
 }
 /** Equal strings, compared in a time that does not tell where they differ. */
 function sameV1(left: string, right: string): boolean {
   if (left.length !== right.length) return false;
   let difference = 0;
   for (let index = 0; index < left.length; index++)
-    difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
+    difference |= (left.codePointAt(index) ?? 0) ^ (right.codePointAt(index) ?? 0);
   return difference === 0;
 }
 
@@ -109,7 +109,11 @@ export class CouncilRoomHostV1 {
     }
     if (path === '/socket') return this.socket(room, request, owner !== null);
     if (path === '/join') return this.join(room, await request.json().catch(() => null));
-    // Every other request is a phone's, proven by its seat token.
+    return this.phone(room, path, request);
+  }
+
+  /** Every other request is a phone's, proven by its seat token. */
+  private async phone(room: RoomV1, path: string, request: Request): Promise<Response> {
     const seat = this.seatOf(room, request.headers.get('x-council-seat') ?? '');
     if (!seat) return json({ state: 'not-authorized' }, 401);
     this.heard.set(seat.id, Date.now());

@@ -17,7 +17,8 @@ dia (PR #1616).
    troca nos celulares.
 5. **Abrir votação**: o celular de quem vota vibra; a pessoa toca **Aprovar** ou **Reprovar** e pode
    mudar até encerrar. A contagem aparece ao vivo no PC e nos celulares, com quantos votaram; o PC
-   mostra um ✓ ao lado de quem já votou, nunca o voto de cada um.
+   mostra um ✓ ao lado de quem já votou, sem o voto. Com as duas coisas juntas, quem olha a tela na
+   hora pode deduzir o voto de alguém (o ✓ e o número sobem juntos): é o que o responsável escolheu.
 6. **Encerrar votação**: o resultado aparece nos celulares e os votos vão para os contadores do
    Conselho, somados aos que a coordenadora contou à mão (quem está sem celular). A maioria decide e
    o empate não decide, como sempre. **Votar de novo** reabre. Passar para outro aluno ou turma com a
