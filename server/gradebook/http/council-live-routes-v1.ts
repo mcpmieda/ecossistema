@@ -118,9 +118,17 @@ async function serveCoordinatorV1(request: Request, env: RuntimeEnv, path: strin
         post(command.data, owner),
       ),
     );
-  // The account's own object keeps the code of the room it opened: the Conselho opened again (a
-  // reload, the menu, another computer) finds it, and opening while it lasts gives the same room.
-  const account = roomOfV1(env, `owner:${session.oid}`);
+  return accountRoomV1(env, session.oid, operation === 'open');
+}
+
+/**
+ * The account's own object keeps the code of the room it opened: the Conselho opened again (a
+ * reload, the menu, another computer) finds it (`mine`), and opening while it lasts gives the same
+ * room instead of a second code.
+ */
+async function accountRoomV1(env: RuntimeEnv, oid: string, open: boolean): Promise<Response> {
+  const owner = { 'x-council-owner': oid };
+  const account = roomOfV1(env, `owner:${oid}`);
   const kept = (await (await account.fetch('https://room/pointer')).json()) as {
     code?: string | null;
   };
@@ -134,13 +142,13 @@ async function serveCoordinatorV1(request: Request, env: RuntimeEnv, path: strin
     } | null;
     if (current.status === 200 && body?.room?.phase !== 'ended') return noStoreJsonV1(body);
   }
-  if (operation === 'mine') return noStoreJsonV1({ state: 'not-found' }, 404);
+  if (!open) return noStoreJsonV1({ state: 'not-found' }, 404);
   // A new room under a code no room in use has; a few draws are always enough.
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = randomCodeV1();
     const created = await roomOfV1(env, code).fetch(
       'https://room/create',
-      post({ code, owner: session.oid }),
+      post({ code, owner: oid }),
     );
     if (created.status === 409) continue;
     if (created.status === 201) await account.fetch('https://room/pointer', post({ code }));

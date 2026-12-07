@@ -78,7 +78,11 @@ it('joins with the code of the link once the role is chosen, and remembers them'
   location.hash = '#ABC234';
   answers = {
     seat: () => ({ status: 401, body: { state: 'not-authorized' } }),
-    join: () => ({ status: 200, body: { state: 'ready', seat: LOBBY } }),
+    // The room takes the name and role as typed.
+    join: (body) => {
+      const { name, role } = body as { name: string; role: 'teacher' | 'director' | 'observer' };
+      return { status: 200, body: { state: 'ready', seat: { ...LOBBY, me: { name, role } } } };
+    },
   };
   const user = userEvent.setup();
   render(<PhoneAppV1 />);

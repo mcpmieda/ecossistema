@@ -289,7 +289,8 @@ function EntryV1({
     const result = await joinV1(code, name.trim(), role);
     setBusy(false);
     if (result.state === 'ready') {
-      rememberV1(name.trim(), role);
+      // As the room took them.
+      rememberV1(result.seat.me.name, result.seat.me.role);
       return onSeat(result.seat);
     }
     if (result.state === 'not-found') setAskCode(true);
@@ -502,7 +503,7 @@ function situationTone(situation: string) {
 
 function initials(name: string) {
   const words = name.split(/\s+/u).filter(Boolean);
-  return `${words[0]?.[0] ?? ''}${words.length > 1 ? (words[words.length - 1]?.[0] ?? '') : ''}`;
+  return `${words[0]?.[0] ?? ''}${words.length > 1 ? (words.slice(-1)[0]?.[0] ?? '') : ''}`;
 }
 
 /** "92,0%" as a number, for the bar. */

@@ -356,8 +356,9 @@ export function seatViewV1(room: RoomV1, seat: SeatV1): CouncilLiveSeatV1 {
   const shown = inside && counts.revealed;
   const director = room.seats.some((item) => item.role === 'director');
   let tiebreak: CouncilLiveSeatV1['tiebreak'] = null;
-  if (shown && counts.even)
-    tiebreak = counts.tiebreak ?? (director ? (seat.role === 'director' ? 'ask' : 'wait') : null);
+  if (shown && counts.even) tiebreak = counts.tiebreak;
+  if (shown && counts.even && !tiebreak && director)
+    tiebreak = seat.role === 'director' ? 'ask' : 'wait';
   return {
     code: room.code,
     revision: room.revision,

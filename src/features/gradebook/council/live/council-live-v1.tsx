@@ -414,7 +414,7 @@ export function useLiveCouncilBridgeV1({
     if (!current.room || current.room.phase === 'ended') return true;
     const card = current.room.card;
     const prefix = `${at.year}:${at.classId}:`;
-    for (const key of [...pending.current.keys()])
+    for (const key of pending.current.keys())
       if (key.startsWith(prefix) && (studentId === undefined || key === `${prefix}${studentId}`))
         pending.current.delete(key);
     const cleared = await current.send({ operation: 'clear', classId: at.classId, studentId });

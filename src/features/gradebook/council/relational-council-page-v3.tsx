@@ -1,7 +1,7 @@
 import './council-v3.css';
 import { useEffect, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { UNSAFE_PortalProvider } from 'react-aria/PortalProvider';
+import { UNSAFE_PortalProvider as PortalProviderV3 } from 'react-aria/PortalProvider';
 import { Alert, AlertDialog, Button, Chip, Spinner } from '@heroui/react';
 import {
   Check,
@@ -408,6 +408,19 @@ const REASONS_V3 = [
 ] as const;
 /** The decisions a reason makes, not votes. */
 const REASON_CODES_V3: ReadonlySet<number> = new Set(REASONS_V3.map(([, , code]) => code));
+/** Whether the phones vote on the student now: the meeting open, a student the Conselho decides
+ * on, and no reason chosen (a reason replaces the votes). */
+function liveVotableV3(
+  workspace: RelationalCouncilWorkspaceV3 | null,
+  student: RelationalCouncilStudentV3 | null,
+) {
+  return (
+    workspace?.session.state === 'open' &&
+    student !== null &&
+    relationalCouncilVotableV3(student) &&
+    !REASON_CODES_V3.has(student.decision?.code ?? 0)
+  );
+}
 
 /** One count of votes, with its buttons to take one away or add one. */
 function VoteCounterV3({
@@ -1162,11 +1175,7 @@ export function RelationalCouncilPageV3() {
     workspace,
     student: selected,
     situation: selected ? situationV3(selected).situation : '',
-    votable:
-      workspace?.session.state === 'open' &&
-      selected !== null &&
-      relationalCouncilVotableV3(selected) &&
-      !REASON_CODES_V3.has(selected.decision?.code ?? 0),
+    votable: liveVotableV3(workspace, selected),
     votes,
     onVote: state.vote,
   });
@@ -1208,7 +1217,7 @@ export function RelationalCouncilPageV3() {
   return (
     // In full screen only the page is shown: its windows open inside it, or they would wait
     // behind until the full screen ends.
-    <UNSAFE_PortalProvider getContainer={fullscreenContainerV3}>
+    <PortalProviderV3 getContainer={fullscreenContainerV3}>
       <section aria-labelledby="council-heading" className="council-page min-w-0">
         <h2 id="council-heading" className="sr-only">
           Conselho de Classe
@@ -1258,6 +1267,6 @@ export function RelationalCouncilPageV3() {
           </div>
         </div>
       </section>
-    </UNSAFE_PortalProvider>
+    </PortalProviderV3>
   );
 }
