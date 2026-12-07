@@ -84,6 +84,14 @@
   list-style: none;
 }
 
+/* In the column beside the student, the people scroll in about a fifth of the screen, so the
+   queue under them keeps its room (council-v3.css gives it its minimum). */
+@container (width >= 52rem) {
+  .council-side .council-live-people > ul {
+    max-height: min(22rem, 22dvh);
+  }
+}
+
 .council-live-people__caption {
   color: var(--muted);
   font-size: 0.75rem;
