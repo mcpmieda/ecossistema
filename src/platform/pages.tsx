@@ -54,7 +54,7 @@ type SessionPolicyState =
   | { status: 'ready'; value: SessionPolicy };
 
 function sessionDurationLabel(hours: number): string {
-  return `${hours} horas`;
+  return hours % 24 === 0 && hours > 24 ? `${hours / 24} dias` : `${hours} horas`;
 }
 
 function SessionDurationSetting() {
