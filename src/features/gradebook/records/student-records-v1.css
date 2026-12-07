@@ -139,11 +139,19 @@
   gap: 1rem;
   align-items: start;
   min-width: 0;
+  /* The screen's height under the section tabs, with a gap at the foot.
+     shortcut: 4.5rem stands for the section tabs above and that gap, as in the Conselho; measure
+     them if the tabs change. */
+  --records-room: calc(100dvh - 4.5rem);
+}
+/* A narrow window has the site's top bar over the tabs (the sheet starts 105px down, as measured). */
+@media (max-width: 900px) {
+  .records-body {
+    --records-room: calc(100dvh - 7.5rem);
+  }
 }
 /* The card ends where the sheet ends (its own size does not count for the row), but never past
-   the screen, where it stays in sight while the sheet goes by.
-   shortcut: 4.5rem stands for the section tabs above it and a gap under it, as in the
-   Conselho; measure them if the tabs change. */
+   the screen, where it stays in sight while the sheet goes by. */
 .records-body > .records-side {
   position: sticky;
   top: 0;
@@ -151,8 +159,8 @@
   grid-row: 1;
   align-self: stretch;
   contain: size;
-  min-height: min(24rem, calc(100dvh - 4.5rem));
-  max-height: calc(100dvh - 4.5rem);
+  min-height: min(24rem, var(--records-room));
+  max-height: var(--records-room);
 }
 .records-preview {
   position: relative;
@@ -161,7 +169,8 @@
   display: grid;
   justify-self: center;
   width: 100%;
-  max-width: 45.5rem;
+  /* The whole page in one screen: as wide as its height (A4, and its 2px of border) lets it be. */
+  max-width: min(45.5rem, max(20rem, calc((var(--records-room) - 2px) * 210 / 297 + 3.5rem)));
   min-width: 0;
   /* Room for the corners of the sheets behind, fanned out: they stay clear of the page's edge and of
      the card at the right. */
@@ -451,6 +460,10 @@
   }
   .records-list__rows {
     max-height: 14rem;
+  }
+  /* One column (a phone, or a narrow window): the sheet keeps the width; the page goes by. */
+  .records-preview {
+    max-width: 45.5rem;
   }
   .records-classes {
     grid-template-columns: repeat(12, minmax(0, 1fr));
