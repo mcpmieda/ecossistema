@@ -20,9 +20,9 @@ export type StudentYearV2 = {
   /** The absences of each term, first to third; null for a term not started, with its dates not
    * marked or with a month not known in full. */
   readonly terms: (number | null)[];
-  /** The subjects of the class's timetable, by their official names: the absences of each month
-   * whose every lesson has its subject known (null otherwise), and the year's lessons and absences
-   * once every month has. */
+  /** The subjects of the class's current timetable, by their official names: the absences of each
+   * month whose every absence has its subject (null otherwise), and the year's lessons and
+   * absences once every lesson has. */
   readonly subjects: {
     readonly subject: string;
     readonly months: (number | null)[];

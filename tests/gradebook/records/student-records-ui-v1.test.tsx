@@ -49,8 +49,9 @@ const student = (id: number, name: string, situation: string, final: number) => 
           absences: 10,
           months: [0, 2, 8, ...Array.from({ length: 9 }, () => null)],
           terms: [10, null, null],
-          // The timetable was first read in March: no subject is named before it. The attendance
-          // names the subject its official way, the component as the Notas write it.
+          // February has an absence in a lesson the timetable does not name: only its total is
+          // given. The attendance names the subject its official way, the component as the Notas
+          // write it.
           subjects: [
             {
               subject: 'MATEMÁTICA',
