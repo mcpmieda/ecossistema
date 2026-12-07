@@ -18,6 +18,12 @@ export default defineConfig({
     // lock, so a deploy of the Centro does not make them download again. The UI libraries keep the
     // default split: grouped, they would load whole on the first page (measured +80 KB gzip).
     rolldownOptions: {
+      // The Conselho ao vivo's phone page is a page of its own: a teacher's phone loads none of
+      // the Centro.
+      input: {
+        index: path.resolve(import.meta.dirname, 'index.html'),
+        conselho: path.resolve(import.meta.dirname, 'conselho.html'),
+      },
       output: {
         codeSplitting: {
           groups: [

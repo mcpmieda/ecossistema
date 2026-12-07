@@ -47,6 +47,7 @@ runtime:
   audit: current-diagnostics-only-read-only
   rr: terminal-failed-not-deliberated-shown-in-council-for-information
   relational_council_lifecycle: open-close-reopen-any-time-bn-dec-053-concluded-derived-current-state-only-no-history-no-snapshot-unjustified-open-votes-by-count-and-reasons-bn-dec-052-nothing-recorded-while-closed
+  council_live_phones: bn-dec-062-durable-object-room-per-meeting-qr-no-login-live-counts-votes-recorded-as-council-counts-no-migration
   year_reset: explicit-annual-preview-and-confirmation-portal-guard-required
   academic_browser_persistent_storage: forbidden
   cache_control: no-store

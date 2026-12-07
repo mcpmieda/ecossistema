@@ -1,0 +1,1083 @@
+/*
+ * The phone page of the Conselho ao vivo: a page of its own, used a few minutes once a year by
+ * someone who never saw it. Plain CSS and the phone's own font, so it paints at once; motion says
+ * what changed (and stops for whoever asks the system for less motion).
+ */
+:root {
+  --navy: #1b1f5e;
+  --navy-2: #2d3290;
+  --ink: #171a3b;
+  --muted: #6a6e8c;
+  --line: #dfe1ee;
+  --soft: #f4f5fb;
+  --bg: #eef0f8;
+  --approve: #16a34a;
+  --approve-ink: #15803d;
+  --reject: #dc2626;
+  --reject-ink: #b91c1c;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.3, 1.5, 0.5, 1);
+
+  background: var(--navy);
+  color: var(--ink);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+  font-size: 17px;
+  -webkit-text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100svh;
+  margin: 0;
+}
+
+body:has(.phone--seat) {
+  background: var(--bg);
+}
+
+button,
+input {
+  color: inherit;
+  font: inherit;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.phone {
+  position: relative;
+  display: flex;
+  max-width: 34rem;
+  min-height: 100svh;
+  flex-direction: column;
+  margin: 0 auto;
+}
+
+/* The blue face: crest, title and a slow light behind them. */
+.phone-hero {
+  position: relative;
+  display: grid;
+  min-height: 100svh;
+  align-content: center;
+  justify-items: center;
+  gap: 0.85rem;
+  overflow: hidden;
+  padding: calc(2rem + env(safe-area-inset-top)) 1.5rem 2rem;
+  background: linear-gradient(160deg, var(--navy-2) 0%, var(--navy) 55%, #12153f 100%);
+  color: #fff;
+  text-align: center;
+}
+
+.phone-hero[data-small] {
+  min-height: 0;
+  padding-bottom: 4.25rem;
+}
+
+.phone-hero__glow {
+  position: absolute;
+  inset: -40%;
+  background:
+    radial-gradient(circle at 30% 35%, rgb(120 130 255 / 0.35), transparent 32%),
+    radial-gradient(circle at 72% 65%, rgb(220 38 38 / 0.22), transparent 30%);
+  animation: phone-drift 14s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+.phone-hero > :not(.phone-hero__glow) {
+  position: relative;
+}
+
+/* The crest is a round seal on white: cut round, with a soft ring. */
+.phone-hero__crest {
+  width: 6rem;
+  height: 6rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 0.3rem rgb(255 255 255 / 0.14),
+    0 14px 26px -8px rgb(0 0 0 / 0.5);
+  animation: phone-crest 0.7s var(--ease-spring) both;
+}
+
+.phone-hero[data-small] .phone-hero__crest {
+  width: 4.25rem;
+  height: 4.25rem;
+}
+
+/* Waiting for the first answer: the crest breathes. */
+.phone[aria-busy='true'] .phone-hero__crest {
+  animation:
+    phone-crest 0.7s var(--ease-spring) both,
+    phone-breathe 1.8s 0.7s ease-in-out infinite;
+}
+
+.phone-hero__title {
+  font-size: 1.65rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  animation: phone-rise 0.6s 0.08s var(--ease-out) both;
+}
+
+/* The white sheet the form sits on, coming up over the blue. */
+.phone-sheet {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.3rem;
+  margin-top: -2.5rem;
+  padding: 1.75rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+  border-radius: 1.75rem 1.75rem 0 0;
+  background: var(--bg);
+  animation: phone-sheet 0.55s var(--ease-out) both;
+}
+
+.phone-rise {
+  animation: phone-rise 0.5s var(--ease-out) both;
+  animation-delay: calc(0.18s + var(--i, 0) * 70ms);
+}
+
+.phone-field {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.phone-field__label {
+  padding: 0;
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.phone-input {
+  width: 100%;
+  height: 3.6rem;
+  padding: 0 1rem;
+  border: 2px solid var(--line);
+  border-radius: 1rem;
+  outline: none;
+  background: #fff;
+  font-size: 1.2rem;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.phone-input:focus {
+  border-color: var(--navy-2);
+  box-shadow: 0 0 0 4px rgb(45 50 144 / 0.16);
+}
+
+.phone-input--code {
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: 0.35em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* Vote or only follow: two big tiles. */
+.phone-choice {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.phone-choice > legend {
+  margin-bottom: 0.45rem;
+}
+
+.phone-tile {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 0.55rem;
+  min-height: 8rem;
+  padding: 1.2rem 0.6rem 1rem;
+  border: 2px solid var(--line);
+  border-radius: 1.25rem;
+  background: #fff;
+  cursor: pointer;
+  font-weight: 750;
+  line-height: 1.2;
+  text-align: center;
+  transition:
+    transform 0.15s,
+    border-color 0.25s,
+    background-color 0.25s,
+    color 0.25s,
+    box-shadow 0.25s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.phone-tile > input,
+.phone-vote__option > input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.phone-tile:active {
+  transform: scale(0.97);
+}
+
+.phone-tile:has(:focus-visible),
+.phone-vote__option:has(:focus-visible) {
+  outline: 3px solid var(--navy-2);
+  outline-offset: 3px;
+}
+
+.phone-tile[data-checked] {
+  border-color: var(--navy);
+  background: var(--navy);
+  box-shadow: 0 14px 26px -14px rgb(27 31 94 / 0.85);
+  color: #fff;
+  animation: phone-pop 0.35s var(--ease-spring);
+}
+
+.phone-tile__icon {
+  display: grid;
+  width: 3.1rem;
+  height: 3.1rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #eef0fb;
+  color: var(--navy-2);
+  transition:
+    background-color 0.25s,
+    color 0.25s;
+}
+
+.phone-tile[data-checked] .phone-tile__icon {
+  background: #3f4379;
+  color: #fff;
+}
+
+.phone-tile__mark {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--navy);
+  transform: scale(0);
+  transition: transform 0.3s var(--ease-spring);
+}
+
+.phone-tile[data-checked] .phone-tile__mark {
+  transform: scale(1);
+}
+
+.phone-error {
+  color: var(--reject-ink);
+  font-weight: 700;
+  text-align: center;
+  animation: phone-shake 0.4s;
+}
+
+.phone-enter {
+  position: relative;
+  height: 3.8rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 1.15rem;
+  background: linear-gradient(135deg, var(--navy-2), var(--navy));
+  box-shadow: 0 16px 28px -16px rgb(27 31 94 / 0.9);
+  color: #fff;
+  cursor: pointer;
+  font-size: 1.2rem;
+  font-weight: 800;
+  transition:
+    transform 0.15s,
+    opacity 0.25s,
+    box-shadow 0.25s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.phone-enter:disabled {
+  box-shadow: none;
+  cursor: default;
+  opacity: 0.38;
+}
+
+.phone-enter:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+/* Ready to go: a light runs across the button once. */
+.phone-enter:not(:disabled)::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    rgb(255 255 255 / 0.35) 50%,
+    transparent 70%
+  );
+  content: '';
+  transform: translateX(-100%);
+  animation: phone-shine 0.9s 0.1s var(--ease-out) both;
+}
+
+.phone-spinner {
+  display: inline-block;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 3px solid rgb(255 255 255 / 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  vertical-align: middle;
+  animation: phone-spin 0.7s linear infinite;
+}
+
+/* In the room, waiting. */
+.phone-wait {
+  display: grid;
+  justify-items: center;
+  gap: 0.8rem;
+  margin-top: 1.25rem;
+  animation: phone-rise 0.5s 0.15s var(--ease-out) both;
+}
+
+.phone-wait__title {
+  font-size: 1.35rem;
+  font-weight: 750;
+}
+
+.phone-wait__name {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.45rem 0.45rem 1rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  font-weight: 650;
+}
+
+.phone-wait__name > span {
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.2);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.phone-wait__status {
+  display: flex;
+  align-items: baseline;
+  gap: 0.15rem;
+  color: rgb(255 255 255 / 0.75);
+}
+
+.phone-drawn {
+  width: 4.25rem;
+  height: 4.25rem;
+  fill: none;
+  stroke: #4ade80;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3.5;
+}
+
+.phone-drawn > circle {
+  stroke-dasharray: 151;
+  animation: phone-draw 0.7s 0.2s var(--ease-out) both;
+  --from: 151;
+}
+
+.phone-drawn > path {
+  stroke-dasharray: 36;
+  animation: phone-draw 0.45s 0.75s var(--ease-out) both;
+  --from: 36;
+}
+
+.phone-dots {
+  display: inline-flex;
+  gap: 0.22rem;
+  margin-left: 0.15rem;
+}
+
+.phone-dots > span {
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: currentcolor;
+  animation: phone-dot 1.2s infinite ease-in-out both;
+}
+
+.phone-dots > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.phone-dots > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.phone-leave {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: #383c76;
+  color: #fff;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 650;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.phone-leave--hero {
+  position: absolute;
+  top: calc(0.75rem + env(safe-area-inset-top));
+  right: 0.75rem;
+}
+
+/* The student: a blue band under the bar, the card over it. */
+.phone--seat {
+  padding: 0 1rem calc(16rem + env(safe-area-inset-bottom));
+  background: linear-gradient(var(--navy) 0 8.5rem, var(--bg) 8.5rem);
+}
+
+.phone-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: calc(0.75rem + env(safe-area-inset-top)) 0 0.85rem;
+  color: #fff;
+}
+
+.phone-bar > img {
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+}
+
+.phone-bar__name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-weight: 650;
+  opacity: 0.9;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone-card {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+  padding: 1.1rem;
+  border-radius: 1.5rem;
+  background: #fff;
+  box-shadow: 0 20px 40px -26px rgb(23 26 59 / 0.5);
+  animation: phone-card 0.5s var(--ease-out) both;
+
+  --tone-bg: #fef3c7;
+  --tone-ink: #92400e;
+  --tone: #f59e0b;
+}
+
+.phone-card[data-tone='approve'] {
+  --tone-bg: #dcfce7;
+  --tone-ink: #166534;
+  --tone: var(--approve);
+}
+
+.phone-card[data-tone='reject'] {
+  --tone-bg: #fee2e2;
+  --tone-ink: #991b1b;
+  --tone: var(--reject);
+}
+
+.phone-card__head {
+  display: grid;
+  grid-template-columns: 4.75rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.95rem;
+}
+
+.phone-card__photo {
+  display: grid;
+  width: 4.75rem;
+  height: 4.75rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #eef0fb;
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 5.5px var(--tone);
+  color: var(--navy-2);
+  font-size: 1.35rem;
+  font-weight: 800;
+  object-fit: cover;
+  animation: phone-pop 0.5s 0.15s var(--ease-spring) both;
+}
+
+.phone-card__who {
+  display: grid;
+  justify-items: start;
+  gap: 0.2rem;
+}
+
+.phone-card__name {
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.phone-card__class {
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.phone-card__situation {
+  margin-top: 0.2rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.phone-marks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The subject over its mark: the whole width for the name, no word cut in two. */
+.phone-marks > li {
+  display: grid;
+  align-content: center;
+  gap: 0.1rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.9rem;
+  background: var(--soft);
+  animation: phone-rise 0.4s var(--ease-out) both;
+  animation-delay: calc(0.15s + var(--i, 0) * 35ms);
+}
+
+.phone-marks__subject {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 750;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.phone-marks__mark {
+  font-size: 1.3rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.phone-marks > li.is-below {
+  background: #fee2e2;
+}
+
+.phone-marks > li.is-below > span {
+  color: var(--reject-ink);
+}
+
+.phone-presence {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.9rem;
+  background: var(--soft);
+  font-size: 0.85rem;
+
+  --level: var(--approve);
+}
+
+.phone-presence[data-low] {
+  --level: var(--reject);
+}
+
+.phone-presence > p {
+  display: grid;
+  color: var(--muted);
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.phone-presence > p:last-child {
+  text-align: right;
+}
+
+.phone-presence strong {
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.phone-presence__track {
+  height: 0.55rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e2e4f0;
+}
+
+.phone-presence__track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--level);
+  animation: phone-fill 0.9s 0.3s var(--ease-out) both;
+}
+
+/* The teacher's name over the student, faint: a screenshot says who took it. */
+.phone-watermark {
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0.07;
+  pointer-events: none;
+}
+
+.phone-watermark > div {
+  display: flex;
+  width: 200%;
+  flex-wrap: wrap;
+  gap: 2.2rem 1.5rem;
+  color: var(--navy);
+  font-size: 0.85rem;
+  font-weight: 700;
+  transform: translate(-25%, -10%) rotate(-24deg);
+  white-space: nowrap;
+}
+
+/* The vote, fixed at the bottom. */
+.phone-ballot {
+  position: fixed;
+  z-index: 3;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  max-width: 34rem;
+  gap: 0.9rem;
+  margin: 0 auto;
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  border-radius: 1.6rem 1.6rem 0 0;
+  background: rgb(255 255 255 / 0.97);
+  box-shadow: 0 -14px 34px -18px rgb(23 26 59 / 0.4);
+  animation: phone-sheet 0.45s var(--ease-out) both;
+}
+
+.phone-ballot__wait {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.15rem;
+  padding: 0.35rem 0;
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.phone-ballot__open {
+  color: var(--navy);
+  font-size: 1.1rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.phone-ballot__mine {
+  color: var(--muted);
+  font-weight: 650;
+  text-align: center;
+}
+
+.phone-vote {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.phone-vote__option {
+  position: relative;
+  display: grid;
+  min-height: 7.5rem;
+  align-content: center;
+  justify-items: center;
+  gap: 0.3rem;
+  border: 2px solid var(--choice-line);
+  border-radius: 1.4rem;
+  background: var(--choice-bg);
+  color: var(--choice-ink);
+  cursor: pointer;
+  font-size: 1.2rem;
+  font-weight: 800;
+  transition:
+    transform 0.15s,
+    background-color 0.25s,
+    color 0.25s,
+    opacity 0.25s,
+    box-shadow 0.25s;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.phone-vote__option[data-choice='approve'] {
+  --choice: var(--approve);
+  --choice-ink: var(--approve-ink);
+  --choice-bg: #f0fdf4;
+  --choice-line: #bbf7d0;
+  --choice-glow: rgb(22 163 74 / 0.9);
+}
+
+.phone-vote__option[data-choice='reject'] {
+  --choice: var(--reject);
+  --choice-ink: var(--reject-ink);
+  --choice-bg: #fef2f2;
+  --choice-line: #fecaca;
+  --choice-glow: rgb(220 38 38 / 0.9);
+}
+
+.phone-vote__option:active {
+  transform: scale(0.96);
+}
+
+.phone-vote__option[data-checked] {
+  border-color: var(--choice);
+  background: var(--choice);
+  box-shadow: 0 16px 28px -16px var(--choice-glow);
+  color: #fff;
+  animation: phone-pop 0.4s var(--ease-spring);
+}
+
+.phone-vote__option[data-checked] > svg {
+  animation: phone-wiggle 0.55s var(--ease-out);
+}
+
+.phone-vote__option[data-other] {
+  opacity: 0.45;
+  transform: scale(0.97);
+}
+
+.phone-vote__mine {
+  min-height: 1.1em;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* The counts as they go: both sides of one bar. */
+.phone-counts {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.phone-counts__numbers {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.phone-counts__numbers > [data-choice='approve'] {
+  color: var(--approve-ink);
+}
+
+.phone-counts__numbers > [data-choice='reject'] {
+  color: var(--reject-ink);
+}
+
+.phone-counts__numbers strong {
+  display: inline-block;
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+  animation: phone-bump 0.4s var(--ease-spring);
+}
+
+.phone-counts__bar {
+  display: flex;
+  height: 0.65rem;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e8eaf3;
+}
+
+.phone-counts__bar > span {
+  flex-basis: 0;
+  border-radius: 999px;
+  transition: flex-grow 0.5s var(--ease-out);
+}
+
+.phone-counts__bar > [data-choice='approve'] {
+  background: var(--approve);
+}
+
+.phone-counts__bar > [data-choice='reject'] {
+  background: var(--reject);
+}
+
+.phone-counts__progress {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* The result, stamped. */
+.phone-verdict {
+  display: grid;
+  justify-items: center;
+  gap: 0.1rem;
+  padding: 0.95rem;
+  border-radius: 1.3rem;
+  background: linear-gradient(135deg, var(--from), var(--to));
+  box-shadow: 0 16px 30px -18px var(--to);
+  color: #fff;
+  animation: phone-stamp 0.55s var(--ease-spring) both;
+
+  --from: #f59e0b;
+  --to: #b45309;
+}
+
+.phone-verdict[data-tone='approve'] {
+  --from: #22c55e;
+  --to: var(--approve-ink);
+}
+
+.phone-verdict[data-tone='reject'] {
+  --from: #ef4444;
+  --to: var(--reject-ink);
+}
+
+.phone-verdict__text {
+  font-size: 1.65rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.phone-verdict__score {
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  opacity: 0.92;
+}
+
+/* Over the page, so nothing moves when the line drops. */
+.phone-offline {
+  position: fixed;
+  z-index: 10;
+  top: calc(0.5rem + env(safe-area-inset-top));
+  right: 0;
+  left: 0;
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 auto;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.4);
+  color: #78350f;
+  font-size: 0.85rem;
+  font-weight: 700;
+  animation: phone-drop 0.3s var(--ease-out) both;
+}
+
+@keyframes phone-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+@keyframes phone-sheet {
+  from {
+    transform: translateY(2.5rem);
+    opacity: 0;
+  }
+}
+
+@keyframes phone-crest {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-8deg);
+  }
+}
+
+@keyframes phone-breathe {
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+@keyframes phone-drift {
+  to {
+    transform: translate(6%, -4%) rotate(12deg);
+  }
+}
+
+@keyframes phone-pop {
+  40% {
+    transform: scale(1.05);
+  }
+}
+
+@keyframes phone-card {
+  from {
+    opacity: 0;
+    transform: translateX(1.75rem) scale(0.98);
+  }
+}
+
+@keyframes phone-fill {
+  from {
+    width: 0;
+  }
+}
+
+@keyframes phone-bump {
+  from {
+    transform: scale(1.5);
+  }
+}
+
+@keyframes phone-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+@keyframes phone-wiggle {
+  30% {
+    transform: rotate(-14deg) scale(1.15);
+  }
+
+  60% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes phone-shake {
+  25%,
+  75% {
+    transform: translateX(-5px);
+  }
+
+  50% {
+    transform: translateX(5px);
+  }
+}
+
+@keyframes phone-shine {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes phone-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes phone-draw {
+  from {
+    stroke-dashoffset: var(--from);
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes phone-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+
+  40% {
+    opacity: 1;
+    transform: translateY(-0.3rem);
+  }
+}
+
+@keyframes phone-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-1rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

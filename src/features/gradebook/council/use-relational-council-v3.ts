@@ -430,11 +430,15 @@ export function useRelationalCouncilV3() {
     }
   }
 
-  /** A write on the class on screen: opening or closing its meeting, or a student's votes or
-   * reason. True once the class shows it. */
-  function write(command: CouncilCommandV3) {
-    if (classId === null || year === null) return Promise.resolve(false);
-    const target = classId;
+  /** A write on the class on screen (or on the one given): opening or closing its meeting, or a
+   * student's votes or reason. True once the class shows it. */
+  function write(
+    command: CouncilCommandV3,
+    at?: { readonly year: number; readonly classId: number },
+  ) {
+    const targetYear = at ? at.year : year;
+    const target = at ? at.classId : classId;
+    if (target === null || targetYear === null) return Promise.resolve(false);
     return new Promise<boolean>((done) => {
       const last = writes.current.at(-1);
       // Clicks on the same count while it waits replace each other: only the last is sent.
@@ -450,16 +454,22 @@ export function useRelationalCouncilV3() {
           before(shown);
           done(shown);
         };
-      } else writes.current.push({ year, classId: target, command, done });
+      } else writes.current.push({ year: targetYear, classId: target, command, done });
       void drain();
     });
   }
 
-  /** Records a student's votes. A click while a count is being saved is not lost: the screen
-   * shows it at once and it is saved after the ones before it. */
-  function vote(studentId: number, approve: number, reject: number) {
+  /** Records a student's votes, of the class on screen or of the one given (the Conselho ao vivo
+   * closing a vote after another class was chosen). A click while a count is being saved is not
+   * lost: the screen shows it at once and it is saved after the ones before it. */
+  function vote(
+    studentId: number,
+    approve: number,
+    reject: number,
+    at?: { readonly year: number; readonly classId: number },
+  ) {
     setVoteDrafts((current) => new Map(current).set(studentId, { approve, reject }));
-    void write({ operation: 'vote', studentId, approve, reject });
+    void write({ operation: 'vote', studentId, approve, reject }, at);
   }
 
   return {

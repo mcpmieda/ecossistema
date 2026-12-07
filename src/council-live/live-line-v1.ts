@@ -1,0 +1,87 @@
+/**
+ * A room's live line: reconnects at 1 s, 2 s, 4 s… up to 15 s, and while it stays down for 10 s
+ * (a Wi-Fi that blocks WebSockets, or the local preview, which has none) asks `poll` every 3 s
+ * instead; then it is connected while the polls are answered. Used by the phones and by the coordinator's screen.
+ */
+export function connectLiveV1(
+  path: string,
+  on: {
+    readonly message: (data: unknown) => void;
+    readonly connected: (connected: boolean) => void;
+    readonly poll: () => Promise<boolean>;
+  },
+): { reopen: () => void; close: () => void } {
+  let socket: WebSocket | null = null;
+  let delay = 1_000;
+  let closed = false;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let fallback: ReturnType<typeof setTimeout> | undefined;
+  let ping: ReturnType<typeof setInterval> | undefined;
+  let poll: ReturnType<typeof setInterval> | undefined;
+
+  const armFallback = () => {
+    // A socket that neither opens nor fails (some Wi-Fi hold the upgrade) is down as well.
+    fallback ??= setTimeout(() => {
+      // Connected or not, the first poll says it at once.
+      const ask = () => void on.poll().then(on.connected);
+      ask();
+      poll ??= setInterval(ask, 3_000);
+    }, 10_000);
+  };
+  const disarmFallback = () => {
+    clearTimeout(fallback);
+    clearInterval(poll);
+    fallback = poll = undefined;
+  };
+  const stop = () => {
+    clearTimeout(retry);
+    clearInterval(ping);
+    if (socket) socket.onclose = socket.onmessage = null;
+    socket?.close();
+    socket = null;
+  };
+  const open = () => {
+    stop();
+    armFallback();
+    const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+    const current = new WebSocket(`${scheme}://${location.host}${path}`);
+    socket = current;
+    current.onopen = () => {
+      delay = 1_000;
+      disarmFallback();
+      on.connected(true);
+      ping = setInterval(() => current.send('ping'), 25_000);
+    };
+    current.onmessage = (event) => {
+      if (event.data === 'pong') return;
+      try {
+        on.message(JSON.parse(String(event.data)));
+      } catch {
+        // Not a message of the room.
+      }
+    };
+    current.onclose = () => {
+      clearInterval(ping);
+      // While the polls answer, a socket that fails again changes nothing on screen.
+      if (!poll) on.connected(false);
+      armFallback();
+      retry = setTimeout(open, delay);
+      delay = Math.min(delay * 2, 15_000);
+    };
+  };
+  const close = () => {
+    closed = true;
+    stop();
+    disarmFallback();
+  };
+
+  open();
+  return {
+    reopen: () => {
+      if (closed) return;
+      delay = 1_000;
+      open();
+    },
+    close,
+  };
+}

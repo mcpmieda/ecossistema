@@ -20,6 +20,7 @@ interface __BaseEnv_PortalWorkerEnv {
   PORTAL_ADMIN_LIVE?: RateLimit;
   PORTAL_ADMIN_REVOKE?: RateLimit;
   PORTAL_UNKNOWN_PEER?: RateLimit;
+  COUNCIL_JOIN?: RateLimit;
   PORTAL_SERVING_ENABLED?: string;
   PORTAL_PHOTOS_ENABLED?: string;
   PORTAL_PUBLICATION_MODE?: string;
@@ -52,6 +53,7 @@ declare namespace Cloudflare {
     PORTAL_ADMIN_LIVE: RateLimit;
     PORTAL_ADMIN_REVOKE: RateLimit;
     PORTAL_UNKNOWN_PEER: RateLimit;
+    COUNCIL_JOIN: RateLimit;
     PORTAL_ENVIRONMENT: string;
     PORTAL_SERVING_ENABLED: string;
     PORTAL_PHOTOS_ENABLED: string;

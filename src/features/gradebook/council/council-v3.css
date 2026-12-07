@@ -205,6 +205,7 @@ fieldset:where(
 /* One card: the counts and the meeting at the top, on a light tint, then the queue. */
 .council-side {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
   border: 1px solid var(--separator);
   border-radius: var(--radius-3xl);
@@ -1055,7 +1056,13 @@ fieldset:where(
     max-height: calc(100dvh - 4.5rem);
     grid-column: 2;
     grid-row: 1;
-    grid-template-rows: auto auto minmax(0, 1fr);
+    /* The classes, the counts, the room of the votação pelo celular (when there is one) and
+       the queue, which takes what is left. */
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+  }
+
+  .council-layout > .council-side > .council-queue {
+    grid-row: -2;
   }
 
   /* Over the queue the strip stands up: the counts two by two, each number over its label beside

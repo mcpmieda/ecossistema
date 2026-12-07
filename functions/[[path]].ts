@@ -50,6 +50,7 @@ import {
 } from '../server/http/security';
 import { requestErrorStatusV1 } from '../server/http/request-error-v1';
 import { handleCouncilWorkspaceRequestV1 } from '../server/gradebook/http/council-routes-v1';
+import { handleCouncilLiveRequestV1 } from '../server/gradebook/http/council-live-routes-v1';
 import { handleOperationalWorkspaceRequestV1 } from '../server/gradebook/http/operational-workspace-routes-v1';
 import { handlePerformanceRequestV1 } from '../server/gradebook/http/performance-routes-v1';
 import { handleStudentRecordsRequestV1 } from '../server/gradebook/http/student-records-routes-v1';
@@ -442,6 +443,9 @@ async function routeServicesV1(
 ): Promise<Response | null> {
   const collectorResponse = await handleCollectorRequestV1(request, env);
   if (collectorResponse) return collectorResponse;
+  // Before the Banco's routes: the room needs no database.
+  const councilLiveResponse = await handleCouncilLiveRequestV1(request, env);
+  if (councilLiveResponse) return councilLiveResponse;
   const frequencyResponse = await handleFrequencyAdminRequestV2(request, env);
   if (frequencyResponse) return frequencyResponse;
 
@@ -543,7 +547,10 @@ export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {
       pathname.startsWith('/api/') ||
       pathname.startsWith('/auth/') ||
       pathname.startsWith('/frequency-collector/');
-    return withSecurityHeaders(await route(context as Context, correlationId), noStore);
+    const response = await route(context as Context, correlationId);
+    // A socket's handshake goes as the room answered it: a copy would lose the socket.
+    if (response.status === 101) return response;
+    return withSecurityHeaders(response, noStore);
   } catch (error) {
     const status = requestErrorStatusV1(error, 500);
     if (status >= 500) {

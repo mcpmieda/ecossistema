@@ -918,3 +918,11 @@ Ficam na árvore os documentos canônicos listados no README do Banco, os runboo
 
 **Consequências.** Contrato `relational-council-v3` alterado no próprio PR (BN-DEC-051): nova operação `reset { year, classId }`, também aceita na resposta. Sem migration: apaga de `conselho_votacao`, `conselho_decisao` (alunos da turma, exceto quem tem "Foi para" nela) e `conselho_sessao`, na mesma transação serializável dos outros comandos, e avisa o Portal (`recordResetWriteV1`) dos alunos cuja decisão saiu. Sem histórico (BN-DEC-049).
 
+
+## BN-DEC-062 - Conselho ao vivo: votação pelo celular
+
+**Data:** 2026-12-07. **Origem:** pedido do responsável na conversa de 07/12/2026: QR para os professores entrarem "sem necessidade de login", verem o aluno da tela da coordenadora e votarem em tempo real, com quem "vai votar ou apenas acompanhar". As dez escolhas foram respondidas por ele no mesmo dia (PR #1616), com o pedido de uma tela do professor "bonita e animada", "caprichada e instantânea".
+
+**Decisão.** O Conselho ganha a votação pelo celular, descrita em `CONSELHO_AO_VIVO.md`: uma sala por reunião (Durable Object), entrada pelo QR ou pelo mesmo código de 6, nome e escolha entre votar e acompanhar, lista na tela da coordenadora com a chave "Vota" por turma e início "com os presentes"; quem chega depois entra direto. A contagem aparece ao vivo para todos, com um ✓ de quem já votou (nunca o voto). Trocar de aluno com a votação aberta pergunta se continua ou encerra e grava; encerrar não pergunta. O voto de cada pessoa fica só na sala; ao encerrar a votação de um aluno, a contagem vai para a operação `vote` do Conselho, somada à contada à mão (a da coordenadora e a de quem está sem celular). Sem aviso de privacidade na tela: orientação de boca e na ata. A página do celular dispensa HeroUI para abrir na hora.
+
+**Consequências.** Contrato novo `council-live-v1`; `relational-council-v3` sem mudança. Sem migration: a sala some 1 h depois de encerrada (BN-DEC-049/052 continuam: só o estado atual). O Worker do Portal ganha a classe `CouncilRoomV1` e o ADM, o binding `COUNCIL_ROOM`. Página pública `conselho.html`, sem dados além do aluno em tela.

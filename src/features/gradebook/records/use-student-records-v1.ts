@@ -23,7 +23,7 @@ export type StudentSheetV1 = {
 /** Classes read at the same time when every class is asked for. */
 const TOGETHER_V1 = 3;
 
-async function requestStudentRecordsV1(
+export async function requestStudentRecordsV1(
   year: number,
   classId: number,
   signal: AbortSignal,

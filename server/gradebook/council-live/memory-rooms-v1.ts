@@ -1,0 +1,35 @@
+import { CouncilRoomHostV1 } from './room-host-v1';
+import type { RoomV1 } from './room-state-v1';
+
+/** The rooms kept in memory, for the local preview and the tests: the same host as the Durable
+ * Object, without sockets (the screens ask for the room instead) and without its alarm. */
+export function memoryCouncilRoomsV1() {
+  const hosts = new Map<string, CouncilRoomHostV1>();
+  const hostOf = (name: string) => {
+    let host = hosts.get(name);
+    if (!host) {
+      let kept: RoomV1 | null = null;
+      host = new CouncilRoomHostV1({
+        load: async () => kept,
+        store: async (room) => {
+          kept = room;
+        },
+        clear: async () => {
+          kept = null;
+        },
+        wakeAt: async () => undefined,
+        sockets: () => [],
+        accept: () => null,
+      });
+      hosts.set(name, host);
+    }
+    return host;
+  };
+  return {
+    idFromName: (name: string) => name,
+    get: (name: unknown) => ({
+      fetch: (input: string, init?: RequestInit) =>
+        hostOf(String(name)).fetch(new Request(input, init)),
+    }),
+  };
+}

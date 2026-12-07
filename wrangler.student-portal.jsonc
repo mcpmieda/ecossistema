@@ -16,9 +16,13 @@
   },
   "triggers": { "crons": [] },
   "durable_objects": {
-    "bindings": [{ "name": "PORTAL_LIVE", "class_name": "PortalLiveUpdatesV1" }]
+    "bindings": [{ "name": "PORTAL_LIVE", "class_name": "PortalLiveUpdatesV1" },
+      { "name": "COUNCIL_ROOM", "class_name": "CouncilRoomV1" }]
   },
-  "migrations": [{ "tag": "live-v1", "new_sqlite_classes": ["PortalLiveUpdatesV1"] }],
+  "migrations": [
+    { "tag": "live-v1", "new_sqlite_classes": ["PortalLiveUpdatesV1"] },
+    { "tag": "council-room-v1", "new_sqlite_classes": ["CouncilRoomV1"] }
+  ],
   "vars": {
     "PORTAL_ENVIRONMENT": "local",
     "PORTAL_ORIGIN": "http://localhost:8787",
@@ -34,7 +38,8 @@
       "services": [],
       "hyperdrive": [],
       "durable_objects": {
-        "bindings": [{ "name": "PORTAL_LIVE", "class_name": "PortalLiveUpdatesV1" }]
+        "bindings": [{ "name": "PORTAL_LIVE", "class_name": "PortalLiveUpdatesV1" },
+      { "name": "COUNCIL_ROOM", "class_name": "CouncilRoomV1" }]
       },
       "triggers": { "crons": [] }
     },
@@ -53,7 +58,8 @@
       "services": [],
       "hyperdrive": [{ "binding": "PORTAL_DB", "id": "46ac2fcb25ad4ad5b5662d536ccd968a" }],
       "durable_objects": {
-        "bindings": [{ "name": "PORTAL_LIVE", "class_name": "PortalLiveUpdatesV1" }]
+        "bindings": [{ "name": "PORTAL_LIVE", "class_name": "PortalLiveUpdatesV1" },
+      { "name": "COUNCIL_ROOM", "class_name": "CouncilRoomV1" }]
       },
       "ratelimits": [
         { "name": "PORTAL_AUTH_GLOBAL", "namespace_id": "100715", "simple": { "limit": 3000, "period": 60 } },
@@ -69,7 +75,8 @@
         { "name": "PORTAL_ADMIN_EXPORT", "namespace_id": "3101257", "simple": { "limit": 60, "period": 60 } },
         { "name": "PORTAL_ADMIN_LIVE", "namespace_id": "3101258", "simple": { "limit": 60, "period": 60 } },
         { "name": "PORTAL_ADMIN_REVOKE", "namespace_id": "3101259", "simple": { "limit": 120, "period": 60 } },
-        { "name": "PORTAL_UNKNOWN_PEER", "namespace_id": "3101260", "simple": { "limit": 20000, "period": 60 } }
+        { "name": "PORTAL_UNKNOWN_PEER", "namespace_id": "3101260", "simple": { "limit": 20000, "period": 60 } },
+        { "name": "COUNCIL_JOIN", "namespace_id": "3101261", "simple": { "limit": 60, "period": 60 } }
       ],
       "triggers": { "crons": ["2-59/5 * * * *"] }
     }
