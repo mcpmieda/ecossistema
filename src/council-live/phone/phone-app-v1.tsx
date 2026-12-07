@@ -6,7 +6,16 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { Check, Eye, LogOut, ThumbsDown, ThumbsUp, Vote, WifiOff } from 'lucide-react';
+import {
+  Check,
+  Eye,
+  Gavel,
+  GraduationCap,
+  LogOut,
+  ThumbsDown,
+  ThumbsUp,
+  WifiOff,
+} from 'lucide-react';
 import {
   COUNCIL_LIVE_ALPHABET_V1,
   isCouncilLiveCodeV1,
@@ -15,6 +24,7 @@ import {
 import type {
   CouncilLiveCardV1,
   CouncilLiveChoiceV1,
+  CouncilLiveRoleV1,
   CouncilLiveSeatV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 import {
@@ -28,10 +38,11 @@ import {
 
 type ViewV1 =
   | { readonly kind: 'loading' }
-  | { readonly kind: 'entry' }
+  /** `code` the room just left; `leaveFirst`, a seat in another room still to leave. */
+  | { readonly kind: 'entry'; readonly code?: string; readonly leaveFirst?: boolean }
   | { readonly kind: 'seat'; readonly seat: CouncilLiveSeatV1 }
   | { readonly kind: 'ended' };
-type TallyV1 = NonNullable<CouncilLiveSeatV1['tally']>;
+type ResultV1 = NonNullable<CouncilLiveSeatV1['result']>;
 
 const JOIN_ERRORS: Partial<Record<PhoneResultV1['state'], string>> = {
   'not-found': 'Código não encontrado',
@@ -42,6 +53,43 @@ const CHOICE_LABELS: Record<CouncilLiveChoiceV1, string> = {
   approve: 'Aprovar',
   reject: 'Reprovar',
 };
+const ROLES_V1: readonly {
+  readonly role: CouncilLiveRoleV1;
+  readonly label: string;
+  readonly short: string;
+  readonly Icon: typeof Eye;
+}[] = [
+  { role: 'teacher', label: 'Sou professor', short: 'Professor', Icon: GraduationCap },
+  { role: 'director', label: 'Sou diretor', short: 'Diretor', Icon: Gavel },
+  { role: 'observer', label: 'Vou acompanhar', short: 'Acompanha', Icon: Eye },
+];
+const roleLabel = (role: CouncilLiveRoleV1) => ROLES_V1.find((item) => item.role === role)!.short;
+
+/** The role chosen last time on this phone, kept as its index in `ROLES_V1` (nothing typed is
+ * kept), so the next meeting has it ready. */
+const ROLE_KEY_V1 = 'council-live-role';
+function rememberedRoleV1(): CouncilLiveRoleV1 | null {
+  try {
+    const kept = localStorage.getItem(ROLE_KEY_V1);
+    return kept === null ? null : (ROLES_V1[Number(kept)]?.role ?? null);
+  } catch {
+    return null;
+  }
+}
+function rememberRoleV1(role: CouncilLiveRoleV1) {
+  try {
+    localStorage.setItem(ROLE_KEY_V1, String(ROLES_V1.findIndex((item) => item.role === role)));
+  } catch {
+    // Private mode or full: the next meeting asks again.
+  }
+}
+
+/** The room's code in the QR's link (`#ABC234`), if any. */
+function linkedCodeV1() {
+  const code = location.hash.slice(1).trim().toUpperCase();
+  return isCouncilLiveCodeV1(code) ? code : null;
+}
+
 /** The entrance of each piece, one after the other. */
 const order = (index: number) => ({ '--i': index }) as CSSProperties;
 
@@ -58,20 +106,55 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
   const [view, setView] = useState<ViewV1>({ kind: 'loading' });
   const [connected, setConnected] = useState(true);
 
-  // Offline or no service keeps what is on screen; the live line or the next poll catches up.
+  /** What the room says reaches the screen only while in the room: an answer still on its way
+   * after leaving (or after the end) never brings the room back, and a seat older than the one
+   * on screen (overtaken by a later broadcast) is dropped. Offline or no service keeps what is on
+   * screen; the live line or the next poll catches up. */
   const apply = useCallback((result: PhoneResultV1) => {
-    if (result.state === 'ready') setView({ kind: 'seat', seat: result.seat });
-    else if (result.state === 'ended') setView({ kind: 'ended' });
-    else if (result.state === 'not-authorized') setView({ kind: 'entry' });
+    setView((current) => {
+      if (current.kind !== 'seat') return current;
+      if (result.state === 'ready')
+        return current.seat.code === result.seat.code &&
+          current.seat.revision > result.seat.revision
+          ? current
+          : { kind: 'seat', seat: result.seat };
+      if (result.state === 'ended' || result.state === 'not-found') return { kind: 'ended' };
+      if (result.state === 'not-authorized') return { kind: 'entry' };
+      return current;
+    });
   }, []);
 
-  // A reload while in the room goes straight back to it. An old room's cookie (ended) leads to
-  // the entry, so the next meeting's QR works. The request leaves with the page (`initial`).
+  // A reload while in the room goes straight back to it; without network yet (a weak Wi-Fi) the
+  // page asks again instead of showing the entry, which would make a second seat. Another room's
+  // seat (a meeting before) leads to the entry of the QR's room, and is left once the person
+  // enters this one: a link alone never takes anyone out. The request leaves with the page
+  // (`initial`).
   useEffect(() => {
-    void (initial ?? fetchSeatV1()).then((result) =>
-      setView(result.state === 'ready' ? { kind: 'seat', seat: result.seat } : { kind: 'entry' }),
-    );
+    let stopped = false;
+    void (async () => {
+      let result = await (initial ?? fetchSeatV1());
+      while (!stopped && (result.state === 'offline' || result.state === 'unavailable')) {
+        await new Promise((resolve) => setTimeout(resolve, 2_000));
+        result = await fetchSeatV1();
+      }
+      if (stopped) return;
+      const linked = linkedCodeV1();
+      if (result.state !== 'ready') setView({ kind: 'entry' });
+      else if (!linked || linked === result.seat.code) setView({ kind: 'seat', seat: result.seat });
+      else setView({ kind: 'entry', leaveFirst: true });
+    })();
+    return () => {
+      stopped = true;
+    };
   }, [initial]);
+
+  // A QR read while the page is open may land in this same tab with only the code changed: the
+  // page starts over, so the code is checked as on any opening.
+  useEffect(() => {
+    const reload = () => location.reload();
+    window.addEventListener('hashchange', reload);
+    return () => window.removeEventListener('hashchange', reload);
+  }, []);
 
   const seated = view.kind === 'seat';
   useEffect(() => {
@@ -85,9 +168,9 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
         return result.state !== 'offline' && result.state !== 'unavailable';
       });
     const live = connectSeatV1({
-      seat: (seat) => setView({ kind: 'seat', seat }),
-      ended: () => setView({ kind: 'ended' }),
-      removed: () => setView({ kind: 'entry' }),
+      seat: (seat) => apply({ state: 'ready', seat }),
+      ended: () => apply({ state: 'ended' }),
+      removed: () => apply({ state: 'not-authorized' }),
       connected: setConnected,
       poll,
     });
@@ -116,10 +199,20 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
   if (view.kind === 'loading') return <SplashV1 />;
   if (view.kind === 'ended' || (view.kind === 'seat' && view.seat.phase === 'ended'))
     return <EndedV1 />;
-  if (view.kind === 'entry') return <EntryV1 onSeat={(seat) => setView({ kind: 'seat', seat })} />;
-  const leave = () => {
-    void leaveV1();
-    setView({ kind: 'entry' });
+  if (view.kind === 'entry')
+    return (
+      <EntryV1
+        code={view.code}
+        leaveFirst={view.leaveFirst ?? false}
+        onSeat={(seat) => setView({ kind: 'seat', seat })}
+      />
+    );
+  // The entry shows once out: the seat's cookie, cleared on the way back, never wipes a new one.
+  const code = view.seat.code;
+  const leave = async () => {
+    setView({ kind: 'loading' });
+    await leaveV1();
+    setView({ kind: 'entry', code });
   };
   return (
     <>
@@ -130,9 +223,9 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
         </output>
       )}
       {view.seat.phase === 'running' && view.seat.card ? (
-        <SeatV1 seat={view.seat} card={view.seat.card} apply={apply} onLeave={leave} />
+        <SeatV1 seat={view.seat} card={view.seat.card} apply={apply} onLeave={() => void leave()} />
       ) : (
-        <WaitV1 seat={view.seat} onLeave={leave} />
+        <WaitV1 seat={view.seat} onLeave={() => void leave()} />
       )}
     </>
   );
@@ -160,16 +253,23 @@ function SplashV1() {
   );
 }
 
-function EntryV1({ onSeat }: { readonly onSeat: (seat: CouncilLiveSeatV1) => void }) {
-  const fromLink = location.hash.slice(1).trim().toUpperCase();
-  const linked = isCouncilLiveCodeV1(fromLink);
-  const [code, setCode] = useState(linked ? fromLink : '');
-  const [askCode, setAskCode] = useState(!linked);
+function EntryV1({
+  code: left,
+  leaveFirst,
+  onSeat,
+}: {
+  readonly code: string | undefined;
+  readonly leaveFirst: boolean;
+  readonly onSeat: (seat: CouncilLiveSeatV1) => void;
+}) {
+  const [code, setCode] = useState(() => linkedCodeV1() ?? left ?? '');
+  const [askCode, setAskCode] = useState(() => (linkedCodeV1() ?? left) === undefined);
+  const stale = useRef(leaveFirst);
   const [name, setName] = useState('');
-  const [votes, setVotes] = useState<boolean | null>(null);
+  const [role, setRole] = useState(rememberedRoleV1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ready = isCouncilLiveCodeV1(code) && isCouncilLiveNameV1(name.trim()) && votes !== null;
+  const ready = isCouncilLiveCodeV1(code) && isCouncilLiveNameV1(name.trim()) && role !== null;
 
   const enter = async () => {
     if (!ready || busy) return;
@@ -177,9 +277,17 @@ function EntryV1({ onSeat }: { readonly onSeat: (seat: CouncilLiveSeatV1) => voi
     void keepAwake();
     setBusy(true);
     setError(null);
-    const result = await joinV1(code, name.trim(), votes);
+    // The seat of the meeting before goes first, so its cookie never wipes this one's.
+    if (stale.current) {
+      await leaveV1();
+      stale.current = false;
+    }
+    const result = await joinV1(code, name.trim(), role);
     setBusy(false);
-    if (result.state === 'ready') return onSeat(result.seat);
+    if (result.state === 'ready') {
+      rememberRoleV1(role);
+      return onSeat(result.seat);
+    }
     if (result.state === 'not-found') setAskCode(true);
     setError(JOIN_ERRORS[result.state] ?? 'Sem conexão. Tente de novo.');
   };
@@ -229,21 +337,17 @@ function EntryV1({ onSeat }: { readonly onSeat: (seat: CouncilLiveSeatV1) => voi
           />
         </label>
         <fieldset className="phone-choice phone-rise" style={order(step++)}>
-          <legend className="phone-field__label">Na reunião, você</legend>
-          <ChoiceTileV1
-            name="participation"
-            checked={votes === true}
-            onChange={() => setVotes(true)}
-            icon={<Vote size={26} aria-hidden="true" />}
-            label="Vou votar"
-          />
-          <ChoiceTileV1
-            name="participation"
-            checked={votes === false}
-            onChange={() => setVotes(false)}
-            icon={<Eye size={26} aria-hidden="true" />}
-            label="Só vou acompanhar"
-          />
+          <legend className="sr-only">Na reunião, você</legend>
+          {ROLES_V1.map(({ role: each, label, Icon }) => (
+            <ChoiceTileV1
+              key={each}
+              name="role"
+              checked={role === each}
+              onChange={() => setRole(each)}
+              icon={<Icon size={26} aria-hidden="true" />}
+              label={label}
+            />
+          ))}
         </fieldset>
         {error ? (
           <p className="phone-error" role="alert">
@@ -328,7 +432,7 @@ function WaitV1({
           </p>
           <p className="phone-wait__name">
             {seat.me.name}
-            <span>{seat.me.votes ? 'Vota' : 'Acompanha'}</span>
+            <span>{roleLabel(seat.me.role)}</span>
           </p>
           {lobby ? (
             <p className="phone-wait__status">
@@ -359,6 +463,11 @@ function SeatV1({
   readonly apply: (result: PhoneResultV1) => void;
   readonly onLeave: () => void;
 }) {
+  // Another student starts at the top, wherever the page was left.
+  const student = `${card.classId}:${card.studentId}`;
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [student]);
   return (
     <main className="phone phone--seat">
       <header className="phone-bar">
@@ -372,7 +481,11 @@ function SeatV1({
       <WatermarkV1 name={seat.me.name} />
       {/* Remounted for each student: the new card comes in. */}
       <CardV1 key={`${card.classId}:${card.studentId}`} card={card} />
-      <BallotV1 key={`${card.studentId}:${seat.ballot}`} seat={seat} apply={apply} />
+      <BallotV1
+        key={`${card.classId}:${card.studentId}:${seat.ballot}:${seat.tiebreak === 'ask'}`}
+        seat={seat}
+        apply={apply}
+      />
     </main>
   );
 }
@@ -384,8 +497,8 @@ function situationTone(situation: string) {
 }
 
 function initials(name: string) {
-  const words = name.split(/\s+/u).filter(Boolean);
-  return `${words[0]?.[0] ?? ''}${words.length > 1 ? (words.at(-1)?.[0] ?? '') : ''}`;
+  const [first = '', ...rest] = name.split(/\s+/u).filter(Boolean);
+  return `${first.charAt(0)}${(rest.pop() ?? '').charAt(0)}`;
 }
 
 /** "92,0%" as a number, for the bar. */
@@ -468,9 +581,9 @@ function WatermarkV1({ name }: { readonly name: string }) {
   );
 }
 
-/** The counts as they go (and, closed, the result): both sides of one bar. */
-function CountsV1({ tally }: { readonly tally: TallyV1 }) {
-  const { approve, reject, voted, voters } = tally;
+/** The counts once everyone sees them: both sides of one bar. */
+function CountsV1({ result }: { readonly result: ResultV1 }) {
+  const { approve, reject } = result;
   return (
     <div className="phone-counts">
       <p className="phone-counts__numbers">
@@ -485,14 +598,11 @@ function CountsV1({ tally }: { readonly tally: TallyV1 }) {
         <span data-choice="approve" style={{ flexGrow: approve }} />
         <span data-choice="reject" style={{ flexGrow: reject }} />
       </span>
-      <p className="phone-counts__progress">
-        {voted} de {voters} {voters === 1 ? 'votou' : 'votaram'}
-      </p>
     </div>
   );
 }
 
-function verdictOf({ approve, reject }: TallyV1) {
+function verdictOf({ approve, reject }: ResultV1) {
   if (approve > reject)
     return { tone: 'approve', text: 'Aprovado', score: `${approve} × ${reject}` };
   if (reject > approve)
@@ -500,7 +610,22 @@ function verdictOf({ approve, reject }: TallyV1) {
   return { tone: 'tie', text: 'Empate', score: `${approve} × ${reject}` };
 }
 
-/** Remounted for each student and each ballot state, so a vote still being sent stops there. */
+/** The sheet's height kept on the page, so the card always scrolls clear of it. */
+function measureSheetV1(node: HTMLElement | null) {
+  const page = node?.parentElement;
+  if (!node || !page) return;
+  const observer = new ResizeObserver(() =>
+    page.style.setProperty('--ballot-room', `${node.offsetHeight}px`),
+  );
+  observer.observe(node);
+  return () => observer.disconnect();
+}
+
+/**
+ * Remounted for each student, each ballot state and the tie-break asked, so a vote still being
+ * sent stops there. Each phone sees how many voted, and the counts only once everyone did: nobody
+ * votes following the others. Even votes ask the director for the tie-break.
+ */
 function BallotV1({
   seat,
   apply,
@@ -509,91 +634,102 @@ function BallotV1({
   readonly apply: (result: PhoneResultV1) => void;
 }) {
   const [pending, setPending] = useState<CouncilLiveChoiceV1 | null>(null);
-  const attempt = useRef(0);
-  useEffect(() => {
-    const current = attempt;
-    return () => {
-      current.current += 1;
-    };
-  }, []);
+  /** The choice to send; `sending` while one is on its way. */
+  const wanted = useRef<CouncilLiveChoiceV1 | null>(null);
+  const sending = useRef(false);
+  const gone = useRef(false);
+  useEffect(
+    () => () => {
+      gone.current = true;
+    },
+    [],
+  );
   const studentId = seat.card?.studentId ?? 0;
-  // The ballot opened: a phone on the table calls its teacher.
-  const calls = seat.ballot === 'open' && seat.me.votes && !seat.mine;
+  const classId = seat.card?.classId ?? 0;
+  const votes = seat.me.role !== 'observer';
+  const asked = seat.tiebreak === 'ask';
+  // The vote opened, or the tie-break is asked: a phone on the table calls its owner.
+  const calls = seat.ballot === 'open' && ((votes && !seat.mine) || asked);
   useEffect(() => {
     if (calls) navigator.vibrate?.([40, 70, 40]);
   }, [calls]);
 
-  // The vote is idempotent: sending the same choice again after a network failure counts once.
+  // One vote on its way at a time, the last choice sent after it: a quick change of mind never
+  // reaches the room before the choice it replaces. The vote is idempotent: sending the same
+  // choice again after a network failure counts once.
   const vote = async (choice: CouncilLiveChoiceV1) => {
     navigator.vibrate?.(18);
-    const mine = ++attempt.current;
+    wanted.current = choice;
     setPending(choice);
+    if (sending.current) return;
+    sending.current = true;
     for (;;) {
-      const result = await voteV1(studentId, choice);
-      if (attempt.current !== mine) return;
-      if (result.state !== 'offline' && result.state !== 'unavailable') {
-        setPending(null);
-        // Refused (the vote closed meanwhile): the seat as the server has it.
-        if (result.state === 'invalid-request') apply(await fetchSeatV1());
-        else apply(result);
-        return;
+      const sent: CouncilLiveChoiceV1 = wanted.current ?? choice;
+      const result = await voteV1(classId, studentId, sent, asked);
+      if (gone.current) return;
+      if (result.state === 'offline' || result.state === 'unavailable') {
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+        if (gone.current) return;
+        continue;
       }
-      await new Promise((resolve) => setTimeout(resolve, 2_000));
-      if (attempt.current !== mine) return;
+      if (wanted.current !== sent) continue;
+      sending.current = false;
+      setPending(null);
+      // Refused (another student meanwhile): the seat as the server has it.
+      if (result.state === 'invalid-request') apply(await fetchSeatV1());
+      else apply(result);
+      return;
     }
   };
 
-  const shown = pending ?? seat.mine;
-  const mineLabel = (choice: CouncilLiveChoiceV1) => {
-    if (shown !== choice) return '';
-    return pending ? 'Enviando…' : 'Seu voto';
-  };
   if (seat.ballot === 'idle')
     return (
-      <footer className="phone-ballot" data-ballot="idle">
+      <footer className="phone-ballot" ref={measureSheetV1}>
         <p className="phone-ballot__wait">
           Aguardando a votação
           <DotsV1 />
         </p>
       </footer>
     );
-  if (seat.ballot === 'closed') {
-    const verdict = seat.tally ? verdictOf(seat.tally) : null;
-    return (
-      <footer className="phone-ballot" data-ballot="closed">
-        {verdict ? (
-          <output className="phone-verdict" data-tone={verdict.tone}>
-            <span className="phone-verdict__text">{verdict.text}</span>
-            <span className="phone-verdict__score">{verdict.score}</span>
-          </output>
-        ) : (
-          <p className="phone-ballot__open">Votação encerrada</p>
-        )}
-        {seat.me.votes && seat.mine ? (
-          <p className="phone-ballot__mine">Seu voto: {CHOICE_LABELS[seat.mine]}</p>
-        ) : null}
-      </footer>
-    );
-  }
+  const shown = pending ?? (asked ? null : seat.mine);
+  const mineLabel = (choice: CouncilLiveChoiceV1) => {
+    if (shown !== choice) return '';
+    return pending ? 'Enviando…' : 'Seu voto';
+  };
+  const verdict = seat.result ? verdictOf(seat.result) : null;
   return (
-    <footer className="phone-ballot" data-ballot="open">
-      {seat.me.votes ? (
-        <fieldset className="phone-vote">
-          <legend className="sr-only">Seu voto</legend>
+    <footer className="phone-ballot" ref={measureSheetV1}>
+      {verdict ? (
+        <output className="phone-verdict" data-tone={verdict.tone}>
+          <span className="phone-verdict__text">{verdict.text}</span>
+          <span className="phone-verdict__score">{verdict.score}</span>
+        </output>
+      ) : null}
+      {asked ? <p className="phone-ballot__open">Seu voto de desempate</p> : null}
+      {seat.tiebreak === 'wait' ? (
+        <p className="phone-ballot__wait">
+          Aguardando o desempate do diretor
+          <DotsV1 />
+        </p>
+      ) : null}
+      {seat.tiebreak === 'approve' || seat.tiebreak === 'reject' ? (
+        <p className="phone-ballot__mine">Desempate do diretor: {CHOICE_LABELS[seat.tiebreak]}</p>
+      ) : null}
+      {votes ? (
+        <fieldset className="phone-vote" data-compact={(verdict !== null && !asked) || undefined}>
+          <legend className="sr-only">{asked ? 'Seu voto de desempate' : 'Seu voto'}</legend>
+          {/* Buttons, not radios: arrow keys moving between them must not vote. */}
           {(['approve', 'reject'] as const).map((choice) => (
-            <label
+            <button
               key={choice}
+              type="button"
               className="phone-vote__option"
               data-choice={choice}
               data-checked={shown === choice || undefined}
               data-other={(shown !== null && shown !== choice) || undefined}
+              aria-pressed={shown === choice}
+              onClick={() => void vote(choice)}
             >
-              <input
-                type="radio"
-                name="vote"
-                checked={shown === choice}
-                onChange={() => void vote(choice)}
-              />
               {choice === 'approve' ? (
                 <ThumbsUp size={30} aria-hidden="true" />
               ) : (
@@ -601,13 +737,14 @@ function BallotV1({
               )}
               <span className="phone-vote__label">{CHOICE_LABELS[choice]}</span>
               <span className="phone-vote__mine">{mineLabel(choice)}</span>
-            </label>
+            </button>
           ))}
         </fieldset>
-      ) : (
-        <p className="phone-ballot__open">Votação aberta</p>
-      )}
-      {seat.tally ? <CountsV1 tally={seat.tally} /> : null}
+      ) : null}
+      {seat.result ? <CountsV1 result={seat.result} /> : null}
+      <p className="phone-counts__progress">
+        {seat.voted} de {seat.voters} {seat.voters === 1 ? 'votou' : 'votaram'}
+      </p>
     </footer>
   );
 }

@@ -7,15 +7,15 @@ import {
   councilLiveVoteSchemaV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 import {
-  closeBallotV1,
+  clearV1,
   createRoomV1,
   endV1,
+  handV1,
   joinRoomV1,
-  openBallotV1,
   removeSeatV1,
+  revealV1,
   roomViewV1,
   seatViewV1,
-  setVoterV1,
   showV1,
   startV1,
   voteV1,
@@ -40,6 +40,9 @@ export type RoomContextV1 = {
   load(): Promise<RoomV1 | null>;
   store(room: RoomV1): Promise<void>;
   clear(): Promise<void>;
+  /** In an account's own object (no room in it): the code of the room it opened last. */
+  loadPointer(): Promise<string | null>;
+  storePointer(code: string): Promise<void>;
   wakeAt(time: number): Promise<void>;
   /** The open sockets, each with what it was opened as. */
   sockets(): readonly WebSocket[];
@@ -82,22 +85,34 @@ function sameV1(left: string, right: string): boolean {
 
 export class CouncilRoomHostV1 {
   private room: RoomV1 | null = null;
-  private loaded = false;
+  private loading: Promise<void> | null = null;
   /** Seat id → last request, for phones without a socket; memory only. */
   private readonly heard = new Map<string, number>();
+  /** What each phone's socket was last sent, but its revision; memory only. */
+  private readonly lastSeen = new WeakMap<WebSocket, string>();
 
   constructor(private readonly ctx: RoomContextV1) {}
 
-  private async ensureLoaded(): Promise<void> {
-    if (this.loaded) return;
-    this.room = await this.ctx.load();
-    this.loaded = true;
+  /** Read once, by the first request: two requests at once never load it twice (the second would
+   * put back the room as it was before the first one's change). */
+  private ensureLoaded(): Promise<void> {
+    this.loading ??= this.ctx.load().then(async (kept) => {
+      // A room kept in an older shape (before the departed seats) is gone, and its storage too:
+      // rooms live hours, and nothing of a teacher stays.
+      if (kept && !('departed' in kept)) await this.ctx.clear();
+      else this.room = kept;
+    });
+    return this.loading;
   }
 
   async fetch(request: Request): Promise<Response> {
-    await this.ensureLoaded();
+    // The body first, the room after: reading it may let another request in, and a change applied
+    // to the room as it was before that would undo the other's (two votes at once).
+    const body: unknown = request.method === 'POST' ? await request.json().catch(() => null) : null;
     const path = new URL(request.url).pathname;
-    if (path === '/create') return this.create(await request.json().catch(() => null));
+    if (path === '/pointer') return this.pointer(body, request.method === 'POST');
+    await this.ensureLoaded();
+    if (path === '/create') return this.create(body);
     const room = this.room;
     if (!room) return failed('not-found');
     // The coordinator's requests carry who sent them: only who opened the room commands it.
@@ -105,15 +120,20 @@ export class CouncilRoomHostV1 {
     if (owner !== null && owner !== room.owner) return json({ state: 'not-authorized' }, 403);
     if (path === '/command') {
       if (owner === null) return json({ state: 'not-authorized' }, 403);
-      return this.command(room, await request.json().catch(() => null));
+      return this.command(room, body);
     }
     if (path === '/socket') return this.socket(room, request, owner !== null);
-    if (path === '/join') return this.join(room, await request.json().catch(() => null));
-    return this.phone(room, path, request);
+    if (path === '/join') return this.join(room, body);
+    return this.phone(room, path, request, body);
   }
 
   /** Every other request is a phone's, proven by its seat token. */
-  private async phone(room: RoomV1, path: string, request: Request): Promise<Response> {
+  private async phone(
+    room: RoomV1,
+    path: string,
+    request: Request,
+    input: unknown,
+  ): Promise<Response> {
     const seat = this.seatOf(room, request.headers.get('x-council-seat') ?? '');
     if (!seat) return json({ state: 'not-authorized' }, 401);
     this.heard.set(seat.id, Date.now());
@@ -121,13 +141,22 @@ export class CouncilRoomHostV1 {
     if (path === '/seat') return json({ state: 'ready', seat: seatViewV1(room, seat) });
     if (path === '/leave') return this.apply(removeSeatV1(room, seat.id), () => json({}));
     if (path === '/vote') {
-      const body = councilLiveVoteSchemaV1.safeParse(await request.json().catch(() => null));
+      const body = councilLiveVoteSchemaV1.safeParse(input);
       if (!body.success) return failed('invalid-request');
-      return this.apply(voteV1(room, seat.id, body.data.studentId, body.data.choice), (next) =>
+      return this.apply(voteV1(room, seat.id, body.data), (next) =>
         json({ state: 'ready', seat: seatViewV1(next, seat) }),
       );
     }
     return failed('not-found');
+  }
+
+  /** The account's pointer to its room: read, or set to a new one. */
+  private async pointer(input: unknown, set: boolean): Promise<Response> {
+    if (!set) return json({ code: await this.ctx.loadPointer() });
+    const code = councilLiveCodeV1.safeParse((input as { code?: unknown } | null)?.code);
+    if (!code.success) return failed('invalid-request');
+    await this.ctx.storePointer(code.data);
+    return json({});
   }
 
   /** A new room under this code; a code still in use is refused, so the Centro draws another. */
@@ -137,15 +166,15 @@ export class CouncilRoomHostV1 {
       .safeParse(input);
     if (!code.success) return failed('invalid-request');
     if (this.room && this.room.phase !== 'ended') return json({ state: 'taken' }, 409);
-    const room = createRoomV1(code.data.code, code.data.owner, Date.now());
-    await this.save(room);
+    const room = await this.save(createRoomV1(code.data.code, code.data.owner, Date.now()));
     await this.ctx.wakeAt(room.endsAt);
     return json({ state: 'ready', room: this.roomView(room) }, 201);
   }
 
   private async command(room: RoomV1, input: unknown): Promise<Response> {
     const parsed = councilLiveCommandSchemaV1.safeParse(input);
-    if (!parsed.success || parsed.data.operation === 'open') return failed('invalid-request');
+    if (!parsed.success || parsed.data.operation === 'open' || parsed.data.operation === 'mine')
+      return failed('invalid-request');
     const command = parsed.data;
     if (command.operation === 'state') return json({ state: 'ready', room: this.roomView(room) });
     if (room.phase === 'ended') return failed('ended');
@@ -154,18 +183,25 @@ export class CouncilRoomHostV1 {
       case 'start':
         return this.apply(startV1(room), ready);
       case 'show':
-        return this.apply(showV1(room, councilLiveCardSchemaV1.parse(command.card)), ready);
-      case 'ballot-open':
-        return this.apply(openBallotV1(room, command.counted), ready);
-      case 'ballot-close':
-        return this.apply(closeBallotV1(room), ready);
+        return this.apply(
+          showV1(
+            room,
+            councilLiveCardSchemaV1.parse(command.card),
+            command.votable,
+            command.counted,
+          ),
+          ready,
+        );
+      case 'hand':
+        return this.apply(handV1(room, command, command.change), ready);
+      case 'reveal':
+        return this.apply(revealV1(room), ready);
+      case 'clear':
+        return this.apply(clearV1(room, command.classId, command.studentId), ready);
       case 'remove':
         return this.apply(removeSeatV1(room, command.participantId), ready);
-      case 'voter':
-        return this.apply(setVoterV1(room, command.participantId, command.votes), ready);
       case 'end': {
-        const ended = endV1(room);
-        await this.save(ended);
+        const ended = await this.save(endV1(room));
         await this.ctx.wakeAt(Date.now() + CLEAR_AFTER_V1);
         return ready(ended);
       }
@@ -176,12 +212,14 @@ export class CouncilRoomHostV1 {
     const parsed = councilLiveJoinSchemaV1.omit({ code: true }).safeParse(input);
     if (!parsed.success) return failed('invalid-request');
     const ids = { id: randomTokenV1(12), secret: randomTokenV1(16) };
-    return this.apply(joinRoomV1(room, parsed.data, ids), (next) => {
+    const change = joinRoomV1(room, parsed.data, ids);
+    // Present before the room is sent to the coordinator.
+    if (typeof change !== 'string') this.heard.set(change.seats.at(-1)!.id, Date.now());
+    return this.apply(change, (next) => {
       const seat = next.seats.at(-1)!;
-      this.heard.set(seat.id, Date.now());
       return json({
         state: 'ready',
-        token: `${ids.id}.${ids.secret}`,
+        token: `${seat.id}.${seat.secret}`,
         seat: seatViewV1(next, seat),
       });
     });
@@ -245,14 +283,17 @@ export class CouncilRoomHostV1 {
     answer: (room: RoomV1) => Response,
   ): Promise<Response> {
     if (typeof change === 'string') return failed(change);
-    await this.save(change);
-    return answer(change);
+    return answer(await this.save(change));
   }
 
-  private async save(room: RoomV1): Promise<void> {
+  /** Each change kept is a new revision: a screen drops a view older than the one it shows (an
+   * answer overtaken by a later broadcast). */
+  private async save(change: RoomV1): Promise<RoomV1> {
+    const room = { ...change, revision: change.revision + 1 };
     this.room = room;
     await this.ctx.store(room);
     this.broadcast(room);
+    return room;
   }
 
   private online(room: RoomV1): Set<string> {
@@ -291,6 +332,12 @@ export class CouncilRoomHostV1 {
         socket.send(JSON.stringify({ type: 'removed' }));
         return socket.close(1000, 'removed');
       }
+      // A phone hears only what it sees changing: a change it cannot see (another teacher's vote
+      // before the result, a count by hand) sends nothing that would tell it happened.
+      const { revision: _revision, ...seen } = seatViewV1(room, seat);
+      const shown = JSON.stringify(seen);
+      if (this.lastSeen.get(socket) === shown) return;
+      this.lastSeen.set(socket, shown);
       socket.send(JSON.stringify({ type: 'seat', seat: seatViewV1(room, seat) }));
     } catch {
       // A socket closing meanwhile: the next change reaches the others.

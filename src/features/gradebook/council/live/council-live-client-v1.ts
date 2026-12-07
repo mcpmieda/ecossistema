@@ -43,6 +43,8 @@ export async function commandLiveV1(command: CouncilLiveCommandV1): Promise<Live
       cache: 'no-store',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(command),
+      // A request that hangs gives up: the screen says the room did not answer.
+      signal: AbortSignal.timeout(10_000),
     });
     const parsed = responseSchema.safeParse(await response.json().catch(() => null));
     return parsed.success ? parsed.data : { state: 'unavailable' };

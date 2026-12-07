@@ -1,31 +1,42 @@
 # Conselho ao vivo — votação pelo celular
 
 Pedido do responsável em 07/12/2026 (BN-DEC-062), com as dez decisões respondidas por ele no mesmo
-dia (PR #1616).
+dia (PR #1616) e revistas depois das simulações dele, no mesmo dia (perfis, votação contínua,
+resultado só com todos, desempate do diretor).
 
 ## Para quem usa
 
 1. **Coordenadora, no PC:** no Conselho, com a turma aberta, toca em **Votação pelo celular**. A tela
    mostra um QR grande, o endereço `…/conselho` com um código de 6 letras e números, e a lista de
-   quem entrou. **Tela cheia** serve para o projetor.
+   quem entrou. **Tela cheia** serve para o projetor. A sala é a mesma até ser encerrada: recarregar
+   a página, voltar pelo menu, trocar de turma ou abrir em outro computador reencontra o mesmo
+   código. Com a tela projetada, a contagem ao vivo e o ✓ de quem votou deixam deduzir votos.
 2. **Professor, no celular:** lê o QR com a câmera (ou abre `/conselho` e digita o código), escreve o
-   nome, escolhe **Vou votar** ou **Só vou acompanhar** e toca **Entrar**.
-3. **Coordenadora:** confere a lista (a chave **Vota** de cada pessoa; o **×** tira alguém) e toca
-   **Iniciar com os presentes**. A reunião da turma abre junto, se ainda não estiver aberta. Quem
-   chegar depois entra direto, como antes de iniciar.
+   nome, toca **Sou professor**, **Sou diretor** ou **Vou acompanhar** e depois **Entrar**. Professor
+   e diretor votam; quem acompanha só vê. Na próxima reunião, o perfil já vem marcado.
+3. **Coordenadora:** confere a lista (o perfil de cada um; o **×** tira alguém) e toca **Iniciar com
+   os presentes**. A reunião da turma abre junto. Quem chegar depois entra direto, como antes de
+   iniciar.
 4. O aluno do cartão no PC aparece no celular de todos: foto, nome, número, situação, nota final de
    cada componente (as abaixo em vermelho) e frequência do ano. Trocar de aluno ou de turma no PC
-   troca nos celulares.
-5. **Abrir votação**: o celular de quem vota vibra; a pessoa toca **Aprovar** ou **Reprovar** e pode
-   mudar até encerrar. A contagem aparece ao vivo no PC e nos celulares, com quantos votaram; o PC
-   mostra um ✓ ao lado de quem já votou, sem o voto. Com as duas coisas juntas, quem olha a tela na
-   hora pode deduzir o voto de alguém (o ✓ e o número sobem juntos): é o que o responsável escolheu.
-6. **Encerrar votação**: o resultado aparece nos celulares e os votos vão para os contadores do
-   Conselho, somados aos que a coordenadora contou à mão (quem está sem celular). A maioria decide e
-   o empate não decide, como sempre. **Votar de novo** reabre. Passar para outro aluno com a votação
-   aberta pergunta antes: **Continuar votando** ou **Encerrar e sair** (encerra e grava). Trocar de
-   turma não pergunta: encerra, grava e troca; a turma deixada com alunos por decidir pisca.
-7. **Encerrar** (no painel ao lado da fila) fecha a sala: os celulares mostram "Reunião encerrada".
+   troca nos celulares, e a página volta ao topo. Ao escolher uma turma ainda não iniciada, a
+   reunião dela abre sozinha.
+5. **Votação:** abre sozinha em cada aluno que o Conselho pode decidir; o celular de quem vota
+   vibra. A pessoa toca **Aprovar** ou **Reprovar** e pode mudar enquanto o aluno estiver na tela. O
+   PC mostra a contagem ao vivo nos contadores do Conselho e a lista de quem vota, com ✓ em quem já
+   votou. Os votos vão para o Conselho na hora, somados aos que a coordenadora conta à mão (+ e −)
+   para quem está sem celular. Não há abrir nem encerrar votação.
+6. **Resultado nos celulares:** enquanto faltam votos, o celular mostra só "3 de 5 votaram". Quando
+   todos votam, aparece o resultado (Aprovado, Reprovado ou Empate, com a contagem, os votos à mão
+   incluídos). Se alguém não vota, a coordenadora toca **Mostrar resultado nos celulares**.
+7. **Empate:** com diretor na sala, o celular dele pede **Seu voto de desempate**, e os outros veem
+   "Aguardando o desempate do diretor". Vale o primeiro diretor. O desempate é somado à contagem e
+   deixa de valer se a contagem deixa de estar empatada; empatando de novo, o diretor é chamado
+   outra vez. Sem diretor, o empate fica como sempre: não decide.
+8. Trocar de aluno ou de turma não pergunta nada. A turma deixada com alunos por decidir pisca.
+   **Limpar votação** e **Zerar** apagam os votos primeiro na sala e depois no Conselho. Um motivo
+   (falta, não comparecimento, regimento) fecha a votação do aluno nos celulares.
+9. **Encerrar** (no painel ao lado da fila) fecha a sala: os celulares mostram "Reunião encerrada".
 
 ## Como é feito
 
@@ -42,16 +53,25 @@ dia (PR #1616).
   `__Host-council_seat` (HttpOnly, Secure, SameSite=Strict, 8 h), um socket por lugar. Entradas
   limitadas a 60 por minuto por endereço (`COUNCIL_JOIN` no Worker do Portal): sobra para a sala
   dos professores atrás do mesmo IP da escola e impede adivinhar o código.
-- **Voto:** fica só na sala. Ao abrir, a tela manda as contagens atuais do Conselho; a sala separa
-  o que foi contado à mão e soma os celulares ao fechar, e guarda por aluno só quanto os celulares
-  deram (nunca quem), para que recarregar a página ou voltar ao aluno não conte em dobro. A tela
-  grava o total com a operação `vote` do Conselho (`relational-council-v3`) na turma do próprio
-  cartão. Sem migration, sem tabela nova, sem histórico (BN-DEC-049/052).
+- **Voto:** fica só na sala, que é a dona da contagem do aluno em tela: celulares, contados à mão
+  (os + e − chegam como mudança, em fila) e desempate. Ao deixar um aluno, a sala guarda como ele
+  ficou e o total gravado; ao voltar, restaura tudo se o Conselho ainda tem esse total. Se só a
+  conta à mão mudou fora da sala, mantém os votos dos celulares; se os votos foram limpos, começa
+  do que o Conselho tem. A cada mudança, a tela grava o total com a operação `vote` do Conselho
+  (`relational-council-v3`) na turma do próprio cartão, 0,8 s depois, para juntar votos seguidos.
+  Cada mudança tem uma revisão, e as telas descartam uma resposta mais velha que chega atrasada.
+  Quem sai leva o voto do aluno em tela; quem volta com o mesmo nome e perfil recebe os seus de
+  volta. Limite: 600 alunos guardados por sala. Sem migration, sem tabela nova, sem histórico
+  (BN-DEC-049/052).
+- **Sala da coordenadora:** o servidor guarda o código da última sala de cada conta num objeto da
+  própria conta (`owner:<id>`), e `open`/`mine` devolvem essa sala enquanto ela vive. Nada fica
+  no navegador do Centro.
 - **Cartão do aluno:** montado na tela da coordenadora com o que ela já tem, mais o número e a
   frequência da Ficha (`student-records-v1`) e a foto do cartão reduzida a JPEG de 160 px. O
   celular nunca consulta o banco.
-- **Página do celular:** `conselho.html` (`src/council-live/phone/`), separada do Centro, sem
-  armazenamento no navegador; tela acesa (Wake Lock) e marca d'água com o nome e a hora. Feita para
+- **Página do celular:** `conselho.html` (`src/council-live/phone/`), separada do Centro. No
+  navegador fica só o perfil da última entrada. Um lugar de outra sala (cookie antigo) é
+  deixado quando o QR aponta para uma sala nova. Tela acesa (Wake Lock) e marca d'água com o nome e a hora. Feita para
   abrir na hora: só React e CSS próprio (sem HeroUI, zod nem fonte para baixar, ~70 KB comprimidos);
   o HTML já traz o brasão e o título, e a consulta do lugar sai antes do React. A escolha de não usar
   HeroUI vale só para esta página, de uso único no ano, por quem nunca a viu.
@@ -62,13 +82,18 @@ dia (PR #1616).
 | Situação | O que acontece |
 |---|---|
 | Professor sem celular | A coordenadora soma o voto dele com os + e − do Conselho; o gravado é celular + mão |
-| Internet do celular cai | "Reconectando…"; o voto pendente é reenviado sozinho |
-| Bateria acaba | Entra de novo em outro aparelho; a coordenadora tira o lugar antigo |
+| Internet do celular cai | "Reconectando…"; o voto pendente é reenviado sozinho (cada pedido desiste em 6 s e tenta de novo) |
+| Mesmo celular com duas abas | A aba que ficou para trás para de disputar a ligação; ao voltar a ela, retoma |
+| Celular que estava em outra reunião | O QR novo pede o nome e o toque em **Entrar**, que deixa o lugar antigo |
+| Alguém não vota | **Mostrar resultado nos celulares** |
+| Bateria acaba | Entra de novo em outro aparelho, com o mesmo nome; a coordenadora tira o lugar antigo e os votos passam ao novo |
 | Chegou atrasado | Entra direto e cai no aluno da tela |
 | Alguém de fora | Precisa do código e aparece na lista; a coordenadora tira; encerrar invalida tudo |
-| Não leciona na turma | Chave **Vota** desligada; vale para a turma do cartão |
-| Empate | Não decide; **Votar de novo** ou outro motivo |
-| PC da coordenadora recarregou | O endereço guarda o código (`?sala=`): volta à mesma sala; os celulares nem percebem |
+| Empate | Diretor na sala: desempate pelo celular dele. Sem diretor: não decide |
+| PC da coordenadora recarregou ou saiu pelo menu | O servidor guarda a sala da conta: volta à mesma sala, no mesmo aluno; os celulares nem percebem |
+| Celular recarregou com a rede fraca | Tenta de novo até a sala responder; não cria outro lugar |
+| Pessoa saiu e voltou (outro celular) | Mesmo nome e perfil: recebe os próprios votos de volta |
+| Tela cheia | As janelas (Zerar, Encerrar) abrem dentro dela |
 | Várias turmas na reunião | A sala é da reunião: trocar a turma no PC troca nos celulares |
 
 ## Publicação

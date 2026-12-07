@@ -1,7 +1,10 @@
 /**
  * A room's live line: reconnects at 1 s, 2 s, 4 s… up to 15 s, and while it stays down for 10 s
  * (a Wi-Fi that blocks WebSockets, or the local preview, which has none) asks `poll` every 3 s
- * instead; then it is connected while the polls are answered. Used by the phones and by the coordinator's screen.
+ * instead; then it is connected while the polls are answered. A line the room replaced with a
+ * newer one (the same phone in another tab) waits, quiet, for `reopen` (the tab shown again):
+ * two tabs taking the line from each other would both keep "reconnecting". Used by the phones and
+ * by the coordinator's screen.
  */
 export function connectLiveV1(
   path: string,
@@ -9,6 +12,8 @@ export function connectLiveV1(
     readonly message: (data: unknown) => void;
     readonly connected: (connected: boolean) => void;
     readonly poll: () => Promise<boolean>;
+    /** A hidden tab does not reconnect on its own, only on `reopen`. */
+    readonly hiddenWaits?: boolean;
   },
 ): { reopen: () => void; close: () => void } {
   let socket: WebSocket | null = null;
@@ -60,12 +65,19 @@ export function connectLiveV1(
         // Not a message of the room.
       }
     };
-    current.onclose = () => {
+    current.onclose = (event) => {
       clearInterval(ping);
+      if (event.reason === 'replaced') {
+        socket = null;
+        disarmFallback();
+        return;
+      }
       // While the polls answer, a socket that fails again changes nothing on screen.
       if (!poll) on.connected(false);
       armFallback();
-      retry = setTimeout(open, delay);
+      retry = setTimeout(() => {
+        if (!on.hiddenWaits || document.visibilityState !== 'hidden') open();
+      }, delay);
       delay = Math.min(delay * 2, 15_000);
     };
   };

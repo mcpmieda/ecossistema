@@ -1,9 +1,10 @@
 import './council-live-v1.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertDialog, Button, Chip, Switch } from '@heroui/react';
-import { Check, Maximize2, Minimize2, QrCode, Smartphone, X } from 'lucide-react';
+import { AlertDialog, Button, Chip } from '@heroui/react';
+import { Check, Eye, Maximize2, Minimize2, QrCode, Smartphone, X } from 'lucide-react';
 import type {
   CouncilLiveParticipantV1,
+  CouncilLiveRoleV1,
   CouncilLiveRoomV1,
 } from '../../../../../shared/gradebook-contracts/council/council-live-v1';
 import type {
@@ -64,14 +65,18 @@ export function CouncilLiveStartV1({ live }: Readonly<{ live: CouncilLiveV1 }>) 
   );
 }
 
-/** One person of the room: present or not, voted or not, votes on this class or only follows,
- * and the way out. */
+const ROLE_LABELS_V1: Record<CouncilLiveRoleV1, string> = {
+  teacher: 'Professor',
+  director: 'Diretor',
+  observer: 'Acompanha',
+};
+
+/** One person of the room: present or not, who they are, and the way out (who voted shows with
+ * the vote, beside the student). */
 function PersonV1({
   person,
-  room,
   live,
-}: Readonly<{ person: CouncilLiveParticipantV1; room: CouncilLiveRoomV1; live: CouncilLiveV1 }>) {
-  const ballotOpen = room.ballot === 'open' && person.votes;
+}: Readonly<{ person: CouncilLiveParticipantV1; live: CouncilLiveV1 }>) {
   return (
     <li className="council-live-person" data-online={person.online || undefined}>
       <span className="council-live-person__dot" aria-hidden="true" />
@@ -79,29 +84,7 @@ function PersonV1({
         {person.name}
         <span className="sr-only">{person.online ? ', conectado' : ', sem conexão'}</span>
       </span>
-      {ballotOpen ? (
-        <span className="council-live-person__voted" data-voted={person.voted || undefined}>
-          {person.voted ? <Check size={15} strokeWidth={3} aria-hidden="true" /> : null}
-          <span className="sr-only">{person.voted ? 'já votou' : 'ainda não votou'}</span>
-        </span>
-      ) : null}
-      <Switch
-        size="sm"
-        isSelected={person.votes}
-        isDisabled={live.busy}
-        aria-label={
-          room.card ? `${person.name} vota no ${room.card.classLabel}` : `${person.name} vota`
-        }
-        onChange={(votes) =>
-          void live.send({ operation: 'voter', participantId: person.id, votes })
-        }
-      >
-        <Switch.Content>
-          <Switch.Control>
-            <Switch.Thumb />
-          </Switch.Control>
-        </Switch.Content>
-      </Switch>
+      <span className="council-live-person__role">{ROLE_LABELS_V1[person.role]}</span>
       <Button
         isIconOnly
         size="sm"
@@ -123,14 +106,12 @@ function PeopleV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: Coun
   const present = people.length;
   return (
     <div className="council-live-people">
-      {/* Over the column of the switches: whether each one votes on the class on screen. */}
-      <p className="council-live-people__caption" aria-hidden="true">
-        <span>{present === 1 ? '1 na sala' : `${present} na sala`}</span>
-        <span>Vota</span>
+      <p className="council-live-people__caption">
+        {present === 1 ? '1 na sala' : `${present} na sala`}
       </p>
       <ul aria-label="Pessoas na sala">
         {people.map((person) => (
-          <PersonV1 key={person.id} person={person} room={room} live={live} />
+          <PersonV1 key={person.id} person={person} live={live} />
         ))}
       </ul>
     </div>
@@ -275,135 +256,77 @@ export function CouncilLivePanelV1({
   );
 }
 
-/** The vote on the phones for the student on screen: open it, follow it as it goes, close it. */
+/** The vote on the phones for the student on screen, as it goes: how many voted and who, the
+ * result shown to the phones before everyone voted (someone does not vote), and the director's
+ * tie-break. The counts themselves are the Conselho's, beside it. */
 export function CouncilLiveBallotV1({
   room,
-  ready,
   busy,
-  onOpen,
-  onClose,
-}: Readonly<{
-  room: CouncilLiveRoomV1;
-  /** The card on the phones is this student's, and the Conselho can record a vote on it. */
-  ready: boolean;
-  busy: boolean;
-  onOpen: () => void;
-  onClose: () => void;
-}>) {
-  const { voted, voters, approve, reject } = room.tally;
-  if (room.ballot === 'open')
-    return (
-      <div className="council-live-ballot" data-ballot="open">
-        <div className="council-live-ballot__progress">
-          <meter min={0} max={Math.max(voters, 1)} value={voted} aria-hidden="true" />
-          <output aria-live="polite">
-            {voted} de {voters} {voters === 1 ? 'votou' : 'votaram'}
-          </output>
-        </div>
-        <p className="council-live-ballot__counts">
-          <span data-choice="approve">Aprovar {approve}</span>
-          <span data-choice="reject">Reprovar {reject}</span>
-        </p>
-        <Button variant="primary" isDisabled={busy} onPress={onClose}>
-          Encerrar votação
-        </Button>
-      </div>
-    );
+  onReveal,
+}: Readonly<{ room: CouncilLiveRoomV1; busy: boolean; onReveal: () => void }>) {
+  if (room.ballot !== 'open') return null;
+  const { voted, voters, approve, reject, revealed, tiebreak } = room.tally;
+  const people = room.participants.filter((person) => person.role !== 'observer');
+  const director = room.participants.some((person) => person.role === 'director');
+  const awaited = revealed && director && !tiebreak && approve > 0 && approve === reject;
   return (
-    <div className="council-live-ballot" data-ballot={room.ballot}>
-      <Button
-        variant={room.ballot === 'closed' ? 'secondary' : 'primary'}
-        isDisabled={busy || !ready || voters === 0}
-        onPress={onOpen}
-      >
-        <Smartphone size={16} aria-hidden="true" />
-        {room.ballot === 'closed' ? 'Votar de novo' : 'Abrir votação'}
-      </Button>
-      <span className="council-live-ballot__voters">
-        {voters === 1 ? '1 vota' : `${voters} votam`}
-      </span>
+    <div className="council-live-ballot">
+      <div className="council-live-ballot__progress">
+        <meter min={0} max={Math.max(voters, 1)} value={voted} aria-hidden="true" />
+        <output aria-live="polite">
+          {voted} de {voters} {voters === 1 ? 'votou' : 'votaram'}
+        </output>
+      </div>
+      {revealed || voters === 0 ? null : (
+        <Button variant="secondary" isDisabled={busy} onPress={onReveal}>
+          <Eye size={16} aria-hidden="true" />
+          Mostrar resultado nos celulares
+        </Button>
+      )}
+      {people.length ? (
+        <ul className="council-live-ballot__people" aria-label="Quem vota">
+          {people.map((person) => (
+            <li key={person.id} data-voted={person.voted || undefined}>
+              {person.voted ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : null}
+              {person.name}
+              <span className="sr-only">{person.voted ? ', já votou' : ', ainda não votou'}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {awaited ? (
+        <p className="council-live-ballot__tie">Aguardando o desempate do diretor</p>
+      ) : null}
+      {tiebreak ? (
+        <p className="council-live-ballot__tie">
+          Desempate do diretor: {tiebreak === 'approve' ? 'Aprovar' : 'Reprovar'}
+        </p>
+      ) : null}
     </div>
   );
 }
 
-/** Moving to another student with the vote open asks first (`guard`); going on closes
- * it, its votes recorded, and then moves. */
-export function useLiveLeaveV1(room: CouncilLiveRoomV1 | null, close: () => Promise<boolean>) {
-  // The move waiting for the answer, and the student's name, kept while the dialog fades out.
-  const leaving = useRef<(() => void) | null>(null);
-  const [isOpen, setOpen] = useState(false);
-  const [name, setName] = useState('');
-  return {
-    guard: (go: () => void) => {
-      if (room?.ballot !== 'open') return go();
-      leaving.current = go;
-      setName(room.card?.name ?? '');
-      setOpen(true);
-    },
-    dialog: {
-      isOpen,
-      name,
-      onStay: () => {
-        leaving.current = null;
-        setOpen(false);
-      },
-      onGo: () => {
-        // A second press while the first is on its way does nothing.
-        const go = leaving.current;
-        if (!go) return;
-        leaving.current = null;
-        setOpen(false);
-        // Only once the votes are recorded: a close that failed keeps the student on screen.
-        void close().then((recorded) => recorded && go());
-      },
-    },
-  };
-}
+const atMostV1 = (value: number) => Math.min(99, Math.max(0, value));
 
-/** Asked when the coordinator moves to another student with the vote open: stay, or
- * close it (its votes recorded) and go on. */
-export function CouncilLiveLeaveV1({
-  isOpen,
-  name,
-  onStay,
-  onGo,
-}: Readonly<{ isOpen: boolean; name: string; onStay: () => void; onGo: () => void }>) {
-  return (
-    <AlertDialog.Backdrop isOpen={isOpen} onOpenChange={(open) => open || onStay()}>
-      <AlertDialog.Container size="sm" placement="center">
-        <AlertDialog.Dialog>
-          <AlertDialog.Header>
-            <AlertDialog.Heading>A votação de {name} está aberta</AlertDialog.Heading>
-          </AlertDialog.Header>
-          <AlertDialog.Body>
-            Ao sair, a votação é encerrada e os votos são gravados.
-          </AlertDialog.Body>
-          <AlertDialog.Footer>
-            <Button variant="secondary" onPress={onStay}>
-              Continuar votando
-            </Button>
-            <Button variant="primary" onPress={onGo}>
-              Encerrar e sair
-            </Button>
-          </AlertDialog.Footer>
-        </AlertDialog.Dialog>
-      </AlertDialog.Container>
-    </AlertDialog.Backdrop>
-  );
-}
+type AtV1 = { readonly year: number; readonly classId: number };
+type PendingV1 = { readonly studentId: number; readonly at: AtV1; readonly votes: VotesV1 };
+/** The counts of the room wait this long before they are recorded: a teacher changing their mind
+ * twice, or many voting at once, make one write (the Centro limits writes per minute). */
+const RECORD_AFTER_MS_V1 = 800;
 
 /**
  * What ties the room to the Conselho on screen. The student shown goes to the phones (with the
- * number and attendance of the Ficha and the photo on the card); closing the vote records its
- * counts with the Conselho's own `vote`, added to what was already counted by hand for the
- * student (someone without a phone); moving to another student with the vote open closes it
- * first.
+ * number and attendance of the Ficha and the photo on the card), the vote open on it while the
+ * Conselho can decide. The counts go to the Conselho's own `vote` as they change, for the card's
+ * own class: the phones' votes added to what was counted by hand (someone without a phone) and
+ * to the director's tie-break. Nothing is opened or closed by hand.
  */
 export function useLiveCouncilBridgeV1({
   live,
   workspace,
   student,
   situation,
+  votable,
   votes,
   onVote,
 }: Readonly<{
@@ -411,72 +334,146 @@ export function useLiveCouncilBridgeV1({
   workspace: RelationalCouncilWorkspaceV3 | null;
   student: RelationalCouncilStudentV3 | null;
   situation: string;
+  /** The Conselho can decide on the student now by votes. */
+  votable: boolean;
   votes: VotesV1;
-  onVote: (
-    studentId: number,
-    approve: number,
-    reject: number,
-    at: { readonly year: number; readonly classId: number },
-  ) => void;
+  /** Records a student's counts; true once the Conselho has them. */
+  onVote: (studentId: number, approve: number, reject: number, at?: AtV1) => Promise<boolean>;
 }>) {
-  const latest = useRef({ live, votes, onVote });
-  latest.current = { live, votes, onVote };
+  const latest = useRef({ live, votes, onVote, workspace });
+  latest.current = { live, votes, onVote, workspace };
   const records = useRef(new Map<string, Promise<ReadonlyMap<number, LiveRecordV1>>>());
+  /** The counts last recorded of each student (year:class:student → "approve:reject"). */
+  const written = useRef(new Map<string, string>());
+  /** Students whose counts the room no longer records (a reason chosen, votes being cleared). */
+  const held = useRef(new Set<string>());
+  const pending = useRef(new Map<string, PendingV1>());
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const room = live.room;
 
-  // The room adds the phones to what was counted by hand and gives the total; it is recorded for
-  // the card's own class, which may no longer be the one on screen.
-  // True once the votes are recorded.
-  const close = async () => {
-    const room = await latest.current.live.send({ operation: 'ballot-close' });
-    if (!room?.card || room.ballot !== 'closed') return false;
-    const { studentId, year, classId } = room.card;
-    latest.current.onVote(studentId, room.tally.approve, room.tally.reject, { year, classId });
+  const flush = () => {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    const due = [...pending.current];
+    pending.current.clear();
+    for (const [key, { studentId, at, votes: counts }] of due)
+      void latest.current
+        .onVote(studentId, counts.approve, counts.reject, at)
+        // Not recorded: the next change of the room tries again.
+        .then((done) => done || written.current.delete(key));
+  };
+  // Whatever waits is recorded when the page goes.
+  useEffect(() => flush, []);
+
+  // A count that changed in the room (a phone's vote, the tie-break, a teacher removed) is
+  // recorded; one the Conselho already has is not.
+  useEffect(() => {
+    const card = room?.card;
+    if (room?.phase !== 'running' || room.ballot !== 'open' || !card) return;
+    const { approve, reject } = room.tally;
+    const key = `${card.year}:${card.classId}:${card.studentId}`;
+    if (held.current.has(key) || written.current.get(key) === `${approve}:${reject}`) return;
+    written.current.set(key, `${approve}:${reject}`);
+    pending.current.set(key, {
+      studentId: card.studentId,
+      at: { year: card.year, classId: card.classId },
+      votes: { approve, reject },
+    });
+    timer.current ??= setTimeout(flush, RECORD_AFTER_MS_V1);
+  }, [room]);
+
+  /** The coordinator's + and − on the student on screen: recorded at once and, while the room
+   * shows the student, sent to it as a change (two quick taps are two votes). A − is not taken
+   * from what the phones gave. */
+  const hand = (studentId: number, approve: number, reject: number) => {
+    const { live: current, votes: shown, onVote: record, workspace: on } = latest.current;
+    const change = { approve: approve - shown.approve, reject: reject - shown.reject };
+    const open = current.room;
+    const inRoom = open?.phase === 'running' && on !== null;
+    if (inRoom && open.card?.studentId === studentId && open.card.classId === on.classGroup.id) {
+      const { hand: byHand } = open.tally;
+      if (byHand.approve + change.approve < 0 || byHand.reject + change.reject < 0) return;
+    }
+    void record(studentId, approve, reject);
+    if (!inRoom) return;
+    const at = { year: on.context.year, classId: on.classGroup.id };
+    written.current.set(`${at.year}:${at.classId}:${studentId}`, `${approve}:${reject}`);
+    void current.send({ operation: 'hand', classId: at.classId, studentId, change });
+  };
+  /** Stops recording a student's counts (`hold`), or starts again. */
+  const hold = (at: AtV1, studentId: number, on: boolean) => {
+    const key = `${at.year}:${at.classId}:${studentId}`;
+    pending.current.delete(key);
+    if (on) held.current.add(key);
+    else held.current.delete(key);
+  };
+  /** The room forgets a student's votes, or a class's, before the Conselho does; true when the
+   * Conselho may go on (no room, or the room did it). */
+  const clear = async (at: AtV1, studentId?: number) => {
+    const current = latest.current.live;
+    if (!current.room || current.room.phase === 'ended') return true;
+    const card = current.room.card;
+    const prefix = `${at.year}:${at.classId}:`;
+    for (const key of pending.current.keys())
+      if (key.startsWith(prefix) && (studentId === undefined || key === `${prefix}${studentId}`))
+        pending.current.delete(key);
+    const cleared = await current.send({ operation: 'clear', classId: at.classId, studentId });
+    if (!cleared) return false;
+    if (card?.classId === at.classId && (studentId === undefined || card.studentId === studentId))
+      written.current.set(`${card.year}:${card.classId}:${card.studentId}`, '0:0');
     return true;
   };
-  const open = () =>
-    void latest.current.live.send({ operation: 'ballot-open', counted: latest.current.votes });
+  const reveal = () => void latest.current.live.send({ operation: 'reveal' });
 
-  const running = live.room?.phase === 'running';
+  const running = room?.phase === 'running';
   const classId = workspace?.classGroup.id;
   const year = workspace?.context.year;
   const key =
-    running && student && classId && year ? `${year}:${classId}:${student.id}:${situation}` : null;
+    running && student && classId && year
+      ? `${year}:${classId}:${student.id}:${situation}:${votable}`
+      : null;
   useEffect(() => {
     if (!key || !student || !workspace) return;
     let cancelled = false;
-    const recordsKey = `${workspace.context.year}:${workspace.classGroup.id}`;
+    const at = workspace.context.year;
+    const recordsKey = `${at}:${workspace.classGroup.id}`;
     let classRecords = records.current.get(recordsKey);
     if (!classRecords) {
-      classRecords = readClassRecordsV1(
-        workspace.context.year,
-        workspace.classGroup.id,
-        new AbortController().signal,
-      );
+      classRecords = readClassRecordsV1(at, workspace.classGroup.id, new AbortController().signal);
       records.current.set(recordsKey, classRecords);
     }
+    const studentKey = `${at}:${workspace.classGroup.id}:${student.id}`;
+    if (votable) held.current.delete(studentKey);
+    /** True once the room shows it. */
     const show = async (photo: string | null) => {
       const record = (await classRecords).get(student.id);
-      if (cancelled) return;
-      const room = latest.current.live.room;
-      // The phones keep the last student while its open vote could not be recorded.
-      const unrecorded = room?.ballot === 'open' && room.card?.studentId !== student.id;
-      if (cancelled || (unrecorded && !(await close()))) return;
-      await latest.current.live.send({
+      if (cancelled) return true;
+      const { live: current, votes: counted } = latest.current;
+      const shown = current.room?.card;
+      // Another student starts from the Conselho's counts: they are what is recorded.
+      if (shown?.studentId !== student.id || shown.classId !== workspace.classGroup.id)
+        written.current.set(studentKey, `${counted.approve}:${counted.reject}`);
+      const room = await current.send({
         operation: 'show',
         card: liveCardV1({
           student,
-          year: workspace.context.year,
+          year: at,
           classId: workspace.classGroup.id,
           classLabel: workspace.classGroup.name,
           situation,
           record,
           photo,
         }),
+        votable,
+        counted: { approve: atMostV1(counted.approve), reject: atMostV1(counted.reject) },
       });
+      return room !== null;
     };
     void (async () => {
       let photo = screenPhotoV1(student.id);
-      await show(photo);
+      // A refused or lost show is sent again: the phones must not stay on the student before.
+      for (let attempt = 0; !(await show(photo)) && attempt < 5 && !cancelled; attempt++)
+        await new Promise((resolve) => setTimeout(resolve, 2_000));
       // The photo arrives on the card after it: the phones get it once it is there.
       for (let attempt = 0; !photo && attempt < 10 && !cancelled; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 500));
@@ -490,5 +487,5 @@ export function useLiveCouncilBridgeV1({
     // The key holds all the effect reads of the student and class on screen.
   }, [key]);
 
-  return { open, close };
+  return { hand, hold, clear, reveal };
 }

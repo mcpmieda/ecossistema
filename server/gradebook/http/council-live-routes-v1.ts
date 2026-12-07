@@ -110,21 +110,49 @@ async function serveCoordinatorV1(request: Request, env: RuntimeEnv, path: strin
     await readBoundedJson(request, COMMAND_BYTES_V1),
   );
   if (!command.success) throw new HttpError(400, 'Bad request');
-  if (command.data.operation !== 'open')
+  const operation = command.data.operation;
+  if (operation !== 'open' && operation !== 'mine')
     return relayV1(
       await roomOfV1(env, command.data.code).fetch(
         'https://room/command',
         post(command.data, owner),
       ),
     );
+  return accountRoomV1(env, session.oid, operation === 'open');
+}
+
+/**
+ * The account's own object keeps the code of the room it opened: the Conselho opened again (a
+ * reload, the menu, another computer) finds it (`mine`), and opening while it lasts gives the same
+ * room instead of a second code.
+ */
+async function accountRoomV1(env: RuntimeEnv, oid: string, open: boolean): Promise<Response> {
+  const owner = { 'x-council-owner': oid };
+  const account = roomOfV1(env, `owner:${oid}`);
+  const kept = (await (await account.fetch('https://room/pointer')).json()) as {
+    code?: string | null;
+  };
+  if (kept.code) {
+    const current = await roomOfV1(env, kept.code).fetch(
+      'https://room/command',
+      post({ operation: 'state', code: kept.code }, owner),
+    );
+    const body = (await current.json().catch(() => null)) as {
+      room?: { phase?: string };
+    } | null;
+    if (current.status === 200 && body?.room?.phase !== 'ended') return noStoreJsonV1(body);
+  }
+  if (!open) return noStoreJsonV1({ state: 'not-found' }, 404);
   // A new room under a code no room in use has; a few draws are always enough.
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = randomCodeV1();
     const created = await roomOfV1(env, code).fetch(
       'https://room/create',
-      post({ code, owner: session.oid }),
+      post({ code, owner: oid }),
     );
-    if (created.status !== 409) return relayV1(created);
+    if (created.status === 409) continue;
+    if (created.status === 201) await account.fetch('https://room/pointer', post({ code }));
+    return relayV1(created);
   }
   throw new HttpError(503, 'Unavailable');
 }

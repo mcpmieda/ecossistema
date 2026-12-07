@@ -2,6 +2,7 @@ import {
   COUNCIL_LIVE_LIMITS_V1,
   type CouncilLiveCardV1,
   type CouncilLiveChoiceV1,
+  type CouncilLiveRoleV1,
   type CouncilLiveRoomV1,
   type CouncilLiveSeatV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
@@ -17,10 +18,15 @@ export type SeatV1 = {
   /** What the phone's cookie proves; never sent to anyone. */
   readonly secret: string;
   readonly name: string;
-  /** What the teacher said at the door: votes, or only follows. */
-  readonly votes: boolean;
-  /** What the coordinator changed for one class: class id → votes. */
-  readonly classes: Readonly<Record<string, boolean>>;
+  readonly role: CouncilLiveRoleV1;
+};
+type VotesV1 = { readonly approve: number; readonly reject: number };
+/** Everything on one student: seat id → choice, the director's tie-break (and whose) and what
+ * was counted by hand (someone without a phone). */
+type BallotV1 = {
+  readonly choices: Readonly<Record<string, CouncilLiveChoiceV1>>;
+  readonly tiebreak: { readonly choice: CouncilLiveChoiceV1; readonly by: string } | null;
+  readonly byHand: VotesV1;
 };
 export type RoomV1 = {
   readonly code: string;
@@ -30,19 +36,20 @@ export type RoomV1 = {
   readonly phase: 'lobby' | 'running' | 'ended';
   readonly seats: readonly SeatV1[];
   readonly card: CouncilLiveCardV1 | null;
-  readonly ballot: 'idle' | 'open' | 'closed';
-  /** Seat id → choice, on the card shown; it never leaves the room but as counts. */
-  readonly choices: Readonly<Record<string, CouncilLiveChoiceV1>>;
-  /** The Conselho's counts for the student shown: what was counted by hand (someone without a
-   * phone), which every result adds the phones to, and the last result. */
-  readonly byHand: VotesV1;
-  readonly result: VotesV1 | null;
-  /** What the phones gave each student the last time its ballot closed (class:student → counts,
-   * never who): a new round replaces it instead of adding to it. */
-  readonly phones: Readonly<Record<string, VotesV1>>;
+  readonly ballot: 'idle' | 'open';
+  /** The student shown; its votes never leave the room but as counts. */
+  readonly votes: BallotV1;
+  /** The coordinator showed the result to the phones before everyone voted. */
+  readonly revealed: boolean;
+  /** Each student shown before (class:student) as it was left, with the total it recorded: coming
+   * back shows each teacher's vote and counts nothing twice. */
+  readonly kept: Readonly<Record<string, { readonly votes: BallotV1; readonly total: VotesV1 }>>;
+  /** Seats that left (role:name → id): the same person joining again takes back their votes. */
+  readonly departed: Readonly<Record<string, string>>;
+  readonly revision: number;
 };
-type VotesV1 = { readonly approve: number; readonly reject: number };
 const NO_VOTES_V1: VotesV1 = { approve: 0, reject: 0 };
+const NO_BALLOT_V1: BallotV1 = { choices: {}, tiebreak: null, byHand: NO_VOTES_V1 };
 const atMostV1 = (value: number) => Math.min(99, Math.max(0, value));
 export type RoomFailureV1 = 'invalid-request' | 'not-found' | 'full' | 'ended';
 type ChangeV1 = RoomV1 | RoomFailureV1;
@@ -56,70 +63,111 @@ export function createRoomV1(code: string, owner: string, now: number): RoomV1 {
     seats: [],
     card: null,
     ballot: 'idle',
-    choices: {},
-    byHand: NO_VOTES_V1,
-    result: null,
-    phones: {},
+    votes: NO_BALLOT_V1,
+    revealed: false,
+    kept: {},
+    departed: {},
+    revision: 0,
   };
 }
-const studentKeyV1 = (card: CouncilLiveCardV1) => `${card.classId}:${card.studentId}`;
+const keyV1 = (classId: number, studentId: number) => `${classId}:${studentId}`;
+const personV1 = (seat: { readonly name: string; readonly role: CouncilLiveRoleV1 }) =>
+  `${seat.role}:${seat.name.toLocaleLowerCase('pt-BR')}`;
+const votersV1 = (room: RoomV1) => room.seats.filter((seat) => seat.role !== 'observer');
+const onCardV1 = (room: RoomV1, classId: number, studentId: number) =>
+  room.card?.classId === classId && room.card.studentId === studentId;
 
-/** Whether the seat votes on the class on screen (or at all, before any student is shown). */
-export function seatVotesV1(room: RoomV1, seat: SeatV1): boolean {
-  const override = room.card ? seat.classes[room.card.classId] : undefined;
-  return override ?? seat.votes;
-}
-const votersV1 = (room: RoomV1) => room.seats.filter((seat) => seatVotesV1(room, seat));
-
-/** The counts of the voters of the class on screen; a seat removed or set to follow no longer
- * counts. */
-export function tallyV1(room: RoomV1) {
-  let approve = 0;
-  let reject = 0;
-  for (const seat of votersV1(room)) {
-    const choice = room.choices[seat.id];
+/** The counts of a student: by hand, every phone's choice (one who left still counts on the
+ * students it voted on before), and the director's tie-break while they are even. */
+function totalV1(votes: BallotV1) {
+  let approve = votes.byHand.approve;
+  let reject = votes.byHand.reject;
+  for (const choice of Object.values(votes.choices))
     if (choice === 'approve') approve += 1;
-    else if (choice === 'reject') reject += 1;
-  }
-  return { approve, reject };
+    else reject += 1;
+  const even = approve > 0 && approve === reject;
+  const tiebreak = even ? (votes.tiebreak?.choice ?? null) : null;
+  return {
+    approve: atMostV1(approve + (tiebreak === 'approve' ? 1 : 0)),
+    reject: atMostV1(reject + (tiebreak === 'reject' ? 1 : 0)),
+    even,
+    tiebreak,
+  };
+}
+/** A tie-break given while the votes were even goes once they are no longer: the director is
+ * asked again if they ever are. */
+function settledV1(votes: BallotV1): BallotV1 {
+  return votes.tiebreak && !totalV1(votes).even ? { ...votes, tiebreak: null } : votes;
 }
 
+function countsV1(room: RoomV1) {
+  const total = totalV1(room.votes);
+  const voters = votersV1(room);
+  const voted = voters.filter((seat) => room.votes.choices[seat.id] !== undefined).length;
+  return {
+    ...total,
+    voted,
+    voters: voters.length,
+    revealed:
+      room.ballot === 'open' && (room.revealed || (voters.length > 0 && voted === voters.length)),
+  };
+}
+
+/** A new seat; the same person who left (same name and role) gets their seat id back, and with it
+ * their votes. */
 export function joinRoomV1(
   room: RoomV1,
-  person: { readonly name: string; readonly votes: boolean },
+  person: { readonly name: string; readonly role: CouncilLiveRoleV1 },
   ids: { readonly id: string; readonly secret: string },
 ): ChangeV1 {
   if (room.phase === 'ended') return 'ended';
   if (room.seats.length >= COUNCIL_LIVE_LIMITS_V1.participants) return 'full';
-  const seat: SeatV1 = {
-    ...ids,
-    name: person.name.replace(/\s+/gu, ' '),
-    votes: person.votes,
-    classes: {},
+  const name = person.name.replace(/\s+/gu, ' ');
+  const { [personV1({ name, role: person.role })]: back, ...departed } = room.departed;
+  const id = back && !room.seats.some((seat) => seat.id === back) ? back : ids.id;
+  const seat: SeatV1 = { id, secret: ids.secret, name, role: person.role };
+  return { ...room, seats: [...room.seats, seat], departed };
+}
+
+/** Moves a seat's choice to another (`to`), or drops it (`to` null), with its tie-break. */
+function handOverV1(votes: BallotV1, from: string, to: string | null): BallotV1 {
+  const { [from]: choice, ...rest } = votes.choices;
+  const choices: Record<string, CouncilLiveChoiceV1> = rest;
+  if (choice !== undefined && to !== null && choices[to] === undefined) choices[to] = choice;
+  let tiebreak = votes.tiebreak;
+  if (tiebreak?.by === from) tiebreak = to === null ? null : { ...tiebreak, by: to };
+  return settledV1({ ...votes, choices, tiebreak });
+}
+
+/**
+ * A seat leaves (on its own, or taken out). Its vote and tie-break on the student shown go with it
+ * (someone who should not be there), and the ones it gave before stay. When the same person is in
+ * the room again (another phone), everything it gave passes to that seat; otherwise the seat is
+ * remembered, so the same person joining later takes it back. A seat already gone is no failure.
+ */
+export function removeSeatV1(room: RoomV1, id: string): RoomV1 {
+  const seat = room.seats.find((item) => item.id === id);
+  if (!seat) return room;
+  const twin = room.seats.find((item) => item.id !== id && personV1(item) === personV1(seat));
+  const kept = twin
+    ? Object.fromEntries(
+        Object.entries(room.kept).map(([key, entry]) => [
+          key,
+          { ...entry, votes: handOverV1(entry.votes, id, twin.id) },
+        ]),
+      )
+    : room.kept;
+  // shortcut: the last 200 people who left are remembered; a room holds 60 at a time.
+  const departed = twin
+    ? room.departed
+    : Object.fromEntries([...Object.entries(room.departed).slice(-199), [personV1(seat), id]]);
+  return {
+    ...room,
+    seats: room.seats.filter((item) => item.id !== id),
+    votes: handOverV1(room.votes, id, twin?.id ?? null),
+    kept,
+    departed,
   };
-  return { ...room, seats: [...room.seats, seat] };
-}
-
-const withSeat = (room: RoomV1, id: string, change: (seat: SeatV1) => SeatV1): ChangeV1 =>
-  room.seats.some((seat) => seat.id === id)
-    ? { ...room, seats: room.seats.map((seat) => (seat.id === id ? change(seat) : seat)) }
-    : 'not-found';
-
-/** The coordinator sets whether a seat votes: on the class on screen, or at the door's answer
- * before any student is shown. */
-export function setVoterV1(room: RoomV1, id: string, votes: boolean): ChangeV1 {
-  const classId = room.card?.classId;
-  return withSeat(room, id, (seat) =>
-    classId === undefined
-      ? { ...seat, votes }
-      : { ...seat, classes: { ...seat.classes, [classId]: votes } },
-  );
-}
-
-export function removeSeatV1(room: RoomV1, id: string): ChangeV1 {
-  if (!room.seats.some((seat) => seat.id === id)) return 'not-found';
-  const { [id]: _gone, ...choices } = room.choices;
-  return { ...room, seats: room.seats.filter((seat) => seat.id !== id), choices };
 }
 
 export function startV1(room: RoomV1): ChangeV1 {
@@ -127,113 +175,201 @@ export function startV1(room: RoomV1): ChangeV1 {
   return { ...room, phase: 'running' };
 }
 
-/** Another student on the screen starts a new ballot; the same one (a refresh of its card)
- * keeps the ballot as it is. */
-export function showV1(room: RoomV1, card: CouncilLiveCardV1): ChangeV1 {
+/** The room is kept whole in one value of the Durable Object's storage (2 MB): the votes of this
+ * many students are a few hundred kilobytes at most. shortcut: past this, the oldest go, and
+ * coming back to one of them takes its phones' votes as counted by hand (a teacher voting on it
+ * again would count twice); keep them apart if a sitting ever shows more students. */
+const KEPT_STUDENTS_V1 = 600;
+/** The student leaving the screen, kept while it has votes of the phones. */
+function keepV1(room: RoomV1, card: CouncilLiveCardV1): RoomV1['kept'] {
+  const key = keyV1(card.classId, card.studentId);
+  const { [key]: _before, ...others } = room.kept;
+  if (!Object.keys(room.votes.choices).length) return others;
+  const { approve, reject } = totalV1(room.votes);
+  const entries = Object.entries(others).slice(-(KEPT_STUDENTS_V1 - 1));
+  return Object.fromEntries([...entries, [key, { votes: room.votes, total: { approve, reject } }]]);
+}
+
+/** What a student comes back with, given the Conselho's counts now (`counted`): as it was left
+ * when the Conselho still has what it recorded; its phones' votes, with the rest by hand, when
+ * only the hand count changed elsewhere; or only the Conselho's counts, by hand, when its votes
+ * were cleared. */
+function comingBackV1(entry: RoomV1['kept'][string] | undefined, counted: VotesV1): BallotV1 {
+  const byHand = { approve: atMostV1(counted.approve), reject: atMostV1(counted.reject) };
+  if (!entry) return { ...NO_BALLOT_V1, byHand };
+  if (entry.total.approve === counted.approve && entry.total.reject === counted.reject)
+    return entry.votes;
+  const phones = totalV1({ choices: entry.votes.choices, tiebreak: null, byHand: NO_VOTES_V1 });
+  if (counted.approve < phones.approve || counted.reject < phones.reject)
+    return { ...NO_BALLOT_V1, byHand };
+  return settledV1({
+    choices: entry.votes.choices,
+    tiebreak: null,
+    byHand: { approve: counted.approve - phones.approve, reject: counted.reject - phones.reject },
+  });
+}
+
+/** The student on screen, the vote open on it when the Conselho can decide. The same student
+ * again (a refresh of its card) changes only the card and whether the vote is open. */
+export function showV1(
+  room: RoomV1,
+  card: CouncilLiveCardV1,
+  votable: boolean,
+  counted: VotesV1,
+): ChangeV1 {
   if (room.phase !== 'running') return 'invalid-request';
-  if (room.card?.studentId === card.studentId && room.card.classId === card.classId)
-    return { ...room, card };
-  return { ...room, card, ballot: 'idle', choices: {}, byHand: NO_VOTES_V1, result: null };
-}
-
-/** Opening the ballot with the Conselho's counts for the student as they are now (`counted`):
- * what was counted by hand is that, without what the phones gave the student last time (a vote
- * again on the same card keeps the votes already cast, and each teacher may change theirs). Kept
- * in the room, so a reload of the coordinator's page or a student shown again counts nothing
- * twice. */
-export function openBallotV1(room: RoomV1, counted: VotesV1): ChangeV1 {
-  if (room.phase !== 'running' || !room.card) return 'invalid-request';
-  const phones = room.phones[studentKeyV1(room.card)] ?? NO_VOTES_V1;
-  const byHand = {
-    approve: atMostV1(counted.approve - phones.approve),
-    reject: atMostV1(counted.reject - phones.reject),
-  };
-  return { ...room, ballot: 'open', byHand, result: null };
-}
-
-/** The phones' votes added to the ones counted by hand. */
-const withHandV1 = (room: RoomV1): VotesV1 => {
-  const phones = tallyV1(room);
-  return {
-    approve: atMostV1(room.byHand.approve + phones.approve),
-    reject: atMostV1(room.byHand.reject + phones.reject),
-  };
-};
-
-export function closeBallotV1(room: RoomV1): ChangeV1 {
-  if (room.ballot !== 'open' || !room.card) return 'invalid-request';
+  const ballot = votable ? 'open' : 'idle';
+  if (room.card && onCardV1(room, card.classId, card.studentId)) return { ...room, card, ballot };
+  const kept = room.card ? keepV1(room, room.card) : room.kept;
   return {
     ...room,
-    ballot: 'closed',
-    result: withHandV1(room),
-    phones: { ...room.phones, [studentKeyV1(room.card)]: tallyV1(room) },
+    card,
+    ballot,
+    votes: comingBackV1(kept[keyV1(card.classId, card.studentId)], counted),
+    revealed: false,
+    kept,
   };
 }
 
-/** A teacher's vote on the student shown: the same choice again changes nothing, another
- * replaces it. */
+/** The coordinator's + and − on the student shown, as a change: two quick taps are two votes. */
+export function handV1(
+  room: RoomV1,
+  at: { readonly classId: number; readonly studentId: number },
+  change: VotesV1,
+): ChangeV1 {
+  if (room.phase !== 'running' || !onCardV1(room, at.classId, at.studentId))
+    return 'invalid-request';
+  const { byHand } = room.votes;
+  return {
+    ...room,
+    votes: settledV1({
+      ...room.votes,
+      byHand: {
+        approve: atMostV1(byHand.approve + change.approve),
+        reject: atMostV1(byHand.reject + change.reject),
+      },
+    }),
+  };
+}
+
+export function revealV1(room: RoomV1): ChangeV1 {
+  if (room.ballot !== 'open') return 'invalid-request';
+  return { ...room, revealed: true };
+}
+
+/** The Conselho clears a student's votes, or a whole class's: the room forgets them first. */
+export function clearV1(room: RoomV1, classId: number, studentId?: number): RoomV1 {
+  const kept = Object.fromEntries(
+    Object.entries(room.kept).filter(([key]) =>
+      studentId === undefined ? !key.startsWith(`${classId}:`) : key !== keyV1(classId, studentId),
+    ),
+  );
+  const onCard =
+    room.card?.classId === classId &&
+    (studentId === undefined || room.card.studentId === studentId);
+  return onCard ? { ...room, kept, votes: NO_BALLOT_V1, revealed: false } : { ...room, kept };
+}
+
+/** A vote on the student shown: the same choice again changes nothing, another replaces it. A
+ * director's tie-break counts only while the votes are even and everyone sees them, and only the
+ * director who gave it changes it. */
 export function voteV1(
   room: RoomV1,
   id: string,
-  studentId: number,
-  choice: CouncilLiveChoiceV1,
+  vote: {
+    readonly classId: number;
+    readonly studentId: number;
+    readonly choice: CouncilLiveChoiceV1;
+    readonly tiebreak?: true;
+  },
 ): ChangeV1 {
   const seat = room.seats.find((item) => item.id === id);
   if (!seat) return 'not-found';
-  if (room.ballot !== 'open' || room.card?.studentId !== studentId || !seatVotesV1(room, seat))
+  if (
+    room.ballot !== 'open' ||
+    !onCardV1(room, vote.classId, vote.studentId) ||
+    seat.role === 'observer'
+  )
     return 'invalid-request';
-  return { ...room, choices: { ...room.choices, [id]: choice } };
+  if (!vote.tiebreak)
+    return {
+      ...room,
+      votes: settledV1({
+        ...room.votes,
+        choices: { ...room.votes.choices, [id]: vote.choice },
+      }),
+    };
+  const counts = countsV1(room);
+  const taken = room.votes.tiebreak && room.votes.tiebreak.by !== id;
+  if (seat.role !== 'director' || !counts.even || !counts.revealed || taken)
+    return 'invalid-request';
+  return { ...room, votes: { ...room.votes, tiebreak: { choice: vote.choice, by: id } } };
 }
 
-/** The end: nothing of the student or the votes stays. */
+/** The end: nothing of the students, the votes or the people stays. */
 export function endV1(room: RoomV1): RoomV1 {
   return {
     ...room,
     phase: 'ended',
     card: null,
     ballot: 'idle',
-    choices: {},
-    byHand: NO_VOTES_V1,
-    result: null,
-    phones: {},
+    votes: NO_BALLOT_V1,
+    revealed: false,
+    kept: {},
+    departed: {},
   };
-}
-
-/** The counts everyone sees: live while the ballot is open (the phones' votes added to the ones
- * counted by hand), the result once closed. */
-function countsV1(room: RoomV1): CouncilLiveRoomV1['tally'] {
-  const voters = votersV1(room);
-  const voted = voters.filter((seat) => room.choices[seat.id] !== undefined).length;
-  const counts = room.ballot === 'open' ? withHandV1(room) : room.result;
-  return { ...(counts ?? NO_VOTES_V1), voted, voters: voters.length };
 }
 
 /** The coordinator's view; `online` is who the room hears now (a socket, or a recent request). */
 export function roomViewV1(room: RoomV1, online: ReadonlySet<string>): CouncilLiveRoomV1 {
+  const counts = countsV1(room);
   return {
     code: room.code,
+    revision: room.revision,
     phase: room.phase,
     participants: room.seats.map((seat) => ({
       id: seat.id,
       name: seat.name,
-      votes: seatVotesV1(room, seat),
+      role: seat.role,
       online: online.has(seat.id),
-      voted: room.choices[seat.id] !== undefined,
+      voted: room.votes.choices[seat.id] !== undefined,
     })),
     card: room.card,
     ballot: room.ballot,
-    tally: countsV1(room),
+    tally: {
+      approve: counts.approve,
+      reject: counts.reject,
+      voted: counts.voted,
+      voters: counts.voters,
+      hand: room.votes.byHand,
+      tiebreak: counts.tiebreak,
+      revealed: counts.revealed,
+    },
   };
 }
 
+/** A phone sees how many voted, and the counts only once everyone voted (or the coordinator showed
+ * them): nobody votes following the others. */
 export function seatViewV1(room: RoomV1, seat: SeatV1): CouncilLiveSeatV1 {
   const inside = room.phase === 'running';
+  const counts = countsV1(room);
+  const shown = inside && counts.revealed;
+  const director = room.seats.some((item) => item.role === 'director');
+  let tiebreak: CouncilLiveSeatV1['tiebreak'] = null;
+  if (shown && counts.even) tiebreak = counts.tiebreak;
+  if (shown && counts.even && !tiebreak && director)
+    tiebreak = seat.role === 'director' ? 'ask' : 'wait';
   return {
+    code: room.code,
+    revision: room.revision,
     phase: room.phase,
-    me: { name: seat.name, votes: seatVotesV1(room, seat) },
+    me: { name: seat.name, role: seat.role },
     card: inside ? room.card : null,
     ballot: inside ? room.ballot : 'idle',
-    mine: inside ? (room.choices[seat.id] ?? null) : null,
-    tally: inside && room.ballot !== 'idle' ? countsV1(room) : null,
+    mine: inside ? (room.votes.choices[seat.id] ?? null) : null,
+    voted: counts.voted,
+    voters: counts.voters,
+    result: shown ? { approve: counts.approve, reject: counts.reject } : null,
+    tiebreak,
   };
 }

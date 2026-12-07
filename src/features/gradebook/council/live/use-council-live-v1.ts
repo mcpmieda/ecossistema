@@ -1,22 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  councilLiveCodeV1,
   type CouncilLiveCommandV1,
   type CouncilLiveFailureV1,
   type CouncilLiveRoomV1,
 } from '../../../../../shared/gradebook-contracts/council/council-live-v1';
 import { commandLiveV1, followRoomV1 } from './council-live-client-v1';
 
-/** The room's code in the page's address (`?sala=`), so that a reload goes back to it: nothing is
- * kept in the browser's storage, and who is in the room stays in the room. */
-const CODE_PARAM_V1 = 'sala';
-function keepCodeV1(code: string | null) {
-  const url = new URL(location.href);
-  if (url.searchParams.get(CODE_PARAM_V1) === code) return;
-  if (code) url.searchParams.set(CODE_PARAM_V1, code);
-  else url.searchParams.delete(CODE_PARAM_V1);
-  history.replaceState(history.state, '', url);
-}
 type CommandOfV1 = CouncilLiveCommandV1 extends infer C
   ? C extends { code: string }
     ? Omit<C, 'code'>
@@ -36,19 +25,23 @@ export function useCouncilLiveV1() {
   codeRef.current = code;
 
   const forget = useCallback(() => {
-    keepCodeV1(null);
     setRoom(null);
     setShowingCode(false);
   }, []);
+  // A view older than the one on screen (an answer a later broadcast overtook) is dropped.
+  const show = useCallback(
+    (next: CouncilLiveRoomV1) =>
+      setRoom((current) =>
+        current?.code === next.code && current.revision > next.revision ? current : next,
+      ),
+    [],
+  );
   const take = useCallback(
     (result: Awaited<ReturnType<typeof commandLiveV1>>) => {
       if (result.state === 'ready') {
         setFailure(null);
         if (result.room.phase === 'ended') forget();
-        else {
-          keepCodeV1(result.room.code);
-          setRoom(result.room);
-        }
+        else show(result.room);
         return result.room;
       }
       // A room that ended or is gone (past its hours) is simply no longer there.
@@ -56,23 +49,22 @@ export function useCouncilLiveV1() {
       else setFailure(result.state);
       return null;
     },
-    [forget],
+    [forget, show],
   );
 
-  // A reload goes back to the room left open in this tab.
+  // Coming back to the Conselho (a reload, the menu, another computer) goes back to the room this
+  // account left open: the server keeps which one.
   useEffect(() => {
-    const kept = councilLiveCodeV1.safeParse(
-      new URLSearchParams(location.search).get(CODE_PARAM_V1),
-    );
-    if (kept.success) void commandLiveV1({ operation: 'state', code: kept.data }).then(take);
-    else keepCodeV1(null);
+    void commandLiveV1({ operation: 'mine' }).then((result) => {
+      if (result.state === 'ready') take(result);
+    });
   }, [take]);
 
   useEffect(() => {
     if (!code) return;
     const line = followRoomV1(code, {
       room: (next) => {
-        if (next.code === codeRef.current) setRoom(next);
+        if (next.code === codeRef.current) show(next);
       },
       ended: forget,
       connected: setConnected,
@@ -80,16 +72,23 @@ export function useCouncilLiveV1() {
         commandLiveV1({ operation: 'state', code }).then((result) => take(result) !== null),
     });
     return line.close;
-  }, [code, forget, take]);
+  }, [code, forget, take, show]);
 
+  // One command after the other, in the order given: a + sent right after another student reaches
+  // the room after that student.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const run = useCallback(
-    async (command: CouncilLiveCommandV1) => {
-      setBusy(true);
-      try {
-        return take(await commandLiveV1(command));
-      } finally {
-        setBusy(false);
-      }
+    (command: CouncilLiveCommandV1) => {
+      const turn = queue.current.then(async () => {
+        setBusy(true);
+        try {
+          return take(await commandLiveV1(command));
+        } finally {
+          setBusy(false);
+        }
+      });
+      queue.current = turn.catch(() => undefined);
+      return turn;
     },
     [take],
   );
@@ -107,6 +106,7 @@ export function useCouncilLiveV1() {
     connected,
     showingCode,
     setShowingCode,
+    // The account's room still open is given again instead of a second code.
     open: () => run({ operation: 'open' }),
     send,
   };
