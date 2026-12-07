@@ -13,7 +13,7 @@ resultado só com todos, desempate do diretor).
    código. Com a tela projetada, a contagem ao vivo e o ✓ de quem votou deixam deduzir votos.
 2. **Professor, no celular:** lê o QR com a câmera (ou abre `/conselho` e digita o código), escreve o
    nome, toca **Sou professor**, **Sou diretor** ou **Vou acompanhar** e depois **Entrar**. Professor
-   e diretor votam; quem acompanha só vê. Na próxima reunião, o nome e o perfil já vêm preenchidos.
+   e diretor votam; quem acompanha só vê. Na próxima reunião, o perfil já vem marcado.
 3. **Coordenadora:** confere a lista (o perfil de cada um; o **×** tira alguém) e toca **Iniciar com
    os presentes**. A reunião da turma abre junto. Quem chegar depois entra direto, como antes de
    iniciar.
@@ -70,7 +70,7 @@ resultado só com todos, desempate do diretor).
   frequência da Ficha (`student-records-v1`) e a foto do cartão reduzida a JPEG de 160 px. O
   celular nunca consulta o banco.
 - **Página do celular:** `conselho.html` (`src/council-live/phone/`), separada do Centro. No
-  navegador fica só o nome e o perfil da última entrada. Um lugar de outra sala (cookie antigo) é
+  navegador fica só o perfil da última entrada. Um lugar de outra sala (cookie antigo) é
   deixado quando o QR aponta para uma sala nova. Tela acesa (Wake Lock) e marca d'água com o nome e a hora. Feita para
   abrir na hora: só React e CSS próprio (sem HeroUI, zod nem fonte para baixar, ~70 KB comprimidos);
   o HTML já traz o brasão e o título, e a consulta do lugar sai antes do React. A escolha de não usar
@@ -84,7 +84,7 @@ resultado só com todos, desempate do diretor).
 | Professor sem celular | A coordenadora soma o voto dele com os + e − do Conselho; o gravado é celular + mão |
 | Internet do celular cai | "Reconectando…"; o voto pendente é reenviado sozinho (cada pedido desiste em 6 s e tenta de novo) |
 | Mesmo celular com duas abas | A aba que ficou para trás para de disputar a ligação; ao voltar a ela, retoma |
-| Celular que estava em outra reunião | O QR novo pede só o toque em **Entrar**, que deixa o lugar antigo |
+| Celular que estava em outra reunião | O QR novo pede o nome e o toque em **Entrar**, que deixa o lugar antigo |
 | Alguém não vota | **Mostrar resultado nos celulares** |
 | Bateria acaba | Entra de novo em outro aparelho, com o mesmo nome; a coordenadora tira o lugar antigo e os votos passam ao novo |
 | Chegou atrasado | Entra direto e cai no aluno da tela |

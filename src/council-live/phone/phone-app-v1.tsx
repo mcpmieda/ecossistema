@@ -65,23 +65,20 @@ const ROLES_V1: readonly {
 ];
 const roleLabel = (role: CouncilLiveRoleV1) => ROLES_V1.find((item) => item.role === role)!.short;
 
-/** The name and role typed last time on this phone, so the next meeting asks only for a tap. */
-const ME_KEY_V1 = 'council-live-me';
-function rememberedV1(): { name: string; role: CouncilLiveRoleV1 | null } {
+/** The role chosen last time on this phone, kept as its index in `ROLES_V1` (nothing typed is
+ * kept), so the next meeting has it ready. */
+const ROLE_KEY_V1 = 'council-live-role';
+function rememberedRoleV1(): CouncilLiveRoleV1 | null {
   try {
-    const kept = JSON.parse(localStorage.getItem(ME_KEY_V1) ?? 'null') as {
-      name?: unknown;
-      role?: unknown;
-    } | null;
-    const role = ROLES_V1.find((item) => item.role === kept?.role)?.role ?? null;
-    return { name: typeof kept?.name === 'string' ? kept.name.slice(0, 60) : '', role };
+    const kept = localStorage.getItem(ROLE_KEY_V1);
+    return kept === null ? null : (ROLES_V1[Number(kept)]?.role ?? null);
   } catch {
-    return { name: '', role: null };
+    return null;
   }
 }
-function rememberV1(name: string, role: CouncilLiveRoleV1) {
+function rememberRoleV1(role: CouncilLiveRoleV1) {
   try {
-    localStorage.setItem(ME_KEY_V1, JSON.stringify({ name, role }));
+    localStorage.setItem(ROLE_KEY_V1, String(ROLES_V1.findIndex((item) => item.role === role)));
   } catch {
     // Private mode or full: the next meeting asks again.
   }
@@ -268,9 +265,8 @@ function EntryV1({
   const [code, setCode] = useState(() => linkedCodeV1() ?? left ?? '');
   const [askCode, setAskCode] = useState(() => (linkedCodeV1() ?? left) === undefined);
   const stale = useRef(leaveFirst);
-  const [kept] = useState(rememberedV1);
-  const [name, setName] = useState(kept.name);
-  const [role, setRole] = useState(kept.role);
+  const [name, setName] = useState('');
+  const [role, setRole] = useState(rememberedRoleV1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ready = isCouncilLiveCodeV1(code) && isCouncilLiveNameV1(name.trim()) && role !== null;
@@ -289,8 +285,7 @@ function EntryV1({
     const result = await joinV1(code, name.trim(), role);
     setBusy(false);
     if (result.state === 'ready') {
-      // As the room took them.
-      rememberV1(result.seat.me.name, result.seat.me.role);
+      rememberRoleV1(role);
       return onSeat(result.seat);
     }
     if (result.state === 'not-found') setAskCode(true);
@@ -502,8 +497,8 @@ function situationTone(situation: string) {
 }
 
 function initials(name: string) {
-  const words = name.split(/\s+/u).filter(Boolean);
-  return `${words[0]?.[0] ?? ''}${words.length > 1 ? (words.slice(-1)[0]?.[0] ?? '') : ''}`;
+  const [first = '', ...rest] = name.split(/\s+/u).filter(Boolean);
+  return `${first.charAt(0)}${(rest.pop() ?? '').charAt(0)}`;
 }
 
 /** "92,0%" as a number, for the bar. */

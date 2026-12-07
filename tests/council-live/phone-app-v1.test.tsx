@@ -74,7 +74,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it('joins with the code of the link once the role is chosen, and remembers them', async () => {
+it('joins with the code of the link once the role is chosen, and remembers the role', async () => {
   location.hash = '#ABC234';
   answers = {
     seat: () => ({ status: 401, body: { state: 'not-authorized' } }),
@@ -101,10 +101,10 @@ it('joins with the code of the link once the role is chosen, and remembers them'
     name: 'Professora Sintetica',
     role: 'director',
   });
-  // The next meeting asks only for the tap.
+  // The next meeting has the role ready.
   cleanup();
   render(<PhoneAppV1 />);
-  expect(await screen.findByDisplayValue('Professora Sintetica')).toBeTruthy();
+  expect(await screen.findByLabelText('Seu nome')).toBeTruthy();
   expect(screen.getByRole('radio', { name: 'Sou diretor' })).toHaveProperty('checked', true);
 });
 
