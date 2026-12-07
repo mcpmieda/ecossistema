@@ -43,6 +43,15 @@
     "service": "notas-onedrive-sync",
     "entrypoint": "NotasSyncAdminV1"
   }],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "COUNCIL_ROOM",
+        "class_name": "CouncilRoomV1",
+        "script_name": "student-portal-production"
+      }
+    ]
+  },
   "hyperdrive": [
     {
       "binding": "PROD_DB",

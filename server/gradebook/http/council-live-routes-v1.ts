@@ -1,0 +1,195 @@
+import { requireAuth } from '../../auth/session';
+import type { RuntimeEnv } from '../../env';
+import {
+  enforceOfficialOrigin,
+  enforceWriteOrigin,
+  HttpError,
+  noStoreJsonV1,
+  readBoundedJson,
+} from '../../http/security';
+import { requestErrorStatusV1 } from '../../http/request-error-v1';
+import { authorizeGradebookRuntimeV1 } from '../authorization-v1';
+import {
+  COUNCIL_LIVE_ALPHABET_V1,
+  councilLiveCodeV1,
+  councilLiveCommandSchemaV1,
+  councilLiveJoinSchemaV1,
+  councilLiveVoteSchemaV1,
+} from '../../../shared/gradebook-contracts/council/council-live-v1';
+
+/*
+ * The Conselho ao vivo's doors (BN-DEC-062). The coordinator's, signed in with Desempenho, drive
+ * the room; the phones', without an account, carry only a seat cookie the room itself issued. Both
+ * reach the room (a Durable Object of the Portal's Worker, bound here as COUNCIL_ROOM) and nothing
+ * else: no database, no other student than the one the coordinator shows.
+ */
+
+export const COUNCIL_LIVE_PATH_V1 = '/api/gradebook/council-live';
+export const COUNCIL_LIVE_SOCKET_PATH_V1 = '/api/gradebook/council-live/socket';
+export const COUNCIL_LIVE_PHONE_PREFIX_V1 = '/api/council-live/';
+const SEAT_COOKIE_V1 = '__Host-council_seat';
+/** Bodies: the coordinator's card carries a small photo; a phone's, a name or a vote. */
+const COMMAND_BYTES_V1 = 96_000;
+const PHONE_BYTES_V1 = 1024;
+
+type RoomStubV1 = { fetch(input: string, init?: RequestInit): Promise<Response> };
+type RoomNamespaceV1 = { idFromName(name: string): unknown; get(id: unknown): RoomStubV1 };
+
+function roomOfV1(env: RuntimeEnv, code: string): RoomStubV1 {
+  const rooms = env.COUNCIL_ROOM as RoomNamespaceV1 | undefined;
+  if (typeof rooms?.idFromName !== 'function') throw new HttpError(503, 'Unavailable');
+  return rooms.get(rooms.idFromName(`council-room:${code}`));
+}
+const post = (body: unknown, headers: Record<string, string> = {}): RequestInit => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', ...headers },
+  body: JSON.stringify(body),
+});
+/** The room's answer as the client's, without anything the room did not mean to send. */
+async function relayV1(response: Response, extraHeaders: Record<string, string> = {}) {
+  if (response.status === 101) return response;
+  const body: unknown = await response.json().catch(() => ({ state: 'unavailable' }));
+  const answer = noStoreJsonV1(body, response.status);
+  for (const [name, value] of Object.entries(extraHeaders)) answer.headers.append(name, value);
+  return answer;
+}
+function randomCodeV1(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  // 256 is not a multiple of the alphabet's 29: the bias is below 1 in 8, harmless for a code
+  // that still needs the coordinator to let the person in.
+  return [...bytes].map((byte) => COUNCIL_LIVE_ALPHABET_V1[byte % 29]).join('');
+}
+
+export async function handleCouncilLiveRequestV1(
+  request: Request,
+  env: RuntimeEnv,
+): Promise<Response | null> {
+  const path = new URL(request.url).pathname;
+  if (path === COUNCIL_LIVE_PATH_V1 || path === COUNCIL_LIVE_SOCKET_PATH_V1)
+    return guardedV1(() => serveCoordinatorV1(request, env, path));
+  if (path.startsWith(COUNCIL_LIVE_PHONE_PREFIX_V1))
+    return guardedV1(() =>
+      servePhoneV1(request, env, path.slice(COUNCIL_LIVE_PHONE_PREFIX_V1.length)),
+    );
+  return null;
+}
+
+async function guardedV1(serve: () => Promise<Response>): Promise<Response> {
+  try {
+    return await serve();
+  } catch (cause) {
+    const status = requestErrorStatusV1(cause, 503);
+    const state = status === 401 || status === 403 ? 'not-authorized' : 'unavailable';
+    return noStoreJsonV1(
+      { state: status === 400 || status === 413 ? 'invalid-request' : state },
+      status,
+    );
+  }
+}
+
+/** The coordinator: every command, and the socket the screen follows the room with. */
+async function serveCoordinatorV1(request: Request, env: RuntimeEnv, path: string) {
+  enforceOfficialOrigin(request, env);
+  // A socket's handshake carries the page's origin too: another site cannot open it.
+  enforceWriteOrigin(request, env);
+  const session = await requireAuth(request, env);
+  authorizeGradebookRuntimeV1(session, ['desempenho']);
+  // The room knows who opened it and takes commands from that person only.
+  const owner = { 'x-council-owner': session.oid };
+  if (path === COUNCIL_LIVE_SOCKET_PATH_V1) {
+    if (request.method !== 'GET' || request.headers.get('Upgrade') !== 'websocket')
+      throw new HttpError(400, 'Bad request');
+    const code = councilLiveCodeV1.safeParse(new URL(request.url).searchParams.get('code'));
+    if (!code.success) throw new HttpError(400, 'Bad request');
+    return roomOfV1(env, code.data).fetch('https://room/socket?role=coordinator', {
+      headers: { ...owner, Upgrade: 'websocket' },
+    });
+  }
+  if (request.method !== 'POST') throw new HttpError(405, 'Method not allowed');
+  const command = councilLiveCommandSchemaV1.safeParse(
+    await readBoundedJson(request, COMMAND_BYTES_V1),
+  );
+  if (!command.success) throw new HttpError(400, 'Bad request');
+  if (command.data.operation !== 'open')
+    return relayV1(
+      await roomOfV1(env, command.data.code).fetch(
+        'https://room/command',
+        post(command.data, owner),
+      ),
+    );
+  // A new room under a code no room in use has; a few draws are always enough.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const code = randomCodeV1();
+    const created = await roomOfV1(env, code).fetch(
+      'https://room/create',
+      post({ code, owner: session.oid }),
+    );
+    if (created.status !== 409) return relayV1(created);
+  }
+  throw new HttpError(503, 'Unavailable');
+}
+
+function seatCookieV1(request: Request): { code: string; token: string } | null {
+  const raw = (request.headers.get('Cookie') ?? '')
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${SEAT_COOKIE_V1}=`))
+    ?.slice(SEAT_COOKIE_V1.length + 1);
+  const [code = '', id = '', secret = ''] = (raw ?? '').split('.');
+  const parsed = councilLiveCodeV1.safeParse(code);
+  return parsed.success && id && secret ? { code: parsed.data, token: `${id}.${secret}` } : null;
+}
+const setSeatV1 = (value: string) =>
+  `${SEAT_COOKIE_V1}=${value}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=28800`;
+const clearSeatV1 = `${SEAT_COOKIE_V1}=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0`;
+
+type JoinLimitV1 = { limitCouncilJoin(peer: string): Promise<boolean> };
+/** Joins from one address within a minute (the Portal's Worker counts them): enough for a whole
+ * staff room behind the school's one address, far too few to guess a room's code. Without the
+ * Worker (the local preview, the tests) there is no limit. */
+async function joinAllowedV1(request: Request, env: RuntimeEnv): Promise<boolean> {
+  const service = env.PORTAL_SERVICE as Partial<JoinLimitV1> | undefined;
+  if (typeof service?.limitCouncilJoin !== 'function') return true;
+  const peer = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+  return service.limitCouncilJoin(peer).catch(() => false);
+}
+
+/** A phone: joining with the room's code, then its seat, its vote, leaving and its socket. */
+async function servePhoneV1(request: Request, env: RuntimeEnv, action: string) {
+  enforceOfficialOrigin(request, env);
+  if (request.method !== 'GET' || action === 'socket') enforceWriteOrigin(request, env);
+  if (action === 'join') {
+    if (request.method !== 'POST') throw new HttpError(405, 'Method not allowed');
+    if (!(await joinAllowedV1(request, env))) return noStoreJsonV1({ state: 'unavailable' }, 429);
+    const join = councilLiveJoinSchemaV1.safeParse(await readBoundedJson(request, PHONE_BYTES_V1));
+    if (!join.success) throw new HttpError(400, 'Bad request');
+    const { code, ...person } = join.data;
+    const answer = await roomOfV1(env, code).fetch('https://room/join', post(person));
+    if (answer.status !== 200) return relayV1(answer);
+    const body = (await answer.json()) as { token: string; seat: unknown };
+    const response = noStoreJsonV1({ state: 'ready', seat: body.seat });
+    response.headers.append('Set-Cookie', setSeatV1(`${code}.${body.token}`));
+    return response;
+  }
+  const seat = seatCookieV1(request);
+  if (!seat) return noStoreJsonV1({ state: 'not-authorized' }, 401);
+  const room = roomOfV1(env, seat.code);
+  const headers = { 'x-council-seat': seat.token };
+  let answer: Response;
+  if (action === 'seat' && request.method === 'GET')
+    answer = await room.fetch('https://room/seat', { headers });
+  else if (action === 'socket' && request.headers.get('Upgrade') === 'websocket')
+    return room.fetch('https://room/socket?role=seat', {
+      headers: { ...headers, Upgrade: 'websocket' },
+    });
+  else if (action === 'vote' && request.method === 'POST') {
+    const vote = councilLiveVoteSchemaV1.safeParse(await readBoundedJson(request, PHONE_BYTES_V1));
+    if (!vote.success) throw new HttpError(400, 'Bad request');
+    answer = await room.fetch('https://room/vote', post(vote.data, headers));
+  } else if (action === 'leave' && request.method === 'POST')
+    answer = await room.fetch('https://room/leave', post({}, headers));
+  else throw new HttpError(404, 'Not found');
+  // A seat the room no longer knows (removed, or the room is gone): the phone starts again.
+  const gone = answer.status === 401 || answer.status === 404 || action === 'leave';
+  return relayV1(answer, gone ? { 'Set-Cookie': clearSeatV1 } : {});
+}

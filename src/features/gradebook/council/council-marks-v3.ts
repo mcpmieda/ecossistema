@@ -22,3 +22,11 @@ export function reportMarkV3(grade: CouncilGradeV3): string {
  * when the student did not take it, the total of the marks as they are. */
 export const finalGradeV3 = (component: CouncilComponentV3): CouncilGradeV3 =>
   component.recovery.state === 'complete' ? component.recovery : component.annual;
+
+/** The components whose column is tinted: not passed, or with the recovery still to come. */
+export const FAILED_RESULTS_V3: ReadonlySet<CouncilComponentV3['result']> = new Set([
+  'not-approved',
+  'failed-no-show',
+  'failed-repeat',
+  'recovery-pending',
+]);

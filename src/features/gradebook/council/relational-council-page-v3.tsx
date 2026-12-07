@@ -27,6 +27,7 @@ import {
 } from '../../../../shared/gradebook-contracts/council/relational-council-v3';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import {
+  FAILED_RESULTS_V3,
   finalGradeV3,
   reportMarkV3,
   type CouncilComponentV3,
@@ -34,6 +35,14 @@ import {
 } from './council-marks-v3';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
+import {
+  CouncilLiveBallotV1,
+  CouncilLiveCodeV1,
+  CouncilLivePanelV1,
+  CouncilLiveStartV1,
+  useLiveCouncilBridgeV1,
+} from './live/council-live-v1';
+import { useCouncilLiveV1 } from './live/use-council-live-v1';
 import {
   useRelationalCouncilV3,
   type CouncilClassViewV3,
@@ -80,13 +89,6 @@ const noticeV3 = (student: RelationalCouncilStudentV3) =>
   student.eligibility.code in NOTICE_V3
     ? NOTICE_V3[student.eligibility.code as keyof typeof NOTICE_V3]
     : null;
-/** The components whose column is tinted: not passed, or with the recovery still to come. */
-const FAILED_RESULTS_V3: ReadonlySet<CouncilComponentV3['result']> = new Set([
-  'not-approved',
-  'failed-no-show',
-  'failed-repeat',
-  'recovery-pending',
-]);
 const TERM_LABELS_V3 = ['1º tri.', '2º tri.', '3º tri.'] as const;
 
 /** One or many, in words: the counts are read aloud and label the summary. */
@@ -582,6 +584,7 @@ function TopCardV3({
       data-outcome={outcome}
       data-outcome-change={change?.to}
       data-outcome-was={change?.to === 'none' ? change.from : undefined}
+      data-student-id={student.id}
       aria-label={student.name}
     >
       <StudentCardV3 student={student} year={year} className={className} />
@@ -975,6 +978,22 @@ export function RelationalCouncilPageV3() {
     const to = queue.findIndex((student) => student.id === studentId);
     if (to >= 0 && to !== position) slideV3(to > position, () => setSelectedStudentId(studentId));
   };
+  const live = useCouncilLiveV1();
+  const room = live.room;
+  const votes = selected
+    ? (state.voteDrafts.get(selected.id) ?? selected.votes ?? { approve: 0, reject: 0 })
+    : { approve: 0, reject: 0 };
+  const ballot = useLiveCouncilBridgeV1({
+    live,
+    workspace,
+    student: selected,
+    situation: selected ? situationV3(selected).situation : '',
+    votes,
+    onVote: state.vote,
+  });
+  const councilOpen = workspace?.session.state === 'open';
+  // The room's code on the screen: before the meeting starts, or again for someone arriving late.
+  const codeOnScreen = room !== null && (room.phase === 'lobby' || live.showingCode);
   useEffect(() => {
     if (!workspace) {
       setSelectedStudentId(null);
@@ -1011,6 +1030,8 @@ export function RelationalCouncilPageV3() {
                   onClose={() => void state.closeSession()}
                   onReset={() => void state.resetSession()}
                 />
+                {room?.phase === 'running' ? <CouncilLivePanelV1 room={room} live={live} /> : null}
+                {!room && votable.length ? <CouncilLiveStartV1 live={live} /> : null}
                 <div className="council-queue">
                   <CouncilBoardV3
                     pending={pending}
@@ -1054,7 +1075,8 @@ export function RelationalCouncilPageV3() {
               </div>
             </div>
           ) : null}
-          {workspace && selected ? (
+          {room && codeOnScreen ? <CouncilLiveCodeV1 room={room} live={live} /> : null}
+          {workspace && selected && !codeOnScreen ? (
             <div className="council-layout__student min-w-0">
               <StudentDeckV3
                 queue={queue}
@@ -1063,14 +1085,24 @@ export function RelationalCouncilPageV3() {
                 className={workspace.classGroup.name}
                 onSelect={choose}
               >
-                {workspace.session.state === 'open' ? (
+                {room?.phase === 'running' ? (
+                  <CouncilLiveBallotV1
+                    room={room}
+                    ready={
+                      councilOpen &&
+                      relationalCouncilVotableV3(selected) &&
+                      room.card?.studentId === selected.id
+                    }
+                    busy={live.busy || state.busy.command}
+                    onOpen={ballot.open}
+                    onClose={ballot.close}
+                  />
+                ) : null}
+                {councilOpen && room?.ballot !== 'open' ? (
                   <CouncilVoteV3
                     key={selected.id}
                     student={selected}
-                    votes={
-                      state.voteDrafts.get(selected.id) ??
-                      selected.votes ?? { approve: 0, reject: 0 }
-                    }
+                    votes={votes}
                     busy={state.busy.command}
                     onVote={(approve, reject) => state.vote(selected.id, approve, reject)}
                     onReason={(reason) => void state.setReason(selected.id, reason)}

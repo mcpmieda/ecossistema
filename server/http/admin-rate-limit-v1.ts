@@ -58,6 +58,9 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   '/api/gradebook/performance': { methods: ['POST'], operation: 'read', bodyBytes: 32768 },
   '/api/gradebook/student-records': { methods: ['POST'], operation: 'read', bodyBytes: 1024 },
   '/api/gradebook/council-workspace': { methods: ['POST'], operation: 'write', bodyBytes: 16384 },
+  // The Conselho ao vivo's coordinator: a command (a card carries a small photo) and the socket.
+  '/api/gradebook/council-live': { methods: ['POST'], operation: 'write', bodyBytes: 96_000 },
+  '/api/gradebook/council-live/socket': { methods: ['GET'], operation: 'read' },
   '/api/gradebook/assessment-names': { methods: ['POST'], operation: 'write', bodyBytes: 8192 },
   '/api/gradebook/year-reset': { methods: ['POST'], operation: 'write', bodyBytes: 2048 },
   '/api/gradebook/onedrive-sync': { methods: ['POST'], operation: 'write' },
@@ -179,6 +182,7 @@ export function classifyAdminOperationV1(
   if (path === PUBLIC_DEMO_ADMIN_PATH_V1 && Object.keys(payload).length === 0) return 'read';
   if (path === '/api/gradebook/year-reset' && operation === 'preview') return 'read';
   if (path === '/api/gradebook/frequency/v2' && operation === 'status') return 'read';
+  if (path === '/api/gradebook/council-live' && operation === 'state') return 'read';
   return routes[path]?.operation ?? 'write';
 }
 

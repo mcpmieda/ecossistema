@@ -18,6 +18,7 @@ export type RuntimeEnv = Omit<
   | 'GRADEBOOK_STORAGE_PROVIDER'
   | 'OFFICIAL_ORIGIN'
   | 'PROD_DB'
+  | 'COUNCIL_ROOM'
   | 'PORTAL_SERVICE'
   | 'PUBLIC_DEMO_CONTROL'
   | 'NOTAS_SYNC_SERVICE'
@@ -31,6 +32,7 @@ export type RuntimeEnv = Omit<
     GRADEBOOK_STORAGE_PROVIDER?: 'd1' | 'postgres';
     GRADEBOOK_DATABASE?: unknown;
     PROD_DB?: unknown;
+    COUNCIL_ROOM?: unknown;
     PORTAL_SERVICE?: unknown;
     PUBLIC_DEMO_CONTROL?: unknown;
     NOTAS_SYNC_SERVICE?: unknown;
@@ -71,6 +73,8 @@ const envSchema = z
     GRADEBOOK_STORAGE_PROVIDER: z.enum(['d1', 'postgres']).optional(),
     GRADEBOOK_DATABASE: z.unknown().optional(),
     PROD_DB: z.unknown().optional(),
+    /** The Conselho ao vivo's rooms, Durable Objects of the Portal's Worker (BN-DEC-062). */
+    COUNCIL_ROOM: z.unknown().optional(),
     PORTAL_SERVICE: z.unknown().optional(),
     PUBLIC_DEMO_CONTROL: z.unknown().optional(),
     NOTAS_SYNC_SERVICE: z.unknown().optional(),

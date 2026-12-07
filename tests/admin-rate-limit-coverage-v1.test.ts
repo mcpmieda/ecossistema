@@ -15,6 +15,7 @@ const OUTSIDE_ADMIN_QUOTA_V1: readonly string[] = [
   '/api/frequency-collector/', // device routes: collector_auth.pairing_rate_v1
   '/api/student-portal/admin/', // Portal ADM: quota at the private Worker boundary
   '/api/observability/frontend-diagnostic', // Portal do Aluno diagnostics beacon
+  '/api/council-live/', // Conselho ao vivo phones: a seat cookie the room issued, its own limits
 ];
 
 function sourceFiles(directory: string): string[] {

@@ -88,6 +88,7 @@ const ROUTES = [
   ['performance-routes-v1', 'handlePerformanceRequestV1'],
   ['council-routes-v1', 'handleCouncilWorkspaceRequestV1'],
   ['student-records-routes-v1', 'handleStudentRecordsRequestV1'],
+  ['council-live-routes-v1', 'handleCouncilLiveRequestV1'],
 ] as const;
 
 /** One folder per schema and seed: a change in a migration, in the Portal lineage or in the seed
@@ -258,10 +259,22 @@ async function createBackend(server: ViteDevServer) {
     GROUP_PROFESSOR_ID: '',
     GRADEBOOK_STORAGE_PROVIDER: 'postgres',
     GRADEBOOK_DATABASE: database,
+    // The Conselho ao vivo's rooms in memory, without sockets: the screens ask for the room.
+    COUNCIL_ROOM: (
+      (await load('/server/gradebook/council-live/memory-rooms-v1.ts'))
+        .memoryCouncilRoomsV1 as () => unknown
+    )(),
   };
   return {
     skipped,
-    async handle(pathname: string, search: string, method: string, body: Buffer) {
+    async handle(
+      pathname: string,
+      search: string,
+      method: string,
+      body: Buffer,
+      /** The page's own cookies (a phone's seat in the Conselho ao vivo). */
+      cookies = '',
+    ) {
       const cookie = await seal(
         {
           oid: ACTOR,
@@ -280,7 +293,7 @@ async function createBackend(server: ViteDevServer) {
           headers: {
             Origin: origin,
             'Content-Type': 'application/json',
-            Cookie: `${cookieName}=${cookie}`,
+            Cookie: [`${cookieName}=${cookie}`, cookies].filter(Boolean).join('; '),
           },
           body: method === 'GET' || method === 'HEAD' ? undefined : new Uint8Array(body),
         });
@@ -317,7 +330,7 @@ export function admPreviewGradebookV1(): Plugin {
       let backend: ReturnType<typeof createBackend> | undefined;
       server.middlewares.use((request, response, next) => {
         const url = new URL(request.url ?? '/', 'http://127.0.0.1');
-        if (!/^\/api\/(gradebook|library)\//u.test(url.pathname)) return next();
+        if (!/^\/api\/(gradebook|library|council-live)\//u.test(url.pathname)) return next();
         const fail = (status: number, detail: string) => {
           response.writeHead(status, {
             'Content-Type': 'application/json',
@@ -347,9 +360,16 @@ export function admPreviewGradebookV1(): Plugin {
               url.search,
               request.method ?? 'GET',
               await readBody(request),
+              request.headers.cookie ?? '',
             );
             if (!result) return fail(503, 'sem manipulador sintético');
-            response.writeHead(result.status, Object.fromEntries(result.headers));
+            // Set-Cookie may come more than once; the plain object would keep only one.
+            const headers = Object.fromEntries(result.headers);
+            const cookiesOut = result.headers.getSetCookie();
+            response.writeHead(
+              result.status,
+              cookiesOut.length ? { ...headers, 'set-cookie': cookiesOut } : headers,
+            );
             response.end(Buffer.from(await result.arrayBuffer()));
           } catch (error) {
             server.config.logger.error(`[adm-preview] ${describeError(error)}`);

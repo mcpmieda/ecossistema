@@ -1,6 +1,7 @@
 import { sessionCookieTokenV1 } from '../../server/student-portal/http/auth/handler-v1';
 import { SESSION_COOKIE_V1 } from '../../shared/student-portal-contracts/auth-v1';
 import { limitAdminOperationV1 } from '../../server/student-portal/composition/admin-rate-limit-v1';
+import { checkPortalOperationV1 } from '../../server/student-portal/observability/operation-burst-v1';
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { serveObservedPortalSelfV1 } from '../../server/student-portal/composition/observed-self-v1';
 import { portalAdminRpcV1 } from '../../server/student-portal/composition/admin-v1';
@@ -78,6 +79,14 @@ export class PortalAdminEntrypoint extends WorkerEntrypoint<
 > {
   async limitOperation(context: unknown, operation: unknown) {
     return limitAdminOperationV1(this.env, context, operation);
+  }
+  /** A phone joining the Conselho ao vivo: joins from one address within a minute. */
+  async limitCouncilJoin(peer: unknown): Promise<boolean> {
+    if (typeof peer !== 'string' || !peer || peer.length > 64) return false;
+    return checkPortalOperationV1(this.env.COUNCIL_JOIN, 'council-join', peer).then(
+      () => true,
+      () => false,
+    );
   }
   async drainLive(context: unknown): Promise<boolean> {
     if (!allowPortalLiveDrainV1(this.env, context)) return false;
@@ -161,3 +170,4 @@ export default {
 } satisfies ExportedHandler<PortalEnvV1>;
 
 export { PortalLiveUpdatesV1 } from '../../server/student-portal/live/live-updates-v1';
+export { CouncilRoomV1 } from '../../server/gradebook/council-live/room-object-v1';
