@@ -22,8 +22,10 @@ export function connectLiveV1(
   const armFallback = () => {
     // A socket that neither opens nor fails (some Wi-Fi hold the upgrade) is down as well.
     fallback ??= setTimeout(() => {
-      on.connected(false);
-      poll ??= setInterval(() => void on.poll().then(on.connected), 3_000);
+      // Connected or not, the first poll says it at once.
+      const ask = () => void on.poll().then(on.connected);
+      ask();
+      poll ??= setInterval(ask, 3_000);
     }, 10_000);
   };
   const disarmFallback = () => {
@@ -60,7 +62,8 @@ export function connectLiveV1(
     };
     current.onclose = () => {
       clearInterval(ping);
-      on.connected(false);
+      // While the polls answer, a socket that fails again changes nothing on screen.
+      if (!poll) on.connected(false);
       armFallback();
       retry = setTimeout(open, delay);
       delay = Math.min(delay * 2, 15_000);

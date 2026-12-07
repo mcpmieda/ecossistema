@@ -38,6 +38,7 @@ import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1'
 import {
   CouncilLiveBallotV1,
   CouncilLiveCodeV1,
+  CouncilLiveLeaveV1,
   CouncilLivePanelV1,
   CouncilLiveStartV1,
   useLiveCouncilBridgeV1,
@@ -974,12 +975,19 @@ export function RelationalCouncilPageV3() {
     queue.findIndex((student) => student.id === selected?.id),
     0,
   );
-  const choose = (studentId: number) => {
-    const to = queue.findIndex((student) => student.id === studentId);
-    if (to >= 0 && to !== position) slideV3(to > position, () => setSelectedStudentId(studentId));
-  };
   const live = useCouncilLiveV1();
   const room = live.room;
+  // Leaving a student whose vote is open on the phones asks first; going on closes and records it.
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const guard = (go: () => void) => {
+    if (room?.ballot === 'open') setLeaving(() => go);
+    else go();
+  };
+  const choose = (studentId: number) => {
+    const to = queue.findIndex((student) => student.id === studentId);
+    if (to >= 0 && to !== position)
+      guard(() => slideV3(to > position, () => setSelectedStudentId(studentId)));
+  };
   const votes = selected
     ? (state.voteDrafts.get(selected.id) ?? selected.votes ?? { approve: 0, reject: 0 })
     : { approve: 0, reject: 0 };
@@ -1017,7 +1025,7 @@ export function RelationalCouncilPageV3() {
                 classes={state.classes}
                 selectedId={state.classId}
                 disabled={state.busy.command}
-                onSelect={(id) => void state.selectClass(id)}
+                onSelect={(id) => guard(() => void state.selectClass(id))}
               />
             ) : null}
             {workspace ? (
@@ -1095,7 +1103,7 @@ export function RelationalCouncilPageV3() {
                     }
                     busy={live.busy || state.busy.command}
                     onOpen={ballot.open}
-                    onClose={ballot.close}
+                    onClose={() => void ballot.close()}
                   />
                 ) : null}
                 {councilOpen && room?.ballot !== 'open' ? (
@@ -1113,6 +1121,15 @@ export function RelationalCouncilPageV3() {
           ) : null}
         </div>
       </div>
+      <CouncilLiveLeaveV1
+        name={leaving ? (room?.card?.name ?? '') : null}
+        onStay={() => setLeaving(null)}
+        onGo={() => {
+          const go = leaving;
+          setLeaving(null);
+          void ballot.close().then(() => go?.());
+        }}
+      />
     </section>
   );
 }

@@ -7,7 +7,6 @@ import {
   councilLiveVoteSchemaV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 import {
-  admitV1,
   closeBallotV1,
   createRoomV1,
   endV1,
@@ -156,8 +155,6 @@ export class CouncilRoomHostV1 {
         return this.apply(openBallotV1(room, command.counted), ready);
       case 'ballot-close':
         return this.apply(closeBallotV1(room), ready);
-      case 'admit':
-        return this.apply(admitV1(room, command.participantId), ready);
       case 'remove':
         return this.apply(removeSeatV1(room, command.participantId), ready);
       case 'voter':

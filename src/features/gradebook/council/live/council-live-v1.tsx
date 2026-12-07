@@ -79,41 +79,27 @@ function PersonV1({
         {person.name}
         <span className="sr-only">{person.online ? ', conectado' : ', sem conexão'}</span>
       </span>
-      {person.waiting ? (
-        <Button
-          size="sm"
-          className="council-live-person__admit"
-          variant="primary"
-          isDisabled={live.busy}
-          onPress={() => void live.send({ operation: 'admit', participantId: person.id })}
-        >
-          Deixar entrar
-        </Button>
-      ) : (
-        <>
-          {ballotOpen ? (
-            <span className="council-live-person__voted" data-voted={person.voted || undefined}>
-              {person.voted ? <Check size={15} strokeWidth={3} aria-hidden="true" /> : null}
-              <span className="sr-only">{person.voted ? 'já votou' : 'ainda não votou'}</span>
-            </span>
-          ) : null}
-          <Switch
-            size="sm"
-            isSelected={person.votes}
-            isDisabled={live.busy}
-            aria-label={`${person.name} vota${room.card ? ` no ${room.card.classLabel}` : ''}`}
-            onChange={(votes) =>
-              void live.send({ operation: 'voter', participantId: person.id, votes })
-            }
-          >
-            <Switch.Content>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-            </Switch.Content>
-          </Switch>
-        </>
-      )}
+      {ballotOpen ? (
+        <span className="council-live-person__voted" data-voted={person.voted || undefined}>
+          {person.voted ? <Check size={15} strokeWidth={3} aria-hidden="true" /> : null}
+          <span className="sr-only">{person.voted ? 'já votou' : 'ainda não votou'}</span>
+        </span>
+      ) : null}
+      <Switch
+        size="sm"
+        isSelected={person.votes}
+        isDisabled={live.busy}
+        aria-label={`${person.name} vota${room.card ? ` no ${room.card.classLabel}` : ''}`}
+        onChange={(votes) =>
+          void live.send({ operation: 'voter', participantId: person.id, votes })
+        }
+      >
+        <Switch.Content>
+          <Switch.Control>
+            <Switch.Thumb />
+          </Switch.Control>
+        </Switch.Content>
+      </Switch>
       <Button
         isIconOnly
         size="sm"
@@ -128,14 +114,11 @@ function PersonV1({
   );
 }
 
-/** Who is in the room, those asking to come in first. */
+/** Who is in the room. */
 function PeopleV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1 }>) {
-  const people = [
-    ...room.participants.filter((person) => person.waiting),
-    ...room.participants.filter((person) => !person.waiting),
-  ];
+  const people = room.participants;
   if (!people.length) return <p className="council-live-people__empty">Ninguém entrou ainda</p>;
-  const present = people.length - room.participants.filter((person) => person.waiting).length;
+  const present = people.length;
   return (
     <div className="council-live-people">
       {/* Over the column of the switches: whether each one votes on the class on screen. */}
@@ -293,7 +276,7 @@ export function CouncilLivePanelV1({
   );
 }
 
-/** The vote on the phones for the student on screen: open it, follow how many voted, close it. */
+/** The vote on the phones for the student on screen: open it, follow it as it goes, close it. */
 export function CouncilLiveBallotV1({
   room,
   ready,
@@ -308,7 +291,7 @@ export function CouncilLiveBallotV1({
   onOpen: () => void;
   onClose: () => void;
 }>) {
-  const { voted, voters } = room.tally;
+  const { voted, voters, approve, reject } = room.tally;
   if (room.ballot === 'open')
     return (
       <div className="council-live-ballot" data-ballot="open">
@@ -318,6 +301,10 @@ export function CouncilLiveBallotV1({
             {voted} de {voters} {voters === 1 ? 'votou' : 'votaram'}
           </output>
         </div>
+        <p className="council-live-ballot__counts">
+          <span data-choice="approve">Aprovar {approve}</span>
+          <span data-choice="reject">Reprovar {reject}</span>
+        </p>
         <Button variant="primary" isDisabled={busy} onPress={onClose}>
           Encerrar votação
         </Button>
@@ -337,6 +324,37 @@ export function CouncilLiveBallotV1({
         {voters === 1 ? '1 vota' : `${voters} votam`}
       </span>
     </div>
+  );
+}
+
+/** Asked when the coordinator moves to another student or class with the vote open: stay, or
+ * close it (its votes recorded) and go on. */
+export function CouncilLiveLeaveV1({
+  name,
+  onStay,
+  onGo,
+}: Readonly<{ name: string | null; onStay: () => void; onGo: () => void }>) {
+  return (
+    <AlertDialog.Backdrop isOpen={name !== null} onOpenChange={(open) => open || onStay()}>
+      <AlertDialog.Container size="sm" placement="center">
+        <AlertDialog.Dialog>
+          <AlertDialog.Header>
+            <AlertDialog.Heading>A votação de {name} está aberta</AlertDialog.Heading>
+          </AlertDialog.Header>
+          <AlertDialog.Body>
+            Ao sair, a votação é encerrada e os votos são gravados.
+          </AlertDialog.Body>
+          <AlertDialog.Footer>
+            <Button variant="secondary" onPress={onStay}>
+              Continuar votando
+            </Button>
+            <Button variant="primary" onPress={onGo}>
+              Encerrar e sair
+            </Button>
+          </AlertDialog.Footer>
+        </AlertDialog.Dialog>
+      </AlertDialog.Container>
+    </AlertDialog.Backdrop>
   );
 }
 
@@ -435,5 +453,5 @@ export function useLiveCouncilBridgeV1({
     // The key holds all the effect reads of the student and class on screen.
   }, [key]);
 
-  return { open, close: () => void close() };
+  return { open, close };
 }

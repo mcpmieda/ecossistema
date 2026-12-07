@@ -113,6 +113,15 @@
   gap: 0.5rem;
   min-height: 2.25rem;
   font-size: 0.875rem;
+  animation: council-live-arrive 0.35s ease-out both;
+}
+
+/* Someone who just came in slides into the list. */
+@keyframes council-live-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4rem);
+  }
 }
 
 .council-live-person__dot {
@@ -152,10 +161,6 @@
 .council-live-person > .switch {
   grid-column: 4;
   justify-self: center;
-}
-
-.council-live-person__admit {
-  grid-column: 3 / 5;
 }
 
 .council-live-person > :last-child {
@@ -264,6 +269,21 @@
   font-weight: 700;
 }
 
+.council-live-ballot__counts {
+  display: flex;
+  gap: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.council-live-ballot__counts > [data-choice='approve'] {
+  color: var(--success);
+}
+
+.council-live-ballot__counts > [data-choice='reject'] {
+  color: var(--danger);
+}
+
 /* The whole screen, for the projector. */
 .council-page:fullscreen {
   overflow: auto;
@@ -272,7 +292,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .council-live-panel__live::before {
+  .council-live-panel__live::before,
+  .council-live-person {
     animation: none;
   }
 }

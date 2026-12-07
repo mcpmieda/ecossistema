@@ -1,4 +1,12 @@
 import { z } from 'zod';
+import {
+  COUNCIL_LIVE_ALPHABET_V1,
+  COUNCIL_LIVE_LIMITS_V1,
+  isCouncilLiveCodeV1,
+  isCouncilLiveNameV1,
+} from './council-live-basics-v1';
+
+export { COUNCIL_LIVE_ALPHABET_V1, COUNCIL_LIVE_LIMITS_V1 };
 
 /*
  * The Conselho ao vivo (BN-DEC-062): a room for one sitting of the Conselho. The coordinator
@@ -9,24 +17,7 @@ import { z } from 'zod';
  * room ends.
  */
 
-/** The room's code: six letters and digits without the ones read alike (no 0/O, 1/I/L, 5/S…). */
-export const COUNCIL_LIVE_ALPHABET_V1 = 'ABCDEFGHJKMNPQRTUVWXYZ2346789';
-export const councilLiveCodeV1 = z
-  .string()
-  .trim()
-  .toUpperCase()
-  .regex(new RegExp(`^[${COUNCIL_LIVE_ALPHABET_V1}]{6}$`, 'u'));
-export const COUNCIL_LIVE_LIMITS_V1 = Object.freeze({
-  /** People in one room, those who only follow included. */
-  participants: 60,
-  /** A teacher's name as typed. */
-  name: 60,
-  /** The student's photo, a small JPEG as a data URL. */
-  photo: 60_000,
-  components: 40,
-  /** Hours a room lives after it is opened. */
-  hours: 8,
-});
+export const councilLiveCodeV1 = z.string().trim().toUpperCase().refine(isCouncilLiveCodeV1);
 
 const label = (max: number) =>
   z
@@ -38,12 +29,7 @@ const label = (max: number) =>
 const id = z.number().int().min(1).max(2_147_483_647);
 const voteCount = z.number().int().min(0).max(99);
 const participantId = z.string().regex(/^[A-Za-z0-9_-]{16}$/u);
-export const councilLiveNameV1 = z
-  .string()
-  .trim()
-  .min(2)
-  .max(COUNCIL_LIVE_LIMITS_V1.name)
-  .refine((value) => !/[\0<>]/u.test(value));
+export const councilLiveNameV1 = z.string().trim().refine(isCouncilLiveNameV1);
 
 /** What the phones see of the student on the coordinator's screen: only this student, only what
  * the Conselho reads (no filiation, address or birth date). */
@@ -81,7 +67,7 @@ export type CouncilLiveCardV1 = z.infer<typeof councilLiveCardSchemaV1>;
 export const councilLiveChoiceV1 = z.enum(['approve', 'reject']);
 export type CouncilLiveChoiceV1 = z.infer<typeof councilLiveChoiceV1>;
 
-/** lobby: people join; running: the meeting goes on (late joiners ask to come in); ended. */
+/** lobby: people join; running: the meeting goes on (whoever arrives late joins as well); ended. */
 const phase = z.enum(['lobby', 'running', 'ended']);
 /** The vote on the student shown: not opened yet, open, or closed with its result. */
 const ballot = z.enum(['idle', 'open', 'closed']);
@@ -90,8 +76,6 @@ const participant = z
   .object({
     id: participantId,
     name: label(COUNCIL_LIVE_LIMITS_V1.name),
-    /** Asked to come in after the start and not let in yet. */
-    waiting: z.boolean(),
     /** Votes on the class on screen (what the teacher said at the door, as the coordinator may
      * change it for each class). */
     votes: z.boolean(),
@@ -101,7 +85,14 @@ const participant = z
   })
   .strict();
 export type CouncilLiveParticipantV1 = z.infer<typeof participant>;
-const result = z.object({ approve: z.number().int().min(0), reject: z.number().int().min(0) });
+/** The counts on the student shown, the ones counted by hand included: as they go while the
+ * ballot is open (everyone sees them live), the result once it is closed. */
+const tally = z.object({
+  approve: z.number().int().min(0),
+  reject: z.number().int().min(0),
+  voted: z.number().int().min(0),
+  voters: z.number().int().min(0),
+});
 
 /** The coordinator's view of the room. */
 export const councilLiveRoomSchemaV1 = z
@@ -111,27 +102,25 @@ export const councilLiveRoomSchemaV1 = z
     participants: z.array(participant).max(COUNCIL_LIVE_LIMITS_V1.participants),
     card: councilLiveCardSchemaV1.nullable(),
     ballot,
-    /** The votes cast on the student shown; while the ballot is open only how many. */
-    tally: result.extend({ voted: z.number().int().min(0), voters: z.number().int().min(0) }),
+    tally,
   })
   .strict();
 export type CouncilLiveRoomV1 = z.infer<typeof councilLiveRoomSchemaV1>;
 
-/** A phone's view: itself, the student shown, its own vote and, once closed, the result. */
+/** A phone's view: itself, the student shown, its own vote and, once the ballot opens, the counts. */
 export const councilLiveSeatSchemaV1 = z
   .object({
     phase,
     me: z
       .object({
         name: label(COUNCIL_LIVE_LIMITS_V1.name),
-        waiting: z.boolean(),
         votes: z.boolean(),
       })
       .strict(),
     card: councilLiveCardSchemaV1.nullable(),
     ballot,
     mine: councilLiveChoiceV1.nullable(),
-    result: result.nullable(),
+    tally: tally.nullable(),
   })
   .strict();
 export type CouncilLiveSeatV1 = z.infer<typeof councilLiveSeatSchemaV1>;
@@ -159,7 +148,6 @@ export const councilLiveCommandSchemaV1 = z.discriminatedUnion('operation', [
     })
     .strict(),
   z.object({ operation: z.literal('ballot-close'), code: councilLiveCodeV1 }).strict(),
-  z.object({ operation: z.literal('admit'), code: councilLiveCodeV1, participantId }).strict(),
   z.object({ operation: z.literal('remove'), code: councilLiveCodeV1, participantId }).strict(),
   z
     .object({

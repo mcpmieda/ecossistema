@@ -21,8 +21,6 @@ export type SeatV1 = {
   readonly votes: boolean;
   /** What the coordinator changed for one class: class id → votes. */
   readonly classes: Readonly<Record<string, boolean>>;
-  /** Asked to come in after the start and not let in yet. */
-  readonly waiting: boolean;
 };
 export type RoomV1 = {
   readonly code: string;
@@ -71,8 +69,7 @@ export function seatVotesV1(room: RoomV1, seat: SeatV1): boolean {
   const override = room.card ? seat.classes[room.card.classId] : undefined;
   return override ?? seat.votes;
 }
-const votersV1 = (room: RoomV1) =>
-  room.seats.filter((seat) => !seat.waiting && seatVotesV1(room, seat));
+const votersV1 = (room: RoomV1) => room.seats.filter((seat) => seatVotesV1(room, seat));
 
 /** The counts of the voters of the class on screen; a seat removed or set to follow no longer
  * counts. */
@@ -99,8 +96,6 @@ export function joinRoomV1(
     name: person.name.replace(/\s+/gu, ' '),
     votes: person.votes,
     classes: {},
-    // Before the start everyone present is in; after it, the coordinator lets each one in.
-    waiting: room.phase === 'running',
   };
   return { ...room, seats: [...room.seats, seat] };
 }
@@ -109,9 +104,6 @@ const withSeat = (room: RoomV1, id: string, change: (seat: SeatV1) => SeatV1): C
   room.seats.some((seat) => seat.id === id)
     ? { ...room, seats: room.seats.map((seat) => (seat.id === id ? change(seat) : seat)) }
     : 'not-found';
-
-export const admitV1 = (room: RoomV1, id: string): ChangeV1 =>
-  withSeat(room, id, (seat) => ({ ...seat, waiting: false }));
 
 /** The coordinator sets whether a seat votes: on the class on screen, or at the door's answer
  * before any student is shown. */
@@ -159,19 +151,22 @@ export function openBallotV1(room: RoomV1, counted: VotesV1): ChangeV1 {
   return { ...room, ballot: 'open', byHand, result: null };
 }
 
-/** The result: the phones' votes added to the ones counted by hand. */
-export function closeBallotV1(room: RoomV1): ChangeV1 {
-  if (room.ballot !== 'open' || !room.card) return 'invalid-request';
+/** The phones' votes added to the ones counted by hand. */
+const withHandV1 = (room: RoomV1): VotesV1 => {
   const phones = tallyV1(room);
-  const result = {
+  return {
     approve: atMostV1(room.byHand.approve + phones.approve),
     reject: atMostV1(room.byHand.reject + phones.reject),
   };
+};
+
+export function closeBallotV1(room: RoomV1): ChangeV1 {
+  if (room.ballot !== 'open' || !room.card) return 'invalid-request';
   return {
     ...room,
     ballot: 'closed',
-    result,
-    phones: { ...room.phones, [studentKeyV1(room.card)]: phones },
+    result: withHandV1(room),
+    phones: { ...room.phones, [studentKeyV1(room.card)]: tallyV1(room) },
   };
 }
 
@@ -185,12 +180,7 @@ export function voteV1(
 ): ChangeV1 {
   const seat = room.seats.find((item) => item.id === id);
   if (!seat) return 'not-found';
-  if (
-    room.ballot !== 'open' ||
-    room.card?.studentId !== studentId ||
-    seat.waiting ||
-    !seatVotesV1(room, seat)
-  )
+  if (room.ballot !== 'open' || room.card?.studentId !== studentId || !seatVotesV1(room, seat))
     return 'invalid-request';
   return { ...room, choices: { ...room.choices, [id]: choice } };
 }
@@ -209,41 +199,41 @@ export function endV1(room: RoomV1): RoomV1 {
   };
 }
 
+/** The counts everyone sees: live while the ballot is open (the phones' votes added to the ones
+ * counted by hand), the result once closed. */
+function countsV1(room: RoomV1): CouncilLiveRoomV1['tally'] {
+  const voters = votersV1(room);
+  const voted = voters.filter((seat) => room.choices[seat.id] !== undefined).length;
+  const counts = room.ballot === 'open' ? withHandV1(room) : room.result;
+  return { ...(counts ?? NO_VOTES_V1), voted, voters: voters.length };
+}
+
 /** The coordinator's view; `online` is who the room hears now (a socket, or a recent request). */
 export function roomViewV1(room: RoomV1, online: ReadonlySet<string>): CouncilLiveRoomV1 {
-  const voters = votersV1(room);
-  const counted = room.ballot === 'closed' ? room.result : null;
   return {
     code: room.code,
     phase: room.phase,
     participants: room.seats.map((seat) => ({
       id: seat.id,
       name: seat.name,
-      waiting: seat.waiting,
       votes: seatVotesV1(room, seat),
       online: online.has(seat.id),
       voted: room.choices[seat.id] !== undefined,
     })),
     card: room.card,
     ballot: room.ballot,
-    // While the ballot is open the coordinator sees how many voted, never what.
-    tally: {
-      approve: counted?.approve ?? 0,
-      reject: counted?.reject ?? 0,
-      voted: voters.filter((seat) => room.choices[seat.id] !== undefined).length,
-      voters: voters.length,
-    },
+    tally: countsV1(room),
   };
 }
 
 export function seatViewV1(room: RoomV1, seat: SeatV1): CouncilLiveSeatV1 {
-  const inside = room.phase === 'running' && !seat.waiting;
+  const inside = room.phase === 'running';
   return {
     phase: room.phase,
-    me: { name: seat.name, waiting: seat.waiting, votes: seatVotesV1(room, seat) },
+    me: { name: seat.name, votes: seatVotesV1(room, seat) },
     card: inside ? room.card : null,
     ballot: inside ? room.ballot : 'idle',
     mine: inside ? (room.choices[seat.id] ?? null) : null,
-    result: inside && room.ballot === 'closed' ? room.result : null,
+    tally: inside && room.ballot !== 'idle' ? countsV1(room) : null,
   };
 }

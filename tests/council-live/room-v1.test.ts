@@ -117,8 +117,9 @@ describe('Conselho ao vivo', () => {
     // Who only follows does not vote, and a vote for another student is refused.
     expect((await caio.vote(1, 'approve')).status).toBe(409);
     expect((await ana.vote(2, 'reject')).status).toBe(409);
-    // While open, the coordinator sees how many voted, never what.
-    expect((await live.room()).tally).toEqual({ approve: 0, reject: 0, voted: 2, voters: 2 });
+    // While open, everyone sees the counts as they go (never who voted what).
+    expect((await live.room()).tally).toEqual({ approve: 1, reject: 1, voted: 2, voters: 2 });
+    expect((await caio.seat()).seat.tally).toEqual({ approve: 1, reject: 1, voted: 2, voters: 2 });
 
     const closed = await live.command({ operation: 'ballot-close', code: live.code });
     expect(closed.body.room).toMatchObject({
@@ -127,33 +128,27 @@ describe('Conselho ao vivo', () => {
     });
     expect((await bia.seat()).seat).toMatchObject({
       mine: 'reject',
-      result: { approve: 1, reject: 1 },
+      tally: { approve: 1, reject: 1 },
     });
     expect((await caio.seat()).seat).toMatchObject({ mine: null, me: { votes: false } });
 
     // Another student starts a new ballot.
     await live.command({ operation: 'show', code: live.code, card: card(2) });
-    expect((await ana.seat()).seat).toMatchObject({ ballot: 'idle', mine: null, result: null });
+    expect((await ana.seat()).seat).toMatchObject({ ballot: 'idle', mine: null, tally: null });
   });
 
-  it('keeps a late teacher waiting until let in, and lets the coordinator set who votes per class', async () => {
+  it('lets a late teacher straight in, and the coordinator set who votes per class', async () => {
     const live = await sitting();
     const ana = await live.phone('Ana Professora');
     await live.command({ operation: 'start', code: live.code });
     const late = await live.phone('Davi Atrasado');
     await live.command({ operation: 'show', code: live.code, card: card(1) });
-    expect((await late.seat()).seat).toMatchObject({ me: { waiting: true }, card: null });
-    const davi = (await live.room()).participants.find((item) => item.name === 'Davi Atrasado')!;
-    await live.command({ operation: 'admit', code: live.code, participantId: davi.id });
-    expect((await late.seat()).seat).toMatchObject({
-      me: { waiting: false },
-      card: { studentId: 1 },
-    });
+    expect((await late.seat()).seat).toMatchObject({ card: { studentId: 1 } });
 
+    const people = (await live.room()).participants;
+    const davi = people.find((item) => item.name === 'Davi Atrasado')!;
     // Ana does not vote in 6A, but still does in 7A.
-    const anaId = (await live.room()).participants.find(
-      (item) => item.name === 'Ana Professora',
-    )!.id;
+    const anaId = people.find((item) => item.name === 'Ana Professora')!.id;
     await live.command({ operation: 'voter', code: live.code, participantId: anaId, votes: false });
     expect((await ana.seat()).seat.me.votes).toBe(false);
     await live.command({ operation: 'show', code: live.code, card: card(5, 11) });
@@ -234,7 +229,7 @@ describe('Conselho ao vivo', () => {
     await bia.vote(1, 'reject');
     const first = await live.command({ operation: 'ballot-close', code: live.code });
     expect(first.body.room.tally).toMatchObject({ approve: 3, reject: 1 });
-    expect((await ana.seat()).seat.result).toEqual({ approve: 3, reject: 1 });
+    expect((await ana.seat()).seat.tally).toMatchObject({ approve: 3, reject: 1 });
     // The Conselho recorded 3 × 1 and one more by hand came meanwhile; voting again keeps the
     // phones' choices and counts them once.
     await live.command({

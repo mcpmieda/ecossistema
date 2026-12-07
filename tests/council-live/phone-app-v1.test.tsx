@@ -6,16 +6,17 @@ import type { CouncilLiveSeatV1 } from '../../shared/gradebook-contracts/council
 
 const LOBBY: CouncilLiveSeatV1 = {
   phase: 'lobby',
-  me: { name: 'PROFESSORA SINTETICA', waiting: false, votes: true },
+  me: { name: 'PROFESSORA SINTETICA', votes: true },
   card: null,
   ballot: 'idle',
   mine: null,
-  result: null,
+  tally: null,
 };
 const OPEN: CouncilLiveSeatV1 = {
   ...LOBBY,
   phase: 'running',
   ballot: 'open',
+  tally: { approve: 2, reject: 1, voted: 2, voters: 4 },
   card: {
     studentId: 7,
     classId: 3,
@@ -108,15 +109,46 @@ it('shows the student with the mark below and lets a voter change the vote', asy
   expect(screen.getByText('(abaixo do mínimo)', { exact: false })).toBeTruthy();
 
   await user.click(screen.getByRole('radio', { name: 'Aprovar' }));
-  expect(await screen.findByText('Seu voto')).toBeTruthy();
+  await waitFor(() =>
+    expect(
+      screen.getByRole('radio', { name: /^Aprovar/u }).closest('label')?.textContent,
+    ).toContain('Seu voto'),
+  );
   await user.click(screen.getByRole('radio', { name: 'Reprovar' }));
   await waitFor(() =>
-    expect(screen.getByRole('radio', { name: /^Reprovar/u }).textContent).toContain('Seu voto'),
+    expect(
+      screen.getByRole('radio', { name: /^Reprovar/u }).closest('label')?.textContent,
+    ).toContain('Seu voto'),
   );
   expect(requests.filter((request) => request.path === 'vote').map((r) => r.body)).toEqual([
     { studentId: 7, choice: 'approve' },
     { studentId: 7, choice: 'reject' },
   ]);
+});
+
+it('shows the counts as they go, and the result once closed', async () => {
+  answers = {
+    seat: () => ({
+      status: 200,
+      body: { state: 'ready', seat: { ...OPEN, me: { ...OPEN.me, votes: false } } },
+    }),
+  };
+  render(<PhoneAppV1 />);
+  expect(await screen.findByText('2 de 4 votaram')).toBeTruthy();
+  cleanup();
+
+  answers = {
+    seat: () => ({
+      status: 200,
+      body: {
+        state: 'ready',
+        seat: { ...OPEN, ballot: 'closed', mine: 'reject', tally: { ...OPEN.tally!, voted: 4 } },
+      },
+    }),
+  };
+  render(<PhoneAppV1 />);
+  expect((await screen.findByRole('status')).textContent).toBe('Aprovado2 × 1');
+  expect(screen.getByText('Seu voto: Reprovar')).toBeTruthy();
 });
 
 it('shows the vote without buttons to who only follows', async () => {
