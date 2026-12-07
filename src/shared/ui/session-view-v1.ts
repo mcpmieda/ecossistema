@@ -73,7 +73,9 @@ function sendPending(keepalive = false): void {
   }, forget);
 }
 
-export function writeSessionViewV1(key: string, value: unknown): void {
+/** `account` false keeps the choice in this tab only (a reload keeps it; another session does
+ * not get it). */
+export function writeSessionViewV1(key: string, value: unknown, account = true): void {
   let text: string;
   try {
     text = JSON.stringify(value);
@@ -82,7 +84,7 @@ export function writeSessionViewV1(key: string, value: unknown): void {
     // Persistence is a convenience; the screen works without it.
     return;
   }
-  if (!accountSync || !VIEW_PREFERENCE_KEY_PATTERN_V1.test(key)) return;
+  if (!account || !accountSync || !VIEW_PREFERENCE_KEY_PATTERN_V1.test(key)) return;
   if (!viewPreferenceTextFitsV1(text) || known.get(key) === text) return;
   known.set(key, text);
   pending[key] = value;

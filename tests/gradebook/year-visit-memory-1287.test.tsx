@@ -47,19 +47,32 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   forgetGradebookYearV1();
+  window.sessionStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-it('remembers a manual choice without writing browser storage', async () => {
-  const storage = vi.spyOn(Storage.prototype, 'setItem');
+it('keeps a manual choice in the tab across a reload, and not in the account', async () => {
   const first = mount();
   await expectYear(2026);
   act(() => scope.selectYear(2025));
   first.unmount();
   mount();
   await expectYear(2025);
-  expect(storage).not.toHaveBeenCalled();
+  // A reload: the page's memory is gone, the tab's is not.
+  cleanup();
+  forgetGradebookYearV1();
+  mount();
+  await expectYear(2025);
+  expect(fetcher.mock.calls.some(([path]) => String(path).includes('view-preferences'))).toBe(
+    false,
+  );
+  // A new tab (nothing kept) starts on the newest year.
+  cleanup();
+  forgetGradebookYearV1();
+  window.sessionStorage.clear();
+  mount();
+  await expectYear(2026);
 });
 
 it('remembers the effective year selected by the real import follow-up method on remount', async () => {

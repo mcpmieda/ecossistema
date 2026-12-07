@@ -9,23 +9,24 @@ import {
   type GradebookYearContextValue,
 } from './gradebook-year-context';
 import { publishAuditYearV1 } from './audit-pending-v1';
+import { readSessionViewV1, storedIdV1, writeSessionViewV1 } from '../shared/ui/session-view-v1';
 
 /**
- * The effective year, kept for this visit only (no browser storage), so the settings and the
- * Banco de notas reopen in the same year. Each screen still reads the catalogue by itself.
+ * The effective year, so the settings and the Banco de notas reopen in the same year; each screen
+ * still reads the catalogue by itself. Kept with this tab's views (session-view-v1): a reload
+ * keeps the year chosen (asked by the responsável on 07/12/2026), while a new tab, or another
+ * person in the same tab, starts on the newest year. Not saved to the account, so another day
+ * never opens on an old year unnoticed.
  */
+const YEAR_VIEW_KEY_V1 = 'gradebook-year';
 let chosenYearV1: number | null = null;
-
-/** Starts the visit in a year chosen before, if the catalogue still has it; only the local
- * preview does, so a reload there keeps the year in use. */
-export function resumeGradebookYearV1(year: number) {
-  chosenYearV1 ??= year;
+const keptYearV1 = () => chosenYearV1 ?? readSessionViewV1(YEAR_VIEW_KEY_V1, storedIdV1);
+function keepYearV1(year: number | null) {
+  chosenYearV1 = year;
+  writeSessionViewV1(YEAR_VIEW_KEY_V1, year, false);
 }
 
-/** The year in use in this visit; the local preview keeps it in the browser. */
-export const chosenGradebookYearV1 = () => chosenYearV1;
-
-/** Forgets the year of this visit; tests use it to start each case from the catalogue. */
+/** Forgets the year of this load; tests use it as a reload of the page. */
 export function forgetGradebookYearV1() {
   chosenYearV1 = null;
 }
@@ -47,7 +48,7 @@ export function GradebookYearProvider({ children }: { readonly children: ReactNo
   }, []);
   const forgetAuthorization = useCallback(() => {
     // The catalogue itself denied access: nothing of the previous choice survives.
-    chosenYearV1 = null;
+    keepYearV1(null);
     yearRef.current = null;
     setYears([]);
     setYear(null);
@@ -61,8 +62,8 @@ export function GradebookYearProvider({ children }: { readonly children: ReactNo
   const applyYear = useCallback((nextYear: number | null) => {
     const previous = yearRef.current;
     // Every accepted transition, including import follow-up and catalogue fallback, must
-    // update the visit memory before another page can mount its provider.
-    chosenYearV1 = nextYear;
+    // update the kept year before another page can mount its provider.
+    keepYearV1(nextYear);
     yearRef.current = nextYear;
     publishAuditYearV1(nextYear);
     setYear(nextYear);
@@ -107,7 +108,7 @@ export function GradebookYearProvider({ children }: { readonly children: ReactNo
       }
       setFailure(null);
       setYears(response.years);
-      const current = yearRef.current ?? chosenYearV1;
+      const current = yearRef.current ?? keptYearV1();
       let next;
       if (
         preferredYear !== undefined &&

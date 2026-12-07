@@ -944,3 +944,13 @@ Ficam na árvore os documentos canônicos listados no README do Banco, os runboo
   - recarregar o celular com a rede fraca tenta de novo em vez de pedir a entrada, o que criava um lugar duplicado; depois de **Sair**, nenhuma resposta atrasada devolve a sala;
   - a aba escondida do celular não reconecta sozinha, e as duas abas do mesmo aparelho deixam de disputar a ligação (era um "Reconectando…" sem fim);
   - na tela cheia, as janelas da página abrem dentro dela; recarregar a página da coordenadora mantém nos celulares o aluno que estava em tela.
+
+## BN-DEC-063 - O ano letivo escolhido continua depois de recarregar a página
+
+**Data:** 2026-12-07. **Origem:** pedido do responsável na conversa de 07/12/2026, depois do teste do Conselho ao vivo com a massa de 2025: "selecionar 2025, atualizar a página e voltar para 2026. Isso não pode acontecer."
+
+**Decisão.** O ano letivo global escolhido em Configurações fica guardado na própria aba, com as outras escolhas de tela (`session-view-v1`). Recarregar a página mantém o ano. Uma aba nova, ou outra pessoa entrando na mesma aba, começa no ano mais recente. O ano não é salvo na conta, para que outro dia ou outro computador não abra num ano antigo sem perceber. Um ano que saiu do catálogo, ou uma recusa de acesso, volta ao mais recente como antes.
+
+**Substitui** a escolha do redesenho de 13/10/2026 (PR #1287): "o ano escolhido vale para a visita, sem armazenamento no navegador".
+
+**Consequências.** Sem contrato nem migration. O preview deixa de guardar o ano por conta própria, porque usa a mesma regra do Centro.
