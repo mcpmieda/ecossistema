@@ -54,8 +54,14 @@ function readAnswerV1(data: unknown): PhoneResultV1 {
 }
 
 /** A request that hangs (a phone between networks) gives up instead of waiting for minutes: the
- * caller tries again, and a vote sent again counts once. */
+ * caller tries again, and a vote sent again counts once. Without `AbortSignal.timeout`, which
+ * older phones lack (iOS 15). */
 const TIMEOUT_MS_V1 = 6_000;
+function timeoutV1() {
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), TIMEOUT_MS_V1);
+  return controller.signal;
+}
 
 async function request(path: string, body?: unknown): Promise<PhoneResultV1> {
   let response: Response;
@@ -64,7 +70,7 @@ async function request(path: string, body?: unknown): Promise<PhoneResultV1> {
       method: body === undefined ? 'GET' : 'POST',
       credentials: 'same-origin',
       cache: 'no-store',
-      signal: AbortSignal.timeout(TIMEOUT_MS_V1),
+      signal: timeoutV1(),
       ...(body === undefined
         ? {}
         : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
@@ -78,8 +84,16 @@ async function request(path: string, body?: unknown): Promise<PhoneResultV1> {
 export const fetchSeatV1 = () => request('seat');
 export const joinV1 = (code: string, name: string, role: CouncilLiveRoleV1) =>
   request('join', { code, name, role });
-export const voteV1 = (studentId: number, choice: CouncilLiveChoiceV1, tiebreak: boolean) =>
-  request('vote', tiebreak ? { studentId, choice, tiebreak } : { studentId, choice });
+export const voteV1 = (
+  classId: number,
+  studentId: number,
+  choice: CouncilLiveChoiceV1,
+  tiebreak: boolean,
+) =>
+  request(
+    'vote',
+    tiebreak ? { classId, studentId, choice, tiebreak } : { classId, studentId, choice },
+  );
 export const leaveV1 = () => request('leave', {});
 
 /** The seat's live line (see `connectLiveV1`). */
@@ -92,6 +106,9 @@ export function connectSeatV1(on: {
   readonly poll: () => Promise<boolean>;
 }): { reopen: () => void; close: () => void } {
   const line = connectLiveV1('/api/council-live/socket', {
+    // A phone's tab out of sight waits to be shown before taking the line back: two tabs of one
+    // phone would take it from each other.
+    hiddenWaits: true,
     connected: on.connected,
     poll: on.poll,
     message: (data) => {

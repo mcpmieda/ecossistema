@@ -482,11 +482,15 @@ describe('relational Council V3 hook: votes and reasons', () => {
     });
     const hook = await enter();
     await choose(hook, 10);
-    act(() => hook.result.current.vote(1, 1, 0));
+    act(() => {
+      void hook.result.current.vote(1, 1, 0);
+    });
     await act(async () => {});
     // The phone's back button changes the class while the vote is on its way.
     await choose(hook, 11);
-    act(() => hook.result.current.vote(2, 0, 1));
+    act(() => {
+      void hook.result.current.vote(2, 0, 1);
+    });
     await act(async () => first.give(OPEN_10));
     await settle();
     expect(written()).toEqual(['10 vote 1: 1-0', '11 vote 2: 0-1']);

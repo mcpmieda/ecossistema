@@ -241,8 +241,7 @@ p {
   font-size: clamp(0.82rem, 4.2vw, 1rem);
 }
 
-.phone-tile > input,
-.phone-vote__option > input {
+.phone-tile > input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
@@ -253,7 +252,7 @@ p {
 }
 
 .phone-tile:has(:focus-visible),
-.phone-vote__option:has(:focus-visible) {
+.phone-vote__option:focus-visible {
   outline: 3px solid var(--navy-2);
   outline-offset: 3px;
 }
@@ -711,6 +710,8 @@ p {
   left: 0;
   display: grid;
   max-width: 34rem;
+  max-height: calc(100svh - 3rem);
+  overflow-y: auto;
   gap: 0.9rem;
   margin: 0 auto;
   padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));

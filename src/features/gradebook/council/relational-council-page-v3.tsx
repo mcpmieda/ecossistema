@@ -1,5 +1,5 @@
 import './council-v3.css';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { UNSAFE_PortalProvider } from 'react-aria/PortalProvider';
 import { Alert, AlertDialog, Button, Chip, Spinner } from '@heroui/react';
@@ -406,6 +406,8 @@ const REASONS_V3 = [
   ['no-show', 'Reprovado por não comparecimento', 4],
   ['repeat', 'Reprovado pelo regimento', 5],
 ] as const;
+/** The decisions a reason makes, not votes. */
+const REASON_CODES_V3: ReadonlySet<number> = new Set(REASONS_V3.map(([, , code]) => code));
 
 /** One count of votes, with its buttons to take one away or add one. */
 function VoteCounterV3({
@@ -1022,8 +1024,9 @@ function CouncilSideV3({
             onOpen={() => void state.openSession()}
             onClose={() => void state.closeSession()}
             onReset={() => {
-              const classId = workspace.classGroup.id;
-              void state.resetSession().then((done) => done && ballot.clear(classId));
+              const at = { year: workspace.context.year, classId: workspace.classGroup.id };
+              // The room first: a vote arriving meanwhile cannot bring the class's votes back.
+              void ballot.clear(at).then((go) => go && state.resetSession());
             }}
           />
           {room?.phase === 'running' ? <CouncilLivePanelV1 room={room} live={live} /> : null}
@@ -1110,10 +1113,16 @@ function CouncilStudentV3({
             busy={state.busy.command}
             onVote={(approve, reject) => ballot.hand(selected.id, approve, reject)}
             onReason={(reason) => {
-              const classId = workspace.classGroup.id;
-              void state
-                .setReason(selected.id, reason)
-                .then((done) => done && reason === null && ballot.clear(classId, selected.id));
+              const at = { year: workspace.context.year, classId: workspace.classGroup.id };
+              // A reason replaces the votes: the room stops recording them before it is written.
+              // Clearing goes to the room first, so a vote arriving meanwhile brings nothing back.
+              if (reason !== null) {
+                ballot.hold(at, selected.id, true);
+                void state.setReason(selected.id, reason);
+              } else
+                void ballot
+                  .clear(at, selected.id)
+                  .then((go) => go && state.setReason(selected.id, null));
             }}
           />
         ) : null}
@@ -1132,13 +1141,21 @@ export function RelationalCouncilPageV3() {
   // The pile follows the queue.
   const board = useCouncilQueueV3(workspace);
   const queue = board.queue;
-  const selected = queue.find((student) => student.id === selectedStudentId) ?? queue[0] ?? null;
+  const live = useCouncilLiveV1();
+  const room = live.room;
+  // Before a student is chosen, the one the phones follow (a reload in the middle of the meeting
+  // keeps them where they were), or the first of the queue.
+  const onPhones =
+    room?.card?.classId === workspace?.classGroup.id ? room?.card?.studentId : undefined;
+  const selected =
+    queue.find((student) => student.id === selectedStudentId) ??
+    queue.find((student) => student.id === onPhones) ??
+    queue[0] ??
+    null;
   const position = Math.max(
     queue.findIndex((student) => student.id === selected?.id),
     0,
   );
-  const live = useCouncilLiveV1();
-  const room = live.room;
   const votes = (selected && (state.voteDrafts.get(selected.id) ?? selected.votes)) || NO_VOTES_V3;
   const ballot = useLiveCouncilBridgeV1({
     live,
@@ -1148,7 +1165,8 @@ export function RelationalCouncilPageV3() {
     votable:
       workspace?.session.state === 'open' &&
       selected !== null &&
-      relationalCouncilVotableV3(selected),
+      relationalCouncilVotableV3(selected) &&
+      !REASON_CODES_V3.has(selected.decision?.code ?? 0),
     votes,
     onVote: state.vote,
   });
@@ -1166,24 +1184,24 @@ export function RelationalCouncilPageV3() {
       if (started?.phase === 'running' && workspace?.session.state === 'closed')
         void state.openSession();
     });
-  // While the phones follow the meeting, a class not started yet starts once it is on screen, so
-  // the vote opens on its students without a click. Once per class: one cleared (Zerar) stays so.
-  const autoOpened = useRef<string | null>(null);
+  // While the phones follow the meeting, a class not started yet starts once it is on screen (or
+  // once the meeting starts), so the vote opens on its students without a click. Only then: a
+  // class cleared with Zerar stays as it is.
   const classKey = workspace ? `${workspace.context.year}:${workspace.classGroup.id}` : null;
   const notStarted = workspace?.session.state === 'not-opened' && votable.length > 0;
   useEffect(() => {
-    if (room?.phase !== 'running' || !notStarted || autoOpened.current === classKey) return;
-    autoOpened.current = classKey;
-    void state.openSession();
-  }, [room?.phase, classKey, notStarted]);
+    if (room?.phase === 'running' && notStarted) void state.openSession();
+    // Only another class or the meeting starting: not the class's own state changing.
+  }, [room?.phase, classKey]);
   const idle = !state.busy.workspace && !state.busy.classes && !state.failure;
   useEffect(() => {
     if (!workspace) {
       setSelectedStudentId(null);
       return;
     }
+    // Not chosen yet: the student the phones follow, or the first (see `selected`).
     setSelectedStudentId((current) =>
-      queue.some((student) => student.id === current) ? current : (queue[0]?.id ?? null),
+      queue.some((student) => student.id === current) ? current : null,
     );
   }, [workspace?.classGroup.id]);
 

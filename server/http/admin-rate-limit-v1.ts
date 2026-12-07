@@ -164,7 +164,7 @@ const READ_OPERATIONS_V1: Readonly<Record<string, readonly unknown[]>> = {
   [GROUPS_PATH_V1]: GROUPS_READ_OPERATIONS_V1,
   '/api/gradebook/year-reset': ['preview'],
   '/api/gradebook/frequency/v2': ['status'],
-  '/api/gradebook/council-live': ['state'],
+  '/api/gradebook/council-live': ['state', 'mine'],
 };
 
 export function classifyAdminOperationV1(

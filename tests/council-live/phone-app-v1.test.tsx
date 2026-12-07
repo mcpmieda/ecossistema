@@ -104,15 +104,38 @@ it('joins with the code of the link once the role is chosen, and remembers them'
   expect(screen.getByRole('radio', { name: 'Sou diretor' })).toHaveProperty('checked', true);
 });
 
-it('leaves the seat of another room when the link points to a new one', async () => {
+it('leaves the seat of another room only when entering the one of the link', async () => {
   location.hash = '#XYZ789';
   answers = {
     seat: () => ({ status: 200, body: { state: 'ready', seat: OPEN } }),
     leave: () => ({ status: 200, body: {} }),
+    join: () => ({ status: 200, body: { state: 'ready', seat: { ...LOBBY, code: 'XYZ789' } } }),
+  };
+  const user = userEvent.setup();
+  render(<PhoneAppV1 />);
+  await user.type(await screen.findByLabelText('Seu nome'), 'Professora Sintetica');
+  // A link alone takes nobody out.
+  expect(requests.some((request) => request.path === 'leave')).toBe(false);
+  await user.click(screen.getByRole('radio', { name: 'Sou professor' }));
+  await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  expect(await screen.findByText('Você está na sala')).toBeTruthy();
+  expect(requests.map((request) => request.path).filter((path) => path !== 'seat')).toEqual([
+    'leave',
+    'join',
+  ]);
+});
+
+it('asks again when the network is not there yet, instead of the entry', async () => {
+  let calls = 0;
+  answers = {
+    seat: () =>
+      ++calls < 2
+        ? { status: 503, body: null }
+        : { status: 200, body: { state: 'ready', seat: OPEN } },
   };
   render(<PhoneAppV1 />);
-  expect(await screen.findByLabelText('Seu nome')).toBeTruthy();
-  expect(requests.some((request) => request.path === 'leave')).toBe(true);
+  expect(await screen.findByText('ALUNO SINTETICO UM', {}, { timeout: 4_000 })).toBeTruthy();
+  expect(screen.queryByLabelText('Seu nome')).toBeNull();
 });
 
 it('shows the student with the mark below and lets a voter change the vote', async () => {
@@ -132,21 +155,17 @@ it('shows the student with the mark below and lets a voter change the vote', asy
   expect(screen.getByText('7,0').closest('li')?.className).toBe('');
   expect(screen.getByText('(abaixo do mínimo)', { exact: false })).toBeTruthy();
 
-  await user.click(screen.getByRole('radio', { name: 'Aprovar' }));
+  await user.click(screen.getByRole('button', { name: 'Aprovar' }));
   await waitFor(() =>
-    expect(
-      screen.getByRole('radio', { name: /^Aprovar/u }).closest('label')?.textContent,
-    ).toContain('Seu voto'),
+    expect(screen.getByRole('button', { name: /^Aprovar/u }).textContent).toContain('Seu voto'),
   );
-  await user.click(screen.getByRole('radio', { name: 'Reprovar' }));
+  await user.click(screen.getByRole('button', { name: /^Reprovar/u }));
   await waitFor(() =>
-    expect(
-      screen.getByRole('radio', { name: /^Reprovar/u }).closest('label')?.textContent,
-    ).toContain('Seu voto'),
+    expect(screen.getByRole('button', { name: /^Reprovar/u }).textContent).toContain('Seu voto'),
   );
   expect(requests.filter((request) => request.path === 'vote').map((r) => r.body)).toEqual([
-    { studentId: 7, choice: 'approve' },
-    { studentId: 7, choice: 'reject' },
+    { classId: 3, studentId: 7, choice: 'approve' },
+    { classId: 3, studentId: 7, choice: 'reject' },
   ]);
 });
 
@@ -160,7 +179,7 @@ it('shows how many voted, and the result only once everyone sees it', async () =
   render(<PhoneAppV1 />);
   expect(await screen.findByText('2 de 4 votaram')).toBeTruthy();
   expect(screen.queryByRole('status')).toBeNull();
-  expect(screen.queryByRole('radio', { name: 'Aprovar' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Aprovar' })).toBeNull();
   cleanup();
 
   answers = {
@@ -197,9 +216,10 @@ it('asks the director for the tie-break', async () => {
   const user = userEvent.setup();
   render(<PhoneAppV1 />);
   expect((await screen.findByRole('status')).textContent).toBe('Empate2 × 2');
-  await user.click(screen.getByRole('radio', { name: 'Reprovar' }));
+  await user.click(screen.getByRole('button', { name: 'Reprovar' }));
   await waitFor(() =>
     expect(requests.find((request) => request.path === 'vote')?.body).toEqual({
+      classId: 3,
       studentId: 7,
       choice: 'reject',
       tiebreak: true,

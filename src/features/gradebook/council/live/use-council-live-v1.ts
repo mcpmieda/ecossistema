@@ -1,32 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  councilLiveCodeV1,
   type CouncilLiveCommandV1,
   type CouncilLiveFailureV1,
   type CouncilLiveRoomV1,
 } from '../../../../../shared/gradebook-contracts/council/council-live-v1';
 import { commandLiveV1, followRoomV1 } from './council-live-client-v1';
 
-/** The room's code kept in this browser while the room lasts, so that a reload, the menu or
- * another class always goes back to the same room: one meeting, one code. Only the code is kept;
- * who is in the room stays in the room. */
-const CODE_KEY_V1 = 'gradebook-council-live-room';
-function keptCodeV1(): string | null {
-  try {
-    const kept = councilLiveCodeV1.safeParse(localStorage.getItem(CODE_KEY_V1));
-    return kept.success ? kept.data : null;
-  } catch {
-    return null;
-  }
-}
-function keepCodeV1(code: string | null) {
-  try {
-    if (code) localStorage.setItem(CODE_KEY_V1, code);
-    else localStorage.removeItem(CODE_KEY_V1);
-  } catch {
-    // Storage refused: a reload asks for a new room.
-  }
-}
 type CommandOfV1 = CouncilLiveCommandV1 extends infer C
   ? C extends { code: string }
     ? Omit<C, 'code'>
@@ -46,7 +25,6 @@ export function useCouncilLiveV1() {
   codeRef.current = code;
 
   const forget = useCallback(() => {
-    keepCodeV1(null);
     setRoom(null);
     setShowingCode(false);
   }, []);
@@ -63,10 +41,7 @@ export function useCouncilLiveV1() {
       if (result.state === 'ready') {
         setFailure(null);
         if (result.room.phase === 'ended') forget();
-        else {
-          keepCodeV1(result.room.code);
-          show(result.room);
-        }
+        else show(result.room);
         return result.room;
       }
       // A room that ended or is gone (past its hours) is simply no longer there.
@@ -77,14 +52,12 @@ export function useCouncilLiveV1() {
     [forget, show],
   );
 
-  // Coming back to the Conselho goes back to the room left open.
+  // Coming back to the Conselho (a reload, the menu, another computer) goes back to the room this
+  // account left open: the server keeps which one.
   useEffect(() => {
-    const kept = keptCodeV1();
-    // Another person's room (a shared computer) is simply not this one's.
-    if (kept)
-      void commandLiveV1({ operation: 'state', code: kept }).then((result) =>
-        result.state === 'not-authorized' ? keepCodeV1(null) : take(result),
-      );
+    void commandLiveV1({ operation: 'mine' }).then((result) => {
+      if (result.state === 'ready') take(result);
+    });
   }, [take]);
 
   useEffect(() => {
@@ -101,14 +74,21 @@ export function useCouncilLiveV1() {
     return line.close;
   }, [code, forget, take, show]);
 
+  // One command after the other, in the order given: a + sent right after another student reaches
+  // the room after that student.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const run = useCallback(
-    async (command: CouncilLiveCommandV1) => {
-      setBusy(true);
-      try {
-        return take(await commandLiveV1(command));
-      } finally {
-        setBusy(false);
-      }
+    (command: CouncilLiveCommandV1) => {
+      const turn = queue.current.then(async () => {
+        setBusy(true);
+        try {
+          return take(await commandLiveV1(command));
+        } finally {
+          setBusy(false);
+        }
+      });
+      queue.current = turn.catch(() => undefined);
+      return turn;
     },
     [take],
   );
@@ -126,14 +106,8 @@ export function useCouncilLiveV1() {
     connected,
     showingCode,
     setShowingCode,
-    // A room still open in this browser (another tab, a page that lost it) is taken again
-    // instead of a second code.
-    open: async () => {
-      const kept = keptCodeV1();
-      const again = kept ? await commandLiveV1({ operation: 'state', code: kept }) : null;
-      if (again?.state === 'ready' && again.room.phase !== 'ended') return take(again);
-      return run({ operation: 'open' });
-    },
+    // The account's room still open is given again instead of a second code.
+    open: () => run({ operation: 'open' }),
     send,
   };
 }

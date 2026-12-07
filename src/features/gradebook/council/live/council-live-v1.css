@@ -64,10 +64,10 @@
   }
 }
 
-/* The people: a dot (connected or not), the name, who they are, whether they voted, and the way
-   out; the same columns in every row. */
+/* The people: a dot (connected or not), the name, who they are, and the way out; the same columns
+   in every row. */
 .council-live-people {
-  --council-live-columns: 0.5rem minmax(0, 1fr) auto 1.35rem 2rem;
+  --council-live-columns: 0.5rem minmax(0, 1fr) auto 2rem;
 
   display: grid;
   min-height: 0;
@@ -133,26 +133,6 @@
 .council-live-person__role {
   color: var(--muted);
   font-size: 0.75rem;
-}
-
-.council-live-person__voted {
-  display: grid;
-  width: 1.35rem;
-  height: 1.35rem;
-  grid-column: 4;
-  place-items: center;
-  border: 1.5px dashed var(--separator);
-  border-radius: 50%;
-}
-
-.council-live-person__voted[data-voted] {
-  border: 0;
-  background: var(--success);
-  color: var(--success-foreground, #fff);
-}
-
-.council-live-person > :last-child {
-  grid-column: 5;
 }
 
 /* The screen people join from: the QR at the left, the code and the people at the right. */

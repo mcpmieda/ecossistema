@@ -12,6 +12,8 @@ export function connectLiveV1(
     readonly message: (data: unknown) => void;
     readonly connected: (connected: boolean) => void;
     readonly poll: () => Promise<boolean>;
+    /** A hidden tab does not reconnect on its own, only on `reopen`. */
+    readonly hiddenWaits?: boolean;
   },
 ): { reopen: () => void; close: () => void } {
   let socket: WebSocket | null = null;
@@ -73,7 +75,9 @@ export function connectLiveV1(
       // While the polls answer, a socket that fails again changes nothing on screen.
       if (!poll) on.connected(false);
       armFallback();
-      retry = setTimeout(open, delay);
+      retry = setTimeout(() => {
+        if (!on.hiddenWaits || document.visibilityState !== 'hidden') open();
+      }, delay);
       delay = Math.min(delay * 2, 15_000);
     };
   };

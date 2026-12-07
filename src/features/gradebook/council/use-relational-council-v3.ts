@@ -469,7 +469,7 @@ export function useRelationalCouncilV3() {
     at?: { readonly year: number; readonly classId: number },
   ) {
     setVoteDrafts((current) => new Map(current).set(studentId, { approve, reject }));
-    void write({ operation: 'vote', studentId, approve, reject }, at);
+    return write({ operation: 'vote', studentId, approve, reject }, at);
   }
 
   return {
