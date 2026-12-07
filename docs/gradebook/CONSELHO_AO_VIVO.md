@@ -11,7 +11,8 @@ dia (PR #1616).
 2. **Professor, no celular:** lê o QR com a câmera (ou abre `/conselho` e digita o código), escreve o
    nome, escolhe **Vou votar** ou **Só vou acompanhar** e toca **Entrar**.
 3. **Coordenadora:** confere a lista (a chave **Vota** de cada pessoa; o **×** tira alguém) e toca
-   **Iniciar com os presentes**. Quem chegar depois entra direto, como antes de iniciar.
+   **Iniciar com os presentes**. A reunião da turma abre junto, se ainda não estiver aberta. Quem
+   chegar depois entra direto, como antes de iniciar.
 4. O aluno do cartão no PC aparece no celular de todos: foto, nome, número, situação, nota final de
    cada componente (as abaixo em vermelho) e frequência do ano. Trocar de aluno ou de turma no PC
    troca nos celulares.
