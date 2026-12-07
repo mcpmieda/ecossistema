@@ -52,6 +52,33 @@ export function codeFromScan(value: string): string | null {
 }
 
 /**
+ * The numbers of the codes typed for printing, "5-6, 7, 9" or "5 a 7": each one once, in order.
+ * Null when the text is not that (or asks for more than `limit` labels).
+ */
+export function labelNumbers(value: string, limit = 1000): number[] | null {
+  const parts = value
+    .toLowerCase()
+    .replaceAll(/\s*(?:-|–|até|a)\s*/gu, '-')
+    .split(/[,;\s]+/u)
+    .filter(Boolean);
+  if (!parts.length) return null;
+  const found = new Set<number>();
+  for (const part of parts) {
+    const range = /^(\d{1,6})(?:-(\d{1,6}))?$/u.exec(part);
+    if (!range) return null;
+    const from = Number(range[1]);
+    const to = Number(range[2] ?? range[1]);
+    if (from < 1 || to < from || to - from >= limit) return null;
+    for (let number = from; number <= to; number += 1) found.add(number);
+    if (found.size > limit) return null;
+  }
+  return [...found].sort((x, y) => x - y);
+}
+
+/** The number at the end of a copy's code: 42 for MAT7-0042 and LIT-00042. */
+export const codeNumber = (code: string): number => Number(code.slice(code.lastIndexOf('-') + 1));
+
+/**
  * A typed code in a search: the copy it names ("mat742" is MAT7-0042), a subject's grade ("mat7")
  * and the number in any grade ("mat42" is nº 42 of any MAT; "42" of any book). Null for words.
  */

@@ -846,3 +846,10 @@ button.lib-row:hover {
     margin-left: auto;
   }
 }
+/* Labels by the numbers of their codes: the field and its button on one line. */
+.lib-title__range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.5rem;
+}

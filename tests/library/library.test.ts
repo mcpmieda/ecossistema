@@ -3,7 +3,14 @@ import { createServer, type AddressInfo } from 'node:net';
 import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { codeFromScan, codeSearch, coverCrop, LABEL_URL } from '../../shared/library/library';
+import {
+  codeFromScan,
+  codeNumber,
+  codeSearch,
+  coverCrop,
+  LABEL_URL,
+  labelNumbers,
+} from '../../shared/library/library';
 import { seal } from '../../server/auth/sealed';
 import { SESSION_COOKIE } from '../../server/auth/session';
 import { createGradebookPostgresDatabaseV1 } from '../../server/gradebook/persistence/postgres/postgres-database-v1';
@@ -125,6 +132,19 @@ const tomorrow = () => {
 };
 
 describe('códigos', () => {
+  it('lê os números das etiquetas a imprimir: 5-6, 7, 9', () => {
+    expect(labelNumbers('5-6,7,9')).toEqual([5, 6, 7, 9]);
+    expect(labelNumbers(' 9 ; 5 - 7, 6 ')).toEqual([5, 6, 7, 9]);
+    expect(labelNumbers('3 a 5 e')).toBeNull();
+    expect(labelNumbers('3 até 5')).toEqual([3, 4, 5]);
+    expect(labelNumbers('')).toBeNull();
+    expect(labelNumbers('7-5')).toBeNull();
+    expect(labelNumbers('0')).toBeNull();
+    expect(labelNumbers('1-5000')).toBeNull();
+    expect(codeNumber('MAT7-0042')).toBe(42);
+    expect(codeNumber('LIT-00042')).toBe(42);
+  });
+
   it('lê o código do QR da etiqueta e o código digitado curto', () => {
     expect(codeFromScan(LABEL_URL + 'MAT7-0042')).toBe('MAT7-0042');
     expect(codeFromScan('lit-00042')).toBe('LIT-00042');
@@ -483,8 +503,13 @@ describe('Biblioteca', () => {
     const [book] = await json<{ id: number; copies: number }[]>(call('titles?kind=did'));
     const total = book!.copies + 1;
     // The number typed is the total: saved twice, it still creates one copy.
+    const made = [];
     for (let time = 0; time < 2; time += 1)
-      await json(call(`titles/${book!.id}/copies`, { body: { total } }));
+      made.push(
+        await json<{ codes: string[] }>(call(`titles/${book!.id}/copies`, { body: { total } })),
+      );
+    // The codes of the copies just made come back, for their labels; saved again, none.
+    expect(made.map((answer) => answer.codes)).toEqual([['MAT7-10000'], []]);
     expect((await json<{ code: string }>(call('copies/MAT7-10000'))).code).toBe('MAT7-10000');
     await json(call('copies/MAT7-10001'), 404);
     await json(call(`titles/${book!.id}/copies`, { body: { total: total - 1 } }), 409);
