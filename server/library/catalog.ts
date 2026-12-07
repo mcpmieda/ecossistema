@@ -294,12 +294,17 @@ async function addCopies(
     { length: quantity },
     (_, index) => states[index] ?? (title.kind === 'lit' ? 'bom' : null),
   );
-  await db.executeNative(
+  const made = await rows<{ code: string }>(
+    db,
     `INSERT INTO library.copy (title_id, prefix, seq, condition)
      SELECT $1, $2, $3 + n - 1, (ARRAY(SELECT jsonb_array_elements_text($4::jsonb)))[n]
-     FROM generate_series(1, $5::int) n`,
+     FROM generate_series(1, $5::int) n
+     RETURNING code`,
     [titleId, title.prefix, first, jsonParam(list), quantity],
   );
+  return made
+    .map((row) => text(row.code))
+    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
 }
 
 export async function createTitle(db: Db, input: TitleData): Promise<number> {
@@ -386,7 +391,7 @@ export async function setCopyTotal(
   db: Db,
   id: number,
   total: number,
-): Promise<{ created: number }> {
+): Promise<{ created: number; codes: string[] }> {
   return db.transaction(async (tx) => {
     // The book is locked: the same total saved twice, or by two people, creates the copies once.
     const row = await one<{ copies: number }>(
@@ -399,8 +404,8 @@ export async function setCopyTotal(
     const created = total - Number(row.copies);
     if (created < 0)
       throw new Refusal(409, 'Para diminuir, marque os exemplares que saem e exclua.');
-    if (created > 0) await addCopies(tx, id, created);
-    return { created };
+    const codes = created > 0 ? await addCopies(tx, id, created) : [];
+    return { created, codes };
   });
 }
 

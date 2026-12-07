@@ -80,7 +80,12 @@ export function useAction() {
       setBusy(false);
     }
   };
-  return { problem, done, busy, run, report };
+  /** A refusal found before anything is asked of the server. */
+  const refuse = (message: string) => {
+    setDone(null);
+    setProblem(message);
+  };
+  return { problem, done, busy, run, report, refuse };
 }
 
 /** The result of an action over several books. */

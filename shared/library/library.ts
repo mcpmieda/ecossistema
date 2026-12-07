@@ -52,6 +52,33 @@ export function codeFromScan(value: string): string | null {
 }
 
 /**
+ * The numbers of the codes typed for printing, "5-6, 7, 9" or "5 a 7": each one once, in order.
+ * Null when the text is not that (or asks for more than `limit` labels).
+ */
+const RANGE_JOINS = new Set(['-', '–', 'a', 'até']);
+export function labelNumbers(value: string, limit = 1000): number[] | null {
+  // Numbers and words; spaces, commas and semicolons only separate them.
+  const tokens = value.toLowerCase().match(/\d+|[^\d\s,;]+/gu) ?? [];
+  if (!tokens.length) return null;
+  const found = new Set<number>();
+  const number = (token: string | undefined) =>
+    token !== undefined && /^\d{1,6}$/u.test(token) ? Number(token) : null;
+  for (let at = 0; at < tokens.length;) {
+    const from = number(tokens[at]);
+    const joined = RANGE_JOINS.has(tokens[at + 1] ?? '');
+    const to = joined ? number(tokens[at + 2]) : from;
+    if (from === null || to === null || from < 1 || to < from || to - from >= limit) return null;
+    for (let each = from; each <= to; each += 1) found.add(each);
+    if (found.size > limit) return null;
+    at += joined ? 3 : 1;
+  }
+  return [...found].sort((x, y) => x - y);
+}
+
+/** The number at the end of a copy's code: 42 for MAT7-0042 and LIT-00042. */
+export const codeNumber = (code: string): number => Number(code.slice(code.lastIndexOf('-') + 1));
+
+/**
  * A typed code in a search: the copy it names ("mat742" is MAT7-0042), a subject's grade ("mat7")
  * and the number in any grade ("mat42" is nº 42 of any MAT; "42" of any book). Null for words.
  */

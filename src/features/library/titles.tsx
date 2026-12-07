@@ -11,6 +11,8 @@ import {
 import { BookOpen, Pencil, Plus, Printer, Star, Trash2, X } from 'lucide-react';
 import {
   CONDITION_LABELS,
+  codeNumber,
+  labelNumbers,
   needsLabel,
   STATUSES,
   statusLabel,
@@ -357,6 +359,7 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState<string | null>(null);
+  const [range, setRange] = useState('');
   const [dialog, confirm] = useConfirm();
   const action = useAction();
   const box = useRef<HTMLDivElement>(null);
@@ -439,15 +442,48 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
       ))
     )
       return;
-    let created = 0;
+    let codes: string[] = [];
     const ok = await action.run(async () => {
-      ({ created } = await api<{ created: number }>(`titles/${data.id}/copies`, {
+      ({ codes } = await api<{ codes: string[] }>(`titles/${data.id}/copies`, {
         body: { total },
       }));
     });
     if (!ok) return;
-    action.report(created ? `Criado: ${plural(created, 'exemplar', 'exemplares')}.` : null);
+    action.report(
+      codes.length ? `Criado: ${plural(codes.length, 'exemplar', 'exemplares')}.` : null,
+    );
     setAdding(null);
+    // The labels of the copies just made, right away if wanted (the older ones are not reprinted).
+    if (
+      codes.length &&
+      (await confirm(
+        codes.length === 1
+          ? 'Imprimir a etiqueta nova?'
+          : `Imprimir as ${codes.length} etiquetas novas?`,
+        codes.length > 1 ? `${codes[0]} a ${codes.at(-1)}` : codes[0],
+        'Imprimir',
+      ))
+    )
+      await action.run(() => printLabels(codes));
+  };
+  // The labels by the numbers of their codes ("5-6, 7, 9"), among this book's copies.
+  const printRange = async () => {
+    const numbers = labelNumbers(range);
+    if (!numbers) return action.refuse('Digite os números assim: 5-6, 7, 9.');
+    const wanted = new Set(numbers);
+    const codes = data.copyList
+      .map((copy) => copy.code)
+      .filter((code) => wanted.has(codeNumber(code)));
+    const mine = new Set(codes.map(codeNumber));
+    const missing = numbers.filter((number) => !mine.has(number));
+    if (!codes.length) return action.refuse('Nenhum desses números é deste livro.');
+    if (await action.run(() => printLabels(codes))) {
+      if (missing.length)
+        action.report(
+          `Fora deste livro: ${missing.slice(0, 10).join(', ')}${missing.length > 10 ? '…' : ''}.`,
+        );
+      setRange('');
+    }
   };
   const facts = [
     data.kind === 'did'
@@ -550,6 +586,19 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
                   : `Imprimir ${plural(unlabelled.length, 'etiqueta nova', 'etiquetas novas')}`}
               </Button>
             )}
+            <form
+              className="lib-title__range"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void printRange();
+              }}
+            >
+              <Field label="Etiquetas" value={range} onChange={setRange} placeholder="5-6, 7, 9" />
+              {/* As tall as the field beside it. */}
+              <Button variant="secondary" type="submit" isDisabled={!range.trim()}>
+                <Printer className="size-4" /> Imprimir
+              </Button>
+            </form>
           </div>
         </div>
       </div>
