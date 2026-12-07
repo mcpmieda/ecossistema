@@ -742,7 +742,7 @@ export function RelationalPerformancePageV2({
                     />
                     <Tabs
                       selectedKey={state.filters.lens}
-                      className="performance-lens-tabs min-w-0"
+                      className="performance-lens-tabs"
                       onSelectionChange={(key) => {
                         if (
                           key !== state.filters.lens &&

@@ -1,6 +1,6 @@
 # Ficha individual do aluno
 
-Área **Ficha do aluno** do Banco de Notas, entre **Desempenho** e **Conselho** (BN-DEC-055, PR #1608; folha no desenho da planilha, BN-DEC-056, PR #1610). A secretaria escolhe a turma, filtra por situação, confere a folha e imprime uma ficha ou um lote.
+Área **Ficha do aluno** do Banco de Notas, entre **Desempenho** e **Conselho** (BN-DEC-055, PR #1608; folha no desenho da planilha, BN-DEC-056, PR #1610; faltas por trimestre, BN-DEC-057). A secretaria escolhe a turma, filtra por situação, confere a folha e imprime uma ficha ou um lote.
 
 ## Tela
 
@@ -12,7 +12,7 @@
 
 ## Folha
 
-Com o conteúdo da aba FICHA ALUNO da planilha da escola e visual próprio (BN-DEC-056): cabeçalho dos documentos da escola, título, etapa e ano letivo; quadro do aluno com nome, turma, número, nascimento, naturalidade, filiação e residência, e a foto 3x4 à direita; um quadro com uma coluna por componente para o aproveitamento anual (os três trimestres e o total), a recuperação de cada trimestre e a nota final; outro para a frequência (faltas de cada mês por matéria e o total do mês); ao lado deles, situação, regime de avaliação (mínimo e máximo de cada trimestre) e os totais (dias letivos, aulas dadas, faltas, presença, aulas e presença de Educação Física); local, data e assinaturas.
+Com o conteúdo da aba FICHA ALUNO da planilha da escola e visual próprio (BN-DEC-056): cabeçalho dos documentos da escola, título, etapa e ano letivo; quadro do aluno com nome, turma, número, nascimento, naturalidade, filiação e residência, e a foto 3x4 à direita; um quadro com uma coluna por componente para o aproveitamento anual (os três trimestres e o total, cada linha com as suas faltas na última coluna), a recuperação de cada trimestre e a nota final; outro para a frequência (faltas de cada mês por matéria e o total do mês); ao lado deles, situação, regime de avaliação (mínimo e máximo de cada trimestre) e os totais (dias letivos, aulas dadas, faltas, presença, aulas e presença de Educação Física); local, data e assinaturas.
 
 O cabeçalho é uma imagem única da escola, trocada em **Configurações › Cabeçalho dos documentos** pelo administrador: só entra imagem do tamanho do timbre (2769 × 353) ou parecido, guardada como JPEG de até 2000 px de largura na tabela `admin_preferences.school_letterhead_v1` e lida em `/api/platform/school-letterhead` por quem está no Centro. A imagem tem foto e contatos da escola e não é arquivo do repositório. Sem imagem, a folha mostra o brasão e o nome da escola. A folha da prévia é a mesma que vai para o papel (`student-record-sheet-v1.tsx`); todas as medidas seguem a largura da página.
 
@@ -27,11 +27,12 @@ A matéria de uma falta só é conhecida a partir do dia em que o horário da tu
 | Naturalidade, filiação 2, endereço | ficha de matrícula do Smecel (`attendance.student_report_profile_v2`) |
 | Frequência anual | `readStudentYearsV2`, a conta do Portal do Aluno (`portalFrequencyYearV2`), só 2026 |
 | Faltas por matéria | as mesmas marcas e dias da conta acima, com a grade da turma em vigor no dia (`attendance.schedule_version_v2`, cada versão a partir do dia em que foi lida: regra da `attendance/0020`) e o nome oficial da matéria (`officialSubjectV1`) |
+| Faltas por trimestre | as mesmas marcas e dias da conta do Portal, entre o primeiro e o último dia de cada trimestre nas "Datas principais" do calendário do Portal (`student_portal.setting`, valor `calendar` da escola; `readTermRangesV2`). O 2º ou o 3º trimestre sem início marcado começa no fim do anterior, como no Portal. Em branco quando o trimestre não tem fim marcado, ainda não começou ou tem mês não conhecido por inteiro. A linha Total traz as faltas do ano: falta em dia fora dos três trimestres entra só nela |
 | Dias letivos | calendário escolar marcado no ADM (`student_portal.school_calendar_v1`) |
 | Regime de avaliação | máximo de cada trimestre do núcleo simplificado e o mínimo do ano (`gradebook.ano_letivo.minimo_aprovacao`) na mesma proporção |
 | Foto | a foto aprovada, pelo `LinkedStudentPhotoAvatarV1` (BN-DEC-054) |
 
-Leitura: `POST /api/gradebook/student-records` `{ contractVersion: 1, year, classId }`, uma turma por vez, para quem lê o Desempenho. Os dados cadastrais e a frequência são lidos à parte: se faltarem (ano sem Conciliação, banco sem a permissão da migration `attendance/0035`), a ficha sai com essas linhas e a frequência em branco. Dado pessoal: nunca em log, fixture ou captura.
+Leitura: `POST /api/gradebook/student-records` `{ contractVersion: 1, year, classId }`, uma turma por vez, para quem lê o Desempenho. Os dados cadastrais, a frequência e as datas dos trimestres são lidos à parte: se faltarem (ano sem Conciliação, banco sem a permissão das migrations `attendance/0035` ou `attendance/0036`), a ficha sai com essas linhas, a frequência ou as faltas dos trimestres em branco. Dado pessoal: nunca em log, fixture ou captura.
 
 ## Fora do escopo
 

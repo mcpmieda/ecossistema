@@ -2176,7 +2176,7 @@ describe('frequency V2 private PostgreSQL service', () => {
         JSON.stringify({
           yearStartsAt: '2026-01-01T03:00:00.000Z',
           t1EndsAt: '2026-02-01T03:00:00.000Z',
-          t2StartsAt: '2026-02-02T03:00:00.000Z',
+          t2StartsAt: null,
           t2EndsAt: '2026-03-01T03:00:00.000Z',
           t3StartsAt: '2026-03-02T03:00:00.000Z',
         }),
@@ -2188,11 +2188,11 @@ describe('frequency V2 private PostgreSQL service', () => {
     await pg.exec(
       readFileSync('migrations/attendance/0036_term_dates_read_for_records_v2.sql', 'utf8'),
     );
-    // An end is the first moment of the day after the term's last day; a term with a date not
-    // marked is not given.
+    // An end is the first moment of the day after the term's last day. A term without a start of
+    // its own begins where the one before ended, as in the Portal; one without an end is not given.
     expect(await ranges()).toEqual([
       { from: '2026-01-01', to: '2026-01-31' },
-      { from: '2026-02-02', to: '2026-02-28' },
+      { from: '2026-02-01', to: '2026-02-28' },
       null,
     ]);
     expect(

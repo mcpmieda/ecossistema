@@ -295,13 +295,15 @@
   padding-inline: 0;
 }
 
+.performance-workspace .school-class-content.tabs__panel,
 .performance-lens-panel.tabs__panel {
   padding: 0;
 }
 
-/* With nothing to say, the line of the reading's failure takes no room. */
+/* With nothing to say, the line of the reading's failure takes no room; it stays on the page, so
+   what it comes to say is still read aloud. */
 .performance-lens-status:empty {
-  display: none;
+  position: absolute;
 }
 
 /* Another class or trimester on its way: what stays (cards, titles, labels, the tables' headers)
@@ -417,6 +419,13 @@
    it. */
 .performance-grid .performance-status-chip--year {
   width: 8.4rem;
+}
+
+/* On a phone the chip gives room back to the student's name. */
+@media (max-width: 760px) {
+  .performance-grid .performance-status-chip--year {
+    width: 6.4rem;
+  }
 }
 
 .performance-matrix-filters {
@@ -631,9 +640,7 @@
 
 .performance-notes-bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem 1rem;
 }
 
 .performance-workspace .performance-notes-bar > .tabs__list-container {
@@ -960,11 +967,6 @@
 }
 
 @media (min-width: 1000px) {
-  .performance-workspace .performance-notes-bar {
-    flex-wrap: nowrap;
-    gap: 0.6rem;
-  }
-
   .performance-workspace .performance-notes-bar > .tabs__list-container .tabs__tab {
     padding-inline: 0.5rem;
   }

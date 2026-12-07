@@ -871,3 +871,17 @@ Ficam na árvore os documentos canônicos listados no README do Banco, os runboo
 - Faltas por trimestre ficam fora: o sistema não guarda as datas dos trimestres.
 
 **Consequências.** Contrato `student-records-v1` ampliado no próprio PR (BN-DEC-051): `regime`, `schoolDays` e `frequency.subjects`. `readStudentYearsV2` recebe a turma e lê `attendance.schedule_version_v2` (o papel do ADM já a lê desde a `attendance/0010`). Rota nova `/api/platform/school-letterhead` (leitura por quem está no Centro, troca só do administrador) e migration `admin-preferences/0002`, aplicada em produção em 06/12/2026 com autorização do responsável; sem imagem enviada a folha sai com o brasão e o nome. O mês só sai por matéria quando toda falta dele tem matéria conhecida. Detalhes em `FICHA_INDIVIDUAL.md`.
+
+## BN-DEC-057 - Faltas por trimestre na Ficha e tela de Notas enxuta, sem comparação entre trimestres
+
+**Data:** 2026-12-06. **Origem:** pedidos do responsável na conversa de 06/12/2026, depois da PR #1610. Substitui o item "Faltas por trimestre ficam fora" da BN-DEC-056 e a parte de BN-DEC-024 que criava a comparação entre trimestres; o ano fixo e a proibição de comparar anos letivos (BN-DEC-024) continuam.
+
+**Decisão.**
+
+- **Faltas por trimestre na Ficha:** a linha de cada trimestre do aproveitamento anual termina com as faltas do trimestre, e a do Total com as do ano. As datas são as "Datas principais" do calendário do Portal do Aluno (`student_portal.setting`, valor `calendar` da escola); as faltas são as mesmas marcas e dias da conta do Portal. O 2º ou o 3º trimestre sem início marcado começa no fim do anterior, como no Portal. Trimestre sem fim marcado, ainda não começado ou com mês não conhecido por inteiro sai em branco. O Total é o do ano: falta em dia fora dos três trimestres (recuperações, intervalo entre eles) entra só nele. Só 2026.
+- **Comparação entre trimestres retirada** ("retire a comparação entre trimestres, não deixe sobras no código"): saem o seletor "Comparar com", o painel, a operação V4 e o campo `comparison` da matriz. As setas do painel contra o trimestre anterior continuam.
+- **Tela de Notas do Desempenho:** sai a faixa de indicadores; o Modo (Regular/Recuperação) vira abas ao lado das lentes; o filtro de situações vira menu de seleção múltipla; linhas mais baixas; espaços iguais entre os blocos. Com "Ano", o resultado ocupa a coluna da situação num chip de largura fixa, e o texto que não cabe desliza dentro dele; "Em recuperação" fica amarelo e "Assistido" passa a roxo, para o amarelo ser de uma situação só.
+- **Gráficos recolhíveis:** "Situação por componente" e "Panorama da turma" recolhem e abrem juntos; a escolha fica nas preferências de tela da pessoa (`admin_preferences.view_state_v1`, chave `gradebook-performance-charts`), como a última página aberta.
+- A barra lateral do Centro fica mais estreita (12rem).
+
+**Consequências.** Contrato `student-records-v1` ampliado no próprio PR (BN-DEC-051): `frequency.terms`. Migration `attendance/0036`: o papel do ADM passa a ler, de `student_portal.setting`, somente a linha do calendário da escola (leitura; nada mais das configurações do Portal); sem ela a Ficha sai com as faltas dos trimestres em branco. Contratos do Desempenho reduzidos no próprio PR: o pedido V5 perde `referencePeriod`, a matriz V2 perde `comparison`, e o transporte V4 responde 410. Uma página do Desempenho aberta durante a publicação precisa ser recarregada. Detalhes em `FICHA_INDIVIDUAL.md` e `CONTRACTS.md`.

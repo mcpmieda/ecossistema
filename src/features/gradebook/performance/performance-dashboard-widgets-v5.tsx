@@ -370,6 +370,10 @@ function ClassPanoramaV5({
   const [rankingOpen, setRankingOpen] = useState(false);
   const [back, setBack] = useState(false);
   const card = useRef<HTMLDivElement>(null);
+  // Folded from either chart, the ranking closes with them.
+  useEffect(() => {
+    if (fold.folded) setRankingOpen(false);
+  }, [fold.folded]);
   useEffect(() => {
     if (rankingOpen)
       card.current?.querySelector<HTMLElement>('.performance-bars__detail-header button')?.focus();
@@ -608,25 +612,23 @@ export const PerformanceDashboardWidgetsV5 = memo(function PerformanceDashboardW
     },
   };
   return (
-    <div className="grid min-w-0 gap-4">
-      <div className="performance-dashboard-grid" data-folded={folded || undefined}>
-        <ComponentBarsV5
-          value={value}
-          previous={previous}
-          selection={selection}
-          onSelectionChange={onSelectionChange}
-          open={open}
-          fold={fold}
-        />
-        <ClassPanoramaV5
-          value={value}
-          previous={previous}
-          selection={selection}
-          onSelectionChange={onSelectionChange}
-          open={open}
-          fold={fold}
-        />
-      </div>
+    <div className="performance-dashboard-grid">
+      <ComponentBarsV5
+        value={value}
+        previous={previous}
+        selection={selection}
+        onSelectionChange={onSelectionChange}
+        open={open}
+        fold={fold}
+      />
+      <ClassPanoramaV5
+        value={value}
+        previous={previous}
+        selection={selection}
+        onSelectionChange={onSelectionChange}
+        open={open}
+        fold={fold}
+      />
     </div>
   );
 });

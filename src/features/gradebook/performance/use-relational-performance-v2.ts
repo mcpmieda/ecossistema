@@ -37,16 +37,14 @@ type Filters = {
 };
 type Detail = Extract<PerformanceReadyV2, { operation: 'student-detail' | 'cell-detail' }>;
 /** Filters kept for the tab so a reload returns to the same reading; ids and choices only. */
-const storedFiltersV2 = z
-  .object({
-    classId: z.number().int().positive().nullable(),
-    period: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal('annual')]),
-    mode: z.enum(['regular', 'recovery']),
-    statuses: z.array(z.number().int().min(1).max(7).nullable()).min(1).max(8),
-    lens: z.enum(PERFORMANCE_LENSES_V3),
-    offerId: z.number().int().positive().nullable(),
-  })
-  .strict();
+const storedFiltersV2 = z.object({
+  classId: z.number().int().positive().nullable(),
+  period: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal('annual')]),
+  mode: z.enum(['regular', 'recovery']),
+  statuses: z.array(z.number().int().min(1).max(7).nullable()).min(1).max(8),
+  lens: z.enum(PERFORMANCE_LENSES_V3),
+  offerId: z.number().int().positive().nullable(),
+});
 /** The reading always brings every situation; which ones are listed is chosen on screen. */
 const EVERY_STATUS_V2: PerformanceStatusV2[] = [null, 1, 2, 3, 4, 5, 7];
 /** What makes a reading of its own kind: another class or trimester changes only its content. */

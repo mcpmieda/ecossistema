@@ -32,10 +32,12 @@ export type StudentYearV2 = {
 /** The first and last school day of each term of 2026, first to third; null where the Portal's
  * calendar has a date of it not marked. */
 export type TermRangesV2 = readonly ({ readonly from: string; readonly to: string } | null)[];
+/** Each term's start, the date it starts at when that one is not marked (the previous term's end,
+ * as the Portal's `periodStartV1`), and its end. */
 const TERM_DATES_V2 = [
-  ['yearStartsAt', 't1EndsAt'],
-  ['t2StartsAt', 't2EndsAt'],
-  ['t3StartsAt', 't3EndsAt'],
+  ['yearStartsAt', 'yearStartsAt', 't1EndsAt'],
+  ['t2StartsAt', 't1EndsAt', 't2EndsAt'],
+  ['t3StartsAt', 't2EndsAt', 't3EndsAt'],
 ] as const;
 /**
  * The terms as the school marked them in the Portal's calendar ("Datas principais"): a start is
@@ -55,8 +57,8 @@ export async function readTermRangesV2(db: GradebookPostgresReadPortV1): Promise
     const instant = Date.parse(String(calendar?.[key]));
     return Number.isNaN(instant) ? null : schoolIsoDateV1(new Date(instant - Number(end)));
   };
-  return TERM_DATES_V2.map(([start, end]) => {
-    const from = day(start, false);
+  return TERM_DATES_V2.map(([start, otherwise, end]) => {
+    const from = day(start, false) ?? day(otherwise, false);
     const to = day(end, true);
     return from && to ? { from, to } : null;
   });

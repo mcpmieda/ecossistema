@@ -264,7 +264,6 @@ body {
 /* A line of the matrix is as low as its mark, with a little air: more students on screen. */
 .performance-grid .performance-grid__cell {
   height: 1.75rem;
-  padding-block: 0.125rem;
   line-height: 1rem;
   vertical-align: middle;
 }

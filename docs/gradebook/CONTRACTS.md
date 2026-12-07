@@ -136,7 +136,7 @@ O responsável decidiu em 29/11/2026 (D19) retirar dos contratos as peças sem c
 
 ## Consumidores
 
-Conselho usa V3 relacional; Auditoria usa somente diagnósticos atuais; Desempenho usa a projeção relacional V2, V3, V5 e V6; professor, componente e oferta vêm da importação (#660), sem cadastro manual. O ano global invalida e refaz as leituras no contexto selecionado. Ver [mapa](CONSUMER_MAP.md), [Conselho V3](RELATIONAL_COUNCIL_V3.md) e [comparação entre trimestres](TERM_COMPARISON_2026_V4.md).
+Conselho usa V3 relacional; Auditoria usa somente diagnósticos atuais; Desempenho usa a projeção relacional V2, V3, V5 e V6; professor, componente e oferta vêm da importação (#660), sem cadastro manual. O ano global invalida e refaz as leituras no contexto selecionado. Ver [mapa](CONSUMER_MAP.md) e [Conselho V3](RELATIONAL_COUNCIL_V3.md).
 
 ## Auditoria atual V2 — #658
 

@@ -5,13 +5,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
  * resting at each side, like a sign; a text that fits stays still. For a person who asked for
  * less motion it does not move and ends in an ellipsis.
  */
-export function MarqueeTextV1({
-  children,
-  className = '',
-}: Readonly<{
-  children: ReactNode;
-  className?: string;
-}>) {
+export function MarqueeTextV1({ children }: Readonly<{ children: ReactNode }>) {
   const box = useRef<HTMLSpanElement | null>(null);
   useEffect(() => {
     const element = box.current;
@@ -54,7 +48,7 @@ export function MarqueeTextV1({
     };
   }, [children]);
   return (
-    <span ref={box} className={`marquee-text-v1${className ? ' ' + className : ''}`}>
+    <span ref={box} className="marquee-text-v1">
       <span>{children}</span>
     </span>
   );
