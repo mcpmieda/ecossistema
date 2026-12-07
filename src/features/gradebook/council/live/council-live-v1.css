@@ -4,12 +4,12 @@
 .council-live-start {
   display: grid;
   gap: 0.4rem;
-  padding: 0.6rem 0.65rem;
+  padding: 0.6rem var(--council-side-inset, 0.65rem);
   border-top: 1px solid var(--separator);
 }
 
-.council-live-start > button {
-  justify-self: start;
+.council-live-start > .button {
+  width: 100%;
 }
 
 .council-live-start__failure {
@@ -21,7 +21,7 @@
 .council-live-panel {
   display: grid;
   gap: 0.5rem;
-  padding: 0.6rem 0.65rem;
+  padding: 0.6rem var(--council-side-inset, 0.65rem);
   border-top: 1px solid var(--separator);
   background: color-mix(in oklab, var(--accent) 4%, var(--surface));
 }

@@ -22,8 +22,9 @@ dia (PR #1616).
    hora pode deduzir o voto de alguém (o ✓ e o número sobem juntos): é o que o responsável escolheu.
 6. **Encerrar votação**: o resultado aparece nos celulares e os votos vão para os contadores do
    Conselho, somados aos que a coordenadora contou à mão (quem está sem celular). A maioria decide e
-   o empate não decide, como sempre. **Votar de novo** reabre. Passar para outro aluno ou turma com a
-   votação aberta pergunta antes: **Continuar votando** ou **Encerrar e sair** (encerra e grava).
+   o empate não decide, como sempre. **Votar de novo** reabre. Passar para outro aluno com a votação
+   aberta pergunta antes: **Continuar votando** ou **Encerrar e sair** (encerra e grava). Trocar de
+   turma não pergunta: encerra, grava e troca; a turma deixada com alunos por decidir pisca.
 7. **Encerrar** (no painel ao lado da fila) fecha a sala: os celulares mostram "Reunião encerrada".
 
 ## Como é feito

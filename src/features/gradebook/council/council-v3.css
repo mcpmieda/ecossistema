@@ -24,7 +24,7 @@ fieldset:where(
 }
 
 .council-side > .council-classes {
-  padding: 0.55rem;
+  padding: var(--council-side-inset);
 }
 
 .council-class {
@@ -66,6 +66,26 @@ fieldset:where(
   border-color: color-mix(in oklab, var(--accent) 55%, var(--separator));
   background: color-mix(in oklab, var(--accent) 9%, var(--surface));
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 12%, transparent);
+}
+
+/* A class begun and left with students still to decide blinks until it is finished. */
+.council-class[data-unfinished] {
+  border-color: color-mix(in oklab, var(--warning) 60%, var(--separator));
+  animation: council-class-unfinished 1.4s ease-in-out infinite;
+}
+
+@keyframes council-class-unfinished {
+  50% {
+    border-color: var(--separator);
+    background: color-mix(in oklab, var(--warning) 22%, var(--surface));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .council-class[data-unfinished] {
+    animation: none;
+    background: color-mix(in oklab, var(--warning) 14%, var(--surface));
+  }
 }
 
 .council-class:focus-visible {
@@ -210,9 +230,13 @@ fieldset:where(
   border: 1px solid var(--separator);
   border-radius: var(--radius-3xl);
   background: var(--surface);
+  /* Every row of the card starts and ends at the same edges: the classes, the counts, the meeting,
+     the phones and the queue. */
+  --council-side-inset: 0.65rem;
 }
 
 .council-side > .council-summary {
+  padding-inline: var(--council-side-inset);
   border: 0;
   border-radius: 0;
   background: color-mix(in oklab, var(--accent) 6%, var(--surface));
@@ -1071,7 +1095,7 @@ fieldset:where(
     flex-direction: column;
     align-items: stretch;
     gap: 0.5rem;
-    padding: 0.5rem 0.65rem;
+    padding: 0.5rem var(--council-side-inset);
   }
 
   .council-side .council-kpi-group {
@@ -1110,8 +1134,11 @@ fieldset:where(
     gap: 0.5rem;
   }
 
+  /* The queue's scrollbar (measured: none where it floats over the list) takes its part of the
+     inset at the right, so the students end where the rest of the card does. */
   .council-layout .council-board__column {
-    padding: 0.4rem;
+    padding: 0.4rem max(0px, calc(var(--council-side-inset) - var(--council-queue-scrollbar, 0px)))
+      0.4rem var(--council-side-inset);
     border-radius: var(--radius-2xl);
   }
 
@@ -1129,7 +1156,7 @@ fieldset:where(
     max-height: none;
     gap: 0.25rem;
     overflow: visible;
-    padding: 0.1rem;
+    padding: 0.1rem 0;
   }
 
   .council-layout .council-queue-card {
