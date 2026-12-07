@@ -5,18 +5,24 @@ import { PhoneAppV1 } from '../../src/council-live/phone/phone-app-v1';
 import type { CouncilLiveSeatV1 } from '../../shared/gradebook-contracts/council/council-live-v1';
 
 const LOBBY: CouncilLiveSeatV1 = {
+  code: 'ABC234',
+  revision: 1,
   phase: 'lobby',
-  me: { name: 'PROFESSORA SINTETICA', votes: true },
+  me: { name: 'PROFESSORA SINTETICA', role: 'teacher' },
   card: null,
   ballot: 'idle',
   mine: null,
-  tally: null,
+  voted: 0,
+  voters: 0,
+  result: null,
+  tiebreak: null,
 };
 const OPEN: CouncilLiveSeatV1 = {
   ...LOBBY,
   phase: 'running',
   ballot: 'open',
-  tally: { approve: 2, reject: 1, voted: 2, voters: 4 },
+  voted: 2,
+  voters: 4,
   card: {
     studentId: 7,
     classId: 3,
@@ -41,6 +47,7 @@ const requests: { path: string; body: unknown }[] = [];
 
 beforeEach(() => {
   requests.length = 0;
+  vi.stubGlobal('scrollTo', () => undefined);
   // The live line never opens here: the tests drive the page through the requests.
   vi.stubGlobal(
     'WebSocket',
@@ -64,9 +71,10 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   location.hash = '';
+  localStorage.clear();
 });
 
-it('joins with the code of the link once the vote choice is made', async () => {
+it('joins with the code of the link once the role is chosen, and remembers them', async () => {
   location.hash = '#ABC234';
   answers = {
     seat: () => ({ status: 401, body: { state: 'not-authorized' } }),
@@ -79,7 +87,7 @@ it('joins with the code of the link once the vote choice is made', async () => {
   expect(screen.queryByLabelText('Código da reunião')).toBeNull();
   const enter = screen.getByRole('button', { name: 'Entrar' });
   expect(enter).toHaveProperty('disabled', true);
-  await user.click(screen.getByRole('radio', { name: 'Vou votar' }));
+  await user.click(screen.getByRole('radio', { name: 'Sou diretor' }));
   expect(enter).toHaveProperty('disabled', false);
   await user.click(enter);
 
@@ -87,8 +95,24 @@ it('joins with the code of the link once the vote choice is made', async () => {
   expect(requests.find((request) => request.path === 'join')?.body).toEqual({
     code: 'ABC234',
     name: 'Professora Sintetica',
-    votes: true,
+    role: 'director',
   });
+  // The next meeting asks only for the tap.
+  cleanup();
+  render(<PhoneAppV1 />);
+  expect(await screen.findByDisplayValue('Professora Sintetica')).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'Sou diretor' })).toHaveProperty('checked', true);
+});
+
+it('leaves the seat of another room when the link points to a new one', async () => {
+  location.hash = '#XYZ789';
+  answers = {
+    seat: () => ({ status: 200, body: { state: 'ready', seat: OPEN } }),
+    leave: () => ({ status: 200, body: {} }),
+  };
+  render(<PhoneAppV1 />);
+  expect(await screen.findByLabelText('Seu nome')).toBeTruthy();
+  expect(requests.some((request) => request.path === 'leave')).toBe(true);
 });
 
 it('shows the student with the mark below and lets a voter change the vote', async () => {
@@ -126,15 +150,17 @@ it('shows the student with the mark below and lets a voter change the vote', asy
   ]);
 });
 
-it('shows the counts as they go, and the result once closed', async () => {
+it('shows how many voted, and the result only once everyone sees it', async () => {
   answers = {
     seat: () => ({
       status: 200,
-      body: { state: 'ready', seat: { ...OPEN, me: { ...OPEN.me, votes: false } } },
+      body: { state: 'ready', seat: { ...OPEN, me: { ...OPEN.me, role: 'observer' } } },
     }),
   };
   render(<PhoneAppV1 />);
   expect(await screen.findByText('2 de 4 votaram')).toBeTruthy();
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(screen.queryByRole('radio', { name: 'Aprovar' })).toBeNull();
   cleanup();
 
   answers = {
@@ -142,24 +168,41 @@ it('shows the counts as they go, and the result once closed', async () => {
       status: 200,
       body: {
         state: 'ready',
-        seat: { ...OPEN, ballot: 'closed', mine: 'reject', tally: { ...OPEN.tally!, voted: 4 } },
+        seat: { ...OPEN, mine: 'reject', voted: 4, result: { approve: 3, reject: 1 } },
       },
     }),
   };
   render(<PhoneAppV1 />);
-  expect((await screen.findByRole('status')).textContent).toBe('Aprovado2 × 1');
-  expect(screen.getByText('Seu voto: Reprovar')).toBeTruthy();
+  expect((await screen.findByRole('status')).textContent).toBe('Aprovado3 × 1');
 });
 
-it('shows the vote without buttons to who only follows', async () => {
+it('asks the director for the tie-break', async () => {
   answers = {
     seat: () => ({
       status: 200,
-      body: { state: 'ready', seat: { ...OPEN, me: { ...OPEN.me, votes: false } } },
+      body: {
+        state: 'ready',
+        seat: {
+          ...OPEN,
+          me: { ...OPEN.me, role: 'director' },
+          mine: 'approve',
+          voted: 4,
+          result: { approve: 2, reject: 2 },
+          tiebreak: 'ask',
+        },
+      },
     }),
+    vote: () => ({ status: 200, body: { state: 'ready', seat: OPEN } }),
   };
+  const user = userEvent.setup();
   render(<PhoneAppV1 />);
-
-  expect(await screen.findByText('Votação aberta')).toBeTruthy();
-  expect(screen.queryByRole('radio', { name: 'Aprovar' })).toBeNull();
+  expect((await screen.findByRole('status')).textContent).toBe('Empate2 × 2');
+  await user.click(screen.getByRole('radio', { name: 'Reprovar' }));
+  await waitFor(() =>
+    expect(requests.find((request) => request.path === 'vote')?.body).toEqual({
+      studentId: 7,
+      choice: 'reject',
+      tiebreak: true,
+    }),
+  );
 });

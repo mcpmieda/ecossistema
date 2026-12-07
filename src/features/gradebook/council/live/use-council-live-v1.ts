@@ -7,15 +7,25 @@ import {
 } from '../../../../../shared/gradebook-contracts/council/council-live-v1';
 import { commandLiveV1, followRoomV1 } from './council-live-client-v1';
 
-/** The room's code in the page's address (`?sala=`), so that a reload goes back to it: nothing is
- * kept in the browser's storage, and who is in the room stays in the room. */
-const CODE_PARAM_V1 = 'sala';
+/** The room's code kept in this browser while the room lasts, so that a reload, the menu or
+ * another class always goes back to the same room: one meeting, one code. Only the code is kept;
+ * who is in the room stays in the room. */
+const CODE_KEY_V1 = 'gradebook-council-live-room';
+function keptCodeV1(): string | null {
+  try {
+    const kept = councilLiveCodeV1.safeParse(localStorage.getItem(CODE_KEY_V1));
+    return kept.success ? kept.data : null;
+  } catch {
+    return null;
+  }
+}
 function keepCodeV1(code: string | null) {
-  const url = new URL(location.href);
-  if (url.searchParams.get(CODE_PARAM_V1) === code) return;
-  if (code) url.searchParams.set(CODE_PARAM_V1, code);
-  else url.searchParams.delete(CODE_PARAM_V1);
-  history.replaceState(history.state, '', url);
+  try {
+    if (code) localStorage.setItem(CODE_KEY_V1, code);
+    else localStorage.removeItem(CODE_KEY_V1);
+  } catch {
+    // Storage refused: a reload asks for a new room.
+  }
 }
 type CommandOfV1 = CouncilLiveCommandV1 extends infer C
   ? C extends { code: string }
@@ -40,6 +50,14 @@ export function useCouncilLiveV1() {
     setRoom(null);
     setShowingCode(false);
   }, []);
+  // A view older than the one on screen (an answer a later broadcast overtook) is dropped.
+  const show = useCallback(
+    (next: CouncilLiveRoomV1) =>
+      setRoom((current) =>
+        current?.code === next.code && current.revision > next.revision ? current : next,
+      ),
+    [],
+  );
   const take = useCallback(
     (result: Awaited<ReturnType<typeof commandLiveV1>>) => {
       if (result.state === 'ready') {
@@ -47,7 +65,7 @@ export function useCouncilLiveV1() {
         if (result.room.phase === 'ended') forget();
         else {
           keepCodeV1(result.room.code);
-          setRoom(result.room);
+          show(result.room);
         }
         return result.room;
       }
@@ -56,23 +74,24 @@ export function useCouncilLiveV1() {
       else setFailure(result.state);
       return null;
     },
-    [forget],
+    [forget, show],
   );
 
-  // A reload goes back to the room left open in this tab.
+  // Coming back to the Conselho goes back to the room left open.
   useEffect(() => {
-    const kept = councilLiveCodeV1.safeParse(
-      new URLSearchParams(location.search).get(CODE_PARAM_V1),
-    );
-    if (kept.success) void commandLiveV1({ operation: 'state', code: kept.data }).then(take);
-    else keepCodeV1(null);
+    const kept = keptCodeV1();
+    // Another person's room (a shared computer) is simply not this one's.
+    if (kept)
+      void commandLiveV1({ operation: 'state', code: kept }).then((result) =>
+        result.state === 'not-authorized' ? keepCodeV1(null) : take(result),
+      );
   }, [take]);
 
   useEffect(() => {
     if (!code) return;
     const line = followRoomV1(code, {
       room: (next) => {
-        if (next.code === codeRef.current) setRoom(next);
+        if (next.code === codeRef.current) show(next);
       },
       ended: forget,
       connected: setConnected,
@@ -80,7 +99,7 @@ export function useCouncilLiveV1() {
         commandLiveV1({ operation: 'state', code }).then((result) => take(result) !== null),
     });
     return line.close;
-  }, [code, forget, take]);
+  }, [code, forget, take, show]);
 
   const run = useCallback(
     async (command: CouncilLiveCommandV1) => {
@@ -107,7 +126,14 @@ export function useCouncilLiveV1() {
     connected,
     showingCode,
     setShowingCode,
-    open: () => run({ operation: 'open' }),
+    // A room still open in this browser (another tab, a page that lost it) is taken again
+    // instead of a second code.
+    open: async () => {
+      const kept = keptCodeV1();
+      const again = kept ? await commandLiveV1({ operation: 'state', code: kept }) : null;
+      if (again?.state === 'ready' && again.room.phase !== 'ended') return take(again);
+      return run({ operation: 'open' });
+    },
     send,
   };
 }

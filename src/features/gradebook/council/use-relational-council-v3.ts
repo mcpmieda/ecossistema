@@ -460,7 +460,7 @@ export function useRelationalCouncilV3() {
   }
 
   /** Records a student's votes, of the class on screen or of the one given (the Conselho ao vivo
-   * closing a vote after another class was chosen). A click while a count is being saved is not
+   * recording the phones' votes after another class was chosen). A click while a count is being saved is not
    * lost: the screen shows it at once and it is saved after the ones before it. */
   function vote(
     studentId: number,

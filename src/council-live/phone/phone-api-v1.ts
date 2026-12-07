@@ -2,6 +2,7 @@ import { connectLiveV1 } from '../live-line-v1';
 import type {
   CouncilLiveChoiceV1,
   CouncilLiveFailureV1,
+  CouncilLiveRoleV1,
   CouncilLiveSeatV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 
@@ -19,7 +20,8 @@ const FAILURES_V1: ReadonlySet<string> = new Set<CouncilLiveFailureV1>([
   'unavailable',
 ]);
 const PHASES_V1: ReadonlySet<unknown> = new Set(['lobby', 'running', 'ended']);
-const BALLOTS_V1: ReadonlySet<unknown> = new Set(['idle', 'open', 'closed']);
+const BALLOTS_V1: ReadonlySet<unknown> = new Set(['idle', 'open']);
+const ROLES_V1: ReadonlySet<unknown> = new Set(['teacher', 'director', 'observer']);
 
 type LooseV1 = Record<string, unknown> | undefined;
 // shortcut: checks the seat's shape, not every field (the server builds it from the contract with
@@ -31,10 +33,12 @@ export function isSeatV1(value: unknown): value is CouncilLiveSeatV1 {
   return (
     typeof seat === 'object' &&
     seat !== null &&
+    typeof seat.code === 'string' &&
+    typeof seat.revision === 'number' &&
     PHASES_V1.has(seat.phase) &&
     BALLOTS_V1.has(seat.ballot) &&
     typeof me?.name === 'string' &&
-    typeof me.votes === 'boolean' &&
+    ROLES_V1.has(me.role) &&
     (seat.card === null || typeof seat.card === 'object')
   );
 }
@@ -49,6 +53,10 @@ function readAnswerV1(data: unknown): PhoneResultV1 {
     : { state: 'unavailable' };
 }
 
+/** A request that hangs (a phone between networks) gives up instead of waiting for minutes: the
+ * caller tries again, and a vote sent again counts once. */
+const TIMEOUT_MS_V1 = 6_000;
+
 async function request(path: string, body?: unknown): Promise<PhoneResultV1> {
   let response: Response;
   try {
@@ -56,6 +64,7 @@ async function request(path: string, body?: unknown): Promise<PhoneResultV1> {
       method: body === undefined ? 'GET' : 'POST',
       credentials: 'same-origin',
       cache: 'no-store',
+      signal: AbortSignal.timeout(TIMEOUT_MS_V1),
       ...(body === undefined
         ? {}
         : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
@@ -67,10 +76,10 @@ async function request(path: string, body?: unknown): Promise<PhoneResultV1> {
 }
 
 export const fetchSeatV1 = () => request('seat');
-export const joinV1 = (code: string, name: string, votes: boolean) =>
-  request('join', { code, name, votes });
-export const voteV1 = (studentId: number, choice: CouncilLiveChoiceV1) =>
-  request('vote', { studentId, choice });
+export const joinV1 = (code: string, name: string, role: CouncilLiveRoleV1) =>
+  request('join', { code, name, role });
+export const voteV1 = (studentId: number, choice: CouncilLiveChoiceV1, tiebreak: boolean) =>
+  request('vote', tiebreak ? { studentId, choice, tiebreak } : { studentId, choice });
 export const leaveV1 = () => request('leave', {});
 
 /** The seat's live line (see `connectLiveV1`). */

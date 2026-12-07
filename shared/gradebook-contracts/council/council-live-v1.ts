@@ -10,10 +10,10 @@ export { COUNCIL_LIVE_ALPHABET_V1, COUNCIL_LIVE_LIMITS_V1 } from './council-live
 /*
  * The Conselho ao vivo (BN-DEC-062): a room for one sitting of the Conselho. The coordinator
  * (signed in to the Centro) shows a code; teachers join from their phones without an account,
- * say who they are and whether they vote, follow the student on the coordinator's screen and
- * vote. A vote stays in the room; when the coordinator closes it, the counts go to the Conselho's
- * own `vote` (relational-council-v3), as they always did. Nothing of a teacher is kept after the
- * room ends.
+ * say who they are (teacher, director or only following), follow the student on the
+ * coordinator's screen and vote. A vote stays in the room; its counts go to the Conselho's own
+ * `vote` (relational-council-v3) as they change. Nothing of a teacher is kept after the room
+ * ends.
  */
 
 export const councilLiveCodeV1 = z.string().trim().toUpperCase().refine(isCouncilLiveCodeV1);
@@ -65,38 +65,45 @@ export type CouncilLiveCardV1 = z.infer<typeof councilLiveCardSchemaV1>;
 
 export const councilLiveChoiceV1 = z.enum(['approve', 'reject']);
 export type CouncilLiveChoiceV1 = z.infer<typeof councilLiveChoiceV1>;
+/** Who a person is in the meeting, said at the door: teachers and the director vote, the director
+ * breaks a tie, and who only follows does not vote. */
+export const councilLiveRoleV1 = z.enum(['teacher', 'director', 'observer']);
+export type CouncilLiveRoleV1 = z.infer<typeof councilLiveRoleV1>;
 
 /** lobby: people join; running: the meeting goes on (whoever arrives late joins as well); ended. */
 const phase = z.enum(['lobby', 'running', 'ended']);
-/** The vote on the student shown: not opened yet, open, or closed with its result. */
-const ballot = z.enum(['idle', 'open', 'closed']);
+/** The vote on the student shown: open while the Conselho can decide on that student. */
+const ballot = z.enum(['idle', 'open']);
+const votes = z.object({ approve: z.number().int().min(0), reject: z.number().int().min(0) });
 
 const participant = z
   .object({
     id: participantId,
     name: label(COUNCIL_LIVE_LIMITS_V1.name),
-    /** Votes on the class on screen (what the teacher said at the door, as the coordinator may
-     * change it for each class). */
-    votes: z.boolean(),
+    role: councilLiveRoleV1,
     online: z.boolean(),
     /** Has voted on the student shown (never what). */
     voted: z.boolean(),
   })
   .strict();
 export type CouncilLiveParticipantV1 = z.infer<typeof participant>;
-/** The counts on the student shown, the ones counted by hand included: as they go while the
- * ballot is open (everyone sees them live), the result once it is closed. */
-const tally = z.object({
-  approve: z.number().int().min(0),
-  reject: z.number().int().min(0),
+/** The counts on the student shown as they go: the phones', the ones counted by hand and the
+ * director's tie-break added up; `hand` is what of them was counted by hand. */
+const tally = votes.extend({
   voted: z.number().int().min(0),
   voters: z.number().int().min(0),
+  hand: votes,
+  /** The phones see the result: everyone voted, or the coordinator showed it. */
+  revealed: z.boolean(),
 });
 
 /** The coordinator's view of the room. */
+const revision = z.number().int().min(0);
 export const councilLiveRoomSchemaV1 = z
   .object({
     code: councilLiveCodeV1,
+    /** Grows with each change: a view older than the one on screen is dropped. */
+    revision,
     phase,
     participants: z.array(participant).max(COUNCIL_LIVE_LIMITS_V1.participants),
     card: councilLiveCardSchemaV1.nullable(),
@@ -106,27 +113,36 @@ export const councilLiveRoomSchemaV1 = z
   .strict();
 export type CouncilLiveRoomV1 = z.infer<typeof councilLiveRoomSchemaV1>;
 
-/** A phone's view: itself, the student shown, its own vote and, once the ballot opens, the counts. */
+/** A phone's view: its room, itself, the student shown, its own vote, how many voted and, once
+ * everyone voted (or the coordinator shows it), the counts. */
 export const councilLiveSeatSchemaV1 = z
   .object({
+    code: councilLiveCodeV1,
+    revision,
     phase,
     me: z
       .object({
         name: label(COUNCIL_LIVE_LIMITS_V1.name),
-        votes: z.boolean(),
+        role: councilLiveRoleV1,
       })
       .strict(),
     card: councilLiveCardSchemaV1.nullable(),
     ballot,
     mine: councilLiveChoiceV1.nullable(),
-    tally: tally.nullable(),
+    voted: z.number().int().min(0),
+    voters: z.number().int().min(0),
+    result: votes.nullable(),
+    /** Even votes with a director in the room: the tie-break asked of a director (`ask`), awaited by
+     * the others (`wait`), or the director's. */
+    tiebreak: z.union([z.literal('ask'), z.literal('wait'), councilLiveChoiceV1]).nullable(),
   })
   .strict();
 export type CouncilLiveSeatV1 = z.infer<typeof councilLiveSeatSchemaV1>;
 
+const handVotes = z.object({ approve: voteCount, reject: voteCount }).strict();
 /** The coordinator's commands (signed in, with Desempenho). */
 export const councilLiveCommandSchemaV1 = z.discriminatedUnion('operation', [
-  // A new room; a reload of the page goes back to its own with `state` (the code in `?sala=`).
+  // A new room; a reload of the page goes back to its own with `state`.
   z.object({ operation: z.literal('open') }).strict(),
   z.object({ operation: z.literal('state'), code: councilLiveCodeV1 }).strict(),
   z.object({ operation: z.literal('start'), code: councilLiveCodeV1 }).strict(),
@@ -135,39 +151,41 @@ export const councilLiveCommandSchemaV1 = z.discriminatedUnion('operation', [
       operation: z.literal('show'),
       code: councilLiveCodeV1,
       card: councilLiveCardSchemaV1,
+      /** The Conselho can decide on this student now: the vote is open. */
+      votable: z.boolean(),
+      /** The Conselho's counts for the student now: what of them the phones did not give was
+       * counted by hand. */
+      counted: handVotes,
     })
     .strict(),
+  /** The coordinator's own count (someone without a phone) on the student shown. */
+  z.object({ operation: z.literal('hand'), code: councilLiveCodeV1, hand: handVotes }).strict(),
+  /** The phones see the result before everyone voted (someone does not vote). */
+  z.object({ operation: z.literal('reveal'), code: councilLiveCodeV1 }).strict(),
+  /** The Conselho cleared these votes (a student's, or the whole class's): the room forgets them. */
   z
     .object({
-      operation: z.literal('ballot-open'),
+      operation: z.literal('clear'),
       code: councilLiveCodeV1,
-      /** The Conselho's counts for the student now: the phones' votes are added to what of them
-       * was counted by hand. */
-      counted: z.object({ approve: voteCount, reject: voteCount }).strict(),
+      classId: id,
+      studentId: id.optional(),
     })
     .strict(),
-  z.object({ operation: z.literal('ballot-close'), code: councilLiveCodeV1 }).strict(),
   z.object({ operation: z.literal('remove'), code: councilLiveCodeV1, participantId }).strict(),
-  z
-    .object({
-      operation: z.literal('voter'),
-      code: councilLiveCodeV1,
-      participantId,
-      votes: z.boolean(),
-    })
-    .strict(),
   z.object({ operation: z.literal('end'), code: councilLiveCodeV1 }).strict(),
 ]);
 export type CouncilLiveCommandV1 = z.infer<typeof councilLiveCommandSchemaV1>;
 
 /** A phone's requests, without an account. */
 export const councilLiveJoinSchemaV1 = z
-  .object({ code: councilLiveCodeV1, name: councilLiveNameV1, votes: z.boolean() })
+  .object({ code: councilLiveCodeV1, name: councilLiveNameV1, role: councilLiveRoleV1 })
   .strict();
 export const councilLiveVoteSchemaV1 = z
   .object({
     studentId: id,
     choice: councilLiveChoiceV1,
+    /** The director's vote to break a tie, beside the director's own. */
+    tiebreak: z.literal(true).optional(),
   })
   .strict();
 

@@ -201,19 +201,15 @@ p {
   text-transform: uppercase;
 }
 
-/* Vote or only follow: two big tiles. */
+/* Teacher, director or only following: three big tiles. */
 .phone-choice {
   display: grid;
   min-width: 0;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
   margin: 0;
   padding: 0;
   border: 0;
-}
-
-.phone-choice > legend {
-  margin-bottom: 0.45rem;
 }
 
 .phone-tile {
@@ -223,7 +219,7 @@ p {
   justify-items: center;
   gap: 0.55rem;
   min-height: 8rem;
-  padding: 1.2rem 0.6rem 1rem;
+  padding: 1.2rem 0.25rem 1rem;
   border: 2px solid var(--line);
   border-radius: 1.25rem;
   background: #fff;
@@ -238,6 +234,11 @@ p {
     color 0.25s,
     box-shadow 0.25s;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Three side by side on the narrowest phone too. */
+.phone-tile__label {
+  font-size: clamp(0.82rem, 4.2vw, 1rem);
 }
 
 .phone-tile > input,
@@ -473,7 +474,7 @@ p {
 
 /* The student: a blue band under the bar, the card over it. */
 .phone--seat {
-  padding: 0 1rem calc(16rem + env(safe-area-inset-bottom));
+  padding: 0 1rem calc(var(--ballot-room, 16rem) + 1rem);
   background: linear-gradient(var(--navy) 0 8.5rem, var(--bg) 8.5rem);
 }
 
@@ -806,6 +807,18 @@ p {
 
 .phone-vote__option[data-checked] > svg {
   animation: phone-wiggle 0.55s var(--ease-out);
+}
+
+/* With the result above, the buttons stay to change the vote, smaller. */
+.phone-vote[data-compact] > .phone-vote__option {
+  min-height: 4.25rem;
+  grid-auto-flow: column;
+  gap: 0.5rem;
+  font-size: 1.05rem;
+}
+
+.phone-vote[data-compact] .phone-vote__mine {
+  display: none;
 }
 
 .phone-vote__option[data-other] {

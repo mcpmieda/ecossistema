@@ -7,15 +7,15 @@ import {
   councilLiveVoteSchemaV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 import {
-  closeBallotV1,
+  clearV1,
   createRoomV1,
   endV1,
+  handV1,
   joinRoomV1,
-  openBallotV1,
   removeSeatV1,
+  revealV1,
   roomViewV1,
   seatViewV1,
-  setVoterV1,
   showV1,
   startV1,
   voteV1,
@@ -90,7 +90,9 @@ export class CouncilRoomHostV1 {
 
   private async ensureLoaded(): Promise<void> {
     if (this.loaded) return;
-    this.room = await this.ctx.load();
+    // A room kept in an older shape (before revisions) is taken as gone; rooms live hours.
+    const kept = await this.ctx.load();
+    this.room = typeof kept?.revision === 'number' ? kept : null;
     this.loaded = true;
   }
 
@@ -123,7 +125,7 @@ export class CouncilRoomHostV1 {
     if (path === '/vote') {
       const body = councilLiveVoteSchemaV1.safeParse(await request.json().catch(() => null));
       if (!body.success) return failed('invalid-request');
-      return this.apply(voteV1(room, seat.id, body.data.studentId, body.data.choice), (next) =>
+      return this.apply(voteV1(room, seat.id, body.data), (next) =>
         json({ state: 'ready', seat: seatViewV1(next, seat) }),
       );
     }
@@ -137,8 +139,7 @@ export class CouncilRoomHostV1 {
       .safeParse(input);
     if (!code.success) return failed('invalid-request');
     if (this.room && this.room.phase !== 'ended') return json({ state: 'taken' }, 409);
-    const room = createRoomV1(code.data.code, code.data.owner, Date.now());
-    await this.save(room);
+    const room = await this.save(createRoomV1(code.data.code, code.data.owner, Date.now()));
     await this.ctx.wakeAt(room.endsAt);
     return json({ state: 'ready', room: this.roomView(room) }, 201);
   }
@@ -154,18 +155,25 @@ export class CouncilRoomHostV1 {
       case 'start':
         return this.apply(startV1(room), ready);
       case 'show':
-        return this.apply(showV1(room, councilLiveCardSchemaV1.parse(command.card)), ready);
-      case 'ballot-open':
-        return this.apply(openBallotV1(room, command.counted), ready);
-      case 'ballot-close':
-        return this.apply(closeBallotV1(room), ready);
+        return this.apply(
+          showV1(
+            room,
+            councilLiveCardSchemaV1.parse(command.card),
+            command.votable,
+            command.counted,
+          ),
+          ready,
+        );
+      case 'hand':
+        return this.apply(handV1(room, command.hand), ready);
+      case 'reveal':
+        return this.apply(revealV1(room), ready);
+      case 'clear':
+        return this.apply(clearV1(room, command.classId, command.studentId), ready);
       case 'remove':
         return this.apply(removeSeatV1(room, command.participantId), ready);
-      case 'voter':
-        return this.apply(setVoterV1(room, command.participantId, command.votes), ready);
       case 'end': {
-        const ended = endV1(room);
-        await this.save(ended);
+        const ended = await this.save(endV1(room));
         await this.ctx.wakeAt(Date.now() + CLEAR_AFTER_V1);
         return ready(ended);
       }
@@ -245,14 +253,17 @@ export class CouncilRoomHostV1 {
     answer: (room: RoomV1) => Response,
   ): Promise<Response> {
     if (typeof change === 'string') return failed(change);
-    await this.save(change);
-    return answer(change);
+    return answer(await this.save(change));
   }
 
-  private async save(room: RoomV1): Promise<void> {
+  /** Each change kept is a new revision: a screen drops a view older than the one it shows (an
+   * answer overtaken by a later broadcast). */
+  private async save(change: RoomV1): Promise<RoomV1> {
+    const room = { ...change, revision: change.revision + 1 };
     this.room = room;
     await this.ctx.store(room);
     this.broadcast(room);
+    return room;
   }
 
   private online(room: RoomV1): Set<string> {
