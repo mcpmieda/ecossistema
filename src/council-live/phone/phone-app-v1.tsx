@@ -76,6 +76,9 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
   const seated = view.kind === 'seat';
   useEffect(() => {
     if (!seated) return;
+    // The code of the QR's link served its purpose: the seat's cookie brings this phone back while
+    // the room lasts, and a page opened again from the history, once out, asks for the code.
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     const poll = () =>
       fetchSeatV1().then((result) => {
         apply(result);

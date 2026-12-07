@@ -144,6 +144,10 @@ function ClassTallyV3({ tally }: Readonly<{ tally: RelationalCouncilTallyV3 | nu
  * place); measure the text if codes of very different widths come. */
 const LONG_CLASS_V3 = 2;
 
+/** A class whose Conselho was begun and left with students still to decide. */
+const unfinishedV3 = (tally: RelationalCouncilTallyV3 | null) =>
+  tally !== null && tally.pending > 0 && tally.approved + tally.rejected > 0;
+
 /** The classes of the Conselho, each one its own button; pressing the open one closes it and
  * the page asks for a class again. A long code takes two places and, past them, ends in an
  * ellipsis, whole on hovering it and read aloud. */
@@ -168,6 +172,7 @@ function CouncilClassesV3({
           data-selected={item.id === selectedId || undefined}
           aria-pressed={item.id === selectedId}
           data-long={item.label.length > LONG_CLASS_V3 || undefined}
+          data-unfinished={(item.id !== selectedId && unfinishedV3(item.tally)) || undefined}
           title={item.label.length > LONG_CLASS_V3 ? item.label : undefined}
           disabled={disabled}
           onClick={() => onSelect(item.id === selectedId ? null : item.id)}
@@ -962,6 +967,16 @@ function useCouncilQueueV3(workspace: RelationalCouncilWorkspaceV3 | null) {
   return { pending, decided, informed, queue: [...pending, ...decided, ...informed] };
 }
 
+/** The width of the queue's scrollbar, for the CSS to keep the students at the card's edge. */
+function trackScrollbarV3(node: HTMLDivElement | null) {
+  if (!node) return;
+  const measure = () =>
+    node.style.setProperty('--council-queue-scrollbar', `${node.offsetWidth - node.clientWidth}px`);
+  const observer = new ResizeObserver(measure);
+  observer.observe(node);
+  return () => observer.disconnect();
+}
+
 type CouncilStateV3 = ReturnType<typeof useRelationalCouncilV3>;
 type CouncilLiveStateV1 = ReturnType<typeof useCouncilLiveV1>;
 
@@ -973,7 +988,7 @@ function CouncilSideV3({
   selectedId,
   votable,
   onChoose,
-  guard,
+  toClass,
 }: Readonly<{
   state: CouncilStateV3;
   live: CouncilLiveStateV1;
@@ -981,7 +996,7 @@ function CouncilSideV3({
   selectedId: number | undefined;
   votable: number;
   onChoose: (studentId: number) => void;
-  guard: (go: () => void) => void;
+  toClass: (go: () => void) => void;
 }>) {
   const workspace = state.workspace;
   const room = live.room;
@@ -992,7 +1007,7 @@ function CouncilSideV3({
           classes={state.classes}
           selectedId={state.classId}
           disabled={state.busy.command}
-          onSelect={(id) => guard(() => void state.selectClass(id))}
+          onSelect={(id) => toClass(() => void state.selectClass(id))}
         />
       ) : null}
       {workspace ? (
@@ -1007,7 +1022,7 @@ function CouncilSideV3({
           />
           {room?.phase === 'running' ? <CouncilLivePanelV1 room={room} live={live} /> : null}
           {!room && votable ? <CouncilLiveStartV1 live={live} /> : null}
-          <div className="council-queue">
+          <div className="council-queue" ref={trackScrollbarV3}>
             <CouncilBoardV3
               pending={board.pending}
               decided={board.decided}
@@ -1133,6 +1148,12 @@ export function RelationalCouncilPageV3() {
     onVote: state.vote,
   });
   const leave = useLiveLeaveV1(room, ballot.close);
+  // Another class asks nothing: an open vote closes with its votes recorded, then the class
+  // changes; a class left unfinished blinks among the others.
+  const toClass = (go: () => void) => {
+    if (room?.ballot === 'open') void ballot.close().then((recorded) => recorded && go());
+    else go();
+  };
   const choose = (studentId: number) => {
     const to = queue.findIndex((student) => student.id === studentId);
     if (to >= 0 && to !== position)
@@ -1171,7 +1192,7 @@ export function RelationalCouncilPageV3() {
             selectedId={selected?.id}
             votable={votable.length}
             onChoose={choose}
-            guard={leave.guard}
+            toClass={toClass}
           />
         ) : null}
         <div className="council-main">

@@ -326,7 +326,7 @@ export function CouncilLiveBallotV1({
   );
 }
 
-/** Moving to another student or class with the vote open asks first (`guard`); going on closes
+/** Moving to another student with the vote open asks first (`guard`); going on closes
  * it, its votes recorded, and then moves. */
 export function useLiveLeaveV1(room: CouncilLiveRoomV1 | null, close: () => Promise<boolean>) {
   // The move waiting for the answer, and the student's name, kept while the dialog fades out.
@@ -360,7 +360,7 @@ export function useLiveLeaveV1(room: CouncilLiveRoomV1 | null, close: () => Prom
   };
 }
 
-/** Asked when the coordinator moves to another student or class with the vote open: stay, or
+/** Asked when the coordinator moves to another student with the vote open: stay, or
  * close it (its votes recorded) and go on. */
 export function CouncilLiveLeaveV1({
   isOpen,
