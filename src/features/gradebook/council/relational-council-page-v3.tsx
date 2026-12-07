@@ -1045,6 +1045,67 @@ function CouncilEmptyV3({ hasClasses }: Readonly<{ hasClasses: boolean }>) {
 
 const NO_VOTES_V3 = { approve: 0, reject: 0 };
 
+/** The student on screen: the deck, the vote on the phones and the counts. */
+function CouncilStudentV3({
+  state,
+  live,
+  workspace,
+  selected,
+  queue,
+  position,
+  votes,
+  ballot,
+  onChoose,
+}: Readonly<{
+  state: CouncilStateV3;
+  live: CouncilLiveStateV1;
+  workspace: NonNullable<CouncilStateV3['workspace']>;
+  selected: RelationalCouncilStudentV3;
+  queue: readonly RelationalCouncilStudentV3[];
+  position: number;
+  votes: { readonly approve: number; readonly reject: number };
+  ballot: ReturnType<typeof useLiveCouncilBridgeV1>;
+  onChoose: (studentId: number) => void;
+}>) {
+  const room = live.room;
+  const councilOpen = workspace.session.state === 'open';
+  return (
+    <div className="council-layout__student min-w-0">
+      <StudentDeckV3
+        queue={queue}
+        position={position}
+        year={workspace.context.year}
+        className={workspace.classGroup.name}
+        onSelect={onChoose}
+      >
+        {room?.phase === 'running' ? (
+          <CouncilLiveBallotV1
+            room={room}
+            ready={
+              councilOpen &&
+              relationalCouncilVotableV3(selected) &&
+              room.card?.studentId === selected.id
+            }
+            busy={live.busy || state.busy.command}
+            onOpen={ballot.open}
+            onClose={() => void ballot.close()}
+          />
+        ) : null}
+        {councilOpen && room?.ballot !== 'open' ? (
+          <CouncilVoteV3
+            key={selected.id}
+            student={selected}
+            votes={votes}
+            busy={state.busy.command}
+            onVote={(approve, reject) => state.vote(selected.id, approve, reject)}
+            onReason={(reason) => void state.setReason(selected.id, reason)}
+          />
+        ) : null}
+      </StudentDeckV3>
+    </div>
+  );
+}
+
 export function RelationalCouncilPageV3() {
   const state = useRelationalCouncilV3();
   const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null);
@@ -1077,7 +1138,6 @@ export function RelationalCouncilPageV3() {
     if (to >= 0 && to !== position)
       leave.guard(() => slideV3(to > position, () => setSelectedStudentId(studentId)));
   };
-  const councilOpen = workspace?.session.state === 'open';
   // The room's code on the screen: before the meeting starts, or again for someone arriving late.
   const codeOnScreen = room !== null && (room.phase === 'lobby' || live.showingCode);
   const idle = !state.busy.workspace && !state.busy.classes && !state.failure;
@@ -1124,39 +1184,17 @@ export function RelationalCouncilPageV3() {
           {!workspace && idle ? <CouncilEmptyV3 hasClasses={state.classes.length > 0} /> : null}
           {room && codeOnScreen ? <CouncilLiveCodeV1 room={room} live={live} /> : null}
           {workspace && selected && !codeOnScreen ? (
-            <div className="council-layout__student min-w-0">
-              <StudentDeckV3
-                queue={queue}
-                position={position}
-                year={workspace.context.year}
-                className={workspace.classGroup.name}
-                onSelect={choose}
-              >
-                {room?.phase === 'running' ? (
-                  <CouncilLiveBallotV1
-                    room={room}
-                    ready={
-                      councilOpen &&
-                      relationalCouncilVotableV3(selected) &&
-                      room.card?.studentId === selected.id
-                    }
-                    busy={live.busy || state.busy.command}
-                    onOpen={ballot.open}
-                    onClose={() => void ballot.close()}
-                  />
-                ) : null}
-                {councilOpen && room?.ballot !== 'open' ? (
-                  <CouncilVoteV3
-                    key={selected.id}
-                    student={selected}
-                    votes={votes}
-                    busy={state.busy.command}
-                    onVote={(approve, reject) => state.vote(selected.id, approve, reject)}
-                    onReason={(reason) => void state.setReason(selected.id, reason)}
-                  />
-                ) : null}
-              </StudentDeckV3>
-            </div>
+            <CouncilStudentV3
+              state={state}
+              live={live}
+              workspace={workspace}
+              selected={selected}
+              queue={queue}
+              position={position}
+              votes={votes}
+              ballot={ballot}
+              onChoose={choose}
+            />
           ) : null}
         </div>
       </div>
