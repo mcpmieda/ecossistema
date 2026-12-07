@@ -47,8 +47,8 @@ const frequency = z
      * Portal's calendar); null for a term not started, not marked or not known in full. */
     terms: z.array(count.nullable()).length(3),
     /** The subjects of the class's timetable, named as the components are: the absences of each
-     * month whose every lesson has its subject known (null otherwise: the timetable is known only
-     * from the day it was first read), and the year's lessons and absences once every month has. */
+     * month whose every absence has its subject by the class's current timetable (null otherwise),
+     * and the year's lessons and absences once every lesson has. */
     subjects: z
       .array(
         z

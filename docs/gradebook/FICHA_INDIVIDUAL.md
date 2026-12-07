@@ -1,6 +1,6 @@
 # Ficha individual do aluno
 
-Área **Ficha do aluno** do Banco de Notas, entre **Desempenho** e **Conselho** (BN-DEC-055, PR #1608; folha no desenho da planilha, BN-DEC-056, PR #1610; faltas por trimestre, BN-DEC-057). A secretaria escolhe a turma, filtra por situação, confere a folha e imprime uma ficha ou um lote.
+Área **Ficha do aluno** do Banco de Notas, entre **Desempenho** e **Conselho** (BN-DEC-055, PR #1608; folha no desenho da planilha, BN-DEC-056, PR #1610; faltas por trimestre, BN-DEC-057; faltas por matéria pelo horário atual, BN-DEC-058). A secretaria escolhe a turma, filtra por situação, confere a folha e imprime uma ficha ou um lote.
 
 ## Tela
 
@@ -16,7 +16,7 @@ Com o conteúdo da aba FICHA ALUNO da planilha da escola e visual próprio (BN-D
 
 O cabeçalho é uma imagem única da escola, trocada em **Configurações › Cabeçalho dos documentos** pelo administrador: só entra imagem do tamanho do timbre (2769 × 353) ou parecido, guardada como JPEG de até 2000 px de largura na tabela `admin_preferences.school_letterhead_v1` e lida em `/api/platform/school-letterhead` por quem está no Centro. A imagem tem foto e contatos da escola e não é arquivo do repositório. Sem imagem, a folha mostra o brasão e o nome da escola. A folha da prévia é a mesma que vai para o papel (`student-record-sheet-v1.tsx`); todas as medidas seguem a largura da página.
 
-A matéria de uma falta só é conhecida a partir do dia em que o horário da turma foi lido pelo Coletor (em 2026, 23/10). O mês só sai por matéria quando toda falta dele tem matéria conhecida (as matérias sempre somam o total do mês): mês anterior à leitura do horário, falta em aula que a grade não nomeia ou em dia de aula em outra turma deixam o mês só com o total. As aulas e a presença de Educação Física só saem quando toda aula do ano tem matéria conhecida.
+A matéria de uma falta é a do horário atual da turma, o último lido pelo Coletor, em todos os meses do ano, inclusive os anteriores à primeira leitura (BN-DEC-058): a Ficha não acompanha os horários que a turma teve antes. O mês só sai por matéria quando toda falta dele tem matéria conhecida (as matérias sempre somam o total do mês): falta em aula que a grade não nomeia (sábado letivo, posição livre) ou em dia de aula em outra turma deixam o mês só com o total. As aulas e a presença de Educação Física só saem quando toda aula do ano tem matéria conhecida.
 
 ## Dados
 
@@ -26,7 +26,7 @@ A matéria de uma falta só é conhecida a partir do dia em que o horário da tu
 | Nascimento e filiação 1 | linha do Relatório de alunos escolhida pela Conciliação (`gradebook.student_source_observation_v1`) |
 | Naturalidade, filiação 2, endereço | ficha de matrícula do Smecel (`attendance.student_report_profile_v2`) |
 | Frequência anual | `readStudentYearsV2`, a conta do Portal do Aluno (`portalFrequencyYearV2`), só 2026 |
-| Faltas por matéria | as mesmas marcas e dias da conta acima, com a grade da turma em vigor no dia (`attendance.schedule_version_v2`, cada versão a partir do dia em que foi lida: regra da `attendance/0020`) e o nome oficial da matéria (`officialSubjectV1`) |
+| Faltas por matéria | as mesmas marcas e dias da conta acima, com a grade atual da turma (a última versão de `attendance.schedule_version_v2`, para o ano todo: BN-DEC-058; a regra da `attendance/0020` continua valendo só no Portal) e o nome oficial da matéria (`officialSubjectV1`) |
 | Faltas por trimestre | as mesmas marcas e dias da conta do Portal, entre o primeiro e o último dia de cada trimestre nas "Datas principais" do calendário do Portal (`student_portal.setting`, valor `calendar` da escola; `readTermRangesV2`). O 2º ou o 3º trimestre sem início marcado começa no fim do anterior, como no Portal. Em branco quando o trimestre não tem fim marcado, ainda não começou ou tem mês não conhecido por inteiro. A linha Total traz as faltas do ano: falta em dia fora dos três trimestres entra só nela |
 | Dias letivos | calendário escolar marcado no ADM (`student_portal.school_calendar_v1`) |
 | Regime de avaliação | máximo de cada trimestre do núcleo simplificado e o mínimo do ano (`gradebook.ano_letivo.minimo_aprovacao`) na mesma proporção |
