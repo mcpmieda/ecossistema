@@ -8,6 +8,8 @@
   display: grid;
   flex: 0 0 auto;
   place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
   border-radius: var(--radius-2xl);
 }
 
@@ -755,12 +757,6 @@
   border-radius: var(--radius-3xl);
   padding: 0.75rem 0.9rem 0.85rem;
   box-shadow: none;
-}
-
-.performance-widget__icon {
-  width: 1.9rem;
-  height: 1.9rem;
-  border-radius: var(--radius-2xl);
 }
 
 .performance-bar--above {
