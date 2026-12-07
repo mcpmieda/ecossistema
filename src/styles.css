@@ -261,9 +261,12 @@ body {
   background: color-mix(in oklab, var(--accent) 10%, transparent);
 }
 
-/* A line of the matrix is as low as its mark, with a little air: more students on screen. */
+/* A line of the matrix is as low as its mark, with a little air: more students on screen. The
+   padding is set here: the compact tables' rule above is outside the layers, so it wins over the
+   cell's own utility class. */
 .performance-grid .performance-grid__cell {
   height: 1.75rem;
+  padding-block: 0.125rem;
   line-height: 1rem;
   vertical-align: middle;
 }
