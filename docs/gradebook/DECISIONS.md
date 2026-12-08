@@ -955,3 +955,32 @@ Ficam na árvore os documentos canônicos listados no README do Banco, os runboo
 **Substitui** a escolha do redesenho de 13/10/2026 (PR #1287): "o ano escolhido vale para a visita, sem armazenamento no navegador".
 
 **Consequências.** Sem contrato nem migration. O preview deixa de guardar o ano por conta própria, porque usa a mesma regra do Centro.
+
+## BN-DEC-064 - Conselho ao vivo: telas do celular, trimestres e o ano de frequência
+
+**Data:** 2026-12-08. **Origem:** pedidos e aprovações do responsável na conversa de 07–08/12/2026 (protótipo aprovado no celular dele; "aprovo tudo desde já").
+
+**Substitui** na BN-DEC-062 apenas as telas do celular, os perfis da entrada (eram três) e o que o cartão leva ao celular. A sala, a votação, o desempate, o sigilo e a gravação no Conselho continuam como lá.
+
+**Decisão.**
+- O celular do professor usa o visual do HeroUI e o mesmo cartão do Centro, com a pilha atrás e a mesma troca de aluno.
+- **Entrada:** "Seu nome" (sem exigir nome completo) e cinco perfis. Professor, diretor, vice-diretor e coordenador votam; quem acompanha só assiste. Só o diretor desempata.
+- **Sala de espera:** desenhada, com quem entra chegando pela porta e o primeiro nome por cima. Bonecos neutros, só cabelo curto.
+- **Cartão do aluno:** faltas, frequência e quantas notas ficaram abaixo do mínimo, vindas da Ficha e do Conselho; o celular não calcula média. As notas abaixo do mínimo ficam primeiro.
+  - Tocar num componente mostra os trimestres e, tocando num trimestre, as avaliações.
+  - Tocar na frequência mostra o ano dia a dia.
+- **Resultado:** aparece com as etiquetas de cada lado. O voto continua aberto depois dele; o diretor que desempatou corrige o próprio desempate.
+- **Reunião encerrada:** o fim lista os alunos que o celular viu decididos.
+- **Dados novos nos celulares:** os celulares passam a receber, do aluno em tela, as notas de cada trimestre e avaliação e o ano dia a dia, a mesma informação que a coordenação já projeta.
+- **Regra dos dias:** a regra que classifica um dia letivo passa a existir num lugar só (`shared/attendance-contracts/frequency-days-v1.ts`), usada pelo Portal e pelo Conselho.
+
+**Contratos alterados:**
+- `council-live-v1`: perfis `vice` e `coordinator`; `card.components[].terms` (itens `null` quando ficaram de fora por tamanho) e `card.attendance` opcionais; `seat.year`, `seat.people` e `seat.tiebreakMine`; chave dos extras por conteúdo (`councilLiveExtrasKeyV1`).
+- `relational-performance-v2`: `student-detail.detail`.
+- `student-records-v1`: `frequency.days` opcional.
+
+**Consequências.**
+- Sem migration.
+- Foto, trimestres e o ano vão uma vez por aluno a cada celular.
+- O ano de frequência só existe onde a Ficha tem frequência (2026). Começa no primeiro dia do aluno na turma; sábado letivo entra no mapa.
+- Uma aba do Conselho aberta antes desta publicação precisa ser recarregada antes da reunião: a versão antiga não reconhece os perfis novos.

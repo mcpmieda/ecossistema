@@ -2095,6 +2095,8 @@ describe('frequency V2 private PostgreSQL service', () => {
           }
         : undefined;
     };
+    // The Ficha's year also carries the days one by one, for the Conselho's phones.
+    const withDays = (value: unknown) => value && { ...(value as object), days: expect.anything() };
     // Before the migration the ADM cannot read the calendar: the sheets come without attendance.
     await expect(years([uid])).rejects.toThrow();
     expect(await sheets()).toEqual([null, null]);
@@ -2104,6 +2106,8 @@ describe('frequency V2 private PostgreSQL service', () => {
     // No calendar marked yet: the diary as it is, each student with its own days.
     const diary = await years([unknown, uid, second]);
     expect(diary.get(uid)).toEqual({
+      // The year day by day for the Conselho's phones: without a calendar, the days with lessons.
+      days: { first: '2026-01-05', days: 's' },
       lessons: 6,
       absences: 1,
       months: expect.any(Array),
@@ -2111,8 +2115,8 @@ describe('frequency V2 private PostgreSQL service', () => {
       subjects: [],
     });
     expect((await whole([uid])).schoolDays).toBeNull();
-    expect(diary.get(uid)).toEqual(await asPortal(uid));
-    expect(diary.get(second)).toEqual(await asPortal(second));
+    expect(diary.get(uid)).toEqual(withDays(await asPortal(uid)));
+    expect(diary.get(second)).toEqual(withDays(await asPortal(second)));
     expect(diary.has(unknown)).toBe(false);
     // The Ficha of the class brings each student's year, through the route's own reading.
     expect(await sheets()).toEqual([diary.get(uid), diary.get(second) ?? null]);
@@ -2121,9 +2125,20 @@ describe('frequency V2 private PostgreSQL service', () => {
       JSON.stringify([{ date: '2026-01-05', kind: 'letivo' }]),
     ]);
     const marked = await years([uid, second]);
-    expect(marked.get(uid)).toEqual(await asPortal(uid, new Set(['2026-01-05'])));
+    expect(marked.get(uid)).toEqual({
+      ...(await asPortal(uid, new Set(['2026-01-05']))),
+      days: { first: '2026-01-05', days: 's' },
+    });
     expect(marked.get(uid)?.months[0]).toBe(1);
     expect((await whole([uid])).schoolDays).toBe(1);
+    // A school day before the student's first one is not theirs: the map starts on their day.
+    await pg.query('UPDATE student_portal.school_calendar_v1 SET days_json=$1::jsonb', [
+      JSON.stringify([
+        { date: '2026-01-02', kind: 'letivo' },
+        { date: '2026-01-05', kind: 'letivo' },
+      ]),
+    ]);
+    expect((await years([uid])).get(uid)?.days).toEqual({ first: '2026-01-05', days: 's' });
     await pg.query('UPDATE student_portal.school_calendar_v1 SET days_json=$1::jsonb', [
       JSON.stringify([{ date: '2026-01-06', kind: 'letivo' }]),
     ]);
@@ -2146,8 +2161,8 @@ describe('frequency V2 private PostgreSQL service', () => {
     );
     const moved = await years([uid, second]);
     expect(moved.get(uid)).toMatchObject({ lessons: 6, absences: 1 });
-    expect(moved.get(uid)).toEqual(await asPortal(uid));
-    expect(moved.get(second)).toEqual(await asPortal(second));
+    expect(moved.get(uid)).toEqual(withDays(await asPortal(uid)));
+    expect(moved.get(second)).toEqual(withDays(await asPortal(second)));
     // The absences of each term, by the dates the Portal's calendar marks: a term with no lesson
     // has none, a term not marked is not given.
     const termly = await database.transaction((db) =>

@@ -1,3 +1,7 @@
+import {
+  COUNCIL_LIVE_EXTRAS_KEY_V1,
+  COUNCIL_LIVE_ROLES_V1,
+} from '../../../shared/gradebook-contracts/council/council-live-basics-v1';
 import { connectLiveV1 } from '../live-line-v1';
 import type {
   CouncilLiveChoiceV1,
@@ -21,7 +25,7 @@ const FAILURES_V1: ReadonlySet<string> = new Set<CouncilLiveFailureV1>([
 ]);
 const PHASES_V1: ReadonlySet<unknown> = new Set(['lobby', 'running', 'ended']);
 const BALLOTS_V1: ReadonlySet<unknown> = new Set(['idle', 'open']);
-const ROLES_V1: ReadonlySet<unknown> = new Set(['teacher', 'director', 'observer']);
+const ROLES_V1: ReadonlySet<unknown> = new Set(COUNCIL_LIVE_ROLES_V1);
 
 type LooseV1 = Record<string, unknown> | undefined;
 // shortcut: checks the seat's shape, not every field (the server builds it from the contract with
@@ -39,6 +43,7 @@ export function isSeatV1(value: unknown): value is CouncilLiveSeatV1 {
     BALLOTS_V1.has(seat.ballot) &&
     typeof me?.name === 'string' &&
     ROLES_V1.has(me.role) &&
+    Array.isArray(seat.people) &&
     (seat.card === null || typeof seat.card === 'object')
   );
 }
@@ -63,10 +68,23 @@ function timeoutV1() {
   return controller.signal;
 }
 
-async function request(path: string, body?: unknown): Promise<PhoneResultV1> {
+/** The phone's own requests, always to this page's server. */
+const PATHS_V1 = {
+  seat: '/api/council-live/seat',
+  join: '/api/council-live/join',
+  vote: '/api/council-live/vote',
+} as const;
+
+async function request(
+  action: keyof typeof PATHS_V1,
+  body?: unknown,
+  known = '',
+): Promise<PhoneResultV1> {
+  const url = new URL(PATHS_V1[action], location.origin);
+  if (COUNCIL_LIVE_EXTRAS_KEY_V1.test(known)) url.searchParams.set('known', known);
   let response: Response;
   try {
-    response = await fetch(`/api/council-live/${path}`, {
+    response = await fetch(url, {
       method: body === undefined ? 'GET' : 'POST',
       credentials: 'same-origin',
       cache: 'no-store',
@@ -81,7 +99,9 @@ async function request(path: string, body?: unknown): Promise<PhoneResultV1> {
   return readAnswerV1(await response.json().catch(() => null));
 }
 
-export const fetchSeatV1 = () => request('seat');
+/** The seat; `known` is the key of the extras this phone has (its photo, trimesters and year),
+ * which the room does not send again. */
+export const fetchSeatV1 = (known = '') => request('seat', undefined, known);
 export const joinV1 = (code: string, name: string, role: CouncilLiveRoleV1) =>
   request('join', { code, name, role });
 export const voteV1 = (
@@ -94,7 +114,24 @@ export const voteV1 = (
     'vote',
     tiebreak ? { classId, studentId, choice, tiebreak } : { classId, studentId, choice },
   );
-export const leaveV1 = () => request('leave', {});
+/** True once the room no longer holds this phone's seat (it left, or the seat or room is gone);
+ * false when it may still hold it (no network, no service): the seat is left again before the next
+ * entry. */
+export async function leaveV1(): Promise<boolean> {
+  try {
+    const response = await fetch('/api/council-live/leave', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal: timeoutV1(),
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    return response.ok || [401, 404, 410].includes(response.status);
+  } catch {
+    return false;
+  }
+}
 
 /** The seat's live line (see `connectLiveV1`). */
 export function connectSeatV1(on: {

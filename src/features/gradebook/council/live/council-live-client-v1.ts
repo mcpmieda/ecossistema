@@ -11,7 +11,15 @@ import {
 import type { RelationalCouncilStudentV3 } from '../../../../../shared/gradebook-contracts/council/relational-council-v3';
 import { connectLiveV1 } from '../../../../council-live/live-line-v1';
 import { requestStudentRecordsV1 } from '../../records/use-student-records-v1';
-import { FAILED_RESULTS_V3, finalGradeV3, reportMarkV3 } from '../council-marks-v3';
+import type { PerformanceResponseV2 } from '../../../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import { requestRelationalPerformanceV2 } from '../../performance/relational-performance-client-v2';
+import {
+  FAILED_RESULTS_V3,
+  finalGradeV3,
+  reportMarkV3,
+  reportNumberV3,
+  type CouncilComponentV3,
+} from '../council-marks-v3';
 
 export type LiveResultV1 =
   | { readonly state: 'ready'; readonly room: CouncilLiveRoomV1 }
@@ -90,7 +98,10 @@ export function qrPathV1(link: string): { size: number; path: string } {
 }
 
 /** What the Ficha adds to a card: the student's number and the year's attendance. */
-export type LiveRecordV1 = Pick<CouncilLiveCardV1, 'number' | 'presence' | 'absences'>;
+export type LiveRecordV1 = Pick<
+  CouncilLiveCardV1,
+  'number' | 'presence' | 'absences' | 'attendance'
+>;
 const PERCENT_V1 = new Intl.NumberFormat('pt-BR', {
   style: 'percent',
   minimumFractionDigits: 1,
@@ -114,11 +125,88 @@ export async function readClassRecordsV1(
         : null;
       return [
         student.id,
-        { number: student.number, presence, absences: frequency?.absences ?? null },
+        {
+          number: student.number,
+          presence,
+          absences: frequency?.absences ?? null,
+          attendance: frequency?.days ?? null,
+        },
       ];
     }),
   );
 }
+
+type TermDetailsV1 = NonNullable<
+  Extract<PerformanceResponseV2, { operation: 'student-detail' }>['trajectory'][number]['detail']
+>;
+/** Each component's three trimesters in full (the Desempenho's reading of one student), by offer;
+ * empty when it cannot be read (the phones then show the final marks only). */
+export async function readStudentDetailV1(
+  year: number,
+  classId: number,
+  studentId: number,
+): Promise<ReadonlyMap<number, TermDetailsV1>> {
+  const response = await requestRelationalPerformanceV2({
+    transportVersion: 2,
+    year,
+    classId,
+    period: 'annual',
+    mode: 'regular',
+    operation: 'student-detail',
+    studentId,
+    detail: true,
+  }).catch(() => null);
+  if (response?.state !== 'ready' || response.operation !== 'student-detail') return new Map();
+  return new Map(
+    response.trajectory.flatMap((value) => (value.detail ? [[value.offerId, value.detail]] : [])),
+  );
+}
+
+/** A trimester's recovery as the report card writes it; none where it does not apply. */
+function recoveryOfV1(grade: CouncilComponentV3['termRecoveries'][number]) {
+  if (grade.state === 'not-applicable') return null;
+  if (grade.state === 'recovery-pending') return 'Pendente';
+  return reportMarkV3(grade) || null;
+}
+/** An assessment's name as the room takes it: no `<` or `>`, cut with "…" past 40 characters. */
+function itemLabelV1(text: string) {
+  const plain = text
+    .replace(/[\0<>]/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim();
+  if (plain.length <= 40) return plain || 'Avaliação';
+  const cut = plain.slice(0, 39);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > 20 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+function itemValueV1(item: TermDetailsV1[number]['instruments'][number]) {
+  if (item.notDone) return 'Não fez';
+  return item.valueMilli === null ? null : reportNumberV3(item.valueMilli);
+}
+/** The three trimesters of a component, with the assessments of each. */
+function termsOfV1(component: CouncilComponentV3, detail: TermDetailsV1 | undefined) {
+  if (!detail) return undefined;
+  return detail.map((term, index) => {
+    const grade = component.terms[index]!;
+    return {
+      mark: reportMarkV3(grade) || null,
+      max: reportNumberV3(term.regular.maximumMilli),
+      rec: recoveryOfV1(component.termRecoveries[index]!),
+      low: grade.level === 'below',
+      // As the Desempenho shows them: the parallel test only where it applies.
+      items: term.instruments
+        .filter((item) => item.slot !== 3 || term.showParallel === true)
+        .slice(0, 16)
+        .map((item) => ({
+          label: itemLabelV1(item.label),
+          max: item.maximumMilli === null ? null : reportNumberV3(item.maximumMilli),
+          value: itemValueV1(item),
+        })),
+    };
+  });
+}
+/** What the room takes in one command; the photo has its own limit inside it. */
+const CARD_BYTES_V1 = 80_000;
 
 /** The card the phones see of a student. */
 export function liveCardV1(input: {
@@ -129,9 +217,10 @@ export function liveCardV1(input: {
   readonly situation: string;
   readonly record: LiveRecordV1 | undefined;
   readonly photo: string | null;
+  readonly detail?: ReadonlyMap<number, TermDetailsV1>;
 }): CouncilLiveCardV1 {
   const { student } = input;
-  return {
+  const card: CouncilLiveCardV1 = {
     studentId: student.id,
     classId: input.classId,
     year: input.year,
@@ -144,9 +233,20 @@ export function liveCardV1(input: {
       subject: component.subject.slice(0, 80),
       mark: reportMarkV3(finalGradeV3(component)).slice(0, 12),
       below: FAILED_RESULTS_V3.has(component.result),
+      terms: termsOfV1(component, input.detail?.get(component.offerId)),
     })),
     presence: input.record?.presence ?? null,
     absences: input.record?.absences ?? null,
+    attendance: input.record?.attendance ?? null,
+  };
+  // A card too heavy for the room goes without the assessments (the trimesters stay).
+  if (JSON.stringify(card).length <= CARD_BYTES_V1) return card;
+  return {
+    ...card,
+    components: card.components.map((component) => ({
+      ...component,
+      terms: component.terms?.map((term) => ({ ...term, items: null })),
+    })),
   };
 }
 

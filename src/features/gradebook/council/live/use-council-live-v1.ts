@@ -106,8 +106,9 @@ export function useCouncilLiveV1() {
     connected,
     showingCode,
     setShowingCode,
-    // The account's room still open is given again instead of a second code.
-    open: () => run({ operation: 'open' }),
+    // The account's room still open is given again instead of a second code; a new one shows the
+    // year the Conselho is looking at.
+    open: (year: number | null) => run(year ? { operation: 'open', year } : { operation: 'open' }),
     send,
   };
 }

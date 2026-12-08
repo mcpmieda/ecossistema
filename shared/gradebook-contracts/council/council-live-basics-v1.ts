@@ -17,9 +17,40 @@ export const COUNCIL_LIVE_LIMITS_V1 = Object.freeze({
   hours: 8,
 });
 
+/** Who is in a room: who votes (everyone but who only follows) and the director, who also breaks a
+ * tie. */
+export const COUNCIL_LIVE_ROLES_V1 = [
+  'teacher',
+  'director',
+  'vice',
+  'coordinator',
+  'observer',
+] as const;
+
 const CODE_V1 = new RegExp(`^[${COUNCIL_LIVE_ALPHABET_V1}]{6}$`, 'u');
 /** Whether a trimmed, upper-cased text is a room's code. */
 export const isCouncilLiveCodeV1 = (value: string) => CODE_V1.test(value);
 /** Whether a trimmed text is a teacher's name. */
 export const isCouncilLiveNameV1 = (value: string) =>
   value.length >= 2 && value.length <= COUNCIL_LIVE_LIMITS_V1.name && !/[\0<>]/u.test(value);
+
+/** Which extras a card carries (its photo, each trimester, the year day by day) for the student
+ * shown, so the room sends them once to each phone: the phone says which it has. */
+export function councilLiveExtrasKeyV1(
+  card: {
+    readonly classId: number;
+    readonly studentId: number;
+    readonly photo: string | null;
+    readonly attendance?: unknown;
+    readonly components: readonly { readonly terms?: unknown }[];
+  } | null,
+): string {
+  if (!card) return '';
+  const text = `${card.photo ?? ''}|${JSON.stringify(card.attendance ?? null)}|${JSON.stringify(card.components.map((item) => item.terms ?? null))}`;
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index++)
+    hash = Math.imul(hash ^ (text.codePointAt(index) ?? 0), 0x01000193);
+  return `${card.classId}:${card.studentId}:${(hash >>> 0).toString(36)}`;
+}
+/** A key as the phone sends it back. */
+export const COUNCIL_LIVE_EXTRAS_KEY_V1 = /^\d{1,10}:\d{1,10}:[0-9a-z]{1,7}$/u;

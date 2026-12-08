@@ -306,7 +306,10 @@ async function readGroupedFactsV2(
   // The V6 label budget is the import limit. Do not truncate a compound description into a
   // participation alias: oversized labels keep their original source and use a generic label.
   const factsQuery = parameters();
-  const description = factsDescriptionV2(factsQuery, specificOffer, options);
+  // One student in full (the Conselho's phones) names its assessments as one cell does.
+  const named =
+    specificOffer || (request.operation === 'student-detail' && request.detail === true);
+  const description = factsDescriptionV2(factsQuery, named, options);
   // One query for the entire bounded scope. A detail restricts SQL, not just its response.
   const factsYear = factsQuery.param(request.year);
   const factsClass = factsQuery.param(request.classId);
@@ -502,6 +505,7 @@ export async function readRelationalPerformanceV2(
           performanceCellV2(value, 2, 'regular'),
           performanceCellV2(value, 3, 'regular'),
         ],
+        ...(request.detail === true ? { detail: cellDetailTermsV2(value, false) } : {}),
       })),
     };
   }

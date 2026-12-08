@@ -5,6 +5,7 @@ import {
   type CouncilLiveRoleV1,
   type CouncilLiveRoomV1,
   type CouncilLiveSeatV1,
+  councilLiveFirstNameV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 
 /*
@@ -33,6 +34,8 @@ export type RoomV1 = {
   /** Who opened it (the Centro's account): only that person commands it. */
   readonly owner: string;
   readonly endsAt: number;
+  /** The year the coordinator opened it in (null in rooms kept from before it was recorded). */
+  readonly year?: number | null;
   readonly phase: 'lobby' | 'running' | 'ended';
   readonly seats: readonly SeatV1[];
   readonly card: CouncilLiveCardV1 | null;
@@ -54,11 +57,17 @@ const atMostV1 = (value: number) => Math.min(99, Math.max(0, value));
 export type RoomFailureV1 = 'invalid-request' | 'not-found' | 'full' | 'ended';
 type ChangeV1 = RoomV1 | RoomFailureV1;
 
-export function createRoomV1(code: string, owner: string, now: number): RoomV1 {
+export function createRoomV1(
+  code: string,
+  owner: string,
+  now: number,
+  year: number | null = null,
+): RoomV1 {
   return {
     code,
     owner,
     endsAt: now + COUNCIL_LIVE_LIMITS_V1.hours * 3_600_000,
+    year,
     phase: 'lobby',
     seats: [],
     card: null,
@@ -310,7 +319,23 @@ export function endV1(room: RoomV1): RoomV1 {
   };
 }
 
-/** The coordinator's view; `online` is who the room hears now (a socket, or a recent request). */
+/** The student's card without what weighs (its photo, each trimester, the year day by day): for
+ * who has it already (or never shows it). */
+export function withoutExtrasV1<T extends { readonly card: CouncilLiveCardV1 | null }>(view: T): T {
+  const card = view.card;
+  if (!card) return view;
+  return {
+    ...view,
+    card: {
+      ...card,
+      photo: null,
+      attendance: undefined,
+      components: card.components.map(({ terms: _terms, ...component }) => component),
+    },
+  };
+}
+/** The coordinator's view; `online` is who the room hears now (a socket, or a recent request).
+ * Without the photo: the coordinator's screen has it already. */
 export function roomViewV1(room: RoomV1, online: ReadonlySet<string>): CouncilLiveRoomV1 {
   const counts = countsV1(room);
   return {
@@ -324,7 +349,7 @@ export function roomViewV1(room: RoomV1, online: ReadonlySet<string>): CouncilLi
       online: online.has(seat.id),
       voted: room.votes.choices[seat.id] !== undefined,
     })),
-    card: room.card,
+    card: room.card && withoutExtrasV1({ card: room.card }).card,
     ballot: room.ballot,
     tally: {
       approve: counts.approve,
@@ -359,7 +384,15 @@ export function seatViewV1(room: RoomV1, seat: SeatV1): CouncilLiveSeatV1 {
     mine: inside ? (room.votes.choices[seat.id] ?? null) : null,
     voted: counts.voted,
     voters: counts.voters,
+    year: room.year ?? null,
+    people: room.seats.map((item) => ({
+      name: councilLiveFirstNameV1(item.name),
+      role: item.role,
+      me: item.id === seat.id,
+    })),
     result: shown ? { approve: counts.approve, reject: counts.reject } : null,
     tiebreak,
+    tiebreakMine:
+      tiebreak !== null && tiebreak === counts.tiebreak && room.votes.tiebreak?.by === seat.id,
   };
 }

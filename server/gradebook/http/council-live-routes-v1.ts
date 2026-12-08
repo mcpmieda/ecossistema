@@ -16,6 +16,7 @@ import {
   councilLiveJoinSchemaV1,
   councilLiveVoteSchemaV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
+import { COUNCIL_LIVE_EXTRAS_KEY_V1 } from '../../../shared/gradebook-contracts/council/council-live-basics-v1';
 
 /*
  * The Conselho ao vivo's doors (BN-DEC-062). The coordinator's, signed in with Desempenho, drive
@@ -118,7 +119,11 @@ async function serveCoordinatorV1(request: Request, env: RuntimeEnv, path: strin
         post(command.data, owner),
       ),
     );
-  return accountRoomV1(env, session.oid, operation === 'open');
+  return accountRoomV1(
+    env,
+    session.oid,
+    command.data.operation === 'open' ? (command.data.year ?? null) : undefined,
+  );
 }
 
 /**
@@ -126,7 +131,12 @@ async function serveCoordinatorV1(request: Request, env: RuntimeEnv, path: strin
  * reload, the menu, another computer) finds it (`mine`), and opening while it lasts gives the same
  * room instead of a second code.
  */
-async function accountRoomV1(env: RuntimeEnv, oid: string, open: boolean): Promise<Response> {
+/** `year`: the year to open a new room in; `undefined` only looks for the room already open. */
+async function accountRoomV1(
+  env: RuntimeEnv,
+  oid: string,
+  year: number | null | undefined,
+): Promise<Response> {
   const owner = { 'x-council-owner': oid };
   const account = roomOfV1(env, `owner:${oid}`);
   const kept = (await (await account.fetch('https://room/pointer')).json()) as {
@@ -142,13 +152,13 @@ async function accountRoomV1(env: RuntimeEnv, oid: string, open: boolean): Promi
     } | null;
     if (current.status === 200 && body?.room?.phase !== 'ended') return noStoreJsonV1(body);
   }
-  if (!open) return noStoreJsonV1({ state: 'not-found' }, 404);
+  if (year === undefined) return noStoreJsonV1({ state: 'not-found' }, 404);
   // A new room under a code no room in use has; a few draws are always enough.
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = randomCodeV1();
     const created = await roomOfV1(env, code).fetch(
       'https://room/create',
-      post({ code, owner: oid }),
+      post({ code, owner: oid, year }),
     );
     if (created.status === 409) continue;
     if (created.status === 201) await account.fetch('https://room/pointer', post({ code }));
@@ -204,8 +214,12 @@ async function askSeatRoomV1(
   action: string,
   headers: Record<string, string>,
 ): Promise<Response> {
-  if (action === 'seat' && request.method === 'GET')
-    return room.fetch('https://room/seat', { headers });
+  if (action === 'seat' && request.method === 'GET') {
+    // Which extras the phone has (their key), so the room does not send them again.
+    const known = new URL(request.url).searchParams.get('known') ?? '';
+    const query = COUNCIL_LIVE_EXTRAS_KEY_V1.test(known) ? `?known=${known}` : '';
+    return room.fetch(`https://room/seat${query}`, { headers });
+  }
   if (action === 'leave' && request.method === 'POST')
     return room.fetch('https://room/leave', post({}, headers));
   if (action !== 'vote' || request.method !== 'POST') throw new HttpError(404, 'Not found');
@@ -228,7 +242,8 @@ async function servePhoneV1(request: Request, env: RuntimeEnv, action: string) {
       headers: { ...headers, Upgrade: 'websocket' },
     });
   const answer = await askSeatRoomV1(room, request, action, headers);
-  // A seat the room no longer knows (removed, or the room is gone): the phone starts again.
-  const gone = answer.status === 401 || answer.status === 404 || action === 'leave';
+  // A seat the room no longer knows (removed, or the room is gone), or one it let go: the phone
+  // starts again. A leave the room did not answer keeps the seat, so the phone leaves again.
+  const gone = answer.status === 401 || answer.status === 404 || (action === 'leave' && answer.ok);
   return relayV1(answer, gone ? { 'Set-Cookie': clearSeatV1 } : {});
 }

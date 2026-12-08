@@ -14,8 +14,11 @@ const LOBBY: CouncilLiveSeatV1 = {
   mine: null,
   voted: 0,
   voters: 0,
+  year: 2026,
+  people: [{ name: 'PROFESSORA', role: 'teacher', me: true }],
   result: null,
   tiebreak: null,
+  tiebreakMine: false,
 };
 const OPEN: CouncilLiveSeatV1 = {
   ...LOBBY,
@@ -47,6 +50,8 @@ const requests: { path: string; body: unknown }[] = [];
 
 beforeEach(() => {
   requests.length = 0;
+  // A phone in front of its owner: coming back to the page asks the room again.
+  Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
   vi.stubGlobal('scrollTo', () => undefined);
   // The live line never opens here: the tests drive the page through the requests.
   vi.stubGlobal(
@@ -58,17 +63,18 @@ beforeEach(() => {
   );
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string, init?: RequestInit) => {
-      const path = url.replace('/api/council-live/', '');
+    vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const path = String(url).replace(location.origin, '').replace('/api/council-live/', '');
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       requests.push({ path, body });
-      const answer = answers[path]?.(body) ?? { status: 500, body: null };
+      const answer = answers[path.split('?')[0]!]?.(body) ?? { status: 500, body: null };
       return new Response(JSON.stringify(answer.body), { status: answer.status });
     }),
   );
 });
 afterEach(() => {
   cleanup();
+  Reflect.deleteProperty(document, 'visibilityState');
   vi.unstubAllGlobals();
   location.hash = '';
   localStorage.clear();
@@ -91,11 +97,11 @@ it('joins with the code of the link once the role is chosen, and remembers the r
   expect(screen.queryByLabelText('Código da reunião')).toBeNull();
   const enter = screen.getByRole('button', { name: 'Entrar' });
   expect(enter).toHaveProperty('disabled', true);
-  await user.click(screen.getByRole('radio', { name: 'Sou diretor' }));
+  await user.click(screen.getByRole('radio', { name: /^Sou diretor/u }));
   expect(enter).toHaveProperty('disabled', false);
   await user.click(enter);
 
-  expect(await screen.findByText('Você está na sala')).toBeTruthy();
+  expect(await screen.findByText('Aguardando o primeiro aluno')).toBeTruthy();
   expect(requests.find((request) => request.path === 'join')?.body).toEqual({
     code: 'ABC234',
     name: 'Professora Sintetica',
@@ -105,7 +111,7 @@ it('joins with the code of the link once the role is chosen, and remembers the r
   cleanup();
   render(<PhoneAppV1 />);
   expect(await screen.findByLabelText('Seu nome')).toBeTruthy();
-  expect(screen.getByRole('radio', { name: 'Sou diretor' })).toHaveProperty('checked', true);
+  expect(screen.getByRole('radio', { name: /^Sou diretor/u })).toHaveProperty('checked', true);
 });
 
 it('leaves the seat of another room only when entering the one of the link', async () => {
@@ -120,13 +126,38 @@ it('leaves the seat of another room only when entering the one of the link', asy
   await user.type(await screen.findByLabelText('Seu nome'), 'Professora Sintetica');
   // A link alone takes nobody out.
   expect(requests.some((request) => request.path === 'leave')).toBe(false);
-  await user.click(screen.getByRole('radio', { name: 'Sou professor' }));
+  await user.click(screen.getByRole('radio', { name: /^Sou professor/u }));
   await user.click(screen.getByRole('button', { name: 'Entrar' }));
-  expect(await screen.findByText('Você está na sala')).toBeTruthy();
+  expect(await screen.findByText('Aguardando o primeiro aluno')).toBeTruthy();
   expect(requests.map((request) => request.path).filter((path) => path !== 'seat')).toEqual([
     'leave',
     'join',
   ]);
+});
+
+it('draws who is in the room, by first name, with this phone as Você', async () => {
+  answers = {
+    seat: () => ({
+      status: 200,
+      body: {
+        state: 'ready',
+        seat: {
+          ...LOBBY,
+          people: [
+            { name: 'Ana', role: 'teacher', me: false },
+            { name: 'PROFESSORA', role: 'teacher', me: true },
+            { name: 'Bruno', role: 'observer', me: false },
+          ],
+        },
+      },
+    }),
+  };
+  render(<PhoneAppV1 />);
+  expect(await screen.findByText('Aguardando o primeiro aluno')).toBeTruthy();
+  expect(screen.getByRole('img', { name: '3 pessoas na sala' })).toBeTruthy();
+  for (const name of ['Ana', 'Bruno', 'Você']) expect(screen.getByText(name)).toBeTruthy();
+  expect(screen.getByText('Conselho de Classe 2026')).toBeTruthy();
+  expect(screen.getByText('Você vota')).toBeTruthy();
 });
 
 it('asks again when the network is not there yet, instead of the entry', async () => {
@@ -155,17 +186,18 @@ it('shows the student with the mark below and lets a voter change the vote', asy
   render(<PhoneAppV1 />);
 
   expect(await screen.findByText('ALUNO SINTETICO UM')).toBeTruthy();
-  expect(screen.getByText('4,5').closest('li')?.className).toBe('is-below');
-  expect(screen.getByText('7,0').closest('li')?.className).toBe('');
-  expect(screen.getByText('(abaixo do mínimo)', { exact: false })).toBeTruthy();
+  // Below the minimum first, in their own group; every component opens its trimesters.
+  expect(screen.getByText('4,5').closest('button')?.dataset.low).toBe('true');
+  expect(screen.getByText('7,0').closest('button')?.dataset.low).toBeUndefined();
+  expect(screen.getByRole('heading', { name: /Abaixo do mínimo/u })).toBeTruthy();
 
   await user.click(screen.getByRole('button', { name: 'Aprovar' }));
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: /^Aprovar/u }).textContent).toContain('Seu voto'),
+    expect(screen.getByRole('button', { name: /^Aprovar/u }).textContent).toContain('seu voto'),
   );
   await user.click(screen.getByRole('button', { name: /^Reprovar/u }));
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: /^Reprovar/u }).textContent).toContain('Seu voto'),
+    expect(screen.getByRole('button', { name: /^Reprovar/u }).textContent).toContain('seu voto'),
   );
   expect(requests.filter((request) => request.path === 'vote').map((r) => r.body)).toEqual([
     { classId: 3, studentId: 7, choice: 'approve' },
@@ -182,7 +214,8 @@ it('shows how many voted, and the result only once everyone sees it', async () =
   };
   render(<PhoneAppV1 />);
   expect(await screen.findByText('2 de 4 votaram')).toBeTruthy();
-  expect(screen.queryByRole('status')).toBeNull();
+  expect(screen.getByText('Você acompanha esta votação')).toBeTruthy();
+  expect(screen.queryByText('Decisão do Conselho', { exact: false })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Aprovar' })).toBeNull();
   cleanup();
 
@@ -196,7 +229,12 @@ it('shows how many voted, and the result only once everyone sees it', async () =
     }),
   };
   render(<PhoneAppV1 />);
-  expect((await screen.findByRole('status')).textContent).toBe('Aprovado3 × 1');
+  expect(await screen.findByText('Decisão do Conselho · 4 votos')).toBeTruthy();
+  expect(screen.getByText('Aprovado')).toBeTruthy();
+  expect(screen.getByText('Aprovar 3')).toBeTruthy();
+  expect(screen.getByText('Reprovar 1')).toBeTruthy();
+  // The card takes the decision's colour, as on the Centro.
+  expect(document.querySelector('.ph-deck__card')?.getAttribute('data-outcome')).toBe('approved');
 });
 
 it('asks the director for the tie-break', async () => {
@@ -219,7 +257,9 @@ it('asks the director for the tie-break', async () => {
   };
   const user = userEvent.setup();
   render(<PhoneAppV1 />);
-  expect((await screen.findByRole('status')).textContent).toBe('Empate2 × 2');
+  // Shown, and said to a screen reader.
+  expect(await screen.findAllByText('Empate: escolha o desempate')).toHaveLength(2);
+  expect(screen.getByText('Empate')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Reprovar' }));
   await waitFor(() =>
     expect(requests.find((request) => request.path === 'vote')?.body).toEqual({
@@ -229,4 +269,192 @@ it('asks the director for the tie-break', async () => {
       tiebreak: true,
     }),
   );
+});
+
+it('opens a component’s trimesters, one trimester’s assessments and the year day by day', async () => {
+  const term = (mark: string) => ({
+    mark,
+    max: '30,0',
+    rec: null,
+    low: false,
+    items: [{ label: 'Avaliação 1', max: '10,0', value: 'Não fez' }],
+  });
+  answers = {
+    seat: () => ({
+      status: 200,
+      body: {
+        state: 'ready',
+        seat: {
+          ...OPEN,
+          card: {
+            ...OPEN.card!,
+            components: OPEN.card!.components.map((component) => ({
+              ...component,
+              terms: [term('20,0'), term('21,0'), term('22,0')],
+            })),
+            attendance: { first: '2026-03-02', days: 'osaj-' },
+          },
+        },
+      },
+    }),
+  };
+  const user = userEvent.setup();
+  render(<PhoneAppV1 />);
+  await user.click(await screen.findByRole('button', { name: /MATEMATICA/u }));
+  expect(await screen.findByText('1º trimestre')).toBeTruthy();
+  await user.click(screen.getByText('1º trimestre'));
+  expect(await screen.findByText('1º trimestre · MATEMATICA')).toBeTruthy();
+  expect(screen.getByText('Não fez', { exact: false })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Trimestres' }));
+  expect(await screen.findByText('2º trimestre')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Fechar' }));
+  await user.click(screen.getByRole('button', { name: /Frequência/u }));
+  expect(await screen.findByText('Frequência do ano')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: '3 de março: Faltou algumas aulas' }));
+  expect(screen.getByText('Terça, 3 de março', { exact: false })).toBeTruthy();
+});
+
+it('lets the director who broke the tie change the tie-break, not the vote', async () => {
+  const broken: CouncilLiveSeatV1 = {
+    ...OPEN,
+    me: { ...OPEN.me, role: 'director' },
+    mine: 'approve',
+    voted: 4,
+    result: { approve: 2, reject: 3 },
+    tiebreak: 'reject',
+    tiebreakMine: true,
+  };
+  answers = {
+    seat: () => ({ status: 200, body: { state: 'ready', seat: broken } }),
+    vote: () => ({ status: 200, body: { state: 'ready', seat: broken } }),
+  };
+  const user = userEvent.setup();
+  render(<PhoneAppV1 />);
+  expect(await screen.findByText('Reprovado')).toBeTruthy();
+  // The tie-break is what is marked as theirs.
+  expect(screen.getByRole('button', { name: 'Reprovar' }).getAttribute('aria-pressed')).toBe(
+    'true',
+  );
+  await user.click(screen.getByRole('button', { name: 'Aprovar' }));
+  await waitFor(() =>
+    expect(requests.find((request) => request.path === 'vote')?.body).toEqual({
+      classId: 3,
+      studentId: 7,
+      choice: 'approve',
+      tiebreak: true,
+    }),
+  );
+});
+
+it('keeps the trimesters an older seat brings, after a later answer without them', async () => {
+  const terms = [0, 1, 2].map(() => ({
+    mark: '20,0',
+    max: '30,0',
+    rec: null,
+    low: false,
+    items: [],
+  }));
+  const full = {
+    ...OPEN,
+    revision: 6,
+    card: {
+      ...OPEN.card!,
+      components: OPEN.card!.components.map((component) => ({ ...component, terms })),
+    },
+  };
+  let seat: CouncilLiveSeatV1 = { ...OPEN, revision: 5 };
+  answers = {
+    seat: () => ({ status: 200, body: { state: 'ready', seat } }),
+    // The vote's answer goes without the extras, and overtakes the seat that had them.
+    vote: () => ({
+      status: 200,
+      body: { state: 'ready', seat: { ...OPEN, revision: 7, mine: 'approve', voted: 3 } },
+    }),
+  };
+  const user = userEvent.setup();
+  render(<PhoneAppV1 />);
+  await user.click(await screen.findByRole('button', { name: 'Aprovar' }));
+  await waitFor(() => expect(screen.getByText(/3 de 4 votaram/u)).toBeTruthy());
+  seat = full;
+  document.dispatchEvent(new Event('visibilitychange'));
+  await waitFor(() =>
+    expect(requests.filter((request) => request.path.startsWith('seat'))).toHaveLength(2),
+  );
+  // The newer state stays: this phone's vote.
+  expect(screen.getByRole('button', { name: /^Aprovar/u }).getAttribute('aria-pressed')).toBe(
+    'true',
+  );
+  await user.click(screen.getByRole('button', { name: /MATEMATICA/u }));
+  expect(await screen.findByText('1º trimestre')).toBeTruthy();
+});
+
+it('ends with what this phone saw decided, without a decision undone', async () => {
+  const other = { ...OPEN.card!, studentId: 8, name: 'ALUNO SINTETICO DOIS' };
+  let seat: CouncilLiveSeatV1 = { ...OPEN, voted: 4, result: { approve: 3, reject: 1 } };
+  answers = { seat: () => ({ status: 200, body: { state: 'ready', seat } }) };
+  render(<PhoneAppV1 />);
+  expect(await screen.findByText('Decisão do Conselho · 4 votos')).toBeTruthy();
+  const wake = async (next: CouncilLiveSeatV1) => {
+    seat = next;
+    const asked = requests.length;
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(requests.length).toBeGreaterThan(asked));
+  };
+  // Another student decided, then the first one shown again with its votes cleared.
+  await wake({ ...OPEN, revision: 2, card: other, voted: 4, result: { approve: 1, reject: 3 } });
+  expect(await screen.findByText('ALUNO SINTETICO DOIS')).toBeTruthy();
+  await wake({ ...OPEN, revision: 3, voted: 4, result: { approve: 4, reject: 0 } });
+  await wake({ ...OPEN, revision: 4, voted: 0 });
+  await wake({ ...OPEN, revision: 5, phase: 'ended', card: null, ballot: 'idle', voted: 0 });
+  expect(await screen.findByText('Reunião encerrada')).toBeTruthy();
+  expect(screen.getByText('ALUNO SINTETICO DOIS').closest('li')?.textContent).toContain(
+    'Reprovado',
+  );
+  expect(screen.queryByText('ALUNO SINTETICO UM')).toBeNull();
+});
+
+it('lets a vice-director in as a voter', async () => {
+  location.hash = '#ABC234';
+  answers = {
+    seat: () => ({ status: 401, body: { state: 'not-authorized' } }),
+    join: (body) => {
+      const { name, role } = body as { name: string; role: 'vice' };
+      return { status: 200, body: { state: 'ready', seat: { ...LOBBY, me: { name, role } } } };
+    },
+  };
+  const user = userEvent.setup();
+  render(<PhoneAppV1 />);
+  await user.type(await screen.findByLabelText('Seu nome'), 'Ana');
+  await user.click(screen.getByRole('radio', { name: /^Sou vice-diretor/u }));
+  await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  expect(await screen.findByText('Aguardando o primeiro aluno')).toBeTruthy();
+  expect(requests.find((request) => request.path === 'join')?.body).toEqual({
+    code: 'ABC234',
+    name: 'Ana',
+    role: 'vice',
+  });
+  expect(screen.getByText('Você vota')).toBeTruthy();
+});
+
+it('takes the seat the room made when the answer to joining was lost, without a second one', async () => {
+  location.hash = '#ABC234';
+  let joined = false;
+  answers = {
+    seat: () =>
+      joined
+        ? { status: 200, body: { state: 'ready', seat: LOBBY } }
+        : { status: 401, body: { state: 'not-authorized' } },
+    // The room seats the phone, but its answer never arrives whole.
+    join: () => {
+      joined = true;
+      return { status: 502, body: null };
+    },
+  };
+  const user = userEvent.setup();
+  render(<PhoneAppV1 />);
+  await user.type(await screen.findByLabelText('Seu nome'), 'Professora Sintetica');
+  await user.click(screen.getByRole('radio', { name: /^Sou professor/u }));
+  await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  expect(await screen.findByText('Aguardando o primeiro aluno')).toBeTruthy();
+  expect(requests.filter((request) => request.path === 'join')).toHaveLength(1);
 });

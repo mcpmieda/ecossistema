@@ -340,6 +340,35 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
       state: 'scope-too-large',
     });
   });
+  it('gives one student every trimester in full when asked, with the assessments named', async () => {
+    const request: PerformanceRequestV2 = {
+      transportVersion: 2,
+      operation: 'student-detail',
+      year: 2026,
+      classId: 10,
+      period: 'annual',
+      mode: 'regular',
+      studentId: 2,
+      detail: true,
+    };
+    const result = await service().execute(request);
+    expect(performanceResponseMatchesV2(request, result)).toBe(true);
+    if (result.state !== 'ready' || result.operation !== 'student-detail') throw new Error('ready');
+    expect(result.trajectory.length).toBeGreaterThan(0);
+    for (const offer of result.trajectory) {
+      expect(offer.detail?.map((term) => term.term)).toEqual([1, 2, 3]);
+      // Each assessment by the name its teacher gave it, never a default one.
+      for (const term of offer.detail ?? []) {
+        expect(term.instruments.length).toBeGreaterThan(0);
+        for (const item of term.instruments) expect(item.label).toBe('AVALIACAO SINTETICA');
+      }
+    }
+    // Without the option, the reading stays as it was.
+    const plain = await service().execute({ ...request, detail: undefined });
+    if (plain.state !== 'ready' || plain.operation !== 'student-detail') throw new Error('ready');
+    expect(plain.trajectory.every((offer) => offer.detail === undefined)).toBe(true);
+  });
+
   it('loads only the requested student and offer in a cell detail', async () => {
     const request: PerformanceRequestV2 = {
       transportVersion: 2,

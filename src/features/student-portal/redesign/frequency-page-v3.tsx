@@ -54,6 +54,14 @@ import { useCachedReadV3 } from './use-cached-read-v3';
 import { PAGE_LOADING_V3 } from './page-loading-v3';
 import { PortalCountdownV1, syncPortalClockV1 } from '../shell/portal-notices-v1';
 import { useDragSwipeV1 } from '../shared/drag-swipe-v1';
+import {
+  dayKindV1,
+  lessonsByDayV1,
+  marksByDayV1,
+  missedOfDayV1,
+  settledDayV1,
+  type ShiftLessonsV1,
+} from '../../../../shared/attendance-contracts/frequency-days-v1';
 import './frequency-page-v3.css';
 
 /*
@@ -119,60 +127,6 @@ type DayKindV3 = 'clear' | 'missed';
 /** The calendar's state of a date: a day kind, or a date with nothing to judge yet. */
 type DayStateV3 = DayKindV3 | 'pending' | 'off' | 'holiday' | 'unknown' | 'future';
 type MarkV3 = FrequencySummaryV2['marks'][number];
-type ShiftLessonsV3 = { shift: string; slots: readonly number[]; complete: boolean };
-/**
- * A day already over whose shifts were read in full: nothing more will come. Today is never
- * settled: an absence shows at once, a presence only the next day (frequencyCountV2).
- */
-const settledV3 = (date: string, today: string, lessons: readonly ShiftLessonsV3[]) =>
-  date < today && lessons.every((item) => item.complete);
-type LessonDayV3 = NonNullable<FrequencySummaryV2['days']>[number];
-function marksByDayV3(marks: readonly MarkV3[]) {
-  const map = new Map<string, MarkV3[]>();
-  for (const mark of marks) {
-    const list = map.get(mark.date);
-    if (list) list.push(mark);
-    else map.set(mark.date, [mark]);
-  }
-  return map;
-}
-/**
- * Each date's lessons by shift. The server sends one lesson day per date and shift, its positions
- * in order (withLessonDaysV2). A mark on a position the
- * day's latest reading does not hold (kept from an older reading), or on a date with no lesson day,
- * adds that position to its shift, which is then not complete: as in frequencyCountV2, a mark
- * without its lesson is a reading not complete, never "sem falta".
- */
-function lessonsByDayV3(
-  days: readonly LessonDayV3[],
-  marksByDay: ReadonlyMap<string, readonly MarkV3[]>,
-) {
-  const map = new Map<string, ShiftLessonsV3[]>();
-  for (const day of days) {
-    const lessons = { shift: day.shift, slots: day.slots, complete: day.complete };
-    const list = map.get(day.date);
-    if (list) list.push(lessons);
-    else map.set(day.date, [lessons]);
-  }
-  for (const [date, marks] of marksByDay) {
-    const list = map.get(date) ?? [];
-    for (const mark of marks) {
-      const index = list.findIndex((item) => item.shift === mark.shift);
-      const group = list[index];
-      if (group?.slots.includes(mark.slot)) continue;
-      const lessons = {
-        shift: mark.shift,
-        slots: [...(group?.slots ?? []), mark.slot].sort((a, b) => a - b),
-        complete: false,
-      };
-      if (group) list[index] = lessons;
-      else list.push(lessons);
-    }
-    list.sort((a, b) => a.shift.localeCompare(b.shift));
-    map.set(date, list);
-  }
-  return map;
-}
 /** `share`: lessons with an absence ÷ lessons of the day, drawn as the tile's tone. */
 type DayV3 = {
   kind: DayKindV3;
@@ -207,17 +161,14 @@ const shiftLabel = (shift: string) => SHIFT_LABELS[shift.trim().toUpperCase()] ?
 const lessonKey = (shift: string, slot: number) => `${shift}:${slot}`;
 
 /** The day's lessons in order (shift, then position) and which of them were missed. */
-function dayOf(lessons: readonly ShiftLessonsV3[], marks: readonly MarkV3[]): DayV3 {
-  const order = lessons.flatMap((group) => group.slots.map((slot) => lessonKey(group.shift, slot)));
-  const missedAt = new Map(marks.map((mark) => [lessonKey(mark.shift, mark.slot), mark]));
-  const missed = order.map((key) => missedAt.has(key));
-  const count = missed.filter(Boolean).length;
+function dayOf(lessons: readonly ShiftLessonsV1[], marks: readonly MarkV3[]): DayV3 {
+  const day = missedOfDayV1(lessons, marks);
   return {
-    kind: count === 0 ? 'clear' : 'missed',
-    justified: count > 0 && marks.every((mark) => mark.mark === 'J'),
+    kind: day.count === 0 ? 'clear' : 'missed',
+    justified: day.justified,
     missed: [...marks],
-    lessons: order.length,
-    share: order.length ? count / order.length : 0,
+    lessons: day.order.length,
+    share: day.share,
   };
 }
 
@@ -350,18 +301,20 @@ function ringTotalsOf(
   marks: readonly MarkV3[],
   today: string,
 ): RingTotalsV3 {
-  const marksByDay = marksByDayV3(marks);
-  const lessonsByDay = lessonsByDayV3(days, marksByDay);
+  const marksByDay = marksByDayV1(marks);
+  const lessonsByDay = lessonsByDayV1(days, marksByDay);
   const counted = [...lessonsByDay.entries()]
-    .filter(([date, lessons]) => settledV3(date, today, lessons))
+    .filter(([date, lessons]) => settledDayV1(date, today, lessons))
     .map(([date, lessons]) => dayOf(lessons, marksByDay.get(date) ?? []));
+  const kinds = counted.map((day) =>
+    dayKindV1({ count: day.kind === 'clear' ? 0 : 1, share: day.share, justified: day.justified }),
+  );
   return {
     days: counted.length,
-    clear: counted.filter((day) => day.kind === 'clear').length,
-    full: counted.filter((day) => day.kind === 'missed' && !day.justified && day.share >= 1).length,
-    partial: counted.filter((day) => day.kind === 'missed' && !day.justified && day.share < 1)
-      .length,
-    justified: counted.filter((day) => day.justified).length,
+    clear: kinds.filter((kind) => kind === 'clear').length,
+    full: kinds.filter((kind) => kind === 'full').length,
+    partial: kinds.filter((kind) => kind === 'partial').length,
+    justified: kinds.filter((kind) => kind === 'justified').length,
   };
 }
 const ringPoint = (radius: number, angle: number) => ({
@@ -948,10 +901,10 @@ function useMonthDaysV3(
   offByDate: ReadonlyMap<string, SchoolDayOffV1>,
 ) {
   const monthCount = useMemo(() => frequencyCountV2(data, today), [data, today]);
-  const marksByDay = useMemo(() => marksByDayV3(data.marks), [data.marks]);
+  const marksByDay = useMemo(() => marksByDayV1(data.marks), [data.marks]);
   // Lessons of each day, straight from the Smecel diary (data.days), kept per shift.
   const lessonsByDay = useMemo(
-    () => lessonsByDayV3(data.days ?? [], marksByDay),
+    () => lessonsByDayV1(data.days ?? [], marksByDay),
     [data.days, marksByDay],
   );
   const lessonsAt = (date: string) => lessonsByDay.get(date);
@@ -1027,7 +980,7 @@ function MonthPageV3({
     const todayNote = isDay ? ' (hoje: falta aparece na hora, presença confirma amanhã)' : '';
     const text: Record<DayStateV3, string> = {
       clear: 'nenhuma falta registrada',
-      missed: day ? daySentence(day, !settledV3(date, today, lessons)) : '',
+      missed: day ? daySentence(day, !settledDayV1(date, today, lessons)) : '',
       pending: isDay ? 'aulas a confirmar' : 'leitura incompleta',
       off: 'sem aula',
       holiday: offByDate.has(date)

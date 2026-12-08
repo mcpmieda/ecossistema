@@ -39,6 +39,19 @@ const profile = z
   .strict();
 const frequency = z
   .object({
+    /** The year day by day, one letter a day from `first` (yearDaysV1): what the Conselho's phones
+     * draw. Optional: a server older than the page leaves it out. */
+    days: z
+      .object({
+        first: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+        days: z
+          .string()
+          .max(400)
+          .regex(/^[osaj.-]*$/u),
+      })
+      .strict()
+      .nullable()
+      .optional(),
     lessons: count,
     absences: count,
     /** January to December; null for a month with no lesson or not known in full. */
