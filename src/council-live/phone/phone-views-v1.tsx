@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Avatar, Button, Card, Chip, ProgressCircle, Spinner } from '@heroui/react';
 import {
   Check,
@@ -245,29 +245,6 @@ export function EndedV1({
         Entrar em outra reunião
       </Button>
     </main>
-  );
-}
-
-/** The teacher's name and the time over the student: a screenshot says who took it. */
-export function WatermarkV1({ name }: { readonly name: string }) {
-  const [time, setTime] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setTime(new Date()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  const text = `${name} · ${time.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
-  return (
-    <div className="ph-watermark" aria-hidden="true">
-      <div>
-        {/* Enough copies to fill the turned box whatever the name's length. */}
-        {Array.from(
-          { length: Math.min(600, Math.ceil(40_000 / (text.length * 7 + 22))) },
-          (_, index) => (
-            <span key={index}>{text}</span>
-          ),
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -576,7 +553,7 @@ export function WatchingV1() {
   );
 }
 
-/** The page of a student: who this phone is on top, the watermark, the card and the vote. */
+/** The page of a student: who this phone is on top, the card and the vote. */
 export function SeatV1({
   seat,
   card,
@@ -595,7 +572,6 @@ export function SeatV1({
     <main className="ph-page ph-page--seat">
       <TopV1 subtitle={`${card.classLabel} · ${seat.me.name}`} onLeave={onLeave} />
       <output className="sr-only">{status}</output>
-      <WatermarkV1 name={seat.me.name} />
       {children}
     </main>
   );

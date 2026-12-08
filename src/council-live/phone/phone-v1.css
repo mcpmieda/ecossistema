@@ -89,11 +89,6 @@ body {
   padding-bottom: calc(var(--ballot-room, 16rem) + 1.5rem);
 }
 
-.ph-page--seat > :not(.ph-watermark, .ph-ballot, .sr-only) {
-  position: relative;
-  z-index: 1;
-}
-
 .ph-splash {
   display: grid;
   min-height: 100svh;
@@ -148,32 +143,6 @@ body {
   font-size: 0.85rem;
   font-weight: 700;
   animation: ph-drop 0.3s var(--ease-out) both;
-}
-
-.ph-watermark {
-  position: fixed;
-  z-index: 2;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  user-select: none;
-}
-
-.ph-watermark > div {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  display: flex;
-  width: 160vmax;
-  flex-wrap: wrap;
-  align-content: center;
-  justify-content: center;
-  gap: 2.4rem 1.4rem;
-  color: rgb(27 31 94 / 0.06);
-  font-size: 0.72rem;
-  font-weight: 700;
-  transform: translate(-50%, -50%) rotate(-24deg);
-  white-space: nowrap;
 }
 
 /* ---------- Entry ---------- */
@@ -714,20 +683,9 @@ body {
 /* ---------- The sheets: a component's trimesters, the year ---------- */
 
 .ph-sheet {
-  position: relative;
   max-height: 85dvh;
   padding-right: max(1.5rem, env(safe-area-inset-right));
   padding-left: max(1.5rem, env(safe-area-inset-left));
-}
-
-.ph-sheet > .ph-watermark {
-  position: absolute;
-  z-index: 0;
-}
-
-.ph-sheet > :not(.ph-watermark, .ph-sheet__close) {
-  position: relative;
-  z-index: 1;
 }
 
 .ph-sheet__body {

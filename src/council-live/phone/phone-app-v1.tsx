@@ -383,10 +383,9 @@ function StudentV1({ seat }: { readonly seat: CouncilLiveSeatV1 }) {
       />
       <SubjectSheetV1
         component={card.components.find((item) => item.subject === subject) ?? null}
-        name={seat.me.name}
         onClose={() => setSubject(null)}
       />
-      <YearSheetV1 card={card} open={year} name={seat.me.name} onClose={() => setYear(false)} />
+      <YearSheetV1 card={card} open={year} onClose={() => setYear(false)} />
     </>
   );
 }
