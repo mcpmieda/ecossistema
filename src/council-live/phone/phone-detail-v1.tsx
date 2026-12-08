@@ -36,7 +36,7 @@ function SheetV1({
     <Drawer.Backdrop isOpen={open} onOpenChange={(next) => !next && onClose()}>
       <Drawer.Content placement="bottom">
         <Drawer.Dialog className="ph-sheet">
-          <Drawer.CloseTrigger className="ph-sheet__close" aria-label="Fechar" />
+          <Drawer.CloseTrigger className="ph-close" aria-label="Fechar" />
           {children}
         </Drawer.Dialog>
       </Drawer.Content>
@@ -137,7 +137,9 @@ function AssessmentsV1({ term }: { readonly term: CouncilLiveTermV1 }) {
       {term.items?.map((item, index) => (
         <div key={`${item.label}:${index}`} className="ph-term__line">
           <span>{item.label}</span>
-          <span className="ph-term__bar">
+          {/* Each assessment against the year's minimum; one without its own mark (no value or
+              maximum), by its trimester. */}
+          <span className="ph-term__bar" data-low={(item.low ?? term.low) || undefined}>
             <i style={{ width: `${shareOf(item.value, item.max) * 100}%` }} />
           </span>
           <span className="tabular-nums">

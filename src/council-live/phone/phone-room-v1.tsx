@@ -30,8 +30,8 @@ const SEATS_V1 = ROWS_V1.flatMap((row, r) =>
     y: row.y,
     s: row.scale,
     row: r,
-    // The letters a name tag fits before it reaches the next chair's.
-    letters: Math.floor(((row.to - row.from) / (row.count - 1) / row.scale - 10) / 3.9),
+    // How wide a name tag's text can be before the tag reaches the next chair's.
+    room: (row.to - row.from) / (row.count - 1) / row.scale - 10,
   })),
 );
 const seatOf = (slot: number) => {
@@ -77,17 +77,18 @@ const GAP_MS_V1 = 450;
 const QUEUE_V1 = 6;
 
 const stillV1 = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const lookOf = (slot: number) => ({
-  hair: HAIR_V1[(slot * 3) % HAIR_V1.length],
-  skin: SKIN_V1[(slot * 5) % SKIN_V1.length],
-  shirt: slot === MINE_V1 ? 'var(--accent)' : SHIRT_V1[slot % SHIRT_V1.length],
-  pants: PANTS_V1[slot % PANTS_V1.length],
-  style: STYLES_V1[slot % STYLES_V1.length],
-  stripes: slot % 3 === 1,
+/** A person's figure from the look the room gave them, the same on every screen. */
+const lookOf = (look: number) => ({
+  hair: HAIR_V1[(look * 3) % HAIR_V1.length],
+  skin: SKIN_V1[(look * 5) % SKIN_V1.length],
+  shirt: SHIRT_V1[look % SHIRT_V1.length],
+  pants: PANTS_V1[look % PANTS_V1.length],
+  style: STYLES_V1[look % STYLES_V1.length],
+  stripes: look % 3 === 1,
 });
 
-function HeadV1({ slot }: { readonly slot: number }) {
-  const { hair, skin, style } = lookOf(slot);
+function HeadV1({ look }: { readonly look: number }) {
+  const { hair, skin, style } = lookOf(look);
   return (
     <>
       <rect x="-3.2" y="2" width="6.4" height="6" rx="2" fill={skin} />
@@ -114,8 +115,8 @@ function HeadV1({ slot }: { readonly slot: number }) {
   );
 }
 
-function TorsoV1({ slot }: { readonly slot: number }) {
-  const { shirt, stripes } = lookOf(slot);
+function TorsoV1({ look }: { readonly look: number }) {
+  const { shirt, stripes } = lookOf(look);
   return (
     <>
       <path d="M-15 24 C-15 9 -9 6 0 6 C9 6 15 9 15 24 Z" fill={shirt} />
@@ -138,8 +139,8 @@ export function PersonFaceV1({
 }) {
   return (
     <svg viewBox="-16 -14 32 34" className={className} aria-hidden="true">
-      <TorsoV1 slot={look} />
-      <HeadV1 slot={look} />
+      <TorsoV1 look={look} />
+      <HeadV1 look={look} />
     </svg>
   );
 }
@@ -157,21 +158,36 @@ function ChairV1({ empty }: { readonly empty?: boolean }) {
   );
 }
 
-/** As many letters as the row leaves, so a tag never reaches the next chair's. */
-const shortV1 = (name: string, letters: number) =>
-  name.length > letters ? `${name.slice(0, letters - 1)}…` : name;
+/** About how wide a letter of a tag is (7px Geist): wide, narrow, capital or any other. */
+const widthOfV1 = (char: string) => {
+  if (/[MWmw]/u.test(char)) return 6;
+  if (/[fijlrtI.,' ]/u.test(char)) return 2.2;
+  return char === char.toLowerCase() ? 3.9 : 4.8;
+};
+const textWidthV1 = (text: string) => [...text].reduce((sum, char) => sum + widthOfV1(char), 0);
+/** As much of the name as the row leaves, so a tag never reaches the next chair's. */
+function shortV1(name: string, room: number) {
+  if (textWidthV1(name) <= room) return name;
+  let cut = '';
+  for (const char of name) {
+    if (textWidthV1(`${cut}${char}…`) > room) break;
+    cut += char;
+  }
+  return `${cut}…`;
+}
 
 function TagV1({
   name: full,
-  letters,
+  room,
   me,
 }: {
   readonly name: string;
-  readonly letters: number;
+  readonly room: number;
   readonly me?: boolean;
 }) {
-  const name = shortV1(full, letters);
-  const width = name.length * (me ? 5.6 : 3.9) + (me ? 14 : 10);
+  const name = me ? full : shortV1(full, room);
+  // "Você" is bigger and bolder.
+  const width = me ? textWidthV1(name) * 1.4 + 14 : textWidthV1(name) + 10;
   return (
     <g
       transform="translate(0 -22)"
@@ -187,11 +203,13 @@ function TagV1({
 
 function SeatedV1({
   slot,
+  look,
   name,
   sat,
   me,
 }: {
   readonly slot: number;
+  readonly look: number;
   readonly name: string;
   readonly sat: boolean;
   readonly me: boolean;
@@ -201,21 +219,29 @@ function SeatedV1({
     <g transform={`translate(${seat.x} ${seat.y}) scale(${seat.s})`}>
       <g className={sat ? 'ph-room__sit' : undefined}>
         {me ? <circle cy="8" r="22" className="ph-room__me" /> : null}
-        <TorsoV1 slot={slot} />
+        <TorsoV1 look={look} />
         <g className="ph-room__look" style={{ animationDelay: `${(slot * 1.37) % 9}s` }}>
-          <HeadV1 slot={slot} />
+          <HeadV1 look={look} />
         </g>
       </g>
       <ChairV1 />
-      <TagV1 name={me ? 'Você' : name} letters={seat.letters} me={me} />
+      <TagV1 name={me ? 'Você' : name} room={seat.room} me={me} />
     </g>
   );
 }
 
 /** From the door, down and across to the chair, the name going along. */
-function WalkerV1({ slot, name }: { readonly slot: number; readonly name: string }) {
+function WalkerV1({
+  slot,
+  look,
+  name,
+}: {
+  readonly slot: number;
+  readonly look: number;
+  readonly name: string;
+}) {
   const seat = seatOf(slot);
-  const { pants, shirt } = lookOf(slot);
+  const { pants, shirt } = lookOf(look);
   const style = {
     '--x0': `${DOOR_V1.x}px`,
     '--y0': `${DOOR_V1.y}px`,
@@ -236,7 +262,7 @@ function WalkerV1({ slot, name }: { readonly slot: number; readonly name: string
           </g>
         ))}
         <rect x="-12" y="21" width="24" height="3" rx="1.2" className="ph-room__belt" />
-        <TorsoV1 slot={slot} />
+        <TorsoV1 look={look} />
         <rect
           x="-18"
           y="10"
@@ -247,9 +273,9 @@ function WalkerV1({ slot, name }: { readonly slot: number; readonly name: string
           className="ph-room__leg ph-room__leg--late"
         />
         <rect x="13" y="10" width="5" height="13" rx="2.5" fill={shirt} className="ph-room__leg" />
-        <HeadV1 slot={slot} />
+        <HeadV1 look={look} />
       </g>
-      <TagV1 name={name} letters={seat.letters} />
+      <TagV1 name={name} room={seat.room} />
     </g>
   );
 }
@@ -521,6 +547,7 @@ function chairsV1(before: ReadonlyMap<string, number>, people: readonly PersonV1
   const seen = new Map<string, number>();
   const chairs = new Map<string, number>();
   const names = new Map<number, string>();
+  const looks = new Map<number, number>();
   const fresh: number[] = [];
   let outside = 0;
   const others = people
@@ -549,8 +576,9 @@ function chairsV1(before: ReadonlyMap<string, number>, people: readonly PersonV1
       fresh.push(slot);
     }
     names.set(slot, person.name);
+    looks.set(slot, person.look);
   }
-  return { chairs, names, fresh, outside };
+  return { chairs, names, looks, fresh, outside };
 }
 
 /** Whose chair this is, among the people the room drew last. */
@@ -580,7 +608,7 @@ function RoomV1({
   readonly onArrival: (name: string) => void;
 }) {
   const committed = useRef<ReadonlyMap<string, number> | null>(null);
-  const { chairs, names, fresh, outside } = chairsV1(committed.current ?? new Map(), people);
+  const { chairs, names, looks, fresh, outside } = chairsV1(committed.current ?? new Map(), people);
   // The first view seats everyone; only who comes after walks in.
   const arrivedKey = committed.current ? fresh.join(',') : '';
   const queue = useRef<number[]>([]);
@@ -668,7 +696,7 @@ function RoomV1({
     own.tick = setInterval(letIn, GAP_MS_V1);
   }, [arrivedKey]);
 
-  const here = people.some((person) => person.me);
+  const mine = people.find((person) => person.me);
   return (
     <svg
       viewBox="0 0 360 440"
@@ -683,11 +711,16 @@ function RoomV1({
           {walking
             .filter(({ slot, key }) => seatOf(slot).row === row && chairs.get(key) === slot)
             .map(({ id, slot }) => (
-              <WalkerV1 key={`w${id}`} slot={slot} name={names.get(slot)!} />
+              <WalkerV1
+                key={`w${id}`}
+                slot={slot}
+                look={looks.get(slot)!}
+                name={names.get(slot)!}
+              />
             ))}
           {SEATS_V1.map((seat, slot) => {
             if (seat.row !== row) return null;
-            const me = here && slot === MINE_V1;
+            const me = mine !== undefined && slot === MINE_V1;
             const name = me ? 'Você' : names.get(slot);
             const walks = walking.some(
               (item) => item.slot === slot && chairs.get(item.key) === slot,
@@ -697,6 +730,7 @@ function RoomV1({
                 <SeatedV1
                   key={seat.id}
                   slot={slot}
+                  look={me ? mine.look : looks.get(slot)!}
                   name={name}
                   sat={sparkles.some((item) => item.slot === slot)}
                   me={me}

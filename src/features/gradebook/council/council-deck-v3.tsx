@@ -1,16 +1,32 @@
 import './council-v3.css';
-import { useState, type ReactNode } from 'react';
-import { flushSync } from 'react-dom';
+import './council-deck-v3.css';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
+import { Meter, Modal, Skeleton } from '@heroui/react';
 import { Check, Clock3, X } from 'lucide-react';
 import {
   relationalCouncilInformedV3,
   type RelationalCouncilStudentV3,
 } from '../../../../shared/gradebook-contracts/council/relational-council-v3';
+import {
+  photoAdminSubjectV1,
+  type PhotoAdminSubjectV1,
+} from '../../../../shared/student-photos/admin-http-v1';
+import { photoImageUrlV1 } from '../../../../shared/student-photos/catalog-v1';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
+import { usePhotoMemoryV1 } from '../../student-photos/photo-memory-v1';
+import { readStudentDetailV1 } from './live/council-live-client-v1';
 import {
   FAILED_RESULTS_V3,
   finalGradeV3,
   reportMarkV3,
+  reportNumberV3,
   type CouncilComponentV3,
   type CouncilGradeV3,
 } from './council-marks-v3';
@@ -54,15 +70,31 @@ const noticeV3 = (student: RelationalCouncilStudentV3) =>
     ? NOTICE_V3[student.eligibility.code as keyof typeof NOTICE_V3]
     : null;
 const TERM_LABELS_V3 = ['1º tri.', '2º tri.', '3º tri.'] as const;
+const TERM_NAMES_V3 = ['1º trimestre', '2º trimestre', '3º trimestre'] as const;
 
+/** A mark's cell opens its component: a shortcut for the mouse; the keyboard opens it from the
+ * component's name. */
+function OpenCellV3({ onOpen }: { readonly onOpen: (() => void) | undefined }) {
+  return onOpen ? (
+    <button
+      type="button"
+      className="council-report__open"
+      tabIndex={-1}
+      aria-hidden="true"
+      onClick={onOpen}
+    />
+  ) : null;
+}
 
 /** One mark of the report card, on its own background: at or above the minimum, or below it. */
 function ReportCellV3({
   grade,
   failed,
+  onOpen,
 }: {
   readonly grade: CouncilGradeV3;
   readonly failed: true | undefined;
+  readonly onOpen: (() => void) | undefined;
 }) {
   // A recovery the student owes and the sheet has not brought yet: a mark of its own, no number.
   if (grade.state === 'recovery-pending')
@@ -71,6 +103,7 @@ function ReportCellV3({
         <span data-level="pending" role="img" aria-label="Recuperação ainda não lançada">
           <Clock3 size={12} strokeWidth={2.6} />
         </span>
+        <OpenCellV3 onOpen={onOpen} />
       </td>
     );
   const mark = reportMarkV3(grade);
@@ -87,16 +120,26 @@ function ReportCellV3({
           ) : null}
         </span>
       ) : null}
+      <OpenCellV3 onOpen={onOpen} />
     </td>
   );
 }
 
 /** The student's year as the school's report card lays it out: a column for each component, a
  * row for each term's mark and REC, and the year's total. The column of a component the student
- * did not pass, or whose recovery is still to come, is tinted. */
-function StudentReportV3({ student }: { readonly student: RelationalCouncilStudentV3 }) {
+ * did not pass, or whose recovery is still to come, is tinted. A component's name or any of its
+ * marks opens its trimesters. */
+function StudentReportV3({
+  student,
+  onOpen,
+}: {
+  readonly student: RelationalCouncilStudentV3;
+  readonly onOpen?: (offerId: number) => void;
+}) {
   const failed = (component: CouncilComponentV3) =>
     FAILED_RESULTS_V3.has(component.result) || undefined;
+  const open = (component: CouncilComponentV3) =>
+    onOpen ? () => onOpen(component.offerId) : undefined;
   return (
     <div className="council-report__scroll">
       <table className="council-report" aria-label={`Notas do ano de ${student.name}`}>
@@ -119,6 +162,14 @@ function StudentReportV3({ student }: { readonly student: RelationalCouncilStude
                       : ' (não aprovado)'}
                   </span>
                 ) : null}
+                {onOpen ? (
+                  <button
+                    type="button"
+                    className="council-report__open"
+                    aria-label={`Avaliações de ${component.subject}`}
+                    onClick={() => onOpen(component.offerId)}
+                  />
+                ) : null}
               </th>
             ))}
           </tr>
@@ -135,6 +186,7 @@ function StudentReportV3({ student }: { readonly student: RelationalCouncilStude
                   key={component.offerId}
                   grade={component.terms[term]!}
                   failed={failed(component)}
+                  onOpen={open(component)}
                 />
               ))}
             </tr>
@@ -145,6 +197,7 @@ function StudentReportV3({ student }: { readonly student: RelationalCouncilStude
                   key={component.offerId}
                   grade={component.termRecoveries[term]!}
                   failed={failed(component)}
+                  onOpen={open(component)}
                 />
               ))}
             </tr>
@@ -160,6 +213,7 @@ function StudentReportV3({ student }: { readonly student: RelationalCouncilStude
                 key={component.offerId}
                 grade={finalGradeV3(component)}
                 failed={failed(component)}
+                onOpen={open(component)}
               />
             ))}
           </tr>
@@ -192,37 +246,292 @@ export function situationV3(student: RelationalCouncilStudentV3): {
   return noticeV3(student) ?? { situation: 'Reprovado', tone: 'danger', reason: null, queue: null };
 }
 
+type OutcomeV3 = 'approved' | 'rejected';
+/** What the room shows of the student on top: its result once shown, `none` while it is not. */
+export type LiveOutcomeV3 = OutcomeV3 | 'none';
+
 /** What the Conselho recorded, for the colour of the card and of its line in the queue: green when
  * approved, red when rejected; none while nothing is recorded. */
-export function outcomeV3(student: RelationalCouncilStudentV3): 'approved' | 'rejected' | undefined {
+export function outcomeV3(student: RelationalCouncilStudentV3): OutcomeV3 | undefined {
   const code = student.decision?.code;
   if (code === undefined) return undefined;
   return code === 1 ? 'approved' : 'rejected';
 }
 
+/** The student as its card shows it: while the room votes on it nothing is decided yet, and the
+ * result the room has just shown counts before the Conselho has it recorded. */
+function shownStudentV3(
+  student: RelationalCouncilStudentV3,
+  live: LiveOutcomeV3 | undefined,
+): RelationalCouncilStudentV3 {
+  if (live === undefined || live === outcomeV3(student)) return student;
+  if (live === 'none') return { ...student, decision: null };
+  return { ...student, decision: { code: live === 'approved' ? 1 : 2 } };
+}
 
 /** The mark beside the year's end, so that the colour is never the only difference. */
 const SEAL_MARK_V3 = { success: Check, danger: X, warning: Clock3 } as const;
 
-/** What a student's card shows: the photo, the year's end and the report card. */
+type StudentDetailV3 = Awaited<ReturnType<typeof readStudentDetailV1>>;
+type TermReadV3 =
+  StudentDetailV3 extends ReadonlyMap<number, infer T>
+    ? T extends readonly (infer U)[]
+      ? U
+      : never
+    : never;
+type DetailStateV3 = 'loading' | 'failed' | 'ready';
+
+/** A trimester's recovery as the report card writes it; none where it does not apply. */
+function recoveryTextV3(grade: CouncilGradeV3) {
+  if (grade.state === 'not-applicable') return null;
+  if (grade.state === 'recovery-pending') return 'Pendente';
+  return reportMarkV3(grade) || null;
+}
+
+/** One assessment of a trimester: its bar and its mark of how much. */
+function AssessmentV3({
+  item,
+  low,
+}: {
+  readonly item: TermReadV3['instruments'][number];
+  readonly low: boolean;
+}) {
+  let value = '—';
+  if (item.notDone) value = 'Não fez';
+  else if (item.valueMilli !== null) value = reportNumberV3(item.valueMilli);
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_5rem_auto] items-center gap-3 text-sm">
+      <span className="truncate">{item.label}</span>
+      {item.maximumMilli ? (
+        <Meter
+          aria-label={item.label}
+          size="sm"
+          value={item.valueMilli ?? 0}
+          maxValue={item.maximumMilli}
+          color={(item.low ?? low) ? 'danger' : 'success'}
+        >
+          <Meter.Track>
+            <Meter.Fill />
+          </Meter.Track>
+        </Meter>
+      ) : (
+        <span />
+      )}
+      <span className="text-right tabular-nums">
+        {value}
+        {item.maximumMilli && !item.notDone ? (
+          <span className="text-muted"> / {reportNumberV3(item.maximumMilli)}</span>
+        ) : null}
+      </span>
+    </li>
+  );
+}
+
+/** One trimester of a component: its mark of how much, its assessments and its recovery. */
+function TermDetailV3({
+  name,
+  grade,
+  recovery,
+  term,
+  state,
+}: {
+  readonly name: string;
+  readonly grade: CouncilGradeV3;
+  readonly recovery: CouncilGradeV3;
+  readonly term: TermReadV3 | undefined;
+  readonly state: DetailStateV3;
+}) {
+  const low = grade.level === 'below';
+  const rec = recoveryTextV3(recovery);
+  // As the Desempenho and the phones show them: the parallel test only where it applies.
+  const items = term?.instruments.filter((item) => item.slot !== 3 || term.showParallel === true);
+  return (
+    <section className="grid gap-2">
+      <header className="flex items-baseline justify-between gap-3">
+        <h4 className="m-0 text-sm font-semibold">{name}</h4>
+        <span className="text-sm tabular-nums">
+          <b className={low ? 'text-danger' : undefined}>{reportMarkV3(grade) || '—'}</b>
+          {term ? (
+            <span className="text-muted"> / {reportNumberV3(term.regular.maximumMilli)}</span>
+          ) : null}
+        </span>
+      </header>
+      {state === 'loading' ? (
+        <div className="grid gap-2" aria-hidden="true">
+          <Skeleton className="h-4 rounded-lg" />
+          <Skeleton className="h-4 w-4/5 rounded-lg" />
+          <Skeleton className="h-4 w-3/5 rounded-lg" />
+        </div>
+      ) : null}
+      {items?.length ? (
+        <ul className="m-0 grid list-none gap-2 p-0">
+          {items.map((item, index) => (
+            <AssessmentV3 key={`${item.slot}:${index}`} item={item} low={low} />
+          ))}
+        </ul>
+      ) : null}
+      {state === 'ready' && !items?.length ? (
+        <p className="m-0 text-sm text-muted">Sem avaliações lançadas.</p>
+      ) : null}
+      {rec ? (
+        <p className="m-0 flex justify-between gap-3 text-sm">
+          <span>Recuperação</span>
+          <span className="tabular-nums">{rec}</span>
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+/** A component of the student's year in full: each trimester with its assessments. The marks
+ * are the card's; the assessments come with the same reading the phones get. */
+function ComponentDetailV3({
+  student,
+  component,
+  detail,
+  onClose,
+}: {
+  readonly student: RelationalCouncilStudentV3;
+  readonly component: CouncilComponentV3;
+  readonly detail: StudentDetailV3 | null | undefined;
+  readonly onClose: () => void;
+}) {
+  const total = finalGradeV3(component);
+  const terms = detail?.get(component.offerId);
+  let state: DetailStateV3 = 'ready';
+  if (detail === undefined) state = 'loading';
+  else if (detail === null) state = 'failed';
+  return (
+    <Modal.Backdrop isOpen onOpenChange={(open) => !open && onClose()}>
+      <Modal.Container size="lg" placement="center" scroll="inside">
+        <Modal.Dialog>
+          <Modal.CloseTrigger aria-label="Fechar" className="council-modal__close" />
+          <Modal.Header className="pr-12">
+            <Modal.Heading>{component.subject}</Modal.Heading>
+            <p className="m-0 text-sm text-muted">
+              {student.name} · Nota final{' '}
+              <b
+                className={`tabular-nums ${total.level === 'below' ? 'text-danger' : 'text-foreground'}`}
+              >
+                {reportMarkV3(total) || '—'}
+              </b>
+            </p>
+          </Modal.Header>
+          <Modal.Body className="grid gap-5">
+            {state === 'failed' ? (
+              <p className="m-0 text-sm text-danger">Não foi possível carregar as avaliações.</p>
+            ) : null}
+            {TERM_NAMES_V3.map((name, index) => (
+              <TermDetailV3
+                key={name}
+                name={name}
+                grade={component.terms[index]!}
+                recovery={component.termRecoveries[index]!}
+                term={terms?.find((term) => term.term === index + 1)}
+                state={state}
+              />
+            ))}
+          </Modal.Body>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
+  );
+}
+
+/** The student's photo, big: the 3×4 portrait when there is one, the avatar until it arrives. */
+function PhotoZoomV3({
+  subject,
+  avatar,
+  name,
+  onClose,
+}: {
+  readonly subject: PhotoAdminSubjectV1;
+  readonly avatar: string;
+  readonly name: string;
+  readonly onClose: () => void;
+}) {
+  const portrait = usePhotoMemoryV1(photoImageUrlV1(subject, 'portrait'), true);
+  return (
+    <Modal.Backdrop isOpen onOpenChange={(open) => !open && onClose()}>
+      <Modal.Container size="lg" placement="center">
+        <Modal.Dialog aria-label={`Foto de ${name}`} className="council-photo">
+          <Modal.CloseTrigger aria-label="Fechar" className="council-modal__close" />
+          <img className="council-photo__image" src={portrait ?? avatar} alt={name} />
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
+  );
+}
+
+/** The trimesters of the student, read once the Conselho opens a component of its card. */
+function useStudentDetailV3(year: number, classId: number, studentId: number, wanted: boolean) {
+  // undefined: not read yet; null: it could not be read.
+  const [detail, setDetail] = useState<StudentDetailV3 | null>();
+  useEffect(() => {
+    if (!wanted || detail !== undefined) return;
+    let gone = false;
+    void readStudentDetailV1(year, classId, studentId).then((read) => {
+      if (!gone) setDetail(read.size ? read : null);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [wanted, detail, year, classId, studentId]);
+  return detail;
+}
+
+/** What a student's card shows: the photo, the year's end and the report card. The photo and the
+ * marks open bigger, in windows of their own. */
 function StudentCardV3({
   student,
   year,
+  classId,
   className,
-}: Readonly<{ student: RelationalCouncilStudentV3; year: number; className: string }>) {
+}: Readonly<{
+  student: RelationalCouncilStudentV3;
+  year: number;
+  classId: number;
+  className: string;
+}>) {
   const { situation, tone, reason } = situationV3(student);
   const Mark = SEAL_MARK_V3[tone];
+  const subject: PhotoAdminSubjectV1 = {
+    source: 'gradebook',
+    academicYear: year,
+    studentIds: [student.id],
+  };
+  const photoSubject = photoAdminSubjectV1.safeParse(subject);
+  // The avatar the card shows, from the same memory: with one, the photo opens bigger.
+  const avatar = usePhotoMemoryV1(
+    photoSubject.success ? photoImageUrlV1(photoSubject.data, 'avatar') : undefined,
+    true,
+    photoSubject.success ? photoSubject.data : undefined,
+  );
+  const [zoom, setZoom] = useState(false);
+  const [opened, setOpened] = useState<number | null>(null);
+  const detail = useStudentDetailV3(year, classId, student.id, opened !== null);
+  const component = student.components.find((each) => each.offerId === opened);
   return (
     <>
       <header className="council-card__header">
-        <LinkedStudentPhotoAvatarV1
-          decorative
-          size="lg"
-          loading="eager"
-          className="pa-student-avatar council-card__photo"
-          fallbackTone={student.id % 6}
-          subject={{ source: 'gradebook', academicYear: year, studentIds: [student.id] }}
-        />
+        <span className="council-card__photo-frame">
+          <LinkedStudentPhotoAvatarV1
+            decorative
+            size="lg"
+            loading="eager"
+            className="pa-student-avatar council-card__photo"
+            fallbackTone={student.id % 6}
+            subject={subject}
+          />
+          {avatar ? (
+            <button
+              type="button"
+              className="council-card__photo-open"
+              aria-label={`Ampliar a foto de ${student.name}`}
+              onClick={() => setZoom(true)}
+            />
+          ) : null}
+        </span>
         <div className="council-card__name">
           <h3 className="break-words text-base font-bold tracking-tight sm:text-lg">
             {student.name}
@@ -238,7 +547,23 @@ function StudentCardV3({
           {reason ? <span>{reason}</span> : null}
         </p>
       </header>
-      <StudentReportV3 student={student} />
+      <StudentReportV3 student={student} onOpen={setOpened} />
+      {zoom && avatar && photoSubject.success ? (
+        <PhotoZoomV3
+          subject={photoSubject.data}
+          avatar={avatar}
+          name={student.name}
+          onClose={() => setZoom(false)}
+        />
+      ) : null}
+      {component ? (
+        <ComponentDetailV3
+          student={student}
+          component={component}
+          detail={detail}
+          onClose={() => setOpened(null)}
+        />
+      ) : null}
     </>
   );
 }
@@ -256,32 +581,292 @@ function useOutcomeChangeV3(outcome: string | undefined) {
   return change;
 }
 
-/** The card of the student under discussion, in the colour of what the Conselho decided. */
+/** How a card comes to the top or leaves it: to the back of the pile (a decided card, going down
+ * the queue), or sliding to the side the queue goes. */
+type StepV3 = 'back' | 'next' | 'previous';
+type CardStyleV3 = CSSProperties & {
+  '--i'?: number;
+  '--d'?: number;
+  '--to'?: number;
+  '--end'?: number;
+};
+
+/** The card of the student under discussion, in the colour of what the Conselho decided (or of
+ * what the room has just shown). The card leaving the top keeps its place among the pile's
+ * cards, so it goes without being drawn again. */
 function TopCardV3({
   student,
+  live,
   year,
+  classId,
   className,
-}: Readonly<{ student: RelationalCouncilStudentV3; year: number; className: string }>) {
-  const outcome = outcomeV3(student);
+  step,
+  leave,
+  to,
+}: Readonly<{
+  student: RelationalCouncilStudentV3;
+  live: LiveOutcomeV3 | undefined;
+  year: number;
+  classId: number;
+  className: string;
+  /** How it came to the top. */
+  step?: StepV3 | null;
+  /** How it leaves the top, and to which depth of the pile. */
+  leave?: StepV3;
+  to?: number;
+}>) {
+  const shown = shownStudentV3(student, live);
+  const outcome = outcomeV3(shown);
   const change = useOutcomeChangeV3(outcome);
   return (
-    <article
-      className="council-card"
-      data-tone={situationV3(student).tone}
-      data-outcome={outcome}
-      data-outcome-change={change?.to}
-      data-outcome-was={change?.to === 'none' ? change.from : undefined}
-      data-student-id={student.id}
-      aria-label={student.name}
+    <div
+      className="council-deck__slot"
+      data-step={leave ? undefined : (step ?? undefined)}
+      data-leave={leave}
+      // Deeper than the pile shows, it goes out of sight.
+      style={{ '--i': 0, '--to': to, '--end': to && to > EDGES_V3 ? 0 : undefined } as CardStyleV3}
+      inert={leave ? true : undefined}
     >
-      <StudentCardV3 student={student} year={year} className={className} />
-    </article>
+      <article
+        className="council-card"
+        data-tone={situationV3(shown).tone}
+        data-outcome={outcome}
+        data-outcome-change={change?.to}
+        data-outcome-was={change?.to === 'none' ? change.from : undefined}
+        data-student-id={student.id}
+        aria-label={student.name}
+      >
+        <StudentCardV3 student={shown} year={year} classId={classId} className={className} />
+      </article>
+    </div>
   );
 }
 
-/** The student under discussion as a card on a stage, with the student before it behind at the
- * left and the one after it at the right. Under it, a dot for each student of the queue shows
- * where the Conselho is. */
+/** How many cards the pile shows behind the one on top, and how many of them still white. */
+const EDGES_V3 = 8;
+const WHITE_EDGES_V3 = 2;
+
+/** The cards behind the one on top, from the nearest: up to two still to be decided, white, then
+ * the decided ones in their colours. The queue goes round as a pile whose top card goes to its
+ * back, so the last one decided is the deepest. */
+export function pileEdgesV3(
+  queue: readonly RelationalCouncilStudentV3[],
+  position: number,
+  outcomeOf: (student: RelationalCouncilStudentV3) => OutcomeV3 | undefined = outcomeV3,
+): { readonly id: number; readonly outcome: OutcomeV3 | undefined }[] {
+  const behind = [...queue.slice(position + 1), ...queue.slice(0, Math.max(position, 0))].map(
+    (student) => ({ id: student.id, outcome: outcomeOf(student) }),
+  );
+  const white = behind.filter((edge) => !edge.outcome).slice(0, WHITE_EDGES_V3);
+  const decided = behind.filter((edge) => edge.outcome).slice(white.length - EDGES_V3);
+  return [...white, ...decided];
+}
+
+type PileDataV3 = {
+  readonly queue: readonly RelationalCouncilStudentV3[];
+  readonly position: number;
+  readonly year: number;
+  readonly classId: number;
+  readonly className: string;
+  readonly liveOutcome: LiveOutcomeV3 | undefined;
+};
+type LeavingCardV3 = {
+  readonly student: RelationalCouncilStudentV3;
+  readonly live: LiveOutcomeV3 | undefined;
+  readonly step: StepV3;
+  readonly to: number;
+};
+type MotionV3 = 'enter' | 'leave' | undefined;
+
+/** A class's pile: the card on top and, behind it, the edges of the cards under it. */
+function PileV3({
+  data,
+  motion,
+  step = null,
+  cards = [],
+}: Readonly<{
+  data: PileDataV3;
+  motion: MotionV3;
+  step?: StepV3 | null;
+  cards?: readonly LeavingCardV3[];
+}>) {
+  const top = data.queue[data.position];
+  if (!top) return null;
+  // A card going to the back is drawn as itself until it lands, then as its edge.
+  const backs = new Map(
+    cards
+      .filter((card) => card.step === 'back')
+      .map((card) => [card.student.id, outcomeV3(shownStudentV3(card.student, card.live))]),
+  );
+  const edges = pileEdgesV3(data.queue, data.position, (student) =>
+    backs.has(student.id) ? backs.get(student.id) : outcomeV3(student),
+  )
+    .map((edge, index) => ({ ...edge, depth: index + 1 }))
+    .filter((edge) => !backs.has(edge.id))
+    .reverse();
+  const leaving = motion === 'leave';
+  return (
+    <div
+      className="council-pile"
+      data-motion={motion}
+      aria-hidden={leaving || undefined}
+      inert={leaving || undefined}
+    >
+      {edges.map((edge) => (
+        <div
+          key={`e${edge.id}`}
+          className="council-deck__edge"
+          data-outcome={edge.outcome}
+          style={{ '--d': edge.depth, '--i': edge.depth } as CardStyleV3}
+          aria-hidden="true"
+        />
+      ))}
+      <TopCardV3
+        key={`s${top.id}`}
+        student={top}
+        live={data.liveOutcome}
+        year={data.year}
+        classId={data.classId}
+        className={data.className}
+        step={step}
+      />
+      {cards.map((card) => (
+        <TopCardV3
+          key={`s${card.student.id}`}
+          student={card.student}
+          live={card.live}
+          year={data.year}
+          classId={data.classId}
+          className={data.className}
+          leave={card.step}
+          to={card.to}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** A white card in the shape of the student's, while another class is read. */
+function SkeletonPileV3({ motion }: Readonly<{ motion: MotionV3 }>) {
+  const columns = Array.from({ length: 10 }, (_, index) => index);
+  const row = (key: string) =>
+    columns.map((column) => (
+      <td key={`${key}${column}`}>
+        <Skeleton className="council-report__bone" />
+      </td>
+    ));
+  return (
+    <div className="council-pile" data-motion={motion} data-skeleton aria-hidden="true" inert>
+      <div className="council-deck__slot" style={{ '--i': 0 } as CardStyleV3}>
+        <div className="council-card">
+          <header className="council-card__header">
+            <Skeleton className="council-card__photo rounded-full" />
+            <div className="council-card__name grid">
+              <span className="flex h-6 items-center sm:h-7">
+                <Skeleton className="h-4 w-48 max-w-full rounded-lg" />
+              </span>
+              <span className="flex h-5 items-center">
+                <Skeleton className="h-3 w-20 rounded-lg" />
+              </span>
+            </div>
+            <span className="council-card__status">
+              <Skeleton className="h-7 w-44 rounded-full" />
+            </span>
+          </header>
+          <div className="council-report__scroll">
+            <table className="council-report">
+              <colgroup>
+                <col />
+                <col />
+              </colgroup>
+              <thead>
+                <tr>
+                  <td colSpan={2} />
+                  {columns.map((column) => (
+                    <th key={column}>
+                      <Skeleton className="council-report__bone" data-tall />
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              {TERM_LABELS_V3.map((label) => (
+                <tbody key={label}>
+                  <tr>
+                    <th rowSpan={2}>
+                      <Skeleton className="council-report__bone" />
+                    </th>
+                    <th>
+                      <Skeleton className="council-report__bone" />
+                    </th>
+                    {row(`${label}n`)}
+                  </tr>
+                  <tr data-rec>
+                    <th>
+                      <Skeleton className="council-report__bone" />
+                    </th>
+                    {row(`${label}r`)}
+                  </tr>
+                </tbody>
+              ))}
+              <tfoot>
+                <tr>
+                  <th colSpan={2}>
+                    <Skeleton className="council-report__bone" />
+                  </th>
+                  {row('f')}
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const reducedMotionV3 = () =>
+  typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Long enough for the last card of a pile to finish leaving or coming in. */
+const SETTLE_MS_V3 = 950;
+
+type ViewV3 = {
+  /** The class on screen, or `loading` while another is read. */
+  readonly identity: string;
+  readonly id: number;
+  readonly topId: number | undefined;
+  readonly step: StepV3 | null;
+  readonly enter: boolean;
+  /** Piles still leaving (null: the white card shown while a class was read). */
+  readonly layers: readonly { readonly id: number; readonly data: PileDataV3 | null }[];
+  readonly cards: readonly LeavingCardV3[];
+};
+
+/** Another student of the same class on top: how the card that was there leaves. */
+function stepOfV3(before: PileDataV3, now: PileDataV3, cards: readonly LeavingCardV3[]) {
+  const top = now.queue[now.position]!;
+  const left = before.queue[before.position];
+  if (!left || reducedMotionV3()) return { step: null, cards: [] };
+  const at = now.queue.findIndex((student) => student.id === left.id);
+  const forward = at < now.position;
+  const colour = outcomeV3(shownStudentV3(left, before.liveOutcome));
+  let step: StepV3 = 'previous';
+  if (forward) step = colour ? 'back' : 'next';
+  const depth = pileEdgesV3(now.queue, now.position, (student) =>
+    student.id === left.id ? colour : outcomeV3(student),
+  ).findIndex((edge) => edge.id === left.id);
+  return {
+    step,
+    cards: [
+      ...cards.filter((card) => card.student.id !== top.id && card.student.id !== left.id),
+      { student: left, live: before.liveOutcome, step, to: depth < 0 ? EDGES_V3 + 1 : depth + 1 },
+    ],
+  };
+}
+
+/** The student under discussion as a card on top of its class's pile; under it, a dot for each
+ * student of the queue shows where the Conselho is. Another student of the class: the card on
+ * top goes to the back of the pile when decided, or slides away. Another class: the whole pile
+ * leaves to the left and the new one comes in from the right; while it is read, a white card. */
 export function StudentDeckV3({
   queue,
   position,
@@ -289,6 +874,9 @@ export function StudentDeckV3({
   className,
   onSelect,
   children,
+  classKey,
+  loading,
+  liveOutcome,
 }: Readonly<{
   queue: readonly RelationalCouncilStudentV3[];
   position: number;
@@ -297,21 +885,86 @@ export function StudentDeckV3({
   onSelect: (studentId: number) => void;
   /** What the Conselho records for the student, under the card. */
   children?: ReactNode;
+  /** `${year}:${classId}` of the class the queue is of. */
+  classKey: string;
+  /** Another class is being read (the queue may still be the old one's). */
+  loading: boolean;
+  /** What the room shows of the student on top; undefined when the room does not have it. */
+  liveOutcome?: LiveOutcomeV3;
 }>) {
-  const student = queue[position];
-  if (!student) return null;
-  const before = queue[position - 1];
-  const after = queue[position + 1];
+  const data: PileDataV3 = {
+    queue,
+    position,
+    year,
+    classId: Number(classKey.split(':')[1]),
+    className,
+    liveOutcome,
+  };
+  const identity = loading ? 'loading' : classKey;
+  const top = loading ? undefined : queue[position];
+  // What is on screen, for the pile or the card that leaves it.
+  const shown = useRef(data);
+  useLayoutEffect(() => {
+    shown.current = data;
+  });
+  const [view, setView] = useState<ViewV3>(() => ({
+    identity,
+    id: 0,
+    topId: top?.id,
+    step: null,
+    enter: false,
+    layers: [],
+    cards: [],
+  }));
+  if (view.identity !== identity) {
+    const motion = !reducedMotionV3();
+    setView({
+      identity,
+      id: view.id + 1,
+      topId: top?.id,
+      step: null,
+      enter: motion,
+      cards: [],
+      layers: motion
+        ? [
+            ...view.layers,
+            { id: view.id, data: view.identity === 'loading' ? null : shown.current },
+          ]
+        : [],
+    });
+  } else if (top && view.topId !== top.id)
+    setView({ ...view, topId: top.id, ...stepOfV3(shown.current, data, view.cards) });
+  // Once everything has landed, only the pile on screen stays.
+  useEffect(() => {
+    if (!view.enter && !view.layers.length && !view.cards.length) return;
+    const timer = setTimeout(
+      () => setView((current) => ({ ...current, enter: false, layers: [], cards: [] })),
+      SETTLE_MS_V3,
+    );
+    return () => clearTimeout(timer);
+  }, [view]);
+  // The pile on screen first, then the ones leaving, each with the key it had, so a pile that
+  // leaves is not drawn again.
+  const piles: { id: number; data: PileDataV3 | null; motion: MotionV3 }[] = [
+    { id: view.id, data: loading ? null : data, motion: view.enter ? 'enter' : undefined },
+    ...view.layers.map((layer) => ({ ...layer, motion: 'leave' as const })),
+  ];
   return (
     <div className="council-stage">
       <div className="council-deck">
-        {before ? (
-          <div className="council-deck__behind" data-side="before" aria-hidden="true" />
-        ) : null}
-        {after ? (
-          <div className="council-deck__behind" data-side="after" aria-hidden="true" />
-        ) : null}
-        <TopCardV3 key={student.id} student={student} year={year} className={className} />
+        {piles.map((pile) =>
+          pile.data ? (
+            <PileV3
+              key={`p${pile.id}`}
+              data={pile.data}
+              motion={pile.motion}
+              step={pile.id === view.id ? view.step : null}
+              cards={pile.id === view.id ? view.cards : undefined}
+            />
+          ) : (
+            <SkeletonPileV3 key={`k${pile.id}`} motion={pile.motion} />
+          ),
+        )}
       </div>
       {children}
       {queue.length > 1 ? (
@@ -331,15 +984,5 @@ export function StudentDeckV3({
       ) : null}
     </div>
   );
-}
-
-
-/** Another student: the card on top slides out to one side and the new one comes in from the
- * other, the way the queue goes (the browser's view transition; at once without it). */
-export function slideV3(forward: boolean, apply: () => void) {
-  document.documentElement.dataset.councilStep = forward ? 'next' : 'previous';
-  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches)
-    apply();
-  else document.startViewTransition(() => flushSync(apply));
 }
 

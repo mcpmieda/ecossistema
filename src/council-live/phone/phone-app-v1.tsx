@@ -4,6 +4,7 @@ import { Button, Card, Chip, Input, Label, Spinner, TextField } from '@heroui/re
 import { ArrowRight, Check } from 'lucide-react';
 import {
   COUNCIL_LIVE_ALPHABET_V1,
+  COUNCIL_LIVE_LIMITS_V1,
   councilLiveExtrasKeyV1,
   isCouncilLiveCodeV1,
   isCouncilLiveNameV1,
@@ -29,6 +30,7 @@ import {
   IdleV1,
   OfflineV1,
   outcomeOf,
+  PhotoV1,
   ProgressV1,
   ResultV1,
   ROLES_V1,
@@ -38,6 +40,7 @@ import {
   WaitV1,
   WatchingV1,
   type DecidedV1,
+  type DeckV1,
 } from './phone-views-v1';
 
 type ViewV1 =
@@ -121,17 +124,31 @@ function withExtrasV1(current: CouncilLiveSeatV1, next: CouncilLiveSeatV1): Coun
 
 const sameStudent = (a: CouncilLiveSeatV1['card'], b: CouncilLiveSeatV1['card']) =>
   a?.classId === b?.classId && a?.studentId === b?.studentId;
-/** Another student, as on the Centro: the card on top goes to the pile at the left and the next
- * rises from the pile at the right (the browser's view transition; at once without it). */
+const movesV1 = () =>
+  !matchMedia('(prefers-reduced-motion: reduce)').matches && document.visibilityState === 'visible';
+/** Another student of the class, as on the Centro: the card on top goes to the pile (a decided
+ * one to the back, its colour at the edge) and the next rises from the pile at the right (the
+ * browser's view transition; at once without it). */
 function slideV1(apply: () => void) {
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!document.startViewTransition || still || document.visibilityState !== 'visible') apply();
-  else {
-    // Both pictures at the top of the page, so the cards move only along the pile.
-    window.scrollTo(0, 0);
-    document.startViewTransition(() => flushSync(apply));
+  if (!document.startViewTransition || !movesV1()) return apply();
+  // Both pictures at the top of the page, so the cards move only along the pile.
+  window.scrollTo(0, 0);
+  const sent = document.querySelector<HTMLElement>(
+    '.ph-deck:not([data-leaving]) > .ph-deck__card[data-outcome]',
+  );
+  if (sent) {
+    // One name per picture: the decided card takes the name of the pile's first place.
+    document
+      .querySelector<HTMLElement>('.ph-deck__decided[data-sent]')
+      ?.style.setProperty('view-transition-name', 'none');
+    sent.style.viewTransitionName = 'ph-sent';
   }
+  document.startViewTransition(() => flushSync(apply));
 }
+/** How long the pile of the class before takes to leave. */
+const SWITCH_MS_V1 = 900;
+/** How many of the class's decided cards show their edge behind the one on top. */
+const PILE_V1 = 5;
 
 /** What the room says reaches the screen only while in the room: an answer still on its way after
  * leaving (or after the end) never brings the room back. A seat older than the one on screen
@@ -150,9 +167,11 @@ function nextViewV1(current: ViewV1, result: PhoneResultV1): ViewV1 {
 }
 
 type SeenV1 = { readonly key: string; readonly outcome: boolean } | null;
-/** What this phone saw decided, for the end of the meeting (nothing kept once the page closes): a
- * decision undone in the room (the votes cleared, or a tie) leaves the list. Gives the student
- * seen now, for the next call. */
+const keyOfV1 = (card: NonNullable<CouncilLiveSeatV1['card']>) =>
+  `${card.classId}:${card.studentId}`;
+/** What this phone saw decided, the last one last, for the pile and the end of the meeting
+ * (nothing kept once the page closes): a decision undone in the room (the votes cleared, or a
+ * tie) leaves the list. Gives the student seen now, for the next call. */
 function trackDecidedV1(
   decided: Map<string, DecidedV1[number]>,
   last: SeenV1,
@@ -160,12 +179,30 @@ function trackDecidedV1(
 ): SeenV1 {
   const card = seat.card;
   if (!card) return null;
-  const key = `${card.classId}:${card.studentId}`;
+  const key = keyOfV1(card);
   const outcome = outcomeOf(seat.result, seat.tiebreak);
   const cleared = last?.key === key && last.outcome && !seat.voted;
-  if (outcome) decided.set(key, { key, name: card.name, outcome });
-  else if (seat.result || cleared) decided.delete(key);
+  const photo = card.photo ?? decided.get(key)?.photo ?? null;
+  if (outcome || seat.result || cleared) decided.delete(key);
+  if (outcome) {
+    const { classId, classLabel, name } = card;
+    decided.set(key, { key, classId, classLabel, name, photo, outcome });
+  }
   return { key, outcome: Boolean(outcome) };
+}
+
+/** The seat's card on its pile: the class's students decided before, the last one first. */
+function deckOfV1(
+  seat: CouncilLiveSeatV1,
+  decided: ReadonlyMap<string, DecidedV1[number]>,
+): DeckV1 {
+  const card = seat.card!;
+  const key = keyOfV1(card);
+  const pile = [...decided.values()]
+    .filter((item) => item.classId === card.classId && item.key !== key)
+    .reverse()
+    .slice(0, PILE_V1);
+  return { card, outcome: outcomeOf(seat.result, seat.tiebreak), result: seat.result, pile };
 }
 
 export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResultV1> }) {
@@ -179,7 +216,10 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
   /** The room the list above is of, and the student seen last (with whether it was decided). */
   const decidedRoom = useRef<string | null>(null);
   const lastSeen = useRef<SeenV1>(null);
-  const named = useRef<string | null>(null);
+  const named = useRef<CouncilLiveSeatV1['me'] | null>(null);
+  /** The pile of the class before, while it leaves for the next class's. */
+  const [leaving, setLeaving] = useState<DeckV1 | null>(null);
+  const switching = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** The newest seat on its way to the screen: what a later answer is compared with, before
    * React has drawn it. */
   const target = useRef<CouncilLiveSeatV1 | null>(null);
@@ -195,13 +235,22 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     const shown = target.current ?? seatRef.current;
     const older = shown?.code === result.seat.code && shown.revision > result.seat.revision;
     if (!older) target.current = result.seat;
-    if (!older && shown?.card && result.seat.card && !sameStudent(shown.card, result.seat.card))
-      slideV1(update);
-    else update();
+    const next = result.seat.card;
+    if (older || !shown?.card || !next || sameStudent(shown.card, next)) return update();
+    clearTimeout(switching.current);
+    setLeaving(null);
+    if (shown.card.classId === next.classId) return slideV1(update);
+    // Another class: the whole pile leaves to the left while the new one comes from the right.
+    const drawn = seatRef.current;
+    if (drawn?.card && movesV1()) {
+      setLeaving(deckOfV1(drawn, decided.current));
+      switching.current = setTimeout(() => setLeaving(null), SWITCH_MS_V1);
+    }
+    update();
   }, []);
   const askSeat = useCallback(() => fetchSeatV1(extrasKeyOf(seatRef.current)), []);
   if (view.kind === 'seat') {
-    named.current = view.seat.me.name;
+    named.current = view.seat.me;
     lastSeen.current = trackDecidedV1(decided.current, lastSeen.current, view.seat);
   }
 
@@ -289,18 +338,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
 
   if (view.kind === 'loading') return <SplashV1 />;
   if (view.kind === 'ended' || (view.kind === 'seat' && view.seat.phase === 'ended'))
-    return (
-      <EndedV1
-        name={named.current}
-        decided={[...decided.current.values()]}
-        onAgain={() => {
-          decided.current.clear();
-          decidedRoom.current = null;
-          target.current = null;
-          setView({ kind: 'entry' });
-        }}
-      />
-    );
+    return <EndedV1 me={named.current} decided={[...decided.current.values()]} />;
   if (view.kind === 'entry')
     return (
       <EntryV1
@@ -336,9 +374,20 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
           status={statusOfV1(view.seat)}
           onLeave={() => void leave()}
         >
-          <StudentV1 key={`${card.classId}:${card.studentId}`} seat={view.seat} />
+          <div className="ph-stage" data-switch={leaving ? '' : undefined}>
+            {leaving ? (
+              <StudentCardV1
+                key={keyOfV1(leaving.card)}
+                deck={leaving}
+                leaving
+                onSubject={noopV1}
+                onYear={noopV1}
+              />
+            ) : null}
+            <StudentV1 key={keyOfV1(card)} deck={deckOfV1(view.seat, decided.current)} />
+          </div>
           <BallotV1
-            key={`${card.classId}:${card.studentId}:${view.seat.ballot}:${view.seat.tiebreak === 'ask'}:${view.seat.tiebreakMine}`}
+            key={`${keyOfV1(card)}:${view.seat.ballot}:${view.seat.result !== null}:${view.seat.tiebreak === 'ask'}:${view.seat.tiebreakMine}`}
             seat={view.seat}
             queue={queue.current}
             apply={apply}
@@ -362,23 +411,26 @@ function statusOfV1(seat: CouncilLiveSeatV1) {
   return `Decisão do Conselho: ${word}, ${seat.result.approve} a ${seat.result.reject}`;
 }
 
+const noopV1 = () => undefined;
+
 /** The student's card and what opens from it; the page goes back to the top for each student. */
-function StudentV1({ seat }: { readonly seat: CouncilLiveSeatV1 }) {
-  const card = seat.card!;
+function StudentV1({ deck }: { readonly deck: DeckV1 }) {
+  const { card } = deck;
   const [subject, setSubject] = useState<string | null>(null);
   const [year, setYear] = useState(false);
+  const [photo, setPhoto] = useState(false);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
   return (
     <>
       <StudentCardV1
-        card={card}
-        outcome={outcomeOf(seat.result, seat.tiebreak)}
-        result={seat.result}
+        deck={deck}
+        onPhoto={() => setPhoto(true)}
         onSubject={setSubject}
         onYear={() => setYear(true)}
       />
+      <PhotoV1 card={card} open={photo} onClose={() => setPhoto(false)} />
       <SubjectSheetV1
         component={card.components.find((item) => item.subject === subject) ?? null}
         onClose={() => setSubject(null)}
@@ -501,7 +553,12 @@ function EntryV1({
             </Chip>
           </div>
         )}
-        <TextField className="flex flex-col gap-1.5" value={name} onChange={setName} maxLength={60}>
+        <TextField
+          className="flex flex-col gap-1.5"
+          value={name}
+          onChange={setName}
+          maxLength={COUNCIL_LIVE_LIMITS_V1.name}
+        >
           <Label>Seu nome</Label>
           <Input
             className="ph-entry__input"
@@ -582,10 +639,11 @@ type VoteQueueV1 = {
 };
 
 /**
- * Remounted for each student, each ballot state and the tie-break asked; the vote on its way stays
- * with the student (`queue`), so the new screen shows it and a new tap joins it. Each phone sees
- * how many voted, and the counts only once everyone did: nobody votes following the others. Even
- * votes ask the director for the tie-break.
+ * Remounted for each student, each ballot state, the result shown and the tie-break asked; the
+ * vote on its way stays with the student (`queue`), so the new screen shows it and a new tap joins
+ * it. Each phone sees how many voted, and the counts only once the coordinator shows them: nobody
+ * votes following the others. The result closes the vote (until the coordinator clears it); only
+ * even votes still ask the director for the tie-break.
  */
 function BallotV1({
   seat,
@@ -614,10 +672,12 @@ function BallotV1({
   }, [queue]);
   const votes = seat.me.votes;
   const asked = seat.tiebreak === 'ask';
+  const revealed = seat.result !== null;
   // The director who broke the tie changes the tie-break, not their vote.
   const breaking = asked || seat.tiebreakMine;
   // The vote opened, or the tie-break is asked: a phone on the table calls its owner.
-  const calls = seat.ballot === 'open' && ((votes && !seat.mine && !seat.tiebreakMine) || asked);
+  const calls =
+    seat.ballot === 'open' && ((votes && !revealed && !seat.mine && !seat.tiebreakMine) || asked);
   useEffect(() => {
     if (calls) navigator.vibrate?.([40, 70, 40]);
   }, [calls]);
@@ -647,7 +707,6 @@ function BallotV1({
     );
   const given = givenV1(seat);
   const shown = pending ?? markOfV1(seat, given);
-  const revealed = seat.result !== null;
   return (
     <footer className="ph-ballot" ref={measureSheetV1}>
       {seat.result ? (
@@ -658,7 +717,7 @@ function BallotV1({
         />
       ) : null}
       {asked || seat.tiebreak === 'wait' ? <TiebreakV1 asked={asked} /> : null}
-      {votes ? (
+      {votes && (!revealed || breaking) ? (
         <ChoicesV1
           shown={shown}
           pending={pending !== null}

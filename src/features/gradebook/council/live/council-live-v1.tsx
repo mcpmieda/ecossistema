@@ -1,8 +1,8 @@
 import './council-live-v1.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertDialog, Button, Card, Chip, Switch } from '@heroui/react';
-import { Check, Eye, Maximize2, Minimize2, QrCode, Smartphone, X } from 'lucide-react';
+import { AlertDialog, Button, Card, Chip, Popover, Switch } from '@heroui/react';
+import { Check, Eye, Maximize2, Minimize2, QrCode, RotateCcw, Users, X } from 'lucide-react';
 import {
   councilLiveFirstNameV1,
   type CouncilLiveParticipantV1,
@@ -10,9 +10,9 @@ import {
   type CouncilLiveRoomV1,
 } from '../../../../../shared/gradebook-contracts/council/council-live-v1';
 import { qrPathV1, roomLinkV1 } from './council-live-client-v1';
-import { useGradebookYear } from '../../../../platform/gradebook-year-context';
 import type { CouncilLiveV1 } from './use-council-live-v1';
-import { RoomSceneV1 } from '../../../../council-live/phone/phone-room-v1';
+import { PersonFaceV1, RoomSceneV1 } from '../../../../council-live/phone/phone-room-v1';
+import { outcomeOf } from '../../../../council-live/phone/phone-views-v1';
 
 /** The page, or the whole screen for the projector. */
 function useFullscreenV1() {
@@ -23,37 +23,41 @@ function useFullscreenV1() {
     return () => document.removeEventListener('fullscreenchange', update);
   }, []);
   const toggle = () => {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void document.querySelector('.council-page')?.requestFullscreen?.();
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    else enterFullscreenV1();
   };
   return [on, toggle] as const;
 }
-function FullscreenButtonV1() {
-  const [on, toggle] = useFullscreenV1();
-  if (!document.fullscreenEnabled) return null;
-  return (
-    <Button variant="secondary" onPress={toggle}>
-      {on ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
-      {on ? 'Sair da tela cheia' : 'Tela cheia'}
-    </Button>
-  );
+/** Only inside a press: the browser asks for the person's gesture. */
+function enterFullscreenV1() {
+  void document
+    .querySelector('.council-page')
+    ?.requestFullscreen?.()
+    ?.catch(() => undefined);
+}
+/** Where the cover goes: the full screen, or over the page where there is none (iPad Safari). */
+function coverHostV1(full: boolean) {
+  if (full) return document.fullscreenElement;
+  return document.fullscreenEnabled ? null : document.body;
 }
 
-/** Opens the room. */
-export function CouncilLiveStartV1({ live }: Readonly<{ live: CouncilLiveV1 }>) {
-  const year = useGradebookYear()?.year ?? null;
+function FullscreenToggleV1({ full, onToggle }: Readonly<{ full: boolean; onToggle: () => void }>) {
+  if (!document.fullscreenEnabled) return null;
   return (
-    <div className="council-live-start">
-      <Button variant="secondary" isDisabled={live.busy} onPress={() => void live.open(year)}>
-        <Smartphone size={16} aria-hidden="true" />
-        Votação pelo celular
-      </Button>
-      {live.failure ? (
-        <p className="council-live-start__failure" role="alert">
-          A votação pelo celular está indisponível agora.
-        </p>
-      ) : null}
-    </div>
+    <Button
+      isIconOnly
+      size="sm"
+      variant="ghost"
+      className="council-meeting__full"
+      aria-label={full ? 'Sair da tela cheia' : 'Tela cheia'}
+      onPress={onToggle}
+    >
+      {full ? (
+        <Minimize2 size={16} aria-hidden="true" />
+      ) : (
+        <Maximize2 size={16} aria-hidden="true" />
+      )}
+    </Button>
   );
 }
 
@@ -65,19 +69,20 @@ const ROLE_LABELS_V1: Record<CouncilLiveRoleV1, string> = {
   observer: 'Acompanha',
 };
 
-/** The room did not answer a command. */
+/** The room could not be opened, or did not answer a command. */
 function RoomFailureV1({ live }: Readonly<{ live: CouncilLiveV1 }>) {
   if (!live.failure) return null;
   return (
-    <p className="council-live-start__failure" role="alert">
-      A sala não respondeu. Tente de novo.
+    <p className="council-live-failure" role="alert">
+      {live.room
+        ? 'A sala não respondeu. Tente de novo.'
+        : 'A votação pelo celular está indisponível agora.'}
     </p>
   );
 }
 
 /** One person of the room: present or not, who they are, whether they vote (the coordinator's
- * choice, over the profile chosen on the phone), and the way out (who voted shows with the vote,
- * beside the student). */
+ * choice, over the profile chosen on the phone), and the way out. */
 function PersonV1({
   person,
   live,
@@ -123,11 +128,10 @@ function PersonV1({
 function PeopleV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1 }>) {
   const people = room.participants;
   if (!people.length) return <p className="council-live-people__empty">Ninguém entrou ainda</p>;
-  const present = people.length;
   return (
     <div className="council-live-people">
       <p className="council-live-people__caption">
-        <span>{present === 1 ? '1 na sala' : `${present} na sala`}</span>
+        <span>{people.length} na sala</span>
         <span aria-hidden="true">Vota</span>
       </p>
       <ul aria-label="Pessoas na sala">
@@ -144,7 +148,7 @@ function RoomQrV1({ code }: Readonly<{ code: string }>) {
   const { size, path } = useMemo(() => qrPathV1(roomLinkV1(code)), [code]);
   return (
     <svg
-      className="council-live-code__qr"
+      className="council-live-full__qr"
       viewBox={`0 0 ${size} ${size}`}
       shapeRendering="crispEdges"
       role="img"
@@ -156,33 +160,18 @@ function RoomQrV1({ code }: Readonly<{ code: string }>) {
   );
 }
 
-type CodePropsV1 = Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1; onStart: () => void }>;
+type CoverPropsV1 = Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1; full: boolean }>;
 
-function TitleV1() {
-  return (
-    <h3 id="council-live-code-title" className="council-live-code__title">
-      Entre pelo celular
-    </h3>
-  );
-}
-
-function LinkV1({ code }: Readonly<{ code: string }>) {
-  return (
-    <p className="council-live-code__link">
-      {location.host}/conselho
-      <span className="council-live-code__code" aria-label={`Código ${[...code].join(' ')}`}>
-        {code.slice(0, 3)} {code.slice(3)}
-      </span>
-    </p>
-  );
-}
-
-function ActionsV1({ room, live, onStart }: CodePropsV1) {
+function CoverActionsV1({ room, live, full, onToggle }: CoverPropsV1 & { onToggle: () => void }) {
   const lobby = room.phase === 'lobby';
   return (
-    <div className="council-live-code__actions">
+    <div className="council-live-full__actions">
       {lobby ? (
-        <Button variant="primary" isDisabled={live.busy} onPress={onStart}>
+        <Button
+          variant="primary"
+          isDisabled={live.busy}
+          onPress={() => void live.send({ operation: 'start' })}
+        >
           Iniciar com os presentes
         </Button>
       ) : (
@@ -190,7 +179,12 @@ function ActionsV1({ room, live, onStart }: CodePropsV1) {
           Voltar à votação
         </Button>
       )}
-      <FullscreenButtonV1 />
+      {full ? (
+        <Button variant="secondary" onPress={onToggle}>
+          <Minimize2 size={16} aria-hidden="true" />
+          Sair da tela cheia
+        </Button>
+      ) : null}
       {lobby ? (
         <Button
           variant="ghost"
@@ -204,9 +198,10 @@ function ActionsV1({ room, live, onStart }: CodePropsV1) {
   );
 }
 
-/** The full screen while people join: the room the phones show drawn over the whole screen, the
- * QR as big as the screen lets it, and who came in with the buttons. */
-function FullCodeV1({ room, live, onStart, page }: CodePropsV1 & Readonly<{ page: Element }>) {
+/** The screen people join from: the room the phones show drawn over the whole screen, the QR as
+ * big as the screen lets it, and who came in with the buttons. */
+function CoverV1(props: CoverPropsV1 & { host: Element; onToggle: () => void }) {
+  const { room, live, full, host } = props;
   const cover = useRef<HTMLElement>(null);
   const people = useMemo(
     () =>
@@ -221,21 +216,31 @@ function FullCodeV1({ room, live, onStart, page }: CodePropsV1 & Readonly<{ page
   // The page under it may have been scrolled: the cover starts at its top. The focus, left on a
   // button now gone, comes to the cover.
   useEffect(() => {
-    page.scrollTo(0, 0);
+    if (full) host.scrollTo(0, 0);
     cover.current?.focus();
-  }, [page]);
-  return (
+  }, [host, full]);
+  return createPortal(
     <section
       ref={cover}
       tabIndex={-1}
-      className="council-live-full"
-      aria-labelledby="council-live-code-title"
+      className={full ? 'council-live-full' : 'council-live-full council-live-full--overlay'}
+      aria-labelledby="council-live-full-title"
     >
       <RoomSceneV1 people={people} year={room.year} className="council-live-full__room" />
       <Card className="council-live-full__join">
-        <TitleV1 />
+        <h3 id="council-live-full-title" className="council-live-full__title">
+          Entre pelo celular
+        </h3>
         <RoomQrV1 code={room.code} />
-        <LinkV1 code={room.code} />
+        <p className="council-live-full__link">
+          {location.host}/conselho
+          <span
+            className="council-live-full__code"
+            aria-label={`Código ${[...room.code].join(' ')}`}
+          >
+            {room.code.slice(0, 3)} {room.code.slice(3)}
+          </span>
+        </p>
       </Card>
       <Card className="council-live-full__side">
         <PeopleV1 room={room} live={live} />
@@ -246,156 +251,332 @@ function FullCodeV1({ room, live, onStart, page }: CodePropsV1 & Readonly<{ page
           </Chip>
         )}
         <RoomFailureV1 live={live} />
-        <ActionsV1 room={room} live={live} onStart={onStart} />
+        <CoverActionsV1 {...props} />
       </Card>
-    </section>
+    </section>,
+    host,
   );
 }
 
-/** The screen people join from: the QR, the link and the code, and who came in. */
-export function CouncilLiveCodeV1(props: CodePropsV1) {
-  const { room, live } = props;
-  const [full] = useFullscreenV1();
-  const screen = useRef<HTMLElement>(null);
-  // Back from the full screen, the focus (left on its cover) comes to this screen.
-  const wasFull = useRef(full);
-  useEffect(() => {
-    if (wasFull.current && !full) screen.current?.focus();
-    wasFull.current = full;
-  }, [full]);
-  const page = full ? document.fullscreenElement : null;
-  if (page) return createPortal(<FullCodeV1 {...props} page={page} />, page);
+function ConfirmV1({
+  open,
+  onOpenChange,
+  heading,
+  body,
+  action,
+  onConfirm,
+}: Readonly<{
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  heading: string;
+  body: string;
+  action: string;
+  onConfirm: () => void;
+}>) {
   return (
-    <section
-      ref={screen}
-      tabIndex={-1}
-      className="council-live-code"
-      aria-labelledby="council-live-code-title"
-    >
-      <RoomQrV1 code={room.code} />
-      <div className="council-live-code__side">
-        <TitleV1 />
-        <LinkV1 code={room.code} />
-        <PeopleV1 room={room} live={live} />
-        <ActionsV1 {...props} />
-      </div>
-    </section>
+    <AlertDialog.Backdrop isOpen={open} onOpenChange={onOpenChange}>
+      <AlertDialog.Container size="sm" placement="center">
+        <AlertDialog.Dialog>
+          <AlertDialog.Header>
+            <AlertDialog.Heading>{heading}</AlertDialog.Heading>
+          </AlertDialog.Header>
+          <AlertDialog.Body>{body}</AlertDialog.Body>
+          <AlertDialog.Footer>
+            <Button variant="secondary" onPress={() => onOpenChange(false)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="danger"
+              onPress={() => {
+                onOpenChange(false);
+                onConfirm();
+              }}
+            >
+              {action}
+            </Button>
+          </AlertDialog.Footer>
+        </AlertDialog.Dialog>
+      </AlertDialog.Container>
+    </AlertDialog.Backdrop>
   );
 }
 
-/** The room while the meeting goes on, beside the queue: who is in it and the way to end it. */
-export function CouncilLivePanelV1({
+/** Where the meeting stands, or that the line to the room dropped. */
+function RoomStateV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1 }>) {
+  if (!live.connected)
+    return (
+      <Chip color="warning" variant="soft" className="council-meeting__state">
+        <Chip.Label>Reconectando…</Chip.Label>
+      </Chip>
+    );
+  const running = room.phase === 'running';
+  return (
+    <Chip
+      color={running ? 'accent' : 'default'}
+      variant="soft"
+      className="council-meeting__state"
+      data-live={running || undefined}
+    >
+      <Chip.Label>{running ? 'Ao vivo' : 'Aguardando início'}</Chip.Label>
+    </Chip>
+  );
+}
+
+/** The room in the side panel: its state, who is in it, the QR and the full screen, and the way
+ * on (start with who came, or end). */
+function RoomControlsV1({
   room,
   live,
-}: Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1 }>) {
-  const [asking, setAsking] = useState(false);
+  full,
+  onToggle,
+}: Readonly<{
+  room: CouncilLiveRoomV1;
+  live: CouncilLiveV1;
+  full: boolean;
+  onToggle: () => void;
+}>) {
+  const [ending, setEnding] = useState(false);
+  const lobby = room.phase === 'lobby';
   return (
-    <section className="council-live-panel" aria-label="Votação pelo celular">
-      <header className="council-live-panel__head">
-        <Chip color="accent" variant="soft" className="council-live-panel__live">
-          <Chip.Label>Ao vivo</Chip.Label>
-        </Chip>
-        <span className="council-live-panel__code">{room.code}</span>
-        {live.connected ? null : (
-          <Chip color="warning" variant="soft">
-            <Chip.Label>Reconectando…</Chip.Label>
-          </Chip>
-        )}
+    <>
+      <div className="council-meeting__bar">
+        <RoomStateV1 room={room} live={live} />
+        <Popover>
+          <Button size="sm" variant="secondary" className="council-meeting__people">
+            <Users size={15} aria-hidden="true" />
+            {room.participants.length} na sala
+          </Button>
+          <Popover.Content className="council-meeting__popover">
+            <Popover.Dialog aria-label="Pessoas na sala">
+              <PeopleV1 room={room} live={live} />
+            </Popover.Dialog>
+          </Popover.Content>
+        </Popover>
         <Button
           isIconOnly
           size="sm"
           variant="ghost"
           aria-label="Mostrar o QR"
-          className="council-live-panel__qr"
-          onPress={() => live.setShowingCode(true)}
+          className="council-meeting__qr"
+          onPress={() => {
+            enterFullscreenV1();
+            live.setShowingCode(true);
+          }}
         >
-          <QrCode size={17} aria-hidden="true" />
+          <QrCode size={16} aria-hidden="true" />
         </Button>
-      </header>
+        <FullscreenToggleV1 full={full} onToggle={onToggle} />
+      </div>
+      {lobby ? (
+        <>
+          <Button
+            variant="primary"
+            fullWidth
+            isDisabled={live.busy}
+            onPress={() => void live.send({ operation: 'start' })}
+          >
+            Iniciar com os presentes
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            fullWidth
+            isDisabled={live.busy}
+            onPress={() => void live.send({ operation: 'end' })}
+          >
+            Cancelar
+          </Button>
+        </>
+      ) : (
+        <Button variant="danger" fullWidth isDisabled={live.busy} onPress={() => setEnding(true)}>
+          Encerrar votação
+        </Button>
+      )}
+      <ConfirmV1
+        open={ending}
+        onOpenChange={setEnding}
+        heading="Encerrar a votação?"
+        body="Os celulares saem da sala. O que já foi registrado no Conselho continua."
+        action="Encerrar"
+        onConfirm={() => void live.send({ operation: 'end' })}
+      />
+    </>
+  );
+}
+
+/** Clearing the class's Conselho, asked first. */
+function ResetV1({
+  classLabel,
+  busy,
+  onReset,
+}: Readonly<{ classLabel: string; busy: boolean; onReset: () => void }>) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        fullWidth
+        className="council-meeting__reset"
+        isDisabled={busy}
+        onPress={() => setAsking(true)}
+      >
+        <RotateCcw size={15} aria-hidden="true" />
+        Zerar turma
+      </Button>
+      <ConfirmV1
+        open={asking}
+        onOpenChange={setAsking}
+        heading={`Zerar o Conselho do ${classLabel}?`}
+        body="Os votos, as decisões e os motivos de todos os alunos da turma serão apagados. Não dá para desfazer."
+        action="Zerar"
+        onConfirm={onReset}
+      />
+    </>
+  );
+}
+
+/** The meeting in the side panel, under the class's counts: starting it (the room for the phones,
+ * in full screen), the room while it goes on, and clearing the class. The screen people join from
+ * covers the full screen. */
+export function CouncilMeetingV1({
+  live,
+  year,
+  reset,
+}: Readonly<{
+  live: CouncilLiveV1;
+  year: number | null;
+  reset: { classLabel: string; busy: boolean; onReset: () => void } | null;
+}>) {
+  const [full, toggle] = useFullscreenV1();
+  const room = live.room;
+  const self = useRef<HTMLElement>(null);
+  const host = room && (room.phase === 'lobby' || live.showingCode) ? coverHostV1(full) : null;
+  const covered = host !== null;
+  // Out of the full screen, the QR asked for during the vote is not waiting to come back.
+  const wasFull = useRef(full);
+  useEffect(() => {
+    if (wasFull.current && !full) live.setShowingCode(false);
+    wasFull.current = full;
+  }, [full, live.setShowingCode]);
+  // The cover gone, the focus left on it comes back here.
+  const wasCovered = useRef(covered);
+  useEffect(() => {
+    if (wasCovered.current && !covered) self.current?.focus();
+    wasCovered.current = covered;
+  }, [covered]);
+  return (
+    <section ref={self} tabIndex={-1} className="council-meeting" aria-label="Votação">
+      {room ? (
+        <RoomControlsV1 room={room} live={live} full={full} onToggle={toggle} />
+      ) : (
+        <div className="council-meeting__start">
+          <Button
+            variant="primary"
+            fullWidth
+            isDisabled={live.busy}
+            onPress={() => {
+              enterFullscreenV1();
+              void live.open(year);
+            }}
+          >
+            Iniciar votação
+          </Button>
+          {full ? <FullscreenToggleV1 full={full} onToggle={toggle} /> : null}
+        </div>
+      )}
       <RoomFailureV1 live={live} />
-      <PeopleV1 room={room} live={live} />
-      <footer className="council-live-panel__foot">
-        <FullscreenButtonV1 />
-        <Button variant="ghost" isDisabled={live.busy} onPress={() => setAsking(true)}>
-          Encerrar
-        </Button>
-      </footer>
-      <AlertDialog.Backdrop isOpen={asking} onOpenChange={setAsking}>
-        <AlertDialog.Container size="sm" placement="center">
-          <AlertDialog.Dialog>
-            <AlertDialog.Header>
-              <AlertDialog.Heading>Encerrar a votação pelo celular?</AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body>
-              Os celulares saem da sala. O que já foi registrado no Conselho continua.
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button variant="secondary" onPress={() => setAsking(false)}>
-                Cancelar
-              </Button>
-              <Button
-                variant="danger"
-                onPress={() => {
-                  setAsking(false);
-                  void live.send({ operation: 'end' });
-                }}
-              >
-                Encerrar
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
+      {reset ? <ResetV1 {...reset} /> : null}
+      {room && host ? (
+        <CoverV1 room={room} live={live} full={full} host={host} onToggle={toggle} />
+      ) : null}
     </section>
   );
 }
 
-/** The vote on the phones for the student on screen, as it goes: how many voted and who, the
- * result shown to the phones before everyone voted (someone does not vote), and the director's
- * tie-break. The counts themselves are the Conselho's, beside it. */
+/** The result shown, in its colour, and the director's tie-break when the votes are even. */
+function RevealedV1({ room, director }: Readonly<{ room: CouncilLiveRoomV1; director: boolean }>) {
+  const { approve, reject, tiebreak } = room.tally;
+  const outcome = outcomeOf({ approve, reject }, tiebreak);
+  let word = 'Empate';
+  if (outcome === 'approved') word = 'Aprovado';
+  if (outcome === 'rejected') word = 'Reprovado';
+  let tie: string | null = null;
+  if (tiebreak) tie = `Desempate do diretor: ${tiebreak === 'approve' ? 'Aprovar' : 'Reprovar'}`;
+  else if (!outcome && director) tie = 'Aguardando o desempate do diretor';
+  return (
+    <output className="council-live-ballot__revealed" data-outcome={outcome ?? undefined}>
+      <span className="council-live-ballot__word">
+        <strong>{word}</strong>
+        <span>
+          {approve} a {reject}
+        </span>
+      </span>
+      {tie ? <span className="council-live-ballot__tie">{tie}</span> : null}
+    </output>
+  );
+}
+
+/** The vote on the phones for the student on screen: how many voted and who, and the result,
+ * shown to every screen at once when the coordinator asks for it. */
 export function CouncilLiveBallotV1({
   room,
   busy,
   onReveal,
 }: Readonly<{ room: CouncilLiveRoomV1; busy: boolean; onReveal: () => void }>) {
   if (room.ballot !== 'open') return null;
-  const { voted, voters, approve, reject, revealed, tiebreak } = room.tally;
+  const { voted, voters, approve, reject, revealed } = room.tally;
   const people = room.participants.filter((person) => person.votes);
   const director = people.some((person) => person.role === 'director');
-  const awaited = revealed && director && !tiebreak && approve > 0 && approve === reject;
+  const everyone = voters > 0 && voted >= voters;
   return (
     <div className="council-live-ballot">
       <div className="council-live-ballot__progress">
-        <meter min={0} max={Math.max(voters, 1)} value={voted} aria-hidden="true" />
         <output aria-live="polite">
           {voted} de {voters} {voters === 1 ? 'votou' : 'votaram'}
         </output>
+        <meter min={0} max={Math.max(voters, 1)} value={voted} aria-hidden="true" />
+        {people.length ? (
+          <ul className="council-live-ballot__people" aria-label="Quem vota">
+            {people.map((person) => (
+              <li key={person.id}>
+                <Chip
+                  size="sm"
+                  variant={person.voted ? 'soft' : 'secondary'}
+                  color={person.voted ? 'success' : 'default'}
+                >
+                  <PersonFaceV1 look={person.look} className="council-live-ballot__face" />
+                  <Chip.Label>
+                    {person.name}
+                    <span className="sr-only">
+                      {person.voted ? ', já votou' : ', ainda não votou'}
+                    </span>
+                  </Chip.Label>
+                  {person.voted ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : null}
+                </Chip>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
-      {revealed || voters === 0 ? null : (
-        <Button variant="secondary" isDisabled={busy} onPress={onReveal}>
-          <Eye size={16} aria-hidden="true" />
-          Mostrar resultado nos celulares
-        </Button>
-      )}
-      {people.length ? (
-        <ul className="council-live-ballot__people" aria-label="Quem vota">
-          {people.map((person) => (
-            <li key={person.id} data-voted={person.voted || undefined}>
-              {person.voted ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : null}
-              {person.name}
-              <span className="sr-only">{person.voted ? ', já votou' : ', ainda não votou'}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {awaited ? (
-        <p className="council-live-ballot__tie">Aguardando o desempate do diretor</p>
-      ) : null}
-      {tiebreak ? (
-        <p className="council-live-ballot__tie">
-          Desempate do diretor: {tiebreak === 'approve' ? 'Aprovar' : 'Reprovar'}
-        </p>
-      ) : null}
+      <div className="council-live-ballot__outcome">
+        {revealed ? (
+          <RevealedV1 room={room} director={director} />
+        ) : (
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
+            className="council-live-ballot__reveal"
+            data-ready={everyone || undefined}
+            isDisabled={busy || approve + reject === 0}
+            onPress={onReveal}
+          >
+            <Eye size={18} aria-hidden="true" />
+            Mostrar resultado
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

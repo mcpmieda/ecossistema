@@ -170,6 +170,12 @@ function handOverV1(votes: BallotV1, from: string, to: string | null): BallotV1 
   return settledV1({ ...votes, choices, tiebreak });
 }
 
+/** A result already shown keeps its counts: a seat leaving passes its choice to the same person's
+ * other phone only when that one has none (so it shows as theirs), else the choice stays as given. */
+function frozenV1(votes: BallotV1, id: string, twin: SeatV1 | undefined): BallotV1 {
+  return twin && votes.choices[twin.id] === undefined ? handOverV1(votes, id, twin.id) : votes;
+}
+
 /**
  * A seat leaves (on its own, or taken out). Its vote and tie-break on the student shown go with it
  * (someone who should not be there), and the ones it gave before stay. When the same person is in
@@ -210,7 +216,7 @@ export function removeSeatV1(room: RoomV1, id: string): RoomV1 {
     // The vote on the student shown passes only to a seat that votes; a result already shown stays
     // as it was shown.
     votes: room.votes.revealed
-      ? room.votes
+      ? frozenV1(room.votes, id, twin)
       : handOverV1(room.votes, id, twin && votesV1(twin) ? twin.id : null),
     kept,
     departed,

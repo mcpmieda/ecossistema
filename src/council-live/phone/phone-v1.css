@@ -6,6 +6,8 @@
  */
 @layer theme, base, components, utilities;
 @import 'tailwindcss' source(none);
+/* The modal's entering and leaving (the student's photo). */
+@import 'tw-animate-css';
 @import '@fontsource-variable/geist/wght.css';
 @import '@heroui/styles/base' layer(base);
 @import '@heroui/styles/components/button.css' layer(components);
@@ -16,6 +18,7 @@
 @import '@heroui/styles/components/drawer.css' layer(components);
 @import '@heroui/styles/components/progress-circle.css' layer(components);
 @import '@heroui/styles/components/input.css' layer(components);
+@import '@heroui/styles/components/modal.css' layer(components);
 @import '@heroui/styles/components/label.css' layer(components);
 @import '@heroui/styles/components/textfield.css' layer(components);
 @import '@heroui/styles/components/spinner.css' layer(components);
@@ -81,12 +84,32 @@ body {
   }
 }
 
-/* The student's page leaves room under the card for the vote, which stays at the bottom. */
+/* The student's page leaves room under the card for the vote, which stays at the bottom; a pile
+   moving off the screen's sides never widens the page. */
 .ph-page--seat {
   display: flex;
   flex-direction: column;
   gap: 1.1rem;
+  overflow-x: clip;
   padding-bottom: calc(var(--ballot-room, 16rem) + 1.5rem);
+}
+
+/* This phone's person, as the room draws them. */
+.ph-me {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  place-items: end center;
+}
+
+.ph-me > svg {
+  width: 100%;
+  height: 100%;
+  translate: 0 12%;
 }
 
 .ph-splash {
@@ -260,10 +283,17 @@ body {
 
 /* ---------- The student: the card on a pile, as on the Centro ---------- */
 
+.ph-stage {
+  position: relative;
+  display: grid;
+}
+
+/* The class's decided cards stand out under the card on top, one edge each. */
 .ph-deck {
   position: relative;
   display: grid;
-  padding: 0 0.6rem;
+  padding: 0 0.6rem calc(var(--ph-pile, 0) * 0.45rem);
+  isolation: isolate;
 }
 
 .ph-deck__card,
@@ -277,7 +307,7 @@ body {
   --ph-bg: var(--surface);
   --ph-bg-end: var(--surface);
   position: relative;
-  z-index: 3;
+  z-index: 30;
   overflow: hidden;
   background: linear-gradient(90deg, var(--ph-bg) 5rem, var(--ph-bg-end));
   box-shadow:
@@ -304,6 +334,21 @@ body {
   transform: translateX(var(--ph-behind-x)) rotate(var(--ph-behind-turn))
     scale(var(--ph-behind-scale));
   view-transition-name: ph-after;
+}
+
+.ph-deck__decided {
+  z-index: calc(20 - var(--i));
+  transform: translateY(calc(var(--i) * 0.45rem)) scale(calc(1 - var(--i) * 0.03));
+}
+
+.ph-deck__decided[data-outcome='approved'] {
+  border-color: color-mix(in oklab, var(--success) 70%, black);
+  background: color-mix(in oklab, var(--success) 72%, var(--surface));
+}
+
+.ph-deck__decided[data-outcome='rejected'] {
+  border-color: color-mix(in oklab, var(--danger) 70%, black);
+  background: color-mix(in oklab, var(--danger) 72%, var(--surface));
 }
 
 .ph-deck__card[data-tone='warning'] {
@@ -339,6 +384,29 @@ body {
 .ph-deck__photo > .avatar__fallback {
   background: transparent;
   color: inherit;
+}
+
+.ph-deck__photo-tap {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: zoom-in;
+}
+
+.ph-deck__photo-tap:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 5px;
+}
+
+.ph-photo__image {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 70svh;
+  border-radius: 1.25rem;
+  object-fit: contain;
 }
 
 .ph-deck__status {
@@ -695,12 +763,12 @@ body {
   padding-bottom: calc(1rem + env(safe-area-inset-bottom));
 }
 
-.ph-sheet__close {
+.ph-close {
   width: 2.75rem !important; /* NOSONAR HeroUI sizes the close button inline */
   height: 2.75rem !important; /* NOSONAR HeroUI sizes the close button inline */
 }
 
-.ph-sheet__close svg {
+.ph-close svg {
   width: 1.35rem;
   height: 1.35rem;
 }
@@ -972,13 +1040,31 @@ body {
   animation: ph-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
+.ph-ended__class {
+  margin: 0 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .ph-ended__row {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  padding: 0.5rem 0.65rem;
+  padding: 0.45rem 0.65rem;
   border-radius: 0.75rem;
   background: var(--default);
+}
+
+.ph-ended__photo.avatar {
+  flex: none;
+}
+
+/* The initials stand out from the row's own grey. */
+.ph-ended__photo > .avatar__fallback {
+  background: var(--surface);
 }
 
 /* ---------- Another student: the pile moves as on the Centro ---------- */
@@ -990,7 +1076,8 @@ body {
 
 ::view-transition-group(ph-top),
 ::view-transition-group(ph-before),
-::view-transition-group(ph-after) {
+::view-transition-group(ph-after),
+::view-transition-group(ph-sent) {
   animation-duration: 520ms;
 }
 
@@ -1038,6 +1125,37 @@ body {
 
 ::view-transition-new(ph-before) {
   animation: ph-pile-lands 520ms linear both;
+}
+
+/* Another class: the pile on screen leaves to the left, one card after the other, while the new
+   one comes in from the right. */
+.ph-deck[data-leaving] {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+}
+
+.ph-deck[data-leaving] > * {
+  view-transition-name: none;
+  animation: ph-pile-out 380ms cubic-bezier(0.4, 0, 1, 1) calc(var(--i) * 45ms) both;
+}
+
+.ph-stage[data-switch] > .ph-deck:not([data-leaving]) > * {
+  animation: ph-pile-in 420ms cubic-bezier(0, 0, 0.2, 1) calc(120ms + var(--i) * 45ms) both;
+}
+
+@keyframes ph-pile-out {
+  to {
+    opacity: 0;
+    translate: -110vw 0;
+  }
+}
+
+@keyframes ph-pile-in {
+  from {
+    opacity: 0;
+    translate: 110vw 0;
+  }
 }
 
 @keyframes ph-to-pile {

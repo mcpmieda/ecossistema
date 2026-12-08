@@ -1,58 +1,68 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   CouncilLiveBallotV1,
-  CouncilLiveCodeV1,
+  CouncilMeetingV1,
 } from '../../src/features/gradebook/council/live/council-live-v1';
 import type { CouncilLiveV1 } from '../../src/features/gradebook/council/live/use-council-live-v1';
 import type { CouncilLiveRoomV1 } from '../../shared/gradebook-contracts/council/council-live-v1';
 
 afterEach(cleanup);
 
-const person = (id: string, name: string, role: 'teacher' | 'director', votes = true) => ({
-  id,
-  name,
-  role,
-  online: true,
-  votes,
-  voted: true,
-});
+const person = (
+  id: string,
+  name: string,
+  role: 'teacher' | 'director',
+  votes = true,
+  voted = true,
+) => ({ id, name, role, look: Number(id.slice(1)), online: true, votes, voted });
 const room: CouncilLiveRoomV1 = {
   code: 'ABC234',
   revision: 1,
-  phase: 'lobby',
+  phase: 'running',
   year: 2026,
   participants: [
-    person('p1', 'PROFESSORA SINTETICA', 'teacher'),
-    person('p2', 'DIRETOR SINTETICO', 'director', false),
+    person('p1', 'Mariana Souza', 'teacher'),
+    person('p2', 'Diretor Teste', 'director', false),
   ],
   card: null,
-  ballot: 'idle',
+  ballot: 'open',
   tally: {
-    approve: 1,
-    reject: 1,
-    voted: 2,
-    voters: 2,
-    hand: { approve: 0, reject: 1 },
+    approve: 0,
+    reject: 0,
+    voted: 0,
+    voters: 1,
+    hand: { approve: 0, reject: 0 },
     tiebreak: null,
-    revealed: true,
+    revealed: false,
   },
 };
+const tally = (changes: Partial<CouncilLiveRoomV1['tally']>) => ({
+  ...room,
+  tally: { ...room.tally, ...changes },
+});
 
-it('says who votes with a switch for each person, sent to the room', async () => {
+it('lists who is in the room in a popover, with a switch for who votes sent to the room', async () => {
   const send = vi.fn(async () => null);
   const live = {
     room,
     busy: true,
     connected: true,
-    failure: false,
+    failure: null,
+    showingCode: false,
+    setShowingCode: vi.fn(),
     send,
   } as unknown as CouncilLiveV1;
-  render(<CouncilLiveCodeV1 room={room} live={live} onStart={() => {}} />);
-  const teacher = screen.getByRole('switch', { name: 'PROFESSORA SINTETICA vota' });
-  const director = screen.getByRole('switch', { name: 'DIRETOR SINTETICO vota' });
+  render(<CouncilMeetingV1 live={live} year={2026} reset={null} />);
+  expect(screen.getByText('Ao vivo')).toBeTruthy();
+  // The room's code is only on the screen people join from.
+  expect(screen.queryByText(/ABC/u)).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: '2 na sala' }));
+  const list = await screen.findByRole('dialog', { name: 'Pessoas na sala' });
+  const teacher = within(list).getByRole('switch', { name: 'Mariana Souza vota' });
+  const director = within(list).getByRole('switch', { name: 'Diretor Teste vota' });
   expect((teacher as HTMLInputElement).checked).toBe(true);
   expect((director as HTMLInputElement).checked).toBe(false);
   // While the room answers another command, the switch still takes a choice.
@@ -60,10 +70,86 @@ it('says who votes with a switch for each person, sent to the room', async () =>
   expect(send).toHaveBeenCalledWith({ operation: 'voter', participantId: 'p1', votes: false });
 });
 
+it('starts the vote from the panel and shows nothing of a room before', async () => {
+  const open = vi.fn(async () => null);
+  const live = {
+    room: null,
+    busy: false,
+    connected: true,
+    failure: null,
+    showingCode: false,
+    setShowingCode: vi.fn(),
+    open,
+  } as unknown as CouncilLiveV1;
+  render(<CouncilMeetingV1 live={live} year={2026} reset={null} />);
+  expect(screen.queryByRole('button', { name: 'Zerar turma' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Iniciar votação' }));
+  expect(open).toHaveBeenCalledWith(2026);
+});
+
+it('keeps the reveal off until there is a vote, and calls for it once everyone voted', async () => {
+  const onReveal = vi.fn();
+  const { rerender } = render(<CouncilLiveBallotV1 room={room} busy={false} onReveal={onReveal} />);
+  const reveal = () => screen.getByRole('button', { name: 'Mostrar resultado' });
+  expect(reveal().hasAttribute('disabled')).toBe(true);
+  // A vote counted by hand is enough, before every phone voted.
+  rerender(
+    <CouncilLiveBallotV1
+      room={tally({ approve: 1, hand: { approve: 1, reject: 0 } })}
+      busy={false}
+      onReveal={onReveal}
+    />,
+  );
+  expect(reveal().hasAttribute('disabled')).toBe(false);
+  expect(reveal().hasAttribute('data-ready')).toBe(false);
+  rerender(
+    <CouncilLiveBallotV1 room={tally({ approve: 2, voted: 1 })} busy={false} onReveal={onReveal} />,
+  );
+  expect(reveal().hasAttribute('data-ready')).toBe(true);
+  await userEvent.click(reveal());
+  expect(onReveal).toHaveBeenCalledOnce();
+});
+
+it('shows the result in the button’s place once revealed', () => {
+  const { rerender } = render(
+    <CouncilLiveBallotV1
+      room={tally({ approve: 3, reject: 1, voted: 1, revealed: true })}
+      busy={false}
+      onReveal={() => {}}
+    />,
+  );
+  expect(screen.queryByRole('button', { name: 'Mostrar resultado' })).toBeNull();
+  expect(screen.getByText('Aprovado')).toBeTruthy();
+  expect(screen.getByText('3 a 1')).toBeTruthy();
+  // Even, with a director who votes in the room: the tie waits for the tie-break.
+  const director = person('p2', 'Diretor Teste', 'director');
+  const even = {
+    ...tally({ approve: 1, reject: 1, voted: 1, revealed: true }),
+    participants: [room.participants[0]!, director],
+  };
+  rerender(<CouncilLiveBallotV1 room={even} busy={false} onReveal={() => {}} />);
+  expect(screen.getByText('Empate')).toBeTruthy();
+  expect(screen.getByText('Aguardando o desempate do diretor')).toBeTruthy();
+  rerender(
+    <CouncilLiveBallotV1
+      room={{ ...even, tally: { ...even.tally, reject: 2, tiebreak: 'reject' } }}
+      busy={false}
+      onReveal={() => {}}
+    />,
+  );
+  expect(screen.getByText('Reprovado')).toBeTruthy();
+  expect(screen.getByText('Desempate do diretor: Reprovar')).toBeTruthy();
+});
+
 it('awaits no tie-break from a director who does not vote', () => {
   render(
-    <CouncilLiveBallotV1 room={{ ...room, ballot: 'open' }} busy={false} onReveal={() => {}} />,
+    <CouncilLiveBallotV1
+      room={tally({ approve: 1, reject: 1, revealed: true })}
+      busy={false}
+      onReveal={() => {}}
+    />,
   );
+  expect(screen.getByText('Empate')).toBeTruthy();
   expect(screen.queryByText('Aguardando o desempate do diretor')).toBeNull();
-  expect(screen.getByRole('list', { name: 'Quem vota' }).textContent).not.toContain('DIRETOR');
+  expect(screen.getByRole('list', { name: 'Quem vota' }).textContent).not.toContain('Diretor');
 });

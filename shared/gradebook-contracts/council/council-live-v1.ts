@@ -52,7 +52,17 @@ const councilLiveTermSchemaV1 = z
     rec: markText,
     low: z.boolean(),
     items: z
-      .array(z.object({ label: label(40), max: markText, value: markText }).strict())
+      .array(
+        z
+          .object({
+            label: label(40),
+            max: markText,
+            value: markText,
+            /** Below the year's minimum, in proportion to its maximum. */
+            low: z.boolean().optional(),
+          })
+          .strict(),
+      )
       .max(16)
       .nullable(),
   })
