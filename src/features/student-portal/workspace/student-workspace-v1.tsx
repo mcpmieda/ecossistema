@@ -127,26 +127,22 @@ const ANNUAL_SITUATION_LABELS_V1: Record<
   'failed-by-council': { label: 'Reprovado pelo Conselho', tone: 'failed' },
   'failed-by-absence': { label: 'Reprovado por falta', tone: 'failed' },
 };
-const SUBJECT_SITUATION_LABELS_V1: Record<
-  NonNullable<SubjectV1['annualSituation']>,
-  { label: string; tone: ToneV1 }
-> = {
-  'recovery-pending': { label: 'Em recuperação', tone: 'danger' },
-  'approved-direct': { label: 'Aprovado direto', tone: 'success' },
-  'approved-after-recovery': { label: 'Aprovado pela recuperação', tone: 'success' },
-  'not-approved': { label: 'Não aprovado', tone: 'failed' },
-  'failed-no-show': { label: 'Reprovado por não comparecimento', tone: 'failed' },
-  'failed-repeat': { label: 'Reprovado', tone: 'failed' },
-};
 const finalResultLabelsV1 = {
   approved: { label: 'Aprovado', tone: 'success' },
   failed: { label: 'Reprovado', tone: 'failed' },
   'failed-attendance': { label: 'Reprovado por falta', tone: 'failed' },
 } as const;
 
+const RECOVERY_CHIP_V1: { label: string; tone: ToneV1 } = {
+  label: 'Em recuperação',
+  tone: 'danger',
+};
+/**
+ * The only chip beside a subject is "Em recuperação" (owner, 08/12/2026): approved, it never has
+ * one; after the recoveries it leaves, passed or not (how a failed subject shows is still open).
+ */
 function subjectSituationV1(subject: SubjectV1): { label: string; tone: ToneV1 } | null {
-  if (subject.annualSituation) return SUBJECT_SITUATION_LABELS_V1[subject.annualSituation];
-  return subject.officialOutcome ? finalResultLabelsV1[subject.officialOutcome] : null;
+  return subject.annualSituation === 'recovery-pending' ? RECOVERY_CHIP_V1 : null;
 }
 type SummaryKeyV1 = PeriodIdV1 | 'REC';
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 20 });
