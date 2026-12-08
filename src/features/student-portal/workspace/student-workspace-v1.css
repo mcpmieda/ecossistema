@@ -469,19 +469,16 @@
   font-size: 0.85rem;
   line-height: 1.4;
 }
-/* A small table: the subject's chip, then the three trimesters under one heading, the ones with a
-   recovery exam lit in red, so every row lines up and reads at a glance. */
+/* A small table: the subject's chip, then only the trimesters it has an exam in, under one
+   heading; close rows, each in its own line. */
 .pa-final-result-table {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.35rem 0.75rem;
+  gap: 0.2rem 0.6rem;
   align-items: center;
-  margin-top: 0.5rem;
+  margin-top: 0.4rem;
 }
 .pa-final-result-head {
-  /* Centred over the three trimesters below it. */
-  width: calc(3 * 2.1rem + 2 * 0.3rem);
-  text-align: center;
   color: #94a3b8;
   font-size: 0.64rem;
   font-weight: 750;
@@ -496,7 +493,7 @@
   align-items: center;
 }
 .pa-final-result-subjects {
-  row-gap: 0.4rem;
+  row-gap: 0.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -505,9 +502,8 @@
   justify-self: start;
 }
 .pa-final-result-terms {
-  display: grid;
-  grid-template-columns: repeat(3, 2.1rem);
-  gap: 0.3rem;
+  display: flex;
+  gap: 0.25rem;
 }
 .pa-final-result-terms-text {
   position: absolute;
@@ -519,19 +515,16 @@
 }
 .pa-final-result-term {
   display: grid;
-  height: 1.45rem;
+  min-width: 1.9rem;
+  height: 1.25rem;
   place-items: center;
+  padding-inline: 0.4rem;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #a3aebd;
-  font-size: 0.72rem;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-.pa-final-result-term[data-on] {
-  background: #fde4e4;
+  background: #fff;
   color: #a32d2d;
+  font-size: 0.72rem;
   font-weight: 760;
+  font-variant-numeric: tabular-nums;
   box-shadow: inset 0 0 0 1px #f3b9b9;
 }
 /* Too narrow for the table (high zoom or the phone's large text): each subject's trimesters go

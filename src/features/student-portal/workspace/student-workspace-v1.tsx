@@ -443,13 +443,8 @@ function FinalResultCardV1({
                         <span className="pa-final-result-terms-text">
                           {recoveryTermsTextV1(subject)}
                         </span>
-                        {(['T1', 'T2', 'T3'] as const).map((term) => (
-                          <span
-                            key={term}
-                            className="pa-final-result-term"
-                            data-on={terms.includes(term) || undefined}
-                            aria-hidden="true"
-                          >
+                        {terms.map((term) => (
+                          <span key={term} className="pa-final-result-term" aria-hidden="true">
                             {term.slice(1)}º
                           </span>
                         ))}
