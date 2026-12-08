@@ -83,7 +83,7 @@ resultado só com todos, desempate do diretor).
   o banco.
 - **Página do celular:** `conselho.html` (`src/council-live/phone/`), separada do Centro. No
   navegador fica só o perfil da última entrada. Um lugar de outra sala (cookie antigo) é
-  deixado quando o QR aponta para uma sala nova. Tela acesa (Wake Lock) e marca d'água com o nome e a hora. HeroUI com o
+  deixado quando o QR aponta para uma sala nova. Tela acesa (Wake Lock), sem marca d'água (pedido do responsável em 08/12/2026). HeroUI com o
   visual dele (escolha do responsável em 08/12/2026), só os componentes usados, sem zod; os arquivos
   de `/assets` ficam no celular por uma semana. O HTML já traz o brasão e o título, e a consulta do
   lugar sai antes do React.
