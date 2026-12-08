@@ -6,7 +6,6 @@
  */
 @layer theme, base, components, utilities;
 @import 'tailwindcss' source(none);
-@source './*.tsx';
 @import '@fontsource-variable/geist/wght.css';
 @import '@heroui/styles/base' layer(base);
 @import '@heroui/styles/components/button.css' layer(components);
@@ -23,6 +22,7 @@
 @import '@heroui/styles/themes/default' layer(theme);
 @import '@heroui/styles/utilities';
 @import '@heroui/styles/variants';
+@source './*.tsx';
 
 :root {
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
