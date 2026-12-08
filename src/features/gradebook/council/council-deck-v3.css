@@ -1,0 +1,283 @@
+/* A class's pile: the card on top and the edges of the cards under it share one place. A pile
+   leaving floats over the one coming in, so the page under it does not move. */
+.council-pile {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  /* Closed on both ends: a pile leaving, out of the flow, keeps exactly the cell (and width) it
+     had, not the deck's padding too. */
+  grid-area: 1 / 1 / 2 / 2;
+}
+
+.council-pile[data-motion='leave'] {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+}
+
+.council-pile > * {
+  min-width: 0;
+  grid-area: 1 / 1;
+}
+
+.council-deck__slot {
+  position: relative;
+  z-index: 3;
+  display: grid;
+}
+
+/* A card leaving the top is out of the flow, in the top card's place and size: the pile keeps
+   the new card's height, so nothing under it moves. Taller than it, its foot is cut. */
+.council-deck__slot[data-leave] {
+  position: absolute;
+  z-index: 2;
+  overflow: clip;
+  border-radius: var(--radius-3xl);
+  pointer-events: none;
+  inset: 0;
+}
+
+/* The edge of a card under the top one: a few px lower and a little narrower for each card
+   deeper; white while undecided, green or red once decided. */
+.council-deck__edge {
+  position: relative;
+  z-index: 1;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-3xl);
+  background: var(--surface);
+  box-shadow: 0 8px 18px -16px var(--foreground);
+  transform: translateY(calc(var(--d) * var(--council-edge-step)))
+    scale(calc(1 - var(--d) * var(--council-edge-shrink)));
+  transform-origin: 50% 100%;
+  transition:
+    transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 300ms ease;
+}
+
+.council-deck__edge[data-outcome='approved'] {
+  border-color: color-mix(in oklab, var(--success) 70%, var(--foreground));
+  background: color-mix(in oklab, var(--success) 72%, var(--surface));
+}
+
+.council-deck__edge[data-outcome='rejected'] {
+  border-color: color-mix(in oklab, var(--danger) 70%, var(--foreground));
+  background: color-mix(in oklab, var(--danger) 66%, var(--surface));
+}
+
+/* Another class: the pile leaves to the left and the new one comes in from the right, card by
+   card (`--i`: the top card first). Only transform and opacity move. */
+.council-pile[data-motion='leave'] > * {
+  animation: council-pile-out 380ms cubic-bezier(0.4, 0, 1, 1) calc(var(--i, 0) * 45ms) both;
+}
+
+.council-pile[data-motion='enter'] > * {
+  animation: council-pile-in 420ms cubic-bezier(0, 0, 0.2, 1) calc(140ms + var(--i, 0) * 45ms) both;
+}
+
+/* The white card while a class is read fades in place. */
+.council-pile[data-skeleton][data-motion='enter'] > * {
+  animation: council-pile-shows 220ms ease-out 160ms both;
+}
+
+.council-pile[data-skeleton][data-motion='leave'] > * {
+  animation: council-pile-hides 200ms ease-in both;
+}
+
+@keyframes council-pile-out {
+  to {
+    opacity: 0;
+    translate: -40% 0;
+  }
+}
+
+@keyframes council-pile-in {
+  from {
+    opacity: 0;
+    translate: 40% 0;
+  }
+}
+
+@keyframes council-pile-shows {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes council-pile-hides {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Another student of the class (after the rules above, so it wins over a pile coming in): a
+   decided card goes down out of the top and under the pile to its back (`--to`: its depth there),
+   while the next one rises from the pile; otherwise the cards slide the way the queue goes. */
+/* From the foot, as the edges: a card lands exactly on its edge. */
+.council-deck__slot:is([data-step='back'], [data-leave='back']) {
+  transform-origin: 50% 100%;
+}
+
+.council-deck__slot[data-step='back'] {
+  animation: council-card-rises 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.council-deck__slot[data-leave='back'] {
+  animation: council-card-to-back 520ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.council-deck__slot:is([data-step='next'], [data-step='previous']) {
+  animation: council-card-slides-in 360ms cubic-bezier(0, 0, 0.2, 1) both;
+}
+
+.council-deck__slot:is([data-leave='next'], [data-leave='previous']) {
+  animation: council-card-slides-out 300ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.council-deck__slot:is([data-step='previous'], [data-leave='previous']) {
+  --council-side: -1;
+}
+
+@keyframes council-card-rises {
+  from {
+    transform: translateY(var(--council-edge-step)) scale(calc(1 - var(--council-edge-shrink)));
+  }
+}
+
+@keyframes council-card-to-back {
+  0% {
+    z-index: 4;
+    transform: none;
+  }
+
+  45% {
+    z-index: 4;
+    transform: translateY(28%) scale(0.97);
+  }
+
+  50% {
+    z-index: 0;
+  }
+
+  100% {
+    z-index: 0;
+    opacity: var(--end, 1);
+    transform: translateY(calc(var(--to) * var(--council-edge-step)))
+      scale(calc(1 - var(--to) * var(--council-edge-shrink)));
+  }
+}
+
+@keyframes council-card-slides-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--council-side, 1) * 24%));
+  }
+}
+
+@keyframes council-card-slides-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--council-side, 1) * -24%));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .council-pile > *,
+  .council-deck__edge {
+    animation: none !important; /* NOSONAR reduced motion wins over every motion rule */
+    transition: none !important; /* NOSONAR reduced motion wins over every motion rule */
+  }
+}
+
+/* The student's photo opens bigger. */
+.council-card__photo-frame {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  border-radius: 999px;
+}
+
+.council-card__photo-open {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: zoom-in;
+  inset: 0;
+}
+
+.council-card__photo-open:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+/* A component's name or any of its marks opens its trimesters. */
+.council-report thead th,
+.council-report td {
+  position: relative;
+}
+
+.council-report__open {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 0.45rem;
+  background: transparent;
+  cursor: pointer;
+  inset: 1px;
+}
+
+.council-report__open:hover {
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+
+.council-report__open:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/* The white card's marks, in the places of the real ones. */
+.council-report__bone {
+  width: 1.6rem;
+  max-width: 100%;
+  height: 0.7rem;
+  margin: auto;
+  border-radius: 0.35rem;
+}
+
+.council-report__bone[data-tall] {
+  width: 0.7rem;
+  height: 3.6rem;
+}
+
+/* The windows the card opens: a big X to close them. */
+.council-modal__close {
+  width: 2.75rem !important; /* NOSONAR HeroUI sizes the close button inline */
+  height: 2.75rem !important; /* NOSONAR HeroUI sizes the close button inline */
+}
+
+.council-modal__close svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+/* The photo as big as the screen allows, under the X. */
+.council-photo {
+  padding: 4rem 1rem 1rem;
+}
+
+.council-photo__image {
+  display: block;
+  width: 100%;
+  /* The height the window has: the modal's margins (2 × 2.5rem) and this padding (5rem). */
+  min-height: 0;
+  max-height: min(100dvh - 10rem, 44rem);
+  border-radius: var(--radius-2xl);
+  object-fit: contain;
+}
+
+/* While another class is read, the dots of the class leaving stay in place, neutral. */
+.council-pager[data-loading] > button {
+  --council-kind: var(--muted);
+  cursor: default;
+}

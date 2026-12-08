@@ -37,18 +37,22 @@ export type CouncilClassViewV3 = Omit<CouncilClass, 'tally'> & {
 
 /** A write on the open class, without what every request carries. */
 type CouncilCommandV3 = RelationalCouncilRequestV3 extends infer R
-  ? R extends { operation: 'open' | 'close' | 'reset' | 'vote' | 'reason' }
+  ? R extends { operation: 'open' | 'reset' | 'vote' | 'reason' }
     ? Omit<R, 'contractVersion' | 'year' | 'classId'>
     : never
   : never;
+/** What became of a write: recorded and on screen, recorded for a class not on screen, refused
+ * (the class's meeting not open, a student no longer there) or failed on its way (the network, the
+ * Centro's limit), which may be tried again. */
+type CouncilOutcomeV3 = 'shown' | 'recorded' | 'refused' | 'failed';
 /** A write waiting its turn, with the class it was made on. */
 type CouncilWriteV3 = {
   readonly year: number;
   readonly classId: number;
   command: CouncilCommandV3;
-  done: (shown: boolean) => void;
+  done: (outcome: CouncilOutcomeV3) => void;
 };
-type CouncilVotesV3 = { readonly approve: number; readonly reject: number };
+type CouncilAtV3 = { readonly year: number; readonly classId: number };
 export type CouncilReasonV3 = Extract<
   RelationalCouncilRequestV3,
   { operation: 'reason' }
@@ -67,6 +71,10 @@ const councilClassesV3 = (list: readonly CouncilClass[]): readonly CouncilClassV
 /** The last classes read in each year, kept while the Centro stays open: the Conselho shows them
  * at once when it is opened again, and the reading that follows replaces them. */
 const KNOWN_CLASSES_V3 = new Map<number, readonly CouncilClassViewV3[]>();
+/** The last reading of each class (year:class) while the Centro stays open: a class seen before is
+ * on screen at once when chosen again, and read again quietly. */
+const KNOWN_WORKSPACES_V3 = new Map<string, RelationalCouncilWorkspaceV3>();
+const workspaceKeyV3 = (year: number, classId: number) => `${year}:${classId}`;
 
 const abortedV3 = (error: unknown) => error instanceof DOMException && error.name === 'AbortError';
 
@@ -83,14 +91,14 @@ export function useRelationalCouncilV3() {
   const [classesStale, setClassesStale] = useState(false);
   const [workspaceStale, setWorkspaceStale] = useState(false);
   const [busy, setBusy] = useState({ classes: true, workspace: false, command: false });
-  const [voteDrafts, setVoteDrafts] = useState<ReadonlyMap<number, CouncilVotesV3>>(new Map());
   const writes = useRef<CouncilWriteV3[]>([]);
   const writing = useRef(false);
   const classesController = useRef<AbortController | null>(null);
   const workspaceController = useRef<AbortController | null>(null);
   const sequence = useRef(0);
   const selectedClass = useRef<number | null>(null);
-  /** The class whose workspace is on screen, and whether one is being read. */
+  /** The class whose workspace is on screen (the one before stays while another is read), and
+   * whether one is being read. */
   const loadedClass = useRef<number | null>(null);
   const workspaceReading = useRef(false);
   const classesReadAt = useRef(0);
@@ -110,6 +118,7 @@ export function useRelationalCouncilV3() {
   const loseAccess = useCallback(() => {
     clearAuthorization?.();
     if (year !== null) KNOWN_CLASSES_V3.delete(year);
+    KNOWN_WORKSPACES_V3.clear();
     selectedClass.current = null;
     loadedClass.current = null;
     setClasses([]);
@@ -132,6 +141,7 @@ export function useRelationalCouncilV3() {
     loadedClass.current = null;
     setClassId(null);
     setWorkspace(null);
+    setWorkspaceStale(false);
   }
   /** The class saved for this year reopens once, if nothing was chosen meanwhile and it is listed. */
   function restoreStoredClass(list: readonly CouncilClassViewV3[], currentYear: number) {
@@ -181,23 +191,28 @@ export function useRelationalCouncilV3() {
     resumeOpenClass(list);
   }
 
-  /** What the open class just read is the newest count of that class. A class left with nobody
-   * for the Conselho (a corrected grade) is no longer one of its classes. */
-  function showWorkspace(currentYear: number, read: RelationalCouncilWorkspaceV3) {
+  /** What a class just read is the newest count of that class, and goes on screen when it is the
+   * class chosen (`onScreen`). A class left with nobody for the Conselho (a corrected grade) is no
+   * longer one of its classes. */
+  function showWorkspace(currentYear: number, read: RelationalCouncilWorkspaceV3, onScreen = true) {
     const tally = relationalCouncilTallyV3(read.summary);
     const known = KNOWN_CLASSES_V3.get(currentYear) ?? [];
+    const key = workspaceKeyV3(currentYear, read.classGroup.id);
     if (listedV3(tally) === 0) {
+      KNOWN_WORKSPACES_V3.delete(key);
       showClasses(
         currentYear,
         known.filter((item) => item.id !== read.classGroup.id),
       );
-      closeClass();
+      if (onScreen) closeClass();
       return;
     }
+    KNOWN_WORKSPACES_V3.set(key, read);
     showClasses(
       currentYear,
       known.map((item) => (item.id === read.classGroup.id ? { ...item, tally } : item)),
     );
+    if (!onScreen) return;
     loadedClass.current = read.classGroup.id;
     setWorkspace(read);
   }
@@ -275,10 +290,18 @@ export function useRelationalCouncilV3() {
         setBusy((current) => ({ ...current, workspace: true }));
         setFailure(null);
       }
-      /** A background read only marks the class stale; one the user asked for shows the failure. */
-      const failed = (state: RelationalCouncilFailureV3) => {
-        if (background) setWorkspaceStale(true);
-        else setFailure(state);
+      /** A background read only marks the class stale; one the user asked for shows the failure,
+       * and a class refused does not stay on screen in place of the one asked for. */
+      const failed = (state: RelationalCouncilFailureV3, refused = false) => {
+        if (background) {
+          setWorkspaceStale(true);
+          return false;
+        }
+        if (refused) {
+          loadedClass.current = null;
+          setWorkspace(null);
+        }
+        setFailure(state);
         return false;
       };
       try {
@@ -291,20 +314,15 @@ export function useRelationalCouncilV3() {
           loseAccess();
           return false;
         }
-        if (response.state !== 'ready' || response.operation === 'classes') {
-          if (!background) {
-            loadedClass.current = null;
-            setWorkspace(null);
-          }
-          return failed(response.state === 'ready' ? 'unavailable' : response.state);
-        }
+        if (response.state !== 'ready' || response.operation === 'classes')
+          return failed(response.state === 'ready' ? 'unavailable' : response.state, true);
         showWorkspace(year, response.workspace);
         setWorkspaceStale(false);
         // The class is on screen again: an earlier failure of its reading is no longer true.
         setFailure(null);
         return true;
       } catch (error) {
-        if (!abortedV3(error) && ticket === sequence.current) return failed('unavailable');
+        if (!abortedV3(error) && ticket === sequence.current) return failed('unavailable', true);
       } finally {
         // A read cut short with no other in its place leaves nothing in progress.
         if (workspaceController.current === controller) {
@@ -363,24 +381,49 @@ export function useRelationalCouncilV3() {
         ? { classId: storedIdV1((value as { classId: unknown }).classId) }
         : null,
   );
+  /** Another class on screen. The class before stays there, with its layout, while the new one is
+   * read (`loading`); a class read before in this visit shows at once and is read again quietly. */
   async function selectClass(next: number | null) {
     workspaceController.current?.abort();
     sequence.current += 1;
     selectedClass.current = next;
-    loadedClass.current = null;
     setClassId(next);
-    setWorkspace(null);
     setFailure(null);
+    setWorkspaceStale(false);
     if (year !== null) writeSessionViewV1(VIEW_KEY_V3, { year, classId: next });
-    if (next !== null) await loadWorkspace(next);
+    if (next === null) {
+      loadedClass.current = null;
+      setWorkspace(null);
+      return;
+    }
+    const known = year === null ? undefined : KNOWN_WORKSPACES_V3.get(workspaceKeyV3(year, next));
+    if (known) {
+      loadedClass.current = next;
+      setWorkspace(known);
+    }
+    await loadWorkspace(next, known !== undefined);
   }
 
-  /** Sends one write: recorded and shown, recorded for a class no longer on screen, or failed. */
-  async function send(write: CouncilWriteV3): Promise<'shown' | 'recorded' | 'failed'> {
+  /** Sends one write and says what became of it. */
+  async function send(write: CouncilWriteV3): Promise<CouncilOutcomeV3> {
     const { year: target, classId: targetClass } = write;
-    workspaceController.current?.abort();
-    sequence.current += 1;
-    setFailure(null);
+    // Another class chosen meanwhile: its screen is not this answer's.
+    const chosen = () => selectedClass.current === targetClass && target === year;
+    // The answer brings the class chosen: a reading of it under way is no longer needed. A reading
+    // of another class goes on.
+    const replacesReading = chosen();
+    if (replacesReading) {
+      workspaceController.current?.abort();
+      sequence.current += 1;
+    }
+    /** The class chosen, still not on screen, is read again: its reading was given up for this. */
+    const readAgain = () => {
+      if (replacesReading && chosen() && loadedClass.current !== targetClass)
+        void loadWorkspace(targetClass);
+    };
+    // Only a write on the class on screen speaks for its failure: a result recorded in the
+    // background for another class leaves the screen's alert as it is.
+    if (chosen()) setFailure(null);
     try {
       const response = await requestRelationalCouncilV3({
         contractVersion: 3,
@@ -390,19 +433,21 @@ export function useRelationalCouncilV3() {
       });
       if (response.state === 'not-authorized') {
         loseAccess();
-        return 'failed';
+        return 'refused';
       }
-      // Another class was chosen meanwhile: its screen is not this answer's.
-      const onScreen = selectedClass.current === targetClass;
       if (response.state !== 'ready' || response.operation === 'classes') {
-        if (onScreen) setFailure(response.state === 'ready' ? 'unavailable' : response.state);
-        return 'failed';
+        if (chosen()) setFailure(response.state === 'ready' ? 'unavailable' : response.state);
+        readAgain();
+        return response.state === 'invalid-request' || response.state === 'not-found'
+          ? 'refused'
+          : 'failed';
       }
-      if (!onScreen) return 'recorded';
-      showWorkspace(target, response.workspace);
-      return 'shown';
+      const onScreen = chosen();
+      showWorkspace(target, response.workspace, onScreen);
+      return onScreen ? 'shown' : 'recorded';
     } catch {
-      if (selectedClass.current === targetClass) setFailure('unavailable');
+      if (chosen()) setFailure('unavailable');
+      readAgain();
       return 'failed';
     }
   }
@@ -416,32 +461,26 @@ export function useRelationalCouncilV3() {
     try {
       for (let next = writes.current.shift(); next; next = writes.current.shift()) {
         const outcome = await send(next);
-        // A vote answers whether it was recorded (the Conselho ao vivo records other classes'
-        // too); the rest, whether the class on screen shows it.
-        next.done(next.command.operation === 'vote' ? outcome !== 'failed' : outcome === 'shown');
-        if (outcome !== 'failed') continue;
+        next.done(outcome);
+        if (outcome === 'shown' || outcome === 'recorded') continue;
         const failedClass = next.classId;
         for (const dropped of writes.current.filter((item) => item.classId === failedClass))
-          dropped.done(false);
+          dropped.done('failed');
         writes.current = writes.current.filter((item) => item.classId !== failedClass);
       }
     } finally {
       writing.current = false;
-      setVoteDrafts(new Map());
       setBusy((current) => ({ ...current, command: false }));
     }
   }
 
-  /** A write on the class on screen (or on the one given): opening or closing its meeting, or a
-   * student's votes or reason. True once the class shows it. */
-  function write(
-    command: CouncilCommandV3,
-    at?: { readonly year: number; readonly classId: number },
-  ) {
+  /** A write on the class on screen (never one still being read in its place), or on the one
+   * given: opening its meeting, clearing it, or a student's votes or reason. */
+  function write(command: CouncilCommandV3, at?: CouncilAtV3): Promise<CouncilOutcomeV3> {
     const targetYear = at ? at.year : year;
-    const target = at ? at.classId : classId;
-    if (target === null || targetYear === null) return Promise.resolve(false);
-    return new Promise<boolean>((done) => {
+    const target = at ? at.classId : loadedClass.current;
+    if (target === null || targetYear === null) return Promise.resolve('refused');
+    return new Promise<CouncilOutcomeV3>((done) => {
       const last = writes.current.at(-1);
       // Clicks on the same count while it waits replace each other: only the last is sent.
       if (
@@ -452,9 +491,9 @@ export function useRelationalCouncilV3() {
       ) {
         const before = last.done;
         last.command = command;
-        last.done = (shown) => {
-          before(shown);
-          done(shown);
+        last.done = (outcome) => {
+          before(outcome);
+          done(outcome);
         };
       } else writes.current.push({ year: targetYear, classId: target, command, done });
       void drain();
@@ -462,36 +501,43 @@ export function useRelationalCouncilV3() {
   }
 
   /** Records a student's votes, of the class on screen or of the one given (the Conselho ao vivo
-   * recording the phones' votes after another class was chosen). A click while a count is being saved is not
-   * lost: the screen shows it at once and it is saved after the ones before it. */
-  function vote(
+   * recording a result after another class was chosen): done, to try again (it failed on its way)
+   * or refused (trying again would change nothing). Counts sent while one waits replace it. */
+  async function vote(
     studentId: number,
     approve: number,
     reject: number,
-    at?: { readonly year: number; readonly classId: number },
-  ) {
-    setVoteDrafts((current) => new Map(current).set(studentId, { approve, reject }));
-    return write({ operation: 'vote', studentId, approve, reject }, at);
+    at?: CouncilAtV3,
+  ): Promise<'done' | 'retry' | 'refused'> {
+    const outcome = await write({ operation: 'vote', studentId, approve, reject }, at);
+    if (outcome === 'shown' || outcome === 'recorded') return 'done';
+    return outcome === 'refused' ? 'refused' : 'retry';
   }
+  /** True once the class on screen shows the write. */
+  const shown = (command: CouncilCommandV3, at?: CouncilAtV3) =>
+    write(command, at).then((outcome) => outcome === 'shown');
 
   return {
+    year,
     classes,
     classId,
     workspace,
+    /** Another class chosen and being read, while the one before stays on screen. */
+    loading: classId !== null && workspace !== null && workspace.classGroup.id !== classId,
     failure,
     stale: classesStale || workspaceStale,
     busy,
     /** Reads again what failed: the open class, or the classes when none is open. */
     retry: () => (classId === null ? loadClasses() : loadWorkspace(classId)),
     selectClass,
-    openSession: () => write({ operation: 'open' }),
-    closeSession: () => write({ operation: 'close' }),
+    openSession: (at?: CouncilAtV3) => shown({ operation: 'open' }, at),
     /** The class's Conselho from nothing, its meeting not started. */
-    resetSession: () => write({ operation: 'reset' }),
+    resetSession: (at?: CouncilAtV3) => shown({ operation: 'reset' }, at),
     vote,
-    /** The votes the screen shows for each student while they are being saved. */
-    voteDrafts,
-    setReason: (studentId: number, reason: CouncilReasonV3) =>
-      write({ operation: 'reason', studentId, reason }),
+    /** True once the Conselho has the reason, whatever class is on screen by then. */
+    setReason: (studentId: number, reason: CouncilReasonV3, at?: CouncilAtV3) =>
+      write({ operation: 'reason', studentId, reason }, at).then(
+        (outcome) => outcome === 'shown' || outcome === 'recorded',
+      ),
   };
 }

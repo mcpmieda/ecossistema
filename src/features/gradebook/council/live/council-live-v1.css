@@ -1,54 +1,75 @@
 /* The Conselho ao vivo on the coordinator's screen (BN-DEC-062). */
 
-/* Opening the room, under the class's counts. */
-.council-live-start {
+/* The meeting under the class's counts: every button on the same two edges. It measures its own
+   width, for the people's button to share the state's row only when it fits. */
+.council-meeting {
   display: grid;
-  gap: 0.4rem;
+  container-type: inline-size;
+  gap: 0.45rem;
+}
+
+.council-side > .council-meeting {
   padding: 0.6rem var(--council-side-inset, 0.65rem);
   border-top: 1px solid var(--separator);
 }
 
-.council-live-start > .button {
-  width: 100%;
+.council-meeting:focus {
+  outline: none;
 }
 
-.council-live-start__failure {
-  color: var(--danger);
-  font-size: 0.8rem;
-}
-
-/* The room beside the queue. */
-.council-live-panel {
-  display: grid;
-  gap: 0.5rem;
-  padding: 0.6rem var(--council-side-inset, 0.65rem);
-  border-top: 1px solid var(--separator);
-  background: color-mix(in oklab, var(--accent) 4%, var(--surface));
-}
-
-.council-live-panel__head,
-.council-live-panel__foot {
+/* In full screen without a room, the way out at the top right, where the room's row has it. */
+.council-meeting__tools {
   display: flex;
-  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* The state, who is in the room, the QR and the full screen; on a narrow panel the people's button
+   goes under them, as wide as the buttons below it. */
+.council-meeting__bar {
+  display: grid;
+  grid-template-areas:
+    'state . qr full'
+    'people people people people';
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem 0.25rem;
 }
 
-.council-live-panel__code {
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+.council-meeting__state {
+  grid-area: state;
 }
 
-.council-live-panel__qr {
-  margin-left: auto;
+.council-meeting__people {
+  width: 100%;
+  grid-area: people;
 }
 
-.council-live-panel__foot {
-  justify-content: space-between;
+.council-meeting__qr {
+  grid-area: qr;
 }
 
-.council-live-panel__live::before {
+.council-meeting__bar > .council-meeting__full {
+  grid-area: full;
+}
+
+@container (width >= 20rem) {
+  .council-meeting__bar {
+    grid-template-areas: 'state people . qr full';
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  }
+
+  .council-meeting__people {
+    width: auto;
+    margin-left: 0.25rem;
+  }
+}
+
+.council-meeting__reset {
+  color: var(--muted);
+}
+
+/* Live: a dot beats beside the word. */
+.council-meeting__state[data-live]::before {
   width: 0.45rem;
   height: 0.45rem;
   margin-right: 0.3rem;
@@ -62,6 +83,20 @@
   50% {
     opacity: 0.3;
   }
+}
+
+.council-live-failure {
+  color: var(--danger);
+  font-size: 0.8rem;
+}
+
+/* Who is in the room, opened from the panel: a 13-letter name fits whole. */
+.council-meeting__popover {
+  width: min(20rem, calc(100vw - 1.5rem));
+}
+
+.council-meeting__popover .popover__dialog {
+  padding: 0.75rem 0.75rem 0.6rem 1rem;
 }
 
 /* The people: a dot (connected or not), the name with who they are under it, whether they vote,
@@ -81,20 +116,12 @@
 
 .council-live-people > ul {
   display: grid;
-  max-height: 22rem;
+  max-height: min(22rem, 60dvh);
   overflow-y: auto;
   gap: 0.35rem;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-/* In the column beside the student, the people scroll in about a fifth of the screen, so the
-   queue under them keeps its room (council-v3.css gives it its minimum). */
-@container (width >= 52rem) {
-  .council-side .council-live-people > ul {
-    max-height: min(22rem, 22dvh);
-  }
 }
 
 .council-live-people__caption {
@@ -157,8 +184,8 @@
 }
 
 .council-live-person__name {
-  grid-row: 1;
   overflow: hidden;
+  grid-row: 1;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -170,79 +197,16 @@
   font-size: 0.75rem;
 }
 
-/* The screens that take the focus when they replace each other: no ring on the whole screen. */
-.council-live-code:focus,
-.council-live-full:focus {
-  outline: none;
-}
-
-/* The screen people join from: the QR at the left, the code and the people at the right. */
-.council-live-code {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: 1.5rem;
-  padding: 1.5rem;
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-3xl);
-  background: var(--surface);
-}
-
-@container (min-width: 46rem) {
-  .council-live-code {
-    grid-template-columns: minmax(16rem, 26rem) minmax(0, 1fr);
-  }
-}
-
-.council-live-code__qr {
-  width: 100%;
-  max-width: 26rem;
-  justify-self: center;
-  border-radius: var(--radius-xl);
-}
-
-.council-live-code__side {
-  display: grid;
-  align-content: start;
-  gap: 0.75rem;
-}
-
-.council-live-code__title {
-  font-size: 1.6rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-.council-live-code__link {
-  display: grid;
-  gap: 0.25rem;
-  color: var(--muted);
-  font-size: 1.05rem;
-}
-
-.council-live-code__code {
-  color: var(--foreground);
-  font-size: clamp(2.4rem, 6cqi, 4rem);
-  font-variant-numeric: tabular-nums;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  line-height: 1.1;
-}
-
-.council-live-code__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-/* The vote on the phones, between the card and the counts. */
+/* The vote on the phones, under the card: how many voted and who at the left, the result at the
+   right; the same columns as the counts under it (.council-vote__counts), one under the other on
+   a phone. */
 .council-live-ballot {
-  display: flex;
+  display: grid;
   width: 100%;
   max-width: 48rem;
-  flex-wrap: wrap;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
   margin-top: 1.1rem;
   padding: 0 1.25rem;
 }
@@ -253,14 +217,13 @@
 
 .council-live-ballot__progress {
   display: grid;
-  min-width: 12rem;
-  flex: 1;
-  gap: 0.3rem;
+  min-width: 0;
+  gap: 0.35rem;
 }
 
 .council-live-ballot__progress > meter {
   width: 100%;
-  height: 0.6rem;
+  height: 0.5rem;
 }
 
 .council-live-ballot__progress > output {
@@ -272,38 +235,94 @@
 /* Who votes, the ones who voted marked: who is still missing shows at a glance. */
 .council-live-ballot__people {
   display: flex;
-  width: 100%;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 0.3rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.council-live-ballot__people > li {
-  display: inline-flex;
-  align-items: center;
+.council-live-ballot__people .chip {
   gap: 0.25rem;
-  padding: 0.2rem 0.6rem;
-  border: 1px dashed var(--separator);
-  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.council-live-ballot__face {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+}
+
+/* The button and the result take each other's place in a box of one height. */
+.council-live-ballot__outcome {
+  display: grid;
+  min-height: 3rem;
+  align-content: center;
+  text-align: center;
+}
+
+.council-live-ballot__outcome:focus {
+  outline: none;
+}
+
+/* Everyone voted: the button calls for the result, a ring going out of it. */
+@media (prefers-reduced-motion: no-preference) {
+  .council-live-ballot__reveal[data-ready]:not([data-disabled]) {
+    animation: council-live-ready 1.4s ease-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .council-live-ballot__reveal[data-ready]:not([data-disabled]) {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 45%, transparent);
+  }
+}
+
+@keyframes council-live-ready {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 60%, transparent);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0.7rem transparent;
+  }
+}
+
+.council-live-ballot__revealed {
+  display: grid;
+  justify-items: center;
+  gap: 0.1rem;
+}
+
+.council-live-ballot__word {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.council-live-ballot__word > strong {
+  font-size: 1.35rem;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.council-live-ballot__word > span {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 
-.council-live-ballot__people > li[data-voted] {
-  border: 1px solid transparent;
-  background: color-mix(in oklab, var(--success) 14%, var(--surface));
-  color: var(--foreground);
-}
-
-.council-live-ballot__people > li[data-voted] > svg {
+.council-live-ballot__revealed[data-outcome='approved'] strong {
   color: var(--success);
 }
 
+.council-live-ballot__revealed[data-outcome='rejected'] strong {
+  color: var(--danger);
+}
+
 .council-live-ballot__tie {
-  width: 100%;
   color: var(--warning);
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
@@ -314,14 +333,19 @@
   background: var(--background);
 }
 
-/* The full screen while people join: the room drawn over the whole screen, the QR as big as the
-   screen lets it on the left and who came in with the buttons on the right, over the room. */
+/* The screen people join from: the room drawn over the whole screen, the QR as big as the screen
+   lets it on the left and who came in with the buttons on the right, over the room. */
 .council-page:fullscreen:has(> .council-live-full) {
   overflow: hidden;
 }
 
 .council-page:has(> .council-live-full) > :not(.council-live-full) {
   visibility: hidden;
+}
+
+/* The cover takes the focus when it comes: no ring on the whole screen. */
+.council-live-full:focus {
+  outline: none;
 }
 
 .council-live-full {
@@ -334,8 +358,14 @@
   inset: 0;
   display: grid;
   overflow: hidden;
-  grid-template-columns: auto minmax(0, 1fr) clamp(21rem, 22vw, 26rem);
+  grid-template-columns: auto minmax(0, 1fr) clamp(24rem, 26vw, 28rem);
   background: var(--background);
+}
+
+/* Without a full screen in the browser (iPad), the same screen over the page. */
+.council-live-full--overlay {
+  position: fixed;
+  z-index: 50;
 }
 
 /* The drawing stands between the two cards, as tall as the screen lets it; its wall and floor go
@@ -347,9 +377,11 @@
   inset: auto;
 }
 
+/* The wall clock stands about 85 units over the 440 of the drawing: the height leaves it in
+   sight. */
 .council-live-full__room .ph-room {
   inset: auto auto 0 50%;
-  width: min(100%, 100dvh * 360 / 440);
+  width: min(100%, 100dvh * 360 / 530);
   height: auto;
   aspect-ratio: 360 / 440;
   translate: -50% 0;
@@ -373,14 +405,33 @@
   padding: 1.5rem;
 }
 
-.council-live-full__join .council-live-code__qr {
-  width: var(--council-live-qr);
-  max-width: none;
+.council-live-full__title {
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
-.council-live-full__join .council-live-code__link {
+.council-live-full__qr {
+  width: var(--council-live-qr);
+  border-radius: var(--radius-xl);
+}
+
+.council-live-full__link {
+  display: grid;
   justify-items: center;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 1.05rem;
   text-align: center;
+}
+
+.council-live-full__code {
+  color: var(--foreground);
+  font-size: clamp(2.4rem, 6cqi, 4rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1.1;
 }
 
 /* The people take the height left; a warning goes under them and the buttons stay at the
@@ -410,14 +461,15 @@
 }
 
 .council-live-full__side .council-live-person {
-  font-size: 1rem;
+  font-size: 0.95rem;
 }
 
-.council-live-full__side .council-live-code__actions {
+.council-live-full__actions {
   display: grid;
+  gap: 0.5rem;
 }
 
-.council-live-full__side .council-live-code__actions > .button {
+.council-live-full__actions > .button {
   width: 100%;
 }
 
@@ -436,8 +488,47 @@
   }
 }
 
+/* A phone: the QR, then who came in with the buttons, one under the other; the cover scrolls. */
+@media (width < 40rem) {
+  .council-live-full {
+    --council-live-qr: min(100vw - 4.5rem, 100dvh - 18rem, 18rem);
+    --council-live-edge: 0.75rem;
+
+    overflow: hidden auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+
+  .council-live-full > .card {
+    grid-column: 1;
+  }
+
+  .council-live-full__join.card {
+    grid-template-rows: auto auto auto;
+    padding: 1rem;
+  }
+
+  .council-live-full__side.card {
+    grid-row: 2;
+    margin-top: 0;
+    margin-left: var(--council-live-edge);
+  }
+
+  .council-live-full__title {
+    font-size: 1.3rem;
+  }
+
+  .council-live-full__link {
+    overflow-wrap: anywhere;
+  }
+
+  .council-live-full__code {
+    font-size: 2rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .council-live-panel__live::before,
+  .council-meeting__state[data-live]::before,
   .council-live-person {
     animation: none;
   }

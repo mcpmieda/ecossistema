@@ -15,7 +15,7 @@ export function connectLiveV1(
     /** A hidden tab does not reconnect on its own, only on `reopen`. */
     readonly hiddenWaits?: boolean;
   },
-): { reopen: () => void; close: () => void } {
+): { reopen: () => void; close: () => void; send: (text: string) => boolean } {
   let socket: WebSocket | null = null;
   let delay = 1_000;
   let closed = false;
@@ -95,5 +95,15 @@ export function connectLiveV1(
       open();
     },
     close,
+    /** Sends on the open socket; false while there is none (the caller asks by request). */
+    send: (text) => {
+      if (socket?.readyState !== WebSocket.OPEN) return false;
+      try {
+        socket.send(text);
+        return true;
+      } catch {
+        return false;
+      }
+    },
   };
 }
