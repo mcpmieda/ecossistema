@@ -427,10 +427,6 @@ function FinalResultCardV1({
           <>
             <p className="pa-final-result-detail">O aluno fará prova de recuperação final em:</p>
             <div className="pa-final-result-table">
-              <span aria-hidden="true" />
-              <span className="pa-final-result-head" aria-hidden="true">
-                Trimestres
-              </span>
               <ul className="pa-final-result-subjects" aria-label="Disciplinas em recuperação">
                 {inRecovery.map((subject) => {
                   const terms = recoveryTermsOfV1(subject);

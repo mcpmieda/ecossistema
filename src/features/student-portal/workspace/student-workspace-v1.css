@@ -469,21 +469,14 @@
   font-size: 0.85rem;
   line-height: 1.4;
 }
-/* A small table: the subject's chip, then only the trimesters it has an exam in, under one
-   heading; close rows, each in its own line. */
+/* A small table: the subject's chip, then only the trimesters it has an exam in; close rows, each
+   in its own line. */
 .pa-final-result-table {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 0.2rem 0.6rem;
   align-items: center;
   margin-top: 0.4rem;
-}
-.pa-final-result-head {
-  color: #94a3b8;
-  font-size: 0.64rem;
-  font-weight: 750;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .pa-final-result-subjects,
 .pa-final-result-subjects > li {
@@ -532,9 +525,6 @@
 @container (max-width: 15rem) {
   .pa-final-result-table {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .pa-final-result-table > [aria-hidden='true'] {
-    display: none;
   }
   .pa-final-result-subjects {
     row-gap: 0.55rem;
