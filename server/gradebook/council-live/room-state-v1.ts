@@ -57,8 +57,17 @@ export type RoomV1 = {
   /** The coordinator's choice of whether they vote, for people who left (role:name → votes): the
    * same person joining again gets it back. */
   readonly chosen?: Readonly<Record<string, boolean>>;
+  /** The latest clearings (`n` grows with each), so a phone drops the results it saw of them. */
+  readonly cleared?: readonly ClearedV1[];
   readonly revision: number;
 };
+type ClearedV1 = {
+  readonly n: number;
+  readonly classId: number;
+  readonly studentId: number | null;
+};
+/** Clearings remembered for the phones: more than any phone misses while reconnecting. */
+const CLEARED_KEPT_V1 = 20;
 const NO_VOTES_V1: VotesV1 = { approve: 0, reject: 0 };
 const NO_BALLOT_V1: BallotV1 = { choices: {}, tiebreak: null, byHand: NO_VOTES_V1 };
 const atMostV1 = (value: number) => Math.min(99, Math.max(0, value));
@@ -193,7 +202,10 @@ export function removeSeatV1(room: RoomV1, id: string): RoomV1 {
       : found;
   const kept = twin
     ? Object.fromEntries(
-        Object.entries(room.kept).map(([key, votes]) => [key, handOverV1(votes, id, twin.id)]),
+        Object.entries(room.kept).map(([key, votes]) => [
+          key,
+          votes.revealed ? frozenV1(votes, id, twin) : handOverV1(votes, id, twin.id),
+        ]),
       )
     : room.kept;
   // shortcut: the last 200 people who left are remembered; a room holds 60 at a time.
@@ -328,12 +340,17 @@ export function clearV1(room: RoomV1, classId: number, studentId?: number): Room
   const onCard =
     room.card?.classId === classId &&
     (studentId === undefined || room.card.studentId === studentId);
-  return onCard ? { ...room, kept, votes: NO_BALLOT_V1 } : { ...room, kept };
+  const before = room.cleared ?? [];
+  const cleared = [
+    ...before.slice(-(CLEARED_KEPT_V1 - 1)),
+    { n: (before.at(-1)?.n ?? 0) + 1, classId, studentId: studentId ?? null },
+  ];
+  return onCard ? { ...room, kept, cleared, votes: NO_BALLOT_V1 } : { ...room, kept, cleared };
 }
 
 /** A vote on the student shown, until its result is shown: the same choice again changes nothing,
- * another replaces it. A director's tie-break counts only while the votes shown are even, and only
- * the director who gave it changes it. */
+ * another replaces it. A director's tie-break counts only while the votes shown are even, and once
+ * given it is final like the result (Limpar votação reopens). */
 export function voteV1(
   room: RoomV1,
   id: string,
@@ -358,8 +375,7 @@ export function voteV1(
       }),
     };
   const counts = countsV1(room);
-  const taken = room.votes.tiebreak && room.votes.tiebreak.by !== id;
-  if (seat.role !== 'director' || !counts.even || !counts.revealed || taken)
+  if (seat.role !== 'director' || !counts.even || !counts.revealed || room.votes.tiebreak)
     return 'invalid-request';
   return { ...room, votes: { ...room.votes, tiebreak: { choice: vote.choice, by: id } } };
 }
@@ -375,6 +391,7 @@ export function endV1(room: RoomV1): RoomV1 {
     kept: {},
     departed: {},
     chosen: {},
+    cleared: [],
   };
 }
 
@@ -455,6 +472,7 @@ export function seatViewV1(room: RoomV1, seat: SeatV1): CouncilLiveSeatV1 {
     })),
     result: shown ? { approve: counts.approve, reject: counts.reject } : null,
     tiebreak,
+    cleared: [...(room.cleared ?? [])],
     tiebreakMine:
       tiebreak !== null && tiebreak === counts.tiebreak && room.votes.tiebreak?.by === seat.id,
   };

@@ -222,8 +222,15 @@ export const councilLiveSeatSchemaV1 = z
     /** Even votes with a director in the room: the tie-break asked of a director (`ask`), awaited by
      * the others (`wait`), or the director's. */
     tiebreak: z.union([z.literal('ask'), z.literal('wait'), councilLiveChoiceV1]).nullable(),
-    /** The tie-break counting is this phone's: it changes it, not its vote. */
+    /** The tie-break counting is this phone's. */
     tiebreakMine: z.boolean(),
+    /** The latest clearings of votes (a student's, or a class's when `studentId` is null): `n`
+     * grows with each, and the phone drops the results it saw of them. */
+    cleared: z
+      .array(
+        z.object({ n: z.number().int().min(1), classId: id, studentId: id.nullable() }).strict(),
+      )
+      .max(20),
   })
   .strict();
 export type CouncilLiveSeatV1 = z.infer<typeof councilLiveSeatSchemaV1>;
