@@ -178,6 +178,8 @@ beforeEach(() => {
       return reply({
         ...common,
         ...selected,
+        period: body.period,
+        mode: body.mode,
         operation: 'student-detail',
         row,
         offers: [offering],

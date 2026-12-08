@@ -3,6 +3,7 @@ import { Button, Drawer, Table } from '@heroui/react';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import type {
+  PerformanceCellV2,
   PerformancePeriodV2,
   PerformanceReadyV2,
 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
@@ -12,6 +13,12 @@ import { YearResultChipV2 } from './performance-grid-v2';
 import { yearResultV2 } from './performance-result-matrix-v2';
 
 type Detail = Extract<PerformanceReadyV2, { operation: 'student-detail' | 'cell-detail' }>;
+
+/** A component's total of the year, as the matrix of the year shows it; a dash without one. */
+function YearTotalV2({ cell }: Readonly<{ cell: PerformanceCellV2 | undefined }>) {
+  if (!cell) return <span className="performance-grade">—</span>;
+  return <GradeValue cell={cell} partialAsMarker />;
+}
 export function PerformanceStudentDetailV2({
   detail,
   focusPeriod,
@@ -144,6 +151,7 @@ export function PerformanceStudentDetailV2({
                           </span>
                         </Table.Column>
                       ))}
+                      <Table.Column id="total">Total</Table.Column>
                     </Table.Header>
                     <Table.Body>
                       {detail.trajectory.map((offering, index) => (
@@ -177,6 +185,21 @@ export function PerformanceStudentDetailV2({
                               </Button>
                             </Table.Cell>
                           ))}
+                          <Table.Cell>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="performance-detail-table__grade"
+                              aria-label={`${detail.offers[index]!.subject.label}, total do ano`}
+                              onPress={() => openComponent(student.id, offering.offerId)}
+                            >
+                              <YearTotalV2
+                                cell={detail.row.cells.find(
+                                  (item) => item.offerId === offering.offerId,
+                                )}
+                              />
+                            </Button>
+                          </Table.Cell>
                         </Table.Row>
                       ))}
                     </Table.Body>

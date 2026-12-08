@@ -203,11 +203,7 @@
    situation and the name, shared among the columns. */
 .performance-grid {
   container-type: inline-size;
-  --performance-mark: clamp(
-    2.75rem,
-    calc((100cqi - 30rem) / var(--performance-marks, 12)),
-    4rem
-  );
+  --performance-mark: clamp(2.75rem, calc((100cqi - 30rem) / var(--performance-marks, 12)), 4rem);
 }
 
 .performance-grid .performance-grid__mark {
@@ -520,13 +516,25 @@
   .performance-detail-table td {
     padding-inline: 0.3rem;
   }
+  /* The component and, beside it, the three trimesters and the year's total in sight at once. */
   .performance-detail-table th:first-child,
   .performance-detail-table td:first-child {
-    width: 40%;
+    width: 37%;
   }
   .performance-detail-table th:not(:first-child),
   .performance-detail-table td:not(:first-child) {
     text-align: center;
+  }
+  /* The student's panel with narrower sides on a phone, so the table has the room. */
+  .performance-detail-drawer.drawer__dialog {
+    padding-inline: 0.75rem;
+  }
+  .performance-detail-drawer .drawer__body {
+    padding-right: 0.25rem;
+  }
+  /* The grade's button no wider than its chip, so it stays in the middle of its column. */
+  .performance-detail-table td .performance-detail-table__grade {
+    padding-inline: 0;
   }
   .performance-detail-table td:first-child .button {
     padding-inline: 0.25rem;
