@@ -369,14 +369,13 @@ export function applyPublishedVisibilityV1(
             ...(final && officialOutcome !== undefined ? { officialOutcome } : {}),
             ...(situation === undefined ? {} : { annualSituation: situation }),
             ...(total === undefined ? {} : { annualTotal: total }),
-            periods: periods
-              .map((period) => {
-                const { partials, ...basePeriod } = period;
-                return {
-                  ...basePeriod,
-                  ...(value.showPartials && partials !== undefined ? { partials } : {}),
-                };
-              }),
+            periods: periods.map((period) => {
+              const { partials, ...basePeriod } = period;
+              return {
+                ...basePeriod,
+                ...(value.showPartials && partials !== undefined ? { partials } : {}),
+              };
+            }),
           };
         })
         .filter((subject) => subject.periods.length > 0)

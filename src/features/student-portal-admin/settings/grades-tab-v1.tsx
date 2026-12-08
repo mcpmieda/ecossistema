@@ -305,7 +305,7 @@ function FinalWithT3V1({
       <p className="pa-grade-show-state">Junto com o 3º trimestre</p>
       {canWrite ? (
         <Switch
-          aria-label="Mostrar o resultado junto com o 3º trimestre"
+          aria-label="Resultado anual junto com o 3º trimestre"
           isSelected={on}
           isDisabled={disabled}
           onChange={submit}
