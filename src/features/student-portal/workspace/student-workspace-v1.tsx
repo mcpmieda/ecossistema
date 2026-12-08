@@ -114,9 +114,9 @@ const ANNUAL_SITUATION_LABELS_V1: Record<
   NonNullable<SelfResponseV1['profile']['annualSituation']>,
   { label: string; tone: ToneV1 }
 > = {
-  'in-recovery': { label: 'Em recuperação', tone: 'danger' },
+  'in-recovery': { label: 'Em recuperação final', tone: 'danger' },
   // Not emitted any more; older payloads read as EM RECUPERAÇÃO.
-  'awaiting-council': { label: 'Em recuperação', tone: 'danger' },
+  'awaiting-council': { label: 'Em recuperação final', tone: 'danger' },
   'approved-direct': { label: 'Aprovado direto', tone: 'success' },
   'approved-after-recovery': { label: 'Aprovado pela recuperação', tone: 'success' },
   'approved-special': { label: 'Aprovado', tone: 'success' },

@@ -241,7 +241,7 @@ describe('calendar and session policy', () => {
           false,
         ),
       ),
-    ).toEqual(['approved-direct', 'approved-direct']);
+    ).toEqual(['approved-direct', undefined]);
     // What the recoveries or the Council decided reads EM RECUPERAÇÃO until the final disclosure.
     expect(situations(applyPublishedVisibilityV1(failed, withFinal, afterT3, true))).toEqual([
       'in-recovery',

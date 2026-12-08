@@ -60,8 +60,8 @@ export const subjectV1 = z
       .max(6)
       .refine((v) => new Set(v.map((p) => p.period)).size === v.length, 'Duplicate period'),
     officialOutcome: z.enum(['approved', 'failed', 'failed-attendance']).optional(),
-    // Official per-subject classification. Before the final disclosure only the result before
-    // the recoveries may be present (`recovery-pending`, `approved-direct`), with the T3.
+    // Official per-subject classification. Before the final disclosure only `recovery-pending`
+    // may be present, with the T3.
     annualSituation: z
       .enum([
         'recovery-pending',
@@ -170,10 +170,6 @@ const EARLY_ANNUAL_V1: ReadonlySet<AnnualSituationV1> = new Set([
   'approved-direct',
   'approved-special',
 ]);
-const EARLY_SUBJECT_V1: ReadonlySet<SubjectSituationV1> = new Set([
-  'recovery-pending',
-  'approved-direct',
-]);
 /**
  * The result as it stands before the recoveries. Every other situation comes from the recoveries
  * or the Council, so the student went to recovery: until the result after it is released they
@@ -182,6 +178,9 @@ const EARLY_SUBJECT_V1: ReadonlySet<SubjectSituationV1> = new Set([
 export function earlyAnnualSituationV1(situation: AnnualSituationV1): AnnualSituationV1 {
   return EARLY_ANNUAL_V1.has(situation) ? situation : 'in-recovery';
 }
-export function earlySubjectSituationV1(situation: SubjectSituationV1): SubjectSituationV1 {
-  return EARLY_SUBJECT_V1.has(situation) ? situation : 'recovery-pending';
+/** A subject shows only its recovery before then: no "Aprovado direto" beside it (08/12/2026). */
+export function earlySubjectSituationV1(
+  situation: SubjectSituationV1,
+): SubjectSituationV1 | undefined {
+  return situation === 'approved-direct' ? undefined : 'recovery-pending';
 }

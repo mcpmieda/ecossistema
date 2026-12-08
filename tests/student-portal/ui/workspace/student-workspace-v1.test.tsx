@@ -493,7 +493,8 @@ describe('student portal grade workspace', () => {
     const { unmount } = render(<StudentPortalWorkspaceV1 data={data} />);
     expect(screen.getByText('Situação 2026')).toBeTruthy();
     expect(screen.getByText(`Recuperação em ${first!.label}, ${second!.label}`)).toBeTruthy();
-    expect(screen.getAllByText('Em recuperação').length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByText('Em recuperação final')).toBeTruthy();
+    expect(screen.getAllByText('Em recuperação').length).toBeGreaterThanOrEqual(2);
     unmount();
 
     data.profile.result = 'approved';

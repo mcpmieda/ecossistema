@@ -876,7 +876,7 @@ function simulateAdminV1(data: SelfResponseV1, admin: AdminSimulationV1): SelfRe
   // after the recoveries ("Divulgar resultado final").
   const final = admin.finalDisclosed && admin.accessEnabled;
   const early = !final && admin.accessEnabled && admin.periods.includes('T3');
-  const shown = <T,>(value: T | undefined, earlyOf: (item: T) => T) => {
+  const shown = <T,>(value: T | undefined, earlyOf: (item: T) => T | undefined) => {
     if (value === undefined || final) return value;
     return early ? earlyOf(value) : undefined;
   };

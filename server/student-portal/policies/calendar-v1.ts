@@ -344,7 +344,7 @@ export function applyPublishedVisibilityV1(
     !final &&
     value.calendar.finalWithT3 !== false &&
     periodDisclosureV1(value, 'T3', now) === 'allowed';
-  const shown = <T>(situation: T | undefined, earlyOf: (item: T) => T) => {
+  const shown = <T>(situation: T | undefined, earlyOf: (item: T) => T | undefined) => {
     if (situation === undefined || final) return situation;
     return early ? earlyOf(situation) : undefined;
   };
