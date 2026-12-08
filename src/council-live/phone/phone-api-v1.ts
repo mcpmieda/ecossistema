@@ -104,16 +104,32 @@ async function request(
 export const fetchSeatV1 = (known = '') => request('seat', undefined, known);
 export const joinV1 = (code: string, name: string, role: CouncilLiveRoleV1) =>
   request('join', { code, name, role });
-export const voteV1 = (
+/** The seat's open line, to vote on; votes wait for their answer by id. */
+let lineSendV1: ((text: string) => boolean) | null = null;
+const answersV1 = new Map<number, (result: PhoneResultV1) => void>();
+let voteIdV1 = 0;
+/** A vote sent on the line and not answered in this time goes again by request (counted once). */
+const LINE_ANSWER_MS_V1 = 2_500;
+
+/** A vote: on the seat's line when it is open (sooner), by request otherwise or when the line does
+ * not answer. */
+export async function voteV1(
   classId: number,
   studentId: number,
   choice: CouncilLiveChoiceV1,
   tiebreak: boolean,
-) =>
-  request(
-    'vote',
-    tiebreak ? { classId, studentId, choice, tiebreak } : { classId, studentId, choice },
-  );
+): Promise<PhoneResultV1> {
+  const vote = tiebreak ? { classId, studentId, choice, tiebreak } : { classId, studentId, choice };
+  const id = ++voteIdV1;
+  const answered = new Promise<PhoneResultV1 | null>((resolve) => {
+    answersV1.set(id, resolve);
+    setTimeout(() => resolve(null), LINE_ANSWER_MS_V1);
+  });
+  const sent = lineSendV1?.(JSON.stringify({ type: 'vote', id, vote })) ?? false;
+  const result = sent ? await answered : null;
+  answersV1.delete(id);
+  return result ?? request('vote', vote);
+}
 /** True once the room no longer holds this phone's seat (it left, or the seat or room is gone);
  * false when it may still hold it (no network, no service): the seat is left again before the next
  * entry. */
@@ -142,7 +158,7 @@ export function connectSeatV1(on: {
   readonly connected: (connected: boolean) => void;
   readonly poll: () => Promise<boolean>;
 }): { reopen: () => void; close: () => void } {
-  const line = connectLiveV1('/api/council-live/socket', {
+  const line: ReturnType<typeof connectLiveV1> = connectLiveV1('/api/council-live/socket', {
     // A phone's tab out of sight waits to be shown before taking the line back: two tabs of one
     // phone would take it from each other.
     hiddenWaits: true,
@@ -154,11 +170,22 @@ export function connectSeatV1(on: {
         if (isSeatV1(message.seat)) on.seat(message.seat);
         return;
       }
+      if (message?.type === 'voted') {
+        if (typeof message.id === 'number') answersV1.get(message.id)?.(readAnswerV1(message));
+        return;
+      }
       if (message?.type !== 'ended' && message?.type !== 'removed') return;
       line.close();
       if (message.type === 'ended') on.ended();
       else on.removed();
     },
   });
-  return line;
+  lineSendV1 = line.send;
+  return {
+    reopen: line.reopen,
+    close: () => {
+      if (lineSendV1 === line.send) lineSendV1 = null;
+      line.close();
+    },
+  };
 }

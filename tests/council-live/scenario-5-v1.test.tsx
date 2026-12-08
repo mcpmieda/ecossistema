@@ -1,0 +1,356 @@
+// @vitest-environment jsdom
+// Cenário: a vida da tela da coordenação. "Iniciar votação" entra na tela cheia no próprio clique,
+// a sala de espera, "Iniciar com os presentes", sair da tela cheia sem encerrar, recarregar a página
+// e voltar à mesma sala, o QR, "Encerrar votação" — e o botão de sair da tela cheia sempre presente.
+import { cleanup } from '@testing-library/react';
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { seal } from '../../server/auth/sealed';
+import { SESSION_COOKIE } from '../../server/auth/session';
+import type { RuntimeEnv } from '../../server/env';
+import { memoryCouncilRoomsV1 } from '../../server/gradebook/council-live/memory-rooms-v1';
+import { handleCouncilLiveRequestV1 } from '../../server/gradebook/http/council-live-routes-v1';
+import { RelationalCouncilPageV3 } from '../../src/features/gradebook/council/relational-council-page-v3';
+import { GradebookYearProvider } from '../../src/platform/gradebook-year-provider';
+import type { CouncilLiveRoomV1 } from '../../shared/gradebook-contracts/council/council-live-v1';
+import {
+  relationalCouncilTallyV3,
+  type RelationalCouncilStudentV3,
+  type RelationalCouncilWorkspaceV3,
+} from '../../shared/gradebook-contracts/council/relational-council-v3';
+import { testEnv } from '../fixtures';
+
+const ORIGIN = testEnv.OFFICIAL_ORIGIN;
+const YEAR = 2026;
+const LIVE_ROUTE = '/api/gradebook/council-live';
+const COUNCIL_ROUTE = '/api/gradebook/council-workspace';
+
+type Grade = RelationalCouncilStudentV3['components'][number]['annual'];
+const below = (valueMilli: number): Grade => ({ valueMilli, state: 'complete', level: 'below' });
+const none: Grade = { valueMilli: null, state: 'not-applicable', level: 'not-classified' };
+const student: RelationalCouncilStudentV3 = {
+  id: 1,
+  name: 'ALUNO SINTETICO UM',
+  eligibility: { eligible: true, code: 'eligible', failedComponentCount: 1 },
+  decision: null,
+  votes: null,
+  components: [
+    {
+      offerId: 10,
+      subject: 'MATEMATICA',
+      terms: [below(10_000), below(12_000), below(15_000)],
+      termRecoveries: [none, none, none],
+      annual: below(37_000),
+      recovery: below(45_000),
+      result: 'not-approved',
+    },
+  ],
+};
+let session: RelationalCouncilWorkspaceV3['session']['state'];
+const workspaceNow = (): RelationalCouncilWorkspaceV3 => ({
+  context: { year: YEAR },
+  classGroup: { id: 10, label: '6A', name: '6º ANO A' },
+  session: { state: session },
+  summary: {
+    total: 1,
+    decided: 0,
+    pending: 1,
+    approved: 0,
+    rejected: 0,
+    absence: 0,
+    forInformation: 0,
+  },
+  students: [{ ...student }],
+});
+const answer = (value: unknown) => Response.json(value);
+function council(body: Record<string, unknown>) {
+  if (body.operation === 'classes')
+    return answer({
+      contractVersion: 3,
+      state: 'ready',
+      operation: 'classes',
+      year: YEAR,
+      classes: [{ id: 10, label: '6A', tally: relationalCouncilTallyV3(workspaceNow().summary) }],
+    });
+  if (body.operation === 'open') session = 'open';
+  return answer({
+    contractVersion: 3,
+    state: 'ready',
+    operation: body.operation,
+    workspace: workspaceNow(),
+  });
+}
+
+let env: RuntimeEnv;
+let cookie: string;
+async function liveCall(path: string, body?: unknown, as = cookie) {
+  return handleCouncilLiveRequestV1(
+    new Request(`${ORIGIN}${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie: as },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+    env,
+  ) as Promise<Response>;
+}
+/** The account's room as the server keeps it (null when there is none). */
+async function serverRoom() {
+  const result = (await (await liveCall(LIVE_ROUTE, { operation: 'mine' })).json()) as {
+    state: string;
+    room?: CouncilLiveRoomV1;
+  };
+  return result.state === 'ready' ? (result.room ?? null) : null;
+}
+
+/** The browser's full screen: entered only by `requestFullscreen`, left by `exitFullscreen`. */
+let fullElement: Element | null;
+let fullscreenAsks: Element[];
+function setFull(next: Element | null) {
+  fullElement = next;
+  document.dispatchEvent(new Event('fullscreenchange'));
+}
+
+let host: HTMLDivElement;
+let root: Root | null;
+async function settle() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+}
+async function until(predicate: () => boolean | Promise<boolean>) {
+  for (let attempt = 0; attempt < 150; attempt++) {
+    if (await predicate()) return;
+    await settle();
+  }
+  expect(await predicate()).toBe(true);
+}
+const buttons = () => [...document.querySelectorAll('button')];
+const buttonOf = (label: string) => buttons().find((item) => item.textContent?.trim() === label);
+const labelled = (label: string) =>
+  buttons().find((item) => item.getAttribute('aria-label') === label);
+const exitControl = () =>
+  labelled('Sair da tela cheia') ?? buttonOf('Sair da tela cheia') ?? undefined;
+/** A press; `during` runs inside the same gesture, right after the click. */
+async function press(target: HTMLElement | null | undefined, during?: () => void) {
+  expect(target).toBeTruthy();
+  await act(async () => {
+    target!.click();
+    during?.();
+  });
+  await settle();
+}
+async function openPage() {
+  root = createRoot(host);
+  await act(async () =>
+    root!.render(
+      createElement(GradebookYearProvider, null, createElement(RelationalCouncilPageV3)),
+    ),
+  );
+}
+/** A reload: the page goes away (and the full screen with it) and comes back. */
+async function reload() {
+  await act(async () => root!.unmount());
+  setFull(null);
+  await openPage();
+}
+
+beforeEach(async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal(
+    'WebSocket',
+    class {
+      static readonly OPEN = 1;
+      readyState = 0;
+      send = vi.fn();
+      close = vi.fn();
+    },
+  );
+  vi.stubGlobal('matchMedia', (media: string) => ({
+    media,
+    matches: false,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    },
+  );
+  fullElement = null;
+  fullscreenAsks = [];
+  Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true });
+  Object.defineProperty(document, 'fullscreenElement', {
+    get: () => fullElement,
+    configurable: true,
+  });
+  Object.defineProperty(document, 'exitFullscreen', {
+    value: () => {
+      setFull(null);
+      return Promise.resolve();
+    },
+    configurable: true,
+  });
+  Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+    value(this: HTMLElement) {
+      fullscreenAsks.push(this);
+      // The browser enters a moment later, after the press.
+      setTimeout(() => setFull(this), 0);
+      return Promise.resolve();
+    },
+    configurable: true,
+  });
+  HTMLElement.prototype.scrollTo = () => undefined;
+  sessionStorage.clear();
+  session = 'not-opened';
+  env = { ...testEnv, COUNCIL_ROOM: memoryCouncilRoomsV1() } as RuntimeEnv;
+  cookie = `${SESSION_COOKIE}=${await seal(
+    {
+      oid: '00000000-0000-4000-8000-000000000001',
+      name: 'Coordenação sintética',
+      username: 'coordenacao@example.test',
+      roles: ['ADMINISTRADOR'],
+      exp: Math.floor(Date.now() / 1000) + 600,
+    },
+    testEnv.SESSION_SECRET,
+    'admin-session',
+  )}`;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const body =
+        typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+      if (body.operation === 'bootstrap')
+        return answer({
+          contractVersion: 2,
+          state: 'ready',
+          operation: 'bootstrap',
+          years: [{ year: YEAR, minimumApprovalMilli: 60_000, maxCouncilComponents: 2 }],
+        });
+      if (url === LIVE_ROUTE) return liveCall(LIVE_ROUTE, body);
+      if (url === COUNCIL_ROUTE) return council(body);
+      return new Response(null, { status: 404 });
+    }),
+  );
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  root = null;
+});
+afterEach(async () => {
+  if (root) await act(async () => root!.unmount());
+  root = null;
+  host?.remove();
+  cleanup();
+  for (const key of ['fullscreenEnabled', 'fullscreenElement', 'exitFullscreen'])
+    Reflect.deleteProperty(document, key);
+  Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen');
+  vi.unstubAllGlobals();
+});
+
+/** The class chosen and "Iniciar votação" pressed: full screen asked inside the press. */
+async function startVote() {
+  await openPage();
+  await until(() => host.querySelector('button.council-class') !== null);
+  await press(host.querySelector<HTMLButtonElement>('button.council-class'));
+  await until(() => buttonOf('Iniciar votação') !== undefined);
+  let askedInPress = 0;
+  await press(buttonOf('Iniciar votação'), () => (askedInPress = fullscreenAsks.length));
+  expect(askedInPress).toBe(1);
+  expect(fullscreenAsks[0]?.classList.contains('council-page')).toBe(true);
+}
+
+describe('A tela da coordenação do começo ao fim da votação', () => {
+  it('starts in full screen, keeps the meeting out of it, finds it after a reload and keeps the exit after ending', async () => {
+    await startVote();
+    // Lobby: the cover over the full screen, with the QR and the way on.
+    await until(
+      () => fullElement !== null && document.querySelector('.council-live-full') !== null,
+    );
+    expect((await serverRoom())?.phase).toBe('lobby');
+    expect(document.querySelector('[aria-label="QR para entrar na votação"]')).not.toBeNull();
+    expect(exitControl()).toBeTruthy();
+    const joined = await liveCall(
+      '/api/council-live/join',
+      { code: (await serverRoom())!.code, name: 'Ana Lima', role: 'teacher' },
+      '',
+    );
+    expect(joined.status).toBe(200);
+
+    await press(buttonOf('Iniciar com os presentes'));
+    await until(async () => (await serverRoom())?.phase === 'running');
+    await until(() => document.querySelector('.council-live-full') === null);
+    expect(fullElement).not.toBeNull();
+    expect(exitControl()).toBeTruthy();
+
+    // Leaving the full screen to look at something: the meeting goes on.
+    await press(labelled('Sair da tela cheia'));
+    expect(fullElement).toBeNull();
+    expect((await serverRoom())?.phase).toBe('running');
+    await until(() => buttonOf('Encerrar votação') !== undefined);
+    expect(document.querySelector('.council-live-full')).toBeNull();
+    expect(exitControl()).toBeUndefined();
+
+    // A reload goes back to the same room.
+    const code = (await serverRoom())!.code;
+    await reload();
+    await until(() => buttonOf('Encerrar votação') !== undefined);
+    expect((await serverRoom())?.code).toBe(code);
+    expect(host.textContent).toContain('1 na sala');
+
+    // The QR: into the full screen in the press, the cover over it, back to the vote.
+    let askedInPress = 0;
+    const before = fullscreenAsks.length;
+    await press(labelled('Mostrar o QR'), () => (askedInPress = fullscreenAsks.length - before));
+    expect(askedInPress).toBe(1);
+    await until(
+      () => fullElement !== null && document.querySelector('.council-live-full') !== null,
+    );
+    expect(exitControl()).toBeTruthy();
+    await press(buttonOf('Voltar à votação'));
+    await until(() => document.querySelector('.council-live-full') === null);
+    expect(fullElement).not.toBeNull();
+
+    // Ending, in full screen: asked first, then ended; the exit is still there.
+    await press(buttonOf('Encerrar votação'));
+    await until(() => buttonOf('Encerrar') !== undefined);
+    await press(buttonOf('Encerrar'));
+    await until(async () => (await serverRoom()) === null);
+    await until(() => buttonOf('Iniciar votação') !== undefined);
+    expect(fullElement).not.toBeNull();
+    expect(exitControl()).toBeTruthy();
+    await press(labelled('Sair da tela cheia'));
+    expect(fullElement).toBeNull();
+  }, 30_000);
+
+  it('keeps the full screen exit after ending a meeting found with no class chosen', async () => {
+    // The meeting goes on from another computer (or the class remembered was lost): the Centro
+    // finds the account's room before any class is chosen.
+    await startVote();
+    await until(async () => (await serverRoom())?.phase === 'lobby');
+    await press(buttonOf('Iniciar com os presentes'));
+    await until(async () => (await serverRoom())?.phase === 'running');
+    sessionStorage.clear();
+    await reload();
+    await until(() => buttonOf('Encerrar votação') !== undefined);
+    expect(host.querySelector('button.council-class[aria-pressed="true"]')).toBeNull();
+
+    await press(labelled('Mostrar o QR'));
+    await until(() => document.querySelector('.council-live-full') !== null);
+    await press(buttonOf('Voltar à votação'));
+    await until(() => document.querySelector('.council-live-full') === null);
+    expect(fullElement).not.toBeNull();
+    await press(buttonOf('Encerrar votação'));
+    await until(() => buttonOf('Encerrar') !== undefined);
+    await press(buttonOf('Encerrar'));
+    await until(async () => (await serverRoom()) === null);
+    await settle();
+    // Still in full screen: the way out must be on the screen.
+    expect(fullElement).not.toBeNull();
+    expect(exitControl()).toBeTruthy();
+  }, 30_000);
+});

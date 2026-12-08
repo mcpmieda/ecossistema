@@ -81,16 +81,23 @@ async function sitting(extra: Partial<RuntimeEnv> = {}, year?: number) {
     command({ operation: 'show', code, card: card(studentId), votable, counted });
   const hand = (studentId: number, change: { approve: number; reject: number }) =>
     command({ operation: 'hand', code, classId: 10, studentId, change });
-  return { code, command, call, phone, room, show, hand, session };
+  const reveal = () => command({ operation: 'reveal', code });
+  const clear = (classId: number, studentId?: number) =>
+    command({ operation: 'clear', code, classId, studentId });
+  const idOf = async (name: string) =>
+    (await room()).participants.find((person) => person.name === name)!.id;
+  const voter = async (name: string, votes: boolean) =>
+    command({ operation: 'voter', code, participantId: await idOf(name), votes });
+  return { code, command, call, phone, room, show, hand, reveal, clear, idOf, voter, session };
 }
 
 describe('Conselho ao vivo', () => {
-  it('opens the vote on the student shown and hides the counts from the phones until everyone voted', async () => {
+  it('opens the vote on the student shown and keeps the counts from the phones until the coordinator shows them', async () => {
     const live = await sitting();
     expect(live.code).toMatch(/^[A-Z2-9]{6}$/u);
-    const ana = await live.phone('Ana Professora');
-    const bia = await live.phone('Bia Professora');
-    const caio = await live.phone('Caio Coordenação', 'observer');
+    const ana = await live.phone('Ana Lima');
+    const bia = await live.phone('Bia Rocha');
+    const caio = await live.phone('Caio Segue', 'observer');
     expect(ana.joined.status).toBe(200);
     // The seat cookie is the phone's own and travels to this site only.
     expect(ana.joined.headers.get('Set-Cookie')).toMatch(
@@ -104,10 +111,11 @@ describe('Conselho ao vivo', () => {
     });
 
     await live.command({ operation: 'start', code: live.code });
-    // A student the Conselho cannot decide on now: no vote.
+    // A student the Conselho cannot decide on now: no vote, and no result to show.
     await live.show(1, NONE, false);
     expect((await ana.seat()).seat).toMatchObject({ ballot: 'idle', card: { studentId: 1 } });
     expect((await ana.vote(1, 'approve')).status).toBe(409);
+    expect((await live.reveal()).status).toBe(409);
 
     // Open at once when it can.
     await live.show(1, NONE, true);
@@ -119,7 +127,7 @@ describe('Conselho ao vivo', () => {
     expect((await caio.vote(1, 'approve')).status).toBe(409);
     expect((await ana.vote(2, 'reject')).status).toBe(409);
     expect((await ana.vote(1, 'reject', undefined, 11)).status).toBe(409);
-    // The coordinator sees the counts as they go; the phones only how many voted.
+    // The room gives the coordinator the counts as they go; the phones only how many voted.
     expect((await live.room()).tally).toMatchObject({
       approve: 1,
       reject: 0,
@@ -129,19 +137,45 @@ describe('Conselho ao vivo', () => {
     });
     expect((await caio.seat()).seat).toMatchObject({ voted: 1, voters: 2, result: null });
 
+    // Everyone voted: still nothing shown until the coordinator says so.
     await bia.vote(1, 'reject');
-    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1, revealed: true });
-    expect((await caio.seat()).seat).toMatchObject({
-      result: { approve: 1, reject: 1 },
-      tiebreak: null,
+    expect((await live.room()).tally).toMatchObject({
+      approve: 1,
+      reject: 1,
+      voted: 2,
+      revealed: false,
     });
+    expect((await caio.seat()).seat.result).toBeNull();
+    const shown = await live.reveal();
+    expect(shown.status).toBe(200);
+    expect(shown.body.room.tally).toMatchObject({ approve: 1, reject: 1, revealed: true });
+    for (const phone of [ana, bia, caio])
+      expect((await phone.seat()).seat).toMatchObject({
+        result: { approve: 1, reject: 1 },
+        tiebreak: null,
+      });
+    // Shown, the vote is closed: no phone changes its vote, no tap by hand.
+    expect((await ana.vote(1, 'reject')).status).toBe(409);
+    expect((await live.hand(1, { approve: 1, reject: 0 })).status).toBe(409);
+    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1, hand: NONE });
 
-    // Another student and back: the votes of each are kept, nothing counted twice.
+    // Another student and back: it comes back shown and closed, nothing counted twice.
     await live.show(2);
     expect((await ana.seat()).seat).toMatchObject({ mine: null, voted: 0, result: null });
+    expect((await live.room()).tally.revealed).toBe(false);
     await live.show(1, { approve: 1, reject: 1 });
-    expect((await ana.seat()).seat).toMatchObject({ mine: 'approve', voted: 2 });
-    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1, hand: NONE });
+    expect((await ana.seat()).seat).toMatchObject({
+      mine: 'approve',
+      voted: 2,
+      result: { approve: 1, reject: 1 },
+    });
+    expect((await live.room()).tally).toMatchObject({
+      approve: 1,
+      reject: 1,
+      hand: NONE,
+      revealed: true,
+    });
+    expect((await bia.vote(1, 'approve')).status).toBe(409);
   });
 
   it('takes votes and joins arriving at once, none lost', async () => {
@@ -153,29 +187,33 @@ describe('Conselho ao vivo', () => {
     await live.command({ operation: 'start', code: live.code });
     await live.show(1);
     await Promise.all(people.map((person) => person.vote(1, 'approve')));
-    expect((await live.room()).tally).toMatchObject({ approve: 4, voted: 4 });
+    expect((await live.room()).tally).toMatchObject({ approve: 4, voted: 4, revealed: false });
   });
 
-  it('shows the result before everyone voted when asked, and lets the director break a tie', async () => {
+  it('shows the result only when asked, with a vote to show, and lets the director break a tie', async () => {
     const live = await sitting();
-    const ana = await live.phone('Ana Professora');
-    const bia = await live.phone('Bia Professora');
+    const ana = await live.phone('Ana Lima');
+    const bia = await live.phone('Bia Rocha');
     const davi = await live.phone('Davi Diretor', 'director');
     const eva = await live.phone('Eva Diretora', 'director');
     await live.command({ operation: 'start', code: live.code });
     await live.show(1);
+    // Nothing to show yet.
+    expect((await live.reveal()).status).toBe(409);
     await ana.vote(1, 'approve');
     await bia.vote(1, 'reject');
-    // The directors do not vote: nobody sees the result yet, and there is no tie-break to give.
+    // The directors did not vote: nobody sees the result yet, and there is no tie-break to give.
     expect((await davi.seat()).seat.result).toBeNull();
     expect((await davi.vote(1, 'approve', true)).status).toBe(409);
     // The coordinator shows it anyway.
-    await live.command({ operation: 'reveal', code: live.code });
+    await live.reveal();
     expect((await ana.seat()).seat).toMatchObject({
       result: { approve: 1, reject: 1 },
       tiebreak: 'wait',
     });
     expect((await davi.seat()).seat.tiebreak).toBe('ask');
+    // The directors' own votes are closed too; only the tie-break is open.
+    expect((await davi.vote(1, 'approve')).status).toBe(409);
     // Only a director breaks it, the first one only, and it counts beside the votes.
     expect((await ana.vote(1, 'approve', true)).status).toBe(409);
     expect((await davi.vote(1, 'reject', true)).status).toBe(200);
@@ -186,70 +224,114 @@ describe('Conselho ao vivo', () => {
       tiebreak: 'reject',
       tiebreakMine: false,
     });
-    // The director who gave it corrects it; the other director still cannot.
+    // Given, the tie-break is final like the result: not even its director changes it.
     expect((await davi.seat()).seat).toMatchObject({ tiebreak: 'reject', tiebreakMine: true });
-    expect((await davi.vote(1, 'approve', true)).status).toBe(200);
-    expect((await davi.seat()).seat).toMatchObject({ tiebreak: 'approve', tiebreakMine: true });
+    expect((await davi.vote(1, 'approve', true)).status).toBe(409);
+    expect((await davi.seat()).seat).toMatchObject({ tiebreak: 'reject', tiebreakMine: true });
     expect((await eva.seat()).seat.tiebreakMine).toBe(false);
-    await davi.vote(1, 'reject', true);
     // Another student and back: the tie-break comes back as it was, never as a vote by hand.
     await live.show(2);
     await live.show(1, { approve: 1, reject: 2 });
-    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 2, hand: NONE });
-    // No longer even: the tie-break goes, and is not given back if they are even again.
-    await bia.vote(1, 'approve');
-    expect((await live.room()).tally).toMatchObject({ approve: 2, reject: 0, tiebreak: null });
+    expect((await live.room()).tally).toMatchObject({
+      approve: 1,
+      reject: 2,
+      hand: NONE,
+      tiebreak: 'reject',
+      revealed: true,
+    });
+    // A director taken out after the result was shown changes nothing of it, and the other
+    // director does not take the tie-break over.
+    await live.command({
+      operation: 'remove',
+      code: live.code,
+      participantId: await live.idOf('Davi Diretor'),
+    });
+    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 2, tiebreak: 'reject' });
+    expect((await eva.seat()).seat).toMatchObject({ tiebreak: 'reject', tiebreakMine: false });
+    expect((await eva.vote(1, 'approve', true)).status).toBe(409);
+    // Cleared, the vote opens again, and the director is asked again once shown even.
+    await live.clear(10, 1);
+    expect((await live.room()).tally).toMatchObject({
+      approve: 0,
+      reject: 0,
+      voted: 0,
+      tiebreak: null,
+      revealed: false,
+    });
+    await ana.vote(1, 'approve');
     await bia.vote(1, 'reject');
-    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1, tiebreak: null });
-    await live.command({ operation: 'reveal', code: live.code });
-    expect((await davi.seat()).seat.tiebreak).toBe('ask');
-    // A director taken out takes their tie-break with them.
-    await davi.vote(1, 'approve', true);
-    const daviId = (await live.room()).participants.find((p) => p.name === 'Davi Diretor')!.id;
-    await live.command({ operation: 'remove', code: live.code, participantId: daviId });
-    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1, tiebreak: null });
+    expect((await eva.vote(1, 'approve', true)).status).toBe(409);
+    await live.reveal();
+    expect((await eva.seat()).seat).toMatchObject({ tiebreak: 'ask', tiebreakMine: false });
+    expect((await eva.vote(1, 'approve', true)).status).toBe(200);
+    expect((await live.room()).tally).toMatchObject({ approve: 2, reject: 1, tiebreak: 'approve' });
   });
 
-  it('adds the coordinator’s taps to the phones, each tap one vote', async () => {
+  it('adds the coordinator’s taps to the phones, each tap one vote, until the result is shown', async () => {
     const live = await sitting();
-    const ana = await live.phone('Ana Professora');
+    const ana = await live.phone('Ana Lima');
     await live.command({ operation: 'start', code: live.code });
-    // Two counted by hand before the phones (someone without one).
-    await live.show(1, { approve: 2, reject: 0 });
+    await live.show(1);
+    expect((await live.hand(1, { approve: 2, reject: 0 })).status).toBe(200);
     await ana.vote(1, 'reject');
     expect((await live.room()).tally).toMatchObject({
       approve: 2,
       reject: 1,
       hand: { approve: 2, reject: 0 },
+      revealed: false,
     });
     // Two quick taps are two votes, whatever the screen knew when it sent them.
     await Promise.all([
       live.hand(1, { approve: 1, reject: 0 }),
       live.hand(1, { approve: 1, reject: 0 }),
     ]);
-    expect((await ana.seat()).seat.result).toEqual({ approve: 4, reject: 1 });
+    expect((await live.room()).tally).toMatchObject({ approve: 4, reject: 1 });
+    expect((await ana.seat()).seat.result).toBeNull();
     // A tap for a student no longer shown is refused, not given to the one shown.
     expect((await live.hand(2, { approve: 1, reject: 0 })).status).toBe(409);
     // Near the top, coming back gives the same counts.
     await live.hand(1, { approve: 94, reject: 0 });
     expect((await live.room()).tally).toMatchObject({ approve: 98, reject: 1 });
+    await live.reveal();
+    expect((await ana.seat()).seat.result).toEqual({ approve: 98, reject: 1 });
+    expect((await live.hand(1, { approve: 1, reject: 0 })).status).toBe(409);
     await live.show(2);
     await live.show(1, { approve: 98, reject: 1 });
-    expect((await live.room()).tally).toMatchObject({ approve: 98, reject: 1 });
+    expect((await live.room()).tally).toMatchObject({ approve: 98, reject: 1, revealed: true });
   });
 
-  it('forgets what was cleared, and gives back what the Conselho missed', async () => {
+  it('shows a vote counted by hand alone, and nothing without any vote', async () => {
     const live = await sitting();
-    const ana = await live.phone('Ana Professora');
+    const ana = await live.phone('Ana Lima');
+    await live.command({ operation: 'start', code: live.code });
+    await live.show(1);
+    expect((await live.reveal()).status).toBe(409);
+    // Taps that cancel out leave nothing to show.
+    await live.hand(1, { approve: 1, reject: 0 });
+    await live.hand(1, { approve: -1, reject: 0 });
+    expect((await live.reveal()).status).toBe(409);
+    await live.hand(1, { approve: 0, reject: 1 });
+    expect((await live.reveal()).body.room.tally).toMatchObject({
+      approve: 0,
+      reject: 1,
+      revealed: true,
+    });
+    expect((await ana.seat()).seat.result).toEqual({ approve: 0, reject: 1 });
+    expect((await ana.vote(1, 'approve')).status).toBe(409);
+  });
+
+  it('forgets what was cleared, opens again a result shown, and gives back what the Conselho missed', async () => {
+    const live = await sitting();
+    const ana = await live.phone('Ana Lima');
     await live.command({ operation: 'start', code: live.code });
     await live.show(1);
     await ana.vote(1, 'approve');
-    await live.command({ operation: 'clear', code: live.code, classId: 10, studentId: 1 });
+    await live.clear(10, 1);
     expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 0, voted: 0 });
     // The class's, while another student is shown: coming back brings nothing of before.
     await ana.vote(1, 'approve');
     await live.show(2);
-    await live.command({ operation: 'clear', code: live.code, classId: 10 });
+    await live.clear(10);
     await live.show(1);
     expect((await ana.seat()).seat.mine).toBeNull();
     // A vote the Conselho never got (the PC offline, a session expired): the room has it, and
@@ -258,31 +340,127 @@ describe('Conselho ao vivo', () => {
     await live.show(2);
     await live.show(1, NONE);
     expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 1, voted: 1 });
+
+    // A result shown and cleared: the vote opens again, with nothing of before.
+    await live.reveal();
+    expect((await ana.vote(1, 'approve')).status).toBe(409);
+    await live.clear(10, 1);
+    expect((await live.room()).tally).toMatchObject({
+      approve: 0,
+      reject: 0,
+      voted: 0,
+      hand: NONE,
+      revealed: false,
+    });
+    expect((await ana.seat()).seat).toMatchObject({ mine: null, result: null, ballot: 'open' });
+    expect((await ana.vote(1, 'approve')).status).toBe(200);
+    expect((await live.hand(1, { approve: 0, reject: 1 })).status).toBe(200);
+    // The class's cleared on the student shown opens it again too.
+    await live.reveal();
+    await live.clear(10);
+    expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 0, revealed: false });
+    expect((await ana.vote(1, 'reject')).status).toBe(200);
+    // A student shown before, cleared with its class, comes back open and empty.
+    await live.reveal();
+    await live.show(2);
+    await live.clear(10);
+    await live.show(1);
+    expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 0, revealed: false });
+    // Each clearing goes to the phones in order, so they drop the results they saw of it.
+    const { cleared } = (await ana.seat()).seat;
+    expect(cleared.at(-1)).toEqual({ n: cleared.length, classId: 10, studentId: null });
+    expect(cleared.at(-2)).toMatchObject({ classId: 10, studentId: null });
+    expect(cleared[0]).toEqual({ n: 1, classId: 10, studentId: 1 });
+  });
+
+  it('brings a student back shown: as the room left it, or with the counts the Conselho has', async () => {
+    const live = await sitting();
+    const ana = await live.phone('Ana Lima');
+    await live.command({ operation: 'start', code: live.code });
+    await live.show(1);
+    await ana.vote(1, 'approve');
+    await live.reveal();
+    await live.show(2);
+    // Counts the Conselho recorded for a student the room never had: shown and closed.
+    await live.show(3, { approve: 2, reject: 1 });
+    expect((await live.room()).tally).toMatchObject({
+      approve: 2,
+      reject: 1,
+      hand: { approve: 2, reject: 1 },
+      revealed: true,
+    });
+    expect((await ana.seat()).seat.result).toEqual({ approve: 2, reject: 1 });
+    expect((await ana.vote(3, 'reject')).status).toBe(409);
+    expect((await live.hand(3, { approve: 1, reject: 0 })).status).toBe(409);
+    // Only what the Conselho had is not kept: cleared there (another computer), it comes back open.
+    await live.show(2);
+    await live.show(3, NONE);
+    expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 0, revealed: false });
+    // Without counts, it comes in open.
+    await live.show(4, NONE);
+    expect((await live.room()).tally.revealed).toBe(false);
+    expect((await ana.vote(4, 'reject')).status).toBe(200);
+    // The room's own wins over what the Conselho says.
+    await live.show(1, NONE);
+    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 0, revealed: true });
+    expect((await ana.seat()).seat).toMatchObject({
+      mine: 'approve',
+      result: { approve: 1, reject: 0 },
+    });
+  });
+
+  it('keeps a result shown as it was when a voter leaves or is made to follow', async () => {
+    const live = await sitting();
+    const ana = await live.phone('Ana Lima');
+    const bia = await live.phone('Bia Rocha');
+    await live.command({ operation: 'start', code: live.code });
+    await live.show(1);
+    await ana.vote(1, 'approve');
+    await bia.vote(1, 'reject');
+    await live.reveal();
+    await live.call('/api/council-live/leave', {}, ana.cookie);
+    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1, revealed: true });
+    expect((await bia.seat()).seat.result).toEqual({ approve: 1, reject: 1 });
+    await live.voter('Bia Rocha', false);
+    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1, revealed: true });
+    expect((await bia.seat()).seat.result).toEqual({ approve: 1, reject: 1 });
+    // Back on a phone, Ana sees her vote and cannot change it.
+    const back = await live.phone('Ana Lima');
+    expect((await back.seat()).seat).toMatchObject({
+      mine: 'approve',
+      result: { approve: 1, reject: 1 },
+    });
+    expect((await back.vote(1, 'reject')).status).toBe(409);
+    // Before it is shown, one who leaves takes the vote on the student shown with them.
+    await live.show(2);
+    await back.vote(2, 'approve');
+    await live.call('/api/council-live/leave', {}, back.cookie);
+    expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 0, voted: 0 });
   });
 
   it('gives a person back their votes on another phone, counted once', async () => {
     const live = await sitting();
-    const ana = await live.phone('Ana Professora');
+    const ana = await live.phone('Ana Lima');
     await live.command({ operation: 'start', code: live.code });
     await live.show(1);
     await ana.vote(1, 'approve');
     await live.show(2);
     // Ana's phone dies; she leaves (or the coordinator takes the old seat out) and comes back.
     await live.call('/api/council-live/leave', {}, ana.cookie);
-    const again = await live.phone('ana professora');
-    await live.show(1, { approve: 1, reject: 0 });
+    const again = await live.phone('ana lima');
+    await live.show(1, NONE);
     expect((await again.seat()).seat.mine).toBe('approve');
     await again.vote(1, 'approve');
     expect((await live.room()).tally).toMatchObject({ approve: 1, voted: 1 });
 
     // Back on a new phone before the old seat is taken out: the old one's votes pass to it.
-    const bia = await live.phone('Bia Professora');
+    const bia = await live.phone('Bia Rocha');
     await bia.vote(1, 'reject');
     await live.show(3);
-    const bia2 = await live.phone('Bia Professora');
-    const old = (await live.room()).participants.find((p) => p.name === 'Bia Professora')!;
+    const bia2 = await live.phone('Bia Rocha');
+    const old = (await live.room()).participants.find((p) => p.name === 'Bia Rocha')!;
     await live.command({ operation: 'remove', code: live.code, participantId: old.id });
-    await live.show(1, { approve: 1, reject: 1 });
+    await live.show(1, NONE);
     expect((await bia2.seat()).seat.mine).toBe('reject');
     await bia2.vote(1, 'reject');
     expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1 });
@@ -290,94 +468,140 @@ describe('Conselho ao vivo', () => {
 
   it('shows each phone the year and who is in the room, by first name only', async () => {
     const live = await sitting({}, 2025);
-    const ana = await live.phone('Ana Maria Professora');
-    await live.phone('Caio Coordenação', 'observer');
+    const ana = await live.phone('Ana Maria Luz');
+    await live.phone('Caio Coord', 'observer');
     expect((await ana.seat()).seat).toMatchObject({
       year: 2025,
+      me: { name: 'Ana Maria Luz', look: 0 },
       people: [
-        { name: 'Ana', role: 'teacher', me: true },
-        { name: 'Caio', role: 'observer', me: false },
+        { name: 'Ana', role: 'teacher', look: 0, me: true },
+        { name: 'Caio', role: 'observer', look: 1, me: false },
       ],
     });
     // A room opened without a year shows none.
     const plain = await sitting();
-    expect((await (await plain.phone('Bia Professora')).seat()).seat.year).toBeNull();
+    expect((await (await plain.phone('Bia Rocha')).seat()).seat.year).toBeNull();
+  });
+
+  it('gives each person a figure of their own: the first free one, freed when they leave', async () => {
+    const live = await sitting();
+    const ana = await live.phone('Ana Lima');
+    const bia = await live.phone('Bia Rocha');
+    await live.phone('Caio Segue', 'observer');
+    const looks = async () =>
+      Object.fromEntries((await live.room()).participants.map((p) => [p.name, p.look]));
+    expect(await looks()).toEqual({ 'Ana Lima': 0, 'Bia Rocha': 1, 'Caio Segue': 2 });
+    expect((await bia.seat()).seat.me.look).toBe(1);
+    await live.call('/api/council-live/leave', {}, bia.cookie);
+    await live.phone('Dani Souza');
+    await live.phone('Edu Ramos');
+    expect(await looks()).toEqual({
+      'Ana Lima': 0,
+      'Caio Segue': 2,
+      'Dani Souza': 1,
+      'Edu Ramos': 3,
+    });
+    // Taken out, the figure is free again; who comes back takes the first free one.
+    await live.command({
+      operation: 'remove',
+      code: live.code,
+      participantId: await live.idOf('Ana Lima'),
+    });
+    expect((await ana.seat()).state).toBe('not-authorized');
+    await live.phone('Bia Rocha');
+    expect(await looks()).toEqual({
+      'Caio Segue': 2,
+      'Dani Souza': 1,
+      'Edu Ramos': 3,
+      'Bia Rocha': 0,
+    });
   });
 
   it('lets the coordinator say who votes, over the profile chosen on the phone', async () => {
     const live = await sitting();
-    const ana = await live.phone('Ana Professora');
-    const caio = await live.phone('Caio Acompanha', 'observer');
+    const ana = await live.phone('Ana Lima');
+    const caio = await live.phone('Caio Segue', 'observer');
     const davi = await live.phone('Davi Diretor', 'director');
     await live.command({ operation: 'start', code: live.code });
     await live.show(1);
-    const idOf = async (name: string) =>
-      (await live.room()).participants.find((person) => person.name === name)!.id;
-    const voter = async (name: string, votes: boolean) =>
-      live.command({ operation: 'voter', code: live.code, participantId: await idOf(name), votes });
     expect((await live.room()).tally.voters).toBe(2);
 
     // Someone who chose to follow is made a voter, and the phone is told.
-    await voter('Caio Acompanha', true);
+    await live.voter('Caio Segue', true);
     expect((await caio.seat()).seat.me).toMatchObject({ role: 'observer', votes: true });
     expect((await caio.vote(1, 'approve')).status).toBe(200);
     // A teacher made to follow loses the vote on the student shown, and cannot vote again.
     await ana.vote(1, 'reject');
-    await voter('Ana Professora', false);
+    await live.voter('Ana Lima', false);
     expect((await ana.seat()).seat.me.votes).toBe(false);
     expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 0, voters: 2 });
     expect((await ana.vote(1, 'reject')).status).toBe(409);
     // A director who does not vote is not asked for the tie-break.
     await davi.vote(1, 'reject');
-    await voter('Davi Diretor', false);
-    await voter('Ana Professora', true);
+    await live.voter('Davi Diretor', false);
+    await live.voter('Ana Lima', true);
     await ana.vote(1, 'reject');
+    expect((await ana.seat()).seat.result).toBeNull();
+    await live.reveal();
     expect((await ana.seat()).seat).toMatchObject({
       result: { approve: 1, reject: 1 },
       tiebreak: null,
     });
+    expect((await davi.seat()).seat.tiebreak).toBeNull();
     expect((await davi.vote(1, 'approve', true)).status).toBe(409);
     // The same choice again keeps the vote.
-    expect((await voter('Ana Professora', true)).status).toBe(200);
+    expect((await live.voter('Ana Lima', true)).status).toBe(200);
     expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1, voted: 2 });
+    // Shown, making a voter follow keeps the result as it was.
+    await live.voter('Caio Segue', false);
+    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1, voters: 1 });
+    expect((await ana.seat()).seat.result).toEqual({ approve: 1, reject: 1 });
     expect((await live.room()).year).toBeNull();
   });
 
   it('keeps who votes with the person: another director, a phone that leaves, a second phone', async () => {
     const live = await sitting();
-    const ana = await live.phone('Ana Professora');
-    const bia = await live.phone('Bia Professora');
+    const ana = await live.phone('Ana Lima');
+    const bia = await live.phone('Bia Rocha');
     const davi = await live.phone('Davi Diretor', 'director');
     const engano = await live.phone('Edu Engano', 'director');
     await live.command({ operation: 'start', code: live.code });
     await live.show(1);
-    const idOf = async (name: string) =>
-      (await live.room()).participants.find((person) => person.name === name)!.id;
-    const voter = async (name: string, votes: boolean) =>
-      live.command({ operation: 'voter', code: live.code, participantId: await idOf(name), votes });
-    // Only the director who votes is asked for the tie-break, and loses it when made to follow.
-    await voter('Edu Engano', false);
+    // Only the director who votes is asked for the tie-break; shown, it stays when they are made
+    // to follow.
+    await live.voter('Edu Engano', false);
     await ana.vote(1, 'approve');
     await bia.vote(1, 'reject');
     await davi.vote(1, 'approve');
     await live.hand(1, { approve: 0, reject: 1 });
-    expect((await live.room()).tally).toMatchObject({ approve: 2, reject: 2, revealed: true });
+    expect((await live.room()).tally).toMatchObject({ approve: 2, reject: 2, revealed: false });
+    await live.reveal();
     expect((await engano.seat()).seat.tiebreak).toBe('wait');
     expect((await davi.seat()).seat.tiebreak).toBe('ask');
+    expect((await engano.vote(1, 'reject', true)).status).toBe(409);
     await davi.vote(1, 'approve', true);
     expect((await live.room()).tally).toMatchObject({ approve: 3, tiebreak: 'approve' });
-    await voter('Davi Diretor', false);
-    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 2, tiebreak: null });
+    await live.voter('Davi Diretor', false);
+    expect((await live.room()).tally).toMatchObject({
+      approve: 3,
+      reject: 2,
+      tiebreak: 'approve',
+    });
 
-    // Made to follow, Bia leaves and joins again: she still follows.
-    await voter('Bia Professora', false);
+    // Another student, not shown yet. Made to follow, Bia loses the vote on it, leaves and joins
+    // again: she still follows.
+    await live.show(2);
+    await ana.vote(2, 'approve');
+    await bia.vote(2, 'reject');
+    await live.voter('Bia Rocha', false);
+    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 0 });
     await live.call('/api/council-live/leave', {}, bia.cookie);
-    const back = await live.phone('Bia Professora');
+    const back = await live.phone('Bia Rocha');
     expect((await back.seat()).seat.me.votes).toBe(false);
     // Ana on a second phone made to follow: the first leaving does not hand its vote to it.
-    await live.phone('Ana Professora');
+    await live.phone('Ana Lima');
     const [first, second] = (await live.room()).participants.filter(
-      (person) => person.name === 'Ana Professora',
+      (person) => person.name === 'Ana Lima',
     );
     await live.command({
       operation: 'voter',
@@ -386,14 +610,22 @@ describe('Conselho ao vivo', () => {
       votes: false,
     });
     await live.command({ operation: 'remove', code: live.code, participantId: first!.id });
-    const left = (await live.room()).participants.filter((p) => p.name === 'Ana Professora');
+    const left = (await live.room()).participants.filter((p) => p.name === 'Ana Lima');
     expect(left).toMatchObject([{ id: second!.id, votes: false }]);
-    expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 1 });
+    expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 0 });
+    // The student shown before comes back as it was shown.
+    await live.show(1, NONE);
+    expect((await live.room()).tally).toMatchObject({
+      approve: 3,
+      reject: 2,
+      tiebreak: 'approve',
+      revealed: true,
+    });
   });
 
   it('lets a late teacher straight in and takes a seat out, even one already gone', async () => {
     const live = await sitting();
-    await live.phone('Ana Professora');
+    await live.phone('Ana Lima');
     await live.command({ operation: 'start', code: live.code });
     const late = await live.phone('Davi Atrasado');
     await live.show(1);
@@ -435,20 +667,40 @@ describe('Conselho ao vivo', () => {
 
   it('ends the room for everyone and refuses anything after it', async () => {
     const live = await sitting();
-    const ana = await live.phone('Ana Professora');
+    const ana = await live.phone('Ana Lima');
     await live.command({ operation: 'start', code: live.code });
     await live.show(1);
+    await ana.vote(1, 'approve');
     expect((await live.command({ operation: 'end', code: live.code })).body.room).toMatchObject({
       phase: 'ended',
       card: null,
+      tally: { approve: 0, reject: 0, revealed: false },
     });
     expect((await live.call('/api/council-live/seat', undefined, ana.cookie)).status).toBe(410);
+    expect((await live.reveal()).status).toBe(410);
     const again = await live.call('/api/council-live/join', {
       code: live.code,
       name: 'Outra Pessoa',
       role: 'teacher',
     });
     expect(again.status).toBe(410);
+  });
+
+  it('takes names typed of up to 13 characters', async () => {
+    const live = await sitting();
+    const join = (name: string) =>
+      live.call('/api/council-live/join', { code: live.code, name, role: 'teacher' });
+    expect((await join('Ana Exemplo13')).status).toBe(200);
+    expect((await join('Ana Exemplo 14')).status).toBe(400);
+    expect((await join('A')).status).toBe(400);
+    // Spaces around do not count; spaces inside are made one.
+    expect((await join('  Bia Exemplo  ')).status).toBe(200);
+    expect((await join('Caio    Luz')).status).toBe(200);
+    expect((await live.room()).participants.map((p) => p.name)).toEqual([
+      'Ana Exemplo13',
+      'Bia Exemplo',
+      'Caio Luz',
+    ]);
   });
 
   it('guards its doors: a code nobody uses, a stranger site, no session, a forged seat', async () => {
@@ -473,7 +725,7 @@ describe('Conselho ao vivo', () => {
     );
     expect(foreign!.status).toBe(403);
     // A seat cookie with a made-up secret is nobody's.
-    const ana = await live.phone('Ana Professora');
+    const ana = await live.phone('Ana Lima');
     const forged = ana.cookie.replace(/\.[\w-]+$/u, '.forjado');
     expect((await live.call('/api/council-live/seat', undefined, forged)).status).toBe(401);
     // A name with markup is refused.
@@ -494,7 +746,7 @@ describe('Conselho ao vivo', () => {
     const refused = await live.command({ operation: 'start', code: live.code }, other);
     expect(refused.status).toBe(403);
     expect((await live.room()).phase).toBe('lobby');
-    expect((await live.phone('Ana Professora')).joined.status).toBe(200);
+    expect((await live.phone('Ana Lima')).joined.status).toBe(200);
     allowed = false;
     const limited = await live.call('/api/council-live/join', {
       code: live.code,

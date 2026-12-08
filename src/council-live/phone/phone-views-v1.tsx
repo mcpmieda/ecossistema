@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Avatar, Button, Card, Chip, ProgressCircle, Spinner } from '@heroui/react';
+import type { CSSProperties, ReactNode } from 'react';
+import { Avatar, Button, Card, Chip, Modal, ProgressCircle, Spinner } from '@heroui/react';
 import {
   Check,
   ChevronRight,
@@ -10,7 +10,6 @@ import {
   GraduationCap,
   Landmark,
   LogOut,
-  RotateCcw,
   ThumbsDown,
   ThumbsUp,
   WifiOff,
@@ -22,7 +21,7 @@ import type {
   CouncilLiveRoleV1,
   CouncilLiveSeatV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
-import { CREST_V1, RoomSceneV1 } from './phone-room-v1';
+import { PersonFaceV1, RoomSceneV1 } from './phone-room-v1';
 
 /*
  * What the teachers see on their phones (BN-DEC-062), in HeroUI's own look: the room, the student
@@ -76,25 +75,30 @@ export function outcomeOf(
   return null;
 }
 
-/** The school's seal, the Conselho, who this phone is, and whether the meeting is on. */
+/** Who this phone is (its figure in the room), the Conselho, and whether the meeting is on. */
 function TopV1({
+  look,
   subtitle,
   ended,
   onLeave,
 }: {
-  readonly subtitle: string;
+  readonly look: number | null;
+  readonly subtitle: ReactNode;
   readonly ended?: boolean;
   readonly onLeave?: () => void;
 }) {
   return (
     <header className="flex items-center gap-3">
-      <Avatar size="sm" className="bg-transparent">
-        <Avatar.Image src={CREST_V1} alt="" />
-        <Avatar.Fallback>CC</Avatar.Fallback>
-      </Avatar>
+      {look === null ? null : (
+        <span className="ph-me">
+          <PersonFaceV1 look={look} />
+        </span>
+      )}
       <div className="min-w-0 flex-1">
         <h1 className="m-0 text-sm leading-5 font-semibold">Conselho de Classe</h1>
-        <p className="m-0 text-xs leading-4 text-muted">{subtitle}</p>
+        <p className="m-0 flex min-w-0 overflow-hidden text-xs leading-4 whitespace-pre text-muted">
+          {subtitle}
+        </p>
       </div>
       {ended ? (
         <Chip variant="soft" size="sm">
@@ -139,7 +143,11 @@ export function WaitV1({
 }) {
   return (
     <main className="ph-lobby">
-      <TopV1 subtitle={seat.me.name} onLeave={onLeave} />
+      <TopV1
+        look={seat.me.look}
+        subtitle={<span className="min-w-0 truncate">{seat.me.name}</span>}
+        onLeave={onLeave}
+      />
       <Card className="ph-lobby__scene">
         <RoomSceneV1 people={seat.people} year={seat.year} />
       </Card>
@@ -171,24 +179,41 @@ export function WaitV1({
 /** Each student this phone saw decided in the meeting, kept only while the page is open. */
 export type DecidedV1 = readonly {
   readonly key: string;
+  readonly classId: number;
+  readonly classLabel: string;
   readonly name: string;
+  readonly photo: string | null;
   readonly outcome: OutcomeV1;
 }[];
 
+const byTextV1 = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { numeric: true });
+/** The students decided by class, the classes and the names in order. */
+function byClassV1(decided: DecidedV1) {
+  const classes = new Map<number, DecidedV1[number][]>();
+  for (const item of decided)
+    classes.set(item.classId, [...(classes.get(item.classId) ?? []), item]);
+  const groups = [...classes.values()];
+  for (const rows of groups) rows.sort((a, b) => byTextV1(a.name, b.name));
+  groups.sort((a, b) => byTextV1(a[0]!.classLabel, b[0]!.classLabel));
+  return groups;
+}
+
 export function EndedV1({
-  name,
+  me,
   decided,
-  onAgain,
 }: {
-  readonly name: string | null;
+  readonly me: CouncilLiveSeatV1['me'] | null;
   readonly decided: DecidedV1;
-  readonly onAgain: () => void;
 }) {
   const approved = decided.filter((item) => item.outcome === 'approved').length;
   const rejected = decided.length - approved;
   return (
     <main className="ph-page flex flex-col gap-5">
-      <TopV1 subtitle={name ?? 'Votação pelo celular'} ended />
+      <TopV1
+        look={me?.look ?? null}
+        subtitle={<span className="min-w-0 truncate">{me?.name}</span>}
+        ended
+      />
       <Card className="items-center gap-2 px-5 pt-7 pb-6 text-center">
         <span className="ph-ended__seal" aria-hidden="true">
           <Check size={34} strokeWidth={2.6} />
@@ -209,30 +234,35 @@ export function EndedV1({
                 </div>
               ))}
             </div>
-            <ul className="mt-2 flex w-full list-none flex-col gap-1.5 p-0 text-left">
-              {decided.map((item) => (
-                <li key={item.key} className="ph-ended__row">
-                  <span className="min-w-0 flex-1 text-sm font-medium">{item.name}</span>
-                  <Chip
-                    size="sm"
-                    variant="soft"
-                    color={item.outcome === 'approved' ? 'success' : 'danger'}
-                  >
-                    {item.outcome === 'approved' ? <Check size={12} /> : <X size={12} />}
-                    <Chip.Label>
-                      {item.outcome === 'approved' ? 'Aprovado' : 'Reprovado'}
-                    </Chip.Label>
-                  </Chip>
-                </li>
-              ))}
-            </ul>
+            {byClassV1(decided).map((rows) => (
+              <section key={rows[0]!.classId} className="mt-2 w-full text-left">
+                <h3 className="ph-ended__class">{rows[0]!.classLabel}</h3>
+                <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                  {rows.map((item) => (
+                    <li key={item.key} className="ph-ended__row">
+                      <Avatar size="sm" className="ph-ended__photo">
+                        {item.photo ? <Avatar.Image src={item.photo} alt="" /> : null}
+                        <Avatar.Fallback>{initials(item.name)}</Avatar.Fallback>
+                      </Avatar>
+                      <span className="min-w-0 flex-1 text-sm font-medium">{item.name}</span>
+                      <Chip
+                        size="sm"
+                        variant="soft"
+                        color={item.outcome === 'approved' ? 'success' : 'danger'}
+                      >
+                        {item.outcome === 'approved' ? <Check size={12} /> : <X size={12} />}
+                        <Chip.Label>
+                          {item.outcome === 'approved' ? 'Aprovado' : 'Reprovado'}
+                        </Chip.Label>
+                      </Chip>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </>
         ) : null}
       </Card>
-      <Button variant="secondary" onPress={onAgain} className="self-center">
-        <RotateCcw size={16} aria-hidden="true" />
-        Entrar em outra reunião
-      </Button>
     </main>
   );
 }
@@ -256,21 +286,33 @@ function statusOf(card: CouncilLiveCardV1, outcome: OutcomeV1 | null) {
   return { tone: 'warning', text: card.situation, Icon: Clock3 } as const;
 }
 
-/**
- * The student as the coordinator's screen shows it: the card on a pile, the photo in the colour of
- * the year's end, the counts, and the marks with the ones below the minimum first. A component
- * opens its trimesters; the attendance opens the year.
- */
-export function StudentCardV1({
-  card,
-  outcome,
-  result,
-  onSubject,
-  onYear,
-}: {
+/** A card on the screen's pile: the student on top, and the class's students decided behind. */
+export type DeckV1 = {
   readonly card: CouncilLiveCardV1;
   readonly outcome: OutcomeV1 | null;
   readonly result: VotesV1 | null;
+  /** The class's students decided before, the one decided last at the back. */
+  readonly pile: DecidedV1;
+};
+/** Where a layer is in the pile (0 on top), for its place and when it moves. */
+const layerV1 = (index: number) => ({ '--i': index }) as CSSProperties;
+
+/**
+ * The student as the coordinator's screen shows it: the card on a pile (the class's decided ones
+ * behind, their colour at the edge), the photo in the colour of the year's end, the counts, and
+ * the marks with the ones below the minimum first. The photo opens big, a component its
+ * trimesters, the attendance the year. A pile `leaving` (another class came) only moves away.
+ */
+export function StudentCardV1({
+  deck: { card, outcome, result, pile },
+  leaving,
+  onPhoto,
+  onSubject,
+  onYear,
+}: {
+  readonly deck: DeckV1;
+  readonly leaving?: boolean;
+  readonly onPhoto?: () => void;
   readonly onSubject: (subject: string) => void;
   readonly onYear: () => void;
 }) {
@@ -279,20 +321,51 @@ export function StudentCardV1({
   const others = card.components.filter((component) => !component.below);
   const hasYear = Boolean(card.attendance?.days);
   const voters = result ? result.approve + result.reject : 0;
+  const photo = (
+    <Avatar className="ph-deck__photo">
+      {card.photo ? <Avatar.Image src={card.photo} alt="" /> : null}
+      <Avatar.Fallback>{initials(card.name)}</Avatar.Fallback>
+    </Avatar>
+  );
   return (
-    <div className="ph-deck">
-      <div className="ph-deck__behind" data-side="before" />
-      <div className="ph-deck__behind" data-side="after" />
+    <div
+      className="ph-deck"
+      data-leaving={leaving || undefined}
+      aria-hidden={leaving || undefined}
+      inert={leaving}
+      style={{ '--ph-pile': pile.length } as CSSProperties}
+    >
+      <div className="ph-deck__behind" data-side="before" style={layerV1(pile.length + 2)} />
+      <div className="ph-deck__behind" data-side="after" style={layerV1(pile.length + 1)} />
+      {pile.map((item, index) => (
+        <div
+          key={item.key}
+          className="ph-deck__behind ph-deck__decided"
+          data-outcome={item.outcome}
+          data-key={item.key}
+          style={layerV1(index + 1)}
+        />
+      ))}
       <article
         className="ph-deck__card"
+        data-key={`${card.classId}:${card.studentId}`}
         data-outcome={outcome ?? undefined}
         data-tone={status.tone}
+        style={layerV1(0)}
       >
         <div className="flex items-center gap-3 px-4 pt-4 pb-2.5">
-          <Avatar className="ph-deck__photo">
-            {card.photo ? <Avatar.Image src={card.photo} alt="" /> : null}
-            <Avatar.Fallback>{initials(card.name)}</Avatar.Fallback>
-          </Avatar>
+          {card.photo && onPhoto ? (
+            <button
+              type="button"
+              className="ph-deck__photo-tap"
+              aria-label="Ampliar foto"
+              onClick={onPhoto}
+            >
+              {photo}
+            </button>
+          ) : (
+            photo
+          )}
           <div className="min-w-0 flex-1">
             <h2 className="m-0 text-[0.98rem] leading-5 font-semibold">{card.name}</h2>
             <p className="m-0 mt-1 text-sm text-muted">
@@ -391,7 +464,7 @@ export function ProgressV1({
   readonly note?: string | null;
 }) {
   return (
-    <p className="m-0 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted">
+    <div className="m-0 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted">
       <ProgressCircle
         aria-label="Quantos votaram"
         value={voted}
@@ -407,7 +480,7 @@ export function ProgressV1({
         {voted} de {voters} {voters === 1 ? 'votou' : 'votaram'}
       </span>
       {note ? <span>· {note}</span> : null}
-    </p>
+    </div>
   );
 }
 
@@ -416,18 +489,16 @@ export function ProgressV1({
 export function ChoicesV1({
   shown,
   pending,
-  compact,
   legend,
   onVote,
 }: {
   readonly shown: CouncilLiveChoiceV1 | null;
   readonly pending: boolean;
-  readonly compact?: boolean;
   readonly legend: string;
   readonly onVote: (choice: CouncilLiveChoiceV1) => void;
 }) {
   return (
-    <fieldset className="ph-vote" data-compact={compact || undefined}>
+    <fieldset className="ph-vote">
       <legend className="sr-only">{legend}</legend>
       {(['approve', 'reject'] as const).map((choice) => {
         const chosen = shown === choice;
@@ -452,10 +523,10 @@ export function ChoicesV1({
                 )}
               </span>
             ) : (
-              <Thumb size={compact ? 18 : 26} aria-hidden="true" />
+              <Thumb size={26} aria-hidden="true" />
             )}
             <span>{CHOICE_LABELS_V1[choice]}</span>
-            {chosen && !compact ? (
+            {chosen ? (
               <span className="ph-vote__mine">{pending ? 'enviando' : 'seu voto'}</span>
             ) : null}
           </button>
@@ -537,7 +608,7 @@ export function WatchingV1() {
   return (
     <Card className="items-center py-4 text-center">
       <Card.Title className="text-base font-semibold">Você acompanha esta votação</Card.Title>
-      <Card.Description>O resultado aparece aqui quando todos votarem.</Card.Description>
+      <Card.Description>A coordenação mostra o resultado.</Card.Description>
     </Card>
   );
 }
@@ -559,9 +630,63 @@ export function SeatV1({
 }) {
   return (
     <main className="ph-page ph-page--seat">
-      <TopV1 subtitle={`${card.classLabel} · ${seat.me.name}`} onLeave={onLeave} />
+      <TopV1
+        look={seat.me.look}
+        subtitle={
+          <>
+            <span className="min-w-0 truncate">{card.classLabel}</span>
+            {/* The name gives way only after the class (whitespace-pre keeps the space). */}
+            <span className="min-w-0 shrink-[0.2] overflow-hidden text-ellipsis">
+              {' '}
+              · {seat.me.name}
+            </span>
+          </>
+        }
+        onLeave={onLeave}
+      />
       <output className="sr-only">{status}</output>
       {children}
     </main>
+  );
+}
+
+/** The student's photo, big; the X, a tap outside or Esc closes it. */
+export function PhotoV1({
+  card,
+  open,
+  onClose,
+}: {
+  readonly card: CouncilLiveCardV1;
+  readonly open: boolean;
+  readonly onClose: () => void;
+}) {
+  return (
+    <Modal.Backdrop
+      isOpen={open && card.photo !== null}
+      onOpenChange={(next) => !next && onClose()}
+    >
+      <Modal.Container size="sm" placement="center">
+        <Modal.Dialog className="ph-photo">
+          <Modal.CloseTrigger className="ph-close" aria-label="Fechar" />
+          <Modal.Header className="pr-12">
+            <Modal.Heading className="text-base leading-6 font-semibold">{card.name}</Modal.Heading>
+          </Modal.Header>
+          <Modal.Body>
+            {card.photo ? (
+              <img
+                src={card.photo}
+                alt=""
+                className="ph-photo__image"
+                // At most twice its own size: a small photo blown up further only blurs.
+                onLoad={(event) => {
+                  const image = event.currentTarget;
+                  image.style.maxWidth = `${image.naturalWidth * 2}px`;
+                }}
+              />
+            ) : null}
+          </Modal.Body>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
   );
 }

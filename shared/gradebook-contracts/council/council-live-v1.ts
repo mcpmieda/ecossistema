@@ -31,10 +31,14 @@ const voteCount = z.number().int().min(0).max(99);
 const participantId = z.string().regex(/^[A-Za-z0-9_-]{16}$/u);
 const councilLiveNameV1 = z.string().trim().refine(isCouncilLiveNameV1);
 const meetingYear = z.number().int().min(2000).max(2100);
+/** A name as the room sends it: the typed limit, or longer in a room opened before it. */
+const NAME_SENT_V1 = 60;
 /** What the other phones see of a person's name: the first word only. */
 const COUNCIL_LIVE_FIRST_NAME_V1 = 16;
 export const councilLiveFirstNameV1 = (name: string) =>
   (name.trim().split(/\s+/u)[0] ?? '').slice(0, COUNCIL_LIVE_FIRST_NAME_V1);
+/** Which drawn figure a person is (hair, skin, clothes), the same on every screen while in the room. */
+const look = z.number().int().min(0).max(COUNCIL_LIVE_LIMITS_V1.participants);
 
 /** A mark as the report card writes it ("24,0"), or none. */
 const markText = z.string().max(12).nullable();
@@ -48,7 +52,17 @@ const councilLiveTermSchemaV1 = z
     rec: markText,
     low: z.boolean(),
     items: z
-      .array(z.object({ label: label(40), max: markText, value: markText }).strict())
+      .array(
+        z
+          .object({
+            label: label(40),
+            max: markText,
+            value: markText,
+            /** Below the year's minimum, in proportion to its maximum. */
+            low: z.boolean().optional(),
+          })
+          .strict(),
+      )
       .max(16)
       .nullable(),
   })
@@ -125,8 +139,9 @@ const votes = z.object({ approve: z.number().int().min(0), reject: z.number().in
 const participant = z
   .object({
     id: participantId,
-    name: label(COUNCIL_LIVE_LIMITS_V1.name),
+    name: label(NAME_SENT_V1),
     role: councilLiveRoleV1,
+    look,
     online: z.boolean(),
     /** Votes: as the profile chosen on the phone says, unless the coordinator changed it. */
     votes: z.boolean(),
@@ -143,7 +158,8 @@ const tally = votes.extend({
   voters: z.number().int().min(0),
   hand: votes,
   tiebreak: councilLiveChoiceV1.nullable(),
-  /** The phones see the result: everyone voted, or the coordinator showed it. */
+  /** The coordinator showed the result: every screen sees it, and the vote is closed until it is
+   * cleared. */
   revealed: z.boolean(),
 });
 
@@ -165,8 +181,8 @@ export const councilLiveRoomSchemaV1 = z
   .strict();
 export type CouncilLiveRoomV1 = z.infer<typeof councilLiveRoomSchemaV1>;
 
-/** A phone's view: its room, itself, the student shown, its own vote, how many voted and, once
- * everyone voted (or the coordinator shows it), the counts. */
+/** A phone's view: its room, itself, the student shown, its own vote, how many voted and, once the
+ * coordinator shows it, the counts (the vote then closed). */
 export const councilLiveSeatSchemaV1 = z
   .object({
     code: councilLiveCodeV1,
@@ -174,8 +190,9 @@ export const councilLiveSeatSchemaV1 = z
     phase,
     me: z
       .object({
-        name: label(COUNCIL_LIVE_LIMITS_V1.name),
+        name: label(NAME_SENT_V1),
         role: councilLiveRoleV1,
+        look,
         /** This phone votes (the profile, or the coordinator's choice). */
         votes: z.boolean(),
       })
@@ -195,6 +212,7 @@ export const councilLiveSeatSchemaV1 = z
           .object({
             name: label(COUNCIL_LIVE_FIRST_NAME_V1),
             role: councilLiveRoleV1,
+            look,
             me: z.boolean(),
           })
           .strict(),
@@ -204,8 +222,15 @@ export const councilLiveSeatSchemaV1 = z
     /** Even votes with a director in the room: the tie-break asked of a director (`ask`), awaited by
      * the others (`wait`), or the director's. */
     tiebreak: z.union([z.literal('ask'), z.literal('wait'), councilLiveChoiceV1]).nullable(),
-    /** The tie-break counting is this phone's: it changes it, not its vote. */
+    /** The tie-break counting is this phone's. */
     tiebreakMine: z.boolean(),
+    /** The latest clearings of votes (a student's, or a class's when `studentId` is null): `n`
+     * grows with each, and the phone drops the results it saw of them. */
+    cleared: z
+      .array(
+        z.object({ n: z.number().int().min(1), classId: id, studentId: id.nullable() }).strict(),
+      )
+      .max(20),
   })
   .strict();
 export type CouncilLiveSeatV1 = z.infer<typeof councilLiveSeatSchemaV1>;
@@ -246,7 +271,7 @@ export const councilLiveCommandSchemaV1 = z.discriminatedUnion('operation', [
         .strict(),
     })
     .strict(),
-  /** The phones see the result before everyone voted (someone does not vote). */
+  /** The result of the student shown, on every screen: the vote closes until it is cleared. */
   z.object({ operation: z.literal('reveal'), code: councilLiveCodeV1 }).strict(),
   /** The Conselho cleared these votes (a student's, or the whole class's): the room forgets them. */
   z

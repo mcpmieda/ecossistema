@@ -13,6 +13,7 @@ import { connectLiveV1 } from '../../../../council-live/live-line-v1';
 import { requestStudentRecordsV1 } from '../../records/use-student-records-v1';
 import type { PerformanceResponseV2 } from '../../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { requestRelationalPerformanceV2 } from '../../performance/relational-performance-client-v2';
+import { meetsAnnualMinimumMilliV1 } from '../../../../gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
 import {
   FAILED_RESULTS_V3,
   finalGradeV3,
@@ -136,9 +137,16 @@ export async function readClassRecordsV1(
   );
 }
 
-type TermDetailsV1 = NonNullable<
+type TermsReadV1 = NonNullable<
   Extract<PerformanceResponseV2, { operation: 'student-detail' }>['trajectory'][number]['detail']
 >;
+type TermReadV1 = TermsReadV1[number];
+/** A trimester as the Desempenho reads it, each assessment marked when it is below the year's
+ * minimum in proportion to its maximum (`low`; absent without a value or a maximum). */
+type TermDetailV1 = Omit<TermReadV1, 'instruments'> & {
+  readonly instruments: readonly (TermReadV1['instruments'][number] & { readonly low?: boolean })[];
+};
+type TermDetailsV1 = readonly [TermDetailV1, TermDetailV1, TermDetailV1];
 /** Each component's three trimesters in full (the Desempenho's reading of one student), by offer;
  * empty when it cannot be read (the phones then show the final marks only). */
 export async function readStudentDetailV1(
@@ -157,8 +165,24 @@ export async function readStudentDetailV1(
     detail: true,
   }).catch(() => null);
   if (response?.state !== 'ready' || response.operation !== 'student-detail') return new Map();
+  const minimum = response.context.minimumApprovalMilli;
+  const term = (read: TermReadV1): TermDetailV1 => ({
+    ...read,
+    instruments: read.instruments.map((item) =>
+      item.valueMilli === null || item.maximumMilli === null
+        ? item
+        : {
+            ...item,
+            low: !meetsAnnualMinimumMilliV1(item.valueMilli, item.maximumMilli, minimum),
+          },
+    ),
+  });
   return new Map(
-    response.trajectory.flatMap((value) => (value.detail ? [[value.offerId, value.detail]] : [])),
+    response.trajectory.flatMap((value) =>
+      value.detail
+        ? [[value.offerId, [term(value.detail[0]), term(value.detail[1]), term(value.detail[2])]]]
+        : [],
+    ),
   );
 }
 
@@ -201,6 +225,7 @@ function termsOfV1(component: CouncilComponentV3, detail: TermDetailsV1 | undefi
           label: itemLabelV1(item.label),
           max: item.maximumMilli === null ? null : reportNumberV3(item.maximumMilli),
           value: itemValueV1(item),
+          ...(item.low === undefined ? {} : { low: item.low }),
         })),
     };
   });
@@ -250,13 +275,16 @@ export function liveCardV1(input: {
   };
 }
 
-/** The photo the card on screen shows, made small for the phones (a JPEG of 160 px, encoded at
- * once: see AGENTS.md on `toBlob`); none while it has not arrived or when it is too heavy. */
+/** The student's photo as the Conselho shows it, made small for the phones (a JPEG of 160 px,
+ * encoded at once: see AGENTS.md on `toBlob`); none while it has not arrived or when it is too
+ * heavy. The queue shows every student's photo, so it is usually there before the card is. */
 export function screenPhotoV1(studentId: number): string | null {
-  const image = document.querySelector<HTMLImageElement>(
-    `.council-card[data-student-id="${studentId}"] img`,
-  );
-  if (!image?.complete || !image.naturalWidth) return null;
+  const image = [
+    ...document.querySelectorAll<HTMLImageElement>(
+      `.council-page [data-student-id="${studentId}"] img`,
+    ),
+  ].find((item) => item.complete && item.naturalWidth > 0);
+  if (!image) return null;
   const side = 160;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = side;

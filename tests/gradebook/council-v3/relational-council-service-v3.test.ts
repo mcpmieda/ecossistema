@@ -464,36 +464,28 @@ describe('relational Council V3 lifecycle', () => {
     expect(await resetCounter()).toBe(resetBefore);
   });
 
-  it('closes the meeting, records nothing while closed and opens it again at any time', async () => {
+  it('records nothing in a class left closed, which opens again with the same command', async () => {
     const service = createRelationalCouncilV3(database, ACTOR);
-    // A meeting never opened is not closed.
-    expect(await service.execute(request('close', { classId: 11 }))).toEqual(INVALID);
-    expect((await sessionRows()).some((row) => row.turma_id === 11)).toBe(false);
-
-    const resetBefore = await resetCounter();
-    expect(await service.execute(request('close'))).toMatchObject({
-      state: 'ready',
-      operation: 'close',
-      workspace: { session: { state: 'closed' } },
-    });
+    // No command closes a meeting any more; a class closed before stays so until it is opened.
+    expect(await service.execute(request('close'))).toEqual(INVALID);
+    await pg.query(
+      `INSERT INTO gradebook.conselho_sessao (ano,turma_id,estado,atualizado_por)
+      VALUES (2026,10,2,$1) ON CONFLICT (ano,turma_id) DO UPDATE SET estado=2,atualizado_por=$1`,
+      [ACTOR],
+    );
     const closed = { ano: 2026, turma_id: 10, estado: 2, atualizado_por: ACTOR };
     expect((await sessionRows()).find((row) => row.turma_id === 10)).toEqual(closed);
-    expect(await resetCounter()).toBe(resetBefore + 1);
+    const resetBefore = await resetCounter();
     expect(await service.execute(request('workspace'))).toMatchObject({
       workspace: { session: { state: 'closed' } },
     });
-    // Closed, nothing is recorded; closing again writes nothing.
     expect(await service.execute(request('vote', { studentId: 1, approve: 1, reject: 0 }))).toEqual(
       INVALID,
     );
     expect(await service.execute(request('reason', { studentId: 1, reason: 'absence' }))).toEqual(
       INVALID,
     );
-    expect(await service.execute(request('close'))).toMatchObject({
-      workspace: { session: { state: 'closed' } },
-    });
     expect((await sessionRows()).find((row) => row.turma_id === 10)).toEqual(closed);
-    expect(await resetCounter()).toBe(resetBefore + 1);
 
     // Opening it again, by anyone, lets the votes go on.
     expect(
@@ -508,7 +500,7 @@ describe('relational Council V3 lifecycle', () => {
       estado: 1,
       atualizado_por: OTHER_ACTOR,
     });
-    expect(await resetCounter()).toBe(resetBefore + 2);
+    expect(await resetCounter()).toBe(resetBefore + 1);
   });
 
   it('answers every class of the year with its tally, from the class reading itself', async () => {

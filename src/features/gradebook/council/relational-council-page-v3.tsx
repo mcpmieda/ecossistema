@@ -1,8 +1,7 @@
 import './council-v3.css';
-import { useEffect, useState, type ReactNode } from 'react';
-import { flushSync } from 'react-dom';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { UNSAFE_PortalProvider as PortalProviderV3 } from 'react-aria/PortalProvider';
-import { Alert, AlertDialog, Button, Chip, Spinner } from '@heroui/react';
+import { Alert, Button, Skeleton, Spinner } from '@heroui/react';
 import {
   Check,
   CheckCircle2,
@@ -13,13 +12,12 @@ import {
   Minus,
   Plus,
   RefreshCw,
-  RotateCcw,
   Scale,
   Users,
   X,
 } from 'lucide-react';
+import type { CouncilLiveRoomV1 } from '../../../../shared/gradebook-contracts/council/council-live-v1';
 import {
-  relationalCouncilInformedV3,
   relationalCouncilVotableV3,
   type RelationalCouncilFailureV3,
   type RelationalCouncilStudentV3,
@@ -27,22 +25,11 @@ import {
   type RelationalCouncilWorkspaceV3,
 } from '../../../../shared/gradebook-contracts/council/relational-council-v3';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
-import {
-  FAILED_RESULTS_V3,
-  finalGradeV3,
-  reportMarkV3,
-  type CouncilComponentV3,
-  type CouncilGradeV3,
-} from './council-marks-v3';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
-import {
-  CouncilLiveBallotV1,
-  CouncilLiveCodeV1,
-  CouncilLivePanelV1,
-  CouncilLiveStartV1,
-  useLiveCouncilBridgeV1,
-} from './live/council-live-v1';
+import { outcomeV3, queueKindV3, situationV3, StudentDeckV3 } from './council-deck-v3';
+import { CouncilLiveBallotV1, CouncilMeetingV1 } from './live/council-live-v1';
+import { liveOutcomeV1, useLiveCouncilBridgeV1 } from './live/council-live-bridge-v1';
 import { useCouncilLiveV1 } from './live/use-council-live-v1';
 import {
   useRelationalCouncilV3,
@@ -57,41 +44,6 @@ const FAILURE: Record<RelationalCouncilFailureV3, string> = {
   unavailable: 'O Conselho está temporariamente indisponível. Tente de novo em instantes.',
   'scope-too-large': 'Há turmas ou alunos demais para ler de uma vez.',
 };
-/** What the Conselho decided, in the words of the card and of the queue. */
-const SITUATION_V3 = {
-  1: ['Aprovado pelo Conselho', 'success'],
-  2: ['Reprovado pelo Conselho', 'danger'],
-  3: ['Reprovado por falta', 'danger'],
-} as const;
-/** What the card and the queue say of a student out of the ordinary: the one shown only for
- * information (N/C or R/R in the sheet) and the one voted on with a recovery still to be
- * recorded. `reason`, when there is one, goes in small words under the seal of the year's end. */
-const NOTICE_V3 = {
-  'failed-no-show': {
-    situation: 'Reprovado',
-    tone: 'danger',
-    reason: 'Não compareceu',
-    queue: 'Não compareceu à recuperação',
-  },
-  'failed-repeat': {
-    situation: 'Reprovado',
-    tone: 'danger',
-    reason: 'Pelo regimento',
-    queue: 'Reprovado pelo regimento',
-  },
-  'recovery-pending': {
-    situation: 'Recuperação pendente',
-    tone: 'warning',
-    reason: null,
-    queue: 'Recuperação ainda não lançada',
-  },
-} as const;
-const noticeV3 = (student: RelationalCouncilStudentV3) =>
-  student.eligibility.code in NOTICE_V3
-    ? NOTICE_V3[student.eligibility.code as keyof typeof NOTICE_V3]
-    : null;
-const TERM_LABELS_V3 = ['1º tri.', '2º tri.', '3º tri.'] as const;
-
 /** One or many, in words: the counts are read aloud and label the summary. */
 const countedV3 = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
@@ -184,24 +136,40 @@ function CouncilClassesV3({
   );
 }
 
+/** One count of the class; while another class is read, a placeholder of its size. */
 function Metric({
   icon,
   label,
   value,
+  loading,
   tone = 'accent',
 }: {
   readonly icon: ReactNode;
   readonly label: string;
   readonly value: number;
+  readonly loading: boolean;
   readonly tone?: 'accent' | 'success' | 'warning';
 }) {
   return (
     <div className={`council-kpi council-kpi--${tone}`}>
       <span className="council-kpi__icon">{icon}</span>
       <div>
-        <strong>{value}</strong>
+        {loading ? <Skeleton className="council-kpi__skeleton" /> : <strong>{value}</strong>}
         <span>{label}</span>
       </div>
+    </div>
+  );
+}
+
+/** A line of the queue while another class is read: as tall as a student's, with nothing in it. */
+function QueueSkeletonV3() {
+  return (
+    <div className="council-queue-card" aria-hidden="true">
+      <Skeleton className="council-queue-card__photo rounded-full" />
+      <span className="min-w-0">
+        <Skeleton className="council-queue-card__skeleton" />
+        <Skeleton className="council-queue-card__detail council-queue-card__skeleton" />
+      </span>
     </div>
   );
 }
@@ -228,6 +196,8 @@ function QueueCard({
     <button
       type="button"
       className="council-queue-card"
+      // The phones' card takes the photo from here (see screenPhotoV1).
+      data-student-id={student.id}
       data-selected={selected || undefined}
       data-outcome={outcomeV3(student)}
       onClick={onSelect}
@@ -255,150 +225,6 @@ function QueueCard({
   );
 }
 
-/** One mark of the report card, on its own background: at or above the minimum, or below it. */
-function ReportCellV3({
-  grade,
-  failed,
-}: {
-  readonly grade: CouncilGradeV3;
-  readonly failed: true | undefined;
-}) {
-  // A recovery the student owes and the sheet has not brought yet: a mark of its own, no number.
-  if (grade.state === 'recovery-pending')
-    return (
-      <td data-failed={failed}>
-        <span data-level="pending" role="img" aria-label="Recuperação ainda não lançada">
-          <Clock3 size={12} strokeWidth={2.6} />
-        </span>
-      </td>
-    );
-  const mark = reportMarkV3(grade);
-  return (
-    <td data-failed={failed}>
-      {mark ? (
-        <span data-level={grade.level}>
-          {mark}
-          {/* N/C and R/R say it themselves; only a number needs the words. */}
-          {grade.level === 'below' &&
-          grade.state !== 'no-show' &&
-          grade.state !== 'repeat-failure' ? (
-            <span className="sr-only"> (abaixo do mínimo)</span>
-          ) : null}
-        </span>
-      ) : null}
-    </td>
-  );
-}
-
-/** The student's year as the school's report card lays it out: a column for each component, a
- * row for each term's mark and REC, and the year's total. The column of a component the student
- * did not pass, or whose recovery is still to come, is tinted. */
-function StudentReportV3({ student }: { readonly student: RelationalCouncilStudentV3 }) {
-  const failed = (component: CouncilComponentV3) =>
-    FAILED_RESULTS_V3.has(component.result) || undefined;
-  return (
-    <div className="council-report__scroll">
-      <table className="council-report" aria-label={`Notas do ano de ${student.name}`}>
-        {/* The two label columns have their own widths: the second one stays beside the first
-            when a narrow screen slides the components. */}
-        <colgroup>
-          <col />
-          <col />
-        </colgroup>
-        <thead>
-          <tr>
-            <td colSpan={2} />
-            {student.components.map((component) => (
-              <th key={component.offerId} scope="col" data-failed={failed(component)}>
-                <span>{component.subject}</span>
-                {failed(component) ? (
-                  <span className="sr-only">
-                    {component.result === 'recovery-pending'
-                      ? ' (recuperação pendente)'
-                      : ' (não aprovado)'}
-                  </span>
-                ) : null}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        {TERM_LABELS_V3.map((label, term) => (
-          <tbody key={label}>
-            <tr>
-              <th scope="rowgroup" rowSpan={2}>
-                {label}
-              </th>
-              <th scope="row">Nota</th>
-              {student.components.map((component) => (
-                <ReportCellV3
-                  key={component.offerId}
-                  grade={component.terms[term]!}
-                  failed={failed(component)}
-                />
-              ))}
-            </tr>
-            <tr data-rec>
-              <th scope="row">REC</th>
-              {student.components.map((component) => (
-                <ReportCellV3
-                  key={component.offerId}
-                  grade={component.termRecoveries[term]!}
-                  failed={failed(component)}
-                />
-              ))}
-            </tr>
-          </tbody>
-        ))}
-        <tfoot>
-          <tr>
-            <th scope="row" colSpan={2}>
-              Nota final
-            </th>
-            {student.components.map((component) => (
-              <ReportCellV3
-                key={component.offerId}
-                grade={finalGradeV3(component)}
-                failed={failed(component)}
-              />
-            ))}
-          </tr>
-        </tfoot>
-      </table>
-    </div>
-  );
-}
-
-/** Where a student stands in the queue. A student the sheet already fails is there only for
- * information, whatever was once decided about it. */
-function queueKindV3(student: RelationalCouncilStudentV3) {
-  if (relationalCouncilInformedV3(student)) return 'informed';
-  return student.decision ? 'decided' : 'pending';
-}
-
-/** The year's end of a student, its tone, why (under the seal) and what the queue says of it:
- * not approved until the Conselho says otherwise. */
-function situationV3(student: RelationalCouncilStudentV3): {
-  readonly situation: string;
-  readonly tone: 'success' | 'danger' | 'warning';
-  readonly reason: string | null;
-  readonly queue: string | null;
-} {
-  const code = student.decision?.code;
-  if ((code === 1 || code === 2 || code === 3) && queueKindV3(student) === 'decided') {
-    const [situation, tone] = SITUATION_V3[code];
-    return { situation, tone, reason: null, queue: null };
-  }
-  return noticeV3(student) ?? { situation: 'Reprovado', tone: 'danger', reason: null, queue: null };
-}
-
-/** What the Conselho recorded, for the colour of the card and of its line in the queue: green when
- * approved, red when rejected; none while nothing is recorded. */
-function outcomeV3(student: RelationalCouncilStudentV3): 'approved' | 'rejected' | undefined {
-  const code = student.decision?.code;
-  if (code === undefined) return undefined;
-  return code === 1 ? 'approved' : 'rejected';
-}
-
 /** The reasons the Conselho records in place of votes: absence for a student it deliberates on,
  * and, for a recovery the sheet left blank, missed (N/C) or failed by the school's rules (R/R). */
 const REASONS_V3 = [
@@ -408,30 +234,50 @@ const REASONS_V3 = [
 ] as const;
 /** The decisions a reason makes, not votes. */
 const REASON_CODES_V3: ReadonlySet<number> = new Set(REASONS_V3.map(([, , code]) => code));
-/** Whether the phones vote on the student now: the meeting open, a student the Conselho decides
- * on, and no reason chosen (a reason replaces the votes). */
-function liveVotableV3(
-  workspace: RelationalCouncilWorkspaceV3 | null,
-  student: RelationalCouncilStudentV3 | null,
-) {
+/** Whether the phones vote on the student now: the meeting going on, a student the Conselho
+ * decides on, and no reason chosen (a reason replaces the votes). The class's own meeting opens by
+ * itself, so the phones never wait for it. */
+function liveVotableV3(room: CouncilLiveRoomV1 | null, student: RelationalCouncilStudentV3 | null) {
   return (
-    workspace?.session.state === 'open' &&
+    room?.phase === 'running' &&
     student !== null &&
     relationalCouncilVotableV3(student) &&
     !REASON_CODES_V3.has(student.decision?.code ?? 0)
   );
 }
 
+type RoomTallyV3 = CouncilLiveRoomV1['tally'];
+const NO_VOTES_V3 = { approve: 0, reject: 0 };
+
+/** The room while it has not taken the student on screen yet: the same vote, with nobody having
+ * voted, so the block under the card keeps its place until the room answers. */
+const waitingRoomV3 = (room: CouncilLiveRoomV1): CouncilLiveRoomV1 => ({
+  ...room,
+  ballot: 'open',
+  participants: room.participants.map((person) => ({ ...person, voted: false })),
+  tally: {
+    ...room.tally,
+    approve: 0,
+    reject: 0,
+    voted: 0,
+    hand: NO_VOTES_V3,
+    tiebreak: null,
+    revealed: false,
+  },
+});
+
 /** One count of votes, with its buttons to take one away or add one. */
 function VoteCounterV3({
   kind,
   label,
   value,
+  disabled,
   onChange,
 }: Readonly<{
   kind: 'approve' | 'reject';
   label: string;
   value: number;
+  disabled: boolean;
   onChange: (value: number) => void;
 }>) {
   const verb = label.toLowerCase();
@@ -444,7 +290,7 @@ function VoteCounterV3({
       <button
         type="button"
         aria-label={`Um voto a menos para ${verb}`}
-        disabled={value === 0}
+        disabled={disabled || value === 0}
         onClick={() => onChange(value - 1)}
       >
         <Minus size={16} />
@@ -453,7 +299,7 @@ function VoteCounterV3({
       <button
         type="button"
         aria-label={`Um voto a mais para ${verb}`}
-        disabled={value === 99}
+        disabled={disabled || value === 99}
         onClick={() => onChange(value + 1)}
       >
         <Plus size={16} />
@@ -462,20 +308,21 @@ function VoteCounterV3({
   );
 }
 
-/** What the Conselho records for the student on top, with the meeting open: the votes for and
- * against, which decide by majority, and the reasons that take their place. A tie decides
- * nothing. A reason pressed again, or clearing, takes away what was recorded. */
+/** What the Conselho records for the student on top while the meeting goes on: the votes counted
+ * by hand (someone without a phone) until the result is shown, then the result, closed; and the
+ * reasons that take the place of votes. A tie decides nothing. A reason pressed again, or
+ * clearing, takes away what was recorded. `tally` is the room's, while it has the student. */
 function CouncilVoteV3({
   student,
-  votes,
+  tally,
   busy,
-  onVote,
+  onHand,
   onReason,
 }: Readonly<{
   student: RelationalCouncilStudentV3;
-  votes: { readonly approve: number; readonly reject: number };
+  tally: RoomTallyV3 | null;
   busy: boolean;
-  onVote: (approve: number, reject: number) => void;
+  onHand: (approve: number, reject: number) => void;
   onReason: (reason: CouncilReasonV3) => void;
 }>) {
   const deliberated = relationalCouncilVotableV3(student);
@@ -485,7 +332,13 @@ function CouncilVoteV3({
     reason === 'absence' ? deliberated : blankRecovery,
   );
   if (!reasons.length) return null;
-  const recorded = code !== null || votes.approve + votes.reject > 0;
+  const revealed = tally?.revealed === true;
+  // Before the result only the coordinator's own taps; nobody sees the totals until it is shown.
+  const counts = revealed ? tally : (tally?.hand ?? NO_VOTES_V3);
+  const recorded =
+    code !== null ||
+    (student.votes?.approve ?? 0) + (student.votes?.reject ?? 0) > 0 ||
+    (tally !== null && tally.approve + tally.reject > 0);
   return (
     <fieldset className="council-vote" aria-label="Voto do Conselho">
       {deliberated ? (
@@ -493,19 +346,18 @@ function CouncilVoteV3({
           <VoteCounterV3
             kind="approve"
             label="Aprovar"
-            value={votes.approve}
-            onChange={(value) => onVote(value, votes.reject)}
+            value={counts.approve}
+            disabled={tally === null || revealed}
+            onChange={(value) => onHand(value, counts.reject)}
           />
           <VoteCounterV3
             kind="reject"
             label="Reprovar"
-            value={votes.reject}
-            onChange={(value) => onVote(votes.approve, value)}
+            value={counts.reject}
+            disabled={tally === null || revealed}
+            onChange={(value) => onHand(counts.approve, value)}
           />
         </div>
-      ) : null}
-      {votes.approve > 0 && votes.approve === votes.reject ? (
-        <p className="council-vote__tie">Empate</p>
       ) : null}
       <div className="council-vote__reasons">
         {reasons.map(([reason, label, value]) => (
@@ -535,152 +387,21 @@ function CouncilVoteV3({
   );
 }
 
-/** The mark beside the year's end, so that the colour is never the only difference. */
-const SEAL_MARK_V3 = { success: Check, danger: X, warning: Clock3 } as const;
-
-/** What a student's card shows: the photo, the year's end and the report card. */
-function StudentCardV3({
-  student,
-  year,
-  className,
-}: Readonly<{ student: RelationalCouncilStudentV3; year: number; className: string }>) {
-  const { situation, tone, reason } = situationV3(student);
-  const Mark = SEAL_MARK_V3[tone];
-  return (
-    <>
-      <header className="council-card__header">
-        <LinkedStudentPhotoAvatarV1
-          decorative
-          size="lg"
-          loading="eager"
-          className="pa-student-avatar council-card__photo"
-          fallbackTone={student.id % 6}
-          subject={{ source: 'gradebook', academicYear: year, studentIds: [student.id] }}
-        />
-        <div className="council-card__name">
-          <h3 className="break-words text-base font-bold tracking-tight sm:text-lg">
-            {student.name}
-          </h3>
-          <p className="text-sm text-muted">{className}</p>
-        </div>
-        {/* The year's end as a seal and, under it, why. */}
-        <p className="council-card__status">
-          <strong>
-            <Mark size={15} strokeWidth={2.5} aria-hidden="true" />
-            {situation}
-          </strong>
-          {reason ? <span>{reason}</span> : null}
-        </p>
-      </header>
-      <StudentReportV3 student={student} />
-    </>
-  );
-}
-
-/** The outcome a vote just gave the card on screen, so that its colour comes in with a motion,
- * and the one it had, so that a colour that goes fades out; none for a card shown already
- * decided. */
-function useOutcomeChangeV3(outcome: string | undefined) {
-  const [shown, setShown] = useState(outcome);
-  const [change, setChange] = useState<{ to: string; from: string | undefined }>();
-  if (shown !== outcome) {
-    setShown(outcome);
-    setChange({ to: outcome ?? 'none', from: shown });
-  }
-  return change;
-}
-
-/** The card of the student under discussion, in the colour of what the Conselho decided. */
-function TopCardV3({
-  student,
-  year,
-  className,
-}: Readonly<{ student: RelationalCouncilStudentV3; year: number; className: string }>) {
-  const outcome = outcomeV3(student);
-  const change = useOutcomeChangeV3(outcome);
-  return (
-    <article
-      className="council-card"
-      data-tone={situationV3(student).tone}
-      data-outcome={outcome}
-      data-outcome-change={change?.to}
-      data-outcome-was={change?.to === 'none' ? change.from : undefined}
-      data-student-id={student.id}
-      aria-label={student.name}
-    >
-      <StudentCardV3 student={student} year={year} className={className} />
-    </article>
-  );
-}
-
-/** The student under discussion as a card on a stage, with the student before it behind at the
- * left and the one after it at the right. Under it, a dot for each student of the queue shows
- * where the Conselho is. */
-function StudentDeckV3({
-  queue,
-  position,
-  year,
-  className,
-  onSelect,
-  children,
-}: Readonly<{
-  queue: readonly RelationalCouncilStudentV3[];
-  position: number;
-  year: number;
-  className: string;
-  onSelect: (studentId: number) => void;
-  /** What the Conselho records for the student, under the card. */
-  children?: ReactNode;
-}>) {
-  const student = queue[position];
-  if (!student) return null;
-  const before = queue[position - 1];
-  const after = queue[position + 1];
-  return (
-    <div className="council-stage">
-      <div className="council-deck">
-        {before ? (
-          <div className="council-deck__behind" data-side="before" aria-hidden="true" />
-        ) : null}
-        {after ? (
-          <div className="council-deck__behind" data-side="after" aria-hidden="true" />
-        ) : null}
-        <TopCardV3 key={student.id} student={student} year={year} className={className} />
-      </div>
-      {children}
-      {queue.length > 1 ? (
-        // A shortcut for the mouse; by keyboard and by voice the queue does it.
-        <div className="council-pager" aria-hidden="true">
-          {queue.map((student, index) => (
-            <button
-              key={student.id}
-              type="button"
-              tabIndex={-1}
-              data-kind={queueKindV3(student)}
-              data-current={index === position || undefined}
-              onClick={() => onSelect(student.id)}
-            />
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** The reads in progress, the last failure and a stale live read. */
+/** The reads in progress, the last failure and a stale live read. `loading` only while nothing is
+ * on screen: a class read in place of another shows placeholders instead, so nothing moves. */
 function CouncilStatusV3({
-  busy,
+  loading,
   failure,
   stale,
 }: Readonly<{
-  busy: { classes: boolean; workspace: boolean };
+  loading: boolean;
   failure: RelationalCouncilFailureV3 | null;
   stale: boolean;
 }>) {
   return (
     // Empty, it stays in the page for the announcements but out of the flow: no row and no gap.
     <div className="empty:absolute" aria-live="polite">
-      {busy.classes || busy.workspace ? (
+      {loading ? (
         <p className="flex items-center gap-2 text-sm text-muted">
           <Spinner size="sm" />
           Carregando…
@@ -700,157 +421,54 @@ function CouncilStatusV3({
   );
 }
 
-/** The meeting of the class: not started, open (concluded once every student it deliberates on
- * has a decision) or closed. Closed, it can open again at any time to go on voting or change a
- * vote. The button at the left, the state of the meeting at the right. */
-function CouncilSessionV3({
-  workspace,
-  busy,
-  onOpen,
-  onClose,
-  onReset,
-}: Readonly<{
-  workspace: RelationalCouncilWorkspaceV3;
-  busy: boolean;
-  onOpen: () => void;
-  onClose: () => void;
-  onReset: () => void;
-}>) {
-  const [asking, setAsking] = useState(false);
-  const session = workspace.session.state;
-  // Something to clear: a meeting started, or anything recorded for a student.
-  const started =
-    session !== 'not-opened' ||
-    workspace.students.some((student) => student.decision !== null || student.votes !== null);
-  const concluded = session === 'open' && workspace.summary.pending === 0;
-  let state = 'Ainda não iniciada';
-  let color: 'default' | 'accent' | 'success' = 'default';
-  if (session === 'closed') state = 'Encerrada';
-  else if (concluded) {
-    state = 'Concluída';
-    color = 'success';
-  } else if (session === 'open') {
-    state = 'Aberta';
-    color = 'accent';
-  }
-  return (
-    <fieldset className="council-session" aria-label="Reunião da turma">
-      {session === 'open' ? (
-        <Button variant="secondary" isDisabled={busy} onPress={onClose}>
-          Fechar reunião
-        </Button>
-      ) : (
-        <Button variant="primary" isDisabled={busy} onPress={onOpen}>
-          {session === 'closed' ? 'Reabrir reunião' : 'Abrir reunião'}
-        </Button>
-      )}
-      <span className="council-session__end">
-        <AlertDialog.Backdrop isOpen={asking} onOpenChange={setAsking}>
-          <AlertDialog.Container size="sm" placement="center">
-            <AlertDialog.Dialog>
-              <AlertDialog.Header>
-                <AlertDialog.Heading>
-                  Zerar o Conselho do {workspace.classGroup.label}?
-                </AlertDialog.Heading>
-              </AlertDialog.Header>
-              <AlertDialog.Body>
-                Os votos, as decisões e os motivos de todos os alunos da turma serão apagados, e a
-                reunião volta a não iniciada. Não dá para desfazer.
-              </AlertDialog.Body>
-              <AlertDialog.Footer>
-                <Button variant="secondary" onPress={() => setAsking(false)}>
-                  Cancelar
-                </Button>
-                <Button
-                  variant="danger"
-                  onPress={() => {
-                    setAsking(false);
-                    onReset();
-                  }}
-                >
-                  Zerar
-                </Button>
-              </AlertDialog.Footer>
-            </AlertDialog.Dialog>
-          </AlertDialog.Container>
-        </AlertDialog.Backdrop>
-        <Chip
-          color={color}
-          variant="soft"
-          className="council-session__state"
-          // Open and still deciding: a pulse goes out of it, as in a live broadcast.
-          data-live={(session === 'open' && !concluded) || undefined}
-        >
-          <Chip.Label>{state}</Chip.Label>
-        </Chip>
-      </span>
-      {/* On a line of its own, as wide as the one above: its name does not fit beside the
-          meeting's button and state. */}
-      {started ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="council-session__reset"
-          isDisabled={busy}
-          onPress={() => setAsking(true)}
-        >
-          <RotateCcw size={15} aria-hidden="true" />
-          Zerar turma
-        </Button>
-      ) : null}
-    </fieldset>
-  );
-}
-
-/** The counts of the class and its meeting, over the queue. */
+/** The counts of the class, over the meeting and the queue. */
 function CouncilSummaryV3({
   workspace,
   votable,
-  busy,
-  onOpen,
-  onClose,
-  onReset,
+  loading,
 }: Readonly<{
   workspace: RelationalCouncilWorkspaceV3;
   votable: number;
-  busy: boolean;
-  onOpen: () => void;
-  onClose: () => void;
-  onReset: () => void;
+  loading: boolean;
 }>) {
   const { total, pending, decided } = workspace.summary;
   return (
     <div className="council-summary">
-      <fieldset className="council-kpi-group" aria-label="Resumo do Conselho">
-        <Metric icon={<Users size={15} />} label={total === 1 ? 'aluno' : 'alunos'} value={total} />
+      <fieldset className="council-kpi-group" aria-label="Resumo do Conselho" aria-busy={loading}>
+        <Metric
+          icon={<Users size={15} />}
+          label={total === 1 ? 'aluno' : 'alunos'}
+          value={total}
+          loading={loading}
+        />
         <Metric
           icon={<Scale size={15} />}
           // Who is deliberated on, so that it is always the sum of the two counts beside it.
           label={votable === 1 ? 'elegível' : 'elegíveis'}
           value={votable}
+          loading={loading}
         />
-        <Metric icon={<Clock3 size={15} />} label="a deliberar" value={pending} tone="warning" />
+        <Metric
+          icon={<Clock3 size={15} />}
+          label="a deliberar"
+          value={pending}
+          loading={loading}
+          tone="warning"
+        />
         <Metric
           icon={<CheckCircle2 size={15} />}
           label={decided === 1 ? 'decidido' : 'decididos'}
           value={decided}
+          loading={loading}
           tone="success"
         />
       </fieldset>
-      {votable ? (
-        <CouncilSessionV3
-          workspace={workspace}
-          busy={busy}
-          onOpen={onOpen}
-          onClose={onClose}
-          onReset={onReset}
-        />
-      ) : null}
     </div>
   );
 }
 
-/** One group of the queue: its title, how many it has and a card for each student. */
+/** One group of the queue: its title, how many it has and a card for each student; while another
+ * class is read, a placeholder in place of each. */
 function QueueColumnV3({
   kind,
   title,
@@ -858,6 +476,7 @@ function QueueColumnV3({
   students,
   year,
   selectedId,
+  loading,
   onSelect,
   children,
 }: Readonly<{
@@ -867,6 +486,7 @@ function QueueColumnV3({
   students: readonly RelationalCouncilStudentV3[];
   year: number;
   selectedId: number | undefined;
+  loading: boolean;
   onSelect: (studentId: number) => void;
   children?: ReactNode;
 }>) {
@@ -877,19 +497,29 @@ function QueueColumnV3({
         <strong>{title}</strong>
         {/* A student just decided stays in its place until the class is read again: the count is
             of the ones that still are what the group says. */}
-        <span>{students.filter((student) => queueKindV3(student) === kind).length}</span>
+        <span>
+          {loading ? (
+            <Skeleton className="council-board__skeleton" />
+          ) : (
+            students.filter((student) => queueKindV3(student) === kind).length
+          )}
+        </span>
       </header>
       <div className="council-board__cards">
-        {students.map((student) => (
-          <QueueCard
-            key={student.id}
-            student={student}
-            year={year}
-            selected={selectedId === student.id}
-            onSelect={() => onSelect(student.id)}
-          />
-        ))}
-        {children}
+        {students.map((student) =>
+          loading ? (
+            <QueueSkeletonV3 key={student.id} />
+          ) : (
+            <QueueCard
+              key={student.id}
+              student={student}
+              year={year}
+              selected={selectedId === student.id}
+              onSelect={() => onSelect(student.id)}
+            />
+          ),
+        )}
+        {loading ? null : children}
       </div>
     </section>
   );
@@ -908,10 +538,11 @@ function CouncilBoardV3({
   informed: readonly RelationalCouncilStudentV3[];
   year: number;
   selectedId: number | undefined;
+  loading: boolean;
   onSelect: (studentId: number) => void;
 }>) {
   return (
-    <fieldset className="council-board" aria-label="Fila do Conselho">
+    <fieldset className="council-board" aria-label="Fila do Conselho" aria-busy={column.loading}>
       {pending.length + decided.length ? (
         <QueueColumnV3
           kind="pending"
@@ -948,15 +579,6 @@ function CouncilBoardV3({
       ) : null}
     </fieldset>
   );
-}
-
-/** Another student: the card on top slides out to one side and the new one comes in from the
- * other, the way the queue goes (the browser's view transition; at once without it). */
-function slideV3(forward: boolean, apply: () => void) {
-  document.documentElement.dataset.councilStep = forward ? 'next' : 'previous';
-  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches)
-    apply();
-  else document.startViewTransition(() => flushSync(apply));
 }
 
 /** The queue of a class: who is still to be discussed, who already has a decision, and who is
@@ -1000,8 +622,41 @@ const fullscreenContainerV3 = () =>
 
 type CouncilStateV3 = ReturnType<typeof useRelationalCouncilV3>;
 type CouncilLiveStateV1 = ReturnType<typeof useCouncilLiveV1>;
+type CouncilBridgeV3 = ReturnType<typeof useLiveCouncilBridgeV1>;
 
-/** The classes, the meeting's summary, the room of the phones and the queue. */
+/** What clearing the class on screen needs, when it has something to clear: a decision, votes or
+ * a reason recorded for a student, or votes the room has for one of its students (cast, counted by
+ * hand or shown). The class's meeting opens by itself, so an open meeting alone is nothing to
+ * clear. The room forgets first, so a vote arriving meanwhile cannot bring the class's votes
+ * back. */
+function resetOfV3(state: CouncilStateV3, ballot: CouncilBridgeV3, room: CouncilLiveRoomV1 | null) {
+  const workspace = state.workspace;
+  if (!workspace) return null;
+  const at = { year: workspace.context.year, classId: workspace.classGroup.id };
+  const { hand, voted } = room?.tally ?? { hand: NO_VOTES_V3, voted: 0 };
+  const inRoom =
+    (room?.card?.year === at.year &&
+      room.card.classId === at.classId &&
+      voted + hand.approve + hand.reject > 0) ||
+    [...ballot.outcomes.keys(), ...ballot.touched].some((key) =>
+      key.startsWith(`${at.year}:${at.classId}:`),
+    );
+  const recorded = workspace.students.some(
+    (student) => student.decision !== null || student.votes !== null,
+  );
+  if (!recorded && !inRoom) return null;
+  return {
+    classLabel: workspace.classGroup.label,
+    busy: state.busy.command || state.loading,
+    onReset: () =>
+      void ballot
+        .clear(at)
+        .then((go) => go && state.resetSession(at))
+        .finally(() => ballot.settle(at)),
+  };
+}
+
+/** The classes, their counts, the meeting and the queue. */
 function CouncilSideV3({
   state,
   live,
@@ -1017,10 +672,10 @@ function CouncilSideV3({
   selectedId: number | undefined;
   votable: number;
   onChoose: (studentId: number) => void;
-  ballot: ReturnType<typeof useLiveCouncilBridgeV1>;
+  ballot: CouncilBridgeV3;
 }>) {
   const workspace = state.workspace;
-  const room = live.room;
+  const reset = resetOfV3(state, ballot, live.room);
   return (
     <aside className="council-side min-w-0">
       {state.classes.length ? (
@@ -1032,32 +687,23 @@ function CouncilSideV3({
         />
       ) : null}
       {workspace ? (
-        <>
-          <CouncilSummaryV3
-            workspace={workspace}
-            votable={votable}
-            busy={state.busy.command}
-            onOpen={() => void state.openSession()}
-            onClose={() => void state.closeSession()}
-            onReset={() => {
-              const at = { year: workspace.context.year, classId: workspace.classGroup.id };
-              // The room first: a vote arriving meanwhile cannot bring the class's votes back.
-              void ballot.clear(at).then((go) => go && state.resetSession());
-            }}
+        <CouncilSummaryV3 workspace={workspace} votable={votable} loading={state.loading} />
+      ) : null}
+      {/* The meeting covers every class, and the way out of the full screen is in it: always
+          there, whatever the class. */}
+      <CouncilMeetingV1 live={live} year={state.year} reset={reset} />
+      {workspace ? (
+        <div className="council-queue" ref={trackScrollbarV3}>
+          <CouncilBoardV3
+            pending={board.pending}
+            decided={board.decided}
+            informed={board.informed}
+            year={workspace.context.year}
+            selectedId={selectedId}
+            loading={state.loading}
+            onSelect={onChoose}
           />
-          {room?.phase === 'running' ? <CouncilLivePanelV1 room={room} live={live} /> : null}
-          {!room && votable ? <CouncilLiveStartV1 live={live} /> : null}
-          <div className="council-queue" ref={trackScrollbarV3}>
-            <CouncilBoardV3
-              pending={board.pending}
-              decided={board.decided}
-              informed={board.informed}
-              year={workspace.context.year}
-              selectedId={selectedId}
-              onSelect={onChoose}
-            />
-          </div>
-        </>
+        </div>
       ) : null}
     </aside>
   );
@@ -1083,9 +729,8 @@ function CouncilEmptyV3({ hasClasses }: Readonly<{ hasClasses: boolean }>) {
   );
 }
 
-const NO_VOTES_V3 = { approve: 0, reject: 0 };
-
-/** The student on screen: the deck, the vote on the phones and the counts. */
+/** The student on screen: the deck and, while the meeting goes on, the vote on the phones and
+ * the counts. */
 function CouncilStudentV3({
   state,
   live,
@@ -1093,7 +738,6 @@ function CouncilStudentV3({
   selected,
   queue,
   position,
-  votes,
   ballot,
   onChoose,
 }: Readonly<{
@@ -1103,48 +747,106 @@ function CouncilStudentV3({
   selected: RelationalCouncilStudentV3;
   queue: readonly RelationalCouncilStudentV3[];
   position: number;
-  votes: { readonly approve: number; readonly reject: number };
-  ballot: ReturnType<typeof useLiveCouncilBridgeV1>;
+  ballot: CouncilBridgeV3;
   onChoose: (studentId: number) => void;
 }>) {
   const room = live.room;
-  const councilOpen = workspace.session.state === 'open';
+  const running = room?.phase === 'running';
+  const at = { year: workspace.context.year, classId: workspace.classGroup.id };
+  // The room's vote on this student, once the room has it on its card.
+  const tally =
+    running &&
+    room.ballot === 'open' &&
+    room.card?.year === at.year &&
+    room.card.classId === at.classId &&
+    room.card.studentId === selected.id
+      ? room.tally
+      : null;
+  // The results the room showed of this class's students: the pile keeps their colours before
+  // the Conselho has them.
+  const prefix = `${at.year}:${at.classId}:`;
+  const liveOutcomes = new Map(
+    [...ballot.outcomes]
+      .filter(([key]) => key.startsWith(prefix))
+      .map(([key, outcome]) => [Number(key.slice(prefix.length)), outcome]),
+  );
   return (
     <div className="council-layout__student min-w-0">
       <StudentDeckV3
         queue={queue}
         position={position}
-        year={workspace.context.year}
+        year={at.year}
         className={workspace.classGroup.name}
+        classKey={`${at.year}:${at.classId}`}
+        loading={state.loading}
+        // While the room votes, the card's colour is the room's result (none before it is shown);
+        // otherwise what the Conselho recorded.
+        liveOutcome={tally ? liveOutcomeV1(tally) : undefined}
+        liveOutcomes={liveOutcomes}
         onSelect={onChoose}
       >
-        {room?.phase === 'running' && room.card?.studentId === selected.id ? (
-          <CouncilLiveBallotV1 room={room} busy={live.busy} onReveal={ballot.reveal} />
+        {/* While the room takes the student, the same block with nobody having voted yet. */}
+        {running && liveVotableV3(room, selected) ? (
+          <CouncilLiveBallotV1
+            room={tally ? room : waitingRoomV3(room)}
+            busy={live.busy || !tally}
+            onReveal={tally ? ballot.reveal : () => undefined}
+          />
         ) : null}
-        {councilOpen ? (
+        {running ? (
           <CouncilVoteV3
             key={selected.id}
             student={selected}
-            votes={votes}
-            busy={state.busy.command}
-            onVote={(approve, reject) => ballot.hand(selected.id, approve, reject)}
+            tally={tally}
+            busy={state.busy.command || state.loading}
+            onHand={(approve, reject) => ballot.hand(selected.id, approve, reject)}
             onReason={(reason) => {
-              const at = { year: workspace.context.year, classId: workspace.classGroup.id };
               // A reason replaces the votes: the room stops recording them before it is written.
               // Clearing goes to the room first, so a vote arriving meanwhile brings nothing back.
+              // A reason that did not land lets the votes be recorded again.
               if (reason !== null) {
                 ballot.hold(at, selected.id);
-                void state.setReason(selected.id, reason);
+                void state
+                  .setReason(selected.id, reason, at)
+                  .then((done) => done || ballot.release(at, selected.id));
               } else
                 void ballot
                   .clear(at, selected.id)
-                  .then((go) => go && state.setReason(selected.id, null));
+                  .then((go) => go && state.setReason(selected.id, null, at))
+                  .finally(() => ballot.settle(at, selected.id));
             }}
           />
         ) : null}
       </StudentDeckV3>
     </div>
   );
+}
+
+/** While the meeting runs, the class on screen has its own meeting open: one that was never
+ * opened, one closed, or one just cleared. Once per reading of the class, so a refused opening is
+ * not tried in a loop; the next reading tries again. Not in the lobby: a meeting cancelled there
+ * opens nothing. */
+function useMeetingOpensClassV3(
+  state: CouncilStateV3,
+  room: CouncilLiveRoomV1 | null,
+  votable: number,
+) {
+  const workspace = state.workspace;
+  const meeting = room?.phase === 'running';
+  const tried = useRef<RelationalCouncilWorkspaceV3 | null>(null);
+  useEffect(() => {
+    if (
+      !meeting ||
+      !workspace ||
+      state.loading ||
+      !votable ||
+      workspace.session.state === 'open' ||
+      tried.current === workspace
+    )
+      return;
+    tried.current = workspace;
+    void state.openSession({ year: workspace.context.year, classId: workspace.classGroup.id });
+  }, [meeting, workspace, state.loading]);
 }
 
 export function RelationalCouncilPageV3() {
@@ -1172,39 +874,24 @@ export function RelationalCouncilPageV3() {
     queue.findIndex((student) => student.id === selected?.id),
     0,
   );
-  const votes = (selected && (state.voteDrafts.get(selected.id) ?? selected.votes)) || NO_VOTES_V3;
   const ballot = useLiveCouncilBridgeV1({
     live,
     workspace,
     student: selected,
+    queue,
     situation: selected ? situationV3(selected).situation : '',
-    votable: liveVotableV3(workspace, selected),
-    votes,
+    votable: liveVotableV3(room, selected),
+    votes: selected?.votes ?? NO_VOTES_V3,
     onVote: state.vote,
+    onOpen: (at) => state.openSession(at),
   });
-  // The votes are recorded as they come: another student or class asks nothing, and a class left
-  // unfinished blinks among the others.
+  useMeetingOpensClassV3(state, room, votable.length);
+  // The results are recorded as they are shown: another student or class asks nothing, and a class
+  // left unfinished blinks among the others.
   const choose = (studentId: number) => {
     const to = queue.findIndex((student) => student.id === studentId);
-    if (to >= 0 && to !== position) slideV3(to > position, () => setSelectedStudentId(studentId));
+    if (to >= 0 && to !== position) setSelectedStudentId(studentId);
   };
-  // The room's code on the screen: before the meeting starts, or again for someone arriving late.
-  const codeOnScreen = room !== null && (room.phase === 'lobby' || live.showingCode);
-  // Starting with the people in the room opens the class's meeting too, a closed one included.
-  const startRoom = () =>
-    void live.send({ operation: 'start' }).then((started) => {
-      if (started?.phase === 'running' && workspace?.session.state === 'closed')
-        void state.openSession();
-    });
-  // While the phones follow the meeting, a class not started yet starts once it is on screen (or
-  // once the meeting starts), so the vote opens on its students without a click. Only then: a
-  // class cleared with Zerar stays as it is.
-  const classKey = workspace ? `${workspace.context.year}:${workspace.classGroup.id}` : null;
-  const notStarted = workspace?.session.state === 'not-opened' && votable.length > 0;
-  useEffect(() => {
-    if (room?.phase === 'running' && notStarted) void state.openSession();
-    // Only another class or the meeting starting: not the class's own state changing.
-  }, [room?.phase, classKey]);
   const idle = !state.busy.workspace && !state.busy.classes && !state.failure;
   useEffect(() => {
     if (!workspace) {
@@ -1226,17 +913,17 @@ export function RelationalCouncilPageV3() {
           Conselho de Classe
         </h2>
         <div className="council-layout">
-          {state.classes.length || workspace ? (
-            <CouncilSideV3
-              state={state}
-              live={live}
-              board={board}
-              selectedId={selected?.id}
-              votable={votable.length}
-              onChoose={choose}
-              ballot={ballot}
-            />
-          ) : null}
+          {/* Always: the meeting and the way out of the full screen are in it, also when the
+              classes could not be read. */}
+          <CouncilSideV3
+            state={state}
+            live={live}
+            board={board}
+            selectedId={selected?.id}
+            votable={votable.length}
+            onChoose={choose}
+            ballot={ballot}
+          />
           <div className="council-main">
             {state.failure ? (
               <Button
@@ -1249,12 +936,13 @@ export function RelationalCouncilPageV3() {
                 Tentar novamente
               </Button>
             ) : null}
-            <CouncilStatusV3 busy={state.busy} failure={state.failure} stale={state.stale} />
+            <CouncilStatusV3
+              loading={!workspace && (state.busy.classes || state.busy.workspace)}
+              failure={state.failure}
+              stale={state.stale}
+            />
             {!workspace && idle ? <CouncilEmptyV3 hasClasses={state.classes.length > 0} /> : null}
-            {room && codeOnScreen ? (
-              <CouncilLiveCodeV1 room={room} live={live} onStart={startRoom} />
-            ) : null}
-            {workspace && selected && !codeOnScreen ? (
+            {workspace && selected ? (
               <CouncilStudentV3
                 state={state}
                 live={live}
@@ -1262,7 +950,6 @@ export function RelationalCouncilPageV3() {
                 selected={selected}
                 queue={queue}
                 position={position}
-                votes={votes}
                 ballot={ballot}
                 onChoose={choose}
               />
