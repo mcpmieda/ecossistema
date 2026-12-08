@@ -138,7 +138,7 @@ function immediateCalendarChange(previous: unknown, next: unknown, now: number):
   if (dates.some((field) => changedDate(before[field] ?? null, after[field] ?? null))) return true;
   // Agendas (Aba Notas) can change what students see right away: any change is immediate.
   if (canonical(before.finalAgenda ?? null) !== canonical(after.finalAgenda ?? null)) return true;
-  if ((before.finalWithT3 ?? true) !== (after.finalWithT3 ?? true)) return true;
+  if ((before.finalWithT3 ?? false) !== (after.finalWithT3 ?? false)) return true;
   const left = before.disclosure;
   const right = after.disclosure;
   if (left.mode !== right.mode) return true;

@@ -215,28 +215,26 @@ describe('calendar and session policy', () => {
     const afterT3 = new Date('2026-12-10T00:00:00Z');
     const afterFinal = new Date('2026-12-21T00:00:00Z');
     const withFinal = { ...value(), showFinalResult: true };
-    const offWithT3 = (policy: typeof withFinal) => ({
+    const withT3 = (policy: typeof withFinal) => ({
       ...policy,
-      calendar: { ...policy.calendar, finalWithT3: false },
+      calendar: { ...policy.calendar, finalWithT3: true },
     });
     const recovery = projection('in-recovery', 'recovery-pending');
     const failed = projection('failed-after-recovery', 'not-approved');
 
     // T3 not yet disclosed: nothing of the result leaks.
-    expect(situations(applyPublishedVisibilityV1(recovery, value(), beforeT3, false))).toEqual([
-      undefined,
-      undefined,
-    ]);
+    expect(
+      situations(applyPublishedVisibilityV1(recovery, withT3(value()), beforeT3, false)),
+    ).toEqual([undefined, undefined]);
     // T3 disclosed, final not: the result before the recoveries, without final authority.
-    expect(situations(applyPublishedVisibilityV1(recovery, value(), afterT3, false))).toEqual([
-      'in-recovery',
-      'recovery-pending',
-    ]);
+    expect(
+      situations(applyPublishedVisibilityV1(recovery, withT3(value()), afterT3, false)),
+    ).toEqual(['in-recovery', 'recovery-pending']);
     expect(
       situations(
         applyPublishedVisibilityV1(
           projection('approved-direct', 'approved-direct'),
-          value(),
+          withT3(value()),
           afterT3,
           false,
         ),
@@ -246,31 +244,30 @@ describe('calendar and session policy', () => {
     expect(
       applyPublishedVisibilityV1(
         projection('approved-direct', 'approved-direct'),
-        value(),
+        withT3(value()),
         afterT3,
         false,
       ).profile.result,
     ).toBe('approved');
     // What the recoveries or the Council decided reads EM RECUPERAÇÃO until the final disclosure.
-    expect(situations(applyPublishedVisibilityV1(failed, withFinal, afterT3, true))).toEqual([
-      'in-recovery',
-      'recovery-pending',
-    ]);
-    expect(situations(applyPublishedVisibilityV1(failed, withFinal, afterFinal, false))).toEqual([
-      'in-recovery',
-      'recovery-pending',
+    expect(
+      situations(applyPublishedVisibilityV1(failed, withT3(withFinal), afterT3, true)),
+    ).toEqual(['in-recovery', 'recovery-pending']);
+    expect(
+      situations(applyPublishedVisibilityV1(failed, withT3(withFinal), afterFinal, false)),
+    ).toEqual(['in-recovery', 'recovery-pending']);
+    expect(
+      situations(applyPublishedVisibilityV1(failed, withT3(withFinal), afterFinal, true)),
+    ).toEqual(['failed-after-recovery', 'not-approved']);
+    // Off unless a scope turns it on (owner, 08/12/2026): nothing until the final disclosure.
+    expect(situations(applyPublishedVisibilityV1(recovery, value(), afterT3, false))).toEqual([
+      undefined,
+      undefined,
     ]);
     expect(situations(applyPublishedVisibilityV1(failed, withFinal, afterFinal, true))).toEqual([
       'failed-after-recovery',
       'not-approved',
     ]);
-    // Turned off for the scope: nothing until the final disclosure, then the whole result.
-    expect(
-      situations(applyPublishedVisibilityV1(recovery, offWithT3(value()), afterT3, false)),
-    ).toEqual([undefined, undefined]);
-    expect(
-      situations(applyPublishedVisibilityV1(failed, offWithT3(withFinal), afterFinal, true)),
-    ).toEqual(['failed-after-recovery', 'not-approved']);
     // Portal closed: no situation at all.
     expect(
       applyPublishedVisibilityV1(recovery, { ...value(), accessEnabled: false }, afterT3, false)

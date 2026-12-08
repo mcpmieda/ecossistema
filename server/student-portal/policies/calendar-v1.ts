@@ -339,12 +339,12 @@ export function applyPublishedVisibilityV1(
   const projection = selfResponseV1.parse(input);
   const value = settingsValueV1.parse(policy);
   // The Resultado anual agenda releases the result after the recoveries and the Council. Before
-  // it, the result as it stands before the recoveries shows with the 3º trimestre, unless the
-  // scope turned that off (calendar.finalWithT3).
+  // it, the result as it stands before the recoveries shows with the 3º trimestre only where a
+  // scope turned that on (calendar.finalWithT3; off unless set, owner 08/12/2026).
   const final = mayDiscloseFinalV1(value, now, officialSourceAuthorized);
   const early =
     !final &&
-    value.calendar.finalWithT3 !== false &&
+    value.calendar.finalWithT3 === true &&
     periodDisclosureV1(value, 'T3', now) === 'allowed';
   const shown = <T>(situation: T | undefined, earlyOf: (item: T) => T | undefined) => {
     if (situation === undefined || final) return situation;

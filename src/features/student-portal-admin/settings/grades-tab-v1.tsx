@@ -277,7 +277,7 @@ function FinalWithT3V1({
   disabled,
   review,
 }: Readonly<Omit<Parameters<typeof GradeShowV1>[0], 'gradeKey' | 'onDirtyChange'>>) {
-  const on = settings.value.calendar.finalWithT3 !== false;
+  const on = settings.value.calendar.finalWithT3 === true;
   const submit = (value: boolean) =>
     review({
       field: 'calendar',
