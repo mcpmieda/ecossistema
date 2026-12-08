@@ -120,10 +120,8 @@ describe('relational Council V3 contract', () => {
     expect(accepts({ ...open, extra: 1 })).toBe(false);
   });
 
-  it('closes the meeting with the class scope only', () => {
-    // Closed, the meeting opens again with the same command that opens it.
-    expect(accepts({ ...open, operation: 'close' })).toBe(true);
-    expect(accepts({ ...open, operation: 'close', studentId: 2 })).toBe(false);
+  it('has no command to close a meeting', () => {
+    expect(accepts({ ...open, operation: 'close' })).toBe(false);
   });
 
   it("records a student's votes, or a reason in their place, with the four fields of the class", () => {
@@ -179,7 +177,8 @@ describe('relational Council V3 contract', () => {
   it('answers a meeting not opened, open or closed, with nothing else about it', () => {
     for (const state of ['not-opened', 'open', 'closed'])
       expect(answers({ ...ready, workspace: { ...workspace, session: { state } } })).toBe(true);
-    for (const operation of ['open', 'close']) expect(answers({ ...ready, operation })).toBe(true);
+    expect(answers({ ...ready, operation: 'open' })).toBe(true);
+    expect(answers({ ...ready, operation: 'close' })).toBe(false);
     for (const session of [{ state: 'other' }, { state: 'open', extra: 1 }])
       expect(answers({ ...ready, workspace: { ...workspace, session } })).toBe(false);
   });

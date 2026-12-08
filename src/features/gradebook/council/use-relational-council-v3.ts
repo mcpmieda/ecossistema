@@ -37,7 +37,7 @@ export type CouncilClassViewV3 = Omit<CouncilClass, 'tally'> & {
 
 /** A write on the open class, without what every request carries. */
 type CouncilCommandV3 = RelationalCouncilRequestV3 extends infer R
-  ? R extends { operation: 'open' | 'close' | 'reset' | 'vote' | 'reason' }
+  ? R extends { operation: 'open' | 'reset' | 'vote' | 'reason' }
     ? Omit<R, 'contractVersion' | 'year' | 'classId'>
     : never
   : never;
@@ -485,7 +485,6 @@ export function useRelationalCouncilV3() {
     retry: () => (classId === null ? loadClasses() : loadWorkspace(classId)),
     selectClass,
     openSession: () => write({ operation: 'open' }),
-    closeSession: () => write({ operation: 'close' }),
     /** The class's Conselho from nothing, its meeting not started. */
     resetSession: () => write({ operation: 'reset' }),
     vote,

@@ -44,9 +44,9 @@ export const relationalCouncilRequestSchemaV3 = z.discriminatedUnion('operation'
   // Every class of the year, each with where it stands: one whole reading for each class.
   z.object({ contractVersion: z.literal(3), operation: z.literal('classes'), year }).strict(),
   classCommandV3('workspace'),
-  // The meeting of a class opens, and opens again once closed; closed, nothing is recorded.
+  // The meeting of a class opens (the Centro opens each class its vote shows, BN-DEC-066); nothing
+  // is recorded before it opens.
   classCommandV3('open'),
-  classCommandV3('close'),
   // The Conselho of the class from nothing: every vote, decision and reason of its students goes,
   // and its meeting with them, as if it had never started (BN-DEC-061).
   classCommandV3('reset'),
@@ -233,7 +233,7 @@ export const relationalCouncilResponseSchemaV3 = z.union([
     .object({
       contractVersion: z.literal(3),
       state: z.literal('ready'),
-      operation: z.enum(['workspace', 'open', 'close', 'reset', 'vote', 'reason']),
+      operation: z.enum(['workspace', 'open', 'reset', 'vote', 'reason']),
       workspace,
     })
     .strict(),

@@ -8,8 +8,8 @@ export const COUNCIL_LIVE_ALPHABET_V1 = 'ABCDEFGHJKMNPQRTUVWXYZ2346789';
 export const COUNCIL_LIVE_LIMITS_V1 = Object.freeze({
   /** People in one room, those who only follow included. */
   participants: 60,
-  /** A teacher's name as typed. */
-  name: 60,
+  /** A teacher's name as typed: short enough for every list and the room's name tags. */
+  name: 13,
   /** The student's photo, a small JPEG as a data URL. */
   photo: 60_000,
   components: 40,

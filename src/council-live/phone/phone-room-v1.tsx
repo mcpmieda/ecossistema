@@ -127,6 +127,23 @@ function TorsoV1({ slot }: { readonly slot: number }) {
   );
 }
 
+/** A person's drawn figure from the shoulders up, the same one the room draws for them: beside
+ * their name in a list, or as their picture on their phone. */
+export function PersonFaceV1({
+  look,
+  className,
+}: {
+  readonly look: number;
+  readonly className?: string;
+}) {
+  return (
+    <svg viewBox="-16 -14 32 34" className={className} aria-hidden="true">
+      <TorsoV1 slot={look} />
+      <HeadV1 slot={look} />
+    </svg>
+  );
+}
+
 function ChairV1({ empty }: { readonly empty?: boolean }) {
   return (
     <g className={empty ? 'ph-room__chair ph-room__chair--empty' : 'ph-room__chair'}>

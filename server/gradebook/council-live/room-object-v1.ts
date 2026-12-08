@@ -33,6 +33,10 @@ export class CouncilRoomV1 extends DurableObject<unknown> {
     return this.host.fetch(request);
   }
 
+  override webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    return this.host.message(socket, message);
+  }
+
   override webSocketClose(): Promise<void> {
     return this.host.closed();
   }

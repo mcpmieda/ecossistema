@@ -56,6 +56,15 @@ export type RoomContextV1 = {
   /** A new socket opened as `attachment`; null where sockets are not served (the preview). */
   accept(attachment: AttachmentV1): { response: Response; socket: WebSocket } | null;
 };
+/** A phone's vote over its socket, answered on it by the same id: no request through the Centro's
+ * Functions, so the vote reaches the room sooner. */
+const socketVoteV1 = z
+  .object({
+    type: z.literal('vote'),
+    id: z.number().int().min(0).max(1_000_000_000),
+    vote: councilLiveVoteSchemaV1,
+  })
+  .strict();
 /** A phone without a socket counts as present this long after its last request. */
 const HEARD_V1 = 20_000;
 /** After the end, the room's storage is cleared this long later. */
@@ -268,6 +277,42 @@ export class CouncilRoomHostV1 {
     // Who is present changed: the coordinator sees it.
     if (seat) this.broadcast(room, 'coordinator');
     return opened.response;
+  }
+
+  /** A message on a phone's socket: its vote, answered on the same socket. */
+  async message(socket: WebSocket, data: string | ArrayBuffer): Promise<void> {
+    if (typeof data !== 'string' || data.length > 1024) return;
+    const attached = attachmentV1.safeParse(socket.deserializeAttachment());
+    if (!attached.success || attached.data.role !== 'seat') return;
+    let input: unknown = null;
+    try {
+      input = JSON.parse(data);
+    } catch {
+      return;
+    }
+    const parsed = socketVoteV1.safeParse(input);
+    if (!parsed.success) return;
+    const { id, vote } = parsed.data;
+    const answer = (state: string, seat?: unknown) => {
+      try {
+        socket.send(JSON.stringify({ type: 'voted', id, state, seat }));
+      } catch {
+        // The socket closed meanwhile: the phone sends the vote again by request.
+      }
+    };
+    await this.ensureLoaded();
+    const room = this.room;
+    if (!room) return answer('not-found');
+    const seatId = attached.data.seat;
+    const seat = room.seats.find((item) => item.id === seatId);
+    if (!seat) return answer('not-authorized');
+    this.heard.set(seat.id, Date.now());
+    if (room.phase === 'ended') return answer('ended');
+    const change = voteV1(room, seat.id, vote);
+    if (typeof change === 'string') return answer(change);
+    const next = await this.save(change);
+    // The phone that votes has the student's extras already.
+    answer('ready', withoutExtrasV1(seatViewV1(next, seat)));
   }
 
   /** A socket closed: who is present changed (the room is read again after a hibernation). */

@@ -31,10 +31,11 @@ type Row = Record<string, unknown>;
 type Database = GradebookPostgresWritePortV1 & {
   transaction<T>(operation: (database: GradebookPostgresTransactionV1) => Promise<T>): Promise<T>;
 };
-type SessionRequestV3 = Extract<RelationalCouncilRequestV3, { operation: 'open' | 'close' }>;
+type SessionRequestV3 = Extract<RelationalCouncilRequestV3, { operation: 'open' }>;
 type StudentRequestV3 = Extract<RelationalCouncilRequestV3, { operation: 'vote' | 'reason' }>;
 const REASON_CODE_V3 = { absence: 3, 'no-show': 4, repeat: 5 } as const;
 const SESSION_OPEN_V3 = 1;
+/** Written only by the meeting's former closing; a class left so opens again. */
 const SESSION_CLOSED_V3 = 2;
 const ALL_STATUSES = [null, 1, 2, 3, 4, 5, 7] as const;
 
@@ -284,10 +285,9 @@ async function ready(
     : { contractVersion: 3, state: 'ready', operation: request.operation, workspace };
 }
 
-/** Opening or closing the meeting of a class. Closed, nothing is recorded until it opens again,
- * which it may at any time. Asking for the state it is in answers with it. A meeting never opened
- * cannot be closed. The class is read first, so a class that cannot be read is never left changed
- * behind a failure. */
+/** Opening the meeting of a class: the Centro opens each class its vote shows (BN-DEC-066), a
+ * class left closed included. Asking for the state it is in answers with it. The class is read
+ * first, so a class that cannot be read is never left changed behind a failure. */
 async function setSessionV3(
   db: GradebookPostgresTransactionV1,
   request: SessionRequestV3,
@@ -301,16 +301,14 @@ async function setSessionV3(
     [request.year, request.classId],
   );
   if (!classRow) return fail('not-found');
-  if (request.operation === 'close' && classRow.estado === null) return fail('invalid-request');
   const workspace = await readWorkspace(db, request.year, request.classId);
   if (typeof workspace === 'string') return fail(workspace);
-  const target = request.operation === 'open' ? SESSION_OPEN_V3 : SESSION_CLOSED_V3;
   const changed = await db.executeNative(
     `INSERT INTO gradebook.conselho_sessao (ano,turma_id,estado,atualizado_por) VALUES ($1, $2, $3, $4)
     ON CONFLICT (ano,turma_id) DO UPDATE SET estado=EXCLUDED.estado,
     atualizado_por=EXCLUDED.atualizado_por,atualizado_em=transaction_timestamp()
     WHERE conselho_sessao.estado <> EXCLUDED.estado RETURNING turma_id`,
-    [request.year, request.classId, target, actorId],
+    [request.year, request.classId, SESSION_OPEN_V3, actorId],
   );
   // The year reset must know of the write; nothing the Portal publishes changed.
   if (changed.rows.length) await recordResetWriteV1(db, request.year, 'council');
@@ -318,10 +316,7 @@ async function setSessionV3(
     contractVersion: 3,
     state: 'ready',
     operation: request.operation,
-    workspace: {
-      ...workspace,
-      session: { state: request.operation === 'open' ? 'open' : 'closed' },
-    },
+    workspace: { ...workspace, session: { state: 'open' } },
   };
 }
 
@@ -465,7 +460,7 @@ export function createRelationalCouncilV3(database: GradebookPostgresWritePortV1
             await db.executeNative('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', []);
             await lockResetWriterV1(db, request.year);
             if (request.operation === 'reset') return resetClassV3(db, request);
-            return request.operation === 'open' || request.operation === 'close'
+            return request.operation === 'open'
               ? setSessionV3(db, request, actorId)
               : recordStudentV3(db, request, actorId);
           }
