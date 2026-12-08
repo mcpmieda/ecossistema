@@ -1001,3 +1001,45 @@ Ficam na árvore os documentos canônicos listados no README do Banco, os runboo
 - Sem migration: a escolha fica na sala, que some 1 h depois de encerrada.
 - Uma aba do Conselho aberta antes desta publicação precisa ser recarregada.
 
+
+## BN-DEC-066 - Conselho ao vivo: uma votação para todas as turmas e o resultado mostrado pela coordenação
+
+**Data:** 2026-12-08. **Origem:** pedidos do responsável na conversa de 08/12/2026 (manhã).
+
+**Substitui**: na BN-DEC-062 (revisão de 07/12), a reunião aberta e fechada por turma e o resultado
+nos celulares quando todos votam ou pelo botão "Mostrar resultado nos celulares"; na BN-DEC-065, a
+tela do QR fora da tela cheia; na BN-DEC-064, o botão "Entrar em outra reunião" do fim. O resto
+continua.
+
+**Decisão.**
+- **Uma votação só:** **Iniciar votação** (no lugar de "Votação pelo celular") abre a sala já em tela
+  cheia com o QR. Ela vale para todas as turmas: cada turma mostrada abre sozinha no Conselho,
+  também depois de Zerar. Abrir, Fechar e Reabrir reunião saem, com a operação `close`. Sair da tela
+  cheia não encerra; o botão de sair da tela cheia existe sempre que ela está ativa.
+- **Resultado:** só pelo botão **Mostrar resultado**, sob o cartão, que pisca quando todos votaram.
+  Antes, o cartão fica branco no Centro e nos celulares e ninguém vê a contagem (a coordenação vê só
+  os próprios votos à mão). O resultado aparece ao mesmo tempo em todas as telas e só então é gravado
+  no Conselho. Depois dele a votação do aluno fica fechada; só Limpar votação ou Zerar turma reabrem.
+  O desempate do diretor continua, depois do resultado.
+- **Pilha:** os decididos vão para o fundo com a borda colorida; trocar de turma troca a pilha
+  inteira (sai à esquerda, entra à direita), no Centro e no celular.
+- **Painel:** sem código da sala; pessoas num balão; Encerrar votação em destaque; Zerar turma só com
+  algo a zerar; a troca de turma muda só os dados.
+- **Celular:** nome de até 13 caracteres; cada pessoa tem um bonequinho fixo, também no topo do
+  celular e na lista de quem votou no Centro; resultado fecha os botões; fim com o relatório por
+  turma e foto.
+- **Detalhes:** nota do cartão abre os trimestres e as avaliações (Centro); foto ampliada (Centro e
+  celular); cada avaliação vermelha ou verde pelo mínimo do ano (a regra do Desempenho).
+- **Velocidade:** o Centro lê de antemão a Ficha e os trimestres da turma em tela; o celular vota pelo
+  próprio WebSocket. Nada de outro aluno vai à sala.
+
+**Contratos alterados:** `council-live-v1`: `look` em `participants[]`, `seat.me` e `seat.people[]`;
+`low` opcional em cada avaliação; `tally.revealed` passa a significar só o resultado mostrado; nome
+digitado até 13 caracteres. `relational-council-v3`: sai a operação `close` (o estado `closed` antigo
+ainda é lido e abre de novo). Mensagem `vote`/`voted` no WebSocket do celular.
+
+**Consequências.**
+- Sem migration. Uma aba do Conselho aberta antes desta publicação precisa ser recarregada.
+- Causa do aviso "Operação não concluída" de 08/12: ao Zerar, a contagem vazia da própria sala era
+  gravada numa turma recém-zerada, recusada e repetida por meia hora. Agora nada se grava antes do
+  resultado, uma recusa não se repete e a turma abre de novo sozinha.

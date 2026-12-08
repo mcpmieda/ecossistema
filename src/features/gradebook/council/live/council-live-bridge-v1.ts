@@ -177,7 +177,7 @@ export function useLiveCouncilBridgeV1({
     const due = [...pending.current];
     pending.current.clear();
     for (const [key, entry] of due) {
-      if (opening(entry.at)) {
+        if (opening(entry.at)) {
         pending.current.set(key, entry);
         continue;
       }
@@ -209,13 +209,14 @@ export function useLiveCouncilBridgeV1({
     }
   }
   // Whatever waits is recorded when the page goes, and nothing is tried again after it.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // Mounted again (React's development check mounts twice): recording goes on.
+    left.current = false;
+    return () => {
       left.current = true;
       flush();
-    },
-    [],
-  );
+    };
+  }, []);
 
   // A result shown in the room is recorded; one the Conselho already has is not. Nothing is
   // recorded before the result is shown (a phone's vote, a clearing). The pile keeps each result's

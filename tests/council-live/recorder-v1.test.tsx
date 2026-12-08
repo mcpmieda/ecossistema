@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StrictMode } from 'react';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
@@ -72,7 +73,7 @@ const liveOf = (room: CouncilLiveRoomV1, send = vi.fn<SendV1>(async () => room))
 
 let onVote: ReturnType<typeof vi.fn<(...args: unknown[]) => Promise<RecordedV1>>>;
 let onOpen: ReturnType<typeof vi.fn<(...args: unknown[]) => Promise<boolean>>>;
-function mount(props: Props) {
+function mount(props: Props, strict = false) {
   return renderHook(
     ({ live, workspace }: Props) =>
       useLiveCouncilBridgeV1({
@@ -86,7 +87,7 @@ function mount(props: Props) {
         onVote,
         onOpen,
       }),
-    { initialProps: props },
+    { initialProps: props, ...(strict ? { wrapper: StrictMode } : {}) },
   );
 }
 const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
@@ -260,4 +261,12 @@ it("sends the coordinator's taps to the room as a change, and records nothing of
   hook.rerender({ live: after, workspace: workspaceOf('open') });
   act(() => hook.result.current.hand(7, 2, 0));
   expect(after.send).not.toHaveBeenCalled();
+});
+
+it('records a result shown also after React mounts the page twice (its development check)', async () => {
+  const workspace = workspaceOf('open');
+  const hook = mount({ live: liveOf(roomOf(1, { approve: 1, voted: 1 })), workspace }, true);
+  hook.rerender({ live: liveOf(shown(2, 2, 1)), workspace });
+  await wait(1_000);
+  expect(onVote).toHaveBeenCalledWith(7, 2, 1, AT);
 });
