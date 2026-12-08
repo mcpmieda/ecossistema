@@ -23,15 +23,25 @@
 .records-classes {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.3rem;
+  gap: 0.15rem;
   min-width: 0;
   padding: 0.55rem;
 }
+/* The classes as the Desempenho's panel draws them: round, with no frame, the chosen one in the
+   accent's tint. */
 .records-classes > .records-chip {
   justify-content: center;
   min-width: 0;
+  min-height: 1.85rem;
   padding: 0 0.4rem;
-  font-weight: 600;
+  border-color: transparent;
+  font-size: 0.8rem;
+}
+.records-classes > .records-chip[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
 }
 /* A long class name is cut short; the whole of it is in the button's title. */
 .records-classes > .records-chip > span {
@@ -132,10 +142,9 @@
 /* The sheet takes the room; everything else stays beside it, on the right. */
 .records-body {
   display: grid;
-  /* The card at the right edge, as in the Conselho: it takes what the sheet (42rem and its pile's
-     room) leaves, up to its own largest size; past that, the sheet stays in the middle of its
-     column. */
-  grid-template-columns: minmax(0, 1fr) clamp(20rem, calc(100% - 46.5rem), 28rem);
+  /* The card at the right edge, as wide as the Conselho's and the Desempenho's (17rem, 18rem on
+     a wide page): the sheet stays in the middle of its column. */
+  grid-template-columns: minmax(0, 1fr) 17rem;
   gap: 1rem;
   align-items: start;
   min-width: 0;
@@ -441,10 +450,20 @@
   text-align: center;
   color: var(--muted);
 }
-/* One column: the card goes over the sheet. */
+@container records (width >= 80rem) {
+  .records-body {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+  }
+}
+/* The card at the right, as narrow as the Conselho's: the classes in four columns, and each
+   situation and each print button on a line of its own, whole. */
 @container side (width < 22rem) {
   .records-classes {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .records-situations,
+  .records-bar__print {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @container records (width < 48rem) {

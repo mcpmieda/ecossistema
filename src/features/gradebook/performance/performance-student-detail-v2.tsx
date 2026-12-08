@@ -17,11 +17,14 @@ export function PerformanceStudentDetailV2({
   focusPeriod,
   openComponent,
   yearResult = null,
+  onYear,
 }: {
   readonly detail: Detail;
   /** The student's result of the year, for the breakdown of one component (the whole student's
    * detail has it in its own row). */
   readonly yearResult?: string | null;
+  /** The whole year of the student, from the breakdown of one component. */
+  readonly onYear?: () => void;
   readonly focusPeriod: PerformancePeriodV2;
   /** `term` asks the breakdown to open on that trimester instead of the period in view. */
   readonly openComponent: (studentId: number, offerId: number, term?: 1 | 2 | 3) => void;
@@ -41,6 +44,7 @@ export function PerformanceStudentDetailV2({
       ? detail.terms.filter((term) => term.hasGrades === true)
       : [];
   const operation = detail.operation;
+  const cell = operation === 'cell-detail';
   const offerId = detail.operation === 'cell-detail' ? detail.offer.id : null;
   useEffect(() => {
     if (operation !== 'cell-detail' || focusPeriod === 'annual') return;
@@ -72,11 +76,13 @@ export function PerformanceStudentDetailV2({
   return (
     <>
       <Drawer.Header className="border-b border-separator pb-5 pr-10">
-        <div className="flex min-w-0 items-center gap-4">
+        {/* In a component's breakdown the photo is as tall as the lines beside it, from the name
+            to the component and its teacher. */}
+        <div className={`flex min-w-0 gap-4 ${cell ? 'items-start' : 'items-center'}`}>
           <LinkedStudentPhotoAvatarV1
             decorative
             size="lg"
-            className="pa-student-avatar size-16 shrink-0"
+            className={`pa-student-avatar shrink-0 ${cell ? 'performance-detail-photo' : 'size-16'}`}
             fallbackTone={student.id % 6}
             subject={{
               source: 'gradebook',
@@ -84,10 +90,17 @@ export function PerformanceStudentDetailV2({
               studentIds: [student.id],
             }}
           />
-          <div className="min-w-0">
-            <Drawer.Heading className="break-words text-2xl font-bold tracking-tight">
-              {student.name}
-            </Drawer.Heading>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <Drawer.Heading className="break-words text-2xl font-bold tracking-tight">
+                {student.name}
+              </Drawer.Heading>
+              {cell && onYear ? (
+                <Button size="sm" variant="secondary" className="shrink-0" onPress={onYear}>
+                  Ver ano completo
+                </Button>
+              ) : null}
+            </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-semibold">
               {detail.classGroup.name ?? detail.classGroup.label}
               <YearResultChipV2
@@ -97,6 +110,9 @@ export function PerformanceStudentDetailV2({
                     : yearResult
                 }
               />
+              {student.status === null ? null : (
+                <span className="text-sm font-normal text-muted">{student.statusLabel}</span>
+              )}
             </p>
             {detail.operation === 'cell-detail' ? (
               <p className="mt-1 text-sm">
@@ -111,10 +127,6 @@ export function PerformanceStudentDetailV2({
       <Drawer.Body ref={drawerBody} className="flex min-w-0 flex-col gap-5 pt-5">
         {detail.operation === 'student-detail' ? (
           <>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-              <span>Nº {student.number}</span>
-              {student.status !== null ? <span>{student.statusLabel}</span> : null}
-            </div>
             {visibleTerms.length ? (
               <Table className="performance-detail-table">
                 <Table.ScrollContainer>

@@ -250,8 +250,9 @@ function useScrolledAwayV2(element: HTMLElement | null, enabled: boolean): numbe
 }
 
 /** Room for the control panel at the right of the page: the section at least this wide, so a
- * class' whole year of grades still fits beside it without sliding sideways. */
-const CONTROL_PANEL_FROM_REM_V2 = 79;
+ * class' whole year of grades still fits beside it without sliding sideways (and the panel is as
+ * wide as the Conselho's column from there). */
+const CONTROL_PANEL_FROM_REM_V2 = 80;
 /** Whether the section is wide enough for the control panel; measured before the first paint, so
  * the page does not draw the other layout first. */
 function useControlPanelV2(section: HTMLElement | null): boolean {
@@ -564,6 +565,11 @@ function useDetailStepsV2(detail: {
     close();
     from?.();
   };
+  // The student's whole year from a component: back to it when it is the step before.
+  const openYear = (studentId: number) => {
+    if (previous?.offerId === undefined && previous?.studentId === studentId) goBack();
+    else open(studentId);
+  };
   return {
     openingId,
     focusTerm,
@@ -571,6 +577,7 @@ function useDetailStepsV2(detail: {
     openFromAnalytics,
     close,
     goBack,
+    openYear,
     backLabel: backLabelV2(previous, origin !== null),
     /** Steps open inside the panel; each one is an entry the phone's back takes away. */
     depth: history.length,
@@ -702,8 +709,17 @@ export function RelationalPerformancePageV2({
     (statuses: PerformanceStatusV2[]) => void select({ statuses }),
     [select],
   );
-  const { openingId, focusTerm, open, openFromAnalytics, close, goBack, backLabel, depth } =
-    useDetailStepsV2({ isOpen: state.detailOpen, open: state.open, close: closeDetail });
+  const {
+    openingId,
+    focusTerm,
+    open,
+    openFromAnalytics,
+    close,
+    goBack,
+    openYear,
+    backLabel,
+    depth,
+  } = useDetailStepsV2({ isOpen: state.detailOpen, open: state.open, close: closeDetail });
   const lensLabel: Record<PerformanceLensV3, string> = {
     result: 'Resultado',
     quantitative: 'Quantitativo',
@@ -1000,6 +1016,9 @@ export function RelationalPerformancePageV2({
                 focusPeriod={focusTerm ?? state.filters.period}
                 openComponent={open}
                 yearResult={yearResultOfV2(state.matrix, detail)}
+                onYear={
+                  detail.operation === 'cell-detail' ? () => openYear(detail.student.id) : undefined
+                }
               />
             ) : (
               <DetailPlaceholderV2
