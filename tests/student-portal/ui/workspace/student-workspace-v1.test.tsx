@@ -492,7 +492,11 @@ describe('student portal grade workspace', () => {
     second!.annualSituation = 'recovery-pending';
     const { unmount } = render(<StudentPortalWorkspaceV1 data={data} />);
     expect(screen.getByText('Situação 2026')).toBeTruthy();
-    expect(screen.getByText(`Recuperação em ${first!.label}, ${second!.label}`)).toBeTruthy();
+    expect(
+      screen.getByText(
+        `O aluno fará prova de recuperação final em ${first!.label} e ${second!.label}`,
+      ),
+    ).toBeTruthy();
     expect(screen.getByText('Em recuperação final')).toBeTruthy();
     expect(screen.getAllByText('Em recuperação').length).toBeGreaterThanOrEqual(2);
     unmount();
