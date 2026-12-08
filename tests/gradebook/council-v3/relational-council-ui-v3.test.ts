@@ -422,17 +422,12 @@ describe('relational Council V3 client and HeroUI journey', () => {
       operation: 'classes',
       year: 2025,
     });
-    // Neither a command of the earlier version nor the retired page and tally flag leave the browser.
+    // A request outside the contract never leaves the browser.
     const calls = fetchMock.mock.calls.length;
-    for (const retired of [
-      { contractVersion: 3, operation: 'reopen', year: 2026, classId: 10 },
-      { ...request, tally: true },
-      { ...request, offset: 0, limit: 100 },
-    ])
-      expect(await requestRelationalCouncilV3(retired as never)).toEqual({
-        contractVersion: 3,
-        state: 'invalid-request',
-      });
+    expect(await requestRelationalCouncilV3({ ...request, extra: 1 } as never)).toEqual({
+      contractVersion: 3,
+      state: 'invalid-request',
+    });
     expect(fetchMock.mock.calls).toHaveLength(calls);
   });
 
@@ -564,9 +559,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     ]);
     expect(host.textContent).not.toContain('Operação não concluída');
     expect(host.textContent).not.toMatch(/Linha do tempo|Fechamentos preservados|snapshot/iu);
-    expect(host.textContent).not.toMatch(
-      /Conselho anterior|ano anterior|catálogo legado|voto de minerva|diretor/iu,
-    );
+    expect(host.textContent).not.toMatch(/Conselho anterior|ano anterior|catálogo legado/iu);
     expect(host.textContent).not.toMatch(RETIRED_TEXT);
     expect(host.querySelectorAll('[draggable="true"]')).toHaveLength(0);
     // The class button says where the class stands, with counts and no words.

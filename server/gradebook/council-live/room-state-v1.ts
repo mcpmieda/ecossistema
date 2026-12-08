@@ -20,6 +20,8 @@ export type SeatV1 = {
   readonly secret: string;
   readonly name: string;
   readonly role: CouncilLiveRoleV1;
+  /** The coordinator's choice of whether it votes; without it, the profile says. */
+  readonly votes?: boolean;
 };
 type VotesV1 = { readonly approve: number; readonly reject: number };
 /** Everything on one student: seat id → choice, the director's tie-break (and whose) and what
@@ -49,6 +51,9 @@ export type RoomV1 = {
   readonly kept: Readonly<Record<string, BallotV1>>;
   /** Seats that left (role:name → id): the same person joining again takes back their votes. */
   readonly departed: Readonly<Record<string, string>>;
+  /** The coordinator's choice of whether they vote, for people who left (role:name → votes): the
+   * same person joining again gets it back. */
+  readonly chosen?: Readonly<Record<string, boolean>>;
   readonly revision: number;
 };
 const NO_VOTES_V1: VotesV1 = { approve: 0, reject: 0 };
@@ -82,7 +87,8 @@ export function createRoomV1(
 const keyV1 = (classId: number, studentId: number) => `${classId}:${studentId}`;
 const personV1 = (seat: { readonly name: string; readonly role: CouncilLiveRoleV1 }) =>
   `${seat.role}:${seat.name.toLocaleLowerCase('pt-BR')}`;
-const votersV1 = (room: RoomV1) => room.seats.filter((seat) => seat.role !== 'observer');
+const votesV1 = (seat: SeatV1) => seat.votes ?? seat.role !== 'observer';
+const votersV1 = (room: RoomV1) => room.seats.filter(votesV1);
 const onCardV1 = (room: RoomV1, classId: number, studentId: number) =>
   room.card?.classId === classId && room.card.studentId === studentId;
 
@@ -132,10 +138,17 @@ export function joinRoomV1(
   if (room.phase === 'ended') return 'ended';
   if (room.seats.length >= COUNCIL_LIVE_LIMITS_V1.participants) return 'full';
   const name = person.name.replace(/\s+/gu, ' ');
-  const { [personV1({ name, role: person.role })]: back, ...departed } = room.departed;
+  const key = personV1({ name, role: person.role });
+  const { [key]: back, ...departed } = room.departed;
+  const { [key]: votes, ...chosen } = room.chosen ?? {};
   const id = back && !room.seats.some((seat) => seat.id === back) ? back : ids.id;
   const seat: SeatV1 = { id, secret: ids.secret, name, role: person.role };
-  return { ...room, seats: [...room.seats, seat], departed };
+  return {
+    ...room,
+    seats: [...room.seats, votes === undefined ? seat : { ...seat, votes }],
+    departed,
+    chosen,
+  };
 }
 
 /** Moves a seat's choice to another (`to`), or drops it (`to` null), with its tie-break. */
@@ -151,13 +164,18 @@ function handOverV1(votes: BallotV1, from: string, to: string | null): BallotV1 
 /**
  * A seat leaves (on its own, or taken out). Its vote and tie-break on the student shown go with it
  * (someone who should not be there), and the ones it gave before stay. When the same person is in
- * the room again (another phone), everything it gave passes to that seat; otherwise the seat is
- * remembered, so the same person joining later takes it back. A seat already gone is no failure.
+ * the room again (another phone), everything it gave passes to that seat, with the coordinator's
+ * choice of whether it votes; otherwise the seat and that choice are remembered, so the same
+ * person joining later takes them back. A seat already gone is no failure.
  */
 export function removeSeatV1(room: RoomV1, id: string): RoomV1 {
   const seat = room.seats.find((item) => item.id === id);
   if (!seat) return room;
-  const twin = room.seats.find((item) => item.id !== id && personV1(item) === personV1(seat));
+  const found = room.seats.find((item) => item.id !== id && personV1(item) === personV1(seat));
+  const twin =
+    found && found.votes === undefined && seat.votes !== undefined
+      ? { ...found, votes: seat.votes }
+      : found;
   const kept = twin
     ? Object.fromEntries(
         Object.entries(room.kept).map(([key, votes]) => [key, handOverV1(votes, id, twin.id)]),
@@ -167,12 +185,36 @@ export function removeSeatV1(room: RoomV1, id: string): RoomV1 {
   const departed = twin
     ? room.departed
     : Object.fromEntries([...Object.entries(room.departed).slice(-199), [personV1(seat), id]]);
+  const chosen =
+    twin || seat.votes === undefined
+      ? room.chosen
+      : Object.fromEntries([
+          ...Object.entries(room.chosen ?? {}).slice(-199),
+          [personV1(seat), seat.votes],
+        ]);
   return {
     ...room,
-    seats: room.seats.filter((item) => item.id !== id),
-    votes: handOverV1(room.votes, id, twin?.id ?? null),
+    seats: room.seats.flatMap((item) => {
+      if (item.id === id) return [];
+      return item.id === twin?.id ? [twin] : [item];
+    }),
+    // The vote on the student shown passes only to a seat that votes.
+    votes: handOverV1(room.votes, id, twin && votesV1(twin) ? twin.id : null),
     kept,
     departed,
+    chosen,
+  };
+}
+
+/** The coordinator says whether a seat votes, whatever profile it chose. One that stops voting
+ * loses its vote and tie-break on the student shown; the ones it gave before stay. */
+export function voterV1(room: RoomV1, id: string, votes: boolean): RoomV1 {
+  const seat = room.seats.find((item) => item.id === id);
+  if (!seat || votesV1(seat) === votes) return room;
+  return {
+    ...room,
+    seats: room.seats.map((item) => (item.id === id ? { ...item, votes } : item)),
+    votes: votes ? room.votes : handOverV1(room.votes, id, null),
   };
 }
 
@@ -284,11 +326,7 @@ export function voteV1(
 ): ChangeV1 {
   const seat = room.seats.find((item) => item.id === id);
   if (!seat) return 'not-found';
-  if (
-    room.ballot !== 'open' ||
-    !onCardV1(room, vote.classId, vote.studentId) ||
-    seat.role === 'observer'
-  )
+  if (room.ballot !== 'open' || !onCardV1(room, vote.classId, vote.studentId) || !votesV1(seat))
     return 'invalid-request';
   if (!vote.tiebreak)
     return {
@@ -316,6 +354,7 @@ export function endV1(room: RoomV1): RoomV1 {
     revealed: false,
     kept: {},
     departed: {},
+    chosen: {},
   };
 }
 
@@ -342,11 +381,13 @@ export function roomViewV1(room: RoomV1, online: ReadonlySet<string>): CouncilLi
     code: room.code,
     revision: room.revision,
     phase: room.phase,
+    year: room.year ?? null,
     participants: room.seats.map((seat) => ({
       id: seat.id,
       name: seat.name,
       role: seat.role,
       online: online.has(seat.id),
+      votes: votesV1(seat),
       voted: room.votes.choices[seat.id] !== undefined,
     })),
     card: room.card && withoutExtrasV1({ card: room.card }).card,
@@ -369,16 +410,16 @@ export function seatViewV1(room: RoomV1, seat: SeatV1): CouncilLiveSeatV1 {
   const inside = room.phase === 'running';
   const counts = countsV1(room);
   const shown = inside && counts.revealed;
-  const director = room.seats.some((item) => item.role === 'director');
+  const director = room.seats.some((item) => item.role === 'director' && votesV1(item));
   let tiebreak: CouncilLiveSeatV1['tiebreak'] = null;
   if (shown && counts.even) tiebreak = counts.tiebreak;
   if (shown && counts.even && !tiebreak && director)
-    tiebreak = seat.role === 'director' ? 'ask' : 'wait';
+    tiebreak = seat.role === 'director' && votesV1(seat) ? 'ask' : 'wait';
   return {
     code: room.code,
     revision: room.revision,
     phase: room.phase,
-    me: { name: seat.name, role: seat.role },
+    me: { name: seat.name, role: seat.role, votes: votesV1(seat) },
     card: inside ? room.card : null,
     ballot: inside ? room.ballot : 'idle',
     mine: inside ? (room.votes.choices[seat.id] ?? null) : null,

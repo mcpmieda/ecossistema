@@ -9,6 +9,7 @@ const roomOf = (approve: number, reject: number, revision: number): CouncilLiveR
   code: 'ABC234',
   revision,
   phase: 'running',
+  year: 2025,
   participants: [],
   card: {
     studentId: 7,

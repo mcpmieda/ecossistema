@@ -11,8 +11,8 @@ export { COUNCIL_LIVE_ALPHABET_V1, COUNCIL_LIVE_LIMITS_V1 } from './council-live
 /*
  * The Conselho ao vivo (BN-DEC-062): a room for one sitting of the Conselho. The coordinator
  * (signed in to the Centro) shows a code; teachers join from their phones without an account,
- * say who they are (teacher, director or only following), follow the student on the
- * coordinator's screen and vote. A vote stays in the room; its counts go to the Conselho's own
+ * say who they are (a profile that votes, or only following; the coordinator may change who
+ * votes), follow the student on the coordinator's screen and vote. A vote stays in the room; its counts go to the Conselho's own
  * `vote` (relational-council-v3) as they change. Nothing of a teacher is kept after the room
  * ends.
  */
@@ -29,7 +29,7 @@ const label = (max: number) =>
 const id = z.number().int().min(1).max(2_147_483_647);
 const voteCount = z.number().int().min(0).max(99);
 const participantId = z.string().regex(/^[A-Za-z0-9_-]{16}$/u);
-export const councilLiveNameV1 = z.string().trim().refine(isCouncilLiveNameV1);
+const councilLiveNameV1 = z.string().trim().refine(isCouncilLiveNameV1);
 const meetingYear = z.number().int().min(2000).max(2100);
 /** What the other phones see of a person's name: the first word only. */
 const COUNCIL_LIVE_FIRST_NAME_V1 = 16;
@@ -128,6 +128,8 @@ const participant = z
     name: label(COUNCIL_LIVE_LIMITS_V1.name),
     role: councilLiveRoleV1,
     online: z.boolean(),
+    /** Votes: as the profile chosen on the phone says, unless the coordinator changed it. */
+    votes: z.boolean(),
     /** Has voted on the student shown (never what). */
     voted: z.boolean(),
   })
@@ -153,6 +155,8 @@ export const councilLiveRoomSchemaV1 = z
     /** Grows with each change: a view older than the one on screen is dropped. */
     revision,
     phase,
+    /** The year the coordinator opened the meeting in, for the room drawn on the full screen. */
+    year: meetingYear.nullable(),
     participants: z.array(participant).max(COUNCIL_LIVE_LIMITS_V1.participants),
     card: councilLiveCardSchemaV1.nullable(),
     ballot,
@@ -172,6 +176,8 @@ export const councilLiveSeatSchemaV1 = z
       .object({
         name: label(COUNCIL_LIVE_LIMITS_V1.name),
         role: councilLiveRoleV1,
+        /** This phone votes (the profile, or the coordinator's choice). */
+        votes: z.boolean(),
       })
       .strict(),
     card: councilLiveCardSchemaV1.nullable(),
@@ -252,6 +258,15 @@ export const councilLiveCommandSchemaV1 = z.discriminatedUnion('operation', [
     })
     .strict(),
   z.object({ operation: z.literal('remove'), code: councilLiveCodeV1, participantId }).strict(),
+  /** The coordinator says who votes, over the profile chosen on the phone. */
+  z
+    .object({
+      operation: z.literal('voter'),
+      code: councilLiveCodeV1,
+      participantId,
+      votes: z.boolean(),
+    })
+    .strict(),
   z.object({ operation: z.literal('end'), code: councilLiveCodeV1 }).strict(),
 ]);
 export type CouncilLiveCommandV1 = z.infer<typeof councilLiveCommandSchemaV1>;

@@ -19,7 +19,7 @@ import {
 import { createRelationalCouncilV3 } from '../application/council/relational-council-v3';
 import type { GradebookPostgresWritePortV1 } from '../persistence/postgres/postgres-database-v1';
 
-export const GRADEBOOK_COUNCIL_WORKSPACE_ROUTE_V1 = '/api/gradebook/council-workspace';
+const GRADEBOOK_COUNCIL_WORKSPACE_ROUTE_V1 = '/api/gradebook/council-workspace';
 
 function accessDenied(status: 401 | 403): Response {
   return noStoreResponseV1(null, status);

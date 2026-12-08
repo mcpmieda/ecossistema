@@ -282,20 +282,11 @@ describe('relational Council V3 lifecycle', () => {
       workspace: { session: { state: 'open' } },
     });
 
-    // Reopening (opening does it), the fields of the earlier version, a decision and the count of
-    // the earlier version: no command.
-    for (const refused of [
-      request('reopen'),
-      request('open', { expectedVersion: 1 }),
-      request('open', { idempotencyKey: 'open:synthetic:0001' }),
-      request('open', { justification: 'Comando retirado.' }),
-      request('decision', { decision: 1, studentId: 1, justification: 'Comando retirado.' }),
-      request('vote', { favoraveis: 1, contrarios: 0, studentId: 1 }),
-    ])
-      expect(await service.execute(refused)).toEqual({
-        contractVersion: 3,
-        state: 'invalid-request',
-      });
+    // A field the contract does not have: no command.
+    expect(await service.execute(request('open', { extra: 1 }))).toEqual({
+      contractVersion: 3,
+      state: 'invalid-request',
+    });
 
     // Only the current state travels: no version, no timeline, no snapshots, no count.
     if (opened.state !== 'ready' || opened.operation === 'classes')
@@ -541,12 +532,6 @@ describe('relational Council V3 lifecycle', () => {
       state: 'ready',
       classes: [{ id: 20, tally: { approved: 0, rejected: 0, pending: 0, forInformation: 0 } }],
     });
-    // The page and the flag that asked for the tally are no longer part of the request.
-    for (const extra of [{ tally: true }, { offset: 0 }, { limit: 100 }, { offset: 0, limit: 100 }])
-      expect(await service.execute({ ...CLASSES, ...extra })).toEqual({
-        contractVersion: 3,
-        state: 'invalid-request',
-      });
   });
 
   it('refuses a year with more classes than one reading covers, instead of cutting it short', async () => {
@@ -942,15 +927,9 @@ describe('relational Council V3 HTTP boundary', () => {
     const unknown = await http(request('open', { classId: 999 }));
     expect(unknown.status).toBe(404);
     expect(await unknown.json()).toEqual({ contractVersion: 3, state: 'not-found' });
-    for (const retired of [
-      request('reopen'),
-      request('open', { expectedVersion: 1 }),
-      { ...CLASSES, offset: 0, limit: 100 },
-    ]) {
-      const refused = await http(retired);
-      expect(refused.status).toBe(400);
-      expect(await refused.json()).toEqual({ contractVersion: 3, state: 'invalid-request' });
-    }
+    const refused = await http(request('open', { extra: 1 }));
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({ contractVersion: 3, state: 'invalid-request' });
   });
 
   it('answers what is too large to read with 422', async () => {

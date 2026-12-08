@@ -5,7 +5,7 @@ import type { RoomV1 } from './room-state-v1';
 /** The Conselho ao vivo's room as a Durable Object of the Portal's Worker (BN-DEC-062): its own
  * storage keeps the room, so a restart loses nothing; sockets hibernate between messages, so a
  * quiet room costs nothing, and 'ping' is answered without waking it. The object's input gate
- * keeps a vote and the ballot closing from crossing while the room is stored. */
+ * keeps two changes (votes, the coordinator's commands) from crossing while the room is stored. */
 export class CouncilRoomV1 extends DurableObject<unknown> {
   private readonly host: CouncilRoomHostV1;
 

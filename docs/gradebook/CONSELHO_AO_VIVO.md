@@ -8,15 +8,18 @@ resultado só com todos, desempate do diretor).
 
 1. **Coordenadora, no PC:** no Conselho, com a turma aberta, toca em **Votação pelo celular**. A tela
    mostra um QR grande, o endereço `…/conselho` com um código de 6 letras e números, e a lista de
-   quem entrou. **Tela cheia** serve para o projetor. A sala é a mesma até ser encerrada: recarregar
+   quem entrou. **Tela cheia** serve para o projetor: a tela inteira vira a sala desenhada dos
+   celulares, com o QR grande e a lista por cima. A sala é a mesma até ser encerrada: recarregar
    a página, voltar pelo menu, trocar de turma ou abrir em outro computador reencontra o mesmo
    código. Com a tela projetada, a contagem ao vivo e o ✓ de quem votou deixam deduzir votos.
 2. **Professor, no celular:** lê o QR com a câmera (ou abre `/conselho` e digita o código), escreve o
    nome, toca **Sou professor**, **Sou diretor**, **Sou vice-diretor**, **Sou coordenador** ou **Vou
-   acompanhar** e depois **Entrar**. Todos votam, menos quem acompanha; só o diretor desempata. Na
+   acompanhar** e depois **Entrar**. Todos votam, menos quem acompanha, e a coordenadora pode mudar
+   isso pessoa a pessoa; só o diretor desempata. Na
    próxima reunião, o perfil já vem marcado. Antes do primeiro aluno, a sala de espera desenha a
    coordenação à mesa e cada pessoa que entra chegando pela porta, com o primeiro nome.
-3. **Coordenadora:** confere a lista (o perfil de cada um; o **×** tira alguém) e toca **Iniciar com
+3. **Coordenadora:** confere a lista (o perfil de cada um; a chave **Vota** marca ou desmarca quem
+   vota, por cima do perfil; o **×** tira alguém) e toca **Iniciar com
    os presentes**. A reunião da turma abre junto. Quem chegar depois entra direto, como antes de
    iniciar.
 4. O aluno do cartão no PC aparece no celular de todos, no mesmo cartão do Centro (com a pilha
@@ -98,6 +101,7 @@ resultado só com todos, desempate do diretor).
 | Mesmo celular com duas abas | A aba que ficou para trás para de disputar a ligação; ao voltar a ela, retoma |
 | Celular que estava em outra reunião | O QR novo pede o nome e o toque em **Entrar**, que deixa o lugar antigo |
 | Alguém não vota | **Mostrar resultado nos celulares** |
+| Perfil errado (vota e não devia, ou o contrário) | A coordenadora muda a chave **Vota** da pessoa; quem é desmarcado perde o voto do aluno em tela |
 | Bateria acaba | Entra de novo em outro aparelho, com o mesmo nome; a coordenadora tira o lugar antigo e os votos passam ao novo |
 | Chegou atrasado | Entra direto e cai no aluno da tela |
 | Alguém de fora | Precisa do código e aparece na lista; a coordenadora tira; encerrar invalida tudo |

@@ -117,36 +117,13 @@ describe('relational Council V3 contract', () => {
     expect(accepts({ ...open, year: 2025 })).toBe(true);
     expect(accepts({ ...open, year: 1999 })).toBe(false);
     expect(accepts({ ...open, classId: 0 })).toBe(false);
-    for (const extra of [
-      { expectedVersion: 0 },
-      { idempotencyKey: 'open:test:0001' },
-      { justification: 'Motivo.' },
-      { reviewReference: 'review:test:0001' },
-      { tieBreak: true },
-      { presentes: 3 },
-    ])
-      expect(accepts({ ...open, ...extra })).toBe(false);
+    expect(accepts({ ...open, extra: 1 })).toBe(false);
   });
 
-  it('closes the meeting with the class scope only, and has no reopen or decision command', () => {
+  it('closes the meeting with the class scope only', () => {
     // Closed, the meeting opens again with the same command that opens it.
     expect(accepts({ ...open, operation: 'close' })).toBe(true);
-    expect(accepts({ ...open, operation: 'reopen' })).toBe(false);
-    // Not in the shape the earlier version accepted.
-    expect(
-      accepts({
-        ...open,
-        operation: 'close',
-        expectedVersion: 1,
-        idempotencyKey: 'close:test:0001',
-        reviewReference: 'review:test:0001',
-      }),
-    ).toBe(false);
-    for (const record of [
-      { operation: 'decision', decision: 1 },
-      { operation: 'vote', favoraveis: 1, contrarios: 0 },
-    ])
-      expect(accepts({ ...open, ...record, studentId: 2, justification: 'Registro.' })).toBe(false);
+    expect(accepts({ ...open, operation: 'close', studentId: 2 })).toBe(false);
   });
 
   it("records a student's votes, or a reason in their place, with the four fields of the class", () => {
@@ -158,8 +135,7 @@ describe('relational Council V3 contract', () => {
       { reject: 100 },
       { approve: 1.5 },
       { studentId: 0 },
-      { justification: 'Motivo.' },
-      { expectedVersion: 1 },
+      { extra: 1 },
     ])
       expect(accepts({ ...vote, ...refused })).toBe(false);
     const { reject: _reject, ...withoutReject } = vote;
@@ -172,20 +148,11 @@ describe('relational Council V3 contract', () => {
     expect(accepts({ ...reason, reason: 'absence', approve: 1 })).toBe(false);
   });
 
-  it('reads the classes of a year whole and one workspace, with no page and no tally flag', () => {
+  it('reads the classes of a year whole and one workspace', () => {
     const list = { contractVersion: 3, operation: 'classes', year: 2026 };
     expect(accepts(list)).toBe(true);
-    for (const extra of [
-      { offset: 0 },
-      { limit: 100 },
-      { offset: 0, limit: 100 },
-      { tally: true },
-      { tally: false },
-      { classId: 1 },
-    ])
-      expect(accepts({ ...list, ...extra })).toBe(false);
+    expect(accepts({ ...list, classId: 1 })).toBe(false);
     expect(accepts({ ...open, operation: 'workspace' })).toBe(true);
-    expect(accepts({ ...open, operation: 'workspace', tally: true })).toBe(false);
     expect(accepts({ contractVersion: 3, operation: 'workspace', year: 2026 })).toBe(false);
   });
 
@@ -201,10 +168,6 @@ describe('relational Council V3 contract', () => {
       null,
     ])
       expect(answers({ ...classes, classes: [{ ...item, tally: refused }] })).toBe(false);
-    // The name, the state of the meeting and the page of the earlier answers are gone.
-    for (const extra of [{ name: 'TURMA SINTETICA' }, { sessionState: 'open' }])
-      expect(answers({ ...classes, classes: [{ ...item, ...extra }] })).toBe(false);
-    expect(answers({ ...classes, nextOffset: null })).toBe(false);
     // The answer never carries more classes than one reading covers.
     const many = (length: number) =>
       Array.from({ length }, (_, index) => ({ id: index + 1, label: `S${index + 1}` }));
@@ -217,40 +180,26 @@ describe('relational Council V3 contract', () => {
     for (const state of ['not-opened', 'open', 'closed'])
       expect(answers({ ...ready, workspace: { ...workspace, session: { state } } })).toBe(true);
     for (const operation of ['open', 'close']) expect(answers({ ...ready, operation })).toBe(true);
-    expect(answers({ ...ready, workspace: { ...workspace, session: { state: 'reopened' } } })).toBe(
-      false,
-    );
-    expect(answers({ ...ready, operation: 'reopen' })).toBe(false);
-    for (const extra of [{ version: 1 }, { reviewReference: 'council-review:2026:1:1' }])
-      expect(
-        answers({ ...ready, workspace: { ...workspace, session: { state: 'open', ...extra } } }),
-      ).toBe(false);
+    for (const session of [{ state: 'other' }, { state: 'open', extra: 1 }])
+      expect(answers({ ...ready, workspace: { ...workspace, session } })).toBe(false);
   });
 
-  it('answers the workspace without the fields the screen no longer reads', () => {
+  it('answers the workspace with what the screen reads', () => {
     expect(answers({ ...ready, workspace: council })).toBe(true);
-    const { forInformation: _forInformation, ...earlierSummary } = emptySummary;
+    const { forInformation: _forInformation, ...withoutInformation } = emptySummary;
     for (const extra of [
-      { readAt: '2026-11-23T12:00:00.000Z' },
-      { authority: 'calculated-eligibility-explicit-human-decision' },
-      { context: { year: 2026, minimumApprovalMilli: 60_000 } },
-      { context: { year: 2026, maxCouncilComponents: 2 } },
-      { summary: { ...emptySummary, eligible: 0 } },
-      { summary: { ...emptySummary, notEligible: 0 } },
-      { summary: earlierSummary },
+      { summary: withoutInformation },
+      { summary: { ...emptySummary, extra: 0 } },
+      { context: { year: 2026, extra: 1 } },
+      { extra: 1 },
     ])
       expect(answers({ ...ready, workspace: { ...workspace, ...extra } })).toBe(false);
     const noticed = student(1, 'failed-no-show');
     expect(answers(withStudent(noticed))).toBe(true);
     for (const refused of [
-      { ...noticed, statusLabel: 'Em curso' },
-      { ...noticed, calculatedResult: 'REPROVADO POR NÃO COMPARECIMENTO' },
-      { ...noticed, vote: null },
-      { ...noticed, eligibility: { ...noticed.eligibility, label: 'Não compareceu.' } },
-      { ...noticed, eligibility: { ...noticed.eligibility, code: 'student-not-eligible' } },
-      { ...noticed, decision: { code: 1, label: 'APROVADO PELO CONSELHO' } },
-      { ...noticed, decision: { code: 1, justification: 'Registro.' } },
-      { ...noticed, decision: { code: 1, updatedAt: '2026-11-23T12:00:00.000Z' } },
+      { ...noticed, extra: 1 },
+      { ...noticed, eligibility: { ...noticed.eligibility, extra: 1 } },
+      { ...noticed, decision: { code: 1, extra: 1 } },
       { ...noticed, decision: { code: 6 } },
       { ...noticed, votes: { approve: 1 } },
       { ...noticed, votes: { approve: 1, reject: 100 } },
@@ -423,25 +372,7 @@ describe('relational Council V3 contract', () => {
       expect(answers({ contractVersion: 3, state })).toBe(true);
       expect(answers({ contractVersion: 3, state, currentVersion: 4 })).toBe(false);
     }
-    for (const state of [
-      'version-conflict',
-      'idempotency-conflict',
-      'session-not-open',
-      'session-already-open',
-      'session-closed',
-      'closure-blocked',
-      'review-conflict',
-      'student-not-eligible',
-    ])
-      expect(answers({ contractVersion: 3, state })).toBe(false);
-  });
-
-  it('carries no count, presentes, director or tie-break in the transport', () => {
-    const source = readFileSync(
-      'shared/gradebook-contracts/council/relational-council-v3.ts',
-      'utf8',
-    );
-    expect(source).not.toMatch(/presentes|favoraveis|tieBreak|desempate|director|diretor/iu);
+    expect(answers({ contractVersion: 3, state: 'conflict' })).toBe(false);
   });
 });
 

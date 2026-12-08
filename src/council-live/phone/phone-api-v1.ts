@@ -31,7 +31,7 @@ type LooseV1 = Record<string, unknown> | undefined;
 // shortcut: checks the seat's shape, not every field (the server builds it from the contract with
 // zod; the phone page stays without zod to load at once). Check it all if the seat ever comes
 // from anywhere else.
-export function isSeatV1(value: unknown): value is CouncilLiveSeatV1 {
+function isSeatV1(value: unknown): value is CouncilLiveSeatV1 {
   const seat = value as LooseV1;
   const me = seat?.me as LooseV1;
   return (

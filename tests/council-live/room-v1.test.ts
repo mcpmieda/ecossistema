@@ -304,6 +304,93 @@ describe('Conselho ao vivo', () => {
     expect((await (await plain.phone('Bia Professora')).seat()).seat.year).toBeNull();
   });
 
+  it('lets the coordinator say who votes, over the profile chosen on the phone', async () => {
+    const live = await sitting();
+    const ana = await live.phone('Ana Professora');
+    const caio = await live.phone('Caio Acompanha', 'observer');
+    const davi = await live.phone('Davi Diretor', 'director');
+    await live.command({ operation: 'start', code: live.code });
+    await live.show(1);
+    const idOf = async (name: string) =>
+      (await live.room()).participants.find((person) => person.name === name)!.id;
+    const voter = async (name: string, votes: boolean) =>
+      live.command({ operation: 'voter', code: live.code, participantId: await idOf(name), votes });
+    expect((await live.room()).tally.voters).toBe(2);
+
+    // Someone who chose to follow is made a voter, and the phone is told.
+    await voter('Caio Acompanha', true);
+    expect((await caio.seat()).seat.me).toMatchObject({ role: 'observer', votes: true });
+    expect((await caio.vote(1, 'approve')).status).toBe(200);
+    // A teacher made to follow loses the vote on the student shown, and cannot vote again.
+    await ana.vote(1, 'reject');
+    await voter('Ana Professora', false);
+    expect((await ana.seat()).seat.me.votes).toBe(false);
+    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 0, voters: 2 });
+    expect((await ana.vote(1, 'reject')).status).toBe(409);
+    // A director who does not vote is not asked for the tie-break.
+    await davi.vote(1, 'reject');
+    await voter('Davi Diretor', false);
+    await voter('Ana Professora', true);
+    await ana.vote(1, 'reject');
+    expect((await ana.seat()).seat).toMatchObject({
+      result: { approve: 1, reject: 1 },
+      tiebreak: null,
+    });
+    expect((await davi.vote(1, 'approve', true)).status).toBe(409);
+    // The same choice again keeps the vote.
+    expect((await voter('Ana Professora', true)).status).toBe(200);
+    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1, voted: 2 });
+    expect((await live.room()).year).toBeNull();
+  });
+
+  it('keeps who votes with the person: another director, a phone that leaves, a second phone', async () => {
+    const live = await sitting();
+    const ana = await live.phone('Ana Professora');
+    const bia = await live.phone('Bia Professora');
+    const davi = await live.phone('Davi Diretor', 'director');
+    const engano = await live.phone('Edu Engano', 'director');
+    await live.command({ operation: 'start', code: live.code });
+    await live.show(1);
+    const idOf = async (name: string) =>
+      (await live.room()).participants.find((person) => person.name === name)!.id;
+    const voter = async (name: string, votes: boolean) =>
+      live.command({ operation: 'voter', code: live.code, participantId: await idOf(name), votes });
+    // Only the director who votes is asked for the tie-break, and loses it when made to follow.
+    await voter('Edu Engano', false);
+    await ana.vote(1, 'approve');
+    await bia.vote(1, 'reject');
+    await davi.vote(1, 'approve');
+    await live.hand(1, { approve: 0, reject: 1 });
+    expect((await live.room()).tally).toMatchObject({ approve: 2, reject: 2, revealed: true });
+    expect((await engano.seat()).seat.tiebreak).toBe('wait');
+    expect((await davi.seat()).seat.tiebreak).toBe('ask');
+    await davi.vote(1, 'approve', true);
+    expect((await live.room()).tally).toMatchObject({ approve: 3, tiebreak: 'approve' });
+    await voter('Davi Diretor', false);
+    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 2, tiebreak: null });
+
+    // Made to follow, Bia leaves and joins again: she still follows.
+    await voter('Bia Professora', false);
+    await live.call('/api/council-live/leave', {}, bia.cookie);
+    const back = await live.phone('Bia Professora');
+    expect((await back.seat()).seat.me.votes).toBe(false);
+    // Ana on a second phone made to follow: the first leaving does not hand its vote to it.
+    await live.phone('Ana Professora');
+    const [first, second] = (await live.room()).participants.filter(
+      (person) => person.name === 'Ana Professora',
+    );
+    await live.command({
+      operation: 'voter',
+      code: live.code,
+      participantId: second!.id,
+      votes: false,
+    });
+    await live.command({ operation: 'remove', code: live.code, participantId: first!.id });
+    const left = (await live.room()).participants.filter((p) => p.name === 'Ana Professora');
+    expect(left).toMatchObject([{ id: second!.id, votes: false }]);
+    expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 1 });
+  });
+
   it('lets a late teacher straight in and takes a seat out, even one already gone', async () => {
     const live = await sitting();
     await live.phone('Ana Professora');

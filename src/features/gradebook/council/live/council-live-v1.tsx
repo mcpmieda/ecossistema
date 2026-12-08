@@ -1,11 +1,13 @@
 import './council-live-v1.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertDialog, Button, Chip } from '@heroui/react';
+import { createPortal } from 'react-dom';
+import { AlertDialog, Button, Card, Chip, Switch } from '@heroui/react';
 import { Check, Eye, Maximize2, Minimize2, QrCode, Smartphone, X } from 'lucide-react';
-import type {
-  CouncilLiveParticipantV1,
-  CouncilLiveRoleV1,
-  CouncilLiveRoomV1,
+import {
+  councilLiveFirstNameV1,
+  type CouncilLiveParticipantV1,
+  type CouncilLiveRoleV1,
+  type CouncilLiveRoomV1,
 } from '../../../../../shared/gradebook-contracts/council/council-live-v1';
 import type {
   RelationalCouncilStudentV3,
@@ -22,6 +24,7 @@ import {
 } from './council-live-client-v1';
 import { useGradebookYear } from '../../../../platform/gradebook-year-context';
 import type { CouncilLiveV1 } from './use-council-live-v1';
+import { RoomSceneV1 } from '../../../../council-live/phone/phone-room-v1';
 
 type VotesV1 = { readonly approve: number; readonly reject: number };
 
@@ -76,8 +79,19 @@ const ROLE_LABELS_V1: Record<CouncilLiveRoleV1, string> = {
   observer: 'Acompanha',
 };
 
-/** One person of the room: present or not, who they are, and the way out (who voted shows with
- * the vote, beside the student). */
+/** The room did not answer a command. */
+function RoomFailureV1({ live }: Readonly<{ live: CouncilLiveV1 }>) {
+  if (!live.failure) return null;
+  return (
+    <p className="council-live-start__failure" role="alert">
+      A sala não respondeu. Tente de novo.
+    </p>
+  );
+}
+
+/** One person of the room: present or not, who they are, whether they vote (the coordinator's
+ * choice, over the profile chosen on the phone), and the way out (who voted shows with the vote,
+ * beside the student). */
 function PersonV1({
   person,
   live,
@@ -90,6 +104,21 @@ function PersonV1({
         <span className="sr-only">{person.online ? ', conectado' : ', sem conexão'}</span>
       </span>
       <span className="council-live-person__role">{ROLE_LABELS_V1[person.role]}</span>
+      <Switch
+        size="sm"
+        className="council-live-person__votes"
+        aria-label={`${person.name} vota`}
+        isSelected={person.votes}
+        onChange={(votes) =>
+          void live.send({ operation: 'voter', participantId: person.id, votes })
+        }
+      >
+        <Switch.Content>
+          <Switch.Control>
+            <Switch.Thumb />
+          </Switch.Control>
+        </Switch.Content>
+      </Switch>
       <Button
         isIconOnly
         size="sm"
@@ -112,7 +141,8 @@ function PeopleV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: Coun
   return (
     <div className="council-live-people">
       <p className="council-live-people__caption">
-        {present === 1 ? '1 na sala' : `${present} na sala`}
+        <span>{present === 1 ? '1 na sala' : `${present} na sala`}</span>
+        <span aria-hidden="true">Vota</span>
       </p>
       <ul aria-label="Pessoas na sala">
         {people.map((person) => (
@@ -140,51 +170,127 @@ function RoomQrV1({ code }: Readonly<{ code: string }>) {
   );
 }
 
-/** The screen people join from: the QR, the link and the code, and who came in. */
-export function CouncilLiveCodeV1({
-  room,
-  live,
-  onStart,
-}: Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1; onStart: () => void }>) {
+type CodePropsV1 = Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1; onStart: () => void }>;
+
+function TitleV1() {
+  return (
+    <h3 id="council-live-code-title" className="council-live-code__title">
+      Entre pelo celular
+    </h3>
+  );
+}
+
+function LinkV1({ code }: Readonly<{ code: string }>) {
+  return (
+    <p className="council-live-code__link">
+      {location.host}/conselho
+      <span className="council-live-code__code" aria-label={`Código ${[...code].join(' ')}`}>
+        {code.slice(0, 3)} {code.slice(3)}
+      </span>
+    </p>
+  );
+}
+
+function ActionsV1({ room, live, onStart }: CodePropsV1) {
   const lobby = room.phase === 'lobby';
   return (
-    <section className="council-live-code" aria-labelledby="council-live-code-title">
+    <div className="council-live-code__actions">
+      {lobby ? (
+        <Button variant="primary" isDisabled={live.busy} onPress={onStart}>
+          Iniciar com os presentes
+        </Button>
+      ) : (
+        <Button variant="primary" onPress={() => live.setShowingCode(false)}>
+          Voltar à votação
+        </Button>
+      )}
+      <FullscreenButtonV1 />
+      {lobby ? (
+        <Button
+          variant="ghost"
+          isDisabled={live.busy}
+          onPress={() => void live.send({ operation: 'end' })}
+        >
+          Cancelar
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+/** The full screen while people join: the room the phones show drawn over the whole screen, the
+ * QR as big as the screen lets it, and who came in with the buttons. */
+function FullCodeV1({ room, live, onStart, page }: CodePropsV1 & Readonly<{ page: Element }>) {
+  const cover = useRef<HTMLElement>(null);
+  const people = useMemo(
+    () =>
+      room.participants.map((person) => ({
+        name: councilLiveFirstNameV1(person.name),
+        role: person.role,
+        me: false,
+      })),
+    [room.participants],
+  );
+  // The page under it may have been scrolled: the cover starts at its top. The focus, left on a
+  // button now gone, comes to the cover.
+  useEffect(() => {
+    page.scrollTo(0, 0);
+    cover.current?.focus();
+  }, [page]);
+  return (
+    <section
+      ref={cover}
+      tabIndex={-1}
+      className="council-live-full"
+      aria-labelledby="council-live-code-title"
+    >
+      <RoomSceneV1 people={people} year={room.year} className="council-live-full__room" />
+      <Card className="council-live-full__join">
+        <TitleV1 />
+        <RoomQrV1 code={room.code} />
+        <LinkV1 code={room.code} />
+      </Card>
+      <Card className="council-live-full__side">
+        <PeopleV1 room={room} live={live} />
+        {/* Under the people, so a warning coming and going never moves them. */}
+        {live.connected ? null : (
+          <Chip color="warning" variant="soft" className="self-start">
+            <Chip.Label>Reconectando…</Chip.Label>
+          </Chip>
+        )}
+        <RoomFailureV1 live={live} />
+        <ActionsV1 room={room} live={live} onStart={onStart} />
+      </Card>
+    </section>
+  );
+}
+
+/** The screen people join from: the QR, the link and the code, and who came in. */
+export function CouncilLiveCodeV1(props: CodePropsV1) {
+  const { room, live } = props;
+  const [full] = useFullscreenV1();
+  const screen = useRef<HTMLElement>(null);
+  // Back from the full screen, the focus (left on its cover) comes to this screen.
+  const wasFull = useRef(full);
+  useEffect(() => {
+    if (wasFull.current && !full) screen.current?.focus();
+    wasFull.current = full;
+  }, [full]);
+  const page = full ? document.fullscreenElement : null;
+  if (page) return createPortal(<FullCodeV1 {...props} page={page} />, page);
+  return (
+    <section
+      ref={screen}
+      tabIndex={-1}
+      className="council-live-code"
+      aria-labelledby="council-live-code-title"
+    >
       <RoomQrV1 code={room.code} />
       <div className="council-live-code__side">
-        <h3 id="council-live-code-title" className="council-live-code__title">
-          Entre pelo celular
-        </h3>
-        <p className="council-live-code__link">
-          {location.host}/conselho
-          <span
-            className="council-live-code__code"
-            aria-label={`Código ${[...room.code].join(' ')}`}
-          >
-            {room.code.slice(0, 3)} {room.code.slice(3)}
-          </span>
-        </p>
+        <TitleV1 />
+        <LinkV1 code={room.code} />
         <PeopleV1 room={room} live={live} />
-        <div className="council-live-code__actions">
-          {lobby ? (
-            <Button variant="primary" isDisabled={live.busy} onPress={onStart}>
-              Iniciar com os presentes
-            </Button>
-          ) : (
-            <Button variant="primary" onPress={() => live.setShowingCode(false)}>
-              Voltar à votação
-            </Button>
-          )}
-          <FullscreenButtonV1 />
-          {lobby ? (
-            <Button
-              variant="ghost"
-              isDisabled={live.busy}
-              onPress={() => void live.send({ operation: 'end' })}
-            >
-              Cancelar
-            </Button>
-          ) : null}
-        </div>
+        <ActionsV1 {...props} />
       </div>
     </section>
   );
@@ -219,11 +325,7 @@ export function CouncilLivePanelV1({
           <QrCode size={17} aria-hidden="true" />
         </Button>
       </header>
-      {live.failure ? (
-        <p className="council-live-start__failure" role="alert">
-          A sala não respondeu. Tente de novo.
-        </p>
-      ) : null}
+      <RoomFailureV1 live={live} />
       <PeopleV1 room={room} live={live} />
       <footer className="council-live-panel__foot">
         <FullscreenButtonV1 />
@@ -271,8 +373,8 @@ export function CouncilLiveBallotV1({
 }: Readonly<{ room: CouncilLiveRoomV1; busy: boolean; onReveal: () => void }>) {
   if (room.ballot !== 'open') return null;
   const { voted, voters, approve, reject, revealed, tiebreak } = room.tally;
-  const people = room.participants.filter((person) => person.role !== 'observer');
-  const director = room.participants.some((person) => person.role === 'director');
+  const people = room.participants.filter((person) => person.votes);
+  const director = people.some((person) => person.role === 'director');
   const awaited = revealed && director && !tiebreak && approve > 0 && approve === reject;
   return (
     <div className="council-live-ballot">
@@ -364,7 +466,7 @@ export function useLiveCouncilBridgeV1({
   const detailsRead = useRef(new Map<string, Awaited<ReturnType<typeof readStudentDetailV1>>>());
   /** The counts last recorded of each student (year:class:student → "approve:reject"). */
   const written = useRef(new Map<string, string>());
-  /** Students whose counts the room no longer records (a reason chosen, votes being cleared). */
+  /** Students whose counts the room no longer records (a reason chosen), until votable again. */
   const held = useRef(new Set<string>());
   const pending = useRef(new Map<string, PendingV1>());
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -431,18 +533,17 @@ export function useLiveCouncilBridgeV1({
     written.current.set(`${at.year}:${at.classId}:${studentId}`, `${approve}:${reject}`);
     void current.send({ operation: 'hand', classId: at.classId, studentId, change });
   };
-  /** Stops recording a student's counts (`hold`), or starts again. */
-  const hold = (at: AtV1, studentId: number, on: boolean) => {
+  /** Stops recording a student's counts: a reason was chosen. */
+  const hold = (at: AtV1, studentId: number) => {
     const key = `${at.year}:${at.classId}:${studentId}`;
     pending.current.delete(key);
-    if (on) held.current.add(key);
-    else held.current.delete(key);
+    held.current.add(key);
   };
   /** The room forgets a student's votes, or a class's, before the Conselho does; true when the
    * Conselho may go on (no room, or the room did it). */
   const clear = async (at: AtV1, studentId?: number) => {
     const current = latest.current.live;
-    if (!current.room || current.room.phase === 'ended') return true;
+    if (!current.room) return true;
     const card = current.room.card;
     const prefix = `${at.year}:${at.classId}:`;
     const inScope = (key: string) =>

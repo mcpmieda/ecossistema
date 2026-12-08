@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Avatar, Button, Card, Chip, ProgressCircle, Spinner } from '@heroui/react';
 import {
   Check,
@@ -22,7 +22,7 @@ import type {
   CouncilLiveRoleV1,
   CouncilLiveSeatV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
-import { CREST_V1, RoomV1 } from './phone-room-v1';
+import { CREST_V1, RoomSceneV1 } from './phone-room-v1';
 
 /*
  * What the teachers see on their phones (BN-DEC-062), in HeroUI's own look: the room, the student
@@ -52,6 +52,11 @@ export const ROLES_V1: readonly {
 ];
 const hintOf = (role: CouncilLiveRoleV1) =>
   ROLES_V1.find((item) => item.role === role)?.hint.toLowerCase() ?? 'vota';
+/** What this phone does: the profile's hint, or the coordinator's choice over it. */
+function doesV1(me: CouncilLiveSeatV1['me']) {
+  if (me.votes === (me.role !== 'observer')) return hintOf(me.role);
+  return me.votes ? 'vota' : 'só assiste';
+}
 
 function initials(name: string) {
   const [first = '', ...rest] = name.split(/\s+/u).filter(Boolean);
@@ -132,27 +137,11 @@ export function WaitV1({
   readonly seat: CouncilLiveSeatV1;
   readonly onLeave: () => void;
 }) {
-  const [arrival, setArrival] = useState<{ readonly name: string; readonly n: number } | null>(
-    null,
-  );
   return (
     <main className="ph-lobby">
       <TopV1 subtitle={seat.me.name} onLeave={onLeave} />
       <Card className="ph-lobby__scene">
-        <RoomV1
-          people={seat.people}
-          year={seat.year}
-          onArrival={(name) => setArrival((current) => ({ name, n: (current?.n ?? 0) + 1 }))}
-        />
-        <output className="ph-lobby__arrival">
-          {arrival ? (
-            <span key={arrival.n} className="ph-lobby__arrival-pop">
-              <Chip variant="secondary">
-                <Chip.Label>{arrival.name} entrou</Chip.Label>
-              </Chip>
-            </span>
-          ) : null}
-        </output>
+        <RoomSceneV1 people={seat.people} year={seat.year} />
       </Card>
       <Card className="ph-lobby__status">
         <div className="ph-lobby__waiting">
@@ -171,7 +160,7 @@ export function WaitV1({
             <strong key={seat.people.length}>{seat.people.length}</strong> na sala
           </p>
           <Chip color="accent" variant="soft">
-            <Chip.Label>Você {hintOf(seat.me.role)}</Chip.Label>
+            <Chip.Label>Você {doesV1(seat.me)}</Chip.Label>
           </Chip>
         </Card.Footer>
       </Card>

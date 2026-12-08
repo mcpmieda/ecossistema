@@ -57,7 +57,7 @@ async function relayV1(response: Response, extraHeaders: Record<string, string> 
 function randomCodeV1(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(6));
   // 256 is not a multiple of the alphabet's 29: the bias is below 1 in 8, harmless for a code
-  // that still needs the coordinator to let the person in.
+  // that lives hours, with joins limited by address and the coordinator's × for a stranger.
   return [...bytes].map((byte) => COUNCIL_LIVE_ALPHABET_V1[byte % 29]).join('');
 }
 

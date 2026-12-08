@@ -8,7 +8,7 @@ const LOBBY: CouncilLiveSeatV1 = {
   code: 'ABC234',
   revision: 1,
   phase: 'lobby',
-  me: { name: 'PROFESSORA SINTETICA', role: 'teacher' },
+  me: { name: 'PROFESSORA SINTETICA', role: 'teacher', votes: true },
   card: null,
   ballot: 'idle',
   mine: null,
@@ -87,7 +87,13 @@ it('joins with the code of the link once the role is chosen, and remembers the r
     // The room takes the name and role as typed.
     join: (body) => {
       const { name, role } = body as { name: string; role: 'teacher' | 'director' | 'observer' };
-      return { status: 200, body: { state: 'ready', seat: { ...LOBBY, me: { name, role } } } };
+      return {
+        status: 200,
+        body: {
+          state: 'ready',
+          seat: { ...LOBBY, me: { name, role, votes: role !== 'observer' } },
+        },
+      };
     },
   };
   const user = userEvent.setup();
@@ -205,11 +211,35 @@ it('shows the student with the mark below and lets a voter change the vote', asy
   ]);
 });
 
+it('votes or follows as the coordinator chose, over the profile', async () => {
+  const seatOf = (seat: CouncilLiveSeatV1) => ({
+    seat: () => ({ status: 200, body: { state: 'ready', seat } }),
+  });
+  // A teacher made to follow sees the vote without the buttons.
+  answers = seatOf({ ...OPEN, me: { ...OPEN.me, votes: false } });
+  render(<PhoneAppV1 />);
+  expect(await screen.findByText('Você acompanha esta votação')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Aprovar' })).toBeNull();
+  cleanup();
+  // Someone who chose to follow, made a voter, gets them.
+  answers = seatOf({ ...OPEN, me: { ...OPEN.me, role: 'observer', votes: true } });
+  render(<PhoneAppV1 />);
+  expect(await screen.findByRole('button', { name: 'Aprovar' })).toBeTruthy();
+  cleanup();
+  // In the waiting room the phone says what it does.
+  answers = seatOf({ ...LOBBY, me: { ...LOBBY.me, votes: false } });
+  render(<PhoneAppV1 />);
+  expect(await screen.findByText('Você só assiste')).toBeTruthy();
+});
+
 it('shows how many voted, and the result only once everyone sees it', async () => {
   answers = {
     seat: () => ({
       status: 200,
-      body: { state: 'ready', seat: { ...OPEN, me: { ...OPEN.me, role: 'observer' } } },
+      body: {
+        state: 'ready',
+        seat: { ...OPEN, me: { ...OPEN.me, role: 'observer', votes: false } },
+      },
     }),
   };
   render(<PhoneAppV1 />);
@@ -419,7 +449,10 @@ it('lets a vice-director in as a voter', async () => {
     seat: () => ({ status: 401, body: { state: 'not-authorized' } }),
     join: (body) => {
       const { name, role } = body as { name: string; role: 'vice' };
-      return { status: 200, body: { state: 'ready', seat: { ...LOBBY, me: { name, role } } } };
+      return {
+        status: 200,
+        body: { state: 'ready', seat: { ...LOBBY, me: { name, role, votes: true } } },
+      };
     },
   };
   const user = userEvent.setup();

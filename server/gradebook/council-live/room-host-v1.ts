@@ -14,6 +14,7 @@ import {
   handV1,
   joinRoomV1,
   removeSeatV1,
+  voterV1,
   revealV1,
   roomViewV1,
   seatViewV1,
@@ -27,8 +28,8 @@ import {
 
 /*
  * One sitting of the Conselho ao vivo (BN-DEC-062), named by its code. The host answers the
- * Centro's Functions only (phones never reach it but through them) and keeps the room (a few
- * kilobytes) where its context says: the Durable Object's own storage in the Worker
+ * Centro's Functions only (phones never reach it but through them) and keeps the room where its
+ * context says: the Durable Object's own storage in the Worker
  * (room-object-v1.ts), memory in the local preview.
  */
 
@@ -103,11 +104,8 @@ export class CouncilRoomHostV1 {
   /** Read once, by the first request: two requests at once never load it twice (the second would
    * put back the room as it was before the first one's change). */
   private ensureLoaded(): Promise<void> {
-    this.loading ??= this.ctx.load().then(async (kept) => {
-      // A room kept in an older shape (before the departed seats) is gone, and its storage too:
-      // rooms live hours, and nothing of a teacher stays.
-      if (kept && !('departed' in kept)) await this.ctx.clear();
-      else this.room = kept;
+    this.loading ??= this.ctx.load().then((kept) => {
+      this.room = kept;
     });
     return this.loading;
   }
@@ -146,7 +144,7 @@ export class CouncilRoomHostV1 {
     this.heard.set(seat.id, Date.now());
     if (room.phase === 'ended') return failed('ended');
     if (path === '/seat') {
-      // The phone says which photo it has (`known`): it is not sent again.
+      // The phone says which extras it has (`known`): photo, trimesters and year are not sent again.
       const view = seatViewV1(room, seat);
       const known = new URL(request.url).searchParams.get('known');
       const has = known !== null && known === extrasKeyV1(room.card);
@@ -156,7 +154,7 @@ export class CouncilRoomHostV1 {
     if (path === '/vote') {
       const body = councilLiveVoteSchemaV1.safeParse(input);
       if (!body.success) return failed('invalid-request');
-      // The phone that votes has the student's photo already.
+      // The phone that votes has the student's extras already.
       return this.apply(voteV1(room, seat.id, body.data), (next) =>
         json({ state: 'ready', seat: withoutExtrasV1(seatViewV1(next, seat)) }),
       );
@@ -179,14 +177,13 @@ export class CouncilRoomHostV1 {
       .object({
         code: councilLiveCodeV1,
         owner: z.string().min(1).max(200),
-        // Optional while a deploy is half done: the Centro before it sends no year.
-        year: z.number().int().min(2000).max(2100).nullable().optional(),
+        year: z.number().int().min(2000).max(2100).nullable(),
       })
       .safeParse(input);
     if (!code.success) return failed('invalid-request');
     if (this.room && this.room.phase !== 'ended') return json({ state: 'taken' }, 409);
     const room = await this.save(
-      createRoomV1(code.data.code, code.data.owner, Date.now(), code.data.year ?? null),
+      createRoomV1(code.data.code, code.data.owner, Date.now(), code.data.year),
     );
     await this.ctx.wakeAt(room.endsAt);
     return json({ state: 'ready', room: this.roomView(room) }, 201);
@@ -221,6 +218,8 @@ export class CouncilRoomHostV1 {
         return this.apply(clearV1(room, command.classId, command.studentId), ready);
       case 'remove':
         return this.apply(removeSeatV1(room, command.participantId), ready);
+      case 'voter':
+        return this.apply(voterV1(room, command.participantId, command.votes), ready);
       case 'end': {
         const ended = await this.save(endV1(room));
         await this.ctx.wakeAt(Date.now() + CLEAR_AFTER_V1);
@@ -355,17 +354,16 @@ export class CouncilRoomHostV1 {
       }
       // A phone hears only what it sees changing: a change it cannot see (another teacher's vote
       // before the result, a count by hand) sends nothing that would tell it happened.
-      // The student's photo goes once to each phone, not with every vote.
+      // The student's extras (photo, trimesters, year) go once to each phone, not with every vote.
       const view = seatViewV1(room, seat);
-      const photo = extras;
-      const has = attached.data.extras === photo;
+      const has = attached.data.extras === extras;
       const sent = has ? withoutExtrasV1(view) : view;
       const { revision: _revision, ...seen } = withoutExtrasV1(view);
-      const shown = `${photo}|${JSON.stringify(seen)}`;
+      const shown = `${extras}|${JSON.stringify(seen)}`;
       if (this.lastSeen.get(socket) === shown) return;
       this.lastSeen.set(socket, shown);
       socket.send(JSON.stringify({ type: 'seat', seat: sent }));
-      if (!has) socket.serializeAttachment({ ...attached.data, extras: photo });
+      if (!has) socket.serializeAttachment({ ...attached.data, extras });
     } catch {
       // A socket closing meanwhile: the next change reaches the others.
     }

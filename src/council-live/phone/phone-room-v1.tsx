@@ -1,4 +1,6 @@
+import './phone-room-v1.css';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Chip } from '@heroui/react';
 import type { CouncilLiveSeatV1 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 
 /*
@@ -6,7 +8,8 @@ import type { CouncilLiveSeatV1 } from '../../../shared/gradebook-contracts/coun
  * Conselho's screen on the whiteboard and everyone in the room on the chairs, each with a first
  * name over the head. Whoever arrives comes in through the door and walks to a chair. Plain SVG
  * and CSS (no images but the school's seal); the slow decorations change in steps, so a phone
- * repaints little, and everything stays still for whoever asks the system for less motion.
+ * repaints little, and everything stays still for whoever asks the system for less motion. The
+ * Centro shows the same room on its full screen while people join.
  */
 
 /** The school's seal with a clear background: a file of the page, kept by the phone a week. */
@@ -36,9 +39,11 @@ const seatOf = (slot: number) => {
   if (!seat) throw new RangeError(`No chair ${slot}`);
   return seat;
 };
-/** This phone's chair, in front; the others fill the room spread out, not row by row. */
+/** This phone's chair, in front; the others fill the room spread out, not row by row. Without a
+ * phone of its own (the Centro's full screen), the chair in front is the last one taken. */
 const MINE_V1 = 18;
 const ORDER_V1 = [3, 10, 6, 0, 13, 19, 8, 1, 15, 11, 4, 20, 7, 12, 2, 16, 9, 14, 5, 21, 17];
+const ALL_V1 = [...ORDER_V1, MINE_V1];
 const HAIR_V1 = [
   '#2b2118',
   '#5b3a24',
@@ -167,13 +172,14 @@ function SeatedV1({
   slot,
   name,
   sat,
+  me,
 }: {
   readonly slot: number;
   readonly name: string;
   readonly sat: boolean;
+  readonly me: boolean;
 }) {
   const seat = seatOf(slot);
-  const me = slot === MINE_V1;
   return (
     <g transform={`translate(${seat.x} ${seat.y}) scale(${seat.s})`}>
       <g className={sat ? 'ph-room__sit' : undefined}>
@@ -276,11 +282,12 @@ function SceneryV1({ year, door }: { readonly year: number | null; readonly door
           <rect width="38" height="62" rx="4" />
         </clipPath>
       </defs>
-      {/* Wall and floor reach past the picture, so a phone of any shape is filled. */}
-      <rect x="-400" y="-800" width="1160" height="950" className="ph-room__wall" />
-      <rect x="-400" y="150" width="1160" height="290" fill="url(#ph-floor)" />
+      {/* Wall and floor reach far past the picture, so a phone of any shape, or a whole screen
+          around the picture, is filled. */}
+      <rect x="-2000" y="-800" width="4360" height="950" className="ph-room__wall" />
+      <rect x="-2000" y="150" width="4360" height="290" fill="url(#ph-floor)" />
       <path
-        d={Array.from({ length: 9 }, (_, i) => `M-400 ${172 + i * 30} H760`).join(' ')}
+        d={Array.from({ length: 9 }, (_, i) => `M-2000 ${172 + i * 30} H2360`).join(' ')}
         className="ph-room__plank"
       />
       <ellipse cx="180" cy="318" rx="200" ry="110" className="ph-room__rug" />
@@ -493,6 +500,7 @@ function SceneryV1({ year, door }: { readonly year: number | null; readonly door
 /** Each person's chair: kept for whoever stays, the first free one for whoever came (`fresh`),
  * none past the last chair (`outside`). Pure: the chairs before come in, the new ones go out. */
 function chairsV1(before: ReadonlyMap<string, number>, people: readonly PersonV1[]) {
+  const order = people.some((person) => person.me) ? ORDER_V1 : ALL_V1;
   const seen = new Map<string, number>();
   const chairs = new Map<string, number>();
   const names = new Map<number, string>();
@@ -514,7 +522,7 @@ function chairsV1(before: ReadonlyMap<string, number>, people: readonly PersonV1
   for (const { person, key } of others) {
     let slot = chairs.get(key);
     if (slot === undefined) {
-      slot = ORDER_V1.find((candidate) => !taken.has(candidate));
+      slot = order.find((candidate) => !taken.has(candidate));
       if (slot === undefined) {
         outside += 1;
         continue;
@@ -528,11 +536,6 @@ function chairsV1(before: ReadonlyMap<string, number>, people: readonly PersonV1
   return { chairs, names, fresh, outside };
 }
 
-/**
- * The room as the seat sees it. Each person keeps a chair while there (the same name and role
- * keep it across updates); who appears after the first view walks in from the door, one after
- * the other, and the name that arrived goes to `onArrival`.
- */
 /** Whose chair this is, among the people the room drew last. */
 const keyOfChairV1 = (chairs: ReadonlyMap<string, number> | null, slot: number) =>
   [...(chairs ?? new Map<string, number>())].find(([, chair]) => chair === slot)?.[0];
@@ -545,7 +548,12 @@ const withoutV1 =
   <T extends { readonly id: number }>(current: readonly T[]) =>
     current.filter((each) => each.id !== id);
 
-export function RoomV1({
+/**
+ * The room as the seat sees it. Each person keeps a chair while there (the same name and role
+ * keep it across updates); who appears after the first view walks in from the door, one after
+ * the other, and the name that arrived goes to `onArrival`.
+ */
+function RoomV1({
   people,
   year,
   onArrival,
@@ -644,7 +652,6 @@ export function RoomV1({
   }, [arrivedKey]);
 
   const here = people.some((person) => person.me);
-  const mine = here ? 'Você' : undefined;
   return (
     <svg
       viewBox="0 0 360 440"
@@ -663,7 +670,8 @@ export function RoomV1({
             ))}
           {SEATS_V1.map((seat, slot) => {
             if (seat.row !== row) return null;
-            const name = slot === MINE_V1 ? mine : names.get(slot);
+            const me = here && slot === MINE_V1;
+            const name = me ? 'Você' : names.get(slot);
             const walks = walking.some(
               (item) => item.slot === slot && chairs.get(item.key) === slot,
             );
@@ -674,6 +682,7 @@ export function RoomV1({
                   slot={slot}
                   name={name}
                   sat={sparkles.some((item) => item.slot === slot)}
+                  me={me}
                 />
               );
             return (
@@ -696,5 +705,38 @@ export function RoomV1({
         </g>
       ) : null}
     </svg>
+  );
+}
+
+/** The room, and who just came in said over it; it fills the box it is put in. */
+export function RoomSceneV1({
+  people,
+  year,
+  className,
+}: {
+  readonly people: readonly PersonV1[];
+  readonly year: number | null;
+  readonly className?: string;
+}) {
+  const [arrival, setArrival] = useState<{ readonly name: string; readonly n: number } | null>(
+    null,
+  );
+  return (
+    <div className={className ? `ph-scene ${className}` : 'ph-scene'}>
+      <RoomV1
+        people={people}
+        year={year}
+        onArrival={(name) => setArrival((current) => ({ name, n: (current?.n ?? 0) + 1 }))}
+      />
+      <output className="ph-scene__arrival">
+        {arrival ? (
+          <span key={arrival.n} className="ph-scene__arrival-pop">
+            <Chip variant="secondary">
+              <Chip.Label>{arrival.name} entrou</Chip.Label>
+            </Chip>
+          </span>
+        ) : null}
+      </output>
+    </div>
   );
 }

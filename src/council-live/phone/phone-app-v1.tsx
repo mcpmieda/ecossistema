@@ -58,8 +58,6 @@ const JOIN_ERRORS: Partial<Record<PhoneResultV1['state'], string>> = {
 const ROLE_KEY_V1 = 'council-live-role-v2';
 function rememberedRoleV1(): CouncilLiveRoleV1 | null {
   try {
-    // The key before the vice-director and the coordinator counted the roles another way.
-    localStorage.removeItem('council-live-role');
     const kept = localStorage.getItem(ROLE_KEY_V1);
     return kept === null ? null : (ROLES_V1[Number(kept)]?.role ?? null);
   } catch {
@@ -614,7 +612,7 @@ function BallotV1({
       if (queue.show === setPending) queue.show = null;
     };
   }, [queue]);
-  const votes = seat.me.role !== 'observer';
+  const votes = seat.me.votes;
   const asked = seat.tiebreak === 'ask';
   // The director who broke the tie changes the tie-break, not their vote.
   const breaking = asked || seat.tiebreakMine;
@@ -695,7 +693,6 @@ function markOfV1(seat: CouncilLiveSeatV1, given: CouncilLiveChoiceV1 | null) {
 
 /** What the line under the count says to a voter before the result. */
 function noteOfV1(seat: CouncilLiveSeatV1, pending: CouncilLiveChoiceV1 | null) {
-  if (seat.result) return null;
   if (seat.mine ?? pending) return 'toque no outro para mudar';
   return seat.voters > 0 && seat.voted >= seat.voters - 1 ? 'falta o seu voto' : null;
 }
