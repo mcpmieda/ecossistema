@@ -1175,8 +1175,8 @@ function AdminSimulatorPanelV1({
   );
 }
 
-/** Portal with invented data and the admin simulator: the local preview and the public demo. */
-export function PortalDemoAppV1() {
+/** Portal with invented data: the local preview (no simulator) and the public demo (with it). */
+export function PortalDemoAppV1({ simulator = true }: Readonly<{ simulator?: boolean }>) {
   const [admin, setAdmin] = useState<AdminSimulationV1>({
     accessEnabled: true,
     showPartials: true,
@@ -1217,7 +1217,7 @@ export function PortalDemoAppV1() {
   );
   return (
     <>
-      <AdminSimulatorPanelV1 value={admin} onChange={setAdmin} />
+      {simulator ? <AdminSimulatorPanelV1 value={admin} onChange={setAdmin} /> : null}
       <StudentPortalPageV1
         load={{ state: 'ready', data }}
         status={
