@@ -6,6 +6,7 @@ import {
 } from '../../../../shared/locale-format-v1';
 import {
   useCallback,
+  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -53,7 +54,7 @@ import {
 import { useCachedReadV3 } from './use-cached-read-v3';
 import { PAGE_LOADING_V3 } from './page-loading-v3';
 import { PortalCountdownV1, syncPortalClockV1 } from '../shell/portal-notices-v1';
-import { useDragSwipeV1 } from '../shared/drag-swipe-v1';
+import { useDragSwipeV1, useSwipeWindowV1 } from '../shared/drag-swipe-v1';
 import {
   dayKindV1,
   lessonsByDayV1,
@@ -1203,6 +1204,15 @@ function FrequencyMonthV3({
     },
     { ignored: 'input, select, summary' },
   );
+  // The months beside this one wait hidden, so a drag shows them at once. This month is drawn
+  // apart (its title announces each new month), so the one just left joins them only in the
+  // background, never in the frame that lands.
+  const months: string[] = [];
+  for (let item = firstMonth; item <= current; item = shiftMonth(item, 1)) months.push(item);
+  const settledMonth = useDeferredValue(month);
+  const peeks = useSwipeWindowV1(months, month).filter(
+    ({ item, place }) => place !== 'live' && item !== settledMonth,
+  );
   // A new month slides in a little from the side it comes from, fading in: its name and its days;
   // the legend stays still. A drag already brought it in.
   const calendar = useRef<HTMLFieldSetElement>(null);
@@ -1222,7 +1232,7 @@ function FrequencyMonthV3({
     )
       return;
     const side = month > from ? 1 : -1;
-    for (const element of [grid, grid.closest('.pa3-month')?.querySelector('[aria-live]')])
+    for (const element of [grid, grid.closest('.pa3-month-page')?.querySelector('[aria-live]')])
       element?.animate(
         [
           { opacity: 0, transform: `translateX(${side * 28}px)` },
@@ -1275,17 +1285,16 @@ function FrequencyMonthV3({
               onPick={setPicked}
               calendar={calendar}
             />
-            {monthDrag.peek === null ? null : (
+            {peeks.map(({ item, place }) => (
               <div
-                className={
-                  'pa-swipe-peek pa-swipe-peek--' + (monthDrag.peek === 1 ? 'next' : 'prev')
-                }
+                key={item}
+                className={'pa-swipe-peek pa-swipe-peek--' + place}
                 aria-hidden="true"
                 inert
               >
                 <MonthPeekV3
-                  data={neighbourData(shiftMonth(month, monthDrag.peek))}
-                  month={shiftMonth(month, monthDrag.peek)}
+                  data={neighbourData(item)}
+                  month={item}
                   today={today}
                   daysOff={daysOff}
                   offByDate={offByDate}
@@ -1294,7 +1303,7 @@ function FrequencyMonthV3({
                   go={() => undefined}
                 />
               </div>
-            )}
+            ))}
           </div>
         </div>
       </Card>

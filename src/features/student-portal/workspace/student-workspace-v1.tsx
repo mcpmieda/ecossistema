@@ -1,4 +1,6 @@
 import {
+  memo,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -42,7 +44,12 @@ import './student-workspace-v1.css';
 import { TermClosingCardV1, TermClosingSummaryCardV1 } from './term-closing-v1';
 import { AnnualGoalCardV1, annualGoalV1 } from './annual-goal-v1';
 import { subjectStyleV3, type SubjectKindV3 } from '../redesign/subject-style-v3';
-import { useDragSwipeV1, useTabFollowV1, type DragStepV1 } from '../shared/drag-swipe-v1';
+import {
+  useDragSwipeV1,
+  useSwipeWindowV1,
+  useTabFollowV1,
+  type DragStepV1,
+} from '../shared/drag-swipe-v1';
 
 type SubjectV1 = SelfResponseV1['subjects'][number];
 type PeriodV1 = SubjectV1['periods'][number];
@@ -449,7 +456,16 @@ function SummaryV1({
     },
     { follow: periodFollow },
   );
-  const peekPeriod = periodDrag.peek === null ? undefined : neighbourPeriod(periodDrag.peek);
+  const lists = useSwipeWindowV1(available, active);
+  // One callback for every list, so landing on a trimester re-renders none of them (memo).
+  const openSubjectNow = useRef(onOpenSubject);
+  useLayoutEffect(() => {
+    openSubjectNow.current = onOpenSubject;
+  });
+  const openSubject = useCallback(
+    (subjectId: number, period?: PeriodIdV1) => openSubjectNow.current(subjectId, period),
+    [],
+  );
   // Each trimester tab shows its own summary, never another trimester's.
   const activeSummary = data.closingSummaries?.find((summary) => summary.period === active);
 
@@ -496,29 +512,28 @@ function SummaryV1({
         >
           <div className="pa-slide-ghosts" ref={listStage.ghostLayer} aria-hidden="true" />
           <div className="pa-swipe-track" ref={periodDrag.track}>
-            <div
-              key={active}
-              data-slide-live=""
-              className={slideClassV1(listMotion, 'pa-list-enter')}
-            >
-              <BulletinListV1 subjects={subjects} period={active} onOpenSubject={onOpenSubject} />
-            </div>
-            {/* The neighbouring trimester, drawn beside the list only while a finger drags it. */}
-            {peekPeriod ? (
-              <div
-                className={
-                  'pa-swipe-peek pa-swipe-peek--' + (periodDrag.peek === 1 ? 'next' : 'prev')
-                }
-                aria-hidden="true"
-                inert
-              >
-                <BulletinListV1
-                  subjects={subjects}
-                  period={peekPeriod}
-                  onOpenSubject={() => undefined}
-                />
-              </div>
-            ) : null}
+            {/* The neighbouring trimesters wait hidden beside the list, keyed by trimester: a drag
+                uncovers one, and landing on it keeps the same list on screen. */}
+            {lists.map(({ item, place }) =>
+              place === 'live' ? (
+                <div
+                  key={item}
+                  data-slide-live=""
+                  className={slideClassV1(listMotion, 'pa-list-enter')}
+                >
+                  <BulletinListV1 subjects={subjects} period={item} onOpenSubject={openSubject} />
+                </div>
+              ) : (
+                <div
+                  key={item}
+                  className={'pa-swipe-peek pa-swipe-peek--' + place}
+                  aria-hidden="true"
+                  inert
+                >
+                  <BulletinListV1 subjects={subjects} period={item} onOpenSubject={openSubject} />
+                </div>
+              ),
+            )}
           </div>
         </div>
         {/* Below the marks, like the subject closing under its breakdown. */}
@@ -536,8 +551,11 @@ function SummaryV1({
   );
 }
 
-/** The Boletim list of one period: the live one, or the neighbour seen while dragging. */
-function BulletinListV1({
+/**
+ * The Boletim list of one period: the live one, or a neighbour waiting beside it. Memoized: landing
+ * on a neighbour changes none of their props, so no list renders again in that frame.
+ */
+const BulletinListV1 = memo(function BulletinListV1({
   subjects,
   period: active,
   onOpenSubject,
@@ -639,7 +657,7 @@ function BulletinListV1({
       })}
     </ListBox>
   );
-}
+});
 
 type PartialV1 = NonNullable<PeriodV1['partials']>[number];
 
@@ -1281,6 +1299,70 @@ function PartialRowV1({
   );
 }
 
+/** One trimester's cards in a discipline: the one on screen, or a neighbour waiting beside it. */
+function PeriodCardsV1({
+  subject,
+  active,
+  accountId,
+  profile,
+  sealed,
+  assessmentSealed,
+  preview,
+}: Readonly<{
+  subject: SubjectV1;
+  active: PeriodIdV1;
+  accountId: string;
+  profile: Pick<SelfResponseV1['profile'], 'academicState' | 'result' | 'annualSituation'>;
+  sealed: (period: PeriodIdV1) => boolean;
+  assessmentSealed: (period: PeriodIdV1, partial: PartialV1) => boolean;
+  /** A neighbour waiting beside a drag: nothing in it may record that it was seen. */
+  preview: boolean;
+}>) {
+  const period = subjectPeriodV1(subject, active);
+  const mark = scoreOfV1(period);
+  const recoveryOf = RECOVERY_OF_V1[active];
+  const trendReference = TREND_REFERENCE_V1[active];
+  const referenceMark = trendReference ? scoreOfV1(subjectPeriodV1(subject, trendReference)) : null;
+  const trend = trendReference ? trendV1(mark, referenceMark) : null;
+  // Meta do ano lives only on the 2º tri tab.
+  const annualGoal = active === 'T2' ? annualGoalV1(subject, profile) : null;
+  return (
+    <>
+      {/* One card per trimester: the final mark heads it and partials follow, so it is never repeated.
+      The closing follows the marks and never shows without them. */}
+      {period ? (
+        <Card className={'pa-score-card pa-score-card--' + scoreToneV1(mark)}>
+          <ScoreHeadV1
+            subject={subject}
+            active={active}
+            period={period}
+            mark={mark}
+            recoveryOf={recoveryOf}
+            sealed={sealed}
+            trend={trend}
+            trendReference={trendReference}
+            referenceMark={referenceMark}
+          />
+          <PartialsV1
+            partials={period.partials}
+            calm={mark?.meetsMinimum === false}
+            sealed={(partial) => assessmentSealed(active, partial)}
+          />
+        </Card>
+      ) : null}
+      {annualGoal ? <AnnualGoalCardV1 goal={annualGoal} subjectLabel={subject.label} /> : null}
+      {period && closingOfV1(subject, active) ? (
+        <TermClosingCardV1
+          closing={closingOfV1(subject, active)!}
+          subjectId={subject.subjectId}
+          accountId={accountId}
+          preview={preview}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function SubjectV1View({
   subject,
   selected,
@@ -1289,11 +1371,8 @@ function SubjectV1View({
   profile,
   sealed,
   assessmentSealed,
-  preview = false,
 }: Readonly<{
   subject: SubjectV1;
-  /** The neighbour drawn beside a drag: nothing in it may record that it was seen. */
-  preview?: boolean;
   /** Whether the student holds the selo brilhante of the trimester being read. */
   sealed: (period: PeriodIdV1) => boolean;
   /** Whether that activity (AV1/AV2) earned its own seal (see earnsAssessmentSealV1). */
@@ -1324,15 +1403,8 @@ function SubjectV1View({
     },
     { follow: periodFollow },
   );
-  const peekPeriod = periodDrag.peek === null ? undefined : neighbourPeriod(periodDrag.peek);
-  const period = subjectPeriodV1(subject, active);
-  const mark = scoreOfV1(period);
-  const recoveryOf = RECOVERY_OF_V1[active];
-  const trendReference = TREND_REFERENCE_V1[active];
-  const referenceMark = trendReference ? scoreOfV1(subjectPeriodV1(subject, trendReference)) : null;
-  const trend = trendReference ? trendV1(mark, referenceMark) : null;
-  // Meta do ano lives only on the 2º tri tab.
-  const annualGoal = active === 'T2' ? annualGoalV1(subject, profile) : null;
+  const cards = useSwipeWindowV1(available, active);
+  const liveClass = periodMotion ? 'pa-slide-in pa-slide-in--' + periodMotion : undefined;
 
   return (
     <div className="pa-subject-body">
@@ -1386,66 +1458,26 @@ function SubjectV1View({
         >
           <div className="pa-slide-ghosts" ref={periodStage.ghostLayer} aria-hidden="true" />
           <div className="pa-swipe-track" ref={periodDrag.track}>
-            <Tabs.Panel
-              id={active}
-              key={active}
-              className={periodMotion ? 'pa-slide-in pa-slide-in--' + periodMotion : undefined}
-            >
-              {/* One card per trimester: the final mark heads it and partials follow, so it is never repeated.
-              The closing follows the marks and never shows without them. */}
-              {period ? (
-                <Card className={'pa-score-card pa-score-card--' + scoreToneV1(mark)}>
-                  <ScoreHeadV1
-                    subject={subject}
-                    active={active}
-                    period={period}
-                    mark={mark}
-                    recoveryOf={recoveryOf}
-                    sealed={sealed}
-                    trend={trend}
-                    trendReference={trendReference}
-                    referenceMark={referenceMark}
-                  />
-                  <PartialsV1
-                    partials={period.partials}
-                    calm={mark?.meetsMinimum === false}
-                    sealed={(partial) => assessmentSealed(active, partial)}
-                  />
-                </Card>
-              ) : null}
-              {annualGoal ? (
-                <AnnualGoalCardV1 goal={annualGoal} subjectLabel={subject.label} />
-              ) : null}
-              {period && closingOfV1(subject, active) ? (
-                <TermClosingCardV1
-                  closing={closingOfV1(subject, active)!}
-                  subjectId={subject.subjectId}
-                  accountId={accountId}
-                  preview={preview}
-                />
-              ) : null}
-            </Tabs.Panel>
-            {/* The neighbouring trimester, beside this one only while a finger drags it. */}
-            {peekPeriod ? (
-              <div
-                className={
-                  'pa-swipe-peek pa-swipe-peek--' + (periodDrag.peek === 1 ? 'next' : 'prev')
-                }
-                aria-hidden="true"
-                inert
+            {/* The neighbouring trimesters wait hidden beside this one, one panel each, keyed by
+                trimester: a drag uncovers one, and landing on it keeps the same card on screen. */}
+            {cards.map(({ item, place }) => (
+              <Tabs.Panel
+                id={item}
+                key={item}
+                shouldForceMount
+                className={place === 'live' ? liveClass : 'pa-swipe-peek pa-swipe-peek--' + place}
               >
-                <SubjectV1View
-                  preview
+                <PeriodCardsV1
                   subject={subject}
-                  selected={peekPeriod}
-                  onSelect={() => undefined}
+                  active={item}
                   accountId={accountId}
                   profile={profile}
                   sealed={sealed}
                   assessmentSealed={assessmentSealed}
+                  preview={place !== 'live'}
                 />
-              </div>
-            ) : null}
+              </Tabs.Panel>
+            ))}
           </div>
         </div>
       </Tabs>

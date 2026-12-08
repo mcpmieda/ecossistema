@@ -2271,22 +2271,30 @@
 .pa-swipe-track {
   position: relative;
 }
+/* The neighbours wait hidden under the content, laid out but cut to its height, so they never
+   lengthen nor widen the page; a drag only uncovers one beside it (data-peek, set by the drag). */
 .pa-swipe-peek {
   position: absolute;
   top: 0;
+  left: 0;
   width: 100%;
+  height: 100%;
+  overflow: clip;
+  visibility: hidden;
   pointer-events: none;
 }
-/* 0.75rem: the same air as DRAG_GAP_PX_V1 between the two pages. */
-.pa-swipe-peek--next {
-  left: calc(100% + 0.75rem);
+/* 0.75rem: the same air as dragGapPxV1 between the two pages. */
+.pa-swipe-track[data-peek='next'] > .pa-swipe-peek--next,
+.pa-swipe-track[data-peek='prev'] > .pa-swipe-peek--prev {
+  height: auto;
+  overflow: visible;
+  visibility: visible;
 }
-.pa-swipe-peek--prev {
-  right: calc(100% + 0.75rem);
+.pa-swipe-track[data-peek='next'] > .pa-swipe-peek--next {
+  translate: calc(100% + 0.75rem) 0;
 }
-/* The trimester coming in under the finger: its panel only, under the same cards. */
-.pa-swipe-peek .pa-period-tabs > .tabs__list-container {
-  display: none;
+.pa-swipe-track[data-peek='prev'] > .pa-swipe-peek--prev {
+  translate: calc(-100% - 0.75rem) 0;
 }
 .pa-swipe-peek *,
 .pa-swipe-peek *::before,
