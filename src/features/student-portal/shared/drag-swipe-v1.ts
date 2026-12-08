@@ -147,7 +147,12 @@ export function useTabFollowV1(selector: string, ring = false): TabFollowV1 {
       }
       state.current = null;
       if (!indicator) return;
-      indicator.removeAttribute('style');
+      // Left on a tab no longer chosen: React Aria removes it a moment later and the new tab's
+      // highlight starts from where this one stands. Until then it stays put, hidden, so the bar
+      // never shows two highlights nor this one gliding back to its old tab.
+      if (indicator.closest('[role="tab"]')?.getAttribute('aria-selected') === 'true')
+        indicator.removeAttribute('style');
+      else indicator.style.visibility = 'hidden';
     },
   };
 }
@@ -356,6 +361,10 @@ export function useDragSwipeV1(
           place(0);
           clipping(false);
           follow?.clear();
+          // What came in was already on screen beside the finger, still: its entrance motions (a
+          // seal popping in, a bar growing) end at once instead of playing again where it landed.
+          for (const motion of track.current?.getAnimations?.({ subtree: true }) ?? [])
+            if (motion.effect?.getComputedTiming().endTime !== Infinity) motion.finish();
         });
       } else springBack(drag.dx);
       // On the touch's own clock, past any work done here: its tap may only be read after it.
