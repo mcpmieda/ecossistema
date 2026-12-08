@@ -392,6 +392,10 @@ describe('Conselho ao vivo', () => {
     expect((await ana.seat()).seat.result).toEqual({ approve: 2, reject: 1 });
     expect((await ana.vote(3, 'reject')).status).toBe(409);
     expect((await live.hand(3, { approve: 1, reject: 0 })).status).toBe(409);
+    // Only what the Conselho had is not kept: cleared there (another computer), it comes back open.
+    await live.show(2);
+    await live.show(3, NONE);
+    expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 0, revealed: false });
     // Without counts, it comes in open.
     await live.show(4, NONE);
     expect((await live.room()).tally.revealed).toBe(false);
@@ -403,9 +407,6 @@ describe('Conselho ao vivo', () => {
       mine: 'approve',
       result: { approve: 1, reject: 0 },
     });
-    // And one shown before keeps being shown.
-    await live.show(3, NONE);
-    expect((await live.room()).tally).toMatchObject({ approve: 2, reject: 1, revealed: true });
   });
 
   it('keeps a result shown as it was when a voter leaves or is made to follow', async () => {

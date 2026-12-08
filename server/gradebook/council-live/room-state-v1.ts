@@ -35,6 +35,9 @@ type BallotV1 = {
   /** The coordinator showed the result: every screen sees it, and nobody votes again until it is
    * cleared (the director's tie-break aside). */
   readonly revealed?: boolean;
+  /** Only what the Conselho already had (`counted`): not kept, so coming back reads the Conselho
+   * again, a clearing made elsewhere included. */
+  readonly recorded?: boolean;
 };
 export type RoomV1 = {
   readonly code: string;
@@ -263,8 +266,9 @@ const KEPT_STUDENTS_V1 = 600;
 function keepV1(room: RoomV1, card: CouncilLiveCardV1): RoomV1['kept'] {
   const key = keyV1(card.classId, card.studentId);
   const { [key]: _before, ...others } = room.kept;
-  const { choices, byHand, revealed } = room.votes;
-  if (!Object.keys(choices).length && !byHand.approve && !byHand.reject && !revealed) return others;
+  const { choices, byHand, revealed, recorded, tiebreak } = room.votes;
+  const empty = !Object.keys(choices).length && !byHand.approve && !byHand.reject && !revealed;
+  if (empty || (recorded && !Object.keys(choices).length && !tiebreak)) return others;
   const entries = Object.entries(others).slice(-(KEPT_STUDENTS_V1 - 1));
   return Object.fromEntries([...entries, [key, room.votes]]);
 }
@@ -277,7 +281,8 @@ function keepV1(room: RoomV1, card: CouncilLiveCardV1): RoomV1['kept'] {
 function comingBackV1(entry: BallotV1 | undefined, counted: VotesV1): BallotV1 {
   if (entry) return entry;
   const byHand = { approve: atMostV1(counted.approve), reject: atMostV1(counted.reject) };
-  return { ...NO_BALLOT_V1, byHand, revealed: byHand.approve + byHand.reject > 0 };
+  const revealed = byHand.approve + byHand.reject > 0;
+  return revealed ? { ...NO_BALLOT_V1, byHand, revealed, recorded: true } : NO_BALLOT_V1;
 }
 
 /** The student on screen, the vote open on it when the Conselho can decide. The same student
