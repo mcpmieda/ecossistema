@@ -234,15 +234,15 @@ describe('student portal grade workspace', () => {
     swipe(screen.getByRole('tablist', { name: 'Trocar disciplina' }), [260, 150], [100, 150]);
     expect(screen.getByText('Sua nota do 1º trimestre')).toBeTruthy();
 
-    // While dragging, the next trimester is already drawn beside this one (hidden from assistive tech).
+    // The next trimester waits beside this one, inert; dragging uncovers it, and letting go hides it.
     const card = screen.getByText('Sua nota do 1º trimestre');
+    const track = card.closest('.pa-swipe-track')!;
+    expect(track.querySelector('.pa-swipe-peek--next')?.hasAttribute('inert')).toBe(true);
     fireEvent.touchStart(card, { touches: [{ clientX: 260, clientY: 300 }] });
     fireEvent.touchMove(card, { touches: [{ clientX: 180, clientY: 302 }] });
-    expect(document.querySelector('.pa-swipe-peek--next')?.getAttribute('aria-hidden')).toBe(
-      'true',
-    );
+    expect(track.getAttribute('data-peek')).toBe('next');
     fireEvent.touchCancel(card);
-    expect(document.querySelector('.pa-swipe-peek')).toBeNull();
+    expect(track.hasAttribute('data-peek')).toBe(false);
 
     // The discipline stays; only the trimester changes, and back.
     swipe(screen.getByText('Sua nota do 1º trimestre'), [260, 300], [100, 305]);
@@ -413,16 +413,19 @@ describe('student portal grade workspace', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
     const periods = screen.getByRole('tablist', { name: 'Períodos de ' + first.label });
+    // Only the trimester on screen: its neighbours wait mounted beside it, inert.
+    const shown = () =>
+      within(document.querySelector<HTMLElement>('.pa-period-tabs [role="tabpanel"]')!);
 
     // The trend is a plain line under the status (option C, 27/09/2026), no button or tooltip.
-    expect(screen.queryByText(/em relação ao/u)).toBeNull();
+    expect(shown().queryByText(/em relação ao/u)).toBeNull();
     await user.click(within(periods).getAllByRole('tab')[1]!);
-    expect(screen.getByText('Subiu em relação ao 1º')).toBeTruthy();
+    expect(shown().getByText('Subiu em relação ao 1º')).toBeTruthy();
     await user.click(within(periods).getAllByRole('tab')[2]!);
     // Still above the minimum, so the drop reads "Porém caiu".
-    expect(screen.getByText('Porém caiu em relação ao 2º')).toBeTruthy();
+    expect(shown().getByText('Porém caiu em relação ao 2º')).toBeTruthy();
     await user.click(within(periods).getAllByRole('tab')[3]!);
-    expect(screen.queryByText(/em relação ao/u)).toBeNull();
+    expect(shown().queryByText(/em relação ao/u)).toBeNull();
   });
 
   it('omits the breakdown when the admin withholds partials, but says so when none exist', async () => {
@@ -536,15 +539,18 @@ describe('student portal grade workspace', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
     const periods = screen.getByRole('tablist', { name: 'Períodos de ' + first.label });
+    // Only the trimester on screen: its neighbours wait mounted beside it, inert.
+    const shown = () =>
+      within(document.querySelector<HTMLElement>('.pa-period-tabs [role="tabpanel"]')!);
 
-    expect(screen.queryByRole('heading', { name: /Faltam/u })).toBeNull();
+    expect(shown().queryByRole('heading', { name: /Faltam/u })).toBeNull();
     await user.click(within(periods).getAllByRole('tab')[1]!);
     // 60 − (18,5 + 17,3) = 24,2 in the 3º tri.
-    expect(screen.getByRole('heading', { name: 'Faltam 24,2 pontos' })).toBeTruthy();
-    expect(screen.getByText(/para fechar o ano em /u)).toBeTruthy();
-    expect(screen.queryByText(/2º tri:/u)).toBeNull();
+    expect(shown().getByRole('heading', { name: 'Faltam 24,2 pontos' })).toBeTruthy();
+    expect(shown().getByText(/para fechar o ano em /u)).toBeTruthy();
+    expect(shown().queryByText(/2º tri:/u)).toBeNull();
     await user.click(within(periods).getAllByRole('tab')[2]!);
-    expect(screen.queryByRole('heading', { name: /Faltam/u })).toBeNull();
+    expect(shown().queryByRole('heading', { name: /Faltam/u })).toBeNull();
   });
 
   it('animates the discipline icon with its own motion when the discipline opens', async () => {

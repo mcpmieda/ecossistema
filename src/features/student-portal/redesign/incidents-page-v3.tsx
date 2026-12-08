@@ -85,7 +85,7 @@ function leavePeriodV3({ from, to }: NonNullable<StudentIncidentV1['leave']>): s
   if (to) return `Até ${civil(to)}`;
   return '';
 }
-/** "De 22/10/2026 a 28/10/2026 · 3 dias", with only the parts the Smecel shows; the days apart, for the styles. */
+/** "De 22/10/2026 a 28/10/2026" and "3 dias", with only the parts the Smecel shows; the days apart, for the styles. */
 function LeaveTextV3({ leave }: Readonly<{ leave: NonNullable<StudentIncidentV1['leave']> }>) {
   const period = leavePeriodV3(leave);
   const unit = leave.days === 1 ? 'dia' : 'dias';
@@ -93,7 +93,6 @@ function LeaveTextV3({ leave }: Readonly<{ leave: NonNullable<StudentIncidentV1[
   return (
     <>
       {period}
-      {period && days ? <span className="pa3-incident-leave-dot"> · </span> : null}
       {days ? <span className="pa3-incident-leave-days">{days}</span> : null}
     </>
   );

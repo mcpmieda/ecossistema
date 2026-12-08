@@ -100,9 +100,6 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
-.pa3-incident-leave-dot {
-  display: none;
-}
 .pa3-incident-leave-days {
   grid-column: 2;
   grid-row: 1 / span 2;
