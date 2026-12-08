@@ -453,7 +453,7 @@ export function ProgressV1({
   readonly note?: string | null;
 }) {
   return (
-    <p className="m-0 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted">
+    <div className="m-0 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted">
       <ProgressCircle
         aria-label="Quantos votaram"
         value={voted}
@@ -469,7 +469,7 @@ export function ProgressV1({
         {voted} de {voters} {voters === 1 ? 'votou' : 'votaram'}
       </span>
       {note ? <span>· {note}</span> : null}
-    </p>
+    </div>
   );
 }
 
