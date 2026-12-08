@@ -284,7 +284,7 @@ export class CouncilRoomHostV1 {
     if (typeof data !== 'string' || data.length > 1024) return;
     const attached = attachmentV1.safeParse(socket.deserializeAttachment());
     if (!attached.success || attached.data.role !== 'seat') return;
-    let input: unknown = null;
+    let input: unknown;
     try {
       input = JSON.parse(data);
     } catch {
