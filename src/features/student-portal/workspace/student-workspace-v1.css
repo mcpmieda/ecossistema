@@ -436,8 +436,14 @@
   color: #475569;
   font-size: 0.85rem;
   line-height: 1.4;
-  /* Lines of even length: the subjects never leave one word alone on the last line. */
-  text-wrap: pretty;
+}
+.pa-final-result-subjects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.3rem 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .pa-final-result-content {

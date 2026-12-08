@@ -169,8 +169,6 @@ function subjectSituationV1(subject: SubjectV1): { label: string; tone: ToneV1 }
 // 'ANO': the year's total of each subject, as the server sends it (annualTotalV1).
 type SummaryKeyV1 = PeriodIdV1 | 'REC' | 'ANO';
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 20 });
-// "PORTUGUÊS, HISTÓRIA e GEOGRAFIA".
-const SUBJECT_LIST_V1 = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 // Trimester marks read with one decimal at least: "27,0".
 const trimesterNumber = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 1,
@@ -405,10 +403,18 @@ function FinalResultCardV1({
         </p>
         <p className="pa-final-result-label">{finalResult.label}</p>
         {situation === 'in-recovery' && inRecovery.length ? (
-          <p className="pa-final-result-detail">
-            O aluno fará prova de recuperação final em{' '}
-            {SUBJECT_LIST_V1.format(inRecovery.map((subject) => subject.label))}
-          </p>
+          <>
+            <p className="pa-final-result-detail">O aluno fará prova de recuperação final em:</p>
+            <ul className="pa-final-result-subjects" aria-label="Disciplinas em recuperação">
+              {inRecovery.map((subject) => (
+                <li key={subject.subjectId}>
+                  <Chip size="sm" variant="soft" color="danger">
+                    {subject.label}
+                  </Chip>
+                </li>
+              ))}
+            </ul>
+          </>
         ) : null}
       </Card.Content>
     </Card>
