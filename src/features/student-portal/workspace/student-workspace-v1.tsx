@@ -123,8 +123,12 @@ function YearValueV1({ subjects }: Readonly<{ subjects: readonly SubjectV1[] }>)
     .find((total) => total?.kind === 'score' && total.maximum !== null);
   if (maximum?.kind !== 'score' || maximum.maximum === null) return null;
   const passing = (maximum.maximum * METER_MINIMUM_PERCENT_V1) / 100;
+  // The minimum only when the trimesters' own marks say the school's line is 60%, as on their tabs.
+  const sixty = MAIN_PERIODS_V1.every((period) => minimumIsSixtyPercentV1(subjects, period));
   return (
-    <span className="pa-term-value">{`Mín. ${number.format(passing)} · Máx. ${number.format(maximum.maximum)}`}</span>
+    <span className="pa-term-value">
+      {`${sixty ? 'Mín. ' + number.format(passing) + ' · ' : ''}Máx. ${number.format(maximum.maximum)}`}
+    </span>
   );
 }
 // 'failed' is a darker red than the 'danger' of Em recuperação.
@@ -419,6 +423,10 @@ function FinalResultCardV1({
     finalResult = null;
   }
   const inRecovery = subjects.filter((subject) => subject.annualSituation === 'recovery-pending');
+  // Which trimesters (and how many exams) only when the marks say the school's line is 60%, the
+  // gradebook's rule for a trimester's recovery; otherwise the subjects alone.
+  const sixty = MAIN_PERIODS_V1.every((period) => minimumIsSixtyPercentV1(subjects, period));
+  const exams = sixty ? recoveryExamsTextV1(inRecovery) : null;
   if (!finalResult) return null;
   return (
     <Card className={'pa-final-result pa-final-result--' + finalResult.tone}>
@@ -434,7 +442,7 @@ function FinalResultCardV1({
             <div className="pa-final-result-table">
               <ul className="pa-final-result-subjects" aria-label="Disciplinas em recuperação">
                 {inRecovery.map((subject) => {
-                  const terms = recoveryTermsOfV1(subject);
+                  const terms = sixty ? recoveryTermsOfV1(subject) : [];
                   return (
                     <li key={subject.subjectId}>
                       <Chip size="sm" variant="soft" color="danger">
@@ -442,7 +450,7 @@ function FinalResultCardV1({
                       </Chip>
                       <span className="pa-final-result-terms">
                         <span className="pa-final-result-terms-text">
-                          {recoveryTermsTextV1(subject)}
+                          {sixty ? recoveryTermsTextV1(subject) : null}
                         </span>
                         {terms.map((term) => (
                           <span key={term} className="pa-final-result-term" aria-hidden="true">
@@ -455,10 +463,10 @@ function FinalResultCardV1({
                 })}
               </ul>
             </div>
-            {recoveryExamsTextV1(inRecovery) ? (
+            {exams ? (
               <>
                 <Chip size="lg" variant="soft" color="danger" className="pa-final-result-exams">
-                  {recoveryExamsTextV1(inRecovery)}
+                  {exams}
                 </Chip>
                 <p className="pa-final-result-note">
                   Verifique a data das provas com os professores. Se o aluno faltar em qualquer
@@ -638,9 +646,11 @@ const BulletinListV1 = memo(function BulletinListV1({
     subject.periods.filter((period) => RECOVERY_PERIODS_V1.has(period.period));
   const markOf = (subject: SubjectV1) =>
     active === 'ANO' ? subject.annualTotal : subjectPeriodV1(subject, active as PeriodIdV1)?.final;
-  const published = subjects.filter((subject) =>
-    active === 'REC' ? recoveryPeriodsOf(subject).length > 0 : markOf(subject) !== undefined,
-  );
+  // On the Ano tab every subject stays, "—" until its total exists (an N/C or a missing mark).
+  const published = subjects.filter((subject) => {
+    if (active === 'REC') return recoveryPeriodsOf(subject).length > 0;
+    return active === 'ANO' || markOf(subject) !== undefined;
+  });
   return (
     <ListBox
       aria-label="Disciplinas publicadas"

@@ -155,14 +155,22 @@ function orderedSubjectsV2(
       const hasAuthority =
         finalSource?.finalAuthority.subjectIds.includes(subject.subjectId) === true;
       // Final classifications need the same authority as officialOutcome. The result before the
-      // recoveries (approved direct or pending recovery) comes from the T3 marks, so without that
-      // authority it is relayed as such while the 3º trimestre is published, and gated later by
-      // its disclosure (applyPublishedVisibilityV1).
+      // recoveries (approved direct or pending recovery) comes from the T3 marks, so it is relayed
+      // as such while the 3º trimestre is published, and gated later by its disclosure
+      // (applyPublishedVisibilityV1). With the student's authority but not this subject's, only
+      // a real pending recovery or direct approval goes on: anything else would stay "Em
+      // recuperação final" after the release.
       const officialSituation = official?.annualSituation;
       let situation: typeof officialSituation;
       if (officialSituation !== undefined && finalAuthority && hasAuthority)
         situation = officialSituation;
-      else if (officialSituation !== undefined && t3Published)
+      else if (
+        officialSituation !== undefined &&
+        t3Published &&
+        (!finalAuthority ||
+          officialSituation === 'recovery-pending' ||
+          officialSituation === 'approved-direct')
+      )
         situation = earlySubjectSituationV1(officialSituation);
       return {
         ...subject,
