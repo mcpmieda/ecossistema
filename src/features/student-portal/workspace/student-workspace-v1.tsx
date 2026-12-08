@@ -426,16 +426,39 @@ function FinalResultCardV1({
         {situation === 'in-recovery' && inRecovery.length ? (
           <>
             <p className="pa-final-result-detail">O aluno fará prova de recuperação final em:</p>
-            <ul className="pa-final-result-subjects" aria-label="Disciplinas em recuperação">
-              {inRecovery.map((subject) => (
-                <li key={subject.subjectId}>
-                  <Chip size="sm" variant="soft" color="danger">
-                    {subject.label}
-                  </Chip>
-                  <span>{recoveryTermsTextV1(subject)}</span>
-                </li>
-              ))}
-            </ul>
+            <div className="pa-final-result-table">
+              <span aria-hidden="true" />
+              <span className="pa-final-result-head" aria-hidden="true">
+                Trimestres
+              </span>
+              <ul className="pa-final-result-subjects" aria-label="Disciplinas em recuperação">
+                {inRecovery.map((subject) => {
+                  const terms = recoveryTermsOfV1(subject);
+                  return (
+                    <li key={subject.subjectId}>
+                      <Chip size="sm" variant="soft" color="danger">
+                        {subject.label}
+                      </Chip>
+                      <span className="pa-final-result-terms">
+                        <span className="pa-final-result-terms-text">
+                          {recoveryTermsTextV1(subject)}
+                        </span>
+                        {(['T1', 'T2', 'T3'] as const).map((term) => (
+                          <span
+                            key={term}
+                            className="pa-final-result-term"
+                            data-on={terms.includes(term) || undefined}
+                            aria-hidden="true"
+                          >
+                            {term.slice(1)}º
+                          </span>
+                        ))}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
             {recoveryExamsTextV1(inRecovery) ? (
               <Chip size="lg" variant="soft" color="danger" className="pa-final-result-exams">
                 {recoveryExamsTextV1(inRecovery)}

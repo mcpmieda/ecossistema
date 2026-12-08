@@ -469,35 +469,101 @@
   font-size: 0.85rem;
   line-height: 1.4;
 }
-/* Two columns: the subject's chip, then its trimesters, every line starting at the same edge. */
-.pa-final-result-subjects {
+/* A small table: the subject's chip, then the three trimesters under one heading, the ones with a
+   recovery exam lit in red, so every row lines up and reads at a glance. */
+.pa-final-result-table {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.4rem 0.6rem;
-  margin: 0.45rem 0 0;
-  padding: 0;
-  list-style: none;
+  gap: 0.35rem 0.75rem;
+  align-items: center;
+  margin-top: 0.5rem;
 }
+.pa-final-result-head {
+  /* Centred over the three trimesters below it. */
+  width: calc(3 * 2.1rem + 2 * 0.3rem);
+  text-align: center;
+  color: #94a3b8;
+  font-size: 0.64rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.pa-final-result-subjects,
 .pa-final-result-subjects > li {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: center;
-  color: #475569;
-  font-size: 0.85rem;
+}
+.pa-final-result-subjects {
+  row-gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .pa-final-result-subjects > li > .chip {
   justify-self: start;
 }
-/* Too narrow for the two columns (high zoom or the phone's large text): each subject's trimesters
-   go under its chip. In rem, so the line follows the text size, not only the screen. */
+.pa-final-result-terms {
+  display: grid;
+  grid-template-columns: repeat(3, 2.1rem);
+  gap: 0.3rem;
+}
+.pa-final-result-terms-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.pa-final-result-term {
+  display: grid;
+  height: 1.45rem;
+  place-items: center;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #a3aebd;
+  font-size: 0.72rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.pa-final-result-term[data-on] {
+  background: #fde4e4;
+  color: #a32d2d;
+  font-weight: 760;
+  box-shadow: inset 0 0 0 1px #f3b9b9;
+}
+/* Too narrow for the table (high zoom or the phone's large text): each subject's trimesters go
+   under its chip, in words. In rem, so the line follows the text size, not only the screen. */
 @container (max-width: 15rem) {
-  .pa-final-result-subjects {
+  .pa-final-result-table {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .pa-final-result-table > [aria-hidden='true'] {
+    display: none;
+  }
+  .pa-final-result-subjects {
     row-gap: 0.55rem;
   }
   .pa-final-result-subjects > li {
     row-gap: 0.15rem;
+  }
+  .pa-final-result-terms {
+    display: block;
+    color: #475569;
+    font-size: 0.85rem;
+  }
+  .pa-final-result-terms-text {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+  .pa-final-result-term {
+    display: none;
   }
 }
 /* The count of exams fills the card's width at its foot, its words centred and free to wrap. */
