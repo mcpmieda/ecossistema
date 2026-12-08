@@ -143,7 +143,9 @@ async function press(target: HTMLElement | null | undefined, during?: () => void
 async function openPage() {
   root = createRoot(host);
   await act(async () =>
-    root!.render(createElement(GradebookYearProvider, null, createElement(RelationalCouncilPageV3))),
+    root!.render(
+      createElement(GradebookYearProvider, null, createElement(RelationalCouncilPageV3)),
+    ),
   );
 }
 /** A reload: the page goes away (and the full screen with it) and comes back. */
@@ -266,7 +268,9 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
   it('starts in full screen, keeps the meeting out of it, finds it after a reload and keeps the exit after ending', async () => {
     await startVote();
     // Lobby: the cover over the full screen, with the QR and the way on.
-    await until(() => fullElement !== null && document.querySelector('.council-live-full') !== null);
+    await until(
+      () => fullElement !== null && document.querySelector('.council-live-full') !== null,
+    );
     expect((await serverRoom())?.phase).toBe('lobby');
     expect(document.querySelector('[aria-label="QR para entrar na votação"]')).not.toBeNull();
     expect(exitControl()).toBeTruthy();
@@ -303,7 +307,9 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     const before = fullscreenAsks.length;
     await press(labelled('Mostrar o QR'), () => (askedInPress = fullscreenAsks.length - before));
     expect(askedInPress).toBe(1);
-    await until(() => fullElement !== null && document.querySelector('.council-live-full') !== null);
+    await until(
+      () => fullElement !== null && document.querySelector('.council-live-full') !== null,
+    );
     expect(exitControl()).toBeTruthy();
     await press(buttonOf('Voltar à votação'));
     await until(() => document.querySelector('.council-live-full') === null);
