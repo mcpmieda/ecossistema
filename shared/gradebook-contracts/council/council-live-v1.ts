@@ -39,21 +39,24 @@ export const councilLiveFirstNameV1 = (name: string) =>
 /** A mark as the report card writes it ("24,0"), or none. */
 const markText = z.string().max(12).nullable();
 /** One trimester of a component: its mark of how much, its recovery, whether it fell short, and
- * each assessment (`value` null: not done, or not marked yet). */
+ * each assessment (`value` null: not done, or not marked yet; `items` null: left out of a card
+ * too heavy). */
 const councilLiveTermSchemaV1 = z
   .object({
     mark: markText,
     max: markText,
     rec: markText,
     low: z.boolean(),
-    items: z.array(z.object({ label: label(40), max: markText, value: markText }).strict()).max(16),
+    items: z
+      .array(z.object({ label: label(40), max: markText, value: markText }).strict())
+      .max(16)
+      .nullable(),
   })
   .strict();
 export type CouncilLiveTermV1 = z.infer<typeof councilLiveTermSchemaV1>;
 /** One character a day from `first` to the year's last school day: o no absence, s missed some
  * lessons, a missed the whole day, j justified, - no class (weekend, holiday, recess), . not yet
  * counted. */
-export const COUNCIL_LIVE_DAY_KINDS_V1 = 'osaj-.';
 const attendance = z
   .object({
     first: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
@@ -109,8 +112,6 @@ export type CouncilLiveCardV1 = z.infer<typeof councilLiveCardSchemaV1>;
 
 export const councilLiveChoiceV1 = z.enum(['approve', 'reject']);
 export type CouncilLiveChoiceV1 = z.infer<typeof councilLiveChoiceV1>;
-/** Who a person is in the meeting, said at the door: teachers and the director vote, the director
- * breaks a tie, and who only follows does not vote. */
 /** Who votes: everyone but who only follows; the director also breaks a tie. */
 export const councilLiveRoleV1 = z.enum(COUNCIL_LIVE_ROLES_V1);
 export type CouncilLiveRoleV1 = z.infer<typeof councilLiveRoleV1>;
@@ -197,6 +198,8 @@ export const councilLiveSeatSchemaV1 = z
     /** Even votes with a director in the room: the tie-break asked of a director (`ask`), awaited by
      * the others (`wait`), or the director's. */
     tiebreak: z.union([z.literal('ask'), z.literal('wait'), councilLiveChoiceV1]).nullable(),
+    /** The tie-break counting is this phone's: it changes it, not its vote. */
+    tiebreakMine: z.boolean(),
   })
   .strict();
 export type CouncilLiveSeatV1 = z.infer<typeof councilLiveSeatSchemaV1>;

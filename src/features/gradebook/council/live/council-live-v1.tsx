@@ -360,6 +360,8 @@ export function useLiveCouncilBridgeV1({
   latest.current = { live, votes, onVote, workspace };
   const records = useRef(new Map<string, Promise<ReadonlyMap<number, LiveRecordV1>>>());
   const details = useRef(new Map<string, ReturnType<typeof readStudentDetailV1>>());
+  /** The trimesters already read, so the card goes with them at once when shown again. */
+  const detailsRead = useRef(new Map<string, Awaited<ReturnType<typeof readStudentDetailV1>>>());
   /** The counts last recorded of each student (year:class:student → "approve:reject"). */
   const written = useRef(new Map<string, string>());
   /** Students whose counts the room no longer records (a reason chosen, votes being cleared). */
@@ -477,9 +479,13 @@ export function useLiveCouncilBridgeV1({
     const at = workspace.context.year;
     const recordsKey = `${at}:${workspace.classGroup.id}`;
     let classRecords = records.current.get(recordsKey);
+    // A read that failed (nothing back) is not kept: the next student or visit tries again.
     if (!classRecords) {
       classRecords = readClassRecordsV1(at, workspace.classGroup.id, new AbortController().signal);
       records.current.set(recordsKey, classRecords);
+      void classRecords.then((read) => {
+        if (!read.size) records.current.delete(recordsKey);
+      });
     }
     const studentKey = `${at}:${workspace.classGroup.id}:${student.id}`;
     if (votable) held.current.delete(studentKey);
@@ -488,8 +494,12 @@ export function useLiveCouncilBridgeV1({
     if (!studentDetail) {
       studentDetail = readStudentDetailV1(at, workspace.classGroup.id, student.id);
       details.current.set(studentKey, studentDetail);
+      void studentDetail.then((read) => {
+        if (read.size) detailsRead.current.set(studentKey, read);
+        else details.current.delete(studentKey);
+      });
     }
-    let detail: Awaited<typeof studentDetail> | undefined;
+    let detail = detailsRead.current.get(studentKey);
     let photo = screenPhotoV1(student.id);
     /** True once the room shows it. */
     const show = async () => {
@@ -523,7 +533,7 @@ export function useLiveCouncilBridgeV1({
         await new Promise((resolve) => setTimeout(resolve, 2_000));
       // The trimesters and the photo arrive after the card: the phones get each once it is there.
       void studentDetail.then((read) => {
-        if (cancelled || !read.size) return;
+        if (cancelled || !read.size || detail === read) return;
         detail = read;
         void show();
       });

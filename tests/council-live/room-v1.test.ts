@@ -184,7 +184,14 @@ describe('Conselho ao vivo', () => {
     expect((await ana.seat()).seat).toMatchObject({
       result: { approve: 1, reject: 2 },
       tiebreak: 'reject',
+      tiebreakMine: false,
     });
+    // The director who gave it corrects it; the other director still cannot.
+    expect((await davi.seat()).seat).toMatchObject({ tiebreak: 'reject', tiebreakMine: true });
+    expect((await davi.vote(1, 'approve', true)).status).toBe(200);
+    expect((await davi.seat()).seat).toMatchObject({ tiebreak: 'approve', tiebreakMine: true });
+    expect((await eva.seat()).seat.tiebreakMine).toBe(false);
+    await davi.vote(1, 'reject', true);
     // Another student and back: the tie-break comes back as it was, never as a vote by hand.
     await live.show(2);
     await live.show(1, { approve: 1, reject: 2 });

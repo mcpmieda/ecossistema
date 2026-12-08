@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Drawer } from '@heroui/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type {
@@ -70,10 +70,38 @@ export function SubjectSheetV1({
   readonly onClose: () => void;
 }) {
   const [at, setAt] = useState<number | null>(null);
-  const subject = component?.subject ?? null;
+  // The sheet closing still shows what it showed, not an empty one.
+  const last = useRef(component);
+  if (component) last.current = component;
+  const shown = component ?? last.current;
+  const subject = shown?.subject ?? null;
   useEffect(() => setAt(null), [subject]);
-  const terms = component?.terms ?? [];
+  const terms = shown?.terms ?? [];
   const term = at === null ? null : (terms[at] ?? null);
+  const low = term ? term.low : shown?.below;
+  const mark = term ? term.mark : shown?.mark;
+  let body: ReactNode = (
+    <p className="m-0 text-sm text-muted">Os trimestres não chegaram a este celular.</p>
+  );
+  if (term) body = <AssessmentsV1 term={term} />;
+  else if (terms.length)
+    body = terms.map((each, index) => (
+      <button
+        key={TERMS_V1[index]}
+        type="button"
+        className="ph-term ph-term--pick"
+        onClick={() => setAt(index)}
+      >
+        <TermRowV1 term={each} label={TERMS_V1[index]!} />
+        {each.rec ? (
+          <span className="ph-term__item ph-term__rec">
+            <span>Recuperação</span>
+            <span className="tabular-nums">{each.rec}</span>
+          </span>
+        ) : null}
+        <ChevronRight size={15} className="ph-term__more" aria-hidden="true" />
+      </button>
+    ));
   return (
     <SheetV1 open={component !== null} onClose={onClose}>
       <Drawer.Header className="pr-14">
@@ -88,66 +116,45 @@ export function SubjectSheetV1({
         </Drawer.Heading>
         <p className="m-0 text-sm text-muted">
           {term ? 'Nota do trimestre ' : 'Nota final '}
-          <b
-            className={`text-base tabular-nums ${(term ? term.low : component?.below) ? 'text-danger' : 'text-foreground'}`}
-          >
-            {(term ? term.mark : component?.mark) || '—'}
+          <b className={`text-base tabular-nums ${low ? 'text-danger' : 'text-foreground'}`}>
+            {mark || '—'}
           </b>
           {term?.max ? ` de ${term.max}` : null}
         </p>
       </Drawer.Header>
-      <Drawer.Body className="ph-sheet__body">
-        {term ? (
-          <section className="ph-term">
-            {term.items.length ? (
-              term.items.map((item, index) => (
-                <div key={`${item.label}:${index}`} className="ph-term__line">
-                  <span>{item.label}</span>
-                  <span
-                    className="ph-term__bar"
-                    data-low={shareOf(item.value, item.max) < 0.6 || undefined}
-                  >
-                    <i style={{ width: `${shareOf(item.value, item.max) * 100}%` }} />
-                  </span>
-                  <span className="tabular-nums">
-                    {item.value ?? '—'}
-                    {item.max ? <span className="text-muted"> / {item.max}</span> : null}
-                  </span>
-                </div>
-              ))
-            ) : (
-              <p className="m-0 text-sm text-muted">Sem avaliações lançadas.</p>
-            )}
-            {term.rec ? (
-              <div className="ph-term__item ph-term__rec">
-                <span>Recuperação</span>
-                <span className="tabular-nums">{term.rec}</span>
-              </div>
-            ) : null}
-          </section>
-        ) : terms.length ? (
-          terms.map((each, index) => (
-            <button
-              key={TERMS_V1[index]}
-              type="button"
-              className="ph-term ph-term--pick"
-              onClick={() => setAt(index)}
-            >
-              <TermRowV1 term={each} label={TERMS_V1[index]!} />
-              {each.rec ? (
-                <span className="ph-term__item ph-term__rec">
-                  <span>Recuperação</span>
-                  <span className="tabular-nums">{each.rec}</span>
-                </span>
-              ) : null}
-              <ChevronRight size={15} className="ph-term__more" aria-hidden="true" />
-            </button>
-          ))
-        ) : (
-          <p className="m-0 text-sm text-muted">Os trimestres não chegaram a este celular.</p>
-        )}
-      </Drawer.Body>
+      <Drawer.Body className="ph-sheet__body">{body}</Drawer.Body>
     </SheetV1>
+  );
+}
+
+/** One trimester's assessments and its recovery. */
+function AssessmentsV1({ term }: { readonly term: CouncilLiveTermV1 }) {
+  return (
+    <section className="ph-term">
+      {term.items?.map((item, index) => (
+        <div key={`${item.label}:${index}`} className="ph-term__line">
+          <span>{item.label}</span>
+          <span className="ph-term__bar">
+            <i style={{ width: `${shareOf(item.value, item.max) * 100}%` }} />
+          </span>
+          <span className="tabular-nums">
+            {item.value ?? '—'}
+            {item.max && item.value !== 'Não fez' ? (
+              <span className="text-muted"> / {item.max}</span>
+            ) : null}
+          </span>
+        </div>
+      ))}
+      {term.items?.length === 0 ? (
+        <p className="m-0 text-sm text-muted">Sem avaliações lançadas.</p>
+      ) : null}
+      {term.rec ? (
+        <div className="ph-term__item ph-term__rec">
+          <span>Recuperação</span>
+          <span className="tabular-nums">{term.rec}</span>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -159,6 +166,7 @@ const KINDS_V1: { kind: KindV1; label: string }[] = [
   { kind: 'a', label: 'Faltou o dia todo' },
   { kind: 'j', label: 'Justificado' },
   { kind: '-', label: 'Sem aula' },
+  { kind: '.', label: 'Ainda não contado' },
 ];
 const SAID_V1: Record<KindV1, string> = {
   o: 'Veio, sem falta',
@@ -196,7 +204,7 @@ const MONTHS_LONG_V1 = [
   'novembro',
   'dezembro',
 ];
-const WEEK_V1 = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const WEEK_V1 = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 type DayV1 = {
   readonly month: number;
   readonly day: number;
@@ -204,14 +212,15 @@ type DayV1 = {
   readonly kind: KindV1;
 };
 
-/** The weekdays of the year, by month, from the one letter a day the card carries. */
+/** The weekdays of the year, by month, from the one letter a day the card carries; a Saturday only
+ * when it had lessons. */
 function daysOfV1(attendance: NonNullable<CouncilLiveCardV1['attendance']>) {
   const start = Date.parse(`${attendance.first}T12:00:00Z`);
   const days: DayV1[] = [];
   [...attendance.days].forEach((letter, index) => {
     const date = new Date(start + index * 86_400_000);
     const weekday = date.getUTCDay();
-    if (weekday === 0 || weekday === 6) return;
+    if (weekday === 0 || (weekday === 6 && letter === '-')) return;
     days.push({
       month: date.getUTCMonth(),
       day: date.getUTCDate(),
@@ -233,6 +242,7 @@ export function YearSheetV1({
   readonly onClose: () => void;
 }) {
   const [picked, setPicked] = useState<DayV1 | null>(null);
+  const isPicked = (day: DayV1) => picked?.month === day.month && picked.day === day.day;
   useEffect(() => setPicked(null), [open]);
   const days = card.attendance ? daysOfV1(card.attendance) : [];
   const count = (kinds: string) => days.filter((day) => kinds.includes(day.kind)).length;
@@ -258,25 +268,41 @@ export function YearSheetV1({
             </li>
           ))}
         </ul>
+        <p className="ph-year__picked" data-kind={picked?.kind}>
+          {picked ? (
+            <>
+              <i className="ph-year__swatch" data-kind={picked.kind} />
+              <span>
+                <b>
+                  {WEEK_V1[picked.weekday]}, {picked.day} de {MONTHS_LONG_V1[picked.month]}
+                </b>
+                : {SAID_V1[picked.kind].toLowerCase()}
+              </span>
+            </>
+          ) : (
+            'Toque num dia para ver o que houve'
+          )}
+        </p>
         <div className="ph-year__wrap">
           <div className="ph-year">
             {months.map((month) => {
               const list = days.filter((day) => day.month === month);
-              const lead = (list[0]?.weekday ?? 1) - 1;
               return (
                 <section key={month}>
                   <p className="ph-year__name">{MONTHS_V1[month]}</p>
-                  <div className="ph-year__grid">
-                    {Array.from({ length: lead }, (_, index) => (
-                      <span key={`gap${index}`} />
-                    ))}
+                  <div
+                    className="ph-year__grid"
+                    data-six={list.some((day) => day.weekday === 6) || undefined}
+                  >
                     {list.map((day) => (
                       <button
                         key={day.day}
                         type="button"
                         className="ph-year__day"
+                        style={{ gridColumn: day.weekday }}
                         data-kind={day.kind}
-                        data-on={picked === day || undefined}
+                        data-on={isPicked(day) || undefined}
+                        aria-pressed={isPicked(day)}
                         aria-label={`${day.day} de ${MONTHS_LONG_V1[month]}: ${SAID_V1[day.kind]}`}
                         onClick={() => setPicked(day)}
                       >
@@ -289,21 +315,6 @@ export function YearSheetV1({
             })}
           </div>
         </div>
-        <p className="ph-year__picked" data-kind={picked?.kind}>
-          {picked ? (
-            <>
-              <i className="ph-year__swatch" data-kind={picked.kind} />
-              <span>
-                <b>
-                  {WEEK_V1[picked.weekday]}, {picked.day} de {MONTHS_LONG_V1[picked.month]}
-                </b>{' '}
-                · {SAID_V1[picked.kind]}
-              </span>
-            </>
-          ) : (
-            'Toque num dia para ver o que houve'
-          )}
-        </p>
       </Drawer.Body>
     </SheetV1>
   );

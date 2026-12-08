@@ -116,7 +116,8 @@ const addDays = (date: string, days: number) =>
 /**
  * The year day by day in one letter a day, from the first school day to the last (o sem falta,
  * s algumas aulas, a o dia todo, j justificado, - sem aula, . not counted yet: today on, or a day
- * not read in full). Without the school's calendar, a weekday with no lesson is "sem aula".
+ * not read in full). A school day is the calendar's (a Saturday of lessons included); without it,
+ * a day with lessons.
  */
 export function yearDaysV1(input: {
   readonly days: readonly FrequencyLessonDayV1[];
@@ -132,10 +133,9 @@ export function yearDaysV1(input: {
   const lessonsByDay = lessonsByDayV1(input.days, marksByDay);
   let text = '';
   for (let date = input.first; date <= input.last && text.length < 400; date = addDays(date, 1)) {
-    const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
     const lessons = lessonsByDay.get(date) ?? [];
     const school = input.schoolDays ? input.schoolDays.has(date) : lessons.length > 0;
-    if (weekday === 0 || weekday === 6 || !school) text += '-';
+    if (!school) text += '-';
     else if (!lessons.length || !settledDayV1(date, input.today, lessons)) text += '.';
     else text += LETTERS_V1[dayKindV1(missedOfDayV1(lessons, marksByDay.get(date) ?? []))];
   }

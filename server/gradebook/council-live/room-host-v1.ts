@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { councilLiveExtrasKeyV1 as extrasKeyV1 } from '../../../shared/gradebook-contracts/council/council-live-basics-v1';
 import {
   councilLiveCardSchemaV1,
   councilLiveCodeV1,
@@ -16,7 +17,6 @@ import {
   revealV1,
   roomViewV1,
   seatViewV1,
-  extrasKeyV1,
   showV1,
   startV1,
   voteV1,
@@ -176,13 +176,14 @@ export class CouncilRoomHostV1 {
       .object({
         code: councilLiveCodeV1,
         owner: z.string().min(1).max(200),
-        year: z.number().int().min(2000).max(2100).nullable(),
+        // Optional while a deploy is half done: the Centro before it sends no year.
+        year: z.number().int().min(2000).max(2100).nullable().optional(),
       })
       .safeParse(input);
     if (!code.success) return failed('invalid-request');
     if (this.room && this.room.phase !== 'ended') return json({ state: 'taken' }, 409);
     const room = await this.save(
-      createRoomV1(code.data.code, code.data.owner, Date.now(), code.data.year),
+      createRoomV1(code.data.code, code.data.owner, Date.now(), code.data.year ?? null),
     );
     await this.ctx.wakeAt(room.endsAt);
     return json({ state: 'ready', room: this.roomView(room) }, 201);
@@ -355,8 +356,8 @@ export class CouncilRoomHostV1 {
       const view = seatViewV1(room, seat);
       const photo = extrasKeyV1(room.card);
       const sent = this.lastExtras.get(socket) === photo ? withoutExtrasV1(view) : view;
-      const { revision: _revision, ...seen } = sent;
-      const shown = JSON.stringify(seen);
+      const { revision: _revision, ...seen } = withoutExtrasV1(view);
+      const shown = `${photo}|${JSON.stringify(seen)}`;
       if (this.lastSeen.get(socket) === shown) return;
       this.lastSeen.set(socket, shown);
       this.lastExtras.set(socket, photo);

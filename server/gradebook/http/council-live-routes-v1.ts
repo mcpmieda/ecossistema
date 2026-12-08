@@ -16,6 +16,7 @@ import {
   councilLiveJoinSchemaV1,
   councilLiveVoteSchemaV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
+import { COUNCIL_LIVE_EXTRAS_KEY_V1 } from '../../../shared/gradebook-contracts/council/council-live-basics-v1';
 
 /*
  * The Conselho ao vivo's doors (BN-DEC-062). The coordinator's, signed in with Desempenho, drive
@@ -216,7 +217,7 @@ async function askSeatRoomV1(
   if (action === 'seat' && request.method === 'GET') {
     // Which photo the phone has (class:student:size), so the room does not send it again.
     const known = new URL(request.url).searchParams.get('known') ?? '';
-    const query = /^\d{1,10}:\d{1,10}(?::\d{1,6}){3}$/u.test(known) ? `?known=${known}` : '';
+    const query = COUNCIL_LIVE_EXTRAS_KEY_V1.test(known) ? `?known=${known}` : '';
     return room.fetch(`https://room/seat${query}`, { headers });
   }
   if (action === 'leave' && request.method === 'POST')

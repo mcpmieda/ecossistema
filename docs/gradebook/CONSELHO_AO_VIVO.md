@@ -12,14 +12,20 @@ resultado só com todos, desempate do diretor).
    a página, voltar pelo menu, trocar de turma ou abrir em outro computador reencontra o mesmo
    código. Com a tela projetada, a contagem ao vivo e o ✓ de quem votou deixam deduzir votos.
 2. **Professor, no celular:** lê o QR com a câmera (ou abre `/conselho` e digita o código), escreve o
-   nome, toca **Sou professor**, **Sou diretor** ou **Vou acompanhar** e depois **Entrar**. Professor
-   e diretor votam; quem acompanha só vê. Na próxima reunião, o perfil já vem marcado.
+   nome, toca **Sou professor**, **Sou diretor**, **Sou vice-diretor**, **Sou coordenador** ou **Vou
+   acompanhar** e depois **Entrar**. Todos votam, menos quem acompanha; só o diretor desempata. Na
+   próxima reunião, o perfil já vem marcado. Antes do primeiro aluno, a sala de espera desenha a
+   coordenação à mesa e cada pessoa que entra chegando pela porta, com o primeiro nome.
 3. **Coordenadora:** confere a lista (o perfil de cada um; o **×** tira alguém) e toca **Iniciar com
    os presentes**. A reunião da turma abre junto. Quem chegar depois entra direto, como antes de
    iniciar.
-4. O aluno do cartão no PC aparece no celular de todos: foto, nome, número, situação, nota final de
-   cada componente (as abaixo em vermelho) e frequência do ano. Trocar de aluno ou de turma no PC
-   troca nos celulares, e a página volta ao topo. Ao escolher uma turma ainda não iniciada, a
+4. O aluno do cartão no PC aparece no celular de todos, no mesmo cartão do Centro (com a pilha
+   atrás): foto, nome, número, situação, faltas, frequência e nota final de cada componente, as
+   abaixo do mínimo primeiro. Tocar num componente mostra os três trimestres (nota e recuperação) e,
+   tocando num trimestre, cada avaliação; tocar na frequência mostra o ano dia a dia (sem falta,
+   faltou algumas aulas, faltou o dia todo, justificado, sem aula — a mesma regra do Portal). Trocar
+   de aluno ou de turma no PC troca nos celulares com o mesmo movimento da pilha do Centro, e a
+   página volta ao topo. Ao escolher uma turma ainda não iniciada, a
    reunião dela abre sozinha.
 5. **Votação:** abre sozinha em cada aluno que o Conselho pode decidir; o celular de quem vota
    vibra. A pessoa toca **Aprovar** ou **Reprovar** e pode mudar enquanto o aluno estiver na tela. O
@@ -36,7 +42,8 @@ resultado só com todos, desempate do diretor).
 8. Trocar de aluno ou de turma não pergunta nada. A turma deixada com alunos por decidir pisca.
    **Limpar votação** e **Zerar** apagam os votos primeiro na sala e depois no Conselho. Um motivo
    (falta, não comparecimento, regimento) fecha a votação do aluno nos celulares.
-9. **Encerrar** (no painel ao lado da fila) fecha a sala: os celulares mostram "Reunião encerrada".
+9. **Encerrar** (no painel ao lado da fila) fecha a sala: os celulares mostram "Reunião encerrada"
+   com os alunos que cada um viu decididos (só enquanto a página está aberta).
 
 ## Como é feito
 
@@ -68,15 +75,18 @@ resultado só com todos, desempate do diretor).
 - **Sala da coordenadora:** o servidor guarda o código da última sala de cada conta num objeto da
   própria conta (`owner:<id>`), e `open`/`mine` devolvem essa sala enquanto ela vive. Nada fica
   no navegador do Centro.
-- **Cartão do aluno:** montado na tela da coordenadora com o que ela já tem, mais o número e a
-  frequência da Ficha (`student-records-v1`) e a foto do cartão reduzida a JPEG de 160 px. O
-  celular nunca consulta o banco.
+- **Cartão do aluno:** montado na tela da coordenadora com o que ela já tem, mais o número, a
+  frequência e o ano dia a dia da Ficha (`student-records-v1`, uma letra por dia, `yearDaysV1`), a
+  foto do cartão reduzida a JPEG de 160 px e os trimestres com as avaliações do Desempenho
+  (`student-detail` com `detail: true`, lido uma vez por aluno). Foto, trimestres e o ano vão a cada
+  celular uma vez por aluno; um cartão grande demais vai sem as avaliações. O celular nunca consulta
+  o banco.
 - **Página do celular:** `conselho.html` (`src/council-live/phone/`), separada do Centro. No
   navegador fica só o perfil da última entrada. Um lugar de outra sala (cookie antigo) é
-  deixado quando o QR aponta para uma sala nova. Tela acesa (Wake Lock) e marca d'água com o nome e a hora. Feita para
-  abrir na hora: só React e CSS próprio (sem HeroUI, zod nem fonte para baixar, ~70 KB comprimidos);
-  o HTML já traz o brasão e o título, e a consulta do lugar sai antes do React. A escolha de não usar
-  HeroUI vale só para esta página, de uso único no ano, por quem nunca a viu.
+  deixado quando o QR aponta para uma sala nova. Tela acesa (Wake Lock) e marca d'água com o nome e a hora. HeroUI com o
+  visual dele (escolha do responsável em 08/12/2026), só os componentes usados, sem zod; os arquivos
+  de `/assets` ficam no celular por uma semana. O HTML já traz o brasão e o título, e a consulta do
+  lugar sai antes do React.
 - **Limites:** 60 pessoas, nomes de 60 caracteres, 8 h de vida; a sala some 1 h depois de encerrada.
 
 ## Situações

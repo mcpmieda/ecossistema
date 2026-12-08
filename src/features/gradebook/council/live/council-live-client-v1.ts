@@ -168,6 +168,18 @@ function recoveryOfV1(grade: CouncilComponentV3['termRecoveries'][number]) {
   if (grade.state === 'recovery-pending') return 'Pendente';
   return reportMarkV3(grade) || null;
 }
+/** An assessment's name as the room takes it: no `<` or `>`, cut with "…" past 40 characters. */
+function itemLabelV1(text: string) {
+  const plain = text.replace(/[\0<>]/gu, ' ').replace(/\s+/gu, ' ').trim();
+  if (plain.length <= 40) return plain || 'Avaliação';
+  const cut = plain.slice(0, 39);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > 20 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+function itemValueV1(item: TermDetailsV1[number]['instruments'][number]) {
+  if (item.notDone) return 'Não fez';
+  return item.valueMilli === null ? null : reportNumberV3(item.valueMilli);
+}
 /** The three trimesters of a component, with the assessments of each. */
 function termsOfV1(component: CouncilComponentV3, detail: TermDetailsV1 | undefined) {
   if (!detail) return undefined;
@@ -178,15 +190,15 @@ function termsOfV1(component: CouncilComponentV3, detail: TermDetailsV1 | undefi
       max: reportNumberV3(term.regular.maximumMilli),
       rec: recoveryOfV1(component.termRecoveries[index]!),
       low: grade.level === 'below',
-      items: term.instruments.slice(0, 16).map((item) => ({
-        label: item.label.trim().slice(0, 40) || 'Avaliação',
-        max: item.maximumMilli === null ? null : reportNumberV3(item.maximumMilli),
-        value: item.notDone
-          ? 'Não fez'
-          : item.valueMilli === null
-            ? null
-            : reportNumberV3(item.valueMilli),
-      })),
+      // As the Desempenho shows them: the parallel test only where it applies.
+      items: term.instruments
+        .filter((item) => item.slot !== 3 || term.showParallel === true)
+        .slice(0, 16)
+        .map((item) => ({
+          label: itemLabelV1(item.label),
+          max: item.maximumMilli === null ? null : reportNumberV3(item.maximumMilli),
+          value: itemValueV1(item),
+        })),
     };
   });
 }
@@ -230,7 +242,7 @@ export function liveCardV1(input: {
     ...card,
     components: card.components.map((component) => ({
       ...component,
-      terms: component.terms?.map((term) => ({ ...term, items: [] })),
+      terms: component.terms?.map((term) => ({ ...term, items: null })),
     })),
   };
 }

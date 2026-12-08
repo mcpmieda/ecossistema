@@ -31,10 +31,10 @@ import { CREST_V1, RoomV1 } from './phone-room-v1';
  * for less.
  */
 
-export type VotesV1 = NonNullable<CouncilLiveSeatV1['result']>;
-export type OutcomeV1 = 'approved' | 'rejected';
+type VotesV1 = NonNullable<CouncilLiveSeatV1['result']>;
+type OutcomeV1 = 'approved' | 'rejected';
 
-export const CHOICE_LABELS_V1: Record<CouncilLiveChoiceV1, string> = {
+const CHOICE_LABELS_V1: Record<CouncilLiveChoiceV1, string> = {
   approve: 'Aprovar',
   reject: 'Reprovar',
 };
@@ -53,7 +53,7 @@ export const ROLES_V1: readonly {
 const hintOf = (role: CouncilLiveRoleV1) =>
   ROLES_V1.find((item) => item.role === role)?.hint.toLowerCase() ?? 'vota';
 
-export function initials(name: string) {
+function initials(name: string) {
   const [first = '', ...rest] = name.split(/\s+/u).filter(Boolean);
   return `${first.charAt(0)}${(rest.pop() ?? '').charAt(0)}`;
 }
@@ -72,7 +72,7 @@ export function outcomeOf(
 }
 
 /** The school's seal, the Conselho, who this phone is, and whether the meeting is on. */
-export function TopV1({
+function TopV1({
   subtitle,
   ended,
   onLeave,
@@ -110,11 +110,16 @@ export function TopV1({
   );
 }
 
-export function OfflineV1() {
+/** Always on the page, so a screen reader hears the notice when it appears. */
+export function OfflineV1({ offline }: { readonly offline: boolean }) {
   return (
-    <output className="ph-offline">
-      <WifiOff size={15} aria-hidden="true" />
-      Reconectando
+    <output className="ph-offline-region">
+      {offline ? (
+        <span className="ph-offline">
+          <WifiOff size={15} aria-hidden="true" />
+          Reconectando
+        </span>
+      ) : null}
     </output>
   );
 }
@@ -139,13 +144,15 @@ export function WaitV1({
           year={seat.year}
           onArrival={(name) => setArrival((current) => ({ name, n: (current?.n ?? 0) + 1 }))}
         />
-        {arrival ? (
-          <output key={arrival.n} className="ph-lobby__arrival">
-            <Chip variant="secondary">
-              <Chip.Label>{arrival.name} entrou</Chip.Label>
-            </Chip>
-          </output>
-        ) : null}
+        <output className="ph-lobby__arrival">
+          {arrival ? (
+            <span key={arrival.n} className="ph-lobby__arrival-pop">
+              <Chip variant="secondary">
+                <Chip.Label>{arrival.name} entrou</Chip.Label>
+              </Chip>
+            </span>
+          ) : null}
+        </output>
       </Card>
       <Card className="ph-lobby__status">
         <div className="ph-lobby__waiting">
@@ -242,7 +249,7 @@ export function EndedV1({
 }
 
 /** The teacher's name and the time over the student: a screenshot says who took it. */
-export function WatermarkV1({ name }: { readonly name: string }) {
+function WatermarkV1({ name }: { readonly name: string }) {
   const [time, setTime] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 30_000);
@@ -265,10 +272,6 @@ export function numberOf(text: string | null | undefined) {
   const value = Number.parseFloat((text ?? '').replace(',', '.'));
   return Number.isFinite(value) ? value : null;
 }
-const DECIMAL_V1 = new Intl.NumberFormat('pt-BR', {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
 
 /** The year's end in the card's colour: the Conselho's decision once there is one. */
 function statusOf(card: CouncilLiveCardV1, outcome: OutcomeV1 | null) {
@@ -304,12 +307,6 @@ export function StudentCardV1({
   const status = statusOf(card, outcome);
   const below = card.components.filter((component) => component.below);
   const others = card.components.filter((component) => !component.below);
-  const marks = card.components
-    .map((component) => numberOf(component.mark))
-    .filter((value) => value !== null);
-  const average = marks.length
-    ? DECIMAL_V1.format(marks.reduce((sum, value) => sum + value, 0) / marks.length)
-    : '—';
   const hasYear = Boolean(card.attendance?.days);
   const voters = result ? result.approve + result.reject : 0;
   return (
@@ -346,8 +343,10 @@ export function StudentCardV1({
         </div>
         <div className="ph-stats mx-4 mb-3">
           <div>
-            <p className="m-0 text-lg leading-6 font-semibold tracking-tight">{average}</p>
-            <p className="m-0 text-[0.7rem] text-muted">Média geral</p>
+            <p className="m-0 text-lg leading-6 font-semibold tracking-tight">
+              {card.absences ?? '—'}
+            </p>
+            <p className="m-0 text-[0.7rem] text-muted">Faltas</p>
           </div>
           {hasYear ? (
             <button type="button" className="ph-stats__tap" onClick={onYear}>
@@ -528,11 +527,15 @@ export function ResultV1({
       <div className="flex items-center justify-between gap-2">
         <Chip color="success" variant="soft" size="lg">
           <ThumbsUp size={14} aria-hidden="true" />
-          <Chip.Label>{result.approve} aprovar</Chip.Label>
+          <Chip.Label>
+            {CHOICE_LABELS_V1.approve} {result.approve}
+          </Chip.Label>
         </Chip>
         <Chip color="danger" variant="soft" size="lg">
           <ThumbsDown size={14} aria-hidden="true" />
-          <Chip.Label>{result.reject} reprovar</Chip.Label>
+          <Chip.Label>
+            {CHOICE_LABELS_V1.reject} {result.reject}
+          </Chip.Label>
         </Chip>
       </div>
     </Card>
@@ -573,17 +576,23 @@ export function WatchingV1() {
 export function SeatV1({
   seat,
   card,
+  status,
   onLeave,
   children,
 }: {
   readonly seat: CouncilLiveSeatV1;
   readonly card: CouncilLiveCardV1;
+  /** What a screen reader hears of the vote, kept on the page across students. */
+  readonly status: string;
   readonly onLeave: () => void;
   readonly children: ReactNode;
 }) {
   return (
     <main className="ph-page ph-page--seat">
       <TopV1 subtitle={`${card.classLabel} · ${seat.me.name}`} onLeave={onLeave} />
+      <p className="sr-only" role="status">
+        {status}
+      </p>
       <WatermarkV1 name={seat.me.name} />
       {children}
     </main>

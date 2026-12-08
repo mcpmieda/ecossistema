@@ -334,12 +334,6 @@ export function withoutExtrasV1<T extends { readonly card: CouncilLiveCardV1 | n
     },
   };
 }
-/** Which extras a card carries (the student, and how much of each), to send them once. */
-export const extrasKeyV1 = (card: CouncilLiveCardV1 | null) =>
-  card
-    ? `${card.classId}:${card.studentId}:${card.photo?.length ?? 0}:${JSON.stringify(card.attendance ?? null).length}:${JSON.stringify(card.components.map((component) => component.terms ?? null)).length}`
-    : '';
-
 /** The coordinator's view; `online` is who the room hears now (a socket, or a recent request).
  * Without the photo: the coordinator's screen has it already. */
 export function roomViewV1(room: RoomV1, online: ReadonlySet<string>): CouncilLiveRoomV1 {
@@ -398,5 +392,6 @@ export function seatViewV1(room: RoomV1, seat: SeatV1): CouncilLiveSeatV1 {
     })),
     result: shown ? { approve: counts.approve, reject: counts.reject } : null,
     tiebreak,
+    tiebreakMine: tiebreak !== null && tiebreak === counts.tiebreak && room.votes.tiebreak?.by === seat.id,
   };
 }

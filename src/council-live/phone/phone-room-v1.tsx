@@ -26,6 +26,8 @@ const SEATS_V1 = ROWS_V1.flatMap((row, r) =>
     y: row.y,
     s: row.scale,
     row: r,
+    // The letters a name tag fits before it reaches the next chair's.
+    letters: Math.floor(((row.to - row.from) / (row.count - 1) / row.scale - 10) / 3.9),
   })),
 );
 const seatOf = (slot: number) => {
@@ -132,11 +134,20 @@ function ChairV1({ empty }: { readonly empty?: boolean }) {
   );
 }
 
-/** Ten letters at most, so a tag never reaches the next chair's. */
-const shortV1 = (name: string) => (name.length > 10 ? `${name.slice(0, 9)}…` : name);
+/** As many letters as the row leaves, so a tag never reaches the next chair's. */
+const shortV1 = (name: string, letters: number) =>
+  name.length > letters ? `${name.slice(0, letters - 1)}…` : name;
 
-function TagV1({ name: full, me }: { readonly name: string; readonly me?: boolean }) {
-  const name = shortV1(full);
+function TagV1({
+  name: full,
+  letters,
+  me,
+}: {
+  readonly name: string;
+  readonly letters: number;
+  readonly me?: boolean;
+}) {
+  const name = shortV1(full, letters);
   const width = name.length * (me ? 5.6 : 3.9) + (me ? 14 : 10);
   return (
     <g
@@ -172,7 +183,7 @@ function SeatedV1({
         </g>
       </g>
       <ChairV1 />
-      <TagV1 name={me ? 'Você' : name} me={me} />
+      <TagV1 name={me ? 'Você' : name} letters={seat.letters} me={me} />
     </g>
   );
 }
@@ -214,7 +225,7 @@ function WalkerV1({ slot, name }: { readonly slot: number; readonly name: string
         <rect x="13" y="10" width="5" height="13" rx="2.5" fill={shirt} className="ph-room__leg" />
         <HeadV1 slot={slot} />
       </g>
-      <TagV1 name={name} />
+      <TagV1 name={name} letters={seat.letters} />
     </g>
   );
 }
@@ -542,9 +553,11 @@ export function RoomV1({
   const coming = new Set(arrivedKey && parade(fresh) ? fresh : []);
   const named = useRef(names);
   const arrival = useRef(onArrival);
-  const [walking, setWalking] = useState<readonly number[]>([]);
+  /** Each walk and sparkle by its own ticket, so a chair taken again never ends the new one. */
+  const ticket = useRef(0);
+  const [walking, setWalking] = useState<readonly { id: number; slot: number }[]>([]);
   const [waiting, setWaiting] = useState<ReadonlySet<number>>(new Set());
-  const [sparkles, setSparkles] = useState<readonly number[]>([]);
+  const [sparkles, setSparkles] = useState<readonly { id: number; slot: number }[]>([]);
   const [door, setDoor] = useState(0);
 
   useEffect(() => {
@@ -569,9 +582,15 @@ export function RoomV1({
   useEffect(() => {
     if (!arrivedKey) return;
     const slots = arrivedKey.split(',').map(Number);
+    // Without motion, who arrives alone is still said.
+    if (stillV1()) {
+      const name = slots.length === 1 ? named.current.get(slots[0]!) : undefined;
+      if (name) arrival.current(name);
+      return;
+    }
     // Many at once (the start of a meeting, a reconnection) sit down without the parade.
     if (!parade(slots)) return;
-    queue.current.push(...slots);
+    queue.current.push(...slots.filter((slot) => !queue.current.includes(slot)));
     setWaiting((current) => new Set([...current, ...slots]));
     const own = runner.current;
     if (own.tick) return;
@@ -593,13 +612,14 @@ export function RoomV1({
       setWaiting((current) => new Set([...current].filter((item) => item !== slot)));
       const name = named.current.get(slot);
       if (!name) return;
-      setWalking((current) => [...current, slot]);
+      const id = ++ticket.current;
+      setWalking((current) => [...current.filter((item) => item.slot !== slot), { id, slot }]);
       setDoor((count) => count + 1);
       arrival.current(name);
       later(WALK_MS_V1, () => {
-        setWalking((current) => current.filter((item) => item !== slot));
-        setSparkles((current) => [...current, slot]);
-        later(1300, () => setSparkles((current) => current.filter((item) => item !== slot)));
+        setWalking((current) => current.filter((item) => item.id !== id));
+        setSparkles((current) => [...current.filter((item) => item.slot !== slot), { id, slot }]);
+        later(1300, () => setSparkles((current) => current.filter((item) => item.id !== id)));
       });
     };
     letIn();
@@ -607,6 +627,7 @@ export function RoomV1({
   }, [arrivedKey]);
 
   const here = people.some((person) => person.me);
+  const mine = here ? 'Você' : undefined;
   return (
     <svg
       viewBox="0 0 360 440"
@@ -619,15 +640,23 @@ export function RoomV1({
       {ROWS_V1.map((_, row) => (
         <g key={row}>
           {walking
-            .filter((slot) => seatOf(slot).row === row && names.has(slot))
-            .map((slot) => (
-              <WalkerV1 key={`w${slot}`} slot={slot} name={names.get(slot)!} />
+            .filter(({ slot }) => seatOf(slot).row === row && names.has(slot))
+            .map(({ id, slot }) => (
+              <WalkerV1 key={`w${id}`} slot={slot} name={names.get(slot)!} />
             ))}
           {SEATS_V1.map((seat, slot) => {
             if (seat.row !== row) return null;
-            const name = slot === MINE_V1 ? (here ? 'Você' : undefined) : names.get(slot);
-            if (name && !walking.includes(slot) && !waiting.has(slot) && !coming.has(slot))
-              return <SeatedV1 key={slot} slot={slot} name={name} sat={sparkles.includes(slot)} />;
+            const name = slot === MINE_V1 ? mine : names.get(slot);
+            const walks = walking.some((item) => item.slot === slot);
+            if (name && !walks && !waiting.has(slot) && !coming.has(slot))
+              return (
+                <SeatedV1
+                  key={slot}
+                  slot={slot}
+                  name={name}
+                  sat={sparkles.some((item) => item.slot === slot)}
+                />
+              );
             return (
               <g key={slot} transform={`translate(${seat.x} ${seat.y}) scale(${seat.s})`}>
                 <ChairV1 empty />
@@ -635,9 +664,9 @@ export function RoomV1({
             );
           })}
           {sparkles
-            .filter((slot) => seatOf(slot).row === row)
-            .map((slot) => (
-              <SparkleV1 key={`s${slot}`} slot={slot} />
+            .filter(({ slot }) => seatOf(slot).row === row)
+            .map(({ id, slot }) => (
+              <SparkleV1 key={`s${id}`} slot={slot} />
             ))}
         </g>
       ))}
