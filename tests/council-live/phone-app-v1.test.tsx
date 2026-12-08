@@ -20,6 +20,7 @@ const LOBBY: CouncilLiveSeatV1 = {
   result: null,
   tiebreak: null,
   tiebreakMine: false,
+  cleared: [],
 };
 const OPEN: CouncilLiveSeatV1 = {
   ...LOBBY,
@@ -73,6 +74,17 @@ beforeEach(() => {
     }),
   );
 });
+/** Brings the phone back to the page, which asks the room again (answered with the seat `set`
+ * gives), and waits for the question. */
+function wakerOf(set: (seat: CouncilLiveSeatV1) => void) {
+  return async (next: CouncilLiveSeatV1) => {
+    set(next);
+    const asked = requests.length;
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(requests.length).toBeGreaterThan(asked), { timeout: 3_000 });
+  };
+}
+
 afterEach(() => {
   cleanup();
   Reflect.deleteProperty(document, 'visibilityState');
@@ -292,12 +304,7 @@ it('closes the vote once the result is shown, and opens it again when it is clea
   // Everyone voted: still white, the vote still open, until the coordinator shows the result.
   expect(await screen.findByRole('button', { name: /^Reprovar/u })).toBeTruthy();
   expect(document.querySelector('.ph-deck__card')?.hasAttribute('data-outcome')).toBe(false);
-  const wake = async (next: CouncilLiveSeatV1) => {
-    seat = next;
-    const asked = requests.length;
-    document.dispatchEvent(new Event('visibilitychange'));
-    await waitFor(() => expect(requests.length).toBeGreaterThan(asked));
-  };
+  const wake = wakerOf((next) => (seat = next));
   await wake({ ...seat, revision: 2, result: { approve: 3, reject: 1 } });
   expect(await screen.findByText('Decisão do Conselho · 4 votos')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^Aprovar/u })).toBeNull();
@@ -387,7 +394,7 @@ it('opens a component’s trimesters, one trimester’s assessments and the year
   expect(screen.getByText('Terça, 3 de março', { exact: false })).toBeTruthy();
 });
 
-it('lets the director who broke the tie change the tie-break, not the vote', async () => {
+it('keeps the director’s tie-break final once given', async () => {
   const broken: CouncilLiveSeatV1 = {
     ...OPEN,
     me: { ...OPEN.me, role: 'director' },
@@ -397,26 +404,23 @@ it('lets the director who broke the tie change the tie-break, not the vote', asy
     tiebreak: 'reject',
     tiebreakMine: true,
   };
-  answers = {
-    seat: () => ({ status: 200, body: { state: 'ready', seat: broken } }),
-    vote: () => ({ status: 200, body: { state: 'ready', seat: broken } }),
-  };
-  const user = userEvent.setup();
+  answers = { seat: () => ({ status: 200, body: { state: 'ready', seat: broken } }) };
   render(<PhoneAppV1 />);
   expect(await screen.findByText('Reprovado')).toBeTruthy();
-  // The tie-break is what is marked as theirs.
-  expect(screen.getByRole('button', { name: 'Reprovar' }).getAttribute('aria-pressed')).toBe(
-    'true',
-  );
-  await user.click(screen.getByRole('button', { name: 'Aprovar' }));
-  await waitFor(() =>
-    expect(requests.find((request) => request.path === 'vote')?.body).toEqual({
-      classId: 3,
-      studentId: 7,
-      choice: 'approve',
-      tiebreak: true,
+  expect(screen.getByText('Desempate do diretor: Reprovar')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Aprovar/u })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Reprovar/u })).toBeNull();
+});
+
+it('says a tie with nobody to break it to a screen reader', async () => {
+  answers = {
+    seat: () => ({
+      status: 200,
+      body: { state: 'ready', seat: { ...OPEN, voted: 4, result: { approve: 2, reject: 2 } } },
     }),
-  );
+  };
+  render(<PhoneAppV1 />);
+  expect(await screen.findByText('Decisão do Conselho: Empate, 2 a 2')).toBeTruthy();
 });
 
 it('keeps the trimesters an older seat brings, after a later answer without them', async () => {
@@ -475,17 +479,12 @@ it('ends with what this phone saw decided by class, without a decision undone', 
   answers = { seat: () => ({ status: 200, body: { state: 'ready', seat } }) };
   render(<PhoneAppV1 />);
   expect(await screen.findByText('Decisão do Conselho · 4 votos')).toBeTruthy();
-  const wake = async (next: CouncilLiveSeatV1) => {
-    seat = next;
-    const asked = requests.length;
-    document.dispatchEvent(new Event('visibilitychange'));
-    await waitFor(() => expect(requests.length).toBeGreaterThan(asked));
-  };
+  const wake = wakerOf((next) => (seat = next));
   // Another student decided, then the first one shown again with its votes cleared.
   await wake({ ...OPEN, revision: 2, card: other, voted: 4, result: { approve: 1, reject: 3 } });
   expect(await screen.findByText('ALUNO SINTETICO DOIS')).toBeTruthy();
   await wake({ ...OPEN, revision: 3, voted: 4, result: { approve: 4, reject: 0 } });
-  // The decided one stands at the back of the pile, in its colour.
+  // The decided one stands in the pile, in its colour.
   await waitFor(() =>
     expect(document.querySelector('.ph-deck__decided')?.getAttribute('data-outcome')).toBe(
       'rejected',
@@ -510,6 +509,74 @@ it('ends with what this phone saw decided by class, without a decision undone', 
   expect(screen.getByText('ALUNA SINTETICA TRES').closest('section')?.textContent).toContain('7B');
   expect(screen.queryByText('ALUNO SINTETICO UM')).toBeNull();
   expect(screen.queryByRole('button', { name: /outra reunião/u })).toBeNull();
+});
+
+it('puts the card decided last at the back of the pile, as the Centro does', async () => {
+  const student = (studentId: number) => ({ ...OPEN.card!, studentId, name: `ALUNO ${studentId}` });
+  let seat: CouncilLiveSeatV1 = {
+    ...OPEN,
+    card: student(1),
+    voted: 4,
+    result: { approve: 3, reject: 1 },
+  };
+  answers = { seat: () => ({ status: 200, body: { state: 'ready', seat } }) };
+  render(<PhoneAppV1 />);
+  expect(await screen.findByText('ALUNO 1')).toBeTruthy();
+  const wake = wakerOf((next) => (seat = next));
+  await wake({ ...seat, revision: 2, card: student(2), result: { approve: 1, reject: 3 } });
+  await wake({ ...OPEN, revision: 3, card: student(5) });
+  expect(await screen.findByText('ALUNO 5')).toBeTruthy();
+  const layers = [...document.querySelectorAll<HTMLElement>('.ph-deck__decided')];
+  expect(layers.map((layer) => layer.dataset.outcome)).toEqual(['approved', 'rejected']);
+  // The view transition lands the card that just left the top on the deepest edge.
+  expect(layers.map((layer) => layer.dataset.sent)).toEqual([undefined, 'true']);
+});
+
+it('drops from the pile and the end the decisions the coordinator cleared', async () => {
+  const student = (studentId: number) => ({ ...OPEN.card!, studentId, name: `ALUNO ${studentId}` });
+  let seat: CouncilLiveSeatV1 = {
+    ...OPEN,
+    card: student(1),
+    voted: 4,
+    result: { approve: 3, reject: 1 },
+  };
+  answers = { seat: () => ({ status: 200, body: { state: 'ready', seat } }) };
+  render(<PhoneAppV1 />);
+  expect(await screen.findByText('ALUNO 1')).toBeTruthy();
+  const wake = wakerOf((next) => (seat = next));
+  await wake({ ...seat, revision: 2, card: student(2), result: { approve: 1, reject: 3 } });
+  await wake({ ...OPEN, revision: 3, card: student(5) });
+  await waitFor(() => expect(document.querySelectorAll('.ph-deck__decided')).toHaveLength(2));
+  // Zerar turma with another student on screen.
+  await wake({
+    ...OPEN,
+    revision: 4,
+    card: student(5),
+    cleared: [{ n: 1, classId: 3, studentId: null }],
+  });
+  await waitFor(() => expect(document.querySelectorAll('.ph-deck__decided')).toHaveLength(0));
+  // A student decided again after the clearing stays, while the clearing is still listed.
+  await wake({
+    ...OPEN,
+    revision: 5,
+    card: student(5),
+    voted: 4,
+    result: { approve: 3, reject: 1 },
+    cleared: [{ n: 1, classId: 3, studentId: null }],
+  });
+  await wake({
+    ...OPEN,
+    revision: 6,
+    phase: 'ended',
+    card: null,
+    ballot: 'idle',
+    voted: 0,
+    cleared: [{ n: 1, classId: 3, studentId: null }],
+  });
+  expect(await screen.findByText('Reunião encerrada')).toBeTruthy();
+  expect(screen.getByText('ALUNO 5')).toBeTruthy();
+  expect(screen.queryByText('ALUNO 1')).toBeNull();
+  expect(screen.queryByText('ALUNO 2')).toBeNull();
 });
 
 it('opens the student’s photo big, and closes it', async () => {

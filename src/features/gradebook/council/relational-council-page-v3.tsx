@@ -29,7 +29,7 @@ import '../../student-portal-admin/shared/student-avatar-v1.css';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
 import { outcomeV3, queueKindV3, situationV3, StudentDeckV3 } from './council-deck-v3';
 import { CouncilLiveBallotV1, CouncilMeetingV1 } from './live/council-live-v1';
-import { useLiveCouncilBridgeV1 } from './live/council-live-bridge-v1';
+import { liveOutcomeV1, useLiveCouncilBridgeV1 } from './live/council-live-bridge-v1';
 import { useCouncilLiveV1 } from './live/use-council-live-v1';
 import {
   useRelationalCouncilV3,
@@ -249,14 +249,22 @@ function liveVotableV3(room: CouncilLiveRoomV1 | null, student: RelationalCounci
 type RoomTallyV3 = CouncilLiveRoomV1['tally'];
 const NO_VOTES_V3 = { approve: 0, reject: 0 };
 
-/** The colour the room's result gives the card: none until it is shown, and none for a tie the
- * director has not broken. */
-function liveOutcomeV3(tally: RoomTallyV3): 'approved' | 'rejected' | 'none' {
-  if (!tally.revealed) return 'none';
-  if (tally.approve > tally.reject || tally.tiebreak === 'approve') return 'approved';
-  if (tally.reject > tally.approve || tally.tiebreak === 'reject') return 'rejected';
-  return 'none';
-}
+/** The room while it has not taken the student on screen yet: the same vote, with nobody having
+ * voted, so the block under the card keeps its place until the room answers. */
+const waitingRoomV3 = (room: CouncilLiveRoomV1): CouncilLiveRoomV1 => ({
+  ...room,
+  ballot: 'open',
+  participants: room.participants.map((person) => ({ ...person, voted: false })),
+  tally: {
+    ...room.tally,
+    approve: 0,
+    reject: 0,
+    voted: 0,
+    hand: NO_VOTES_V3,
+    tiebreak: null,
+    revealed: false,
+  },
+});
 
 /** One count of votes, with its buttons to take one away or add one. */
 function VoteCounterV3({
@@ -350,9 +358,6 @@ function CouncilVoteV3({
             onChange={(value) => onHand(counts.approve, value)}
           />
         </div>
-      ) : null}
-      {revealed && counts.approve > 0 && counts.approve === counts.reject ? (
-        <p className="council-vote__tie">Empate</p>
       ) : null}
       <div className="council-vote__reasons">
         {reasons.map(([reason, label, value]) => (
@@ -619,18 +624,25 @@ type CouncilStateV3 = ReturnType<typeof useRelationalCouncilV3>;
 type CouncilLiveStateV1 = ReturnType<typeof useCouncilLiveV1>;
 type CouncilBridgeV3 = ReturnType<typeof useLiveCouncilBridgeV1>;
 
-/** What clearing the class on screen needs, when it has something to clear: a meeting begun, or
- * anything recorded for a student. The room forgets first, so a vote arriving meanwhile cannot
- * bring the class's votes back. */
-function resetOfV3(state: CouncilStateV3, ballot: CouncilBridgeV3) {
+/** What clearing the class on screen needs, when it has something to clear: a decision, votes or
+ * a reason recorded for a student, or votes the room has for one of its students (cast, counted by
+ * hand or shown). The class's meeting opens by itself, so an open meeting alone is nothing to
+ * clear. The room forgets first, so a vote arriving meanwhile cannot bring the class's votes
+ * back. */
+function resetOfV3(state: CouncilStateV3, ballot: CouncilBridgeV3, room: CouncilLiveRoomV1 | null) {
   const workspace = state.workspace;
-  if (
-    !workspace ||
-    (workspace.session.state === 'not-opened' &&
-      !workspace.students.some((student) => student.decision !== null || student.votes !== null))
-  )
-    return null;
+  if (!workspace) return null;
   const at = { year: workspace.context.year, classId: workspace.classGroup.id };
+  const { hand, voted } = room?.tally ?? { hand: NO_VOTES_V3, voted: 0 };
+  const inRoom =
+    (room?.card?.year === at.year &&
+      room.card.classId === at.classId &&
+      voted + hand.approve + hand.reject > 0) ||
+    [...ballot.outcomes.keys()].some((key) => key.startsWith(`${at.year}:${at.classId}:`));
+  const recorded = workspace.students.some(
+    (student) => student.decision !== null || student.votes !== null,
+  );
+  if (!recorded && !inRoom) return null;
   return {
     classLabel: workspace.classGroup.label,
     busy: state.busy.command || state.loading,
@@ -657,7 +669,7 @@ function CouncilSideV3({
   ballot: CouncilBridgeV3;
 }>) {
   const workspace = state.workspace;
-  const reset = resetOfV3(state, ballot);
+  const reset = resetOfV3(state, ballot, live.room);
   return (
     <aside className="council-side min-w-0">
       {state.classes.length ? (
@@ -671,10 +683,9 @@ function CouncilSideV3({
       {workspace ? (
         <CouncilSummaryV3 workspace={workspace} votable={votable} loading={state.loading} />
       ) : null}
-      {/* The meeting covers every class: while it goes on it stays, whatever the class. */}
-      {live.room || votable || reset ? (
-        <CouncilMeetingV1 live={live} year={state.year} reset={reset} />
-      ) : null}
+      {/* The meeting covers every class, and the way out of the full screen is in it: always
+          there, whatever the class. */}
+      <CouncilMeetingV1 live={live} year={state.year} reset={reset} />
       {workspace ? (
         <div className="council-queue" ref={trackScrollbarV3}>
           <CouncilBoardV3
@@ -745,6 +756,14 @@ function CouncilStudentV3({
     room.card.studentId === selected.id
       ? room.tally
       : null;
+  // The results the room showed of this class's students: the pile keeps their colours before
+  // the Conselho has them.
+  const prefix = `${at.year}:${at.classId}:`;
+  const liveOutcomes = new Map(
+    [...ballot.outcomes]
+      .filter(([key]) => key.startsWith(prefix))
+      .map(([key, outcome]) => [Number(key.slice(prefix.length)), outcome]),
+  );
   return (
     <div className="council-layout__student min-w-0">
       <StudentDeckV3
@@ -756,11 +775,17 @@ function CouncilStudentV3({
         loading={state.loading}
         // While the room votes, the card's colour is the room's result (none before it is shown);
         // otherwise what the Conselho recorded.
-        liveOutcome={tally ? liveOutcomeV3(tally) : undefined}
+        liveOutcome={tally ? liveOutcomeV1(tally) : undefined}
+        liveOutcomes={liveOutcomes}
         onSelect={onChoose}
       >
-        {room && tally ? (
-          <CouncilLiveBallotV1 room={room} busy={live.busy} onReveal={ballot.reveal} />
+        {/* While the room takes the student, the same block with nobody having voted yet. */}
+        {running && liveVotableV3(room, selected) ? (
+          <CouncilLiveBallotV1
+            room={tally ? room : waitingRoomV3(room)}
+            busy={live.busy || !tally}
+            onReveal={tally ? ballot.reveal : () => undefined}
+          />
         ) : null}
         {running ? (
           <CouncilVoteV3
@@ -772,9 +797,12 @@ function CouncilStudentV3({
             onReason={(reason) => {
               // A reason replaces the votes: the room stops recording them before it is written.
               // Clearing goes to the room first, so a vote arriving meanwhile brings nothing back.
+              // A reason that did not land lets the votes be recorded again.
               if (reason !== null) {
                 ballot.hold(at, selected.id);
-                void state.setReason(selected.id, reason);
+                void state
+                  .setReason(selected.id, reason)
+                  .then((done) => done || ballot.release(at, selected.id));
               } else
                 void ballot
                   .clear(at, selected.id)
@@ -787,16 +815,17 @@ function CouncilStudentV3({
   );
 }
 
-/** While the meeting is on, the class on screen has its own meeting open: one that was never
+/** While the meeting runs, the class on screen has its own meeting open: one that was never
  * opened, one closed, or one just cleared. Once per reading of the class, so a refused opening is
- * not tried in a loop; the next reading tries again. */
+ * not tried in a loop; the next reading tries again. Not in the lobby: a meeting cancelled there
+ * opens nothing. */
 function useMeetingOpensClassV3(
   state: CouncilStateV3,
   room: CouncilLiveRoomV1 | null,
   votable: number,
 ) {
   const workspace = state.workspace;
-  const meeting = room?.phase === 'lobby' || room?.phase === 'running';
+  const meeting = room?.phase === 'running';
   const tried = useRef<RelationalCouncilWorkspaceV3 | null>(null);
   useEffect(() => {
     if (
@@ -847,6 +876,7 @@ export function RelationalCouncilPageV3() {
     votable: liveVotableV3(room, selected),
     votes: selected?.votes ?? NO_VOTES_V3,
     onVote: state.vote,
+    onOpen: (at) => state.openSession(at),
   });
   useMeetingOpensClassV3(state, room, votable.length);
   // The results are recorded as they are shown: another student or class asks nothing, and a class

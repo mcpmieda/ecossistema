@@ -219,6 +219,17 @@ function CoverV1(props: CoverPropsV1 & { host: Element; onToggle: () => void }) 
     if (full) host.scrollTo(0, 0);
     cover.current?.focus();
   }, [host, full]);
+  // Over the page (no full screen), what is under the cover cannot be reached either.
+  useEffect(() => {
+    if (full) return;
+    const under = [...document.body.children].filter(
+      (node) => node !== cover.current && !node.hasAttribute('inert'),
+    );
+    for (const node of under) node.setAttribute('inert', '');
+    return () => {
+      for (const node of under) node.removeAttribute('inert');
+    };
+  }, [full]);
   return createPortal(
     <section
       ref={cover}
@@ -470,7 +481,13 @@ export function CouncilMeetingV1({
       {room ? (
         <RoomControlsV1 room={room} live={live} full={full} onToggle={toggle} />
       ) : (
-        <div className="council-meeting__start">
+        <>
+          {/* The way out of the full screen stays where it is during the meeting. */}
+          {full ? (
+            <div className="council-meeting__tools">
+              <FullscreenToggleV1 full={full} onToggle={toggle} />
+            </div>
+          ) : null}
           <Button
             variant="primary"
             fullWidth
@@ -482,8 +499,7 @@ export function CouncilMeetingV1({
           >
             Iniciar votação
           </Button>
-          {full ? <FullscreenToggleV1 full={full} onToggle={toggle} /> : null}
-        </div>
+        </>
       )}
       <RoomFailureV1 live={live} />
       {reset ? <ResetV1 {...reset} /> : null}
@@ -505,7 +521,7 @@ function RevealedV1({ room, director }: Readonly<{ room: CouncilLiveRoomV1; dire
   if (tiebreak) tie = `Desempate do diretor: ${tiebreak === 'approve' ? 'Aprovar' : 'Reprovar'}`;
   else if (!outcome && director) tie = 'Aguardando o desempate do diretor';
   return (
-    <output className="council-live-ballot__revealed" data-outcome={outcome ?? undefined}>
+    <span className="council-live-ballot__revealed" data-outcome={outcome ?? undefined}>
       <span className="council-live-ballot__word">
         <strong>{word}</strong>
         <span>
@@ -513,7 +529,7 @@ function RevealedV1({ room, director }: Readonly<{ room: CouncilLiveRoomV1; dire
         </span>
       </span>
       {tie ? <span className="council-live-ballot__tie">{tie}</span> : null}
-    </output>
+    </span>
   );
 }
 
@@ -525,7 +541,7 @@ export function CouncilLiveBallotV1({
   onReveal,
 }: Readonly<{ room: CouncilLiveRoomV1; busy: boolean; onReveal: () => void }>) {
   if (room.ballot !== 'open') return null;
-  const { voted, voters, approve, reject, revealed } = room.tally;
+  const { voted, voters, approve, reject } = room.tally;
   const people = room.participants.filter((person) => person.votes);
   const director = people.some((person) => person.role === 'director');
   const everyone = voters > 0 && voted >= voters;
@@ -559,24 +575,59 @@ export function CouncilLiveBallotV1({
           </ul>
         ) : null}
       </div>
-      <div className="council-live-ballot__outcome">
-        {revealed ? (
-          <RevealedV1 room={room} director={director} />
-        ) : (
-          <Button
-            variant="primary"
-            size="lg"
-            fullWidth
-            className="council-live-ballot__reveal"
-            data-ready={everyone || undefined}
-            isDisabled={busy || approve + reject === 0}
-            onPress={onReveal}
-          >
-            <Eye size={18} aria-hidden="true" />
-            Mostrar resultado
-          </Button>
-        )}
-      </div>
+      <OutcomeV1
+        room={room}
+        director={director}
+        ready={everyone}
+        isDisabled={busy || approve + reject === 0}
+        onReveal={onReveal}
+      />
+    </div>
+  );
+}
+
+/** The button, and the result in its place once shown: the box stays, so the focus left on the
+ * button comes to it and the result is announced. */
+function OutcomeV1({
+  room,
+  director,
+  ready,
+  isDisabled,
+  onReveal,
+}: Readonly<{
+  room: CouncilLiveRoomV1;
+  director: boolean;
+  ready: boolean;
+  isDisabled: boolean;
+  onReveal: () => void;
+}>) {
+  const revealed = room.tally.revealed;
+  const box = useRef<HTMLDivElement>(null);
+  const wasRevealed = useRef(revealed);
+  useEffect(() => {
+    const lost = document.activeElement === document.body;
+    if (revealed && !wasRevealed.current && lost) box.current?.focus();
+    wasRevealed.current = revealed;
+  }, [revealed]);
+  return (
+    <div ref={box} tabIndex={-1} className="council-live-ballot__outcome">
+      <output aria-live="polite">
+        {revealed ? <RevealedV1 room={room} director={director} /> : null}
+      </output>
+      {revealed ? null : (
+        <Button
+          variant="primary"
+          size="lg"
+          fullWidth
+          className="council-live-ballot__reveal"
+          data-ready={ready || undefined}
+          isDisabled={isDisabled}
+          onPress={onReveal}
+        >
+          <Eye size={18} aria-hidden="true" />
+          Mostrar resultado
+        </Button>
+      )}
     </div>
   );
 }

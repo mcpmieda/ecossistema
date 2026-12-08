@@ -396,6 +396,7 @@ describe('Zerar turma no meio da votação', () => {
       result: { approve: 1, reject: 3 },
       tiebreak: null,
       tiebreakMine: false,
+      cleared: [],
     };
     let seat = base;
     let asked = 0;
@@ -430,6 +431,7 @@ describe('Zerar turma no meio da votação', () => {
       card: card(7, 'ALUNO SINTETICO SETE'),
       voted: 0,
       result: null,
+      cleared: [{ n: 1, classId: 3, studentId: null }],
     });
     expect(await screen.findByRole('button', { name: 'Aprovar' })).toBeTruthy();
     // The Centro's pile has no decided edge any more (the class has no decision): neither may the phone.

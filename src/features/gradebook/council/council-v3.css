@@ -373,6 +373,9 @@ fieldset:where(
   gap: 1rem;
   /* No room above: the card starts level with the column at the right. */
   padding: 0 0.75rem 1.1rem;
+  /* The piles coming in and leaving sideways stay inside the student's column: no sideways
+     scroll of the page, nothing over the column at the right. Up and down nothing is cut. */
+  overflow-x: clip;
 }
 
 /* The student under discussion on top of its class's pile, the edges of the cards under it
@@ -667,13 +670,6 @@ fieldset:where(
   font-size: 1.15rem;
   font-variant-numeric: tabular-nums;
   font-weight: 750;
-  text-align: center;
-}
-
-.council-vote__tie {
-  color: color-mix(in oklab, var(--warning) 70%, var(--foreground));
-  font-size: 0.85rem;
-  font-weight: 650;
   text-align: center;
 }
 

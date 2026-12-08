@@ -301,7 +301,7 @@ function AssessmentV3({
   else if (item.valueMilli !== null) value = reportNumberV3(item.valueMilli);
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_5rem_auto] items-center gap-3 text-sm">
-      <span className="truncate">{item.label}</span>
+      <span className="min-w-0 break-words">{item.label}</span>
       {item.maximumMilli ? (
         <Meter
           aria-label={item.label}
@@ -463,21 +463,31 @@ function PhotoZoomV3({
   );
 }
 
-/** The trimesters of the student, read once the Conselho opens a component of its card. */
-function useStudentDetailV3(year: number, classId: number, studentId: number, wanted: boolean) {
-  // undefined: not read yet; null: it could not be read.
-  const [detail, setDetail] = useState<StudentDetailV3 | null>();
+/** The trimesters of the student, read each time the Conselho opens a component of its card and
+ * again when its marks change while open (a grade changed during the meeting). A reading of the
+ * same marks shows at once while the new one comes; a failure is tried again at the next opening.
+ * Undefined while reading; null when it could not be read. */
+function useStudentDetailV3(
+  year: number,
+  classId: number,
+  student: RelationalCouncilStudentV3,
+  wanted: boolean,
+) {
+  const key = `${year}:${classId}:${student.id}:${JSON.stringify(student.components)}`;
+  const [read, setRead] = useState<{ key: string; detail: StudentDetailV3 | null }>();
   useEffect(() => {
-    if (!wanted || detail !== undefined) return;
+    if (!wanted) return;
     let gone = false;
-    void readStudentDetailV1(year, classId, studentId).then((read) => {
-      if (!gone) setDetail(read.size ? read : null);
+    void readStudentDetailV1(year, classId, student.id).then((detail) => {
+      if (!gone) setRead({ key, detail: detail.size ? detail : null });
     });
     return () => {
       gone = true;
+      // A failure is not kept for the next opening.
+      setRead((current) => (current?.detail === null ? undefined : current));
     };
-  }, [wanted, detail, year, classId, studentId]);
-  return detail;
+  }, [wanted, key]);
+  return read?.key === key ? read.detail : undefined;
 }
 
 /** What a student's card shows: the photo, the year's end and the report card. The photo and the
@@ -509,7 +519,7 @@ function StudentCardV3({
   );
   const [zoom, setZoom] = useState(false);
   const [opened, setOpened] = useState<number | null>(null);
-  const detail = useStudentDetailV3(year, classId, student.id, opened !== null);
+  const detail = useStudentDetailV3(year, classId, student, opened !== null);
   const component = student.components.find((each) => each.offerId === opened);
   return (
     <>
@@ -603,6 +613,7 @@ function TopCardV3({
   step,
   leave,
   to,
+  onLanded,
 }: Readonly<{
   student: RelationalCouncilStudentV3;
   live: LiveOutcomeV3 | undefined;
@@ -614,6 +625,8 @@ function TopCardV3({
   /** How it leaves the top, and to which depth of the pile. */
   leave?: StepV3;
   to?: number;
+  /** It reached its place at the back: its edge shows from now on. */
+  onLanded?: () => void;
 }>) {
   const shown = shownStudentV3(student, live);
   const outcome = outcomeV3(shown);
@@ -626,6 +639,9 @@ function TopCardV3({
       // Deeper than the pile shows, it goes out of sight.
       style={{ '--i': 0, '--to': to, '--end': to && to > EDGES_V3 ? 0 : undefined } as CardStyleV3}
       inert={leave ? true : undefined}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget && leave === 'back') onLanded?.();
+      }}
     >
       <article
         className="council-card"
@@ -669,7 +685,16 @@ type PileDataV3 = {
   readonly classId: number;
   readonly className: string;
   readonly liveOutcome: LiveOutcomeV3 | undefined;
+  readonly liveOutcomes: ReadonlyMap<number, LiveOutcomeV3> | undefined;
 };
+/** What the room shows of a student: the card on top's own state first, then what the room has
+ * revealed of it in this meeting, which counts before the Conselho has it recorded. */
+const liveOfV3 = (data: PileDataV3, student: RelationalCouncilStudentV3) =>
+  (student.id === data.queue[data.position]?.id ? data.liveOutcome : undefined) ??
+  data.liveOutcomes?.get(student.id);
+/** The colour of a student's card in the pile. */
+const pileOutcomeV3 = (data: PileDataV3, student: RelationalCouncilStudentV3) =>
+  outcomeV3(shownStudentV3(student, liveOfV3(data, student)));
 type LeavingCardV3 = {
   readonly student: RelationalCouncilStudentV3;
   readonly live: LiveOutcomeV3 | undefined;
@@ -684,11 +709,13 @@ function PileV3({
   motion,
   step = null,
   cards = [],
+  onLanded,
 }: Readonly<{
   data: PileDataV3;
   motion: MotionV3;
   step?: StepV3 | null;
   cards?: readonly LeavingCardV3[];
+  onLanded?: (studentId: number) => void;
 }>) {
   const top = data.queue[data.position];
   if (!top) return null;
@@ -699,7 +726,7 @@ function PileV3({
       .map((card) => [card.student.id, outcomeV3(shownStudentV3(card.student, card.live))]),
   );
   const edges = pileEdgesV3(data.queue, data.position, (student) =>
-    backs.has(student.id) ? backs.get(student.id) : outcomeV3(student),
+    backs.has(student.id) ? backs.get(student.id) : pileOutcomeV3(data, student),
   )
     .map((edge, index) => ({ ...edge, depth: index + 1 }))
     .filter((edge) => !backs.has(edge.id))
@@ -724,7 +751,7 @@ function PileV3({
       <TopCardV3
         key={`s${top.id}`}
         student={top}
-        live={data.liveOutcome}
+        live={liveOfV3(data, top)}
         year={data.year}
         classId={data.classId}
         className={data.className}
@@ -740,6 +767,7 @@ function PileV3({
           className={data.className}
           leave={card.step}
           to={card.to}
+          onLanded={() => onLanded?.(card.student.id)}
         />
       ))}
     </div>
@@ -848,17 +876,18 @@ function stepOfV3(before: PileDataV3, now: PileDataV3, cards: readonly LeavingCa
   if (!left || reducedMotionV3()) return { step: null, cards: [] };
   const at = now.queue.findIndex((student) => student.id === left.id);
   const forward = at < now.position;
-  const colour = outcomeV3(shownStudentV3(left, before.liveOutcome));
+  const live = liveOfV3(before, left);
+  const colour = outcomeV3(shownStudentV3(left, live));
   let step: StepV3 = 'previous';
   if (forward) step = colour ? 'back' : 'next';
   const depth = pileEdgesV3(now.queue, now.position, (student) =>
-    student.id === left.id ? colour : outcomeV3(student),
+    student.id === left.id ? colour : pileOutcomeV3(now, student),
   ).findIndex((edge) => edge.id === left.id);
   return {
     step,
     cards: [
       ...cards.filter((card) => card.student.id !== top.id && card.student.id !== left.id),
-      { student: left, live: before.liveOutcome, step, to: depth < 0 ? EDGES_V3 + 1 : depth + 1 },
+      { student: left, live, step, to: depth < 0 ? EDGES_V3 + 1 : depth + 1 },
     ],
   };
 }
@@ -877,6 +906,7 @@ export function StudentDeckV3({
   classKey,
   loading,
   liveOutcome,
+  liveOutcomes,
 }: Readonly<{
   queue: readonly RelationalCouncilStudentV3[];
   position: number;
@@ -891,6 +921,9 @@ export function StudentDeckV3({
   loading: boolean;
   /** What the room shows of the student on top; undefined when the room does not have it. */
   liveOutcome?: LiveOutcomeV3;
+  /** What the room has revealed in this meeting of the class's students, by student: their
+   * colour in the pile while the Conselho's record catches up. */
+  liveOutcomes?: ReadonlyMap<number, LiveOutcomeV3>;
 }>) {
   const data: PileDataV3 = {
     queue,
@@ -899,6 +932,7 @@ export function StudentDeckV3({
     classId: Number(classKey.split(':')[1]),
     className,
     liveOutcome,
+    liveOutcomes,
   };
   const identity = loading ? 'loading' : classKey;
   const top = loading ? undefined : queue[position];
@@ -943,6 +977,11 @@ export function StudentDeckV3({
     );
     return () => clearTimeout(timer);
   }, [view]);
+  const landed = (studentId: number) =>
+    setView((current) => ({
+      ...current,
+      cards: current.cards.filter((card) => card.student.id !== studentId),
+    }));
   // The pile on screen first, then the ones leaving, each with the key it had, so a pile that
   // leaves is not drawn again.
   const piles: { id: number; data: PileDataV3 | null; motion: MotionV3 }[] = [
@@ -960,6 +999,7 @@ export function StudentDeckV3({
               motion={pile.motion}
               step={pile.id === view.id ? view.step : null}
               cards={pile.id === view.id ? view.cards : undefined}
+              onLanded={landed}
             />
           ) : (
             <SkeletonPileV3 key={`k${pile.id}`} motion={pile.motion} />
@@ -985,4 +1025,3 @@ export function StudentDeckV3({
     </div>
   );
 }
-

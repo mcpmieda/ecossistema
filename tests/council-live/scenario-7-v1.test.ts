@@ -217,6 +217,7 @@ async function screen() {
         votable: true,
         votes: { approve: 0, reject: 0 },
         onVote: async () => 'done' as RecordedV1,
+        onOpen: async () => true,
       }),
     { initialProps: props() },
   );
@@ -243,9 +244,9 @@ async function screen() {
 
 it('reads again and sends again the card of the student shown when a grade of it changes, and nothing of another student', async () => {
   const at = await screen();
-  expect(at.room().card?.studentId).toBe(1);
+  expect(at.room()?.card?.studentId).toBe(1);
   await at.answer(1, 4000);
-  expect((await at.phoneCard())?.components[0]?.terms?.[0]?.items[0]?.value).toBe('4,0');
+  expect((await at.phoneCard())?.components[0]?.terms?.[0]?.items?.[0]?.value).toBe('4,0');
   // Every reading comes in with the marks as they were.
   for (let guard = 0; reads.inFlight.length && guard < 20; guard++)
     await at.answer(reads.inFlight[0]!.studentId, 4000);
@@ -262,14 +263,14 @@ it('reads again and sends again the card of the student shown when a grade of it
   // Read again only for the student that changed; its card went again at once with its new marks.
   expect(reads.calls.slice(before)).toEqual([1]);
   expect(at.sent.length).toBeGreaterThan(shows);
-  expect(at.room().card).toMatchObject({ studentId: 1 });
-  expect(at.room().card?.components[0]?.mark).toBe('61,0');
+  expect(at.room()?.card).toMatchObject({ studentId: 1 });
+  expect(at.room()?.card?.components[0]?.mark).toBe('61,0');
   // And once more with the trimesters read again.
   await at.answer(1, 9000);
   const card = await at.phoneCard();
   expect(card?.studentId).toBe(1);
   expect(card?.components[0]?.terms?.[0]).toMatchObject({ mark: '20,0' });
-  expect(card?.components[0]?.terms?.[0]?.items[0]?.value).toBe('9,0');
+  expect(card?.components[0]?.terms?.[0]?.items?.[0]?.value).toBe('9,0');
 
   // A grade of another student changed: read again for this screen, nothing sent to the room.
   const quiet = at.sent.length;
@@ -281,7 +282,7 @@ it('reads again and sends again the card of the student shown when a grade of it
   await at.sync();
   await at.answer(5, 7000);
   expect(at.sent.length).toBe(quiet);
-  expect(at.room().card?.studentId).toBe(1);
+  expect(at.room()?.card?.studentId).toBe(1);
 
   for (const { card: each, onScreen } of at.sent) {
     expect(each.studentId).toBe(onScreen);
@@ -296,7 +297,7 @@ it('reads the class ahead at most 3 at a time, also when the class is read again
   // The coordinator moves on to student 6 while 2, 3 and 4 are still being read.
   at.on.selected = at.on.students[5]!;
   await at.sync();
-  expect(at.room().card?.studentId).toBe(6);
+  expect(at.room()?.card?.studentId).toBe(6);
   // A quiet refresh of the class (a result recorded, another PC's change; no mark changed).
   at.on.workspace = workspaceOf([...at.on.students]);
   await at.sync();

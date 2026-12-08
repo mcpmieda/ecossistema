@@ -280,7 +280,7 @@ export type DeckV1 = {
   readonly card: CouncilLiveCardV1;
   readonly outcome: OutcomeV1 | null;
   readonly result: VotesV1 | null;
-  /** The class's students decided before, the last one first. */
+  /** The class's students decided before, the one decided last at the back. */
   readonly pile: DecidedV1;
 };
 /** Where a layer is in the pile (0 on top), for its place and when it moves. */
@@ -332,7 +332,7 @@ export function StudentCardV1({
           className="ph-deck__behind ph-deck__decided"
           data-outcome={item.outcome}
           // The card that just left the top lands here (`slideV1`'s view transition).
-          data-sent={(index === 0 && !leaving) || undefined}
+          data-sent={(index === pile.length - 1 && !leaving) || undefined}
           style={layerV1(index + 1)}
         />
       ))}
@@ -478,18 +478,16 @@ export function ProgressV1({
 export function ChoicesV1({
   shown,
   pending,
-  compact,
   legend,
   onVote,
 }: {
   readonly shown: CouncilLiveChoiceV1 | null;
   readonly pending: boolean;
-  readonly compact?: boolean;
   readonly legend: string;
   readonly onVote: (choice: CouncilLiveChoiceV1) => void;
 }) {
   return (
-    <fieldset className="ph-vote" data-compact={compact || undefined}>
+    <fieldset className="ph-vote">
       <legend className="sr-only">{legend}</legend>
       {(['approve', 'reject'] as const).map((choice) => {
         const chosen = shown === choice;
@@ -514,10 +512,10 @@ export function ChoicesV1({
                 )}
               </span>
             ) : (
-              <Thumb size={compact ? 18 : 26} aria-hidden="true" />
+              <Thumb size={26} aria-hidden="true" />
             )}
             <span>{CHOICE_LABELS_V1[choice]}</span>
-            {chosen && !compact ? (
+            {chosen ? (
               <span className="ph-vote__mine">{pending ? 'enviando' : 'seu voto'}</span>
             ) : null}
           </button>
@@ -659,7 +657,18 @@ export function PhotoV1({
             <Modal.Heading className="text-base leading-6 font-semibold">{card.name}</Modal.Heading>
           </Modal.Header>
           <Modal.Body>
-            {card.photo ? <img src={card.photo} alt="" className="ph-photo__image" /> : null}
+            {card.photo ? (
+              <img
+                src={card.photo}
+                alt=""
+                className="ph-photo__image"
+                // At most twice its own size: a small photo blown up further only blurs.
+                onLoad={(event) => {
+                  const image = event.currentTarget;
+                  image.style.maxWidth = `${image.naturalWidth * 2}px`;
+                }}
+              />
+            ) : null}
           </Modal.Body>
         </Modal.Dialog>
       </Modal.Container>

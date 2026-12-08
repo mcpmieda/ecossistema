@@ -17,15 +17,10 @@
   outline: none;
 }
 
-.council-meeting__start {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.council-meeting__start > :only-child {
-  grid-column: 1 / -1;
+/* In full screen without a room, the way out at the top right, where the room's row has it. */
+.council-meeting__tools {
+  display: flex;
+  justify-content: flex-end;
 }
 
 /* The state, who is in the room, the QR and the full screen; on a narrow panel the people's button
@@ -203,14 +198,15 @@
 }
 
 /* The vote on the phones, under the card: how many voted and who at the left, the result at the
-   right, in a box of its own size, so the button and the result take each other's place. */
+   right; the same columns as the counts under it (.council-vote__counts), one under the other on
+   a phone. */
 .council-live-ballot {
-  display: flex;
+  display: grid;
   width: 100%;
   max-width: 48rem;
-  flex-wrap: wrap;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   align-items: center;
-  gap: 0.75rem 1.25rem;
+  gap: 0.6rem;
   margin-top: 1.1rem;
   padding: 0 1.25rem;
 }
@@ -222,7 +218,6 @@
 .council-live-ballot__progress {
   display: grid;
   min-width: 0;
-  flex: 1 1 14rem;
   gap: 0.35rem;
 }
 
@@ -258,12 +253,16 @@
   flex: none;
 }
 
+/* The button and the result take each other's place in a box of one height. */
 .council-live-ballot__outcome {
   display: grid;
-  width: 13.5rem;
   min-height: 3rem;
-  flex: none;
-  align-items: center;
+  align-content: center;
+  text-align: center;
+}
+
+.council-live-ballot__outcome:focus {
+  outline: none;
 }
 
 /* Everyone voted: the button calls for the result, a ring going out of it. */
@@ -291,6 +290,7 @@
 
 .council-live-ballot__revealed {
   display: grid;
+  justify-items: center;
   gap: 0.1rem;
 }
 
@@ -485,6 +485,45 @@
 
   .council-live-full__side.card {
     margin-left: 0;
+  }
+}
+
+/* A phone: the QR, then who came in with the buttons, one under the other; the cover scrolls. */
+@media (width < 40rem) {
+  .council-live-full {
+    --council-live-qr: min(100vw - 4.5rem, 100dvh - 18rem, 18rem);
+    --council-live-edge: 0.75rem;
+
+    overflow: hidden auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+
+  .council-live-full > .card {
+    grid-column: 1;
+  }
+
+  .council-live-full__join.card {
+    grid-template-rows: auto auto auto;
+    padding: 1rem;
+  }
+
+  .council-live-full__side.card {
+    grid-row: 2;
+    margin-top: 0;
+    margin-left: var(--council-live-edge);
+  }
+
+  .council-live-full__title {
+    font-size: 1.3rem;
+  }
+
+  .council-live-full__link {
+    overflow-wrap: anywhere;
+  }
+
+  .council-live-full__code {
+    font-size: 2rem;
   }
 }
 

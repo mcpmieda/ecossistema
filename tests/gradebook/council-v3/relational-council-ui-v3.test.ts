@@ -415,6 +415,9 @@ const classButtons = () => all<HTMLButtonElement>('button.council-class');
 const labelOf = (item: HTMLButtonElement) => item.firstChild?.textContent;
 const classButton = (label: string) => classButtons().find((item) => labelOf(item) === label);
 const tally = (label: string) => classButton(label)?.querySelector('.council-tally') ?? null;
+/** The coordinator's + for approving, under the card. */
+const more = () =>
+  host.querySelector<HTMLButtonElement>('button[aria-label="Um voto a mais para aprovar"]');
 /** The meeting's block: starting the vote on the phones, the room, clearing the class. */
 const meeting = () => host.querySelector('.council-meeting');
 const summary = () => host.querySelector('[aria-label="Resumo do Conselho"]');
@@ -725,8 +728,12 @@ describe('relational Council V3 client and HeroUI journey', () => {
     await openJourney();
     await waitFor(() => sent('open').length === 1);
     expect(sent('open')).toEqual([{ contractVersion: 3, operation: 'open', year, classId: 10 }]);
-    await waitFor(() => host.querySelector('.council-vote') !== null);
-    // Something to clear now: the class's meeting is open.
+    await waitFor(() => more()?.disabled === false);
+    // The meeting opened by itself: nothing to clear yet.
+    expect(button('Zerar turma')).toBeUndefined();
+    // A vote counted by hand in the room is something to clear.
+    await press(more());
+    await waitFor(() => button('Zerar turma') !== undefined);
     await click('Zerar turma');
     const confirm = () =>
       [...document.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Zerar');
@@ -739,6 +746,8 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(current.session.state).toBe('open');
     await settle();
     expect(sent('open')).toHaveLength(2);
+    // Cleared and open again: nothing to clear.
+    await waitFor(() => button('Zerar turma') === undefined);
   }, 15_000);
 
   it('tries a refused opening only on the next reading of the class, never in a loop', async () => {
@@ -885,14 +894,15 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(spoken().filter((cell) => cell?.includes('não aprovado'))).toEqual([]);
   }, 15_000);
 
-  it('lists a class with students only for information, with no count and no meeting', async () => {
+  it('lists a class with students only for information, with no count and nothing to clear', async () => {
     current = workspace([noShow]);
     await openJourney();
-    // Nothing to count in the button, and nobody to deliberate on.
+    // Nothing to count in the button, and nobody to deliberate on; the meeting, which covers every
+    // class, stays.
     expect(classButtons().map(labelOf)).toEqual(['6A']);
     expect(tally('6A')).toBeNull();
-    expect(meeting()).toBeNull();
-    expect(button('Iniciar votação')).toBeUndefined();
+    expect(button('Iniciar votação')).toBeDefined();
+    expect(button('Zerar turma')).toBeUndefined();
     expect(kpis()).toEqual(['2alunos', '0elegíveis', '0a deliberar', '0decididos']);
     expect(board()).toEqual([
       {
@@ -1041,7 +1051,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(classButtons().map(labelOf)).toEqual(['7A']);
     expect(classButton('7A')?.getAttribute('aria-pressed')).toBe('false');
     expect(summary()).toBeNull();
-    expect(meeting()).toBeNull();
+    expect(button('Zerar turma')).toBeUndefined();
     expect(host.querySelector('.council-board')).toBeNull();
     expect(host.querySelector('.council-stage')).toBeNull();
     expect(host.textContent).toContain('Escolha uma turma para abrir a pauta');
@@ -1157,7 +1167,6 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(classButtons().map(labelOf)).toEqual(['9A']);
     expect(classButton('9A')?.getAttribute('aria-pressed')).toBe('false');
     expect(summary()).toBeNull();
-    expect(meeting()).toBeNull();
     expect(host.textContent).toContain('Escolha uma turma para abrir a pauta');
     // The other year was asked only for its classes.
     expect(requests.filter((request) => request.year === year - 1)).toEqual([
@@ -1237,8 +1246,6 @@ describe('relational Council V3 votes', () => {
     all('.council-vote__reasons > button:not(.council-vote__clear)').map(
       (item) => item.textContent,
     );
-  const more = () =>
-    host.querySelector<HTMLButtonElement>('button[aria-label="Um voto a mais para aprovar"]');
   const fewer = () =>
     host.querySelector<HTMLButtonElement>('button[aria-label="Um voto a menos para aprovar"]');
   const counted = () => all('.council-vote__counter output').map((item) => item.textContent);

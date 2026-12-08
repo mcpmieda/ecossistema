@@ -98,15 +98,13 @@ function centro() {
   const host = document.createElement('div');
   document.body.appendChild(host);
   let root: Root | null = createRoot(host);
-  const draw = async (
-    props: {
-      queue: RelationalCouncilStudentV3[];
-      position: number;
-      classKey?: string;
-      loading?: boolean;
-      liveOutcome?: LiveOutcomeV3;
-    },
-  ) =>
+  const draw = async (props: {
+    queue: RelationalCouncilStudentV3[];
+    position: number;
+    classKey?: string;
+    loading?: boolean;
+    liveOutcome?: LiveOutcomeV3;
+  }) =>
     act(async () =>
       root!.render(
         createElement(StudentDeckV3, {
@@ -167,13 +165,13 @@ describe('Centro pile', () => {
     expect(view.onScreen().querySelector('[data-leave]')).toBeNull();
     const behind = [...view.onScreen().querySelectorAll<HTMLElement>('.council-deck__edge')];
     // Drawn deepest first.
-    expect(behind.map((edge) => [edge.style.getPropertyValue('--d'), edge.dataset.outcome])).toEqual(
-      [
-        ['3', 'approved'],
-        ['2', 'rejected'],
-        ['1', undefined],
-      ],
-    );
+    expect(
+      behind.map((edge) => [edge.style.getPropertyValue('--d'), edge.dataset.outcome]),
+    ).toEqual([
+      ['3', 'approved'],
+      ['2', 'rejected'],
+      ['1', undefined],
+    ]);
     // A white card going on slides to the side.
     await view.draw({ queue: recorded, position: 2, liveOutcome: 'none' });
     expect(view.onScreen().querySelector<HTMLElement>('[data-leave]')?.dataset.leave).toBe('next');
@@ -258,6 +256,7 @@ describe('Phone pile', () => {
     result: { approve: 3, reject: 0 },
     tiebreak: null,
     tiebreakMine: false,
+    cleared: [],
   };
 
   async function phone() {
@@ -305,7 +304,10 @@ describe('Phone pile', () => {
     await show({ card: card(3, 2), result: { approve: 0, reject: 3 } }, 'ALUNO SINTETICO 2');
     expect(pile(onTop)).toEqual(['1a']);
     await show({ card: card(3, 5), result: null, voted: 0 }, 'ALUNO SINTETICO 5');
-    const colours = (selector: string) => pile(selector).map((edge) => edge.slice(1)).sort();
+    const colours = (selector: string) =>
+      pile(selector)
+        .map((edge) => edge.slice(1))
+        .sort();
     expect(colours(onTop)).toEqual(['a', 'r']);
     await show({ card: card(4, 9), result: null, voted: 0 }, 'ALUNO SINTETICO 9');
     // Class B has nothing decided; class A's pile goes away to the left.

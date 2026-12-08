@@ -71,6 +71,7 @@ const liveOf = (room: CouncilLiveRoomV1, send = vi.fn<SendV1>(async () => room))
   ({ room, send }) as unknown as CouncilLiveV1;
 
 let onVote: ReturnType<typeof vi.fn<(...args: unknown[]) => Promise<RecordedV1>>>;
+let onOpen: ReturnType<typeof vi.fn<(...args: unknown[]) => Promise<boolean>>>;
 function mount(props: Props) {
   return renderHook(
     ({ live, workspace }: Props) =>
@@ -83,6 +84,7 @@ function mount(props: Props) {
         votable: true,
         votes: { approve: 0, reject: 0 },
         onVote,
+        onOpen,
       }),
     { initialProps: props },
   );
@@ -97,7 +99,14 @@ beforeEach(() => {
     vi.fn(async () => new Response(null, { status: 404 })),
   );
   onVote = vi.fn(async () => 'done' as RecordedV1);
+  onOpen = vi.fn(async () => true);
 });
+/** The room with another student of the class on its card. */
+const onCard = (room: CouncilLiveRoomV1, studentId: number): CouncilLiveRoomV1 => ({
+  ...room,
+  card: { ...room.card!, studentId },
+});
+const AT = { year: 2025, classId: 3 };
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -125,39 +134,84 @@ it('records nothing before the result is shown, then the result once, and tries 
   expect(onVote).toHaveBeenCalledTimes(2);
 });
 
-it('never tries a refused write again by itself, and records it once more on the next change', async () => {
+it('opens the class once for a write refused, tries it once more, and then never again by itself', async () => {
   onVote.mockResolvedValue('refused');
   const hook = mount({ live: liveOf(shown(1, 3, 0)), workspace: null });
   await wait(300);
-  expect(onVote).toHaveBeenCalledTimes(1);
+  expect(onOpen).toHaveBeenCalledTimes(1);
+  expect(onOpen).toHaveBeenLastCalledWith(AT);
+  expect(onVote).toHaveBeenCalledTimes(2);
   await wait(120_000);
-  expect(onVote).toHaveBeenCalledTimes(1);
+  expect(onVote).toHaveBeenCalledTimes(2);
+  // The room's next view records it once more.
   onVote.mockResolvedValue('done');
   hook.rerender({ live: liveOf(shown(2, 3, 0)), workspace: null });
   await wait(300);
-  expect(onVote).toHaveBeenCalledTimes(2);
+  expect(onVote).toHaveBeenCalledTimes(3);
 });
 
-it('waits for the meeting of the class on screen to open before recording its result', async () => {
+it('keeps every result shown while the class on screen opens, and records them all once it is open', async () => {
   const hook = mount({ live: liveOf(shown(1, 0, 2)), workspace: workspaceOf('not-opened') });
   await wait(5_000);
   expect(onVote).not.toHaveBeenCalled();
+  // The coordinator went on: another student shown too, the class still opening.
+  hook.rerender({ live: liveOf(onCard(shown(2, 3, 1), 8)), workspace: workspaceOf('not-opened') });
+  await wait(5_000);
+  expect(onVote).not.toHaveBeenCalled();
   // The class's meeting opens by itself while the room goes on.
-  hook.rerender({ live: liveOf(shown(1, 0, 2)), workspace: workspaceOf('open') });
+  hook.rerender({ live: liveOf(onCard(shown(2, 3, 1), 8)), workspace: workspaceOf('open') });
   await wait(300);
-  expect(onVote).toHaveBeenCalledTimes(1);
-  expect(onVote).toHaveBeenLastCalledWith(7, 0, 2, { year: 2025, classId: 3 });
+  expect(onVote).toHaveBeenCalledTimes(2);
+  expect(onVote).toHaveBeenCalledWith(7, 0, 2, AT);
+  expect(onVote).toHaveBeenCalledWith(8, 3, 1, AT);
 });
 
-it('stops trying a failed write again once the meeting ends', async () => {
+it('keeps trying a failed write after another class is chosen and after the meeting ends', async () => {
   onVote.mockResolvedValue('retry');
-  const workspace = workspaceOf('open');
-  const hook = mount({ live: liveOf(shown(1, 2, 0)), workspace });
+  const hook = mount({ live: liveOf(shown(1, 2, 0)), workspace: workspaceOf('open') });
   await wait(300);
   expect(onVote).toHaveBeenCalledTimes(1);
-  hook.rerender({ live: liveOf({ ...shown(2, 2, 0), phase: 'ended' }), workspace });
+  // Another class on screen, then the meeting ended.
+  const other = { ...workspaceOf('open'), classGroup: { id: 4, label: '8C', name: '8º ANO C' } };
+  hook.rerender({ live: liveOf(shown(1, 2, 0)), workspace: other });
+  await wait(3_000);
+  expect(onVote).toHaveBeenCalledTimes(2);
+  hook.rerender({ live: liveOf({ ...shown(2, 2, 0), phase: 'ended' }), workspace: other });
+  onVote.mockResolvedValue('done');
+  await wait(6_000);
+  expect(onVote).toHaveBeenCalledTimes(3);
+  expect(onVote).toHaveBeenLastCalledWith(7, 2, 0, AT);
   await wait(120_000);
+  expect(onVote).toHaveBeenCalledTimes(3);
+});
+
+it('records the result again once a reason that did not land lets the student go', async () => {
+  const workspace = workspaceOf('open');
+  const hook = mount({ live: liveOf(roomOf(1)), workspace });
+  act(() => hook.result.current.hold(AT, 7));
+  hook.rerender({ live: liveOf(shown(2, 2, 0)), workspace });
+  await wait(5_000);
+  expect(onVote).not.toHaveBeenCalled();
+  act(() => hook.result.current.release(AT, 7));
+  await wait(300);
   expect(onVote).toHaveBeenCalledTimes(1);
+  expect(onVote).toHaveBeenLastCalledWith(7, 2, 0, AT);
+});
+
+it('keeps the colour of each result shown in the room until its class is cleared', async () => {
+  const workspace = workspaceOf('open');
+  const hook = mount({ live: liveOf(shown(1, 2, 1)), workspace });
+  expect(hook.result.current.outcomes.get('2025:3:7')).toBe('approved');
+  // The next student: the result before keeps its colour; a tie not broken has none.
+  hook.rerender({ live: liveOf(onCard(shown(2, 1, 1), 8)), workspace });
+  expect([...hook.result.current.outcomes]).toEqual([
+    ['2025:3:7', 'approved'],
+    ['2025:3:8', 'none'],
+  ]);
+  await act(async () => {
+    await hook.result.current.clear(AT);
+  });
+  expect(hook.result.current.outcomes.size).toBe(0);
 });
 
 it('records nothing of a class cleared while its result waits, even when the clearing is broadcast before the room answers', async () => {

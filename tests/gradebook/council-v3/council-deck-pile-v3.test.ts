@@ -1,34 +1,76 @@
-import { describe, expect, it } from 'vitest';
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RelationalCouncilStudentV3 } from '../../../shared/gradebook-contracts/council/relational-council-v3';
-import { pileEdgesV3 } from '../../../src/features/gradebook/council/council-deck-v3';
+import { StudentDeckV3 } from '../../../src/features/gradebook/council/council-deck-v3';
 
-const student = (id: number, code?: 1 | 2 | 4): RelationalCouncilStudentV3 => ({
+// The order and the cap of the edges are in tests/council-live/scenario-8-v1.test.tsx; here, what
+// the room revealed colouring the pile before the Conselho's record has it.
+const student = (id: number): RelationalCouncilStudentV3 => ({
   id,
   name: `ALUNO EXEMPLO ${id}`,
   eligibility: { eligible: true, code: 'eligible', failedComponentCount: 1 },
-  decision: code ? { code } : null,
+  decision: null,
   votes: null,
   components: [],
 });
-const edges = (queue: RelationalCouncilStudentV3[], position: number) =>
-  pileEdgesV3(queue, position).map((edge) => `${edge.id}${edge.outcome?.[0] ?? 'w'}`);
+const queue = [student(1), student(2), student(3)];
+let host: HTMLDivElement;
+let root: Root;
+const draw = (position: number, liveOutcomes: ReadonlyMap<number, 'approved' | 'rejected'>) =>
+  act(async () =>
+    root.render(
+      createElement(StudentDeckV3, {
+        queue,
+        position,
+        year: 2026,
+        className: '6A',
+        classKey: '2026:3',
+        loading: false,
+        liveOutcomes,
+        onSelect: () => undefined,
+      }),
+    ),
+  );
+const edges = () =>
+  [...host.querySelectorAll<HTMLElement>('.council-deck__edge')].map(
+    (edge) => `${edge.style.getPropertyValue('--d')}:${edge.dataset.outcome ?? 'white'}`,
+  );
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(null, { status: 404 })),
+  );
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  vi.unstubAllGlobals();
+});
 
 describe('Conselho pile of cards', () => {
-  it('keeps at most two undecided cards behind the top one and the decided ones at the back', () => {
-    // Ids 1–3 decided before the meeting, 4 on top, 5–7 still to decide.
-    const queue = [student(1, 1), student(2, 2), student(3, 4), student(4)];
-    queue.push(student(5), student(6), student(7));
-    // The queue goes round: after the top card, the ones after it, then the ones before it.
-    expect(edges(queue, 3)).toEqual(['5w', '6w', '1a', '2r', '3r']);
-    // The card just decided and left behind is the deepest.
-    queue[3] = student(4, 1);
-    expect(edges(queue, 4)).toEqual(['6w', '7w', '1a', '2r', '3r', '4a']);
-  });
-
-  it('shows no more than eight cards, the last decided ones', () => {
-    const queue = Array.from({ length: 12 }, (_, index) => student(index + 1, 2));
-    queue.push(student(13));
-    expect(edges(queue, 12)).toEqual(['5r', '6r', '7r', '8r', '9r', '10r', '11r', '12r']);
-    expect(edges([student(1)], 0)).toEqual([]);
+  it('keeps the colour the room revealed, and shows the edge as soon as the card lands', async () => {
+    await draw(0, new Map([[1, 'approved']]));
+    expect(host.querySelector('.council-card')?.getAttribute('data-outcome')).toBe('approved');
+    // On to 2 before the record arrives: 1 goes to the back, its edge hidden until it lands.
+    const revealed = new Map([[1, 'approved' as const]]);
+    await draw(1, revealed);
+    const leaving = host.querySelector<HTMLElement>('.council-deck__slot[data-leave="back"]')!;
+    expect(leaving.style.getPropertyValue('--to')).toBe('2');
+    expect(edges()).toEqual(['1:white']);
+    // jsdom has no AnimationEvent, so React may listen under the prefixed name: send both.
+    await act(async () => {
+      for (const name of ['animationend', 'webkitAnimationEnd'])
+        leaving.dispatchEvent(new Event(name, { bubbles: true }));
+    });
+    // Landed: the deepest edge, green, though nothing is recorded yet.
+    expect(host.querySelector('[data-leave]')).toBeNull();
+    expect(edges()).toEqual(['2:approved', '1:white']);
   });
 });

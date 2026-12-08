@@ -153,3 +153,44 @@ it('awaits no tie-break from a director who does not vote', () => {
   expect(screen.queryByText('Aguardando o desempate do diretor')).toBeNull();
   expect(screen.getByRole('list', { name: 'Quem vota' }).textContent).not.toContain('Diretor');
 });
+
+it('without a full screen, covers the page with the QR and keeps what is under it out of reach', () => {
+  // jsdom has no Fullscreen API, as iPhone Safari: the cover goes over the page.
+  const lobby = { ...room, phase: 'lobby' as const };
+  const live = {
+    room: lobby,
+    busy: false,
+    connected: true,
+    failure: null,
+    showingCode: false,
+    setShowingCode: vi.fn(),
+    send: vi.fn(async () => null),
+  } as unknown as CouncilLiveV1;
+  const { container, rerender } = render(<CouncilMeetingV1 live={live} year={2026} reset={null} />);
+  const cover = screen.getByRole('region', { name: 'Entre pelo celular' });
+  expect(cover.parentElement).toBe(document.body);
+  expect(container.hasAttribute('inert')).toBe(true);
+  expect(within(cover).getByRole('button', { name: 'Iniciar com os presentes' })).toBeTruthy();
+  // The room ended: the cover goes and the page is reachable again.
+  rerender(<CouncilMeetingV1 live={{ ...live, room: null }} year={2026} reset={null} />);
+  expect(screen.queryByRole('region', { name: 'Entre pelo celular' })).toBeNull();
+  expect(container.hasAttribute('inert')).toBe(false);
+});
+
+it('keeps the focus left on the reveal button in the result’s box', async () => {
+  const voted = tally({ approve: 1, voted: 1 });
+  const { rerender } = render(
+    <CouncilLiveBallotV1 room={voted} busy={false} onReveal={() => {}} />,
+  );
+  screen.getByRole('button', { name: 'Mostrar resultado' }).focus();
+  rerender(
+    <CouncilLiveBallotV1
+      room={{ ...voted, tally: { ...voted.tally, revealed: true } }}
+      busy={false}
+      onReveal={() => {}}
+    />,
+  );
+  const box = document.activeElement!;
+  expect(box.className).toBe('council-live-ballot__outcome');
+  expect(within(box as HTMLElement).getByRole('status').textContent).toContain('Aprovado');
+});

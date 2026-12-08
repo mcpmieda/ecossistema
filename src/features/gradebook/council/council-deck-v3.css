@@ -3,7 +3,9 @@
 .council-pile {
   display: grid;
   min-width: 0;
-  grid-area: 1 / 1;
+  /* Closed on both ends: a pile leaving, out of the flow, keeps exactly the cell (and width) it
+     had, not the deck's padding too. */
+  grid-area: 1 / 1 / 2 / 2;
 }
 
 .council-pile[data-motion='leave'] {
@@ -103,6 +105,11 @@
 /* Another student of the class (after the rules above, so it wins over a pile coming in): a
    decided card goes down out of the top and under the pile to its back (`--to`: its depth there),
    while the next one rises from the pile; otherwise the cards slide the way the queue goes. */
+/* From the foot, as the edges: a card lands exactly on its edge. */
+.council-deck__slot:is([data-step='back'], [data-leave='back']) {
+  transform-origin: 50% 100%;
+}
+
 .council-deck__slot[data-step='back'] {
   animation: council-card-rises 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
