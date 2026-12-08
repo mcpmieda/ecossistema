@@ -131,7 +131,8 @@ it.each([null, 0, 5000])(
   'shows only a recorded exceptional PARA in the real Portal (value=%s)',
   async (parallel) => {
     await portal({ qualitative: 14000, parallel });
-    await screen.findByRole('list', { name: 'Avaliações publicadas' });
+    // The trimesters beside the open one are mounted too, hidden, for the swipe.
+    await screen.findAllByRole('list', { name: 'Avaliações publicadas' });
     expect(Boolean(screen.queryByText('PARA'))).toBe(parallel !== null);
     expect(screen.queryByText('Não fez')).toBeNull();
     expect(screen.queryAllByText('Tirou zero').length > 0).toBe(parallel === 0);

@@ -93,6 +93,7 @@ function LeaveTextV3({ leave }: Readonly<{ leave: NonNullable<StudentIncidentV1[
   return (
     <>
       {period}
+      {period && days ? ' ' : null}
       {days ? <span className="pa3-incident-leave-days">{days}</span> : null}
     </>
   );
