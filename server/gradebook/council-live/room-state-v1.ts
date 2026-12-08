@@ -392,6 +392,7 @@ export function seatViewV1(room: RoomV1, seat: SeatV1): CouncilLiveSeatV1 {
     })),
     result: shown ? { approve: counts.approve, reject: counts.reject } : null,
     tiebreak,
-    tiebreakMine: tiebreak !== null && tiebreak === counts.tiebreak && room.votes.tiebreak?.by === seat.id,
+    tiebreakMine:
+      tiebreak !== null && tiebreak === counts.tiebreak && room.votes.tiebreak?.by === seat.id,
   };
 }

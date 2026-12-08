@@ -63,8 +63,8 @@ beforeEach(() => {
   );
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string, init?: RequestInit) => {
-      const path = url.replace('/api/council-live/', '');
+    vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const path = String(url).replace(location.origin, '').replace('/api/council-live/', '');
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       requests.push({ path, body });
       const answer = answers[path.split('?')[0]!]?.(body) ?? { status: 500, body: null };
@@ -347,7 +347,13 @@ it('lets the director who broke the tie change the tie-break, not the vote', asy
 });
 
 it('keeps the trimesters an older seat brings, after a later answer without them', async () => {
-  const terms = [0, 1, 2].map(() => ({ mark: '20,0', max: '30,0', rec: null, low: false, items: [] }));
+  const terms = [0, 1, 2].map(() => ({
+    mark: '20,0',
+    max: '30,0',
+    rec: null,
+    low: false,
+    items: [],
+  }));
   const full = {
     ...OPEN,
     revision: 6,
@@ -371,9 +377,13 @@ it('keeps the trimesters an older seat brings, after a later answer without them
   await waitFor(() => expect(screen.getByText(/3 de 4 votaram/u)).toBeTruthy());
   seat = full;
   document.dispatchEvent(new Event('visibilitychange'));
-  await waitFor(() => expect(requests.filter((request) => request.path.startsWith('seat')).length).toBe(2));
+  await waitFor(() =>
+    expect(requests.filter((request) => request.path.startsWith('seat'))).toHaveLength(2),
+  );
   // The newer state stays: this phone's vote.
-  expect(screen.getByRole('button', { name: /^Aprovar/u }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('button', { name: /^Aprovar/u }).getAttribute('aria-pressed')).toBe(
+    'true',
+  );
   await user.click(screen.getByRole('button', { name: /MATEMATICA/u }));
   expect(await screen.findByText('1º trimestre')).toBeTruthy();
 });

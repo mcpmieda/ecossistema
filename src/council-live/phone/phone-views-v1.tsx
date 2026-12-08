@@ -260,9 +260,12 @@ export function WatermarkV1({ name }: { readonly name: string }) {
     <div className="ph-watermark" aria-hidden="true">
       <div>
         {/* Enough copies to fill the turned box whatever the name's length. */}
-        {Array.from({ length: Math.min(600, Math.ceil(40_000 / (text.length * 7 + 22))) }, (_, index) => (
-          <span key={index}>{text}</span>
-        ))}
+        {Array.from(
+          { length: Math.min(600, Math.ceil(40_000 / (text.length * 7 + 22))) },
+          (_, index) => (
+            <span key={index}>{text}</span>
+          ),
+        )}
       </div>
     </div>
   );

@@ -170,7 +170,10 @@ function recoveryOfV1(grade: CouncilComponentV3['termRecoveries'][number]) {
 }
 /** An assessment's name as the room takes it: no `<` or `>`, cut with "…" past 40 characters. */
 function itemLabelV1(text: string) {
-  const plain = text.replace(/[\0<>]/gu, ' ').replace(/\s+/gu, ' ').trim();
+  const plain = text
+    .replace(/[\0<>]/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim();
   if (plain.length <= 40) return plain || 'Avaliação';
   const cut = plain.slice(0, 39);
   const space = cut.lastIndexOf(' ');

@@ -292,9 +292,12 @@ export async function readStudentYearsV2(
       months[Number(month.month.slice(5)) - 1] = month.absences ?? null;
     const lessonDays = summary.months.flatMap((month) => month.days ?? []);
     const marks = summary.months.flatMap((month) => month.marks);
-    const dates = [...(schoolDays ?? new Set(lessonDays.map((day) => day.date)))].sort();
+    const byDate = (a: string, b: string) => a.localeCompare(b);
+    const dates = [...(schoolDays ?? new Set(lessonDays.map((day) => day.date)))].sort(byDate);
     // From the student's own first day: the months before they joined the class are not theirs.
-    const own = [...lessonDays.map((day) => day.date), ...marks.map((mark) => mark.date)].sort()[0];
+    const own = [...lessonDays.map((day) => day.date), ...marks.map((mark) => mark.date)].sort(
+      byDate,
+    )[0];
     const first = own && dates[0] && own > dates[0] ? own : (dates[0] ?? '');
     years.set(uid, {
       ...summary.year,

@@ -59,7 +59,12 @@ describe('what a school day was', () => {
         { date: '2026-03-13', shift: 'MATUTINO', slots: [1, 2], complete: true },
         { date: '2026-03-14', shift: 'MATUTINO', slots: [1, 2], complete: true },
       ],
-      marks: [1, 2].map((slot) => ({ date: '2026-03-14', shift: 'MATUTINO', slot, mark: 'X' as const })),
+      marks: [1, 2].map((slot) => ({
+        date: '2026-03-14',
+        shift: 'MATUTINO',
+        slot,
+        mark: 'X' as const,
+      })),
       today: '2026-04-01',
       schoolDays: new Set(['2026-03-13', '2026-03-14']),
       first: '2026-03-13',
@@ -171,7 +176,13 @@ describe('the card the phones see', () => {
     expect(extrasKeyV1({ ...card, attendance: null })).not.toBe(extrasKeyV1(card));
     // Same size, another content (a day counted, a mark corrected): another key.
     const days = card.attendance!.days;
-    const other = { ...card, attendance: { ...card.attendance!, days: `${days.slice(0, -1)}${days.endsWith('o') ? 'a' : 'o'}` } };
+    const other = {
+      ...card,
+      attendance: {
+        ...card.attendance!,
+        days: `${days.slice(0, -1)}${days.endsWith('o') ? 'a' : 'o'}`,
+      },
+    };
     expect(extrasKeyV1(other)).not.toBe(extrasKeyV1(card));
     expect(extrasKeyV1(null)).toBe('');
   });
@@ -182,7 +193,11 @@ describe('the card the Centro sends to the phones', () => {
     valueMilli: number | null,
     level: CouncilGradeV3['level'] = 'at-or-above',
   ): CouncilGradeV3 => ({ valueMilli, state: 'complete', level });
-  const none: CouncilGradeV3 = { valueMilli: null, state: 'not-applicable', level: 'not-classified' };
+  const none: CouncilGradeV3 = {
+    valueMilli: null,
+    state: 'not-applicable',
+    level: 'not-classified',
+  };
   const component = (offerId: number, subject: string): CouncilComponentV3 => ({
     offerId,
     subject,
@@ -222,7 +237,12 @@ describe('the card the Centro sends to the phones', () => {
       { slot: 2, label: 'Trabalho', maximumMilli: 10_000, valueMilli: null, notDone: true },
       // The parallel test where it does not apply stays out, as on the Desempenho.
       { slot: 3, label: 'Prova paralela', maximumMilli: 30_000, valueMilli: null },
-      { slot: 1, label: 'Avaliação diagnóstica de leitura e interpretação de textos', maximumMilli: null, valueMilli: 2000 },
+      {
+        slot: 1,
+        label: 'Avaliação diagnóstica de leitura e interpretação de textos',
+        maximumMilli: null,
+        valueMilli: 2000,
+      },
     ];
     const detail = [term(instruments), term([]), term([], true)];
     const card = liveCardV1({ ...base, detail: new Map([[11, detail as never]]) });
@@ -245,7 +265,9 @@ describe('the card the Centro sends to the phones', () => {
       valueMilli: 5000,
     }));
     const detail = [term(many), term(many), term(many)];
-    const components = Array.from({ length: 40 }, (_, index) => component(100 + index, `COMPONENTE ${index}`));
+    const components = Array.from({ length: 40 }, (_, index) =>
+      component(100 + index, `COMPONENTE ${index}`),
+    );
     const card = liveCardV1({
       ...base,
       student: { ...student, components },

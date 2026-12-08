@@ -22,6 +22,7 @@ const ROWS_V1 = [
 ];
 const SEATS_V1 = ROWS_V1.flatMap((row, r) =>
   Array.from({ length: row.count }, (_, i) => ({
+    id: `${r}-${i}`,
     x: row.from + ((row.to - row.from) * i) / (row.count - 1),
     y: row.y,
     s: row.scale,
@@ -532,6 +533,18 @@ function chairsV1(before: ReadonlyMap<string, number>, people: readonly PersonV1
  * keep it across updates); who appears after the first view walks in from the door, one after
  * the other, and the name that arrived goes to `onArrival`.
  */
+/** Whose chair this is, among the people the room drew last. */
+const keyOfChairV1 = (chairs: ReadonlyMap<string, number> | null, slot: number) =>
+  [...(chairs ?? new Map<string, number>())].find(([, chair]) => chair === slot)?.[0];
+/** A walk or sparkle in place of the chair's last one; and one taken off by its ticket. */
+const withV1 =
+  <T extends { readonly slot: number }>(item: T) =>
+  (current: readonly T[]) => [...current.filter((each) => each.slot !== item.slot), item];
+const withoutV1 =
+  (id: number) =>
+  <T extends { readonly id: number }>(current: readonly T[]) =>
+    current.filter((each) => each.id !== id);
+
 export function RoomV1({
   people,
   year,
@@ -614,18 +627,16 @@ export function RoomV1({
       if (!name) return;
       const id = ++ticket.current;
       // The walk is this person's: one who left meanwhile neither sits nor sparkles.
-      const key = [...(committed.current ?? new Map<string, number>())].find(
-        ([, chair]) => chair === slot,
-      )?.[0];
+      const key = keyOfChairV1(committed.current, slot);
       if (key === undefined) return;
-      setWalking((current) => [...current.filter((item) => item.slot !== slot), { id, slot, key }]);
+      setWalking(withV1({ id, slot, key }));
       setDoor((count) => count + 1);
       arrival.current(name);
       later(WALK_MS_V1, () => {
-        setWalking((current) => current.filter((item) => item.id !== id));
+        setWalking(withoutV1(id));
         if (committed.current?.get(key) !== slot) return;
-        setSparkles((current) => [...current.filter((item) => item.slot !== slot), { id, slot }]);
-        later(1300, () => setSparkles((current) => current.filter((item) => item.id !== id)));
+        setSparkles(withV1({ id, slot }));
+        later(1300, () => setSparkles(withoutV1(id)));
       });
     };
     letIn();
@@ -643,8 +654,8 @@ export function RoomV1({
       aria-label={`${people.length} ${people.length === 1 ? 'pessoa' : 'pessoas'} na sala`}
     >
       <SceneryV1 year={year} door={door} />
-      {ROWS_V1.map((_, row) => (
-        <g key={row}>
+      {ROWS_V1.map((line, row) => (
+        <g key={line.y}>
           {walking
             .filter(({ slot, key }) => seatOf(slot).row === row && chairs.get(key) === slot)
             .map(({ id, slot }) => (
@@ -653,18 +664,20 @@ export function RoomV1({
           {SEATS_V1.map((seat, slot) => {
             if (seat.row !== row) return null;
             const name = slot === MINE_V1 ? mine : names.get(slot);
-            const walks = walking.some((item) => item.slot === slot && chairs.get(item.key) === slot);
+            const walks = walking.some(
+              (item) => item.slot === slot && chairs.get(item.key) === slot,
+            );
             if (name && !walks && !waiting.has(slot) && !coming.has(slot))
               return (
                 <SeatedV1
-                  key={slot}
+                  key={seat.id}
                   slot={slot}
                   name={name}
                   sat={sparkles.some((item) => item.slot === slot)}
                 />
               );
             return (
-              <g key={slot} transform={`translate(${seat.x} ${seat.y}) scale(${seat.s})`}>
+              <g key={seat.id} transform={`translate(${seat.x} ${seat.y}) scale(${seat.s})`}>
                 <ChairV1 empty />
               </g>
             );

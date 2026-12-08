@@ -359,7 +359,7 @@ body {
   width: 3rem;
   height: 3rem;
   flex: none;
-  background: linear-gradient(145deg, #7dd3fc, #6366f1 60%, #a855f7);
+  background: linear-gradient(145deg, #0369a1, #4338ca 60%, #7e22ce);
   box-shadow:
     0 0 0 3px var(--surface),
     0 0 0 5px color-mix(in oklab, var(--ph-tone) 55%, transparent);
@@ -1187,6 +1187,17 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ph-role,
+  .ph-marks__row,
+  .ph-vote__option,
+  .ph-term--pick {
+    transition: none;
+  }
+
+  .ph-deck__card[data-outcome] {
+    animation: none;
+  }
+
   .ph-page *,
   .ph-sheet *,
   .ph-offline,
@@ -1781,6 +1792,13 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ph-room__cloud,
+  .ph-room__leaves,
+  .ph-room__steam,
+  .ph-room__coordinator,
+  .ph-room__eyes,
+  .ph-room__look,
+  .ph-room__sparkle,
   .ph-room *,
   .ph-lobby__count > strong {
     animation: none !important;

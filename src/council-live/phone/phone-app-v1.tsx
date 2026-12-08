@@ -135,20 +135,52 @@ function slideV1(apply: () => void) {
   }
 }
 
+/** What the room says reaches the screen only while in the room: an answer still on its way after
+ * leaving (or after the end) never brings the room back. A seat older than the one on screen
+ * (overtaken by a later answer, a vote's, which goes without the extras) only gives the photo or
+ * the trimesters the screen lacks. Offline or no service keeps what is on screen. */
+function nextViewV1(current: ViewV1, result: PhoneResultV1): ViewV1 {
+  if (current.kind !== 'seat') return current;
+  if (result.state === 'ended' || result.state === 'not-found') return { kind: 'ended' };
+  if (result.state === 'not-authorized') return { kind: 'entry' };
+  if (result.state !== 'ready') return current;
+  const older =
+    current.seat.code === result.seat.code && current.seat.revision > result.seat.revision;
+  if (!older) return { kind: 'seat', seat: withExtrasV1(current.seat, result.seat) };
+  const seat = withExtrasV1(result.seat, current.seat);
+  return extrasKeyOf(seat) === extrasKeyOf(current.seat) ? current : { kind: 'seat', seat };
+}
+
+type SeenV1 = { readonly key: string; readonly outcome: boolean } | null;
+/** What this phone saw decided, for the end of the meeting (nothing kept once the page closes): a
+ * decision undone in the room (the votes cleared, or a tie) leaves the list. Gives the student
+ * seen now, for the next call. */
+function trackDecidedV1(
+  decided: Map<string, DecidedV1[number]>,
+  last: SeenV1,
+  seat: CouncilLiveSeatV1,
+): SeenV1 {
+  const card = seat.card;
+  if (!card) return null;
+  const key = `${card.classId}:${card.studentId}`;
+  const outcome = outcomeOf(seat.result, seat.tiebreak);
+  const cleared = last?.key === key && last.outcome && !seat.voted;
+  if (outcome) decided.set(key, { key, name: card.name, outcome });
+  else if (seat.result || cleared) decided.delete(key);
+  return { key, outcome: Boolean(outcome) };
+}
+
 export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResultV1> }) {
   const [view, setView] = useState<ViewV1>({ kind: 'loading' });
   const [connected, setConnected] = useState(true);
   const seatRef = useRef<CouncilLiveSeatV1 | null>(null);
   seatRef.current = view.kind === 'seat' ? view.seat : null;
 
-  /** What the room says reaches the screen only while in the room: an answer still on its way
-   * after leaving (or after the end) never brings the room back, and a seat older than the one
-   * on screen (overtaken by a later broadcast) is dropped. Offline or no service keeps what is on
-   * screen; the live line or the next poll catches up. */
+  /** The students this phone saw decided (`trackDecidedV1`). */
   const decided = useRef(new Map<string, DecidedV1[number]>());
   /** The room the list above is of, and the student seen last (with whether it was decided). */
   const decidedRoom = useRef<string | null>(null);
-  const lastSeen = useRef<{ readonly key: string; readonly outcome: boolean } | null>(null);
+  const lastSeen = useRef<SeenV1>(null);
   const named = useRef<string | null>(null);
   /** The newest seat on its way to the screen: what a later answer is compared with, before
    * React has drawn it. */
@@ -156,25 +188,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
   /** This phone's vote on its way, kept across the ballot's screens of the same student. */
   const queue = useRef<VoteQueueV1>({ student: '', wanted: null, sending: false, show: null });
   const apply = useCallback((result: PhoneResultV1) => {
-    const update = () =>
-      setView((current) => {
-        if (current.kind !== 'seat') return current;
-        if (result.state === 'ready') {
-          if (
-            current.seat.code === result.seat.code &&
-            current.seat.revision > result.seat.revision
-          ) {
-            // Overtaken by a later answer (a vote's, which goes without the extras), it may still
-            // bring the photo or the trimesters the screen lacks.
-            const seat = withExtrasV1(result.seat, current.seat);
-            return extrasKeyOf(seat) === extrasKeyOf(current.seat) ? current : { kind: 'seat', seat };
-          }
-          return { kind: 'seat', seat: withExtrasV1(current.seat, result.seat) };
-        }
-        if (result.state === 'ended' || result.state === 'not-found') return { kind: 'ended' };
-        if (result.state === 'not-authorized') return { kind: 'entry' };
-        return current;
-      });
+    const update = () => setView((current) => nextViewV1(current, result));
     if (result.state !== 'ready') {
       if (result.state !== 'offline' && result.state !== 'unavailable') target.current = null;
       update();
@@ -188,18 +202,9 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     else update();
   }, []);
   const askSeat = useCallback(() => fetchSeatV1(extrasKeyOf(seatRef.current)), []);
-  // What this phone saw decided, for the end of the meeting (nothing kept once the page closes):
-  // a decision undone in the room (the votes cleared, or a tie) leaves the list.
   if (view.kind === 'seat') {
     named.current = view.seat.me.name;
-    const card = view.seat.card;
-    const outcome = outcomeOf(view.seat.result, view.seat.tiebreak);
-    const key = card ? `${card.classId}:${card.studentId}` : null;
-    if (card && key && outcome) decided.current.set(key, { key, name: card.name, outcome });
-    else if (key && view.seat.result) decided.current.delete(key);
-    else if (key && lastSeen.current?.key === key && lastSeen.current.outcome && !view.seat.voted)
-      decided.current.delete(key);
-    lastSeen.current = key ? { key, outcome: Boolean(outcome) } : null;
+    lastSeen.current = trackDecidedV1(decided.current, lastSeen.current, view.seat);
   }
 
   // A reload while in the room goes straight back to it; without network yet (a weak Wi-Fi) the
@@ -629,48 +634,30 @@ function BallotV1({
     setPending(choice);
     if (queue.sending) return;
     queue.sending = true;
-    for (let sent = queue.wanted; ; sent = queue.wanted) {
-      const result = await voteV1(classId, studentId, sent.choice, sent.tiebreak);
-      if (queue.student !== student || !queue.wanted) return;
-      if (result.state === 'offline' || result.state === 'unavailable') {
-        await new Promise((resolve) => setTimeout(resolve, 1_000));
-        if (queue.student !== student || !queue.wanted) return;
-        continue;
-      }
-      if (queue.wanted !== sent) continue;
-      queue.sending = false;
-      queue.show?.(null);
-      // Refused (another student meanwhile): the seat as the server has it.
-      apply(result.state === 'invalid-request' ? await askSeat() : result);
-      return;
-    }
+    const result = await sendVoteV1(queue, student, classId, studentId);
+    if (!result) return;
+    queue.sending = false;
+    queue.show?.(null);
+    // Refused (another student meanwhile): the seat as the server has it.
+    apply(result.state === 'invalid-request' ? await askSeat() : result);
   };
 
-  const outcome = outcomeOf(seat.result, seat.tiebreak);
   if (seat.ballot === 'idle')
     return (
       <footer className="ph-ballot" ref={measureSheetV1}>
         <IdleV1 />
       </footer>
     );
-  let mark: CouncilLiveChoiceV1 | null = asked ? null : seat.mine;
-  if (seat.tiebreak === 'approve' || seat.tiebreak === 'reject')
-    mark = seat.tiebreakMine ? seat.tiebreak : mark;
-  const shown = pending ?? mark;
+  const given = givenV1(seat);
+  const shown = pending ?? markOfV1(seat, given);
   const revealed = seat.result !== null;
-  let note: string | null = null;
-  if (votes && !revealed && (seat.mine ?? pending)) note = 'toque no outro para mudar';
-  else if (votes && !revealed && seat.voters > 0 && seat.voted >= seat.voters - 1)
-    note = 'falta o seu voto';
   return (
     <footer className="ph-ballot" ref={measureSheetV1}>
       {seat.result ? (
         <ResultV1
           result={seat.result}
-          outcome={outcome}
-          tiebreak={
-            seat.tiebreak === 'approve' || seat.tiebreak === 'reject' ? seat.tiebreak : null
-          }
+          outcome={outcomeOf(seat.result, seat.tiebreak)}
+          tiebreak={given}
         />
       ) : null}
       {asked || seat.tiebreak === 'wait' ? <TiebreakV1 asked={asked} /> : null}
@@ -685,7 +672,49 @@ function BallotV1({
       ) : (
         !revealed && <WatchingV1 />
       )}
-      {revealed ? null : <ProgressV1 voted={seat.voted} voters={seat.voters} note={note} />}
+      {revealed ? null : (
+        <ProgressV1
+          voted={seat.voted}
+          voters={seat.voters}
+          note={votes ? noteOfV1(seat, pending) : null}
+        />
+      )}
     </footer>
   );
+}
+
+/** The director's tie-break once given. */
+const givenV1 = (seat: CouncilLiveSeatV1) =>
+  seat.tiebreak === 'approve' || seat.tiebreak === 'reject' ? seat.tiebreak : null;
+
+/** The choice marked as this phone's: its tie-break once it broke the tie, none while the
+ * tie-break is asked, else its vote. */
+function markOfV1(seat: CouncilLiveSeatV1, given: CouncilLiveChoiceV1 | null) {
+  if (seat.tiebreakMine && given) return given;
+  return seat.tiebreak === 'ask' ? null : seat.mine;
+}
+
+/** What the line under the count says to a voter before the result. */
+function noteOfV1(seat: CouncilLiveSeatV1, pending: CouncilLiveChoiceV1 | null) {
+  if (seat.result) return null;
+  if (seat.mine ?? pending) return 'toque no outro para mudar';
+  return seat.voters > 0 && seat.voted >= seat.voters - 1 ? 'falta o seu voto' : null;
+}
+
+/** Sends the choice the queue holds until the room answers with the last one; null when the
+ * student changed meanwhile (the new screen has it). */
+async function sendVoteV1(
+  queue: VoteQueueV1,
+  student: string,
+  classId: number,
+  studentId: number,
+): Promise<PhoneResultV1 | null> {
+  for (let sent = queue.wanted; sent; sent = queue.wanted) {
+    const result = await voteV1(classId, studentId, sent.choice, sent.tiebreak);
+    if (queue.student !== student) return null;
+    const lost = result.state === 'offline' || result.state === 'unavailable';
+    if (lost) await new Promise((resolve) => setTimeout(resolve, 1_000));
+    else if (queue.wanted === sent) return result;
+  }
+  return null;
 }

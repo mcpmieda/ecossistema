@@ -244,7 +244,6 @@ async function servePhoneV1(request: Request, env: RuntimeEnv, action: string) {
   const answer = await askSeatRoomV1(room, request, action, headers);
   // A seat the room no longer knows (removed, or the room is gone), or one it let go: the phone
   // starts again. A leave the room did not answer keeps the seat, so the phone leaves again.
-  const gone =
-    answer.status === 401 || answer.status === 404 || (action === 'leave' && answer.ok);
+  const gone = answer.status === 401 || answer.status === 404 || (action === 'leave' && answer.ok);
   return relayV1(answer, gone ? { 'Set-Cookie': clearSeatV1 } : {});
 }

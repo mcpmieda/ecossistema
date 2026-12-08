@@ -49,7 +49,7 @@ export function councilLiveExtrasKeyV1(
   const text = `${card.photo ?? ''}|${JSON.stringify(card.attendance ?? null)}|${JSON.stringify(card.components.map((item) => item.terms ?? null))}`;
   let hash = 0x811c9dc5;
   for (let index = 0; index < text.length; index++)
-    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
+    hash = Math.imul(hash ^ (text.codePointAt(index) ?? 0), 0x01000193);
   return `${card.classId}:${card.studentId}:${(hash >>> 0).toString(36)}`;
 }
 /** A key as the phone sends it back. */

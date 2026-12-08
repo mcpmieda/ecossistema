@@ -1,4 +1,7 @@
-import { COUNCIL_LIVE_ROLES_V1 } from '../../../shared/gradebook-contracts/council/council-live-basics-v1';
+import {
+  COUNCIL_LIVE_EXTRAS_KEY_V1,
+  COUNCIL_LIVE_ROLES_V1,
+} from '../../../shared/gradebook-contracts/council/council-live-basics-v1';
 import { connectLiveV1 } from '../live-line-v1';
 import type {
   CouncilLiveChoiceV1,
@@ -65,10 +68,23 @@ function timeoutV1() {
   return controller.signal;
 }
 
-async function request(path: string, body?: unknown): Promise<PhoneResultV1> {
+/** The phone's own requests, always to this page's server. */
+const PATHS_V1 = {
+  seat: '/api/council-live/seat',
+  join: '/api/council-live/join',
+  vote: '/api/council-live/vote',
+} as const;
+
+async function request(
+  action: keyof typeof PATHS_V1,
+  body?: unknown,
+  known = '',
+): Promise<PhoneResultV1> {
+  const url = new URL(PATHS_V1[action], location.origin);
+  if (COUNCIL_LIVE_EXTRAS_KEY_V1.test(known)) url.searchParams.set('known', known);
   let response: Response;
   try {
-    response = await fetch(`/api/council-live/${path}`, {
+    response = await fetch(url, {
       method: body === undefined ? 'GET' : 'POST',
       credentials: 'same-origin',
       cache: 'no-store',
@@ -85,8 +101,7 @@ async function request(path: string, body?: unknown): Promise<PhoneResultV1> {
 
 /** The seat; `known` is the key of the extras this phone has (its photo, trimesters and year),
  * which the room does not send again. */
-export const fetchSeatV1 = (known = '') =>
-  request(known ? `seat?known=${encodeURIComponent(known)}` : 'seat');
+export const fetchSeatV1 = (known = '') => request('seat', undefined, known);
 export const joinV1 = (code: string, name: string, role: CouncilLiveRoleV1) =>
   request('join', { code, name, role });
 export const voteV1 = (
