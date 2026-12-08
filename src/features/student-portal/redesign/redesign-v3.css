@@ -40,6 +40,7 @@
   box-shadow: 0 -8px 24px -18px rgb(15 42 95 / 0.5);
   /* The highlight pill glides under the chosen icon, behind it. */
   isolation: isolate;
+  container-type: inline-size;
 }
 .pa3-nav-item {
   display: grid;
@@ -55,6 +56,28 @@
   font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
+}
+/* High zoom or the phone's large text: the items share the bar with their icons only (each keeps
+   its name for screen readers), so none leaves the screen. Phones only; the computer's side bar
+   keeps its names. */
+@media (max-width: 899px) {
+  @container (max-width: 17rem) {
+    .pa3-nav-item {
+      min-width: 0;
+    }
+    .pa3-nav-icon {
+      width: 100%;
+      max-width: 3.4rem;
+    }
+    .pa3-nav-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
 }
 .pa3-nav-icon {
   position: relative;

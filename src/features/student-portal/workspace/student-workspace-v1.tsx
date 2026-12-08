@@ -1,4 +1,6 @@
 import {
+  memo,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -42,7 +44,12 @@ import './student-workspace-v1.css';
 import { TermClosingCardV1, TermClosingSummaryCardV1 } from './term-closing-v1';
 import { AnnualGoalCardV1, annualGoalV1 } from './annual-goal-v1';
 import { subjectStyleV3, type SubjectKindV3 } from '../redesign/subject-style-v3';
-import { useDragSwipeV1, useTabFollowV1, type DragStepV1 } from '../shared/drag-swipe-v1';
+import {
+  useDragSwipeV1,
+  useSwipeWindowV1,
+  useTabFollowV1,
+  type DragStepV1,
+} from '../shared/drag-swipe-v1';
 
 type SubjectV1 = SelfResponseV1['subjects'][number];
 type PeriodV1 = SubjectV1['periods'][number];
@@ -105,6 +112,25 @@ function TermValueV1({
     </span>
   );
 }
+const SUMMARY_TAB_LABELS_V1: Partial<Record<SummaryKeyV1, string>> = {
+  ANO: 'Nota final',
+  REC: 'Recuperação',
+};
+/** "Mín. 60 · Máx. 100" under the Ano tab: what the year is worth and its 60% line. */
+function YearValueV1({ subjects }: Readonly<{ subjects: readonly SubjectV1[] }>) {
+  const maximum = subjects
+    .map((subject) => subject.annualTotal)
+    .find((total) => total?.kind === 'score' && total.maximum !== null);
+  if (maximum?.kind !== 'score' || maximum.maximum === null) return null;
+  const passing = (maximum.maximum * METER_MINIMUM_PERCENT_V1) / 100;
+  // The minimum only when the trimesters' own marks say the school's line is 60%, as on their tabs.
+  const sixty = MAIN_PERIODS_V1.every((period) => minimumIsSixtyPercentV1(subjects, period));
+  return (
+    <span className="pa-term-value">
+      {`${sixty ? 'Mín. ' + number.format(passing) + ' · ' : ''}Máx. ${number.format(maximum.maximum)}`}
+    </span>
+  );
+}
 // 'failed' is a darker red than the 'danger' of Em recuperação.
 type ToneV1 = 'success' | 'danger' | 'failed';
 const chipColorV1 = (tone: ToneV1) => (tone === 'failed' ? 'danger' : tone);
@@ -114,9 +140,9 @@ const ANNUAL_SITUATION_LABELS_V1: Record<
   NonNullable<SelfResponseV1['profile']['annualSituation']>,
   { label: string; tone: ToneV1 }
 > = {
-  'in-recovery': { label: 'Em recuperação', tone: 'danger' },
+  'in-recovery': { label: 'Em recuperação final', tone: 'danger' },
   // Not emitted any more; older payloads read as EM RECUPERAÇÃO.
-  'awaiting-council': { label: 'Em recuperação', tone: 'danger' },
+  'awaiting-council': { label: 'Em recuperação final', tone: 'danger' },
   'approved-direct': { label: 'Aprovado direto', tone: 'success' },
   'approved-after-recovery': { label: 'Aprovado pela recuperação', tone: 'success' },
   'approved-special': { label: 'Aprovado', tone: 'success' },
@@ -127,29 +153,52 @@ const ANNUAL_SITUATION_LABELS_V1: Record<
   'failed-by-council': { label: 'Reprovado pelo Conselho', tone: 'failed' },
   'failed-by-absence': { label: 'Reprovado por falta', tone: 'failed' },
 };
-const SUBJECT_SITUATION_LABELS_V1: Record<
-  NonNullable<SubjectV1['annualSituation']>,
-  { label: string; tone: ToneV1 }
-> = {
-  'recovery-pending': { label: 'Em recuperação', tone: 'danger' },
-  'approved-direct': { label: 'Aprovado direto', tone: 'success' },
-  'approved-after-recovery': { label: 'Aprovado pela recuperação', tone: 'success' },
-  'not-approved': { label: 'Não aprovado', tone: 'failed' },
-  'failed-no-show': { label: 'Reprovado por não comparecimento', tone: 'failed' },
-  'failed-repeat': { label: 'Reprovado', tone: 'failed' },
-};
 const finalResultLabelsV1 = {
   approved: { label: 'Aprovado', tone: 'success' },
   failed: { label: 'Reprovado', tone: 'failed' },
   'failed-attendance': { label: 'Reprovado por falta', tone: 'failed' },
 } as const;
 
+/**
+ * The chips beside a subject (owner, 08/12/2026): "Em recuperação final" while its recovery is on;
+ * once the result after it is released, "Não aprovado" if the subject was lost (below the minimum,
+ * no show, R/R) and nothing if approved, directly or by the recovery.
+ */
+const SUBJECT_CHIPS_V1: Partial<
+  Record<NonNullable<SubjectV1['annualSituation']>, { label: string; tone: ToneV1 }>
+> = {
+  'recovery-pending': { label: 'Em recuperação final', tone: 'danger' },
+  'not-approved': { label: 'Não aprovado', tone: 'failed' },
+  'failed-no-show': { label: 'Não aprovado', tone: 'failed' },
+  'failed-repeat': { label: 'Não aprovado', tone: 'failed' },
+};
 function subjectSituationV1(subject: SubjectV1): { label: string; tone: ToneV1 } | null {
-  if (subject.annualSituation) return SUBJECT_SITUATION_LABELS_V1[subject.annualSituation];
-  return subject.officialOutcome ? finalResultLabelsV1[subject.officialOutcome] : null;
+  return (subject.annualSituation && SUBJECT_CHIPS_V1[subject.annualSituation]) ?? null;
 }
-type SummaryKeyV1 = PeriodIdV1 | 'REC';
+// 'ANO': the year's total of each subject, as the server sends it (annualTotalV1).
+type SummaryKeyV1 = PeriodIdV1 | 'REC' | 'ANO';
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 20 });
+const TERM_LIST_V1 = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
+/**
+ * "1º e 3º trimestres": the trimesters whose recovery the student sits, those below the minimum
+ * by the BN's own verdict on each mark (never worked out here); null when none says so.
+ */
+function recoveryTermsOfV1(subject: SubjectV1) {
+  return (['T1', 'T2', 'T3'] as const).filter(
+    (term) => scoreOfV1(subjectPeriodV1(subject, term))?.meetsMinimum === false,
+  );
+}
+function recoveryTermsTextV1(subject: SubjectV1) {
+  const terms = recoveryTermsOfV1(subject).map((term) => term.slice(1) + 'º');
+  if (!terms.length) return null;
+  return `${TERM_LIST_V1.format(terms)} ${terms.length > 1 ? 'trimestres' : 'trimestre'}`;
+}
+/** "O aluno fará 06 provas": one exam per trimester listed above. */
+function recoveryExamsTextV1(subjects: readonly SubjectV1[]) {
+  const exams = subjects.reduce((total, subject) => total + recoveryTermsOfV1(subject).length, 0);
+  if (!exams) return null;
+  return `O aluno fará ${String(exams).padStart(2, '0')} ${exams > 1 ? 'provas' : 'prova'}`;
+}
 // Trimester marks read with one decimal at least: "27,0".
 const trimesterNumber = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 1,
@@ -374,30 +423,59 @@ function FinalResultCardV1({
     finalResult = null;
   }
   const inRecovery = subjects.filter((subject) => subject.annualSituation === 'recovery-pending');
+  // Which trimesters (and how many exams) only when the marks say the school's line is 60%, the
+  // gradebook's rule for a trimester's recovery; otherwise the subjects alone.
+  const sixty = MAIN_PERIODS_V1.every((period) => minimumIsSixtyPercentV1(subjects, period));
+  const exams = sixty ? recoveryExamsTextV1(inRecovery) : null;
   if (!finalResult) return null;
   return (
     <Card className={'pa-final-result pa-final-result--' + finalResult.tone}>
       <Card.Content className="pa-final-result-content">
-        <div>
-          <p className="pa-workspace-eyebrow">
-            {situation === 'in-recovery' ? 'Situação' : 'Resultado final'}{' '}
-            {data.profile.link.academicYear}
-          </p>
-          <p className="pa-final-result-label">{finalResult.label}</p>
-          {situation === 'in-recovery' && inRecovery.length ? (
-            <p className="pa-final-result-detail">
-              Recuperação em {inRecovery.map((subject) => subject.label).join(', ')}
-            </p>
-          ) : null}
-        </div>
-        <Chip
-          size="sm"
-          variant="soft"
-          color={chipColorV1(finalResult.tone)}
-          className={chipToneClassV1(finalResult.tone)}
-        >
-          Oficial
-        </Chip>
+        <p className="pa-workspace-eyebrow">
+          {situation === 'in-recovery' ? 'Situação' : 'Resultado final'}{' '}
+          {data.profile.link.academicYear}
+        </p>
+        <p className="pa-final-result-label">{finalResult.label}</p>
+        {situation === 'in-recovery' && inRecovery.length ? (
+          <>
+            <p className="pa-final-result-detail">O aluno fará prova de recuperação final em:</p>
+            <div className="pa-final-result-table">
+              <ul className="pa-final-result-subjects" aria-label="Disciplinas em recuperação">
+                {inRecovery.map((subject) => {
+                  const terms = sixty ? recoveryTermsOfV1(subject) : [];
+                  return (
+                    <li key={subject.subjectId}>
+                      <Chip size="sm" variant="soft" color="danger">
+                        {subject.label}
+                      </Chip>
+                      <span className="pa-final-result-terms">
+                        <span className="pa-final-result-terms-text">
+                          {sixty ? recoveryTermsTextV1(subject) : null}
+                        </span>
+                        {terms.map((term) => (
+                          <span key={term} className="pa-final-result-term" aria-hidden="true">
+                            {term.slice(1)}º
+                          </span>
+                        ))}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            {exams ? (
+              <>
+                <Chip size="lg" variant="soft" color="danger" className="pa-final-result-exams">
+                  {exams}
+                </Chip>
+                <p className="pa-final-result-note">
+                  Verifique a data das provas com os professores. Se o aluno faltar em qualquer
+                  prova, será <strong>automaticamente reprovado</strong>.
+                </p>
+              </>
+            ) : null}
+          </>
+        ) : null}
       </Card.Content>
     </Card>
   );
@@ -422,8 +500,10 @@ function SummaryV1({
   const hasRecovery = subjects.some((subject) =>
     subject.periods.some((period) => RECOVERY_PERIODS_V1.has(period.period)),
   );
+  const hasYear = subjects.some((subject) => subject.annualTotal !== undefined);
   const available: SummaryKeyV1[] = [
     ...visibleMainPeriodsV1(subjects),
+    ...(hasYear ? (['ANO'] as const) : []),
     ...(hasRecovery ? (['REC'] as const) : []),
   ];
   const active = selected && available.includes(selected) ? selected : (available[0] ?? 'T1');
@@ -449,7 +529,16 @@ function SummaryV1({
     },
     { follow: periodFollow },
   );
-  const peekPeriod = periodDrag.peek === null ? undefined : neighbourPeriod(periodDrag.peek);
+  const lists = useSwipeWindowV1(available, active);
+  // One callback for every list, so landing on a trimester re-renders none of them (memo).
+  const openSubjectNow = useRef(onOpenSubject);
+  useLayoutEffect(() => {
+    openSubjectNow.current = onOpenSubject;
+  });
+  const openSubject = useCallback(
+    (subjectId: number, period?: PeriodIdV1) => openSubjectNow.current(subjectId, period),
+    [],
+  );
   // Each trimester tab shows its own summary, never another trimester's.
   const activeSummary = data.closingSummaries?.find((summary) => summary.period === active);
 
@@ -470,8 +559,13 @@ function SummaryV1({
               <Tabs.List aria-label="Período das notas">
                 {available.map((period) => (
                   <Tabs.Tab id={period} key={period} className="pa-boletim-period-tab">
-                    <span>{period === 'REC' ? 'Recuperação' : PERIOD_LABELS_V1[period]}</span>
-                    {period === 'REC' ? null : <TermValueV1 subjects={subjects} period={period} />}
+                    <span>
+                      {SUMMARY_TAB_LABELS_V1[period] ?? PERIOD_LABELS_V1[period as PeriodIdV1]}
+                    </span>
+                    {period === 'ANO' ? <YearValueV1 subjects={subjects} /> : null}
+                    {period === 'ANO' || period === 'REC' ? null : (
+                      <TermValueV1 subjects={subjects} period={period} />
+                    )}
                     <Tabs.Indicator />
                   </Tabs.Tab>
                 ))}
@@ -496,29 +590,28 @@ function SummaryV1({
         >
           <div className="pa-slide-ghosts" ref={listStage.ghostLayer} aria-hidden="true" />
           <div className="pa-swipe-track" ref={periodDrag.track}>
-            <div
-              key={active}
-              data-slide-live=""
-              className={slideClassV1(listMotion, 'pa-list-enter')}
-            >
-              <BulletinListV1 subjects={subjects} period={active} onOpenSubject={onOpenSubject} />
-            </div>
-            {/* The neighbouring trimester, drawn beside the list only while a finger drags it. */}
-            {peekPeriod ? (
-              <div
-                className={
-                  'pa-swipe-peek pa-swipe-peek--' + (periodDrag.peek === 1 ? 'next' : 'prev')
-                }
-                aria-hidden="true"
-                inert
-              >
-                <BulletinListV1
-                  subjects={subjects}
-                  period={peekPeriod}
-                  onOpenSubject={() => undefined}
-                />
-              </div>
-            ) : null}
+            {/* The neighbouring trimesters wait hidden beside the list, keyed by trimester: a drag
+                uncovers one, and landing on it keeps the same list on screen. */}
+            {lists.map(({ item, place }) =>
+              place === 'live' ? (
+                <div
+                  key={item}
+                  data-slide-live=""
+                  className={slideClassV1(listMotion, 'pa-list-enter')}
+                >
+                  <BulletinListV1 subjects={subjects} period={item} onOpenSubject={openSubject} />
+                </div>
+              ) : (
+                <div
+                  key={item}
+                  className={'pa-swipe-peek pa-swipe-peek--' + place}
+                  aria-hidden="true"
+                  inert
+                >
+                  <BulletinListV1 subjects={subjects} period={item} onOpenSubject={openSubject} />
+                </div>
+              ),
+            )}
           </div>
         </div>
         {/* Below the marks, like the subject closing under its breakdown. */}
@@ -536,8 +629,11 @@ function SummaryV1({
   );
 }
 
-/** The Boletim list of one period: the live one, or the neighbour seen while dragging. */
-function BulletinListV1({
+/**
+ * The Boletim list of one period: the live one, or a neighbour waiting beside it. Memoized: landing
+ * on a neighbour changes none of their props, so no list renders again in that frame.
+ */
+const BulletinListV1 = memo(function BulletinListV1({
   subjects,
   period: active,
   onOpenSubject,
@@ -548,9 +644,13 @@ function BulletinListV1({
 }>) {
   const recoveryPeriodsOf = (subject: SubjectV1) =>
     subject.periods.filter((period) => RECOVERY_PERIODS_V1.has(period.period));
-  const published = subjects.filter((subject) =>
-    active === 'REC' ? recoveryPeriodsOf(subject).length > 0 : subjectPeriodV1(subject, active),
-  );
+  const markOf = (subject: SubjectV1) =>
+    active === 'ANO' ? subject.annualTotal : subjectPeriodV1(subject, active as PeriodIdV1)?.final;
+  // On the Ano tab every subject stays, "—" until its total exists (an N/C or a missing mark).
+  const published = subjects.filter((subject) => {
+    if (active === 'REC') return recoveryPeriodsOf(subject).length > 0;
+    return active === 'ANO' || markOf(subject) !== undefined;
+  });
   return (
     <ListBox
       aria-label="Disciplinas publicadas"
@@ -558,7 +658,9 @@ function BulletinListV1({
       onAction={(key) => {
         // Open the discipline on the period being browsed (first recovery for the REC tab).
         const subject = published.find((item) => item.subjectId === Number(key));
-        const period = active === 'REC' ? subject && recoveryPeriodsOf(subject)[0]?.period : active;
+        let period: PeriodIdV1 | undefined;
+        if (active === 'REC') period = subject && recoveryPeriodsOf(subject)[0]?.period;
+        else period = active === 'ANO' ? 'T3' : active;
         onOpenSubject(Number(key), period);
       }}
       className="pa-workspace-list"
@@ -566,11 +668,12 @@ function BulletinListV1({
       {published.map((subject, index) => {
         const outcome = subjectSituationV1(subject);
         // Below the minimum on this trimester: a soft red band runs from the icon to the mark.
-        const below =
-          active !== 'REC' && scoreOfV1(subjectPeriodV1(subject, active))?.meetsMinimum === false;
+        const mark = markOf(subject);
+        const below = mark?.kind === 'score' && mark.meetsMinimum === false;
         // A Brilhante trimester (90%+) earns a gold seal in the Boletim, to collect, unless
         // any subject is red in that trimester; a missing seal is simply not shown.
-        const brilliant = active !== 'REC' && earnsSealV1(subjects, subject, active);
+        const brilliant =
+          active !== 'REC' && active !== 'ANO' && earnsSealV1(subjects, subject, active);
         return (
           <ListBox.Item
             id={String(subject.subjectId)}
@@ -623,10 +726,7 @@ function BulletinListV1({
                 <>
                   {brilliant ? <BrilliantSealBadgeV1 /> : null}
                   <strong>
-                    <StudentMarkV1
-                      mark={subjectPeriodV1(subject, active)?.final ?? { kind: 'absent' }}
-                      oneDecimal
-                    />
+                    <StudentMarkV1 mark={mark ?? { kind: 'absent' }} oneDecimal />
                   </strong>
                 </>
               )}
@@ -639,7 +739,7 @@ function BulletinListV1({
       })}
     </ListBox>
   );
-}
+});
 
 type PartialV1 = NonNullable<PeriodV1['partials']>[number];
 
@@ -1281,6 +1381,70 @@ function PartialRowV1({
   );
 }
 
+/** One trimester's cards in a discipline: the one on screen, or a neighbour waiting beside it. */
+function PeriodCardsV1({
+  subject,
+  active,
+  accountId,
+  profile,
+  sealed,
+  assessmentSealed,
+  preview,
+}: Readonly<{
+  subject: SubjectV1;
+  active: PeriodIdV1;
+  accountId: string;
+  profile: Pick<SelfResponseV1['profile'], 'academicState' | 'result' | 'annualSituation'>;
+  sealed: (period: PeriodIdV1) => boolean;
+  assessmentSealed: (period: PeriodIdV1, partial: PartialV1) => boolean;
+  /** A neighbour waiting beside a drag: nothing in it may record that it was seen. */
+  preview: boolean;
+}>) {
+  const period = subjectPeriodV1(subject, active);
+  const mark = scoreOfV1(period);
+  const recoveryOf = RECOVERY_OF_V1[active];
+  const trendReference = TREND_REFERENCE_V1[active];
+  const referenceMark = trendReference ? scoreOfV1(subjectPeriodV1(subject, trendReference)) : null;
+  const trend = trendReference ? trendV1(mark, referenceMark) : null;
+  // Meta do ano lives only on the 2º tri tab.
+  const annualGoal = active === 'T2' ? annualGoalV1(subject, profile) : null;
+  return (
+    <>
+      {/* One card per trimester: the final mark heads it and partials follow, so it is never repeated.
+      The closing follows the marks and never shows without them. */}
+      {period ? (
+        <Card className={'pa-score-card pa-score-card--' + scoreToneV1(mark)}>
+          <ScoreHeadV1
+            subject={subject}
+            active={active}
+            period={period}
+            mark={mark}
+            recoveryOf={recoveryOf}
+            sealed={sealed}
+            trend={trend}
+            trendReference={trendReference}
+            referenceMark={referenceMark}
+          />
+          <PartialsV1
+            partials={period.partials}
+            calm={mark?.meetsMinimum === false}
+            sealed={(partial) => assessmentSealed(active, partial)}
+          />
+        </Card>
+      ) : null}
+      {annualGoal ? <AnnualGoalCardV1 goal={annualGoal} subjectLabel={subject.label} /> : null}
+      {period && closingOfV1(subject, active) ? (
+        <TermClosingCardV1
+          closing={closingOfV1(subject, active)!}
+          subjectId={subject.subjectId}
+          accountId={accountId}
+          preview={preview}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function SubjectV1View({
   subject,
   selected,
@@ -1289,11 +1453,8 @@ function SubjectV1View({
   profile,
   sealed,
   assessmentSealed,
-  preview = false,
 }: Readonly<{
   subject: SubjectV1;
-  /** The neighbour drawn beside a drag: nothing in it may record that it was seen. */
-  preview?: boolean;
   /** Whether the student holds the selo brilhante of the trimester being read. */
   sealed: (period: PeriodIdV1) => boolean;
   /** Whether that activity (AV1/AV2) earned its own seal (see earnsAssessmentSealV1). */
@@ -1324,15 +1485,8 @@ function SubjectV1View({
     },
     { follow: periodFollow },
   );
-  const peekPeriod = periodDrag.peek === null ? undefined : neighbourPeriod(periodDrag.peek);
-  const period = subjectPeriodV1(subject, active);
-  const mark = scoreOfV1(period);
-  const recoveryOf = RECOVERY_OF_V1[active];
-  const trendReference = TREND_REFERENCE_V1[active];
-  const referenceMark = trendReference ? scoreOfV1(subjectPeriodV1(subject, trendReference)) : null;
-  const trend = trendReference ? trendV1(mark, referenceMark) : null;
-  // Meta do ano lives only on the 2º tri tab.
-  const annualGoal = active === 'T2' ? annualGoalV1(subject, profile) : null;
+  const cards = useSwipeWindowV1(available, active);
+  const liveClass = periodMotion ? 'pa-slide-in pa-slide-in--' + periodMotion : undefined;
 
   return (
     <div className="pa-subject-body">
@@ -1386,66 +1540,26 @@ function SubjectV1View({
         >
           <div className="pa-slide-ghosts" ref={periodStage.ghostLayer} aria-hidden="true" />
           <div className="pa-swipe-track" ref={periodDrag.track}>
-            <Tabs.Panel
-              id={active}
-              key={active}
-              className={periodMotion ? 'pa-slide-in pa-slide-in--' + periodMotion : undefined}
-            >
-              {/* One card per trimester: the final mark heads it and partials follow, so it is never repeated.
-              The closing follows the marks and never shows without them. */}
-              {period ? (
-                <Card className={'pa-score-card pa-score-card--' + scoreToneV1(mark)}>
-                  <ScoreHeadV1
-                    subject={subject}
-                    active={active}
-                    period={period}
-                    mark={mark}
-                    recoveryOf={recoveryOf}
-                    sealed={sealed}
-                    trend={trend}
-                    trendReference={trendReference}
-                    referenceMark={referenceMark}
-                  />
-                  <PartialsV1
-                    partials={period.partials}
-                    calm={mark?.meetsMinimum === false}
-                    sealed={(partial) => assessmentSealed(active, partial)}
-                  />
-                </Card>
-              ) : null}
-              {annualGoal ? (
-                <AnnualGoalCardV1 goal={annualGoal} subjectLabel={subject.label} />
-              ) : null}
-              {period && closingOfV1(subject, active) ? (
-                <TermClosingCardV1
-                  closing={closingOfV1(subject, active)!}
-                  subjectId={subject.subjectId}
-                  accountId={accountId}
-                  preview={preview}
-                />
-              ) : null}
-            </Tabs.Panel>
-            {/* The neighbouring trimester, beside this one only while a finger drags it. */}
-            {peekPeriod ? (
-              <div
-                className={
-                  'pa-swipe-peek pa-swipe-peek--' + (periodDrag.peek === 1 ? 'next' : 'prev')
-                }
-                aria-hidden="true"
-                inert
+            {/* The neighbouring trimesters wait hidden beside this one, one panel each, keyed by
+                trimester: a drag uncovers one, and landing on it keeps the same card on screen. */}
+            {cards.map(({ item, place }) => (
+              <Tabs.Panel
+                id={item}
+                key={item}
+                shouldForceMount
+                className={place === 'live' ? liveClass : 'pa-swipe-peek pa-swipe-peek--' + place}
               >
-                <SubjectV1View
-                  preview
+                <PeriodCardsV1
                   subject={subject}
-                  selected={peekPeriod}
-                  onSelect={() => undefined}
+                  active={item}
                   accountId={accountId}
                   profile={profile}
                   sealed={sealed}
                   assessmentSealed={assessmentSealed}
+                  preview={place !== 'live'}
                 />
-              </div>
-            ) : null}
+              </Tabs.Panel>
+            ))}
           </div>
         </div>
       </Tabs>
@@ -1459,7 +1573,11 @@ type WorkspaceEntryV1 = {
   period?: PeriodIdV1;
   summary?: SummaryKeyV1;
 };
-const SUMMARY_KEYS_V1: ReadonlySet<string> = new Set<SummaryKeyV1>([...ALL_PERIODS_V1, 'REC']);
+const SUMMARY_KEYS_V1: ReadonlySet<string> = new Set<SummaryKeyV1>([
+  ...ALL_PERIODS_V1,
+  'REC',
+  'ANO',
+]);
 
 /** Reads a workspace entry from history; anything unknown is dropped, never trusted. */
 function readWorkspaceEntryV1(state: unknown): WorkspaceEntryV1 | null {

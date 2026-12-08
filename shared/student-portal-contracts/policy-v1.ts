@@ -83,7 +83,12 @@ export const calendarV1 = z
     accessEndsAt: instantV1.nullable().optional(),
     finalDisclosureEndsAt: instantV1.nullable().optional(),
     // Resultado anual on the Notas tab: when present it replaces showFinalResult and the two dates.
+    // It releases the result after the recoveries and the Council.
     finalAgenda: agendaPlanV1.optional(),
+    // The result as it stands before the recoveries (Aprovado direto or Em recuperação) shows with
+    // the 3º trimestre. Missing reads as off (owner decision 08/12/2026): only a scope that turns it
+    // on shows it; off, the result waits for finalAgenda.
+    finalWithT3: z.boolean().optional(),
     // One source: the legacy saved value reads as the school's zone.
     timezone: z
       .enum([SCHOOL_TIME_ZONE_V1, LEGACY_SCHOOL_TIME_ZONE_V1])

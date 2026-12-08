@@ -1,7 +1,7 @@
 import {
+  useDeferredValue,
   useEffect,
   useRef,
-  useState,
   type SyntheticEvent as ReactSyntheticEventV1,
   type TouchEvent as ReactTouchEventV1,
 } from 'react';
@@ -31,6 +31,15 @@ const DRAG_SWALLOW_MS_V1 = 60;
  */
 const dragGapPxV1 = () =>
   0.75 * (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+/**
+ * The glide after the finger lifts, the same for the content and the tabs' highlight, so both land
+ * together and nothing is left moving while the new content is put in place.
+ */
+const SETTLE_EASING_V1 = 'cubic-bezier(0.25, 0.8, 0.3, 1)';
+const reducedMotionV1 = () =>
+  globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+const settleMsV1 = (distance: number) =>
+  reducedMotionV1() ? 0 : Math.round(Math.max(140, Math.min(300, Math.abs(distance) * 0.9)));
 export type DragStepV1 = 1 | -1;
 type DragSampleV1 = { x: number; at: number };
 type DragGestureV1 = {
@@ -46,7 +55,8 @@ const DRAG_IGNORED_V1 =
   '[role="tablist"], button, a, input, label:not(.pa-workspace-list-name), select, summary, [role="switch"]';
 type TabFollowV1 = {
   move: (progress: number) => void;
-  release: (step: DragStepV1 | 0) => void;
+  /** Glides to `step` in `ms`, as long as the content's own glide (settleMsV1). */
+  release: (step: DragStepV1 | 0, ms: number) => void;
   clear: () => void;
 };
 /**
@@ -129,12 +139,17 @@ export function useTabFollowV1(selector: string, ring = false): TabFollowV1 {
       if (ring) for (const tab of current?.tabs ?? []) tab.style.transition = 'none';
       paint(progress);
     },
-    release: (step) => {
+    release: (step, ms) => {
       const current = begin();
-      if (current) current.indicator.style.transition = '';
+      if (current)
+        current.indicator.style.transition = ms
+          ? `translate ${ms}ms ${SETTLE_EASING_V1}, width ${ms}ms ${SETTLE_EASING_V1}`
+          : 'none';
       if (ring)
         for (const tab of current?.tabs ?? [])
-          tab.style.transition = 'border-color 220ms ease-out, box-shadow 220ms ease-out';
+          tab.style.transition = ms
+            ? `border-color ${ms}ms ease-out, box-shadow ${ms}ms ease-out`
+            : 'none';
       paint(step);
     },
     clear: () => {
@@ -147,7 +162,12 @@ export function useTabFollowV1(selector: string, ring = false): TabFollowV1 {
       }
       state.current = null;
       if (!indicator) return;
-      indicator.removeAttribute('style');
+      // Left on a tab no longer chosen: React Aria removes it a moment later and the new tab's
+      // highlight starts from where this one stands. Until then it stays put, hidden, so the bar
+      // never shows two highlights nor this one gliding back to its old tab.
+      if (indicator.closest('[role="tab"]')?.getAttribute('aria-selected') === 'true')
+        indicator.removeAttribute('style');
+      else indicator.style.visibility = 'hidden';
     },
   };
 }
@@ -166,12 +186,13 @@ export function useDragSwipeV1(
   // A move on its way to the next item, and a tap made during it: it finishes the move and counts.
   const committing = useRef(false);
   const hurriedTap = useRef<{ x: number; y: number } | null>(null);
-  const shown = useRef<DragStepV1 | null>(null);
-  const [peek, setPeek] = useState<DragStepV1 | null>(null);
+  // The neighbours are already drawn, hidden (useSwipeWindowV1): showing one is a CSS switch on
+  // the track, so a drag re-renders nothing.
   const showPeek = (step: DragStepV1 | null) => {
-    if (shown.current === step) return;
-    shown.current = step;
-    setPeek(step);
+    const element = track.current;
+    if (!element) return;
+    if (step === null) delete element.dataset.peek;
+    else element.dataset.peek = step === 1 ? 'next' : 'prev';
   };
   const clipping = (on: boolean) =>
     track.current?.parentElement?.classList.toggle('is-sliding', on);
@@ -193,16 +214,15 @@ export function useDragSwipeV1(
    */
   const settle = (from: number, to: number, done: () => void) => {
     const element = track.current;
-    const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    if (!element || typeof element.animate !== 'function' || from === to || reduced) {
+    const duration = settleMsV1(to - from);
+    if (!element || typeof element.animate !== 'function' || !duration || from === to) {
       done();
       return;
     }
     busy.current = true;
-    const duration = Math.round(Math.max(140, Math.min(300, Math.abs(to - from) * 0.9)));
     const animation = element.animate(
       [{ transform: `translate3d(${from}px, 0, 0)` }, { transform: `translate3d(${to}px, 0, 0)` }],
-      { duration, easing: 'cubic-bezier(0.25, 0.8, 0.3, 1)', fill: 'forwards' },
+      { duration, easing: SETTLE_EASING_V1, fill: 'forwards' },
     );
     running.current = animation;
     const release = () => {
@@ -231,7 +251,7 @@ export function useDragSwipeV1(
     if (spend) swallowUntil.current = 0;
   };
   const springBack = (from: number) => {
-    follow?.release(0);
+    follow?.release(0, settleMsV1(from));
     settle(from, 0, restore);
   };
   /** The gesture stops being a drag (a second finger, a cancelled touch): back in place, no step. */
@@ -346,16 +366,18 @@ export function useDragSwipeV1(
         Math.abs(velocity) > DRAG_FLICK_PX_PER_MS_V1 && Math.sign(velocity) === Math.sign(drag.dx);
       if (canStep(step) && (Math.abs(drag.dx) > width * DRAG_COMMIT_RATIO_V1 || flick)) {
         showPeek(step);
-        follow?.release(step);
+        follow?.release(step, settleMsV1(-step * width - drag.dx));
         committing.current = true;
         settle(drag.dx, -step * width, () => {
-          flushSync(() => {
-            onCommit(step);
-            showPeek(null);
-          });
+          flushSync(() => onCommit(step));
+          showPeek(null);
           place(0);
           clipping(false);
           follow?.clear();
+          // What came in was already on screen beside the finger, still: its entrance motions (a
+          // seal popping in, a bar growing) end at once instead of playing again where it landed.
+          for (const motion of track.current?.getAnimations?.({ subtree: true }) ?? [])
+            if (motion.effect?.getComputedTiming().endTime !== Infinity) motion.finish();
         });
       } else springBack(drag.dx);
       // On the touch's own clock, past any work done here: its tap may only be read after it.
@@ -366,5 +388,32 @@ export function useDragSwipeV1(
     onPointerUpCapture: (event: ReactSyntheticEventV1) => swallow(event, false),
     onClickCapture: (event: ReactSyntheticEventV1) => swallow(event, true),
   };
-  return { track, peek, handlers };
+  return { track, handlers };
+}
+
+/** Where an item drawn by useSwipeWindowV1 sits: on screen, beside it, or kept hidden. */
+export type SwipePlaceV1 = 'live' | 'prev' | 'next' | 'rest';
+/**
+ * The items to draw around the one on screen: its neighbours stay mounted, hidden beside it, so a
+ * drag shows them at once and landing on one mounts nothing (each keeps its key, so its DOM moves
+ * from beside to on screen). They are drawn after the first paint, and after a move the new far
+ * neighbour mounts in the background, never in the frame that lands.
+ */
+export function useSwipeWindowV1<T>(
+  items: readonly T[],
+  active: T,
+): { item: T; place: SwipePlaceV1 }[] {
+  const settled = useDeferredValue<T | null>(active, null);
+  const at = items.indexOf(active);
+  const from = settled === null ? -1 : items.indexOf(settled);
+  const placeOf = (index: number): SwipePlaceV1 => {
+    if (index === at) return 'live';
+    if (index === at - 1) return 'prev';
+    return index === at + 1 ? 'next' : 'rest';
+  };
+  return items.flatMap((item, index) =>
+    index === at || (from >= 0 && Math.abs(index - from) <= 1)
+      ? [{ item, place: placeOf(index) }]
+      : [],
+  );
 }

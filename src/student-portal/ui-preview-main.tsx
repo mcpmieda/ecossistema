@@ -9,6 +9,6 @@ if (!root) throw new Error('Preview root missing');
 
 createRoot(root).render(
   <StrictMode>
-    <PortalDemoAppV1 />
+    <PortalDemoAppV1 simulator={false} />
   </StrictMode>,
 );

@@ -29,6 +29,8 @@ export function selfPolicy848(overrides: Record<string, unknown> = {}) {
       finalDisclosureAt: '2026-09-17T00:00:00Z',
       yearEndsAt: '2026-12-31T23:59:59Z',
       disclosure: { mode: 'single', at: null, periods: [...PERIODS_V1] },
+      // The result before the recoveries shows with the T3 (off unless a scope turns it on).
+      finalWithT3: true,
     },
     ...overrides,
   });

@@ -287,11 +287,15 @@ describe('Frequência page', () => {
     const day = dayButton(20);
     fireEvent.touchStart(day, { touches: [{ clientX: 100, clientY: 300 }] });
     fireEvent.touchMove(day, { touches: [{ clientX: 180, clientY: 302 }] });
-    expect(document.querySelector('.pa-swipe-peek--prev')?.textContent).toContain(
-      'Setembro de 2026',
+    const track = document.querySelector('.pa-swipe-track');
+    expect(track?.getAttribute('data-peek')).toBe('prev');
+    await waitFor(() =>
+      expect(document.querySelector('.pa-swipe-peek--prev')?.textContent).toContain(
+        'Setembro de 2026',
+      ),
     );
     fireEvent.touchCancel(day);
-    expect(document.querySelector('.pa-swipe-peek')).toBeNull();
+    expect(track?.hasAttribute('data-peek')).toBe(false);
     expect(month()).toBe('Outubro de 2026');
 
     // Mostly vertical: a scroll, not a swipe.

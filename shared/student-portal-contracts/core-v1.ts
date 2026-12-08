@@ -114,5 +114,4 @@ export const failureV1 = z
   .strict();
 export type ScopeV1 = z.infer<typeof scopeV1>;
 export type AcademicLinkV1 = z.infer<typeof academicLinkV1>;
-export type RevisionsV1 = z.infer<typeof revisionsV1>;
 export type FailureV1 = z.infer<typeof failureV1>;
