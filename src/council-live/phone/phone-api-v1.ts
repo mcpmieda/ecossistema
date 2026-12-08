@@ -40,6 +40,7 @@ export function isSeatV1(value: unknown): value is CouncilLiveSeatV1 {
     BALLOTS_V1.has(seat.ballot) &&
     typeof me?.name === 'string' &&
     ROLES_V1.has(me.role) &&
+    Array.isArray(seat.people) &&
     (seat.card === null || typeof seat.card === 'object')
   );
 }

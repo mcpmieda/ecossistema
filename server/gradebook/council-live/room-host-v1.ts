@@ -34,7 +34,11 @@ import {
 
 export const attachmentV1 = z.union([
   z.object({ role: z.literal('coordinator') }).strict(),
-  z.object({ role: z.literal('seat'), seat: z.string() }).strict(),
+  // `extras`: the key of the extras this phone's socket has, kept with the socket so a hibernation
+  // does not send them all again.
+  z
+    .object({ role: z.literal('seat'), seat: z.string(), extras: z.string().max(40).optional() })
+    .strict(),
 ]);
 export type AttachmentV1 = z.infer<typeof attachmentV1>;
 /** Where the room lives and how its sockets are reached. */
@@ -90,10 +94,9 @@ export class CouncilRoomHostV1 {
   private loading: Promise<void> | null = null;
   /** Seat id → last request, for phones without a socket; memory only. */
   private readonly heard = new Map<string, number>();
-  /** What each phone's socket was last sent, but its revision, and the photo it has; memory
-   * only (after a hibernation, each phone gets the photo once more). */
+  /** What each phone's socket was last sent, but its revision; memory only (after a
+   * hibernation, each phone gets its seat once more, without the extras it has). */
   private readonly lastSeen = new WeakMap<WebSocket, string>();
-  private readonly lastExtras = new WeakMap<WebSocket, string>();
 
   constructor(private readonly ctx: RoomContextV1) {}
 
@@ -355,13 +358,14 @@ export class CouncilRoomHostV1 {
       // The student's photo goes once to each phone, not with every vote.
       const view = seatViewV1(room, seat);
       const photo = extras;
-      const sent = this.lastExtras.get(socket) === photo ? withoutExtrasV1(view) : view;
+      const has = attached.data.extras === photo;
+      const sent = has ? withoutExtrasV1(view) : view;
       const { revision: _revision, ...seen } = withoutExtrasV1(view);
       const shown = `${photo}|${JSON.stringify(seen)}`;
       if (this.lastSeen.get(socket) === shown) return;
       this.lastSeen.set(socket, shown);
-      this.lastExtras.set(socket, photo);
       socket.send(JSON.stringify({ type: 'seat', seat: sent }));
+      if (!has) socket.serializeAttachment({ ...attached.data, extras: photo });
     } catch {
       // A socket closing meanwhile: the next change reaches the others.
     }
