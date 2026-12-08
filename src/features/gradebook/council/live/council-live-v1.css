@@ -358,7 +358,7 @@
   inset: 0;
   display: grid;
   overflow: hidden;
-  grid-template-columns: auto minmax(0, 1fr) clamp(21rem, 22vw, 26rem);
+  grid-template-columns: auto minmax(0, 1fr) clamp(24rem, 26vw, 28rem);
   background: var(--background);
 }
 
@@ -461,7 +461,7 @@
 }
 
 .council-live-full__side .council-live-person {
-  font-size: 1rem;
+  font-size: 0.95rem;
 }
 
 .council-live-full__actions {
