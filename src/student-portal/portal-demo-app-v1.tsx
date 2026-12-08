@@ -9,6 +9,7 @@ import {
   type DemoCommentChoiceV3,
 } from './demo-data-v3';
 import {
+  approvedEarlyV1,
   earlyAnnualSituationV1,
   earlySubjectSituationV1,
   selfResponseV1,
@@ -948,8 +949,11 @@ function simulateAdminV1(data: SelfResponseV1, admin: AdminSimulationV1): SelfRe
       attentionSubjectIds: attention.map((subject) => subject.subjectId),
     };
   });
-  const result = profileResultV1(admin, assisted, final);
   const profileSituation = shown(situation, earlyAnnualSituationV1);
+  const result =
+    !assisted && !final && approvedEarlyV1(profileSituation)
+      ? 'approved'
+      : profileResultV1(admin, assisted, final);
   return selfResponseV1.parse({
     ...data,
     state: withClosings.length > 0 ? 'ready' : 'no-publication',

@@ -175,6 +175,9 @@ const EARLY_ANNUAL_V1: ReadonlySet<AnnualSituationV1> = new Set([
  * or the Council, so the student went to recovery: until the result after it is released they
  * read EM RECUPERAÇÃO, never a "reprovado" while the year can still change (owner, 08/12/2026).
  */
+/** Approved before the recoveries: the whole result is already there, "Aprovado" included. */
+export const approvedEarlyV1 = (situation: AnnualSituationV1 | undefined) =>
+  situation === 'approved-direct' || situation === 'approved-special';
 export function earlyAnnualSituationV1(situation: AnnualSituationV1): AnnualSituationV1 {
   return EARLY_ANNUAL_V1.has(situation) ? situation : 'in-recovery';
 }

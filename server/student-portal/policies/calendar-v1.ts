@@ -6,6 +6,7 @@ import {
 } from '../../../shared/student-portal-contracts/policy-v1';
 import { periodV1 } from '../../../shared/student-portal-contracts/core-v1';
 import {
+  approvedEarlyV1,
   earlyAnnualSituationV1,
   earlySubjectSituationV1,
   selfResponseV1,
@@ -381,7 +382,8 @@ export function applyPublishedVisibilityV1(
       : undefined;
   let result = projection.profile.result;
   if (projection.profile.academicState === 'assisted') result = 'not-applicable';
-  else if (!(final && accessOn)) result = 'in-progress';
+  else if (!(final && accessOn))
+    result = approvedEarlyV1(annualSituation) ? 'approved' : 'in-progress';
   return selfResponseV1.parse({
     ...projection,
     state: subjects.length > 0 ? 'ready' : 'no-publication',

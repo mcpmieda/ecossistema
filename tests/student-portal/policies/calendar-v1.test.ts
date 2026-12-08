@@ -242,6 +242,15 @@ describe('calendar and session policy', () => {
         ),
       ),
     ).toEqual(['approved-direct', undefined]);
+    // Approved direct: the whole result already, "Aprovado" included.
+    expect(
+      applyPublishedVisibilityV1(
+        projection('approved-direct', 'approved-direct'),
+        value(),
+        afterT3,
+        false,
+      ).profile.result,
+    ).toBe('approved');
     // What the recoveries or the Council decided reads EM RECUPERAÇÃO until the final disclosure.
     expect(situations(applyPublishedVisibilityV1(failed, withFinal, afterT3, true))).toEqual([
       'in-recovery',
