@@ -72,6 +72,7 @@
 }
 
 .pa-boletim-period-tabs {
+  container-type: inline-size;
   width: 100%;
   /* Close to the list, which has no column labels. */
   margin: 0 0 0.5rem;
@@ -117,6 +118,18 @@
   font-size: 0.74rem;
   font-weight: 650;
   white-space: nowrap;
+}
+/* High zoom or the phone's large text: each tab keeps its words whole and the bar scrolls sideways
+   instead of laying one tab's words over the next. */
+@container (max-width: 18rem) {
+  .pa-student-workspace
+    .pa-boletim-period-tabs.tabs[data-orientation='horizontal']
+    > .tabs__list-container
+    > .tabs__list-container__scroller
+    > .tabs__list[data-orientation='horizontal']
+    > .tabs__tab {
+    min-width: max-content;
+  }
 }
 
 .pa-workspace-eyebrow {
@@ -195,8 +208,27 @@
 }
 
 .pa-workspace-list {
+  container-type: inline-size;
   width: 100%;
   margin-top: 0.4rem;
+}
+/* High zoom or the phone's large text: the subject's name takes the whole first line and its mark
+   goes under it, at the right. In rem, so it follows the text size, not only the screen. */
+@container (max-width: 14rem) {
+  .pa-workspace-list .pa-list-band {
+    flex-wrap: wrap;
+    row-gap: 0.15rem;
+  }
+  .pa-workspace-list .pa-list-band > .pa-subject-icon {
+    display: none;
+  }
+  .pa-workspace-list .pa-list-band > .pa-workspace-list-copy {
+    flex-basis: 100%;
+  }
+  .pa-workspace-list .pa-list-band > strong,
+  .pa-workspace-list .pa-list-band > .pa-recovery-marks {
+    margin-left: auto;
+  }
 }
 
 .pa-workspace-list-copy {
