@@ -399,27 +399,17 @@ function FinalResultCardV1({
   return (
     <Card className={'pa-final-result pa-final-result--' + finalResult.tone}>
       <Card.Content className="pa-final-result-content">
-        <div>
-          <p className="pa-workspace-eyebrow">
-            {situation === 'in-recovery' ? 'Situação' : 'Resultado final'}{' '}
-            {data.profile.link.academicYear}
+        <p className="pa-workspace-eyebrow">
+          {situation === 'in-recovery' ? 'Situação' : 'Resultado final'}{' '}
+          {data.profile.link.academicYear}
+        </p>
+        <p className="pa-final-result-label">{finalResult.label}</p>
+        {situation === 'in-recovery' && inRecovery.length ? (
+          <p className="pa-final-result-detail">
+            O aluno fará prova de recuperação final em{' '}
+            {SUBJECT_LIST_V1.format(inRecovery.map((subject) => subject.label))}
           </p>
-          <p className="pa-final-result-label">{finalResult.label}</p>
-          {situation === 'in-recovery' && inRecovery.length ? (
-            <p className="pa-final-result-detail">
-              O aluno fará prova de recuperação final em{' '}
-              {SUBJECT_LIST_V1.format(inRecovery.map((subject) => subject.label))}
-            </p>
-          ) : null}
-        </div>
-        <Chip
-          size="sm"
-          variant="soft"
-          color={chipColorV1(finalResult.tone)}
-          className={chipToneClassV1(finalResult.tone)}
-        >
-          Oficial
-        </Chip>
+        ) : null}
       </Card.Content>
     </Card>
   );

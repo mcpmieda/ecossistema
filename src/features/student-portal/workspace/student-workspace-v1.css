@@ -432,18 +432,17 @@
 }
 
 .pa-final-result-detail {
-  margin: 0.35rem 0 0;
+  margin: 0.2rem 0 0;
   color: #475569;
-  font-size: 0.8rem;
-  line-height: 1.35;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  /* Lines of even length: the subjects never leave one word alone on the last line. */
+  text-wrap: pretty;
 }
 
 .pa-final-result-content {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  display: grid;
+  gap: 0.15rem;
   padding: 0.9rem 1rem;
   text-align: left;
 }
