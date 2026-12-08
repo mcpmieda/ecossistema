@@ -157,7 +157,7 @@ function slideV1(apply: () => void) {
   });
   if (sent)
     void transition.finished.finally(() => {
-      root.removeAttribute('data-ph-sent');
+      delete root.dataset.phSent;
       if (landing) delete landing.dataset.sent;
     });
 }
@@ -195,7 +195,7 @@ function trackDecidedV1(
   seat: CouncilLiveSeatV1,
 ): number {
   for (const clear of seat.cleared.filter((item) => item.n > applied))
-    for (const item of [...decided.values()])
+    for (const item of decided.values())
       if (
         item.classId === clear.classId &&
         (clear.studentId === null || item.key === keyOfV1({ ...clear, studentId: clear.studentId }))

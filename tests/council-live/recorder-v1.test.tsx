@@ -370,6 +370,6 @@ describe('the student on screen', () => {
     expect(show(send).length).toBeGreaterThan(tried);
     const sent = show(send).length;
     await wait(60_000);
-    expect(show(send).length).toBe(sent);
+    expect(show(send)).toHaveLength(sent);
   });
 });

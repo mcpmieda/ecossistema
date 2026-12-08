@@ -281,7 +281,7 @@ it('reads again and sends again the card of the student shown when a grade of it
   at.on.selected = at.on.students[0]!;
   await at.sync();
   await at.answer(5, 7000);
-  expect(at.sent.length).toBe(quiet);
+  expect(at.sent).toHaveLength(quiet);
   expect(at.room()?.card?.studentId).toBe(1);
 
   for (const { card: each, onScreen } of at.sent) {

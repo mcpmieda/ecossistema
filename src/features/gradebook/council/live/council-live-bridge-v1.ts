@@ -324,11 +324,11 @@ export function useLiveCouncilBridgeV1({
     const forget = (upTo: number) => {
       for (const [key, entry] of pending.current)
         if (inScope(key) && entry.revision <= upTo) pending.current.delete(key);
-      for (const key of [...tries.current.keys()])
+      for (const key of tries.current.keys())
         if (inScope(key) && !pending.current.has(key)) tries.current.delete(key);
-      for (const key of [...written.current.keys()])
+      for (const key of written.current.keys())
         if (inScope(key) && !pending.current.has(key)) written.current.delete(key);
-      for (const key of [...held.current]) if (inScope(key)) held.current.delete(key);
+      for (const key of held.current) if (inScope(key)) held.current.delete(key);
     };
     forget(Number.POSITIVE_INFINITY);
     forgetOutcomes(inScope);
@@ -449,8 +449,11 @@ export function useLiveCouncilBridgeV1({
     let sending = 0;
     const showUntilSent = async () => {
       sending += 1;
-      for (let attempt = 1; !cancelled && !(await show()); attempt++)
+      let attempt = 0;
+      while (!cancelled && !(await show())) {
+        attempt += 1;
         await new Promise((resolve) => setTimeout(resolve, Math.min(10_000, 2_000 * attempt)));
+      }
       sending -= 1;
     };
     resend.current = () => {

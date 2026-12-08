@@ -290,10 +290,18 @@ export function useRelationalCouncilV3() {
         setBusy((current) => ({ ...current, workspace: true }));
         setFailure(null);
       }
-      /** A background read only marks the class stale; one the user asked for shows the failure. */
-      const failed = (state: RelationalCouncilFailureV3) => {
-        if (background) setWorkspaceStale(true);
-        else setFailure(state);
+      /** A background read only marks the class stale; one the user asked for shows the failure,
+       * and a class refused does not stay on screen in place of the one asked for. */
+      const failed = (state: RelationalCouncilFailureV3, refused = false) => {
+        if (background) {
+          setWorkspaceStale(true);
+          return false;
+        }
+        if (refused) {
+          loadedClass.current = null;
+          setWorkspace(null);
+        }
+        setFailure(state);
         return false;
       };
       try {
@@ -306,27 +314,15 @@ export function useRelationalCouncilV3() {
           loseAccess();
           return false;
         }
-        if (response.state !== 'ready' || response.operation === 'classes') {
-          if (!background) {
-            loadedClass.current = null;
-            setWorkspace(null);
-          }
-          return failed(response.state === 'ready' ? 'unavailable' : response.state);
-        }
+        if (response.state !== 'ready' || response.operation === 'classes')
+          return failed(response.state === 'ready' ? 'unavailable' : response.state, true);
         showWorkspace(year, response.workspace);
         setWorkspaceStale(false);
         // The class is on screen again: an earlier failure of its reading is no longer true.
         setFailure(null);
         return true;
       } catch (error) {
-        if (!abortedV3(error) && ticket === sequence.current) {
-          // As a refused reading: the class before does not stay on screen in its place.
-          if (!background) {
-            loadedClass.current = null;
-            setWorkspace(null);
-          }
-          return failed('unavailable');
-        }
+        if (!abortedV3(error) && ticket === sequence.current) return failed('unavailable', true);
       } finally {
         // A read cut short with no other in its place leaves nothing in progress.
         if (workspaceController.current === controller) {

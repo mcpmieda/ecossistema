@@ -192,9 +192,10 @@ function byClassV1(decided: DecidedV1) {
   const classes = new Map<number, DecidedV1[number][]>();
   for (const item of decided)
     classes.set(item.classId, [...(classes.get(item.classId) ?? []), item]);
-  return [...classes.values()]
-    .map((rows) => rows.sort((a, b) => byTextV1(a.name, b.name)))
-    .sort((a, b) => byTextV1(a[0]!.classLabel, b[0]!.classLabel));
+  const groups = [...classes.values()];
+  for (const rows of groups) rows.sort((a, b) => byTextV1(a.name, b.name));
+  groups.sort((a, b) => byTextV1(a[0]!.classLabel, b[0]!.classLabel));
+  return groups;
 }
 
 export function EndedV1({

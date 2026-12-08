@@ -188,6 +188,11 @@ function frozenV1(votes: BallotV1, id: string, twin: SeatV1 | undefined): Ballot
   return twin && votes.choices[twin.id] === undefined ? handOverV1(votes, id, twin.id) : votes;
 }
 
+/** Before its result is shown, the vote on the student shown passes only to a seat that votes. */
+function leavingV1(votes: BallotV1, id: string, twin: SeatV1 | undefined): BallotV1 {
+  return handOverV1(votes, id, twin && votesV1(twin) ? twin.id : null);
+}
+
 /**
  * A seat leaves (on its own, or taken out). Its vote and tie-break on the student shown go with it
  * (someone who should not be there), and the ones it gave before stay. When the same person is in
@@ -228,11 +233,7 @@ export function removeSeatV1(room: RoomV1, id: string): RoomV1 {
       if (item.id === id) return [];
       return item.id === twin?.id ? [twin] : [item];
     }),
-    // The vote on the student shown passes only to a seat that votes; a result already shown stays
-    // as it was shown.
-    votes: room.votes.revealed
-      ? frozenV1(room.votes, id, twin)
-      : handOverV1(room.votes, id, twin && votesV1(twin) ? twin.id : null),
+    votes: room.votes.revealed ? frozenV1(room.votes, id, twin) : leavingV1(room.votes, id, twin),
     kept,
     departed,
     chosen,
