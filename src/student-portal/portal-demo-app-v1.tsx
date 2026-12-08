@@ -8,7 +8,14 @@ import {
   DEMO_FREQUENCY_COMMENTS_V3,
   type DemoCommentChoiceV3,
 } from './demo-data-v3';
-import { selfResponseV1, type SelfResponseV1 } from '../../shared/student-portal-contracts/self-v1';
+import {
+  annualTotalV1,
+  approvedEarlyV1,
+  earlyAnnualSituationV1,
+  earlySubjectSituationV1,
+  selfResponseV1,
+  type SelfResponseV1,
+} from '../../shared/student-portal-contracts/self-v1';
 import '../features/student-portal/shared/styles.css';
 
 const previewPortrait = new URL('./assets/demo-student-boy.webp', import.meta.url).href;
@@ -796,6 +803,19 @@ function geographyFailedV1(
   return recovered ? 'approved-after-recovery' : 'approved-direct';
 }
 
+/**
+ * An invented official U: the three trimesters added up, or the 60 points of a subject the
+ * recovery approved (the sample data has no recovery marks that would make it).
+ */
+function demoOfficialTotalV1(
+  periods: SelfResponseV1['subjects'][number]['periods'],
+  situation: SubjectSituationV1 | undefined,
+): SelfResponseV1['subjects'][number]['annualTotal'] {
+  const sum = annualTotalV1({ periods, official: undefined, situation, released: false });
+  if (sum?.kind !== 'score' || situation !== 'approved-after-recovery') return sum;
+  return { ...sum, value: Math.max(sum.value, 60) };
+}
+
 /** Approved or failed once the subject's situation is decided; nothing while it is pending. */
 function officialOutcomeV1(subjectSituation: SubjectSituationV1 | undefined) {
   if (subjectSituation === 'approved-direct' || subjectSituation === 'approved-after-recovery')
@@ -804,14 +824,23 @@ function officialOutcomeV1(subjectSituation: SubjectSituationV1 | undefined) {
   return undefined;
 }
 
-// Invented per-subject classifications consistent with each annual situation. Língua
-// Portuguesa and Geografia are the subjects that went to recovery in the sample data.
+// Invented per-subject classifications consistent with each annual situation: the subjects
+// below 60 points in the year went to recovery (Português and Geografia when a trimester is
+// missing from the sample data).
 function subjectSituationFor(
   situation: AdminSimulationV1['situation'],
-  label: string,
+  subject: Pick<SelfResponseV1['subjects'][number], 'label' | 'periods'>,
 ): SubjectSituationV1 | undefined {
-  const key = label.normalize('NFD').replace(/[̀-ͯ]/gu, '').toLowerCase();
-  const recovered = key.includes('portugues') || key === 'geografia';
+  const key = subject.label.normalize('NFD').replace(/[̀-ͯ]/gu, '').toLowerCase();
+  // With the three trimesters, a year below 60 points goes to recovery, as in the gradebook.
+  const sum = annualTotalV1({
+    periods: subject.periods,
+    official: undefined,
+    situation: undefined,
+    released: false,
+  });
+  const recovered =
+    sum?.kind === 'score' ? sum.value < 60 : key.includes('portugues') || key === 'geografia';
   switch (situation) {
     case 'none':
     case 'approved-special':
@@ -867,10 +896,14 @@ function datasetOfV1(admin: AdminSimulationV1) {
 }
 
 function simulateAdminV1(data: SelfResponseV1, admin: AdminSimulationV1): SelfResponseV1 {
+  // The same two steps as the server: the result before the recoveries with the T3, the rest only
+  // after the recoveries ("Divulgar resultado final").
   const final = admin.finalDisclosed && admin.accessEnabled;
-  const recoveryDisclosed = admin.accessEnabled && admin.periods.includes('T3');
-  const visible = (value: string | undefined, early: string) =>
-    value !== undefined && (final || (recoveryDisclosed && value === early));
+  const early = !final && admin.accessEnabled && admin.periods.includes('T3');
+  const shown = <T,>(value: T | undefined, earlyOf: (item: T) => T | undefined) => {
+    if (value === undefined || final) return value;
+    return early ? earlyOf(value) : undefined;
+  };
   const assisted = admin.academicState === 'assisted';
   const situation = admin.situation === 'none' || assisted ? undefined : admin.situation;
   const shownSubjects = admin.singleSubject ? 1 : undefined;
@@ -878,21 +911,29 @@ function simulateAdminV1(data: SelfResponseV1, admin: AdminSimulationV1): SelfRe
     ? data.subjects
         .slice(0, shownSubjects)
         .map((subject) => {
-          const subjectSituation = subjectSituationFor(admin.situation, subject.label);
+          const subjectSituation = subjectSituationFor(admin.situation, subject);
           const outcome = officialOutcomeV1(subjectSituation);
+          const shownSituation = shown(subjectSituation, earlySubjectSituationV1);
+          const periods = subject.periods.filter((period) => admin.periods.includes(period.period));
+          const total =
+            final || early
+              ? annualTotalV1({
+                  periods,
+                  official: demoOfficialTotalV1(subject.periods, subjectSituation),
+                  situation: shownSituation,
+                  released: final,
+                })
+              : undefined;
           return {
             subjectId: subject.subjectId,
             label: subject.label,
             order: subject.order,
             ...(final && outcome ? { officialOutcome: outcome } : {}),
-            ...(visible(subjectSituation, 'recovery-pending')
-              ? { annualSituation: subjectSituation }
-              : {}),
-            periods: subject.periods
-              .filter((period) => admin.periods.includes(period.period))
-              .map(({ partials, ...period }) =>
-                admin.showPartials && partials !== undefined ? { ...period, partials } : period,
-              ),
+            ...(shownSituation === undefined ? {} : { annualSituation: shownSituation }),
+            ...(total === undefined ? {} : { annualTotal: total }),
+            periods: periods.map(({ partials, ...period }) =>
+              admin.showPartials && partials !== undefined ? { ...period, partials } : period,
+            ),
           };
         })
         .filter((subject) => subject.periods.length > 0)
@@ -940,7 +981,11 @@ function simulateAdminV1(data: SelfResponseV1, admin: AdminSimulationV1): SelfRe
       attentionSubjectIds: attention.map((subject) => subject.subjectId),
     };
   });
-  const result = profileResultV1(admin, assisted, final);
+  const profileSituation = shown(situation, earlyAnnualSituationV1);
+  const result =
+    !assisted && !final && approvedEarlyV1(profileSituation)
+      ? 'approved'
+      : profileResultV1(admin, assisted, final);
   return selfResponseV1.parse({
     ...data,
     state: withClosings.length > 0 ? 'ready' : 'no-publication',
@@ -953,7 +998,7 @@ function simulateAdminV1(data: SelfResponseV1, admin: AdminSimulationV1): SelfRe
       ...(admin.studentName === 'ALUNO ARTIFICIAL' ? { classLabel: 'TURMA ARTIFICIAL' } : {}),
       academicState: admin.academicState,
       result,
-      ...(visible(situation, 'in-recovery') ? { annualSituation: situation } : {}),
+      ...(profileSituation === undefined ? {} : { annualSituation: profileSituation }),
     },
     subjects: withClosings,
     showFrequency: admin.showFrequency,

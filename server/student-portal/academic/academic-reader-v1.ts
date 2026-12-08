@@ -230,6 +230,7 @@ export function academicToSelfV1(
       ...(subject.officialOutcome === undefined
         ? {}
         : { officialOutcome: subject.officialOutcome }),
+      annualTotal: convert(subject.officialAnnual),
       ...(subject.annualSituation === undefined
         ? {}
         : { annualSituation: subject.annualSituation }),

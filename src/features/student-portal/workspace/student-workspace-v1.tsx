@@ -112,6 +112,21 @@ function TermValueV1({
     </span>
   );
 }
+const SUMMARY_TAB_LABELS_V1: Partial<Record<SummaryKeyV1, string>> = {
+  ANO: 'Ano',
+  REC: 'Recuperação',
+};
+/** "Mín. 60 · Máx. 100" under the Ano tab: what the year is worth and its 60% line. */
+function YearValueV1({ subjects }: Readonly<{ subjects: readonly SubjectV1[] }>) {
+  const maximum = subjects
+    .map((subject) => subject.annualTotal)
+    .find((total) => total?.kind === 'score' && total.maximum !== null);
+  if (maximum?.kind !== 'score' || maximum.maximum === null) return null;
+  const passing = (maximum.maximum * METER_MINIMUM_PERCENT_V1) / 100;
+  return (
+    <span className="pa-term-value">{`Mín. ${number.format(passing)} · Máx. ${number.format(maximum.maximum)}`}</span>
+  );
+}
 // 'failed' is a darker red than the 'danger' of Em recuperação.
 type ToneV1 = 'success' | 'danger' | 'failed';
 const chipColorV1 = (tone: ToneV1) => (tone === 'failed' ? 'danger' : tone);
@@ -121,9 +136,9 @@ const ANNUAL_SITUATION_LABELS_V1: Record<
   NonNullable<SelfResponseV1['profile']['annualSituation']>,
   { label: string; tone: ToneV1 }
 > = {
-  'in-recovery': { label: 'Em recuperação', tone: 'danger' },
+  'in-recovery': { label: 'Em recuperação final', tone: 'danger' },
   // Not emitted any more; older payloads read as EM RECUPERAÇÃO.
-  'awaiting-council': { label: 'Em recuperação', tone: 'danger' },
+  'awaiting-council': { label: 'Em recuperação final', tone: 'danger' },
   'approved-direct': { label: 'Aprovado direto', tone: 'success' },
   'approved-after-recovery': { label: 'Aprovado pela recuperação', tone: 'success' },
   'approved-special': { label: 'Aprovado', tone: 'success' },
@@ -134,29 +149,28 @@ const ANNUAL_SITUATION_LABELS_V1: Record<
   'failed-by-council': { label: 'Reprovado pelo Conselho', tone: 'failed' },
   'failed-by-absence': { label: 'Reprovado por falta', tone: 'failed' },
 };
-const SUBJECT_SITUATION_LABELS_V1: Record<
-  NonNullable<SubjectV1['annualSituation']>,
-  { label: string; tone: ToneV1 }
-> = {
-  'recovery-pending': { label: 'Em recuperação', tone: 'danger' },
-  'approved-direct': { label: 'Aprovado direto', tone: 'success' },
-  'approved-after-recovery': { label: 'Aprovado pela recuperação', tone: 'success' },
-  'not-approved': { label: 'Não aprovado', tone: 'failed' },
-  'failed-no-show': { label: 'Reprovado por não comparecimento', tone: 'failed' },
-  'failed-repeat': { label: 'Reprovado', tone: 'failed' },
-};
 const finalResultLabelsV1 = {
   approved: { label: 'Aprovado', tone: 'success' },
   failed: { label: 'Reprovado', tone: 'failed' },
   'failed-attendance': { label: 'Reprovado por falta', tone: 'failed' },
 } as const;
 
+const RECOVERY_CHIP_V1: { label: string; tone: ToneV1 } = {
+  label: 'Em recuperação',
+  tone: 'danger',
+};
+/**
+ * The only chip beside a subject is "Em recuperação" (owner, 08/12/2026): approved, it never has
+ * one; after the recoveries it leaves, passed or not (how a failed subject shows is still open).
+ */
 function subjectSituationV1(subject: SubjectV1): { label: string; tone: ToneV1 } | null {
-  if (subject.annualSituation) return SUBJECT_SITUATION_LABELS_V1[subject.annualSituation];
-  return subject.officialOutcome ? finalResultLabelsV1[subject.officialOutcome] : null;
+  return subject.annualSituation === 'recovery-pending' ? RECOVERY_CHIP_V1 : null;
 }
-type SummaryKeyV1 = PeriodIdV1 | 'REC';
+// 'ANO': the year's total of each subject, as the server sends it (annualTotalV1).
+type SummaryKeyV1 = PeriodIdV1 | 'REC' | 'ANO';
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 20 });
+// "PORTUGUÊS, HISTÓRIA e GEOGRAFIA".
+const SUBJECT_LIST_V1 = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 // Trimester marks read with one decimal at least: "27,0".
 const trimesterNumber = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 1,
@@ -393,7 +407,8 @@ function FinalResultCardV1({
           <p className="pa-final-result-label">{finalResult.label}</p>
           {situation === 'in-recovery' && inRecovery.length ? (
             <p className="pa-final-result-detail">
-              Recuperação em {inRecovery.map((subject) => subject.label).join(', ')}
+              O aluno fará prova de recuperação final em{' '}
+              {SUBJECT_LIST_V1.format(inRecovery.map((subject) => subject.label))}
             </p>
           ) : null}
         </div>
@@ -429,8 +444,10 @@ function SummaryV1({
   const hasRecovery = subjects.some((subject) =>
     subject.periods.some((period) => RECOVERY_PERIODS_V1.has(period.period)),
   );
+  const hasYear = subjects.some((subject) => subject.annualTotal !== undefined);
   const available: SummaryKeyV1[] = [
     ...visibleMainPeriodsV1(subjects),
+    ...(hasYear ? (['ANO'] as const) : []),
     ...(hasRecovery ? (['REC'] as const) : []),
   ];
   const active = selected && available.includes(selected) ? selected : (available[0] ?? 'T1');
@@ -486,8 +503,13 @@ function SummaryV1({
               <Tabs.List aria-label="Período das notas">
                 {available.map((period) => (
                   <Tabs.Tab id={period} key={period} className="pa-boletim-period-tab">
-                    <span>{period === 'REC' ? 'Recuperação' : PERIOD_LABELS_V1[period]}</span>
-                    {period === 'REC' ? null : <TermValueV1 subjects={subjects} period={period} />}
+                    <span>
+                      {SUMMARY_TAB_LABELS_V1[period] ?? PERIOD_LABELS_V1[period as PeriodIdV1]}
+                    </span>
+                    {period === 'ANO' ? <YearValueV1 subjects={subjects} /> : null}
+                    {period === 'ANO' || period === 'REC' ? null : (
+                      <TermValueV1 subjects={subjects} period={period} />
+                    )}
                     <Tabs.Indicator />
                   </Tabs.Tab>
                 ))}
@@ -566,8 +588,10 @@ const BulletinListV1 = memo(function BulletinListV1({
 }>) {
   const recoveryPeriodsOf = (subject: SubjectV1) =>
     subject.periods.filter((period) => RECOVERY_PERIODS_V1.has(period.period));
+  const markOf = (subject: SubjectV1) =>
+    active === 'ANO' ? subject.annualTotal : subjectPeriodV1(subject, active as PeriodIdV1)?.final;
   const published = subjects.filter((subject) =>
-    active === 'REC' ? recoveryPeriodsOf(subject).length > 0 : subjectPeriodV1(subject, active),
+    active === 'REC' ? recoveryPeriodsOf(subject).length > 0 : markOf(subject) !== undefined,
   );
   return (
     <ListBox
@@ -576,7 +600,9 @@ const BulletinListV1 = memo(function BulletinListV1({
       onAction={(key) => {
         // Open the discipline on the period being browsed (first recovery for the REC tab).
         const subject = published.find((item) => item.subjectId === Number(key));
-        const period = active === 'REC' ? subject && recoveryPeriodsOf(subject)[0]?.period : active;
+        let period: PeriodIdV1 | undefined;
+        if (active === 'REC') period = subject && recoveryPeriodsOf(subject)[0]?.period;
+        else period = active === 'ANO' ? 'T3' : active;
         onOpenSubject(Number(key), period);
       }}
       className="pa-workspace-list"
@@ -584,11 +610,12 @@ const BulletinListV1 = memo(function BulletinListV1({
       {published.map((subject, index) => {
         const outcome = subjectSituationV1(subject);
         // Below the minimum on this trimester: a soft red band runs from the icon to the mark.
-        const below =
-          active !== 'REC' && scoreOfV1(subjectPeriodV1(subject, active))?.meetsMinimum === false;
+        const mark = markOf(subject);
+        const below = mark?.kind === 'score' && mark.meetsMinimum === false;
         // A Brilhante trimester (90%+) earns a gold seal in the Boletim, to collect, unless
         // any subject is red in that trimester; a missing seal is simply not shown.
-        const brilliant = active !== 'REC' && earnsSealV1(subjects, subject, active);
+        const brilliant =
+          active !== 'REC' && active !== 'ANO' && earnsSealV1(subjects, subject, active);
         return (
           <ListBox.Item
             id={String(subject.subjectId)}
@@ -641,10 +668,7 @@ const BulletinListV1 = memo(function BulletinListV1({
                 <>
                   {brilliant ? <BrilliantSealBadgeV1 /> : null}
                   <strong>
-                    <StudentMarkV1
-                      mark={subjectPeriodV1(subject, active)?.final ?? { kind: 'absent' }}
-                      oneDecimal
-                    />
+                    <StudentMarkV1 mark={mark ?? { kind: 'absent' }} oneDecimal />
                   </strong>
                 </>
               )}
@@ -1491,7 +1515,11 @@ type WorkspaceEntryV1 = {
   period?: PeriodIdV1;
   summary?: SummaryKeyV1;
 };
-const SUMMARY_KEYS_V1: ReadonlySet<string> = new Set<SummaryKeyV1>([...ALL_PERIODS_V1, 'REC']);
+const SUMMARY_KEYS_V1: ReadonlySet<string> = new Set<SummaryKeyV1>([
+  ...ALL_PERIODS_V1,
+  'REC',
+  'ANO',
+]);
 
 /** Reads a workspace entry from history; anything unknown is dropped, never trusted. */
 function readWorkspaceEntryV1(state: unknown): WorkspaceEntryV1 | null {

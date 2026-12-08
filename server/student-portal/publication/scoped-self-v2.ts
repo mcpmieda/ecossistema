@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import {
+  earlyAnnualSituationV1,
+  earlySubjectSituationV1,
   selfResponseV1,
   type SelfResponseV1,
 } from '../../../shared/student-portal-contracts/self-v1';
@@ -152,14 +154,16 @@ function orderedSubjectsV2(
       const outcome = official?.officialOutcome;
       const hasAuthority =
         finalSource?.finalAuthority.subjectIds.includes(subject.subjectId) === true;
-      // Final classifications need the same authority as officialOutcome. `recovery-pending`
-      // exists precisely before the annual closure, so it is relayed from the accepted edition
-      // and gated later by T3 disclosure (applyPublishedVisibilityV1), but only while the 3º
-      // trimestre itself is published: it is computed from the T3 marks.
-      const situation = official?.annualSituation;
-      const relaySituation =
-        situation !== undefined &&
-        ((finalAuthority && hasAuthority) || (situation === 'recovery-pending' && t3Published));
+      // Final classifications need the same authority as officialOutcome. The result before the
+      // recoveries (approved direct or pending recovery) comes from the T3 marks, so without that
+      // authority it is relayed as such while the 3º trimestre is published, and gated later by
+      // its disclosure (applyPublishedVisibilityV1).
+      const officialSituation = official?.annualSituation;
+      let situation: typeof officialSituation;
+      if (officialSituation !== undefined && finalAuthority && hasAuthority)
+        situation = officialSituation;
+      else if (officialSituation !== undefined && t3Published)
+        situation = earlySubjectSituationV1(officialSituation);
       return {
         ...subject,
         order,
@@ -169,7 +173,10 @@ function orderedSubjectsV2(
         ...(finalAuthority && hasAuthority && outcome !== undefined
           ? { officialOutcome: outcome }
           : {}),
-        ...(relaySituation ? { annualSituation: situation } : {}),
+        ...(finalAuthority && hasAuthority && official?.annualTotal !== undefined
+          ? { annualTotal: official.annualTotal }
+          : {}),
+        ...(situation === undefined ? {} : { annualSituation: situation }),
       };
     });
 }
@@ -183,9 +190,10 @@ function profileSituationV2(
   if (finalSource?.student.profile.academicState !== context.profile.academicState)
     return undefined;
   const situation = finalSource.student.profile.annualSituation;
-  // Same authority as `result`, except EM RECUPERAÇÃO, which precedes the annual closure and
-  // needs the 3º trimestre it comes from to be published.
-  return finalAuthority || (situation === 'in-recovery' && t3Published) ? situation : undefined;
+  // Same authority as `result`, except the result before the recoveries, which precedes the
+  // annual closure and needs the 3º trimestre it comes from to be published.
+  if (situation === undefined || finalAuthority) return situation;
+  return t3Published ? earlyAnnualSituationV1(situation) : undefined;
 }
 
 /**

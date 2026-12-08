@@ -492,8 +492,13 @@ describe('student portal grade workspace', () => {
     second!.annualSituation = 'recovery-pending';
     const { unmount } = render(<StudentPortalWorkspaceV1 data={data} />);
     expect(screen.getByText('Situação 2026')).toBeTruthy();
-    expect(screen.getByText(`Recuperação em ${first!.label}, ${second!.label}`)).toBeTruthy();
-    expect(screen.getAllByText('Em recuperação').length).toBeGreaterThanOrEqual(3);
+    expect(
+      screen.getByText(
+        `O aluno fará prova de recuperação final em ${first!.label} e ${second!.label}`,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Em recuperação final')).toBeTruthy();
+    expect(screen.getAllByText('Em recuperação').length).toBeGreaterThanOrEqual(2);
     unmount();
 
     data.profile.result = 'approved';
@@ -502,7 +507,9 @@ describe('student portal grade workspace', () => {
     delete second!.annualSituation;
     render(<StudentPortalWorkspaceV1 data={data} />);
     expect(screen.getByText('Resultado final 2026')).toBeTruthy();
-    expect(screen.getAllByText('Aprovado pela recuperação')).toHaveLength(2);
+    // The card says it; beside the subject the chip only ever says "Em recuperação".
+    expect(screen.getAllByText('Aprovado pela recuperação')).toHaveLength(1);
+    expect(screen.queryByText('Em recuperação')).toBeNull();
   });
 
   it('shows the Meta do ano only on the 2º tri tab, from marks already on screen', async () => {

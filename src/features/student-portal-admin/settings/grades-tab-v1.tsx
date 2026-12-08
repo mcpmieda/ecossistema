@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button, Card, Chip, Label, Switch } from '@heroui/react';
 import { Award, CalendarClock, Eye, EyeOff, Info } from 'lucide-react';
 import {
+  settingsOverrideV1,
   type EffectiveSettingsV1,
-  type settingsOverrideV1,
 } from '../../../../shared/student-portal-contracts/policy-v1';
 import {
   accessOpenAtV1,
@@ -170,13 +170,7 @@ export function GradeShowV1({
               wasOpen={accessOpenAtV1(plan, Date.now())}
               words={GRADE_WORDS_V1}
             />
-            {settings.scope.kind !== 'school' && !ownsSettingV1(settings, 'calendar') ? (
-              <p className="pa-access-consequence">
-                {scopeSubjectV1(settings.scope.kind)} passa a ter datas próprias: as mudanças que a
-                escola fizer no Calendário e nas Notas deixam de valer aqui até alguém usar “Usar
-                padrão”.
-              </p>
-            ) : null}
+            <OwnDatesConsequenceV1 settings={settings} />
           </>
         ),
       },
@@ -262,7 +256,77 @@ export function GradeShowV1({
   );
 }
 
-/** Resultado anual: only the official result the school authorized, shown by its own agenda. */
+/** Saving the calendar from a turma, turno or aluno gives it dates of its own. */
+function OwnDatesConsequenceV1({ settings }: Readonly<{ settings: EffectiveSettingsV1 }>) {
+  if (settings.scope.kind === 'school' || ownsSettingV1(settings, 'calendar')) return null;
+  return (
+    <p className="pa-access-consequence">
+      {scopeSubjectV1(settings.scope.kind)} passa a ter datas próprias: as mudanças que a escola
+      fizer no Calendário e nas Notas deixam de valer aqui até alguém usar “Usar padrão”.
+    </p>
+  );
+}
+
+/**
+ * The result before the recoveries (Aprovado direto or Em recuperação) shows with the 3º
+ * trimestre; off, nothing of the result shows until "Depois da recuperação" does.
+ */
+function FinalWithT3V1({
+  settings,
+  canWrite,
+  disabled,
+  review,
+}: Readonly<Omit<Parameters<typeof GradeShowV1>[0], 'gradeKey' | 'onDirtyChange'>>) {
+  const on = settings.value.calendar.finalWithT3 !== false;
+  const submit = (value: boolean) =>
+    review({
+      field: 'calendar',
+      draftKey: 'grades:finalWithT3',
+      inherit: false,
+      value: settingsOverrideV1.parse({
+        calendar: { ...settings.value.calendar, finalWithT3: value },
+      }),
+      presentation: {
+        title: 'Resultado anual com o 3º trimestre',
+        body: (
+          <>
+            <p>
+              {value
+                ? 'Quem vê o 3º trimestre passa a ver Aprovado direto ou Em recuperação.'
+                : 'O resultado só aparece quando for mostrado depois da recuperação.'}
+            </p>
+            <OwnDatesConsequenceV1 settings={settings} />
+          </>
+        ),
+      },
+    });
+  return (
+    <div className="pa-grade-show-now">
+      <p className="pa-grade-show-state">Junto com o 3º trimestre</p>
+      {canWrite ? (
+        <Switch
+          aria-label="Mostrar o resultado junto com o 3º trimestre"
+          isSelected={on}
+          isDisabled={disabled}
+          onChange={submit}
+        >
+          <Switch.Content>
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+            <Label>{on ? 'Ligado' : 'Desligado'}</Label>
+          </Switch.Content>
+        </Switch>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Resultado anual in two steps: as it stands before the recoveries, with the 3º trimestre, and
+ * after the recoveries and the Council, by its own agenda. Only the official result the school
+ * authorized in the Banco.
+ */
 export function FinalResultCardV1(props: Omit<Parameters<typeof GradeShowV1>[0], 'gradeKey'>) {
   return (
     <Card className="pa-settings-card pa-grade-card">
@@ -273,12 +337,24 @@ export function FinalResultCardV1(props: Omit<Parameters<typeof GradeShowV1>[0],
           </h3>
         </div>
         <p className="pa-settings-field-help">
-          Aprovado, em recuperação ou reprovado, como a escola oficializou. Só aparece depois de
-          autorizado no Banco.
+          Como a escola oficializou. Só aparece depois de autorizado no Banco.
         </p>
       </Card.Header>
-      <Card.Content>
-        <GradeShowV1 {...props} gradeKey="final" />
+      <Card.Content className="pa-grade-steps">
+        <section className="pa-grade-step" aria-labelledby="pa-final-early-title">
+          <p id="pa-final-early-title" className="pa-grade-step-title">
+            Antes da recuperação
+          </p>
+          <p className="pa-grade-step-text">Aprovado direto ou em recuperação.</p>
+          <FinalWithT3V1 {...props} />
+        </section>
+        <section className="pa-grade-step" aria-labelledby="pa-final-after-title">
+          <p id="pa-final-after-title" className="pa-grade-step-title">
+            Depois da recuperação
+          </p>
+          <p className="pa-grade-step-text">Aprovado ou reprovado, inclusive pelo Conselho.</p>
+          <GradeShowV1 {...props} gradeKey="final" />
+        </section>
       </Card.Content>
     </Card>
   );
