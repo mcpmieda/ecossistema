@@ -113,7 +113,7 @@ function TermValueV1({
   );
 }
 const SUMMARY_TAB_LABELS_V1: Partial<Record<SummaryKeyV1, string>> = {
-  ANO: 'Ano',
+  ANO: 'Nota final',
   REC: 'Recuperação',
 };
 /** "Mín. 60 · Máx. 100" under the Ano tab: what the year is worth and its 60% line. */
